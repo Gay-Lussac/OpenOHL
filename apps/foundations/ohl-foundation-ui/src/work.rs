@@ -7,16 +7,16 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
-use ohl_core::budget::CancelToken;
+use ohl_core::budget::{Budget, CancelToken};
 use ohl_document::Document;
 use ohl_foundation_calc::giving::with_law;
 use ohl_foundation_calc::report::LoadCases;
-use ohl_foundation_calc::{Input, Results, calculate, within};
+use ohl_foundation_calc::{Input, Results, calculate, slope, within};
 use ohl_foundation_link::check::{Checked, Inside, Norm, check, parameters_file};
 use ohl_foundation_link::check_report::{Head, report_headed};
 use ohl_foundation_link::stands::strength_known;
@@ -131,6 +131,9 @@ pub struct Question {
     pub feet: Option<FootMovements>,
     /// The feet give under the loads.
     pub feet_give: bool,
+    /// The slope as a whole is calculated too, each search for no longer than
+    /// this (none: it is not).
+    pub slope: Option<Duration>,
     /// The norm, as [`Norm::find_in`] takes it.
     pub norm: Option<String>,
     /// Where its plugin and its parameter file are looked for.
@@ -145,6 +148,9 @@ pub(crate) struct Answer {
     /// What came of it on giving feet, where that was asked.
     pub giving: Option<OnGiving>,
     pub results: Results,
+    /// How long the search for the worst body of the slope took, without the
+    /// design code's own.
+    pub slope_took: Duration,
     pub checked: Option<Checked>,
     /// The parameter file the norm read.
     pub parameters: Option<PathBuf>,
@@ -231,12 +237,11 @@ pub(crate) fn refused(
 /// The structure looked at, where the calculation names one.
 const HERE: &str = "open here";
 
-/// What a run does, in its order.
-const STAGES: [&str; 3] = [
-    "the structure under its load cases",
-    "the foundation",
-    "the check: the structure and the foundation under the norm's factors",
-];
+/// What a run does, in its order; the last two only where they are asked for.
+const STRUCTURE: &str = "the structure under its load cases";
+const FOUNDATION: &str = "the foundation";
+const SLOPE: &str = "the slope as a whole";
+const CHECK: &str = "the check: the structure and the foundation under the norm's factors";
 
 /// Where a run is.
 #[derive(Default)]
@@ -245,12 +250,31 @@ pub(crate) struct At {
     /// On giving feet: so many of so many runs of the structure are done.
     done: AtomicUsize,
     of: AtomicUsize,
+    /// The slope is searched: `done` of `of` searches are done.
+    searching: AtomicBool,
+    /// Ends the search for the worst body of the slope, and only that.
+    no_slope: CancelToken,
 }
 
 impl At {
     fn go_to(&self, stage: usize) {
         self.of.store(0, Ordering::Relaxed);
+        self.searching.store(false, Ordering::Relaxed);
         self.stage.store(stage, Ordering::Relaxed);
+    }
+
+    /// For a run that `cancel` alone stops, the search too.
+    pub fn stopped_by(cancel: &CancelToken) -> Self {
+        Self {
+            no_slope: cancel.clone(),
+            ..Self::default()
+        }
+    }
+
+    /// So much of it is done.
+    fn tell(&self, done: usize, of: usize) {
+        self.done.store(done, Ordering::Relaxed);
+        self.of.store(of, Ordering::Relaxed);
     }
 }
 
@@ -266,10 +290,7 @@ pub(crate) fn answer(q: Question, cancel: &CancelToken, at: &At) -> Option<Resul
             .map(|n| Norm::find_in(n, &folders))
             .transpose()?;
         let plugin = q.norm.as_deref().map(|n| n.split('/').next().unwrap_or(n));
-        let progress = |done: usize, of: usize| {
-            at.done.store(done, Ordering::Relaxed);
-            at.of.store(of, Ordering::Relaxed);
-        };
+        let progress = |done: usize, of: usize| at.tell(done, of);
         let stands = Stands {
             moved: q.feet.as_ref(),
             giving: q.feet_give.then_some(Giving {
@@ -295,16 +316,40 @@ pub(crate) fn answer(q: Question, cancel: &CancelToken, at: &At) -> Option<Resul
         let mut results = calculate(&input)?;
         let at_limit = giving.as_ref().map_or(&[][..], |g| &g.at_limit);
         within::add(&mut results, &input, &q.profiles, at_limit);
-        at.go_to(2);
+        // (Told from many threads, not always in order.)
+        let told = |done: usize, of: usize| {
+            if done == 0 {
+                at.done.store(0, Ordering::Relaxed);
+            }
+            let most = at.done.fetch_max(done, Ordering::Relaxed).max(done);
+            at.of.store(of, Ordering::Relaxed);
+            at.searching.store(most < of, Ordering::Relaxed);
+        };
+        let budget = (Budget::new().cancel_token(at.no_slope.clone()))
+            .time_limit(q.slope.unwrap_or_default());
+        let run = q.slope.map(|_| slope::Run {
+            budget: &budget,
+            progress: &told,
+        });
+        let mut slope_took = Duration::ZERO;
+        if let Some(run) = run {
+            at.go_to(2);
+            let start = Instant::now();
+            results.with_slope(slope::calculate(&input, run), &input)?;
+            slope_took = start.elapsed();
+        }
+        at.go_to(2 + usize::from(run.is_some()));
         let checked = (norm.as_ref()).filter(|_| going()).map(|n| {
             let inside = Inside {
                 profiles: &q.profiles,
                 at_limit,
+                slope: run,
             };
             check(n, &input, &results, Some(&structure), inside)
         });
         Ok(Answer {
             results,
+            slope_took,
             checked,
             parameters: plugin.and_then(|p| parameters_file(p, &folders)),
             loads,
@@ -323,8 +368,8 @@ pub(crate) struct Run {
     cancel: CancelToken,
     at: Arc<At>,
     pub since: Instant,
-    /// How many of [`STAGES`] it has.
-    stages: usize,
+    /// What it does, in its order.
+    stages: Vec<&'static str>,
 }
 
 /// How a run ended.
@@ -340,7 +385,9 @@ impl Run {
         let (tx, rx) = channel();
         let cancel = CancelToken::new();
         let at = Arc::new(At::default());
-        let stages = if q.norm.is_some() { 3 } else { 2 };
+        let mut stages = vec![STRUCTURE, FOUNDATION];
+        stages.extend(q.slope.map(|_| SLOPE));
+        stages.extend(q.norm.as_ref().map(|_| CHECK));
         let (c, a, ctx) = (cancel.clone(), at.clone(), ctx.clone());
         std::thread::spawn(move || {
             let _ = tx.send(answer(q, &c, &a));
@@ -355,9 +402,26 @@ impl Run {
         }
     }
 
-    /// Asks it to stop; it ends within a moment.
+    /// Asks it to stop; it ends within a moment. While the slope is searched
+    /// only that search ends: all else is worked out, and of the slope what was
+    /// found so far is said.
     pub fn stop(&self) {
+        if self.searches() && !self.at.no_slope.is_cancelled() {
+            self.at.no_slope.cancel();
+        } else {
+            self.cancel_all();
+        }
+    }
+
+    /// Asks it to stop whatever it does; nothing of it is kept.
+    pub fn cancel_all(&self) {
+        self.at.no_slope.cancel();
         self.cancel.cancel();
+    }
+
+    /// Whether the worst body of the slope is searched.
+    pub fn searches(&self) -> bool {
+        self.at.searching.load(Ordering::Relaxed)
     }
 
     pub fn stopping(&self) -> bool {
@@ -366,13 +430,22 @@ impl Run {
 
     /// Where it is, in words.
     pub fn stage(&self) -> String {
-        let k = self.at.stage.load(Ordering::Relaxed).min(self.stages - 1);
+        let k = (self.at.stage.load(Ordering::Relaxed)).min(self.stages.len() - 1);
+        let searches = self.searches();
         let (done, of) = (&self.at.done, &self.at.of);
         let state = match (done.load(Ordering::Relaxed), of.load(Ordering::Relaxed)) {
             (_, 0) => String::new(),
+            (done, of) if searches => {
+                format!(", {} of {of} searches for its worst body", done.min(of))
+            }
             (done, of) => format!(", on giving feet {} of {of}", (done + 1).min(of)),
         };
-        format!("{} of {}: {}{state}", k + 1, self.stages, STAGES[k])
+        format!(
+            "{} of {}: {}{state}",
+            k + 1,
+            self.stages.len(),
+            self.stages[k]
+        )
     }
 
     /// How it ended, once it did.
@@ -449,6 +522,7 @@ mod tests {
             profiles: Profiles::default(),
             feet: None,
             feet_give: false,
+            slope: None,
             norm: None,
             folders: Vec::new(),
         }
@@ -469,6 +543,35 @@ mod tests {
         assert_eq!(at.stage.load(Ordering::Relaxed), 2);
         cancel.cancel();
         assert!(answer(of(), &cancel, &at).is_none());
+    }
+
+    /// The search for the worst body of the slope stopped, or out of time: all
+    /// else is there, and of the slope no F as a result.
+    #[test]
+    fn a_slope_stopped_leaves_the_rest() {
+        let of = |limit| Question {
+            slope: Some(Duration::from_secs(limit)),
+            ..question(
+                structure("tutorial-structures/tutorial-pylon.ohls", 1),
+                "pad-footing.ohlfo",
+            )
+        };
+        let cancel = CancelToken::new();
+        let stopped = At::default();
+        stopped.no_slope.cancel();
+        for (limit, at) in [(60, stopped), (0, At::default())] {
+            let a = answer(of(limit), &cancel, &at).unwrap().unwrap();
+            let s = a.results.slope.as_ref().unwrap();
+            assert!(s.stopped.is_some() && !s.finished());
+            let shown = crate::results::Shown::new(a);
+            let said = shown.slope.as_ref().unwrap();
+            assert!(said.0.contains("not finished") && said.1, "{}", said.0);
+            let r = &shown.answer.results.feet[0];
+            assert!(r.governing.is_some(), "the other methods are there");
+            let m = r.methods.iter().find(|m| m.id == slope::ID).unwrap();
+            assert!(m.cases.is_empty() && m.missing[0].contains("not finished"));
+            assert!((shown.open.gaps.iter()).any(|p| p.text.contains("not finished")));
+        }
     }
 
     /// The parts of a run timed: what [`crate::times`] is made of. Run it on

@@ -49,9 +49,12 @@ fn copy(from: &Path, to: &Path) {
 /// The tutorial's structures in a folder of their own, the example
 /// foundations and grounds in `Foundations` beside them.
 fn folder(tag: &str) -> PathBuf {
-    let dir = crate::temp_dirs::removed_at_end(
-        std::env::temp_dir().join(format!("ohl-foundation-{tag}-{}", std::process::id())),
-    );
+    folder_named(&format!("ohl-foundation-{tag}-{}", std::process::id()))
+}
+
+/// The same under a name that can be seen in a picture.
+fn folder_named(name: &str) -> PathBuf {
+    let dir = crate::temp_dirs::removed_at_end(std::env::temp_dir().join(name));
     std::fs::remove_dir_all(&dir).ok();
     copy(&examples().join("tutorial-structures"), &dir);
     copy(&examples().join("foundations"), &dir.join("Foundations"));
@@ -138,7 +141,7 @@ fn has(h: &Harness<'static, FoundationsApp>, text: &str) -> bool {
     h.query_all_by_label_contains(text).next().is_some()
 }
 
-/// Frames until `done`, 60 s at most.
+/// Frames until `done`, 5 min at most.
 fn until(
     h: &mut Harness<'static, FoundationsApp>,
     what: &str,
@@ -146,7 +149,7 @@ fn until(
 ) {
     let start = Instant::now();
     while !done(h) {
-        assert!(start.elapsed() < Duration::from_secs(60), "{what}");
+        assert!(start.elapsed() < Duration::from_secs(300), "{what}");
         std::thread::sleep(Duration::from_millis(20));
         h.step();
     }
@@ -339,6 +342,7 @@ fn judged_by_a_plugin_as_the_command_line_judges() {
     let inside = Inside {
         profiles: &ohl_foundation_model::inside::Profiles::default(),
         at_limit: &[],
+        slope: None,
     };
     let c = check(&norm, &input, &results, Some(&structure), inside);
     let usage = |v: &ohl_foundation_link::check::Judged| {
@@ -699,7 +703,10 @@ fn boxes(h: &Harness<'static, FoundationsApp>) -> Vec<String> {
 
 /// The example structure type-02 at T2 of an invented line.
 fn at_t2(tag: &str) -> (Place, PathBuf) {
-    let dir = folder(tag);
+    at_t2_in(folder(tag))
+}
+
+fn at_t2_in(dir: PathBuf) -> (Place, PathBuf) {
     let file = dir.join("type-02.ohls");
     let from = examples().join("synthetic-line/Structures/type-02.ohls");
     std::fs::copy(from, &file).unwrap();
@@ -1185,6 +1192,8 @@ fn layers_come_and_go() {
         std::fs::read_to_string(to).unwrap()
     };
     let before = ground(&mut h);
+    last(&h, "Add a layer").scroll_to_me();
+    h.run_steps(3);
     click(&mut h, "Add a layer");
     assert!(has(&h, "Layer 2 of 3") && has(&h, "Still needed: "));
     assert_eq!(says(&h, "Weight", 0), "");
@@ -1290,6 +1299,78 @@ fn a_hillside() {
     assert!(has(&h, "foot body-L0-1, from the structure: "));
     assert!(has(&h, "foot body-L0-1, from the ground uphill: "));
     screen_shot(&mut h, "foundation-uphill");
+}
+
+/// The slope as a whole: off to begin with; ticked, F stands beside the
+/// outcome and the Section draws the body, and what slides is said there.
+#[test]
+fn the_slope_as_a_whole() {
+    const SLOPE: &str = "The slope as a whole";
+    const BODY: &str = "The worst body of the slope";
+    let dir = folder("slope");
+    let mut h = open(&dir.join("tutorial-pole.ohls"));
+    pick(&mut h, PICK, "block");
+    pick(&mut h, PICK, "stream-bank");
+    assert!(!is_ticked(&h, SLOPE));
+    run(&mut h);
+    let without = h.state().panel.outcome().unwrap().to_owned();
+    assert!(!has(&h, "F = "));
+    click(&mut h, "Section");
+    assert!(is_disabled(&h, BODY));
+    h.state_mut().show(Panel::Foundation);
+    h.run_steps(3);
+    click(&mut h, SLOPE);
+    assert!(is_ticked(&h, SLOPE) && has(&h, "Out of date"));
+    assert!(has(&h, "No limit is put on F here") && has(&h, " instead of "));
+    run(&mut h);
+    assert_eq!(h.state().panel.outcome().unwrap(), without);
+    assert!(has(&h, "The slope as a whole: F = "));
+    screen_shot(&mut h, "foundation-slope");
+    let report = h.state().panel.report().unwrap();
+    for said in [
+        "The slope as a whole: F = ",
+        "Its base goes through",
+        "surface along its fall",
+        "not finished",
+    ] {
+        assert_eq!(report.contains(said), said != "not finished", "{said}");
+    }
+    click(&mut h, "Section");
+    click(&mut h, BODY);
+    assert!(has(&h, "wide") && has(&h, "sliding towards"));
+    screen_shot(&mut h, "foundation-slope-body");
+    // Back to the cut; and out of date there is no body of before.
+    h.get_by_label("Across the line").click();
+    h.run_steps(3);
+    assert!(!has(&h, "sliding towards"));
+    click(&mut h, BODY);
+    h.state_mut().show(Panel::Foundation);
+    h.run_steps(3);
+    click(&mut h, SLOPE);
+    click(&mut h, "Section");
+    assert!(is_disabled(&h, BODY) && !has(&h, "sliding towards"));
+}
+
+/// The surface along its fall typed in: the file gets the version that has it,
+/// and the one before again without it.
+#[test]
+fn a_surface_along_its_fall() {
+    let dir = folder("surface");
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "pad-footing");
+    pick(&mut h, PICK, "stream-bank");
+    edit(&mut h, 1);
+    h.get_by_label("The surface along its fall").scroll_to_me();
+    screen_shot(&mut h, "foundation-surface");
+    typed(
+        &mut h,
+        "Points, uphill first",
+        0,
+        "-20 m, 5 m; 0 m; 9 m, -2 m",
+    );
+    assert!(has(&h, "how far downhill and how high"));
+    typed(&mut h, "Points, uphill first", 0, "-20 m, 5 m; 9 m, -2 m");
+    assert!(!has(&h, "how far downhill and how high"));
 }
 
 /// Boreholes: drawn as they lie between them, typed in one a column, a layer

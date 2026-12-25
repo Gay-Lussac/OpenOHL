@@ -15,6 +15,7 @@ use ohl_foundation_calc::result::{Results, Value};
 
 use crate::check::{Calculated, Checked, Judged, Outcome, UNSAFE};
 use crate::open::{Open, open};
+use crate::parts::SLOPE;
 use crate::stands::{CREEP, MOST_CHANGED, MemberChange, OnGiving, short_state};
 
 /// Said over a calculation with checks beside it.
@@ -26,8 +27,10 @@ const CALCULATOR: &str = "The methods below the checks are the calculator's: the
 /// What a check came to, in words, and what it does not cover: "KEPT, every
 /// clause judged; not judged by this code: the leg's hold in the concrete".
 pub fn outcome(c: &Checked) -> String {
+    // (The slope is of the ground too.)
+    let any = |all: &[String]| all.iter().any(|p| p != SLOPE);
     let came_to = match c.outcome {
-        Outcome::Kept if !c.beside.is_empty() && c.inside.is_empty() => {
+        Outcome::Kept if any(&c.beside) && !any(&c.inside) => {
             "KEPT for the ground, every clause judged"
         }
         Outcome::Kept => "KEPT, every clause judged",
@@ -384,6 +387,11 @@ pub fn report_headed(
     } else {
         CALCULATOR
     });
+    // (Before the verdicts: "kept" does not stand alone over a slope that
+    // moves.)
+    if let Some(s) = &r.slope {
+        doc.para(format!("{}.", s.in_short(input.loads)));
+    }
     for c in checks {
         let mut o = open(Some(r), input.loads, Some(c));
         not_confirmed.iter().for_each(|g| o.unconfirmed(g));

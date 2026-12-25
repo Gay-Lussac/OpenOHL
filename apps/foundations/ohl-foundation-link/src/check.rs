@@ -27,11 +27,17 @@
 //! block and beams alike: what no verdict stands for is named with the
 //! outcome ([`Checked::beside`]). What a situation asks for of it by name is
 //! calculated with that situation's factors, like the ground.
+//!
+//! **The slope as a whole** is calculated where the user asks for it, and then
+//! a plugin is told so (`slope_method`). One that asks for it gets it with its
+//! factors; without a verdict on it, it is named with the outcome, and one
+//! that slides or has no answer is no pass.
 
 use std::path::{Path, PathBuf};
 
 use ohl_core::units::{Angle, Density, Stress};
 use ohl_foundation_calc::result::{CaseResult, EQUILIBRIUM, Kind, MethodResult, Results};
+use ohl_foundation_calc::slope::{self, Slope};
 use ohl_foundation_calc::{Input, RotationLimit, calculate_with, framed, within};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
@@ -385,6 +391,9 @@ pub struct Inside<'a> {
     /// ([`crate::stands::OnGiving::at_limit`]), which the ground is not judged
     /// by: the factors of the case they are of are put on them too.
     pub at_limit: &'a [CaseLoads],
+    /// How the slope as a whole is searched for a situation that asks for it
+    /// (none: it was not asked for, and no plugin is told of it).
+    pub slope: Option<slope::Run<'a>>,
 }
 
 /// Judges the foundation of `input` by `norm`. `results`: its calculation
@@ -512,11 +521,15 @@ fn judge(
     if uphill {
         out.not_safe.push(UPHILL.into());
     }
+    let slope_known = results.slope.as_ref().is_some_and(Slope::finished);
     let mut calculated = Vec::new();
     let mut beside = Vec::new();
     for (k, s) in basis.situations.iter().enumerate() {
         let (mut done, cases, found) = situation(s, input, inside);
         beside.push(found);
+        if let Some(r) = done.results.as_mut().filter(|_| slope_known) {
+            r.slope_is_calculated();
+        }
         let of = |times: f64| (s.cases.iter()).any(|c| made::times(c) == times);
         (done.notes).extend(said.iter().filter(|(t, _)| of(*t)).map(|(_, n)| n.clone()));
         match (&done.results, &done.not_calculated) {
@@ -572,6 +585,11 @@ fn judge(
         .zip(out.situations.iter().map(|d| d.results.as_ref()))
         .collect();
     (out.inside, out.beside) = parts::judged(input.foundation, results, &done, &verdicts);
+    if let Some(s) = &results.slope
+        && out.beside.iter().any(|b| b == parts::SLOPE)
+    {
+        out.not_judged.extend(slope_against(s, input.loads));
+    }
     if out.beside.iter().any(|b| b.starts_with(parts::BEAMS)) {
         out.not_safe.push(BEAMS.into());
     }
@@ -580,6 +598,56 @@ fn judge(
         .collect();
     out.loads = loads.clone();
     Ok(())
+}
+
+/// What the slope as a whole says against a foundation where no verdict of the
+/// code is on it: it slides (F below 1, equilibrium itself), or there is no
+/// answer. No other limit is put on it.
+fn slope_against(s: &Slope, loads: &SupportLoads) -> Vec<NotJudged> {
+    const BY: &str = "; no verdict of this code is on it";
+    let whole = |lack, what: String| {
+        let what = format!("{}: {what}", slope::TITLE);
+        NotJudged::new(lack, what)
+    };
+    if let Some(why) = &s.stopped {
+        let what = format!(
+            "the search for the worst body is not finished ({why}); run it again with a longer \
+             time limit"
+        );
+        return vec![whole(Lack::NoAnswer, what)];
+    }
+    if !s.missing.is_empty() {
+        let what = format!("not calculated: {}", s.missing.join("; "));
+        return vec![whole(Lack::Missing, what)];
+    }
+    let mut out = Vec::new();
+    for f in &s.feet {
+        for (k, c) in loads.cases.iter().enumerate() {
+            let Some((o, _)) = f.cases.get(k).map(|_| f.counts(k)) else {
+                continue;
+            };
+            let (what, ratio) = match (&o.open, o.factor()) {
+                (Some(why), _) => (format!("no answer: {why}{BY}"), None),
+                (_, Some(f)) if f < 1.0 => {
+                    (format!("the ground slides, F below 1{BY}"), Some(1.0 / f))
+                }
+                _ => continue,
+            };
+            let what = format!("{}: {what}", slope::TITLE);
+            let lack = match ratio {
+                Some(_) => Lack::Above,
+                None => Lack::NoAnswer,
+            };
+            let words = format!("foot {}, {}: {what}", f.foot, c.title());
+            out.push(NotJudged {
+                ratio,
+                ..NotJudged::new(lack, words)
+                    .alike(what)
+                    .at(Some(&f.foot), Some(&c.title()))
+            });
+        }
+    }
+    out
 }
 
 /// The footings of a frame whose pull has no meaningful ratio: a rule that
@@ -650,7 +718,12 @@ fn passed_over(
         let mut found = if pad {
             ways_to_fail(methods, s.resistance_divide_by, kept, foot)
         } else if kept {
-            several_answers(methods, s, why, foot)
+            // (The slope is another way to fail, no other answer to whether
+            // the ground holds the pole.)
+            let (slope, others): (Vec<_>, Vec<_>) = methods.iter().partition(|m| m.id == slope::ID);
+            let mut found = several_answers(&others, s, why, foot);
+            found.extend(ways_to_fail(&slope, s.resistance_divide_by, kept, foot));
+            found
         } else {
             Vec::new()
         };
@@ -810,8 +883,8 @@ fn several_answers(
         if of.is_empty() {
             // (A situation for the rotation needs no failure.)
             // (Nor one for what is inside the concrete.)
-            let of_the_ground =
-                s.methods.is_empty() || !s.methods.iter().all(|m| parts::is_inside(m));
+            let of_the_ground = s.methods.is_empty()
+                || !(s.methods.iter()).all(|m| parts::is_inside(m) || m == slope::ID);
             if kind == Kind::Failure && s.rotation_limit.is_none() && of_the_ground {
                 const WHAT: &str = "no failure method could be calculated";
                 let words = format!("{}: {WHAT}", place(foot));
@@ -871,6 +944,11 @@ const UNEVEN: &str = "NOT ON THE SAFE SIDE: the plugin is told the layers and th
 /// Said in a situation where it does.
 const PUSH_FACTOR: &str = "the push of the ground uphill is taken with the larger of the load case's \
                            two factors, and never less than 1 (safe side)";
+
+/// Said of the slope as a whole with a factor on what the ground weighs.
+const WEIGHT_BOTH_WAYS: &str = "the slope as a whole: the ground's weight drives a body and holds it \
+                                in one, so it is calculated with this situation's factor on weights \
+                                and without it, and the lower F counts (safe side)";
 
 /// Said where the ground uphill pushes the foundation.
 const UPHILL: &str = "NOT ON THE SAFE SIDE: the ground uphill pushes the foundation downhill all the \
@@ -1094,6 +1172,30 @@ fn situation(
                 out.notes.push(IN_PROPORTION.to_owned());
             }
             say_the_state(&mut all, cases.len());
+        }
+        if s.methods.iter().any(|m| m == slope::ID) {
+            let run = (inside.slope).ok_or(
+                "the slope as a whole is asked for, and it is not calculated in this run (tick it)",
+            )?;
+            let mut found = slope::calculate(&with_factors, run);
+            // (Its weight drives a body and holds it: which way a factor on
+            // it goes is not known before.)
+            let of_weight = |q| matches!(q, Quantity::Weight | Quantity::ConcreteWeight);
+            if (s.ground.iter()).any(|g| of_weight(g.quantity) && g.divide_by != 1.0) {
+                let mut ground = input.ground.clone();
+                let mut foundation = input.foundation.clone();
+                for g in s.ground.iter().filter(|g| !of_weight(g.quantity)) {
+                    change(&mut ground, &mut foundation, g, &mut Vec::new());
+                }
+                let as_heavy = Input {
+                    foundation: &foundation,
+                    ground: &ground,
+                    ..with_factors
+                };
+                found = found.or_worse(slope::calculate(&as_heavy, run));
+                out.notes.push(WEIGHT_BOTH_WAYS.to_owned());
+            }
+            all.with_slope(found, &with_factors)?;
         }
         all.only(&s.methods)
     })();
@@ -1340,6 +1442,7 @@ mod tests {
             sections: std::collections::BTreeMap::new(),
         },
         at_limit: &[],
+        slope: None,
     };
     const GROUND: &str = r#"
 id = "G"

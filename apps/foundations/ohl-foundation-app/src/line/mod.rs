@@ -60,6 +60,9 @@ const WRITE: Duration = Duration::from_secs(10);
 /// share is read.
 const START: f64 = 1.0;
 
+/// The longest the slope of a structure is searched for its worst body.
+const SEARCH: Duration = Duration::from_secs(600);
+
 /// The longest the window waits for a run to stop when it closes.
 const LEAVE: Duration = Duration::from_secs(3);
 
@@ -655,6 +658,7 @@ fn worked_out(
         profiles: read.profiles().clone(),
         feet: None,
         feet_give: asked.feet_give,
+        slope: asked.slope.then_some(SEARCH),
         norm: asked.norm.clone(),
         folders: plugin_folders(&at, &place),
     };

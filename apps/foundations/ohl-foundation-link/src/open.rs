@@ -20,7 +20,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use ohl_foundation_calc::hold::FACE;
 use ohl_foundation_calc::result::{MethodResult, NOT_COMPLETE, Results, Side};
-use ohl_foundation_calc::{ON_FIRM_FEET, SAME_FOOTINGS};
+use ohl_foundation_calc::{ON_FIRM_FEET, SAME_FOOTINGS, slope};
 use ohl_foundation_model::loads::{CaseLoads, SupportLoads};
 use serde::{Deserialize, Serialize, Serializer};
 
@@ -449,7 +449,8 @@ fn methods(r: &Results) -> impl Iterator<Item = (Option<&str>, &MethodResult)> {
 
 /// What `r` says is NOT ON THE SAFE SIDE.
 fn marked(r: &Results, out: &mut Open) {
-    for n in r.notes.iter().chain(&r.not_calculated) {
+    let of_slope = r.slope.iter().flat_map(|s| &s.notes);
+    for n in r.notes.iter().chain(&r.not_calculated).chain(of_slope) {
         // (Of the loads: said by them.)
         if n == ON_FIRM_FEET && out.method.iter().any(|p| p.text == RIGID) {
             continue;
@@ -620,7 +621,14 @@ pub fn open(results: Option<&Results>, loads: &SupportLoads, checked: Option<&Ch
         // (Tests to compare with are nothing that has to be shown.)
         for (foot, m) in methods(results).filter(|(_, m)| !m.missing.is_empty() && m.id != FACE) {
             let text = format!("{}: not calculated: {}", m.title, m.missing.join("; "));
-            say(&mut out.gaps, Some(Lack::Missing), &text, false, foot, None);
+            let cut_short =
+                (results.slope.as_ref()).is_some_and(|s| m.id == slope::ID && s.missing.is_empty());
+            let lack = if cut_short {
+                Lack::NoAnswer
+            } else {
+                Lack::Missing
+            };
+            say(&mut out.gaps, Some(lack), &text, false, foot, None);
         }
         // (What is marked is said with its kind.)
         let gap = |n: &&String| *n != SAME_FOOTINGS && !n.contains(UNSAFE);

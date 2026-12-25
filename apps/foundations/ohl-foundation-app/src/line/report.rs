@@ -174,6 +174,7 @@ pub(super) struct Made {
     /// The design code asked: as asked, its title.
     norm: Option<(String, String)>,
     feet_give: bool,
+    with_slope: bool,
     /// The outcomes counted, as over the table.
     counts: String,
     /// What was wrong with the line, the results or the plugins.
@@ -226,6 +227,7 @@ impl LineTable {
             rows,
             norm,
             feet_give: self.asked.feet_give,
+            with_slope: self.asked.slope,
             counts: self.count().words(),
             warnings,
             of,
@@ -507,12 +509,15 @@ fn from(folder: &Path, path: &Path) -> String {
 fn result(r: &Row) -> (String, bool) {
     match (&r.state, &r.current) {
         (State::Current(_), Some(k)) => match k.came_to {
-            CameTo::Kept => (k.words.clone(), k.to_settle > 0 || !r.confirmed),
-            CameTo::NotKept => (k.words.clone(), true),
-            CameTo::Open => (format!("no verdict. {}", k.words), true),
+            CameTo::Kept => (k.said(), k.to_settle > 0 || !r.confirmed || k.slope_wrong()),
+            CameTo::NotKept => (k.said(), true),
+            CameTo::Open => (format!("no verdict. {}", k.said()), true),
             CameTo::Calculated => (
-                "no verdict: calculated, not checked".into(),
-                k.no_resistance || k.ratio.is_some_and(|r| r > 1.0),
+                match &k.slope {
+                    Some((slope, _)) => format!("no verdict: calculated, not checked. {slope}"),
+                    None => "no verdict: calculated, not checked".into(),
+                },
+                k.no_resistance || k.ratio.is_some_and(|r| r > 1.0) || k.slope_wrong(),
             ),
             CameTo::Failed => (format!("no verdict: not calculated: {}", k.words), true),
         },
@@ -771,6 +776,10 @@ fn document(mut made: Made, date: &str) -> Document {
         match made.feet_give {
             true => "The feet give under the loads".into(),
             false => "The feet are taken as not moving under the loads".to_owned(),
+        },
+        match made.with_slope {
+            true => "The slope as a whole is calculated with each foundation on it".into(),
+            false => "The slope as a whole is not calculated".to_owned(),
         },
         format!(
             "This report and the results that count: OHL-Foundations {}, fingerprint of its file {}",

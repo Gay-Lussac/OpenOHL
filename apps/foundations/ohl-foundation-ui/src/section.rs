@@ -20,6 +20,7 @@ use crate::of_line::OfLine;
 use crate::panel::{FoundationPanel, Host};
 use crate::picked::Picked;
 use crate::section_steel::{self, Steel};
+use crate::slope_section;
 
 /// Its section of the user guide.
 pub const SECTION_GUIDE: (&str, &str) = ("user-guide/foundations-app", "the-section");
@@ -136,9 +137,34 @@ impl FoundationPanel {
         let feet = &host.feet;
         let mut cut = self.cut;
         cut.foot = cut.foot.min(feet.len().saturating_sub(1));
+        let mut body = self.body;
+        let slope = (self.current())
+            .and_then(|s| Some((s.answer.results.slope.as_ref()?, &s.answer.loads)))
+            .filter(|(s, _)| s.missing.is_empty());
+        body.shown &= slope.is_some();
         ui.horizontal_wrapped(|ui| {
-            ui.radio_value(&mut cut.along, false, "Across the line");
-            ui.radio_value(&mut cut.along, true, "Along the line");
+            for (along, name) in [(false, "Across the line"), (true, "Along the line")] {
+                if ui.radio(!body.shown && cut.along == along, name).clicked() {
+                    (cut.along, body.shown) = (along, false);
+                }
+            }
+            let choice = egui::RadioButton::new(body.shown, slope_section::CHOICE);
+            if ui
+                .add_enabled(slope.is_some(), choice)
+                .on_hover_text("The body of ground with the lowest F, cut along the way it slides")
+                .on_disabled_hover_text(slope_section::NOT_THERE)
+                .clicked()
+            {
+                body.shown = true;
+            }
+        });
+        if let Some((s, loads)) = slope.filter(|_| body.shown) {
+            slope_section::ui(ui, &mut body, s, loads);
+            (self.cut, self.body) = (cut, body);
+            return;
+        }
+        self.body = body;
+        ui.horizontal_wrapped(|ui| {
             if feet.len() > 1 {
                 let name = |k: usize| {
                     let [x, y, _] = feet[k];

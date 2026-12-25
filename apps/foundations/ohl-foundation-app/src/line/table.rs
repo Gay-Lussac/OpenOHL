@@ -582,6 +582,17 @@ impl LineTable {
                  same tick of the Foundation panel: a result can only get worse. Many times the \
                  time (see the estimate); on a slab, which gives as one body, about twice",
             );
+            ui.add_enabled(
+                free,
+                egui::Checkbox::new(&mut self.asked.slope, "The slope as a whole"),
+            );
+            tool_window::question(
+                ui,
+                "The body of ground that slides first with the foundation on it, under every load \
+                 case, as with the same tick of the Foundation panel; F, how many times stronger \
+                 the ground is than it needs, stands beside the outcome. It takes seconds to \
+                 minutes a structure (see the estimate), 10 min at most each",
+            );
         });
         for p in &self.norm_problems {
             ui.colored_label(ui.visuals().warn_fg_color, p);
@@ -769,14 +780,18 @@ impl LineTable {
         };
         let outcome = match (self.state(k), current) {
             (State::Current(_), Some(c)) => (
-                came_to(c).to_owned(),
+                match c.slope_wrong() {
+                    true => format!("{}; see the slope", came_to(c)),
+                    false => came_to(c).to_owned(),
+                },
                 match c.came_to {
                     CameTo::NotKept | CameTo::Failed => Some(bad),
+                    _ if c.slope_wrong() => Some(warn),
                     CameTo::Kept if self.leaves(k) == Some(Leaves::Nothing) => Some(ok_color(ui)),
                     CameTo::Calculated if self.leaves(k) == Some(Leaves::Nothing) => None,
                     _ => Some(warn),
                 },
-                c.words.clone(),
+                c.said(),
             ),
             (State::Changed(what), _) => {
                 let what = what.join(", ");
@@ -911,7 +926,7 @@ impl LineTable {
                     );
                     return;
                 }
-                ui.label(format!("Run on {} by {by}{give}: {}", c.date, c.words));
+                ui.label(format!("Run on {} by {by}{give}: {}", c.date, c.said()));
                 if !c.part.is_empty() {
                     ui.label(format!("Governs: {}, {} {}", c.part, used(c), c.case));
                 }

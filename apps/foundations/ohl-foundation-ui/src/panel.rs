@@ -12,7 +12,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use eframe::egui;
 use ohl_foundation_calc::report::LoadCases;
-use ohl_foundation_calc::{hold, sections};
+use ohl_foundation_calc::{hold, sections, slope};
 use ohl_foundation_link::FootMovements;
 use ohl_foundation_link::check::{Checked, Offered, Outcome, code, offered, parameters_file};
 use ohl_foundation_link::open::{HERE, Lack, METHOD, Point, SETTLE, clipped};
@@ -45,6 +45,9 @@ pub const TITLE: &str = "Foundation";
 
 /// Its page and section of the user guide.
 pub const GUIDE: (&str, &str) = ("user-guide/foundations-app", "foundation");
+
+/// Its section on the slope as a whole.
+pub const SLOPE_GUIDE: (&str, &str) = ("user-guide/foundations-app", "the-slope-as-a-whole");
 
 /// Its section on feet that give.
 pub const GIVING_GUIDE: (&str, &str) = ("user-guide/foundations-app", "feet-that-give");
@@ -80,6 +83,29 @@ const GIVE_MORE: &str = "Off: the feet do not move, whatever the loads. On: the 
      ground values assumed: it is no prediction of which one gives way. Measured: 100 load \
      cases of a pylon of 312 members \
      take 5.7 s instead of 0.3 s.";
+
+const SLOPE: &str = "The slope as a whole";
+
+/// What the tick does, said beside it.
+const SLOPE_EFFECT: &str = "Looks for the body of ground that slides first with the foundation on \
+     it, under every load case. F is how many times stronger the ground is than that body needs; 1 \
+     is equilibrium. No limit is put on F here: a design code's plugin does that, or you.";
+
+const SLOPE_MORE: &str = "Off: each foot is calculated in its own ground, and that the slope can \
+     slide as a whole is said to be left out. On: the ground is cut into strips as wide as each \
+     foot's foundation, along the fall and every 15 degrees beside it, and in each strip bodies \
+     round and along every layer are looked at on a fixed grid, by Spencer's method; the same input \
+     gives the same F. It needs the surface along the fall (`surface` of the ground) and weights \
+     and strengths of all layers. The lowest F stands beside the outcome, and the Section draws the \
+     body. The other results stay as they are.";
+
+/// The longest a search takes, min.
+const SLOPE_MINUTES: u32 = 5;
+
+const SLOPE_LIMIT: &str = "The longest one search for the worst body takes. Over it, or with Stop, \
+     there is no F as a result, only the lowest found so far, and that is said; all else is \
+     calculated. A design code that judges the slope has it searched again with its own factors, \
+     each time for this long at most.";
 
 const NO_NORM: &str = "None: calculate only";
 
@@ -170,6 +196,12 @@ pub struct FoundationPanel {
     pub(crate) feet: Option<Picked<FootMovements>>,
     /// The feet give under the loads.
     feet_give: bool,
+    /// The slope as a whole is calculated too, and the longest a search takes,
+    /// min (none: [`SLOPE_MINUTES`]).
+    slope: bool,
+    slope_minutes: Option<u32>,
+    /// The body of the slope the Section draws.
+    pub(crate) body: crate::slope_section::Pick,
     /// What is shown of it.
     pub(crate) page: Page,
     /// A question that waits for its answer.
@@ -240,7 +272,7 @@ impl FoundationPanel {
 
     /// The answer to what a run now would be asked (none: not run, or out of
     /// date).
-    fn current(&self) -> Option<&Shown> {
+    pub(crate) fn current(&self) -> Option<&Shown> {
         let done = self.done.as_ref().filter(|d| d.key == self.now)?;
         done.shown.as_ref().ok()
     }
@@ -259,6 +291,11 @@ impl FoundationPanel {
     /// The loads it was calculated with.
     pub fn loads(&self) -> Option<&SupportLoads> {
         self.current().map(|s| &s.answer.loads)
+    }
+
+    /// The Section draws the worst body of the slope, where there is one.
+    pub fn show_slope_body(&mut self, on: bool) {
+        self.body.shown = on;
     }
 
     /// The checks the plugins found give, as [`Self::pick_norm`] takes them.
@@ -283,7 +320,7 @@ impl FoundationPanel {
     /// Stops the run going on; nothing of it is kept.
     pub fn stop(&self) {
         if let Some(g) = &self.run {
-            g.run.stop();
+            g.run.cancel_all();
         }
     }
 
@@ -319,6 +356,12 @@ impl FoundationPanel {
         self.keep();
     }
 
+    /// Whether the slope as a whole is calculated too.
+    pub fn calculate_slope(&mut self, on: bool) {
+        self.slope = on;
+        self.keep();
+    }
+
     /// What came of the structure on giving feet (none: not asked, not run, or
     /// out of date).
     pub fn on_giving(&self) -> Option<&OnGiving> {
@@ -342,6 +385,8 @@ impl FoundationPanel {
             norm: self.norm.clone(),
             feet: (self.feet.as_ref()).and_then(|p| path(p.doc.path(), before.feet)),
             feet_give: self.feet_give,
+            slope: self.slope,
+            slope_minutes: self.slope_minutes,
         };
         self.settings.keep(&self.place, &chosen);
         // (Another folder, another plugin beside it.)
@@ -394,6 +439,7 @@ impl FoundationPanel {
         let surface = host.of_line.as_ref().and_then(|l| l.surface);
         (surface.map(|s| [s.slope_deg, s.falls_to_deg].map(f64::to_bits))).hash(&mut h);
         self.feet_give.hash(&mut h);
+        self.slope.hash(&mut h);
         self.norm.hash(&mut h);
         self.norm.as_ref().map(|_| self.folders(host)).hash(&mut h);
         self.norm_files.hash(&mut h);
@@ -405,7 +451,7 @@ impl FoundationPanel {
         if self.place != host.place {
             // Another structure: its own picks, and no result of the last.
             if let Some(g) = self.run.take() {
-                g.run.stop();
+                g.run.cancel_all();
             }
             self.put_aside();
             let chosen = self.settings.chosen(&host.place);
@@ -416,6 +462,7 @@ impl FoundationPanel {
             // (One in a line has its movements there.)
             self.feet = (chosen.feet.filter(|_| !host.in_line())).map(Picked::open);
             self.feet_give = chosen.feet_give;
+            (self.slope, self.slope_minutes) = (chosen.slope, chosen.slope_minutes);
             if self.page == Page::Feet {
                 self.page = Page::Calculation;
             }
@@ -496,7 +543,16 @@ impl FoundationPanel {
                     let (frame, norm) = (a.foundation.frame.is_some(), a.checked.is_some());
                     let states = a.giving.as_ref().map_or(0, |g| g.states_each());
                     let size = Size { states, ..size };
-                    (self.settings.times).add(size, frame, norm, took.as_secs_f64());
+                    let times = &mut self.settings.times;
+                    if let Some(s) = &a.results.slope {
+                        // (A code that asks for it searches in its own
+                        // situations too: that time is of no use here.)
+                        if s.finished() {
+                            times.add_slope(size, a.slope_took.as_secs_f64());
+                        }
+                    } else {
+                        times.add(size, frame, norm, took.as_secs_f64());
+                    }
                 }
                 self.done = Some(Done {
                     key,
@@ -757,6 +813,7 @@ impl FoundationPanel {
                 }
 
                 self.feet_rows(ui, host);
+                self.slope_rows(ui, host);
 
                 tool_window::label(
                     ui,
@@ -829,8 +886,8 @@ impl FoundationPanel {
             tool_window::question(ui, GIVE_MORE);
         });
         ui.horizontal(|ui| {
-            let (with, _) = self.estimate(self.size_of(host, true));
-            let (without, _) = self.estimate(self.size_of(host, false));
+            let (with, _) = self.estimate(self.size_of(host, true, self.slope));
+            let (without, _) = self.estimate(self.size_of(host, false, self.slope));
             let [with, without] = [with, without].map(about);
             let words = if with == without {
                 format!("{with}, as without it")
@@ -856,14 +913,72 @@ impl FoundationPanel {
         }
     }
 
-    /// What the time of a run depends on, with giving feet or without.
-    fn size_of(&self, host: &Host, give: bool) -> Size {
+    /// Whether the slope as a whole is calculated, and for how long at most.
+    fn slope_rows(&mut self, ui: &mut egui::Ui, host: &Host) {
+        ui.horizontal(|ui| {
+            let mut on = self.slope;
+            if ui.checkbox(&mut on, SLOPE).changed() {
+                self.calculate_slope(on);
+            }
+            tool_window::question(ui, SLOPE_MORE);
+        });
+        ui.horizontal(|ui| {
+            let [with, without] = [true, false]
+                .map(|on| about(self.estimate(self.size_of(host, self.feet_give, on)).0));
+            let words = if with == without {
+                format!("{with}, as without it")
+            } else {
+                format!("{with} instead of {without}")
+            };
+            ui.weak(words).on_hover_text(
+                "What a run takes with the tick and without it. A design code that judges the \
+                     slope adds about as much for each situation it asks it in",
+            );
+            if self.slope {
+                let mut minutes = self.slope_minutes.unwrap_or(SLOPE_MINUTES);
+                ui.label("at most");
+                let r = ui
+                    .add(
+                        egui::DragValue::new(&mut minutes)
+                            .range(1..=240)
+                            .suffix(" min"),
+                    )
+                    .on_hover_text(SLOPE_LIMIT);
+                if r.changed() {
+                    self.slope_minutes = Some(minutes);
+                    self.keep();
+                }
+            }
+            if ui
+                .small_button("User guide \u{2197}")
+                .on_hover_text("On the slope as a whole")
+                .clicked()
+                && let Err(e) = (host.guide)(SLOPE_GUIDE)
+            {
+                self.said = Some((e, true));
+            }
+        });
+        ui.end_row();
+        if self.slope {
+            wrapped_row(ui, |ui| {
+                ui.weak(SLOPE_EFFECT);
+            });
+        }
+    }
+
+    /// What the time of a run depends on, with giving feet or without, and with
+    /// the slope as a whole or not.
+    fn size_of(&self, host: &Host, give: bool, slope: bool) -> Size {
         let ground = (self.ground.as_ref()).and_then(|p| p.read.as_ref().ok());
         let moved = self.feet.is_some() || !host.moved.is_empty();
         let foundation = (self.foundation.as_ref()).and_then(|p| p.read.as_ref().ok());
         let states = || crate::brief::states_on(foundation, ground, host.feet.len(), moved);
         Size {
             states: if give { states() } else { 0 },
+            slope: match (foundation, ground) {
+                (Some(f), Some(g)) if slope => slope::size(f, g, host.feet.len(), host.size.cases),
+                _ => 0.0,
+            },
             ..host.size
         }
     }
@@ -935,8 +1050,19 @@ impl FoundationPanel {
                 ui.weak(format!("{so_far} s ({} in all)", about(*estimate)));
                 if run.stopping() {
                     ui.weak("stopping\u{2026}");
-                } else if ui.button("Stop").clicked() {
-                    run.stop();
+                } else {
+                    let (words, tip) = if run.searches() {
+                        (
+                            "Stop the search",
+                            "Ends the search for the worst body of the slope: all else is worked \
+                             out, and of the slope what was found so far is said",
+                        )
+                    } else {
+                        ("Stop", "Nothing of it is kept")
+                    };
+                    if ui.button(words).on_hover_text(tip).clicked() {
+                        run.stop();
+                    }
                 }
             });
             if *of != key {
@@ -962,7 +1088,7 @@ impl FoundationPanel {
                     if let Some(l) = self.not_saved().first() {
                         ui.colored_label(ui.visuals().warn_fg_color, l);
                     }
-                    let (s, here) = self.estimate(self.size_of(host, self.feet_give));
+                    let (s, here) = self.estimate(self.size_of(host, self.feet_give, self.slope));
                     ui.weak(about(s)).on_hover_text(if here {
                         "From the last runs on this computer"
                     } else {
@@ -1003,14 +1129,19 @@ impl FoundationPanel {
             // (One that does not read keeps Run closed.)
             feet: (self.feet.as_ref()).and_then(|p| p.read.as_ref().ok().cloned()),
             feet_give: self.feet_give,
+            slope: self.slope.then(|| {
+                let minutes = self.slope_minutes.unwrap_or(SLOPE_MINUTES);
+                Duration::from_secs(60 * u64::from(minutes))
+            }),
             norm: self.norm.clone(),
             folders: self.folders(host),
         };
         self.said = None;
+        let size = self.size_of(host, self.feet_give, self.slope);
         self.run = Some(Going {
             key,
-            size: host.size,
-            estimate: self.estimate(self.size_of(host, self.feet_give)).0,
+            size,
+            estimate: self.estimate(size).0,
             run: Run::start(q, ctx),
         });
     }
@@ -1057,12 +1188,26 @@ impl FoundationPanel {
         ui.scope(|ui| {
             if current {
                 let colour = match s.came_to {
-                    Some(Outcome::Kept) if open.is_empty() && !s.beside => ok_color(ui),
+                    Some(Outcome::Kept)
+                        if open.is_empty()
+                            && !s.beside
+                            && !s.slope.as_ref().is_some_and(|s| s.1) =>
+                    {
+                        ok_color(ui)
+                    }
                     Some(Outcome::NotKept) => ui.visuals().error_fg_color,
                     _ => ui.visuals().warn_fg_color,
                 };
                 let text = egui::RichText::new(&s.outcome).strong();
                 ui.add(egui::Label::new(text.color(colour)).wrap());
+                if let Some((words, wrong)) = &s.slope {
+                    let text = egui::RichText::new(words);
+                    let text = match wrong {
+                        true => text.strong().color(ui.visuals().warn_fg_color),
+                        false => text,
+                    };
+                    ui.add(egui::Label::new(text).wrap());
+                }
                 if let Some(p) = open.gaps.first() {
                     let all = open.to_settle(p, false);
                     let todo = p.lack.map_or("", Lack::todo);

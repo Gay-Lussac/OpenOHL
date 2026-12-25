@@ -144,6 +144,7 @@ impl Site {
         let inside = Inside {
             profiles: &profiles,
             at_limit,
+            slope: None,
         };
         judged_by(&norm, &self.input(l), None, Some(inside))
     }

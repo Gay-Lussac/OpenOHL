@@ -29,6 +29,9 @@ use crate::work::{At, Question, answer};
 pub struct Brief {
     /// In words, as over the panel's table.
     pub outcome: String,
+    /// The slope as a whole in words, where it was asked for, and whether
+    /// something is wrong with it: said beside the outcome, always.
+    pub slope: Option<(String, bool)>,
     /// By a norm (none: calculated, not checked).
     pub came_to: Option<Outcome>,
     /// The plugin that judged it, with its version and method, in words
@@ -58,6 +61,7 @@ impl Brief {
     fn of(s: &Shown) -> Self {
         Self {
             outcome: s.outcome.clone(),
+            slope: s.slope.clone(),
             came_to: s.came_to,
             judged_by: (s.answer.checked.as_ref()).map(|c| {
                 format!(
@@ -123,7 +127,7 @@ pub fn in_brief_and_full(
     not_confirmed: Option<&str>,
 ) -> Option<Result<(Brief, Option<Document>), String>> {
     let profiles = q.profiles.clone();
-    let done = answer(q, cancel, &At::default())?;
+    let done = answer(q, cancel, &At::stopped_by(cancel))?;
     Some(done.map(|a| {
         let s = Shown::new(a);
         let doc = full.map(|cases| s.report(&[], not_confirmed, &profiles, cases));

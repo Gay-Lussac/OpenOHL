@@ -22,7 +22,10 @@
 //! - E 7 to E 9 (`example-apart` only): what the leg's hold (E 7), chimney, pad
 //!   and block (E 8) and a frame's beams (E 9) take under the loads of E 1, at
 //!   most the numbers of [`LIMITS`];
-//! - E 10 (the same): at least 41 mm of concrete over the bars.
+//! - E 10 (the same): at least 41 mm of concrete over the bars;
+//! - E 11 (the same): the slope as a whole, with the foundation on it, under
+//!   the loads of E 1 in the ground of E 2: F at least 1.07. Only where the
+//!   program says that the user asked for it (the word `slope_method`).
 //!
 //! The other two methods say nothing of what is inside the concrete: the
 //! program then names those parts with the outcome, as it does for any code.
@@ -59,6 +62,9 @@ const DEPTH: f64 = 1.13;
 
 /// The least concrete over a bar (E 10), m.
 const COVER: f64 = 0.041;
+
+/// The least F of the slope as a whole (E 11).
+const SLOPE: f64 = 1.07;
 
 /// The most of a value of what is inside the concrete.
 struct Limit {
@@ -174,6 +180,13 @@ impl Check for Example {
             layers: Vec::new(),
             source: "E 2 (invented)".into(),
         };
+        let weaker = || {
+            vec![
+                change(Quantity::FrictionTangent, FRICTION),
+                change(Quantity::Cohesion, STRENGTH),
+                change(Quantity::UndrainedStrength, STRENGTH),
+            ]
+        };
         let mut situations = Vec::new();
         // (Without a load case there is nothing to calculate.)
         if !subject.cases.is_empty() {
@@ -181,11 +194,7 @@ impl Check for Example {
                 name: "failure of the ground".into(),
                 purpose: "E 3 (invented)".into(),
                 cases: cases(LOADS, weight, "E 1 (invented)"),
-                ground: vec![
-                    change(Quantity::FrictionTangent, FRICTION),
-                    change(Quantity::Cohesion, STRENGTH),
-                    change(Quantity::UndrainedStrength, STRENGTH),
-                ],
+                ground: weaker(),
                 rotation_limit: None,
                 resistance_divide_by: 1.0,
                 methods: Vec::new(),
@@ -214,6 +223,18 @@ impl Check for Example {
                 methods: inside,
             });
         }
+        let slope = words(&subject, "slope_method");
+        if method == APART && !subject.cases.is_empty() && !slope.is_empty() {
+            situations.push(Situation {
+                name: "the slope as a whole".into(),
+                purpose: "E 11 (invented)".into(),
+                cases: cases(LOADS, weight, "E 1 (invented)"),
+                ground: weaker(),
+                rotation_limit: None,
+                resistance_divide_by: 1.0,
+                methods: slope,
+            });
+        }
         let mut needed = Vec::new();
         if !subject.cases.iter().any(|c| c.clause.ends_with("E 6")) {
             needed.push("a load case with the clause \"E 6\" (E 6, invented)".to_owned());
@@ -239,7 +260,12 @@ impl Check for Example {
             out.extend(cover(&subject));
         }
         for r in &results {
-            if !basis.situations[r.situation as usize].methods.is_empty() {
+            let asked = &basis.situations[r.situation as usize].methods;
+            if *asked == words(&subject, "slope_method") && !asked.is_empty() {
+                out.extend(slope(r));
+                continue;
+            }
+            if !asked.is_empty() {
                 out.extend(inside(r));
                 continue;
             }
@@ -303,12 +329,53 @@ fn depth(subject: &Subject) -> Result<Verdict, String> {
 /// id: the word `inside_methods` of its shape. One compares bolts with
 /// published tests and is no rule's.
 fn inside_methods(subject: &Subject) -> Vec<String> {
+    let mut out = words(subject, "inside_methods");
+    out.retain(|id| id != "hold-face");
+    out
+}
+
+/// The ids in the word `name` of the foundation's shape (none: it is not
+/// there).
+fn words(subject: &Subject, name: &str) -> Vec<String> {
     (subject.shape.words.iter())
-        .filter(|(name, _)| name == "inside_methods")
+        .filter(|(n, _)| n == name)
         .flat_map(|(_, ids)| ids.split_whitespace())
-        .filter(|id| *id != "hold-face")
         .map(str::to_owned)
         .collect()
+}
+
+/// E 11: at each foot the load case with the lowest F; the calculator's ratio
+/// is 1 / F.
+fn slope(r: &SituationResult) -> Vec<Verdict> {
+    let all = r
+        .feet
+        .iter()
+        .flat_map(|f| f.methods.iter().map(move |m| (f, m)));
+    all.map(|(f, m)| {
+        let worst = worst(&[m], MethodKind::Failure);
+        let usage = worst.usage.map(|u| u * SLOPE);
+        Verdict {
+            clause: "E 11".into(),
+            title: m.title.clone(),
+            place: Place::Foot(f.foot.clone()),
+            situation: Some(r.situation),
+            load_case: worst.case,
+            usage,
+            fulfilled: usage.map(|u| u <= 1.0),
+            demand: None,
+            limit: None,
+            unit: String::new(),
+            words: match usage {
+                Some(u) if u > 0.0 => {
+                    format!("F = {:.2}, at least {SLOPE} (invented)", SLOPE / u)
+                }
+                _ if !m.missing.is_empty() => m.missing.join("; "),
+                _ => worst.words,
+            },
+            not_safe: None,
+        }
+    })
+    .collect()
 }
 
 /// E 10: the least cover given of any bars.

@@ -26,6 +26,9 @@ pub struct Size {
     pub again: bool,
     /// On giving feet: so many times it is solved with all its cases.
     pub states: usize,
+    /// The slope as a whole: what the search for its worst body goes with
+    /// ([`ohl_foundation_calc::slope::size`]; 0: not asked for).
+    pub slope: f64,
 }
 
 /// Seconds a load case takes in a lattice body, times its members squared
@@ -45,6 +48,10 @@ const LAW: f64 = 1e-4;
 /// The same of footings tied by beams, the frame solved in every round, and
 /// the search for the worst combinations shared among the states.
 const LAW_TIED: f64 = 3e-3;
+/// Seconds one search for the worst body of the slope takes one core, along one
+/// layer; and how much of the others a computer's cores bring.
+const SEARCH: f64 = 0.11;
+const SHARED: f64 = 0.8;
 /// Seconds the first run of the program takes longer: the plugins' code is
 /// compiled then.
 const FIRST: f64 = 0.5;
@@ -58,6 +65,9 @@ const KEPT: usize = 9;
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Times {
     runs: VecDeque<f64>,
+    /// The same of the searches for the worst body of a slope.
+    #[serde(default)]
+    slopes: VecDeque<f64>,
     /// The program has run one already.
     #[serde(skip)]
     started: bool,
@@ -86,8 +96,34 @@ fn measured(size: Size, frame: bool, norm: bool) -> f64 {
         + size.cases as f64 * (solved + situations * foundation * (1.0 + states))
 }
 
+/// Seconds the search for the worst body of the slope takes there.
+fn searched(size: Size) -> f64 {
+    let cores = std::thread::available_parallelism().map_or(1, usize::from);
+    size.slope * SEARCH / (1.0 + SHARED * (cores as f64 - 1.0))
+}
+
+/// The one in the middle.
+fn middle(all: &VecDeque<f64>) -> Option<f64> {
+    let mut all: Vec<f64> = all.iter().copied().collect();
+    all.sort_by(f64::total_cmp);
+    all.get(all.len() / 2).copied()
+}
+
 impl Times {
-    /// Keeps a run's time.
+    /// Keeps the time the search for the worst body of the slope took, to its
+    /// end.
+    pub(crate) fn add_slope(&mut self, size: Size, seconds: f64) {
+        let worked_out = searched(size);
+        if worked_out < SHORT {
+            return;
+        }
+        self.slopes.push_back(seconds / worked_out);
+        while self.slopes.len() > KEPT {
+            self.slopes.pop_front();
+        }
+    }
+
+    /// Keeps a run's time, without that search.
     pub(crate) fn add(&mut self, size: Size, frame: bool, norm: bool, seconds: f64) {
         let first = !std::mem::replace(&mut self.started, true);
         let worked_out = measured(size, frame, norm);
@@ -103,20 +139,24 @@ impl Times {
     /// Seconds a run takes once the program has run one.
     pub(crate) fn work(&self, size: Size, frame: bool, norm: bool) -> f64 {
         measured(size, frame, norm) * self.here().unwrap_or(1.0)
+            + searched(size) * middle(&self.slopes).unwrap_or(1.0)
     }
 
     /// How much slower than where it was measured this computer is.
     fn here(&self) -> Option<f64> {
-        let mut runs: Vec<f64> = self.runs.iter().copied().collect();
-        runs.sort_by(f64::total_cmp);
-        runs.get(runs.len() / 2).copied()
+        middle(&self.runs)
     }
 
     /// Seconds a run will take, and whether runs on this computer say so.
     pub(crate) fn estimate(&self, size: Size, frame: bool, norm: bool) -> (f64, bool) {
         let first = if self.started { 0.0 } else { FIRST };
         let work = self.work(size, frame, norm);
-        (first + work, self.here().is_some())
+        let known = if size.slope > 0.0 {
+            &self.slopes
+        } else {
+            &self.runs
+        };
+        (first + work, !known.is_empty())
     }
 }
 
@@ -162,6 +202,28 @@ mod tests {
         }
         assert_eq!(t.runs.len(), KEPT);
         assert!((t.estimate(size, false, true).0 - work).abs() < 1e-9);
+    }
+
+    /// The slope has times of its own: a long search says nothing of a solve.
+    #[test]
+    fn the_slope_is_learned_by_itself() {
+        let without = Size {
+            members: 300,
+            cases: 100,
+            ..Size::default()
+        };
+        let with = Size {
+            slope: 5000.0,
+            ..without
+        };
+        let mut t = Times::default();
+        let more = |t: &Times| t.work(with, false, false) - t.work(without, false, false);
+        let before = more(&t);
+        assert!((before - searched(with)).abs() < 1e-9 && before > SHORT);
+        t.add_slope(with, 3.0 * before);
+        assert!((more(&t) - 3.0 * before).abs() < 1e-9);
+        assert!((t.work(without, false, false) - measured(without, false, false)).abs() < 1e-9);
+        assert!(t.estimate(with, false, false).1 && !t.estimate(without, false, false).1);
     }
 
     /// What was measured: never estimated shorter, nor three times longer.

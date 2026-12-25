@@ -59,6 +59,9 @@ pub(crate) struct Shown {
     /// What it came to, in words, and by a norm.
     pub outcome: String,
     pub came_to: Option<Outcome>,
+    /// The slope as a whole in words, where it was asked for, and whether
+    /// something is wrong with it: said beside the outcome, always.
+    pub slope: Option<(String, bool)>,
     /// Something is defined that the code asked does not judge.
     pub beside: bool,
     /// What is to settle, and what is not on the safe side.
@@ -83,6 +86,8 @@ impl Shown {
                 None => "Calculated, not checked: no design code asked".into(),
             },
             came_to: answer.checked.as_ref().map(|c| c.outcome),
+            slope: (r.slope.as_ref())
+                .map(|s| (s.in_short(loads), s.beside_the_verdict().is_some())),
             beside: (answer.checked.as_ref()).is_some_and(|c| !c.beside.is_empty()),
             rows: rows(&answer).into_iter().chain(inside(&answer)).collect(),
             disagree: (r.feet.iter())
@@ -91,6 +96,7 @@ impl Shown {
             lines: summary(r),
             // (Those not on the safe side have their own list.)
             notes: (r.notes.iter())
+                .chain(r.slope.iter().flat_map(|s| &s.notes))
                 .filter(|n| !n.contains(UNSAFE))
                 .cloned()
                 .collect(),

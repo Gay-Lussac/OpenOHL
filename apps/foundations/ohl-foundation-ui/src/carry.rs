@@ -10,6 +10,7 @@
 use std::path::{Path, PathBuf};
 
 use eframe::egui;
+use ohl_foundation_link::check_report::without_home;
 use ohl_foundation_link::library;
 use ohl_foundation_model::choice::StandsOn;
 use ohl_foundation_model::foundation::FoundationType;
@@ -369,7 +370,7 @@ impl FoundationPanel {
             .show(ctx, |ui| {
                 ui.set_max_width(560.0);
                 tool_window::intro(ui, WHAT, MORE, "carry", || (host.guide)(PARTS_GUIDE));
-                ui.weak(format!("To {}", c.to.display()));
+                ui.weak(format!("To {}", without_home(&c.to)));
                 egui::ScrollArea::vertical()
                     .max_height(380.0)
                     .show(ui, |ui| {

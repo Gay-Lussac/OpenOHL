@@ -553,6 +553,7 @@ impl Opened {
             twice: self.options != JointOptions::default(),
             again: r.is_some_and(|r| r.made.is_some()),
             states: 0,
+            slope: 0.0,
         }
     }
 

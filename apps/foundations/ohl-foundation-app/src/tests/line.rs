@@ -294,6 +294,7 @@ fn a_line_is_shown_run_and_found_out_of_date() {
             profiles: read.profiles().clone(),
             feet: None,
             feet_give: false,
+            slope: None,
             norm: None,
             folders: plugin_folders(&l.structures().join("Foundations/x"), &place),
         },
@@ -707,11 +708,11 @@ fn a_line_of_thousands_measured() {
 #[test]
 fn a_results_file_that_does_not_read_is_put_aside() {
     let l = line("aside");
-    let newer = r#"{"format":"ohl-line-foundation-results","version":4,"line":"x","results":{}}"#;
+    let newer = r#"{"format":"ohl-line-foundation-results","version":5,"line":"x","results":{}}"#;
     std::fs::write(l.results(), newer).unwrap();
     let mut h = open_line(&l.file);
     let said = table(&h).kept_problem.clone().unwrap();
-    assert!(said.contains("version 4 is newer"), "{said}");
+    assert!(said.contains("version 5 is newer"), "{said}");
     assert!(table(&h).kept.is_empty());
     // The dead ends are ticked too: said, not run.
     table_mut(&mut h).ticked = ["T1", "T2"].map(String::from).into();
@@ -926,6 +927,7 @@ fn every_part_of_a_result_is_compared() {
     let asked = kept::Asked {
         norm: Some("n".into()),
         feet_give: false,
+        slope: false,
     };
     let k = Kept::of(Err("why".into()), &asked, of("1"), "2026-12-24");
     assert_eq!(k.changed(&of("1"), &asked), Vec::<String>::new());

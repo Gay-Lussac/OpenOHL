@@ -56,6 +56,7 @@ pub fn judged_by(
     let inside = inside.unwrap_or(Inside {
         profiles: &profiles,
         at_limit: &[],
+        slope: None,
     });
     let mut results = calculate(input).unwrap();
     within::add(&mut results, input, inside.profiles, inside.at_limit);

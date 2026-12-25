@@ -38,6 +38,10 @@ pub(crate) struct Chosen {
     pub feet: Option<PathBuf>,
     /// The feet give under the loads.
     pub feet_give: bool,
+    /// The slope as a whole is calculated too, and the longest a search for
+    /// its worst body takes, min (none: as it stands there).
+    pub slope: bool,
+    pub slope_minutes: Option<u32>,
 }
 
 /// What the panel keeps between two starts of its program.

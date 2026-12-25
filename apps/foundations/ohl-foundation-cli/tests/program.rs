@@ -143,6 +143,58 @@ fn a_pole_from_its_structure_to_the_report() {
 
 /// The report of the governing load cases only: shorter, what governs and its
 /// loads in it, said; the results the same.
+/// The slope as a whole, asked for on a bank that gets steeper below: F in the
+/// terminal, the results and the report; without the option none of it.
+#[test]
+fn the_slope_as_a_whole_of_a_bank() {
+    let dir = folder("slope");
+    let [loads, json, html, pole] =
+        ["loads.json", "results.json", "report.html", "pole.ohls"].map(|f| dir.join(f));
+    std::fs::write(&pole, POLE).unwrap();
+    let o = run(&[
+        "loads".as_ref(),
+        pole.as_ref(),
+        "-o".as_ref(),
+        loads.as_ref(),
+    ]);
+    assert!(o.status.success(), "{}", text(&o));
+    let f = example("foundations/block.ohlfo");
+    let g = example("foundations/stream-bank.ohlgr");
+    let of = |more: &[&str]| {
+        let mut args: Vec<&std::ffi::OsStr> = vec![
+            "calculate".as_ref(),
+            "--foundation".as_ref(),
+            f.as_ref(),
+            "--ground".as_ref(),
+            g.as_ref(),
+            "--loads".as_ref(),
+            loads.as_ref(),
+            "-o".as_ref(),
+            json.as_ref(),
+            "-r".as_ref(),
+            html.as_ref(),
+        ];
+        args.extend(more.iter().map(std::ffi::OsStr::new));
+        let o = run(&args);
+        assert!(o.status.success(), "{}", text(&o));
+        let read = |p: &Path| std::fs::read_to_string(p).unwrap();
+        let results: serde_json::Value = serde_json::from_str(&read(&json)).unwrap();
+        (text(&o), results, read(&html))
+    };
+    let (said, results, report) = of(&[]);
+    assert!(results.get("slope").is_none() && !report.contains("<h2>The slope as a whole"));
+    assert!(said.contains("as a whole is not calculated"), "{said}");
+    let (said, results, report) = of(&["--slope", "--slope-minutes", "20"]);
+    assert!(said.contains("The slope as a whole: F = "), "{said}");
+    assert!(!said.contains("as a whole is not calculated"), "{said}");
+    let lowest = &results["slope"]["feet"][0]["cases"][0]["body"]["factor"];
+    assert!(
+        lowest.as_f64().is_some_and(|f| f > 0.5 && f < 5.0),
+        "{lowest}"
+    );
+    assert!(report.contains("The slope as a whole") && report.contains("<polyline"));
+}
+
 #[test]
 fn a_report_of_the_governing_load_cases() {
     let dir = folder("governing");

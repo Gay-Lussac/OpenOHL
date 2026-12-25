@@ -27,7 +27,8 @@ const FORMAT: &str = "ohl-line-foundation-results";
 /// 2 (2026-12-24): what is to settle apart from what is not on the safe side.
 /// 3 (2026-12-24): all that a result leaves open, for the report, each
 /// different thing written once for all structures; the plugin that judged.
-const VERSION: u32 = 3;
+/// 4 (2026-12-25): the slope as a whole, where it was asked for.
+const VERSION: u32 = 4;
 
 /// How many of each are kept in words.
 const FIRST: usize = 3;
@@ -116,6 +117,13 @@ pub struct Kept {
     /// On feet that give too.
     #[serde(default)]
     pub feet_give: bool,
+    /// The slope as a whole was asked for too.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub with_slope: bool,
+    /// It in words, and whether something is wrong with it: said beside how it
+    /// came out, always.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slope: Option<(String, bool)>,
     /// How it came out.
     pub came_to: CameTo,
     /// In words; of one that failed, why.
@@ -171,6 +179,8 @@ pub struct Asked {
     pub norm: Option<String>,
     /// The feet give under the loads.
     pub feet_give: bool,
+    /// The slope as a whole is calculated too.
+    pub slope: bool,
 }
 
 impl Kept {
@@ -181,6 +191,8 @@ impl Kept {
             program: crate::VERSION.to_owned(),
             norm: asked.norm.clone(),
             feet_give: asked.feet_give,
+            with_slope: asked.slope,
+            slope: None,
             came_to: CameTo::Failed,
             words: String::new(),
             part: String::new(),
@@ -210,7 +222,7 @@ impl Kept {
             Some(Outcome::NotJudged) => CameTo::Open,
             None => CameTo::Calculated,
         };
-        k.words = b.outcome;
+        (k.words, k.slope) = (b.outcome, b.slope);
         if let Some(g) = b.governs {
             (k.part, k.case, k.ratio, k.no_resistance) = (g.part, g.case, g.ratio, g.no_resistance);
         }
@@ -225,6 +237,20 @@ impl Kept {
         (k.settle, k.not_safe_first) = (few(&o.gaps), few(&o.here));
         (k.judged_by, k.open) = (b.judged_by, o.bare());
         k
+    }
+
+    /// How it came out in words, the slope as a whole always beside it.
+    pub fn said(&self) -> String {
+        match &self.slope {
+            Some((slope, _)) => format!("{}. {slope}", self.words),
+            None => self.words.clone(),
+        }
+    }
+
+    /// Something is wrong with the slope as a whole: "kept" does not stand
+    /// alone then.
+    pub fn slope_wrong(&self) -> bool {
+        self.slope.as_ref().is_some_and(|s| s.1)
     }
 
     /// What is another one now than it was worked out from, in words: the
@@ -253,6 +279,10 @@ impl Kept {
                 "the design code's plugin or its parameters",
             ),
             (self.feet_give != asked.feet_give, "whether the feet give"),
+            (
+                self.with_slope != asked.slope,
+                "whether the slope as a whole is calculated",
+            ),
             (
                 differs(&was.program, &now.program),
                 "the program (another build can calculate otherwise)",

@@ -6,11 +6,14 @@
 //! structure's loads, and what norm plugins say of it.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use clap::Args;
+use ohl_core::budget::Budget;
 use ohl_foundation_calc::report::LoadCases;
 use ohl_foundation_calc::report::{NOT_CHECKED, summary};
-use ohl_foundation_calc::{Input, Results, RotationLimit, calculate, within};
+use ohl_foundation_calc::{Input, Results, RotationLimit, calculate, slope, within};
 use ohl_foundation_link::check::{Checked, Inside, Norm, check, lines};
 use ohl_foundation_link::check_report::{Head, report_headed, today};
 use ohl_foundation_link::stands::strength_known;
@@ -48,6 +51,16 @@ pub struct CalculateArgs {
     /// do not move are always calculated and checked beside it.
     #[arg(long, requires = "structure")]
     feet_give: bool,
+    /// The slope as a whole too: the body of ground that slides first with the
+    /// foundation on it, under every load case, and F, how many times stronger
+    /// the ground is than it needs. Seconds to minutes. No limit is put on F.
+    #[arg(long)]
+    slope: bool,
+    /// The longest one search for that body takes, min; over it there is no F as
+    /// a result, only the lowest found so far. A norm that judges the slope has
+    /// it searched again in its situations, each for this long at most.
+    #[arg(long, requires = "slope", default_value_t = 5, value_parser = clap::value_parser!(u32).range(1..))]
+    slope_minutes: u32,
     /// The largest rotation (its tangent) the project or its norm allows:
     /// rotations get a ratio to it. There is no default.
     #[arg(long)]
@@ -126,11 +139,40 @@ pub fn run(args: &CalculateArgs) -> Result<(), String> {
     let profiles = (read.as_ref()).map_or_else(Profiles::default, |r| r.profiles(&feet));
     let at_limit = giving.as_ref().map_or(&[][..], |g| &g.at_limit);
     within::add(&mut results, &input, &profiles, at_limit);
+    let budget = Budget::new().time_limit(Duration::from_secs(60 * u64::from(args.slope_minutes)));
+    let told = AtomicUsize::new(0);
+    let progress = |done: usize, of: usize| {
+        // (Every tenth part of it, once.)
+        let tenth = 10 * done / of.max(1);
+        if tenth > told.fetch_max(tenth, Ordering::Relaxed) {
+            eprintln!("the slope as a whole: {done} of {of} searches");
+        }
+    };
+    let search = args.slope.then_some(slope::Run {
+        budget: &budget,
+        progress: &progress,
+    });
+    if let Some(run) = search {
+        let size = slope::size(&foundation, &ground, loads.feet.len(), loads.cases.len());
+        eprintln!(
+            "the slope as a whole: about {size:.0} searches, at most {} min",
+            args.slope_minutes
+        );
+        results.with_slope(slope::calculate(&input, run), &input)?;
+        told.store(0, Ordering::Relaxed);
+    }
     for line in summary(&results) {
         println!("{line}");
     }
     for line in giving.iter().flat_map(OnGiving::lines) {
         println!("{line}");
+    }
+    if let Some(s) = &results.slope {
+        println!("{}.", s.in_short(&loads));
+        if let Some((_, _, b)) = s.lowest() {
+            println!("{}", b.words());
+        }
+        s.notes.iter().for_each(|n| println!("{n}"));
     }
     for line in results.notes.iter().chain(&results.not_calculated) {
         println!("{line}");
@@ -144,6 +186,7 @@ pub fn run(args: &CalculateArgs) -> Result<(), String> {
     let inside = Inside {
         profiles: &profiles,
         at_limit,
+        slope: search,
     };
     let checks: Vec<Checked> = (norms.iter())
         .map(|n| check(n, &input, &results, structure.as_ref(), inside))

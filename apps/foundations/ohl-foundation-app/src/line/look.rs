@@ -13,6 +13,7 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use ohl_core::text::fnv1a;
+use ohl_foundation_calc::slope;
 use ohl_foundation_link::check::{Offered, code, offered, parameters_file, plugin_folder};
 use ohl_foundation_link::library;
 use ohl_foundation_model::foundation::FoundationType;
@@ -523,6 +524,9 @@ impl Round<'_> {
         now.frame = foundation.as_ref().is_some_and(|f| f.frame.is_some());
         if asked.feet_give {
             now.size.states = states_on(foundation.as_deref(), ground.as_deref(), feet, false);
+        }
+        if let (true, Some(f), Some(g)) = (asked.slope, &foundation, &ground) {
+            now.size.slope = slope::size(f, g, feet, now.size.cases);
         }
         now
     }

@@ -12,9 +12,9 @@
 //! situation asked for the method by name: the interface has no other place
 //! to say it, and a guess would pass over what a plugin did not look at.
 
-use ohl_foundation_calc::framed;
-use ohl_foundation_calc::result::{Kind, Results};
+use ohl_foundation_calc::result::{Kind, MethodResult, Results};
 use ohl_foundation_calc::sections::{BEAM, TITLE};
+use ohl_foundation_calc::{framed, slope};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_plugins::foundation_check::{Place, Situation, Verdict};
 
@@ -59,6 +59,10 @@ fn has(text: &str, name: &str) -> bool {
             && !of_a_name(text[at + name.len()..].chars().next())
     })
 }
+
+/// What the slope as a whole is called, which no design code has to judge: it
+/// is calculated only where it was asked for.
+pub(crate) const SLOPE: &str = "the slope as a whole, with the foundation on it";
 
 /// A part: what it is called, and the methods that are of it.
 struct Part {
@@ -129,7 +133,16 @@ fn parts(f: &FoundationType, r: &Results) -> Vec<Part> {
         false,
     );
     add(f.frame.is_some(), BEAMS, BEAM, true);
+    add(r.slope.is_some(), SLOPE, slope::ID, false);
     out
+}
+
+/// The slope as a whole at every foot of `r`.
+fn of_slope(r: &Results) -> impl Iterator<Item = (&str, &MethodResult)> {
+    (r.feet.iter()).flat_map(|f| {
+        let its = f.methods.iter().filter(|m| m.id == slope::ID);
+        its.map(|m| (f.foot.as_str(), m))
+    })
 }
 
 /// A situation with what came of it.
@@ -177,6 +190,12 @@ pub(crate) fn judged(
                     }
                 }
             }
+            for (foot, m) in of_slope(r).filter(|(_, m)| m.id == id) {
+                there = true;
+                if !named(m.title, Some(foot)) {
+                    return false;
+                }
+            }
             there
         })
     };
@@ -189,7 +208,8 @@ pub(crate) fn judged(
         }
         let mut all: Vec<(&str, &str)> = Vec::new();
         let of_feet = r.inside.iter().flat_map(|f| &f.methods);
-        for m in of_feet.chain(&r.frame) {
+        let of_slope = of_slope(r).map(|(_, m)| m);
+        for m in of_feet.chain(&r.frame).chain(of_slope) {
             // (Tests to compare with are nothing that has to be judged.)
             let its = !p.start.is_empty() && m.id.starts_with(p.start);
             if its && m.kind != Kind::Comparison && !all.contains(&(m.id, m.title)) {

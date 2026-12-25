@@ -98,7 +98,11 @@ fn library_without(folder: &Path, out: &str, [from, to]: [&str; 2]) {
 /// written before, nothing there replaced.
 #[test]
 fn entries_go_along_when_the_user_says_so() {
-    let (place, dir) = at_t2("parts-carry");
+    // (Its path is in the picture.)
+    let (place, dir) = match std::env::var_os("OHL_RENDER_PNG") {
+        Some(_) => at_t2_in(folder_named("Example line")),
+        None => at_t2("parts-carry"),
+    };
     line_says(&place, ["pad-2.8", "gravel"]);
     let away = folder("parts-carry-from");
     let library = "Foundations/FoundationParts";
