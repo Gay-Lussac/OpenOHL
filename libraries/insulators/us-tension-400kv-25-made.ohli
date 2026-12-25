@@ -1,0 +1,30 @@
+# OpenOHL insulator assembly (.ohli), to start from: compare every value with
+#   the data sheet of the string you buy.
+# Source: US Bureau of Reclamation, Transmission Line Design Manual (1980),
+#   page 81, insulator string data, other number of units, read 2026-12-25.
+# Licence: a work of a US federal body, in the public domain in the United
+#   States (17 U.S.C. 105).
+# MADE FROM PARTS, not a published string.
+# 25 units of 146.1 mm and 4.99 kg, and the shackle, ball-eye and compression
+#   dead-end of the 15-unit string (0.7366 m, 11.20 kg).
+# 25 units: as in a public tender specification for 400 kV tension strings.
+#   Your pollution class and overvoltages decide.
+# Fittings for one conductor; the unit's rating is not in the source.
+# wind_area: not in the source. WORKED OUT as length x widest diameter (267
+#   mm), the outline of the whole string; no drag factor is in it: where your
+#   rules ask for one above 1, put it in the pressure or raise the area.
+# axial_stiffness: not in the source; left out, so the program takes its
+#   default, 5e7 N.
+# max_load: not in the source; left out, so that the string checks have
+#   nothing to compare.
+# No volumes for the internal clearances: the source gives no sizes of its
+#   live fittings.
+format = "ohl-insulator"
+version = 1
+id = "us-tension-400kv-25-made"
+name = "Tension string 400 kV, 25 units (made from parts)"
+kind = "strain"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), page 81 (other number of units)"
+length = "4.388 m"
+weight = "1333 N"
+wind_area = "1.172 m²"

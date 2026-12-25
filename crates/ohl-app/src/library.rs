@@ -949,7 +949,7 @@ impl LibraryKind {
             LibraryKind::StructureTypes => "examples/starter/structures",
             LibraryKind::WeatherCases => "examples/starter/weather",
             LibraryKind::LoadCases => "examples/starter/loadcases",
-            LibraryKind::Parts => "examples/synthetic-line",
+            LibraryKind::Parts => "libraries/parts",
         })
     }
 
@@ -2314,6 +2314,7 @@ impl LibraryPage {
             } else {
                 start.clone()
             };
+            let mut open_from = None;
             if ui
                 .add_enabled(!dirty, egui::Button::new("Browse…"))
                 .on_hover_text(format!(
@@ -2322,9 +2323,26 @@ impl LibraryPage {
                     kind.extension()
                 ))
                 .clicked()
+            {
+                open_from = Some(browse_from);
+            }
+            if let Some(shipped) = kind.shipped_examples()
+                && !self.files.is_empty()
+                && ui
+                    .add_enabled(!dirty, egui::Button::new("Browse shipped…"))
+                    .on_hover_text(
+                        "Open one of the files shipped with OpenOHL, to start from (in a \
+                         project: copied into it). Compare its values with the data sheet of \
+                         what you buy",
+                    )
+                    .clicked()
+            {
+                open_from = Some(shipped);
+            }
+            if let Some(from) = open_from
                 && let Some(p) = rfd::FileDialog::new()
                     .add_filter(filter.0, &filter.1)
-                    .set_directory(&browse_from)
+                    .set_directory(&from)
                     .pick_file()
             {
                 match self.import(sources, &p) {

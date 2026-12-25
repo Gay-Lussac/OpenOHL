@@ -1,0 +1,31 @@
+# OpenOHL insulator assembly (.ohli), to start from: compare every value with
+#   the data sheet of the string you buy.
+# Source: USDA RUS Bulletin 1724E-200 (2009), table C-3, page C-4; angle from
+#   US Bureau of Reclamation, Transmission Line Design Manual (1980), page
+#   137, read 2026-12-25.
+# Licence: a work of a US federal body, in the public domain in the United
+#   States (17 U.S.C. 105).
+# MADE FROM PARTS, not a published string.
+# Two strings of 12 bells of table C-3 (1.929 m, 160 lb each), at the 100
+#   degrees of the Reclamation manual's V string; half_width worked out.
+# The weight counts the suspension hardware twice.
+# wind_area: not in the source. WORKED OUT as length x widest diameter (254
+#   mm), the outline of the whole string; no drag factor is in it: where your
+#   rules ask for one above 1, put it in the pressure or raise the area.
+# axial_stiffness: not in the source; left out, so the program takes its
+#   default, 5e7 N.
+# max_load: not in the source; left out, so that the string checks have
+#   nothing to compare.
+# No volumes for the internal clearances: the source gives no sizes of its
+#   live fittings.
+format = "ohl-insulator"
+version = 3
+id = "us-v-230kv-12-made"
+name = "V string 230 kV, 2 x 12 bells, 100° between them (made from parts)"
+kind = "suspension"
+legs = 2
+source = "US Department of Agriculture, Rural Utilities Service, Bulletin 1724E-200 (2009), table C-3, page C-4; angle from US Bureau of Reclamation, Transmission Line Design Manual (1980), page 137"
+length = "1.929 m"
+half_width = "1.478 m"
+weight = "1423 N"
+wind_area = "0.980 m²"

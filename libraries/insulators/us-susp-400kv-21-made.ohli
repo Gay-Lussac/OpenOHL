@@ -1,0 +1,29 @@
+# OpenOHL insulator assembly (.ohli), to start from: compare every value with
+#   the data sheet of the string you buy.
+# Source: US Bureau of Reclamation, Transmission Line Design Manual (1980),
+#   pages 133 to 141, one unit added, read 2026-12-25.
+# Licence: a work of a US federal body, in the public domain in the United
+#   States (17 U.S.C. 105).
+# MADE FROM PARTS, not a published string.
+# The 345 kV string of 20 units and one unit more: + 146 mm, + 1/20 of the
+#   weight.
+# 21 units: published examples for 400 kV run from 18 to 25. Your pollution
+#   class and overvoltages decide.
+# wind_area: not in the source. WORKED OUT as length x widest diameter (267
+#   mm), the outline of the whole string; no drag factor is in it: where your
+#   rules ask for one above 1, put it in the pressure or raise the area.
+# axial_stiffness: not in the source; left out, so the program takes its
+#   default, 5e7 N.
+# No volumes for the internal clearances: the source gives no sizes of its
+#   live fittings.
+format = "ohl-insulator"
+version = 7
+id = "us-susp-400kv-21-made"
+name = "Suspension string 400 kV, 21 units (made from parts)"
+kind = "suspension"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), pages 133 to 141, one unit added"
+length = "3.702 m"
+weight = "1709 N"
+wind_area = "0.988 m²"
+max_load = "177.928 kN"
+ratings = "failing_load"

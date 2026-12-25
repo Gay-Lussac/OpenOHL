@@ -1,0 +1,29 @@
+# OpenOHL insulator assembly (.ohli), to start from: compare every value with
+#   the data sheet of the string you buy.
+# Source: USDA RUS Bulletin 1724E-200 (2009), table C-3, page C-4, read
+#   2026-12-25.
+# Licence: a work of a US federal body, in the public domain in the United
+#   States (17 U.S.C. 105).
+# Length and weight are the bulletin's, with the suspension hardware (ball
+#   hook and clamp), "approximate".
+# Bells 146 mm x 254 mm (5-3/4 x 10 in).
+# Their rating, creepage and arcing distance are not in the table.
+# The bulletin names no voltage for this number of bells.
+# wind_area: not in the source. WORKED OUT as length x widest diameter (254
+#   mm), the outline of the whole string; no drag factor is in it: where your
+#   rules ask for one above 1, put it in the pressure or raise the area.
+# axial_stiffness: not in the source; left out, so the program takes its
+#   default, 5e7 N.
+# max_load: not in the source; left out, so that the string checks have
+#   nothing to compare.
+# No volumes for the internal clearances: the source gives no sizes of its
+#   live fittings.
+format = "ohl-insulator"
+version = 1
+id = "us-susp-05-bells"
+name = "US suspension string, 5 bells"
+kind = "suspension"
+source = "US Department of Agriculture, Rural Utilities Service, Bulletin 1724E-200 (2009), table C-3, page C-4"
+length = "0.914 m"
+weight = "316 N"
+wind_area = "0.232 m²"

@@ -1,0 +1,32 @@
+# OpenOHL insulator assembly (.ohli), to start from: compare every value with
+#   the data sheet of the string you buy.
+# Source: US Bureau of Reclamation, Transmission Line Design Manual (1980),
+#   pages 133 to 141, figure 54 (centre phase, type 30S), read 2026-12-25.
+# Licence: a work of a US federal body, in the public domain in the United
+#   States (17 U.S.C. 105).
+# Legs as us-susp-345kv-20 (3556 mm, 1628 N each); 133 446 N (30 000 lb) units
+#   as the example chooses, their failing load, safety factor 2.5.
+# half_width is WORKED OUT: 3.556 m x sin 50 degrees; the yoke at the clamp
+#   and the hanger lengths are left out.
+# The lighter 30 000 lb units' own weight is not given; the weight is that of
+#   the string above.
+# wind_area: not in the source. WORKED OUT as length x widest diameter (267
+#   mm), the outline of the whole string; no drag factor is in it: where your
+#   rules ask for one above 1, put it in the pressure or raise the area.
+# axial_stiffness: not in the source; left out, so the program takes its
+#   default, 5e7 N.
+# No volumes for the internal clearances: the source gives no sizes of its
+#   live fittings.
+format = "ohl-insulator"
+version = 7
+id = "us-v-345kv-20"
+name = "US V string 345 kV, 2 x 20 units, 100° between them"
+kind = "suspension"
+legs = 2
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), pages 133 to 141, figure 54 (centre phase, type 30S)"
+length = "3.556 m"
+half_width = "2.724 m"
+weight = "3256 N"
+wind_area = "1.899 m²"
+max_load = "133.446 kN"
+ratings = "failing_load"

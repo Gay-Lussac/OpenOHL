@@ -1311,12 +1311,13 @@ section = "NOT-THERE"
         assert!(read.missing_materials().is_empty());
         let insulators: Vec<_> = std::fs::read_dir(out.join("insulators")).unwrap().collect();
         assert_eq!(insulators.len(), 1);
-        // Every library: all three assemblies.
+        // Every library: all the assemblies imported.
         let all = dir.join("all");
         export(&after, "t.ohls", &text, Which::All, &all).unwrap();
+        let files = |d: PathBuf| std::fs::read_dir(d).unwrap().count();
         assert_eq!(
-            std::fs::read_dir(all.join("insulators")).unwrap().count(),
-            3
+            files(all.join("insulators")),
+            files(root().join("libraries/insulators"))
         );
         std::fs::remove_dir_all(&dir).unwrap();
     }

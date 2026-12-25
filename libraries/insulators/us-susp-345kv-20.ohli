@@ -1,0 +1,30 @@
+# OpenOHL insulator assembly (.ohli), to start from: compare every value with
+#   the data sheet of the string you buy.
+# Source: US Bureau of Reclamation, Transmission Line Design Manual (1980),
+#   pages 133 to 141 (example for a 345 kV steel structure), read 2026-12-25.
+# Licence: a work of a US federal body, in the public domain in the United
+#   States (17 U.S.C. 105).
+# Length 3556 mm and weight 1628 N per string are the manual's, for two
+#   conductors per phase.
+# max_load is the unit the example then chooses (177 928 N, 40 000 lb), its
+#   failing load; the example uses a safety factor of 2.5 on it.
+# The manual's other 345 kV example gives 3734 mm and 1156.5 N for twenty such
+#   units: see us-susp-345kv-20-light. The two do not agree on the weight.
+# wind_area: not in the source. WORKED OUT as length x widest diameter (267
+#   mm), the outline of the whole string; no drag factor is in it: where your
+#   rules ask for one above 1, put it in the pressure or raise the area.
+# axial_stiffness: not in the source; left out, so the program takes its
+#   default, 5e7 N.
+# No volumes for the internal clearances: the source gives no sizes of its
+#   live fittings.
+format = "ohl-insulator"
+version = 7
+id = "us-susp-345kv-20"
+name = "US suspension string 345 kV, 20 units (heavy example)"
+kind = "suspension"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), pages 133 to 141 (example for a 345 kV steel structure)"
+length = "3.556 m"
+weight = "1628 N"
+wind_area = "0.949 m²"
+max_load = "177.928 kN"
+ratings = "failing_load"

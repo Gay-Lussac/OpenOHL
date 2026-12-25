@@ -1,0 +1,30 @@
+# OpenOHL insulator assembly (.ohli), to start from: compare every value with
+#   the data sheet of the string you buy.
+# Source: US Bureau of Reclamation, Transmission Line Design Manual (1980),
+#   tables 8 and 9 (example problem No. 2), read 2026-12-25.
+# Licence: a work of a US federal body, in the public domain in the United
+#   States (17 U.S.C. 105).
+# Length 3734 mm and weight 1156.5 N are the manual's for twenty 177 928 N
+#   units.
+# 30 % lighter than the first example (us-susp-345kv-20): a light string
+#   swings further, a heavy one loads more; the source does not explain the
+#   difference.
+# The width used for the wind is the first example's.
+# wind_area: not in the source. WORKED OUT as length x widest diameter (267
+#   mm), the outline of the whole string; no drag factor is in it: where your
+#   rules ask for one above 1, put it in the pressure or raise the area.
+# axial_stiffness: not in the source; left out, so the program takes its
+#   default, 5e7 N.
+# No volumes for the internal clearances: the source gives no sizes of its
+#   live fittings.
+format = "ohl-insulator"
+version = 7
+id = "us-susp-345kv-20-light"
+name = "US suspension string 345 kV, 20 units (light example)"
+kind = "suspension"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables 8 and 9 (example problem No. 2)"
+length = "3.734 m"
+weight = "1156 N"
+wind_area = "0.997 m²"
+max_load = "177.928 kN"
+ratings = "failing_load"

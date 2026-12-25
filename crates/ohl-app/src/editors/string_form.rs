@@ -1283,31 +1283,31 @@ fn string_head_ui(
     if !library.is_empty() {
         ui.horizontal(|ui| {
                             ui.label("library label");
-                            egui::ComboBox::from_id_salt(("string-library", k))
-                                .selected_text(x.insulator.as_deref().unwrap_or("(given here)"))
-                                .height(300.0)
-                                .show_ui(ui, |ui| {
-                                    if ui.selectable_label(x.insulator.is_none(), "(given here)").clicked() {
-                                        x.insulator = None;
-                                    }
-                                    for (n, a) in library.iter().enumerate() {
-                                        let text = format!(
-                                            "{} — {}, {:.2} m, {:.0} N{}",
-                                            a.2.id,
-                                            a.0,
-                                            a.2.length,
-                                            a.2.weight,
-                                            if a.2.strain { ", tension" } else if a.1 { ", one of two strings" } else { "" }
-                                        );
-                                        if ui
-                                            .selectable_label(x.insulator.as_deref() == Some(a.2.id.as_str()), text)
-                                            .clicked()
-                                        {
-                                            asks.pick = Some(n);
-                                        }
-                                    }
-                                })
-                                .response
+                            let rows = crate::object_list::Rows::plain(library.iter().map(|a| {
+                                let text = format!(
+                                    "{} — {}, {:.2} m, {:.0} N{}",
+                                    a.2.id,
+                                    a.0,
+                                    a.2.length,
+                                    a.2.weight,
+                                    if a.2.strain { ", tension" } else if a.1 { ", one of two strings" } else { "" }
+                                );
+                                (a.2.id.clone(), text)
+                            }));
+                            let how = crate::object_list::Choose {
+                                current: Some(x.insulator.as_deref().unwrap_or("")),
+                                first: &[("", "(given here)")],
+                                ..Default::default()
+                            };
+                            let text = x.insulator.clone().unwrap_or_else(|| "(given here)".into());
+                            let (picked, button) =
+                                crate::object_list::combo(ui, ("string-library", k), &rows, text, None, how);
+                            match picked.as_deref() {
+                                Some("") => x.insulator = None,
+                                Some(id) => asks.pick = library.iter().position(|a| a.2.id == id),
+                                None => {}
+                            }
+                            button
                                 .on_hover_text(
                                     "Its entry among the insulator assemblies (Project › Structures › Insulator assemblies table): its \
                                      length, weight, wind area and stiffness are taken; a tension assembly \

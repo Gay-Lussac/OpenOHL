@@ -1,0 +1,31 @@
+# OpenOHL insulator assembly (.ohli), to start from: compare every value with
+#   the data sheet of the string you buy.
+# Source: USDA RUS Bulletins 1728F-810 and 1728F-811, table 1; weight from
+#   Bulletin 1724E-200, table C-3, read 2026-12-25.
+# Licence: a work of a US federal body, in the public domain in the United
+#   States (17 U.S.C. 105).
+# Length: the bulletin's nominal length for 115 kV dead-ends (5 ft 3 in, 9
+#   bells).
+# weight, NOT ON THE SAFE SIDE for the structure's vertical load: the source
+#   gives none for a dead-end. It is table C-3's weight of a suspension string
+#   of 9 bells with its hardware; a compression dead-end is heavier (10 kg for
+#   a 954 kcmil wire in the Reclamation manual). Safe: the weight on the
+#   maker's sheet.
+# wind_area: not in the source. WORKED OUT as length x widest diameter (254
+#   mm), the outline of the whole string; no drag factor is in it: where your
+#   rules ask for one above 1, put it in the pressure or raise the area.
+# axial_stiffness: not in the source; left out, so the program takes its
+#   default, 5e7 N.
+# max_load: not in the source; left out, so that the string checks have
+#   nothing to compare.
+# No volumes for the internal clearances: the source gives no sizes of its
+#   live fittings.
+format = "ohl-insulator"
+version = 1
+id = "us-deadend-115kv"
+name = "US dead-end string 115 kV, 9 bells (weight of a suspension string)"
+kind = "strain"
+source = "US Department of Agriculture, Rural Utilities Service, Bulletins 1728F-810 and 1728F-811, table 1; weight from Bulletin 1724E-200, table C-3"
+length = "1.600 m"
+weight = "543 N"
+wind_area = "0.406 m²"

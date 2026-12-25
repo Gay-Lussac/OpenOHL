@@ -26,6 +26,7 @@ The same on every library page, left to right along the top.
 | **Save** | — | Writes the file (greyed out without changes, or while the file does not read: the error is shown under the line). A crash or a power cut while saving leaves the file of before or the new one, never half of one. Written by another program since it was read here, it is [asked first](#the-file-changed); a structure type open in OHL-Structure is not written: close it there first. In a project the file goes into the project. After saving the model reads its libraries again, resolves the structure types and solves every weather case: what uses the library follows. |
 | **Discard** (with changes) | — | Drops the changes: the file as saved. ***** unsaved** beside it; a page with changes shows * on its tab and does not close. |
 | **Browse…** | — | A `.ohlw` / `.ohli` / `.ohls` / `.ohlwc` / `.ohllc` file from anywhere on the computer; in a project it is copied into the project ([asked first](#the-name-is-taken) where the project has another file of that name). While the library is empty it starts at the examples shipped with OpenOHL (`libraries/cables`, `libraries/insulators`, the starter template's structure types, weather and load cases: **invented or typical values, not for design**). |
+| **Browse shipped…** (a library with a file) | — | The same as **Browse…**, starting at the files shipped with OpenOHL: [wires](wire-library.md#the-shipped-wires), [strings](structure-library.md#the-shipped-strings), [parts](#the-shipped-parts), the starter template's structure types, weather and load cases. |
 | **New file…** | — | A new file from a template, under the name chosen (in a project: in the project, [asked first](#the-name-is-taken) where that name is taken). |
 | **Insulator assemblies table…**, **Weather cases table…** (those two pages) | — | Opens the table of the same entries ([Tables](tables.md)): every assembly or weather case of the model, one row each, edited as a table. The wires, the structure types and the load cases have no table of their own. |
 | **Export…** (without changes) | — | Writes a copy of the file open where you choose: to share it, or to compare it with other data. **File › Export › Libraries…** writes them all. |
@@ -321,6 +322,19 @@ every part, mass and key invented.*
 | | `items` | As an assembly's. |
 | **Insulators** (`[[insulator]]`) | `id` | An insulator assembly's id, or a string's name as the bill of materials names it (`string suspension 3.500 m`). Its items are counted once per assembly strung. |
 | | `items` | As an assembly's. |
+
+### The shipped parts
+
+`libraries/parts/us-insulators-and-fittings.ohlparts` (built, in active
+development, not approved yet): insulator units, a shackle, a ball-eye, a
+compression dead-end and marker balls from US federal documents, and which
+of them 19 of the [shipped strings](structure-library.md#the-shipped-strings)
+are made of, so that the bill of parts counts them. The sources give no
+strength for any of them, and no list of the hook and clamp of the
+suspension strings (about 3 kg together, not counted). Compare with the
+parts you buy.
+
+### How a file is checked
 
 A file is checked on its own as you type (its ids, units, masses,
 quantities): what its items refer to may be in another file of the

@@ -3,7 +3,7 @@
 Structure types and insulator assemblies are stored **one per file**, so each can be reused, shared and versioned individually. In the desktop app the structure types are the **Structure library** (Structures menu): every structure the model uses, each imported or exported as a file:
 
 - `*.ohls` — structure types (the `ohl-structure` format): a project keeps its structures in a **`Structures`** folder next to its line or project file (used automatically by `ohl line`); shared types can live in `libraries/structures/`,
-- `libraries/insulators/*.ohli` — insulator assemblies (the `ohl-insulator` format), for detailed strings; simple structures define their strings in the structure file itself (below). OpenOHL ships three **examples** with typical values (220 kV: a suspension string, a tension string and two suspension strings to one clamp, ids `example-220-…`) to start from — check them against your assemblies' data sheets. Structure types belong to a project (its `Structures` folder); none are shipped.
+- `libraries/insulators/*.ohli` — insulator assemblies (the `ohl-insulator` format), for detailed strings; simple structures define their strings in the structure file itself (below). OpenOHL ships three **examples** with typical values (220 kV: a suspension string, a tension string and two suspension strings to one clamp, ids `example-220-…`) to start from — check them against your assemblies' data sheets. Beside them 30 [strings to start from](#the-shipped-strings) from US federal documents. Structure types belong to a project (its `Structures` folder); none are shipped.
 
 Both are TOML with units on every quantity (`"12.5 m"`, `"1.4 kN"`), like [wire libraries](wire-library.md). Unknown fields are errors.
 
@@ -869,9 +869,9 @@ name = "380 kV double suspension string"
 kind = "suspension"          # suspension | strain | post (version 6)
 # legs = 2                   # version 3: two strings to one clamp (suspension only)
 length = "5.2 m"             # attachment point to clamp (each string's, with legs = 2)
-weight = "1.4 kN"            # total weight (default 0)
+weight = "1.4 kN"            # total weight (not given: 0, said with the results)
 axial_stiffness = "50e6 N"   # per string (default 5e7 N)
-wind_area = "0.6 m²"         # projected area for wind (default 0)
+wind_area = "0.6 m²"         # projected area for wind (not given: 0, said with the results)
 # half_width = "3 m"         # legs = 2 only: centre to each string's top
 # version 2: limits, checked by String checks (see String limits)
 # max_load = "120 kN"        # the tension it is rated for (legs = 2: each string's)
@@ -889,6 +889,54 @@ wind_area = "0.6 m²"         # projected area for wind (default 0)
 | `suspension` with `legs = 2` | two strings from ±`half_width` (along the structure's local x, across the line) to a clamp below | two tension-only strings to a free clamp; the leeward one goes slack in strong wind (a version 1 attachment; in structure files of version 2 and later each of the two is a string naming the assembly, which gives each half its wind area) |
 | `strain` | clamp `length` from the attachment point, along its conductor | free member of that length: direction and droop follow the conductor tension and the assembly weight |
 | `post` (version 6, 2026-11-14, *built, in active development — not approved yet*) | a **post insulator**: clamp `length` **above** the attachment point (its base), or in the direction its string gives (a horizontal line post) | the clamp **fixed** where the post puts it (rigid); its load to the base point with the moment of its height, its own weight and wind at its middle ([Post insulators](../theory/post-insulators.md)); no legs, half width or swing limits; `cantilever_load` and `compression_load` its ratings, with `max_load` in tension — compared with the post's load by **Checks › String checks…** ([its ratings checked](../theory/post-insulators.md#its-ratings-checked)); mounted on a hinged base (a braced line post) by the line's string (`hinged`), not by the library |
+
+### The shipped strings
+
+*Built, in active development (not approved yet).* `libraries/insulators`
+holds 30 strings to start from, from two US federal documents (works in the
+public domain in the United States; the source stands at the head of each
+file). **Compare every value with the data sheet of the string you buy.**
+
+| Ids | What they are |
+|---|---|
+| `us-susp-03-bells` … `us-susp-16-bells` | suspension strings of 3 to 16 bells, 34.5 to 230 kV, with hook and clamp |
+| `us-deadend-34-5kv` … `us-deadend-230kv` | dead-end strings. **Their weight is that of a suspension string**: the source gives none, and a compression dead-end is heavier. NOT ON THE SAFE SIDE for the vertical load on the structure; safe: the weight on the data sheet |
+| `us-tension-15-units` | a tension string with its compression dead-end |
+| `us-susp-345kv-20`, `us-susp-345kv-20-light`, `us-v-345kv-20` | 345 kV strings of a design manual's two examples (their weights differ: 1628 and 1157 N) and a V of two |
+| `us-…-made` | **made from parts**: units and fittings of these sources put together for 132, 220, 230 and 400 kV; no published string |
+
+Their names say the same and carry the voltage and the number of units, so
+the search of the file picker and of a string's **library label** finds them
+by either (`230`, `dead-end`, `made`). To use one in a project: **Structures
+› Insulator assemblies library › Browse shipped…**.
+
+- **Wind area:** no source gives one. It is worked out as the length times
+  the widest diameter, the outline of the whole string. No drag factor is in
+  it: where your rules ask for one above 1, raise the area or the pressure.
+- **Ratings** only where the source states one (the 345 kV strings and the
+  one of 400 kV made from them). Without a rating the string checks compare
+  nothing.
+- **No volumes** for the internal clearances.
+
+Not in the libraries yet: European strings for 110, 220 and 380 kV with
+published weights.
+
+### A string without a weight or a wind area
+
+*Built, in active development (not approved yet).* A string whose weight or
+wind area is given neither by itself nor by its assembly is computed with
+zero. Since 2026-12-25 this is said with every result, naming the strings,
+and on the [Model page](project-windows.md#model):
+
+| Not given | Left out | Unsafe for | Safe |
+|---|---|---|---|
+| **weight** | the string's own weight | the loads on the structures (too small); at tension strings the clearances below (the real string droops and the wires hang lower). A suspension string swings further than it will: unsafe only where less swing is the worse case | the weight on the data sheet |
+| **wind area** | the wind on the string | the swing and the loads on the structures in every case with wind (both too small) | the string's wind area; where the data sheet gives none, its length by its width |
+
+Not said for the weight of a lone string at a section's end that its data
+does not call a tension string (`strain`): its weight is estimated from where
+the data puts it ([Finite-element wire
+systems](../theory/wirefe.md#line-sections-strain-assemblies-bundles-jumpers)).
 
 ### String limits
 

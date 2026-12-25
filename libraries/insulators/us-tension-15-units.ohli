@@ -1,0 +1,29 @@
+# OpenOHL insulator assembly (.ohli), to start from: compare every value with
+#   the data sheet of the string you buy.
+# Source: US Bureau of Reclamation, Transmission Line Design Manual (1980),
+#   page 81, insulator string data, read 2026-12-25.
+# Licence: a work of a US federal body, in the public domain in the United
+#   States (17 U.S.C. 105).
+# Made of 15 units (2.1908 m, 74.84 kg), anchor shackle (0.0813 m, 0.45 kg),
+#   ball-eye (0.0711 m, 0.68 kg) and compression dead-end for a 954 kcmil ACSR
+#   (0.5842 m, 10.07 kg).
+# The manual does not give this string's unit type; the width used for the
+#   wind is that of its other examples (267 mm).
+# wind_area: not in the source. WORKED OUT as length x widest diameter (267
+#   mm), the outline of the whole string; no drag factor is in it: where your
+#   rules ask for one above 1, put it in the pressure or raise the area.
+# axial_stiffness: not in the source; left out, so the program takes its
+#   default, 5e7 N.
+# max_load: not in the source; left out, so that the string checks have
+#   nothing to compare.
+# No volumes for the internal clearances: the source gives no sizes of its
+#   live fittings.
+format = "ohl-insulator"
+version = 1
+id = "us-tension-15-units"
+name = "US tension string, 15 units, with compression dead-end"
+kind = "strain"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), page 81, insulator string data"
+length = "2.927 m"
+weight = "844 N"
+wind_area = "0.782 m²"

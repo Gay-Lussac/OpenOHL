@@ -1,0 +1,190 @@
+# OpenOHL parts library (.ohlparts): insulator units, fittings and marker
+#   balls from US federal documents, and what some strings of
+#   libraries/insulators are made of.
+# Sources: US Bureau of Reclamation, Transmission Line Design Manual (1980),
+#   page 81; USDA RUS Bulletin 1724E-200 (2009), table C-3; FAA Advisory
+#   Circular 70/7460-1M, section 3.5.1 (marker balls). Read on 2026-12-25.
+# Licence: a work of a US federal body, in the public domain in the United
+#   States (17 U.S.C. 105).
+# To start from: compare with the parts you buy. No strength is given for any
+#   of them in these sources.
+# The strings of 3 to 16 bells list their bells only: the sources do not list
+#   their hook and clamp, about 3 kg together.
+format = "ohl-parts"
+version = 1
+name = "US insulator units, fittings and marker balls"
+
+[[part]]
+id = "US-BELL-146-254"
+description = "Suspension bell 146 x 254 mm (5-3/4 x 10 in)"
+unit = "pcs"
+mass = "5.79 kg"
+keys = { source = "USDA RUS Bulletin 1724E-200 (2009), table C-3", note = "mean step from 3 to 16 bells, computed" }
+
+[[part]]
+id = "US-UNIT-146"
+description = "Insulator unit, 146 mm long (15 make 2.1908 m)"
+unit = "pcs"
+mass = "4.99 kg"
+keys = { source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), page 81", length = "146.1 mm" }
+
+[[part]]
+id = "US-SHACKLE"
+description = "Anchor shackle, 81.3 mm"
+unit = "pcs"
+mass = "0.45 kg"
+keys = { source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), page 81", length = "81.3 mm" }
+
+[[part]]
+id = "US-BALL-EYE"
+description = "Ball-eye fitting, 71.1 mm"
+unit = "pcs"
+mass = "0.68 kg"
+keys = { source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), page 81", length = "71.1 mm" }
+
+[[part]]
+id = "US-DEADEND-954"
+description = "Compression dead-end for 954 kcmil ACSR 45/7, 584 mm"
+unit = "pcs"
+mass = "10.07 kg"
+keys = { source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), page 81", length = "584.2 mm" }
+
+[[part]]
+id = "US-MARKER-914"
+description = "Marker ball for wires, 914 mm (36 in) or more: extensive spans over valleys, rivers, lakes"
+unit = "pcs"
+keys = { source = "FAA AC 70/7460-1M, 3.5.1", spacing = "about 61 m (200 ft)", mass = "not given" }
+
+[[part]]
+id = "US-MARKER-508"
+description = "Marker ball for wires, 508 mm (20 in): less extensive lines and near runways"
+unit = "pcs"
+keys = { source = "FAA AC 70/7460-1M, 3.5.1", spacing = "9 to 15 m (30 to 50 ft) near runway ends", mass = "not given" }
+
+# What the strings are made of, per string.
+
+[[insulator]]
+id = "us-susp-03-bells"
+items = [
+    { part = "US-BELL-146-254", quantity = 3 },
+]
+
+[[insulator]]
+id = "us-susp-04-bells"
+items = [
+    { part = "US-BELL-146-254", quantity = 4 },
+]
+
+[[insulator]]
+id = "us-susp-05-bells"
+items = [
+    { part = "US-BELL-146-254", quantity = 5 },
+]
+
+[[insulator]]
+id = "us-susp-06-bells"
+items = [
+    { part = "US-BELL-146-254", quantity = 6 },
+]
+
+[[insulator]]
+id = "us-susp-07-bells"
+items = [
+    { part = "US-BELL-146-254", quantity = 7 },
+]
+
+[[insulator]]
+id = "us-susp-08-bells"
+items = [
+    { part = "US-BELL-146-254", quantity = 8 },
+]
+
+[[insulator]]
+id = "us-susp-09-bells"
+items = [
+    { part = "US-BELL-146-254", quantity = 9 },
+]
+
+[[insulator]]
+id = "us-susp-10-bells"
+items = [
+    { part = "US-BELL-146-254", quantity = 10 },
+]
+
+[[insulator]]
+id = "us-susp-11-bells"
+items = [
+    { part = "US-BELL-146-254", quantity = 11 },
+]
+
+[[insulator]]
+id = "us-susp-12-bells"
+items = [
+    { part = "US-BELL-146-254", quantity = 12 },
+]
+
+[[insulator]]
+id = "us-susp-13-bells"
+items = [
+    { part = "US-BELL-146-254", quantity = 13 },
+]
+
+[[insulator]]
+id = "us-susp-14-bells"
+items = [
+    { part = "US-BELL-146-254", quantity = 14 },
+]
+
+[[insulator]]
+id = "us-susp-15-bells"
+items = [
+    { part = "US-BELL-146-254", quantity = 15 },
+]
+
+[[insulator]]
+id = "us-susp-16-bells"
+items = [
+    { part = "US-BELL-146-254", quantity = 16 },
+]
+
+[[insulator]]
+id = "us-v-230kv-12-made"
+items = [
+    { part = "US-BELL-146-254", quantity = 24 },
+]
+
+[[insulator]]
+id = "us-tension-15-units"
+items = [
+    { part = "US-UNIT-146", quantity = 15 },
+    { part = "US-SHACKLE", quantity = 1 },
+    { part = "US-BALL-EYE", quantity = 1 },
+    { part = "US-DEADEND-954", quantity = 1 },
+]
+
+[[insulator]]
+id = "us-tension-132kv-10-made"
+items = [
+    { part = "US-UNIT-146", quantity = 10 },
+    { part = "US-SHACKLE", quantity = 1 },
+    { part = "US-BALL-EYE", quantity = 1 },
+    { part = "US-DEADEND-954", quantity = 1 },
+]
+
+[[insulator]]
+id = "us-tension-220kv-15-made"
+items = [
+    { part = "US-UNIT-146", quantity = 15 },
+    { part = "US-SHACKLE", quantity = 1 },
+    { part = "US-BALL-EYE", quantity = 1 },
+    { part = "US-DEADEND-954", quantity = 1 },
+]
+
+[[insulator]]
+id = "us-tension-400kv-25-made"
+items = [
+    { part = "US-UNIT-146", quantity = 25 },
+    { part = "US-SHACKLE", quantity = 1 },
+    { part = "US-BALL-EYE", quantity = 1 },
+    { part = "US-DEADEND-954", quantity = 1 },
+]
