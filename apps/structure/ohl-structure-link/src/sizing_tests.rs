@@ -1091,6 +1091,196 @@ fn the_final_choice_is_one_that_solves() {
     );
 }
 
+/// Two tubes of nearly the same mass, the heavier one the slimmer (80 × 3.2:
+/// A 7.72 cm², I 57.0 cm⁴; 60 × 5: 8.64 cm², 32.9 cm⁴), a light one (40 ×
+/// 2.5: 2.95 cm²) and the one drawn (80 × 5).
+const WIDE_OR_THICK: &str = r#"format = "ohl-sections"
+version = 1
+name = "Wide or thick tubes (invented)"
+default_material = "s355"
+
+[[material]]
+id = "s355"
+name = "Steel (invented)"
+elasticity = "210 GPa"
+shear_modulus = "81 GPa"
+density = "7850 kg/m3"
+yield = "355 MPa"
+
+[[section]]
+id = "T40x2.5"
+shape = "circular_hollow"
+d = "40 mm"
+t = "2.5 mm"
+
+[[section]]
+id = "T80x3.2"
+shape = "circular_hollow"
+d = "80 mm"
+t = "3.2 mm"
+
+[[section]]
+id = "T60x5"
+shape = "circular_hollow"
+d = "60 mm"
+t = "5 mm"
+
+[[section]]
+id = "T80x5"
+shape = "circular_hollow"
+d = "80 mm"
+t = "5 mm"
+"#;
+
+/// A column of two 1 m pieces, held at its ends only (230 kN), and beside it
+/// a joint Q (335 kN down, free only up and down) hung from a tie of 1 m
+/// straight up and one of 2 m leaning 1.2 in 1.6. The column and the short
+/// tie are one group.
+const COLUMN_AND_TIES: &str = r#"format = "ohl-structure"
+version = 21
+id = "C"
+name = "a column and two ties (invented)"
+kind = "lattice"
+
+[analysis]
+nonlinear = true
+self_weight = false
+capacity = "simple"
+
+[[node]]
+id = "N0"
+point = ["0 m", "0 m", "0 m"]
+support = ["x", "y", "z", "rz"]
+
+[[node]]
+id = "M"
+point = ["0 m", "0 m", "1 m"]
+
+[[node]]
+id = "T"
+point = ["0 m", "0 m", "2 m"]
+support = ["x", "y"]
+
+[[node]]
+id = "Q"
+point = ["3 m", "0 m", "0 m"]
+support = ["x", "y"]
+
+[[node]]
+id = "S1"
+point = ["3 m", "0 m", "1 m"]
+support = "pinned"
+
+[[node]]
+id = "S2"
+point = ["4.2 m", "0 m", "1.6 m"]
+support = "pinned"
+
+[[member]]
+id = "low"
+nodes = ["N0", "M"]
+section = "T80x5"
+group = "column"
+kind = "frame"
+
+[[member]]
+id = "high"
+nodes = ["M", "T"]
+section = "T80x5"
+group = "column"
+kind = "frame"
+
+[[member]]
+id = "short"
+nodes = ["Q", "S1"]
+section = "T80x5"
+group = "column"
+
+[[member]]
+id = "long"
+nodes = ["Q", "S2"]
+section = "T80x5"
+group = "tie"
+"#;
+
+/// A group the final run took back to the section last solved says that,
+/// not "the heavier of the last choices", which it is not (code review
+/// 2026-12-24).
+///
+/// By hand (f_y 355 MPa; a tie's share of Q's load goes by A cos² / L: the
+/// short one's A, the long one's 0.32 A):
+///
+/// - As drawn (both 80 × 5): the short tie has 335 / 1.32 = 253.8 kN and
+///   needs 7.15 cm²: 80 × 3.2; the long one (335 − 253.8) / 0.8 =
+///   101.5 kN, 2.86 cm²: 40 × 2.5.
+/// - With these: 335 · 7.72 / (7.72 + 0.32 · 2.95) = 298.6 kN on the short
+///   tie, 8.41 cm²: 60 × 5. Two rounds: not settled, the heavier of the
+///   last two taken, 60 × 5 by its area.
+/// - The column buckles over its 2 m at π² E I / 4 m²: 295 kN with 80 × 3.2,
+///   171 kN with 60 × 5, under its 230 kN. Each piece alone (1 m, four times
+///   that) passes its check, so only the final run finds it: the group goes
+///   back to 80 × 3.2, whose short tie is then at 298.6 / (7.72 · 35.5) =
+///   1.089 of its strength, said as over the target.
+#[test]
+fn a_group_the_final_run_took_back_says_so() {
+    let t = StructureType::parse(std::path::Path::new("c.ohls"), COLUMN_AND_TIES).unwrap();
+    let lib = SectionLibrary::parse(WIDE_OR_THICK).unwrap();
+    let mut loads = table(335e3);
+    loads.rows[0].label = "Q".into();
+    loads.rows.extend(table(230e3).rows);
+    loads.rows[1].label = "T".into();
+    let settings = Settings {
+        rounds: sizing::MIN_ROUNDS,
+        joint_fit: false,
+        ..Settings::default()
+    };
+    let s = sizing::size(
+        &SizingInput {
+            structure: &t,
+            text: COLUMN_AND_TIES,
+            dir: None,
+            bolts: None,
+            sections: &lib,
+            table: &loads,
+            recipes: &[],
+            cases: &cases(),
+            extension: None,
+            settings: &settings,
+        },
+        &ohl_core::budget::Budget::new(),
+    )
+    .unwrap();
+    assert!(
+        matches!(s.settled, sizing::Settled::NotSettled(_)),
+        "{:?}",
+        s.settled
+    );
+    let by = |n: &str| s.groups.iter().find(|g| g.group.name == n).unwrap();
+    let (column, tie) = (by("column"), by("tie"));
+    assert_eq!(
+        (column.to.as_str(), tie.to.as_str()),
+        ("T80x3.2", "T40x2.5"),
+        "{:#?}",
+        s.groups
+    );
+    assert_eq!(
+        column.why,
+        "back to the section last solved: with T60x5 the final run did not solve (the last \
+         round's choice was T60x5)"
+    );
+    assert!(!tie.why.contains("back to"), "{}", tie.why);
+    let note = (s.notes.iter())
+        .find(|n| n.starts_with(sizing::FINAL_TAKEN_BACK))
+        .unwrap();
+    assert!(
+        note.contains("1 group(s)") && note.contains("(column)"),
+        "{note}"
+    );
+    let usage = column.usage[1].unwrap();
+    assert!((usage - 1.089).abs() < 1e-3, "{usage}");
+    assert!(column.over_target);
+}
+
 /// A member id on several extensions: the sizer on extension B changes B's
 /// member, never another extension's (code review 2026-12-20, M4); the
 /// body's member is found on any extension; without one, as written (the
