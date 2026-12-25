@@ -12,6 +12,7 @@
 //! parametric SAF shape), `StructuralPointConnection`,
 //! `StructuralCurveMember`, `StructuralPointSupport`, and with load cases
 //! `StructuralLoadGroup`, `StructuralLoadCase`, `StructuralPointAction`,
+//! `StructuralPointMoment` (the moments on the joints),
 //! `StructuralCurveAction`.
 
 use ohl_sections::Shape;
@@ -156,6 +157,24 @@ pub mod columns {
         "Reference member",
         "Value [kN]",
         "Vector (X;Y;Z) [kN]",
+        "Load case",
+        "Coordinate system",
+        "Origin",
+        "Coordinate definition",
+        "Position x [m]",
+        "Repeat (n)",
+        "Delta x [m]",
+        "Id",
+    ];
+    /// `StructuralPointMoment`.
+    pub const POINT_MOMENT: &[&str] = &[
+        "Name",
+        "Type",
+        "Direction",
+        "Force action",
+        "Reference node",
+        "Reference member",
+        "Value [kNm]",
         "Load case",
         "Coordinate system",
         "Origin",
@@ -537,7 +556,8 @@ pub fn sheets(s: &ExportStructure) -> Vec<Sheet> {
     let mut cases = Sheet::new("StructuralLoadCase", columns::LOAD_CASE);
     let mut points = Sheet::new("StructuralPointAction", columns::POINT_ACTION);
     let mut lines = Sheet::new("StructuralCurveAction", columns::CURVE_ACTION);
-    let (mut np, mut nl) = (0, 0);
+    let mut moments = Sheet::new("StructuralPointMoment", columns::POINT_MOMENT);
+    let (mut np, mut nm, mut nl) = (0, 0, 0);
     for case in &s.load_cases {
         let mut description = case.description.clone();
         if case.self_weight != 0.0 {
@@ -630,11 +650,39 @@ pub fn sheets(s: &ExportStructure) -> Vec<Sheet> {
                     }
                 }
             }
+            // The moment on a joint: a sheet of its own, one row per axis.
+            let LoadPlace::Node(n) = l.place else {
+                continue;
+            };
+            for (k, axis) in ["Mx", "My", "Mz"].into_iter().enumerate() {
+                let v = l.moment[k] / 1000.0;
+                if v == 0.0 {
+                    continue;
+                }
+                nm += 1;
+                moments.rows.push(row(
+                    columns::POINT_MOMENT,
+                    vec![
+                        ("Name", format!("M{nm}").into()),
+                        ("Type", "Standard".into()),
+                        ("Direction", axis.into()),
+                        ("Force action", "In node".into()),
+                        ("Reference node", s.nodes[n].id.clone().into()),
+                        ("Value [kNm]", v.into()),
+                        ("Load case", case.name.clone().into()),
+                        ("Coordinate system", "Global".into()),
+                        ("Id", scope("point-moment", &format!("M{nm}")).into()),
+                    ],
+                ));
+            }
         }
     }
     out.push(cases);
     if points.rows.len() > 1 {
         out.push(points);
+    }
+    if moments.rows.len() > 1 {
+        out.push(moments);
     }
     if lines.rows.len() > 1 {
         out.push(lines);

@@ -4438,7 +4438,11 @@ head, diameter, hole, grade, library bolt, `grip` [leg, onto], `sizes`
 id, joint, thickness, material, `outline` (a face), `normal` through
 the thickness, `outline_given`, members) and `body_offsets` (per member,
 its solid's shift: the joint view's seat when its bolted ends agree,
-else none; empty for a file without connections). IFC4 and IFC2x3 write
+else none; empty for a file without connections). A load of a case
+(`ExportLoad`): label, place, force and since 2026-12-25 `moment`
+(`[f64; 3]`, N·m, about the structure's axes, right-handed: what an
+attachment point's offset and a fixed post insulator put on the joint, as
+the run applies it; [structure exports](structure-exports.md#moments-on-the-joints)). IFC4 and IFC2x3 write
 them as `IfcElementAssembly` per joint aggregating `IfcMechanicalFastener`
 and `IfcPlate` ([structure exports](structure-exports.md#bolts-and-gusset-plates)). Formats: IFC4 (members and the structural
 analysis model), IFC2x3 Coordination View 2.0 (members only, for
@@ -4449,7 +4453,8 @@ xlsx, CSV tables, and the bill of materials (`Format::Quantities`, xlsx;
 above). Mapping and what is lost:
 [Structure exports](structure-exports.md); checks with free tools
 (`tools/check_structure_exports.py`) and sample files
-(`examples/exports/`, made from the invented `every-profile.ohls`; a test
+(`examples/exports/`, made from the invented `every-profile.ohls` and
+`joint-moments.ohls`; a test
 keeps them equal to what the exporter writes):
 [Structure exports › Checks with free tools](structure-exports.md#checks-with-free-tools).
 

@@ -24,7 +24,8 @@
 //!   `IfcRelConnectsStructuralMember`; every load case an
 //!   `IfcStructuralLoadCase` (its self-weight factor as
 //!   `SelfWeightCoefficients`) with its loads as `IfcStructuralPointAction`
-//!   (at a joint, or at a point along a member) and
+//!   (at a joint, with the moment an attachment point's offset or a fixed
+//!   post insulator puts on it, or at a point along a member) and
 //!   `IfcStructuralCurveAction` (spread along a member), global axes.
 //!
 //! **IFC2x3** (TC1, Coordination View 2.0): the members only, with their
@@ -371,6 +372,7 @@ pub fn ifc(s: &ExportStructure, o: &IfcOptions) -> Result<String, String> {
         derived(&mut f, "MASSDENSITYUNIT", &[(&kg, 1), (&metre, -3)]);
         derived(&mut f, "MOMENTOFINERTIAUNIT", &[(&metre, 4)]);
         derived(&mut f, "SECTIONMODULUSUNIT", &[(&metre, 3)]);
+        derived(&mut f, "TORQUEUNIT", &[(&newton, 1), (&metre, 1)]);
         derived(&mut f, "LINEARFORCEUNIT", &[(&newton, 1), (&metre, -1)]);
         derived(&mut f, "LINEARSTIFFNESSUNIT", &[(&newton, 1), (&metre, -1)]);
         derived(
@@ -750,14 +752,17 @@ pub fn ifc(s: &ExportStructure, o: &IfcOptions) -> Result<String, String> {
                 let key = format!("action:{}:{k}", case.name);
                 let g = f.guid(&key);
                 let force = |f: &mut Step, entity: &str| {
+                    let moment = if l.moment == [0.0; 3] {
+                        "$,$,$".to_owned()
+                    } else {
+                        l.moment.map(real).join(",")
+                    };
                     f.add(
                         entity,
                         &format!(
-                            "{},{},{},{},$,$,$",
+                            "{},{},{moment}",
                             string(&l.label),
-                            real(l.force[0]),
-                            real(l.force[1]),
-                            real(l.force[2])
+                            l.force.map(real).join(",")
                         ),
                     )
                 };

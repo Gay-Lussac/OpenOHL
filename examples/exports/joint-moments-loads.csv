@@ -1,0 +1,4 @@
+case,load,at,label,transverse,longitudinal,vertical,source,evaluated_transverse,evaluated_longitudinal,evaluated_vertical,missing,note,area,moment_right,moment_ahead,moment_up
+offset,,point,A,3000,2000,8000,typed,,,,,,,0,0,0
+post,,point,B,1000,-2000,6000,typed,,,,,,,900,-1200,300
+offset and post,,point,C,2000,1000,5000,typed,,,,,,,600,500,-400

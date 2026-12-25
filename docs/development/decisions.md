@@ -8,6 +8,31 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (the exports carry the moments on the joints)
+
+Built, in active development (not approved yet). From the review of the code of 2026-12-24.
+
+- **What was wrong.** An attachment point beside its joint, or a fixed post insulator (2026-11-14),
+  turns its joint as well as pulls it. OHL-Structure's own run takes that moment; the IFC4, SAF and CSV
+  exports gave the force only, since they were first written (2026-10-17), and said so since 2026-12-24.
+  The other program then bent some members there less than they are. In the new sample `joint-moments` (a column with an
+  arm and a bracket): no moment at the bracket's end instead of the post's 1.53 kN m, 0.76 instead of
+  2.55 kN m at the arm's end under a point 0.4 m out and 0.5 m below it, 6 % less in the
+  column at the strut's foot. **Not on the safe side.**
+- **Now** the moment goes with the force, per load case: in IFC4 as the moments of the same single
+  force, in SAF as a sheet `StructuralPointMoment`, in CSV as three columns at the end of `loads.csv`
+  ([where, which axes, which sign](structure-exports.md#moments-on-the-joints)).
+- **Still left out, and said NOT ON THE SAFE SIDE:** the moment at a joint where only bars meet (nothing
+  there takes it, and the structure's own run leaves it out too), and a moment typed in a `[[load]]`
+  table (before, the manual said that, the export did not).
+- **Checked** by reading each file back, solving it with OpenOHL's own solver from what the file says
+  alone, and comparing every member's ends with the structure's run: a point beside its joint, a post
+  insulator, both at once. The moments by hand are in the
+  [sample's README](https://github.com/Gay-Lussac/OpenOHL/blob/main/examples/exports/README.md).
+- **Files that change.** Every IFC4 file has one more unit (newton × metre). SAF gains the sheet, and
+  only where there is a moment. `loads.csv` has three more columns at its end. The IFC2x3 files are the
+  same.
+
 ## 2026-12-25 (entries go along with a foundation; a withdrawn one)
 
 Built, in active development (not approved yet).

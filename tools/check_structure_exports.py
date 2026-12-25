@@ -31,14 +31,17 @@ IFC, per file:
   moved by its solid's Position (a member seated at its joints) is checked
   against its axis moved alike; the bolts (IfcMechanicalFastener) and
   plates (IfcPlate) parts of a joint's IfcElementAssembly, with their
-  property sets, nominal sizes and bodies built.
+  property sets, nominal sizes and bodies built; the moments on the joints
+  (IfcStructuralLoadSingleForce) numbers about the global axes, on a joint
+  where a member that takes bending ends, with the unit N m in the file.
 
 SAF, per file: the workbook opens (zip, SpreadsheetML), the sheets and
 column headers are the exporter's (apps/structure/ohl-structure-export/src/saf.rs,
 SAF 2.2.0), names are unique per sheet, the references resolve (members to
 cross-sections and joints, cross-sections to materials and composite
-shapes, supports to joints, actions to load cases and joints or members,
-load cases to load groups), numbers are numbers, and the units are the
+shapes, supports to joints, actions and moments to load cases and joints
+or members, load cases to load groups), a moment is on a joint where a
+member that takes bending ends, numbers are numbers, and the units are the
 metric ones of the headers.
 """
 
@@ -364,12 +367,60 @@ def check_ifc_content(f, r):
     )
     check_joints(f, r, geom)
     if ifc4:
+        check_moments(f, r)
         for p in profiles:
             if p.is_a() == "IfcProfileDef":
                 continue  # by name only, no geometry
             names = {pp.Name for pp in (p.HasProperties or [])}
             if "OHL_Section" not in names:
                 r.error(f"profile {p.ProfileName}: no OHL_Section")
+
+
+def _finite(v):
+    return isinstance(v, (int, float)) and math.isfinite(v)
+
+
+def check_moments(f, r):
+    """The moments on the joints (an attachment point beside its joint, a
+    fixed post insulator): three numbers about the global axes, on a point
+    connection where a member that takes bending ends (pin-jointed members
+    only would be a mechanism), and their unit, N m, in the file."""
+    bending = {
+        rel.RelatedStructuralConnection.id()
+        for rel in f.by_type("IfcRelConnectsStructuralMember")
+        if rel.RelatingStructuralMember.PredefinedType == "RIGID_JOINED_MEMBER"
+    }
+    on = {
+        rel.RelatedStructuralActivity.id(): rel.RelatingElement
+        for rel in f.by_type("IfcRelConnectsStructuralActivity")
+    }
+    found = largest = 0
+    for a in f.by_type("IfcStructuralPointAction"):
+        load = a.AppliedLoad
+        moment = [load.MomentX, load.MomentY, load.MomentZ]
+        if all(v is None for v in moment):
+            continue
+        found += 1
+        if not all(_finite(v) for v in moment):
+            r.error(f"point action {a.Name}: moment {moment}")
+            continue
+        largest = max(largest, math.hypot(*moment))
+        if a.GlobalOrLocal != "GLOBAL_COORDS":
+            r.error(f"point action {a.Name}: a moment in {a.GlobalOrLocal}")
+        joint = on.get(a.id())
+        if joint is None or not joint.is_a("IfcStructuralPointConnection"):
+            r.error(f"point action {a.Name}: a moment on no joint")
+        elif joint.id() not in bending:
+            r.error(f"point action {a.Name}: joint {joint.Name} has no member that takes a moment")
+    units = [
+        sorted((e.Unit.Name, e.Exponent) for e in u.Elements)
+        for u in f.by_type("IfcDerivedUnit")
+        if u.UnitType == "TORQUEUNIT"
+    ]
+    if units != [[("METRE", 1), ("NEWTON", 1)]]:
+        r.error(f"unit TORQUEUNIT: {units}, expected newton times metre")
+    if found:
+        r.fact(f"moments on joints: {found}, the largest {largest / 1000:.2f} kN m")
 
 
 def check_joints(f, r, geom):
@@ -438,6 +489,7 @@ def _columns_from_saf_rs():
         "StructuralLoadGroup": "LOAD_GROUP",
         "StructuralLoadCase": "LOAD_CASE",
         "StructuralPointAction": "POINT_ACTION",
+        "StructuralPointMoment": "POINT_MOMENT",
         "StructuralCurveAction": "CURVE_ACTION",
     }
     return version, {s: consts[c] for s, c in sheets.items()}
@@ -653,6 +705,34 @@ def check_saf(path):
             ):
                 r.error(f"point action {a.get('Name')}: relative position {x!r}")
         number("StructuralPointAction", a.get("Name"), a, "Value [kN]")
+    bending = {
+        x.strip()
+        for m in members.values()
+        if m.get("Behaviour in analysis") == "Standard"
+        for x in str(m.get("Nodes")).split(";")
+    }
+    sums = {}
+    for a in table("StructuralPointMoment"):
+        name = a.get("Name")
+        case, node = a.get("Load case"), a.get("Reference node")
+        if case not in cases:
+            r.error(f"point moment {name}: load case unknown")
+        if a.get("Direction") not in ("Mx", "My", "Mz"):
+            r.error(f"point moment {name}: direction {a.get('Direction')!r}")
+        if a.get("Force action") != "In node" or node not in nodes:
+            r.error(f"point moment {name}: {a.get('Force action')!r}, node {node} unknown")
+        elif node not in bending:
+            r.error(f"point moment {name}: joint {node} has no member that takes a moment")
+        if a.get("Coordinate system") != "Global":
+            r.error(f"point moment {name}: coordinate system {a.get('Coordinate system')!r}")
+        number("StructuralPointMoment", name, a, "Value [kNm]")
+        if _finite(a.get("Value [kNm]")):
+            axes = sums.setdefault((case, node), {})
+            axis = a.get("Direction")
+            axes[axis] = axes.get(axis, 0.0) + a["Value [kNm]"]
+    if sums:
+        largest = max(math.hypot(*axes.values()) for axes in sums.values())
+        r.fact(f"moments on joints: {len(sums)}, the largest {largest:.2f} kN m")
     for a in table("StructuralCurveAction"):
         if a.get("Load case") not in cases:
             r.error(f"curve action {a.get('Name')}: load case unknown")

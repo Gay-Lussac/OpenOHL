@@ -1572,6 +1572,9 @@ fn point_rows(
     rows
 }
 
+/// The note of a row whose `[[load]]` gives a moment as well.
+pub const MOMENT_NOT_IN_TABLE: &str = "moment in [[load]], not in the table";
+
 /// The structure's `[[load]]` tables (nodal forces, structure axes, z up)
 /// as the rows of case `model`, at their joints (moments are not in the
 /// table; the finite-element check reads them from `[[load]]`).
@@ -1598,7 +1601,7 @@ pub fn model_rows(structure: &StructureType) -> Result<Vec<LoadRow>, String> {
             row.force = [f[0], f[1], -f[2]];
             row.source = Source::Typed;
             if l.moment.is_some() {
-                row.note = "moment in [[load]], not in the table".into();
+                row.note = MOMENT_NOT_IN_TABLE.into();
             }
             Ok(row)
         })

@@ -9,9 +9,9 @@
 //!   writes now (`OHL_UPDATE_EXPORT_SAMPLES=1` rewrites them);
 //! - with `OHL_IFC_PYTHON` pointing to a Python that has IfcOpenShell,
 //!   the IFC4, IFC2x3 and SAF exports of the example lattice structure,
-//!   the every-profile sample, a body built by the generators and a joint
-//!   with bolts and a gusset plate are
-//!   checked by `tools/check_structure_exports.py` (IfcOpenShell's schema
+//!   the every-profile sample, the sample with moments on its joints, a
+//!   body built by the generators and a joint with bolts and a gusset
+//!   plate are checked by `tools/check_structure_exports.py` (IfcOpenShell's schema
 //!   and rule validation, content and references); skipped otherwise.
 
 use std::path::{Path, PathBuf};
@@ -22,7 +22,8 @@ use ohl_structure_edit::{
     ArmShape, Bracing, Crossarm, Generator, Kind, Panel, Panels, Peak, apply, edits, groups,
     set_group_section,
 };
-use ohl_structure_export::Format;
+use ohl_structure_export::{ExportStructure, Format};
+use ohl_structure_loads::LoadTable;
 use ohl_structures::{LibraryItem, StructureType};
 use toml_edit::DocumentMut;
 
@@ -199,28 +200,40 @@ const FORMATS: [(Format, &str); 4] = [
     (Format::Saf, "saf.xlsx"),
 ];
 
-/// The sample files (examples/exports/README.md).
-const SAMPLES: [(Format, &str); 3] = [
-    (Format::Ifc, "every-profile-ifc4.ifc"),
-    (Format::Ifc2x3, "every-profile-ifc2x3.ifc"),
-    (Format::Saf, "every-profile-saf.xlsx"),
+/// The sample files (examples/exports/README.md): of which structure,
+/// format, name.
+const SAMPLES: [(&str, Format, &str); 5] = [
+    ("every-profile", Format::Ifc, "every-profile-ifc4.ifc"),
+    ("every-profile", Format::Ifc2x3, "every-profile-ifc2x3.ifc"),
+    ("every-profile", Format::Saf, "every-profile-saf.xlsx"),
+    ("joint-moments", Format::Ifc, "joint-moments-ifc4.ifc"),
+    ("joint-moments", Format::Saf, "joint-moments-saf.xlsx"),
 ];
+
+/// Sample structure `id` as export data, under its load table
+/// (`<id>-loads.csv`) when it has one.
+fn sample(id: &str) -> ExportStructure {
+    let dir = root().join("examples/exports");
+    let text = std::fs::read_to_string(dir.join(format!("{id}.ohls"))).unwrap();
+    let table = std::fs::read_to_string(dir.join(format!("{id}-loads.csv")))
+        .ok()
+        .map(|t| LoadTable::from_csv(&t).unwrap());
+    ohl_structure_export::structure(&text, &library(), &Default::default(), table.as_ref()).unwrap()
+}
 
 #[test]
 fn the_sample_exports_are_current() {
     let dir = root().join("examples/exports");
-    let text = std::fs::read_to_string(dir.join("every-profile.ohls")).unwrap();
-    let s = ohl_structure_export::structure(&text, &library(), &Default::default(), None).unwrap();
     let update = std::env::var_os("OHL_UPDATE_EXPORT_SAMPLES").is_some();
     let tmp = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("export-samples");
     std::fs::create_dir_all(&tmp).unwrap();
-    for (format, name) in SAMPLES {
+    for (id, format, name) in SAMPLES {
         let out = if update {
             dir.join(name)
         } else {
             tmp.join(name)
         };
-        ohl_structure_export::write(&s, format, &out, 0).unwrap();
+        ohl_structure_export::write(&sample(id), format, &out, 0).unwrap();
         let now = std::fs::read(&out).unwrap();
         let kept = std::fs::read(dir.join(name)).unwrap();
         assert!(
@@ -266,6 +279,11 @@ fn exports_pass_the_free_tools() {
                 .unwrap();
         }
     }
+    let moments = sample("joint-moments");
+    for (format, suffix) in FORMATS {
+        let out = dir.join(format!("joint-moments-{suffix}"));
+        ohl_structure_export::write(&moments, format, &out, 0).unwrap();
+    }
     let out = Command::new(python)
         .arg("-I")
         .arg(root().join("tools/check_structure_exports.py"))
@@ -277,6 +295,6 @@ fn exports_pass_the_free_tools() {
     assert!(out.status.success(), "the checks found errors (above)");
     assert!(report.contains(&format!(
         "{} files checked, 0 with errors",
-        4 * FORMATS.len()
+        5 * FORMATS.len()
     )));
 }

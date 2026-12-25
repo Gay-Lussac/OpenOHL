@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 use ohl_core::geometry::cross;
 use ohl_core::geometry::vec3::{dot as dot3, sub};
 use ohl_sections::{SectionLibrary, Shape};
-use ohl_structure_loads::{At, LoadCaseRecipe, LoadTable, MODEL_CASE};
+use ohl_structure_loads::{At, LoadCaseRecipe, LoadRow, LoadTable, MODEL_CASE};
 use ohl_structures::{LibraryItem, StructureType};
 use ohl_structures_fe::{MemberKind, Model};
 
@@ -186,6 +186,12 @@ pub struct ExportLoad {
     pub place: LoadPlace,
     /// Force in the structure's axes (z up), N (N/m along a member).
     pub force: [f64; 3],
+    /// Moment on the joint, structure axes (z up), right-handed about
+    /// each, N·m: an attachment point's offset from its joint (r × F) and
+    /// a fixed post insulator's, as the run puts it there. Zero: none, or
+    /// one the run leaves out too (only bars meet the joint; the notes say
+    /// it); always along a member.
+    pub moment: [f64; 3],
 }
 
 /// A load case.
@@ -647,6 +653,57 @@ fn properties_of(p: &ohl_sections::Section) -> ohl_sections::Properties {
     })
 }
 
+/// The largest moment at each attachment point (by label) over the cases.
+type PointMoments<'a> = BTreeMap<&'a str, (f64, &'a str)>;
+
+/// The moments at the attachment points of `table`, each point's largest
+/// over the cases with its case: those the joints carry (`at_point`: a
+/// row's load at its joint), and those left out.
+fn point_moments<'a>(
+    table: &'a LoadTable,
+    at_point: impl Fn(&LoadRow) -> Option<ohl_structures_fe::PointLoad>,
+) -> (PointMoments<'a>, PointMoments<'a>) {
+    let mut out = (BTreeMap::new(), BTreeMap::new());
+    for case in table.cases() {
+        // Several rows at a point: their sum. Whether its joint carries a
+        // moment is the joint's, the same for all of them.
+        let mut here: BTreeMap<&str, ([f64; 3], bool)> = BTreeMap::new();
+        for r in table.case(case) {
+            if r.missing.is_none()
+                && r.at == At::Point
+                && let Some(l) = at_point(r).filter(|l| l.moment != [0.0; 3])
+            {
+                let (sum, carried) = here.entry(r.label.as_str()).or_default();
+                *sum = add3(*sum, l.moment, 1.0);
+                *carried = l.moment_applied;
+            }
+        }
+        for (label, (m, carried)) in here {
+            let size = dot3(m, m).sqrt();
+            let list = if carried { &mut out.0 } else { &mut out.1 };
+            let most = list.entry(label).or_insert((0.0, case));
+            if size > most.0 {
+                *most = (size, case);
+            }
+        }
+    }
+    out
+}
+
+/// How many points have a moment, and the largest in words; none: no point.
+fn largest_moment(moments: &PointMoments<'_>) -> Option<(usize, String)> {
+    let (label, (size, case)) = (moments.iter()).max_by(|a, b| a.1.0.total_cmp(&b.1.0))?;
+    (*size > 0.0).then(|| {
+        (
+            moments.values().filter(|m| m.0 > 0.0).count(),
+            format!(
+                "the largest is {:.2} kN m at {label} in case {case}",
+                size / 1000.0
+            ),
+        )
+    })
+}
+
 /// [`export_structure`] of the structure read already: `structure` and its
 /// model with the joint details (`model`; the bolt library it was built
 /// with changes no member's axes or section).
@@ -843,43 +900,40 @@ pub(crate) fn export_of(
             ));
         }
         // The moments at the points (their offsets from their joints, a post
-        // insulator's): in no export; by point, the largest of the cases.
-        let mut moments: BTreeMap<&str, (f64, &str)> = BTreeMap::new();
-        for case in table.cases() {
-            let mut here: BTreeMap<&str, [f64; 3]> = BTreeMap::new();
-            for r in table.case(case) {
-                if r.missing.is_none()
-                    && r.at == At::Point
-                    && let Some(l) = model.point_load_with(
-                        &r.label,
-                        [r.force[0], r.force[1], -r.force[2]],
-                        r.moment,
-                    )
-                {
-                    let sum = here.entry(r.label.as_str()).or_default();
-                    for (s, m) in sum.iter_mut().zip(l.moment) {
-                        *s += m;
-                    }
-                }
-            }
-            for (label, m) in here {
-                let size = dot3(m, m).sqrt();
-                let most = moments.entry(label).or_insert((0.0, case));
-                if size > most.0 {
-                    *most = (size, case);
-                }
-            }
-        }
-        moments.retain(|_, m| m.0 > 0.0);
-        if let Some((label, (size, case))) = moments.iter().max_by(|a, b| a.1.0.total_cmp(&b.1.0)) {
+        // insulator's): on the joints as the run puts them; where only bars
+        // meet a joint the run leaves them out, and so does the export.
+        let at_point = |r: &LoadRow| {
+            let force = [r.force[0], r.force[1], -r.force[2]];
+            model.point_load_with(&r.label, force, r.moment)
+        };
+        let (carried, left_out) = point_moments(table, at_point);
+        if let Some((points, what)) = largest_moment(&carried) {
             out.notes.push(format!(
-                "NOT ON THE SAFE SIDE: the moments at {} attachment point(s) are not in the \
-                 export, only their forces, moved to the joints: a point beside its joint, or a \
-                 fixed post insulator, turns its joint as well, so the members there bend more \
-                 than the other program finds; the largest is {:.2} kN m at {label} in case \
-                 {case}. Safe with these moments added there",
-                moments.len(),
-                size / 1000.0
+                "the moments at {points} attachment point(s) (a point beside its joint, a fixed \
+                 post insulator) are on their joints in the IFC4 analysis model, SAF and the CSV \
+                 tables: {what}. See that the other program has read them: without them some \
+                 of the members there bend less than they do"
+            ));
+        }
+        if let Some((points, what)) = largest_moment(&left_out) {
+            out.notes.push(format!(
+                "NOT ON THE SAFE SIDE: the moments at {points} attachment point(s) are not in the \
+                 export, only their forces, moved to the joints: only bars (trusses, tension-only \
+                 members) meet these joints, and a bar takes no moment, so the members there can \
+                 carry more than the other program finds; {what}. The structure's own run leaves \
+                 them out as well. Safe with a member that is a frame at these joints"
+            ));
+        }
+        // A moment typed in [[load]]: the load table has forces only.
+        let typed = (table.rows.iter())
+            .filter(|r| r.note.contains(ohl_structure_loads::MOMENT_NOT_IN_TABLE))
+            .count();
+        if typed > 0 {
+            out.notes.push(format!(
+                "NOT ON THE SAFE SIDE: the moments of {typed} [[load]] table(s) are not in the \
+                 export, only their forces (the load table has no moments typed at a joint): the \
+                 members there bend more than the other program finds. Safe with these moments \
+                 added there"
             ));
         }
         for case in table.cases() {
@@ -905,7 +959,12 @@ pub(crate) fn export_of(
             for r in table.case(case).filter(|r| r.missing.is_none()) {
                 // Table: right, ahead, down; structure axes: z up.
                 let f = [r.force[0], r.force[1], -r.force[2]];
-                if f == [0.0; 3] {
+                let moment = (r.at == At::Point)
+                    .then(|| at_point(r))
+                    .flatten()
+                    .filter(|l| l.moment_applied)
+                    .map_or([0.0; 3], |l| l.moment);
+                if f == [0.0; 3] && moment == [0.0; 3] {
                     continue;
                 }
                 let place = match r.at {
@@ -937,6 +996,7 @@ pub(crate) fn export_of(
                     label: r.label.clone(),
                     place,
                     force,
+                    moment,
                 });
             }
             out.load_cases.push(ExportLoadCase {

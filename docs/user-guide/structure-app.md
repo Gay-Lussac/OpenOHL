@@ -873,6 +873,16 @@ written as any other, flagged the same way (`Check` false, "not
 checked", the `check` column). See
 [Structure exports](../development/structure-exports.md#tension-only-members-that-bend-and-members-not-checked).
 
+**Moments on the joints** (since 2026-12-25): an attachment point beside
+its joint and a fixed post insulator turn the joint as well as pull it; the
+IFC4 analysis model, SAF and the CSV tables carry that moment with the
+force, load case by load case. The message after the export names the
+largest: look for it in the other program, which bends the members there
+too little if it did not read the moments. Where only bars (trusses,
+tension-only members) meet the joint nothing takes a moment: it is left out,
+as in OHL-Structure's own check, and the message says NOT ON THE SAFE SIDE. More:
+[Structure exports](../development/structure-exports.md#moments-on-the-joints).
+
 **Bolts and gusset plates** (a tower with [joint details](structure-joints.md):
 a file with `[[connection]]` or `[[plate]]`): both IFC files carry
 them, the IFC2x3 one too. Per joint an assembly named after the joint

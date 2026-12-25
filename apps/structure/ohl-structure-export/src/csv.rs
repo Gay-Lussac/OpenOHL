@@ -15,10 +15,10 @@ use ohl_core::text::csv_field;
 use ohl_sections::Shape;
 use ohl_structure_link::{ExportStructure, LoadPlace};
 
-/// A number in full precision (empty when not finite).
+/// A number in full precision (empty when not finite; no minus on a zero).
 fn num(x: f64) -> String {
     if x.is_finite() {
-        format!("{x}")
+        format!("{}", x + 0.0)
     } else {
         String::new()
     }
@@ -242,7 +242,8 @@ pub fn tables(s: &ExportStructure) -> Vec<(&'static str, String)> {
     );
     let loads = table(
         &[
-            "case", "label", "at", "node", "member", "position", "fx", "fy", "fz", "unit",
+            "case", "label", "at", "node", "member", "position", "fx", "fy", "fz", "unit", "mx_nm",
+            "my_nm", "mz_nm",
         ],
         s.load_cases
             .iter()
@@ -267,7 +268,7 @@ pub fn tables(s: &ExportStructure) -> Vec<(&'static str, String)> {
                             "N/m",
                         ),
                     };
-                    vec![
+                    let mut row = vec![
                         c.name.clone(),
                         l.label.clone(),
                         at.to_owned(),
@@ -278,7 +279,9 @@ pub fn tables(s: &ExportStructure) -> Vec<(&'static str, String)> {
                         num(l.force[1]),
                         num(l.force[2]),
                         unit.to_owned(),
-                    ]
+                    ];
+                    row.extend(l.moment.map(num));
+                    row
                 })
             })
             .collect(),

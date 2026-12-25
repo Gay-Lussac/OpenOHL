@@ -2,8 +2,8 @@
 
 Pre-alpha, in active development (not approved yet). Small files for
 someone with an analysis program, a steel-detailing program or a BIM
-viewer to open and report back on. They are made from the invented frame
-`every-profile.ohls` (ten members on five joints, one of each profile of
+viewer to open and report back on. The first three are made from the
+invented frame `every-profile.ohls` (ten members on five joints, one of each profile of
 `libraries/sections/example-sections.ohlsec`; not a design) with
 `ohl-structure-export` and the example section library, export time 0.
 A test (`apps/structure/ohl-structure-tests/tests/exports_checked.rs`)
@@ -76,3 +76,31 @@ For an analysis program reading SAF. Check:
   "OHL: tension only, bending" (`m-RHS`) and "OHL: not checked"
   (`m-GEN`) are kept;
 - the units: m, mm for the shapes' parameters, MPa, kN.
+
+## `joint-moments-ifc4.ifc`, `joint-moments-saf.xlsx` — moments on the joints
+
+For an analysis program reading IFC4 or SAF: whether it reads the moments
+that an attachment point beside its joint, or a fixed post insulator, puts
+on the joint. Made from the invented frame `joint-moments.ohls` (not a
+design) under `joint-moments-loads.csv`:
+
+```bash
+ohl-structure-export examples/exports/joint-moments.ohls --format saf \
+    --sections libraries/sections/example-sections.ohlsec \
+    --loads examples/exports/joint-moments-loads.csv -o joint-moments.xlsx
+```
+
+A column N0 (0, 0, 0; fixed) – N3 (0, 0, 7) – N1 (0, 0, 10), an arm N1–T (2, 0,
+10) with a strut N3–T, and a bracket N1–L (−2, 0, 10), all frame members.
+Three load cases, each with one force and one moment, about the global axes
+by the right-hand rule, and the self-weight × 1:
+
+| Case | Joint | Force x, y, z (kN) | Moment x, y, z (kN m) | From |
+|---|---|---|---|---|
+| `offset` | T | 3, 2, −8 | 1.0, 1.7, 0.8 | a point at (0.4, 0, −0.5) m from T |
+| `post` | L | 1, −2, −6 | 0.9, −1.2, 0.3 | a fixed post insulator on L |
+| `offset and post` | L | 2, 1, −5 | 0.4, −0.6, −0.7 | a post at (−0.3, 0, 0.2) m from L |
+
+Check that each case has its moment, with this sign, and that the bracket's
+end at L bends by exactly the moment given there. A program that shows no
+bending at L in the case `post` has dropped it.

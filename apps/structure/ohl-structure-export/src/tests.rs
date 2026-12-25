@@ -163,10 +163,11 @@ fn a_piece_s_length_factor_is_the_whole_member_s_length() {
     }
 }
 
-/// The export has no moments: one at a point is said, with its size and
-/// where, by hand 3 and 4 kN m square to each other: 5 kN m.
+/// Only bars meet type-02's joints: a moment at a point is left out there,
+/// as the run leaves it out, and said, with its size and where, by hand 3
+/// and 4 kN m square to each other: 5 kN m.
 #[test]
-fn a_moment_at_a_point_is_said_to_be_left_out() {
+fn a_moment_where_only_bars_meet_is_said_to_be_left_out() {
     let library = SectionLibrary::default();
     let (mut table, recipes) = own_load_table(&type_02(), &library).unwrap();
     let of = |t: &_| {
@@ -184,12 +185,82 @@ fn a_moment_at_a_point_is_said_to_be_left_out() {
         .expect("a load at a point");
     row.moment = [3000.0, 4000.0, 0.0];
     let label = row.label.clone();
-    let said = said(&of(&table));
+    let s = of(&table);
+    assert!((s.load_cases.iter().flat_map(|c| &c.loads)).all(|l| l.moment == [0.0; 3]));
+    let said = said(&s);
     assert_eq!(said.len(), 1);
     assert!(
         said[0].starts_with("NOT ON THE SAFE SIDE")
             && said[0].contains(&format!("5.00 kN m at {label} in case ice, unbalanced")),
         "{said:?}"
+    );
+}
+
+/// On a frame's joint the moment is in every format, in its own place: a
+/// point 0.5 m under joint N3 (a frame member ends there) under 2 kN to
+/// the right, r × F = (0, −0.5 · 2, 0) = (0, −1, 0) kN m, by hand. What is
+/// in the file is not said to be missing; a moment typed in `[[load]]` is.
+#[test]
+fn a_moment_on_a_frame_s_joint_is_in_every_format() {
+    let text = SHAPES.replace(
+        "[[point]]\nlabel = \"P1\"",
+        "[[point]]\nlabel = \"P2\"\nnode = \"N3\"\noffset = [\"0 m\", \"0 m\", \"-0.5 m\"]\n\n\
+         [[point]]\nlabel = \"P1\"",
+    ) + "\n[[load_case.load]]\nvalue = \"2 kN\"\ndirection = \"x\"\npoints = [\"P2\"]\n";
+    let s = structure(&text, &example_library(), &Default::default(), None).unwrap();
+    let loads = &s
+        .load_cases
+        .iter()
+        .find(|c| c.name == "along")
+        .unwrap()
+        .loads;
+    let at = loads.iter().find(|l| l.label == "P2").unwrap();
+    assert_eq!(
+        (at.force, at.moment),
+        ([2000.0, 0.0, 0.0], [0.0, -1000.0, 0.0])
+    );
+    let has = |s: &ExportStructure, what: &str| s.notes.iter().any(|n| n.contains(what));
+    assert!(has(&s, "1.00 kN m at P2 in case along"), "{:?}", s.notes);
+    assert!(!has(&s, "NOT ON THE SAFE SIDE"), "{:?}", s.notes);
+    let file = ifc::ifc(&s, &IfcOptions::default()).unwrap();
+    assert!(file.contains("IFCSTRUCTURALLOADSINGLEFORCE('P2',2000.0,0.0,0.0,0.0,-1000.0,0.0);"));
+    assert!(file.contains("IFCSTRUCTURALLOADSINGLEFORCE('P1',4000.0,0.0,0.0,$,$,$);"));
+    assert!(file.contains(".TORQUEUNIT."));
+    parse_step(&file).check_attributes(Schema::Ifc4);
+    let book = xlsx::read(&saf::workbook(&s).unwrap()).unwrap();
+    let sheet = (book.iter().find(|x| x.name == "StructuralPointMoment")).expect("the moments");
+    assert_eq!(sheet.header(), saf::columns::POINT_MOMENT);
+    assert_eq!(sheet.rows.len(), 2);
+    for (column, value) in [
+        ("Name", Cell::from("M1")),
+        ("Direction", "My".into()),
+        ("Force action", "In node".into()),
+        ("Reference node", "N3".into()),
+        ("Value [kNm]", Cell::Number(-1.0)),
+        ("Load case", "along".into()),
+        ("Coordinate system", "Global".into()),
+    ] {
+        assert_eq!(sheet.get(1, column), Some(&value), "{column}");
+    }
+    let tables = csv::tables(&s);
+    let csv = &tables.iter().find(|t| t.0 == "loads.csv").unwrap().1;
+    assert!(
+        csv.starts_with("case,label,at,node,member,position,fx,fy,fz,unit,mx_nm,my_nm,mz_nm\n")
+    );
+    assert!(
+        csv.contains("along,P2,node,N3,,,2000,0,0,N,0,-1000,0\n"),
+        "{csv}"
+    );
+    // Typed in [[load]]: the load table has no place for it.
+    let typed = SHAPES.replace(
+        "force = [\"1 kN\", \"2 kN\", \"-3 kN\"]",
+        "force = [\"1 kN\", \"2 kN\", \"-3 kN\"]\nmoment = [\"1 kN m\", \"0 kN m\", \"0 kN m\"]",
+    );
+    let s = structure(&typed, &example_library(), &Default::default(), None).unwrap();
+    assert!(
+        has(&s, "NOT ON THE SAFE SIDE: the moments of 1 [[load]]"),
+        "{:?}",
+        s.notes
     );
 }
 
@@ -798,6 +869,7 @@ fn saf_parametric_shapes() {
             at: 0.25,
         },
         force: [0.0, 0.0, -1000.0],
+        moment: [0.0; 3],
     });
     let back = xlsx::read(&saf::workbook(&s).unwrap()).unwrap();
     let cs = back

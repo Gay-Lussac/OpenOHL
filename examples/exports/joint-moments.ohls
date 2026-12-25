@@ -1,0 +1,88 @@
+# An invented frame whose attachment points put moments on their joints,
+# for trying the structure exports in other programs
+# (examples/exports/README.md, with joint-moments-loads.csv). Not a design.
+#
+#   L ---------- N1 ---------- T      z = 10 m
+#   (-2 m)       |          /  (2 m)
+#                |       /
+#                N3   /               z = 7 m
+#                |
+#                N0 (fixed)
+format = "ohl-structure"
+version = 6
+id = "joint-moments"
+name = "Moments on the joints (invented)"
+kind = "other"
+
+[analysis]
+nonlinear = false
+capacity = "simple"
+
+# A: 0.4 m out from its joint T and 0.5 m below it.
+[[point]]
+label = "A"
+node = "T"
+offset = ["0.4 m", "0 m", "-0.5 m"]
+
+# B: on its joint L; a fixed post insulator stands there.
+[[point]]
+label = "B"
+node = "L"
+
+# C: a fixed post insulator 0.3 m out from its joint L and 0.2 m above it.
+[[point]]
+label = "C"
+node = "L"
+offset = ["-0.3 m", "0 m", "0.2 m"]
+
+[[node]]
+id = "N0"
+point = ["0 m", "0 m", "0 m"]
+support = "fixed"
+
+[[node]]
+id = "N3"
+point = ["0 m", "0 m", "7 m"]
+
+[[node]]
+id = "N1"
+point = ["0 m", "0 m", "10 m"]
+
+[[node]]
+id = "T"
+point = ["2 m", "0 m", "10 m"]
+
+[[node]]
+id = "L"
+point = ["-2 m", "0 m", "10 m"]
+
+[[member]]
+id = "column"
+nodes = ["N0", "N3"]
+section = "CHS-167x7"
+kind = "frame"
+
+[[member]]
+id = "top"
+nodes = ["N3", "N1"]
+section = "CHS-167x7"
+kind = "frame"
+
+[[member]]
+id = "arm"
+nodes = ["N1", "T"]
+section = "RHS-121x79x5"
+kind = "frame"
+
+[[member]]
+id = "strut"
+nodes = ["N3", "T"]
+section = "UA-83x52x6"
+kind = "frame"
+roll = "30 deg"
+
+[[member]]
+id = "bracket"
+nodes = ["N1", "L"]
+section = "IS-213"
+kind = "frame"

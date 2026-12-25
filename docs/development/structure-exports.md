@@ -37,7 +37,7 @@ program with SAF **1.0.5**) [S1].
 | **IFC4** (ADD2 TC1), header `ViewDefinition [StructuralAnalysisView]` | analysis programs (analysis model with load cases), BIM viewers | members as `IfcMember` with profile solids **and** the structural analysis model with load cases, in one file; bolts and gusset plates |
 | **IFC4**, members only, `ViewDefinition [ReferenceView_V1.2]` | BIM viewers, coordination | the members with profile solids, materials; bolts and gusset plates |
 | **IFC2x3** (TC1), `ViewDefinition [CoordinationView_V2.0]` | **steel-detailing programs** that convert IFC2x3 only (IFC object conversion into native parts) | the members with parametric profiles and materials, in a site, building and storey (the analysis model of IFC2x3 is not written); bolts and gusset plates |
-| **SAF** 2.2.0 (xlsx) | analysis programs that read SAF | materials, cross-sections, nodes, members, supports, load group, load cases, point and line loads |
+| **SAF** 2.2.0 (xlsx) | analysis programs that read SAF | materials, cross-sections, nodes, members, supports, load group, load cases, point and line loads, moments on the joints |
 | **CSV** tables | anything else | `materials.csv`, `sections.csv`, `nodes.csv`, `supports.csv`, `members.csv`, `load_cases.csv`, `loads.csv`; with connections or plates in the file (version 9) `connections.csv` and `plates.csv`, the values as the file gives them; with splices `splices.csv` (one row per cover) and with continuous members `parts.csv` (one row per piece of steel; 2026-11-05); the bill of materials `bill_of_materials.csv` (2026-11-19) |
 | **Bill of materials** (xlsx, format `quantities`) | quantity take-off, costing, ordering | the weight and quantities (joint details stage 4.6): sheets "Bill of materials" (per kind and item: count, quantity, heavy and light mass, automatic, estimated; totals), "Parts" (every part), "Not defined" (the joints left out, with why), "Notes" ([theory](../theory/structure-weight.md)) |
 
@@ -61,7 +61,7 @@ line's default) the same structure gives the same bytes in every format.
 | cross-section of the library (`.ohlsec`) | profile `Shape` and dimensions, A, Iy, Iz, It, Wpl, the centroid relative to the outline box |
 | `[[section]]` table | A, Iy, Iz, It only (no shape) |
 | material (library or `[[material]]`) | E, G, density, yield |
-| load table rows (`ohl_structure_loads::LoadTable`) | per case: a point's load at the joint carrying it (a point is always on a joint since 2026-10-21; a file that placed one along a member is read with a joint inserted there); a joint's load; a member's surface load as a **uniform load** (total ÷ length); right, ahead, down → x, y, −z |
+| load table rows (`ohl_structure_loads::LoadTable`) | per case: a point's load at the joint carrying it (a point is always on a joint since 2026-10-21; a file that placed one along a member is read with a joint inserted there); a joint's load; a member's surface load as a **uniform load** (total ÷ length); right, ahead, down → x, y, −z; with a point's load the **moment** it puts on the joint ([below](#moments-on-the-joints), since 2026-12-25) |
 | recipe `self_weight` | the case's self-weight factor (case `model`: `[analysis] self_weight`) × the structure's dead-load factor (since 2026-12-24; the members' own factors: their mean by weight, said in the notes) |
 
 In the structure application the load table is the Load table panel's:
@@ -74,6 +74,46 @@ note; surface loads on the members' areas from the cross-section library
 (`ohl_structure_link::SectionAreas`) — and its `[[load]]` tables as case
 `model`; a load table written by the application (CSV) can be given
 instead.
+
+### Moments on the joints
+
+An attachment point beside its joint (`[[point]]` `offset`) and a fixed
+post insulator turn the joint as well as pull it. The moment is
+M = r × F + M₀: r from the joint to the point, F the point's force, M₀ the
+post's own moment about its foot. It goes with the point's force, per load case, as the
+structure's own run puts it on the joint (`Model::point_load_with`): about
+the structure's axes (x right, y ahead, z up), positive by the right-hand
+rule, N·m.
+
+| Format | Where | Axes and sign, from the format's own pages |
+|---|---|---|
+| IFC4 | `MomentX`, `MomentY`, `MomentZ` of the same `IfcStructuralLoadSingleForce` as the force (`$` where there is no moment); their unit `TORQUEUNIT`, newton × metre, among the project's | moments about x, y, z [I3]; with `.GLOBAL_COORDS.` the axes are the analysis model's own [I4], here the structure's. The pages give no sign; it is written by the right-hand rule, as in SAF |
+| SAF | a sheet of its own, `StructuralPointMoment`: one row per component that is not zero, `Direction` Mx, My or Mz, In node, Global, kN·m | global axes, the right-hand rule for all loads [S6] [S7] |
+| CSV | `loads.csv`, columns `mx_nm`, `my_nm`, `mz_nm` in the force's own row | as above |
+
+IFC4 without the analysis model and IFC2x3 have no loads at all.
+
+**Where only bars meet the joint** (trusses, tension-only members), nothing
+there takes a moment: the structure's own run leaves it out and says so, and
+so does the export, with NOT ON THE SAFE SIDE in its notes. The other
+program would find a mechanism, or drop it.
+
+**What readers do with it** (public pages only, read 2026-12-25; no import
+tried yet):
+
+- SAF: one BIM program's help lists point moments among the loads it takes.
+  One detailing program's import takes the members' end loads for its
+  connections, and says nothing about moments on joints.
+- IFC4: the import help found of analysis programs says that loads need the
+  Structural Analysis View, not which components are read. The open
+  converter `ifc2ca` of IfcOpenShell reads all three moments of a point
+  action in its source [I5] (read, not run).
+- No page found says that a program drops them. That proves nothing: after
+  an import, look at one loaded joint. A program that dropped the moments
+  bends some of the members there too little, **not on the safe side**.
+  The notes of the export give the largest moment, its point and its case
+  to look for; the sample `joint-moments` has three to compare
+  ([README](https://github.com/Gay-Lussac/OpenOHL/blob/main/examples/exports/README.md)).
 
 ### IFC4
 
@@ -96,7 +136,7 @@ instead.
 | joint | `IfcStructuralPointConnection` with an `IfcVertexPoint` topology; a support as `IfcBoundaryNodeCondition`: held `IFCBOOLEAN(.T.)`, free `.F.`, a spring as `IfcLinearStiffnessMeasure` / `IfcRotationalStiffnessMeasure` |
 | member (analysis) | `IfcStructuralCurveMember` with an `IfcEdge` between the joints' vertices; `Axis` = the member's local z; truss → `.PIN_JOINED_MEMBER.`, frame → `.RIGID_JOINED_MEMBER.`, cable → `.CABLE.`, tension → `.TENSION_MEMBER.`, a tension member with `bending` → `.RIGID_JOINED_MEMBER.` ([below](#tension-only-members-that-bend-and-members-not-checked)); `Description` "tension only, bending" and/or "not checked" where it applies, else none; `IfcRelConnectsStructuralMember` at both ends (no applied condition: rigid, as for every member); `IfcRelAssignsToProduct` to its `IfcMember` |
 | load case | `IfcStructuralLoadCase` (`.LOAD_CASE.`, action type and source `.NOTDEFINED.`), `SelfWeightCoefficients` (0, 0, −factor) |
-| load at a joint | `IfcStructuralPointAction` (no placement of its own, as the standard requires) with `IfcStructuralLoadSingleForce`, `.GLOBAL_COORDS.`, connected to the point connection |
+| load at a joint | `IfcStructuralPointAction` (no placement of its own, as the standard requires) with `IfcStructuralLoadSingleForce` (its force, and its [moment](#moments-on-the-joints)), `.GLOBAL_COORDS.`, connected to the point connection |
 | load along a member (a point) | `IfcStructuralPointAction` with its own placement and vertex, connected to the curve member |
 | uniform load on a member | `IfcStructuralCurveAction` (`.CONST.`, `.TRUE_LENGTH.`) with `IfcStructuralLoadLinearForce` |
 
@@ -177,6 +217,7 @@ given.
 | `StructuralLoadGroup` | one, `LG1` | Permanent, Standard |
 | `StructuralLoadCase` | one per case | Permanent, load group LG1, load type Standard; the description says the self-weight factor |
 | `StructuralPointAction` | one row per non-zero component (X, Y, Z) of a load, kN | at a joint: In node; along a member: On beam, Relative position from the start |
+| `StructuralPointMoment` | one row per non-zero component (Mx, My, Mz) of a [moment on a joint](#moments-on-the-joints), kN·m; no sheet without one | In node, Global |
 | `StructuralCurveAction` | one row per non-zero component of a uniform load, kN/m | On beam, Uniform, Global, Length, Relative, Full, 0 → 1 |
 
 SAF describes the analysis model; none of its object pages read [S2]
@@ -193,7 +234,9 @@ One table per file, a header row with the unit in the column name (`_m`,
 `_pa`, `_n`…), SI units, structure axes. `members.csv` has `bending` and
 `check` (1 or 0) after `kind`, and carries the local
 y and z axes (`y_x … z_z`), `loads.csv` the place (`node`,
-`member_point` with its position 0–1, `member_uniform` per metre).
+`member_point` with its position 0–1, `member_uniform` per metre), the
+force and its `unit`, and the [moment on the joint](#moments-on-the-joints)
+(`mx_nm`, `my_nm`, `mz_nm`, the last columns).
 `bill_of_materials.csv` (2026-11-19, `StructureBom::csv`):
 `kind,item,count,quantity,unit,mass_kg,light_kg,automatic,estimated`, one
 row per kind and item, then `total <kind>`, `total`, the joints not
@@ -250,10 +293,11 @@ aluminium 60–80 GPa, concrete 20–50 GPa above 2000 kg/m³, timber below
   **Edit…** on the placed structure in the line application, or give a
   load table, for the full loads.
 - **Moments** of `[[load]]` tables (the load table carries forces only),
-  and the moments at the attachment points: of a point's offset from its
-  joint, of a fixed post insulator. NOT ON THE SAFE SIDE: the members there
-  bend more than the other program finds. The export's notes say how many
-  points, and the largest with its case; safe with them added there.
+  and the moment of an attachment point whose joint only bars meet
+  ([above](#moments-on-the-joints)). NOT ON THE SAFE SIDE: the members there
+  carry more than the other program finds. The export's notes say how many,
+  and the largest with its case. Safe with the first added there, and with a
+  member that is a frame at the second's joint.
 - **Load combinations**, partial factors and the strength factor of a
   case: the cases are written as they are (already factored as their
   recipes say); SAF's action type is Permanent / Standard for every case
@@ -301,7 +345,8 @@ aluminium 60–80 GPa, concrete 20–50 GPa above 2000 kg/m³, timber below
   look at in each program).
 - **SAF version**: written as 2.2.0 (the sheets used are unchanged since
   1.0.5 except two optional columns of `StructuralCurveAction` added in
-  2.0.0 [S5]); the analysis program was listed with 1.0.5 in 2022 [S1].
+  2.0.0 [S5]; `StructuralPointMoment`, written since 2026-12-25, is in the
+  changelog only with a note on a node's axes); the analysis program was listed with 1.0.5 in 2022 [S1].
 - **SAF parametric shapes**: the parameter letters are from the annex
   [S3]; their drawings were not read (images). `t` = flange and `s` =
   web thickness for `I rolled` and `Channel`, `s` = wall for `Tube`, are
@@ -325,11 +370,11 @@ aluminium 60–80 GPa, concrete 20–50 GPa above 2000 kg/m³, timber below
 `tools/check_structure_exports.py` checks exported files; the test
 `exports_pass_the_free_tools` (`apps/structure/ohl-structure-tests/tests/exports_checked.rs`)
 writes the IFC4 (with and without the analysis model), IFC2x3 and SAF
-exports of four structures — the example lattice
+exports of five structures — the example lattice
 `examples/synthetic-line/Structures/type-02.ohls` (`[[section]]` tables:
 no shapes), the invented `examples/exports/every-profile.ohls` (every
 profile of the example cross-section library, a spring support, a load along a
-member, a tension-only member that bends and a member not checked) and a body built by the generators (X panels with horizontals,
+member, a tension-only member that bends and a member not checked), the invented `examples/exports/joint-moments.ohls` with its load table (moments on the joints), a body built by the generators (X panels with horizontals,
 triangular crossarms, a peak; library angles) and an invented joint
 with bolts (two of the example bolt library, three typed) and a gusset
 plate — and runs the script on them. The test runs only when `OHL_IFC_PYTHON` names a Python with
@@ -372,6 +417,9 @@ export; the polygonal pole profile is checked through `every-profile`.
   a joint's `IfcElementAssembly`, its property set (`OHL_Fastener`,
   `OHL_Plate`), a bolt's nominal diameter and length positive, its body
   built by the geometry kernel with a positive volume.
+- Every moment on a joint (`IfcStructuralLoadSingleForce`): three numbers,
+  global axes, on a joint where a member that takes bending ends, and
+  `TORQUEUNIT` newton × metre in the file.
 
 **SAF, per file** (the standard library only; the published SAF
 specification and its SDK are not used, so only what the exporter states
@@ -384,7 +432,8 @@ UUIDs; members → cross-sections → materials, cross-sections →
 joints, members and load cases, load cases → load group all resolve;
 numbers are numbers, A, E, G and the unit mass positive, a member's LCS
 vector of length 1, parametric parameters numbers, contour 1 counter-
-clockwise and contour 2 clockwise, relative positions within 0–1; a
+clockwise and contour 2 clockwise, relative positions within 0–1; a moment in a node, Global, Mx, My or Mz, on
+a joint where a member that takes bending ends; a
 warning for an E outside 100 MPa–1000 GPa or an A outside 10⁻⁷–1 m²
 (units), and for Iy, Iz or It = 0.
 
@@ -408,6 +457,13 @@ is not installed where they were built; the unit tests check the STEP
 structure, the attribute counts of the new entities in both schemas, the
 bolts' diameters, lengths and placements and the plate's thickness. The
 joint structure is in the test, to be run with `OHL_IFC_PYTHON`.
+The moments on the joints (2026-12-25): the SAF checks were run on both SAF
+samples, 0 errors; the IFC checks were not (IfcOpenShell is not installed
+here). A test
+(`apps/structure/ohl-structure-tests/tests/exports_moments.rs`) reads the
+IFC4, SAF and CSV exports of `joint-moments` back, solves each with
+OpenOHL's own solver from what the file says, and finds every member's end
+forces and moments as the structure's own run does.
 
 **What the free tools cannot confirm** (only the target programs can):
 
@@ -445,6 +501,11 @@ joint structure is in the test, to be run with `OHL_IFC_PYTHON`.
 - [S4] SAF, "Project and model specifications",
   <https://www.saf.guide/en/stable/getting-started/project-and-model-specifications/README.html>.
 - [S5] SAF, "Changelog", <https://www.saf.guide/en/stable/annexes/changelog.html>.
+- [S6] SAF 2.2.0, StructuralPointMoment (columns, directions, unit),
+  <https://www.saf.guide/en/stable/loads/structuralpointmoment.html>.
+- [S7] SAF, "Introduction", Coordinate systems (the right-hand rule for loads
+  and coordinate systems),
+  <https://www.saf.guide/en/stable/getting-started/introduction.html>.
 - [I1] buildingSMART, IFC4 ADD2 TC1 and IFC2x3 TC1 EXPRESS schemas,
   `reference_schemas/IFC4_ADD2_TC1.exp` and `IFC2X3_TC1.exp` in
   <https://github.com/buildingSMART/IFC4.x-development> (entity
@@ -457,3 +518,10 @@ joint structure is in the test, to be run with `OHL_IFC_PYTHON`.
   IfcProfileDef (instantiable since IFC4), IfcStructuralPointAction (no
   placement when connected to a point item), IfcStructuralCurveAction,
   IfcStructuralLoadCase (`SelfWeightCoefficients`).
+- [I3] buildingSMART, IFC4 ADD2 TC1, IfcStructuralLoadSingleForce,
+  <https://standards.buildingsmart.org/IFC/RELEASE/IFC4/ADD2_TC1/HTML/schema/ifcstructuralloadresource/lexical/ifcstructuralloadsingleforce.htm>.
+- [I4] The same, IfcStructuralActivity (`GlobalOrLocal`: global is the
+  analysis model's system, not the project's),
+  <https://standards.buildingsmart.org/IFC/RELEASE/IFC4/ADD2_TC1/HTML/schema/ifcstructuralanalysisdomain/lexical/ifcstructuralactivity.htm>.
+- [I5] IfcOpenShell v0.8.0, `src/ifc2ca/ifc2ca.py`,
+  <https://github.com/IfcOpenShell/IfcOpenShell/blob/v0.8.0/src/ifc2ca/ifc2ca.py>.

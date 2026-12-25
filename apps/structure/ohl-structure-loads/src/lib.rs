@@ -149,9 +149,10 @@ pub use recipe::{
     STRUCTURE_LOAD_CASE_FILE_VERSION, Side, StructureLoadCases, written_version,
 };
 pub use table::{
-    At, BodyWind, CaseWind, LinePoint, LineValue, LineValues, LoadRow, LoadTable, MemberAreas,
-    NoAreas, Override, PointMoments, ShapeWind, Source, Target, evaluate, evaluate_with_areas,
-    line_pressure, model_rows, needs_members, resolve_line_pressures, targets,
+    At, BodyWind, CaseWind, LinePoint, LineValue, LineValues, LoadRow, LoadTable,
+    MOMENT_NOT_IN_TABLE, MemberAreas, NoAreas, Override, PointMoments, ShapeWind, Source, Target,
+    evaluate, evaluate_with_areas, line_pressure, model_rows, needs_members,
+    resolve_line_pressures, targets,
 };
 
 #[cfg(test)]
