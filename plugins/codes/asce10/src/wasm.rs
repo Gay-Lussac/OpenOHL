@@ -1196,6 +1196,7 @@ fn group_of(g: &jgr::Group) -> groups::Group {
                 shear_capacity: b.shear_capacity,
                 shank: b.shear_capacity_shank,
                 threads_in: b.threads_in_shear,
+                grade: b.grade.clone(),
                 planes: b.planes,
                 carries: b.carries.clone(),
                 at: [b.at.0, b.at.1],

@@ -27,52 +27,21 @@
 //! OpenOHL sends each bolt's pull per case and the flanges it bends; here
 //! the prying force (4.3.3 asks for "any tensile stress resulting from
 //! prying action" and gives no method: the T-stub model of Struik and de
-//! Back, [`prying`], on the safe side), the bolt's tension (4.3.3: F_t =
+//! Back, [`groups::prying`], on the safe side), the bolt's tension (4.3.3: F_t =
 //! 0.6 F_u, its case (b) — the proof-load stress is not in the data), its
 //! shear and tension together (4.3.4, Eq. 4.3-2) and each flange's bending
 //! (the model's mechanism).
 
 use crate::joints::{Checked, PlateCheck};
-pub use ohl_lattice_common::groups::{BoltTension, GroupResult, GroupTension, Load, Ply, Tee};
+use ohl_lattice_common::groups::{
+    self, Distance, NO_TENSION_CAPACITY, PryingCode, bolt_in_shear, bolt_tension, ply_distance,
+    shear_with_tension,
+};
+pub use ohl_lattice_common::groups::{
+    Bolt, BoltTension, Group, GroupResult, GroupTension, Load, Ply, Tee,
+};
+use ohl_lattice_common::joints::note_once;
 use ohl_lattice_common::mm;
-
-/// One physical bolt.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Bolt {
-    /// Diameter, m.
-    pub diameter: f64,
-    /// Hole, m.
-    pub hole: Option<f64>,
-    /// The bolt's ultimate strength, Pa.
-    pub ultimate: Option<f64>,
-    /// Shear capacity per plane through the threads, N.
-    pub shear_capacity: Option<f64>,
-    /// The same through the shank, N.
-    pub shank: Option<f64>,
-    /// The threads are in the shear plane.
-    pub threads_in: Option<bool>,
-    /// The planes its force is taken on.
-    pub planes: u32,
-    /// What it carries (member ends, plates).
-    pub carries: Vec<String>,
-    /// Where it is from the group's centroid, m.
-    pub at: [f64; 2],
-}
-
-/// One group.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Group {
-    /// The plies checked.
-    pub plies: Vec<Ply>,
-    /// The bolts.
-    pub bolts: Vec<Bolt>,
-    /// Per case, per bolt.
-    pub loads: Vec<Vec<Load>>,
-    /// Per bolt the total thickness of the packings in its grip, m (0:
-    /// none; none: not known); none: not sent (an export before
-    /// `joint-check-groups-packing`, O49 stage 1c).
-    pub packings: Option<Vec<Option<f64>>>,
-}
 
 /// What ASCE 10-97 says of packings in a group's bolts' grips (O49 stage
 /// 1c, 2026-11-27): nothing — no rule for packings or fillers was found in
@@ -128,174 +97,19 @@ pub fn packing_words(g: &Group) -> (Vec<String>, Vec<String>) {
     (notes, not_safe)
 }
 
-/// The prying force on a bolt (diameter `d`, hole `d0`) pulled by `t`
-/// through flanges `tees`: the T-stub model of Struik and de Back as
-/// Kulak, Fisher & Struik give it (*Guide to Design Criteria for Bolted and
-/// Riveted Joints*, 2nd ed., 1987, Eqs. 17.8–17.12, with the modified
-/// distances a′ = a + d/2, b′ = b − d/2 and a ≤ 1.25 b of 17.5 and
-/// 17.6.1): B = T (1 + δα b′ / ((1 + δα) a′)), taken with α = δ = 1 — the
-/// largest the model gives, B rising with both (on the safe side) — so Q
-/// = T b′ / (2 a′); the flange giving the most governs (the least stiff
-/// part, Guide 17.6.1). With each flange's bending (the model's mechanism,
-/// Eq. 17.12 with α = 1: T b′ ≤ (1 + δ) w t² f_y / 4, δ = 1 − d₀/w; f_y
-/// divided by `fy_factor`, `clause` its words) and what is not covered.
-/// Returns (Q, the flange that gives it, the flanges' checks, not safe).
-pub fn prying(
-    t: f64,
-    d: f64,
-    d0: f64,
-    tees: &[Tee],
-    fy_factor: f64,
-    clause: &str,
-) -> (f64, Option<String>, Vec<PlateCheck>, Vec<String>) {
-    let mut q = 0.0;
-    let mut by = None;
-    let mut checks = Vec::new();
-    let mut not_safe = Vec::new();
-    for x in tees {
-        let a = x.edge.min(1.25 * x.web.max(0.0));
-        let a1 = a + d / 2.0;
-        let b1 = x.web - d / 2.0;
-        if b1 <= 0.0 {
-            not_safe.push(format!(
-                "the bolt within half a diameter of {}'s web: the local prying of its head \
-                 (Kulak et al. Fig. 17.19) not covered",
-                x.part
-            ));
-            continue;
-        }
-        let qi = t * b1 / (2.0 * a1);
-        if qi > q {
-            q = qi;
-            by = Some(format!(
-                "{}: a′ {:.0} mm, b′ {:.0} mm",
-                x.part,
-                mm(a1),
-                mm(b1)
-            ));
-        }
-        let Some(fy) = x.fy else {
-            not_safe.push(format!(
-                "the bending of {} under the bolt's pull not checked (no yield strength)",
-                x.part
-            ));
-            continue;
-        };
-        let delta = (1.0 - d0 / x.width.max(1e-9)).max(0.0);
-        checks.push(PlateCheck {
-            what: format!(
-                "bending of {} under the bolt's pull {:.1} kN (T-stub of Struik and de Back, \
-                 Kulak et al. Eq. 17.12, α = 1: T b′ ≤ (1 + δ) w t² f_y / 4{clause}; b′ {:.0} \
-                 mm, w {:.0} mm, δ {:.2})",
-                x.part,
-                t / 1000.0,
-                mm(b1),
-                mm(x.width),
-                delta
-            ),
-            demand: t * b1,
-            resistance: (1.0 + delta) * x.width * x.thickness.powi(2) * fy / 4.0 / fy_factor,
-            distance: false,
-        });
-    }
-    (q, by, checks, not_safe)
-}
-
-/// The prying force on a bolt (diameter `d`, hole `d0`) pulled by `t`
-/// through plates `plates` (2026-11-19, the decision of that day:
-/// a gusset plate's own prying and bending by the same T-stub model as an
-/// angle's flange): a plate is a flange **without a web** — the pull
-/// reaches it through the bolts of the members on it, which hold it
-/// against no turning — so the model's moment at the web is taken as none
-/// and the whole moment of the pull is at the bolt line (Kulak, Fisher &
-/// Struik's Eq. 17.8 with no moment at the web; their Eq. 17.11 with
-/// δα/(1 + δα) at its largest, 1): Q = T b′/a′, twice a flange's with α = δ = 1
-/// (on the safe side), with the same a′ = a + d/2, b′ = b − d/2, a ≤ 1.25
-/// b. Its bending: the moment at the bolt line on the net section, T b′ ≤
-/// δ w t² f_y / 4 (δ = 1 − d₀/w). Returns as [`prying`].
-pub fn plate_prying(
-    t: f64,
-    d: f64,
-    d0: f64,
-    plates: &[Tee],
-    fy_factor: f64,
-    clause: &str,
-) -> (f64, Option<String>, Vec<PlateCheck>, Vec<String>) {
-    let mut q = 0.0;
-    let mut by = None;
-    let mut checks = Vec::new();
-    let mut not_safe = Vec::new();
-    for x in plates {
-        let a = x.edge.min(1.25 * x.web.max(0.0));
-        let a1 = a + d / 2.0;
-        let b1 = x.web - d / 2.0;
-        if b1 <= 0.0 {
-            not_safe.push(format!(
-                "the bolt within half a diameter of where the pull reaches plate {}: the local \
-                 prying of its head (Kulak et al. Fig. 17.19) not covered",
-                x.part
-            ));
-            continue;
-        }
-        let qi = t * b1 / a1;
-        if qi > q {
-            q = qi;
-            by = Some(format!(
-                "plate {} (no web: Q = T b′/a′): a′ {:.0} mm, b′ {:.0} mm",
-                x.part,
-                mm(a1),
-                mm(b1)
-            ));
-        }
-        let Some(fy) = x.fy else {
-            not_safe.push(format!(
-                "the bending of plate {} under the bolt's pull not checked (no yield strength)",
-                x.part
-            ));
-            continue;
-        };
-        let delta = (1.0 - d0 / x.width.max(1e-9)).max(0.0);
-        checks.push(PlateCheck {
-            what: format!(
-                "bending of plate {} under the bolt's pull {:.1} kN (T-stub of Struik and de \
-                 Back without a web, Kulak et al. Eq. 17.8 with no moment at the web: T b′ ≤ δ w \
-                 t² f_y / 4{clause}; b′ {:.0} mm, w {:.0} mm, δ {:.2})",
-                x.part,
-                t / 1000.0,
-                mm(b1),
-                mm(x.width),
-                delta
-            ),
-            demand: t * b1,
-            resistance: delta * x.width * x.thickness.powi(2) * fy / 4.0 / fy_factor,
-            distance: false,
-        });
-    }
-    (q, by, checks, not_safe)
-}
-
 /// The tension checks of bolt `b` pulled by `t` (N) with its shear force
-/// `v` (N) by ASCE 10-97: the prying force from its flanges ([`prying`]),
+/// `v` (N) by ASCE 10-97: the prying force from its flanges ([`groups::prying`]),
 /// its tension (4.3.3) and its shear and tension together (4.3.4).
 pub fn tension_checks(b: &Bolt, bt: &BoltTension, t: f64, v: f64) -> Checked {
     let mut out = Checked::default();
     let d = b.diameter;
     // The hole: given, else a standard hole (4.1: 1/16 in. larger).
     let d0 = b.hole.unwrap_or(d + 0.0016);
-    let (qf, byf, flanges, said) = prying(t, d, d0, &bt.tees, 1.0, "");
-    out.checks.extend(flanges);
-    out.not_safe.extend(said);
-    // The plates' prying (2026-11-19): the largest of all governs.
-    let (qp, byp, plates, said) = plate_prying(t, d, d0, &bt.plates, 1.0, "");
-    out.checks.extend(plates);
-    out.not_safe.extend(said);
-    let (q, by) = if qp > qf { (qp, byp) } else { (qf, byf) };
-    for u in &bt.unknown {
-        out.not_safe.push(format!(
-            "the prying of {u} under the bolt's pull not worked out (its bending not known)"
-        ));
-    }
-    let pull = t + q;
+    let code = PryingCode {
+        gamma: 1.0,
+        limit: "f_y / 4".into(),
+    };
+    let pull = groups::pull(b, bt, t, d0, &code, &mut out);
     let gross = std::f64::consts::PI * d * d / 4.0;
     // 4.3.3: F_t on the stress area A_s.
     let (rt, words) = match (bt.capacity, b.ultimate) {
@@ -310,10 +124,7 @@ pub fn tension_checks(b: &Bolt, bt: &BoltTension, t: f64, v: f64) -> Checked {
                 .to_owned(),
         ),
         (None, None) => {
-            out.not_safe.push(
-                "bolt tension not checked (no tension capacity nor ultimate strength of the bolt)"
-                    .into(),
-            );
+            out.not_safe.push(NO_TENSION_CAPACITY.into());
             return out;
         }
     };
@@ -323,21 +134,12 @@ pub fn tension_checks(b: &Bolt, bt: &BoltTension, t: f64, v: f64) -> Checked {
          4.3.3 (a) is not in the data (C4.3.3: 0.6 F_u a conservative estimate)"
             .into(),
     );
-    let prying_words = match &by {
-        Some(w) => format!(", prying {:.1} kN ({w})", q / 1000.0),
-        None => String::new(),
-    };
-    out.checks.push(PlateCheck {
-        what: format!(
-            "bolt tension: pull {:.1} kN{prying_words}, {:.1} kN together (ASCE 10-97 4.3.3: \
-             {words})",
-            t / 1000.0,
-            pull / 1000.0
-        ),
-        demand: pull,
-        resistance: rt,
-        distance: false,
-    });
+    out.checks.push(bolt_tension(
+        t,
+        &pull,
+        rt,
+        &format!("ASCE 10-97 4.3.3: {words}"),
+    ));
     if let Some(rv) = crate::asce10::bolt_shear(
         d,
         b.planes.max(1),
@@ -348,26 +150,15 @@ pub fn tension_checks(b: &Bolt, bt: &BoltTension, t: f64, v: f64) -> Checked {
     ) && rv > 0.0
         && v > 0.0
     {
-        let x = ((pull / rt).powi(2) + (v / rv).powi(2)).sqrt();
-        out.checks.push(PlateCheck {
-            what: format!(
-                "bolt shear and tension together {:.1} and {:.1} kN (ASCE 10-97 4.3.4, Eq. \
-                 4.3-2: (f_t/F_t)² + (f_v/F_v)² ≤ 1, its square root shown)",
-                v / 1000.0,
-                pull / 1000.0
-            ),
-            demand: x,
-            resistance: 1.0,
-            distance: false,
-        });
+        out.checks.push(shear_with_tension(
+            v,
+            rv,
+            &pull,
+            rt,
+            "ASCE 10-97 4.3.4, Eq. 4.3-2: (f_t/F_t)² + (f_v/F_v)² ≤ 1, its square root shown",
+        ));
     }
     out
-}
-
-fn note_once(v: &mut Vec<String>, w: String) {
-    if !v.contains(&w) {
-        v.push(w);
-    }
 }
 
 /// The checks of bolt `b` bearing on `plies` under load `l`.
@@ -375,28 +166,20 @@ pub fn bolt_checks(b: &Bolt, plies: &[Ply], l: &Load) -> Checked {
     let mut out = Checked::default();
     let d = b.diameter;
     let f = l.force;
-    match crate::asce10::bolt_shear(
+    let shear = crate::asce10::bolt_shear(
         d,
         b.planes.max(1),
         b.shear_capacity,
         b.shank,
         b.threads_in,
         b.ultimate,
-    ) {
-        Some(cap) => out.checks.push(PlateCheck {
-            what: format!(
-                "bolt shear, {} plane{} (ASCE 10-97 4.3.2)",
-                b.planes.max(1),
-                if b.planes.max(1) == 1 { "" } else { "s" }
-            ),
-            demand: f,
-            resistance: cap,
-            distance: false,
-        }),
-        None => out.not_safe.push(
-            "bolt shear not checked (no shear capacity nor ultimate strength of the bolt)".into(),
-        ),
-    }
+    );
+    bolt_in_shear(
+        b,
+        f,
+        shear.map(|cap| (cap, "ASCE 10-97 4.3.2".into())),
+        &mut out,
+    );
     for (i, p) in plies.iter().enumerate() {
         let t = p.thickness;
         let Some(fu_p) = p.fu else {
@@ -409,10 +192,10 @@ pub fn bolt_checks(b: &Bolt, plies: &[Ply], l: &Load) -> Checked {
         let fu = match b.ultimate {
             Some(fb) => fu_p.min(fb),
             None => {
-                let w = format!("bearing on {}: its F_u (the bolt's not given)", p.part);
-                if !out.notes.contains(&w) {
-                    out.notes.push(w);
-                }
+                note_once(
+                    &mut out.notes,
+                    format!("bearing on {}: its F_u (the bolt's not given)", p.part),
+                );
                 fu_p
             }
         };
@@ -426,18 +209,13 @@ pub fn bolt_checks(b: &Bolt, plies: &[Ply], l: &Load) -> Checked {
             crate::asce10::bolt_minimums(d, t, fu_p, Some(f), p.redundant, !p.member);
         if let Some(e) = l.ends.get(i).copied().flatten() {
             if p.known {
-                out.checks.push(PlateCheck {
-                    what: format!(
-                        "end distance in {} along the bolt's force {:.0} mm, ≥ {:.0} mm (ASCE \
-                         10-97 4.5.1)",
-                        p.part,
-                        mm(e),
-                        mm(end_min)
-                    ),
-                    demand: end_min,
-                    resistance: e,
-                    distance: true,
-                });
+                out.checks.push(ply_distance(
+                    Distance::End,
+                    &p.part,
+                    e,
+                    end_min,
+                    "ASCE 10-97 4.5.1",
+                ));
             } else {
                 out.not_safe.push(format!(
                     "end distance in {} not checked (where its steel stops at the joint is not \
@@ -447,37 +225,22 @@ pub fn bolt_checks(b: &Bolt, plies: &[Ply], l: &Load) -> Checked {
             }
         }
         if let Some(a) = l.ahead.get(i).copied().flatten() {
-            out.checks.push(PlateCheck {
-                what: format!(
-                    "spacing in {} to the next hole along the bolt's force {:.0} mm, ≥ {:.0} mm \
-                     (ASCE 10-97 4.5.2)",
-                    p.part,
-                    mm(a),
-                    mm(space_min)
-                ),
-                demand: space_min,
-                resistance: a,
-                distance: true,
-            });
+            out.checks.push(ply_distance(
+                Distance::Spacing,
+                &p.part,
+                a,
+                space_min,
+                "ASCE 10-97 4.5.2",
+            ));
         }
         if let Some(s) = l.sides.get(i).copied().flatten() {
-            out.checks.push(PlateCheck {
-                what: format!(
-                    "edge distance in {} square to the bolt's force {:.0} mm, ≥ {:.0} mm (ASCE \
-                     10-97 4.5.3, {})",
-                    p.part,
-                    mm(s),
-                    mm(edge_min),
-                    if p.member {
-                        "Eq. 4.5-6: rolled edge"
-                    } else {
-                        "Eq. 4.5-7: sheared edge"
-                    }
-                ),
-                demand: edge_min,
-                resistance: s,
-                distance: true,
-            });
+            let clause = if p.member {
+                "ASCE 10-97 4.5.3, Eq. 4.5-6: rolled edge"
+            } else {
+                "ASCE 10-97 4.5.3, Eq. 4.5-7: sheared edge"
+            };
+            out.checks
+                .push(ply_distance(Distance::Edge, &p.part, s, edge_min, clause));
         }
     }
     out
@@ -487,72 +250,20 @@ pub fn bolt_checks(b: &Bolt, plies: &[Ply], l: &Load) -> Checked {
 /// strength factor), in tension too where `tension` gives its pull: per
 /// case the most loaded bolt's usage and check.
 pub fn check_group(g: &Group, strengths: &[f64], tension: Option<&GroupTension>) -> GroupResult {
-    let mut out = GroupResult::default();
-    let mut worst: Option<f64> = None;
-    let (said, unsafe_words) = packing_words(g);
-    out.notes.extend(said);
-    out.not_safe.extend(unsafe_words);
-    for (n, strength) in strengths.iter().enumerate() {
-        let mut best: Option<(f64, String)> = None;
-        for (k, b) in g.bolts.iter().enumerate() {
-            let Some(l) = g.loads.get(n).and_then(|x| x.get(k)) else {
-                continue;
-            };
-            let mut c = bolt_checks(b, &g.plies, l);
-            if let Some(gt) = tension
-                && let Some(t) = gt.loads.get(n).and_then(|x| x.get(k)).copied()
-                && t > 0.0
-                && let Some(bt) = gt.bolts.get(k)
-            {
-                let mut x = tension_checks(b, bt, t, l.force);
-                // What is not worked out matters where the pull is 1 %
-                // or more of the shear (the core's rule).
-                if t < 0.01 * l.force || t < 1.0 {
-                    x.not_safe.retain(|w| !w.contains("not worked out"));
-                }
-                c.checks.extend(x.checks);
-                c.notes.extend(x.notes);
-                c.not_safe.extend(x.not_safe);
-            }
-            for w in &c.notes {
-                if !out.notes.contains(w) {
-                    out.notes.push(w.clone());
-                }
-            }
-            for w in &c.not_safe {
-                if !out.not_safe.contains(w) {
-                    out.not_safe.push(w.clone());
-                }
-            }
-            if let Some((u, chk)) = c.governing(*strength)
-                && best
-                    .as_ref()
-                    .is_none_or(|x| crate::check::usage_order(u, x.0).is_gt())
-            {
-                best = Some((
-                    u,
-                    format!(
-                        "bolt {} of {} (carries {}; at {:+.0}, {:+.0} mm), {:.1} kN: {}",
-                        k + 1,
-                        g.bolts.len(),
-                        b.carries.join(", "),
-                        mm(b.at[0]),
-                        mm(b.at[1]),
-                        l.force / 1000.0,
-                        chk.what
-                    ),
-                ));
-            }
-        }
-        if let Some((u, w)) = &best
-            && worst.is_none_or(|x| crate::check::usage_order(*u, x).is_gt())
-        {
-            worst = Some(*u);
-            out.governs = w.clone();
-        }
-        out.usages.push(best);
-    }
-    out
+    let (notes, not_safe) = packing_words(g);
+    let said = GroupResult {
+        notes,
+        not_safe,
+        ..GroupResult::default()
+    };
+    groups::check_group(
+        g,
+        strengths,
+        tension,
+        said,
+        |_, b, l| bolt_checks(b, &g.plies, l),
+        |_, b, bt, t, v| tension_checks(b, bt, t, v),
+    )
 }
 
 #[cfg(test)]
@@ -605,6 +316,7 @@ mod tests {
             shear_capacity: None,
             shank: None,
             threads_in: None,
+            grade: "8.8".into(),
             planes: 1,
             carries: carries.iter().map(|s| (*s).to_owned()).collect(),
             at: [0.0, 0.0],

@@ -792,6 +792,7 @@ fn part_checked(p: &Part, n: f64, x: &joints::Extra, free: Option<f64>) -> Optio
                 count: b.count,
                 diameter: b.diameter,
                 hole: b.hole,
+                bolt_ultimate: b.bolt_ultimate,
                 lines: b.lines,
                 per_line: b.per_line,
                 pitch: b.pitch,

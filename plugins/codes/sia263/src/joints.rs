@@ -30,285 +30,47 @@
 use crate::params::{filler_ultimate, gamma_m1, gamma_m2};
 use crate::sia263;
 pub use ohl_lattice_common::joints::{
-    BUCKLING_NOT_CHECKED, Checked, Extra, PLATE_K, PlateCheck, PlateSteel, WeldInput, WeldKind,
+    BUCKLING_NOT_CHECKED, BoltGroup, Checked, Extra, PLATE_K, PlateCheck, PlateSteel, WeldInput,
+    WeldKind, moment_factor, whitmore_width,
 };
+use ohl_lattice_common::joints::{PlateCode, end_of, plate_distances};
 use ohl_lattice_common::mm;
 
-/// A member's bolt group in a plate (SI).
-#[derive(Debug, Clone, PartialEq)]
-pub struct BoltGroup {
-    /// How many bolts.
-    pub count: u32,
-    /// Their diameter, m.
-    pub diameter: f64,
-    /// Their hole, m.
-    pub hole: Option<f64>,
-    /// Gauge lines.
-    pub lines: u32,
-    /// Bolts along each line.
-    pub per_line: u32,
-    /// Pitch, m.
-    pub pitch: Option<f64>,
-    /// Between the outer gauge lines, m.
-    pub span: f64,
-    /// End distance in tension and in compression, m.
-    pub end: [Option<f64>; 2],
-    /// Edge distance across the force, m.
-    pub edge: Option<f64>,
-    /// The plate's width a net section crosses, m.
-    pub width: f64,
-    /// How that width was taken.
-    pub width_words: String,
-}
-
-/// Whitmore's width of a bolt group (Whitmore, R. E., 1952, *Experimental
-/// investigation of stresses in gusset plates*, University of Tennessee
-/// Engineering Experiment Station Bulletin No. 16): lines spread at 30°
-/// from the outer bolts of the first row to the last row — the span
-/// between the outer gauge lines plus 2 L tan 30°, L the bolts' length
-/// along the force ((n − 1) p). None: no pitch known for several bolts a
-/// line, or one row (L = 0) of one gauge line (no width).
-pub fn whitmore_width(g: &BoltGroup) -> Option<f64> {
-    let l = if g.per_line > 1 {
-        f64::from(g.per_line - 1) * g.pitch?
-    } else {
-        0.0
-    };
-    let w = g.span + 2.0 * l * 30f64.to_radians().tan();
-    (w > 0.0).then_some(w)
-}
-
-/// The checks of a plate where a member bolts onto it ([`bolted`]) with
-/// what else acts on it (`x`: a frame member's end shear and moments at
-/// its bolts) and the plate's free length in compression (`free`, m;
-/// 2026-11-18): in compression the plate's buckling as a strut
-/// ([`plate_buckling`]).
-///
-/// With a shear or moments (on the safe side, the sizes added): the
-/// bolts' bearing under the force of the most loaded bolt times their
-/// number, |N| + V + M k ([`moment_factor`]: the bolt group elastic about
-/// its centroid), its end distance the smaller of the end and edge
-/// distances (the force's direction then not along the member); every
-/// other check under |N| + V + 6 M / w + 6 M_out / t (the plate's section
-/// of width w, as `g.width`, bent in its plane and out of it), in tension
-/// and in compression both (the moment puts one edge in each). The force
-/// square to the plate and the moment bending it out of its plane pull on
-/// the bolts: bolts in tension not checked, said not on the safe side.
-pub fn bolted_with(g: &BoltGroup, s: &PlateSteel, n: f64, x: &Extra, free: Option<f64>) -> Checked {
-    let more = x.shear > 0.0 || x.in_plane > 0.0 || x.out_of_plane > 0.0 || x.normal > 0.0;
-    if !more || g.count == 0 {
-        let mut out = bolted(g, s, n);
-        if n < 0.0 && g.count > 0 {
-            plate_buckling(g, s, n, free, &mut out);
-        }
-        return out;
-    }
-    let t = s.thickness;
-    let bend = |m: f64, w: f64| {
-        if m > 0.0 {
-            if w > 0.0 { 6.0 * m / w } else { f64::INFINITY }
-        } else {
-            0.0
-        }
-    };
-    let ns = n.abs() + x.shear + bend(x.in_plane, g.width) + bend(x.out_of_plane, t);
-    let k = moment_factor(g);
-    // Said when it adds 1 % or more to |N| + V (as members' moments are).
-    let base = n.abs() + x.shear;
-    let matters = |add: f64| add > 0.0 && add >= 0.01 * base;
-    // One bolt is a pin: the moment does not pass through it (its bearing
-    // under |N| + V); said when the moment matters.
-    let nb = base
-        + if x.in_plane > 0.0 && k.is_finite() {
-            x.in_plane * k
-        } else {
-            0.0
-        };
-    let words = format!(
-        " with its end shear {:.1} kN and moments {:.2} kN m in the plate's plane, {:.2} kN m \
-         out of it",
-        x.shear / 1000.0,
-        x.in_plane / 1000.0,
-        x.out_of_plane / 1000.0
-    );
-    // Both signs when a moment bends the plate (an edge in each) by 1 %
-    // or more of |N| + V.
-    let signs: Vec<f64> = if matters(bend(x.in_plane, g.width) + bend(x.out_of_plane, t)) {
-        vec![1.0, -1.0]
-    } else if n < 0.0 {
-        vec![-1.0]
-    } else {
-        vec![1.0]
-    };
-    let mut out = Checked::default();
-    for sign in signs {
-        let mut c = bolted(g, s, sign * ns);
-        if sign < 0.0 {
-            plate_buckling(g, s, sign * ns, free, &mut c);
-        }
-        // Bearing: the most loaded bolt's force, the nearer edge.
-        let near = |e: Option<f64>| match (e, g.edge) {
-            (Some(a), Some(b)) => Some(a.min(b)),
-            (a, None) => a,
-            (None, b) => b,
-        };
-        let gb = BoltGroup {
-            end: [near(g.end[0]), near(g.end[1])],
-            ..g.clone()
-        };
-        let cb = bolted(&gb, s, sign * nb);
-        c.checks.retain(|p| !p.what.starts_with("bearing"));
-        c.checks.extend(
-            cb.checks
-                .into_iter()
-                .filter(|p| p.what.starts_with("bearing")),
-        );
-        for p in &mut c.checks {
-            if !p.distance {
-                p.what.push_str(&words);
-            }
-        }
-        for w in c.notes {
-            if !out.notes.contains(&w) {
-                out.notes.push(w);
-            }
-        }
-        for w in c.not_safe {
-            if !out.not_safe.contains(&w) {
-                out.not_safe.push(w);
-            }
-        }
-        out.checks.extend(c.checks);
-    }
-    out.notes.push(
-        "a frame member's end shear and moments: sizes added to its axial force, on the safe \
-         side (the bearing by the most loaded bolt, elastic, at the nearer of the end and edge \
-         distances)"
-            .into(),
-    );
-    if !k.is_finite() && matters(bend(x.in_plane, g.width)) {
-        out.not_safe.push(format!(
-            "one bolt cannot carry the member's end moment in the plate's plane ({:.2} kN m): \
-             a pin there, the frame end of the analysis not what the joint does",
-            x.in_plane / 1000.0
-        ));
-    }
-    if matters(x.normal + bend(x.out_of_plane, t)) {
-        out.not_safe.push(format!(
-            "its force square to the plate ({:.1} kN) and the moment bending the plate out of \
-             its plane ({:.2} kN m) pull on its bolts: bolts in tension not checked",
-            x.normal / 1000.0,
-            x.out_of_plane / 1000.0
-        ));
-    }
-    out
-}
-
-/// How much a moment M about the plate's normal adds to the force of the
-/// bolt group's most loaded bolt times their number: M k with k = n r_max
-/// / Σ r² — the group elastic about its centroid, the bolts on a regular
-/// grid of its gauge lines (`span` apart at the outer ones) and rows
-/// (`pitch` apart), m⁻¹. A group not filling that grid: Σ r² taken as
-/// r_max² alone (on the safe side); one bolt: no lever, infinite.
-pub fn moment_factor(g: &BoltGroup) -> f64 {
-    let lines = g.lines.max(1);
-    let rows = g.per_line.max(1);
-    let gauge = if lines > 1 {
-        g.span / f64::from(lines - 1)
-    } else {
-        0.0
-    };
-    let pitch = g.pitch.unwrap_or(0.0);
-    let mut sum = 0.0;
-    let mut rmax: f64 = 0.0;
-    for i in 0..lines {
-        for k in 0..rows {
-            let y = (f64::from(i) - f64::from(lines - 1) / 2.0) * gauge;
-            let x = (f64::from(k) - f64::from(rows - 1) / 2.0) * pitch;
-            sum += x * x + y * y;
-            rmax = rmax.max((x * x + y * y).sqrt());
-        }
-    }
-    if g.count != lines * rows {
-        sum = rmax * rmax;
-    }
-    if sum <= 0.0 {
-        return f64::INFINITY;
-    }
-    f64::from(g.count) * rmax / sum
-}
-
-/// SIA 263's modulus of elasticity of steel, 210 kN/mm² (3.2.2.1).
-const E_STEEL: f64 = 210e9;
-
-/// A plate in compression as a strut (2026-11-18): neither SIA 263 nor
-/// ASCE 10-97 gives a rule for a gusset plate's buckling — an assumption
-/// on the safe side, said: a strut of Whitmore's width
-/// ([`whitmore_width`]; at most the width the plate's sections take,
-/// `g.width`), the plate's thickness, over its free length `free` with K
-/// = [`PLATE_K`], by SIA 263's buckling (4.5.1: N_K,Rd = χ_K f_y A /
-/// γ_M1, λ̄_K = (K L / i) / (π √(E/f_y)), i = t / √12; curve c, the
-/// curve of Figure 7 for solid sections, "sections pleines"). Without
-/// its free length or width: not checked, said not on the safe side.
-fn plate_buckling(g: &BoltGroup, s: &PlateSteel, n: f64, free: Option<f64>, out: &mut Checked) {
-    out.notes.retain(|x| x != BUCKLING_NOT_CHECKED);
-    let t = s.thickness;
-    // One bolt (one row of one line) has no Whitmore width: Whitmore's
-    // spread is from a first row to a last one — not checked, said.
-    let (Some(l), Some(w), Some(fy)) = (free, whitmore_width(g), s.fy) else {
-        out.not_safe.push(format!(
-            "plate buckling not checked ({}; neither SIA 263 nor ASCE 10-97 gives a rule)",
-            match (free, whitmore_width(g), s.fy) {
-                (None, _, _) => "its free length not known",
-                (_, None, _) => "no Whitmore width: one bolt, or no pitch",
-                _ => "no yield strength",
-            }
-        ));
-        return;
-    };
-    let b = w.min(g.width);
-    let i = t / 12f64.sqrt();
-    let lambda = PLATE_K * l / i;
-    let lambda_bar = lambda / (std::f64::consts::PI * (E_STEEL / fy).sqrt());
-    let chi = sia263::chi(lambda_bar, sia263::Curve::C.alpha());
-    out.checks.push(PlateCheck {
-        what: format!(
-            "plate buckling as a strut (an assumption, on the safe side — no rule in SIA 263 or \
-             ASCE 10-97): Whitmore width {:.0} mm{}, t {:.0} mm, free length {:.0} mm, K {:.0}, \
-             λ̄_K {:.2}, χ_K {:.3} (SIA 263 4.5.1, curve c)",
-            mm(b),
-            if b < w { " (the sections' width)" } else { "" },
-            mm(t),
-            mm(l),
-            PLATE_K,
-            lambda_bar,
-            chi
-        ),
-        demand: n.abs(),
-        resistance: chi * fy * b * t / gamma_m1(),
-        distance: false,
-    });
-}
-
-/// The end distance in the force's direction.
-fn end_of(g: &BoltGroup, n: f64) -> Option<f64> {
-    g.end[if n >= 0.0 { 0 } else { 1 }]
-}
+/// SIA 263's own part of the plate checks.
+const CODE: PlateCode = PlateCode {
+    name: "SIA 263",
+    other: "ASCE 10-97",
+    bolts: sia263_bolted,
+    strut,
+};
 
 /// The checks of a plate where a member bolts onto it: its bolt group `g`
 /// in plate `s`, the member's axial force `n` at the joint (N, tension
 /// positive).
 pub fn bolted(g: &BoltGroup, s: &PlateSteel, n: f64) -> Checked {
-    let mut out = Checked::default();
-    if g.count == 0 {
-        out.notes.push("no bolts: not checked".into());
-        return out;
-    }
-    if n < 0.0 {
-        out.notes.push(BUCKLING_NOT_CHECKED.into());
-    }
-    sia263_bolted(g, s, n, &mut out);
-    out
+    ohl_lattice_common::joints::bolted(&CODE, g, s, n)
+}
+
+/// [`bolted`] with what else acts on the plate (`x`: a frame member's end
+/// shear and moments at its bolts) and its free length in compression
+/// (`free`, m): [`ohl_lattice_common::joints::bolted_with`].
+pub fn bolted_with(g: &BoltGroup, s: &PlateSteel, n: f64, x: &Extra, free: Option<f64>) -> Checked {
+    ohl_lattice_common::joints::bolted_with(&CODE, g, s, n, x, free)
+}
+
+/// SIA 263's modulus of elasticity of steel, 210 kN/mm² (3.2.2.1).
+const E_STEEL: f64 = 210e9;
+
+/// A strut's resistance by SIA 263's buckling (4.5.1: N_K,Rd = χ_K f_y A /
+/// γ_M1, λ̄_K = λ / (π √(E/f_y)); curve c, the curve of Figure 7 for solid
+/// sections, "sections pleines").
+fn strut(fy: f64, lambda: f64, [b, t]: [f64; 2]) -> (f64, String) {
+    let lambda_bar = lambda / (std::f64::consts::PI * (E_STEEL / fy).sqrt());
+    let chi = sia263::chi(lambda_bar, sia263::Curve::C.alpha());
+    (
+        chi * fy * b * t / gamma_m1(),
+        format!("λ̄_K {lambda_bar:.2}, χ_K {chi:.3} (SIA 263 4.5.1, curve c)"),
+    )
 }
 
 fn sia263_bolted(g: &BoltGroup, s: &PlateSteel, n: f64, out: &mut Checked) {
@@ -455,35 +217,13 @@ fn sia263_bolted(g: &BoltGroup, s: &PlateSteel, n: f64, out: &mut Checked) {
     }
     // End and edge distances (Table 17).
     match sia263::bolt_minimums(d) {
-        Some([e1_min, _, e2_min]) => {
-            match e {
-                Some(e) => out.checks.push(PlateCheck {
-                    what: format!(
-                        "end distance in the plate {:.0} mm, ≥ {:.0} mm (SIA 263 Table 17, e_1)",
-                        mm(e),
-                        mm(e1_min)
-                    ),
-                    demand: e1_min,
-                    resistance: e,
-                    distance: true,
-                }),
-                None => out
-                    .notes
-                    .push("end distance not checked (the plate's edge not reached)".into()),
-            }
-            if let Some(f) = g.edge {
-                out.checks.push(PlateCheck {
-                    what: format!(
-                        "edge distance in the plate {:.0} mm, ≥ {:.0} mm (SIA 263 Table 17, e_2)",
-                        mm(f),
-                        mm(e2_min)
-                    ),
-                    demand: e2_min,
-                    resistance: f,
-                    distance: true,
-                });
-            }
-        }
+        Some([e1_min, _, e2_min]) => plate_distances(
+            e,
+            g.edge,
+            [e1_min, e2_min],
+            ["SIA 263 Table 17, e_1", "SIA 263 Table 17, e_2"],
+            out,
+        ),
         None => out.notes.push(format!(
             "distances not checked: SIA 263 Table 17 has no M{:.0}",
             mm(d)

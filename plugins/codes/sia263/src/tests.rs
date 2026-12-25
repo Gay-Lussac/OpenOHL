@@ -430,6 +430,7 @@ fn group() -> BoltGroup {
         count: 4,
         diameter: 0.016,
         hole: Some(0.018),
+        bolt_ultimate: Some(800e6),
         lines: 2,
         per_line: 2,
         pitch: Some(0.050),

@@ -58,6 +58,7 @@
 //! - *NOT ON THE SAFE SIDE*, said on every row that yields: what is left
 //!   out, why it can be unsafe and what makes it safe ([`YIELDS`]).
 
+use ohl_lattice_common::bends::{self, BendCode};
 pub use ohl_lattice_common::bends::{Bend, BendLoad, BendResult};
 
 /// Said (not on the safe side) of a bend that yields under the lap's
@@ -87,7 +88,7 @@ pub fn check_bend_eccentric(
     eccentric: &[f64],
     strengths: &[f64],
 ) -> BendResult {
-    let mut out = BendResult {
+    let out = BendResult {
         notes: vec![format!(
             "inside radius {:.0} mm ({:.1} t): ASCE 10-97 gives no least bend radius for a \
              connection plate (the fabricator's)",
@@ -96,111 +97,21 @@ pub fn check_bend_eccentric(
         )],
         ..BendResult::default()
     };
-    let Some(fy) = b.fy else {
-        out.not_safe
-            .push("the bend's bending not checked (no yield strength)".into());
-        out.usages = vec![None; strengths.len()];
-        return out;
+    let rule = "ASCE 10-97 3.13-1 with 3.10.1 and 3.14.1–3.14.3, the gross elastic section; the \
+                shear by von Mises' criterion";
+    let code = BendCode {
+        force: "P",
+        limit: "F_y",
+        gamma: 1.0,
+        bending: "M/S + M_in/S_in",
+        plastic: "w t² F_y/4",
+        member: "ASCE 10-97 3.7.4.2, 3.10.2: the eccentric connection in the member's own design; \
+                 the program's rule for the plate",
+        rule: format!("{rule}, no rule in the standard"),
+        yielding_rule: rule.into(),
+        yields: YIELDS,
     };
-    let (w, t) = (b.width, b.thickness);
-    if w <= 0.0 || t <= 0.0 {
-        out.not_safe
-            .push("the bend's bending not checked (its section not known)".into());
-        out.usages = vec![None; strengths.len()];
-        return out;
-    }
-    let a = w * t;
-    let s = w * t * t / 6.0;
-    let s_in = t * w * w / 6.0;
-    let mut worst: Option<f64> = None;
-    for (n, strength) in strengths.iter().enumerate() {
-        let Some(l) = loads.get(n) else {
-            out.usages.push(None);
-            continue;
-        };
-        let sigma = l.axial.abs() / a + l.moment.abs() / s + l.moment_in_plane.abs() / s_in;
-        let tau = l.shear.abs() / a;
-        let eq = (sigma * sigma + 3.0 * tau * tau).sqrt();
-        let r = fy * strength;
-        let u = if r > 0.0 { eq / r } else { f64::INFINITY };
-        // The lap's eccentricity (decision 21): within the section's yield
-        // it stays on the plate (the row as before); beyond, the bend
-        // yields, the member takes the rest, and the equilibrium parts
-        // alone decide.
-        let m_e = eccentric
-            .get(n)
-            .map_or(0.0, |m| m.abs().min(l.moment.abs()));
-        if m_e > 0.0 && u > 1.0 && r > 0.0 {
-            let m_eq = l.moment.abs() - m_e;
-            let sigma_eq = l.axial.abs() / a + m_eq / s + l.moment_in_plane.abs() / s_in;
-            let eq_eq = (sigma_eq * sigma_eq + 3.0 * tau * tau).sqrt();
-            let u_eq = eq_eq / r;
-            let m_pl = w * t * t * r / 4.0;
-            let shown = u_eq.max(1.0);
-            let words = format!(
-                "the bend of {} ({:.0} × {:.0} mm): P {:.1} kN, M {:.2} kN m — of it {:.2} kN m \
-                 the eccentricity of the angle(s) bolted by one leg —, M in its plane {:.2} kN m, \
-                 V {:.1} kN: with the whole eccentricity √(σ² + 3τ²) {:.0} MPa, above F_y {:.0} \
-                 MPa — the bend yields under it: the plate takes at most what its section has \
-                 left (its plastic moment w t² F_y/4 {:.2} kN m; the eccentricity {:.1} times \
-                 it), the member the rest (ASCE 10-97 3.7.4.2, 3.10.2: the eccentric connection \
-                 in the member's own design; the program's rule for the plate). Without it: σ = \
-                 P/A + M/S + M_in/S_in {:.0} MPa, τ = V/A {:.0} MPa, √(σ² + 3τ²) {:.0} MPa, {:.0} \
-                 % of F_y (ASCE 10-97 3.13-1 with 3.10.1 and 3.14.1–3.14.3, the gross elastic \
-                 section; the shear by von Mises' criterion) — shown: {:.0} %{}",
-                b.part,
-                w * 1000.0,
-                t * 1000.0,
-                l.axial / 1000.0,
-                l.moment / 1000.0,
-                m_e / 1000.0,
-                l.moment_in_plane / 1000.0,
-                l.shear / 1000.0,
-                eq / 1e6,
-                fy / 1e6,
-                m_pl / 1000.0,
-                m_e / m_pl,
-                sigma_eq / 1e6,
-                tau / 1e6,
-                eq_eq / 1e6,
-                u_eq * 100.0,
-                shown * 100.0,
-                if u_eq > 1.0 { "" } else { " (at yield)" }
-            );
-            if !out.not_safe.iter().any(|x| x == YIELDS) {
-                out.not_safe.push(YIELDS.into());
-            }
-            if worst.is_none_or(|x| crate::check::usage_order(shown, x).is_gt()) {
-                worst = Some(shown);
-                out.governs = words.clone();
-            }
-            out.usages.push(Some((shown, words)));
-            continue;
-        }
-        let words = format!(
-            "the bend of {} ({:.0} × {:.0} mm): P {:.1} kN, M {:.2} kN m, M in its plane {:.2} kN m, \
-             V {:.1} kN — σ = P/A + M/S + M_in/S_in {:.0} MPa, τ = V/A {:.0} MPa, √(σ² + 3τ²) \
-             {:.0} MPa of F_y {:.0} MPa (ASCE 10-97 3.13-1 with 3.10.1 and 3.14.1–3.14.3, the \
-             gross elastic section; the shear by von Mises' criterion, no rule in the standard)",
-            b.part,
-            w * 1000.0,
-            t * 1000.0,
-            l.axial / 1000.0,
-            l.moment / 1000.0,
-            l.moment_in_plane / 1000.0,
-            l.shear / 1000.0,
-            sigma / 1e6,
-            tau / 1e6,
-            eq / 1e6,
-            fy / 1e6
-        );
-        if worst.is_none_or(|x| crate::check::usage_order(u, x).is_gt()) {
-            worst = Some(u);
-            out.governs = words.clone();
-        }
-        out.usages.push(Some((u, words)));
-    }
-    out
+    bends::check_bend(&code, b, loads, eccentric, strengths, out)
 }
 
 #[cfg(test)]
