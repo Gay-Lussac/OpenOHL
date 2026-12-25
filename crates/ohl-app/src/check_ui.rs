@@ -26,8 +26,11 @@
 //! - [`RuleTable`] (*3 Rules*): one compact row per rule, the selected
 //!   rule's editor below the table, one *Preset ▾* with Merge / Replace,
 //!   Import / Export ([`crate::rule_table`]).
-//! - [`Kept`]: a window's setup kept in the project, a project setting
-//!   per project line (`app.<check>.<line>`), as the magnetic field's.
+//! - [`Kept`], [`keep`]: a window's setup kept in the project, a project
+//!   setting per project line (`app.<check>.<line>`), as the magnetic
+//!   field's.
+//! - [`RulesWindow`]: what the windows with a rule file of their own have in
+//!   common, the file and the rules beside the table.
 
 use std::collections::BTreeSet;
 use std::time::Duration;
@@ -40,6 +43,11 @@ use crate::object_list::{Kind, Rows};
 use crate::tick_list::{self, How, Item};
 
 pub use crate::rule_table::{PresetPick, RuleRow, RuleTable, Summary};
+#[cfg(test)]
+pub use rules_window::with_rules;
+pub use rules_window::{CheckExtra, Overlay, RulesWindow, WindowRule, only, project_file};
+
+mod rules_window;
 
 // ---------------------------------------------------------------- tabs
 
@@ -502,22 +510,6 @@ pub fn cases_not_in_project<'a, R: ohl_clearance::case_names::NamesCases + 'a>(
 ) -> ohl_clearance::NotChecked {
     let names: Vec<&str> = model.cases.iter().map(|c| c.case.name.as_str()).collect();
     ohl_clearance::case_names::not_in_project(rules, names)
-}
-
-/// The `[check]` of a check's rule file holding its scope and its **Use
-/// local conditions** (none when it changes nothing); what else the file
-/// `kept` had there stays.
-pub fn check_of(
-    kept: &ohl_clearance::kept::Kept,
-    scope: &Scope,
-    local: bool,
-) -> Option<ohl_clearance::rules::CheckScope> {
-    let mut check = ohl_clearance::rules::CheckScope {
-        local,
-        ..kept.check()
-    };
-    scope.write_check(&mut check);
-    Some(check).filter(|c| !c.is_empty())
 }
 
 /// A circuit's name as shown (`""`: the sections without one).
@@ -1062,6 +1054,29 @@ pub(crate) fn rule_file_status(
         Ok(()) => (format!("kept in {}", file.display()), false),
         Err(e) => (e, true),
     }
+}
+
+/// Asks where to export a window's rules, offered as `name`, and writes
+/// them: the window's status line (none: cancelled).
+pub(crate) fn export_rules(
+    name: &str,
+    rules: impl FnOnce() -> ohl_clearance::RuleSet,
+) -> Option<(String, bool)> {
+    let file = crate::rule_table::export_file(name)?;
+    Some(match rules().save(&file) {
+        Ok(()) => (format!("exported to {}", file.display()), false),
+        Err(e) => (e, true),
+    })
+}
+
+/// Whether what a window's views draw changed: `drawn` is what they drew
+/// last (`key`: what they draw now). `None`: it did not; else whether they
+/// drew nothing of it before (nothing to take off).
+pub(crate) fn drawn_anew<K: PartialEq>(drawn: &mut Option<K>, key: K) -> Option<bool> {
+    if drawn.as_ref() == Some(&key) {
+        return None;
+    }
+    Some(drawn.replace(key).is_none())
 }
 
 /// A tick menu of the scope: `title` on its button, `list` inside.
@@ -2785,6 +2800,56 @@ impl Kept {
             *j = json;
         }
     }
+}
+
+/// A window's setup read from the project when not read yet for the line
+/// worked on, and written into it when it changed, each frame: `kept` is
+/// where the window remembers it, `setting` the project setting and what an
+/// edit of it is called, `stored` the setup as kept (JSON), `take` takes
+/// what the project holds (none kept yet: no text).
+pub fn keep<W>(
+    window: &mut W,
+    kept: fn(&mut W) -> &mut Kept,
+    (setting, what): (&str, &str),
+    model: &mut Model,
+    ctx: &egui::Context,
+    stored: impl Fn(&W, &Model) -> String,
+    take: impl FnOnce(&mut W, &Model, Option<&str>),
+) {
+    let json = stored(window, model);
+    let mut own = std::mem::take(kept(window));
+    if let Step::Load(text) = own.step(model, ctx, setting, what, &json) {
+        take(window, model, text.as_deref());
+        own.loaded(stored(window, model));
+    }
+    *kept(window) = own;
+}
+
+/// A setup kept as JSON, read back (none, or not readable: the default).
+pub fn from_kept<T: serde::de::DeserializeOwned + Default>(text: Option<&str>) -> T {
+    text.and_then(|t| serde_json::from_str(t).ok())
+        .unwrap_or_default()
+}
+
+/// The names of the weather cases ticked (places in the model's list), as a
+/// setup keeps them.
+pub fn names_of_cases<'a>(
+    model: &Model,
+    cases: impl IntoIterator<Item = &'a usize>,
+) -> Vec<String> {
+    cases
+        .into_iter()
+        .filter_map(|&k| model.cases.get(k).map(|c| c.case.name.clone()))
+        .collect()
+}
+
+/// The places in the model's list of the weather cases a setup kept by name
+/// (those it no longer has left out).
+pub fn cases_by_name<C: FromIterator<usize>>(model: &Model, names: &[String]) -> C {
+    names
+        .iter()
+        .filter_map(|n| model.cases.iter().position(|c| &c.case.name == n))
+        .collect()
 }
 
 #[cfg(test)]

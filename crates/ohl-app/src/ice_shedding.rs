@@ -18,21 +18,18 @@
 //! window is open. A run is saved in Checks › Performed checks.
 
 use crate::check_ui::ticks;
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use eframe::egui;
 use ohl_clearance::ice_shedding::{
     self as engine, IceSheddingReport, IceSheddingRule, Method, Shedding,
 };
-use ohl_clearance::kept::Kept;
 use ohl_clearance::rules::{PairVoltage, PresetCheck, RuleSet};
 use ohl_session::reports::CheckReport;
 use serde_json::json;
 
 use crate::check_help as help;
 use crate::check_ui;
-use crate::job::Job;
 use crate::model::Model;
 use crate::run_on::{Reads, RunOn};
 use crate::selection::Selection;
@@ -82,92 +79,54 @@ pub struct Out {
 }
 
 /// What the views draw of a report.
-#[derive(Debug, Clone, Default)]
-pub struct Overlay {
-    /// The report (none: nothing drawn).
-    pub report: Option<Arc<Report>>,
-    /// Out of date: dimmed.
-    pub stale: bool,
-}
+pub type Overlay = check_ui::Overlay<Report>;
 
 /// The Ice shedding window.
 #[derive(Default)]
 pub struct IceSheddingWindow {
-    /// Shown.
-    pub open: bool,
-    /// **Use local conditions** (decided 2026-11-03): the shedding with the structures' wire
-    /// ice and wind for strength on their spans.
-    pub local: bool,
-    /// The circuits, routes and sections that shed (kept in its rule
-    /// file's `[check]`).
-    pub scope: check_ui::Scope,
-    /// The project's rule file read.
-    loaded: bool,
-    /// The rule file kept.
-    pub file: Option<PathBuf>,
-    /// The rules.
-    pub rules: Vec<IceSheddingRule>,
-    /// What its rule file (or a preset) holds besides its rules: not
-    /// checked here, kept and written back.
-    pub kept: Kept,
-    /// What was done last, in words (an error: true).
-    pub status: Option<(String, bool)>,
-    /// The check.
-    pub(crate) job: Job<Arc<Report>>,
-    /// What the views draw: (shown, generation, stale).
-    drawn: Option<(bool, u64, bool)>,
-    /// What the rule editor offers of the line.
-    choices: check_ui::LineChoices,
-    /// The results table's rows, by the answer's count and its rows.
-    rows: check_ui::CachedRows<(u64, usize)>,
+    /// Its rules, their file, its run ([`check_ui::RulesWindow`]).
+    pub common: check_ui::RulesWindow<IceSheddingRule, Arc<Report>>,
     /// Save in Performed checks.
     saving: crate::field_saved::Saving,
     /// A report saved: the command the app applies.
     pub apply: Option<(String, ohl_session::Command)>,
 }
 
-/// The rule file of the window in a project: in its clearance rules (its
-/// working copy), else next to the model.
-pub fn project_file(model: &Model) -> PathBuf {
-    crate::check_ui::project_rule_file(model, "ice-shedding-rules.ohlr")
+impl std::ops::Deref for IceSheddingWindow {
+    type Target = check_ui::RulesWindow<IceSheddingRule, Arc<Report>>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.common
+    }
+}
+
+impl std::ops::DerefMut for IceSheddingWindow {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.common
+    }
+}
+
+impl check_ui::WindowRule for IceSheddingRule {
+    const PART: PresetCheck = PresetCheck::IceShedding;
+    const NAME: &'static str = "Ice shedding";
+    const FILE: &'static str = "ice-shedding-rules.ohlr";
+    const RULES_AT: &'static str = " (3 Rules)";
+    type Extra = ();
+
+    fn list(set: &mut RuleSet) -> &mut Vec<Self> {
+        &mut set.ice_shedding_rules
+    }
+
+    fn why_not(&self) -> Option<String> {
+        self.problem()
+    }
 }
 
 impl IceSheddingWindow {
-    /// Opens the window; the first time, reads the project's rule file.
-    pub fn show(&mut self, model: &Model) {
-        self.open = true;
-        if self.loaded {
-            return;
-        }
-        self.loaded = true;
-        let file = self.file.get_or_insert_with(|| project_file(model)).clone();
-        if file.exists() {
-            match RuleSet::load(&file) {
-                Ok(set) => {
-                    self.rules = set.ice_shedding_rules.clone();
-                    if let Some(c) = set.check.clone() {
-                        self.local = c.local;
-                        self.scope = check_ui::Scope::of_check(&c);
-                    }
-                    self.kept = Kept::of_file(set);
-                }
-                Err(e) => self.status = Some((e, true)),
-            }
-        }
-    }
-
     /// Why the check cannot run (none: it can).
     pub fn why_not_run(&self, model: &Model) -> Option<String> {
-        if self.rules.is_empty() {
-            return Some("no rule: add one, or load a preset (3 Rules)".into());
-        }
-        let why: Vec<String> = self
-            .rules
-            .iter()
-            .filter_map(IceSheddingRule::problem)
-            .collect();
-        if !why.is_empty() {
-            return Some(why.join("; "));
+        if let Some(why) = self.common.why_not_run() {
+            return Some(why);
         }
         if !model
             .cases
@@ -187,30 +146,6 @@ impl IceSheddingWindow {
             ));
         }
         self.scope.why_not_on(model)
-    }
-
-    /// The rules as a rule file.
-    pub fn rule_set(&self) -> RuleSet {
-        let own = RuleSet {
-            name: "Ice shedding".into(),
-            // The scope and Use local conditions.
-            check: check_ui::check_of(&self.kept, &self.scope, self.local),
-            checks: vec![PresetCheck::IceShedding],
-            ice_shedding_rules: self.rules.clone(),
-            ..RuleSet::default()
-        };
-        self.kept.with(PresetCheck::IceShedding, own)
-    }
-
-    /// Writes the rule file; the project's working copy goes into the
-    /// project.
-    pub fn save(&mut self, model: &mut Model) {
-        let file = self.file.get_or_insert_with(|| project_file(model)).clone();
-        self.status = Some(crate::check_ui::rule_file_status(
-            self.rule_set().save(&file),
-            &file,
-            model,
-        ));
     }
 
     /// The iced cases × rules to run.
@@ -296,43 +231,11 @@ impl IceSheddingWindow {
         });
     }
 
-    /// What a run is asked, besides the model
-    /// ([`crate::revision::Asked`]).
-    fn asked(&self) -> crate::revision::Asked {
-        crate::revision::Asked::nothing()
-            .the("the rules", &self.rules)
-            .the("the scope", &self.scope)
-            .the("the tick Use local conditions", &self.local)
-    }
-
     /// What the last check was computed from that changed since, or was
     /// asked otherwise than the window is set now, in words (`None`:
     /// nothing, or no report).
     pub fn out_of_date(&self, model: &Model) -> Option<String> {
         self.job.out_of_date(model, USES, || self.asked())
-    }
-
-    /// The overlay to draw when what the views should show changed.
-    fn overlay_change(&mut self, model: &Model) -> Option<Overlay> {
-        let report = match &self.job.result {
-            Some(Ok(r)) if self.open => Some(r.clone()),
-            _ => None,
-        };
-        let stale = self.out_of_date(model).is_some();
-        let key = (report.is_some(), self.job.generation, stale);
-        if self.drawn == Some(key) {
-            return None;
-        }
-        let first = self.drawn.is_none();
-        self.drawn = Some(key);
-        match report {
-            Some(r) => Some(Overlay {
-                report: Some(r),
-                stale,
-            }),
-            None if first => None,
-            None => Some(Overlay::default()),
-        }
     }
 
     /// The saved run `r` shown (its rules and results), with what changed
@@ -385,12 +288,7 @@ impl IceSheddingWindow {
             a.report.rows.len(),
             if a.report.rows.len() == 1 { "" } else { "s" }
         ) + &crate::run_on::after_summary(&a.report.notes);
-        let rules = RuleSet {
-            name: "Ice shedding".into(),
-            checks: vec![PresetCheck::IceShedding],
-            ice_shedding_rules: a.rules.clone(),
-            ..RuleSet::default()
-        };
+        let rules = check_ui::only(a.rules.clone());
         crate::field_saved::report(
             model,
             (CHECK_ID, "Ice shedding"),
@@ -418,7 +316,8 @@ impl IceSheddingWindow {
         let mut out = Out::default();
         self.job.poll();
         if !self.open {
-            out.overlay = self.overlay_change(model);
+            let stale = self.out_of_date(model).is_some();
+            out.overlay = self.overlay_change(stale);
             return out;
         }
         let mut open = true;
@@ -500,13 +399,7 @@ impl IceSheddingWindow {
                         ui.separator();
                         check_ui::section(ui, 3, "Rules", None);
                         changed |= self.rules_ui(ui, model, presets, &mut out);
-                        if let Some((text, error)) = &self.status {
-                            if *error {
-                                crate::menu::error_label(ui, text.as_str());
-                            } else {
-                                ui.label(egui::RichText::new(text).small().weak());
-                            }
-                        }
+                        self.status_ui(ui);
                     }),
                     check_ui::Tab::Results => check_ui::results_area(ui, WINDOW, |ui| {
                         self.results_ui(ui, model, &stale, &mut run, &mut out);
@@ -514,26 +407,19 @@ impl IceSheddingWindow {
                 }
                 let work = self.work(model);
                 help::footer(ui, WINDOW, |ui| {
-                    let local = &mut self.local;
-                    run |= check_ui::job_footer(
+                    let plan = check_ui::scope_plan(model, &self.scope, work);
+                    let (clicked, switched) = self.footer(
                         ui,
-                        &mut self.job,
+                        &model.line,
+                        LOCAL,
                         why.clone(),
                         "Solve each iced case of the rules and check every span's jump against \
                          the other wires of its span and of the neighbouring spans",
                         Some(scope_words),
-                        Some(check_ui::scope_plan(model, &self.scope, work)),
-                        |ui| {
-                            changed |= crate::local_solve::switch(
-                                ui,
-                                local,
-                                LOCAL.1,
-                                LOCAL.0,
-                                LOCAL.2,
-                                &model.line,
-                            );
-                        },
+                        plan,
                     );
+                    run |= clicked;
+                    changed |= switched;
                 });
             },
         );
@@ -544,7 +430,8 @@ impl IceSheddingWindow {
         if run {
             self.start(model, ctx);
         }
-        out.overlay = self.overlay_change(model);
+        let stale = self.out_of_date(model).is_some();
+        out.overlay = self.overlay_change(stale);
         out
     }
 
@@ -557,6 +444,7 @@ impl IceSheddingWindow {
         out: &mut Out,
     ) -> bool {
         let part = crate::preset_cases::Part::Check(PresetCheck::IceShedding);
+        let common = &mut self.common;
         // The lists offered, made once per version of the line.
         let check_ui::LineChoices {
             cases,
@@ -565,9 +453,9 @@ impl IceSheddingWindow {
             types,
             systems,
             ..
-        } = self.choices.of(model);
+        } = common.choices.of(model);
         let circuits = &model.object_rows(crate::object_list::Kind::CircuitNames);
-        let t = check_ui::RuleTable::new("ice-shedding-rules", &mut self.rules, voltages)
+        let t = check_ui::RuleTable::new("ice-shedding-rules", &mut common.rules, voltages)
             .add(
                 "An ice shedding rule",
                 "every wire, one span shedding alone; set its rebound factor and distance",
@@ -587,50 +475,7 @@ impl IceSheddingWindow {
                     (types, systems, circuits),
                 )
             });
-        let mut changed = t.changed;
-        if let Some(pick) = t.preset {
-            match pick.taken(model, part) {
-                Ok((p, lines)) => {
-                    let done = crate::rule_table::merge(
-                        &mut self.rules,
-                        p.rules.ice_shedding_rules.clone(),
-                        pick.how,
-                    );
-                    self.kept.take(&p.rules);
-                    let mut said = pick.said(&done, &lines);
-                    if crate::local_solve::ask(&mut self.local, &p.rules) {
-                        said.push_str(crate::local_solve::ASKED);
-                    }
-                    self.status = Some((said, false));
-                    out.plugin_preset = Some((pick.group, p));
-                    changed = true;
-                }
-                Err(e) => self.status = Some((e, true)),
-            }
-        }
-        if t.import
-            && let Some(p) = crate::rule_table::import_file()
-        {
-            match RuleSet::load(&p) {
-                Ok(set) => {
-                    crate::local_solve::ask(&mut self.local, &set);
-                    self.kept.take(&set);
-                    self.rules = set.ice_shedding_rules;
-                    changed = true;
-                }
-                Err(e) => self.status = Some((e, true)),
-            }
-        }
-        if t.export
-            && let Some(p) = crate::rule_table::export_file("ice-shedding-rules.ohlr")
-        {
-            self.status = Some(match self.rule_set().save(&p) {
-                Ok(()) => (format!("exported to {}", p.display()), false),
-                Err(e) => (e, true),
-            });
-        }
-        check_ui::kept_said(ui, &self.kept, PresetCheck::IceShedding);
-        changed
+        common.table_done(ui, t, model, &mut out.plugin_preset)
     }
 
     /// The results: the verdict, the notes, every pair (the smallest
@@ -1069,15 +914,12 @@ mod tests {
     /// The rules and the scope are kept in the rule file and read back.
     #[test]
     fn the_rules_are_kept_in_the_rule_file() {
-        let mut w = IceSheddingWindow {
-            local: true,
-            ..Default::default()
-        };
-        w.rules = vec![IceSheddingRule {
+        let mut w: IceSheddingWindow = crate::check_ui::with_rules(vec![IceSheddingRule {
             factor: 1.5,
             distance: ohl_clearance::rules::Requirement::Fixed(1.0),
             ..IceSheddingRule::blank("invented")
-        }];
+        }]);
+        w.local = true;
         let text = w.rule_set().to_toml();
         assert!(text.contains("[[ice_shedding_rule]]"), "{text}");
         let back = RuleSet::parse(&text).unwrap();

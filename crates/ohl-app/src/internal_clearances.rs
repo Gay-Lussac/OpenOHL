@@ -17,16 +17,12 @@
 //! listed, the nearest first; those too near (else the nearest) are marked
 //! in the views while the window is open.
 
-use std::path::PathBuf;
-
 use eframe::egui;
 use ohl_clearance::internal::{self, InternalReport, InternalRule, StructureBody};
-use ohl_clearance::kept::Kept;
 use ohl_clearance::rules::{PresetCheck, RuleSet};
 
 use crate::check_help as help;
 use crate::check_ui;
-use crate::job::Job;
 use crate::model::Model;
 use crate::run_on::{Reads, RunOn};
 use crate::selection::Selection;
@@ -144,51 +140,81 @@ const WIND_STUDY_HELP: (&str, &str) = (
 /// The Internal clearances window.
 #[derive(Default)]
 pub struct InternalClearancesWindow {
-    /// Shown.
-    pub open: bool,
-    /// The project's rule file read.
-    loaded: bool,
-    /// The rule file kept.
-    pub file: Option<PathBuf>,
-    /// The rules.
-    pub rules: Vec<InternalRule>,
-    /// What its rule file (or a preset) holds besides its rules: not
-    /// checked here, kept and written back.
-    pub kept: Kept,
-    /// What was done last, in words (an error: true).
-    pub status: Option<(String, bool)>,
-    /// **Use local conditions** (decided 2026-11-03): the swing with the structures' wind
-    /// for clearances and wire ice on their spans, and their wind study
-    /// (2026-11-04).
-    pub local: bool,
-    /// The least pressure of a structure's wind study, Pa (`[check]
-    /// wind_study_min`).
-    pub wind_study_min: Option<f64>,
-    /// The cases taking the wind study (`[check] wind_study_cases`;
-    /// empty: every case of the rules with wind).
-    pub wind_study_cases: Vec<String>,
-    /// The cases' field as typed.
+    /// Its rules, their file, its run ([`check_ui::RulesWindow`]).
+    pub common: check_ui::RulesWindow<InternalRule, Report>,
+    /// The cases' field of the wind study as typed.
     study_cases_text: Option<String>,
-    /// What it checks: the circuits, routes and sections (decided
-    /// 2026-10-28: the scope of every check window), kept in its rule
-    /// file's `[check]`.
-    pub scope: check_ui::Scope,
-    /// The check.
-    pub(crate) job: Job<Report>,
-    /// Counted up with each answer.
-    generation: u64,
-    /// What the views draw of it: (shown, generation).
-    drawn: Option<(bool, u64)>,
-    /// What the rule editor offers of the line.
-    choices: check_ui::LineChoices,
-    /// The results table's rows, by the answer's count and its rows.
-    rows: check_ui::CachedRows<(u64, usize)>,
 }
 
-/// The rule file of the window in a project: in its rules folder (its
-/// working copy), else next to the model.
-pub fn project_file(model: &Model) -> PathBuf {
-    crate::check_ui::project_rule_file(model, "internal-rules.ohlr")
+impl std::ops::Deref for InternalClearancesWindow {
+    type Target = check_ui::RulesWindow<InternalRule, Report>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.common
+    }
+}
+
+impl std::ops::DerefMut for InternalClearancesWindow {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.common
+    }
+}
+
+impl check_ui::WindowRule for InternalRule {
+    const PART: PresetCheck = PresetCheck::Internal;
+    const NAME: &'static str = "Internal clearances";
+    const FILE: &'static str = "internal-rules.ohlr";
+    type Extra = StudyCheck;
+
+    fn first() -> Vec<Self> {
+        vec![InternalRule::blank("rule 1")]
+    }
+
+    fn list(set: &mut RuleSet) -> &mut Vec<Self> {
+        &mut set.internal_rules
+    }
+
+    fn why_not(&self) -> Option<String> {
+        // A distance not set (0 m, a table or formula not filled in):
+        // refused, as the ground windows do (2026-10-27).
+        self.problem().or_else(|| {
+            std::iter::once(&self.distance)
+                .chain(self.distance_wind.as_ref())
+                .find_map(|d| d.problem())
+                .map(|p| format!("\"{}\": {p}", self.name))
+        })
+    }
+}
+
+/// The wind study's settings, kept in the rule file's `[check]`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct StudyCheck {
+    /// The least pressure of a structure's wind study, Pa
+    /// (`wind_study_min`).
+    pub min: Option<f64>,
+    /// The cases taking the wind study (`wind_study_cases`; empty: every
+    /// case of the rules with wind).
+    pub cases: Vec<String>,
+}
+
+impl check_ui::CheckExtra for StudyCheck {
+    fn read(check: &ohl_clearance::CheckScope) -> Self {
+        Self {
+            min: check.wind_study_min,
+            cases: check.wind_study_cases.clone(),
+        }
+    }
+
+    fn write(&self, check: &mut ohl_clearance::CheckScope) {
+        check.wind_study_min = self.min;
+        check.wind_study_cases.clone_from(&self.cases);
+    }
+
+    fn asked(&self, asked: crate::revision::Asked) -> crate::revision::Asked {
+        asked
+            .the("the least pressure of the wind study", &self.min)
+            .the("the cases of the wind study", &self.cases)
+    }
 }
 
 /// A wind study's winds (ESTI 240 Art. 33; decided 2026-11-04: "make the
@@ -470,84 +496,18 @@ fn keep_checked(
     report.not_checked.retain(|(id, _)| on.checks_at(id));
 }
 
+/// The points marked in the views: the parts too near (else the nearest),
+/// at the part's point.
+fn marks(r: &Report) -> Vec<[f64; 3]> {
+    let failing: Vec<[f64; 3]> = r.report.failures().map(|x| x.at).collect();
+    if failing.is_empty() {
+        r.report.rows.first().map(|x| x.at).into_iter().collect()
+    } else {
+        failing
+    }
+}
+
 impl InternalClearancesWindow {
-    /// Opens the window; the first time, reads the project's rule file
-    /// (its internal rules and Use local conditions), else starts with one rule.
-    pub fn show(&mut self, model: &Model) {
-        self.open = true;
-        if self.loaded {
-            return;
-        }
-        self.loaded = true;
-        let file = self.file.get_or_insert_with(|| project_file(model)).clone();
-        if file.exists() {
-            match RuleSet::load(&file) {
-                Ok(set) => {
-                    self.rules = set.internal_rules.clone();
-                    if let Some(c) = set.check.clone() {
-                        self.local = c.local;
-                        self.scope = check_ui::Scope::of_check(&c);
-                        self.wind_study_min = c.wind_study_min;
-                        self.wind_study_cases = c.wind_study_cases;
-                    }
-                    self.kept = Kept::of_file(set);
-                }
-                Err(e) => self.status = Some((e, true)),
-            }
-        } else {
-            self.rules = vec![InternalRule::blank("rule 1")];
-        }
-    }
-
-    /// Why the check cannot run (none: it can).
-    pub fn why_not_run(&self) -> Option<String> {
-        if self.rules.is_empty() {
-            return Some("no rule: add one, or load a preset".into());
-        }
-        // A distance not set (0 m, a table or formula not filled in):
-        // refused, as the ground windows do (2026-10-27).
-        let why: Vec<String> = self
-            .rules
-            .iter()
-            .filter_map(|r| {
-                r.problem().or_else(|| {
-                    std::iter::once(&r.distance)
-                        .chain(r.distance_wind.as_ref())
-                        .find_map(|d| d.problem())
-                        .map(|p| format!("\"{}\": {p}", r.name))
-                })
-            })
-            .collect();
-        (!why.is_empty()).then(|| why.join("; "))
-    }
-
-    /// The rules as a rule file.
-    pub fn rule_set(&self) -> RuleSet {
-        // The scope, Use local conditions and the wind study.
-        let mut check = check_ui::check_of(&self.kept, &self.scope, self.local).unwrap_or_default();
-        check.wind_study_min = self.wind_study_min;
-        check.wind_study_cases = self.wind_study_cases.clone();
-        let own = RuleSet {
-            name: "Internal clearances".into(),
-            check: Some(check).filter(|c| !c.is_empty()),
-            checks: vec![PresetCheck::Internal],
-            internal_rules: self.rules.clone(),
-            ..RuleSet::default()
-        };
-        self.kept.with(PresetCheck::Internal, own)
-    }
-
-    /// Writes the rule file; the project's working copy goes into the
-    /// project.
-    pub fn save(&mut self, model: &mut Model) {
-        let file = self.file.get_or_insert_with(|| project_file(model)).clone();
-        self.status = Some(crate::check_ui::rule_file_status(
-            self.rule_set().save(&file),
-            &file,
-            model,
-        ));
-    }
-
     /// Starts a check: each weather case of the rules solved in the
     /// background (as the line is, with its jumpers), every structure with
     /// a body checked.
@@ -630,7 +590,7 @@ impl InternalClearancesWindow {
         let cancel = self.job.cancel_token();
         let mut gone = crate::check_ui::cases_not_in_project(model, &self.rules);
         let of_study = ohl_clearance::CheckScope {
-            wind_study_cases: self.wind_study_cases.clone(),
+            wind_study_cases: self.extra.cases.clone(),
             ..Default::default()
         };
         gone.merge(crate::check_ui::cases_not_in_project(model, [&of_study]));
@@ -752,50 +712,11 @@ impl InternalClearancesWindow {
         });
     }
 
-    /// What a run is asked, besides the model
-    /// ([`crate::revision::Asked`]).
-    fn asked(&self) -> crate::revision::Asked {
-        crate::revision::Asked::nothing()
-            .the("the rules", &self.rules)
-            .the("the scope", &self.scope)
-            .the("the tick Use local conditions", &self.local)
-            .the("the least pressure of the wind study", &self.wind_study_min)
-            .the("the cases of the wind study", &self.wind_study_cases)
-    }
-
     /// What the last check was computed from that changed since, or was
     /// asked otherwise than the window is set now, in words (`None`:
     /// nothing, or no report).
     pub fn out_of_date(&self, model: &Model) -> Option<String> {
         self.job.out_of_date(model, USES, || self.asked())
-    }
-
-    /// The marks to draw when what the views should show changed: the
-    /// parts too near (else the nearest), at the part's point; taken off
-    /// once the window is closed (`Some(empty)`).
-    fn marks_change(&mut self) -> Option<Vec<[f64; 3]>> {
-        let report = match &self.job.result {
-            Some(Ok(r)) if self.open => Some(r),
-            _ => None,
-        };
-        let key = (report.is_some(), self.generation);
-        if self.drawn == Some(key) {
-            return None;
-        }
-        let first = self.drawn.is_none();
-        self.drawn = Some(key);
-        match report {
-            Some(r) => {
-                let failing: Vec<[f64; 3]> = r.report.failures().map(|x| x.at).collect();
-                Some(if failing.is_empty() {
-                    r.report.rows.first().map(|x| x.at).into_iter().collect()
-                } else {
-                    failing
-                })
-            }
-            None if first => None,
-            None => Some(Vec::new()),
-        }
     }
 
     /// The window.
@@ -806,13 +727,9 @@ impl InternalClearancesWindow {
         presets: &[crate::rule_editor::PluginPresets],
     ) -> Out {
         let mut out = Out::default();
-        let was_running = self.job.running();
-        self.job.poll();
-        if was_running && !self.job.running() {
-            self.generation += 1;
-        }
+        self.poll();
         if !self.open {
-            out.marks = self.marks_change();
+            out.marks = self.marks_change(marks);
             return out;
         }
         let mut open = true;
@@ -925,13 +842,7 @@ impl InternalClearancesWindow {
                             });
                         guide = guide.or(model_guide.flatten());
                         self.study_notes_ui(ui, model, &mut out);
-                        if let Some((text, error)) = &self.status {
-                            if *error {
-                                crate::menu::error_label(ui, text.as_str());
-                            } else {
-                                ui.label(egui::RichText::new(text).small().weak());
-                            }
-                        }
+                        self.status_ui(ui);
                     }),
                     check_ui::Tab::Results => {
                         check_ui::results_area(ui, "internal-clearances-window", |ui| {
@@ -941,25 +852,18 @@ impl InternalClearancesWindow {
                     }
                 }
                 help::footer(ui, "internal-clearances-window", |ui| {
-                    let local = &mut self.local;
-                    run |= check_ui::job_footer(
+                    let plan = check_ui::scope_plan(model, &self.scope, rule_cases);
+                    let (clicked, switched) = self.footer(
                         ui,
-                        &mut self.job,
+                        &model.line,
+                        LOCAL,
                         why.clone(),
                         "Solve each weather case of the rules and check every structure with a body",
                         Some(scope_words),
-                        Some(check_ui::scope_plan(model, &self.scope, rule_cases)),
-                        |ui| {
-                            changed |= crate::local_solve::switch(
-                                ui,
-                                local,
-                                LOCAL.1,
-                                LOCAL.0,
-                                LOCAL.2,
-                                &model.line,
-                            );
-                        },
+                        plan,
                     );
+                    run |= clicked;
+                    changed |= switched;
                 });
             },
         );
@@ -971,7 +875,7 @@ impl InternalClearancesWindow {
         if run {
             self.start(model, ctx);
         }
-        out.marks = self.marks_change();
+        out.marks = self.marks_change(marks);
         out
     }
 
@@ -981,7 +885,7 @@ impl InternalClearancesWindow {
     fn study_ui(&mut self, ui: &mut egui::Ui) -> bool {
         let mut changed = false;
         ui.horizontal(|ui| {
-            let mut has = self.wind_study_min.is_some();
+            let mut has = self.extra.min.is_some();
             if ui
                 .checkbox(&mut has, "Least pressure [Pa]")
                 .on_hover_text(
@@ -991,10 +895,10 @@ impl InternalClearancesWindow {
                 )
                 .changed()
             {
-                self.wind_study_min = has.then_some(self.wind_study_min.unwrap_or(300.0));
+                self.extra.min = has.then_some(self.extra.min.unwrap_or(300.0));
                 changed = true;
             }
-            if let Some(p) = &mut self.wind_study_min {
+            if let Some(p) = &mut self.extra.min {
                 let r = crate::style::field(
                     ui,
                     egui::DragValue::new(p)
@@ -1013,7 +917,7 @@ impl InternalClearancesWindow {
             );
             let text = self
                 .study_cases_text
-                .get_or_insert_with(|| self.wind_study_cases.join(", "));
+                .get_or_insert_with(|| self.common.extra.cases.join(", "));
             let r = ui.add(
                 egui::TextEdit::singleline(text)
                     .hint_text("every case with wind")
@@ -1025,8 +929,8 @@ impl InternalClearancesWindow {
                     .map(|c| c.trim().to_owned())
                     .filter(|c| !c.is_empty())
                     .collect();
-                if list != self.wind_study_cases {
-                    self.wind_study_cases = list;
+                if list != self.extra.cases {
+                    self.extra.cases = list;
                     changed = true;
                 }
                 self.study_cases_text = None;
@@ -1094,12 +998,12 @@ impl InternalClearancesWindow {
     /// whether anything changed.
     pub fn take_group_study(&mut self, study: &GroupStudy) -> bool {
         let mut changed = false;
-        if self.wind_study_min.is_none() && study.min.is_some() {
-            self.wind_study_min = study.min;
+        if self.extra.min.is_none() && study.min.is_some() {
+            self.extra.min = study.min;
             changed = true;
         }
-        if self.wind_study_cases.is_empty() && !study.cases.is_empty() {
-            self.wind_study_cases.clone_from(&study.cases);
+        if self.extra.cases.is_empty() && !study.cases.is_empty() {
+            self.extra.cases.clone_from(&study.cases);
             self.study_cases_text = None;
             changed = true;
         }
@@ -1118,14 +1022,15 @@ impl InternalClearancesWindow {
         out: &mut Out,
     ) -> bool {
         let part = crate::preset_cases::Part::Check(PresetCheck::Internal);
+        let common = &mut self.common;
         // The lists offered, made once per version of the line.
         let check_ui::LineChoices {
             cases,
             groups,
             voltages,
             ..
-        } = self.choices.of(model);
-        let t = check_ui::RuleTable::new("internal-clearance-rules", &mut self.rules, voltages)
+        } = common.choices.of(model);
+        let t = check_ui::RuleTable::new("internal-clearance-rules", &mut common.rules, voltages)
             .add(
                 "An internal rule",
                 "for every electrified part in every case: set its distance",
@@ -1269,50 +1174,7 @@ impl InternalClearancesWindow {
                     });
                 changed
             });
-        let mut changed = t.changed;
-        if let Some(pick) = t.preset {
-            match pick.taken(model, part) {
-                Ok((p, lines)) => {
-                    let done = crate::rule_table::merge(
-                        &mut self.rules,
-                        p.rules.internal_rules.clone(),
-                        pick.how,
-                    );
-                    self.kept.take(&p.rules);
-                    let mut said = pick.said(&done, &lines);
-                    if crate::local_solve::ask(&mut self.local, &p.rules) {
-                        said.push_str(crate::local_solve::ASKED);
-                    }
-                    self.status = Some((said, false));
-                    out.plugin_preset = Some((pick.group, p));
-                    changed = true;
-                }
-                Err(e) => self.status = Some((e, true)),
-            }
-        }
-        if t.import
-            && let Some(p) = crate::rule_table::import_file()
-        {
-            match RuleSet::load(&p) {
-                Ok(set) => {
-                    crate::local_solve::ask(&mut self.local, &set);
-                    self.kept.take(&set);
-                    self.rules = set.internal_rules;
-                    changed = true;
-                }
-                Err(e) => self.status = Some((e, true)),
-            }
-        }
-        if t.export
-            && let Some(p) = crate::rule_table::export_file("internal-rules.ohlr")
-        {
-            self.status = Some(match self.rule_set().save(&p) {
-                Ok(()) => (format!("exported to {}", p.display()), false),
-                Err(e) => (e, true),
-            });
-        }
-        check_ui::kept_said(ui, &self.kept, PresetCheck::Internal);
-        changed
+        common.table_done(ui, t, model, &mut out.plugin_preset)
     }
 
     /// The results: every part, the nearest first; the structures not
@@ -1324,7 +1186,7 @@ impl InternalClearancesWindow {
         run: &mut bool,
         out: &mut Out,
     ) {
-        let report = match &self.job.result {
+        let report = match &self.common.job.result {
             None => {
                 ui.label("Run to check every structure with a body.");
                 return;
@@ -1410,8 +1272,8 @@ impl InternalClearancesWindow {
         // goes to its structure.
         use check_ui::Col;
         // Built once per answer, not every frame.
-        let key = (self.job.generation, report.report.rows.len());
-        let rows = self.rows.get_or_build(key, || table_rows(report));
+        let key = (self.common.job.generation, report.report.rows.len());
+        let rows = self.common.rows.get_or_build(key, || table_rows(report));
         if let Some(k) = check_ui::ResultTable::new(
             "internal-clearance-rows",
             vec![
@@ -1554,11 +1416,9 @@ mod tests {
     /// structures with one (detail 2 or 3).
     #[test]
     fn rules_and_bodies() {
-        let w = InternalClearancesWindow {
-            rules: vec![InternalRule::blank("a")],
-            local: true,
-            ..Default::default()
-        };
+        let mut w: InternalClearancesWindow =
+            crate::check_ui::with_rules(vec![InternalRule::blank("a")]);
+        w.local = true;
         let text = w.rule_set().to_toml();
         let back = RuleSet::parse(&text).unwrap();
         assert_eq!(back.internal_rules.len(), 1);
@@ -1918,8 +1778,8 @@ mod app_tests {
                 .fields
                 .contains_key("p.wind_study")
         );
-        assert_eq!(r.internal_clearances.wind_study_min, Some(300.0));
-        assert_eq!(r.internal_clearances.wind_study_cases, ["wind"]);
+        assert_eq!(r.internal_clearances.extra.min, Some(300.0));
+        assert_eq!(r.internal_clearances.extra.cases, ["wind"]);
         assert!(r.status.as_ref().unwrap().0.contains("2 structure(s)"));
         // Nothing left to copy.
         assert_eq!(

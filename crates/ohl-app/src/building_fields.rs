@@ -191,18 +191,15 @@ impl BuildingFieldsWindow {
             },
             Some((Err(e), _)) => self.job.result = Some(Err(format!("field plan: {e}"))),
         }
-        let json = serde_json::to_string(&self.st).unwrap_or_default();
-        let mut kept = std::mem::take(&mut self.kept);
-        if let check_ui::Step::Load(text) =
-            kept.step(model, ctx, SETTING, "buildings (fields) setup", &json)
-        {
-            self.st = text
-                .as_deref()
-                .and_then(|t| serde_json::from_str(t).ok())
-                .unwrap_or_default();
-            kept.loaded(serde_json::to_string(&self.st).unwrap_or_default());
-        }
-        self.kept = kept;
+        check_ui::keep(
+            self,
+            |w| &mut w.kept,
+            (SETTING, "buildings (fields) setup"),
+            model,
+            ctx,
+            |w, _| serde_json::to_string(&w.st).unwrap_or_default(),
+            |w, _, text| w.st = check_ui::from_kept(text),
+        );
     }
 
     /// What a run is asked, besides the model

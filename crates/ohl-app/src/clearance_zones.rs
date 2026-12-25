@@ -464,12 +464,8 @@ impl ZoneWindow {
             _ => None,
         };
         let key = (report.is_some(), self.generation);
-        if self.drawn == Some(key) {
-            return None;
-        }
-        // Nothing drawn yet and nothing to draw: leave the views alone.
-        let first = self.drawn.is_none();
-        self.drawn = Some(key);
+        // (Nothing drawn yet and nothing to draw: the views left alone.)
+        let first = check_ui::drawn_anew(&mut self.drawn, key)?;
         // A vertical clearance drawn vertical, from the target straight up
         // (down) to the wire's height (decided 2026-10-22).
         let measure = self.zone.measure;
@@ -1202,18 +1198,8 @@ impl ZoneWindow {
         let Some(file) = &self.file else {
             return;
         };
-        let in_project = model
-            .library_dir
-            .as_ref()
-            .is_some_and(|w| file.starts_with(w));
-        self.status = Some(match self.rule_set().save(file) {
-            Ok(()) if in_project => match model.store_libraries() {
-                Ok(_) => ("kept in the project".to_owned(), false),
-                Err(e) => (format!("keeping the rules in the project: {e}"), true),
-            },
-            Ok(()) => (format!("kept in {}", file.display()), false),
-            Err(e) => (e, true),
-        });
+        let written = self.rule_set().save(file);
+        self.status = Some(check_ui::rule_file_status(written, file, model));
     }
 
     fn help(&self, ui: &mut egui::Ui) {
@@ -1580,13 +1566,12 @@ impl ZoneWindow {
             }
         }
         if t.export
-            && let Some(p) =
-                crate::rule_table::export_file(&format!("{}-clearances.ohlr", measure.as_str()))
+            && let Some(said) =
+                check_ui::export_rules(&format!("{}-clearances.ohlr", measure.as_str()), || {
+                    self.rule_set()
+                })
         {
-            self.status = Some(match self.rule_set().save(&p) {
-                Ok(()) => (format!("exported to {}", p.display()), false),
-                Err(e) => (e, true),
-            });
+            self.status = Some(said);
         }
         if let Some((text, error)) = &self.status {
             if *error {

@@ -183,30 +183,30 @@ fn country_checks_benchmark() {
         timed!(w, m, |r| format!("{} pairs", r.report.rows.len()))
     });
     run("wire tensions", &mut |m| {
-        let mut w = crate::wire_tensions::WireTensionsWindow::default();
-        w.rules = vec![ohl_clearance::tension::TensionRule {
-            factor: 0.5,
-            cases: case(windy),
-            ..ohl_clearance::tension::TensionRule::blank("invented")
-        }];
+        let mut w: crate::wire_tensions::WireTensionsWindow =
+            crate::check_ui::with_rules(vec![ohl_clearance::tension::TensionRule {
+                factor: 0.5,
+                cases: case(windy),
+                ..ohl_clearance::tension::TensionRule::blank("invented")
+            }]);
         timed!(w, m, |r| format!("{} rows", r.report.rows.len()))
     });
     run("strings", &mut |m| {
-        let mut w = crate::string_checks::StringChecksWindow::default();
-        w.rules = vec![ohl_clearance::strings::StringRule {
-            cases: case(windy),
-            max_swing_deg: Some(50.0),
-            ..ohl_clearance::strings::StringRule::blank("invented")
-        }];
+        let mut w: crate::string_checks::StringChecksWindow =
+            crate::check_ui::with_rules(vec![ohl_clearance::strings::StringRule {
+                cases: case(windy),
+                max_swing_deg: Some(50.0),
+                ..ohl_clearance::strings::StringRule::blank("invented")
+            }]);
         timed!(w, m, |r| format!("{} rows", r.report.rows.len()))
     });
     run("internal clearances", &mut |m| {
-        let mut w = crate::internal_clearances::InternalClearancesWindow::default();
-        w.rules = vec![ohl_clearance::internal::InternalRule {
-            cases: case(windy),
-            distance: Requirement::Fixed(1.0),
-            ..ohl_clearance::internal::InternalRule::blank("invented")
-        }];
+        let mut w: crate::internal_clearances::InternalClearancesWindow =
+            crate::check_ui::with_rules(vec![ohl_clearance::internal::InternalRule {
+                cases: case(windy),
+                distance: Requirement::Fixed(1.0),
+                ..ohl_clearance::internal::InternalRule::blank("invented")
+            }]);
         timed!(w, m, |r| format!(
             "{} rows, {} structures not checked",
             r.report.rows.len(),

@@ -16,16 +16,13 @@
 //! the views while the window is open.
 
 use crate::check_ui::ticks;
-use std::path::PathBuf;
 
 use eframe::egui;
-use ohl_clearance::kept::Kept;
 use ohl_clearance::rules::{PresetCheck, RuleSet};
 use ohl_clearance::tension::{self, TensionMeasure, TensionReport, TensionRule};
 
 use crate::check_help as help;
 use crate::check_ui;
-use crate::job::Job;
 use crate::model::Model;
 use crate::run_on::{Reads, RunOn};
 use crate::selection::Selection;
@@ -120,111 +117,40 @@ pub struct Out {
 /// The Wire tensions window.
 #[derive(Default)]
 pub struct WireTensionsWindow {
-    /// Shown.
-    pub open: bool,
-    /// **Use local conditions** (decided 2026-11-03): the tensions with
-    /// the structures' wind for strength and wire ice on their spans.
-    pub local: bool,
-    /// What it checks: the circuits, routes and sections (decided
-    /// 2026-10-28: the scope of every check window), kept in its rule
-    /// file's `[check]`.
-    pub scope: check_ui::Scope,
-    /// The project's rule file read.
-    loaded: bool,
-    /// The rule file kept.
-    pub file: Option<PathBuf>,
-    /// The rules.
-    pub rules: Vec<TensionRule>,
-    /// What its rule file (or a preset) holds besides its rules: not
-    /// checked here, kept and written back.
-    pub kept: Kept,
-    /// What was done last, in words (an error: true).
-    pub status: Option<(String, bool)>,
-    /// The check.
-    pub(crate) job: Job<Report>,
-    /// Counted up with each answer.
-    generation: u64,
-    /// What the views draw of it: (shown, generation).
-    drawn: Option<(bool, u64)>,
-    /// What the rule editor offers of the line.
-    choices: check_ui::LineChoices,
-    /// The results table's rows, by the answer's count and its rows.
-    rows: check_ui::CachedRows<(u64, usize)>,
+    /// Its rules, their file, its run ([`check_ui::RulesWindow`]).
+    pub common: check_ui::RulesWindow<TensionRule, Report>,
 }
 
-/// The rule file of the window in a project: in its clearance rules (its
-/// working copy), else next to the model.
-pub fn project_file(model: &Model) -> PathBuf {
-    crate::check_ui::project_rule_file(model, "tension-rules.ohlr")
+impl std::ops::Deref for WireTensionsWindow {
+    type Target = check_ui::RulesWindow<TensionRule, Report>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.common
+    }
+}
+
+impl std::ops::DerefMut for WireTensionsWindow {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.common
+    }
+}
+
+impl check_ui::WindowRule for TensionRule {
+    const PART: PresetCheck = PresetCheck::Tension;
+    const NAME: &'static str = "Wire tensions";
+    const FILE: &'static str = "tension-rules.ohlr";
+    type Extra = ();
+
+    fn list(set: &mut RuleSet) -> &mut Vec<Self> {
+        &mut set.tension_rules
+    }
+
+    fn why_not(&self) -> Option<String> {
+        self.problem()
+    }
 }
 
 impl WireTensionsWindow {
-    /// Opens the window; the first time, reads the project's rule file
-    /// (its tension rules).
-    pub fn show(&mut self, model: &Model) {
-        self.open = true;
-        if self.loaded {
-            return;
-        }
-        self.loaded = true;
-        let file = self.file.get_or_insert_with(|| project_file(model)).clone();
-        if file.exists() {
-            match RuleSet::load(&file) {
-                Ok(set) => {
-                    self.rules = set.tension_rules.clone();
-                    // Use local conditions, from its [check].
-                    if let Some(c) = set.check.clone() {
-                        self.local = c.local;
-                        self.scope = check_ui::Scope::of_check(&c);
-                    }
-                    self.kept = Kept::of_file(set);
-                }
-                Err(e) => self.status = Some((e, true)),
-            }
-        }
-    }
-
-    /// Ticks **Use local conditions** when rules loaded into the window
-    /// (a preset, a rule file imported) ask for it in their `[check]`;
-    /// never unticks it: rules that say nothing leave it as it is.
-    /// Whether it was ticked by this.
-    fn take_local(&mut self, set: &RuleSet) -> bool {
-        crate::local_solve::ask(&mut self.local, set)
-    }
-
-    /// Why the check cannot run (none: it can).
-    pub fn why_not_run(&self) -> Option<String> {
-        if self.rules.is_empty() {
-            return Some("no rule: add one, or load a preset".into());
-        }
-        let why: Vec<String> = self.rules.iter().filter_map(TensionRule::problem).collect();
-        (!why.is_empty()).then(|| why.join("; "))
-    }
-
-    /// The rules as a rule file.
-    pub fn rule_set(&self) -> RuleSet {
-        let own = RuleSet {
-            name: "Wire tensions".into(),
-            // The scope and Use local conditions.
-            check: check_ui::check_of(&self.kept, &self.scope, self.local),
-            checks: vec![PresetCheck::Tension],
-            tension_rules: self.rules.clone(),
-            ..RuleSet::default()
-        };
-        self.kept.with(PresetCheck::Tension, own)
-    }
-
-    /// Writes the rule file; the project's working copy goes into the
-    /// project.
-    pub fn save(&mut self, model: &mut Model) {
-        let file = self.file.get_or_insert_with(|| project_file(model)).clone();
-        self.status = Some(crate::check_ui::rule_file_status(
-            self.rule_set().save(&file),
-            &file,
-            model,
-        ));
-    }
-
     /// Starts a check: each weather case of the rules solved in the
     /// background (as the line is), every span checked.
     pub fn start(&mut self, model: &Model, ctx: &egui::Context) {
@@ -372,40 +298,11 @@ impl WireTensionsWindow {
         });
     }
 
-    /// What a run is asked, besides the model
-    /// ([`crate::revision::Asked`]).
-    fn asked(&self) -> crate::revision::Asked {
-        crate::revision::Asked::nothing()
-            .the("the rules", &self.rules)
-            .the("the scope", &self.scope)
-            .the("the tick Use local conditions", &self.local)
-    }
-
     /// What the last check was computed from that changed since, or was
     /// asked otherwise than the window is set now, in words (`None`:
     /// nothing, or no report).
     pub fn out_of_date(&self, model: &Model) -> Option<String> {
         self.job.out_of_date(model, USES, || self.asked())
-    }
-
-    /// The marks to draw when what the views should show changed: drawn
-    /// while the window is open, taken off once it is closed (`Some(empty)`).
-    fn marks_change(&mut self) -> Option<Vec<[f64; 3]>> {
-        let report = match &self.job.result {
-            Some(Ok(r)) if self.open => Some(r),
-            _ => None,
-        };
-        let key = (report.is_some(), self.generation);
-        if self.drawn == Some(key) {
-            return None;
-        }
-        let first = self.drawn.is_none();
-        self.drawn = Some(key);
-        match report {
-            Some(r) => Some(r.report.marks()),
-            None if first => None,
-            None => Some(Vec::new()),
-        }
     }
 
     /// The window.
@@ -416,14 +313,9 @@ impl WireTensionsWindow {
         presets: &[crate::rule_editor::PluginPresets],
     ) -> Out {
         let mut out = Out::default();
-        let was_running = self.job.running();
-        self.job.poll();
-        if was_running && !self.job.running() {
-            // A new answer: drawn anew.
-            self.generation += 1;
-        }
+        self.poll();
         if !self.open {
-            out.marks = self.marks_change();
+            out.marks = self.marks_change(|r| r.report.marks());
             return out;
         }
         let mut open = true;
@@ -487,13 +379,7 @@ impl WireTensionsWindow {
                             Some(RULES_HELP),
                         ));
                         changed |= self.rules_ui(ui, model, presets, &mut out);
-                        if let Some((text, error)) = &self.status {
-                            if *error {
-                                crate::menu::error_label(ui, text.as_str());
-                            } else {
-                                ui.label(egui::RichText::new(text).small().weak());
-                            }
-                        }
+                        self.status_ui(ui);
                         ui.separator();
                         guide = guide.or(check_ui::section_help(
                             ui,
@@ -522,25 +408,18 @@ impl WireTensionsWindow {
                     }
                 }
                 help::footer(ui, "wire-tensions-window", |ui| {
-                    let local = &mut self.local;
-                    run |= check_ui::job_footer(
+                    let plan = check_ui::scope_plan(model, &self.scope, rule_cases);
+                    let (clicked, switched) = self.footer(
                         ui,
-                        &mut self.job,
+                        &model.line,
+                        LOCAL,
                         why.clone(),
                         "Solve each weather case of the rules and check the tension of every span against its allowed tension",
                         Some(scope_words),
-                        Some(check_ui::scope_plan(model, &self.scope, rule_cases)),
-                        |ui| {
-                            changed |= crate::local_solve::switch(
-                                ui,
-                                local,
-                                LOCAL.1,
-                                LOCAL.0,
-                                LOCAL.2,
-                                &model.line,
-                            );
-                        },
+                        plan,
                     );
+                    run |= clicked;
+                    changed |= switched;
                 });
             },
         );
@@ -552,7 +431,7 @@ impl WireTensionsWindow {
         if run {
             self.start(model, ctx);
         }
-        out.marks = self.marks_change();
+        out.marks = self.marks_change(|r| r.report.marks());
         out
     }
 
@@ -568,6 +447,7 @@ impl WireTensionsWindow {
         out: &mut Out,
     ) -> bool {
         let part = crate::preset_cases::Part::Check(PresetCheck::Tension);
+        let common = &mut self.common;
         // The lists offered, made once per version of the line.
         let check_ui::LineChoices {
             cases,
@@ -575,9 +455,9 @@ impl WireTensionsWindow {
             types,
             systems,
             ..
-        } = self.choices.of(model);
+        } = common.choices.of(model);
         let circuits = &model.object_rows(crate::object_list::Kind::CircuitNames);
-        let t = check_ui::RuleTable::new("wire-tension-rules", &mut self.rules, &[])
+        let t = check_ui::RuleTable::new("wire-tension-rules", &mut common.rules, &[])
             .add(
                 "A tension rule",
                 "for every wire in every case; set its factor of the RTS",
@@ -704,50 +584,7 @@ impl WireTensionsWindow {
                     });
                 changed
             });
-        let mut changed = t.changed;
-        if let Some(pick) = t.preset {
-            match pick.taken(model, part) {
-                Ok((p, lines)) => {
-                    let done = crate::rule_table::merge(
-                        &mut self.rules,
-                        p.rules.tension_rules.clone(),
-                        pick.how,
-                    );
-                    self.kept.take(&p.rules);
-                    let mut said = pick.said(&done, &lines);
-                    if self.take_local(&p.rules) {
-                        said.push_str(crate::local_solve::ASKED);
-                    }
-                    self.status = Some((said, false));
-                    out.plugin_preset = Some((pick.group, p));
-                    changed = true;
-                }
-                Err(e) => self.status = Some((e, true)),
-            }
-        }
-        if t.import
-            && let Some(p) = crate::rule_table::import_file()
-        {
-            match RuleSet::load(&p) {
-                Ok(set) => {
-                    self.take_local(&set);
-                    self.kept.take(&set);
-                    self.rules = set.tension_rules;
-                    changed = true;
-                }
-                Err(e) => self.status = Some((e, true)),
-            }
-        }
-        if t.export
-            && let Some(p) = crate::rule_table::export_file("tension-rules.ohlr")
-        {
-            self.status = Some(match self.rule_set().save(&p) {
-                Ok(()) => (format!("exported to {}", p.display()), false),
-                Err(e) => (e, true),
-            });
-        }
-        check_ui::kept_said(ui, &self.kept, PresetCheck::Tension);
-        changed
+        common.table_done(ui, t, model, &mut out.plugin_preset)
     }
 
     /// The results: every span, the largest usage first.
@@ -760,7 +597,7 @@ impl WireTensionsWindow {
         out: &mut Out,
     ) {
         use check_ui::{Cell, Col};
-        let report = match &self.job.result {
+        let report = match &self.common.job.result {
             None => {
                 ui.label("Run to check every span.");
                 return;
@@ -829,8 +666,11 @@ impl WireTensionsWindow {
         // Every row, sorted, filtered, grouped by the user; a row clicked
         // selects its span and draws it in the row's weather case.
         // Built once per answer, not every frame.
-        let key = (self.job.generation, report.report.rows.len());
-        let rows = self.rows.get_or_build(key, || table_rows(report, line));
+        let key = (self.common.job.generation, report.report.rows.len());
+        let rows = self
+            .common
+            .rows
+            .get_or_build(key, || table_rows(report, line));
         if let Some(k) = check_ui::ResultTable::new(
             "wire-tension-rows",
             vec![
@@ -941,10 +781,8 @@ mod tests {
     /// read back from it (decided 2026-11-03).
     #[test]
     fn use_local_conditions_is_kept_in_the_rule_file() {
-        let w = WireTensionsWindow {
-            local: true,
-            ..Default::default()
-        };
+        let mut w: WireTensionsWindow = crate::check_ui::with_rules(Vec::new());
+        w.local = true;
         let text = w.rule_set().to_toml();
         assert!(text.contains("local = true"), "{text}");
         assert!(!text.contains("override"), "{text}");
@@ -1016,15 +854,12 @@ mod tests {
     /// ticked or not) and waits for its report.
     fn run_high_wind(model: &Model, local: bool) -> Report {
         let ctx = egui::Context::default();
-        let mut w = WireTensionsWindow {
-            local,
-            rules: vec![TensionRule {
-                factor: 1.0,
-                cases: vec!["high wind".into()],
-                ..TensionRule::blank("invented 1.0")
-            }],
-            ..Default::default()
-        };
+        let mut w: WireTensionsWindow = crate::check_ui::with_rules(vec![TensionRule {
+            factor: 1.0,
+            cases: vec!["high wind".into()],
+            ..TensionRule::blank("invented 1.0")
+        }]);
+        w.local = local;
         w.start(model, &ctx);
         let started = std::time::Instant::now();
         loop {

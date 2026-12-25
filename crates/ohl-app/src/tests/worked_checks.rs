@@ -110,12 +110,12 @@ fn checks(m: &mut Model, on: &[&str], scope: &Scope) -> Vec<Gave> {
         notes: r.report.notes.clone(),
     });
 
-    let mut w = crate::wire_tensions::WireTensionsWindow::default();
-    w.rules = vec![ohl_clearance::tension::TensionRule {
-        factor: 0.5,
-        cases: case(windy),
-        ..ohl_clearance::tension::TensionRule::blank("invented")
-    }];
+    let mut w: crate::wire_tensions::WireTensionsWindow =
+        crate::check_ui::with_rules(vec![ohl_clearance::tension::TensionRule {
+            factor: 0.5,
+            cases: case(windy),
+            ..ohl_clearance::tension::TensionRule::blank("invented")
+        }]);
     w.scope = scope.clone();
     w.start(m, &ctx);
     wait(&mut w.job);
@@ -131,12 +131,12 @@ fn checks(m: &mut Model, on: &[&str], scope: &Scope) -> Vec<Gave> {
         notes: r.report.notes,
     });
 
-    let mut w = crate::string_checks::StringChecksWindow::default();
-    w.rules = vec![ohl_clearance::strings::StringRule {
-        cases: case(windy),
-        max_swing_deg: Some(50.0),
-        ..ohl_clearance::strings::StringRule::blank("invented")
-    }];
+    let mut w: crate::string_checks::StringChecksWindow =
+        crate::check_ui::with_rules(vec![ohl_clearance::strings::StringRule {
+            cases: case(windy),
+            max_swing_deg: Some(50.0),
+            ..ohl_clearance::strings::StringRule::blank("invented")
+        }]);
     w.scope = scope.clone();
     w.start(m, &ctx);
     wait(&mut w.job);
@@ -152,12 +152,12 @@ fn checks(m: &mut Model, on: &[&str], scope: &Scope) -> Vec<Gave> {
         notes: r.report.notes,
     });
 
-    let mut w = crate::internal_clearances::InternalClearancesWindow::default();
-    w.rules = vec![ohl_clearance::internal::InternalRule {
-        cases: case(windy),
-        distance: Requirement::Fixed(1.0),
-        ..ohl_clearance::internal::InternalRule::blank("invented")
-    }];
+    let mut w: crate::internal_clearances::InternalClearancesWindow =
+        crate::check_ui::with_rules(vec![ohl_clearance::internal::InternalRule {
+            cases: case(windy),
+            distance: Requirement::Fixed(1.0),
+            ..ohl_clearance::internal::InternalRule::blank("invented")
+        }]);
     w.scope = scope.clone();
     w.start(m, &ctx);
     wait(&mut w.job);

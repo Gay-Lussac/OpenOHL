@@ -151,12 +151,12 @@ fn wire_tensions_at_level_three_keep_the_larger_tension() {
     let mut model = typed_project("tensions-level3");
     let ctx = egui::Context::default();
     let run = |model: &model::Model| {
-        let mut w = crate::wire_tensions::WireTensionsWindow::default();
-        w.rules = vec![TensionRule {
-            factor: 1.0,
-            cases: vec!["high wind".into(), "glaze ice".into()],
-            ..TensionRule::blank("invented 1.0")
-        }];
+        let mut w: crate::wire_tensions::WireTensionsWindow =
+            crate::check_ui::with_rules(vec![TensionRule {
+                factor: 1.0,
+                cases: vec!["high wind".into(), "glaze ice".into()],
+                ..TensionRule::blank("invented 1.0")
+            }]);
         w.start(model, &ctx);
         wait(&mut w.job)
     };
@@ -241,13 +241,13 @@ fn string_checks_at_level_three_keep_the_worse_row() {
     let mut model = typed_project("strings-level3");
     let ctx = egui::Context::default();
     let run = |model: &model::Model| {
-        let mut w = crate::string_checks::StringChecksWindow::default();
-        w.rules = vec![StringRule {
-            strings: StringKind::Suspension,
-            max_swing_across_deg: Some(60.0),
-            cases: vec!["high wind".into()],
-            ..StringRule::blank("invented 60° across")
-        }];
+        let mut w: crate::string_checks::StringChecksWindow =
+            crate::check_ui::with_rules(vec![StringRule {
+                strings: StringKind::Suspension,
+                max_swing_across_deg: Some(60.0),
+                cases: vec!["high wind".into()],
+                ..StringRule::blank("invented 60° across")
+            }]);
         w.start(model, &ctx);
         wait(&mut w.job)
     };

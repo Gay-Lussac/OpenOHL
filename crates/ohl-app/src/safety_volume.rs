@@ -1334,11 +1334,7 @@ impl SafetyVolumeWindow {
     /// The setup as kept in the project: the settings and the cases (by
     /// name), Use local conditions (JSON).
     fn stored(&self, model: &Model) -> String {
-        let cases: Vec<String> = self
-            .cases
-            .iter()
-            .filter_map(|&k| model.cases.get(k).map(|c| c.case.name.clone()))
-            .collect();
+        let cases = check_ui::names_of_cases(model, &self.cases);
         serde_json::json!({
             "settings": self.settings.to_json(&cases),
             "local": self.local,
@@ -1355,10 +1351,7 @@ impl SafetyVolumeWindow {
             && let Ok((settings, cases)) = Settings::from_json(s)
         {
             self.settings = settings;
-            let found: Vec<usize> = cases
-                .iter()
-                .filter_map(|n| model.cases.iter().position(|c| &c.case.name == n))
-                .collect();
+            let found: Vec<usize> = check_ui::cases_by_name(model, &cases);
             if !found.is_empty() {
                 self.cases = found;
             }
@@ -1371,15 +1364,15 @@ impl SafetyVolumeWindow {
     /// worked on, and writes it into it when it changed (decided
     /// 2026-10-27: project setting [`SETTING`] per project line).
     pub fn keep(&mut self, model: &mut Model, ctx: &egui::Context) {
-        let json = self.stored(model);
-        let mut kept = std::mem::take(&mut self.kept);
-        if let check_ui::Step::Load(text) =
-            kept.step(model, ctx, SETTING, "safety volume settings", &json)
-        {
-            self.take_stored(model, text.as_deref());
-            kept.loaded(self.stored(model));
-        }
-        self.kept = kept;
+        check_ui::keep(
+            self,
+            |w| &mut w.kept,
+            (SETTING, "safety volume settings"),
+            model,
+            ctx,
+            Self::stored,
+            Self::take_stored,
+        );
     }
 
     /// A part of the settings: `part`. Each group's explanation in the

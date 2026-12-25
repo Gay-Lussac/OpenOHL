@@ -191,25 +191,22 @@ impl GallopingWindow {
     /// `app.galloping.<line>`, decided 2026-10-28: the setups kept in the
     /// project).
     pub fn keep(&mut self, model: &mut Model, ctx: &egui::Context) {
-        let json = self.kept_json();
-        let mut kept = std::mem::take(&mut self.kept);
-        if let check_ui::Step::Load(text) = kept.step(model, ctx, SETTING, "galloping scope", &json)
-        {
-            let value: Option<serde_json::Value> =
-                text.as_deref().and_then(|t| serde_json::from_str(t).ok());
-            self.scope = value
-                .clone()
-                .and_then(|v| serde_json::from_value(v).ok())
-                .unwrap_or_default();
-            // Use local conditions (2026-11-03) beside the scope's keys.
-            self.local = value
-                .as_ref()
-                .and_then(|v| v.get("local"))
-                .and_then(serde_json::Value::as_bool)
-                .unwrap_or(false);
-            kept.loaded(self.kept_json());
-        }
-        self.kept = kept;
+        check_ui::keep(
+            self,
+            |w| &mut w.kept,
+            (SETTING, "galloping scope"),
+            model,
+            ctx,
+            |w, _| w.kept_json(),
+            |w, _, text| {
+                w.scope = check_ui::from_kept(text);
+                // Use local conditions (2026-11-03) beside the scope's keys.
+                w.local = check_ui::from_kept::<serde_json::Value>(text)
+                    .get("local")
+                    .and_then(serde_json::Value::as_bool)
+                    .unwrap_or(false);
+            },
+        );
     }
 
     /// What is kept: the scope, and `local` when ticked.

@@ -431,7 +431,7 @@ impl SagToLimitsWindow {
 /// The rules of the project's Wire tensions rule file, and whether it asks
 /// for the structures' local conditions (or why none).
 fn rules_of_file(model: &Model) -> Result<(Vec<TensionRule>, bool), String> {
-    let file = crate::wire_tensions::project_file(model);
+    let file = crate::check_ui::project_file::<ohl_clearance::tension::TensionRule>(model);
     if !file.exists() {
         return Err("no tension rules yet: make them in Checks › Wire tensions…".into());
     }

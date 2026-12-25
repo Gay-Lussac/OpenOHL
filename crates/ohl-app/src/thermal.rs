@@ -571,11 +571,7 @@ impl ThermalWindow {
                 }
             };
         let key = (shown, self.mode, self.generation);
-        if self.drawn == Some(key) {
-            return None;
-        }
-        let first = self.drawn.is_none();
-        self.drawn = Some(key);
+        let first = check_ui::drawn_anew(&mut self.drawn, key)?;
         if shown {
             Some(self.marks())
         } else if first {

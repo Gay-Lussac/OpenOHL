@@ -1969,11 +1969,7 @@ impl PhaseDistanceWindow {
     /// by name, the circuits, the stations and nearby spans, the plugin's
     /// choices, the wind step and share (JSON).
     fn stored(&self, model: &Model) -> String {
-        let cases: Vec<String> = self
-            .cases
-            .iter()
-            .filter_map(|&k| model.cases.get(k).map(|c| c.case.name.clone()))
-            .collect();
+        let cases = check_ui::names_of_cases(model, &self.cases);
         serde_json::json!({
             "cases": cases,
             "circuits": self.circuits,
@@ -1997,10 +1993,7 @@ impl PhaseDistanceWindow {
         };
         let get = |k: &str| v.get(k).cloned().unwrap_or(serde_json::Value::Null);
         if let Ok(names) = serde_json::from_value::<Vec<String>>(get("cases")) {
-            let found: BTreeSet<usize> = names
-                .iter()
-                .filter_map(|n| model.cases.iter().position(|c| &c.case.name == n))
-                .collect();
+            let found: BTreeSet<usize> = check_ui::cases_by_name(model, &names);
             if !found.is_empty() {
                 self.cases = found;
             }
@@ -2046,19 +2039,15 @@ impl PhaseDistanceWindow {
             Kind::Span => SETTING,
             Kind::UnequalWind => UNEQUAL_WIND_SETTING,
         };
-        let json = self.stored(model);
-        let mut kept = std::mem::take(&mut self.kept);
-        if let check_ui::Step::Load(text) = kept.step(
+        check_ui::keep(
+            self,
+            |w| &mut w.kept,
+            (setting, "distance between conductors settings"),
             model,
             ctx,
-            setting,
-            "distance between conductors settings",
-            &json,
-        ) {
-            self.take_stored(model, text.as_deref());
-            kept.loaded(self.stored(model));
-        }
-        self.kept = kept;
+            Self::stored,
+            Self::take_stored,
+        );
     }
 
     /// The check plugin's own page on this check (2026-11-12): *the

@@ -642,11 +642,11 @@ fn a_scope_restricts_a_check() {
         .filter(|s| s.circuit_name == one)
         .map(|s| s.id.clone())
         .collect();
-    let mut w = crate::wire_tensions::WireTensionsWindow::default();
-    w.rules = vec![ohl_clearance::tension::TensionRule {
-        factor: 0.01,
-        ..ohl_clearance::tension::TensionRule::blank("invented 0.01")
-    }];
+    let mut w: crate::wire_tensions::WireTensionsWindow =
+        crate::check_ui::with_rules(vec![ohl_clearance::tension::TensionRule {
+            factor: 0.01,
+            ..ohl_clearance::tension::TensionRule::blank("invented 0.01")
+        }]);
     w.scope.circuits = Some(vec![one.clone()]);
     // Kept in the rule file's [check], read back the same.
     let set = ohl_clearance::RuleSet::parse(&w.rule_set().to_toml()).unwrap();

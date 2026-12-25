@@ -208,18 +208,15 @@ impl WireFitWindow {
     /// `app.wirefit.<line>`, decided 2026-10-28: the setups kept in the
     /// project).
     pub fn keep(&mut self, model: &mut Model, ctx: &egui::Context) {
-        let json = serde_json::to_string(&self.scope).unwrap_or_default();
-        let mut kept = std::mem::take(&mut self.kept);
-        if let check_ui::Step::Load(text) =
-            kept.step(model, ctx, SETTING, "as-built wires scope", &json)
-        {
-            self.scope = text
-                .as_deref()
-                .and_then(|t| serde_json::from_str(t).ok())
-                .unwrap_or_default();
-            kept.loaded(serde_json::to_string(&self.scope).unwrap_or_default());
-        }
-        self.kept = kept;
+        check_ui::keep(
+            self,
+            |w| &mut w.kept,
+            (SETTING, "as-built wires scope"),
+            model,
+            ctx,
+            |w, _| serde_json::to_string(&w.scope).unwrap_or_default(),
+            |w, _, text| w.scope = check_ui::from_kept(text),
+        );
     }
 
     /// Gives the model the last time of scan read, once (the Sections

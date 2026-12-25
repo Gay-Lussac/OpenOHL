@@ -403,10 +403,13 @@ fn the_check_windows_write_the_whole_rule_file_back() {
     for f in std::fs::read_dir(src).unwrap() {
         let f = f.unwrap().path();
         let module = f.file_stem().unwrap().to_string_lossy().into_owned();
-        if f.extension().is_some_and(|e| e == "rs")
-            && std::fs::read_to_string(&f)
-                .unwrap()
-                .contains("fn rule_set(&self) -> RuleSet")
+        if !f.extension().is_some_and(|e| e == "rs") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&f).unwrap();
+        // (Its own, or the common one of the windows with a kind of rule.)
+        if text.contains("fn rule_set(&self) -> RuleSet")
+            || text.contains("impl check_ui::WindowRule for ")
         {
             assert!(
                 windows.iter().any(|(w, _)| *w == module),

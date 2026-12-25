@@ -330,21 +330,22 @@ impl PlansWindow {
                 PlanKind::Phase => "phase",
             }
         );
-        let json = serde_json::to_string(&self.sheet).unwrap_or_default();
-        let mut kept = std::mem::take(&mut self.kept_sheet);
-        if let crate::check_ui::Step::Load(text) =
-            kept.step(model, ctx, &setting, "plan sheet template", &json)
-        {
-            self.sheet = text
-                .as_deref()
-                .and_then(|t| serde_json::from_str(t).ok())
-                .unwrap_or_else(|| PlanSheet {
-                    template: start.to_owned(),
-                    ..Default::default()
-                });
-            kept.loaded(serde_json::to_string(&self.sheet).unwrap_or_default());
-        }
-        self.kept_sheet = kept;
+        crate::check_ui::keep(
+            self,
+            |w| &mut w.kept_sheet,
+            (&setting, "plan sheet template"),
+            model,
+            ctx,
+            |w, _| serde_json::to_string(&w.sheet).unwrap_or_default(),
+            |w, _, text| {
+                w.sheet = text
+                    .and_then(|t| serde_json::from_str(t).ok())
+                    .unwrap_or_else(|| PlanSheet {
+                        template: start.to_owned(),
+                        ..Default::default()
+                    });
+            },
+        );
         if self.kind == PlanKind::Phase {
             self.keep_groups(model, ctx);
         }
@@ -352,18 +353,15 @@ impl PlansWindow {
 
     /// The phase plans' groups, kept as [`Self::keep`].
     fn keep_groups(&mut self, model: &mut Model, ctx: &egui::Context) {
-        let json = serde_json::to_string(&self.groups).unwrap_or_default();
-        let mut kept = std::mem::take(&mut self.kept);
-        if let crate::check_ui::Step::Load(text) =
-            kept.step(model, ctx, SETTING, "phase plans", &json)
-        {
-            self.groups = text
-                .as_deref()
-                .and_then(|t| serde_json::from_str(t).ok())
-                .unwrap_or_default();
-            kept.loaded(serde_json::to_string(&self.groups).unwrap_or_default());
-        }
-        self.kept = kept;
+        crate::check_ui::keep(
+            self,
+            |w| &mut w.kept,
+            (SETTING, "phase plans"),
+            model,
+            ctx,
+            |w, _| serde_json::to_string(&w.groups).unwrap_or_default(),
+            |w, _, text| w.groups = crate::check_ui::from_kept(text),
+        );
     }
 
     /// The phase plans' groups: each a name and the alignments ticked —

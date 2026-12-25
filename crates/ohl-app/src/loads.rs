@@ -1086,20 +1086,19 @@ impl LoadsPage {
     pub fn keep(&mut self, model: &mut Model, ctx: &egui::Context) {
         self.choice.local = self.local;
         self.choice.level3 = self.level3;
-        let json = serde_json::to_string(&self.choice).unwrap_or_default();
-        let mut kept = std::mem::take(&mut self.kept);
-        if let crate::check_ui::Step::Load(text) =
-            kept.step(model, ctx, SETTING, "structure loads settings", &json)
-        {
-            self.choice = text
-                .as_deref()
-                .and_then(|t| serde_json::from_str(t).ok())
-                .unwrap_or_default();
-            self.local = self.choice.local;
-            self.level3 = self.choice.level3;
-            kept.loaded(serde_json::to_string(&self.choice).unwrap_or_default());
-        }
-        self.kept = kept;
+        crate::check_ui::keep(
+            self,
+            |w| &mut w.kept,
+            (SETTING, "structure loads settings"),
+            model,
+            ctx,
+            |w, _| serde_json::to_string(&w.choice).unwrap_or_default(),
+            |w, _, text| {
+                w.choice = crate::check_ui::from_kept(text);
+                w.local = w.choice.local;
+                w.level3 = w.choice.level3;
+            },
+        );
     }
 
     /// The calculation level the runs take on `line`: the line's setting

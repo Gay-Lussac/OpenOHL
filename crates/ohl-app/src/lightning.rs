@@ -19,19 +19,16 @@
 //! translucent, while the window is open.
 
 use crate::check_ui::ticks;
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use eframe::egui;
-use ohl_clearance::kept::Kept;
 use ohl_clearance::lightning::{LightningRule, Method, StrikingDistance};
-use ohl_clearance::rules::{CheckScope, PresetCheck, RuleSet};
+use ohl_clearance::rules::{PresetCheck, RuleSet};
 use ohl_electrical::lightning::{self as engine, Cut, Report as EngineReport, Row};
 
 use crate::check_help as help;
 use crate::check_ui;
-use crate::job::Job;
 use crate::model::Model;
 use crate::selection::Selection;
 
@@ -139,92 +136,59 @@ const RULES_HELP: (&str, &str) = (
 );
 
 /// What the views draw of a report.
-#[derive(Debug, Clone, Default)]
-pub struct Overlay {
-    /// The report (none: nothing drawn).
-    pub report: Option<Arc<Report>>,
-    /// Out of date: dimmed.
-    pub stale: bool,
-}
+pub type Overlay = check_ui::Overlay<Report>;
 
 /// The Lightning shielding window.
 #[derive(Default)]
 pub struct LightningWindow {
-    /// Shown.
-    pub open: bool,
-    /// **Use local conditions** (decided 2026-11-03): the wires' positions with the
-    /// structures' wind for clearances and wire ice on their spans.
-    pub local: bool,
-    /// The project's rule file read.
-    loaded: bool,
-    /// The rule file kept.
-    pub file: Option<PathBuf>,
-    /// The rules.
-    pub rules: Vec<LightningRule>,
-    /// What its rule file (or a preset) holds besides its rules: not
-    /// checked here, kept and written back.
-    pub kept: Kept,
-    /// What was done last, in words (an error: true).
-    pub status: Option<(String, bool)>,
-    /// The check.
-    pub(crate) job: Job<Arc<Report>>,
+    /// Its rules, their file, its run ([`check_ui::RulesWindow`]).
+    pub common: check_ui::RulesWindow<LightningRule, Arc<Report>>,
     /// The spans done, of how many (while it runs).
     progress: Option<(Arc<AtomicUsize>, usize, Arc<AtomicBool>)>,
     /// The row whose cross-section is drawn (index in the rows): shown
     /// only, not in what a run is asked.
     picked: Option<usize>,
-    /// What the views draw: (shown, generation, stale).
-    drawn: Option<(bool, u64, bool)>,
-    /// What the rule editor offers of the line.
-    choices: check_ui::LineChoices,
-    /// The results table's rows, by the answer's count and its rows.
-    rows: check_ui::CachedRows<(u64, usize)>,
     /// The line's spans counted, by the version of the line it was
     /// counted on (counted once per version, not every frame).
     spans: Option<(u64, usize)>,
 }
 
-/// The rule file of the window in a project: in its clearance rules (its
-/// working copy), else next to the model.
-pub fn project_file(model: &Model) -> PathBuf {
-    crate::check_ui::project_rule_file(model, "lightning-rules.ohlr")
+impl std::ops::Deref for LightningWindow {
+    type Target = check_ui::RulesWindow<LightningRule, Arc<Report>>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.common
+    }
+}
+
+impl std::ops::DerefMut for LightningWindow {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.common
+    }
+}
+
+impl check_ui::WindowRule for LightningRule {
+    const PART: PresetCheck = PresetCheck::Lightning;
+    const NAME: &'static str = "Lightning shielding";
+    const FILE: &'static str = "lightning-rules.ohlr";
+    const SCOPED: bool = false;
+    const RULES_AT: &'static str = " (3 Rules)";
+    type Extra = ();
+
+    fn list(set: &mut RuleSet) -> &mut Vec<Self> {
+        &mut set.lightning_rules
+    }
+
+    fn why_not(&self) -> Option<String> {
+        self.problem()
+    }
 }
 
 impl LightningWindow {
-    /// Opens the window; the first time, reads the project's rule file.
-    pub fn show(&mut self, model: &Model) {
-        self.open = true;
-        if self.loaded {
-            return;
-        }
-        self.loaded = true;
-        let file = self.file.get_or_insert_with(|| project_file(model)).clone();
-        if file.exists() {
-            match RuleSet::load(&file) {
-                Ok(set) => {
-                    self.rules = set.lightning_rules.clone();
-                    if let Some(c) = set.check.clone() {
-                        self.local = c.local;
-                    }
-                    self.kept = Kept::of_file(set);
-                }
-                Err(e) => self.status = Some((e, true)),
-            }
-        }
-    }
-
     /// Why the check cannot run (none: it can).
     pub fn why_not_run(&self, model: &Model) -> Option<String> {
-        if self.rules.is_empty() {
-            return Some("no rule: add one, or load a preset (3 Rules)".into());
-        }
-        let why: Vec<String> = self
-            .rules
-            .iter()
-            .filter_map(LightningRule::problem)
-            .collect();
-        if !why.is_empty() {
-            return Some(why.join("; "));
+        if let Some(why) = self.common.why_not_run() {
+            return Some(why);
         }
         if !model
             .cases
@@ -245,34 +209,6 @@ impl LightningWindow {
             ));
         }
         None
-    }
-
-    /// The rules as a rule file.
-    pub fn rule_set(&self) -> RuleSet {
-        // (It has no scope of its own: the file's stays.)
-        let check = CheckScope {
-            local: self.local,
-            ..self.kept.check()
-        };
-        let own = RuleSet {
-            name: "Lightning shielding".into(),
-            check: Some(check).filter(|c| !c.is_empty()),
-            checks: vec![PresetCheck::Lightning],
-            lightning_rules: self.rules.clone(),
-            ..RuleSet::default()
-        };
-        self.kept.with(PresetCheck::Lightning, own)
-    }
-
-    /// Writes the rule file; the project's working copy goes into the
-    /// project.
-    pub fn save(&mut self, model: &mut Model) {
-        let file = self.file.get_or_insert_with(|| project_file(model)).clone();
-        self.status = Some(crate::check_ui::rule_file_status(
-            self.rule_set().save(&file),
-            &file,
-            model,
-        ));
     }
 
     /// (rules × cases to run, spans of the line).
@@ -349,42 +285,11 @@ impl LightningWindow {
         });
     }
 
-    /// What a run is asked, besides the model
-    /// ([`crate::revision::Asked`]).
-    fn asked(&self) -> crate::revision::Asked {
-        crate::revision::Asked::nothing()
-            .the("the rules", &self.rules)
-            .the("the tick Use local conditions", &self.local)
-    }
-
     /// What the last check was computed from that changed since, or was
     /// asked otherwise than the window is set now, in words (`None`:
     /// nothing, or no report).
     pub fn out_of_date(&self, model: &Model) -> Option<String> {
         self.job.out_of_date(model, USES, || self.asked())
-    }
-
-    /// The overlay to draw when what the views should show changed.
-    fn overlay_change(&mut self, model: &Model) -> Option<Overlay> {
-        let report = match &self.job.result {
-            Some(Ok(r)) if self.open => Some(r.clone()),
-            _ => None,
-        };
-        let stale = self.out_of_date(model).is_some();
-        let key = (report.is_some(), self.job.generation, stale);
-        if self.drawn == Some(key) {
-            return None;
-        }
-        let first = self.drawn.is_none();
-        self.drawn = Some(key);
-        match report {
-            Some(r) => Some(Overlay {
-                report: Some(r),
-                stale,
-            }),
-            None if first => None,
-            None => Some(Overlay::default()),
-        }
     }
 
     /// The window.
@@ -400,7 +305,8 @@ impl LightningWindow {
             self.progress = None;
         }
         if !self.open {
-            out.overlay = self.overlay_change(model);
+            let stale = self.out_of_date(model).is_some();
+            out.overlay = self.overlay_change(stale);
             return out;
         }
         let mut open = true;
@@ -511,13 +417,7 @@ impl LightningWindow {
                             Some(RULES_HELP),
                         ));
                         changed |= self.rules_ui(ui, model, presets, &mut out);
-                        if let Some((text, error)) = &self.status {
-                            if *error {
-                                crate::menu::error_label(ui, text.as_str());
-                            } else {
-                                ui.label(egui::RichText::new(text).small().weak());
-                            }
-                        }
+                        self.status_ui(ui);
                     }),
                     check_ui::Tab::Results => check_ui::results_area(ui, WINDOW, |ui| {
                         guide = guide.or(help::heading(ui, "Results", anchors::RESULTS));
@@ -539,33 +439,26 @@ impl LightningWindow {
                         }
                         return;
                     }
-                    let local = &mut self.local;
-                    run |= check_ui::job_footer(
+                    let plan = check_ui::Plan::new(
+                        format!(
+                            "{} × {}",
+                            check_ui::count(spans, "span"),
+                            check_ui::count(pairs, "rule × case pair")
+                        ),
+                        spans * pairs,
+                    );
+                    let (clicked, switched) = self.footer(
                         ui,
-                        &mut self.job,
+                        &model.line,
+                        LOCAL,
                         why.clone(),
                         "Solve each weather case of the rules and check every span's phases \
                          against their shielding",
                         None,
-                        Some(check_ui::Plan::new(
-                            format!(
-                                "{} × {}",
-                                check_ui::count(spans, "span"),
-                                check_ui::count(pairs, "rule × case pair")
-                            ),
-                            spans * pairs,
-                        )),
-                        |ui| {
-                            changed |= crate::local_solve::switch(
-                                ui,
-                                local,
-                                LOCAL.1,
-                                LOCAL.0,
-                                LOCAL.2,
-                                &model.line,
-                            );
-                        },
+                        plan,
                     );
+                    run |= clicked;
+                    changed |= switched;
                 });
             },
         );
@@ -577,7 +470,8 @@ impl LightningWindow {
         if run {
             self.start(model, ctx);
         }
-        out.overlay = self.overlay_change(model);
+        let stale = self.out_of_date(model).is_some();
+        out.overlay = self.overlay_change(stale);
         out
     }
 
@@ -590,6 +484,7 @@ impl LightningWindow {
         out: &mut Out,
     ) -> bool {
         let part = crate::preset_cases::Part::Check(PresetCheck::Lightning);
+        let common = &mut self.common;
         // The lists offered, made once per version of the line; with a
         // route worked on: what has a section on it (2026-11-01).
         let check_ui::LineChoices {
@@ -598,9 +493,9 @@ impl LightningWindow {
             route_types: types,
             route_systems: systems,
             ..
-        } = self.choices.of(model);
+        } = common.choices.of(model);
         let circuits = &model.object_rows(crate::object_list::Kind::CircuitNames);
-        let t = crate::rule_table::RuleTable::new("lightning-rules", &mut self.rules, &[])
+        let t = crate::rule_table::RuleTable::new("lightning-rules", &mut common.rules, &[])
             .heads("Method", "Phases")
             .add(
                 "A shielding-angle rule",
@@ -624,50 +519,7 @@ impl LightningWindow {
             .ui(ui, |ui, _, r| {
                 rule_fields(ui, r, cases, groups, types, systems, circuits)
             });
-        let mut changed = t.changed;
-        if let Some(pick) = t.preset {
-            match pick.taken(model, part) {
-                Ok((p, lines)) => {
-                    let done = crate::rule_table::merge(
-                        &mut self.rules,
-                        p.rules.lightning_rules.clone(),
-                        pick.how,
-                    );
-                    self.kept.take(&p.rules);
-                    let mut said = pick.said(&done, &lines);
-                    if crate::local_solve::ask(&mut self.local, &p.rules) {
-                        said.push_str(crate::local_solve::ASKED);
-                    }
-                    self.status = Some((said, false));
-                    out.plugin_preset = Some((pick.group, p));
-                    changed = true;
-                }
-                Err(e) => self.status = Some((e, true)),
-            }
-        }
-        if t.import
-            && let Some(p) = crate::rule_table::import_file()
-        {
-            match RuleSet::load(&p) {
-                Ok(set) => {
-                    crate::local_solve::ask(&mut self.local, &set);
-                    self.kept.take(&set);
-                    self.rules = set.lightning_rules;
-                    changed = true;
-                }
-                Err(e) => self.status = Some((e, true)),
-            }
-        }
-        if t.export
-            && let Some(p) = crate::rule_table::export_file("lightning-rules.ohlr")
-        {
-            self.status = Some(match self.rule_set().save(&p) {
-                Ok(()) => (format!("exported to {}", p.display()), false),
-                Err(e) => (e, true),
-            });
-        }
-        check_ui::kept_said(ui, &self.kept, PresetCheck::Lightning);
-        changed
+        common.table_done(ui, t, model, &mut out.plugin_preset)
     }
 
     /// The results: the verdict, the notes, every phase and span (exposed
