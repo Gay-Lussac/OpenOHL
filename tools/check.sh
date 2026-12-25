@@ -311,7 +311,7 @@ done)
 # linted on its own, and checked (ADR-0012: the templates stay usable).
 TEMPLATES="$OUT/plugin-templates"
 rm -rf "${TEMPLATES:?}"
-for k in minimal design-code check io terrain project sheet-templates wire-colours system-styles member-capacity field-presets; do
+for k in minimal design-code check io terrain project sheet-templates wire-colours system-styles member-capacity member-check field-presets foundation-check; do
     t="$TEMPLATES/$k"
     ("$OUT/debug/ohl" plugin new "my-$k" --kind "$k" --out "$t" > /dev/null \
         && cd "$t" && $C fmt --check \

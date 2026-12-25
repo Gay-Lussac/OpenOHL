@@ -11,16 +11,24 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use crate::{
-    CHECK_WEATHER_EXPORT, FIELD_PRESETS_EXPORT, MEMBER_CAPACITY_EXPORT, Manifest, PluginError,
-    RULE_PRESETS_EXPORT, SDK_VERSION, SHEET_TEMPLATES_EXPORT, STRUCTURE_WIND_EXPORT,
-    SYSTEM_STYLES_EXPORT, SystemInfo, Tier, WIRE_COLOURS_EXPORT, WasmHost, WireGroup,
+    FIELD_PRESETS_EXPORT, MEMBER_CAPACITY_EXPORT, Manifest, PluginError, SDK_VERSION,
+    SHEET_TEMPLATES_EXPORT, SYSTEM_STYLES_EXPORT, SystemInfo, Tier, WIRE_COLOURS_EXPORT, WasmHost,
+    WireGroup,
 };
 
 /// The interface's WIT files (file name, text), as this program was built
 /// with them: what a plugin is built against.
-pub const WIT_FILES: [(&str, &str); 2] = [
+pub const WIT_FILES: [(&str, &str); 4] = [
     ("plugin.wit", include_str!("../wit/plugin.wit")),
     ("code.wit", include_str!("../wit/code.wit")),
+    (
+        "foundation-check.wit",
+        include_str!("../wit/foundation-check.wit"),
+    ),
+    (
+        "structure-load-cases.wit",
+        include_str!("../wit/structure-load-cases.wit"),
+    ),
 ];
 
 /// The version of `wit-bindgen` the templates use (the one the plugins
@@ -42,7 +50,7 @@ pub struct ExtensionPoint {
 }
 
 /// Every extension point the applications ask plugins for.
-pub const EXTENSION_POINTS: [ExtensionPoint; 11] = [
+pub const EXTENSION_POINTS: [ExtensionPoint; 12] = [
     ExtensionPoint {
         name: "design-code",
         world: "code-plugin",
@@ -109,7 +117,49 @@ pub const EXTENSION_POINTS: [ExtensionPoint; 11] = [
         export: Some(FIELD_PRESETS_EXPORT),
         what: "cuts and places for the electric and magnetic fields, and their reports",
     },
+    ExtensionPoint {
+        name: "foundation-check",
+        world: "foundation-code-plugin",
+        export: Some(crate::FOUNDATION_CHECK_EXPORT),
+        what: "the check of a foundation by a norm (its load cases and factors, then its verdicts)",
+    },
 ];
+
+/// The other interfaces the applications ask for, each found by its export
+/// name in a plugin of the extension point beside it (or of any other): a
+/// plugin may have them or not.
+pub const OPTIONAL_EXPORTS: [(&str, &str); 24] = [
+    (crate::STRUCTURE_WIND_EXPORT, "design-code"),
+    (crate::RULE_PRESETS_EXPORT, "design-code"),
+    (crate::STRUCTURE_LOAD_CASES_EXPORT, "design-code"),
+    (crate::CHECK_WEATHER_EXPORT, "check"),
+    (crate::MEMBER_CHECK_FULL_EXPORT, "member-check"),
+    (crate::MEMBER_CHECK_BRACING_EXPORT, "member-check"),
+    (crate::MEMBER_CHECK_DEFAULT_BOLTS_EXPORT, "member-check"),
+    (crate::MEMBER_CHECK_WHOLE_LENGTHS_EXPORT, "member-check"),
+    (crate::MEMBER_LIMITS_EXPORT, "member-check"),
+    (crate::JOINT_CHECK_EXPORT, "member-check"),
+    (crate::JOINT_CHECK_FULL_EXPORT, "member-check"),
+    (crate::JOINT_CHECK_MOMENTS_EXPORT, "member-check"),
+    (crate::JOINT_CHECK_GROUPS_EXPORT, "member-check"),
+    (crate::JOINT_CHECK_GROUPS_TENSION_EXPORT, "member-check"),
+    (crate::JOINT_CHECK_GROUPS_PRYING_EXPORT, "member-check"),
+    (crate::JOINT_CHECK_GROUPS_PACKING_EXPORT, "member-check"),
+    (crate::JOINT_CHECK_BENDS_EXPORT, "member-check"),
+    (crate::JOINT_CHECK_BENDS_ECCENTRIC_EXPORT, "member-check"),
+    (crate::JOINT_CHECK_WELDS_EXPORT, "member-check"),
+    (crate::BOLT_DISTANCES_EXPORT, "member-check"),
+    (crate::BOLT_DISTANCES_FULL_EXPORT, "member-check"),
+    (crate::LAYOUT_PRACTICE_EXPORT, "member-check"),
+    (crate::POLE_CHECK_EXPORT, "member-check"),
+    (crate::LOAD_VALUES_EXPORT, "member-check"),
+];
+
+/// The name of an interface in its export name (`ohl:plugin/NAME@0.1.0`).
+fn interface_name(export: &str) -> &str {
+    let name = export.rsplit('/').next().unwrap_or(export);
+    name.split('@').next().unwrap_or(name)
+}
 
 /// The extension point named `name`.
 pub fn extension_point(name: &str) -> Option<&'static ExtensionPoint> {
@@ -432,6 +482,19 @@ fn template_source(kind: &str) -> Option<(&'static str, Option<&'static str>, St
                 describe_fn()
             ),
         ),
+        "foundation-check" => (
+            "foundation-code-plugin",
+            Some("foundation-check"),
+            "foundations checked by a norm",
+            format!(
+                "use exports::ohl::plugin::foundation_check::{{\n    BasisGiven, FoundationMethod, SituationResult, Subject, Verdict,\n}};\n\
+                 \n\
+                 impl Guest for Plugin {{\n{}}}\n\
+                 \n\
+                 impl exports::ohl::plugin::foundation_check::Guest for Plugin {{\n    fn foundation_methods() -> Vec<FoundationMethod> {{\n        vec![FoundationMethod {{\n            name: \"example\".into(),\n            title: \"Example norm (fill in)\".into(),\n            shapes: vec![\"embedded\".into(), \"block\".into(), \"footing\".into()],\n        }}]\n    }}\n\n    fn basis(method: String, subject: Subject) -> Result<BasisGiven, String> {{\n        Err(format!(\n            \"method {{method}}: not written yet ({{}} load cases sent)\",\n            subject.cases.len()\n        ))\n    }}\n\n    fn judge(\n        method: String,\n        subject: Subject,\n        basis: BasisGiven,\n        results: Vec<SituationResult>,\n    ) -> Result<Vec<Verdict>, String> {{\n        let _ = (subject, basis, results);\n        Err(format!(\"method {{method}}: not written yet\"))\n    }}\n}}\n",
+                describe_fn()
+            ),
+        ),
         _ => return None,
     };
     Some((
@@ -671,14 +734,10 @@ impl WasmHost {
                 _ => {}
             }
         }
-        let optional: Vec<&str> = [
-            (STRUCTURE_WIND_EXPORT, "structure-wind"),
-            (RULE_PRESETS_EXPORT, "rule-presets"),
-            (CHECK_WEATHER_EXPORT, "check-weather"),
-        ]
-        .into_iter()
-        .filter_map(|(e, n)| has(e).then_some(n))
-        .collect();
+        let optional: Vec<&str> = OPTIONAL_EXPORTS
+            .into_iter()
+            .filter_map(|(e, _)| has(e).then_some(interface_name(e)))
+            .collect();
         if !optional.is_empty() {
             r.push(Level::Note, format!("also exports {}", optional.join(", ")));
         }
@@ -783,6 +842,15 @@ impl WasmHost {
                 }),
             );
         }
+        if lists("foundation-check") {
+            call(
+                "foundation-check",
+                self.foundation_methods(dir).map(|m| {
+                    let titles: Vec<String> = m.into_iter().flatten().map(|m| m.title).collect();
+                    format!("{} method(s): {}", titles.len(), titles.join(", "))
+                }),
+            );
+        }
         if !manifest.plan_sets.is_empty() {
             call(
                 "plan sets",
@@ -828,6 +896,100 @@ mod tests {
         assert_eq!(template_kinds().len(), EXTENSION_POINTS.len() + 1);
     }
 
+    /// The `.rs` files under `dir`.
+    fn sources(dir: &Path, out: &mut Vec<String>) {
+        for e in std::fs::read_dir(dir).unwrap().flatten() {
+            let path = e.path();
+            if path.is_dir() && !path.ends_with("target") {
+                sources(&path, out);
+            } else if path.extension().is_some_and(|x| x == "rs") {
+                out.push(std::fs::read_to_string(&path).unwrap());
+            }
+        }
+    }
+
+    /// Nothing the applications ask a plugin for is missing here
+    /// (2026-12-25: `foundation-check` was, so its plugins were told that no
+    /// application asks for it, and `ohl plugin new` could not make one).
+    /// Found in the sources themselves, so a new one fails until it is
+    /// listed: every export the host knows is an extension point's or an
+    /// optional one's; every point the applications look for, and every one
+    /// a plugin of the repository lists, is in the list; every interface
+    /// file is handed out; the full check makes a plugin of every kind.
+    #[test]
+    fn nothing_the_applications_ask_for_is_forgotten() {
+        let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let root = here.join("../..");
+        let mut host = Vec::new();
+        sources(&here.join("src"), &mut host);
+        // (Put together, so that this test is not found itself.)
+        let declared = concat!("_EXPORT", ": &str");
+        let looked_for = concat!(".pro", "vides(");
+        let mut exports = 0;
+        for text in &host {
+            for rest in text.split(declared).skip(1) {
+                let export = rest.split('"').nth(1).unwrap();
+                let known = EXTENSION_POINTS.iter().any(|p| p.export == Some(export))
+                    || OPTIONAL_EXPORTS.iter().any(|(e, _)| *e == export);
+                assert!(known, "{export}: neither a point's nor an optional export");
+                exports += usize::from(export.starts_with("ohl:plugin/"));
+            }
+        }
+        assert!(exports > 30, "{exports} exports found");
+        for (export, point) in OPTIONAL_EXPORTS {
+            assert!(extension_point(point).is_some(), "{export}: {point}");
+        }
+
+        let mut all = host.clone();
+        sources(&root.join("crates"), &mut all);
+        sources(&root.join("apps"), &mut all);
+        let mut asked = 0;
+        for rest in all.iter().flat_map(|t| t.split(looked_for).skip(1)) {
+            let arg = rest.split(')').next().unwrap();
+            // Its name, or a constant of this crate.
+            let name = match arg.strip_prefix('"') {
+                Some(name) => name.trim_end_matches('"').to_owned(),
+                None => {
+                    let constant = arg.rsplit("::").next().unwrap();
+                    let start = format!("pub const {constant}: &str = \"");
+                    let found = host.iter().find_map(|t| t.split(&start).nth(1));
+                    let Some(value) = found else { continue };
+                    value.split('"').next().unwrap().to_owned()
+                }
+            };
+            assert!(extension_point(&name).is_some(), "asked for: {name}");
+            asked += 1;
+        }
+        assert!(asked > 8, "{asked} asked");
+
+        for group in ["codes", "examples", "tests"] {
+            for e in std::fs::read_dir(root.join("plugins").join(group)).unwrap() {
+                let Ok(m) = Manifest::load(&e.unwrap().path()) else {
+                    continue;
+                };
+                for p in &m.plugin.extension_points {
+                    assert!(extension_point(p).is_some(), "{}: {p}", m.plugin.name);
+                }
+            }
+        }
+
+        let mut files: Vec<String> = std::fs::read_dir(here.join("wit"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        files.sort();
+        let mut given = WIT_FILES.map(|(n, _)| n);
+        given.sort_unstable();
+        assert_eq!(files, given);
+
+        let check = std::fs::read_to_string(root.join("tools/check.sh")).unwrap();
+        let kinds = check.lines().find(|l| l.starts_with("for k in minimal"));
+        for kind in template_kinds() {
+            let made = kinds.unwrap().split([' ', ';']).any(|w| w == kind);
+            assert!(made, "tools/check.sh makes no plugin of kind {kind}");
+        }
+    }
+
     /// Names: lower-case letters, digits and -, from a letter.
     #[test]
     fn plugin_names() {
@@ -845,7 +1007,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("ohl-sdk-new-{}", std::process::id()));
         std::fs::remove_dir_all(&dir).ok();
         let files = new_plugin(&dir, "my-colours", "wire-colours").unwrap();
-        assert_eq!(files.len(), 7);
+        assert_eq!(files.len(), 5 + WIT_FILES.len());
         let m = Manifest::load(&dir).unwrap();
         assert_eq!(m.plugin.name, "my-colours");
         assert_eq!(m.plugin.extension_points, ["wire-colours"]);

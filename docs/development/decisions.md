@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (foundation checks in the plugin kit's list)
+
+Built, in active development (not approved yet). Found in the review of the code of 2026-12-24.
+
+- **What was wrong.** The list of extension points the plugin kit works from lacked `foundation-check` since
+  that point was added (2026-12-22). `ohl plugin check` told such a plugin that no application asks for it,
+  `ohl plugin new` could not start one, and `ohl plugin wit` left out two of the four interface files. The
+  applications did ask it.
+- **Now** it is in the list, with a template, and all four files are written. `ohl plugin check` names every
+  optional export it finds (before, three of them).
+- **The next one cannot be forgotten:** a test looks in the sources for what the applications ask plugins for
+  and fails while something is not in the list. No result and no interface changes.
+
 ## 2026-12-25 (a member cut at an attachment point buckles as every other)
 
 **Decision (2026-12-25):** "the joint holds it in place in at least one dimension and reduces the

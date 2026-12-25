@@ -166,6 +166,7 @@ world, no extension point) and each extension point:
 | `member-capacity` | `member-capacity-plugin` | member capacities by a design method |
 | `member-check` | `member-check-plugin` | the member check of a structure by a design method: every member and load case in one call ([Member checks](#member-checks)) |
 | `field-presets` | `field-preset-plugin` | cuts and places for the fields, and their reports |
+| `foundation-check` | `foundation-code-plugin` | the check of a foundation by a norm: its load cases and factors, then its verdicts (in the list since 2026-12-25; the applications asked for it before) |
 
 A plugin offering more than one point builds a world of its own that
 includes others, e.g. `plugins/tests/wire-colours`: `include
@@ -180,7 +181,8 @@ code generates from its own parameter template, a check lists its checks,
 wire colours and system styles answer one invented group or system,
 member capacities list their methods, sheet templates, plan sets and class
 schemes are read. It compares the exports with the points listed (an
-export no point names is never asked; a point without its export is an
+export no point names is never asked; the optional exports beside a
+point's own, like `structure-wind`, are named; a point without its export is an
 error) and the name and version `describe` gives with the manifest's. One
 line each, `ok`, `warn` or `ERROR`; the exit status is 1 when something is
 in error.
@@ -237,7 +239,7 @@ plugins are the line application's. See
 
 ## WebAssembly plugins
 
-The interface is defined in WIT: `crates/ohl-plugins/wit/plugin.wit` and `code.wit` (`ohl plugin wit DIR` writes them). Start a new plugin with `ohl plugin new` ([above](#start-a-plugin-check-it-keep-it-working)). A Rust example lives in `plugins/examples/hello-wasm`:
+The interface is defined in WIT: `crates/ohl-plugins/wit/plugin.wit`, `code.wit`, `foundation-check.wit` and `structure-load-cases.wit` (`ohl plugin wit DIR` writes them). Start a new plugin with `ohl plugin new` ([above](#start-a-plugin-check-it-keep-it-working)). A Rust example lives in `plugins/examples/hello-wasm`:
 
 ```bash
 rustup target add wasm32-wasip2
@@ -1250,8 +1252,6 @@ further optional export carries them:
   a plugin without it gives no limits and the sizer says so, NOT ON THE
   SAFE SIDE. Both bundled plugins have it (ASCE 10-97 3.3, 3.4, 3.7.1;
   SIA 263 4.5.1.7).
-- `pole-check` (2026-12-22, `code.wit`, additive: found by its export
-  name; world `pole-check-export`, and `structure-code-pole-plugin` for
 - `member-check-whole-lengths` (2026-12-25, `code.wit`, additive: found by
   its export name; world `member-check-whole-lengths-export`, and
   `structure-code-pole-whole-plugin`, `structure-code-loads-whole-plugin`
@@ -1267,6 +1267,8 @@ further optional export carries them:
   export is called as before, takes the `lk` as given, and the result says
   NOT ON THE SAFE SIDE where the bracing may give a longer one. Both bundled
   plugins have it ([theory](../theory/asce10.md#members-cut-at-an-attachment-point)).
+- `pole-check` (2026-12-22, `code.wit`, additive: found by its export
+  name; world `pole-check-export`, and `structure-code-pole-plugin` for
   a plugin with the whole structure-code interface; roadmap O4 stage 3;
   built, in active development, not approved yet). **The shaft of a pole
   by the plugin's code.** `pole-methods()` lists the pole methods: name
