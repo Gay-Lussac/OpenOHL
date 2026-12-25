@@ -120,10 +120,13 @@ fn edits_duplicates_and_deletions_are_checked() {
         .section
         .unwrap_err();
     assert!(e.contains("taken") && e.contains("b.ohlsec"), "{e}");
-    assert!(
-        app.save_section(&angle(&file, "B", "60 mm", "6 mm"))
-            .is_err()
-    );
+    // New, and renamed: both files named.
+    let mut renamed = angle(&file, "B", "60 mm", "6 mm");
+    renamed.old = Some("L60".into());
+    for ed in [angle(&file, "B", "60 mm", "6 mm"), renamed] {
+        let e = app.save_section(&ed).unwrap_err();
+        assert!(e.contains("b.ohlsec: a.ohlsec cannot have it too"), "{e}");
+    }
     // What is wrong with the dimensions, in the library's words.
     let e = app
         .check_draft(&angle(&file, "X", "60 mm", "61 mm"))
@@ -266,6 +269,22 @@ fn materials_are_typed_in_the_library_sheet() {
     .unwrap();
     st.id = "steel".into();
     app.save_material(&file, Some("st"), &st).unwrap();
+    // An id of another file: refused, new and renamed, both files named;
+    // nothing written, the library still reads.
+    let other = sections.join("b.ohlsec");
+    std::fs::write(&other, MATERIALS).unwrap();
+    let before = std::fs::read_to_string(&file).unwrap();
+    st.id = "st".into();
+    for old in [None, Some("steel")] {
+        let e = app.save_material(&file, old, &st).unwrap_err();
+        assert!(
+            e.contains("taken by a material of b.ohlsec") && e.contains("a.ohlsec cannot"),
+            "{e}"
+        );
+    }
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
+    ohl_sections::SectionLibrary::load(&sections).unwrap();
+    std::fs::remove_file(&other).unwrap();
     let text = std::fs::read_to_string(&file).unwrap();
     assert!(text.contains("default_material = \"steel\""), "{text}");
     assert!(app.delete_material(&file, "steel").is_err());

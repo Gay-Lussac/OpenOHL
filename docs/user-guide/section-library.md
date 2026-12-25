@@ -411,7 +411,9 @@ required), `shear_modulus` (G; empty: E / 2.6, Poisson's ratio 0.3, as the
 library takes it), `density`, `yield` (fy), `ultimate` (fu), each typed
 with its unit (`210 GPa`, `7850 kg/m3`), and the **partial factors** as
 `name = value, …` (`gamma_m0 = 1.0`). What is wrong is said in the
-library's words; **Save** writes it into the file chosen for new
+library's words; an id a material of another file of the library has is
+refused, new or renamed, with both files named (2026-12-25: the library is read as
+a whole and would not read any more). **Save** writes it into the file chosen for new
 cross-sections. **✏** edits one (its comments kept; renamed, the file's
 cross-sections naming it and its `default_material` follow), **copy**
 duplicates it, **🗑** deletes it — refused while a cross-section of its file

@@ -416,6 +416,31 @@ pub(crate) fn file_name(path: &Path) -> String {
         .map_or(String::new(), |n| n.to_string_lossy().into_owned())
 }
 
+/// Why `id` cannot go into `file`: a `kind` of `other` has it (the files of
+/// one library are read together, no id twice).
+fn taken(id: &str, kind: &str, other: &Path, file: &Path) -> String {
+    let also = match other == file {
+        true => String::new(),
+        false => format!(": {} cannot have it too", file_name(file)),
+    };
+    format!(
+        "id \"{id}\" is taken by a {kind} of {}{also}",
+        file_name(other)
+    )
+}
+
+/// Why material `id`, typed for `file`, cannot be saved: a material of
+/// another of the library's `files` has it (one of its own file: the
+/// library's words). `None`: free.
+fn material_taken(files: &[LibraryFile], file: &Path, id: &str) -> Option<String> {
+    let has = |f: &&LibraryFile| {
+        let lib = f.read.as_ref().ok();
+        f.path != file && lib.is_some_and(|l| l.materials.iter().any(|m| m.id == id))
+    };
+    let other = files.iter().find(has)?;
+    Some(taken(id, "material", &other.path, file))
+}
+
 /// Writes `text` to `path` (its folder made).
 pub(crate) fn write(path: &Path, text: &str) -> Result<(), String> {
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
@@ -481,6 +506,8 @@ impl StructureApp {
     /// The section being typed written into its file (one undo step); the
     /// library read again. What was done, or why not.
     pub fn save_section(&mut self, ed: &Editing) -> Result<String, String> {
+        // (Its id looked for in the files as they are now.)
+        self.section_editor.forget_files();
         let check = self.check_draft(ed);
         let section = check.section.map_err(|e| format!("not saved: {e}"))?;
         let before = std::fs::read_to_string(&ed.file).ok();
@@ -582,13 +609,7 @@ impl StructureApp {
                     .iter()
                     .any(|o| o.id == s.id && !(mine && ed.old.as_deref() == Some(o.id.as_str())))
                 {
-                    section = Err(format!(
-                        "id \"{}\" is taken by a cross-section of {}",
-                        s.id,
-                        f.path
-                            .file_name()
-                            .map_or(String::new(), |n| n.to_string_lossy().into_owned())
-                    ));
+                    section = Err(taken(&s.id, "cross-section", &f.path, &ed.file));
                     break;
                 }
             }
@@ -1131,6 +1152,13 @@ impl StructureApp {
         old: Option<&str>,
         draft: &MaterialDraft,
     ) -> Result<String, String> {
+        // (Its id looked for in the files as they are now.)
+        self.section_editor.forget_files();
+        if let Some(at) = self.section_library_at()
+            && let Some(e) = material_taken(&self.section_editor.files(&at), path, draft.id.trim())
+        {
+            return Err(format!("not saved: {e}"));
+        }
         let before = std::fs::read_to_string(path).ok();
         let mut doc: DocumentMut = match &before {
             Some(t) => t
@@ -1343,7 +1371,10 @@ impl StructureApp {
                         .and_then(LibraryFile::doc)
                         .and_then(|doc| edit::material_table_of(doc, o).cloned())
                 });
-                let check = d.material(base.as_ref());
+                let check = match material_taken(files, &path, d.id.trim()) {
+                    Some(e) => Err(e),
+                    None => d.material(base.as_ref()).map(|_| ()),
+                };
                 if let Err(e) = &check {
                     error_label(ui, e.as_str());
                 }
