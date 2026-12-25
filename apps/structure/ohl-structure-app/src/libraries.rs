@@ -312,6 +312,22 @@ pub fn check_file(
     }
 }
 
+/// What a library file `text` that reads holds of which a folder takes one
+/// only, in words, beside the ids of its entries: of a cross-section
+/// library its materials and its wind factors (the reader refuses the whole
+/// folder where two files have one).
+fn only_once(kind: LibKind, text: &str) -> Vec<String> {
+    let Some(lib) = (kind == LibKind::Sections)
+        .then(|| SectionLibrary::parse(text).ok())
+        .flatten()
+    else {
+        return Vec::new();
+    };
+    let materials = lib.materials.iter().map(|m| format!("material {}", m.id));
+    let wind = lib.wind.is_some().then(|| "a table [wind]".to_owned());
+    materials.chain(wind).collect()
+}
+
 /// The files of `kind` at `at` (a file, or the files of a folder).
 fn files_of(at: &Path, kind: LibKind) -> Vec<PathBuf> {
     if at.is_file() {
@@ -422,8 +438,9 @@ pub const NAME_TAKEN_GUIDE: (&str, &str) = ("user-guide/structure-app", "the-nam
 /// window reads it from: where the files are now, or, a name there taken by
 /// another content, what is to be asked first (nothing copied). Every file
 /// is read and checked first; a file that does not read, or that has an id
-/// another file there has already, stops the import with nothing copied
-/// (each problem on a line of its own).
+/// another file there has already (of cross-section libraries a material's
+/// too, and the wind factors: 2026-12-25), stops the import with nothing
+/// copied (each problem on a line of its own).
 pub fn import(kind: LibKind, from: &Path, folders: &Folders) -> Result<Outcome, String> {
     let into = folders.import_into(kind)?;
     let files = if from.is_dir() {
@@ -446,12 +463,18 @@ pub fn import(kind: LibKind, from: &Path, folders: &Folders) -> Result<Outcome, 
         ));
     }
     let sections = ohl_structure_link::section_library(&folders.sections).unwrap_or_default();
+    // Its entries' ids and what else a folder takes once, in words.
+    let ids_of = |f: &Path, text: &str| {
+        let mut ids = check_file(kind, f, text, &sections)?;
+        ids.extend(only_once(kind, text));
+        Ok::<_, String>(ids)
+    };
     let mut problems = Vec::new();
     let mut new_ids: Vec<(String, PathBuf)> = Vec::new();
     for f in &files {
         match std::fs::read_to_string(f)
             .map_err(|e| format!("{}: {e}", f.display()))
-            .and_then(|text| check_file(kind, f, &text, &sections))
+            .and_then(|text| ids_of(f, &text))
         {
             Ok(ids) => new_ids.extend(ids.into_iter().map(|i| (i, f.clone()))),
             Err(e) => problems.push(e),
@@ -471,7 +494,7 @@ pub fn import(kind: LibKind, from: &Path, folders: &Folders) -> Result<Outcome, 
         for there in files_of(&into, kind) {
             let Ok(ids) = std::fs::read_to_string(&there)
                 .map_err(|e| e.to_string())
-                .and_then(|text| check_file(kind, &there, &text, &sections))
+                .and_then(|text| ids_of(&there, &text))
             else {
                 continue;
             };
@@ -483,8 +506,13 @@ pub fn import(kind: LibKind, from: &Path, folders: &Folders) -> Result<Outcome, 
         }
         for (id, f) in &new_ids {
             if let Some((_, other)) = seen.iter().find(|(i, _)| i == id) {
+                // (An id has no blank: the others are words.)
+                let what = match id.contains(' ') {
+                    true => id.clone(),
+                    false => format!("\"{id}\""),
+                };
                 problems.push(format!(
-                    "{}: \"{id}\" is also in {}",
+                    "{}: {what} is also in {}",
                     f.display(),
                     other.display()
                 ));
@@ -1231,6 +1259,29 @@ section = "NOT-THERE"
             "{e}"
         );
         assert!(!dir.join("Sections/twin.ohlsec").exists());
+        // A steel of one id in another file, and the wind factors: the
+        // folder would not read any more. Both files are named.
+        let mine = "format = \"ohl-sections\"\nversion = 1\n[wind]\n\
+                    drag = { equal_angle = 2.0 }\n[[material]]\nid = \"st\"\n\
+                    elasticity = \"210 GPa\"\n";
+        let (steel, own) = (dir.join("steel.ohlsec"), dir.join("Sections/own.ohlsec"));
+        std::fs::write(&own, mine).unwrap();
+        std::fs::write(&steel, mine).unwrap();
+        let e = import(LibKind::Sections, &steel, &folders).unwrap_err();
+        for what in ["material st is also in", "a table [wind] is also in"] {
+            let line = e.lines().find(|l| l.contains(what)).expect(what);
+            assert!(line.contains("steel.ohlsec") && line.contains("own.ohlsec"));
+        }
+        assert!(!dir.join("Sections/steel.ohlsec").exists());
+        // Of its own name with another content: not both, said why.
+        std::fs::create_dir_all(dir.join("again")).unwrap();
+        let again = dir.join("again/own.ohlsec");
+        std::fs::write(&again, format!("{mine}# newer\n")).unwrap();
+        let Outcome::Asked(w) = import(LibKind::Sections, &again, &folders).unwrap() else {
+            panic!("its name is taken")
+        };
+        assert!((w.question.only_one).is_some_and(|e| e.starts_with("material st is in both")));
+        std::fs::remove_file(&own).unwrap();
         // A typo: refused with the file's error.
         let typo = dir.join("typo.ohlsec");
         std::fs::write(

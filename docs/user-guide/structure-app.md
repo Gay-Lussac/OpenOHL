@@ -709,7 +709,7 @@ very same content is no question.
 | Control | What it does |
 |---|---|
 | **Overwrite** | the files there are replaced by the new ones |
-| **Keep both** | the files there stay; each new one gets the free name shown (`-2`, `-3`, … added). Greyed out where a cross-section or an assembly of one id is in both files (the window names it), since two files with one id do not read together |
+| **Keep both** | the files there stay; each new one gets the free name shown (`-2`, `-3`, … added). Greyed out where a cross-section, a material or an assembly of one id is in both files (the window names it), since two files with one id do not read together |
 | **Cancel** (Escape) | nothing is imported |
 
 ### About OHL-Structure
@@ -774,7 +774,12 @@ Libraries):
   table ([asked first](#the-name-is-taken) where that folder has another
   file of the same name). A file that does not read
   — a typo, a wrong unit — or a cross-section or assembly whose id another file
-  of that folder has already stops the import with nothing copied; the
+  of that folder has already stops the import with nothing copied; so does
+  (2026-12-25) a **material** of a cross-section library whose id another file
+  there has, or a second table of wind factors, since the whole folder would
+  not read any more: both files are named; give the material another id, or
+  leave it out where it is the same steel. (Bolt libraries may repeat an id:
+  the file first by name counts, and it is said.) The
   reasons are shown in a window (they scroll in a box of fixed height).
   The libraries are read again at once (the load panels' member areas,
   the strings' assemblies, the pole's cross-sections). Started from a project
