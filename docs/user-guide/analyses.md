@@ -357,6 +357,15 @@ voltage (an earthed wire: 0 kV). A single value works as before.
 **Classes** (`--classes 42,43`): the vegetation classes by number instead
 of by role.
 
+**A horizontal and a vertical distance** (`--clearance-across 4
+--clearance-up 6`, both, in place of `--clearance`; 2026-12-25): a
+point nearer the wire's surface than both, each with the growth and the
+buffer added, grows in ([Grow-in by a
+rectangle](../theory/lidar-analysis.md#grow-in-by-a-rectangle)). The
+output's *nearest* is then the straight distance of the point deepest in
+the rectangle, and the CSV has two more columns at its end, `across_m`
+and `up_m`: its distances in plan and in height.
+
 ### The vegetation panel
 
 **Checks › Vegetation…** opens the same check in a window: the weather

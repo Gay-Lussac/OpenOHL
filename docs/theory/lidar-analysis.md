@@ -435,6 +435,66 @@ wires of 220 and 380 kV, a point 8 m below each, the table 7 m up to
 220 kV and 9 m up to 380 kV: the 380 kV wire's point grows in
 (8 < 9), the 220 kV wire's does not (8 > 7).
 
+### Grow-in by a rectangle
+
+Some regulations give a horizontal and a vertical distance instead of one
+radial distance. As a choice beside the radial one (2026-12-25; the
+radial way stays the default, its numbers unchanged), a point \\( q \\)
+encroaches when it is nearer than both to the **same** wire point:
+\\[ m(q) = \min_{w} \max\big(d_h(q, w) - H,\ |z_q - z_w| - V\big) < 0,
+\qquad H = c_h + g + b + r,\quad V = c_v + g + b + r \\]
+over every point \\( w \\) of the wire's centre line in every position
+checked, \\( d_h \\) the distance in plan, \\( c_h \\) and \\( c_v \\) the two
+distances required (each one value or by voltage, as
+\\( c_{\text{req}} \\)), \\( r \\) the conductor's outer radius (a bundle:
+of its circle). \\( m \\) is the margin: how far the point would have to
+move, across or up, to leave the zone. The two distances reported are
+those to the wire point of the smallest \\( m \\): under a sloping wire it can
+lie a little along the span, where the wire is lower, not straight above
+the point.
+
+![Seen along the wire: the rectangle of the two distances round the conductor, the larger one with growth and buffer, a point near its corner growing in and one just beside it not](../images/theory/grow-in-rectangle.svg)
+
+*The check by hand below: 4 m across, 6 m up, 1 m growth, 0.5 m buffer.*
+
+- **Growth upward** is the vegetation's own: the point below the wire
+  comes nearer in height by \\( g \\).
+- **Growth sideways** is not known from a scan, and depends on the tree.
+  It is taken as large as the growth upward: **Conservative**, since a
+  tree gains most of its height upward. The setting has no smaller value
+  for it.
+- **A point above the wire** grows away from it, yet a crown beside the
+  wire spreads and hangs: the same distance with the same growth holds
+  above as below (**Conservative**).
+- **The conductor as a square**: \\( r \\) is added both ways, so the
+  corner of the box round the conductor's circle counts as conductor
+  (**Conservative** by at most \\( (\sqrt2 - 1)\,r \\); a few cm for a
+  bundle).
+- With \\( c_h = c_v = c_{\text{req}} \\) the rectangle holds the radial
+  zone: whatever is found radially is found.
+- Each point stands for itself: the wood between the points seen, and
+  under them, is not modelled — as radially.
+
+**A solved wire** is a chain of straight pieces; along each both terms
+are convex, so is the larger of them, and its smallest value lies at the
+place nearest in plan, at the place at the point's height, or where the
+two terms are equal between them: exact. **The swing arc** (a band of
+angles and radii at every place along the span) is cut into cells, each
+with a lower bound of the margin over it from the extremes of its
+coordinates; the cell of the lowest bound is cut further until the bound
+lies within 1 cm of a margin found (within a tenth of it for points
+outside). The bound is what is reported: **Conservative**, by at most 1
+cm for every point that grows in. The band's margin is taken off both
+ways, as radially.
+
+Check by hand (`the_rectangle_by_hand`): a level wire 20 m up, 4 m across
+and 6 m up, 0.5 m a year for 2 years, 0.5 m buffer, so 5.5 m and 7.5 m. A
+point 5 m beside and 7 m below: \\( \max(5 - 5.5,\ 7 - 7.5) = -0.5 \\) m,
+grows in, though 8.6 m away. A point 5.6 m beside, 1 m below: +0.1 m,
+does not. Further tests: `the_rectangle_holds_the_circle`,
+`the_rectangle_and_the_swing_arc`, and in `positions::rectangle` the
+exact margins against dense sampling of wires and bands.
+
 ### Fall-in: a tree pivoting about its root ball
 
 A vegetation point \\( q_t \\) at height \\( h \\) above the ground below it

@@ -2602,10 +2602,18 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   `StepRight` / `Still` positions when the steps are off (noted). `VegetationParams::clearance_by_voltage` and
   `allowance_by_voltage` (a `rules::Requirement`, else `clearance` and
   `fall_allowance`) give each span its distance by its wire's voltage
-  (`VegetationCheck::required`). Results per span:
+  (`VegetationCheck::required`). `VegetationParams::rectangle` (2026-12-25,
+  `Option<vegetation::Rectangle { across, up }>`, each a `Requirement`;
+  none, the default: radially) asks for a horizontal and a vertical
+  distance instead of the clearance: `required` is then the horizontal
+  one, `VegetationCheck::required_up` the vertical one, a `VegPoint` has
+  `rectangle: Option<positions::rectangle::RectangleGap>` (`margin`,
+  `across`, `up`, `at`; from `positions::Shape::in_rectangle`), the CSVs
+  two more columns (`vegetation::RECTANGLE_COLUMNS`). Results per span:
   `vegetation::WireVegetation` (counts, `nearest`, `worst_fall`,
   `worst`, and with `keep_all` `all`: every grow-in and fall-in point as a
-  `Found` — point, grows, falls, position, fall position, a tree's base),
+  `Found` — point, its class, grows, falls and (2026-12-25) the margin of
+  each, position, fall position, a tree's base),
   each `VegPoint` with its `position`, `fall_position`,
   `fall_point` (indices into `positions`) and the `required` clearance
   applied. Since 2026-11-11 the **questionable points**
@@ -5968,13 +5976,18 @@ point before), then each label (varint) — and `fall_in` the same with
 the base's z (mm) after z. Since 2026-11-11, only when the run has
 questionable points (`results` `version` 2 then, else 1 as before; an
 older program refuses a version 2 run instead of showing it without
-them; `vegetation::SAVED_VERSION` 2, `BEFORE_QUESTIONABLE_VERSION` 1):
+them; `vegetation::QUESTIONABLE_VERSION` 2, `BEFORE_QUESTIONABLE_VERSION` 1):
 `questionable_points` (how many in all), `questionable_spans`
 [[section, span]] and `questionable` [{`point` [x, y, z], `class`,
 `place` (index into `questionable_spans`), `distance` m in plan, `why`
 (`no_ground_below` / `ground_point_too_far`)}] — in `ohl-app`
 `vegetation::Report::questionable`, `questionable_points`,
-`questionable_spans` (`QuestionablePoint`). Opened again, it is out of date when the line
+`questionable_spans` (`QuestionablePoint`). Since 2026-12-25 a run whose
+grow-in is by a rectangle has `clearance_across` and `clearance_up` in its
+settings (as `clearance`; absent: radially), per span `required_up` and
+`nearest_gap` [across, up, margin], per worst point `gap` [across, up],
+and `results` `version` 3 (`vegetation::SAVED_VERSION`; refused by an
+older program, which would show it as radial). Opened again, it is out of date when the line
 state, `points_state` or `ground` differ from now. Isoclearance lines are
 not saved (run again to draw them).
 

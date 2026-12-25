@@ -242,6 +242,22 @@ fn speed() {
         positions(20, true, true),
         &danger,
     );
+    // Grow-in by a rectangle of the same distances (2026-12-25).
+    let by = ohl_clearance::rules::Requirement::Fixed;
+    let rectangle = VegetationParams {
+        rectangle: Some(ohl_clearance::vegetation::Rectangle {
+            across: by(5.0),
+            up: by(5.0),
+        }),
+        ..danger.clone()
+    };
+    for (name, cases, arc) in [
+        ("rectangle: one windy case, left and right", 1, false),
+        ("rectangle: one windy case with its swing arc", 1, true),
+        ("rectangle: 20 windy cases with swing arcs", 20, true),
+    ] {
+        run(name, &ground, &pts, positions(cases, true, arc), &rectangle);
+    }
     // Isoclearance: 10 km corridor, ±60 m, 5 m lines to 40 m, 1 m grid
     // refined from 8 m, the worst of 20 cases.
     let p = positions(20, true, true);

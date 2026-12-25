@@ -4076,6 +4076,14 @@ lines 13–14 s (9 million clearances). Exit clauses: `--time-limit` (default an
   command line, an hour in the application, checked between blocks and
   rows: an error, never a partial result.
 
+  **Grow-in by a rectangle** (2026-12-25; the same invented line and
+  points, 5 m across and up; radially on the same day in brackets), a
+  point on one thread and on ten: one windy case left and right 1.3 and
+  0.2 µs; with its swing arc 13 and 2.1 µs (6.9 and 1.1); twenty windy
+  cases with their arcs 520 and 73 µs (97 and 16). The arcs cost: the
+  smallest margin to a band has no closed form, its cells are searched,
+  the lowest bound first.
+
 ## Clearances: how they are made fast
 
 *Moved here from the theory page [clearances.md](../theory/clearances.md) on 2026-11-07: how the computation is made fast, with its measured times.*

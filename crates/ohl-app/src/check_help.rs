@@ -907,6 +907,49 @@ pub fn grow_in(ui: &mut egui::Ui, clearance: f64, growth: f64, buffer: f64) {
     text(&p, egui::pos2(x, r.top() + 40.0), "+ b", ink.faint);
 }
 
+/// Grow-in by a rectangle (3 Rules): the horizontal and the vertical
+/// distance round a wire, with the growth and the buffer.
+pub fn grow_in_rectangle(ui: &mut egui::Ui, half: [f64; 2], (growth, buffer): (f64, f64)) {
+    let (p, r, ink) = canvas(
+        ui,
+        "drawing: grow-in by a rectangle",
+        "Around each wire position: the horizontal distance to each side and the vertical one \
+         up and down, then the growth g until the next cut and the buffer b, both ways. A \
+         vegetation point nearer than both grows in.",
+    );
+    let c = r.center() + egui::vec2(-18.0, -4.0);
+    let more = growth.max(0.0) + buffer.max(0.0);
+    let total = (half[0].max(half[1]) + more).max(1e-6);
+    let scale = 34.0 / total as f32;
+    let round = |extra: f64| {
+        let side = |d: f64| 2.0 * (d.max(0.0) + extra) as f32 * scale;
+        egui::Rect::from_center_size(c, egui::vec2(side(half[0]), side(half[1])))
+    };
+    let draw = |extra: f64, width: f32, color: egui::Color32| {
+        p.rect_stroke(
+            round(extra),
+            0.0,
+            egui::Stroke::new(width, color),
+            egui::StrokeKind::Middle,
+        );
+    };
+    draw(0.0, 1.5, ink.key);
+    if growth > 0.0 {
+        draw(growth, 1.0, ink.line);
+    }
+    if buffer > 0.0 {
+        draw(more, 1.0, ink.faint);
+    }
+    p.circle_filled(c, 3.0, ink.wire);
+    // A tree point in a corner: outside the circle, inside the rectangle.
+    let outer = round(more);
+    p.circle_filled(outer.max - egui::vec2(5.0, 5.0), 2.5, ink.line);
+    let x = r.right() - 34.0;
+    text(&p, egui::pos2(x, r.top() + 12.0), "h × v", ink.key);
+    text(&p, egui::pos2(x, r.top() + 26.0), "+ g", ink.line);
+    text(&p, egui::pos2(x, r.top() + 40.0), "+ b", ink.faint);
+}
+
 /// The wind positions of a span seen along it: still, blown left and
 /// right; the swing arc between them; the steps of a stepped wind.
 pub fn wind_positions(ui: &mut egui::Ui, arc: bool, steps: usize) {

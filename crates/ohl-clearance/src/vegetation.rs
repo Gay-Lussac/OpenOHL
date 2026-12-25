@@ -14,7 +14,11 @@
 //! - **Grow-in**: a vegetation point closer to a wire position (radially,
 //!   to the nearest subconductor) than the required clearance plus the
 //!   growth until the next cut (`growth_per_year × years`, grown in every
-//!   direction) plus a buffer: d − r < c_req + g + b.
+//!   direction) plus a buffer: d − r < c_req + g + b. Instead of the one
+//!   radial distance a **rectangle** round the wire may be asked
+//!   ([`VegetationParams::rectangle`]): nearer than the horizontal
+//!   distance plus g + b **and** nearer than the vertical distance plus
+//!   g + b ([`crate::positions::rectangle`]).
 //! - **Fall-in**: a vegetation point of height h above the ground (the
 //!   TIN below it) is taken as a tree top on a trunk straight below it,
 //!   grown to h' = h + g; falling towards a wire point it turns about the
@@ -49,7 +53,7 @@ use ohl_terrain::Terrain;
 use crate::checks::Wire;
 use crate::fall::{CIRCLE_TOLERANCE, Tree};
 use crate::geometry::{P3, closest_on_segment, distance};
-use crate::positions::{Positions, Shape};
+use crate::positions::{Positions, Shape, rectangle::RectangleGap};
 
 /// Search margin beyond the clearance, m: the nearest point is reported
 /// when within clearance + growth + buffer + this.
@@ -58,6 +62,35 @@ pub const SEARCH_MARGIN: f64 = 5.0;
 /// Points per block of [`VegetationCheck::visit_parallel`] (about one
 /// stored chunk of a point cloud).
 pub const BLOCK: usize = 65_536;
+
+/// Room for the conductor's own size in the search round a rectangle, m
+/// ([`VegetationParams::near_reach`]).
+const OUTER_ROOM: f64 = 1.0;
+
+/// The grow-in zone as a rectangle round the wire (2026-12-25): a
+/// horizontal and a vertical distance from the conductor's surface instead
+/// of the radial one, each one value or by the voltage of the wire's
+/// system. A point grows in when it is nearer than both, each with the
+/// growth and the buffer added — the growth sideways as much as upward,
+/// and below the wire as above it (**Conservative**: a tree gains most of
+/// its height upward, and one standing higher than the wire grows away
+/// from it).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Rectangle {
+    /// The horizontal distance, m.
+    pub across: crate::rules::Requirement,
+    /// The vertical distance, m.
+    pub up: crate::rules::Requirement,
+}
+
+/// The largest distance of a requirement at any voltage, m: a table's
+/// largest row, a formula at 1 200 kV (above every system in use).
+pub fn largest_at_any(r: &crate::rules::Requirement) -> f64 {
+    match r {
+        crate::rules::Requirement::ByVoltage(rows) => rows.iter().map(|x| x.1).fold(0.0, f64::max),
+        _ => r.largest(&[0.0, 1200.0]),
+    }
+}
 
 /// What the vegetation check looks for.
 #[derive(Debug, Clone, PartialEq)]
@@ -108,6 +141,9 @@ pub struct VegetationParams {
     /// The fall-in clearance allowance A by voltage, instead of
     /// `fall_allowance`.
     pub allowance_by_voltage: Option<crate::rules::Requirement>,
+    /// Grow-in by a horizontal and a vertical distance instead of the
+    /// radial `clearance` (none, the default: radially).
+    pub rectangle: Option<Rectangle>,
     /// Keep every grow-in and every fall-in point found
     /// ([`WireVegetation::all`]), not only the worst.
     pub keep_all: bool,
@@ -155,6 +191,7 @@ impl Default for VegetationParams {
             keep: 10,
             clearance_by_voltage: None,
             allowance_by_voltage: None,
+            rectangle: None,
             keep_all: false,
             structures: ohl_line::StructuresInSolve::default(),
         }
@@ -168,7 +205,16 @@ impl VegetationParams {
     }
 
     /// How far from a wire's surface points are looked at for grow-in, m.
+    /// With a rectangle: its corner's distance (the largest of its
+    /// distances by voltage), the search margin and the conductor's size
+    /// taken in both ways.
     pub fn near_reach(&self) -> f64 {
+        if let Some(r) = &self.rectangle {
+            let to = |q: &crate::rules::Requirement| {
+                largest_at_any(q) + self.growth() + self.buffer + SEARCH_MARGIN
+            };
+            return to(&r.across).max(0.0).hypot(to(&r.up).max(0.0)) + OUTER_ROOM;
+        }
         self.clearance + self.growth() + self.buffer + SEARCH_MARGIN
     }
 
@@ -204,8 +250,14 @@ pub struct VegPoint {
     pub fall_position: Option<usize>,
     /// The wire point (axis) it falls towards.
     pub fall_point: Option<P3>,
-    /// The required clearance applied (its span's wire's), m.
+    /// The required clearance applied (its span's wire's), m; with a
+    /// rectangle its horizontal distance.
     pub required: f64,
+    /// With a rectangle ([`VegetationParams::rectangle`]): the horizontal
+    /// and vertical distances to the wire where the point is deepest in it
+    /// (or nearest to it), and its margin, growth and buffer included;
+    /// `distance` is then the straight one to that wire point.
+    pub rectangle: Option<RectangleGap>,
     /// Its fall was found without the ground's resting angle: the margin
     /// is a lower bound (the tree's whole circle of radius L), worked out
     /// fully only for trees that count or are reported.
@@ -291,6 +343,12 @@ pub const QUESTIONABLE_KEPT: usize = 10_000;
 pub struct Found {
     /// The point.
     pub point: P3,
+    /// Its class.
+    pub class: u8,
+    /// Its grow-in margin (negative), m: grow-in.
+    pub grow_margin: Option<f64>,
+    /// Its fall-in margin (negative), m: fall-in.
+    pub fall_margin: Option<f64>,
     /// It grows in: within the required clearance plus growth and buffer
     /// of a position.
     pub grows: bool,
@@ -305,11 +363,25 @@ pub struct Found {
 }
 
 impl VegPoint {
-    /// The smaller of the grow-in margin (distance − growth − buffer −
-    /// required) and the fall-in margin, m.
+    /// The grow-in margin (distance − growth − buffer − required; with a
+    /// rectangle the larger of its two), m: negative, it grows in.
+    pub fn grow_margin(&self, p: &VegetationParams) -> f64 {
+        match self.rectangle {
+            Some(r) => r.margin,
+            None => self.distance - p.growth() - p.buffer - self.required,
+        }
+    }
+
+    /// The smaller of the grow-in margin and the fall-in margin, m.
     pub fn margin(&self, p: &VegetationParams) -> f64 {
-        let near = self.distance - p.growth() - p.buffer - self.required;
+        let near = self.grow_margin(p);
         self.fall_margin.map_or(near, |f| near.min(f))
+    }
+
+    /// What the nearest point is chosen by: the distance, with a rectangle
+    /// the margin.
+    fn nearness(&self) -> f64 {
+        self.rectangle.map_or(self.distance, |r| r.margin)
     }
 
     /// Order of the worst list: by margin, then by place (the same order
@@ -338,7 +410,8 @@ pub struct WireVegetation {
     pub encroaching: u64,
     /// Points of trees that could fall onto the span (fall-in).
     pub fall_in: u64,
-    /// The nearest point within the search (the worst grow-in).
+    /// The nearest point within the search (the worst grow-in; with a
+    /// rectangle the one of the smallest margin).
     pub nearest: Option<VegPoint>,
     /// The tree with the smallest fall-in margin.
     pub worst_fall: Option<VegPoint>,
@@ -355,7 +428,7 @@ impl WireVegetation {
         self.fall_in += other.fall_in;
         if let Some(n) = other.nearest
             && self.nearest.is_none_or(|m| {
-                n.distance < m.distance || (n.distance == m.distance && before(&n, &m))
+                n.nearness() < m.nearness() || (n.nearness() == m.nearness() && before(&n, &m))
             })
         {
             self.nearest = Some(n);
@@ -499,9 +572,13 @@ struct Fall {
     bound_only: bool,
 }
 
-/// A span met by a point: its index, the grow-in found (distance, wire
-/// point, position) and the fall.
-type Touched = (usize, (f64, P3, Option<usize>), Option<Fall>);
+/// What a point's grow-in came to for a span: the distance (infinite:
+/// beyond the search), the wire point, the position, and with a rectangle
+/// the distances and margin in it.
+type Grow = (f64, P3, Option<usize>, Option<RectangleGap>);
+
+/// A span met by a point: its index, the grow-in found and the fall.
+type Touched = (usize, Grow, Option<Fall>);
 
 /// Counts of the work done (for the speed report).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -562,6 +639,8 @@ pub struct VegetationCheck {
     /// Per span: the required clearance and the fall-in allowance, m.
     required: Arc<Vec<f64>>,
     allowance: Arc<Vec<f64>>,
+    /// Per span: the rectangle's vertical distance, m (none: radially).
+    required_up: Option<Arc<Vec<f64>>>,
     /// Spans whose voltage is above a table's last row, in words.
     beyond: Vec<String>,
 }
@@ -586,25 +665,36 @@ impl VegetationCheck {
         }
         // Per span by its wire's voltage; the largest kept for the search.
         let mut params = params;
-        let by = |rule: &Option<crate::rules::Requirement>, fixed: f64| -> Vec<f64> {
+        let by = |rule: Option<&crate::rules::Requirement>, fixed: f64| -> Vec<f64> {
             positions
                 .spans
                 .iter()
-                .map(|s| {
-                    rule.as_ref()
-                        .map_or(fixed, |r| r.at_or_last(s.wire.kv().unwrap_or(0.0)))
-                })
+                .map(|s| rule.map_or(fixed, |r| r.at_or_last(s.wire.kv().unwrap_or(0.0))))
                 .collect()
         };
-        let required = by(&params.clearance_by_voltage, params.clearance);
-        let allowance = by(&params.allowance_by_voltage, params.fall_allowance);
+        let (across, up) = params
+            .rectangle
+            .as_ref()
+            .map_or((None, None), |r| (Some(&r.across), Some(&r.up)));
+        let required = by(
+            across.or(params.clearance_by_voltage.as_ref()),
+            params.clearance,
+        );
+        let required_up = up.map(|r| Arc::new(by(Some(r), 0.0)));
+        let allowance = by(params.allowance_by_voltage.as_ref(), params.fall_allowance);
         // A voltage above a table's last row takes the last row's distance
         // (decided 2026-10-27: checked, with a warning in the report — on the
         // unsafe side, the table does not reach the voltage).
         let mut beyond = Vec::new();
+        let radial = params
+            .clearance_by_voltage
+            .as_ref()
+            .filter(|_| params.rectangle.is_none());
         for (what, rule) in [
-            ("required clearance", &params.clearance_by_voltage),
-            ("fall-in allowance", &params.allowance_by_voltage),
+            ("required clearance", radial),
+            ("required horizontal distance", across),
+            ("required vertical distance", up),
+            ("fall-in allowance", params.allowance_by_voltage.as_ref()),
         ] {
             let Some(rule) = rule else { continue };
             let mut by_kv: std::collections::BTreeMap<String, Vec<String>> = Default::default();
@@ -670,6 +760,7 @@ impl VegetationCheck {
             scratch: Vec::new(),
             required: Arc::new(required),
             allowance: Arc::new(allowance),
+            required_up,
             beyond,
         }
     }
@@ -713,9 +804,16 @@ impl VegetationCheck {
     }
 
     /// The required clearance applied to each span, m (by its wire's
-    /// voltage, or the one given).
+    /// voltage, or the one given); with a rectangle its horizontal
+    /// distance.
     pub fn required(&self) -> &[f64] {
         &self.required
+    }
+
+    /// The rectangle's vertical distance applied to each span, m (none:
+    /// the check is radial).
+    pub fn required_up(&self) -> Option<&[f64]> {
+        self.required_up.as_deref().map(Vec::as_slice)
     }
 
     /// The positions checked.
@@ -1151,9 +1249,37 @@ impl VegetationCheck {
             // Grow-in: the capsule, then each position whose bound can
             // still beat the best.
             let ad = s.axis.distance(p);
-            let mut grow = (f64::INFINITY, p, None);
+            let mut grow: Grow = (f64::INFINITY, p, None, None);
             let pp = s.axis.polar(p);
-            if ad - s.capsule <= near_reach
+            if let Some(up) = &self.required_up {
+                // The rectangle: the smallest margin over the positions
+                // that can still beat the best. Farther from a centre line
+                // than the corner of the rectangle widened by a margin m,
+                // the margin is above m.
+                let more = growth + params.buffer;
+                let (h, v) = (required[sp] + more, up[sp] + more);
+                let mut best = SEARCH_MARGIN;
+                let reach = |outer: f64, m: f64| {
+                    let side = |x: f64| (x + outer + m).max(0.0);
+                    side(h).hypot(side(v))
+                };
+                let far = reach(s.outer, best);
+                if ad - s.capsule <= far && s.bands.lower(&pp, far) <= far {
+                    for &k in &s.positions {
+                        let pos = &geo.positions[k];
+                        let far = reach(pos.shape.outer(), best);
+                        if pos.bands.lower(&pp, far) >= far {
+                            continue;
+                        }
+                        self.work.distances += 1;
+                        if let Some(r) = pos.shape.in_rectangle(p, pp.along, h, v, best) {
+                            best = r.margin;
+                            let d = distance(p, r.at) - pos.shape.outer();
+                            grow = (d, r.at, Some(k), Some(r));
+                        }
+                    }
+                }
+            } else if ad - s.capsule <= near_reach
                 && s.bands.lower(&pp, near_reach + s.outer) - s.outer <= near_reach
             {
                 let t = pp.along;
@@ -1167,7 +1293,7 @@ impl VegetationCheck {
                     self.work.distances += 1;
                     let (d, q) = pos.shape.nearest_surface(p, t, near_reach);
                     if d < grow.0 {
-                        grow = (d, q, Some(k));
+                        grow = (d, q, Some(k), None);
                     }
                 }
             }
@@ -1198,10 +1324,19 @@ impl VegetationCheck {
                 touched.push((sp, grow, fall));
             }
         }
-        for &mut (sp, (d, q, position), ref mut fall) in &mut touched {
-            let encroaching = d - growth - params.buffer < required[sp];
+        for &mut (sp, (d, q, position, rectangle), ref mut fall) in &mut touched {
+            let grow_margin = match rectangle {
+                Some(r) => r.margin,
+                None => d - growth - params.buffer - required[sp],
+            };
+            let encroaching = match rectangle {
+                Some(r) => r.margin < 0.0,
+                None => d - growth - params.buffer < required[sp],
+            };
+            let nearness = rectangle.map_or(d, |r| r.margin);
             let r = &self.results[sp];
-            let becomes_nearest = d.is_finite() && r.nearest.is_none_or(|n| d < n.distance);
+            let becomes_nearest =
+                d.is_finite() && r.nearest.is_none_or(|n| nearness < n.nearness());
             let reported = becomes_nearest || (encroaching && params.keep > 0);
             if reported
                 && let (Some(f), Some(tree)) = (*fall, &tree)
@@ -1229,6 +1364,7 @@ impl VegetationCheck {
                 fall_position: fall.map(|f| f.position),
                 fall_point: fall.map(|f| f.point),
                 required: required[sp],
+                rectangle,
                 bound_only: fall.is_some_and(|f| f.bound_only),
             };
             let r = &mut self.results[sp];
@@ -1238,6 +1374,9 @@ impl VegetationCheck {
             if params.keep_all && (encroaching || falls) {
                 r.all.push(Found {
                     point: p,
+                    class,
+                    grow_margin: encroaching.then_some(grow_margin),
+                    fall_margin: fall_margin.filter(|_| falls),
                     grows: encroaching,
                     falls,
                     position: encroaching.then_some(position).flatten(),
@@ -1421,7 +1560,7 @@ pub fn questionable_csv(
         let w = &positions.spans[q.span].wire;
         let _ = writeln!(
             out,
-            "{},{},{},{},{},{},,,{},{:.3},{:.3},{:.3},,,,,,,,",
+            "{},{},{},{},{},{},,,{},{:.3},{:.3},{:.3},,,,,,,,{}",
             ohl_core::text::csv_field(&w.section),
             w.span,
             structure_fields(line, &w.section, w.span),
@@ -1435,6 +1574,7 @@ pub fn questionable_csv(
             q.point[0],
             q.point[1],
             q.point[2],
+            if p.rectangle.is_some() { ",," } else { "" },
         );
     }
     out
@@ -1463,6 +1603,11 @@ pub fn questionable_note(count: u64, listed: usize, p: &VegetationParams) -> Opt
     ))
 }
 
+/// The columns [`danger_csv`] adds at its end with a rectangle
+/// ([`VegetationParams::rectangle`]): the distances in plan and in height
+/// to the wire point (their `distance_m` is the straight one).
+pub const RECTANGLE_COLUMNS: &str = ",across_m,up_m";
+
 /// Header of [`danger_csv`].
 pub const DANGER_CSV_HEADER: &str = "section,span,from_structure,to_structure,circuit,phase,kind,grow_in,fall_in,class,x,y,z,distance_m,grow_case,grow_position,height_m,fall_margin_m,fall_case,fall_position,margin_m\n";
 
@@ -1477,7 +1622,11 @@ pub fn danger_csv(
     line: &ohl_line::Line,
 ) -> String {
     use std::fmt::Write as _;
-    let mut out = String::from(DANGER_CSV_HEADER);
+    let mut out = String::from(DANGER_CSV_HEADER.trim_end());
+    if p.rectangle.is_some() {
+        out.push_str(RECTANGLE_COLUMNS);
+    }
+    out.push('\n');
     let f = |v: Option<f64>| v.map_or(String::new(), |v| format!("{v:.3}"));
     let place = |k: Option<usize>| {
         k.map_or((String::new(), String::new()), |k| {
@@ -1492,9 +1641,15 @@ pub fn danger_csv(
         for (kind, v) in rows(r) {
             let (gc, gp) = place(v.position.filter(|_| v.distance.is_finite()));
             let (fc, fp) = place(v.fall_position);
+            // Two more cells with a rectangle.
+            let gap = match (&p.rectangle, v.rectangle) {
+                (None, _) => String::new(),
+                (_, None) => ",,".to_owned(),
+                (_, Some(g)) => format!(",{:.3},{:.3}", g.across, g.up),
+            };
             let _ = writeln!(
                 out,
-                "{},{},{},{},{},{kind},{},{},{},{:.3},{:.3},{:.3},{},{gc},{gp},{},{},{fc},{fp},{:.3}",
+                "{},{},{},{},{},{kind},{},{},{},{:.3},{:.3},{:.3},{},{gc},{gp},{},{},{fc},{fp},{:.3}{gap}",
                 ohl_core::text::csv_field(&s.wire.section),
                 s.wire.span,
                 structure_fields(line, &s.wire.section, s.wire.span),
@@ -1971,6 +2126,7 @@ mod tests {
                 fall_position: None,
                 fall_point: None,
                 required: params.clearance,
+                rectangle: None,
                 bound_only: false,
             };
             let encroaching = d - growth < params.clearance;
@@ -2162,6 +2318,18 @@ mod tests {
             rows[0].split(',').count(),
             DANGER_CSV_HEADER.trim().split(',').count()
         );
+        // With a rectangle too (two more).
+        let wide = VegetationParams {
+            rectangle: Some(Rectangle {
+                across: crate::rules::Requirement::Fixed(3.0),
+                up: crate::rules::Requirement::Fixed(4.0),
+            }),
+            ..params.clone()
+        };
+        let csv = questionable_csv(&positions, &list, &wide, &line)
+            + &danger_csv(&positions, &[], &wide, &line);
+        let cells: Vec<usize> = csv.lines().map(|l| l.split(',').count()).collect();
+        assert_eq!(cells, [23, 23, 23, 23]);
         // The point with a base is a danger tree, as before.
         assert_eq!(check.finish()[0].fall_in, 1);
         // No ground surface at all: no point has a base, said once by the
@@ -2309,9 +2477,219 @@ mod tests {
         assert_eq!(any.finish().remove(0).fall_in, 1);
     }
 
+    /// The rectangle by hand: a wire along x (0 to 300 m) at z = 20, 4 m
+    /// across and 6 m up, growth 0.5 m a year for 2 years, buffer 0.5 m:
+    /// 5.5 m across and 7.5 m up. 5 m beside it and 7 m below: −0.5 m both
+    /// ways, found (8.60 m away: radially 6 m + 1.5 m does not find it);
+    /// 5.6 m beside it: 0.1 m outside, whatever its height; 7.6 m
+    /// straight below: 0.1 m outside; 2 m beside and 6 m above: −1.5 m; 4 m
+    /// beyond the end and 3 m beside: 5 m in plan, −0.5 m.
+    #[test]
+    fn the_rectangle_by_hand() {
+        use crate::rules::Requirement;
+        let radial = VegetationParams {
+            clearance: 6.0,
+            growth_per_year: 0.5,
+            years: 2.0,
+            buffer: 0.5,
+            keep_all: true,
+            ..plain()
+        };
+        let params = VegetationParams {
+            rectangle: Some(Rectangle {
+                across: Requirement::Fixed(4.0),
+                up: Requirement::Fixed(6.0),
+            }),
+            ..radial.clone()
+        };
+        let points = [
+            ([150.0, 5.0, 13.0], Some(-0.5)),
+            ([150.0, 5.6, 19.0], None),
+            ([150.0, 0.0, 12.4], None),
+            ([150.0, 2.0, 26.0], Some(-1.5)),
+            ([304.0, 3.0, 20.0], Some(-0.5)),
+            ([304.0, 4.0, 20.0], None),
+        ];
+        let mut c = VegetationCheck::new(vec![level_wire()], &[5], params.clone());
+        assert_eq!(c.required(), [4.0]);
+        assert_eq!(c.required_up(), Some(&[6.0][..]));
+        for (p, _) in points {
+            c.visit(None, p[0], p[1], p[2], 5);
+        }
+        let r = c.finish().remove(0);
+        assert_eq!(r.encroaching, 3);
+        for (p, m) in points {
+            let found = r.all.iter().find(|f| f.point == p);
+            match m {
+                Some(m) => {
+                    let f = found.expect("found");
+                    assert!((f.grow_margin.unwrap() - m).abs() < 1e-9, "{f:?}");
+                    assert!(f.grows && !f.falls && f.class == 5);
+                }
+                None => assert!(found.is_none(), "{found:?}"),
+            }
+        }
+        // The nearest: the deepest in the rectangle, its two distances and
+        // the straight one kept.
+        let n = r.nearest.unwrap();
+        assert_eq!(n.point, [150.0, 2.0, 26.0]);
+        let g = n.rectangle.unwrap();
+        assert!((g.across - 2.0).abs() < 1e-9 && (g.up - 6.0).abs() < 1e-9);
+        assert!((n.distance - 40f64.sqrt()).abs() < 1e-9);
+        assert!((n.margin(&params) + 1.5).abs() < 1e-9);
+        assert_eq!(r.worst.len(), 3);
+        // Radially, 6 m + 1.5 m: 5.69, 6.32, 5 and 5.66 m away.
+        let mut c = VegetationCheck::new(vec![level_wire()], &[5], radial);
+        assert_eq!(c.required_up(), None);
+        for (p, _) in points {
+            c.visit(None, p[0], p[1], p[2], 5);
+        }
+        let r = c.finish().remove(0);
+        let found: Vec<P3> = r.all.iter().map(|f| f.point).collect();
+        assert_eq!(
+            found,
+            [
+                [150.0, 2.0, 26.0],
+                [150.0, 5.6, 19.0],
+                [304.0, 3.0, 20.0],
+                [304.0, 4.0, 20.0]
+            ]
+        );
+    }
+
+    /// Both distances the radial one's: every point found radially is
+    /// found in the rectangle (it holds the circle), and its corners find
+    /// more. By voltage: each wire by its own.
+    #[test]
+    fn the_rectangle_holds_the_circle() {
+        use crate::rules::Requirement;
+        use ohl_line::electrical::{Potential, SystemKind};
+        let radial = VegetationParams {
+            clearance: 5.0,
+            growth_per_year: 0.4,
+            years: 2.0,
+            buffer: 0.3,
+            keep_all: true,
+            ..plain()
+        };
+        let both = |r: Requirement| {
+            Some(Rectangle {
+                across: r.clone(),
+                up: r,
+            })
+        };
+        let params = VegetationParams {
+            rectangle: both(Requirement::Fixed(5.0)),
+            ..radial.clone()
+        };
+        let mut c = VegetationCheck::new(vec![level_wire()], &[5], radial);
+        let mut b = VegetationCheck::new(vec![level_wire()], &[5], params.clone());
+        for i in 0..40 {
+            for j in 0..40 {
+                let p = [
+                    -10.0 + 8.0 * f64::from(i),
+                    f64::from(j) * 0.5 - 10.0,
+                    9.0 + 0.55 * f64::from((7 * i + 3 * j) % 40),
+                ];
+                c.visit(None, p[0], p[1], p[2], 5);
+                b.visit(None, p[0], p[1], p[2], 5);
+            }
+        }
+        let (c, b) = (c.finish().remove(0), b.finish().remove(0));
+        assert!(b.encroaching > c.encroaching && c.encroaching > 50);
+        for f in &c.all {
+            let g = b.all.iter().find(|g| g.point == f.point).expect("both");
+            assert!(g.grow_margin <= f.grow_margin.map(|m| m + 1e-9));
+        }
+        // By voltage: 4 m beside wires of 220 and 380 kV, 3 m and 5 m
+        // asked: the second only; a voltage above the table said.
+        let at = |kv: f64, y: f64| {
+            let mut w = level_wire();
+            w.section = format!("{kv} kV");
+            w.points.iter_mut().for_each(|p| p[1] = y);
+            w.potential = Some(Potential {
+                nominal_kv: kv,
+                kind: SystemKind::Ac,
+                frequency_hz: None,
+                to_earth: [kv / 3f64.sqrt(), 0.0],
+            });
+            w
+        };
+        let table = Requirement::ByVoltage(vec![(220.0, 3.0), (300.0, 5.0)]);
+        let mut c = VegetationCheck::new(
+            vec![at(220.0, 0.0), at(380.0, 100.0)],
+            &[5],
+            VegetationParams {
+                rectangle: both(table),
+                growth_per_year: 0.0,
+                buffer: 0.0,
+                ..params
+            },
+        );
+        assert_eq!(c.required(), [3.0, 5.0]);
+        assert!(
+            c.warnings()
+                .iter()
+                .any(|w| w.starts_with("required horizontal distance: "))
+        );
+        c.visit(None, 150.0, 4.0, 20.0, 5);
+        c.visit(None, 150.0, 104.0, 20.0, 5);
+        let r = c.finish();
+        assert_eq!((r[0].encroaching, r[1].encroaching), (0, 1));
+    }
+
+    /// The rectangle against a swing arc: found as the wire blown to that
+    /// side is, and between the solved positions too.
+    #[test]
+    fn the_rectangle_and_the_swing_arc() {
+        use crate::positions::{Axis, SwingArc, WireShape};
+        let ax = Axis::new([0.0, 0.0, 20.0], [100.0, 0.0, 20.0]).unwrap();
+        let blown = |deg: f64, sag: f64| {
+            let (s, c) = deg.to_radians().sin_cos();
+            let mut w = level_wire();
+            w.points = (0..=20)
+                .map(|k| {
+                    let t = f64::from(k) / 20.0;
+                    let r = 4.0 * sag * t * (1.0 - t);
+                    [100.0 * t, -r * s, 20.0 - r * c]
+                })
+                .collect();
+            WireShape::new(w, &ax)
+        };
+        let (l, s, r) = (blown(-40.0, 5.0), blown(0.0, 4.0), blown(40.0, 5.0));
+        let arc = Shape::Arc(SwingArc::with_margin(ax, &l, &s, &r, 0.0).unwrap());
+        let p = [50.0, -6.0, 20.0 - 5.0 * 40f64.to_radians().cos()];
+        let of = |w: WireShape| Shape::Wire(w).in_rectangle(p, 50.0, 3.0, 1.0, 5.0);
+        let exact = of(r).unwrap().margin;
+        let m = arc.in_rectangle(p, 50.0, 3.0, 1.0, 5.0).unwrap().margin;
+        assert!((exact + 0.2139).abs() < 1e-3, "{exact}");
+        assert!(m <= exact + 1e-9 && m > exact - 0.011, "{m} {exact}");
+        // Beside the wire swung half way: no solved position is so near.
+        let q = [50.0, -4.2, 20.0 - 4.5 * 20f64.to_radians().cos()];
+        let near = |s: &Shape| {
+            s.in_rectangle(q, 50.0, 2.0, 0.3, 9.0)
+                .map_or(f64::INFINITY, |g| g.margin)
+        };
+        let solved = [blown(-40.0, 5.0), blown(0.0, 4.0), blown(40.0, 5.0)]
+            .map(|w| near(&Shape::Wire(w)))
+            .into_iter()
+            .fold(f64::INFINITY, f64::min);
+        assert!(near(&arc) < 0.0 && solved > near(&arc) + 0.05, "{solved}");
+    }
+
     /// Parallel blocks find what one pass finds.
     #[test]
     fn parallel_blocks_find_the_same() {
+        parallel_blocks(None);
+        // With a rectangle too.
+        let d = crate::rules::Requirement::Fixed;
+        parallel_blocks(Some(Rectangle {
+            across: d(3.0),
+            up: d(5.0),
+        }));
+    }
+
+    fn parallel_blocks(rectangle: Option<Rectangle>) {
         let ground = flat(0.0);
         let params = VegetationParams {
             clearance: 4.0,
@@ -2319,6 +2697,7 @@ mod tests {
             years: 3.0,
             fall_in: true,
             root_ball: 0.1,
+            rectangle,
             ..plain()
         };
         // A pseudo-random forest beside the span.

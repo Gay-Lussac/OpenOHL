@@ -42,8 +42,8 @@ use ohl_clearance::isoclearance::{Contour, IsoParams};
 use ohl_clearance::positions::{PositionOptions, Positions, UnbalancedIce};
 use ohl_clearance::rules::{PresetCheck, Requirement, VegetationPreset, WindSteps};
 use ohl_clearance::vegetation::{
-    DEFAULT_MAX_BASE_GROUND_DISTANCE, DEFAULT_SEARCH_DISTANCE, VegetationCheck, VegetationParams,
-    WireVegetation,
+    DEFAULT_MAX_BASE_GROUND_DISTANCE, DEFAULT_SEARCH_DISTANCE, Rectangle, VegetationCheck,
+    VegetationParams, WireVegetation,
 };
 use ohl_io::codes::RulePresetChecked;
 use ohl_session::packing::{Reader, Writer};
@@ -63,9 +63,13 @@ pub const CHECK_ID: &str = "ohl.vegetation";
 /// Its title.
 pub const CHECK_TITLE: &str = "Vegetation and danger trees";
 /// The version of its parameters and results ([`saved`]): 2
-/// (2026-11-11) adds the questionable points, written only when a run
-/// has some ([`saved::results`]); 1 is read as before.
-pub const SAVED_VERSION: u32 = 2;
+/// (2026-11-11) adds the questionable points, 3 (2026-12-25) the grow-in
+/// by a rectangle; each written only when a run has it
+/// ([`saved::results`]), so that an older program refuses such a run
+/// instead of showing it as something else; 1 is read as before.
+pub const SAVED_VERSION: u32 = 3;
+/// The version of saved results with questionable points, radially.
+pub const QUESTIONABLE_VERSION: u32 = 2;
 /// The version of saved results without questionable points.
 pub const BEFORE_QUESTIONABLE_VERSION: u32 = 1;
 /// The window's own page of the user guide (decided 2026-11-12: every
@@ -130,6 +134,40 @@ const CLEARANCE_HELP: (&str, &str) = (
     "A table \"up to kV: distance\" or a base plus an amount per kV checks each wire with the \
      distance for its own system's nominal voltage (an earthed wire: 0 kV). The line under it \
      gives it at the line's voltages. A larger c: more grow-in points, more points read.",
+);
+
+/// The two ways the grow-in distance is measured, each with its hover.
+const GROW_IN_WAYS: [(bool, &str, &str); 2] = [
+    (
+        false,
+        "one distance all round (radially)",
+        "The default: a point closer than c + growth + buffer to the conductor's surface, in \
+         any direction",
+    ),
+    (
+        true,
+        "across and up (a rectangle)",
+        "A horizontal and a vertical distance: a point nearer than both, each with the growth \
+         and the buffer added. For a regulation that asks for the two apart. With both equal to \
+         c it finds every point the radial way finds, and those in the corners besides; no \
+         change in the solves; with the swing arc the check of the points takes 2 to 5 times as \
+         long",
+    ),
+];
+
+/// The help of the rectangle's horizontal distance.
+const ACROSS_HELP: (&str, &str) = (
+    "In plan, from the conductor's surface to each side; one distance or by voltage.",
+    "Growth and buffer are added sideways as upward (safe side: a tree gains most of its \
+     height upward). A larger distance: more grow-in points, more points read.",
+);
+
+/// The help of the rectangle's vertical distance.
+const UP_HELP: (&str, &str) = (
+    "In height, below the conductor and above it alike; one distance or by voltage.",
+    "A tree below grows towards the wire by the growth in full; a point above the wire is held \
+     to the same distance (safe side). A larger distance: more grow-in points, more points \
+     read.",
 );
 
 /// The help of the allowance A.
@@ -243,6 +281,13 @@ pub struct Settings {
     pub classes: Vec<u8>,
     /// Required clearance c from the wires (by voltage or not).
     pub clearance: Requirement,
+    /// Grow-in by a horizontal and a vertical distance (`across`, `up`)
+    /// instead of `clearance` (2026-12-25; off: radially, as before).
+    pub by_rectangle: bool,
+    /// The rectangle's horizontal distance.
+    pub across: Requirement,
+    /// The rectangle's vertical distance.
+    pub up: Requirement,
     /// Growth per year, m.
     pub growth_per_year: f64,
     /// Years until the next cut.
@@ -289,6 +334,10 @@ impl Default for Settings {
         Self {
             classes: Vec::new(),
             clearance: Requirement::Fixed(p.clearance),
+            by_rectangle: false,
+            // Both the radial one: the rectangle then holds its circle.
+            across: Requirement::Fixed(p.clearance),
+            up: Requirement::Fixed(p.clearance),
             growth_per_year: p.growth_per_year,
             years: p.years,
             buffer: p.buffer,
@@ -340,6 +389,10 @@ impl Settings {
             keep: self.keep,
             clearance_by_voltage: by(&self.clearance),
             allowance_by_voltage: by(&self.allowance),
+            rectangle: self.by_rectangle.then(|| Rectangle {
+                across: self.across.clone(),
+                up: self.up.clone(),
+            }),
             keep_all: true,
             structures: ohl_line::StructuresInSolve::default(),
         }
@@ -361,7 +414,9 @@ impl Settings {
             self.classes = p.classes.clone();
         }
         if let Some(r) = &p.clearance {
+            // A preset's clearance is a radial one.
             self.clearance = r.clone();
+            self.by_rectangle = false;
         }
         if let Some(r) = &p.fall_allowance {
             self.allowance = r.clone();
@@ -400,7 +455,7 @@ impl Settings {
 
     /// As saved (JSON), with the weather cases' names.
     pub fn to_json(&self, cases: &[String]) -> Value {
-        json!({
+        let mut out = json!({
             "classes": self.classes,
             "cases": cases,
             "clearance": self.clearance.to_toml(),
@@ -432,7 +487,13 @@ impl Settings {
                 "max_level": self.iso.1.max_level,
                 "spacing": self.iso.1.spacing,
             })),
-        })
+        });
+        // Written only when used: the settings of a radial check as before.
+        if self.by_rectangle {
+            out["clearance_across"] = json!(self.across.to_toml());
+            out["clearance_up"] = json!(self.up.to_toml());
+        }
+        out
     }
 
     /// Read back from [`Settings::to_json`]: the settings and the cases'
@@ -479,6 +540,9 @@ impl Settings {
                     })
                     .unwrap_or_default(),
                 clearance: req("clearance", &d.clearance)?,
+                by_rectangle: v.get("clearance_across").is_some(),
+                across: req("clearance_across", &d.across)?,
+                up: req("clearance_up", &d.up)?,
                 growth_per_year: num("growth_per_year", d.growth_per_year),
                 years: num("years", d.years),
                 buffer: num("buffer", d.buffer),
@@ -585,6 +649,8 @@ pub struct WorstPoint {
     pub fall_margin: Option<f64>,
     /// The smaller margin, m.
     pub margin: f64,
+    /// By a rectangle: its horizontal and vertical distance, m.
+    pub gap: Option<[f64; 2]>,
     /// Its case and position.
     pub label: u32,
 }
@@ -596,14 +662,20 @@ pub struct SpanRow {
     pub section: String,
     /// Span.
     pub span: usize,
-    /// The required clearance applied, m.
+    /// The required clearance applied, m (by a rectangle: its horizontal
+    /// distance).
     pub required: f64,
+    /// By a rectangle: its vertical distance, m.
+    pub required_up: Option<f64>,
     /// Grow-in points.
     pub encroaching: u64,
     /// Fall-in points.
     pub fall_in: u64,
     /// The nearest point: distance, case and position.
     pub nearest: Option<(f64, u32)>,
+    /// By a rectangle, the nearest point's (the deepest in it) horizontal
+    /// and vertical distances and its margin, m.
+    pub nearest_gap: Option<[f64; 3]>,
     /// The worst falling tree: margin, case and position.
     pub worst_fall: Option<(f64, u32)>,
     /// The worst points, worst first.
@@ -649,7 +721,7 @@ impl Report {
     fn of_run(
         positions: &Positions,
         results: &[WireVegetation],
-        required: &[f64],
+        (required, required_up): (&[f64], Option<&[f64]>),
         params: &VegetationParams,
         settings: Settings,
         cases: Vec<String>,
@@ -667,7 +739,7 @@ impl Report {
         };
         let mut spans = Vec::new();
         let (mut grow, mut fall) = (Vec::new(), Vec::new());
-        for ((s, r), req) in positions.spans.iter().zip(results).zip(required) {
+        for (k, ((s, r), req)) in (positions.spans.iter().zip(results).zip(required)).enumerate() {
             for f in &r.all {
                 if f.grows {
                     grow.push(FoundPoint {
@@ -691,9 +763,14 @@ impl Report {
                 section: s.wire.section.clone(),
                 span: s.wire.span,
                 required: *req,
+                required_up: required_up.map(|v| v[k]),
                 encroaching: r.encroaching,
                 fall_in: r.fall_in,
                 nearest: r.nearest.map(|v| (v.distance, label(v.position))),
+                nearest_gap: r
+                    .nearest
+                    .and_then(|v| v.rectangle)
+                    .map(|g| [g.across, g.up, g.margin]),
                 worst_fall: r
                     .worst_fall
                     .and_then(|v| v.fall_margin.map(|m| (m, label(v.fall_position)))),
@@ -707,6 +784,7 @@ impl Report {
                         height: v.height,
                         fall_margin: v.fall_margin,
                         margin: v.margin(params),
+                        gap: v.rectangle.map(|g| [g.across, g.up]),
                         label: if v.fall_margin.is_some_and(|m| m < 0.0) {
                             label(v.fall_position)
                         } else {
@@ -792,6 +870,13 @@ impl Report {
         let mut t = String::from(
             "section,span,from_structure,to_structure,kind,class,x,y,z,distance_m,height_m,fall_margin_m,margin_m,required_m,case_position\n",
         );
+        // By a rectangle three more columns at the end.
+        let wide = self.settings.by_rectangle;
+        if wide {
+            t.truncate(t.trim_end().len());
+            t.push_str(",across_m,up_m,required_up_m\n");
+        }
+        let none = if wide { ",,," } else { "" };
         let f = |v: Option<f64>| v.map_or(String::new(), |v| format!("{v:.3}"));
         let structures = |section: &str, span: usize| {
             line.span_structures(section, span)
@@ -802,7 +887,7 @@ impl Report {
             for w in &s.worst {
                 let _ = writeln!(
                     t,
-                    "{},{},{},worst,{},{:.3},{:.3},{:.3},{},{},{},{:.3},{:.3},{}",
+                    "{},{},{},worst,{},{:.3},{:.3},{:.3},{},{},{},{:.3},{:.3},{}{}",
                     ohl_core::text::csv_field(&s.section),
                     s.span,
                     structures(&s.section, s.span),
@@ -816,6 +901,12 @@ impl Report {
                     w.margin,
                     s.required,
                     ohl_core::text::csv_field(self.label(w.label)),
+                    if wide {
+                        let gap = |k: usize| f(w.gap.map(|g| g[k]));
+                        format!(",{},{},{}", gap(0), gap(1), f(s.required_up))
+                    } else {
+                        String::new()
+                    },
                 );
             }
         }
@@ -833,7 +924,7 @@ impl Report {
             );
             let _ = writeln!(
                 t,
-                "{section},{span},{at},{},{},{:.3},{:.3},{:.3},,,,,,",
+                "{section},{span},{at},{},{},{:.3},{:.3},{:.3},,,,,,{none}",
                 ohl_core::text::csv_field(&format!("questionable: {}", self.why(q))),
                 q.class,
                 q.point[0],
@@ -845,7 +936,7 @@ impl Report {
             for p in list {
                 let _ = writeln!(
                     t,
-                    ",,,,{kind},,{:.3},{:.3},{:.3},,{},,,,{}",
+                    ",,,,{kind},,{:.3},{:.3},{:.3},,{},,,,{}{none}",
                     p.point[0],
                     p.point[1],
                     p.point[2],
@@ -1133,10 +1224,16 @@ impl VegetationWindow {
             self.job.result = Some(Err("tick a weather case".into()));
             return;
         }
-        for (what, r) in [
-            ("required clearance", &self.settings.clearance),
-            ("allowance A", &self.settings.allowance),
-        ] {
+        let s = &self.settings;
+        let grow_in = if s.by_rectangle {
+            vec![
+                ("horizontal distance", &s.across),
+                ("vertical distance", &s.up),
+            ]
+        } else {
+            vec![("required clearance", &s.clearance)]
+        };
+        for (what, r) in grow_in.into_iter().chain([("allowance A", &s.allowance)]) {
             // One distance may be 0 m (no allowance); a table or formula
             // must be complete.
             if r.by_voltage()
@@ -1316,6 +1413,7 @@ impl VegetationWindow {
             };
             let read = check.points;
             let required = check.required().to_vec();
+            let required_up = check.required_up().map(<[f64]>::to_vec);
             // The questionable points (2026-11-11): none silently
             // unchecked.
             let questionable_points = check.questionable_points;
@@ -1329,7 +1427,14 @@ impl VegetationWindow {
             }
             let results = check.finish();
             let mut report =
-                Report::of_run(&positions, &results, &required, &params, settings, names);
+                Report::of_run(
+                    &positions,
+                    &results,
+                    (&required, required_up.as_deref()),
+                    &params,
+                    settings,
+                    names,
+                );
             report.set_questionable(&positions, questionable_points, &questionable);
             report.points = read;
             report.notes = notes;
@@ -1344,6 +1449,13 @@ impl VegetationWindow {
     /// preset chosen are shown only.
     fn asked(&self, model: &Model) -> crate::revision::Asked {
         let mut rest = self.settings.clone();
+        // The distances of the way not taken change nothing.
+        let unused = Settings::default();
+        if rest.by_rectangle {
+            rest.clearance = unused.clearance;
+        } else {
+            (rest.across, rest.up) = (unused.across, unused.up);
+        }
         let steps = std::mem::take(&mut rest.steps);
         let a = crate::revision::Asked::nothing()
             .the(
@@ -1566,7 +1678,9 @@ impl VegetationWindow {
                              (still air, each side, the wind steps or the swing arc, unbalanced \
                              ice). Every LiDAR point of the vegetation classes within the search \
                              distance is measured to the nearest wire surface in any position: \
-                             closer than c + g + b, it grows in. A point's tree base is the \
+                             closer than c + g + b, it grows in (by a rectangle: nearer than \
+                             the horizontal and the vertical distance, each + g + b, of one \
+                             wire point). A point's tree base is the \
                              ground below it (or the nearest ground point); the tree falls about \
                              the root ball's edge in every direction of its sector, and comes \
                              within A of a wire: a danger tree.",
@@ -2075,16 +2189,35 @@ impl VegetationWindow {
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
                 ui.horizontal(|ui| {
-                    ui.label("required clearance c [m]")
-                        .on_hover_text(CLEARANCE_HELP.1);
-                    crate::requirement_ui::requirement_ui(
-                        ui,
+                    ui.label("measured");
+                    for (way, name, hover) in GROW_IN_WAYS {
+                        ui.radio_value(&mut s.by_rectangle, way, name)
+                            .on_hover_text(hover);
+                    }
+                });
+                let mut distance = |label: &str, id: &str, r: &mut Requirement, h: (&str, &str)| {
+                    ui.horizontal(|ui| {
+                        ui.label(label).on_hover_text(h.1);
+                        crate::requirement_ui::requirement_ui(ui, id, r, &voltages);
+                        help::question_both(ui, h.0, h.1);
+                    });
+                };
+                if s.by_rectangle {
+                    distance(
+                        "horizontal distance [m]",
+                        "vegetation-across",
+                        &mut s.across,
+                        ACROSS_HELP,
+                    );
+                    distance("vertical distance [m]", "vegetation-up", &mut s.up, UP_HELP);
+                } else {
+                    distance(
+                        "required clearance c [m]",
                         "vegetation-clearance",
                         &mut s.clearance,
-                        &voltages,
+                        CLEARANCE_HELP,
                     );
-                    help::question_both(ui, CLEARANCE_HELP.0, CLEARANCE_HELP.1);
-                });
+                }
                 ui.horizontal(|ui| {
                     num(
                         ui,
@@ -2124,12 +2257,12 @@ impl VegetationWindow {
                     );
                 });
             });
-            help::grow_in(
-                ui,
-                largest(&s.clearance),
-                (s.growth_per_year * s.years).max(0.0),
-                s.buffer,
-            );
+            let more = ((s.growth_per_year * s.years).max(0.0), s.buffer);
+            if s.by_rectangle {
+                help::grow_in_rectangle(ui, [largest(&s.across), largest(&s.up)], more);
+            } else {
+                help::grow_in(ui, largest(&s.clearance), more.0, more.1);
+            }
         });
         ui.separator();
         // Fall-in.
@@ -2475,11 +2608,23 @@ fn table_rows(report: &Report, line: &ohl_line::Line) -> Vec<check_ui::Row> {
             check_ui::Row::new(
                 vec![
                     Cell::span(&r.section, r.span),
-                    Cell::num(Some(r.required), 2),
+                    match r.required_up {
+                        Some(up) => {
+                            Cell::sorted(format!("{:.2} × {up:.2}", r.required), r.required)
+                        }
+                        None => Cell::num(Some(r.required), 2),
+                    },
                     Cell::sorted(r.encroaching.to_string(), r.encroaching as f64)
                         .bad(r.encroaching > 0),
                     Cell::sorted(r.fall_in.to_string(), r.fall_in as f64).bad(r.fall_in > 0),
-                    Cell::num(r.nearest.map(|v| v.0), 2),
+                    match r.nearest_gap {
+                        Some([across, up, margin]) => {
+                            Cell::sorted(format!("{across:.2} × {up:.2}"), margin).tip(format!(
+                                "{margin:+.2} m to the rectangle with the growth and the buffer"
+                            ))
+                        }
+                        None => Cell::num(r.nearest.map(|v| v.0), 2),
+                    },
                     Cell::text(label(r.nearest)),
                     Cell::num(r.worst_fall.map(|v| v.0), 2),
                     Cell::text(label(r.worst_fall)),
@@ -2529,7 +2674,10 @@ fn report_ui(
     } else {
         let worst = found
             .iter()
-            .filter_map(|r| r.nearest.map(|n| (n.0 - r.required, *r)))
+            .filter_map(|r| match r.nearest_gap {
+                Some(g) => Some((g[2], *r)),
+                None => r.nearest.map(|n| (n.0 - r.required, *r)),
+            })
             .min_by(|a, b| a.0.total_cmp(&b.0));
         let mut t = format!(
             "✖ {} span{} with vegetation: grow-in {enc} points, fall-in {fall} trees",
@@ -2538,7 +2686,12 @@ fn report_ui(
         );
         if let Some((m, r)) = worst {
             t.push_str(&format!(
-                " — nearest {m:+.2} m to c: {}",
+                " — nearest {m:+.2} m to {}: {}",
+                if report.settings.by_rectangle {
+                    "the rectangle with growth and buffer"
+                } else {
+                    "c"
+                },
                 Selection::Span {
                     section: r.section.clone(),
                     span: r.span,
@@ -2603,14 +2756,25 @@ fn report_ui(
         }
     });
     use check_ui::Col;
+    let rectangle = report.settings.by_rectangle;
     let clicked = check_ui::ResultTable::new(
         "vegetation-rows",
         vec![
             Col::text("Span"),
-            Col::num("c [m]").tip("The clearance required at the span's voltage"),
+            if rectangle {
+                Col::num("Across × up [m]")
+                    .tip("The horizontal and vertical distances required at the span's voltage")
+            } else {
+                Col::num("c [m]").tip("The clearance required at the span's voltage")
+            },
             Col::num("Grow-in [points]"),
             Col::num("Fall-in [trees]"),
-            Col::num("Nearest [m]").tip("The nearest vegetation point to a wire's surface"),
+            Col::num("Nearest [m]").tip(if rectangle {
+                "The point deepest in the rectangle (or nearest to it): its horizontal × its \
+                 vertical distance to the wire's surface; sorted by how deep"
+            } else {
+                "The nearest vegetation point to a wire's surface"
+            }),
             Col::text("Case, position"),
             Col::num("Fall margin [m]").tip("The worst falling tree's margin to the allowance"),
             Col::text("Case, position (fall)"),
@@ -2877,9 +3041,11 @@ pub mod saved {
                     "section": s.section,
                     "span": s.span,
                     "required": s.required,
+                    "required_up": s.required_up,
                     "encroaching": s.encroaching,
                     "fall_in": s.fall_in,
                     "nearest": s.nearest.map(|v| json!({"distance": v.0, "label": v.1})),
+                    "nearest_gap": s.nearest_gap,
                     "worst_fall": s.worst_fall.map(|v| json!({"margin": v.0, "label": v.1})),
                     "worst": s.worst.iter().map(|w| json!({
                         "point": point(w.point),
@@ -2888,6 +3054,7 @@ pub mod saved {
                         "height": w.height,
                         "fall_margin": w.fall_margin,
                         "margin": w.margin,
+                        "gap": w.gap,
                         "label": w.label,
                     })).collect::<Vec<_>>(),
                 })
@@ -2907,7 +3074,7 @@ pub mod saved {
         // version raised with them (an older program then refuses the
         // run instead of showing it without them).
         if report.questionable_points > 0 {
-            out["version"] = json!(SAVED_VERSION);
+            out["version"] = json!(QUESTIONABLE_VERSION);
             out["questionable_points"] = json!(report.questionable_points);
             out["questionable_spans"] = report
                 .questionable_spans
@@ -2927,6 +3094,10 @@ pub mod saved {
                     })
                 })
                 .collect();
+        }
+        // By a rectangle: not to be shown as a radial check.
+        if report.settings.by_rectangle {
+            out["version"] = json!(SAVED_VERSION);
         }
         Ok(out)
     }
@@ -2954,6 +3125,8 @@ pub mod saved {
                 a.get(2)?.as_f64()?,
             ])
         };
+        let numbers =
+            |x: &Value| -> Option<Vec<f64>> { x.as_array()?.iter().map(Value::as_f64).collect() };
         let label = |x: &Value| x.get("label").and_then(Value::as_u64).unwrap_or(u64::MAX) as u32;
         let strings = |k: &str| -> Vec<String> {
             v.get(k)
@@ -2974,12 +3147,14 @@ pub mod saved {
                 section: s["section"].as_str().unwrap_or_default().to_owned(),
                 span: s["span"].as_u64().unwrap_or(0) as usize,
                 required: s["required"].as_f64().unwrap_or(0.0),
+                required_up: s["required_up"].as_f64(),
                 encroaching: s["encroaching"].as_u64().unwrap_or(0),
                 fall_in: s["fall_in"].as_u64().unwrap_or(0),
                 nearest: s
                     .get("nearest")
                     .filter(|x| !x.is_null())
                     .map(|x| (x["distance"].as_f64().unwrap_or(f64::NAN), label(x))),
+                nearest_gap: numbers(&s["nearest_gap"]).and_then(|g| g.try_into().ok()),
                 worst_fall: s
                     .get("worst_fall")
                     .filter(|x| !x.is_null())
@@ -2996,6 +3171,7 @@ pub mod saved {
                                     height: f(&w["height"]),
                                     fall_margin: f(&w["fall_margin"]),
                                     margin: w["margin"].as_f64().unwrap_or(f64::NAN),
+                                    gap: numbers(&w["gap"]).and_then(|g| g.try_into().ok()),
                                     label: label(w),
                                 })
                             })

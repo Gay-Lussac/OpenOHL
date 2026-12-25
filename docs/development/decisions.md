@@ -8,6 +8,21 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (grow-in by a horizontal and a vertical distance)
+
+Built, in active development (not approved yet).
+[Theory](../theory/lidar-analysis.md#grow-in-by-a-rectangle), roadmap O25 point 2.
+
+- **A choice beside the radial distance**, which stays the default with the same code and numbers.
+- **Both distances to the same wire point**: a point far along a sloping wire in height and near it in plan
+  elsewhere is not in the zone.
+- **The growth in full sideways too, and above the wire too**: on the safe side; no setting makes it smaller.
+- **The swing arc's margin is a lower bound**, within 1 cm where a point grows in: reported as found, never
+  rounded the other way.
+- **A saved run by a rectangle has version 3**, so that an older program refuses it instead of showing its
+  numbers as radial distances.
+- **A preset sets the check back to radial**: its clearance is a radial one.
+
 ## 2026-12-25 (questionable trees in the views)
 
 Built, in active development (not approved yet).

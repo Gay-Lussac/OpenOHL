@@ -907,6 +907,13 @@ From a review on 2026-11-10.
 2. **Grow-in with a horizontal and a vertical distance.** Grow-in is one
    radial distance. Wanted: separate distances across and up (a rectangle
    round the wire), as clearance rules have, beside the radial one.
+   *Status (2026-12-25), built, in active development (not approved
+   yet):* as a choice in the window and on the command line
+   ([user guide](docs/user-guide/vegetation.md#grow-in),
+   [theory](docs/theory/lidar-analysis.md#grow-in-by-a-rectangle)); the
+   radial way is the default, its numbers unchanged. Open question: a
+   smaller growth sideways than upward as a setting — recommended only
+   with a source for the value; the full growth is on the safe side.
 3. **Work sites.** Findings grouped into sites (neighbouring points as
    one area with its size and its worst finding), for the people who cut.
 4. **Export for maps**: the findings and sites as KML and shapefiles.

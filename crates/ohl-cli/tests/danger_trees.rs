@@ -205,6 +205,54 @@ fn danger_trees_with_swing_arc_ice_and_isoclearance_lines() {
     let cols: Vec<&str> = row.split_whitespace().collect();
     // Without the iced case: the tree under the span and one falling.
     assert_eq!((cols[3], cols[4]), ("1", "1"), "{row}");
+    // By a rectangle: 2 m across and 4 m up. The tree 3 m under the span's
+    // middle grows in; the one 12 m beside it does not. The CSV has the two
+    // distances. One of the two alone, or with --clearance: refused.
+    let rectangle = |more: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
+            .args(["lidar", "vegetation"])
+            .arg(example("synthetic-line.ohl.json"))
+            .args(["--pointcloud", &cloud, "--weather"])
+            .arg(example("weather-cases.ohlwc"))
+            .args(["--case", "max temperature", "--clearance-across", "2"])
+            .args(more)
+            .arg("--csv")
+            .arg(&csv)
+            .output()
+            .unwrap();
+        (
+            out.status.success(),
+            String::from_utf8_lossy(&out.stdout).into_owned(),
+        )
+    };
+    let (ok, stdout) = rectangle(&["--clearance-up", "\"4 m\""]);
+    assert!(ok, "{stdout}");
+    assert!(
+        stdout.contains("1 points within the rectangle of 2.00 m across and 4.00 m up"),
+        "{stdout}"
+    );
+    let table = std::fs::read_to_string(&csv).unwrap();
+    let mut rows = table.lines();
+    assert!(rows.next().unwrap().ends_with(",margin_m,across_m,up_m"));
+    let nearest = rows
+        .find(|l| l.starts_with("S1,0,") && l.contains(",nearest,"))
+        .unwrap_or_else(|| panic!("{table}"));
+    let cells: Vec<f64> = nearest
+        .rsplit(',')
+        .take(3)
+        .map(|c| c.parse().unwrap())
+        .collect();
+    // 3 m below the wire's middle: about 1 m inside. The wire slopes a
+    // little, so the deepest is not straight above but where both
+    // distances are as far inside: a metre along the wire, 2 cm lower.
+    let [up, across, margin] = cells[..] else {
+        panic!("{nearest}")
+    };
+    assert!(up > 2.95 && up <= 3.0 && across < 1.0, "{nearest}");
+    let inside = (across - 2.0).max(up - 4.0);
+    assert!((margin - inside).abs() < 0.0011, "{nearest}");
+    assert!(!rectangle(&[]).0);
+    assert!(!rectangle(&["--clearance-up", "4", "--clearance", "5"]).0);
     // A requirement that does not read: refused with the reason.
     let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
         .args(["lidar", "vegetation"])

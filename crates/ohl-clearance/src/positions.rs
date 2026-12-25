@@ -26,6 +26,8 @@ use crate::checks::{Wire, wires_of};
 use crate::geometry::{P3, closest_on_segment, cross, distance, dot, sub};
 use ohl_core::geometry::vec3::lerp;
 
+pub mod rectangle;
+
 fn unit(a: P3) -> Option<P3> {
     let n = dot(a, a).sqrt();
     (n > 0.0 && n.is_finite()).then(|| [a[0] / n, a[1] / n, a[2] / n])

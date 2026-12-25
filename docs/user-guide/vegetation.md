@@ -87,6 +87,20 @@ subconductor of a bundle) in every position of every case. Nearer than
 voltage of each wire's system (as the clearance rules write it); g is the
 growth per year times the years until the next cut, in every direction.
 
+Where a regulation gives a **horizontal and a vertical distance** instead
+of one, choose *across and up (a rectangle)* in *3 Rules* (2026-12-25):
+a point nearer the conductor's surface than the horizontal distance + g +
+b in plan **and** than the vertical distance + g + b in height grows in.
+The growth is added sideways as much as upward, and above the wire as
+below it: more than a tree gains sideways, so on the safe side
+([theory](../theory/lidar-analysis.md#grow-in-by-a-rectangle)). With both
+distances equal to c, every point the radial way finds is found, and the
+points in the rectangle's corners besides.
+
+![Grow-in in the Setup tab, measured across and up: a horizontal and a vertical distance, growth, buffer and the drawing of the rectangle round the wire](../images/analyses/vegetation-rectangle.png)
+
+*Grow-in by a rectangle: the two distances each as one number or by voltage.*
+
 ### 5. Fall-in: the danger trees
 
 A point at least the **smallest tree** height above the ground is taken
@@ -124,6 +138,7 @@ near vegetation):
 | Grow-in [points] | how many points grow in (each once, whatever its positions) |
 | Fall-in [trees] | how many danger trees |
 | Nearest [m] | the nearest vegetation point to a wire's surface |
+| Across × up [m], Nearest [m] | by a rectangle, in place of the two: the horizontal × vertical distance required, and those of the point deepest in the rectangle (hover: its margin) |
 | Case, position | the case and position it is nearest in (`case`, `left`, `right`, `arc`, a step, `ice …`) |
 | Fall margin [m] | the worst falling tree's margin to A (negative: it reaches by that much) |
 | Case, position (fall) | its case and position |
@@ -209,6 +224,8 @@ vegetation part is taken ([Presets per check](design-codes.md#presets-per-check)
 
 | Setting | Default | What changes in the result | Time |
 |---|---|---|---|
+| **measured** | one distance all round (radially) | *across and up (a rectangle)*: a horizontal and a vertical distance in place of c; a preset's clearance sets it back to radially | the solves stay; with the swing arc the check of the points takes 2 times as long for one windy case, 5 times for 20 (1 million points: 2 s and 73 s) |
+| **horizontal distance [m]**, **vertical distance [m]** | 5 m each (the program's; set yours) | by a rectangle only: larger, more grow-in points; each one distance or by voltage, as c | larger: more points read |
 | **required clearance c [m]** | 5 m (the program's; set yours from the regulation you work to) | a larger c: more grow-in points; by voltage, each wire with its own system's distance | a larger c reads more points |
 | **growth per year g [m]** and **years** | 0 and 0 | the growth g × years is added to c in every direction, and to each tree's height | none |
 | **buffer b [m]** | 0 m | added to c (e.g. the survey's accuracy) | none |
@@ -286,6 +303,7 @@ command line `ohl lidar vegetation` takes the same values as options.
 | Circuits, routes, sections | `scope` | — | — | the whole line | the wires checked |
 | classes | `classes` | `--classes`, `--role` | class numbers | by role `vegetation` | the points checked as vegetation |
 | required clearance c | `clearance` | `--clearance` | m | 5 | one distance, `{ by_voltage = [[220, "7 m"], …] }` or `{ base = …, per_kv = …, above_kv = … }` |
+| measured across and up | `clearance_across`, `clearance_up` (only when chosen) | `--clearance-across`, `--clearance-up` (both, in place of `--clearance`) | m | off; 5, 5 | the rectangle's horizontal and vertical distance, each as c |
 | growth per year g | `growth_per_year` | `--growth` | m | 0 | growth each year |
 | years | `years` | `--years` | years | 0 | until the next cut |
 | buffer b | `buffer` | `--buffer` | m | 0 | added to c |
@@ -319,7 +337,8 @@ margin), and names its weather cases.
 On the safe side (theory, [Danger trees](../theory/lidar-analysis.md#danger-trees)):
 
 - every distance is to the conductor's surface, each subconductor;
-- the growth is added in every direction, and to each tree's height;
+- the growth is added in every direction, and to each tree's height; by
+  a rectangle in full sideways and upward, below and above the wire;
 - a tree falls straight towards each wire point, the worst direction for
   every point;
 - falling uphill, the ground's angle is seen from the base (a larger

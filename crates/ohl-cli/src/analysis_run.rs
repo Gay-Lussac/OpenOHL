@@ -204,6 +204,21 @@ pub struct VegetationArgs {
     /// `'{ base = 3, per_kv = 0.01, above_kv = 110 }'`). Default 5 m.
     #[arg(long, value_parser = requirement)]
     pub clearance: Option<ohl_clearance::rules::Requirement>,
+    /// Grow-in by a rectangle round the wire instead of --clearance: the
+    /// horizontal distance (a distance, or by voltage as --clearance),
+    /// with --clearance-up. A point nearer than both, each with the growth
+    /// and the buffer added, grows in.
+    #[arg(
+        long,
+        value_parser = requirement,
+        requires = "clearance_up",
+        conflicts_with = "clearance"
+    )]
+    pub clearance_across: Option<ohl_clearance::rules::Requirement>,
+    /// The rectangle's vertical distance, below the wire and above it
+    /// alike (with --clearance-across).
+    #[arg(long, value_parser = requirement, requires = "clearance_across")]
+    pub clearance_up: Option<ohl_clearance::rules::Requirement>,
     /// Growth per year, m.
     #[arg(long, default_value_t = 0.0)]
     pub growth: f64,
@@ -1153,6 +1168,11 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
         clearance: fixed(&a.clearance).unwrap_or(5.0),
         clearance_by_voltage: by_voltage(&a.clearance),
         allowance_by_voltage: by_voltage(&a.fall_allowance),
+        rectangle: a
+            .clearance_across
+            .clone()
+            .zip(a.clearance_up.clone())
+            .map(|(across, up)| ohl_clearance::vegetation::Rectangle { across, up }),
         growth_per_year: a.growth,
         years: a.years,
         buffer: a.buffer,
@@ -1316,12 +1336,24 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
         .iter()
         .fold((0, 0), |(e, f), r| (e + r.encroaching, f + r.fall_in));
     let elapsed = t.elapsed();
+    let within = match (&a.clearance_across, &a.clearance_up) {
+        (Some(across), Some(up)) => format!(
+            "the rectangle of {} across and {} up (each + growth {:.2} + buffer {:.2})",
+            across,
+            up,
+            params.growth(),
+            params.buffer,
+        ),
+        _ => format!(
+            "{:.2} m (clearance {:.2} + growth {:.2} + buffer {:.2})",
+            params.clearance + params.growth() + params.buffer,
+            params.clearance,
+            params.growth(),
+            params.buffer,
+        ),
+    };
     println!(
-        "{enc} points within {:.2} m (clearance {:.2} + growth {:.2} + buffer {:.2}), {fall} points of trees that could fall in (root ball {}, allowance {:.2} m) — {points} points in {elapsed:.1?}, {:.2} µs a point",
-        params.clearance + params.growth() + params.buffer,
-        params.clearance,
-        params.growth(),
-        params.buffer,
+        "{enc} points within {within}, {fall} points of trees that could fall in (root ball {}, allowance {:.2} m) — {points} points in {elapsed:.1?}, {:.2} µs a point",
         params.root_ball,
         params.fall_allowance,
         elapsed.as_secs_f64() * 1e6 / points.max(1) as f64

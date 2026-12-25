@@ -454,7 +454,7 @@ fn trees_without_a_base_are_listed_as_questionable() {
     assert_eq!(back.questionable_spans, report.questionable_spans);
     // A newer version is refused, not read without what it holds.
     let mut newer = saved.clone();
-    newer.results["version"] = serde_json::json!(3);
+    newer.results["version"] = serde_json::json!(4);
     assert!(crate::vegetation::saved::read(&newer).is_err());
     std::fs::remove_dir_all(file.parent().unwrap()).ok();
     // No fall-in asked (a fresh panel): nothing is questionable, saved as
@@ -949,6 +949,108 @@ fn only_the_blowouts_is_said_not_on_the_safe_side() {
     std::fs::remove_dir_all(file.parent().unwrap()).ok();
 }
 
+/// Grow-in by a rectangle chosen in the window (2026-12-25): its two
+/// fields in place of c; every point found radially found with both
+/// distances c; the table, the CSV and the saved run (version 3) with the
+/// two distances, read back the same; the way not taken changes nothing.
+#[test]
+fn grow_in_by_a_rectangle() {
+    use ohl_clearance::rules::Requirement;
+    let (file, mut h) = opened("veg-rectangle");
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.vegetation.settings.clearance = Requirement::Fixed(40.0);
+        r.vegetation.settings.fall_in = false;
+    }
+    h.run_steps(2);
+    run(&mut h);
+    let of = |h: &mut Harness<'_, App>| {
+        let r = h.state_mut().ready().unwrap();
+        r.vegetation.result().0.unwrap().as_ref().unwrap().clone()
+    };
+    let radial = of(&mut h);
+    assert!(!radial.grow.is_empty());
+    assert!(radial.spans.iter().all(|s| s.nearest_gap.is_none()));
+    let saved = crate::vegetation::saved::results(&radial).unwrap();
+    assert_eq!(saved["version"], 1);
+    h.get_by_label("Setup").click();
+    h.run_steps(2);
+    h.get_by_label("drawing: grow-in");
+    h.get_by_label("across and up (a rectangle)").click();
+    h.run_steps(2);
+    h.get_by_label("drawing: grow-in by a rectangle");
+    h.get_by_label("horizontal distance [m]");
+    h.get_by_label("vertical distance [m]");
+    assert!(h.query_by_label("required clearance c [m]").is_none());
+    {
+        let r = h.state_mut().ready().unwrap();
+        assert!(r.vegetation.settings.by_rectangle);
+        assert!(
+            r.vegetation.out_of_date(&r.model).is_some(),
+            "asked otherwise"
+        );
+        r.vegetation.settings.across = Requirement::Fixed(40.0);
+        r.vegetation.settings.up = Requirement::Fixed(40.0);
+    }
+    h.run_steps(2);
+    run(&mut h);
+    let found = of(&mut h);
+    assert!(found.grow.len() >= radial.grow.len());
+    for p in &radial.grow {
+        assert!(found.grow.iter().any(|q| q.point == p.point), "{p:?}");
+    }
+    let s = &found.spans[0];
+    assert_eq!((s.required, s.required_up), (40.0, Some(40.0)));
+    let [across, up, margin] = s.nearest_gap.unwrap();
+    assert!(margin < 0.0 && (across - 40.0).max(up - 40.0) >= margin - 1e-9);
+    // The radial distance is not used now: changing it changes nothing.
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.vegetation.settings.clearance = Requirement::Fixed(3.0);
+        assert_eq!(r.vegetation.out_of_date(&r.model), None);
+        r.vegetation.settings.up = Requirement::Fixed(3.0);
+        assert!(r.vegetation.out_of_date(&r.model).is_some());
+        r.vegetation.settings.up = Requirement::Fixed(40.0);
+    }
+    h.run_steps(2);
+    h.get_by_label_contains("Across × up [m]");
+    h.get_by_label_contains("m to the rectangle with growth and buffer");
+    let line = h.state_mut().ready().unwrap().model.line.clone();
+    let csv = found.csv(&line);
+    let cells: std::collections::BTreeSet<usize> =
+        csv.lines().map(|l| l.split(',').count()).collect();
+    assert!(
+        csv.lines()
+            .next()
+            .unwrap()
+            .ends_with(",across_m,up_m,required_up_m")
+    );
+    // (A case's name holding a comma is one cell in quotes.)
+    assert!(!cells.is_empty() && csv.lines().any(|l| l.ends_with(",40.000")));
+    // Saved: version 3, read back.
+    let results = crate::vegetation::saved::results(&found).unwrap();
+    assert_eq!(results["version"], 3);
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.vegetation.set_save_name("rectangle");
+    }
+    h.run_steps(2);
+    h.get_by_label("Save in Performed checks").click_accesskit();
+    h.run_steps(3);
+    let r = h.state_mut().ready().unwrap();
+    let saved = r
+        .model
+        .session()
+        .unwrap()
+        .report("rectangle")
+        .expect("saved");
+    let (back, _) = crate::vegetation::saved::read(&saved).unwrap();
+    assert_eq!(back.spans, found.spans);
+    assert!(back.settings.by_rectangle);
+    assert_eq!(back.settings.up, Requirement::Fixed(40.0));
+    std::fs::remove_dir_all(file.parent().unwrap()).ok();
+}
+
 /// The synthetic project with invented trees beside its first spans: a
 /// ground point every 4 m, clumps of trees of 6 to 24 m now left, now
 /// right of the wires, and in the second span no ground point near them
@@ -1052,6 +1154,14 @@ fn vegetation_rendered_for_review() {
     }
     h.run_steps(3);
     save(&mut h, "setup");
+    for (by, name) in [(true, Some("rectangle")), (false, None)] {
+        let r = h.state_mut().ready().unwrap();
+        r.vegetation.settings.by_rectangle = by;
+        h.run_steps(3);
+        if let Some(name) = name {
+            save(&mut h, name);
+        }
+    }
     run(&mut h);
     h.run_steps(4);
     save(&mut h, "results");
