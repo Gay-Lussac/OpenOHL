@@ -6,6 +6,18 @@
 
 use ohl_structures_fe::Model;
 
+/// Said when the members' self-weight is switched off (2026-12-25; before,
+/// nothing said so, and a tower's notes named the factor it would have
+/// had); none: it is on.
+pub fn no_self_weight_note(model: &Model) -> Option<String> {
+    (!model.analysis.self_weight && !model.members.is_empty()).then(|| {
+        "NOT ON THE SAFE SIDE: the members' self-weight is off ([analysis] self_weight = false): \
+         no load case has it, whatever factor it gives, so what the weight loads (legs, feet, \
+         members it bends) gets too little; switch it on"
+            .to_owned()
+    })
+}
+
 /// Said when single angles are modelled as frames and the solve follows
 /// their bending into the second order (2026-12-25): the frame bends about
 /// the axes along the angle's legs, its product of inertia left out, so
@@ -79,5 +91,12 @@ mod tests {
             None
         );
         assert_eq!(angle_frames_note(&strut("truss", "nonlinear = true")), None);
+    }
+
+    /// Off: said. On, the default: not.
+    #[test]
+    fn a_self_weight_switched_off_is_said() {
+        assert!(no_self_weight_note(&strut("truss", "self_weight = false")).is_some());
+        assert_eq!(no_self_weight_note(&strut("truss", "")), None);
     }
 }

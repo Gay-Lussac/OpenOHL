@@ -277,6 +277,7 @@ mod tests {
                 })
                 .collect(),
             counted_self_weight: false,
+            no_self_weight: false,
             quantities: None,
             estimates: None,
         }

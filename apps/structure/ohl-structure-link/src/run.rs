@@ -286,6 +286,9 @@ pub struct StructureRun {
     /// defined, joint details stage 4.6; where it governs the envelope, or
     /// alone when asked for); which and why is in [`Self::notes`].
     pub counted_self_weight: bool,
+    /// The members' self-weight is off (`[analysis] self_weight = false`):
+    /// no case has it, whatever its factor.
+    pub no_self_weight: bool,
     /// The structure's weight and quantities: counted by the run where
     /// every joint is defined; filled by a report where it has joint
     /// details (none: not counted).
@@ -1390,6 +1393,8 @@ fn analyse(
         run.sections = sections_of(m);
         run.notes.extend(ohl_member_check::cut::cut_members_note(m));
         run.notes.extend(ohl_member_check::angle_frames_note(m));
+        run.notes.extend(ohl_member_check::no_self_weight_note(m));
+        run.no_self_weight = !m.analysis.self_weight;
     }
     // The placed structure's measured foot movements on the model's
     // supports (the line's rule).

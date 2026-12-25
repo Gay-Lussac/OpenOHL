@@ -24,6 +24,8 @@ Each member has **local axes**: \\( x \\) from node *i* to node *j*; a reference
 
 **Not on the safe side until given:** the dead-load factor is 1 unless given: bolts, gusset plates and other connection steel are not in the self-weight (unsafe for the vertical loads by their share). No factor is assumed (it depends on the design); instead every run of a model without one — no `[analysis] dead_load_factor`, none on any member — says so in its notes: "NOT ON THE SAFE SIDE: no dead-load factor given …" (2026-11-08; a pole's shaft is its own weight, not said). Exact: a dead-load factor (or the parts' weight) from the design.
 
+**Switched off** (`[analysis] self_weight = false`) no load case has the members' weight, whatever factor it gives. **Not on the safe side:** what the weight loads — legs, feet, members it bends — gets too little; what it holds down gets more pull, which is on the safe side. The run says so (2026-12-25; before, nothing did, and a tower's notes still named the factor), and the report gives each case the factor 0. To make it safe: switch it on.
+
 ## Second order (P-Delta)
 
 With `nonlinear = true` (the default), the tangent stiffness includes the **geometric stiffness** of each member's axial force \\( N \\) (tension positive):

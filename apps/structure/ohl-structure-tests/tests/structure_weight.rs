@@ -397,3 +397,81 @@ fn the_run_says_which() {
         "{asked}"
     );
 }
+
+/// A structure whose weight is not counted (neither a lattice tower nor a
+/// portal) keeps it in the cases whose factor is below 1 (2026-12-25:
+/// before, none at all there): × 0.9 as × 1.35, of its members × 1.3.
+#[test]
+fn a_weight_not_counted_stays_in_the_favourable_cases() {
+    let text = joint(FAR, "").replace("kind = \"lattice\"", "kind = \"other\"");
+    assert!(text.contains("kind = \"other\""));
+    let mass = structure_quantities(&joint(FAR, ""), &sections(), &bolts())
+        .unwrap()
+        .members_mass
+        * 1.3;
+    let [dead, uplift] = reactions(&text);
+    assert!(near(dead, mass * 1.35, 1e-6), "{dead} vs {}", mass * 1.35);
+    assert!(near(uplift, mass * 0.9, 1e-6), "{uplift} vs {}", mass * 0.9);
+}
+
+/// `[analysis] self_weight = false`: no weight in any case, and the run
+/// says so instead of the factor it would have had (2026-12-25); the
+/// report's factors are 0.
+#[test]
+fn a_weight_switched_off_is_said() {
+    let on = joint(FAR, "");
+    let off = on.replace("[analysis]\n", "[analysis]\nself_weight = false\n");
+    assert_ne!(off, on);
+    assert_eq!(reactions(&off), [0.0, 0.0]);
+    let (sections, bolts) = (sections(), bolts());
+    let table = table();
+    let run = |text: &str| {
+        let t = StructureType::parse(Path::new("w.ohls"), text).unwrap();
+        let cases = [CaseToRun {
+            name: "dead".into(),
+            strength: 1.0,
+            self_weight: 1.35,
+        }];
+        let input = ohl_structure_link::RunInput {
+            bolts: Some(&bolts),
+            structure: &t,
+            text,
+            dir: None,
+            sections: &sections,
+            table: &table,
+            recipes: &[],
+            cases: &cases,
+            extension: None,
+            feet: None,
+            legs: None,
+        };
+        let budget = ohl_core::budget::Budget::new();
+        let r = ohl_structure_link::analyse_structure(&input, &budget).unwrap();
+        let html =
+            ohl_structure_export::report::report_html(&ohl_structure_export::report::ReportInput {
+                structure: &t,
+                file: "",
+                sections_from: "",
+                table: &table,
+                recipes: &[],
+                run: &r,
+                incomplete: &[],
+                software: "test",
+                date: None,
+            });
+        (r, html)
+    };
+    let (r, html) = run(&off);
+    let said = r.notes.join("\n");
+    assert!(said.contains("self-weight is off"), "{said}");
+    assert!(!said.contains("self weight: "), "{said}");
+    assert!(r.no_self_weight && !r.counted_self_weight && r.quantities.is_some());
+    assert!(html.contains("0 (off)"));
+    let (r, html) = run(&on);
+    let said = r.notes.join("\n");
+    assert!(
+        !said.contains("is off") && said.contains("self weight: "),
+        "{said}"
+    );
+    assert!(!html.contains("0 (off)"));
+}

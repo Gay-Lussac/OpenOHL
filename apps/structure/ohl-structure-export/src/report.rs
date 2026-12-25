@@ -301,7 +301,7 @@ pub fn report_html(input: &ReportInput) -> String {
                 false => "from the line, or none at the points",
             },
             recipe.map_or(1.0, |r| r.strength),
-            recipe.map_or(1.0, |r| r.self_weight_factor()),
+            weight_factor(run, recipe.map_or(1.0, |r| r.self_weight_factor())),
             esc(&if status.is_empty() {
                 "solved".to_owned()
             } else {
@@ -762,6 +762,17 @@ fn loads_table(h: &mut String, input: &ReportInput) {
          a pole's shaft and the ice on it are beside these (the sum of a case's loads is in the \
          table above).</p>\n",
     );
+}
+
+/// The factor a case's self-weight was taken with, `factor` its recipe's:
+/// none for the members where the file switches their weight off, the
+/// pole beside them keeping its own.
+fn weight_factor(run: &StructureRun, factor: f64) -> String {
+    match (run.no_self_weight, &run.pole) {
+        (false, _) => factor.to_string(),
+        (true, Some(Ok(_))) => format!("0 (off; pole: {factor})"),
+        (true, _) => "0 (off)".to_owned(),
+    }
 }
 
 /// A member's section, length and extreme axial forces over the cases.

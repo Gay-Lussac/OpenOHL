@@ -862,10 +862,11 @@ impl Analyses {
                 }
                 // Members cut at an attachment point whose bracing may give
                 // a longer buckling length: said once (2026-12-25).
-                // Single angles as frames: the same.
+                // Single angles as frames, a self-weight switched off: the same.
                 for note in [
                     ohl_member_check::cut::cut_members_note(model),
                     ohl_member_check::angle_frames_note(model),
+                    ohl_member_check::no_self_weight_note(model),
                 ]
                 .into_iter()
                 .flatten()

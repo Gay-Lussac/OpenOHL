@@ -81,7 +81,7 @@ pub mod load_values;
 pub mod notes;
 pub mod pole;
 
-pub use notes::angle_frames_note;
+pub use notes::{angle_frames_note, no_self_weight_note};
 
 use ohl_plugins::member_check as wit;
 use ohl_sections::Shape;

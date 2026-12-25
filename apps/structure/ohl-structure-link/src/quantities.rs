@@ -657,7 +657,7 @@ fn first_names(v: &[String]) -> String {
 }
 
 /// How a run takes the structure's self-weight.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SelfWeight {
     /// The counted mass entered the run (where it governs, or alone when
     /// asked for).
@@ -673,6 +673,22 @@ pub struct SelfWeight {
     pub quantities: Option<StructureBom>,
     /// What the run says: which self-weight, and why.
     pub note: Option<String>,
+}
+
+/// The members' weight as the model has it, in every case: a structure
+/// whose weight is not counted. (2026-12-25: its `light_ratio` was 0, which
+/// took the weight out of the cases whose factor is below 1, in
+/// [`crate::analyse_cases`] and the member sizer.)
+impl Default for SelfWeight {
+    fn default() -> SelfWeight {
+        SelfWeight {
+            counted: false,
+            factor: None,
+            light_ratio: 1.0,
+            quantities: None,
+            note: None,
+        }
+    }
 }
 
 /// The self-weight of a run of structure `t` (its file `text`) on its
@@ -724,6 +740,18 @@ pub fn counted_self_weight_placed(
     if t.model.is_some() || !ohl_structure_edit::is_tower(t.kind) || model.members.is_empty() {
         return SelfWeight::default();
     }
+    if !model.analysis.self_weight {
+        // Switched off: none is taken, so there is no factor and no count
+        // to say (`ohl_member_check::no_self_weight_note` says it); the
+        // quantities stay (2026-12-25).
+        let with = counted_self_weight_as_drawn(t, text, library, bolts, extension, model);
+        return SelfWeight {
+            quantities: with
+                .quantities
+                .filter(|_| legs.is_none_or(|l| l.is_empty())),
+            ..SelfWeight::default()
+        };
+    }
     if legs.is_some_and(|l| !l.is_empty()) {
         return factor_kept(
             model,
@@ -737,7 +765,6 @@ pub fn counted_self_weight_placed(
 /// the reason `why`.
 fn factor_kept(model: &Model, why: &str) -> SelfWeight {
     SelfWeight {
-        light_ratio: 1.0,
         note: Some(format!(
             "self weight: the members' steel × {} (factor kept: {why})",
             factor_words(model)

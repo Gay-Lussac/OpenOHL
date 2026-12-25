@@ -8,6 +8,21 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (a run without self-weight says so)
+
+Built, in active development (not approved yet). Found in the review of the code of 2026-12-24.
+
+- **What was wrong.** With `[analysis] self_weight = false` a run gives no load case the members' weight, as asked,
+  but did not say so. A tower's notes still read "self weight: the members' steel × 1.3 …" (since the counted
+  mass, 2026-11-19), and the report's table of load cases printed each case's own factor.
+- **Now** the run says NOT ON THE SAFE SIDE: the self-weight is off, what gets too little by it, and to switch it
+  on. The tower's note is gone there, and the report prints the factor 0 (a pole beside the members keeps its
+  own). In OHL-Structure, OHL-Design and `ohl structures fe`. No result changes.
+- **Found beside it, with a number:** the member sizer took the weight wholly out of the cases whose factor is
+  below 1 for a structure that is neither a lattice tower nor a portal (since 2026-11-26): factor 0 instead of
+  0.9, say. Not on the safe side where the weight loads a member in such a case. Now the case's factor. The
+  results of a run were right: they take another way.
+
 ## 2026-12-25 (single angles as frames: said, not on the safe side)
 
 Built, in active development (not approved yet). Found in the review of the code of 2026-12-24.
