@@ -211,6 +211,15 @@ pub(crate) fn cases() -> Vec<CaseToRun> {
 }
 
 fn size(text: &str, settings: &Settings) -> sizing::Sizing {
+    size_with(text, settings, None)
+}
+
+/// With the bolts `bolts` beside it.
+fn size_with(
+    text: &str,
+    settings: &Settings,
+    bolts: Option<&ohl_structures::bolts::BoltLibrary>,
+) -> sizing::Sizing {
     let t = StructureType::parse(std::path::Path::new("t.ohls"), text).unwrap();
     let lib = library();
     let table = table(30e3);
@@ -220,7 +229,7 @@ fn size(text: &str, settings: &Settings) -> sizing::Sizing {
             structure: &t,
             text,
             dir: None,
-            bolts: None,
+            bolts,
             sections: &lib,
             table: &table,
             recipes: &[],
@@ -765,6 +774,109 @@ fn a_larger_bolt_by_its_capacity() {
     // By the areas: 6 × (16/20)² = 3.84.
     assert_eq!(count_for(&m16, 6, &m20_bare), 4);
     assert_eq!(m20.words(), "2 × 20 mm (M20)");
+}
+
+/// The larger bolts tried (2026-12-25): those of the members' own class
+/// first, smallest first; another class only above the largest of these,
+/// and said. The shipped invented bolts in the order as before.
+#[test]
+fn a_larger_bolt_of_the_same_grade_first() {
+    use crate::sizing_bolts::{BoltPick, options, other_grade_words};
+    let shipped = |at: &str, file: &str| {
+        let p = ohl_core::files::shipped_library(at).join(file);
+        ohl_structures::bolts::BoltLibrary::load(&p).unwrap()
+    };
+    let own = |d: f64, grade: Option<&str>| BoltPick {
+        count: 4,
+        diameter: d / 1e3,
+        hole: None,
+        shear_capacity: None,
+        bolt: None,
+        grade: grade.map(str::to_owned),
+    };
+    let ids = |lib: &_, base: &BoltPick| -> Vec<String> {
+        (options(lib, base).into_iter())
+            .map(|o| o.bolt.unwrap())
+            .collect()
+    };
+    let metric = shipped("start/bolts", "metric-bolts.ohlb");
+    assert_eq!(
+        ids(&metric, &own(16.0, Some("8.8"))),
+        ["M20-8.8", "M22-8.8", "M24-8.8", "M27-8.8", "M30-8.8"]
+    );
+    assert_eq!(
+        ids(&metric, &own(24.0, Some("5.6"))),
+        ["M27-5.6", "M30-5.6"]
+    );
+    // Without a grade: any, the first by its id, as before.
+    assert_eq!(ids(&metric, &own(27.0, None)), ["M30-10.9"]);
+    // No larger one of its own left: another, above the largest of its own.
+    let mut few = metric.clone();
+    few.bolts
+        .retain(|b| b.id != "M27-8.8" && b.id != "M30-8.8" && b.id != "M30-10.9");
+    let base = own(20.0, Some("8.8"));
+    assert_eq!(
+        ids(&few, &base),
+        ["M22-8.8", "M24-8.8", "M27-10.9", "M30-5.6"]
+    );
+    let said: Vec<Option<String>> = (options(&few, &base).iter())
+        .map(|o| other_grade_words(&base, o))
+        .collect();
+    assert_eq!((&said[0], &said[1]), (&None, &None));
+    let w = said[2].as_ref().unwrap();
+    assert!(
+        w.starts_with("ANOTHER BOLT GRADE: 10.9 instead of 8.8"),
+        "{w}"
+    );
+    assert_eq!(
+        other_grade_words(&own(20.0, None), &options(&few, &base)[2]),
+        None
+    );
+    // The invented ones: two of example-A, the largest of example-B.
+    let example = shipped("bolts", "example-bolts.ohlb");
+    for grade in [None, Some("example-A")] {
+        assert_eq!(
+            ids(&example, &own(13.0, grade)),
+            ["X17-example", "X21-example"]
+        );
+    }
+}
+
+/// The whole run with several classes per diameter beside the structure:
+/// a truss a tenth as large under the same load, its members too short for
+/// the 16 mm bolts of 8.8 their forces need: they go to larger ones of 8.8;
+/// with none of 8.8 left, to another class, said on the group and in the
+/// notes.
+#[test]
+fn a_larger_bolt_is_of_the_same_grade_in_a_run() {
+    let bolted = "bolts = { diameter = \"16 mm\", count = 2, grade = \"8.8\", \
+                  shear_capacity = \"10 kN\" }";
+    let text = TRUSS
+        .replace("\"2 m\"", "\"0.2 m\"")
+        .replace("\"4 m\"", "\"0.4 m\"")
+        .replace("capacity = \"simple\"", "capacity = \"asce10-97\"")
+        .replace("bolts = { diameter = \"16 mm\", count = 2 }", bolted);
+    let shipped = ohl_core::files::shipped_library("start/bolts").join("metric-bolts.ohlb");
+    let all = std::fs::read_to_string(shipped).unwrap();
+    for only_other in [false, true] {
+        let lib = match only_other {
+            false => all.clone(),
+            true => all.replace("grade = \"8.8\"", "grade = \"9.8\""),
+        };
+        let bolts = ohl_structures::bolts::BoltLibrary::parse(&lib).unwrap();
+        let s = size_with(&text, &Settings::default(), Some(&bolts));
+        let larger: Vec<_> = (s.groups.iter().flat_map(|g| &g.bolts))
+            .filter(|b| b.pick.diameter > 0.0161)
+            .collect();
+        assert!(!larger.is_empty(), "{:?}", s.groups);
+        for b in larger {
+            let other = b.why.contains("ANOTHER BOLT GRADE");
+            assert_eq!(other, only_other, "{b:?}");
+            assert_eq!(b.pick.grade.as_deref() == Some("8.8"), !only_other, "{b:?}");
+        }
+        let noted = s.notes.iter().any(|n| n.starts_with("ANOTHER BOLT GRADE"));
+        assert_eq!(noted, only_other, "{:?}", s.notes);
+    }
 }
 
 /// O49 stage 1c (the decision of 2026-11-27): a proposal per bolt

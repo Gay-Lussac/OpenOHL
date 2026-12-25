@@ -107,7 +107,14 @@ Where a group fails only by its bolts' shear (the code's plugin says what
 governs), a heavier section would not help: the window's **Bolts** column
 proposes more of its own bolts, or a larger bolt of the project's bolt
 library where more do not fit the member ("2 × 16 mm to 4 × 16 mm"; hover
-for why). Ticking the group takes its bolts with its section; Apply writes
+for why). **The larger bolt is of the same class** while the library has
+one (2026-12-25, built, in active development, not approved yet): from
+M16 8.8 to M20 8.8, then M22 8.8 … Only above the largest of its class a bolt
+of another is tried, and said: "ANOTHER BOLT GRADE: 10.9 instead of 8.8", on
+the group and in the notes. Before, the first of the next diameter by its
+name was taken, whatever its class. With the invented examples' library, and for
+members whose bolts have no class given, nothing changes; a bolt of the library
+without a class counts as of the same. Ticking the group takes its bolts with its section; Apply writes
 both in one undo step. On the command line the proposal is the line
 `bolts … → …` under the group. Built, in active development (not
 approved yet).

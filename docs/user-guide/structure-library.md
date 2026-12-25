@@ -449,11 +449,11 @@ file first by name counts, and it is said.
 
 **What changes once they are beside a structure**, or any library with more
 sizes: a member without bolts of its own is checked for its joints with the
-largest bolt of the library its leg takes, now up to M30; and where the
-member sizer proposes a larger bolt it takes, of the next diameter, the first
-by name where none gives a shear capacity: here class 10.9, also for a member
-bolted with 8.8. The proposal names the bolt; Apply only what you want, or
-delete from the file the classes you do not use.
+largest bolt of the library its leg takes, now up to M30. Where the member
+sizer proposes a larger bolt it stays in the member's class while the
+library has a larger one of it ([The
+bolts](member-sizing.md#the-bolts)); a member whose class is not given may
+get any: give it, or delete from the file the classes you do not use.
 
 Left empty: the shear capacities, which depend on the design code, the grip
 and the mass. American bolts

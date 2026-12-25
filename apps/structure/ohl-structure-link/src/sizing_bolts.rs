@@ -28,7 +28,8 @@
 //! **Per bolt size within a group** (O49 stage 1c, the decision of
 //! 2026-11-27): a group's members are taken by their bolts' size — the
 //! diameter and the grade ([`SizeKey`]) — each size its own proposal
-//! ([`BoltSet`], [`sets`]): its count, else the next larger bolt.
+//! ([`BoltSet`], [`sets`]): its count, else the next larger bolt, of its
+//! own grade while the library has one ([`options`], 2026-12-25).
 //!
 //! **One bolt size per joint wherever it can** (decided 2026-11-27:
 //! "for the bolts please try to use the same ones for a joint. this would
@@ -182,7 +183,7 @@ pub fn member_key(m: &ohl_structures_fe::model::Member) -> Option<SizeKey> {
 }
 
 /// A member's own bolts as a pick (its count, its size).
-fn pick_of(m: &ohl_structures_fe::model::Member) -> Option<BoltPick> {
+pub fn pick_of(m: &ohl_structures_fe::model::Member) -> Option<BoltPick> {
     let b = m.design.bolts?;
     Some(BoltPick {
         count: b.count,
@@ -296,12 +297,14 @@ pub fn sets(model: &Model, index: &[Vec<usize>], lib: &BoltLibrary) -> Vec<BoltS
 }
 
 /// The larger bolts of the project's library a group may take instead of
-/// its own `base` (its next proposals when more of its own do not fit):
-/// one per diameter above the base's, the lightest-labelled with a shear
-/// capacity with the threads in the shear plane where one is given (on
-/// the safe side), smallest first.
+/// its own `base` (its next proposals when more of its own do not fit), in
+/// the order tried: one per diameter above the base's, smallest first,
+/// those of its own grade; then, above the largest of these, one per
+/// diameter of another grade (2026-12-25; before, the first by its id
+/// whatever its grade). Of several of one diameter one with a shear
+/// capacity with the threads in the shear plane given (on the safe side),
+/// then the first by its id. A base without a grade takes any.
 pub fn options(lib: &BoltLibrary, base: &BoltPick) -> Vec<BoltPick> {
-    let mut out: Vec<BoltPick> = Vec::new();
     let mut bolts: Vec<&ohl_structures::bolts::BoltType> = lib
         .bolts
         .iter()
@@ -314,23 +317,50 @@ pub fn options(lib: &BoltLibrary, base: &BoltPick) -> Vec<BoltPick> {
             .then(b.shear_capacity.is_some().cmp(&a.shear_capacity.is_some()))
             .then(a.id.cmp(&b.id))
     });
-    for b in bolts {
-        if out
-            .last()
-            .is_some_and(|o| (o.diameter - b.diameter.si()).abs() < 1e-9)
-        {
-            continue;
+    let mut out: Vec<BoltPick> = Vec::new();
+    let mut largest = base.diameter;
+    for own in [true, false] {
+        for b in &bolts {
+            if other_grade(base, b.grade.as_deref()) == own || b.diameter.si() <= largest + 1e-9 {
+                continue;
+            }
+            largest = b.diameter.si();
+            out.push(BoltPick {
+                count: base.count,
+                diameter: b.diameter.si(),
+                hole: b.hole.map(|h| h.si()),
+                shear_capacity: b.shear_capacity.map(|f| f.si()),
+                bolt: Some(b.id.clone()),
+                grade: b.grade.clone(),
+            });
         }
-        out.push(BoltPick {
-            count: base.count,
-            diameter: b.diameter.si(),
-            hole: b.hole.map(|h| h.si()),
-            shear_capacity: b.shear_capacity.map(|f| f.si()),
-            bolt: Some(b.id.clone()),
-            grade: b.grade.clone(),
-        });
     }
     out
+}
+
+/// Whether `grade` is another than `base`'s: both given, and not the same.
+fn other_grade(base: &BoltPick, grade: Option<&str>) -> bool {
+    let given = |g: Option<&str>| {
+        g.map(str::trim)
+            .filter(|g| !g.is_empty())
+            .map(str::to_owned)
+    };
+    matches!((given(base.grade.as_deref()), given(grade)), (Some(a), Some(b)) if a != b)
+}
+
+/// How a proposal of another grade is said.
+pub const OTHER_GRADE: &str = "ANOTHER BOLT GRADE";
+
+/// What is said of a proposal `pick` of another grade than the members' own
+/// `base` (none: of the same, or one of them not given).
+pub fn other_grade_words(base: &BoltPick, pick: &BoltPick) -> Option<String> {
+    let (own, new) = (base.grade.as_deref()?, pick.grade.as_deref()?);
+    other_grade(base, Some(new)).then(|| {
+        format!(
+            "{OTHER_GRADE}: {new} instead of {own} (the library has no larger bolt of {own} than \
+             those tried)"
+        )
+    })
 }
 
 /// The count of bolt `to` passing as `count` bolts of `from` do: by their
