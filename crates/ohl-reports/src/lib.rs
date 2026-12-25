@@ -32,6 +32,8 @@
 //!   sides, and how far each span reaches beside the alignment.
 //! - [`usage`]: the **usage** — the governing rows of the wire tension, the
 //!   string and the structure checks in one document.
+//! - [`alignment_points`]: the **alignment points** — stations,
+//!   coordinates, angles and lengths.
 //! - [`gis`]: the reports' points and lines as **KML** (WGS84) and as
 //!   **shapefiles** (the line's coordinate system).
 //!
@@ -39,6 +41,7 @@
 //! which state and which weather case every value is in, and what is NOT
 //! ON THE SAFE SIDE.
 
+pub mod alignment_points;
 pub mod clearances;
 pub mod criteria;
 pub mod departure;

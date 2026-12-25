@@ -25,7 +25,9 @@
 //!   the largest wind span, the least and the largest weight span);
 //! - departure angles: `departures` (points: the wire points, each side's
 //!   largest and least angles) and `blowout` (points: where each span
-//!   reaches furthest to the right and to the left of the alignment).
+//!   reaches furthest to the right and to the left of the alignment);
+//! - alignment points: `alignment_points` (points) and `alignments`
+//!   (lines).
 
 use std::fmt::Write as _;
 use std::io::Write as _;
@@ -358,6 +360,60 @@ pub fn departure_layers(
         }
     }
     vec![l, b]
+}
+
+/// The alignments' layers: their points, and their lines.
+pub fn alignment_layers(a: &crate::alignment_points::AlignmentPoints) -> Vec<ReportLayer> {
+    use Kind::{Number, Text};
+    let mut points = ReportLayer::new(
+        "alignment_points",
+        vec![
+            ("alignment", Text),
+            ("route", Text),
+            ("point", Text),
+            ("station_m", Number),
+            ("dist_m", Number),
+            ("angle_deg", Number),
+            ("bearing", Number),
+            ("length_m", Number),
+            ("structure", Text),
+        ],
+    );
+    let mut lines = ReportLayer::new(
+        "alignments",
+        vec![("alignment", Text), ("route", Text), ("length_m", Number)],
+    );
+    for x in &a.alignments {
+        for p in &x.points {
+            points.push(
+                Geometry::Point(p.position),
+                vec![
+                    x.name.as_str().into(),
+                    x.route.as_str().into(),
+                    p.id.as_str().into(),
+                    p.station.into(),
+                    p.distance.into(),
+                    p.angle.into(),
+                    p.bearing.into(),
+                    p.length.into(),
+                    p.structure.as_deref().unwrap_or_default().into(),
+                ],
+                false,
+            );
+        }
+        if x.points.len() > 1 {
+            lines.push(
+                Geometry::Line(x.points.iter().map(|p| p.position).collect()),
+                vec![
+                    x.name.as_str().into(),
+                    x.route.as_str().into(),
+                    x.length.into(),
+                ],
+                false,
+            );
+        }
+    }
+    vec![points, lines]
 }
 
 /// The clearance report's layers: its findings' wire points and the
