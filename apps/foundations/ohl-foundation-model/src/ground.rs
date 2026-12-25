@@ -7,7 +7,7 @@
 //!
 //! ```toml
 //! format = "ohl-ground"
-//! version = 1
+//! version = 1                      # 2 with `surface`, see below
 //! id = "BH-3"
 //! name = "Borehole 3 (invented)"
 //! origin = "report"                # of every value without its own
@@ -21,6 +21,7 @@
 //! level_beside = "3 m"             # optional: level downhill before it falls away
 //! level_uphill = "5 m"             # optional: level uphill before it rises
 //! strength_left = 0.6              # optional: of ground that has slipped
+//! surface = { downhill = "40 m", uphill = "25 m" }   # optional, version 2
 //!
 //! [site_check]                     # optional: not given is said
 //! by = "A. Example"
@@ -68,6 +69,17 @@
 //! bond and rock strengths and the friction beside a foundation. Its weight
 //! and stiffness stay.
 
+//!
+//! `surface`: the surface along its fall, for the slope as a whole
+//! ([`SurfaceAlong`]). How far it goes on at its `slope` from the structure's
+//! middle, or points of it (distance, downhill above 0, and height). Beyond
+//! the ends it is level. A file with it is of version 2; all others stay
+//! version 1.
+//!
+//! ```toml
+//! surface = { points = [["-25 m", "9 m"], ["0 m", "0 m"], ["12 m", "-4 m"], ["18 m", "-11 m"]] }
+//! ```
+
 use ohl_core::units::{Angle, Length, Stress};
 use serde::{Deserialize, Serialize};
 
@@ -79,7 +91,9 @@ use crate::units::{ForcePerVolume, WATER};
 /// `format` of a ground file.
 pub const GROUND_FILE_FORMAT: &str = "ohl-ground";
 /// Newest format version read.
-pub const GROUND_FILE_VERSION: u32 = 1;
+pub const GROUND_FILE_VERSION: u32 = 2;
+/// The version [`GroundProfile::surface`] came with.
+pub const SURFACE_SINCE_VERSION: u32 = 2;
 /// File extension of ground profiles.
 pub const GROUND_FILE_EXTENSION: &str = "ohlgr";
 
@@ -128,6 +142,10 @@ pub struct GroundProfile {
     /// uphill; none: it rises at once.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub level_uphill: Option<Given<Length>>,
+    /// The surface along its fall; none: not given, and the slope as a whole
+    /// is not calculated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface: Option<SurfaceAlong>,
     /// The ground from the surface down to here is not counted on (frost,
     /// ploughing, a trench to come): the surface is taken there. None: all
     /// of it counts.
@@ -163,6 +181,97 @@ pub struct GroundProfile {
     /// Those as a structure sees them ([`Self::at_site`]); never in a file.
     #[serde(skip)]
     pub(crate) stood: Option<Stood>,
+}
+
+/// The surface along the way it falls, from the structure's middle: either
+/// how far it goes on at its slope, or points of it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SurfaceAlong {
+    /// How far downhill it falls at [`GroundProfile::slope`]; level beyond.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub downhill: Option<Length>,
+    /// How far uphill it rises at that slope.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uphill: Option<Length>,
+    /// Its points, uphill first: how far along the fall (downhill above 0)
+    /// and how high. Straight between them, level beyond.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub points: Vec<[Length; 2]>,
+    /// Where it comes from; none: the ground's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
+    /// The document it is in.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub source: String,
+}
+
+impl SurfaceAlong {
+    /// Its points, uphill first: distance along the fall and height above the
+    /// surface in the structure's middle, m. `slope`: of the surface there,
+    /// rad.
+    pub fn line(&self, slope: f64) -> Vec<[f64; 2]> {
+        if self.points.is_empty() {
+            let [up, down] = [self.uphill, self.downhill].map(|l| l.map_or(0.0, Length::si));
+            return vec![[-up, up * slope.tan()], [down, -down * slope.tan()]];
+        }
+        let points: Vec<[f64; 2]> = self.points.iter().map(|p| p.map(Length::si)).collect();
+        let zero = height_on(&points, 0.0);
+        points.iter().map(|p| [p[0], p[1] - zero]).collect()
+    }
+
+    fn check(&self, out: &mut Problems) {
+        let lengths = [("downhill", self.downhill), ("uphill", self.uphill)];
+        for (what, l) in lengths {
+            if l.is_some_and(|l| !(l.si().is_finite() && l.si() >= 0.0)) {
+                out.say(&format!("surface.{what}"), format!("{what} is below 0"));
+            }
+        }
+        let given = lengths.iter().filter(|l| l.1.is_some()).count();
+        if self.points.is_empty() {
+            if given < 2 {
+                out.say(
+                    "surface",
+                    "surface takes both `downhill` and `uphill`, or `points`",
+                );
+            }
+            return;
+        }
+        if given > 0 {
+            out.say_with(
+                "surface.points",
+                &["surface.downhill", "surface.uphill"],
+                "surface takes either `points` or `downhill` and `uphill`",
+            );
+        }
+        let p = &self.points;
+        if p.iter().flatten().any(|v| !v.si().is_finite()) {
+            out.say("surface.points", "a point of the surface is not a number");
+        } else if p.windows(2).any(|w| w[1][0].si() - w[0][0].si() < 0.01) {
+            out.say(
+                "surface.points",
+                "the points of the surface go downhill one after the other, at least 1 cm apart",
+            );
+        } else if p[0][0].si() > 0.0 || p[p.len() - 1][0].si() < 0.0 || p.len() < 2 {
+            out.say(
+                "surface.points",
+                "the points of the surface begin uphill of the structure's middle (below 0 m) \
+                 and end downhill of it (above 0 m)",
+            );
+        }
+    }
+}
+
+/// The height of the line through `points` at `s`: straight between them,
+/// level beyond.
+pub fn height_on(points: &[[f64; 2]], s: f64) -> f64 {
+    let k = points.partition_point(|p| p[0] < s);
+    match (k.checked_sub(1).map(|k| points[k]), points.get(k)) {
+        (Some(a), Some(b)) => a[1] + (b[1] - a[1]) * (s - a[0]) / (b[0] - a[0]),
+        (Some(a), None) => a[1],
+        (None, Some(b)) => b[1],
+        (None, None) => 0.0,
+    }
 }
 
 /// Who checked the ground on site, and when.
@@ -619,14 +728,25 @@ impl GroundProfile {
 
     /// Parses and checks a file.
     pub fn parse(text: &str) -> Result<Self, String> {
+        // (First: of a file of a newer program its version is said, not the
+        // first word that is not known here.)
+        if let Ok(v) = toml::from_str::<toml::Table>(text) {
+            let version = v.get("version").and_then(toml::Value::as_integer);
+            ohl_core::files::check_header(
+                v.get("format").and_then(toml::Value::as_str),
+                version.and_then(|v| u32::try_from(v).ok()),
+                GROUND_FILE_FORMAT,
+                GROUND_FILE_VERSION,
+                "ground",
+            )?;
+        }
         let g: Self = toml::from_str(text).map_err(|e| e.to_string())?;
-        ohl_core::files::check_header(
-            g.format.as_deref(),
-            g.version,
-            GROUND_FILE_FORMAT,
-            GROUND_FILE_VERSION,
-            "ground",
-        )?;
+        if g.surface.is_some() && g.version.is_some_and(|v| v < SURFACE_SINCE_VERSION) {
+            return Err(format!(
+                "ground {}: `surface` needs version = {SURFACE_SINCE_VERSION}",
+                g.id
+            ));
+        }
         g.check()?;
         Ok(g)
     }
@@ -698,6 +818,9 @@ impl GroundProfile {
                 "strength_left",
                 "strength_left is a share: above 0, up to 1",
             );
+        }
+        if let Some(s) = &self.surface {
+            s.check(&mut out);
         }
         let depth = |d: &Given<Length>| d.value.si().is_finite() && d.value.si() >= 0.0;
         for (what, d) in [
@@ -925,6 +1048,13 @@ impl GroundProfile {
                     say(what, &format!("ground {}", self.id), a.origin);
                 }
             }
+        }
+        if let Some(s) = &self.surface {
+            say(
+                "the surface along its fall",
+                &format!("ground {}", self.id),
+                s.origin,
+            );
         }
         for b in &self.boreholes {
             say(
@@ -1206,6 +1336,61 @@ mod tests {
     }
 
     #[test]
+    fn the_surface_along_its_fall_goes_with_version_2() {
+        let with = |surface: &str| {
+            let text = TEXT.replacen("version = 1", "version = 2", 1);
+            GroundProfile::parse(&text.replacen(
+                "slope = \"0 deg\"",
+                &format!("slope = \"10 deg\"\nsurface = {surface}"),
+                1,
+            ))
+        };
+        let slope = 10f64.to_radians();
+        let g = with("{ downhill = \"40 m\", uphill = \"25 m\" }").unwrap();
+        let line = g.surface.unwrap().line(slope);
+        let near = |a: [f64; 2], b: [f64; 2]| (0..2).all(|i| (a[i] - b[i]).abs() < 1e-9);
+        assert!(
+            near(line[0], [-25.0, 25.0 * slope.tan()])
+                && near(line[1], [40.0, -40.0 * slope.tan()])
+        );
+        // Points as they are; their heights from the surface in the middle.
+        let g = with(
+            "{ points = [[\"-10 m\", \"103 m\"], [\"10 m\", \"99 m\"], [\"15 m\", \"94 m\"]] }",
+        );
+        let line = g.unwrap().surface.unwrap().line(slope);
+        assert!(near(line[0], [-10.0, 2.0]) && near(line[2], [15.0, -7.0]));
+        assert!((height_on(&line, 12.5) + 4.5).abs() < 1e-9);
+        assert_eq!(
+            [height_on(&line, -99.0), height_on(&line, 99.0)],
+            [line[0][1], line[2][1]]
+        );
+        for (surface, says) in [
+            ("{ downhill = \"40 m\" }", "both"),
+            ("{}", "both"),
+            (
+                "{ downhill = \"40 m\", uphill = \"-1 m\" }",
+                "uphill is below 0",
+            ),
+            (
+                "{ downhill = \"40 m\", uphill = \"1 m\", points = [[\"-1 m\", \"0 m\"], [\"1 m\", \"0 m\"]] }",
+                "either `points`",
+            ),
+            (
+                "{ points = [[\"1 m\", \"0 m\"], [\"2 m\", \"0 m\"]] }",
+                "begin uphill",
+            ),
+            ("{ points = [[\"-1 m\", \"0 m\"]] }", "begin uphill"),
+            (
+                "{ points = [[\"-1 m\", \"0 m\"], [\"3 m\", \"0 m\"], [\"2 m\", \"-1 m\"]] }",
+                "one after the other",
+            ),
+        ] {
+            let e = with(surface).unwrap_err();
+            assert!(e.contains(says), "{surface}: {e}");
+        }
+    }
+
+    #[test]
     fn values_that_cannot_be_and_typos_are_refused() {
         for (from, to, says) in [
             ("to = \"0.5 m\"", "to = \"0 m\"", "not below its top"),
@@ -1222,7 +1407,12 @@ mod tests {
             ("depth = \"2 m\"", "", "either depth"),
             ("friction_angle", "friction", "unknown field"),
             ("origin = \"report\"", "", "origin"),
-            ("version = 1", "version = 2", "newer"),
+            ("version = 1", "version = 3", "newer"),
+            (
+                "slope = \"0 deg\"",
+                "surface = { downhill = \"9 m\", uphill = \"9 m\" }",
+                "needs version = 2",
+            ),
             ("slope = \"0 deg\"", "slope = \"-3 deg\"", "slope from 0"),
         ] {
             assert!(TEXT.contains(from));

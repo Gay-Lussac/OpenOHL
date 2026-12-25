@@ -26,6 +26,8 @@ use crate::tree::{self, Move};
 /// Widths of the columns: names, values, origins, documents.
 const NAMES: f32 = 155.0;
 const VALUES: f32 = 130.0;
+/// Of a list of points, px.
+const POINTS: f32 = 400.0;
 /// (Wider: the id of an entry.)
 const ENTRY: f32 = 190.0;
 const ORIGIN: f32 = 115.0;
@@ -313,7 +315,11 @@ impl<T: Kept> Form<'_, T> {
             _ => {
                 let now = (value.and_then(bare)).map_or(String::new(), |v| forms::shown(f.kind, v));
                 let empty = (of_entry.as_deref()).unwrap_or(f.without.unwrap_or("needed"));
-                if let Some(text) = self.typed(ui, id, &here, f.label, &now, empty, VALUES) {
+                let wide = match f.kind {
+                    Kind::Points(_) => POINTS,
+                    _ => VALUES,
+                };
+                if let Some(text) = self.typed(ui, id, &here, f.label, &now, empty, wide) {
                     self.write(f, &here, &text);
                 }
             }

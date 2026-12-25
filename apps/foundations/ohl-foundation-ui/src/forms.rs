@@ -68,6 +68,8 @@ pub(crate) enum Kind {
     /// The heads of piles or bolts, two lengths each: "0.7 m, 0.7 m; 0.7 m,
     /// -0.7 m".
     Heads(&'static Unit),
+    /// Points of a line, how far and how high: "-20 m, 8 m; 0 m, 0 m".
+    Points(&'static Unit),
     /// So many numbers, and what they are, in words.
     Numbers(usize, &'static str),
     /// Numbers in a list, each in a field of its own.
@@ -1032,6 +1034,68 @@ pub(crate) const GROUND: &[Part] = &[
          all of the strength, NOT ON THE SAFE SIDE",
     ))),
     Part::Sub(Sub {
+        key: "surface",
+        title: "The surface along its fall",
+        help: "For the slope as a whole only: how the ground goes on uphill and downhill of the \
+               structure's middle. Not given: taken as level all round, and said",
+        inline: false,
+        parts: &[
+            Part::Either(Either {
+                label: "Given by",
+                help: "How far it goes on at the slope above, or points of it. Steeper below the \
+                       foundation (an edge, a cut, the bank of a stream) is worse than the slope \
+                       at the structure: then give points",
+                options: &[
+                    (
+                        "how far it goes on",
+                        &[
+                            needed(
+                                "downhill",
+                                "Downhill",
+                                Kind::Quantity(&M),
+                                "How far downhill it falls at the slope of the surface, measured \
+                                 level; the ground is taken as level beyond",
+                            ),
+                            needed(
+                                "uphill",
+                                "Uphill",
+                                Kind::Quantity(&M),
+                                "How far uphill it rises at that slope, measured level; level \
+                                 beyond",
+                            ),
+                        ],
+                    ),
+                    (
+                        "points",
+                        &[needed(
+                            "points",
+                            "Points, uphill first",
+                            Kind::Points(&M),
+                            "Each: how far from the structure's middle, downhill above 0 and \
+                             uphill below 0, and how high; semicolons between them. Straight \
+                             between the points, level beyond the first and the last. Give the \
+                             surface down to where it is level or to a stream's bed",
+                        )],
+                    ),
+                ],
+            }),
+            Part::One(open(
+                "origin",
+                "Values from",
+                Kind::Choice(ORIGINS),
+                "as the ground's",
+                "Of the surface along its fall",
+            )),
+            Part::One(open(
+                "source",
+                "Document",
+                Kind::Text,
+                "the ground's",
+                "The document it is in: a survey, a map",
+            )),
+        ],
+    }),
+    Part::Sub(Sub {
         key: "site_check",
         title: "Checked on site",
         help: "Who looked at the ground on site, and when. Not given: said in the result",
@@ -1474,7 +1538,7 @@ pub(crate) fn shown(kind: Kind, value: &toml::Value) -> String {
         (Kind::Quantity(u), toml::Value::Integer(_) | toml::Value::Float(_)) => {
             format!("{} {}", plain(value), u.si)
         }
-        (Kind::Heads(u), _) => list(
+        (Kind::Heads(u) | Kind::Points(u), _) => list(
             value,
             &|head| list(head, &|v| shown(Kind::Quantity(u), v), ", "),
             "; ",
@@ -1504,11 +1568,18 @@ pub(crate) fn read(kind: Kind, text: &str, before: &str) -> Result<Value, String
             .map_err(|_| format!("\"{text}\" is not true or false")),
         Kind::Number => number(text),
         Kind::Quantity(u) => quantity(u, text, before).map(Value::from),
-        Kind::Heads(u) => {
+        Kind::Heads(u) | Kind::Points(u) => {
             let mut heads = Array::new();
             for head in text.split(';').filter(|h| !h.trim().is_empty()) {
                 let two: Vec<&str> = head.split(',').collect();
                 let [across, along] = two[..] else {
+                    if matches!(kind, Kind::Points(_)) {
+                        return Err(format!(
+                            "\"{}\": each is two lengths, how far downhill and how high: 12 m, \
+                             -4 m",
+                            head.trim()
+                        ));
+                    }
                     return Err(format!(
                         "\"{}\": each is two lengths, across the line and along it: {} {unit}, 0 \
                          {unit}",
@@ -1587,7 +1658,7 @@ pub(crate) fn stand_in(kind: Kind) -> toml::Value {
         Kind::Quantity(_) | Kind::Number => 1.0.into(),
         Kind::Choice(all) => all[0].0.into(),
         Kind::YesNo(_) => true.into(),
-        Kind::Heads(_) => toml::Value::Array(vec![vec![0.0; 2].into()]),
+        Kind::Heads(_) | Kind::Points(_) => toml::Value::Array(vec![vec![0.0; 2].into()]),
         Kind::Numbers(n, _) => vec![0.0; n].into(),
         Kind::Each(e) => vec![0.0; e.names.len()].into(),
         Kind::Several(_) => vec![1.0].into(),

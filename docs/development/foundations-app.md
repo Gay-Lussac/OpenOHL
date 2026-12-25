@@ -488,6 +488,70 @@ Built 2026-12-23, in active development (not approved yet). No change of the int
   case and are sent under it, with a note that says which state it was. They are not solved again under the
   factors, which is said like every factor put on what the structure gives.
 
+## The slope as a whole
+
+Built 2026-12-25, in active development (not approved yet). A body of ground slides downhill with the foundation
+on it. The calculator finds how many times stronger the ground is than this body needs, F, for the worst body, in
+every load case (`ohl_foundation_calc::slope`; [theory](../theory/foundations.md#the-slope-as-a-whole),
+[guide](../user-guide/foundations-app.md#the-slope-as-a-whole)). Off by default: it takes seconds to minutes.
+
+| File | What it has |
+|---|---|
+| `slope.rs` | the results (`Slope`, `OnFoot`, `Outcome`, `Body`), the run on all processors with its budget, the words that stand beside every verdict, the method for a plugin |
+| `slope/strips.rs` | the upright strips under each foot, the directions, what stands on a strip, the order of the searches |
+| `slope/section.rs` | the ground cut along a strip, a body cut into slices |
+| `slope/slices.rs` | Spencer's and Bishop's equations for one body |
+| `slope/worst.rs` | the search for the worst body of one strip under one load case |
+| `slope/said.rs` | its part of the report |
+
+**Where slices end** follows the ground: where the base crosses the
+underside of a layer, the water or the edge of a foundation, and at every bend of the surface; between those they are
+as even as possible. A weak seam 0.5 m thin, whose values no second source confirms, so that it is in no test:
+
+| Slices | 8 | 12 | 24 | 48 | 96 |
+|---|---|---|---|---|---|
+| pull counted | 1.266 | 1.266 | 1.266 | 1.266 | 1.266 |
+| the head cracked, dry | 1.226 | 1.225 | 1.225 | 1.225 | 1.225 |
+| the head cracked, full of water | 1.138 | 1.161 | 1.175 | 1.184 | 1.190 |
+
+With slices of equal width the first row went from 1.22 to 1.24 by their number alone. The last one still falls with
+wider slices, because the crack is as deep as whole slices: *conservative*. The search uses 12 slices and the
+result 24.
+
+**One strip per foot, none for groups of feet.** Side by side strips are held by nothing between them, so a wide body is a mean
+of narrow ones and the weakest of those has the lower F. With one slope of the forces between slices for all of them that is
+exact. Spencer's method finds one for each strip, so a test carries it: feet pulled, pressed and pushed unequally, each strip with its own worst
+body. Of 60 pairs of loads chosen at random, on a slope with a weak layer and on one of one soil, the wide strip was lower by 0.3 % at most, less than the 0.5 % the
+search is stopped at.
+
+**Directions.** The fall and every 15° up to 75° to both sides, and for each load case on along the shorter arc to the way it pushes and
+one step beyond. On a fall of 4° and one of 25° no direction beyond 75° ever governed (4°: F 3.0 along the fall, 7.9 to 10.4 at 75°,
+beyond 90° nothing slides); they are looked at all the same, no bound skips them. On level ground over a weak layer the way
+of the push is the worst one, and a test holds that. Under a square pad pushed towards its corner it is the way along a side: the strip is narrower there, so more of the push falls on each metre of it.
+
+**The order**: for each foot the load case that pulls it up most and the one that pushes it downhill most come first, so a search
+cut short has seen them. No load case is left out.
+
+**How a plugin gets it.** As one more method at each foot, `slope`, with 1 / F as its ratio and F among its values. The word `slope_method` in
+the foundation's shape says that the user asked for it. A situation gets it only by naming it in `methods`, and it is then
+searched with that situation's factors. No change of the interface. Where no verdict stands on it:
+
+- F below 1, a search cut short, a value missing or a body without an answer: listed as *not judged*, so the outcome is no "kept";
+- else it is one more part that the outcome's line names as not judged.
+
+**A factor on the weight of the ground** can help or harm, since the same weight drives a body and presses it onto its base.
+A situation has one factor for it. The program calculates with that factor and with 1, and the lower F counts, foot by foot and load case by load
+case. A code that asks for another factor on weight that drives than on weight that holds cannot say so here: that is said as
+NOT ON THE SAFE SIDE.
+
+**Time.** Measured on an invented pylon of four feet on three layers, 4 load cases: 4.7 million bodies, 101 s of one core, 10.7 s on ten
+cores (release build without link-time optimisation). It grows with feet × (load cases + 1) × layers: 20 cases about 45 s, 100 cases 3 to 4 minutes, worked out from that.
+Twice that where a layer has both strengths, and as much again for each situation in which a design code asks for it (twice there with a factor on the ground's weight). The
+estimate beside **Run** is made of the same numbers and learns from the runs on the computer.
+
+Open: the profile of the surface from the line's terrain; earthquakes; bodies that cut a pole; a hand calculation is still
+the only check of loads on the slope, as no published example with two agreeing sources was found.
+
 ## A library of foundation parts
 
 Built 2026-12-24, in active development (not approved yet). *Decision (2026-12-24):* to "do the foundation
