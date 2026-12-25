@@ -8,45 +8,6 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
-## 2026-12-24 (between boreholes, the stiffer layer counts for a stiff foot)
-
-Built, in active development (not approved yet).
-
-- **What was wrong:** where boreholes leave two layers open, the weaker one was taken with its own highest
-  stiffness, and that of the stiffer one was lost. The difference between a foot on soft and one on stiff
-  ground came out too small, and with it the forces of feet that move unequally: not on the safe side, unsaid.
-- **The whole span counts now:** the weaker layer for strength and settlement, the stiffest of all that can be
-  there for the stiff end of each foot ([theory](../theory/foundations.md#what-is-calculated)).
-- **What it changes**, on an invented ground with three boreholes of which one ends in the clay (highest stiffness
-  15 MPa; the gravel's 180 MPa), under the tutorial's pylon on pads of 3.4 m tied by beams: the most used bracing
-  goes from 59 to 111 %, the pressure under the pads from 0.64 to 1.48 times what the ground holds. On separate
-  pads, 3.4 by 2.8 m, the largest difference between two feet goes from 104 to 153 mm, as on the
-  same ground where the third borehole reaches the gravel. More states of the feet have no equilibrium (tied:
-  10 of 175, before none), which each result says.
-- **One of the layers without a highest stiffness**: as before for a layer in the column. A stiff foot of a
-  structure that gives then does not move at all (safe side); a frame is calculated on soft ground only, said as
-  not on the safe side, with the layer to give the value for.
-- No file changes: what is kept is in the column under a foot only.
-
-## 2026-12-24 (a library of foundation parts)
-
-Built, in active development (not approved yet).
-
-- **Decision (2026-12-24):** to "do the foundation have libraries? Like for the micropiles, the reinforced steel
-  for the concrete or the concrete types?" and the proposal of such a library: "Yes please".
-  [Its design](foundations-app.md#a-library-of-foundation-parts).
-- **Decision (2026-12-24):** the concrete and reinforcing steel classes of SIA 262 go into the public Swiss plugin,
-  as a file of entries to take into the project. The program itself has no standard's value: its examples are invented.
-- **Values are laid in before the file is read**, so that nothing that calculates, checks or draws knows of
-  the library, and no result can differ from the one with the values typed.
-- **An own value wins and is said.** The other way round, a value typed for one site would silently not count.
-- **A plugin's entry is copied, never named directly**: a project would change with the computer it is opened on.
-- **Without a thread's area 0.6 of the shank's is taken**, on the safe side by the thread's geometry, instead of
-  only saying that the shank's stress is not on the safe side.
-- **A report of the governing load cases never leaves out** one above the limit, one without an answer or a verdict.
-- **Values nobody has confirmed** (typical, assumed, invented) are said as not on the safe side with every result,
-  with the entry's name, not only listed as to be confirmed: a verdict reads the same with them as with real ones.
-
 ## 2026-12-25 (the licences of the software of others)
 
 Built, in active development (not approved yet). No library and no calculation changes.
@@ -125,6 +86,45 @@ Built, in active development (not approved yet).
   the joints laid out and checked by the tests, 104 different bolt patterns
   in 9 711 checks, none has two equal second moments, and every bolt force is
   the same as before.
+
+## 2026-12-24 (between boreholes, the stiffer layer counts for a stiff foot)
+
+Built, in active development (not approved yet).
+
+- **What was wrong:** where boreholes leave two layers open, the weaker one was taken with its own highest
+  stiffness, and that of the stiffer one was lost. The difference between a foot on soft and one on stiff
+  ground came out too small, and with it the forces of feet that move unequally: not on the safe side, unsaid.
+- **The whole span counts now:** the weaker layer for strength and settlement, the stiffest of all that can be
+  there for the stiff end of each foot ([theory](../theory/foundations.md#what-is-calculated)).
+- **What it changes**, on an invented ground with three boreholes of which one ends in the clay (highest stiffness
+  15 MPa; the gravel's 180 MPa), under the tutorial's pylon on pads of 3.4 m tied by beams: the most used bracing
+  goes from 59 to 111 %, the pressure under the pads from 0.64 to 1.48 times what the ground holds. On separate
+  pads, 3.4 by 2.8 m, the largest difference between two feet goes from 104 to 153 mm, as on the
+  same ground where the third borehole reaches the gravel. More states of the feet have no equilibrium (tied:
+  10 of 175, before none), which each result says.
+- **One of the layers without a highest stiffness**: as before for a layer in the column. A stiff foot of a
+  structure that gives then does not move at all (safe side); a frame is calculated on soft ground only, said as
+  not on the safe side, with the layer to give the value for.
+- No file changes: what is kept is in the column under a foot only.
+
+## 2026-12-24 (a library of foundation parts)
+
+Built, in active development (not approved yet).
+
+- **Decision (2026-12-24):** to "do the foundation have libraries? Like for the micropiles, the reinforced steel
+  for the concrete or the concrete types?" and the proposal of such a library: "Yes please".
+  [Its design](foundations-app.md#a-library-of-foundation-parts).
+- **Decision (2026-12-24):** the concrete and reinforcing steel classes of SIA 262 go into the public Swiss plugin,
+  as a file of entries to take into the project. The program itself has no standard's value: its examples are invented.
+- **Values are laid in before the file is read**, so that nothing that calculates, checks or draws knows of
+  the library, and no result can differ from the one with the values typed.
+- **An own value wins and is said.** The other way round, a value typed for one site would silently not count.
+- **A plugin's entry is copied, never named directly**: a project would change with the computer it is opened on.
+- **Without a thread's area 0.6 of the shank's is taken**, on the safe side by the thread's geometry, instead of
+  only saying that the shank's stress is not on the safe side.
+- **A report of the governing load cases never leaves out** one above the limit, one without an answer or a verdict.
+- **Values nobody has confirmed** (typical, assumed, invented) are said as not on the safe side with every result,
+  with the entry's name, not only listed as to be confirmed: a verdict reads the same with them as with real ones.
 
 ## 2026-12-24 (smaller corrections of the structures)
 
