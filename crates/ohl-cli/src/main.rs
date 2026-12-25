@@ -154,8 +154,10 @@ enum Command {
     /// structures, the spans' attachment, mid and low points in one
     /// weather case with the ground under them, the sections with their
     /// sagging data and wire lengths, the circuits), the criteria report,
-    /// or the structure heights flagged above a limit; a printable HTML
-    /// page, CSV, KML and zipped shapefiles.
+    /// the structure heights flagged above a limit, the clearance reports,
+    /// the wind and weight spans, the departure angles and the blowout, the
+    /// usage of wires, strings and structures, or the alignment points; a
+    /// printable HTML page, CSV, KML and zipped shapefiles.
     Report(Box<report_run::ReportArgs>),
     /// Plan and profile drawings and profile exports of a solved line:
     /// SVG, DXF, PDF, PNG sheets and the profile as CSV or XML, for a
@@ -3548,6 +3550,93 @@ fn level_changes(l: &ohl_loads::FlexibleLoads) {
     }
 }
 
+/// The structure loads per load case, and the structures' usage in each.
+pub(crate) type LoadsUsage = (
+    Vec<ohl_loads::CaseLoads>,
+    Vec<ohl_loads::capacity::CaseUsage>,
+);
+
+/// The loads of `line` in the load cases `cases` with the structures'
+/// usage, at the line's calculation level, the worst over the parameters of
+/// its routes kept.
+pub(crate) fn loads_with_usage(
+    line: &ohl_line::Line,
+    library: &ohl_cables::Library,
+    types: &ohl_structures::StructureLibrary,
+    sections: &ohl_sections::SectionLibrary,
+    all: &[ohl_weather::WeatherCase],
+    cases: &[ohl_loads::LoadCase],
+) -> Result<LoadsUsage, String> {
+    let budget = ohl_wirefe::default_fe_budget();
+    let known: Vec<String> = cases.iter().map(|c| c.name.clone()).collect();
+    // On a line: this one, and the line under each other set of its routes'
+    // parameters.
+    let compute = |line: &ohl_line::Line| -> Result<LoadsUsage, String> {
+        // Calculation level 3 or 4 (in active development): the
+        // structures set up once for every case (their stiffness at the
+        // stringing state, their own wind and ice per case; level 4 their
+        // full models too).
+        let chosen = line.solver.structures.level();
+        let level = chosen.flexible().then(|| {
+            let setup = ohl_loads::prepare_structure_loads_at(
+                line, library, types, sections, all, cases, chosen, &budget, None, None,
+            );
+            println!(
+                "structure loads at calculation level {} (in active development): {} structures \
+             flexible, {} rigid; set up in {:.1?} ({} condensations{})",
+                chosen.number(),
+                setup.setup.structures.flexible.len(),
+                setup.setup.structures.rigid.len(),
+                setup.setup.elapsed,
+                setup.setup.condensed,
+                setup.full.as_ref().map_or(String::new(), |f| format!(
+                    "; the full models in {:.1?}",
+                    f.0.elapsed
+                ))
+            );
+            for r in &setup.setup.structures.rigid {
+                println!("  {} rigid: {}", r.structure, r.reason);
+            }
+            if let Some(f) = &setup.full {
+                for (id, why) in f.linear_only() {
+                    println!("  {id} linear (no full model): {why}");
+                }
+            }
+            setup
+        });
+        let mut results = ohl_loads::structure_loads_at(
+            line,
+            library,
+            all,
+            cases,
+            &known,
+            &budget,
+            level.as_ref(),
+        )
+        .into_iter()
+        .collect::<Result<Vec<_>, String>>()?;
+        // The wind on the structures' bands, and the ice and snow on
+        // them (load case file version 4).
+        ohl_loads::add_structure_loads(&mut results, line, types, sections, all);
+        let usage =
+            ohl_loads::capacity::usage_with_sections(line, types, sections, library, all, &results);
+        Ok((results, usage))
+    };
+    let (mut results, mut usage) = compute(line)?;
+    for (words, variant, at) in ohl_loads::parameter_sets::load_variants(line) {
+        let (other, other_usage) = compute(&variant).map_err(|e| format!("under {words}: {e}"))?;
+        ohl_loads::parameter_sets::keep_worst(
+            &mut results,
+            &mut usage,
+            &other,
+            other_usage,
+            &at,
+            &words,
+        );
+    }
+    Ok((results, usage))
+}
+
 /// `ohl line` with load cases and a weather file: the structure loads
 /// printed and written, then the structures' usage; both as tables for
 /// the table formats.
@@ -3581,79 +3670,7 @@ fn structure_loads_report(
             Some(p) => ohl_sections::SectionLibrary::load(&p)?,
             None => ohl_sections::SectionLibrary::default(),
         };
-        let budget = ohl_wirefe::default_fe_budget();
-        let known: Vec<String> = set.cases.iter().map(|c| c.name.clone()).collect();
-        // The loads and their usage on a line: this one, and the line under
-        // each other set of its routes' parameters.
-        type Results = (
-            Vec<ohl_loads::CaseLoads>,
-            Vec<ohl_loads::capacity::CaseUsage>,
-        );
-        let compute = |line: &ohl_line::Line| -> Result<Results, String> {
-            // Calculation level 3 or 4 (in active development): the
-            // structures set up once for every case (their stiffness at the
-            // stringing state, their own wind and ice per case; level 4 their
-            // full models too).
-            let chosen = line.solver.structures.level();
-            let level = chosen.flexible().then(|| {
-            let setup = ohl_loads::prepare_structure_loads_at(
-                line, library, types, &sections, &all, &set.cases, chosen, &budget, None, None,
-            );
-            println!(
-                "structure loads at calculation level {} (in active development): {} structures \
-                 flexible, {} rigid; set up in {:.1?} ({} condensations{})",
-                chosen.number(),
-                setup.setup.structures.flexible.len(),
-                setup.setup.structures.rigid.len(),
-                setup.setup.elapsed,
-                setup.setup.condensed,
-                setup.full.as_ref().map_or(String::new(), |f| format!(
-                    "; the full models in {:.1?}",
-                    f.0.elapsed
-                ))
-            );
-            for r in &setup.setup.structures.rigid {
-                println!("  {} rigid: {}", r.structure, r.reason);
-            }
-            if let Some(f) = &setup.full {
-                for (id, why) in f.linear_only() {
-                    println!("  {id} linear (no full model): {why}");
-                }
-            }
-            setup
-        });
-            let mut results = ohl_loads::structure_loads_at(
-                line,
-                library,
-                &all,
-                &set.cases,
-                &known,
-                &budget,
-                level.as_ref(),
-            )
-            .into_iter()
-            .collect::<Result<Vec<_>, String>>()?;
-            // The wind on the structures' bands, and the ice and snow on
-            // them (load case file version 4).
-            ohl_loads::add_structure_loads(&mut results, line, types, &sections, &all);
-            let usage = ohl_loads::capacity::usage_with_sections(
-                line, types, &sections, library, &all, &results,
-            );
-            Ok((results, usage))
-        };
-        let (mut results, mut usage) = compute(line)?;
-        for (words, variant, at) in ohl_loads::parameter_sets::load_variants(line) {
-            let (other, other_usage) =
-                compute(&variant).map_err(|e| format!("under {words}: {e}"))?;
-            ohl_loads::parameter_sets::keep_worst(
-                &mut results,
-                &mut usage,
-                &other,
-                other_usage,
-                &at,
-                &words,
-            );
-        }
+        let (results, usage) = loads_with_usage(line, library, types, &sections, &all, &set.cases)?;
         if let Some(n) = ohl_loads::parameter_sets::loads_note(line) {
             println!("note: {n}");
         }

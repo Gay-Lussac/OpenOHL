@@ -15,7 +15,7 @@ use ohl_clearance::rules::RuleSet;
 use ohl_clearance::strings::{self, Measure};
 
 use crate::analysis_run::{
-    CaseArgs, ModelArgs, cases, check_level, load_with_structures, not_solved,
+    CaseArgs, Loaded, ModelArgs, cases, check_level, load_with_structures, not_solved,
 };
 use crate::verdict::{Verdict, left_out_words};
 
@@ -34,32 +34,23 @@ pub struct StringsArgs {
     pub csv: Option<PathBuf>,
 }
 
-/// Runs `ohl strings`: whether every string is within its limits.
-pub fn run(a: &StringsArgs) -> Result<Verdict, String> {
-    let set = RuleSet::load(&a.rules)?;
-    if set.string_rules.is_empty() {
-        return Err(format!(
-            "{}: no [[string_rule]] in the rule file",
-            a.rules.display()
-        ));
-    }
-    let mut l = load_with_structures(&a.model)?;
-    let chosen = cases(&a.cases, &mut l.line)?;
-    let (taken, local) = crate::local::conditions(
-        l.line,
-        ohl_line::local::Purpose::Strength,
-        &chosen,
-        crate::local::asked(a.cases.local, &set),
-        crate::local::TO_TAKE,
-    );
-    l.line = taken;
+/// The string check of `l` in the weather cases `chosen` by the rules of
+/// `set`, at the line's calculation level, with the number of that level;
+/// `local`: what to say of the local conditions.
+pub(crate) fn checked(
+    l: &Loaded,
+    set: &RuleSet,
+    chosen: &[ohl_weather::WeatherCase],
+    cases: &CaseArgs,
+    local: Vec<String>,
+) -> Result<(strings::StringReport, u8), String> {
     // The line's calculation level (or --structures-as): at level 3 each
     // case solved rigid and flexible, the worse kept.
-    let level = check_level(&l, &chosen)?;
+    let level = check_level(l, chosen)?;
     let (solved, tally) = crate::analysis_run::solve_for_rules(
         &l.line,
         &l.library,
-        &chosen,
+        chosen,
         &set.string_rules,
         |r, c| r.applies(c),
         |r| r.calculation,
@@ -115,9 +106,32 @@ pub fn run(a: &StringsArgs) -> Result<Verdict, String> {
     }
     report.notes.splice(0..0, level.notes(&tally, change));
     report.notes.splice(0..0, local);
-    let gone = crate::analysis_run::cases_gone(&a.cases, &set.string_rules)?;
+    let gone = crate::analysis_run::cases_gone(cases, &set.string_rules)?;
     report.notes.splice(0..0, gone);
     report.notes.splice(0..0, not_solved(&solved));
+    Ok((report, level.level.number()))
+}
+
+/// Runs `ohl strings`: whether every string is within its limits.
+pub fn run(a: &StringsArgs) -> Result<Verdict, String> {
+    let set = RuleSet::load(&a.rules)?;
+    if set.string_rules.is_empty() {
+        return Err(format!(
+            "{}: no [[string_rule]] in the rule file",
+            a.rules.display()
+        ));
+    }
+    let mut l = load_with_structures(&a.model)?;
+    let chosen = cases(&a.cases, &mut l.line)?;
+    let (taken, local) = crate::local::conditions(
+        l.line,
+        ohl_line::local::Purpose::Strength,
+        &chosen,
+        crate::local::asked(a.cases.local, &set),
+        crate::local::TO_TAKE,
+    );
+    l.line = taken;
+    let (report, level) = checked(&l, &set, &chosen, &a.cases, local)?;
     // No strength factor (decided 2026-12-06): said before the notes.
     if let Some(w) = report.strength_warning(&set.string_rules) {
         println!("  warning: {w}");
@@ -139,16 +153,15 @@ pub fn run(a: &StringsArgs) -> Result<Verdict, String> {
             _ => (format!("{:.1}°", r.value), format!("{:.1}°", r.limit)),
         };
         // At level 3 or 4: both solves' values, the worse checked.
-        let n = level.level.number();
         let both = r.levels.map_or(String::new(), |[a, b]| {
             if r.measure.is_force() {
                 format!(
-                    "  (rigid {:.2} / level {n} {:.2} kN)",
+                    "  (rigid {:.2} / level {level} {:.2} kN)",
                     a / 1000.0,
                     b / 1000.0
                 )
             } else {
-                format!("  (rigid {a:.1}° / level {n} {b:.1}°)")
+                format!("  (rigid {a:.1}° / level {level} {b:.1}°)")
             }
         });
         println!(

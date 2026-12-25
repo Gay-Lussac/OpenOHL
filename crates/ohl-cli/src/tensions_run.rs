@@ -26,7 +26,7 @@ use ohl_clearance::rules::RuleSet;
 use ohl_clearance::tension;
 
 use crate::analysis_run::{
-    CaseArgs, ModelArgs, cases, check_level, load_with_structures, not_solved,
+    CaseArgs, Loaded, ModelArgs, cases, check_level, load_with_structures, not_solved,
 };
 use crate::verdict::{Verdict, left_out_words};
 
@@ -198,44 +198,21 @@ fn write_back(a: &TensionsArgs, found: &[(&str, &ohl_line::Stringing)]) -> Resul
     Ok(())
 }
 
-/// Runs `ohl tensions`: whether every span is within its allowed tension.
-pub fn run(a: &TensionsArgs) -> Result<Verdict, String> {
-    let set = RuleSet::load(&a.rules)?;
-    if set.tension_rules.is_empty() {
-        return Err(format!(
-            "{}: no [[tension_rule]] in the rule file",
-            a.rules.display()
-        ));
-    }
-    let mut l = load_with_structures(&a.model)?;
-    let chosen = cases(&a.cases, &mut l.line)?;
-    let (line, notes) = crate::local::conditions(
-        l.line,
-        ohl_line::local::Purpose::Strength,
-        &chosen,
-        crate::local::asked(a.cases.local, &set),
-        crate::local::TO_TAKE,
-    );
-    l.line = line;
-    for n in &notes {
-        println!("note: {n}");
-    }
-    if a.sag_to_limits {
-        if !l.line.solver.structures.is_default() {
-            println!(
-                "note: --sag-to-limits finds the stringings on the rigid solve (calculation \
-                 level 2); the check after it takes the line's level"
-            );
-        }
-        l.line = sag_to_limits(a, &l.line, &l.library, &set.tension_rules, &chosen)?;
-    }
+/// The tension check of `l` in the weather cases `chosen` by the rules of
+/// `set`, at the line's calculation level, with the number of that level.
+pub(crate) fn checked(
+    l: &Loaded,
+    set: &RuleSet,
+    chosen: &[ohl_weather::WeatherCase],
+    cases: &CaseArgs,
+) -> Result<(tension::TensionReport, u8), String> {
     // The line's calculation level (or --structures-as): at level 3 each
     // case solved rigid and flexible, the worse kept.
-    let level = check_level(&l, &chosen)?;
+    let level = check_level(l, chosen)?;
     let (solved, tally) = crate::analysis_run::solve_for_rules(
         &l.line,
         &l.library,
-        &chosen,
+        chosen,
         &set.tension_rules,
         |r, c| r.applies(c),
         |r| r.calculation,
@@ -277,9 +254,45 @@ pub fn run(a: &TensionsArgs) -> Result<Verdict, String> {
         (report, change) = tension::envelope(report, at_level, level.level.number());
     }
     report.notes.splice(0..0, level.notes(&tally, change));
-    let gone = crate::analysis_run::cases_gone(&a.cases, &set.tension_rules)?;
+    let gone = crate::analysis_run::cases_gone(cases, &set.tension_rules)?;
     report.notes.splice(0..0, gone);
     report.notes.splice(0..0, not_solved(&solved));
+    Ok((report, level.level.number()))
+}
+
+/// Runs `ohl tensions`: whether every span is within its allowed tension.
+pub fn run(a: &TensionsArgs) -> Result<Verdict, String> {
+    let set = RuleSet::load(&a.rules)?;
+    if set.tension_rules.is_empty() {
+        return Err(format!(
+            "{}: no [[tension_rule]] in the rule file",
+            a.rules.display()
+        ));
+    }
+    let mut l = load_with_structures(&a.model)?;
+    let chosen = cases(&a.cases, &mut l.line)?;
+    let (line, notes) = crate::local::conditions(
+        l.line,
+        ohl_line::local::Purpose::Strength,
+        &chosen,
+        crate::local::asked(a.cases.local, &set),
+        crate::local::TO_TAKE,
+    );
+    l.line = line;
+    for n in &notes {
+        println!("note: {n}");
+    }
+    if a.sag_to_limits {
+        if !l.line.solver.structures.is_default() {
+            println!(
+                "note: --sag-to-limits finds the stringings on the rigid solve (calculation \
+                 level 2); the check after it takes the line's level"
+            );
+        }
+        l.line = sag_to_limits(a, &l.line, &l.library, &set.tension_rules, &chosen)?;
+    }
+    let (report, level) = checked(&l, &set, &chosen, &a.cases)?;
+    let line = &l.line;
     for n in &report.notes {
         println!("  note: {n}");
     }
@@ -289,10 +302,9 @@ pub fn run(a: &TensionsArgs) -> Result<Verdict, String> {
     );
     for r in &report.rows {
         // At level 3 or 4: both solves' tensions, the larger checked.
-        let n = level.level.number();
         let both = r.levels.map_or(String::new(), |[a, b]| {
             format!(
-                "  (rigid {:.2} / level {n} {:.2} kN)",
+                "  (rigid {:.2} / level {level} {:.2} kN)",
                 a / 1000.0,
                 b / 1000.0
             )

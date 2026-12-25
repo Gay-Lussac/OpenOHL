@@ -30,6 +30,8 @@
 //! - [`departure`]: the **departure angles and the blowout** — each wire's
 //!   direction back and ahead of its wire points in the wind from both
 //!   sides, and how far each span reaches beside the alignment.
+//! - [`usage`]: the **usage** — the governing rows of the wire tension, the
+//!   string and the structure checks in one document.
 //! - [`gis`]: the reports' points and lines as **KML** (WGS84) and as
 //!   **shapefiles** (the line's coordinate system).
 //!
@@ -51,6 +53,7 @@ pub mod summary;
 #[cfg(test)]
 #[path = "../../../tools/test_temp_dirs.rs"]
 mod temp_dirs;
+pub mod usage;
 pub mod wire_clearances;
 
 pub use ohl_construction::chart::Run;
