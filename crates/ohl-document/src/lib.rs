@@ -21,6 +21,7 @@
 //! breaking and no tables over pages, which a report of thousands of rows
 //! needs. A browser's print to PDF has all three.
 
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
 /// The warning on every report.
@@ -319,6 +320,50 @@ impl Table {
         !self.says && self.rows.iter().any(|r| r.1.is_set())
     }
 
+    /// The places of the columns that stay when those called as in
+    /// `left_out` are left out: the first always does (what the row is of).
+    pub fn kept(&self, left_out: &BTreeSet<String>) -> Vec<usize> {
+        (0..self.columns.len())
+            .filter(|&k| k == 0 || !left_out.contains(&self.columns[k].name))
+            .collect()
+    }
+
+    /// Whether a column of its own still says why a row is flagged without
+    /// those `left_out`: not when one of words is among them (which it was
+    /// is not known: the Flag column then says it, perhaps twice).
+    fn says_without(&self, left_out: &BTreeSet<String>) -> bool {
+        let kept = self.kept(left_out);
+        self.says && (0..self.columns.len()).all(|k| self.columns[k].numeric || kept.contains(&k))
+    }
+
+    /// The columns shown without those `left_out`, and whether the Flag
+    /// column comes before them: the head of [`Table::without`], its rows
+    /// not copied.
+    pub fn head_without(&self, left_out: &BTreeSet<String>) -> (bool, Vec<&Column>) {
+        let flag = !self.says_without(left_out) && self.rows.iter().any(|r| r.1.is_set());
+        let columns = self.kept(left_out).into_iter().map(|k| &self.columns[k]);
+        (flag, columns.collect())
+    }
+
+    /// The table without the columns called as in `left_out` (the first
+    /// stays). A flagged row still says why.
+    pub fn without(&self, left_out: &BTreeSet<String>) -> Table {
+        let kept = self.kept(left_out);
+        Table {
+            caption: self.caption.clone(),
+            columns: kept.iter().map(|&k| self.columns[k].clone()).collect(),
+            rows: self
+                .rows
+                .iter()
+                .map(|(cells, flag)| {
+                    let cells = kept.iter().filter_map(|&k| cells.get(k).cloned());
+                    (cells.collect(), *flag)
+                })
+                .collect(),
+            says: self.says_without(left_out),
+        }
+    }
+
     /// Adds a row.
     pub fn row(&mut self, cells: Vec<String>) {
         self.rows.push((cells, Flag::None));
@@ -567,6 +612,47 @@ impl Document {
             Block::Table(t) => Some(t),
             _ => None,
         })
+    }
+
+    /// The names of the columns that can be left out, each once, in order
+    /// (the first of a table is not one of them).
+    pub fn columns(&self) -> Vec<&str> {
+        let mut seen = BTreeSet::new();
+        self.tables()
+            .flat_map(|t| t.columns.iter().skip(1))
+            .map(|c| c.name.as_str())
+            .filter(|n| seen.insert(*n))
+            .collect()
+    }
+
+    /// Leaves the columns called as in `left_out` out of every table, said
+    /// under each table that had one.
+    pub fn leave_out(&mut self, left_out: &BTreeSet<String>) {
+        if left_out.is_empty() {
+            return;
+        }
+        let mut out = Vec::with_capacity(self.blocks.len());
+        for b in std::mem::take(&mut self.blocks) {
+            let Block::Table(t) = b else {
+                out.push(b);
+                continue;
+            };
+            let kept = t.kept(left_out);
+            let gone: Vec<&str> = (0..t.columns.len())
+                .filter(|k| !kept.contains(k))
+                .map(|k| t.columns[k].name.as_str())
+                .collect();
+            if gone.is_empty() {
+                out.push(Block::Table(t));
+            } else {
+                out.push(Block::Table(t.without(left_out)));
+                out.push(Block::Note(format!(
+                    "Columns left out: {}",
+                    gone.join(", ")
+                )));
+            }
+        }
+        self.blocks = out;
     }
 
     /// The document as one printable HTML page.
@@ -945,5 +1031,55 @@ mod tests {
         let mut d = Document::several("Line", "d", vec![report("x", Some(Holds), "d")]);
         d.not_all_checked();
         assert_eq!(d.judgement(), NotAllChecked);
+    }
+
+    /// Columns left out: said under the table; the first stays; a flagged
+    /// row keeps its word when the column that said it is gone.
+    #[test]
+    fn columns_left_out_are_said_and_a_flag_keeps_its_word() {
+        let mut t = Table::new(vec![
+            Column::text("Structure"),
+            Column::num("Height (m)"),
+            Column::text("Above the limit"),
+        ])
+        .saying();
+        t.row_flagged(vec!["T1".into(), "70.00".into(), "yes".into()], true);
+        t.row(vec!["T2".into(), "30.00".into(), String::new()]);
+        let mut d = Document::new("x", "y", "z");
+        d.table(t.clone());
+        d.table(Table::new(vec![Column::text("Other")]));
+        assert_eq!(d.columns(), ["Height (m)", "Above the limit"]);
+        let whole = d.clone();
+        d.leave_out(&BTreeSet::new());
+        assert_eq!(d, whole);
+        let set = |names: &[&str]| -> BTreeSet<String> {
+            names.iter().map(|n| (*n).to_owned()).collect()
+        };
+        // Numbers only: the table's own column still says it.
+        d.leave_out(&set(&["Height (m)", "Structure"]));
+        let h = d.html();
+        assert!(
+            h.contains("<th>Structure</th><th>Above the limit</th>"),
+            "{h}"
+        );
+        assert!(h.contains("Columns left out: Height (m)</p>"));
+        assert_eq!(h.matches("Columns left out").count(), 1);
+        assert!(!h.contains("70.00"));
+        // The column that says it: the Flag column instead.
+        let gone = set(&["Above the limit"]);
+        let cut = t.without(&gone);
+        assert_eq!(
+            cut.csv(),
+            "Structure,Height (m),flagged\nT1,70.00,beyond limit\nT2,30.00,\n"
+        );
+        let (flag, columns) = t.head_without(&gone);
+        assert_eq!(
+            (flag, columns.len()),
+            (cut.wants_flag_column(), cut.columns.len())
+        );
+        assert!(flag);
+        let mut d = whole;
+        d.leave_out(&gone);
+        assert!(d.html().contains("<td>beyond limit</td><td>T1</td>"));
     }
 }

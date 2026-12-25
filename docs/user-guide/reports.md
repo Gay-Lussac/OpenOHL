@@ -210,6 +210,16 @@ it in its last column, `flagged` (`beyond limit`, `not checked`, …). A report 
 more than one table has them side by side under **Table**: pick one to
 read, sort and write it.
 
+**Columns** opens a menu that stays open: a column not ticked is left out of
+the table, its CSV and the printable page, in every table of the report that
+has it; **Show all** brings them back. The first column of a table always
+stays, the page says under each table which columns were left out, and a row
+beyond a limit or not checked keeps its word (a column **Flag** comes where
+the report's own is left out). The choice is kept on this computer, for each
+report. KML and shapefiles always hold everything.
+
+![The Reports window, Results tab: the Columns menu of the alignment points, open, with one column not ticked and left out of the table](../images/reports/reports-columns.png)
+
 ![The Reports window, Results tab: the structure heights of the synthetic example with a limit of 28 m, the structures above it red, the wires above it counted in the verdict](../images/reports/reports-heights.png)
 
 ### Several reports in one document
@@ -824,6 +834,7 @@ ohl report material LINE [--parts F.ohlparts|FOLDER] [--section ID …] [--circu
     [--html F.html] [--csv F.csv] [--kml F.kml] [--shapefile F.zip]
 ohl report wire-data LINE [--section ID …] [--circuit NAME …] [--html F.html] [--csv F.csv]
 ohl report KIND LINE … --also KIND [--also KIND …] --html F.html
+ohl report KIND LINE … --without COLUMN [--without COLUMN …]
 ```
 
 The spans and the departure angles take every case of `--weather`, or
@@ -869,7 +880,8 @@ of the checks, else its active surface, is taken by default. The
 criteria take every `.ohlr` file next to the line unless `--rules` is
 given, and the one `.ohllc` next to it unless `--load-cases` is. `--csv`
 writes the main table (the summary's spans, else its sections; the
-heights' structures).
+heights' structures). `--without COLUMN` leaves a column out of the page
+and the CSV files by its name, as the **Columns** menu does.
 
 ```bash
 ohl report summary examples/synthetic-line/synthetic-line.ohl.json \

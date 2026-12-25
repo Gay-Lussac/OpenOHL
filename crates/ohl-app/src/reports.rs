@@ -16,6 +16,7 @@
 //! the footer with what it computes and about how long, a progress bar
 //! and Stop while it runs). The line is not changed.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -33,6 +34,7 @@ use crate::job::Job;
 use crate::model::Model;
 use crate::run_on::{Reads, RunOn};
 
+mod columns;
 mod listed;
 pub mod notes;
 mod several;
@@ -166,6 +168,25 @@ impl Kind {
             Kind::Alignments => "Alignment points",
             Kind::Material => "Material per structure",
             Kind::WireData => "Wire data",
+        }
+    }
+
+    /// The name of its files, without what kind of file.
+    pub fn stem(self) -> &'static str {
+        match self {
+            Kind::Summary => "line-summary",
+            Kind::Criteria => "criteria",
+            Kind::Heights => "structure-heights",
+            Kind::Clearances => "clearances",
+            Kind::Wires => "wire-clearances",
+            Kind::Internal => "internal-clearances",
+            Kind::DesignCode => "design-code-load-cases",
+            Kind::Spans => "wind-weight-spans",
+            Kind::Departure => "departure-angles",
+            Kind::Usage => "usage",
+            Kind::Alignments => "alignment-points",
+            Kind::Material => "material",
+            Kind::WireData => "wire-data",
         }
     }
 
@@ -450,7 +471,7 @@ pub struct ReportsWindow {
     done: Arc<AtomicUsize>,
     /// Sections in the run under way.
     total: usize,
-    rows: check_ui::CachedRows<(u64, usize)>,
+    rows: check_ui::CachedRows<(u64, usize, BTreeSet<String>)>,
     /// The table shown in the results (0: the main one, k: its k-th
     /// other).
     shown: usize,
@@ -462,6 +483,8 @@ pub struct ReportsWindow {
     pub notes: notes::NotesEdit,
     /// The document of several reports being put together.
     several: several::Several,
+    /// The columns left out, by report (none: not read yet).
+    left_out: Option<columns::LeftOut>,
 }
 
 /// The rule files of the project (those that exist): the clearance rules,
@@ -1631,6 +1654,12 @@ impl ReportsWindow {
         self.several_ui(ui, model, checks);
         let not_added = self.why_not_added(model, checks);
         let mut add = false;
+        let kind = match &self.job.result {
+            Some(Ok(m)) => m.kind,
+            _ => self.kind,
+        };
+        let mut left = self.left_out(ui.ctx(), kind);
+        let mut chosen = false;
         let m = match &self.job.result {
             None => {
                 ui.label(egui::RichText::new("No report yet: Run at the bottom.").weak());
@@ -1663,6 +1692,7 @@ impl ReportsWindow {
             {
                 let page = Page {
                     notes: self.notes.printed(model),
+                    left_out: left.clone(),
                 };
                 self.status = save(m, Export::Html, &page);
             }
@@ -1697,6 +1727,7 @@ impl ReportsWindow {
                 .on_disabled_hover_text(not_added.unwrap_or_default())
                 .clicked();
         });
+        ui.horizontal(|ui| chosen = columns::menu(ui, &m.document, &mut left));
         // (Another report's table, or none of that number: the main one.)
         let table = |k: usize| k.checked_sub(1).map_or(&m.table, |k| &m.others[k].1);
         if self.shown > m.others.len() {
@@ -1716,13 +1747,14 @@ impl ReportsWindow {
         let table = table(self.shown);
         let rows = self
             .rows
-            .get_or_build((self.job.generation, self.shown), || table_rows(table));
-        let flag = table
-            .wants_flag_column()
-            .then(|| Col::text(ohl_document::FLAG_COLUMN));
+            .get_or_build((self.job.generation, self.shown, left.clone()), || {
+                table_rows(&table.without(&left))
+            });
+        let (flag, columns) = table.head_without(&left);
+        let flag = flag.then(|| Col::text(ohl_document::FLAG_COLUMN));
         let cols: Vec<Col> = flag
             .into_iter()
-            .chain(table.columns.iter().map(|c| {
+            .chain(columns.into_iter().map(|c| {
                 if c.numeric {
                     Col::num(c.name.clone())
                 } else {
@@ -1735,6 +1767,9 @@ impl ReportsWindow {
             .no_filter()
             .csv("report.csv")
             .ui(ui);
+        if chosen {
+            self.leave_out(ui.ctx(), kind, left);
+        }
         if add {
             self.add_shown(model, checks);
         }
@@ -1759,35 +1794,27 @@ enum Export {
 struct Page {
     /// The project's notes on its first page (empty: none).
     notes: String,
+    /// The columns left out of its tables.
+    left_out: BTreeSet<String>,
 }
 
 /// The report's file name and its bytes, the printable page as `page` says.
 fn export_bytes(m: &Made, what: Export, page: &Page) -> Result<(String, Vec<u8>), String> {
-    let stem = match m.kind {
-        Kind::Summary => "line-summary",
-        Kind::Criteria => "criteria",
-        Kind::Heights => "structure-heights",
-        Kind::Clearances => "clearances",
-        Kind::Wires => "wire-clearances",
-        Kind::Internal => "internal-clearances",
-        Kind::DesignCode => "design-code-load-cases",
-        Kind::Spans => "wind-weight-spans",
-        Kind::Departure => "departure-angles",
-        Kind::Usage => "usage",
-        Kind::Alignments => "alignment-points",
-        Kind::Material => "material",
-        Kind::WireData => "wire-data",
-    };
+    let stem = m.kind.stem();
     let layers = || {
         m.layers
             .as_deref()
             .ok_or("this report has no points or lines")
     };
     Ok(match what {
-        Export::Html => (
-            format!("{stem}.html"),
-            m.document.html_with_notes(&page.notes).into_bytes(),
-        ),
+        Export::Html => {
+            let mut d = m.document.clone();
+            d.leave_out(&page.left_out);
+            (
+                format!("{stem}.html"),
+                d.html_with_notes(&page.notes).into_bytes(),
+            )
+        }
         Export::Kml => (
             format!("{stem}.kml"),
             ohl_reports::gis::kml(

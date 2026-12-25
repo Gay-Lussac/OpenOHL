@@ -213,6 +213,11 @@ pub struct ReportArgs {
     /// with its contents).
     #[arg(long, value_enum, requires = "html", conflicts_with_all = ["csv", "kml", "shapefile"])]
     pub also: Vec<Kind>,
+    /// Leave a column out of the tables of the page and the CSV files, by
+    /// its name as in the table (repeatable; the first column always
+    /// stays; the page says it).
+    #[arg(long)]
+    pub without: Vec<String>,
     /// Write the report as a printable HTML page here.
     #[arg(long)]
     pub html: Option<PathBuf>,
@@ -288,27 +293,61 @@ fn ground(a: &ReportArgs) -> Result<Option<(ohl_terrain::Terrain, String)>, Stri
 
 /// `ohl report`.
 pub fn run(a: &ReportArgs) -> Result<(), String> {
-    let first = one(a)?;
-    if a.also.is_empty() {
-        return written(a, first);
-    }
-    // One document of several: each report made as it is alone.
-    let (title, date, notes) = (first.title, first.document.date.clone(), first.notes);
-    let mut all = vec![first.document];
+    let mut all = vec![one(a)?];
     for &kind in &a.also {
         let mut b = a.clone();
         b.kind = kind;
         b.no_notes = true;
         b.notes = None;
-        all.push(
-            one(&b)
-                .map_err(|e| format!("{}: {e}", kind.name()))?
-                .document,
-        );
+        all.push(one(&b).map_err(|e| format!("{}: {e}", kind.name()))?);
     }
+    leave_out(&a.without, &mut all)?;
+    let first = all.remove(0);
+    if all.is_empty() {
+        return written(a, first);
+    }
+    // One document of several: each report made as it is alone.
+    let (title, date, notes) = (first.title, first.document.date.clone(), first.notes);
+    let all = std::iter::once(first.document)
+        .chain(all.into_iter().map(|r| r.document))
+        .collect();
     let document = ohl_reports::Document::several(&title, &date, all);
     println!("result of all: {}", document.judgement().words());
     write(&a.html, document.html_with_notes(&notes).as_bytes())
+}
+
+/// Leaves the columns `names` (--without) out of the reports made: each has
+/// to be one of theirs.
+fn leave_out(names: &[String], all: &mut [One]) -> Result<(), String> {
+    let set: std::collections::BTreeSet<String> = names.iter().cloned().collect();
+    if set.is_empty() {
+        return Ok(());
+    }
+    let mut known: Vec<&str> = Vec::new();
+    for r in all.iter() {
+        for n in r.document.columns() {
+            if !known.contains(&n) {
+                known.push(n);
+            }
+        }
+    }
+    if let Some(n) = set.iter().find(|n| !known.contains(&n.as_str())) {
+        return Err(format!(
+            "--without \"{n}\": no such column (the first of a table always stays); there are: {}",
+            known.join("; ")
+        ));
+    }
+    for r in all {
+        r.document.leave_out(&set);
+        for t in r
+            .table
+            .iter_mut()
+            .chain(r.others.iter_mut().map(|o| &mut o.1))
+        {
+            *t = t.without(&set);
+        }
+    }
+    Ok(())
 }
 
 /// A report made, not yet written.
@@ -317,9 +356,10 @@ struct One {
     crs: String,
     document: ohl_reports::Document,
     layers: Option<Vec<gis::ReportLayer>>,
-    csv: Option<String>,
+    /// Its main table.
+    table: Option<ohl_reports::Table>,
     /// Its other tables, by name.
-    others: Vec<(String, String)>,
+    others: Vec<(String, ohl_reports::Table)>,
     /// The project's notes for its first page.
     notes: String,
 }
@@ -367,9 +407,9 @@ fn one(a: &ReportArgs) -> Result<One, String> {
         return Ok(One {
             title,
             crs,
-            csv: Some(made.table.csv()),
-            others: (made.others.iter())
-                .map(|(name, t)| (name.replace(' ', "-"), t.csv()))
+            table: Some(made.table),
+            others: (made.others.into_iter())
+                .map(|(name, t)| (name.replace(' ', "-"), t))
                 .collect(),
             document: made.document,
             layers: made.layers,
@@ -410,7 +450,7 @@ fn one(a: &ReportArgs) -> Result<One, String> {
             (
                 ohl_reports::clearances::document(&inp, &title, &date),
                 Some(gis::clearance_layers(&rows)),
-                Some(ohl_reports::clearances::table(&rows).csv()),
+                Some(ohl_reports::clearances::table(&rows)),
             )
         }
         Kind::Wires => {
@@ -503,7 +543,7 @@ fn one(a: &ReportArgs) -> Result<One, String> {
             (
                 ohl_reports::wire_clearances::document(&inp, &title, &date),
                 Some(gis::wire_clearance_layers(&rows)),
-                Some(ohl_reports::wire_clearances::table(&rows).csv()),
+                Some(ohl_reports::wire_clearances::table(&rows)),
             )
         }
         Kind::Internal => {
@@ -544,7 +584,7 @@ fn one(a: &ReportArgs) -> Result<One, String> {
             (
                 ohl_reports::internal::document(&inp, &title, &date),
                 Some(gis::internal_layers(&inp)),
-                Some(ohl_reports::internal::table(&inp, &drawings).csv()),
+                Some(ohl_reports::internal::table(&inp, &drawings)),
             )
         }
         Kind::Criteria => {
@@ -660,7 +700,7 @@ fn one(a: &ReportArgs) -> Result<One, String> {
                     h.rows.len()
                 ),
             }
-            let csv = ohl_reports::heights::table(&h).csv();
+            let csv = ohl_reports::heights::table(&h);
             (
                 ohl_reports::heights::document(&h, &title, &date),
                 Some(gis::heights_layers(&h)),
@@ -758,9 +798,9 @@ fn one(a: &ReportArgs) -> Result<One, String> {
                 println!("  {what}: {value}");
             }
             let csv = if case.is_some() {
-                ohl_reports::summary::spans_table(&s).csv()
+                ohl_reports::summary::spans_table(&s)
             } else {
-                ohl_reports::summary::sections_table(&s).csv()
+                ohl_reports::summary::sections_table(&s)
             };
             (
                 ohl_reports::summary::document(&s, &title, &date),
@@ -777,7 +817,7 @@ fn one(a: &ReportArgs) -> Result<One, String> {
         title,
         document,
         layers,
-        csv,
+        table: csv,
         others: Vec::new(),
         notes,
     })
@@ -813,16 +853,16 @@ fn notes(a: &ReportArgs, libs: &crate::project::Libraries) -> Result<String, Str
 /// Writes the files asked of a report.
 fn written(a: &ReportArgs, r: One) -> Result<(), String> {
     write(&a.html, r.document.html_with_notes(&r.notes).as_bytes())?;
-    if let Some(csv) = &r.csv {
-        write(&a.csv, csv.as_bytes())?;
+    if let Some(t) = &r.table {
+        write(&a.csv, t.csv().as_bytes())?;
     } else if a.csv.is_some() {
         return Err("--csv: the criteria report has no table to write alone (--html)".into());
     }
     if let Some(path) = &a.csv {
         let stem = path.file_stem().unwrap_or_default().to_string_lossy();
-        for (name, csv) in &r.others {
+        for (name, t) in &r.others {
             let beside = path.with_file_name(format!("{stem}-{name}.csv"));
-            write(&Some(beside), csv.as_bytes())?;
+            write(&Some(beside), t.csv().as_bytes())?;
         }
     }
     match &r.layers {

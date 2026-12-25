@@ -442,3 +442,35 @@ fn several_reports_go_into_one_page() {
             .success()
     );
 }
+
+/// Columns left out by name: of the page, which says it, and the CSV; one
+/// there is none of is refused with those there are.
+#[test]
+fn columns_are_left_out_by_name() {
+    let d = dir("without");
+    let (html, csv) = (d.file("h.html"), d.file("h.csv"));
+    let l = line();
+    let w = |name: &str| {
+        ohl(&[
+            "report",
+            "heights",
+            &l,
+            "--height-limit",
+            "1",
+            "--without",
+            name,
+            "--html",
+            &html,
+            "--csv",
+            &csv,
+        ])
+    };
+    ok(&w("Extension"));
+    assert!(d.read("h.html").contains("Columns left out: Extension"));
+    let head = |csv: &str| csv.lines().next().unwrap().to_owned();
+    assert!(head(&d.read("h.csv")).starts_with("Structure,Type,X (m),"));
+    let out = w("Extensions");
+    assert_eq!(out.status.code(), Some(1));
+    assert!(text(&out).contains("no such column") && text(&out).contains("Extension;"));
+    assert!(text(&w("Structure")).contains("always stays"));
+}

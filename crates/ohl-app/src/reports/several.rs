@@ -147,7 +147,8 @@ impl ReportsWindow {
             .map(|what| format!("Out of date: {what} changed. Make it again first."))
     }
 
-    /// Adds the report shown to the document, as it is. (One out of date is
+    /// Adds the report shown to the document, as it is, without the columns
+    /// left out of it. (One out of date is
     /// not: [`ReportsWindow::why_not_added`]; so what it was made from is
     /// what there is now.)
     pub fn add_shown(&mut self, model: &Model, checks: &Checks<'_>) {
@@ -157,11 +158,15 @@ impl ReportsWindow {
         if self.why_not_added(model, checks).is_some() {
             return;
         }
+        let mut document = m.document.clone();
+        if let Some(left) = self.left_out.as_ref().and_then(|l| l.get(m.kind.stem())) {
+            document.leave_out(left);
+        }
         let mut stamp = Stamp::default();
         stamp.set(model.revision(), Asked::nothing());
         self.several.parts.push(Part {
             kind: m.kind,
-            document: m.document.clone(),
+            document,
             stamp,
             check: check_state(m.kind, self.radial, checks),
             files: files_of(m.kind, model),

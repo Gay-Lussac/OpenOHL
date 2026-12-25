@@ -8,6 +8,16 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (the choice of columns in a report)
+
+Built, in active development (not approved yet). [The report](../user-guide/reports.md#the-report), roadmap O34 part 6.
+
+- **Left out by name, in every table of the report alike**: the window, the CSV and the page never differ.
+- **Always said on the page**, and the first column always stays: a reader sees what is not there and what a row is
+  of.
+- **A flagged row keeps its word**: where a column of words is left out, the Flag column comes in.
+- **Kept on the computer**, not in the project: a matter of who reads.
+
 ## 2026-12-25 (several reports in one document)
 
 Built, in active development (not approved yet). [Several reports in one

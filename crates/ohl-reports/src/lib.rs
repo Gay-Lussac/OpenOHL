@@ -69,7 +69,7 @@ pub mod wire_curves;
 pub mod wire_data;
 
 pub use ohl_construction::chart::Run;
-pub use ohl_document::{Document, Judgement, WARNING};
+pub use ohl_document::{Document, Judgement, Table, WARNING};
 
 /// The ground the reports read heights from: a terrain surface and where
 /// it comes from, in words.

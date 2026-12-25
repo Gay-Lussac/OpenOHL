@@ -465,3 +465,52 @@ fn several_reports_are_put_into_one_document() {
     h.run();
     assert!(h.query_by_label_contains("Document of").is_none());
 }
+
+/// The Columns menu of a report: a tick leaves the menu open, the column
+/// goes from the table and the page, and stays out of the next one made.
+/// Its picture for the guide.
+#[test]
+fn the_columns_of_a_report_are_chosen() {
+    let mut h = app(project_with_parts("report-columns"));
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.reports.show(&r.model, 0);
+        r.reports.kind = crate::reports::Kind::Alignments;
+    }
+    h.run();
+    h.get_by_label("Run").click();
+    run_until(&mut h, |a| {
+        let r = a.ready().unwrap();
+        r.reports.job.result.is_some() && !r.reports.job.running()
+    });
+    h.run_steps(10);
+    let name = {
+        let r = h.state_mut().ready().unwrap();
+        let m = r.reports.job.result.as_ref().unwrap().as_ref().unwrap();
+        m.document.columns()[1].to_owned()
+    };
+    h.get_by_label("Columns").click();
+    h.run();
+    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, &name)
+        .click();
+    h.run();
+    h.run();
+    // Still open, and said.
+    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, &name);
+    h.get_by_label("1 left out");
+    if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
+        && let Ok(image) = h.render()
+    {
+        let path = std::path::PathBuf::from(dir).join("reports-columns.png");
+        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
+    }
+    h.get_by_label("Show all");
+    let r = h.state_mut().ready().unwrap();
+    let none = crate::reports::Checks::default();
+    r.reports.add_shown(&r.model, &none);
+    let html = r.reports.document(&r.model, &none).html();
+    assert!(
+        html.contains(&format!("Columns left out: {name}")),
+        "{html}"
+    );
+}
