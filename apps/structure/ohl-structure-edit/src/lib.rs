@@ -77,7 +77,9 @@ pub use load_cases::{
     take_line_load_cases,
 };
 pub use missing::{Missing, Need, Place, missing, next_level, next_level_of};
-pub use ohl_files::{NotWritten, write_over, write_whole};
+pub use ohl_files::{
+    Brought, NotBrought, NotWritten, WhenTaken, free_name, write_over, write_whole,
+};
 pub use other_side::{mirror_points, without_other_side};
 pub use propose::{ArmLevel, BodyPlan, propose};
 pub use rebuild::{Report, apply, rebuild, rebuild_all, remove_generator};

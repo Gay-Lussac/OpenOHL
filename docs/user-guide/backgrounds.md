@@ -74,7 +74,7 @@ the selection kept).
 | Control | Default | What it does |
 |---|---|---|
 | **Choose a DXF file…** | — | The file (its path shown beside it). |
-| **Name** | the file's name | The drawing's name in the project; a drawing of that name is replaced (*A drawing of that name is replaced.* says so). Must not be empty. |
+| **Name** | the file's name | The drawing's name in the project. Where the project has a drawing of that name, **Import** [asks first](library-editors.md#the-name-is-taken): overwrite it (no Undo), or keep both. Must not be empty. |
 | **Import** | — | Imports it in the background (greyed out with no file, outside a project, or while another import runs). |
 
 An ASCII DXF file (any version; binary DXF is refused): lines, polylines

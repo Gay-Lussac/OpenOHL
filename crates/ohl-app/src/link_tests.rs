@@ -984,7 +984,16 @@ fn a_type_written_meanwhile_is_never_written_over_unasked() {
         (page.text().unwrap(), page.dirty())
     };
     assert_eq!(page(&mut h), (mine.clone(), true));
-    shot(&mut h, "library-file-changed");
+    // (Its picture: the page from the question to the fields.)
+    let mut rect = egui::Rect::NOTHING;
+    for part in [
+        "written by another program",
+        "New file\u{2026}",
+        "attachment (0)",
+    ] {
+        rect |= h.get_by_label_contains(part).rect();
+    }
+    crate::tests::names_taken::picture(&mut h, "library-file-changed", rect.expand(10.0));
     // Cancel: nothing written, the changes stay; the next save asks again.
     press_button(&mut h, "Cancel");
     assert_eq!(

@@ -521,6 +521,8 @@ pub struct Drawings {
     template_plugins: Vec<(String, PathBuf)>,
     /// The project's edits of the plugins' templates they were read with.
     template_edits: crate::preset_edits::Edits,
+    /// A template file of the window whose name is taken: asked first.
+    template_taken: Option<crate::sheet_ui::TemplateTaken>,
     /// Their templates being read.
     template_job: Option<std::sync::mpsc::Receiver<PluginTemplates>>,
     /// The sheet previewed in the window: for what, the image (or why
@@ -4034,6 +4036,10 @@ impl Drawings {
             }
         }
         let mut action = None;
+        if self.window.is_none() {
+            self.template_taken = None;
+        }
+        let answered = crate::sheet_ui::taken_ui(ctx, &mut self.template_taken);
         if let Some(w) = &mut self.window {
             let mut open = true;
             if let Some(job) = w.ui(
@@ -4051,7 +4057,7 @@ impl Drawings {
                 self.last.error = None;
             }
         }
-        if let Some(a) = action {
+        if let Some(a) = answered.or(action) {
             let message = self.template_action(model, a);
             if let Some(w) = &mut self.window {
                 w.error = message.err();
@@ -4075,7 +4081,10 @@ impl Drawings {
         let Some(w) = &mut self.window else {
             return Ok(());
         };
-        crate::sheet_ui::template_action(model, &mut w.sheet.template, &w.plugin_templates, action)
+        let template = &mut w.sheet.template;
+        self.template_taken =
+            crate::sheet_ui::template_action(model, template, &w.plugin_templates, action)?;
+        Ok(())
     }
 
     /// The window of the sheet previewed (when asked): drawn by the

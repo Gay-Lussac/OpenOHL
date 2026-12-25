@@ -1402,6 +1402,7 @@ impl eframe::App for StructureApp {
         self.keys(&ctx);
         self.close_question(&ctx);
         self.changed_question(&ctx);
+        self.import_question(&ctx);
         self.title(&ctx);
         if self.line_values.is_some() {
             self.poll_line_values();

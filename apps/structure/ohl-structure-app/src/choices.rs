@@ -100,7 +100,7 @@ impl StructureApp {
     }
 
     /// Brings the example library that closes `gap`; whether it did (why
-    /// not: the message).
+    /// not: the message, or a name taken is asked about first).
     pub(crate) fn bring_example(&mut self, gap: Gap) -> bool {
         let (kind, folder, file) = match gap {
             Gap::NoBolts => (LibKind::Bolts, "bolts", None),
@@ -110,6 +110,6 @@ impl StructureApp {
         if let Some(f) = file {
             from.push(f);
         }
-        self.import_library(kind, &from).is_ok()
+        self.import_library(kind, &from).is_ok_and(|n| n > 0)
     }
 }

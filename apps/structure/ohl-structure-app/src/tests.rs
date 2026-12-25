@@ -260,7 +260,8 @@ fn a_file_written_meanwhile_is_never_written_over_unasked() {
     };
     asked(&mut h);
     h.get_by_label_contains("was written by another program");
-    crate::help_ui_tests::shot(&mut h, "file-changed", None);
+    let window = crate::help_ui_tests::window_rect(&h, "The file changed");
+    crate::help_ui_tests::shot(&mut h, "file-changed", window.map(|r| r.expand(8.0)));
     // Escape and Cancel: nothing done.
     h.key_press(egui::Key::Escape);
     h.run();

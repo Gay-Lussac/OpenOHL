@@ -249,7 +249,7 @@ the 3D view, the plan and the profile while the window is open.
 | **Run checks** | runs the check with the rule file chosen (also the quick bar's *Check wire clearances ✔*) |
 | **also after every edit** | the check runs again after each edit and change of weather case; the window keeps the tab you are on |
 | **Rule file ▸** | the rule file checked, when the project keeps several |
-| **Add a rule file…** | a `.ohlr` chosen on the computer, checked, then kept in the project (next to the line file) and chosen |
+| **Add a rule file…** | a `.ohlr` chosen on the computer, checked, then kept in the project (next to the line file; [asked first](library-editors.md#the-name-is-taken) where another rule file has that name) and chosen |
 | **Show results** | opens the Wire clearances window |
 
 `examples/starter/rules` has a rule file with invented values to learn

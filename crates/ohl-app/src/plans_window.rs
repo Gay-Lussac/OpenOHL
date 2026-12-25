@@ -196,6 +196,8 @@ pub struct PlansWindow {
     pub others: Vec<(PlanKind, PlanSheet)>,
     /// A template file to load or write, asked in the window.
     pub action: Option<crate::sheet_ui::Action>,
+    /// A template file whose name is taken: asked first.
+    pub template_taken: Option<crate::sheet_ui::TemplateTaken>,
     kept: crate::check_ui::Kept,
     kept_sheet: crate::check_ui::Kept,
 }
@@ -237,6 +239,7 @@ impl PlansWindow {
             sheet: PlanSheet::default(),
             others: Vec::new(),
             action: None,
+            template_taken: None,
             kept: Default::default(),
             kept_sheet: Default::default(),
         }

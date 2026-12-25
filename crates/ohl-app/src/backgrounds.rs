@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use eframe::egui;
 use ohl_background::{Drawing, DrawingInfo, ImageInfo};
+use ohl_ui::name_taken::{Answer, Question, WhenTaken};
 
 use crate::model::Model;
 use crate::scene::Layer;
@@ -591,6 +592,8 @@ pub struct Windows {
     pub drawing: Option<DrawingImport>,
     /// Remove backgrounds, when open (the item asked about).
     pub remove: Option<Option<String>>,
+    /// An import pressed, while it is asked about names that are taken.
+    asked: Option<Begin>,
     /// The import running.
     pub job: Option<crate::survey_io::Job>,
     /// What the import running brings: its layer and its key (shown when
@@ -657,7 +660,7 @@ pub fn import_images(
     file: &Path,
     layer: &str,
     kind: ohl_background::LayerKind,
-    files: &[PathBuf],
+    files: &[(PathBuf, String)],
     crs: &str,
     converter: &str,
     report: &dyn Fn(String, f32),
@@ -673,11 +676,8 @@ pub fn import_images(
     let mut done = 0;
     // Files that failed, by reason (one line per reason).
     let mut failed: Vec<(String, Vec<String>)> = Vec::new();
-    for (k, f) in files.iter().enumerate() {
+    for (k, (f, name)) in files.iter().enumerate() {
         let share = 1.0 / files.len() as f32;
-        let name = f
-            .file_stem()
-            .map_or_else(|| "image".into(), |s| s.to_string_lossy().into_owned());
         report(
             format!("{} ({} of {})", f.display(), k + 1, files.len()),
             k as f32 * share,
@@ -724,7 +724,7 @@ pub fn import_images(
             store
                 .import_image(
                     layer,
-                    &name,
+                    name,
                     &path,
                     &f.display().to_string(),
                     crs,
@@ -780,12 +780,232 @@ pub fn import_images(
     Ok(text)
 }
 
+/// An import to begin.
+#[derive(Debug, Clone)]
+enum Begin {
+    /// Images, and the name of each.
+    Images(ImageImport, ImageNames),
+    /// A DXF drawing.
+    Drawing {
+        /// The file.
+        dxf: PathBuf,
+        /// Its name in the project.
+        name: String,
+        /// The project has a drawing of that name: a free one.
+        free: Option<String>,
+    },
+}
+
+/// The names images get in their layer.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ImageNames {
+    /// Each file's own (two files of one name: the second a free one).
+    own: Vec<String>,
+    /// A free one for each whose name the layer has already.
+    free: Vec<Option<String>>,
+}
+
+impl ImageNames {
+    /// The names, `keep_both`: none that the layer has already.
+    pub fn names(&self, keep_both: bool) -> Vec<String> {
+        (self.own.iter().zip(&self.free))
+            .map(|(own, free)| match free {
+                Some(f) if keep_both => f.clone(),
+                _ => own.clone(),
+            })
+            .collect()
+    }
+
+    /// Those the layer has already, each with its free name.
+    fn taken(&self) -> Vec<(String, String)> {
+        (self.own.iter().zip(&self.free))
+            .filter_map(|(own, free)| Some((own.clone(), free.clone()?)))
+            .collect()
+    }
+}
+
+/// The names of image files (without their extension), `there` those the
+/// layer has.
+pub fn image_names(files: &[PathBuf], there: &[&str]) -> ImageNames {
+    let mut out = ImageNames::default();
+    for f in files {
+        let stem = f
+            .file_stem()
+            .map_or_else(|| "image".into(), |s| s.to_string_lossy().into_owned());
+        let given = |out: &ImageNames, n: &str| {
+            out.own
+                .iter()
+                .chain(out.free.iter().flatten())
+                .any(|o| o == n)
+        };
+        let any = |n: &str| given(&out, n) || there.contains(&n);
+        let (own, free) = if given(&out, &stem) {
+            (ohl_structure_edit::free_name(&stem, any), None)
+        } else if there.contains(&stem.as_str()) {
+            let free = ohl_structure_edit::free_name(&stem, any);
+            (stem, Some(free))
+        } else {
+            (stem, None)
+        };
+        out.own.push(own);
+        out.free.push(free);
+    }
+    out
+}
+
+impl Begin {
+    /// What is asked first: names the project has already.
+    fn question(&self) -> Option<Question> {
+        let (place, taken, of) = match self {
+            Begin::Images(w, names) => (
+                format!("the project's layer {}", w.layer.trim()),
+                names.taken(),
+                w.files.len(),
+            ),
+            Begin::Drawing { name, free, .. } => (
+                "the project's drawings".to_owned(),
+                free.iter().map(|f| (name.clone(), f.clone())).collect(),
+                1,
+            ),
+        };
+        (!taken.is_empty()).then_some(Question {
+            place,
+            taken,
+            of,
+            only_one: None,
+        })
+    }
+}
+
 impl Windows {
+    /// Begins an import pressed (`begin`), or first asks about the names it
+    /// takes (a background replaced has no Undo).
+    fn begin(&mut self, ctx: &egui::Context, model: &Model, begin: Option<Begin>) {
+        if begin.is_some() {
+            self.asked = begin;
+        }
+        let open = match &self.asked {
+            Some(Begin::Images(..)) => self.images.is_some(),
+            Some(Begin::Drawing { .. }) => self.drawing.is_some(),
+            None => return,
+        };
+        if self.job.is_some() {
+            return;
+        }
+        let when = match self.asked.as_ref().and_then(Begin::question) {
+            _ if !open => {
+                self.asked = None;
+                return;
+            }
+            None => WhenTaken::Overwrite,
+            Some(q) => match crate::help::ask_name_taken(ctx, &q) {
+                None => return,
+                Some(Answer::Write(when)) => when,
+                Some(Answer::Cancel) => {
+                    self.asked = None;
+                    return;
+                }
+            },
+        };
+        let (Some(asked), Ok(file)) = (self.asked.take(), project(model)) else {
+            return;
+        };
+        let both = when == WhenTaken::KeepBoth;
+        match asked {
+            Begin::Images(w, names) => {
+                self.import_images(ctx, model, file, &w, names.names(both));
+                self.images = None;
+            }
+            Begin::Drawing { dxf, name, free } => {
+                let name = free.filter(|_| both).unwrap_or(name);
+                self.import_drawing(ctx, model, file, dxf, name);
+                self.drawing = None;
+            }
+        }
+    }
+
+    /// Starts the import of images, each under its name.
+    fn import_images(
+        &mut self,
+        ctx: &egui::Context,
+        model: &Model,
+        file: PathBuf,
+        w: &ImageImport,
+        names: Vec<String>,
+    ) {
+        let (layer, kind, crs, conv) = (
+            w.layer.trim().to_owned(),
+            w.kind,
+            model.line.crs.clone(),
+            w.converter.clone(),
+        );
+        let files: Vec<(PathBuf, String)> = w.files.iter().cloned().zip(names).collect();
+        self.job_shows = Some(Shown {
+            layer: Layer::Orthophotos,
+            key: image_key(&layer),
+        });
+        self.job = Some(crate::survey_io::Job::start(
+            format!("Import images into {layer}"),
+            true,
+            ctx,
+            move |report| import_images(&file, &layer, kind, &files, &crs, &conv, report),
+        ));
+    }
+
+    /// Starts the import of DXF file `dxf` as drawing `name`.
+    fn import_drawing(
+        &mut self,
+        ctx: &egui::Context,
+        model: &Model,
+        file: PathBuf,
+        dxf: PathBuf,
+        name: String,
+    ) {
+        let crs = model.line.crs.clone();
+        self.job_shows = Some(Shown {
+            layer: Layer::Drawings,
+            key: drawing_key(&name),
+        });
+        self.job = Some(crate::survey_io::Job::start(
+            format!("Import drawing {name}"),
+            true,
+            ctx,
+            move |report| {
+                report(format!("reading {}", dxf.display()), 0.1);
+                let store = ohl_background::Store::open(&file).map_err(|e| e.to_string())?;
+                let (info, d) = store
+                    .import_dxf(&name, &dxf, &crs)
+                    .map_err(|e| e.to_string())?;
+                let mut text = format!(
+                    "Drawing {name}: {} lines, {} points, {} texts on {} layers.",
+                    d.lines.len(),
+                    d.points.len(),
+                    d.texts.len(),
+                    d.layers.len()
+                );
+                if !d.skipped.is_empty() {
+                    let s: Vec<String> =
+                        d.skipped.iter().map(|(k, n)| format!("{k} ×{n}")).collect();
+                    text.push_str(&format!("\nNot drawn: {}.", s.join(", ")));
+                }
+                if let Some((lo, hi)) = info.bounds {
+                    text.push_str(&format!(
+                        "\nExtent: {:.1} … {:.1} E, {:.1} … {:.1} N, heights {:.1} … {:.1}.",
+                        lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]
+                    ));
+                }
+                Ok(text)
+            },
+        ));
+    }
+
     /// The open windows. Returns what changed when the backgrounds are to
     /// be read again ([`reload`]: an import or a removal done; `Some(Some)`:
     /// what was imported).
     pub fn show(&mut self, ctx: &egui::Context, model: &Model) -> Option<Option<Shown>> {
         let mut changed = None;
+        // An import pressed, or its question answered: begun below.
+        let mut begin = None;
         if let Some(w) = &mut self.images {
             let mut open = true;
             let mut start = false;
@@ -925,28 +1145,13 @@ impl Windows {
                         "{ecw} ECW file(s) need a converter: give GDAL's gdal_translate (with the \
                          ECW driver) above, or convert them to GeoTIFF first and add those"
                     ));
-                } else if let Ok(file) = project(model) {
+                } else {
                     set_converter(&w.converter);
-                    let (layer, kind, files, crs, conv) = (
-                        w.layer.trim().to_owned(),
-                        w.kind,
-                        w.files.clone(),
-                        model.line.crs.clone(),
-                        w.converter.clone(),
-                    );
-                    self.job_shows = Some(Shown {
-                        layer: Layer::Orthophotos,
-                        key: image_key(&layer),
-                    });
-                    self.job = Some(crate::survey_io::Job::start(
-                        format!("Import images into {layer}"),
-                        true,
-                        ctx,
-                        move |report| {
-                            import_images(&file, &layer, kind, &files, &crs, &conv, report)
-                        },
-                    ));
-                    open = false;
+                    let there: Vec<&str> = (model.backgrounds.images.iter())
+                        .filter(|i| i.layer == w.layer.trim())
+                        .map(|i| i.name.as_str())
+                        .collect();
+                    begin = Some(Begin::Images(w.clone(), image_names(&w.files, &there)));
                 }
             }
             if !open {
@@ -993,16 +1198,6 @@ impl Windows {
                                 .desired_width(220.0),
                         );
                     });
-                    if model
-                        .backgrounds
-                        .drawings
-                        .iter()
-                        .any(|d| d.info.name == w.name.trim())
-                    {
-                        ui.label(
-                            egui::RichText::new("A drawing of that name is replaced.").small(),
-                        );
-                    }
                     if let Some(e) = &w.error {
                         crate::menu::error_label(ui, e);
                     }
@@ -1019,51 +1214,19 @@ impl Windows {
             if start {
                 if w.name.trim().is_empty() {
                     w.error = Some("give the drawing a name".into());
-                } else if let (Ok(file), Some(dxf)) = (project(model), w.file.clone()) {
-                    let (name, crs) = (w.name.trim().to_owned(), model.line.crs.clone());
-                    self.job_shows = Some(Shown {
-                        layer: Layer::Drawings,
-                        key: drawing_key(&name),
-                    });
-                    self.job = Some(crate::survey_io::Job::start(
-                        format!("Import drawing {name}"),
-                        true,
-                        ctx,
-                        move |report| {
-                            report(format!("reading {}", dxf.display()), 0.1);
-                            let store =
-                                ohl_background::Store::open(&file).map_err(|e| e.to_string())?;
-                            let (info, d) = store
-                                .import_dxf(&name, &dxf, &crs)
-                                .map_err(|e| e.to_string())?;
-                            let mut text = format!(
-                                "Drawing {name}: {} lines, {} points, {} texts on {} layers.",
-                                d.lines.len(),
-                                d.points.len(),
-                                d.texts.len(),
-                                d.layers.len()
-                            );
-                            if !d.skipped.is_empty() {
-                                let s: Vec<String> =
-                                    d.skipped.iter().map(|(k, n)| format!("{k} ×{n}")).collect();
-                                text.push_str(&format!("\nNot drawn: {}.", s.join(", ")));
-                            }
-                            if let Some((lo, hi)) = info.bounds {
-                                text.push_str(&format!(
-                                    "\nExtent: {:.1} … {:.1} E, {:.1} … {:.1} N, heights {:.1} … {:.1}.",
-                                    lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]
-                                ));
-                            }
-                            Ok(text)
-                        },
-                    ));
-                    open = false;
+                } else if let Some(dxf) = w.file.clone() {
+                    let name = w.name.trim().to_owned();
+                    let there =
+                        |n: &str| (model.backgrounds.drawings.iter()).any(|d| d.info.name == n);
+                    let free = (there(&name)).then(|| ohl_structure_edit::free_name(&name, there));
+                    begin = Some(Begin::Drawing { dxf, name, free });
                 }
             }
             if !open {
                 self.drawing = None;
             }
         }
+        self.begin(ctx, model, begin);
         if let Some(asked) = &mut self.remove {
             let mut open = true;
             let mut removed = false;

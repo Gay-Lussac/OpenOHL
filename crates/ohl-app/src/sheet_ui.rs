@@ -20,6 +20,7 @@ use std::sync::mpsc::{Receiver, channel};
 use eframe::egui;
 use ohl_drawing::template::{EXTENSION, TemplateImage};
 use ohl_drawing::{Revision, SheetFields, SheetTemplate};
+use ohl_ui::name_taken::{Answer, Question, WhenTaken};
 use serde::{Deserialize, Serialize};
 
 use crate::model::Model;
@@ -626,6 +627,81 @@ pub enum Action {
     Load(PathBuf),
     /// Write the template chosen to a file.
     SaveAs(PathBuf),
+    /// Keep a template whose name is taken, as answered.
+    Keep(TemplateTaken, WhenTaken),
+}
+
+/// A template file whose name the project has with another content: asked
+/// first.
+#[derive(Debug, Clone)]
+pub struct TemplateTaken {
+    path: PathBuf,
+    /// The project's file of that name, and what it says.
+    there: (String, String),
+    /// The name it gets when both are kept.
+    free: String,
+}
+
+/// The question about a template's name, while it waits; its answer.
+pub fn taken_ui(ctx: &egui::Context, waiting: &mut Option<TemplateTaken>) -> Option<Action> {
+    let t = waiting.as_ref()?;
+    let question = Question {
+        place: "the project".into(),
+        taken: vec![(t.there.0.clone(), t.free.clone())],
+        of: 1,
+        only_one: None,
+    };
+    let answer = crate::help::ask_name_taken(ctx, &question)?;
+    let t = waiting.take()?;
+    match answer {
+        Answer::Write(when) => Some(Action::Keep(t, when)),
+        Answer::Cancel => None,
+    }
+}
+
+/// Keeps template file `path` in the project, `asked` what the user said
+/// about its name; without a project (or read-only) it is used from its
+/// file. The template's key, or what is to be asked first.
+fn keep_template(
+    model: &mut Model,
+    path: PathBuf,
+    asked: Option<(TemplateTaken, WhenTaken)>,
+) -> Result<Result<String, TemplateTaken>, String> {
+    let t = SheetTemplate::load(&path)?;
+    crate::named_files::give(&path);
+    let text = t.embedded();
+    let mut name = format!(
+        "{}.{EXTENSION}",
+        path.file_stem()
+            .map_or("template".to_owned(), |s| s.to_string_lossy().into_owned())
+    );
+    if model.can_edit().is_ok() {
+        let same = |a: &str, b: &str| a.to_lowercase() == b.to_lowercase();
+        let texts = project_texts(model);
+        if let Some(there) = texts.iter().find(|(n, _)| same(n, &name)).cloned() {
+            if there.1 == text {
+                return Ok(Ok(format!("project:{}", stem(&there.0))));
+            }
+            let free =
+                ohl_structure_edit::free_name(&name, |c| texts.iter().any(|(n, _)| same(n, c)));
+            name = match asked {
+                Some((t, WhenTaken::Overwrite)) if t.there == there => there.0,
+                Some((t, WhenTaken::KeepBoth)) if t.there == there && t.free == free => free,
+                _ => return Ok(Err(TemplateTaken { path, there, free })),
+            };
+        }
+    }
+    let key = format!("project:{}", stem(&name));
+    let op = ohl_server::Op::PutLibrary {
+        kind: KIND.into(),
+        name,
+        text,
+    };
+    Ok(Ok(match model.project_op("sheet template", op) {
+        Ok(_) => key,
+        // No project (or read-only): used from its file.
+        Err(_) => format!("file:{}", path.display()),
+    }))
 }
 
 /// The template row: a dropdown grouped by source, Load file…, Save as
@@ -706,38 +782,31 @@ pub fn template_ui(
 
 /// Does `action` for the template `template` of a window: a file loaded
 /// into the project (or, without one, used from the file: `template` then
-/// its `file:` key), or the template chosen written to a file.
+/// its `file:` key), or the template chosen written to a file. A name that
+/// is taken: what is to be asked first ([`taken_ui`]).
 pub fn template_action(
     model: &mut Model,
     template: &mut String,
     plugins: &PluginTemplates,
     action: Action,
-) -> Result<(), String> {
-    match action {
-        Action::Load(path) => {
-            let t = SheetTemplate::load(&path)?;
-            crate::named_files::give(&path);
-            let stem = path
-                .file_stem()
-                .map_or("template".to_owned(), |s| s.to_string_lossy().into_owned());
-            let op = ohl_server::Op::PutLibrary {
-                kind: KIND.into(),
-                name: format!("{stem}.{EXTENSION}"),
-                text: t.embedded(),
-            };
-            *template = match model.project_op("sheet template", op) {
-                Ok(_) => format!("project:{stem}"),
-                // No project (or read-only): used from its file.
-                Err(_) => format!("file:{}", path.display()),
-            };
-            Ok(())
-        }
+) -> Result<Option<TemplateTaken>, String> {
+    let kept = match action {
+        Action::Load(path) => keep_template(model, path, None)?,
+        Action::Keep(t, when) => keep_template(model, t.path.clone(), Some((t, when)))?,
         Action::SaveAs(path) => {
             let t = resolve(model, template, plugins)?;
             ohl_structure_edit::write_whole(&path, t.embedded().as_bytes())
-                .map_err(|e| format!("{}: {e}", path.display()))
+                .map_err(|e| format!("{}: {e}", path.display()))?;
+            return Ok(None);
         }
-    }
+    };
+    Ok(match kept {
+        Ok(key) => {
+            *template = key;
+            None
+        }
+        Err(taken) => Some(taken),
+    })
 }
 
 /// The fields of template `t` (required marked *), the per-sheet ones as

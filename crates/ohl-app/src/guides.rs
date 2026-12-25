@@ -44,9 +44,12 @@ pub const SAGGING: (&str, &str) = ("user-guide/sagging", "the-sagging-panel");
 /// Project › Sections › Wire colours from a plugin….
 pub const WIRE_COLOURS: (&str, &str) = ("user-guide/wire-colours", "wire-colours-from-a-plugin");
 
+/// The question about a name that is taken ([`crate::help::ask_name_taken`]).
+pub const NAME_TAKEN: (&str, &str) = ("user-guide/library-editors", "the-name-is-taken");
+
 /// Every window's page and section, with the window's title (tests).
 #[cfg(test)]
-pub const ALL: [(&str, (&str, &str)); 12] = [
+pub const ALL: [(&str, (&str, &str)); 13] = [
     ("Load cases library", LOAD_CASES),
     ("Weather case groups", CASE_GROUPS),
     ("Merge duplicate weather cases", MERGE_CASES),
@@ -58,6 +61,7 @@ pub const ALL: [(&str, (&str, &str)); 12] = [
     ("Design code", DESIGN_CODE),
     ("Presets of a plugin", PRESETS),
     ("Sagging", SAGGING),
+    ("The name is taken", NAME_TAKEN),
     ("Wire colours from a plugin", WIRE_COLOURS),
 ];
 

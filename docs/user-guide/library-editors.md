@@ -25,8 +25,8 @@ The same on every library page, left to right along the top.
 | the **file** picker | the file the model reads | The library's files (in a project: the project's own; else the files given, next to the line, or the default folders), one line each: an insulator assembly or a structure type by its `id — name` with its kind and length or its count of attachment points, a file of several by its name with its count of wire types or cases (*read by the model* on the one it reads). A **search** at the top of the list, ready to type when it opens, filters as you type (see *Finding an entry* below). Choosing one opens it. With changes not saved, choosing another asks first: **Save, then open …**, **Discard them** or **Stay**. *choose a file…* when none is open. |
 | **Save** | — | Writes the file (greyed out without changes, or while the file does not read: the error is shown under the line). A crash or a power cut while saving leaves the file of before or the new one, never half of one. Written by another program since it was read here, it is [asked first](#the-file-changed); a structure type open in OHL-Structure is not written: close it there first. In a project the file goes into the project. After saving the model reads its libraries again, resolves the structure types and solves every weather case: what uses the library follows. |
 | **Discard** (with changes) | — | Drops the changes: the file as saved. ***** unsaved** beside it; a page with changes shows * on its tab and does not close. |
-| **Browse…** | — | A `.ohlw` / `.ohli` / `.ohls` / `.ohlwc` / `.ohllc` file from anywhere on the computer; in a project it is copied into the project. While the library is empty it starts at the examples shipped with OpenOHL (`libraries/cables`, `libraries/insulators`, the starter template's structure types, weather and load cases: **invented or typical values, not for design**). |
-| **New file…** | — | A new file from a template, under the name chosen (in a project: in the project). |
+| **Browse…** | — | A `.ohlw` / `.ohli` / `.ohls` / `.ohlwc` / `.ohllc` file from anywhere on the computer; in a project it is copied into the project ([asked first](#the-name-is-taken) where the project has another file of that name). While the library is empty it starts at the examples shipped with OpenOHL (`libraries/cables`, `libraries/insulators`, the starter template's structure types, weather and load cases: **invented or typical values, not for design**). |
+| **New file…** | — | A new file from a template, under the name chosen (in a project: in the project, [asked first](#the-name-is-taken) where that name is taken). |
 | **Insulator assemblies table…**, **Weather cases table…** (those two pages) | — | Opens the table of the same entries ([Tables](tables.md)): every assembly or weather case of the model, one row each, edited as a table. The wires, the structure types and the load cases have no table of their own. |
 | **Export…** (without changes) | — | Writes a copy of the file open where you choose: to share it, or to compare it with other data. **File › Export › Libraries…** writes them all. |
 | **Use for the model** (a file the model does not read yet) | — | The model reads this file: the wire library or the weather or load case file itself; the folder of an insulator or structure type file. The model is solved again. A wire library without every wire type the line uses is refused (the wire types missing are named) and the model keeps its own. |
@@ -111,6 +111,8 @@ change.)
 (OHL-Structure, a text editor, a synchronised folder), or not there any
 more. Nothing was written; the page says so above its buttons:
 
+![The Structure library page after Save on a file another program wrote meanwhile: the sentence that says so, then Overwrite, Take the file's, Save a copy and Cancel above the page's own buttons](../images/library-file-changed.png)
+
 | Control | What it does |
 |---|---|
 | **Overwrite** (a file gone: **Write it anew**) | Writes what the page shows; what the other program wrote is lost. |
@@ -121,6 +123,28 @@ more. Nothing was written; the page says so above its buttons:
 A structure type that is **open in OHL-Structure** is not written here at
 all, on this page or by a pylon template built again, since the next save
 there would meet it: close it there first.
+
+### The name is taken
+
+What is brought into the project never replaces another file of the same
+name without a word. Where the name is taken by another content, this
+window asks first, and nothing is written until it is answered:
+
+![The window The name is taken: there is another type-02.ohls in the project already; both kept, the new one is type-02-2.ohls; Overwrite, Keep both and Cancel](../images/name-taken.png)
+
+| Control | What it does |
+|---|---|
+| **Overwrite** | The one there is replaced. A library file, a rule file, a sheet template and a field plan come back with **Undo**; a drawing or an image does not. |
+| **Keep both** | The one there stays; the new one gets the free name shown (`-2`, `-3`, … added). Greyed out where the model would read both files and an entry of one id is in both (the window names it): give the new one another id first, or overwrite. |
+| **Cancel** (Escape) | Nothing is written. |
+
+Several files at once are one question, with their list. A file with the
+very same content is no question: nothing changes.
+
+Asked for: **Browse…** and **New file…** of the library pages, **Add a rule
+file** (Checks › Wire clearances), **Load file…** of a sheet template,
+**Save into the project** of a field plan, and the import of orthophotos,
+maps and DXF drawings (File › Import).
 
 ### Library sets per route
 

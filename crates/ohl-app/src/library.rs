@@ -14,7 +14,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use eframe::egui;
-use ohl_structure_edit::{NotWritten, write_over};
+use ohl_structure_edit::{Brought, NotWritten, WhenTaken, write_over};
+use ohl_ui::name_taken::{Answer, Outcome, Waiting};
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, Value};
 
 use crate::model::Sources;
@@ -1121,6 +1122,24 @@ impl LibraryKind {
         at == path || (at.is_dir() && path.parent() == Some(at.as_path()))
     }
 
+    /// The ids of a file's entries (a case's name; none for a text that
+    /// does not read).
+    fn ids(self, text: &str) -> Vec<String> {
+        let Ok(doc) = text.parse::<DocumentMut>() else {
+            return Vec::new();
+        };
+        if self.lists().is_empty() {
+            return (doc.get("id").and_then(Item::as_str))
+                .map(str::to_owned)
+                .into_iter()
+                .collect();
+        }
+        (self.lists().iter())
+            .filter_map(|(key, _, _)| doc.get(key)?.as_array_of_tables())
+            .flat_map(|a| a.iter().map(label_of))
+            .collect()
+    }
+
     /// Checks a file's text with the library's own reader.
     pub fn check(self, path: &Path, text: &str) -> Result<(), String> {
         use ohl_structures::LibraryItem;
@@ -1381,6 +1400,9 @@ pub struct LibraryPage {
     /// Save found the file written by another program, or gone: asked
     /// first ([`Self::changed_ui`]).
     changed: Option<NotWritten>,
+    /// A new file (true) or one browsed whose name is taken: asked first
+    /// ([`Self::taken_ui`]).
+    taken: Option<(bool, Box<Waiting>)>,
     /// Structure types: the file is open in OHL-Structure now (told by the
     /// application): not saved here, its own save would meet this one.
     pub open_there: bool,
@@ -1488,6 +1510,7 @@ impl LibraryPage {
             search_items: String::new(),
             pending: None,
             changed: None,
+            taken: None,
             open_there: false,
             entries: HashMap::new(),
             uses: None,
@@ -1721,8 +1744,9 @@ impl LibraryPage {
     }
 
     /// Creates a new file at `path` (anywhere), from the kind's template,
-    /// and opens it.
-    pub fn create_at(&mut self, sources: &Sources, path: &Path) -> Result<(), String> {
+    /// and opens it: where it is. None: its name is taken, asked first
+    /// ([`Self::answer`]).
+    pub fn create_at(&mut self, sources: &Sources, path: &Path) -> Result<Option<PathBuf>, String> {
         let path = path.with_extension(self.kind.extension());
         let stem = path
             .file_stem()
@@ -1739,30 +1763,117 @@ impl LibraryPage {
             .collect();
         let text = self.kind.template(&id);
         self.kind.check(&path, &text)?;
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-        }
-        ohl_structure_edit::write_whole(&path, text.as_bytes()).map_err(|e| e.to_string())?;
-        self.files = self.kind.files(sources);
-        self.add_file(&path);
-        Ok(())
+        // (Both kept: made anew under the free name, which is its id.)
+        let files = Brought::new([(path, text.into_bytes())]);
+        let place = self.place(sources);
+        self.brought(sources, true, Waiting::bring(&place, files, None)?)
     }
 
-    /// A file browsed: in a project, copied into it (the copy, saved, to be
-    /// kept in the project); otherwise `None` (opened where it is).
+    /// A file browsed: in a project, copied into it and opened there (the
+    /// copy, to be kept in the project; none: its name is taken, asked
+    /// first, [`Self::answer`]); otherwise opened where it is (none).
     pub fn import(&mut self, sources: &Sources, path: &Path) -> Result<Option<PathBuf>, String> {
         if !in_project(sources, self.kind) {
+            self.add_file(path);
             return Ok(None);
         }
         let name = path.file_name().ok_or("no file name")?;
         let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
         self.kind.check(path, &text)?;
         let to = self.kind.new_file_dir(sources).join(name);
-        ohl_structure_edit::write_whole(&to, text.as_bytes())
-            .map_err(|e| format!("{}: {e}", to.display()))?;
+        let files = Brought::new([(to, text.clone().into_bytes())]);
+        let only_one = (files.taken().next())
+            .and_then(|(there, free)| self.only_one(sources, there, free, &text));
+        let place = self.place(sources);
+        self.brought(sources, false, Waiting::bring(&place, files, only_one)?)
+    }
+
+    /// Where a new file's name may be taken, in the question's words.
+    fn place(&self, sources: &Sources) -> String {
+        if in_project(sources, self.kind) {
+            "the project".into()
+        } else {
+            "the folder".into()
+        }
+    }
+
+    /// Why the file `text` cannot be kept at `free` beside the one at
+    /// `there`: the model reads both, and an entry of one id is in both.
+    fn only_one(&self, sources: &Sources, there: &Path, free: &Path, text: &str) -> Option<String> {
+        if !(self.kind.in_use(sources, there) && self.kind.in_use(sources, free)) {
+            return None;
+        }
+        let theirs = self.kind.ids(&std::fs::read_to_string(there).ok()?);
+        let mut both = self.kind.ids(text);
+        both.retain(|id| theirs.contains(id));
+        let first = both.first()?;
+        let more = match both.len() - 1 {
+            0 => String::new(),
+            n => format!(" and {n} more"),
+        };
+        Some(format!(
+            "{first}{more} is in both files, and the model reads one entry of an id. Give the \
+             new one another id first, or overwrite."
+        ))
+    }
+
+    /// A new file or one browsed (`new`) written, listed and opened; or
+    /// asked about first.
+    fn brought(
+        &mut self,
+        sources: &Sources,
+        new: bool,
+        outcome: Outcome,
+    ) -> Result<Option<PathBuf>, String> {
+        let to = match outcome {
+            Outcome::Asked(w) => {
+                self.taken = Some((new, w));
+                return Ok(None);
+            }
+            Outcome::Written(at) => at.into_iter().next().ok_or("no file")?,
+        };
         self.files = self.kind.files(sources);
-        self.add_file(&to);
+        self.entries.remove(&to);
+        if self.dirty() {
+            // (Changed while the question stood: these changes first.)
+            if !self.files.contains(&to) {
+                self.files.push(to.clone());
+            }
+            self.pending = Some(to.clone());
+        } else {
+            self.add_file(&to);
+        }
         Ok(Some(to))
+    }
+
+    /// The question about a name taken answered: where the file is now
+    /// (none: nothing written, or asked again).
+    pub fn answer(&mut self, sources: &Sources, answer: Answer) -> Result<Option<PathBuf>, String> {
+        let (Some((new, waiting)), Answer::Write(when)) = (self.taken.take(), answer) else {
+            return Ok(None);
+        };
+        if new
+            && when == WhenTaken::KeepBoth
+            && let Some((_, free)) = waiting.files.taken().next()
+        {
+            let free = free.to_path_buf();
+            return self.create_at(sources, &free);
+        }
+        self.brought(sources, new, waiting.answered(when)?)
+    }
+
+    /// The window of a name taken, while it is asked.
+    fn taken_ui(&mut self, ui: &egui::Ui, sources: &Sources) -> Option<PageAction> {
+        let (_, waiting) = self.taken.as_ref()?;
+        let answer = crate::help::ask_name_taken(ui.ctx(), &waiting.question)?;
+        match self.answer(sources, answer) {
+            Ok(Some(p)) if in_project(sources, self.kind) => Some(PageAction::Saved(p)),
+            Ok(_) => None,
+            Err(e) => {
+                self.message = Some((e, true));
+                None
+            }
+        }
     }
 
     /// Opens a file from anywhere (browsed), listing it with the others.
@@ -2138,6 +2249,7 @@ impl LibraryPage {
     ) -> Option<PageAction> {
         let mut action = self.pending_ui(ui);
         action = self.changed_ui(ui).or(action);
+        action = self.taken_ui(ui, sources).or(action);
         let kind = self.kind;
         ui.horizontal_wrapped(|ui| {
             if let Some(said) = crate::help::guide_button(ui, &kind.library_name(), kind.help()) {
@@ -2195,7 +2307,7 @@ impl LibraryPage {
             {
                 match self.import(sources, &p) {
                     Ok(Some(copy)) => action = Some(PageAction::Saved(copy)),
-                    Ok(None) => self.add_file(&p),
+                    Ok(None) => {}
                     Err(e) => self.message = Some((e, true)),
                 }
             }
@@ -2209,16 +2321,22 @@ impl LibraryPage {
                     .set_file_name(format!("new.{}", kind.extension()))
                     .save_file()
             {
+                let chosen = p.clone();
                 // In a project: the file goes into the project (its name).
                 let at = match (in_project(sources, kind), p.file_name()) {
                     (true, Some(name)) => start.join(name),
                     _ => p,
                 };
-                match self.create_at(sources, &at) {
-                    Ok(()) if in_project(sources, kind) => {
-                        action = Some(PageAction::Saved(at.with_extension(kind.extension())));
+                let mut made = self.create_at(sources, &at);
+                // (Asked by the file dialog already: the very file chosen.)
+                if matches!(made, Ok(None)) && at.with_extension(kind.extension()) == chosen {
+                    made = self.answer(sources, Answer::Write(WhenTaken::Overwrite));
+                }
+                match made {
+                    Ok(Some(p)) if in_project(sources, kind) => {
+                        action = Some(PageAction::Saved(p));
                     }
-                    Ok(()) => {}
+                    Ok(_) => {}
                     Err(e) => self.message = Some((e, true)),
                 }
             }

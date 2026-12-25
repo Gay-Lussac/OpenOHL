@@ -20,6 +20,7 @@ pub mod link_question;
 pub mod manual;
 pub mod menus;
 pub mod messages;
+pub mod name_taken;
 pub mod navigation;
 pub mod notices;
 pub mod programs;

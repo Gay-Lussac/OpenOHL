@@ -268,3 +268,63 @@ fn the_capacities_choice_lists_an_installed_plugins_method() {
     assert!(text.contains(&format!("capacity = \"{METHOD}\"")), "{text}");
     assert!(text.contains("version = 12"), "{text}");
 }
+
+/// Files brought from elsewhere under names that are taken (2026-12-24:
+/// they replaced those there without a word): one question for all, with
+/// their list.
+#[test]
+fn an_import_never_replaces_files_unasked() {
+    let path = copy_of("type-01.ohls", "names");
+    let dir = path.parent().unwrap().to_path_buf();
+    let p = path.clone();
+    let mut h = started(move |a| a.open(&p));
+    let example =
+        std::fs::read_to_string(root().join("libraries/bolts/example-bolts.ohlb")).unwrap();
+    let from = dir.join("from");
+    std::fs::create_dir_all(&from).unwrap();
+    std::fs::create_dir_all(dir.join("Bolts")).unwrap();
+    for n in ["a.ohlb", "b.ohlb"] {
+        std::fs::write(dir.join("Bolts").join(n), &example).unwrap();
+    }
+    let new = format!("{example}\n# new\n");
+    for (n, text) in [("a.ohlb", &new), ("b.ohlb", &new), ("c.ohlb", &new)] {
+        std::fs::write(from.join(n), text).unwrap();
+    }
+    let says = |n: &str| std::fs::read_to_string(dir.join("Bolts").join(n)).ok();
+    let ask = |h: &mut Harness<'static, StructureApp>| {
+        let n = h.state_mut().import_library(LibKind::Bolts, &from);
+        assert_eq!(n, Ok(0));
+        h.run();
+        h.get_by_label("2 of these 3 have names taken in the folder Bolts already:");
+        h.get_by_label("a.ohlb: both kept, the new one is a-2.ohlb");
+    };
+    ask(&mut h);
+    h.get_by_label("Cancel").click();
+    h.run();
+    assert_eq!(
+        [says("a.ohlb"), says("c.ohlb")],
+        [Some(example.clone()), None]
+    );
+    ask(&mut h);
+    h.get_by_label("Keep both").click();
+    h.run();
+    assert_eq!(
+        [says("a.ohlb"), says("b.ohlb")],
+        [Some(example.clone()), Some(example)]
+    );
+    for n in ["a-2.ohlb", "b-2.ohlb", "c.ohlb"] {
+        assert_eq!(says(n).as_ref(), Some(&new), "{n}");
+    }
+    ask_overwrite(&mut h, &from);
+    assert_eq!(
+        [says("a.ohlb"), says("b.ohlb")],
+        [Some(new.clone()), Some(new)]
+    );
+}
+
+fn ask_overwrite(h: &mut Harness<'static, StructureApp>, from: &std::path::Path) {
+    h.state_mut().import_library(LibKind::Bolts, from).unwrap();
+    h.run();
+    h.get_by_label("Overwrite").click();
+    h.run();
+}

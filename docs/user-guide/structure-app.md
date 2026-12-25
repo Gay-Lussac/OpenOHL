@@ -687,6 +687,8 @@ wrote since it was opened here (OHL-Design, a text editor, a synchronised
 folder), or that is not there any more. Nothing is written until one of
 these is pressed.
 
+![The window The file changed: type-01.ohls was written by another program since it was read here; Overwrite, Take the file's, Save as and Cancel](../images/structure-app/structure-file-changed.png)
+
 | Control | What it does |
 |---|---|
 | **Overwrite** (a file gone: **Write it anew**) | writes the structure as it is here; what the other program wrote is lost |
@@ -695,6 +697,19 @@ these is pressed.
 | **Cancel** (Escape) | nothing is written, your changes stay, not saved |
 
 Asked by **Save and close**, the window closes once the file is saved.
+
+### The name is taken
+
+**What it does**: asks before **File › Import** writes over other files of
+the same names in the folder the libraries are read from (in a project, its
+own). One question for all of an import, with their list; a file with the
+very same content is no question.
+
+| Control | What it does |
+|---|---|
+| **Overwrite** | the files there are replaced by the new ones |
+| **Keep both** | the files there stay; each new one gets the free name shown (`-2`, `-3`, … added). Greyed out where a cross-section or an assembly of one id is in both files (the window names it), since two files with one id do not read together |
+| **Cancel** (Escape) | nothing is imported |
 
 ### About OHL-Structure
 
@@ -743,7 +758,8 @@ Libraries):
 
 - **Import › *library kind* ›** *A file…* or *The files of a folder…*: every
   file is read and checked first, then copied into the folder of the
-  table (a file of the same name is replaced). A file that does not read
+  table ([asked first](#the-name-is-taken) where that folder has another
+  file of the same name). A file that does not read
   — a typo, a wrong unit — or a cross-section or assembly whose id another file
   of that folder has already stops the import with nothing copied; the
   reasons are shown in a window (they scroll in a box of fixed height).

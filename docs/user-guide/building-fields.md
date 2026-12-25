@@ -73,7 +73,7 @@ codes only.
 | **Parameters** (folded open) | the plugin's template | the plugin's own parameters as a form made from its template: each key with its value, the comment above it as its help, a key left out by default with a box to set it (the building-cuts plugin's: [its parameters](analyses.md#building-cuts) — cell, gap, minimum area, heights, cut sizes) |
 | **Reset to the plugin's** | shown once a parameter changed | back to the plugin's template |
 | **Field plan** | none (the plugin's own drawing) | a [field plan template](analyses.md#field-plan-templates) of the project (library kind `field-plans`): its limits and weather case go to the field windows |
-| **New** | — | opens a field plan template (every key with its default) in the window: **file** (its name, ending `.ohlfp`), the text checked as you type, **Save into the project** (greyed while it has an error), **Close** |
+| **New** | — | opens a field plan template (every key with its default) in the window: **file** (its name, ending `.ohlfp`), the text checked as you type, **Save into the project** (greyed while it has an error; [asked first](library-editors.md#the-name-is-taken) where another plan has that name), **Close** |
 | **Edit** | shown with a plan chosen | opens the chosen plan's text the same way |
 
 Under the field plan, a line saying what it holds (its limits and case).

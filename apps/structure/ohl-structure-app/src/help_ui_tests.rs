@@ -73,6 +73,7 @@ fn every_panel_opens_its_section() {
         crate::menus::ABOUT_GUIDE,
         crate::app::UNSAVED_GUIDE,
         crate::app::CHANGED_GUIDE,
+        crate::libraries::NAME_TAKEN_GUIDE,
     ] {
         assert!(
             ohl_ui::tool_window::has_heading(&read(page), anchor),
@@ -415,7 +416,7 @@ fn the_s2_windows_open_their_sections() {
 }
 
 /// The window `title` (its largest node of that name), a margin round it.
-fn window_rect(h: &Harness<'static, StructureApp>, title: &str) -> Option<egui::Rect> {
+pub(crate) fn window_rect(h: &Harness<'static, StructureApp>, title: &str) -> Option<egui::Rect> {
     h.query_all_by_label_contains(title)
         .filter(|n| n.accesskit_node().bounding_box().is_some())
         .map(|n| n.rect())

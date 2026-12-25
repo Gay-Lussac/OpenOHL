@@ -50,6 +50,7 @@ mod local_winds;
 mod lookups;
 mod merge_windows;
 mod multi_select;
+pub(crate) mod names_taken;
 mod navigation;
 mod network;
 mod network_windows;

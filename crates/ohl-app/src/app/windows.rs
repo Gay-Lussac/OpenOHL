@@ -934,6 +934,7 @@ pub(super) fn tool_windows(
     let editor_open = r.editor.is_some();
     editor_window(ctx, r, rs);
     sag_limits_window(ctx, r);
+    rule_file_question(ctx, r);
     // The jumper being laid out drawn as String wire's points, the On span
     // window's places where they go: drawn again when they changed (a
     // click, a key, a value typed, a window opened or closed).
@@ -964,11 +965,13 @@ pub(super) fn tool_windows(
     let start = r.drawings.settings().sheet.template.clone();
     for w in r.plans.all() {
         w.keep(&mut r.model, ctx, &start);
-        if let Some(a) = w.action.take()
-            && let Err(e) =
-                crate::sheet_ui::template_action(&mut r.model, &mut w.sheet.template, &plugins, a)
-        {
-            w.error = Some(e);
+        let answered = crate::sheet_ui::taken_ui(ctx, &mut w.template_taken);
+        if let Some(a) = answered.or(w.action.take()) {
+            let template = &mut w.sheet.template;
+            match crate::sheet_ui::template_action(&mut r.model, template, &plugins, a) {
+                Ok(taken) => w.template_taken = taken,
+                Err(e) => w.error = Some(e),
+            }
         }
         if w.open {
             let mut wanted = w.wanted(&r.model, r.case, r.drawings.settings());

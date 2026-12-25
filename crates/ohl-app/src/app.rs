@@ -314,6 +314,8 @@ pub struct Ready {
     pub edit_position: Option<(String, [f64; 3])>,
     /// Clearance checks.
     pub clearances: crate::clearance::Clearances,
+    /// A rule file to add whose name is taken: asked first.
+    pub rule_file_taken: Option<Box<ohl_ui::name_taken::Waiting>>,
     /// Library editor pages opened.
     pub libraries:
         std::collections::BTreeMap<crate::library::LibraryKind, crate::library::LibraryPage>,
@@ -788,6 +790,7 @@ impl Ready {
             menu_open: false,
             plan_on_line: !model.line.structures.is_empty(),
             dock_moves: Vec::new(),
+            rule_file_taken: None,
             clearances: crate::clearance::Clearances::new(&model, model.sources.rules.as_deref()),
             model,
         }

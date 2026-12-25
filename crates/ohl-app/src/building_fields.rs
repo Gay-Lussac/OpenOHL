@@ -19,6 +19,8 @@ use std::path::{Path, PathBuf};
 
 use eframe::egui;
 use ohl_electrical::field_plan::{self, FieldPlan};
+use ohl_structure_edit::{Brought, WhenTaken};
+use ohl_ui::name_taken::{Answer, Outcome, Waiting};
 use serde::{Deserialize, Serialize};
 
 use crate::check_help as help;
@@ -105,6 +107,10 @@ pub struct HandOver {
     pub case: usize,
 }
 
+/// A field plan being edited: its file name, its text, and the file it was
+/// read from (a new one: none).
+type PlanEdit = (String, String, Option<String>);
+
 /// The Buildings (fields) window.
 #[derive(Default)]
 pub struct BuildingFieldsWindow {
@@ -119,10 +125,12 @@ pub struct BuildingFieldsWindow {
     kept: check_ui::Kept,
     /// A plugin's parameters template, by plugin name.
     template: Option<(String, Result<String, String>)>,
-    /// The plan being edited: its file name and text.
-    plan_edit: Option<(String, String)>,
-    /// A plan to write into the project (file name, text).
-    pub(crate) save_plan: Option<(String, String)>,
+    /// The plan being edited.
+    plan_edit: Option<PlanEdit>,
+    /// A plan to write into the project.
+    pub(crate) save_plan: Option<PlanEdit>,
+    /// A plan saved under the name of another one: asked first.
+    plan_taken: Option<(Box<Waiting>, PlanEdit)>,
     /// The model has no point cloud (said in the setup).
     cloud_missing: bool,
     /// The survey file's codes, by its path.
@@ -152,11 +160,36 @@ impl BuildingFieldsWindow {
     /// worked on, writes it when it changed, and writes a plan saved in
     /// the window into the project's field plans.
     pub fn keep(&mut self, model: &mut Model, ctx: &egui::Context) {
-        if let Some((name, text)) = self.save_plan.take() {
-            match write_plan(model, &name, &text) {
-                Ok(()) => self.st.plan = name,
-                Err(e) => self.job.result = Some(Err(format!("field plan {name}: {e}"))),
+        let mut written = None;
+        if let Some(plan) = self.save_plan.take() {
+            written = Some((write_plan(model, &plan), plan));
+        }
+        if let Some((waiting, _)) = &self.plan_taken
+            && let Some(answer) = crate::help::ask_name_taken(ctx, &waiting.question)
+            && let Some((waiting, plan)) = self.plan_taken.take()
+        {
+            match answer {
+                Answer::Write(when) => written = Some((waiting.answered(when), plan)),
+                // Back to its text, to give it another name.
+                Answer::Cancel => self.plan_edit = Some(plan),
             }
+        }
+        match written {
+            None => {}
+            Some((Ok(Outcome::Asked(w)), plan)) => {
+                self.plan_taken = Some((w, plan));
+                // (Asked in the next frame.)
+                ctx.request_repaint();
+            }
+            Some((Ok(Outcome::Written(at)), _)) => match model.store_libraries() {
+                Ok(_) => {
+                    if let Some(n) = at.first().and_then(|p| p.file_name()) {
+                        self.st.plan = n.to_string_lossy().into_owned();
+                    }
+                }
+                Err(e) => self.job.result = Some(Err(format!("field plan: {e}"))),
+            },
+            Some((Err(e), _)) => self.job.result = Some(Err(format!("field plan: {e}"))),
         }
         let json = serde_json::to_string(&self.st).unwrap_or_default();
         let mut kept = std::mem::take(&mut self.kept);
@@ -667,7 +700,7 @@ impl BuildingFieldsWindow {
                 .clicked()
             {
                 let name = new_name(&names);
-                self.plan_edit = Some((name, field_plan::TEMPLATE.to_owned()));
+                self.plan_edit = Some((name, field_plan::TEMPLATE.to_owned(), None));
             }
             if !self.st.plan.is_empty()
                 && self.plan_edit.is_none()
@@ -678,11 +711,12 @@ impl BuildingFieldsWindow {
                 })
             {
                 let text = std::fs::read_to_string(f).unwrap_or_default();
-                self.plan_edit = Some((self.st.plan.clone(), text));
+                let name = self.st.plan.clone();
+                self.plan_edit = Some((name.clone(), text, Some(name)));
             }
         });
         let mut close = false;
-        if let Some((name, text)) = &mut self.plan_edit {
+        if let Some((name, text, from)) = &mut self.plan_edit {
             let parsed = FieldPlan::parse(text);
             ui.horizontal(|ui| {
                 ui.label("file");
@@ -692,7 +726,7 @@ impl BuildingFieldsWindow {
                     .add_enabled(ok, egui::Button::new("Save into the project"))
                     .clicked()
                 {
-                    self.save_plan = Some((name.clone(), text.clone()));
+                    self.save_plan = Some((name.clone(), text.clone(), from.clone()));
                     close = true;
                 }
                 if ui.button("Close").clicked() {
@@ -1039,9 +1073,10 @@ fn plan_words(p: &FieldPlan) -> String {
     )
 }
 
-/// Writes plan `name` into the project's field plans (the working copy,
-/// then stored), or beside a line file.
-fn write_plan(model: &mut Model, name: &str, text: &str) -> Result<(), String> {
+/// Writes a plan into the project's field plans (the working copy, to be
+/// stored), or beside a line file. A name that is taken by another plan than
+/// the one edited is asked about first.
+fn write_plan(model: &Model, (name, text, from): &PlanEdit) -> Result<Outcome, String> {
     FieldPlan::parse(text)?;
     if name.contains(['/', '\\']) {
         return Err("a file name without a folder".into());
@@ -1055,9 +1090,15 @@ fn write_plan(model: &mut Model, name: &str, text: &str) -> Result<(), String> {
             .unwrap_or(Path::new("."))
             .to_path_buf(),
     };
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    ohl_structure_edit::write_whole(&dir.join(name), text.as_bytes()).map_err(|e| e.to_string())?;
-    model.store_libraries().map(|_| ())
+    let place = match &model.library_dir {
+        Some(_) => "the project",
+        None => "the line file's folder",
+    };
+    let files = Brought::new([(dir.join(name), text.as_bytes().to_vec())]);
+    match Waiting::bring(place, files, None)? {
+        Outcome::Asked(w) if from.as_ref() == Some(name) => w.answered(WhenTaken::Overwrite),
+        done => Ok(done),
+    }
 }
 
 /// The plugin's parameters as a form (decided 2026-11-02: "all relevant

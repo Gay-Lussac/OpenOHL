@@ -5,6 +5,9 @@
 //! Clearances: the check run every frame, the windows' requests, the rule
 //! files, the Clearances window.
 
+use ohl_structure_edit::Brought;
+use ohl_ui::name_taken::{Answer, Outcome, Waiting};
+
 use super::*;
 
 /// Clearances: takes a finished check, starts one when the model changed
@@ -911,7 +914,38 @@ pub(super) fn add_rule_file(r: &mut Ready) {
     else {
         return;
     };
-    r.status = Some(match keep_rule_file(&mut r.model, &from) {
+    let kept = keep_rule_file(&r.model, &from);
+    rule_file_kept(r, kept);
+}
+
+/// The question about a rule file's name, while it waits.
+pub(super) fn rule_file_question(ctx: &egui::Context, r: &mut Ready) {
+    let Some(waiting) = &r.rule_file_taken else {
+        return;
+    };
+    let Some(answer) = crate::help::ask_name_taken(ctx, &waiting.question) else {
+        return;
+    };
+    let waiting = r.rule_file_taken.take().expect("asked");
+    if let Answer::Write(when) = answer {
+        let kept = waiting.answered(when);
+        rule_file_kept(r, kept);
+    }
+}
+
+/// The rule file is among the project's: kept there and chosen; or its
+/// name is asked about first.
+pub(crate) fn rule_file_kept(r: &mut Ready, kept: Result<Outcome, String>) {
+    let to = match kept {
+        Ok(Outcome::Asked(w)) => {
+            r.rule_file_taken = Some(w);
+            return;
+        }
+        Ok(Outcome::Written(at)) => (r.model.store_libraries())
+            .and_then(|_| at.into_iter().next().ok_or_else(|| "no file".to_owned())),
+        Err(e) => Err(e),
+    };
+    r.status = Some(match to {
         Ok(to) => {
             r.clearances
                 .refresh(&r.model, r.model.sources.rules.as_deref());
@@ -933,23 +967,24 @@ pub(super) fn add_rule_file(r: &mut Ready) {
     });
 }
 
-/// Copies rule file `from` among the project's rules (its working copy,
-/// kept in the project), else next to the line file; checked first.
-pub(super) fn keep_rule_file(
-    model: &mut crate::model::Model,
+/// Copies rule file `from` among the project's rules (its working copy, to
+/// be kept in the project), else next to the line file; checked first.
+/// Nothing is written yet where its name is taken.
+pub(crate) fn keep_rule_file(
+    model: &crate::model::Model,
     from: &std::path::Path,
-) -> Result<std::path::PathBuf, String> {
+) -> Result<Outcome, String> {
     ohl_clearance::RuleSet::load(from)?;
     let name = from.file_name().ok_or("no file name")?;
-    let dir = match (&model.library_dir, &model.editing) {
-        (Some(w), Ok(_)) => w.join("rules"),
-        _ => ohl_core::files::dir_of(&model.sources.file),
+    let (dir, place) = match (&model.library_dir, &model.editing) {
+        (Some(w), Ok(_)) => (w.join("rules"), "the project"),
+        _ => (
+            ohl_core::files::dir_of(&model.sources.file),
+            "the line file's folder",
+        ),
     };
-    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let to = dir.join(name);
-    std::fs::copy(from, &to).map_err(|e| format!("{}: {e}", to.display()))?;
-    model.store_libraries()?;
-    Ok(to)
+    let content = std::fs::read(from).map_err(|e| format!("{}: {e}", from.display()))?;
+    Waiting::bring(place, Brought::new([(dir.join(name), content)]), None)
 }
 
 /// The id of the Clearances window's body, tabs and footer.

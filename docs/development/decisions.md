@@ -197,6 +197,25 @@ messages or in a file. [Security review](server-security-review.md#the-review-of
 - **The folder of copies is made again** when the system cleaned it away while the server runs, and
   refused when others may enter it.
 
+## 2026-12-24 (what is brought into a project replaces nothing of its name unasked)
+
+A library file chosen with **Browse…** or made with **New file…**, a rule file added, a sheet template
+loaded, a field plan saved under another plan's name, and in OHL-Structure every library file imported
+replaced a file of the same name in the project without a word; importing a DXF drawing only said so in
+small print, and an image replaced one of its name in the layer. Two images of one name chosen from two
+folders in one import became one: the second replaced the first.
+
+Now one window asks for all of them (`ohl_ui::name_taken`, the files in `ohl_files::Brought`):
+**Overwrite**, **Keep both** under a free name that is shown, or **Cancel**. Several files are one
+question, with their list. The same content is no question. Keep both is not offered where the model
+would read both files and an entry of one id is in both. The place is looked at again when the answer
+comes: what was not there when it was asked is not written over. Two images of one name in one import
+each get a name of their own.
+
+OHL-Foundations never replaced a file when it brings one beside a structure: it
+refuses. Files a design code's plugin makes are written over by the next run, as before, since the
+program made them.
+
 ## 2026-12-24 (every file of the user is written whole)
 
 Since 2026-12-23 the files edited in OHL-Structure and OHL-Foundations are written beside the old

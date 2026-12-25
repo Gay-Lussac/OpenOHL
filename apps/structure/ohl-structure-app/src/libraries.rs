@@ -23,15 +23,17 @@
 //! in `StructureTemplates/` beside it (`PylonTemplates/`, its name before
 //! 2026-10-21, still read).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use eframe::egui;
 use ohl_sections::{SECTION_FILE_EXTENSION, SectionLibrary};
+use ohl_structure_edit::Brought;
 use ohl_structure_loads::{STRUCTURE_LOAD_CASE_FILE_EXTENSION, StructureLoadCases};
 use ohl_structures::insulators::INSULATOR_FILE_EXTENSION;
 use ohl_structures::templates::{PylonTemplate, TEMPLATE_FILE_EXTENSION};
 use ohl_structures::{InsulatorAssembly, LibraryItem, PoleRef, StructureType};
+use ohl_ui::name_taken::{Answer, Outcome, Waiting};
 
 use crate::app::{StructureApp, error_label};
 
@@ -413,21 +415,16 @@ fn join(ids: &[&String]) -> String {
     s.join(", ")
 }
 
-/// What an import did.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Imported {
-    /// The files written.
-    pub written: Vec<PathBuf>,
-    /// How many of them replaced a file of the same name.
-    pub replaced: usize,
-}
+/// The section of the manual on names taken by an import.
+pub const NAME_TAKEN_GUIDE: (&str, &str) = ("user-guide/structure-app", "the-name-is-taken");
 
 /// Imports library file or folder `from` of `kind` into the folder the
-/// window reads it from. Every file is read and checked first; a file that
-/// does not read, or that has an id another file there has already, stops
-/// the import with nothing copied (each problem on a line of its own). A
-/// file of the same name is replaced.
-pub fn import(kind: LibKind, from: &Path, folders: &Folders) -> Result<Imported, String> {
+/// window reads it from: where the files are now, or, a name there taken by
+/// another content, what is to be asked first (nothing copied). Every file
+/// is read and checked first; a file that does not read, or that has an id
+/// another file there has already, stops the import with nothing copied
+/// (each problem on a line of its own).
+pub fn import(kind: LibKind, from: &Path, folders: &Folders) -> Result<Outcome, String> {
     let into = folders.import_into(kind)?;
     let files = if from.is_dir() {
         files_of(from, kind)
@@ -461,19 +458,27 @@ pub fn import(kind: LibKind, from: &Path, folders: &Folders) -> Result<Imported,
         }
     }
     // Ids are unique in a folder for sections and insulators (the readers
-    // refuse two files with one id); a file replaced does not count.
+    // refuse two files with one id); of a file of the same name it says that
+    // both cannot be kept.
+    let mut only_one = None;
     if matches!(kind, LibKind::Sections | LibKind::Insulators) {
-        let names: BTreeSet<_> = files.iter().filter_map(|f| f.file_name()).collect();
+        let names: BTreeMap<_, _> = (files.iter())
+            .filter_map(|f| Some((f.file_name()?, f)))
+            .collect();
         let mut seen: Vec<(String, PathBuf)> = Vec::new();
+        // (id, the new file of the same name with another content.)
+        let mut same_name: BTreeSet<(String, &PathBuf)> = BTreeSet::new();
         for there in files_of(&into, kind) {
-            if there.file_name().is_some_and(|n| names.contains(n)) {
-                continue;
-            }
-            if let Ok(ids) = std::fs::read_to_string(&there)
+            let Ok(ids) = std::fs::read_to_string(&there)
                 .map_err(|e| e.to_string())
                 .and_then(|text| check_file(kind, &there, &text, &sections))
-            {
-                seen.extend(ids.into_iter().map(|i| (i, there.clone())));
+            else {
+                continue;
+            };
+            match there.file_name().and_then(|n| names.get(n)) {
+                Some(f) if std::fs::read(f).ok() == std::fs::read(&there).ok() => {}
+                Some(f) => same_name.extend(ids.into_iter().map(|i| (i, *f))),
+                None => seen.extend(ids.into_iter().map(|i| (i, there.clone()))),
             }
         }
         for (id, f) in &new_ids {
@@ -487,6 +492,14 @@ pub fn import(kind: LibKind, from: &Path, folders: &Folders) -> Result<Imported,
                 seen.push((id.clone(), f.clone()));
             }
         }
+        only_one = (new_ids.iter())
+            .find(|(id, f)| same_name.contains(&(id.clone(), f)))
+            .map(|(id, _)| {
+                format!(
+                    "{id} is in both files, and two files with one id do not read together. Give \
+                     the new one another id first, or overwrite."
+                )
+            });
     }
     if !problems.is_empty() {
         return Err(format!(
@@ -495,30 +508,19 @@ pub fn import(kind: LibKind, from: &Path, folders: &Folders) -> Result<Imported,
             problems.join("\n")
         ));
     }
-    std::fs::create_dir_all(&into).map_err(|e| format!("{}: {e}", into.display()))?;
-    let mut done = Imported::default();
-    for f in files {
+    let mut brought = Vec::new();
+    for f in &files {
         let Some(name) = f.file_name() else {
             continue;
         };
-        let to = into.join(name);
-        if same_file(&f, &to) {
-            continue;
-        }
-        if to.exists() {
-            done.replaced += 1;
-        }
-        std::fs::copy(&f, &to).map_err(|e| format!("{}: {e}", to.display()))?;
-        done.written.push(to);
+        let content = std::fs::read(f).map_err(|e| format!("{}: {e}", f.display()))?;
+        brought.push((into.join(name), content));
     }
-    Ok(done)
-}
-
-fn same_file(a: &Path, b: &Path) -> bool {
-    match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
-        (Ok(a), Ok(b)) => a == b,
-        _ => false,
-    }
+    let place = match into.file_name() {
+        Some(n) => format!("the folder {}", n.to_string_lossy()),
+        None => "the folder".to_owned(),
+    };
+    Waiting::bring(&place, Brought::new(brought), only_one)
 }
 
 /// Which libraries an export writes.
@@ -661,6 +663,8 @@ pub struct LibrariesState {
     pub listing: Option<(u64, Listing)>,
     /// A report to show in a window: title, text, error.
     pub report: Option<(String, String, bool)>,
+    /// An import that takes names of files there: asked first.
+    pub taken: Option<(LibKind, Box<Waiting>)>,
 }
 
 impl StructureApp {
@@ -693,42 +697,68 @@ impl StructureApp {
         self.libs.listing.as_ref().map(|l| &l.1)
     }
 
-    /// File › Import: `from` (a file or folder) of `kind`;
-    /// the libraries read again. What was done, or why not (also in a
-    /// window when long).
-    pub fn import_library(&mut self, kind: LibKind, from: &Path) -> Result<Imported, String> {
+    /// File › Import: `from` (a file or folder) of `kind`; the libraries
+    /// read again. How many files, or why not (also in a window when long).
+    /// None written where names are taken: asked first
+    /// ([`Self::import_question`]).
+    pub fn import_library(&mut self, kind: LibKind, from: &Path) -> Result<usize, String> {
         let Some(folders) = self.folders() else {
             return Err("open or save a structure first: its folder takes the libraries".into());
         };
-        let r = import(kind, from, &folders);
-        match &r {
-            Ok(done) => {
+        self.imported(kind, import(kind, from, &folders))
+    }
+
+    /// The question about the names an import takes, while it waits.
+    pub(crate) fn import_question(&mut self, ctx: &egui::Context) {
+        let Some((_, waiting)) = &self.libs.taken else {
+            return;
+        };
+        let answer = waiting.question.window(ctx, || {
+            crate::help::open_section(NAME_TAKEN_GUIDE.0, NAME_TAKEN_GUIDE.1)
+        });
+        let Some(answer) = answer else {
+            return;
+        };
+        let (kind, waiting) = self.libs.taken.take().expect("asked");
+        match answer {
+            Answer::Write(when) => {
+                let _ = self.imported(kind, waiting.answered(when));
+            }
+            Answer::Cancel => self.message = Some(("nothing imported".into(), false)),
+        }
+    }
+
+    /// An import done, to be asked about first, or refused.
+    fn imported(&mut self, kind: LibKind, r: Result<Outcome, String>) -> Result<usize, String> {
+        match r {
+            Ok(Outcome::Asked(w)) => {
+                self.libs.taken = Some((kind, w));
+                Ok(0)
+            }
+            Ok(Outcome::Written(at)) => {
                 self.reload_libraries();
-                let into = folders.import_into(kind).unwrap_or_default();
                 self.message = Some((
                     format!(
-                        "{}: {} brought into {}{}",
+                        "{}: {} brought into {}",
                         kind.title(),
-                        match done.written.len() {
+                        match at.len() {
                             1 => "1 file".to_owned(),
                             n => format!("{n} files"),
                         },
-                        into.display(),
-                        if done.replaced > 0 {
-                            format!(" ({} replaced)", done.replaced)
-                        } else {
-                            String::new()
-                        }
+                        at.first()
+                            .and_then(|p| p.parent())
+                            .map_or_else(String::new, |d| d.display().to_string()),
                     ),
                     false,
                 ));
+                Ok(at.len())
             }
             Err(e) => {
                 self.message = Some((format!("import: {}", e.lines().next().unwrap_or("")), true));
                 self.libs.report = Some((format!("Import {}", kind.title()), e.clone(), true));
+                Err(e)
             }
         }
-        r
     }
 
     /// File › Export: the structure and its libraries (`which`)
@@ -1115,7 +1145,10 @@ section = "NOT-THERE"
         );
         let lib = root().join("libraries/bolts/example-bolts.ohlb");
         let done = import(LibKind::Bolts, &lib, &folders).unwrap();
-        assert_eq!(done.written, vec![dir.join("Bolts/example-bolts.ohlb")]);
+        let Outcome::Written(done) = done else {
+            panic!("no name is taken")
+        };
+        assert_eq!(done, [dir.join("Bolts/example-bolts.ohlb")]);
         let after = scan(&folders, Some(&t));
         assert!(after.has(LibKind::Bolts, "X17-example"));
         let bolts: Vec<&String> = after
@@ -1153,11 +1186,9 @@ section = "NOT-THERE"
         );
         assert!(before.missing.iter().any(|m| m.contains("example-220-i")));
         let lib = root().join("libraries/sections/example-sections.ohlsec");
+        let there = dir.join("Sections/example-sections.ohlsec");
         let done = import(LibKind::Sections, &lib, &folders).unwrap();
-        assert_eq!(
-            done.written,
-            vec![dir.join("Sections/example-sections.ohlsec")]
-        );
+        assert_eq!(done, Outcome::Written(vec![there.clone()]));
         import(
             LibKind::Insulators,
             &root().join("libraries/insulators"),
@@ -1169,6 +1200,22 @@ section = "NOT-THERE"
         assert!(after.has(LibKind::Insulators, "example-220-i"));
         assert_eq!(after.missing.len(), 1, "{:?}", after.missing);
         assert!(after.missing[0].contains("NOT-THERE"));
+        // Another version of that file: asked about first, and not both,
+        // its ids being in the first too.
+        let first = std::fs::read_to_string(&lib).unwrap();
+        let newer = dir.join("newer/example-sections.ohlsec");
+        std::fs::create_dir_all(newer.parent().unwrap()).unwrap();
+        std::fs::write(&newer, format!("{first}\n# newer\n")).unwrap();
+        let done = import(LibKind::Sections, &newer, &folders).unwrap();
+        let Outcome::Asked(w) = done else {
+            panic!("{done:?}");
+        };
+        assert!(
+            w.question
+                .only_one
+                .is_some_and(|e| e.contains("in both files"))
+        );
+        assert_eq!(std::fs::read_to_string(&there).unwrap(), first);
         // The same ids in another file: refused, nothing copied.
         let twin = dir.join("twin.ohlsec");
         std::fs::copy(&lib, &twin).unwrap();

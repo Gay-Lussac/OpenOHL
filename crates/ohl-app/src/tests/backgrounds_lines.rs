@@ -25,7 +25,7 @@ pub(super) fn project_with_backgrounds(name: &str) -> model::Model {
         &file,
         "Ortho",
         ohl_background::LayerKind::Orthophoto,
-        &[png],
+        &[(png, "ortho".into())],
         "",
         "",
         &|_, _| {},
@@ -285,7 +285,9 @@ fn long_errors_scroll_and_the_window_closes() {
 fn image_import_failures_are_grouped_by_reason() {
     let model = synthetic_project("grouped");
     let dir = model.sources.file.parent().unwrap().to_path_buf();
-    let files: Vec<PathBuf> = (0..8).map(|k| dir.join(format!("t{k}.ecw"))).collect();
+    let files: Vec<(PathBuf, String)> = (0..8)
+        .map(|k| (dir.join(format!("t{k}.ecw")), format!("t{k}")))
+        .collect();
     let e = crate::backgrounds::import_images(
         &model.sources.file,
         "O",
@@ -1182,7 +1184,7 @@ fn a_map_is_taken_first_by_the_plans() {
         &file,
         "Map",
         ohl_background::LayerKind::Map,
-        &[png],
+        &[(png, "map".into())],
         "",
         "",
         &|_, _| {},

@@ -13,6 +13,7 @@ OHL-Design (`crates/ohl-app`) and OHL-Structure
 | Module | What | What each application keeps |
 |---|---|---|
 | `style` | Text sizes, solid scroll bars, value fields unlike buttons, the UI scale list and menu, sentence case and unit headers | Its storage key; OHL-Structure its 22 pt rows and right-aligned value fields (`field`, `num`, `num_label`) |
+| `name_taken` | The question before a file, drawing or image brought in replaces another of its name (2026-12-24): Overwrite, Keep both under the free name shown, Cancel; one question for several, with their list; the files waiting for the answer (`ohl_files::Brought`) | Where the names are taken, in words; why both cannot be kept; the manual's section |
 | `link_question` | The question when an attachment point is linked to a joint it is not on (2026-11-16): its sentence with the distance, and the two choices — onto the joint (the default) or its position kept at an offset | Its window around it (title, (?) help, buttons); OHL-Design's Move attachment point adds this structure or the type |
 | `menus` | The tick menus' button text (2026-12-11): `shortened` to `MENU_TITLE` (40) characters, cut with "…" | Its `options_menu` (the two differ in how a submenu's button shows the whole title) |
 | `color` | A colour button whose choice applies only on **OK** or Enter (2026-12-14): **Cancel**, Escape or a click outside drops it; for colours whose change redraws a whole layer (terrain surfaces, LiDAR classes) | |

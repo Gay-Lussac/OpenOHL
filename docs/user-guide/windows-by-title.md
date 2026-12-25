@@ -193,7 +193,10 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Survey data display options | OHL-Design | Project › Terrain › Survey data › display options… | [lidar-points#survey-data-display-options](lidar-points.md#survey-data-display-options) |
 | Survey points | OHL-Design | Project › Terrain › Survey points…; Alt + drag in the plan | [terrain-surfaces#survey-points](terrain-surfaces.md#survey-points) |
 | Terrain surfaces (TIN) | OHL-Design | Project › Terrain › Terrain surfaces (TIN)…; File › Import | [terrain-surfaces#terrain-surfaces-tin](terrain-surfaces.md#terrain-surfaces-tin) |
+| The file changed | OHL-Structure | Save on a file another program wrote | [structure-app#the-file-changed](structure-app.md#the-file-changed) |
 | The foundations of every structure | OHL-Foundations | OHL-Design: Project › Structures › Foundations of every structure… | [foundations-of-a-line#the-foundations-of-every-structure](foundations-of-a-line.md#the-foundations-of-every-structure) |
+| The name is taken | OHL-Design | a file, drawing or image brought in under a name the project has | [library-editors#the-name-is-taken](library-editors.md#the-name-is-taken) |
+| The name is taken | OHL-Structure | File › Import of a file whose name the folder has | [structure-app#the-name-is-taken](structure-app.md#the-name-is-taken) |
 | Thermal rating | OHL-Design | Checks › Thermal rating… | [thermal-rating](thermal-rating.md) |
 | Under unequal wind | OHL-Design | Checks › (check plugin) › …under unequal wind… | [distance-between-conductors](distance-between-conductors.md) |
 | Use for (the structure) | OHL-Foundations | Foundation, under the ground | [foundations-app#use-it-for-the-structure](foundations-app.md#use-it-for-the-structure) |

@@ -285,7 +285,7 @@ pub(super) fn rect_of(h: &Harness<'_, App>, n: &egui_kittest::Node<'_>) -> Optio
 
 /// The window titled `title`: of the nodes so named, the largest; none
 /// (a page of the dock): the whole screen.
-fn window_rect(h: &Harness<'_, App>, title: &str) -> egui::Rect {
+pub(super) fn window_rect(h: &Harness<'_, App>, title: &str) -> egui::Rect {
     h.query_all_by_label(title)
         .filter_map(|n| rect_of(h, &n))
         .max_by(|a, b| a.area().total_cmp(&b.area()))

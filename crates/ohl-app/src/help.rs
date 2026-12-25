@@ -113,6 +113,15 @@ pub fn open_url(url: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Asks what to do with a name that is taken, until it is answered.
+pub fn ask_name_taken(
+    ctx: &egui::Context,
+    question: &ohl_ui::name_taken::Question,
+) -> Option<ohl_ui::name_taken::Answer> {
+    let (page, anchor) = crate::guides::NAME_TAKEN;
+    question.window(ctx, || open_section(page, anchor).map(|_| ()))
+}
+
 /// Opens the manual's page `page` (e.g. `user-guide/analyses`, without
 /// extension) at section `anchor`: the built book's page, else its
 /// Markdown source (the section's heading then to look for). What was
