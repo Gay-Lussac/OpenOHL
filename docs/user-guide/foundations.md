@@ -106,7 +106,7 @@ leg for every load case, by each published method whose values are given
 | `-r FILE` | The report: one HTML page to print or save as PDF |
 | `--governing-only` | In the report, of each method only the load case that governs, and each one above the limit or without an answer; of forces that nothing is compared with, those with the largest and the smallest of each. All are calculated |
 | `--slope` | [The slope as a whole](foundations-app.md#the-slope-as-a-whole) too: the body of ground that slides first, with the foundation on it or right beside it, and F. Seconds to minutes; how far it is goes to the terminal |
-| `--slope-minutes MIN` | The longest one search for it takes, 5 without it. Over it there is no F as a result, only the lowest found so far |
+| `--slope-minutes MIN` | The longest one search for it takes. Without it: four times the estimate, and 5 minutes at least; both are said before the search. Over it there is no F as a result, only the lowest found so far. On a slow computer, type it |
 | `--parts FILE or FOLDER …` | The libraries the foundation [names entries of](#a-library-of-parts-ohlfparts), in place of those beside it |
 
 **How to read it.** Each method names its governing load case and **demand /

@@ -115,19 +115,22 @@ fn governs(s: &Shown) -> Option<Governs> {
 ///
 /// Expected cost: that of the run ([`Times::seconds`]).
 pub fn in_brief(q: Question, cancel: &CancelToken) -> Option<Result<Brief, String>> {
-    Some(in_brief_and_full(q, cancel, None, None)?.map(|(b, _)| b))
+    let at = At::stopped_by(cancel);
+    Some(in_brief_and_full(q, cancel, &at, None, None)?.map(|(b, _)| b))
 }
 
 /// As [`in_brief`], and with it the report the panel would save with the load
-/// cases `full` (none: no report); `not_confirmed`: the ground, where nobody confirmed it.
+/// cases `full` (none: no report); `at`: where it is; `not_confirmed`: the ground, where nobody
+/// confirmed it.
 pub fn in_brief_and_full(
     q: Question,
     cancel: &CancelToken,
+    at: &At,
     full: Option<LoadCases>,
     not_confirmed: Option<&str>,
 ) -> Option<Result<(Brief, Option<Document>), String>> {
     let profiles = q.profiles.clone();
-    let done = answer(q, cancel, &At::stopped_by(cancel))?;
+    let done = answer(q, cancel, at)?;
     Some(done.map(|a| {
         let s = Shown::new(a);
         let doc = full.map(|cases| s.report(&[], not_confirmed, &profiles, cases));

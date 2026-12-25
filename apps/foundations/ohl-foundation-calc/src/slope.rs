@@ -22,6 +22,7 @@
 // (Steps of a grid, counts of slices: far below what an f64 holds.)
 #![allow(clippy::cast_precision_loss)]
 
+mod once;
 pub(crate) mod said;
 mod section;
 mod slices;
@@ -33,6 +34,7 @@ mod worst;
 use std::f64::consts::PI;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::time::Duration;
 
 use ohl_core::budget::{Budget, Stop};
 use ohl_foundation_model::foundation::FoundationType;
@@ -40,6 +42,8 @@ use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::loads::{FootLoad, SupportLoads};
 use serde::Serialize;
 
+use self::once::Once;
+pub use self::once::SameLoads;
 pub use self::slices::Unsolved;
 use self::slices::{Pull, Solved};
 use self::strips::{Strip, Strips};
@@ -273,18 +277,30 @@ pub struct Slope {
     pub feet: Vec<OnFoot>,
     /// All bodies looked at.
     pub tally: Tally,
+    /// The load cases that have the loads of one before them, to the last
+    /// digit: searched once with it, their results are its own.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub same_loads: Vec<SameLoads>,
     /// What it assumes.
     pub assumptions: Vec<Assumption>,
     /// What applies to all of it.
     pub notes: Vec<String>,
+    /// What of the [`size`] it had was searched to its end: what its time goes
+    /// with. 0: too little of it to say so.
+    #[serde(skip)]
+    pub worked: f64,
 }
 
 /// How a search is made: when it stops, and who is told how far it is (done,
 /// of so many).
 #[derive(Clone, Copy)]
 pub struct Run<'a> {
-    /// Its time limit, and Stop.
+    /// Stop, and its time limit where none follows from `slower`.
     pub budget: &'a Budget,
+    /// The time limit follows the estimate ([`allowed`]) of what is searched
+    /// here, on a computer that takes so many times as long as the one it was
+    /// measured on. None: the limit of `budget`.
+    pub slower: Option<f64>,
     /// Told from any thread.
     pub progress: &'a (dyn Fn(usize, usize) + Sync),
 }
@@ -346,6 +362,35 @@ pub fn size(foundation: &FoundationType, ground: &GroundProfile, feet: usize, ca
     (searches * kinds * ground.layers.len().max(1)) as f64
 }
 
+/// The same of `input`, whose loads are known: those searched once count once.
+pub fn size_of(input: &Input) -> f64 {
+    let once = Once::of(input.loads);
+    let feet = input.loads.feet.len();
+    size(input.foundation, input.ground, feet, once.different())
+}
+
+/// Seconds one search takes one core, along one layer; and how much of the
+/// others a computer's cores bring. (Measured, 2026-12-25.)
+const SEARCH: f64 = 0.17;
+const SHARED: f64 = 0.8;
+
+/// Seconds a search of this [`size`] takes on the computer it was measured on,
+/// with as many cores as this one has.
+pub fn seconds(size: f64) -> f64 {
+    let cores = std::thread::available_parallelism().map_or(1, usize::from);
+    size * SEARCH / (1.0 + SHARED * (cores as f64 - 1.0))
+}
+
+/// How many times the estimate a search may take, and how long it always may:
+/// other work on the computer makes it slower, and one cut short is lost.
+const ALLOWED: f64 = 4.0;
+const ALWAYS: Duration = Duration::from_secs(300);
+
+/// The time limit of a search estimated to take `seconds`.
+pub fn allowed(seconds: f64) -> Duration {
+    Duration::try_from_secs_f64((ALLOWED * seconds).ceil()).map_or(ALWAYS, |d| d.max(ALWAYS))
+}
+
 /// The strips under the feet, each foundation as the other methods have it.
 fn strips<'a>(input: &Input<'a>) -> Result<Strips<'a>, String> {
     input.foundation.check()?;
@@ -374,8 +419,10 @@ fn calculate_on(input: &Input, run: Run, grid: &Grid) -> Slope {
         by_itself: Outcome::default(),
         feet: Vec::new(),
         tally: Tally::default(),
+        same_loads: Vec::new(),
         assumptions: Vec::new(),
         notes: Vec::new(),
+        worked: 0.0,
     };
     let mut out =
         taken(input, |input| Ok(search(input, &strips(input)?, run, grid))).unwrap_or_else(of_none);
@@ -385,15 +432,24 @@ fn calculate_on(input: &Input, run: Run, grid: &Grid) -> Slope {
     out
 }
 
+/// The least share of a search that says how long the whole takes.
+const ENOUGH: f64 = 0.1;
+
 fn search(input: &Input, strips: &Strips, run: Run, grid: &Grid) -> Slope {
-    let tasks = strips.tasks(input.loads);
+    let once = Once::of(input.loads);
+    let tasks = strips.tasks(input.loads, &once);
+    let size = size_of(input);
+    let budget = match run.slower {
+        Some(slower) => (run.budget.clone()).time_limit(allowed(slower * seconds(size))),
+        None => run.budget.clone(),
+    };
     let [next, done, whole] = [const { AtomicUsize::new(0) }; 3];
     let (off, why) = (AtomicBool::new(false), Mutex::new(None));
     let threads = std::thread::available_parallelism().map_or(1, usize::from);
     let work = || {
         let mut room = Room::default();
         let mut mine = Vec::new();
-        let clock = run.budget.start();
+        let clock = budget.start();
         let go = || {
             if off.load(Ordering::Relaxed) {
                 return false;
@@ -436,11 +492,17 @@ fn search(input: &Input, strips: &Strips, run: Run, grid: &Grid) -> Slope {
             .collect()
     });
     found.sort_by_key(|f| f.0);
-    let stopped =
-        (why.into_inner().ok().flatten()).filter(|_| whole.load(Ordering::Relaxed) < tasks.len());
+    let whole = whole.into_inner();
+    let stopped = (why.into_inner().ok().flatten()).filter(|_| whole < tasks.len());
+    let share = whole as f64 / tasks.len().max(1) as f64;
     let mut tally = Tally::default();
-    for (_, f) in &found {
-        tally.and(&f.tally);
+    for (k, f) in &found {
+        // (For each of the load cases it stands for, as if each were searched.)
+        let times = match tasks[*k].under {
+            Under::Case(c) => once.times(c),
+            Under::Nothing | Under::Foundation => 1,
+        };
+        (0..times).for_each(|_| tally.and(&f.tally));
     }
     let outcome = |foot: Option<usize>, under: Under| {
         let of = (found.iter()).filter(|(k, _)| {
@@ -454,13 +516,19 @@ fn search(input: &Input, strips: &Strips, run: Run, grid: &Grid) -> Slope {
         .map(|(k, foot)| {
             let mut beside = outcome(Some(k), Under::Nothing);
             strips.found_elsewhere(&mut beside, &by_itself, k, input);
+            let mut cases: Vec<Outcome> = Vec::with_capacity(input.loads.cases.len());
+            for c in 0..input.loads.cases.len() {
+                let first = once.first(c);
+                cases.push(match first == c {
+                    true => outcome(Some(k), Under::Case(c)),
+                    false => cases[first].clone(),
+                });
+            }
             OnFoot {
                 foot: foot.id.clone(),
                 beside,
                 without: outcome(Some(k), Under::Foundation),
-                cases: (0..input.loads.cases.len())
-                    .map(|c| outcome(Some(k), Under::Case(c)))
-                    .collect(),
+                cases,
             }
         })
         .collect();
@@ -470,12 +538,15 @@ fn search(input: &Input, strips: &Strips, run: Run, grid: &Grid) -> Slope {
         by_itself,
         feet,
         tally,
+        same_loads: once.named(input.loads),
         assumptions: assumptions(input),
         notes: strips.notes.clone(),
+        worked: if share < ENOUGH { 0.0 } else { share * size },
     };
     let farther = out.farther().and_then(Body::false_alarm);
     let farther = out.farther_away().into_iter().chain(farther).collect();
-    let more = [out.bodies_said(), farther];
+    let same = once::said(&out.same_loads).into_iter().collect();
+    let more = [out.bodies_said(), same, farther];
     out.notes.extend(more.into_iter().flatten());
     out
 }
@@ -858,6 +929,7 @@ impl Slope {
     pub fn or_worse(mut self, other: Self) -> Self {
         self.tally.and(&other.tally);
         self.stopped = self.stopped.or(other.stopped);
+        self.worked += other.worked;
         self.by_itself = self.by_itself.or_worse(other.by_itself);
         for text in other.missing {
             if !self.missing.contains(&text) {
@@ -1056,6 +1128,9 @@ impl Slope {
         let mut out = Vec::new();
         let t = &self.tally;
         let mut all = format!("{} bodies looked at", t.bodies);
+        if !self.same_loads.is_empty() {
+            all += " (once for each load case, also where some have the same loads)";
+        }
         if t.of(Unsolved::Rests) > 0 {
             all += &format!(", {} of them pushed by nothing", t.of(Unsolved::Rests));
         }
@@ -1131,6 +1206,13 @@ impl Slope {
                     vertical: -load.force[2],
                 };
                 let mut case = CaseResult::new(k, c, demand);
+                case.notes
+                    .extend(self.same_loads.iter().filter(|s| s.at == k).map(|s| {
+                        format!(
+                            "the same loads as load case \"{}\", searched once with it",
+                            s.as_in
+                        )
+                    }));
                 let (counts, under) = of.counts(k);
                 case.open.clone_from(&counts.open);
                 let Some(body) = (counts.body.as_ref()).filter(|_| counts.open.is_none()) else {

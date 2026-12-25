@@ -119,6 +119,7 @@ fn judged(
     let budget = Budget::new().time_limit(Duration::from_secs(seconds));
     let run = slope::Run {
         budget: &budget,
+        slower: None,
         progress: &|_, _| (),
     };
     let mut results = calculate(&input).unwrap();

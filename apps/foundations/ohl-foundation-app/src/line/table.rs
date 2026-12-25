@@ -968,14 +968,23 @@ impl LineTable {
         ui.horizontal_wrapped(|ui| {
             if let Some(r) = &self.running {
                 let now = r.progress.now();
+                let (share, slopes) = r.how_far();
                 ui.add(
-                    egui::ProgressBar::new(now.share as f32)
+                    egui::ProgressBar::new(share as f32)
                         .desired_width(200.0)
                         .show_percentage(),
                 );
-                let left =
-                    (now.left).map_or(String::new(), |l| format!(", {} left", about_words(l)));
+                let left = match share > 0.0 {
+                    true => {
+                        let seconds = now.seconds * (1.0 - share) / share;
+                        format!(", {} left", about_words(seconds))
+                    }
+                    false => String::new(),
+                };
                 ui.label(format!("{} of {} structures{left}", now.done, now.of));
+                if !slopes.is_empty() {
+                    ui.weak(slopes.join("; "));
+                }
                 let stopped = r.progress.stopped();
                 let b = egui::Button::new(if stopped { "Stopping" } else { "Stop" });
                 if ui

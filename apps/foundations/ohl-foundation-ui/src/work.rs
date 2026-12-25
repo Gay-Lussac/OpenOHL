@@ -131,13 +131,23 @@ pub struct Question {
     pub feet: Option<FootMovements>,
     /// The feet give under the loads.
     pub feet_give: bool,
-    /// The slope as a whole is calculated too, each search for no longer than
-    /// this (none: it is not).
-    pub slope: Option<Duration>,
+    /// The slope as a whole is calculated too, and how long each search for
+    /// its worst body may take (none: it is not).
+    pub slope: Option<Longest>,
     /// The norm, as [`Norm::find_in`] takes it.
     pub norm: Option<String>,
     /// Where its plugin and its parameter file are looked for.
     pub folders: Vec<PathBuf>,
+}
+
+/// How long a search for the worst body of the slope may take.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Longest {
+    /// So long.
+    Given(Duration),
+    /// As the estimate of what it searches says, on a computer so many times
+    /// as slow as the one measured ([`slope::allowed`]).
+    Estimated(f64),
 }
 
 /// What it gave.
@@ -245,7 +255,7 @@ const CHECK: &str = "the check: the structure and the foundation under the norm'
 
 /// Where a run is.
 #[derive(Default)]
-pub(crate) struct At {
+pub struct At {
     stage: AtomicUsize,
     /// On giving feet: so many of so many runs of the structure are done.
     done: AtomicUsize,
@@ -269,6 +279,14 @@ impl At {
             no_slope: cancel.clone(),
             ..Self::default()
         }
+    }
+
+    /// How many of the searches for the worst body of the slope are done, of how
+    /// many (none: it is not searched now).
+    pub fn searched(&self) -> Option<[usize; 2]> {
+        let of = self.of.load(Ordering::Relaxed);
+        let going = self.searching.load(Ordering::Relaxed) && of > 0;
+        going.then(|| [self.done.load(Ordering::Relaxed).min(of), of])
     }
 
     /// So much of it is done.
@@ -325,10 +343,16 @@ pub(crate) fn answer(q: Question, cancel: &CancelToken, at: &At) -> Option<Resul
             at.of.store(of, Ordering::Relaxed);
             at.searching.store(most < of, Ordering::Relaxed);
         };
-        let budget = (Budget::new().cancel_token(at.no_slope.clone()))
-            .time_limit(q.slope.unwrap_or_default());
+        let mut budget = Budget::new().cancel_token(at.no_slope.clone());
+        let mut slower = None;
+        match q.slope {
+            Some(Longest::Given(limit)) => budget = budget.time_limit(limit),
+            Some(Longest::Estimated(times)) => slower = Some(times),
+            None => {}
+        }
         let run = q.slope.map(|_| slope::Run {
             budget: &budget,
+            slower,
             progress: &told,
         });
         let mut slope_took = Duration::ZERO;
@@ -431,13 +455,12 @@ impl Run {
     /// Where it is, in words.
     pub fn stage(&self) -> String {
         let k = (self.at.stage.load(Ordering::Relaxed)).min(self.stages.len() - 1);
-        let searches = self.searches();
         let (done, of) = (&self.at.done, &self.at.of);
         let state = match (done.load(Ordering::Relaxed), of.load(Ordering::Relaxed)) {
-            (_, 0) => String::new(),
-            (done, of) if searches => {
-                format!(", {} of {of} searches for its worst body", done.min(of))
+            _ if let Some([done, of]) = self.at.searched() => {
+                format!(", {done} of {of} searches for its worst body")
             }
+            (_, 0) => String::new(),
             (done, of) => format!(", on giving feet {} of {of}", (done + 1).min(of)),
         };
         format!(
@@ -550,7 +573,7 @@ mod tests {
     #[test]
     fn a_slope_stopped_leaves_the_rest() {
         let of = |limit| Question {
-            slope: Some(Duration::from_secs(limit)),
+            slope: Some(Longest::Given(Duration::from_secs(limit))),
             ..question(
                 structure("tutorial-structures/tutorial-pylon.ohls", 1),
                 "pad-footing.ohlfo",

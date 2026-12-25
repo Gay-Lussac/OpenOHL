@@ -29,13 +29,16 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
 use eframe::egui;
+use ohl_core::budget::CancelToken;
 use ohl_document::Document;
 use ohl_foundation_link::check::Offered;
 use ohl_foundation_link::check_report::today;
 use ohl_foundation_link::library;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::library::Named;
-use ohl_foundation_ui::{Brief, LoadCases, OfLine, Question, Times, in_brief_and_full};
+use ohl_foundation_ui::{
+    At, Brief, LoadCases, Longest, OfLine, Question, Times, in_brief_and_full,
+};
 use ohl_structure_link::JointOptions;
 use ohl_structure_link::line_cases::{SIDE_BY_SIDE, bytes_of};
 use ohl_structure_link::line_file::{LineFile, older_path, stand_on_path, written_since};
@@ -59,9 +62,6 @@ const WRITE: Duration = Duration::from_secs(10);
 /// Seconds before the first of several structures is worked on: what they
 /// share is read.
 const START: f64 = 1.0;
-
-/// The longest the slope of a structure is searched for its worst body.
-const SEARCH: Duration = Duration::from_secs(600);
 
 /// The longest the window waits for a run to stop when it closes.
 const LEAVE: Duration = Duration::from_secs(3);
@@ -123,6 +123,63 @@ fn stamp(path: &Path) -> Option<Stamp> {
 struct Running {
     rx: Receiver<Ran>,
     progress: Arc<ManyProgress>,
+    searches: Arc<Searches>,
+}
+
+impl Running {
+    /// What of the whole run is done, 0 to 1, never less than was said
+    /// before, and in words which slopes are searched.
+    fn how_far(&self) -> (f64, Vec<String>) {
+        let (more, words) = self.searches.now();
+        let mut said = self.searches.said.lock().expect("not poisoned");
+        *said = said.max(self.progress.now().share + more).min(1.0);
+        (*said, words)
+    }
+}
+
+/// The searches for the worst body of a slope in a run over many structures:
+/// one can take longer than all else, so how far it is counts before the
+/// structure is done.
+#[derive(Default)]
+struct Searches {
+    /// The seconds estimated of all structures, and of each one's search.
+    whole: f64,
+    each: Vec<f64>,
+    /// How many times as long as measured one takes on this computer, alone.
+    slower: f64,
+    /// Those worked on, by their place in the run.
+    now: Mutex<BTreeMap<usize, Going>>,
+    /// The largest share of the run said (a structure that is done leaves
+    /// `now` a moment before it counts as done).
+    said: Mutex<f64>,
+}
+
+/// A structure whose slope is searched.
+struct Going {
+    name: String,
+    at: Arc<At>,
+    /// The largest share of its search seen (a design code has it searched
+    /// again, from the beginning).
+    most: f64,
+}
+
+impl Searches {
+    /// What of the whole run they have done, 0 to 1, and in words which
+    /// slopes are searched.
+    fn now(&self) -> (f64, Vec<String>) {
+        let mut now = self.now.lock().expect("not poisoned");
+        let mut share = 0.0;
+        let mut words = Vec::new();
+        for (n, g) in &mut *now {
+            if let Some([done, of]) = g.at.searched() {
+                g.most = g.most.max(done as f64 / of as f64);
+                let name = &g.name;
+                words.push(format!("{name}: {done} of {of} searches along its slope"));
+            }
+            share += self.each[*n] * g.most / self.whole.max(1e-9);
+        }
+        (share, words)
+    }
 }
 
 /// What comes of it, one after the other.
@@ -228,6 +285,12 @@ impl LineTable {
             && self
                 .line()
                 .is_some_and(|f| f.places.len() == self.now.len())
+    }
+
+    /// How far the run going on is, and which slopes are searched.
+    #[cfg(test)]
+    pub fn searched(&self) -> Option<(f64, Vec<String>)> {
+        Some(self.running.as_ref()?.how_far())
     }
 
     /// Whether a run is going on.
@@ -396,13 +459,18 @@ impl LineTable {
 
     /// Seconds a run of structures `which` takes, and about its memory, bytes.
     pub fn estimate(&self, which: &[usize], times: &Times) -> (f64, f64) {
+        // (A search for the worst body of a slope has all cores already.)
+        let search: f64 = (which.iter())
+            .map(|k| times.search(self.now[*k].size))
+            .sum();
         let sum: f64 = which.iter().map(|k| self.seconds(*k, times)).sum();
+        let sum = sum - search;
         // (Measured, 2026-12-24: 15.1 s for 1014 structures of 38 s one after
         // the other, 2.6 s for 91 of 3.4 s.)
         let seconds = if which.len() > 1 {
-            START + sum / 2.0
+            START + sum / 2.0 + search
         } else {
-            sum
+            sum + search
         };
         let lattice = (which.iter().map(|k| self.now[*k].size.members)).filter(|m| *m > 0);
         (seconds, bytes_of(lattice))
@@ -433,20 +501,39 @@ impl LineTable {
         if which.is_empty() || self.running.is_some() || !self.is_looked() {
             return;
         }
-        let work = which.iter().map(|k| self.seconds(*k, times)).collect();
+        let work: Vec<f64> = which.iter().map(|k| self.seconds(*k, times)).collect();
+        let searches = Arc::new(Searches {
+            whole: work.iter().sum(),
+            each: (which.iter().map(|k| times.search(self.now[*k].size))).collect(),
+            slower: times.slower(),
+            now: Mutex::default(),
+            said: Mutex::default(),
+        });
         let progress = Arc::new(ManyProgress::new(work));
         let rows: Vec<(usize, Now)> = which.iter().map(|k| (*k, self.now[*k].clone())).collect();
         let (tx, rx) = channel();
         let (p, asked, ctx) = (progress.clone(), self.asked.clone(), ctx.clone());
+        let of_slopes = searches.clone();
         std::thread::spawn(move || {
-            let end = run_all(&file, &rows, &asked, full, &p, |id, k, full| {
-                let _ = tx.send(Ran::One(id, Box::new(k), full.map(Box::new)));
-                ctx.request_repaint();
-            });
+            let end = run_all(
+                &file,
+                &rows,
+                &asked,
+                full,
+                (&p, &of_slopes),
+                |id, k, full| {
+                    let _ = tx.send(Ran::One(id, Box::new(k), full.map(Box::new)));
+                    ctx.request_repaint();
+                },
+            );
             let _ = tx.send(Ran::End(end));
             ctx.request_repaint();
         });
-        self.running = Some(Running { rx, progress });
+        self.running = Some(Running {
+            rx,
+            progress,
+            searches,
+        });
         self.status = None;
         // (What is being looked at was looked at before it.)
         self.looked = Some(Instant::now());
@@ -545,7 +632,7 @@ fn run_all(
     rows: &[(usize, Now)],
     asked: &Asked,
     full: Option<LoadCases>,
-    progress: &ManyProgress,
+    (progress, searches): (&ManyProgress, &Searches),
     one: impl Fn(String, Kept, Option<Document>) + Send,
 ) -> Result<Option<PathBuf>, String> {
     // (Read once for all that stand beside the same ones.)
@@ -606,7 +693,27 @@ fn run_all(
     };
     let work = |n: usize| {
         let (k, now) = &rows[n];
-        let done = worked_out(file, *k, now, asked, full, &with, progress);
+        // (Side by side they share the cores: each may take as many times as
+        // long.)
+        let beside = rows.len().min(SIDE_BY_SIDE) as f64;
+        let longest = Longest::Estimated(searches.slower * beside);
+        let at = Arc::new(At::stopped_by(progress.token()));
+        let g = Going {
+            name: file.places[*k].structure.clone(),
+            at: at.clone(),
+            most: 0.0,
+        };
+        let going = || searches.now.lock().expect("not poisoned");
+        going().insert(n, g);
+        let how = How {
+            asked,
+            full,
+            longest,
+            cancel: progress.token(),
+            at: &at,
+        };
+        let done = worked_out(file, *k, now, &with, &how);
+        going().remove(&n);
         Ok(match same(*k, now) {
             true => done,
             false => Err("one of its files was written while it was run: run it again".into()),
@@ -623,16 +730,25 @@ fn run_all(
     o.end
 }
 
-/// Structure `k` of `file` worked out as the panel does it, with its report
-/// where it is asked in `full`.
+/// How a structure is worked out.
+struct How<'a> {
+    asked: &'a Asked,
+    /// With its full report, with these load cases.
+    full: Option<LoadCases>,
+    /// How long one search along its slope may take.
+    longest: Longest,
+    cancel: &'a CancelToken,
+    /// Where it is.
+    at: &'a At,
+}
+
+/// Structure `k` of `file` worked out as the panel does it.
 fn worked_out(
     file: &LineFile,
     k: usize,
     now: &Now,
-    asked: &Asked,
-    full: Option<LoadCases>,
     with: &HashMap<PathBuf, Libraries>,
-    progress: &ManyProgress,
+    how: &How,
 ) -> Result<(Brief, Option<Document>), String> {
     let p = &file.places[k];
     let place = place_of(file, p).ok_or("it has no structure file")?;
@@ -657,14 +773,14 @@ fn worked_out(
         ground: OfLine::on_terrain(of_line.as_ref(), &ground).into_owned(),
         profiles: read.profiles().clone(),
         feet: None,
-        feet_give: asked.feet_give,
-        slope: asked.slope.then_some(SEARCH),
-        norm: asked.norm.clone(),
+        feet_give: how.asked.feet_give,
+        slope: how.asked.slope.then_some(how.longest),
+        norm: how.asked.norm.clone(),
         folders: plugin_folders(&at, &place),
     };
     // (Stopped: nothing of it is kept.)
     let stands = p.foundation.as_ref();
     let not_confirmed = stands.and_then(|s| s.ground.as_deref().filter(|_| !s.confirmed));
-    in_brief_and_full(q, progress.token(), full, not_confirmed)
+    in_brief_and_full(q, how.cancel, how.at, how.full, not_confirmed)
         .unwrap_or_else(|| Err("stopped".into()))
 }

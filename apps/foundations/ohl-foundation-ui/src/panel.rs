@@ -12,7 +12,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use eframe::egui;
 use ohl_foundation_calc::report::LoadCases;
-use ohl_foundation_calc::{hold, sections, slope};
+use ohl_foundation_calc::{hold, sections};
 use ohl_foundation_link::FootMovements;
 use ohl_foundation_link::check::{Checked, Offered, Outcome, code, offered, parameters_file};
 use ohl_foundation_link::open::{HERE, Lack, METHOD, Point, SETTLE, clipped};
@@ -38,7 +38,7 @@ use crate::picked::Picked;
 use crate::results::{Row, Shown};
 use crate::scene::{Drawn, Marked, scene};
 use crate::times::{Size, about};
-use crate::work::{Ended, Question, Run, Structure, refused};
+use crate::work::{Ended, Longest, Question, Run, Structure, refused};
 
 /// Its title.
 pub const TITLE: &str = "Foundation";
@@ -100,13 +100,14 @@ const SLOPE_MORE: &str = "Off: each foot is calculated in its own ground, and th
      and strengths of all layers. The lowest F stands beside the outcome, and the Section draws the \
      body. The other results stay as they are.";
 
-/// The longest a search takes, min.
-const SLOPE_MINUTES: u32 = 5;
-
-const SLOPE_LIMIT: &str = "The longest one search for the worst body takes. Over it, or with Stop, \
+const SLOPE_LIMIT: &str = "The longest one search for the worst body takes. Without a tick it follows \
+     the estimate: four times that, and 5 minutes at least. With it, it is yours. Over it, or with Stop, \
      there is no F as a result, only the lowest found so far, and that is said; all else is \
      calculated. A design code that judges the slope has it searched again with its own factors, \
-     each time for this long at most.";
+     each time for no longer than its own limit.";
+
+/// The longest time limit to type, min: a day.
+const MOST_MINUTES: u32 = 1440;
 
 const NO_NORM: &str = "None: calculate only";
 
@@ -198,7 +199,7 @@ pub struct FoundationPanel {
     /// The feet give under the loads.
     feet_give: bool,
     /// The slope as a whole is calculated too, and the longest a search takes,
-    /// min (none: [`SLOPE_MINUTES`]).
+    /// min (none: it follows the estimate).
     slope: bool,
     slope_minutes: Option<u32>,
     /// The body of the slope the Section draws.
@@ -548,9 +549,7 @@ impl FoundationPanel {
                     if let Some(s) = &a.results.slope {
                         // (A code that asks for it searches in its own
                         // situations too: that time is of no use here.)
-                        if s.finished() {
-                            times.add_slope(size, a.slope_took.as_secs_f64());
-                        }
+                        times.add_slope(s.worked, a.slope_took.as_secs_f64());
                     } else {
                         times.add(size, frame, norm, took.as_secs_f64());
                     }
@@ -935,21 +934,6 @@ impl FoundationPanel {
                 "What a run takes with the tick and without it. A design code that judges the \
                      slope adds about as much for each situation it asks it in",
             );
-            if self.slope {
-                let mut minutes = self.slope_minutes.unwrap_or(SLOPE_MINUTES);
-                ui.label("at most");
-                let r = ui
-                    .add(
-                        egui::DragValue::new(&mut minutes)
-                            .range(1..=240)
-                            .suffix(" min"),
-                    )
-                    .on_hover_text(SLOPE_LIMIT);
-                if r.changed() {
-                    self.slope_minutes = Some(minutes);
-                    self.keep();
-                }
-            }
             if ui
                 .small_button("User guide \u{2197}")
                 .on_hover_text("On the slope as a whole")
@@ -961,9 +945,40 @@ impl FoundationPanel {
         });
         ui.end_row();
         if self.slope {
+            ui.label("");
+            ui.horizontal(|ui| self.slope_limit(ui, host));
+            ui.end_row();
             wrapped_row(ui, |ui| {
                 ui.weak(SLOPE_EFFECT);
             });
+        }
+    }
+
+    /// The time limit of a search: by the estimate, or the user's.
+    fn slope_limit(&mut self, ui: &mut egui::Ui, host: &Host) {
+        let size = self.size_of(host, self.feet_give, true);
+        // (Whole minutes, 5 at least: no loss.)
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let by_estimate = (self.settings.times.longest(size) / 60.0).ceil() as u32;
+        let before = self.slope_minutes;
+        let mut own = before.is_some();
+        ui.checkbox(&mut own, "Own time limit")
+            .on_hover_text(SLOPE_LIMIT);
+        if own {
+            let mut minutes = before.unwrap_or(by_estimate);
+            ui.add(
+                egui::DragValue::new(&mut minutes)
+                    .range(1..=MOST_MINUTES)
+                    .suffix(" min"),
+            )
+            .on_hover_text(SLOPE_LIMIT);
+            self.slope_minutes = Some(minutes);
+        } else {
+            self.slope_minutes = None;
+            ui.weak(format!("at most {by_estimate} min, by the estimate"));
+        }
+        if self.slope_minutes != before {
+            self.keep();
         }
     }
 
@@ -974,13 +989,14 @@ impl FoundationPanel {
         let moved = self.feet.is_some() || !host.moved.is_empty();
         let foundation = (self.foundation.as_ref()).and_then(|p| p.read.as_ref().ok());
         let states = || crate::brief::states_on(foundation, ground, host.feet.len(), moved);
-        Size {
+        let size = Size {
             states: if give { states() } else { 0 },
-            slope: match (foundation, ground) {
-                (Some(f), Some(g)) if slope => slope::size(f, g, host.feet.len(), host.size.cases),
-                _ => 0.0,
-            },
+            slope: 0.0,
             ..host.size
+        };
+        match (foundation, ground) {
+            (Some(f), Some(g)) if slope => size.with_slope(f, g, host.feet.len()),
+            _ => size,
         }
     }
 
@@ -1130,9 +1146,9 @@ impl FoundationPanel {
             // (One that does not read keeps Run closed.)
             feet: (self.feet.as_ref()).and_then(|p| p.read.as_ref().ok().cloned()),
             feet_give: self.feet_give,
-            slope: self.slope.then(|| {
-                let minutes = self.slope_minutes.unwrap_or(SLOPE_MINUTES);
-                Duration::from_secs(60 * u64::from(minutes))
+            slope: self.slope.then(|| match self.slope_minutes {
+                Some(m) => Longest::Given(Duration::from_secs(60 * u64::from(m))),
+                None => Longest::Estimated(self.settings.times.slower()),
             }),
             norm: self.norm.clone(),
             folders: self.folders(host),

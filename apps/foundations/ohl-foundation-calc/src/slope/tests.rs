@@ -453,6 +453,7 @@ fn run_with(ground: &GroundProfile, loads: &SupportLoads, budget: &Budget) -> Sl
     };
     let run = Run {
         budget,
+        slower: None,
         progress: &|done, of| assert!(done <= of),
     };
     calculate_on(&input, run, &COARSE)
@@ -517,7 +518,7 @@ fn every_foot_and_load_case_is_looked_at_the_worst_pull_and_push_first() {
         software: "test",
     };
     let strips = strips(&input).unwrap();
-    let tasks = strips.tasks(&loads);
+    let tasks = strips.tasks(&loads, &Once::of(&loads));
     // What the time is estimated by is near what is done.
     let size = size(&foundation, &ground, 4, 3) / ground.layers.len() as f64;
     let share = size / tasks.len() as f64;
@@ -670,7 +671,7 @@ fn bodies_without_an_answer_are_counted_and_never_hidden() {
     };
     let strips = strips(&input).unwrap();
     let task = *strips
-        .tasks(&loads)
+        .tasks(&loads, &Once::of(&loads))
         .iter()
         .find(|t| matches!(t.under, Under::Case(_)))
         .unwrap();
@@ -808,6 +809,7 @@ fn run_by(
     };
     let run = Run {
         budget: &Budget::new(),
+        slower: None,
         progress: &|_, _| (),
     };
     let out = calculate_on(&input, run, grid);
@@ -987,4 +989,138 @@ fn a_long_body_held_together_as_no_ground_is_can_be_a_false_alarm() {
     // It counts all the same.
     assert!((steep.method(0, &loads).cases[0].ratio.unwrap() - 1.0 / b.factor).abs() < 1e-12);
     assert!(!said(&run(&ground(52.0))));
+}
+
+/// Four different load cases and two of them again under other names, at four
+/// feet: every load case is listed, and all numbers are those of a run that
+/// searches each one by itself, to the last digit.
+#[test]
+fn the_same_loads_are_searched_once_and_nothing_changes() {
+    let ground = ground(
+        &format!("slope = \"18 deg\"\nslope_direction = \"90 deg\"\n{LENGTHS}"),
+        17.0,
+    );
+    // (The third as the first but for a fraction of a newton at one foot.)
+    let of = |a: f64, last: f64| {
+        [
+            [10.0, 0.0, a],
+            [10.0, 0.0, 40.0],
+            [-5.0, 3.0, -90.0],
+            [0.0, 0.0, last],
+        ]
+    };
+    let [a, b, c, d] = [
+        of(-60.0, 30.0),
+        of(30.0, -60.0),
+        of(-60.0, 30.000_001),
+        of(0.0, 0.0),
+    ];
+    let twice = loads(&[&a, &b, &a, &c, &d, &b, &a]);
+    // Each told apart by its weight's part, which this method does not read.
+    let mut each = twice.clone();
+    for (k, c) in each.cases.iter_mut().enumerate() {
+        c.of_weight = c.feet.clone();
+        c.of_weight[0].force[2] = -(k as f64);
+    }
+    let [once, each_out] = [&twice, &each].map(|l| run(&ground, l));
+    let named: Vec<(&str, &str)> = (once.same_loads.iter())
+        .map(|s| (s.case.as_str(), s.as_in.as_str()))
+        .collect();
+    let name = |k: usize| twice.cases[k].case.as_str();
+    let own = [(name(2), name(0)), (name(5), name(1)), (name(6), name(0))];
+    assert_eq!(named, own);
+    assert!(each_out.same_loads.is_empty());
+    let text = |s: &Slope| {
+        serde_json::to_string(&(&s.feet, &s.by_itself, &s.tally, &s.assumptions)).unwrap()
+    };
+    assert_eq!(text(&once), text(&each_out));
+    // What it takes to draw them is in no file.
+    assert_eq!(once.feet, each_out.feet);
+    let (m, n) = (once.method(1, &twice), each_out.method(1, &each));
+    assert_eq!(m.cases.len(), 7);
+    for (k, (x, y)) in m.cases.iter().zip(&n.cases).enumerate() {
+        assert_eq!(x.title, name(k));
+        assert_eq!(x.ratio.map(f64::to_bits), y.ratio.map(f64::to_bits));
+        let says = x
+            .notes
+            .iter()
+            .any(|n| n.starts_with("the same loads as load case"));
+        assert_eq!(says, [2, 5, 6].contains(&k), "{:?}", x.notes);
+        assert_eq!(x.notes.len(), y.notes.len() + usize::from(says));
+    }
+    assert!(
+        (once.notes.iter()).any(|n| n.contains("searched once")),
+        "{:?}",
+        once.notes
+    );
+    // Without them: the same again.
+    let few = run(&ground, &loads(&[&a, &b, &c, &d]));
+    for (k, at) in [0, 1, 0, 2, 3, 1, 0].into_iter().enumerate() {
+        for (x, y) in once.feet.iter().zip(&few.feet) {
+            assert!(x.cases[k] == y.cases[at], "{k}");
+        }
+    }
+}
+
+/// So many load cases, so many of them the same, take as long as those that
+/// differ; and one that differs in its weight's part alone counts by itself.
+#[test]
+fn the_time_goes_with_the_load_cases_that_differ() {
+    let foundation = FoundationType::parse(PAD).unwrap();
+    let ground = ground(
+        &format!("slope = \"18 deg\"\nslope_direction = \"90 deg\"\n{LENGTHS}"),
+        17.0,
+    );
+    let own = [[10.0, 0.0, -60.0]];
+    let of = |l: &SupportLoads| {
+        size_of(&Input {
+            foundation: &foundation,
+            ground: &ground,
+            loads: l,
+            rotation_limit: None,
+            software: "test",
+        })
+    };
+    let mut five = loads(&[&own, &own, &own, &own, &own]);
+    assert_eq!(of(&five), size(&foundation, &ground, 1, 1));
+    five.cases[3].of_weight = vec![FootLoad::default()];
+    assert_eq!(of(&five), size(&foundation, &ground, 1, 2));
+    // The limit: four times as long, never under 5 minutes.
+    assert_eq!(allowed(10.0), Duration::from_secs(300));
+    assert_eq!(allowed(1000.0), Duration::from_secs(4000));
+}
+
+/// The limit by the estimate is the one a search is cut short by, and what was
+/// done says how long the whole takes.
+#[test]
+fn a_limit_by_the_estimate() {
+    let ground = ground(
+        &format!("slope = \"18 deg\"\nslope_direction = \"90 deg\"\n{LENGTHS}"),
+        17.0,
+    );
+    let loads = loads(&[&[[10.0, 0.0, -60.0]]]);
+    let foundation = FoundationType::parse(PAD).unwrap();
+    let input = Input {
+        foundation: &foundation,
+        ground: &ground,
+        loads: &loads,
+        rotation_limit: None,
+        software: "test",
+    };
+    // (Its own limit does not count beside it.)
+    let budget = Budget::new().time_limit(Duration::ZERO);
+    let of = |slower| {
+        let run = Run {
+            budget: &budget,
+            slower,
+            progress: &|_, _| (),
+        };
+        calculate_on(&input, run, &COARSE)
+    };
+    let done = of(Some(1.0));
+    assert!(done.finished(), "{:?}", done.stopped);
+    assert!((done.worked - size_of(&input)).abs() < 1e-9);
+    let cut = of(None);
+    assert!(!cut.finished() && cut.worked == 0.0);
+    assert!(cut.method(0, &loads).cases.is_empty());
 }

@@ -10,6 +10,9 @@
 
 use std::collections::VecDeque;
 
+use ohl_foundation_calc::slope;
+use ohl_foundation_model::foundation::FoundationType;
+use ohl_foundation_model::ground::GroundProfile;
 use serde::{Deserialize, Serialize};
 
 /// What the time of a run depends on.
@@ -48,10 +51,6 @@ const LAW: f64 = 1e-4;
 /// The same of footings tied by beams, the frame solved in every round, and
 /// the search for the worst combinations shared among the states.
 const LAW_TIED: f64 = 3e-3;
-/// Seconds one search for the worst body of the slope takes one core, along one
-/// layer; and how much of the others a computer's cores bring.
-const SEARCH: f64 = 0.17;
-const SHARED: f64 = 0.8;
 /// Seconds the first run of the program takes longer: the plugins' code is
 /// compiled then.
 const FIRST: f64 = 0.5;
@@ -96,10 +95,19 @@ fn measured(size: Size, frame: bool, norm: bool) -> f64 {
         + size.cases as f64 * (solved + situations * foundation * (1.0 + states))
 }
 
-/// Seconds the search for the worst body of the slope takes there.
-fn searched(size: Size) -> f64 {
-    let cores = std::thread::available_parallelism().map_or(1, usize::from);
-    size.slope * SEARCH / (1.0 + SHARED * (cores as f64 - 1.0))
+impl Size {
+    /// With the slope as a whole of `foundation` in `ground` under `feet` feet.
+    /// Every solve of a load case is one more: with and without the joint
+    /// options, and in each state of giving feet. (Those with the same loads
+    /// are searched once: how many these are is known after the solve.)
+    #[must_use]
+    pub fn with_slope(self, f: &FoundationType, ground: &GroundProfile, feet: usize) -> Self {
+        let solves = (1 + usize::from(self.twice)) * (1 + self.states);
+        Self {
+            slope: slope::size(f, ground, feet, self.cases * solves),
+            ..self
+        }
+    }
 }
 
 /// The one in the middle.
@@ -110,10 +118,11 @@ fn middle(all: &VecDeque<f64>) -> Option<f64> {
 }
 
 impl Times {
-    /// Keeps the time the search for the worst body of the slope took, to its
-    /// end.
-    pub(crate) fn add_slope(&mut self, size: Size, seconds: f64) {
-        let worked_out = searched(size);
+    /// Keeps the time the search for the worst body of the slope took for what
+    /// it `worked` ([`slope::Slope::worked`]), also one cut short: the next time
+    /// limit is then long enough.
+    pub(crate) fn add_slope(&mut self, worked: f64, seconds: f64) {
+        let worked_out = slope::seconds(worked);
         if worked_out < SHORT {
             return;
         }
@@ -138,8 +147,23 @@ impl Times {
 
     /// Seconds a run takes once the program has run one.
     pub(crate) fn work(&self, size: Size, frame: bool, norm: bool) -> f64 {
-        measured(size, frame, norm) * self.here().unwrap_or(1.0)
-            + searched(size) * middle(&self.slopes).unwrap_or(1.0)
+        measured(size, frame, norm) * self.here().unwrap_or(1.0) + self.search(size)
+    }
+
+    /// Seconds of it that are the search for the worst body of the slope.
+    pub fn search(&self, size: Size) -> f64 {
+        slope::seconds(size.slope) * middle(&self.slopes).unwrap_or(1.0)
+    }
+
+    /// How many times as long as measured such a search takes here, for its
+    /// time limit: 1 at least, since this computer may have been quiet.
+    pub fn slower(&self) -> f64 {
+        middle(&self.slopes).unwrap_or(1.0).max(1.0)
+    }
+
+    /// The longest that search may take, by itself.
+    pub(crate) fn longest(&self, size: Size) -> f64 {
+        slope::allowed(slope::seconds(size.slope) * self.slower()).as_secs_f64()
     }
 
     /// How much slower than where it was measured this computer is.
@@ -219,11 +243,43 @@ mod tests {
         let mut t = Times::default();
         let more = |t: &Times| t.work(with, false, false) - t.work(without, false, false);
         let before = more(&t);
-        assert!((before - searched(with)).abs() < 1e-9 && before > SHORT);
-        t.add_slope(with, 3.0 * before);
+        assert!((before - slope::seconds(5000.0)).abs() < 1e-9 && before > SHORT);
+        // (Cut short after a fifth of it: that says as much.)
+        t.add_slope(1000.0, 3.0 * before / 5.0);
         assert!((more(&t) - 3.0 * before).abs() < 1e-9);
         assert!((t.work(without, false, false) - measured(without, false, false)).abs() < 1e-9);
         assert!(t.estimate(with, false, false).1 && !t.estimate(without, false, false).1);
+        // The time limit follows, and is never short.
+        assert!((t.longest(with) - (4.0 * 3.0 * before).ceil()).abs() < 1.0 || before < 25.0);
+        assert!((t.longest(without) - 300.0).abs() < 1e-9);
+        t.add_slope(5000.0, 0.1 * before);
+        t.add_slope(5000.0, 0.1 * before);
+        assert!((t.slower() - 1.0).abs() < 1e-9 && t.search(with) < 0.2 * before);
+    }
+
+    /// Every solve of a load case is searched, on giving feet too.
+    #[test]
+    fn giving_feet_are_searched_in_every_state() {
+        let read = |f: &str| {
+            let at = concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../../examples/foundations/"
+            );
+            std::fs::read_to_string(format!("{at}{f}")).unwrap()
+        };
+        let f = FoundationType::parse(&read("pad-footing.ohlfo")).unwrap();
+        let g = GroundProfile::parse(&read("stream-bank.ohlgr")).unwrap();
+        let of = |cases, states, twice| {
+            let size = Size {
+                cases,
+                states,
+                twice,
+                ..Size::default()
+            };
+            size.with_slope(&f, &g, 4).slope
+        };
+        assert!((of(10, 16, false) - of(170, 0, false)).abs() < 1e-9);
+        assert!((of(10, 16, true) - of(340, 0, false)).abs() < 1e-9);
     }
 
     /// What was measured: never estimated shorter, nor three times longer.

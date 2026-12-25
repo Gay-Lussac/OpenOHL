@@ -564,9 +564,19 @@ NOT ON THE SAFE SIDE.
 
 **Time.** Measured on an invented pylon of four feet on an even slope of three layers, 4 load cases: 16.4 million bodies, 161 s of one core, 20 s on ten
 cores busy with other work too (release build without link-time optimisation). It grows with feet × (load cases + 2) × layers: 20 cases about 1 minute, 100 cases
-about 5, worked out from that, which is the time limit to begin with. A short bank in the surface adds one more search of each strip with nothing on it.
+about 5, worked out from that. A short bank in the surface adds one more search of each strip with nothing on it.
 Twice that where a layer has both strengths, and as much again for each situation in which a design code asks for it (twice there with a factor on the ground's weight). The
-estimate beside **Run** is made of the same numbers and learns from the runs on the computer.
+estimate beside **Run** is made of the same numbers and learns from the runs on the computer, also from one cut short after a tenth of it.
+
+**Load cases with the same loads** (`slope::once`): compared bit for bit at every foot and in the weight's part, searched once. The numbers stay those of a run that searches each
+(a test compares both to the last digit), also how many bodies were looked at. Measured on an invented
+pylon of four feet at a stream bank with 120 load cases, 45 of them with the loads of another: 4 159 searches and 1 767 s of one core, instead of 6 655 and 2 873 s with each
+searched by itself, so 38 % less, as many as had the loads of another. Every F, body and note of a load case was the same. The estimate said about 5 and about 7 minutes; on a computer busy
+with other work the runs took 3.7 and 8.7 minutes. The fixed limit of 5 minutes that stood here before would have cut the second one short.
+
+**The time limit** follows the estimate: four times it, 5 minutes at least (`slope::allowed`). It is worked out where the loads are known (`slope::Run::slower`), so on
+giving feet and in a design code's situations it is of the load cases really searched there. In a run over a line's structures it is as many times longer as structures are worked on side by side.
+A limit typed by the user counts as typed.
 
 Open: the profile of the surface from the line's terrain; earthquakes; bodies that cut a pole; a hand calculation is still
 the only check of loads on the slope, as no published example with two agreeing sources was found.

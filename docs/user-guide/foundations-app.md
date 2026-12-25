@@ -253,14 +253,15 @@ puts no limit on F: a design code's plugin does, or you.
 
 1. Give the ground its slope, where it falls to, and [how it goes on](foundations.md#the-surface-along-the-fall) up and
    down the slope. Every layer needs its weight and its strength.
-2. Tick **The slope as a whole**. Beside it stands the time a run takes with it and without.
-3. Press **Run**. A bar shows how far the search is.
+2. Tick **The slope as a whole**. Under it stands the time a run takes with it and without, and the most a search may take.
+3. Press **Run**. Beside it stands how many of the searches are done. With many load cases this takes long: about 5 minutes for
+   100 that differ, on ten cores. Those with the same loads take no time.
 4. Read F under the outcome, then look at the body [in the Section](#the-worst-body).
 
 | Control | What it does |
 |---|---|
 | **The slope as a whole** | On: the search is part of the run. The other results stay as they are; it only adds F, and can take a "kept" away. Off: every result on a slope says that it is left out. Kept with the foundation's other choices. |
-| **at most … min** | The longest one search takes, 5 minutes to begin with. A design code that judges the slope has it searched again with its own factors, each time for this long at most. |
+| **Own time limit** | Off: a search may take four times its estimate, and 5 minutes at least; how long that is stands beside it. It grows with the load cases and with how fast this computer was before. On: the minutes you type, up to a day. A design code that judges the slope has it searched again with its own factors, each time with a limit of its own (yours, if you typed one). |
 | **Stop the search** | Ends the search only; the rest of the run goes on. |
 | **User guide** | This section. |
 
@@ -274,7 +275,8 @@ puts no limit on F: a design code's plugin does, or you.
 | *THE SLOPE SLIDES …* | F is below 1. The outcome is then no "kept", whatever the design code says of the rest, unless it judges the slope itself. Farther away than counts no code judges it: never "kept". |
 | *F = … can be a false alarm* | Beside a steep bank the method can find a long body that no ground holds together so. F is too low there as a rule, and counts all the same. [How to recognise it](../theory/foundations.md#the-slope-as-a-whole). |
 | *the foundation makes the slope worse* | F with it is below F of the slope by itself. |
-| *not finished … the lowest F found so far* | The time was over, or you stopped it. **NOT ON THE SAFE SIDE**: a lower one can follow. No result; raise the minutes and run again. |
+| *not finished … the lowest F found so far* | The time was over, or you stopped it. **NOT ON THE SAFE SIDE**: a lower one can follow. No result; run again: the limit now follows how slow this search was. With a limit of your own, raise the minutes. |
+| *load cases that put the same loads on every foot were searched once* | Their results are the same to the last digit, so one search stands for them. All are listed. |
 | *open at foot …* | No answer can be given for the worst body. Have it shown another way. |
 
 A slope that slides, a search not finished and an open body keep the outcome from being a pass. That the foundation makes the slope

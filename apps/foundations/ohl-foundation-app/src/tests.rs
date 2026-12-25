@@ -1322,6 +1322,13 @@ fn the_slope_as_a_whole() {
     click(&mut h, SLOPE);
     assert!(is_ticked(&h, SLOPE) && has(&h, "Out of date"));
     assert!(has(&h, "No limit is put on F here") && has(&h, " instead of "));
+    // The time limit follows the estimate, or is the user's.
+    const OWN: &str = "Own time limit";
+    assert!(!is_ticked(&h, OWN) && has(&h, "at most 5 min, by the estimate"));
+    click(&mut h, OWN);
+    assert!(is_ticked(&h, OWN) && !has(&h, "by the estimate"));
+    click(&mut h, OWN);
+    assert!(has(&h, "at most 5 min, by the estimate"));
     run(&mut h);
     assert_eq!(h.state().panel.outcome().unwrap(), without);
     assert!(has(&h, "The slope as a whole: F = "));

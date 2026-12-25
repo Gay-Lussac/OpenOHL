@@ -7,7 +7,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use clap::Args;
 use ohl_core::budget::Budget;
@@ -56,11 +56,12 @@ pub struct CalculateArgs {
     /// the ground is than it needs. Seconds to minutes. No limit is put on F.
     #[arg(long)]
     slope: bool,
-    /// The longest one search for that body takes, min; over it there is no F as
-    /// a result, only the lowest found so far. A norm that judges the slope has
-    /// it searched again in its situations, each for this long at most.
-    #[arg(long, requires = "slope", default_value_t = 5, value_parser = clap::value_parser!(u32).range(1..))]
-    slope_minutes: u32,
+    /// The longest one search for that body takes, min; without it four times
+    /// the estimate, and 5 min at least. Over it there is no F as a result, only
+    /// the lowest found so far. A norm that judges the slope has it searched
+    /// again in its situations, each with a limit of its own.
+    #[arg(long, requires = "slope", value_parser = clap::value_parser!(u32).range(1..))]
+    slope_minutes: Option<u32>,
     /// The largest rotation (its tangent) the project or its norm allows:
     /// rotations get a ratio to it. There is no default.
     #[arg(long)]
@@ -92,6 +93,14 @@ struct Written<'a> {
     results: &'a Results,
     #[serde(skip_serializing_if = "<[Checked]>::is_empty")]
     checks: &'a [Checked],
+}
+
+/// Seconds in words.
+fn in_words(seconds: f64) -> String {
+    match seconds < 90.0 {
+        true => format!("{:.0} s", seconds.ceil()),
+        false => format!("{:.0} min", (seconds / 60.0).ceil()),
+    }
 }
 
 fn write(path: &Path, text: &str) -> Result<(), String> {
@@ -139,24 +148,32 @@ pub fn run(args: &CalculateArgs) -> Result<(), String> {
     let profiles = (read.as_ref()).map_or_else(Profiles::default, |r| r.profiles(&feet));
     let at_limit = giving.as_ref().map_or(&[][..], |g| &g.at_limit);
     within::add(&mut results, &input, &profiles, at_limit);
-    let budget = Budget::new().time_limit(Duration::from_secs(60 * u64::from(args.slope_minutes)));
+    let own = (args.slope_minutes).map(|m| Duration::from_secs(60 * u64::from(m)));
+    let budget = own.map_or_else(Budget::new, |limit| Budget::new().time_limit(limit));
     let told = AtomicUsize::new(0);
+    let started = Instant::now();
     let progress = |done: usize, of: usize| {
         // (Every tenth part of it, once.)
         let tenth = 10 * done / of.max(1);
         if tenth > told.fetch_max(tenth, Ordering::Relaxed) {
-            eprintln!("the slope as a whole: {done} of {of} searches");
+            let so_far = started.elapsed().as_secs();
+            eprintln!("the slope as a whole: {done} of {of} searches, {so_far} s so far");
         }
     };
     let search = args.slope.then_some(slope::Run {
         budget: &budget,
+        slower: own.is_none().then_some(1.0),
         progress: &progress,
     });
     if let Some(run) = search {
-        let size = slope::size(&foundation, &ground, loads.feet.len(), loads.cases.len());
+        let seconds = slope::seconds(slope::size_of(&input));
+        let limit = own.unwrap_or_else(|| slope::allowed(seconds));
         eprintln!(
-            "the slope as a whole: about {size:.0} searches, at most {} min",
-            args.slope_minutes
+            "the slope as a whole: {} load cases, about {}, at most {}; Ctrl-C ends the run without \
+             a result",
+            loads.cases.len(),
+            in_words(seconds),
+            in_words(limit.as_secs_f64())
         );
         results.with_slope(slope::calculate(&input, run), &input)?;
         told.store(0, Ordering::Relaxed);

@@ -19,7 +19,7 @@ use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::library::Named;
 use ohl_foundation_model::parts;
-use ohl_foundation_ui::{Meant, Size, slope_size, states_on};
+use ohl_foundation_ui::{Meant, Size, states_on};
 use ohl_structure_edit::StructureFile;
 use ohl_structure_edit::geometry::{feet_of, geometry_placed};
 use ohl_structure_link::line_file::{LineFile, PlaceHead};
@@ -525,7 +525,7 @@ impl Round<'_> {
             now.size.states = states_on(foundation.as_deref(), ground.as_deref(), feet, false);
         }
         if let (true, Some(f), Some(g)) = (asked.slope, &foundation, &ground) {
-            now.size.slope = slope_size(f, g, feet, now.size.cases);
+            now.size = now.size.with_slope(f, g, feet);
         }
         now
     }

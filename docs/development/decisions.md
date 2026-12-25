@@ -629,6 +629,12 @@ mostly a calculator and norms plugins that check the values".
 - **A low F at a steep bank that can be a false alarm is said with it.** Spencer's one slope for all forces between slices finds long bodies there that no ground holds
   together so. It is said where these forces stand more than 10° steeper than the ground and some upright cut carries more than its strength. F counts all the same.
 - Two published examples stay out of the tests, because their values could be read in one source only.
+- **Load cases that put the same loads on every foot are searched once**, and the result names those that have it from another. The same means bit for bit, the weight's
+  part too. No number changes: a test compares with a run that searches each. With 120 load cases, 45 of them with the loads of another, 38 % of the time was saved
+  ([measured](foundations-app.md#the-slope-as-a-whole)).
+- **A load case that only looks weaker is searched all the same.** A larger push down can hold a body as well as drive it, so smaller numbers prove nothing.
+- **The time limit follows the estimate** in OHL-Foundation, on the command line and in a run over a line: four times it, 5 minutes at least. The fixed 5 and 10 minutes
+  before cut long searches short that were going well. A search cut short is still no result, and says so. Everyone can type a limit of their own.
 
 ## 2026-12-25 (entries go along with a foundation; a withdrawn one)
 

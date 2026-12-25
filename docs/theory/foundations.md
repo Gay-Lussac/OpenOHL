@@ -465,6 +465,11 @@ slope for all of these forces and no limit on it. No ground can carry them on an
 - If some of its neighbours have none, that is said as NOT ON THE SAFE SIDE.
 
 **A search cut short** by its time limit or by **Stop** gives no result, only *the lowest found so far, not finished*, NOT ON THE SAFE SIDE. Safe with a longer limit.
+The limit follows the estimate, so it is reached only where something slows the computer down.
+
+**Load cases with the same loads are searched once.** The search knows of a load case only what it puts on the feet. Where all of these numbers are the same, at every foot and in the
+part from the structure's own weight, the second search would give the same result to the last digit. Every load case is still listed with its result, and the result names the ones that are the same.
+A load case that only looks weaker is searched: a larger push down can hold a body as well as drive it, so smaller numbers prove nothing.
 
 **Always NOT ON THE SAFE SIDE**, and what makes it safe:
 

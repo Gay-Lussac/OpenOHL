@@ -17,6 +17,7 @@ use ohl_core::units::{Angle, Stress};
 use ohl_foundation_model::ground::{GroundProfile, Plane, height_on};
 use ohl_foundation_model::loads::{FootLoad, SupportLoads};
 
+use super::once::Once;
 use super::section::{Section, Soil, Stands, Station};
 use super::{Task, Under, pushes};
 use crate::Input;
@@ -287,8 +288,8 @@ impl<'a> Strips<'a> {
 
     /// All searches, those first that tell most: along the fall with the
     /// largest pull up and the largest push downhill of each foot, then
-    /// without loads, then all others.
-    pub fn tasks(&self, loads: &SupportLoads) -> Vec<Task> {
+    /// without loads, then all others. Load cases with the same loads: once.
+    pub fn tasks(&self, loads: &SupportLoads, once: &Once) -> Vec<Task> {
         let turned = self.turned(loads);
         let mut out = Vec::new();
         let kinds: &[bool] = if self.both { &[false, true] } else { &[false] };
@@ -308,7 +309,9 @@ impl<'a> Strips<'a> {
                 continue;
             };
             for (k, ways) in turned[foot].iter().enumerate() {
-                if ways.contains(&s.turned) {
+                // (Those with the same loads: the first of them.)
+                let again = k.checked_sub(1).is_some_and(|c| once.first(c) != c);
+                if ways.contains(&s.turned) && !again {
                     of(k.checked_sub(1).map_or(Under::Foundation, Under::Case));
                 }
             }
@@ -317,10 +320,11 @@ impl<'a> Strips<'a> {
             .map(|foot| {
                 let (sin, cos) = self.fall.unwrap_or(0.0).sin_cos();
                 let at = |by: &dyn Fn(&FootLoad) -> f64| {
-                    (0..loads.cases.len()).max_by(|a, b| {
+                    let most = (0..loads.cases.len()).max_by(|a, b| {
                         let of = |k: &usize| by(&loads.cases[*k].feet[foot]);
                         of(a).total_cmp(&of(b))
-                    })
+                    });
+                    most.map(|k| once.first(k))
                 };
                 [
                     at(&|l| l.force[2]),

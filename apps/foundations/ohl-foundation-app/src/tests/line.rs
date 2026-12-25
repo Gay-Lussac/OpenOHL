@@ -248,6 +248,41 @@ fn looked(h: &mut H, what: &str, done: impl Fn(&H) -> bool) {
     until(h, what, |h| table(h).is_looked() && done(h));
 }
 
+/// The search along a structure's slope moves the run's bar before the structure
+/// is done, and it runs to its end.
+#[test]
+fn a_run_with_the_slope_says_how_far_it_is() {
+    let l = line("slope");
+    let mut h = open_line(&l.file);
+    let which = [index(&h, "T2")];
+    let before = table(&h).estimate(&which, &Times::default()).0;
+    table_mut(&mut h).asked.slope = true;
+    looked(&mut h, "asked", |_| true);
+    let estimate = table(&h).estimate(&which, &Times::default()).0;
+    assert!(estimate > before + 1.0, "{estimate} {before}");
+    let ctx = h.ctx.clone();
+    table_mut(&mut h).run(&which, &Times::default(), &ctx);
+    let (mut seen, mut last) = (false, 0.0);
+    let until = std::time::Instant::now() + Duration::from_secs(600);
+    while table(&h).running() && std::time::Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(50));
+        if let Some((share, words)) = table(&h).searched() {
+            assert!(share >= last && share <= 1.0, "{share} after {last}");
+            last = share;
+            // Before it is done, while its slope is searched.
+            seen |= share > 0.0 && words.iter().any(|w| w.starts_with("T2: "));
+        }
+        h.step();
+    }
+    assert!(seen, "{last}");
+    assert_eq!(state(&h, "T2"), State::Current(CameTo::Calculated));
+    let said = table(&h).kept["T2"].slope.clone().unwrap().0;
+    assert!(
+        said.contains("F = ") && !said.contains("not finished"),
+        "{said}"
+    );
+}
+
 #[test]
 fn a_line_is_shown_run_and_found_out_of_date() {
     let l = line("run");
