@@ -27,8 +27,7 @@ use std::sync::atomic::Ordering;
 
 use eframe::egui;
 use ohl_electrical::magnetic::{
-    self, CircuitCurrent, Heights2d, MagneticField, Model as FieldModel, Progress, Settings,
-    StationSpec,
+    self, CircuitCurrent, Heights2d, MagneticField, Model as FieldModel, Settings, StationSpec,
 };
 
 #[path = "magnetic_views.rs"]
@@ -63,6 +62,16 @@ pub struct Answer {
     pub meshes: Vec<(f64, Arc<ohl_electrical::contour::Mesh>)>,
     /// The points computed and the pieces, for the speed.
     pub work: f64,
+}
+
+impl field_common::RunAnswer for Answer {
+    fn work(&self) -> f64 {
+        self.work
+    }
+
+    fn volumes(&self) -> &[magnetic::FieldVolume] {
+        &self.field.volumes
+    }
 }
 
 /// Every circuit's end points: its label and the structures.
@@ -425,19 +434,14 @@ impl MagneticFieldWindow {
     /// opening it, switching lines, or another user changing them); what
     /// is no longer there (a case, a span) falls back to the default.
     fn load(&mut self, model: &Model) {
-        let Some(session) = model.session() else {
+        let Some((key, st)) = self.common.kept::<Stored>(model, SETTING) else {
             return;
         };
-        let key = format!("{SETTING}.{}", session.current_line());
-        let text = session.setting(&key).ok().flatten();
         // Nothing kept yet: the defaults (the cut-off at 2 km).
-        let st: Stored = text
-            .as_deref()
-            .and_then(|t| serde_json::from_str(t).ok())
-            .unwrap_or_else(|| Stored {
-                modelled: Some(CUTOFF),
-                ..Stored::default()
-            });
+        let st = st.unwrap_or_else(|| Stored {
+            modelled: Some(CUTOFF),
+            ..Stored::default()
+        });
         self.take(model, st);
         self.common.saved = serde_json::to_string(&self.stored(model))
             .ok()
@@ -788,56 +792,14 @@ impl MagneticFieldWindow {
         self.common.out_of_date(model, || self.asked(model, a.page))
     }
 
-    /// Starts a run on the case's solved sections.
+    /// Starts a run on the case's solved sections (what is the same in both
+    /// field windows: [`FieldShared::prepare`]).
     pub fn start(&mut self, model: &Model, ctx: &egui::Context) {
-        if self.common.job.waits_for_ground(model) {
+        if !self.common.begin(model) {
             return;
         }
-        // The inputs run with: kept in the project (the next frame).
-        self.common.commit = true;
-        let Some(solved) = model.cases.get(self.common.case) else {
-            self.common.job.result = Some(Err("no weather case in the model".into()));
-            return;
-        };
-        // By the window's calculation: the case solved for the run.
-        let line =
-            ohl_clearance::calculation::line_for(&model.line, self.common.calculation).into_owned();
-        let library = model.library.clone();
-        let mut shapes = solved.shapes.clone();
-        let mut jumpers = solved.jumpers.clone();
-        let mut failed = solved.failed.clone();
-        let routes = model.routes_of();
-        let case = solved.case.clone();
-        // A case the app has not solved yet (it solves a case when it is
-        // shown): solved for the run, in the background (2026-10-31: the
-        // run took no wire and gave 0 kV/m).
-        let unsolved = !solved.solved_as_shown() || self.common.calculation.is_some();
-        // The systems in cases or calculations of their own (2026-11-01).
-        let plan = crate::field_systems::plan(
-            model,
-            &self.common.per_system,
-            &solved.case,
-            self.common.calculation,
-        );
-        // The ground chosen (2026-11-01), read in the background.
-        let ground_source = crate::field_ground::source(model, &self.common.ground_from);
-        let settings = self.settings(model);
-        // Each kind of output its own step, one after another (decided
-        // 2026-11-01: "not all at once and clearly separated"): the cuts
-        // and the volumes from the wires in 3D, the profiles and points by
-        // their model.
-        let steps = steps_of(&settings);
-        let with_jumpers = settings.jumpers;
-        self.run_levels = settings.levels.clone();
-        let progress = Arc::new(Progress::default());
-        self.common.progress = Some(progress.clone());
-        // A new run's outputs all drawn.
-        self.common.hidden.clear();
-        self.common.saving.stale = None;
         // An offline working set's other lines (2026-11-24): their field
-        // added after this line's, by the network's code; a network's
-        // working set's neighbours not pulled in (2026-11-23): said first
-        // with the results.
+        // added after this line's, by the network's code.
         let others_amps = self
             .others_amps
             .trim()
@@ -845,241 +807,42 @@ impl MagneticFieldWindow {
             .ok()
             .filter(|a| a.is_finite() && *a > 0.0);
         let neighbours = crate::offline_neighbours::MagneticNeighbours::of(model, others_amps);
-        let mut neighbour_notes = if neighbours.is_some() {
-            Vec::new()
-        } else {
-            crate::offline_neighbours::field_notes(model, true)
+        let settings = self.settings(model);
+        let Some(run) = self
+            .common
+            .prepare::<MagneticField>(model, neighbours.is_some())
+        else {
+            return;
         };
-        // Working on chosen routes: said first.
-        neighbour_notes.extend(crate::model::worked_note(
-            model,
-            "the field computed at their spans only; every wire of the line within the \
-                 distance modelled (4 Model) taken, the other routes' too (read-only): a \
-                 circuit's field over its whole length (O17 phase W)",
-        ));
-        // Parameters per route (O17, C3): said.
-        // Parameters per route (O17, C3's question 18): the field computed
-        // again under each set of the routes, the larger kept per span (its
-        // notes with the results); none: one set, as before.
-        let variants = crate::field_envelope::variants(&line);
+        // Each kind of output its own step: the cuts and the volumes from
+        // the wires in 3D, the profiles and points by their model.
+        let steps = steps_of(&settings);
+        self.run_levels = settings.levels.clone();
         let page = self.common.page;
         let asked = self.asked(model, page);
         let job = &mut self.common.job;
         job.start_at(ctx, model.revision(), asked, move || {
-            progress.plan_steps(field_common::steps_planned(
-                &steps
-                    .iter()
-                    .map(|(_, s)| (s.cuts.len(), s.volumes.len()))
-                    .collect::<Vec<_>>(),
-                unsolved,
-                0,
-            ));
-            if unsolved {
-                progress.next_step(format!("solving the weather case {}", case.name));
-                let s = crate::model::Solved::as_shown(&line, &library, case.clone());
-                shapes = s.shapes;
-                jumpers = s.jumpers;
-                failed = s.failed;
-            }
-            let (ground, ground_note) = ground_source.read()?;
-            let (shapes, per_notes) =
-                crate::field_systems::compose(&line, &library, shapes, &plan, &mut failed);
-            let height = |x: f64, y: f64| ground.as_ref().and_then(|t| t.height(x, y));
-            let g: Option<&(dyn Fn(f64, f64) -> Option<f64> + Sync)> = ground
-                .as_ref()
-                .map(|_| &height as &(dyn Fn(f64, f64) -> Option<f64> + Sync));
-            let src = ohl_electrical::Sources {
-                line: &line,
-                library: &library,
-                shapes: &shapes,
-                temperature: case.temperature,
-                ground: g,
-                jumpers: &jumpers,
-            };
-            let mut field: Option<MagneticField> = None;
-            let mut wires = None;
-            let mut step_errors: Vec<String> = Vec::new();
-            // The steps that gave outputs (the envelope runs those).
-            let mut ok_steps: Vec<usize> = Vec::new();
-            for (si, (what, s)) in steps.iter().enumerate() {
-                // The engine steps through cuts and volumes itself.
-                if s.cuts.is_empty() && s.volumes.is_empty() {
-                    progress.next_step(what.clone());
-                }
-                // A step that fails (one kind of output) is said; the
-                // others keep their results (decided 2026-11-14: "those
-                // that work get their results reported"). Stopped: the
-                // run stops.
-                let (f, w) = match magnetic::run_keeping(&src, s, Some(&progress)) {
-                    Ok(x) => x,
-                    Err(e) if progress.cancel.load(Ordering::Relaxed) => return Err(e),
-                    Err(e) => {
-                        step_errors.push(format!("{what}: {e}"));
-                        continue;
-                    }
-                };
-                ok_steps.push(si);
-                if w.is_some() {
-                    wires = w;
-                }
-                field = Some(match field {
-                    None => f,
-                    Some(mut all) => {
-                        all.profiles.extend(f.profiles);
-                        all.points.extend(f.points);
-                        all.cuts.extend(f.cuts);
-                        all.volumes.extend(f.volumes);
-                        if s.profiles {
-                            all.model = f.model;
-                        }
-                        for n in f.notes {
-                            if !all.notes.contains(&n) {
-                                all.notes.push(n);
-                            }
-                        }
-                        all
-                    }
-                });
-            }
-            progress.set_stage(String::new());
-            let mut field = match field {
-                Some(f) => f,
-                None if !step_errors.is_empty() => return Err(step_errors.join("; ")),
-                None => return Err("nothing asked: tick a span, a cut or a volume".into()),
-            };
-            for e in step_errors.into_iter().rev() {
-                field
-                    .notes
-                    .insert(0, format!("NOT COMPUTED (the other outputs kept): {e}"));
-            }
-            // A section or jumper without a solution: said first, below.
-            let places = crate::field_unsolved::places(
-                &line,
-                field
-                    .profiles
-                    .iter()
-                    .map(|p| (p.from.as_str(), p.to.as_str()))
-                    .chain(field.cuts.iter().map(|c| (c.from.as_str(), c.to.as_str())))
-                    .chain(
-                        field
-                            .volumes
-                            .iter()
-                            .map(|v| (v.from.as_str(), v.to.as_str())),
-                    ),
-                field.points.iter().map(|p| [p.x, p.y]),
-            );
-            let mut missing: Vec<String> =
-                crate::field_unsolved::note(&crate::field_unsolved::Taken {
-                    line: &line,
-                    shapes: &shapes,
-                    jumpers: with_jumpers.then_some(&jumpers),
-                    failed: &failed,
-                    routes: &routes.sections,
-                    places: &places,
-                    case: &case.name,
-                })
-                .into_iter()
-                .collect();
-            // C3's question 18: the envelope over the routes' sets.
-            if let Some(v) = &variants {
-                use crate::field_envelope::Enveloped;
-                let mut taken = Vec::new();
-                let mut left_out: Vec<String> = Vec::new();
-                for (r, (name, li)) in v.runs.iter().enumerate() {
-                    if progress.cancel.load(Ordering::Relaxed) {
-                        return Err("stopped".into());
-                    }
-                    progress.set_stage(format!("the magnetic field under {name}"));
-                    let s = crate::model::Solved::as_shown(li, &library, case.clone());
-                    let mut failed_i = s.failed;
-                    let (shapes_i, _) =
-                        crate::field_systems::compose(li, &library, s.shapes, &plan, &mut failed_i);
-                    let src_i = ohl_electrical::Sources {
-                        line: li,
-                        library: &library,
-                        shapes: &shapes_i,
-                        temperature: case.temperature,
-                        ground: g,
-                        jumpers: &s.jumpers,
+            run.plan_steps::<MagneticField>(&steps, 0);
+            let progress = run.progress.clone();
+            let done = run.run(
+                &steps,
+                settings.jumpers,
+                |_| Ok(()),
+                |line, case, field: &mut MagneticField| {
+                    let Some(nb) = &neighbours else {
+                        return Vec::new();
                     };
-                    // The same steps as above, so that each output meets its
-                    // own (by place); one failing: this set left out, said.
-                    let mut under: Option<MagneticField> = None;
-                    let mut failed: Option<String> = None;
-                    for &si in &ok_steps {
-                        let (what, st) = &steps[si];
-                        let f = match magnetic::run_keeping(&src_i, st, None) {
-                            Ok((f, _)) => f,
-                            Err(e) => {
-                                failed = Some(format!("{what}: {e}"));
-                                break;
-                            }
-                        };
-                        under = Some(match under {
-                            None => f,
-                            Some(mut all) => {
-                                all.profiles.extend(f.profiles);
-                                all.points.extend(f.points);
-                                all.cuts.extend(f.cuts);
-                                all.volumes.extend(f.volumes);
-                                all
-                            }
-                        });
-                    }
-                    match (failed, under) {
-                        (Some(e), _) => left_out.push(crate::field_envelope::left_out(name, &e)),
-                        (None, Some(f)) => {
-                            missing.extend(crate::field_unsolved::note(
-                                &crate::field_unsolved::Taken {
-                                    line: li,
-                                    shapes: &shapes_i,
-                                    jumpers: with_jumpers.then_some(&s.jumpers),
-                                    failed: &failed_i,
-                                    routes: &routes.sections,
-                                    places: &places,
-                                    case: &format!("{}\" under \"{name}", case.name),
-                                },
-                            ));
-                            taken.extend(field.take_larger(f, v, r, name));
-                        }
-                        (None, None) => {}
-                    }
-                }
-                progress.set_stage(String::new());
-                for n in v
-                    .notes("the magnetic field", &taken)
-                    .into_iter()
-                    .chain(left_out)
-                    .rev()
-                {
-                    field.notes.insert(0, n);
-                }
-            }
-            let work = progress.total.load(Ordering::Relaxed) as f64
-                * wires.as_ref().map_or(0, |w| w.count()) as f64;
-            field_common::add_run_notes(&mut field.notes, per_notes, ground_note, g.is_some());
-            for n in neighbour_notes.into_iter().rev() {
-                field.notes.insert(0, n);
-            }
-            if let Some(nb) = &neighbours {
-                progress.set_stage("the export's other lines near".to_owned());
-                let words = nb.add(&line, &case, &mut field);
-                progress.set_stage(String::new());
-                for n in words.into_iter().rev() {
-                    field.notes.insert(0, n);
-                }
-            }
-            for n in missing.into_iter().rev() {
-                field.notes.insert(0, n);
-            }
-            let meshes = views::take_meshes(&mut field.volumes);
+                    progress.set_stage("the export's other lines near");
+                    nb.add(line, case, field)
+                },
+            )?;
             Ok(Answer {
-                field,
-                case: case.name.clone(),
+                field: done.field,
+                case: done.case,
                 page,
-                wires: wires.map(Arc::new),
-                meshes,
-                work,
+                wires: done.pieces,
+                meshes: done.meshes,
+                work: done.work,
             })
         });
     }
@@ -1097,26 +860,17 @@ impl MagneticFieldWindow {
                 "Saved without its volumes' surfaces (too large): run it again to see them.".into(),
             );
         }
-        self.common.job.stop();
         let asked = self.asked(model, self.common.page);
-        self.common
-            .job
-            .stamp
-            .set(crate::revision::saved_revision(&r.parameters, model), asked);
-        self.common.job.result = Some(Ok(Answer {
+        let answer = Answer {
             field,
             case,
             page: self.common.page,
             wires: None,
             meshes,
             work: 0.0,
-        }));
-        self.common.job.generation += 1;
-        self.common.hidden.clear();
+        };
         self.wires = None;
-        self.common.saving.stale = crate::field_saved::changed_since(r, model);
-        self.common.saving.name = r.id.clone();
-        self.common.open = true;
+        self.common.show_saved(model, r, asked, answer);
         Ok(())
     }
 
@@ -1175,18 +929,8 @@ impl MagneticFieldWindow {
             self.wires = None;
             if let Some(Ok(a)) = &self.common.job.result {
                 self.wires = a.wires.clone();
-                if let Some(t) = self.common.job.took
-                    && a.work > 0.0
-                {
-                    self.common.rate = Some(t.as_secs_f64() / a.work);
-                }
-                let (c, f) = a.field.volumes.iter().fold((0usize, 0usize), |s, v| {
-                    (s.0 + v.values.computed, s.1 + v.values.full)
-                });
-                if f > 0 {
-                    self.common.volume_share = Some(c as f64 / f as f64);
-                }
             }
+            self.common.learn();
         }
         if !self.common.open {
             return;
@@ -2156,7 +1900,7 @@ impl MagneticFieldWindow {
 /// A run's steps (decided 2026-11-01): 2D — the cuts (the wires in 3D),
 /// then the profiles and points (by their model); 3D — the volumes. Each
 /// with what it computes in words; none empty.
-fn steps_of(all: &Settings) -> Vec<(String, Settings)> {
+fn steps_of(all: &Settings) -> Vec<field_common::Step<MagneticField>> {
     let none = Settings {
         profiles: false,
         stations: Vec::new(),

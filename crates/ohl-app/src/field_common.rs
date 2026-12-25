@@ -20,6 +20,9 @@ use crate::model::Model;
 use crate::revision::hashed;
 use crate::span_pick::{Columns, CutAt, SpanPick, span_name};
 
+mod run;
+pub(crate) use run::Step;
+
 /// What their results are computed from ([`crate::revision`]).
 pub(crate) const USES: crate::revision::Uses = crate::revision::Uses::LINE_GROUND;
 
@@ -311,6 +314,21 @@ impl<A> FieldShared<A> {
         }
         self.commit = false;
         KeepStep::Write(key)
+    }
+
+    /// The inputs kept under `setting` for the line worked on, to take
+    /// (after opening it, switching lines, or another user changing them):
+    /// their key, and them when there are any that can be read.
+    pub(crate) fn kept<S: serde::de::DeserializeOwned>(
+        &self,
+        model: &Model,
+        setting: &str,
+    ) -> Option<(String, Option<S>)> {
+        let session = model.session()?;
+        let key = format!("{setting}.{}", session.current_line());
+        let text = session.setting(&key).ok().flatten();
+        let stored = text.as_deref().and_then(|t| serde_json::from_str(t).ok());
+        Some((key, stored))
     }
 
     /// Writes `stored` under `key` when it changed. A project this user
@@ -1204,6 +1222,59 @@ pub(crate) fn plot(ui: &mut egui::Ui, p: &ProfilePlot<'_>, limit: Option<f64>) -
         }
     }
     r
+}
+
+/// What a run's answer says for the next run's estimates.
+pub(crate) trait RunAnswer {
+    /// The points computed times the wires' pieces (0: a saved run).
+    fn work(&self) -> f64;
+    /// The volumes.
+    fn volumes(&self) -> &[magnetic::FieldVolume];
+}
+
+impl<A: RunAnswer> FieldShared<A> {
+    /// Takes the speed and the volumes' share of a new answer, for the
+    /// estimates.
+    pub(crate) fn learn(&mut self) {
+        let Some(Ok(a)) = &self.job.result else {
+            return;
+        };
+        let work = a.work();
+        if let Some(t) = self.job.took
+            && work > 0.0
+        {
+            self.rate = Some(t.as_secs_f64() / work);
+        }
+        let (c, f) = a.volumes().iter().fold((0usize, 0usize), |s, v| {
+            (s.0 + v.values.computed, s.1 + v.values.full)
+        });
+        if f > 0 {
+            self.volume_share = Some(c as f64 / f as f64);
+        }
+    }
+}
+
+impl<A: Send + 'static> FieldShared<A> {
+    /// The saved run `r` shown: `answer`, for what the window is set to
+    /// now (`asked`), with what changed on the line since it was saved.
+    pub(crate) fn show_saved(
+        &mut self,
+        model: &Model,
+        r: &ohl_session::reports::CheckReport,
+        asked: crate::revision::Asked,
+        answer: A,
+    ) {
+        self.job.stop();
+        self.job
+            .stamp
+            .set(crate::revision::saved_revision(&r.parameters, model), asked);
+        self.job.result = Some(Ok(answer));
+        self.job.generation += 1;
+        self.hidden.clear();
+        self.saving.stale = crate::field_saved::changed_since(r, model);
+        self.saving.name = r.id.clone();
+        self.open = true;
+    }
 }
 
 /// Adds the notes of a run to `notes`: the systems' and the ground's notes
