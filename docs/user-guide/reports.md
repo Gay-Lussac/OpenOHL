@@ -513,6 +513,10 @@ span of each, where and in which case — the values compared with the
 allowable spans of its type) and the table of every wire point. KML and
 shapefiles: a point per structure.
 
+![The Reports window, Setup tab, the wind and weight spans chosen: the circuits, routes, sections and weather cases, and the conditions of the wires](../images/reports/reports-spans-setup.png)
+
+![The Reports window, Results tab: the wind and weight spans of the synthetic example, a row per wire point and weather case, back and ahead, the note of what is not on the safe side above it](../images/reports/reports-spans.png)
+
 ### Departure angles and blowout
 
 ![Left, from above: the horizontal angles φ of the back and the ahead wire to the axis of the structure, both positive to the right of the line. Right, from the side: the vertical angles β below the horizontal and the angle γ turned between the back wire carried on and the ahead wire](../images/reports/departure-angles.svg)
@@ -551,6 +555,8 @@ The page holds the angles against their limits, the largest and the least
 of each angle with its case, the blowout, and every weather case. KML and
 shapefiles: a point per wire point, and the points of the largest blowout.
 
+![The Reports window, Results tab: the departure angles of the synthetic example without a limit, said NOT CHECKED, the largest and least vertical angle of each wire point with its weather case](../images/reports/reports-departure.png)
+
 ### Usage
 
 1. **NOT CHECKED** first, before any number: a check not run, one that
@@ -569,6 +575,8 @@ or failed red. The usages are the checks' own. A row of what is not
 checked stands above every usage. No points or lines, so no KML and
 shapefiles.
 
+![The Reports window, Results tab: the usage report of the synthetic example with the tension and string checks run and the structures not, said NOT CHECKED; a wire over and the strings without a maximum load red](../images/reports/reports-usage.png)
+
 ### Alignment points
 
 Each alignment's points in its order: station, horizontal distance along
@@ -578,6 +586,8 @@ and the length to the next point, the structure standing on the point
 number of points and of angle points. Station and distance differ where
 the alignment starts at a station of its own or has station equations.
 KML and shapefiles: the points and the alignments as lines.
+
+![The Reports window, Results tab: the alignment points of the synthetic example, the main route and its branch, with station, distance and coordinates](../images/reports/reports-alignments.png)
 
 ## Not on the safe side
 
@@ -721,7 +731,7 @@ ohl report clearances examples/synthetic-line/synthetic-line.ohl.json \
 Measured on the synthetic country (12 000 pylons, 50 936 sections,
 102 104 spans; `ohl_synth::country`, the weather cases of the example;
 optimised build, 5 threads — the window's default, half the computer's —,
-load average 6 to 11; part 2's rows load average 2 to 4), by
+load average 6 to 11; part 2's rows load average 2 to 4, part 4's 4 to 7), by
 
 ```bash
 cargo test --profile bench-fast -p ohl-reports --test country_speed -- --ignored --nocapture
@@ -742,6 +752,10 @@ cargo test --profile bench-fast -p ohl-reports --test country_speed -- --ignored
 | … its shapefiles | 2.5 s (15 MB) |
 | Wire clearance report (part 3): the cross-sections kept by the check as it records its findings | 0.10 s for 102 104 findings (1.0 µs each); the wires crossing and the ground for the worst 1000: 9.4 ms (the index of the wires 12 ms) |
 | … the report: its rows and page | 0.49 s (53 MB, 1000 drawings); its shapefiles 2.2 s (11 MB) |
+| Wind and weight spans (part 4), one weather case, the sections solved in it | 38.0 s; the report 0.33 s (110 005 rows, 43 MB) |
+| Departure angles and blowout (part 4), one still weather case, the sections solved in it | 36.8 s (a case with wind is solved from both sides, not measured: about twice that); the report 1.7 s (204 220 rows, 133 MB) |
+| Alignment points and their report (part 4) | 0.27 s (3 036 rows) |
+| Usage | Not measured on the country: it reads the checks' last runs and solves nothing |
 | Internal clearance report: the views kept by the check | Not measured on the country: its structures have no type, so no body (NOT CHECKED). On the typed example (30 rows below a rule) the whole `ohl report internal`, check and views, takes 0.07 s |
 
 Before **Run** the footer estimates from these times (then from the last
