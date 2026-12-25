@@ -95,7 +95,9 @@ the whole diagonal's length there (`lk` over `k`, where that is longer;
 2026-12-24: before, the piece's own, for a point in the middle up to four
 times the buckling strength, **not on the safe side**). **Conservative:** a
 partner compressed less than the member would still hold it partly; the standard's 3.7.4.4
-(\\( K' \\) for forces varying over the length) is not used.
+(\\( K' \\) for forces varying over the length) is not used. The
+torsional-flexural mode of a channel or of two angles back to back then
+bends over the whole length too ([below](#2-torsional-and-torsional-flexural-buckling)).
 
 ### Buckling lengths from what braces the member
 
@@ -249,6 +251,14 @@ commentary (C3.8) replaces \\( r_t \\) and \\( r_u \\) by \\( r_t/K_t \\) and
 \\( r_u/\rho_u \\), \\( \rho_u \\) the member's length ratio about the axis
 of symmetry (`length_ratios`' y for a channel, z for two angles back to
 back), and \\( K_t = 1 \\).
+
+A **crossing diagonal that its partner does not hold** (step 1) twists and
+bends over its whole length here, \\( \rho_u \\) at least 1
+(`unheld_lengths`; 2026-12-25: before, \\( \rho_u \\) as given for the held
+one, the short length, **not on the safe side**: over the sizes compared the
+strength is now up to 32 % lower for two angles, 17 % for a channel).
+**Conservative:** which axis lies out of the plane is not known, so it is
+taken so also where the axis of symmetry lies in the plane.
 
 **Conservative:** \\( K_t = 1 \\): the member is taken as free to warp over
 its whole length (said when the mode governs: "free to warp (K_t 1)").

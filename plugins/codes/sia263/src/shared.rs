@@ -10,6 +10,7 @@
 use crate::model::{Bolts, EndDesign, MemberDesign};
 pub use ohl_lattice_common::capacity::{
     proved_planes, torsional_flexural_radius, torsional_radius, torsional_slenderness,
+    unheld_lengths,
 };
 
 /// The capacities of one member and what they rest on.

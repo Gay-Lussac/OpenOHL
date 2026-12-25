@@ -431,6 +431,64 @@ fn an_unheld_diagonals_chord_and_bow() {
     }
 }
 
+/// Its torsional-flexural buckling bends out of the plane over the whole
+/// length too (4.5.1.2, elastic theory). By hand, S 235, sharp corners, both
+/// lengths halved by the crossing, curve c, λ_E = π √(210 000/235) = 93.91:
+/// - 2 L 80×40×6, gap 8, short legs out, 2 m: A 1 368 mm², r_t 34.442, r_z
+///   16.812, u_0 25.965 mm: λ 125.53 (before 75.40, and 118.96 about z
+///   governed), χ 0.3737: 114.42 kN (before 123.44);
+/// - U 100×80×6, 2.5 m: A 1 488 mm², r_t 27.201, r_y 40.695, u_0 55.862 mm:
+///   λ 104.81 (before 94.94; 97.42 about z), χ 0.4758: 158.45 kN (before
+///   172.70).
+///
+/// Held by the partner, or no crossing: as before, 202.17 and 177.71 kN.
+#[test]
+fn an_unheld_diagonal_twists_and_bends_over_its_whole_length() {
+    let two = Shape::DoubleAngle {
+        h: 0.08,
+        b: 0.04,
+        t: 0.006,
+        r: 0.0,
+        gap: 0.008,
+    };
+    let channel = Shape::Channel {
+        h: 0.1,
+        b: 0.08,
+        tw: 0.006,
+        tf: 0.006,
+        r: 0.0,
+    };
+    for (shape, length, free, held) in [
+        (two, 2.0, 114.420e3, 202.174e3),
+        (channel, 2.5, 158.450e3, 177.705e3),
+    ] {
+        let mut d = bar(shape, 235e6, length);
+        d.design.class = Some(MemberClass::Crossing);
+        d.design.length_ratios = Some([0.5; 3]);
+        let n = |m: &Member, partner| {
+            let (c, _) = sia263::capacity(m, partner);
+            c.compression.unwrap()
+        };
+        let near = |a: f64, b: f64| assert!((a / b - 1.0).abs() < 1e-4, "{a} {b}");
+        for partner in [Some(false), None] {
+            let (n, what) = n(&d, partner);
+            near(n, free);
+            assert!(what.contains("torsional-flexural (elastic)"), "{what}");
+        }
+        near(n(&d, Some(true)).0, held);
+        let mut plain = d.clone();
+        plain.design.class = Some(MemberClass::Bracing);
+        assert_eq!(n(&d, Some(true)).0.to_bits(), n(&plain, None).0.to_bits());
+        // k 0.5 in place of the ratios, whole and cut in two at a wire's
+        // point (each half keeping k × the whole length).
+        let mut k = d.clone();
+        (k.design.length_ratios, k.k) = (None, 0.5);
+        near(n(&k, Some(false)).0, free);
+        (k.length, k.lk) = (length / 2.0, Some(length / 2.0));
+        near(n(&k, Some(false)).0, free);
+    }
+}
+
 /// A section of given values without a library profile: f_y W / γ_M1 and
 /// the amplified moments of (50), as any other; what cannot be looked at is
 /// said. W 100 cm³, S 235: 235 × 100 / 1.05 = 22.381 kN m; 10 kN m: 44.68 %

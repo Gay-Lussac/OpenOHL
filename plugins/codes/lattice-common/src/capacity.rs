@@ -39,6 +39,19 @@ pub fn torsional_flexural_radius(rt: f64, ru: f64, u0: f64, rps: f64) -> f64 {
     (2.0 / sum).sqrt()
 }
 
+/// The length free to twist and the length ratios to it that
+/// [`torsional_slenderness`] takes for a crossing diagonal which nothing
+/// holds out of its plane (`length`, `ratios`: its own, given for the held
+/// one; `whole`: the whole diagonal's length): the whole length for both,
+/// about either axis, as which of them lies out of the plane is not known
+/// (on the safe side). Only ever longer, never shorter (2026-12-25; before,
+/// the bending in the torsional-flexural mode kept the short length given).
+pub fn unheld_lengths(length: f64, whole: f64, ratios: [f64; 3]) -> (f64, [f64; 3]) {
+    let whole = whole.max(length);
+    let share = length / whole;
+    (whole, ratios.map(|r| (r * share).max(1.0)))
+}
+
 /// The slenderness of torsional or torsional-flexural buckling of the
 /// section's profile over `length` (ASCE 10-97 3.9.4–3.9.6), with the
 /// mode in words and what it assumed; none where the code asks only for
@@ -46,7 +59,8 @@ pub fn torsional_flexural_radius(rt: f64, ru: f64, u0: f64, rps: f64) -> f64 {
 /// and where the profile is not known (a `[[section]]` table; a `general`
 /// profile: `Err`, 3.9.8). The member's ends free to warp (K_t 1: the
 /// length free to warp is its whole length, on the safe side); bending
-/// about the axis of symmetry by the member's length ratio for it.
+/// about the axis of symmetry by the member's length ratio for it (a
+/// crossing diagonal not held out of its plane: [`unheld_lengths`]).
 pub fn torsional_slenderness(
     s: &Section,
     length: f64,

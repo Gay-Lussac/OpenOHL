@@ -1416,8 +1416,14 @@ fn capacity_of(
             }
         }
     }
-    // Torsional and torsional-flexural buckling by elastic theory.
-    if let Some(r) = crate::shared::torsional_slenderness(s, length, ratios) {
+    // Torsional and torsional-flexural buckling by elastic theory; of a
+    // crossing diagonal not held out of its plane over its whole length.
+    let (twist, bend) = if axes.iter().any(|a| a.0 == OUT_OF_PLANE) {
+        crate::shared::unheld_lengths(length, m.whole_length(), ratios)
+    } else {
+        (length, ratios)
+    };
+    if let Some(r) = crate::shared::torsional_slenderness(s, twist, bend) {
         match r {
             Ok((l, what)) => {
                 let lb = l / lambda_e * area_factor;

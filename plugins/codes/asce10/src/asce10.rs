@@ -90,6 +90,7 @@ use crate::model::{
 };
 pub use ohl_lattice_common::capacity::{
     proved_planes, torsional_flexural_radius, torsional_radius, torsional_slenderness,
+    unheld_lengths,
 };
 
 /// The method's name in files and results.
@@ -406,6 +407,7 @@ fn capacity_of(m: &Member, partner_in_tension: Option<bool>, worked: Option<&Wor
             .fold(0.0, f64::max),
     };
     let crossing = d.class == Some(MemberClass::Crossing) && worked.is_none();
+    let mut unheld = None;
     if crossing {
         let geometric = radii[0].min(radii[1]);
         let unsupported = if geometric > 0.0 {
@@ -413,33 +415,38 @@ fn capacity_of(m: &Member, partner_in_tension: Option<bool>, worked: Option<&Wor
         } else {
             0.0
         };
-        match partner_in_tension {
-            Some(true) => {}
-            Some(false) => {
-                if unsupported > l_r {
-                    l_r = unsupported;
-                    assumed.push(
-                        "crossing partner not in tension of 20 % of the compression (Appendix B, \
-                         Example 7): unbraced out of plane"
-                            .into(),
-                    );
-                }
-            }
-            None => {
-                if unsupported > l_r {
-                    l_r = unsupported;
-                    assumed
-                        .push("crossing diagonal without a partner: unbraced out of plane".into());
-                }
-            }
+        unheld = match partner_in_tension {
+            Some(true) => None,
+            Some(false) => Some(
+                "crossing partner not in tension of 20 % of the compression (Appendix B, Example \
+                 7): unbraced out of plane",
+            ),
+            None => Some("crossing diagonal without a partner: unbraced out of plane"),
+        };
+        if let Some(said) = unheld
+            && unsupported > l_r
+        {
+            l_r = unsupported;
+            assumed.push(said.into());
         }
     }
     // Torsional and torsional-flexural buckling (3.9.4-3.9.6).
     let mut mode = None;
-    match torsional_slenderness(s, length, ratios) {
+    let (twist, bend) = match unheld {
+        Some(_) => unheld_lengths(length, m.whole_length(), ratios),
+        None => (length, ratios),
+    };
+    match torsional_slenderness(s, twist, bend) {
         Some(Ok((t, what))) if t > l_r => {
             l_r = t;
             mode = Some(what);
+            // Said where it governs for not being held, if not said above.
+            if let Some(said) = unheld
+                && !assumed.iter().any(|a| a == said)
+                && torsional_slenderness(s, length, ratios) != Some(Ok((t, what)))
+            {
+                assumed.push(said.into());
+            }
             assumed.push("free to warp (K_t 1)".into());
             if s.profile.as_ref().is_some_and(|p| p.shape.is_built_up()) {
                 assumed.push("warping of the angles left out".into());

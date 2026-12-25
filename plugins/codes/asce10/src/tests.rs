@@ -321,6 +321,74 @@ fn torsional_buckling_by_profile() {
     );
 }
 
+/// A crossing diagonal of two angles or of a channel that its partner does
+/// not hold bends out of its plane over its whole length in the
+/// torsional-flexural mode too (3.9.5). By hand, S 235, sharp corners, both
+/// lengths halved by the crossing, F_a = 235 (1 − (L/r_tf)²/2C_c²) MPa, C_c =
+/// π √(2 · 200 000/235) = 129.61:
+/// - 2 L 80×40×6, gap 8, short legs out, 2 m: A 1 368 mm², r_t 34.442, r_z
+///   16.812, u_0 25.965 mm; L/r_tf 125.53 (before 75.40, and 118.96 = L/r_z
+///   governed): 170.71 kN (before 186.07);
+/// - U 100×80×6, 2.5 m: A 1 488 mm², r_t 27.201, r_y 40.695, u_0 55.862 mm;
+///   L/r_tf 104.81 (before 94.94; L/r_z 97.42): 235.35 kN (before 250.91).
+///
+/// Held by the partner, or no crossing: as before, 267.08 and 255.87 kN.
+#[test]
+fn an_unheld_diagonal_twists_and_bends_over_its_whole_length() {
+    use ohl_sections::Shape;
+    let two = Shape::DoubleAngle {
+        h: 0.08,
+        b: 0.04,
+        t: 0.006,
+        r: 0.0,
+        gap: 0.008,
+    };
+    let channel = Shape::Channel {
+        h: 0.1,
+        b: 0.08,
+        tw: 0.006,
+        tf: 0.006,
+        r: 0.0,
+    };
+    for (shape, length, slender, free, held) in [
+        (two, 2.0, 125.527, 170.713e3, 267.078e3),
+        (channel, 2.5, 104.810, 235.351e3, 255.865e3),
+    ] {
+        let (mut s, _) = profiled(shape);
+        s.yield_strength = Some(235e6);
+        let diagonal = |class| {
+            let design = MemberDesign {
+                class: Some(class),
+                length_ratios: Some([0.5; 3]),
+                ..MemberDesign::default()
+            };
+            member("d", s.clone(), length, design, Some(Ends::None))
+        };
+        let near = |a: f64, b: f64| assert!((a / b - 1.0).abs() < 1e-4, "{a} {b}");
+        let d = diagonal(MemberClass::Crossing);
+        for partner in [Some(false), None] {
+            let c = capacity(&d, partner);
+            near(c.l_r.unwrap(), slender);
+            let (n, what) = c.compression.unwrap();
+            near(n, free);
+            assert!(what.contains("torsional-flexural, 3.9.5"), "{what}");
+            let said = |a: &&String| a.contains("unbraced out of plane");
+            assert_eq!(c.compression_assumed.iter().filter(said).count(), 1);
+        }
+        let n = |m: &Member, partner| capacity(m, partner).compression.unwrap().0;
+        near(n(&d, Some(true)), held);
+        let plain = n(&diagonal(MemberClass::Bracing), None);
+        assert_eq!(n(&d, Some(true)).to_bits(), plain.to_bits());
+        // k 0.5 in place of the ratios, whole and cut in two at a wire's
+        // point (each half keeping k × the whole length).
+        let mut k = d.clone();
+        (k.design.length_ratios, k.k) = (None, 0.5);
+        near(n(&k, Some(false)), free);
+        (k.length, k.lk) = (length / 2.0, Some(length / 2.0));
+        near(n(&k, Some(false)), free);
+    }
+}
+
 /// The connection rules of ASCE 10-97 by hand, on an unequal angle
 /// 100 × 60 × 8 mm (no root radius; f_y 355, f_u 510 MPa) bolted by
 /// its short leg with three M16 bolts (pitch 50 mm, end distance 20
