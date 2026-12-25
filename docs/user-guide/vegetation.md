@@ -136,7 +136,14 @@ base) and the **Worst points** (folded: the worst of each span). Every
 grow-in point (a dot) and every danger tree (its trunk from base to top)
 is drawn in the 3D view, the plan and the profile while the window is
 open, in the two colours of *5 Colours in the views*; the isoclearance
-lines too, when asked for.
+lines too, when asked for. The questionable trees listed are drawn with
+them, each as a **violet cross**: neither found nor cleared. At the
+bottom left of each view a word in its colour says what each mark is,
+and how many questionable trees there are when not all are drawn.
+
+![Plan and profile with the grow-in points, the danger trees' trunks and the questionable trees as violet crosses, each with its word at the bottom left](../images/analyses/vegetation-questionable.png)
+
+*The findings in the plan and the profile, invented trees: the violet crosses stand where the scan has no ground point under the firs.*
 
 **Export points CSV…** writes every span's counts, its worst points and
 every point found (with its case and position, and a row per questionable
@@ -245,9 +252,12 @@ vegetation part is taken ([Presets per check](design-codes.md#presets-per-check)
 ### 5 Colours in the views
 
 The colours of the grow-in points and of the danger trees (click a
-swatch), kept with the project's view settings. They are drawn while
-the window is open (View › Layers: Vegetation); closing it takes them
-off the views, reopening it (or a saved run) draws them again.
+swatch), kept with the project's view settings. The questionable trees'
+violet cross is fixed, so that it is not taken for a finding. All are
+drawn while the window is open; closing it takes them off the views,
+reopening it (or a saved run) draws them again. Each is a layer of its
+own in View › Layers (*Results*): *Vegetation: grow-in*, *Vegetation:
+danger trees*, *Vegetation: questionable trees*.
 
 ### The footer
 
@@ -334,7 +344,8 @@ Not on the safe side, and said in the results each time it applies:
 - **Questionable trees**: a point without a tree base is **not checked
   for fall-in**. The results say *NOT CHECKED, NOT ON THE SAFE SIDE: N
   vegetation points …*, the verdict is red, and they are listed (at most
-  10 000, the nearest first; the number is of all). Look at them on site
+  10 000, the nearest first; the number is of all) and drawn as violet
+  crosses. Look at them on site
   or in the point cloud, or give the ground there and run again. Their
   grow-in is checked as every point's.
 - **A straight trunk and no crown**: a leaning tree falls further one

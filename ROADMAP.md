@@ -900,8 +900,10 @@ From a review on 2026-11-10.
    *Status (2026-11-11), built, in active development (not approved
    yet):* listed in the result, the panel, the CSV and a saved run
    (those within the tallest tree's reach of a span; at most 10 000,
-   the nearest first; the counts stay). Open: drawing them in the
-   views.
+   the nearest first; the counts stay). *2026-12-25:* drawn in the 3D
+   view, the plan and the profile while the window is open, as violet
+   crosses with a word in the legend, a layer of their own beside the
+   other findings.
 2. **Grow-in with a horizontal and a vertical distance.** Grow-in is one
    radial distance. Wanted: separate distances across and up (a rectangle
    round the wire), as clearance rules have, beside the radial one.

@@ -25,9 +25,11 @@
 //! [`crate::preset_cases`]). A run is saved in Checks › Performed checks ([`CHECK_ID`])
 //! and reopened from there.
 //!
-//! What it found is drawn on three layers ([`Overlay`]) while the panel
+//! What it found is drawn on four layers ([`Overlay`]) while the panel
 //! is open: every grow-in point and every danger tree (its trunk from base
-//! to top) in two colours of the user's, and the isoclearance lines.
+//! to top) in two colours of the user's, the questionable trees (violet
+//! crosses, [`paint_cross`]), and the isoclearance lines; what each mark
+//! is, written in the views ([`Overlay::paint_legend`]).
 //! Closing the panel takes them off the views; reopening it (or a saved
 //! run) draws them again.
 
@@ -53,6 +55,7 @@ use crate::check_ui;
 use crate::job::{Job, save_csv};
 use crate::model::Model;
 use crate::run_on::{Reads, RunOn};
+use crate::scene::Layer;
 use crate::selection::Selection;
 
 /// The id of a saved vegetation run in the library of performed checks.
@@ -157,9 +160,12 @@ const KEEP_HELP: &str = "How many worst points of each span the Worst points lis
 /// The help of *5 Colours in the views*.
 const COLOURS_HELP: (&str, &str) = (
     "Drawn while this window is open (View › Layers: Vegetation).",
-    "Every grow-in point and every danger tree found are drawn in the 3D view, the plan and the \
-     profile while the window is open; closing it takes them off the views, reopening it (or a \
-     saved run) draws them again. The colours are kept with this project's view settings.",
+    "Every grow-in point (a dot), every danger tree (its trunk; a triangle at its base in the \
+     plan) and the questionable trees listed (a violet cross: no tree base, fall-in not checked) \
+     are drawn in the 3D view, the plan and the profile while the window is open, each with its \
+     word at the bottom left of the view; closing it takes them off the views, reopening it (or \
+     a saved run) draws them again. Each is a layer of its own (View › Layers, Results). The \
+     two colours are kept with this project's view settings.",
 );
 
 /// A number field: its label (with its unit), the value between 0 and
@@ -859,6 +865,11 @@ pub struct Overlay {
     pub grow: Vec<[f64; 3]>,
     /// Every danger tree: its top and its base.
     pub fall: Vec<([f64; 3], [f64; 3])>,
+    /// The questionable trees listed (no tree base: fall-in not checked).
+    pub questionable: Vec<[f64; 3]>,
+    /// How many questionable trees there are (more than those listed,
+    /// maybe).
+    pub questionable_points: u64,
     /// Isoclearance lines: clearance, colour, points on the ground.
     pub lines: Vec<(f64, [u8; 3], Vec<[f64; 3]>)>,
     /// The colours of the grow-in points and of the danger trees.
@@ -880,6 +891,8 @@ impl Overlay {
             .iter()
             .map(|p| (p.point, p.base.unwrap_or(p.point)))
             .collect();
+        out.questionable = report.questionable.iter().map(|q| q.point).collect();
+        out.questionable_points = report.questionable_points;
         if let Some((lines, top)) = &report.lines {
             for c in lines {
                 let hex = ohl_drawing::isoclearance_color(c.level, *top);
@@ -888,6 +901,86 @@ impl Overlay {
             }
         }
         out
+    }
+
+    /// The words of the legend, per layer drawn with something on it: the
+    /// layer, its colour, the words.
+    pub fn legend(&self, shown: impl Fn(Layer) -> bool) -> Vec<(Layer, [u8; 3], String)> {
+        let mut out = Vec::new();
+        let mut add = |layer: Layer, color: [u8; 3], n: usize, words: String| {
+            if n > 0 && shown(layer) {
+                let stale = if self.stale { " — OUT OF DATE" } else { "" };
+                out.push((layer, color, words + stale));
+            }
+        };
+        let (grow, fall) = (self.grow.len(), self.fall.len());
+        add(Layer::GrowIn, self.colors[0], grow, "grow-in".into());
+        add(Layer::FallIn, self.colors[1], fall, "danger trees".into());
+        let n = self.questionable.len();
+        let mut words = String::from("questionable trees: fall-in not checked");
+        if (n as u64) < self.questionable_points {
+            words += &format!(" (the {n} nearest of {} drawn)", self.questionable_points);
+        }
+        add(Layer::Questionable, crate::scene::QUESTIONABLE, n, words);
+        out
+    }
+
+    /// The legend at the bottom left of `rect`, `lift` px above its edge:
+    /// each mark and its word in its colour, without a box; nothing when
+    /// nothing is drawn or the view is small.
+    pub fn paint_legend(
+        &self,
+        painter: &egui::Painter,
+        rect: egui::Rect,
+        lift: f32,
+        shown: impl Fn(Layer) -> bool,
+    ) {
+        const ROW: f32 = 15.0;
+        let rows = self.legend(shown);
+        if rect.height() < lift + ROW * (rows.len() as f32 + 4.0) || rect.width() < 220.0 {
+            return;
+        }
+        for (k, (layer, c, words)) in rows.iter().rev().enumerate() {
+            let c =
+                crate::revision::dimmed32(egui::Color32::from_rgb(c[0], c[1], c[2]), self.stale);
+            let at = rect.left_bottom() + egui::vec2(18.0, -lift - ROW * (k as f32 + 0.5));
+            match layer {
+                Layer::GrowIn => {
+                    painter.circle_filled(at, 3.0, c);
+                }
+                Layer::FallIn => {
+                    let up = egui::vec2(0.0, 5.0);
+                    painter.line_segment([at - up, at + up], egui::Stroke::new(2.0, c));
+                    painter.circle_filled(at - up, 2.5, c);
+                }
+                _ => paint_cross(painter, at, c),
+            }
+            painter.text(
+                at + egui::vec2(10.0, 0.0),
+                egui::Align2::LEFT_CENTER,
+                words,
+                egui::FontId::proportional(11.0),
+                c,
+            );
+        }
+    }
+}
+
+/// The layers the report is drawn on.
+pub const LAYERS: [Layer; 4] = [
+    Layer::GrowIn,
+    Layer::FallIn,
+    Layer::Questionable,
+    Layer::Isoclearance,
+];
+
+/// The mark of a questionable tree in the plan, the profile and the
+/// legend: a cross, 8 px across.
+pub fn paint_cross(painter: &egui::Painter, at: egui::Pos2, c: egui::Color32) {
+    let d = 4.0;
+    for s in [1.0, -1.0] {
+        let e = egui::vec2(d, s * d);
+        painter.line_segment([at - e, at + e], egui::Stroke::new(1.8, c));
     }
 }
 
@@ -2299,6 +2392,19 @@ impl VegetationWindow {
                 }
                 ui.label(name);
             }
+            // The program's own mark, no choice.
+            let (rect, response) =
+                ui.allocate_exact_size(egui::vec2(18.0, 14.0), egui::Sense::hover());
+            let [r, g, b] = crate::scene::QUESTIONABLE;
+            paint_cross(
+                ui.painter(),
+                rect.center(),
+                egui::Color32::from_rgb(r, g, b),
+            );
+            let hover = "Points without a tree base whose fall-in could not be checked: always \
+                         a violet cross, so that they are not taken for a tree found or cleared";
+            response.on_hover_text(hover);
+            ui.label("questionable trees").on_hover_text(hover);
         });
     }
 
@@ -2467,11 +2573,13 @@ fn report_ui(
         }
         ui.label(
             egui::RichText::new(format!(
-                "{} vegetation points, {} positions; {} grow-in points and {} danger trees drawn",
+                "{} vegetation points, {} positions; {} grow-in points, {} danger trees and {} \
+                 questionable trees drawn",
                 report.points,
                 report.positions,
                 report.grow.len(),
-                report.fall.len()
+                report.fall.len(),
+                report.questionable.len()
             ))
             .small()
             .weak(),

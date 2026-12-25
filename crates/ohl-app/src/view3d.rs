@@ -2330,7 +2330,7 @@ impl View3d {
             }
             let s = match layer {
                 Layer::Clearances => scene::marks(model.origin, &self.marks, self.marks_stale),
-                Layer::GrowIn | Layer::FallIn | Layer::Isoclearance => {
+                Layer::GrowIn | Layer::FallIn | Layer::Questionable | Layer::Isoclearance => {
                     scene::vegetation(model.origin, &self.vegetation, layer)
                 }
                 Layer::SafetyVolume => {
@@ -2881,6 +2881,7 @@ impl View3d {
             rect,
             size,
             clip,
+            visible,
             ..
         } = *fr;
         let camera = self.camera.as_ref().expect("fitted above");
@@ -2925,6 +2926,9 @@ impl View3d {
         paint_result_case(&painter, model, screen);
         // The kept ones' labels within the label distance, as the others.
         self.user_measure.paint(&painter, &|p| screen(p), near);
+        // What the vegetation's marks are, over the row of tools.
+        self.vegetation
+            .paint_legend(&painter, rect, 84.0, |l| visible.contains(&l));
         // Structures coloured by usage: the legend.
         if !model.usage_marks.is_empty() {
             crate::loads::paint_usage_legend(&painter, rect, model.usage_out_of_date);

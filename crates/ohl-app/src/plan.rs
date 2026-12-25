@@ -103,7 +103,8 @@ pub struct PlanView {
 
 /// What Checks › Vegetation found, on the layers shown: isoclearance lines
 /// in their colours, every grow-in point (a dot) and every danger tree (a
-/// triangle at its base), in the user's colours; one mark a pixel.
+/// triangle at its base), in the user's colours, the questionable trees
+/// (a violet cross); one mark a pixel.
 fn paint_vegetation(
     painter: &egui::Painter,
     rect: egui::Rect,
@@ -154,6 +155,18 @@ fn paint_vegetation(
             ));
         }
     }
+    let mut dotted = crate::profile::PixelSet::new(rect);
+    if visible.contains(&Layer::Questionable) {
+        let c = color(crate::scene::QUESTIONABLE);
+        for p in &overlay.questionable {
+            let p = to_screen(*p);
+            if rect.contains(p) && dotted.insert(p) {
+                crate::vegetation::paint_cross(painter, p, c);
+            }
+        }
+    }
+    // Above the scale bar.
+    overlay.paint_legend(painter, rect, 28.0, |l| visible.contains(&l));
 }
 
 /// The sheet preview on the plan: each sheet's band along its alignment

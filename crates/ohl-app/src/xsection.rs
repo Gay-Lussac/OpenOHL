@@ -1025,10 +1025,7 @@ fn take_overlays(view: &mut View3d, main: &View3d, layers: &HashSet<Layer>) {
         view.marks.clone_from(&main.marks);
         view.marks_stale = main.marks_stale;
     }
-    if [Layer::GrowIn, Layer::FallIn, Layer::Isoclearance]
-        .iter()
-        .any(|l| layers.contains(l))
-    {
+    if crate::vegetation::LAYERS.iter().any(|l| layers.contains(l)) {
         view.vegetation.clone_from(&main.vegetation);
     }
     if layers.contains(&Layer::SafetyVolume) {

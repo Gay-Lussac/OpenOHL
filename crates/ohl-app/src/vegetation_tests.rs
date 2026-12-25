@@ -377,7 +377,48 @@ fn trees_without_a_base_are_listed_as_questionable() {
     // The panel: the list under its own heading; the verdict says them.
     h.run_steps(2);
     h.get_by_label(&crate::vegetation::questionable_title(&report));
-    h.get_by_label_contains("questionable tree");
+    assert!(
+        h.query_all_by_label_contains("questionable tree")
+            .next()
+            .is_some()
+    );
+    // Drawn in every view with their own mark and word, on a layer of
+    // their own (2026-12-25); off with it, gone with the window.
+    {
+        use crate::scene::Layer;
+        let r = h.state_mut().ready().unwrap();
+        for o in [
+            &r.view3d.vegetation,
+            &r.plan.vegetation,
+            &r.profile.vegetation,
+        ] {
+            assert_eq!(o.questionable.len() as u64, n);
+            assert_eq!(o.questionable[0], q.point);
+            let words = |shown: bool| {
+                o.legend(|l| l != Layer::Questionable || shown)
+                    .into_iter()
+                    .filter(|x| x.0 == Layer::Questionable)
+                    .map(|x| x.2)
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(words(true), ["questionable trees: fall-in not checked"]);
+            assert!(words(false).is_empty());
+        }
+        assert!(r.visible.contains(&Layer::Questionable), "on like the rest");
+        // One more than listed: the legend says how many are drawn.
+        let mut some = r.plan.vegetation.clone();
+        some.questionable_points += 1;
+        some.stale = true;
+        let said = some.legend(|_| true).pop().unwrap().2;
+        assert!(
+            said.contains(&format!("(the {n} nearest of {} drawn)", n + 1)),
+            "{said}"
+        );
+        assert!(said.ends_with("OUT OF DATE"), "{said}");
+        let scene = crate::scene::vegetation(r.model.origin, &some, Layer::Questionable);
+        let n = n as usize;
+        assert_eq!(scene.counts(), (4 * n, n, 0), "a cross and a dot each");
+    }
     // The CSV: a row each, where and why (with its span's structures).
     let line = h.state_mut().ready().unwrap().model.line.clone();
     let csv = report.csv(&line);
@@ -905,5 +946,133 @@ fn only_the_blowouts_is_said_not_on_the_safe_side() {
     h.get_by_label("Setup").click();
     h.run_steps(3);
     assert!(h.query_by_label(crate::vegetation::BLOWOUTS_ONLY).is_none());
+    std::fs::remove_dir_all(file.parent().unwrap()).ok();
+}
+
+/// The synthetic project with invented trees beside its first spans: a
+/// ground point every 4 m, clumps of trees of 6 to 24 m now left, now
+/// right of the wires, and in the second span no ground point near them
+/// (as under dense firs), so that they have no tree base there.
+fn forest(name: &str) -> std::path::PathBuf {
+    let first = crate::tests::synthetic_project(name);
+    let file = first.sources.file.clone();
+    let at: Vec<[f64; 3]> = first.line.structures.iter().map(|s| s.position).collect();
+    drop(first);
+    let mut points = Vec::new();
+    let mut add = |p: [f64; 3], class: u8| {
+        points.push(ohl_lidar::LidarPoint {
+            x: p[0],
+            y: p[1],
+            z: p[2],
+            class,
+            intensity: 0,
+            return_number: 1,
+            number_of_returns: 1,
+        });
+    };
+    for (k, w) in at.windows(2).enumerate().take(4) {
+        let (a, b) = (w[0], w[1]);
+        let length = (b[0] - a[0]).hypot(b[1] - a[1]);
+        if !(50.0..=800.0).contains(&length) {
+            continue;
+        }
+        let u = [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
+        let place = |s: f64, off: f64, up: f64| {
+            [
+                a[0] + s * u[0] - off * u[1],
+                a[1] + s * u[1] + off * u[0],
+                a[2] + s / length * (b[2] - a[2]) + up,
+            ]
+        };
+        // Under dense firs: no ground point there.
+        let hole = |s: f64, off: f64| k == 1 && (90.0..=170.0).contains(&s) && off.abs() > 2.0;
+        for i in 0..=(length / 4.0) as usize {
+            for j in -10..=10 {
+                let (s, off) = (4.0 * i as f64, 4.0 * f64::from(j));
+                if !hole(s, off) {
+                    add(place(s, off, 0.0), 2);
+                }
+            }
+        }
+        // Clumps of trees: 80 m apart along the span, 7 to 15 m beside it.
+        let mut s0 = 30.0;
+        let mut side = 1.0;
+        while s0 < length - 20.0 {
+            for t in 0..14_u32 {
+                let (i, j) = (f64::from(t * 7 % 11), f64::from(t * 5 % 8));
+                let (s, off) = (s0 + 2.5 * i, side * (7.0 + 1.2 * j));
+                let h = 6.0 + f64::from(t * 13 % 19);
+                add(place(s, off, h), 5);
+                add(place(s + 0.8, off + 0.6, h - 1.5), 5);
+                add(place(s - 0.7, off - 0.8, h - 2.5), 5);
+            }
+            s0 += 80.0;
+            side = -side;
+        }
+    }
+    ohl_pointcloud::Store::open(&file)
+        .unwrap()
+        .import_points(
+            "invented trees",
+            "",
+            None,
+            64.0,
+            0.001,
+            points,
+            &ohl_core::budget::Budget::new(),
+        )
+        .unwrap();
+    file
+}
+
+/// The window and the views with what it found, as PNGs in
+/// `OHL_RENDER_PNG` (made as `USER=tester`; without it, nothing): the
+/// marks in the plan, the profile and the 3D view, looked at by eye.
+#[test]
+fn vegetation_rendered_for_review() {
+    let Some(dir) =
+        ohl_core::env::var_os("OHL_RENDER_PNG").filter(|_| ohl_render::headless_device().is_ok())
+    else {
+        return;
+    };
+    assert_eq!(crate::files::user(), "tester", "made with USER=tester");
+    let dir = std::path::PathBuf::from(dir);
+    let file = forest("veg-review");
+    let mut h = harness(load(&file), true);
+    h.run_steps(3);
+    let save = |h: &mut Harness<'_, App>, name: &str| {
+        let image = h.render().unwrap();
+        let path = dir.join(format!("vegetation-{name}.png"));
+        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
+    };
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.vegetation.show(0);
+        r.vegetation.settings.clearance = ohl_clearance::rules::Requirement::Fixed(6.0);
+    }
+    h.run_steps(3);
+    save(&mut h, "setup");
+    run(&mut h);
+    h.run_steps(4);
+    save(&mut h, "results");
+    h.get_by_label("Dock as a panel").click();
+    h.run_steps(3);
+    for (tab, name) in [
+        (Tab::Plan, "plan"),
+        (Tab::Profile, "profile"),
+        (Tab::View3d, "3d"),
+    ] {
+        h.state_mut().show_tab(tab);
+        h.run_steps(3);
+        save(&mut h, &format!("{name}-whole"));
+        let r = h.state_mut().ready().unwrap();
+        let q = {
+            let rep = r.vegetation.result().0.unwrap().as_ref().unwrap();
+            rep.questionable_span(&rep.questionable[0]).unwrap()
+        };
+        r.go_to(q);
+        h.run_steps(6);
+        save(&mut h, name);
+    }
     std::fs::remove_dir_all(file.parent().unwrap()).ok();
 }

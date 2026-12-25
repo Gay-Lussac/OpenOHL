@@ -3140,10 +3140,7 @@ impl App {
             ready.view3d.vegetation = overlay.clone();
             ready.plan.vegetation = overlay.clone();
             ready.profile.set_vegetation(overlay);
-            ready
-                .view3d
-                .dirty
-                .extend([Layer::GrowIn, Layer::FallIn, Layer::Isoclearance]);
+            ready.view3d.dirty.extend(crate::vegetation::LAYERS);
         }
         // The safety volumes: drawn while the window is open.
         let out = ready

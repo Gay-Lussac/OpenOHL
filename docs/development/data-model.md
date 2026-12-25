@@ -2631,7 +2631,8 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   `ohl_drawing::RouteDrawing::isoclearance` (traces along the route) on
   the layer `OHL_ISOCLEARANCE` (`ohl_drawing::model::Layer::Isoclearance`).
   The application's layers `GrowIn`, `FallIn`, `Isoclearance`
-  (`ohl-app` `scene::Layer`) draw `vegetation::Overlay`; its drawings
+  (`ohl-app` `scene::Layer`; since 2026-12-25 `Questionable` beside them,
+  the points of `Report::questionable`) draw `vegetation::Overlay`; its drawings
   export carries the last run's lines (`drawings::IsoLines`).
 - **Clearance presets** of design-code plugins are such rule files,
   `<plugin>-<name>.ohlr` among the project's rule files, each with a

@@ -82,11 +82,14 @@ pub enum Layer {
     /// Contour lines of the ground (Project › Terrain › Contour lines, O37
     /// part 2), in the plan only; hidden until asked for.
     Contours,
+    /// The questionable trees of Checks › Vegetation (2026-12-25): points
+    /// without a tree base whose fall-in was not checked, violet crosses.
+    Questionable,
 }
 
 impl Layer {
     /// All layers.
-    pub const ALL: [Layer; 26] = [
+    pub const ALL: [Layer; 27] = [
         Layer::Ground,
         Layer::Surfaces,
         Layer::Points,
@@ -105,6 +108,7 @@ impl Layer {
         Layer::HeightModel,
         Layer::GrowIn,
         Layer::FallIn,
+        Layer::Questionable,
         Layer::Isoclearance,
         Layer::GroundLines,
         Layer::Contours,
@@ -135,6 +139,7 @@ impl Layer {
             Layer::HeightModel => "Height model",
             Layer::GrowIn => "Vegetation: grow-in",
             Layer::FallIn => "Vegetation: danger trees",
+            Layer::Questionable => "Vegetation: questionable trees",
             Layer::Isoclearance => "Isoclearance lines",
             Layer::GroundLines => "Ground lines (beside the line)",
             Layer::MagneticField => "Magnetic field (isolines, surfaces)",
@@ -181,6 +186,7 @@ pub const LAYER_GROUPS: [(&str, &[Layer]); 4] = [
             Layer::Clearances,
             Layer::GrowIn,
             Layer::FallIn,
+            Layer::Questionable,
             Layer::Isoclearance,
             Layer::MagneticField,
             Layer::ElectricField,
@@ -2909,6 +2915,7 @@ pub fn layer(model: &Model, layer: Layer, case: usize, selection: &Selection) ->
         | Layer::HeightModel
         | Layer::GrowIn
         | Layer::FallIn
+        | Layer::Questionable
         | Layer::Isoclearance
         | Layer::GroundLines
         | Layer::Contours
@@ -3242,10 +3249,15 @@ pub fn marks(origin: [f64; 3], marks: &[([f64; 3], [f64; 3])], stale: bool) -> S
 pub const GROW_IN: [u8; 3] = [60, 220, 230];
 /// See [`GROW_IN`].
 pub const FALL_IN: [u8; 3] = [255, 150, 40];
+/// Violet of the questionable trees (points without a tree base, their
+/// fall-in not checked): a colour of the program, crosses in every view.
+pub const QUESTIONABLE: [u8; 3] = [215, 130, 255];
 
 /// What Checks › Vegetation found, on layer `layer`: every grow-in point
 /// (a dot) and every danger tree (its trunk from base to top), in the
-/// user's two colours; isoclearance lines in their colours; dimmed while the report is out of date.
+/// user's two colours; the questionable trees (a cross standing in the
+/// air, [`QUESTIONABLE`]); isoclearance lines in their colours; dimmed
+/// while the report is out of date.
 pub fn vegetation(origin: [f64; 3], overlay: &crate::vegetation::Overlay, layer: Layer) -> Scene {
     let mut s = Scene::new(origin);
     let c = |rgb: [u8; 3]| crate::revision::dimmed([rgb[0], rgb[1], rgb[2], 255], overlay.stale);
@@ -3262,6 +3274,19 @@ pub fn vegetation(origin: [f64; 3], overlay: &crate::vegetation::Overlay, layer:
             for (top, base) in &overlay.fall {
                 s.polyline(&[*base, *top], col, 2.0);
                 s.point(*top, col, 6.0);
+            }
+        }
+        Layer::Questionable => {
+            let col = c(QUESTIONABLE);
+            // Half the size of a cross, m: two upright crosses at right
+            // angles, a cross from every side; the dot is seen from afar.
+            const H: f64 = 0.8;
+            for p in &overlay.questionable {
+                for (x, y) in [(H, 0.0), (-H, 0.0), (0.0, H), (0.0, -H)] {
+                    let end = |k: f64| [p[0] + k * x, p[1] + k * y, p[2] + k * H];
+                    s.polyline(&[end(-1.0), end(1.0)], col, 2.0);
+                }
+                s.point(*p, col, 5.0);
             }
         }
         Layer::Isoclearance => {

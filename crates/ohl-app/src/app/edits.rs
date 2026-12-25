@@ -428,6 +428,7 @@ impl Ready {
                     | Layer::HeightModel
                     | Layer::GrowIn
                     | Layer::FallIn
+                    | Layer::Questionable
                     | Layer::Isoclearance
                     | Layer::MagneticField
                     | Layer::ElectricField

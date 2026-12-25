@@ -115,7 +115,7 @@ pub struct ProfileView {
     /// What Checks › Vegetation found ...
     pub vegetation: crate::vegetation::Overlay,
     /// ... and whether its grow-in and danger-tree layers are shown;
-    pub vegetation_layers: [bool; 2],
+    pub vegetation_layers: [bool; 3],
     /// its points' stations and offsets along a route (route, the
     /// report's serial, grow-in, danger trees),
     vegetation_along: Option<VegetationAlong>,
@@ -187,8 +187,9 @@ pub struct ProfileView {
 }
 
 /// The stations and offsets of the vegetation points along a route: the
-/// route, the report's serial, grow-in, danger trees.
-type VegetationAlong = (String, u64, Vec<(f64, f64)>, Vec<(f64, f64)>);
+/// route, the report's serial, then the grow-in points, the danger trees
+/// and the questionable trees.
+type VegetationAlong = (String, u64, [Vec<(f64, f64)>; 3]);
 
 /// A clearance mark: the end at the wire, the end at the target.
 type Mark = ([f64; 3], [f64; 3]);
@@ -2064,14 +2065,15 @@ impl ProfileView {
         (z0, z1)
     }
 
-    /// The vegetation check's grow-in points and danger trees.
+    /// The vegetation check's grow-in points, danger trees and questionable
+    /// trees, and what their marks are.
     fn paint_vegetation(&mut self, painter: &egui::Painter, fr: &Frame, depth: f64) {
         let Frame { rect, s0, s1, .. } = *fr;
         let to_screen = fr.to_screen();
         let d = &self.drawing.as_ref().expect("built").1.drawing;
         // What Checks › Vegetation found within the line width: grow-in
         // points (cyan dots), danger trees (an orange trunk).
-        let [grows, falls] = self.vegetation_layers;
+        let [grows, falls, questionable] = self.vegetation_layers;
         let stale = self.vegetation.stale;
         let color = |c: [u8; 3]| {
             crate::revision::dimmed32(egui::Color32::from_rgb(c[0], c[1], c[2]), stale)
@@ -2087,13 +2089,16 @@ impl ProfileView {
             self.vegetation_along = Some((
                 d.route.clone(),
                 self.vegetation_serial,
-                self.vegetation.grow.iter().map(along).collect(),
-                self.vegetation.fall.iter().map(|f| along(&f.0)).collect(),
+                [
+                    self.vegetation.grow.iter().map(along).collect(),
+                    self.vegetation.fall.iter().map(|f| along(&f.0)).collect(),
+                    self.vegetation.questionable.iter().map(along).collect(),
+                ],
             ));
         }
         let near =
             |(st, off): (f64, f64)| (off.abs() <= depth && st >= s0 && st <= s1).then_some(st);
-        if let Some((_, _, grow_at, fall_at)) = &self.vegetation_along {
+        if let Some((_, _, [grow_at, fall_at, questionable_at])) = &self.vegetation_along {
             if grows {
                 let mut dotted = PixelSet::new(rect);
                 let c = color(self.vegetation.colors[0]);
@@ -2121,7 +2126,27 @@ impl ProfileView {
                     }
                 }
             }
+            if questionable {
+                let mut dotted = PixelSet::new(rect);
+                let c = color(crate::scene::QUESTIONABLE);
+                for (p, at) in self.vegetation.questionable.iter().zip(questionable_at) {
+                    if let Some(st) = near(*at) {
+                        let q = to_screen(st, p[2]);
+                        if dotted.insert(q) {
+                            crate::vegetation::paint_cross(painter, q, c);
+                        }
+                    }
+                }
+            }
         }
+        // Above the sheets' strip.
+        use crate::scene::Layer;
+        self.vegetation
+            .paint_legend(painter, rect, 26.0, |l| match l {
+                Layer::GrowIn => grows,
+                Layer::FallIn => falls,
+                _ => questionable,
+            });
     }
 
     /// The clearance marks.

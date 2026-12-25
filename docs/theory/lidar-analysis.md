@@ -492,7 +492,8 @@ A point farther away cannot reach the wires at any height up to
 \\( h_{\max} \\) and is only counted, as before. The list is neither a
 finding nor a clearance: the panel's verdict is not green while it holds
 a point. At most 10 000 are listed, the nearest to the wires; the count
-is of all. With no ground surface at all no point has a base: said once,
+is of all. The views draw those listed, with a mark of their own
+(2026-12-25), and say when there are more. With no ground surface at all no point has a base: said once,
 nothing listed. The grow-in check of these points is unaffected (it
 needs no ground). Tests:
 `points_without_a_tree_base_are_listed_as_questionable`,

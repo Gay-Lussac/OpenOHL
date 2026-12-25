@@ -8,6 +8,17 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (questionable trees in the views)
+
+Built, in active development (not approved yet).
+[Vegetation](../user-guide/vegetation.md#5-colours-in-the-views), roadmap O25 point 1.
+
+- **A mark and a colour of their own, fixed**: a violet cross in the plan, the profile and the 3D view, on a
+  layer of its own. The colours of the two findings are the user's; this one is not a finding and must not
+  be made to look like one, or like nothing.
+- **A legend word in each view** for every kind of mark drawn; where more questionable trees were found
+  than are listed, it says how many are drawn of how many.
+
 ## 2026-12-25 (the lattice codes: what is not checked is said)
 
 Built, in active development (not approved yet). [ASCE 10-97](../theory/asce10.md#not-covered-by-the-program),

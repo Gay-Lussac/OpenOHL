@@ -220,6 +220,7 @@ impl TabViewer for Viewer<'_> {
                 r.profile.vegetation_layers = [
                     r.visible.contains(&Layer::GrowIn),
                     r.visible.contains(&Layer::FallIn),
+                    r.visible.contains(&Layer::Questionable),
                 ];
                 r.profile.measuring = false;
                 r.profile.measure = overlay;

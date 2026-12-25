@@ -419,9 +419,7 @@ pub fn frame(r: &mut crate::app::Ready) {
         r.view3d.vegetation.stale = veg;
         r.plan.vegetation.stale = veg;
         r.profile.vegetation.stale = veg;
-        r.view3d
-            .dirty
-            .extend([Layer::GrowIn, Layer::FallIn, Layer::Isoclearance]);
+        r.view3d.dirty.extend(crate::vegetation::LAYERS);
     }
     let safety = r.safety_volume.out_of_date(&r.model).is_some();
     if r.view3d.safety_volume.stale != safety {

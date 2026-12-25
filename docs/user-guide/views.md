@@ -107,4 +107,5 @@ route. A left-click selects, a right-click opens the object's menu —
 The profile shows the **sheet preview** when ticked (match lines, the
 sheets' numbers in a strip along the bottom, the export's warnings above
 the view) and, as asked, the lines on the ground, the vegetation's
-grow-in and fall-in, the clearance markers and the measurements.
+grow-in, fall-in and questionable trees, the clearance markers and the
+measurements.
