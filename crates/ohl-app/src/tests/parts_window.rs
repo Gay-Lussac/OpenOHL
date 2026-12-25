@@ -349,3 +349,51 @@ fn the_material_report_is_the_window_s_bill() {
     let said = r.reports.out_of_date(&r.model, &checks).unwrap();
     assert!(said.contains("the parts library"), "{said}");
 }
+
+/// The project's notes: written in the Reports window, kept with one change
+/// that one undo takes back, on the first page of a report; read-only
+/// users see them. Its picture for the guide.
+#[test]
+fn the_projects_notes_are_written_in_the_reports_window() {
+    let m = project_with_parts("project-notes");
+    let mut h = app(m);
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.reports.show(&r.model, 0);
+        r.reports.kind = crate::reports::Kind::Alignments;
+    }
+    h.run();
+    let text = "Client: Example Grid (invented)\n\n- Ice: zone 2 of the criteria";
+    h.get_by_role(egui::accesskit::Role::MultilineTextInput)
+        .focus();
+    h.run();
+    h.get_by_role(egui::accesskit::Role::MultilineTextInput)
+        .type_text(text);
+    h.run();
+    let printed = |a: &mut App| {
+        let r = a.ready().unwrap();
+        r.reports.notes.printed(&r.model)
+    };
+    assert_eq!(printed(h.state_mut()), "", "a draft is not printed");
+    if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
+        && let Ok(image) = h.render()
+    {
+        let path = std::path::PathBuf::from(dir).join("reports-notes.png");
+        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
+    }
+    h.get_by_label("Keep in the project").click();
+    h.run();
+    h.run();
+    assert_eq!(printed(h.state_mut()), text);
+    let r = h.state_mut().ready().unwrap();
+    assert!(
+        r.model
+            .editing
+            .as_ref()
+            .is_ok_and(|e| { e.session.library_files("project-notes").unwrap().len() == 1 })
+    );
+    let e = r.model.editing.as_mut().unwrap();
+    let user = e.user.clone();
+    e.session.undo(&user).unwrap();
+    assert_eq!(printed(h.state_mut()), "");
+}

@@ -482,7 +482,12 @@ mod tests {
             assert!(!m.table.rows.is_empty(), "{kind:?}");
             // (No KML: the example has no real coordinate system.)
             for what in [super::super::Export::Html, super::super::Export::Shapefiles] {
-                assert!(!super::super::export_bytes(m, what).unwrap().1.is_empty());
+                assert!(
+                    !super::super::export_bytes(m, what, &Default::default())
+                        .unwrap()
+                        .1
+                        .is_empty()
+                );
             }
             assert_eq!(w.out_of_date(&model, &none), None);
         }

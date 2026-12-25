@@ -1151,6 +1151,15 @@ pub(super) fn tool_windows(
         };
         r.reports.ui(ctx, &r.model, &checks);
     }
+    if let Some(text) = r.reports.notes.asked.take() {
+        r.status = Some(match crate::reports::notes::keep(&mut r.model, &text) {
+            Ok(()) => {
+                r.reports.notes.done(&r.model);
+                ("The project's notes kept in the project".to_owned(), false)
+            }
+            Err(e) => (format!("The project's notes: {e}"), true),
+        });
+    }
     string_builder_window(ctx, r);
     pylon_windows(ctx, r);
     let Some((impact, confirmed)) = r.confirm.clone() else {

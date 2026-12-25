@@ -2040,9 +2040,12 @@ per structure as a printable page, without prices (`ohl report material`,
 [Reports](docs/user-guide/reports.md#material-per-structure)), and the wire
 data: every field, source, polynomials with their curves (`ohl report
 wire-data`, [Reports](docs/user-guide/reports.md#wire-data)).
+*Part 6 (2026-12-25), in active development, not approved yet:* the
+project's notes on the first page, kept in the project per line
+([Reports](docs/user-guide/reports.md#4-the-projects-notes)).
 *Next:* the danger trees, galloping and thermal checks as
 documents with a cross-section each, the structure load tables with a
-drawing of the forces, the project's notes on the first page, several
+drawing of the forces, several
 reports in one document with contents, the choice of columns.
 *Not now:* RTF files (the printable page opens in word processors),
 printing from inside the application (the web browser prints the page),

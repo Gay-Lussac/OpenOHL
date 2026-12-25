@@ -48,6 +48,7 @@ const DOCUMENT_STYLE: &str = "tr.flag td{background:#fdd;font-weight:bold}tr.ope
 .judged.over{border-color:#b00;background:#fee}\
 pre{font-size:8.5pt;background:#f6f6f6;border:1px solid #ddd;padding:6px;white-space:pre-wrap}\
 caption{text-align:left;font-weight:bold;padding:2px 0}\
+div.notes{border-left:3px solid #999;padding:2px 10px;margin:8px 0}div.notes h2{border:0;margin:4px 0}\
 figure{margin:4px 0 10px;break-inside:avoid}figure svg{max-width:100%;height:auto;display:block}\
 figcaption{font-size:8.5pt;color:#555}\
 hr.page{border:0;border-top:1px dashed #999;margin:18px 0}\
@@ -502,9 +503,22 @@ impl Document {
     ///
     /// Expected cost: linear in its cells (about 1.5 s for 400 MB).
     pub fn html(&self) -> String {
+        self.html_with_notes("")
+    }
+
+    /// The page with the project's `notes` (none: empty) on its first
+    /// page: under the headline, before everything else where it has none.
+    pub fn html_with_notes(&self, notes: &str) -> String {
         let mut h = String::new();
         head_with(&mut h, &self.title, &self.what, &self.date, DOCUMENT_STYLE);
-        for b in &self.blocks {
+        let under = self
+            .blocks
+            .iter()
+            .position(|b| matches!(b, Block::Verdict(..)));
+        if under.is_none() {
+            notes_html(&mut h, notes);
+        }
+        for (k, b) in self.blocks.iter().enumerate() {
             match b {
                 Block::Heading(level, text) => {
                     let l = (*level).clamp(2, 4);
@@ -540,10 +554,54 @@ impl Document {
                 }
                 Block::PageBreak => h.push_str("<hr class=\"page\">\n"),
             }
+            if under == Some(k) {
+                notes_html(&mut h, notes);
+            }
         }
         h.push_str("</body></html>\n");
         h
     }
+}
+
+/// The project's notes into `h` (nothing when empty): paragraphs parted by
+/// empty lines, lines starting with `- ` as a list.
+fn notes_html(h: &mut String, notes: &str) {
+    if notes.trim().is_empty() {
+        return;
+    }
+    h.push_str("<div class=\"notes\"><h2>Project notes</h2>\n");
+    let (mut in_list, mut in_para) = (false, false);
+    let close = |h: &mut String, list: &mut bool, para: &mut bool| {
+        if std::mem::take(list) {
+            h.push_str("</ul>\n");
+        }
+        if std::mem::take(para) {
+            h.push_str("</p>\n");
+        }
+    };
+    for line in notes.lines().map(str::trim) {
+        if line.is_empty() {
+            close(h, &mut in_list, &mut in_para);
+        } else if let Some(item) = line.strip_prefix("- ") {
+            if !in_list {
+                close(h, &mut in_list, &mut in_para);
+                h.push_str("<ul>\n");
+                in_list = true;
+            }
+            let _ = writeln!(h, "<li>{}</li>", esc(item));
+        } else {
+            if in_para {
+                h.push_str("<br>");
+            } else {
+                close(h, &mut in_list, &mut in_para);
+                h.push_str("<p>");
+                in_para = true;
+            }
+            h.push_str(&esc(line));
+        }
+    }
+    close(h, &mut in_list, &mut in_para);
+    h.push_str("</div>\n");
 }
 
 /// A table into `h`.
@@ -710,5 +768,28 @@ mod tests {
         assert_eq!(Flag::NotChecked.worse(Flag::Note("x")), Flag::NotChecked);
         assert_eq!(Flag::from(true), Flag::Beyond);
         assert!(Flag::NotChecked == true && Flag::None == false);
+    }
+
+    /// The project's notes stand under the headline (at the start where
+    /// there is none), as text only, once.
+    #[test]
+    fn the_projects_notes_stand_on_the_first_page() {
+        let mut d = Document::new("x", "y", "z");
+        d.para("first");
+        let notes = "Client: A & B\nBasis <b>\n\n- one\n- two\nafter";
+        let h = d.html_with_notes(notes);
+        let want = "<p>Client: A &amp; B<br>Basis &lt;b&gt;</p>\n<ul>\n<li>one</li>\n\
+                    <li>two</li>\n</ul>\n<p>after</p>\n</div>\n<p>first</p>";
+        assert!(h.contains(want), "{h}");
+        d.verdict(Judgement::Holds, "all well");
+        d.h2("Part");
+        d.verdict(Judgement::Over, "another");
+        let h = d.html_with_notes(notes);
+        assert_eq!(h.matches("<div class=\"notes\">").count(), 1);
+        let at = |s: &str| h.find(s).unwrap();
+        assert!(at("all well") < at("<div class=\"notes\">"));
+        assert!(at("<div class=\"notes\">") < at("<h2>Part"));
+        assert_eq!(d.html(), d.html_with_notes(" \n"));
+        assert!(!d.html().contains("Project notes"));
     }
 }

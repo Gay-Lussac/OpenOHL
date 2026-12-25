@@ -34,6 +34,7 @@ use crate::model::Model;
 use crate::run_on::{Reads, RunOn};
 
 mod listed;
+pub mod notes;
 mod solved;
 pub use solved::{LoadsRun, Solves, UsageRuns};
 
@@ -49,6 +50,8 @@ pub mod anchors {
     pub const SCOPE: &str = "2-what-it-covers";
     /// *3 Options*.
     pub const OPTIONS: &str = "3-options";
+    /// *4 The project's notes*.
+    pub const NOTES: &str = "4-the-projects-notes";
     /// The Results tab.
     pub const RESULTS: &str = "the-report";
 }
@@ -283,6 +286,15 @@ const OPTIONS_HELP: (&str, &str) = (
      line per weather case.",
 );
 
+/// *4 The project's notes*' (?).
+const NOTES_HELP: (&str, &str) = (
+    "A text of your own on the first page of every report of this line: the client, the basis \
+     of the design, what a reader has to know.",
+    "Kept in the project, one text per project line, with the right to change its libraries; no \
+     calculation reads it. An empty line starts a new paragraph, a line starting with \"- \" is an \
+     item of a list. Changed on two branches, it is a conflict to settle when they are merged.",
+);
+
 /// A clearance check's last run: its result, and what changed since it
 /// ran (none: nothing).
 pub type LastCheck<'a> = (&'a Result<ZoneCheckResult, String>, Option<&'a str>);
@@ -445,6 +457,8 @@ pub struct ReportsWindow {
     status: Option<(String, bool)>,
     /// Opened by another window for its report: made at once.
     pub start_when_shown: bool,
+    /// *4 The project's notes*.
+    pub notes: notes::NotesEdit,
 }
 
 /// The rule files of the project (those that exist): the clearance rules,
@@ -1375,10 +1389,19 @@ impl ReportsWindow {
                             Some(OPTIONS_HELP),
                         ));
                         self.options_ui(ui);
+                        ui.separator();
+                        guide = guide.or(check_ui::section_help(
+                            ui,
+                            4,
+                            "The project's notes",
+                            Some(anchors::NOTES),
+                            Some(NOTES_HELP),
+                        ));
+                        self.notes.ui(ui, model);
                     }),
                     check_ui::Tab::Results => check_ui::results_area(ui, WINDOW, |ui| {
                         guide = guide.or(help::heading(ui, "The report", anchors::RESULTS));
-                        self.results_ui(ui);
+                        self.results_ui(ui, model);
                     }),
                 }
                 if let Some((s, bad)) = &self.status {
@@ -1596,7 +1619,7 @@ impl ReportsWindow {
 
     /// The Results tab: the verdict, what is not on the safe side, the
     /// notes, the files, the main table.
-    fn results_ui(&mut self, ui: &mut egui::Ui) {
+    fn results_ui(&mut self, ui: &mut egui::Ui, model: &Model) {
         let m = match &self.job.result {
             None => {
                 ui.label(egui::RichText::new("No report yet: Run at the bottom.").weak());
@@ -1627,7 +1650,10 @@ impl ReportsWindow {
                 )
                 .clicked()
             {
-                self.status = save(m, Export::Html);
+                let page = Page {
+                    notes: self.notes.printed(model),
+                };
+                self.status = save(m, Export::Html, &page);
             }
             let gis = m.layers.is_some();
             let none = "This report has no points or lines";
@@ -1637,7 +1663,7 @@ impl ReportsWindow {
                 .on_disabled_hover_text(none)
                 .clicked()
             {
-                self.status = save(m, Export::Kml);
+                self.status = save(m, Export::Kml, &Page::default());
             }
             if ui
                 .add_enabled(gis, egui::Button::new("Shapefiles…"))
@@ -1645,7 +1671,7 @@ impl ReportsWindow {
                 .on_disabled_hover_text(none)
                 .clicked()
             {
-                self.status = save(m, Export::Shapefiles);
+                self.status = save(m, Export::Shapefiles, &Page::default());
             }
         });
         // (Another report's table, or none of that number: the main one.)
@@ -1702,8 +1728,15 @@ enum Export {
     Shapefiles,
 }
 
-/// The report's file name and its bytes.
-fn export_bytes(m: &Made, what: Export) -> Result<(String, Vec<u8>), String> {
+/// How the printable page is written.
+#[derive(Debug, Default)]
+struct Page {
+    /// The project's notes on its first page (empty: none).
+    notes: String,
+}
+
+/// The report's file name and its bytes, the printable page as `page` says.
+fn export_bytes(m: &Made, what: Export, page: &Page) -> Result<(String, Vec<u8>), String> {
     let stem = match m.kind {
         Kind::Summary => "line-summary",
         Kind::Criteria => "criteria",
@@ -1725,7 +1758,10 @@ fn export_bytes(m: &Made, what: Export) -> Result<(String, Vec<u8>), String> {
             .ok_or("this report has no points or lines")
     };
     Ok(match what {
-        Export::Html => (format!("{stem}.html"), m.document.html().into_bytes()),
+        Export::Html => (
+            format!("{stem}.html"),
+            m.document.html_with_notes(&page.notes).into_bytes(),
+        ),
         Export::Kml => (
             format!("{stem}.kml"),
             ohl_reports::gis::kml(
@@ -1744,8 +1780,8 @@ fn export_bytes(m: &Made, what: Export) -> Result<(String, Vec<u8>), String> {
 }
 
 /// Saves a file of the report where the user says.
-fn save(m: &Made, what: Export) -> Option<(String, bool)> {
-    let (name, bytes) = match export_bytes(m, what) {
+fn save(m: &Made, what: Export, page: &Page) -> Option<(String, bool)> {
+    let (name, bytes) = match export_bytes(m, what, page) {
         Ok(x) => x,
         Err(e) => return Some((e, true)),
     };
@@ -1989,6 +2025,7 @@ mod tests {
             anchors::REPORT,
             anchors::SCOPE,
             anchors::OPTIONS,
+            anchors::NOTES,
             anchors::RESULTS,
         ] {
             assert!(ohl_ui::tool_window::has_heading(&text, a), "{a}");
@@ -2023,14 +2060,14 @@ mod tests {
             assert_eq!(m.kind, kind);
             assert!(!m.table.rows.is_empty(), "{kind:?}");
             assert_eq!(table_rows(&m.table).len(), m.table.rows.len());
-            let (name, html) = export_bytes(m, Export::Html).unwrap();
+            let (name, html) = export_bytes(m, Export::Html, &Page::default()).unwrap();
             assert!(name.ends_with(".html") && !html.is_empty());
             match kind {
                 Kind::Criteria => {
-                    assert!(export_bytes(m, Export::Kml).is_err());
+                    assert!(export_bytes(m, Export::Kml, &Page::default()).is_err());
                 }
                 _ => {
-                    let (_, zip) = export_bytes(m, Export::Shapefiles).unwrap();
+                    let (_, zip) = export_bytes(m, Export::Shapefiles, &Page::default()).unwrap();
                     assert!(!zip.is_empty());
                 }
             }
@@ -2103,7 +2140,7 @@ mod tests {
                 assert_eq!(cells[10], format!("{:.2}", f.distance));
                 assert_eq!(cells[11], format!("{:.2}", f.required));
             }
-            let (name, html) = export_bytes(m, Export::Html).unwrap();
+            let (name, html) = export_bytes(m, Export::Html, &Page::default()).unwrap();
             assert_eq!(name, "clearances.html");
             let html = String::from_utf8(html).unwrap();
             assert_eq!(html.matches("<svg ").count(), result.cuts.len());
@@ -2113,7 +2150,7 @@ mod tests {
                     .any(|n| n.contains("the check is out of date")),
                 stale.is_some()
             );
-            assert!(export_bytes(m, Export::Shapefiles).is_ok());
+            assert!(export_bytes(m, Export::Shapefiles, &Page::default()).is_ok());
         }
         // The radial check not run: said.
         w.radial = true;

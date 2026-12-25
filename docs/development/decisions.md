@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (the project's notes)
+
+Built, in active development (not approved yet). [The project's
+notes](../user-guide/reports.md#4-the-projects-notes), roadmap O34 part 6.
+
+- **A library file of kind `project-notes`**, one per project line (`notes.ohlnotes`), changed with the right to
+  change the libraries: undo, branches, merges, reviews and the server take it as every library file, without a
+  change of the line file, the session or the server.
+- **Changed on two branches: a conflict**, never one side taken in silence.
+- **Not enforced** for a network's lines (`ENFORCED_KINDS`): no calculation reads it.
+- **Printed as text only**: paragraphs and lists, no HTML of the user's.
+
 ## 2026-12-25 (rows not checked are amber, not red)
 
 Built, in active development (not approved yet). [The report](../user-guide/reports.md#the-report).

@@ -243,6 +243,19 @@ pub enum ProjectCommand {
         #[arg(long)]
         after: bool,
     },
+    /// The project's notes, printed on the first page of its reports:
+    /// shows them, or with --set keeps the text of a file as them.
+    Notes {
+        /// Project file.
+        project: PathBuf,
+        /// A plain text file: its text becomes the notes (empty: removes
+        /// them); one change of the project, undone as one.
+        #[arg(long, requires = "user")]
+        set: Option<PathBuf>,
+        /// User name (with --set).
+        #[arg(long)]
+        user: Option<String>,
+    },
     /// The operation log.
     Log {
         /// Project file.
@@ -921,6 +934,30 @@ pub fn run(command: ProjectCommand) -> Result<(), String> {
             area,
             tile,
         } => query(&project, area.as_deref(), tile.as_deref())?,
+        ProjectCommand::Notes { project, set, user } => {
+            use ohl_reports::project_notes::{FILE, KIND, of_files, write};
+            let (Some(file), Some(user)) = (set, user) else {
+                let s = open_read_only(&project)?;
+                let kept = s.library_files(KIND).map_err(|e| e.to_string())?;
+                match of_files(&kept)? {
+                    t if t.is_empty() => println!("no notes"),
+                    t => println!("{t}"),
+                }
+                return Ok(());
+            };
+            let text =
+                std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+            let mut s = open_existing(&project)?;
+            if text.trim().is_empty() {
+                s.delete_library_file(&user, KIND, FILE)
+                    .map_err(|e| e.to_string())?;
+                println!("notes removed");
+            } else {
+                s.put_library_file(&user, KIND, FILE, &write(&text))
+                    .map_err(|e| e.to_string())?;
+                println!("notes kept in the project");
+            }
+        }
         ProjectCommand::Log { project } => {
             let s = open_read_only(&project)?;
             println!(
@@ -1061,7 +1098,7 @@ pub fn open_read_only(path: &Path) -> Result<Session, String> {
 /// files into `Plugins/`, the foundations into `Foundations/`, the grounds
 /// into `Grounds/` and the foundation parts into `FoundationParts/` beside
 /// them.
-const PROJECT_LIBRARY_KINDS: [(&str, &str); 20] = [
+const PROJECT_LIBRARY_KINDS: [(&str, &str); 21] = [
     ("cables", "cables"),
     ("structures", "structures"),
     ("insulators", "insulators"),
@@ -1082,6 +1119,7 @@ const PROJECT_LIBRARY_KINDS: [(&str, &str); 20] = [
     ("foundations", "structures/Foundations"),
     ("grounds", "structures/Grounds"),
     ("foundation-parts", "structures/FoundationParts"),
+    (ohl_reports::project_notes::KIND, "project-notes"),
 ];
 
 /// The libraries given on the command line (`None`: not given).

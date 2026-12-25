@@ -4830,7 +4830,9 @@ dependencies = [
  "ohl-synth",
  "ohl-terrain",
  "ohl-weather",
+ "serde",
  "serde_json",
+ "toml 0.9.12+spec-1.1.0",
  "zip",
 ]
 

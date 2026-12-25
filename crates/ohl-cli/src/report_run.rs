@@ -211,6 +211,13 @@ pub struct ReportArgs {
     /// Write the report as a printable HTML page here.
     #[arg(long)]
     pub html: Option<PathBuf>,
+    /// The notes on its first page: a file (.ohlnotes; default: the
+    /// project's own, for a line file the one beside it, `LINE.ohlnotes`).
+    #[arg(long)]
+    pub notes: Option<PathBuf>,
+    /// The page without the project's notes.
+    #[arg(long, conflicts_with = "notes")]
+    pub no_notes: bool,
     /// Write its main table as CSV here (summary: the spans, else the
     /// sections; heights: the structures). Spans, departure, usage, material, wire-data: the
     /// report's other tables beside it, as `F-<table>.csv`.
@@ -295,6 +302,7 @@ pub fn run(a: &ReportArgs) -> Result<(), String> {
         .map_or("line".into(), |n| n.to_string_lossy().into_owned());
     let title = ohl_reports::title_of(line, &fallback);
     let date = ohl_drawing::today();
+    let notes = notes(a, l.libraries())?;
     let started = std::time::Instant::now();
     if matches!(
         a.kind,
@@ -320,7 +328,15 @@ pub fn run(a: &ReportArgs) -> Result<(), String> {
             }
         }
         let csv = Some(made.table.csv());
-        return written(a, &crs, &title, &made.document, made.layers.as_deref(), csv);
+        return written(
+            a,
+            &crs,
+            &title,
+            &made.document,
+            &notes,
+            made.layers.as_deref(),
+            csv,
+        );
     }
     let (document, layers, csv) = match a.kind {
         Kind::Spans
@@ -716,7 +732,42 @@ pub fn run(a: &ReportArgs) -> Result<(), String> {
         }
     };
     println!("made in {:.1?}", started.elapsed());
-    written(a, &line.crs, &title, &document, layers.as_deref(), csv)
+    written(
+        a,
+        &line.crs,
+        &title,
+        &document,
+        &notes,
+        layers.as_deref(),
+        csv,
+    )
+}
+
+/// The project's notes for the first page: --notes, else the project's
+/// own, else those beside the line file. Those kept that do not read are
+/// said, the page made without them.
+fn notes(a: &ReportArgs, libs: &crate::project::Libraries) -> Result<String, String> {
+    use ohl_reports::project_notes::{FILE, KIND, beside, read};
+    if a.no_notes || a.html.is_none() {
+        return Ok(String::new());
+    }
+    if let Some(p) = &a.notes {
+        if !p.is_file() {
+            return Err(format!("--notes {}: no such file", p.display()));
+        }
+        return read(p);
+    }
+    let kept = if a.model.file.extension().is_some_and(|e| e == "ohl") {
+        libs.kind_folder(KIND).map(|d| d.join(FILE))
+    } else {
+        Some(beside(&a.model.file))
+    };
+    Ok(kept
+        .map_or(Ok(String::new()), |p| read(&p))
+        .unwrap_or_else(|e| {
+            eprintln!("warning: the page is without notes: {e}");
+            String::new()
+        }))
 }
 
 /// Writes the files asked of a report.
@@ -725,12 +776,13 @@ fn written(
     crs: &str,
     title: &str,
     document: &ohl_reports::Document,
+    notes: &str,
     layers: Option<&[gis::ReportLayer]>,
     csv: Option<String>,
 ) -> Result<(), String> {
     // (As the box over the window's results, in words.)
     println!("result: {}", document.judgement().words());
-    write(&a.html, document.html().as_bytes())?;
+    write(&a.html, document.html_with_notes(notes).as_bytes())?;
     if let Some(csv) = &csv {
         write(&a.csv, csv.as_bytes())?;
     } else if a.csv.is_some() {

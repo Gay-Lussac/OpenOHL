@@ -38,6 +38,7 @@
 //!   page, structure by structure and added up.
 //! - [`wire_data`]: the **wire data** — every field of the wire types the
 //!   line uses with their source, and their curves ([`wire_curves`]).
+//! - [`project_notes`]: the **project's notes** on the first page.
 //! - [`gis`]: the reports' points and lines as **KML** (WGS84) and as
 //!   **shapefiles** (the line's coordinate system).
 //!
@@ -54,6 +55,7 @@ pub mod gis;
 pub mod heights;
 pub mod internal;
 pub mod material;
+pub mod project_notes;
 pub mod sheet_tables;
 mod sides;
 pub mod span_report;

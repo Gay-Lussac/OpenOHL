@@ -1307,6 +1307,13 @@ an EPSG system).
 | `wire_data::WireData` | — | metric | per wire type of the sections taken and their jumpers a `WireSheet`: `fields` (every field of `ohl_cables::Cable`), `derived`, `polynomials`, `curves`, `points`, `source`, `file`, `head` (the file's leading comments); `missing` (not in the library) |
 | `clearances::Row` | — | m | per finding (`clearances::findings(result)`: below their rule as the check lists them, then each rule's lowest that keeps it): `drawing` (the number of its cross-section), `below`, `rule`, `span`, `section`, `span_index`, `from`, `to`, `circuit`, `phase`, `case`, `position`, `target`, `found`, `required` (a screen: in plan and its band), `screen`, `count`, `wire`, `target_point`, `drawn` (`ZoneFinding::drawn`) |
 
+**The project's notes** (`.ohlnotes`, version 1, 2026-12-25;
+`ohl_reports::project_notes`): TOML, `format = "ohl-project-notes"`,
+`version`, `text`; unknown fields refused, a newer version said. In a
+project a library file of kind `project-notes`, `notes.ohlnotes`, one per
+project line; beside a line file `example.ohlnotes`. Read by the reports
+only.
+
 A table of a report (`ohl_document::Table`): `columns`, `rows` (cells and a
 `Flag`: `None`, `NotChecked`, `Note(word)`, `Beyond`), `says` (a column of its
 own says the flag in words; else the page and the window put a column `Flag`

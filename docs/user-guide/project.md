@@ -187,6 +187,7 @@ those 28 in 4.6 ms (command, log and solve), against 11.7 ms for all 554.
   [Versions, branches and reviews](versions.md).
 
 ```bash
+ohl project notes example.ohl --set notes.txt --user ben   # the project's notes, printed with its reports
 ohl project undo example.ohl --user ben              # ben's last command reversed
 ohl project redo example.ohl --user ben              # and done again
 ohl project rollback example.ohl 4 --user tester     # admin: entry 4 reversed

@@ -327,3 +327,48 @@ fn the_wire_data_with_their_curves() {
         .collect();
     assert!(of_one.iter().all(|id| types.contains(id.as_str())));
 }
+
+/// The project's notes on the first page: from the file beside a line, the
+/// one given, the project's own; one undo takes them back.
+#[test]
+fn the_projects_notes_are_on_the_first_page() {
+    let d = dir("notes");
+    let copy = d.file("l.ohl.json");
+    std::fs::copy(example("synthetic-line.ohl.json"), &copy).unwrap();
+    let html = d.file("a.html");
+    let page = |args: &[&str]| {
+        ok(&ohl(
+            &[&["report", "alignments"], args, &["--html", &html]].concat()
+        ));
+        d.read("a.html")
+    };
+    assert!(!page(&[&copy]).contains("Project notes"));
+    let file =
+        |text: &str| format!("format = \"ohl-project-notes\"\nversion = 1\ntext = \"{text}\"\n");
+    std::fs::write(d.0.join("l.ohlnotes"), file("beside <it>")).unwrap();
+    assert!(page(&[&copy]).contains("<p>beside &lt;it&gt;</p>"));
+    assert!(!page(&[&copy, "--no-notes"]).contains("beside"));
+    std::fs::write(d.0.join("other.ohlnotes"), file("given")).unwrap();
+    let given = d.file("other.ohlnotes");
+    assert!(page(&[&copy, "--notes", &given]).contains("<p>given</p>"));
+    // A file that does not read: said, the page made.
+    std::fs::write(d.0.join("l.ohlnotes"), "text = 1").unwrap();
+    let out = ohl(&["report", "alignments", &copy, "--html", &html]);
+    assert!(text(&out).contains("without notes"), "{}", text(&out));
+    // A project's own.
+    let project = d.file("p.ohl");
+    ok(&ohl(&[
+        "project", "import", &copy, "--into", &project, "--user", "tester",
+    ]));
+    assert!(ok(&ohl(&["project", "notes", &project])).contains("no notes"));
+    std::fs::write(d.0.join("n.txt"), "The client\n\n- a basis\n").unwrap();
+    let n = d.file("n.txt");
+    ok(&ohl(&[
+        "project", "notes", &project, "--set", &n, "--user", "tester",
+    ]));
+    assert!(ok(&ohl(&["project", "notes", &project])).contains("- a basis"));
+    let h = page(&[&project]);
+    assert!(h.contains("<p>The client</p>") && h.contains("<li>a basis</li>"));
+    ok(&ohl(&["project", "undo", &project, "--user", "tester"]));
+    assert!(!page(&[&project]).contains("Project notes"));
+}

@@ -83,7 +83,7 @@ window `crates/ohl-app/src/reports.rs`.
 ## The window
 
 **Plans & sheets › Reports…** opens the window on its **Setup** tab. Set
-the three numbered parts, then **Run** at the bottom: the footer says
+the four numbered parts, then **Run** at the bottom: the footer says
 beforehand what a run computes and about how long it takes (estimated
 before the first run, from the last run after); while it runs a bar
 shows the sections done and the time left, and **Stop** ends it (the
@@ -135,6 +135,41 @@ to route …: … sections checked; … other routes not checked"
 | Each structure on its own page (material per structure) | On the printable page every structure's list starts a new printed page: one sheet to go with its material. | Not ticked |
 | (usage, alignment points, wire data) | No options. | — |
 | (clearance reports) | No options: the report is the check's. Cross-sections (views) are drawn for the worst 1000 findings below a rule and, in the clearance and internal clearance reports, for every rule's lowest; the table lists every finding (row). | — |
+
+### 4 The project's notes
+
+![The Reports window, Setup tab: the project's notes of an invented line in their text box, with Keep in the project and Discard](../images/reports/reports-notes.png)
+
+A text of your own on the **first page** of every report of this line,
+under its result: the client, the basis of the design, what a reader has to
+know. No calculation reads it.
+
+| Control | What it does | Default |
+|---|---|---|
+| On the first page of the report | Prints the notes; not ticked: the page without them. | Ticked |
+| The text | An empty line starts a new paragraph, a line starting with `- ` is an item of a list. | Empty: nothing printed |
+| Keep in the project | Keeps the text in the project (`.ohl`): one change, undone as one. Needs the right to change the project's libraries. Until then a report is printed with the notes kept before. | — |
+| Discard | Back to the notes as the project has them. | — |
+| Take the notes of line… | The other lines of the project that have notes: the one picked puts its text into the box, to change and keep. | — |
+
+Each line of a project has its own notes. Changed on two branches, they are a
+**conflict** you settle when you merge them; a program that does not know them
+keeps them. A single line file has none of its own: a file beside it is read,
+`example.ohlnotes` for `example.ohl.json`:
+
+```toml
+format = "ohl-project-notes"
+version = 1
+text = """
+Client: Example Grid (invented)
+
+- Ice: zone 2 of the criteria"""
+```
+
+On the command line: `ohl project notes FILE.ohl [--set TEXT.txt --user NAME]`
+shows or keeps them; `ohl report … --notes FILE.ohlnotes` takes others,
+`--no-notes` none. A project made from a line file starts without notes: the
+file beside the line is not taken in, its text is kept in the project here.
 
 ### The report
 
