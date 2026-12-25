@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The Reports window's reports of what the line is made of (roadmap O34):
-//! the material per structure. Nothing is solved.
+//! the material per structure and the wire data. Nothing is solved.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -19,7 +19,7 @@ use crate::run_on::{Reads, RunOn};
 impl Kind {
     /// A list of what the sections taken are made of.
     pub(super) fn lists(self) -> bool {
-        matches!(self, Kind::Material)
+        matches!(self, Kind::Material | Kind::WireData)
     }
 }
 
@@ -94,6 +94,38 @@ impl ReportsWindow {
             let title = ohl_reports::title_of(&line, "Line");
             let report = ohl_reports::material::report(&inp, &m, &title, &ohl_drawing::today());
             Ok(Made::of(Kind::Material, &line.crs, report).covering(on.notes()))
+        });
+    }
+
+    /// The wire data, in the background.
+    ///
+    /// Expected cost: milliseconds per wire type (its curves sampled).
+    pub(super) fn start_wire_data(
+        &mut self,
+        model: &Model,
+        ctx: &egui::Context,
+        checks: &Checks<'_>,
+    ) {
+        let on = RunOn::of(model, &self.scope, Reads::Own);
+        let line = model.line.clone();
+        let library = model.library.clone();
+        let at = LibraryKind::Cables.location(&model.sources);
+        self.done = Arc::new(AtomicUsize::new(0));
+        self.total = 1;
+        self.job.run_units = 1;
+        let asked = self.asked(model, Kind::WireData, checks);
+        self.job.start_at(ctx, model.revision(), asked, move || {
+            let files = ohl_reports::wire_data::files(&at);
+            let inp = ohl_reports::wire_data::Inputs {
+                line: &line,
+                library: &library,
+                files: &files,
+                sections: on.checked(),
+            };
+            let w = ohl_reports::wire_data::wire_data(&inp);
+            let title = ohl_reports::title_of(&line, "Line");
+            let report = ohl_reports::wire_data::report(&inp, &w, &title, &ohl_drawing::today());
+            Ok(Made::of(Kind::WireData, &line.crs, report).covering(on.notes()))
         });
     }
 }

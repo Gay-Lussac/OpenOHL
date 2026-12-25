@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! `ohl report spans|departure|usage|alignments|material` on the example
-//! line: the files written, the sum of the weight span's parts, the usage
+//! `ohl report spans|departure|usage|alignments|material|wire-data` on the
+//! example line: the files written, the sum of the weight span's parts, the usage
 //! equal to `ohl tensions`', the material to `ohl parts`', and what is not
 //! checked said.
 
@@ -276,4 +276,54 @@ fn the_material_is_the_bill_of_parts() {
     ]));
     let held = rows(&d.read("one-structures.csv")).len();
     assert!(held > 0 && held < rows(&d.read("m-structures.csv")).len());
+}
+
+/// The wire data: every wire type of the line with its source, its curve
+/// drawn, the points of the curves as a table; a section's wire alone.
+#[test]
+fn the_wire_data_with_their_curves() {
+    let d = dir("wire-data");
+    let (html, csv) = (d.file("w.html"), d.file("w.csv"));
+    let out = ok(&ohl(&[
+        "report",
+        "wire-data",
+        &line(),
+        "--html",
+        &html,
+        "--csv",
+        &csv,
+    ]));
+    assert!(out.contains("result: Values only, nothing judged"), "{out}");
+    let page = d.read("w.html");
+    assert!(page.contains("<svg") && page.contains("rated tensile strength"));
+    let fields = rows(&d.read("w.csv"));
+    let types: std::collections::BTreeSet<&str> = fields.iter().map(|r| r[0].as_str()).collect();
+    for id in &types {
+        let source = fields
+            .iter()
+            .find(|r| r[0] == **id && r[1] == "Source")
+            .unwrap();
+        assert!(!source[2].is_empty());
+    }
+    let curves = rows(&d.read("w-curves.csv"));
+    assert!(
+        types
+            .iter()
+            .all(|id| curves.iter().any(|r| r[0] == **id && r[1] == "initial"))
+    );
+    let one = d.file("one.csv");
+    ok(&ohl(&[
+        "report",
+        "wire-data",
+        &line(),
+        "--section",
+        "S1",
+        "--csv",
+        &one,
+    ]));
+    let of_one: std::collections::BTreeSet<String> = rows(&d.read("one.csv"))
+        .into_iter()
+        .map(|r| r[0].clone())
+        .collect();
+    assert!(of_one.iter().all(|id| types.contains(id.as_str())));
 }

@@ -302,7 +302,7 @@ pub fn missing_insulators(line: &Line) -> Option<String> {
 
 /// Whether wire type `cable` stretches with time in the model it is
 /// computed with (the condition after creep is not its initial one).
-fn creeps(cable: &ohl_cables::Cable) -> bool {
+pub fn creeps(cable: &ohl_cables::Cable) -> bool {
     match cable.model {
         ohl_cables::CableModel::Nonlinear => std::iter::once(&cable.outer)
             .chain(&cable.core)

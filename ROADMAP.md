@@ -2003,8 +2003,10 @@ report's headline is green only where every value was compared and holds
 windows write their rule file back whole.
 *Part 5 (2026-12-25), in active development, not approved yet:* the material
 per structure as a printable page, without prices (`ohl report material`,
-[Reports](docs/user-guide/reports.md#material-per-structure)).
-*Next:* the wire data sheet, the danger trees, galloping and thermal checks as
+[Reports](docs/user-guide/reports.md#material-per-structure)), and the wire
+data: every field, source, polynomials with their curves (`ohl report
+wire-data`, [Reports](docs/user-guide/reports.md#wire-data)).
+*Next:* the danger trees, galloping and thermal checks as
 documents with a cross-section each, the structure load tables with a
 drawing of the forces, the project's notes on the first page, several
 reports in one document with contents, the choice of columns.

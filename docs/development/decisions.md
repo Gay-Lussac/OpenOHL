@@ -8,6 +8,17 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (the wire data as a page)
+
+Built, in active development (not approved yet). [Wire data](../user-guide/reports.md#wire-data), roadmap
+O34 part 5.
+
+- **Every field, also the empty ones**, with what the program does without it: what a calculation assumed
+  can be read there. A field added to the wire type later is asked for by the compiler.
+- **One set of curves**: the sampling moved from OHL-Design to `ohl_reports::wire_curves`; the wire library,
+  a span's properties and the sheet draw the same points.
+- **The licence** is not a field of the wire file: its source and the comments at its head are shown.
+
 ## 2026-12-25 (the material per structure as a page)
 
 Built, in active development (not approved yet).

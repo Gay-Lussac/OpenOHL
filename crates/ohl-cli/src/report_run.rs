@@ -5,8 +5,8 @@
 //! `ohl report`: the reports of a line as documents ([`ohl_reports`]) —
 //! the line summary, the criteria report, the structure heights, the
 //! clearance reports, the wind and weight spans, the departure angles and
-//! the blowout, the usage, the alignment points and the material per
-//! structure, as a printable HTML page, their main table as CSV,
+//! the blowout, the usage, the alignment points, the material per
+//! structure and the wire data, as a printable HTML page, their main table as CSV,
 //! and their points and lines as KML and shapefiles. Reads the line and
 //! solves the one weather case of the spans' points as `ohl line` does;
 //! the clearance report runs the check as `ohl zones` does, the wire
@@ -68,6 +68,9 @@ pub enum Kind {
     /// The material per structure: the bill of parts (`ohl parts`,
     /// --parts) structure by structure and added up.
     Material,
+    /// The wire data: every field of the wire types used, their source,
+    /// their stress-strain polynomials with the curves.
+    WireData,
 }
 
 impl Kind {
@@ -85,6 +88,7 @@ impl Kind {
             Self::Usage => "usage",
             Self::Alignments => "alignments",
             Self::Material => "material",
+            Self::WireData => "wire-data",
         }
     }
 }
@@ -104,7 +108,8 @@ fn parse_condition(text: &str) -> Result<ohl_loads::WireCondition, String> {
 #[derive(Args)]
 pub struct ReportArgs {
     /// The report: summary, criteria, heights, clearances, wires,
-    /// internal, spans, departure, usage, alignments or material.
+    /// internal, spans, departure, usage, alignments, material or
+    /// wire-data.
     #[arg(value_enum)]
     pub kind: Kind,
     #[command(flatten)]
@@ -158,8 +163,8 @@ pub struct ReportArgs {
     /// Clearances: read no point cloud (the ground only).
     #[arg(long, conflicts_with = "cloud")]
     pub no_cloud: bool,
-    /// A section of the summary, the spans, the departure angles or the
-    /// material (its structures), by id (repeatable; with --circuit: every
+    /// A section of the summary, the spans, the departure angles, the
+    /// material (its structures) or the wire data, by id (repeatable; with --circuit: every
     /// section either takes; none: every section).
     #[arg(long)]
     pub section: Vec<String>,
@@ -207,7 +212,7 @@ pub struct ReportArgs {
     #[arg(long)]
     pub html: Option<PathBuf>,
     /// Write its main table as CSV here (summary: the spans, else the
-    /// sections; heights: the structures). Spans, departure, usage, material: the
+    /// sections; heights: the structures). Spans, departure, usage, material, wire-data: the
     /// report's other tables beside it, as `F-<table>.csv`.
     #[arg(long)]
     pub csv: Option<PathBuf>,
@@ -293,7 +298,12 @@ pub fn run(a: &ReportArgs) -> Result<(), String> {
     let started = std::time::Instant::now();
     if matches!(
         a.kind,
-        Kind::Spans | Kind::Departure | Kind::Usage | Kind::Alignments | Kind::Material
+        Kind::Spans
+            | Kind::Departure
+            | Kind::Usage
+            | Kind::Alignments
+            | Kind::Material
+            | Kind::WireData
     ) {
         let crs = line.crs.clone();
         let made = made(a, l, &cases, &title, &date)?;
@@ -313,7 +323,12 @@ pub fn run(a: &ReportArgs) -> Result<(), String> {
         return written(a, &crs, &title, &made.document, made.layers.as_deref(), csv);
     }
     let (document, layers, csv) = match a.kind {
-        Kind::Spans | Kind::Departure | Kind::Usage | Kind::Alignments | Kind::Material => {
+        Kind::Spans
+        | Kind::Departure
+        | Kind::Usage
+        | Kind::Alignments
+        | Kind::Material
+        | Kind::WireData => {
             unreachable!("made above")
         }
         Kind::Clearances => {
@@ -763,7 +778,7 @@ fn taken(
 }
 
 /// The reports of the wind and weight spans, the departure angles, the
-/// usage, the alignment points and the material.
+/// usage, the alignment points, the material and the wire data.
 fn made(
     a: &ReportArgs,
     l: crate::analysis_run::Loaded,
@@ -794,6 +809,22 @@ fn made(
     }
     if a.kind == Kind::Material {
         return material(a, &l, title, date);
+    }
+    if a.kind == Kind::WireData {
+        let sections = if a.section.is_empty() && a.circuit.is_empty() {
+            None
+        } else {
+            Some(chosen(a, &l.line)?.into_iter().collect())
+        };
+        let files = ohl_reports::wire_data::files(&l.libraries().cables);
+        let inp = ohl_reports::wire_data::Inputs {
+            line: &l.line,
+            library: &l.library,
+            files: &files,
+            sections: sections.as_ref(),
+        };
+        let w = ohl_reports::wire_data::wire_data(&inp);
+        return Ok(ohl_reports::wire_data::report(&inp, &w, title, date));
     }
     let sections: Option<std::collections::BTreeSet<String>> = (!a.section.is_empty()
         || !a.circuit.is_empty())

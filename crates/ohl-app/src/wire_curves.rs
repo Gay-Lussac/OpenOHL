@@ -12,95 +12,12 @@
 //! properties. Tension per subconductor; strain the total strain of the
 //! wire (its mechanical strain plus its thermal expansion from the
 //! curves' reference temperature), as the solver takes it
-//! ([`ohl_cables::mechanics`]).
+//! ([`ohl_reports::wire_curves`]: the wire data sheet draws the same).
 
 use eframe::egui;
-use ohl_cables::Cable;
-use ohl_cables::mechanics::{MaterialState, Mechanics};
-use ohl_core::units::{Force, Temperature};
+use ohl_cables::mechanics::MaterialState;
 
-/// A final state: its name, the material state and (linear models) the
-/// permanent stretch added to the strain.
-pub type Final = (String, MaterialState, f64);
-
-/// What the graph draws.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Curves {
-    /// Each curve: its name and its points (strain %, tension kN).
-    pub lines: Vec<(String, Vec<[f64; 2]>)>,
-    /// The rated tensile strength, kN.
-    pub rts: f64,
-    /// The temperature, °C.
-    pub temperature: f64,
-    /// A span's state: its name and its points (strain %, tension kN),
-    /// the horizontal tension's and the largest.
-    pub marked: Option<(String, [[f64; 2]; 2])>,
-    /// What could not be drawn, and why.
-    pub notes: Vec<String>,
-}
-
-/// Points per curve.
-const POINTS: usize = 80;
-
-/// The curves of `cable` at `temperature`, with the `finals` given; up to
-/// the rated tensile strength.
-pub fn curves(cable: &Cable, temperature: Temperature, finals: &[Final]) -> Result<Curves, String> {
-    let m = Mechanics::from_cable(cable).map_err(|e| e.to_string())?;
-    let rts = cable.rated_tensile_strength.si();
-    if rts.is_nan() || rts <= 0.0 {
-        return Err("no rated tensile strength".into());
-    }
-    let strain = |t: f64, s: &MaterialState| {
-        m.strain(Force::from_si(t), temperature, s)
-            .map_err(|e| e.to_string())
-    };
-    let (lo, hi) = (
-        strain(0.0, &MaterialState::Initial)?,
-        strain(rts, &MaterialState::Initial)?,
-    );
-    let line = |s: &MaterialState, from: f64, shift: f64| -> Vec<[f64; 2]> {
-        (0..=POINTS)
-            .filter_map(|k| {
-                let e = from + (hi - from) * k as f64 / POINTS as f64;
-                let t = m.tension(e, temperature, s).si();
-                (t >= 0.0 && t <= 1.05 * rts).then_some([(e + shift) * 100.0, t / 1e3])
-            })
-            .collect()
-    };
-    let mut lines = vec![("initial".to_owned(), line(&MaterialState::Initial, lo, 0.0))];
-    if m.is_nonlinear() {
-        let creep = line(&MaterialState::Creep, lo, 0.0);
-        if creep != lines[0].1 {
-            lines.push(("creep".to_owned(), creep));
-        }
-    }
-    for (name, s, shift) in finals {
-        let from = strain(0.0, s)?.min(hi);
-        lines.push((name.clone(), line(s, from, *shift)));
-    }
-    Ok(Curves {
-        lines,
-        rts: rts / 1e3,
-        temperature: temperature.celsius(),
-        marked: None,
-        notes: Vec::new(),
-    })
-}
-
-/// The point at `tension` (N) on state `s` (+ `shift`), strain %, kN.
-pub fn point(
-    cable: &Cable,
-    temperature: Temperature,
-    s: &MaterialState,
-    shift: f64,
-    tension: f64,
-) -> Result<[f64; 2], String> {
-    let m = Mechanics::from_cable(cable).map_err(|e| e.to_string())?;
-    let e = m
-        .strain(Force::from_si(tension), temperature, s)
-        .map_err(|e| e.to_string())?;
-    Ok([(e + shift) * 100.0, tension / 1e3])
-}
+pub use ohl_reports::wire_curves::{Curves, Final, curves, point};
 
 /// The curves of span `span` of section `section` in weather case
 /// `case` of `model`: its wire as the solver takes it (the bimetallic
@@ -369,6 +286,8 @@ fn decimals(step: f64) -> usize {
 
 #[cfg(test)]
 mod tests {
+    use ohl_core::units::Temperature;
+
     use super::*;
 
     /// A wire with curves: the creep curve to the right of the initial one

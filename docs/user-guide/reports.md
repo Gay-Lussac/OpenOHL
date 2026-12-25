@@ -56,12 +56,15 @@ line as documents:
 - **Material per structure** — the bill of parts as a page: each
   structure's parts with where they come from, and all of them added up
   ([below](#material-per-structure)).
+- **Wire data** — every field of the wire types the line uses, their
+  source, and their stress-strain polynomials with the curves
+  ([below](#wire-data)).
 
 Each report is **one printable page** (HTML, no external resources:
 open it in any web browser and print it, or print it to PDF; headings
 stay with what follows and a table's header repeats on every printed
-page). All but the criteria, the load cases by a design code and the
-usage also go to **KML** (Google Earth and GIS, WGS84) and to **shapefiles** (the
+page). All but the criteria, the load cases by a design code, the
+usage and the wire data also go to **KML** (Google Earth and GIS, WGS84) and to **shapefiles** (the
 line's coordinates).
 None of them changes the line, and every number is one the program
 already shows elsewhere — tested: the spans' points, sags and tensions
@@ -94,13 +97,13 @@ changed since the last run; **Run** again then.
 
 | Control | What it does | Default |
 |---|---|---|
-| Line summary, Criteria report, Structure heights, Clearance report, Wire clearance report, Internal clearance report, Load cases by a design code, Wind and weight spans, Departure angles and blowout, Usage, Alignment points, Material per structure | The report made; under them what it holds. | Line summary |
+| Line summary, Criteria report, Structure heights, Clearance report, Wire clearance report, Internal clearance report, Load cases by a design code, Wind and weight spans, Departure angles and blowout, Usage, Alignment points, Material per structure, Wire data | The report made; under them what it holds. | Line summary |
 
 ### 2 What it covers
 
 | Control | What it does | Default |
 |---|---|---|
-| Circuits, Routes and alignments, Sections | As in the checks: the sections of the circuits, routes or alignments ticked, or ticked one by one (none ticked: the whole line). The summary takes these sections and the structures holding them; the heights and the material the structures holding them. | The whole line |
+| Circuits, Routes and alignments, Sections | As in the checks: the sections of the circuits, routes or alignments ticked, or ticked one by one (none ticked: the whole line). The summary takes these sections and the structures holding them; the heights and the material the structures holding them; the wire data the wire types of these sections and of their structures' jumpers. | The whole line |
 | Weather case (line summary) | The weather case of the spans' attachment, mid and low points. Each section is in its own state (initial, after creep, after load, max sag; Sections table). For the lowest points take the case of the largest sag (the hottest or the iced one). A case not solved yet is solved in the run. | The case shown |
 | Weather case (structure heights, with the wires) | The weather case of the wires' heights above the ground. For the highest wires take the coldest case without wind and ice (the least sag). A case not solved yet is solved in the run. | The coldest case without wind and ice |
 | Wire clearance report, Internal clearance report | No choice: the **last run** of Checks › Wire clearances (its rule file, cases, wind, circuits and routes as its window has them) or of Checks › Internal clearances (its rules, cases and scope). The line under it says how that run stands — not run yet, how many clearances (parts) were below a rule and how many cross-sections (views) it holds, or, in orange, that it is out of date. | — |
@@ -130,7 +133,7 @@ to route …: … sections checked; … other routes not checked"
 | as strung; after creep; after the heaviest load; after creep or load, whichever sags more (wind and weight spans, departure angles) | The conditions of the wires the report is made in, every section by finite elements: one more solve of the line per weather case for each. After creep or load the wires hang lower: the vertical angles are larger, and the weight spans differ where the supports stand at different heights. | as strung |
 | Use local conditions (at the bottom; wind and weight spans, departure angles) | Solves the line with the structures' local wind, snow and ice on their spans, as in the checks: the wind for strength (wind and weight spans) or for clearances (departure angles). | Not ticked |
 | Each structure on its own page (material per structure) | On the printable page every structure's list starts a new printed page: one sheet to go with its material. | Not ticked |
-| (usage, alignment points) | No options. | — |
+| (usage, alignment points, wire data) | No options. | — |
 | (clearance reports) | No options: the report is the check's. Cross-sections (views) are drawn for the worst 1000 findings below a rule and, in the clearance and internal clearance reports, for every rule's lowest; the table lists every finding (row). | — |
 
 ### The report
@@ -629,6 +632,39 @@ shapefiles: a point per structure with its mass.
 
 ![The Reports window, Results tab: the material per structure of the synthetic example, what the parts library does not hold said first, each structure's parts with quantity, mass and source](../images/reports/reports-material.png)
 
+### Wire data
+
+A sheet per wire type that a section taken, or a jumper of its structures,
+uses:
+
+1. **Used by, source, file**: the sections and the number of jumpers; the
+   source as the [wire file](wire-library.md) gives it (none: said). A wire
+   file has no field for a licence: what it says of one stands in its source
+   or in the comments at its head, printed at the end of the sheet.
+2. **Every field** as the program read it, in metric units, and beside an
+   empty one what the program does without it (*not given: 20 °C taken*).
+3. **Derived from them**: the whole wire's area, modulus, axial stiffness,
+   thermal expansion, weight and bending stiffnesses, as the calculations
+   take them, and what the outer strands do above the knee point in this line.
+4. **Polynomials**: the coefficients of the initial and the creep curve of
+   each component, in the unit and on the area the wire file gives.
+5. **The curves drawn**: the tension of one wire against its strain at the
+   temperature of its curves, up to the rated tensile strength — the
+   initial curve, the curve after creep, and for a wire with a core the
+   outer strands and the core, which add up to it. The same curves as the
+   wire library's and a span's properties ([The graph](wire-library.md#the-graph)).
+   Under it the strains at 10 to 70 % of the rated tensile strength.
+
+![The curve of an invented wire as the wire data sheet draws it: the tension against the strain, the initial curve, the curve after creep below it, those of its outer strands and its core, and the rated tensile strength](../images/reports/wire-data-curve.svg)
+
+A wire type that is not in the wire library is named first, NOT CHECKED.
+**Table** also gives the points of the curves (`F-curves.csv`). The program
+checks that the data can be computed with, not that they are the maker's:
+compare them with the maker's data sheet. No points or lines, so no KML and
+shapefiles.
+
+![The Reports window, Results tab: the wire data of the synthetic example, a row per field of each wire type with its value and note](../images/reports/reports-wire-data.png)
+
 ## Not on the safe side
 
 Each report says what it leaves out, why that can be unsafe and what
@@ -686,6 +722,10 @@ makes it safe:
   alignment there is no blowout (NOT CHECKED). The structures are taken as
   rigid: one that bends under the wires' pull changes the angles at it and
   carries the wires further out than shown.
+- **Wire data**: a wire type that gives no creep data for its model is
+  computed after creep as before it: with the years it hangs lower than
+  computed (put the maker's creep data into the wire file); a bimetallic wire computed as a bird cage, with limited
+  compression or as a gap type: said as in every result, with why.
 - **Usage**: each check's own (its notes stand in the report), a check not
   run or out of date (above). A usage below 100 % says nothing about what
   a check does not look at.
@@ -715,6 +755,7 @@ ohl report usage LINE --weather CASES.ohlwc [--case NAME] [--rules R.ohlr …] [
 ohl report alignments LINE [--alignment ID …] [--html F.html] [--csv F.csv] [--kml F.kml] [--shapefile F.zip]
 ohl report material LINE [--parts F.ohlparts|FOLDER] [--section ID …] [--circuit NAME …] [--page-each] \
     [--html F.html] [--csv F.csv] [--kml F.kml] [--shapefile F.zip]
+ohl report wire-data LINE [--section ID …] [--circuit NAME …] [--html F.html] [--csv F.csv]
 ```
 
 The spans and the departure angles take every case of `--weather`, or

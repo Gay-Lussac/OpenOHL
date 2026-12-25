@@ -10,7 +10,7 @@
 //! and Checks › Internal clearances, a cross-section or a view at each),
 //! the wind and weight spans, the departure angles with the blowout, the
 //! usage of the last runs and the alignment points ([`solved`]), the
-//! material per structure ([`listed`])
+//! material per structure and the wire data ([`listed`])
 //! ([`ohl_reports`]) as one printable page,
 //! their tables, and their points and lines as KML and shapefiles. Built as the check windows (Setup and Results, Run in
 //! the footer with what it computes and about how long, a progress bar
@@ -105,11 +105,13 @@ pub enum Kind {
     Alignments,
     /// The material per structure.
     Material,
+    /// The wire data.
+    WireData,
 }
 
 impl Kind {
     /// Every report, in the window's order.
-    pub const ALL: [Kind; 12] = [
+    pub const ALL: [Kind; 13] = [
         Kind::Summary,
         Kind::Criteria,
         Kind::Heights,
@@ -122,6 +124,7 @@ impl Kind {
         Kind::Usage,
         Kind::Alignments,
         Kind::Material,
+        Kind::WireData,
     ];
 
     /// Made from a check window's last run (not from the line as it is).
@@ -158,6 +161,7 @@ impl Kind {
             Kind::Usage => "Usage",
             Kind::Alignments => "Alignment points",
             Kind::Material => "Material per structure",
+            Kind::WireData => "Wire data",
         }
     }
 
@@ -226,6 +230,11 @@ impl Kind {
                  with where they come from, and all of them added up; what the parts library \
                  does not hold is said first; no prices"
             }
+            Kind::WireData => {
+                "Every field of the wire types the sections and their jumpers use, with where \
+                 the data come from, the values derived from them, and the stress-strain \
+                 polynomials with their curves"
+            }
         }
     }
 }
@@ -244,7 +253,8 @@ const REPORT_HELP: (&str, &str) = (
      clearances: their findings as they are, and a cross-section or a view at each. The usage \
      report is made from the last runs of Checks › Wire tensions, Strings and Structure loads. The \
      wind and weight spans and the departure angles are solved here, in every weather case \
-     ticked. The material per structure is made from the parts library (Libraries › Parts).",
+     ticked. The material per structure is made from the parts library (Libraries › Parts), the \
+     wire data from the wire library (Libraries › Wires).",
 );
 
 /// *2 What it covers*' (?).
@@ -257,7 +267,8 @@ const SCOPE_HELP: (&str, &str) = (
      its own state (initial, after creep, after load, max sag): take the case of the largest \
      sag for the lowest points. The wind and weight spans and the departure angles take several \
      weather cases (every one when nothing is unticked), the alignment points the alignments and \
-     routes ticked, the material the structures holding the sections ticked. The criteria report is always the whole line's.",
+     routes ticked, the material the structures holding the sections ticked, the wire data the wire types of \
+     the sections ticked. The criteria report is always the whole line's.",
 );
 
 /// *3 Options*' (?).
@@ -694,6 +705,10 @@ impl ReportsWindow {
                     "the parts library",
                     &listed::library_written(model, crate::library::LibraryKind::Parts),
                 ),
+            Kind::WireData => a.the("the scope", &self.scope).the(
+                "the wire library",
+                &listed::library_written(model, crate::library::LibraryKind::Cables),
+            ),
             Kind::Spans | Kind::Departure => a
                 .the("the scope", &self.scope)
                 .the(
@@ -747,6 +762,7 @@ impl ReportsWindow {
             Kind::Usage => return self.start_usage(model, ctx, checks),
             Kind::Alignments => return self.start_alignments(model, ctx, checks),
             Kind::Material => return self.start_material(model, ctx, checks),
+            Kind::WireData => return self.start_wire_data(model, ctx, checks),
             Kind::Spans | Kind::Departure => return self.start_solves(model, ctx, checks),
             _ => {}
         }
@@ -901,7 +917,8 @@ impl ReportsWindow {
                 | Kind::Departure
                 | Kind::Usage
                 | Kind::Alignments
-                | Kind::Material => Err("made by its own start".into()),
+                | Kind::Material
+                | Kind::WireData => Err("made by its own start".into()),
                 Kind::Summary => {
                     let solved = case.map(|(c, shapes)| {
                         let shapes = shapes.unwrap_or_else(|| {
@@ -1571,7 +1588,7 @@ impl ReportsWindow {
                 }
             }
             Kind::Material => self.material_ui(ui),
-            Kind::Criteria | Kind::Alignments => {
+            Kind::Criteria | Kind::Alignments | Kind::WireData => {
                 ui.label(egui::RichText::new("No options.").small().weak());
             }
         }
@@ -1698,6 +1715,7 @@ fn export_bytes(m: &Made, what: Export) -> Result<(String, Vec<u8>), String> {
         Kind::Usage => "usage",
         Kind::Alignments => "alignment-points",
         Kind::Material => "material",
+        Kind::WireData => "wire-data",
     };
     let layers = || {
         m.layers

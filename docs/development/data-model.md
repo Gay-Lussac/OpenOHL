@@ -1304,7 +1304,13 @@ an EPSG system).
 | `usage::Usage` | — | — | `rows` (the governing row of each wire, string and structure), `not_checked`; from `usage::Inputs` (`Last::{None, Failed, Run { result, stale }}` of each check) |
 | `alignment_points::AlignmentPoints` | — | m, degrees | per alignment its points: station, distance, position, line angle, bearing, length to the next, structure |
 | `material::Material` | — | kg | per structure its `PartTotal`s of `ohl_bom::parts::parts_bill` with where each comes from (`from`), what is `not_counted` there; `totals`, `not_counted` for all; `material::Inputs { line, bill, structures, library, missing, page_each }` |
+| `wire_data::WireData` | — | metric | per wire type of the sections taken and their jumpers a `WireSheet`: `fields` (every field of `ohl_cables::Cable`), `derived`, `polynomials`, `curves`, `points`, `source`, `file`, `head` (the file's leading comments); `missing` (not in the library) |
 | `clearances::Row` | — | m | per finding (`clearances::findings(result)`: below their rule as the check lists them, then each rule's lowest that keeps it): `drawing` (the number of its cross-section), `below`, `rule`, `span`, `section`, `span_index`, `from`, `to`, `circuit`, `phase`, `case`, `position`, `target`, `found`, `required` (a screen: in plan and its band), `screen`, `count`, `wire`, `target_point`, `drawn` (`ZoneFinding::drawn`) |
+
+The curves of a wire (`ohl_reports::wire_curves`: `Curves { lines, rts,
+temperature, marked, notes }`, strain in %, tension in kN of one
+subconductor) are drawn by the wire library, a span's properties and the
+wire data.
 
 GIS layer of the material: `material` (`id`, `type`, `extension`, `routes`,
 `parts`, `mass_kg`), a point per structure.

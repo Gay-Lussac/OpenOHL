@@ -59,6 +59,7 @@ fn solved_reports(h: &mut Harness<'_, App>) {
             "taken (by route and alignment",
             "reports-alignments",
         ),
+        (Kind::WireData, "3 sections taken", "reports-wire-data"),
     ] {
         {
             let r = h.state_mut().ready().unwrap();

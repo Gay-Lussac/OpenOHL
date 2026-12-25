@@ -36,6 +36,8 @@
 //!   coordinates, angles and lengths.
 //! - [`material`]: the **material per structure** — the bill of parts as a
 //!   page, structure by structure and added up.
+//! - [`wire_data`]: the **wire data** — every field of the wire types the
+//!   line uses with their source, and their curves ([`wire_curves`]).
 //! - [`gis`]: the reports' points and lines as **KML** (WGS84) and as
 //!   **shapefiles** (the line's coordinate system).
 //!
@@ -61,6 +63,8 @@ pub mod summary;
 mod temp_dirs;
 pub mod usage;
 pub mod wire_clearances;
+pub mod wire_curves;
+pub mod wire_data;
 
 pub use ohl_construction::chart::Run;
 pub use ohl_document::{Document, Judgement, WARNING};
