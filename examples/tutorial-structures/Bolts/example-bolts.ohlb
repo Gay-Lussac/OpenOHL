@@ -1,7 +1,7 @@
 # Example bolt library. Every bolt below is INVENTED (odd values on
-# purpose): it shows the format, it is not a standard's or a supplier's
-# table. Put your own bolts in a .ohlb file in Bolts/ next to the
-# structures (OHL-Structure: File › Libraries › Import).
+# purpose, the grades 7.7 and 9.7 too): it shows the format, it is not a
+# standard's or a supplier's table. Put your own bolts in a .ohlb file in
+# Bolts/ next to the structures (OHL-Structure: File › Libraries › Import).
 format = "ohl-bolts"
 version = 1
 
@@ -10,7 +10,7 @@ id = "X13-example"
 name = "Example bolt 13 mm (invented)"
 diameter = "13 mm"
 hole = "14.5 mm"
-grade = "example-A"
+grade = "7.7"
 ultimate = "770 MPa"
 yield = "610 MPa"
 shear_capacity = "41 kN"
@@ -27,7 +27,7 @@ id = "X17-example"
 name = "Example bolt 17 mm (invented)"
 diameter = "17 mm"
 hole = "18.5 mm"
-grade = "example-A"
+grade = "7.7"
 ultimate = "770 MPa"
 yield = "610 MPa"
 shear_capacity = "71 kN"
@@ -44,7 +44,7 @@ id = "X21-example"
 name = "Example bolt 21 mm (invented)"
 diameter = "21 mm"
 hole = "23 mm"
-grade = "example-B"
+grade = "9.7"
 ultimate = "980 MPa"
 yield = "870 MPa"
 shear_capacity = "137 kN"

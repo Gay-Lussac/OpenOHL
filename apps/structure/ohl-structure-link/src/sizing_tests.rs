@@ -832,14 +832,18 @@ fn a_larger_bolt_of_the_same_grade_first() {
         other_grade_words(&own(20.0, None), &options(&few, &base)[2]),
         None
     );
-    // The invented ones: two of example-A, the largest of example-B.
+    // The invented ones: two of 7.7, the largest of 9.7.
     let example = shipped("bolts", "example-bolts.ohlb");
-    for grade in [None, Some("example-A")] {
+    for grade in [None, Some("7.7")] {
         assert_eq!(
             ids(&example, &own(13.0, grade)),
             ["X17-example", "X21-example"]
         );
     }
+    // A grade the model cannot read: that bolt is left out.
+    let mut named = example.clone();
+    named.bolts[1].grade = Some("A325".into());
+    assert_eq!(ids(&named, &own(13.0, Some("7.7"))), ["X21-example"]);
 }
 
 /// The whole run with several classes per diameter beside the structure:
@@ -876,6 +880,26 @@ fn a_larger_bolt_is_of_the_same_grade_in_a_run() {
         }
         let noted = s.notes.iter().any(|n| n.starts_with("ANOTHER BOLT GRADE"));
         assert_eq!(noted, only_other, "{:?}", s.notes);
+    }
+    // The shipped invented ones: the run goes through, a larger one taken.
+    // One of them with a grade that is not two numbers: left out and said,
+    // the run does not stop.
+    let invented = ohl_core::files::shipped_library("bolts").join("example-bolts.ohlb");
+    let invented = std::fs::read_to_string(invented).unwrap();
+    for named in [false, true] {
+        let lib = match named {
+            false => invented.clone(),
+            true => invented.replace("\"7.7\"", "\"x\""),
+        };
+        let bolts = ohl_structures::bolts::BoltLibrary::parse(&lib).unwrap();
+        let s = size_with(&text, &Settings::default(), Some(&bolts));
+        let taken: Vec<&str> = (s.groups.iter().flat_map(|g| &g.bolts))
+            .filter_map(|b| b.pick.bolt.as_deref())
+            .collect();
+        assert!(!taken.is_empty(), "{:?}", s.groups);
+        assert!(!named || !taken.contains(&"X17-example"), "{taken:?}");
+        let said = (s.notes.iter()).any(|n| n.contains("not tried") && n.contains("X17-example"));
+        assert_eq!(said, named, "{:?}", s.notes);
     }
 }
 

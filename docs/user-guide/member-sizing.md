@@ -114,7 +114,8 @@ of another is tried, and said: "ANOTHER BOLT GRADE: 10.9 instead of 8.8", on
 the group and in the notes. Before, the first of the next diameter by its
 name was taken, whatever its class. With the invented examples' library, and for
 members whose bolts have no class given, nothing changes; a bolt of the library
-without a class counts as of the same. Ticking the group takes its bolts with its section; Apply writes
+without a class counts as of the same, one whose class is not two numbers
+(`8.8`) is left out and said. Ticking the group takes its bolts with its section; Apply writes
 both in one undo step. On the command line the proposal is the line
 `bolts … → …` under the group. Built, in active development (not
 approved yet).

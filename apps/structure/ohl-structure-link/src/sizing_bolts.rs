@@ -303,12 +303,13 @@ pub fn sets(model: &Model, index: &[Vec<usize>], lib: &BoltLibrary) -> Vec<BoltS
 /// diameter of another grade (2026-12-25; before, the first by its id
 /// whatever its grade). Of several of one diameter one with a shear
 /// capacity with the threads in the shear plane given (on the safe side),
-/// then the first by its id. A base without a grade takes any.
+/// then the first by its id. A base without a grade takes any. A bolt whose
+/// grade cannot be read is left out ([`unreadable`]).
 pub fn options(lib: &BoltLibrary, base: &BoltPick) -> Vec<BoltPick> {
     let mut bolts: Vec<&ohl_structures::bolts::BoltType> = lib
         .bolts
         .iter()
-        .filter(|b| b.diameter.si() > base.diameter + 1e-9)
+        .filter(|b| b.diameter.si() > base.diameter + 1e-9 && readable(b))
         .collect();
     bolts.sort_by(|a, b| {
         a.diameter
@@ -336,6 +337,31 @@ pub fn options(lib: &BoltLibrary, base: &BoltPick) -> Vec<BoltPick> {
         }
     }
     out
+}
+
+/// Whether a member's design data can name bolt `b`'s grade: none, or two
+/// numbers as "8.8" (the model refuses another).
+fn readable(b: &ohl_structures::bolts::BoltType) -> bool {
+    (b.grade.as_deref()).is_none_or(|g| ohl_structures_fe::design::Grade::parse(g).is_some())
+}
+
+/// The library's bolts larger than some set's own left out of its
+/// proposals ([`options`]) because their grade cannot be read, in words
+/// (none: none left out).
+pub fn unreadable(lib: &BoltLibrary, sets: &[BoltSet]) -> Option<String> {
+    let least = (sets.iter().filter_map(|s| s.base.as_ref().ok()))
+        .map(|b| b.diameter)
+        .reduce(f64::min)?;
+    let out: Vec<String> = (lib.bolts.iter())
+        .filter(|b| b.diameter.si() > least + 1e-9 && !readable(b))
+        .map(|b| format!("{} (\"{}\")", b.id, b.grade.as_deref().unwrap_or_default()))
+        .collect();
+    (!out.is_empty()).then(|| {
+        format!(
+            "bolts of the library not tried, their grade is not two numbers as \"8.8\": {}",
+            out.join(", ")
+        )
+    })
 }
 
 /// Whether `grade` is another than `base`'s: both given, and not the same.

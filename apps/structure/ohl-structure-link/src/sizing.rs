@@ -3082,6 +3082,12 @@ pub(crate) fn size_from(
              writes them with the sections"
         ));
     }
+    // (Only where the bolts govern: elsewhere no larger bolt is asked for.)
+    if (changes.iter()).any(|c| c.bolts_govern.is_some())
+        && let Some(w) = sizing_bolts::unreadable(&bolt_lib, &bolt_plan.sets)
+    {
+        notes.push(w);
+    }
     let other_grade = (changes.iter())
         .filter(|c| (c.bolts.iter()).any(|b| b.why.contains(sizing_bolts::OTHER_GRADE)))
         .count();

@@ -424,6 +424,9 @@ section**: a heavier section never raises it. So, per trial:
 2. Where more of them **do not fit** (the joint-fit limits: the member's
    length for the code's end distances and spacing, its leg for the bolt),
    the next larger bolt of the project's bolt library (one per diameter,
+   of the members' own grade while the library has a larger one of it,
+   2026-12-25, another grade said; a bolt whose grade is not two numbers
+   as "8.8" left out and said; of several
    the one with a shear capacity with the threads in the shear plane where
    given — on the safe side), as many as pass as the group's count did, by
    the bolts' per-plane capacities (else their areas).
