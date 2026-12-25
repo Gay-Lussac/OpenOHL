@@ -379,6 +379,7 @@ fn main() -> std::process::ExitCode {
         first_routes: false,
         ground_later: None,
         streamed_above: None,
+        joined: false,
     };
     library_copies::remove_at_close();
     if let Some(path) = args.screenshot {

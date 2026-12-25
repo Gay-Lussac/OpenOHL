@@ -39,6 +39,7 @@ mod height_model;
 mod help_shots;
 mod in_place_line;
 mod join_routes;
+mod joined_writes;
 mod kept;
 mod kept_changes;
 mod lazy_cases;

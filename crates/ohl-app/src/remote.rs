@@ -126,6 +126,19 @@ impl Remote {
     }
 }
 
+/// In a window whose work stays in the project file at hand (background
+/// images, drawings, a height model), when that file is a joined copy.
+pub const COPY_ONLY: &str = "Joined on a server: this goes into this computer's copy only, which the \
+                             next join replaces. For everyone: on the hosting computer, into the \
+                             project itself.";
+
+/// Says [`COPY_ONLY`] in a window when the project is joined.
+pub fn copy_only(ui: &mut egui::Ui, model: &Model) {
+    if model.remote.is_some() {
+        ui.colored_label(ui.visuals().warn_fg_color, COPY_ONLY);
+    }
+}
+
 /// Longest wait for the server's answer to an edit (an exit clause).
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(15);
 

@@ -43,6 +43,11 @@ pub struct Sources {
     pub corridor: f64,
     /// User editing the project (default: the login name).
     pub user: Option<String>,
+    /// The copy of a project joined from a server: opened and read again
+    /// without writing into its libraries alone (nothing beside it
+    /// copied in, no older form kept converted) — an entry the server does
+    /// not have would put the copy out of step with it.
+    pub joined: bool,
     /// Clearance rules (`.ohlr`).
     pub rules: Option<PathBuf>,
     /// Load cases (`.ohllc`) for the structure loads; default: the
@@ -1763,7 +1768,8 @@ pub fn without_wind_side(text: &str) -> Option<String> {
 
 /// The project line's libraries as working copies (files the readers
 /// take, `sources` pointed at them); `import`: when the project opens,
-/// files given or next to it copied into the project first.
+/// files given or next to it copied into the project first (not into a
+/// joined copy: [`Sources::joined`]).
 fn project_libraries(
     sources: &mut Sources,
     session: &mut ohl_session::Session,
@@ -1802,7 +1808,7 @@ fn project_libraries(
         };
         let stored = session.library_files(kind).map_err(|e| e.to_string())?;
         let mut kept_in_files = false;
-        if import && !own && (stored.is_empty() || given) {
+        if import && !sources.joined && !own && (stored.is_empty() || given) {
             // Files given, or next to the project: never the libraries
             // shipped with the program (a new project starts empty).
             let own =
@@ -1921,10 +1927,15 @@ fn project_libraries(
         }
         // Weather case files of earlier versions gave the wind side: now a
         // display choice. Converted when the project opens (kept as an
-        // edit of the library file when this user may edit).
+        // edit of the library file when this user may edit; in a joined
+        // copy only read so).
         if kind == "weather" {
             for (name, text) in &mut stored {
                 if let Some(converted) = without_wind_side(text) {
+                    if sources.joined {
+                        *text = converted;
+                        continue;
+                    }
                     match session.keep_library_files(
                         &user,
                         &[(kind.to_owned(), name.clone(), Some(converted.clone()))],
@@ -3239,7 +3250,15 @@ impl Model {
             for (f, name) in files.iter().zip(&names) {
                 let text = std::fs::read_to_string(f).map_err(|e| format!("{name}: {e}"))?;
                 n += 1;
-                if stored.get(name) == Some(&text) {
+                // (A joined copy's weather cases of an earlier version are
+                // read converted: no change of the user's.)
+                let same = stored.get(name).is_some_and(|s| {
+                    *s == text
+                        || self.sources.joined
+                            && kind == "weather"
+                            && without_wind_side(s).as_ref() == Some(&text)
+                });
+                if same {
                     self.library_copy.as_kept(f);
                 } else {
                     ops.push(ohl_server::Op::PutLibrary {
@@ -4081,8 +4100,9 @@ impl Model {
     /// replaces it).
     pub fn object_library(&self) -> ohl_line::ObjectLibrary {
         let mut lib = ohl_line::ObjectLibrary::templates();
-        if let Ok(e) = &self.editing
-            && let Ok(files) = e.session.library_files(Self::OBJECT_LIBRARY_KIND)
+        // (A viewer's too: their session is kept apart.)
+        if let Some(s) = self.session()
+            && let Ok(files) = s.library_files(Self::OBJECT_LIBRARY_KIND)
         {
             for (_, text) in files {
                 if let Ok(own) = ohl_line::ObjectLibrary::parse(&text) {

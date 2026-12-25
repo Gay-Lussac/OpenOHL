@@ -1020,6 +1020,7 @@ impl Windows {
                          the plan view.",
                     );
                     crate::help::guide_button(ui, "Import orthophotos or maps", IMAGES_HELP);
+                    crate::remote::copy_only(ui, model);
                     ui.horizontal(|ui| {
                         ui.label("They are");
                         let before = w.kind;
@@ -1172,6 +1173,7 @@ impl Windows {
                          in plan only). Kept in the project.",
                     );
                     crate::help::guide_button(ui, "Import DXF drawing", DRAWING_HELP);
+                    crate::remote::copy_only(ui, model);
                     ui.horizontal(|ui| {
                         if ui.button("Choose a DXF file…").clicked()
                             && let Some(p) = rfd::FileDialog::new()
@@ -1235,6 +1237,7 @@ impl Windows {
                 .default_width(420.0)
                 .show(ctx, |ui| {
                     crate::help::guide_button(ui, "Remove backgrounds", REMOVE_HELP);
+                    crate::remote::copy_only(ui, model);
                     let bg = &model.backgrounds;
                     if bg.is_empty() {
                         ui.label("The project has no backgrounds.");

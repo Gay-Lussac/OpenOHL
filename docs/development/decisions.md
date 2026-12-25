@@ -8,6 +8,24 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (writes of a joined project)
+
+Built, in active development (not approved yet). [Working together](../user-guide/server.md#working-together).
+
+- **Everything the program writes into a joined project goes through the server.** Three writes went into the
+  joined copy alone: the project's own load types (the table of point and spread load types), the project's copy
+  of the phase distance values, and the undo or redo of an action on many LiDAR points. The server and the others
+  did not have them, and the copy no longer followed the server (*replica out of sync: join again* at the next
+  edit).
+- **Refused, nothing of it stays**: a table whose library file the server refuses writes nothing else of it, and its
+  changes stay to apply.
+- **Opening a joined copy writes nothing into it alone**: files next to it are not copied in, and weather cases of
+  an earlier version are read converted, not kept converted. What the program changes in the line itself then
+  (strings given their insulator types) goes through the server, as before.
+- **What cannot go through the server is refused or said**: point clouds are refused as terrain surfaces were;
+  backgrounds, the height model and *Mark up to date* stay in the copy, and the windows say it.
+- **A viewer has the project's own load types and phase distance values** too: before, those shipped were taken.
+
 ## 2026-12-26 (clearances: points and ground read as far as the rules look)
 
 Built, in active development (not approved yet).

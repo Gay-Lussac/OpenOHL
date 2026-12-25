@@ -444,6 +444,7 @@ pub fn window(ctx: &egui::Context, st: &mut State, model: &Model) -> bool {
                  clearances and every check keep reading the project's own ground.",
             );
             crate::help::guide_button(ui, "Import a height model", HELP);
+            crate::remote::copy_only(ui, model);
             let running = w.job.is_some();
             ui.add_enabled_ui(!running, |ui| {
                 ui.horizontal(|ui| {

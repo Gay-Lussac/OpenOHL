@@ -1191,6 +1191,7 @@ fn routes(ui: &mut egui::Ui, r: &Ready, w: &mut WorkingOn) {
                                         ticked.contains(&row.id),
                                         over_routes,
                                     ),
+                                    joined: r.model.remote.is_some(),
                                 });
                                 let on = ticked.contains(&row.id);
                                 let (sweep, mark) =
@@ -1302,6 +1303,8 @@ struct OutOfDate<'a> {
     marked: bool,
     /// Why it cannot be.
     why_not: Option<String>,
+    /// Joined on a server: the mark is this computer's only.
+    joined: bool,
 }
 
 impl OutOfDate<'_> {
@@ -1453,7 +1456,13 @@ fn route_row(
                         .frame_when_inactive(true),
                     )
                     .on_hover_text(format!(
-                        "{words}.\nCheck the route again first; the mark goes with Apply"
+                        "{words}.\nCheck the route again first; the mark goes with Apply{}",
+                        if o.joined {
+                            ". Joined on a server: it goes in this computer's copy only, the \
+                             others and the next join still say out of date"
+                        } else {
+                            ""
+                        }
                     ))
                     .on_disabled_hover_text(o.why_not.clone().unwrap_or_default())
                     .clicked();

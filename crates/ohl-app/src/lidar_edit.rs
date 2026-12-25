@@ -784,8 +784,12 @@ pub fn start(
 
 /// The undo (`redo` false) or redo the user asks for, when it reverses
 /// an action on [`BACKGROUND`] points or more made in this run of the
-/// app: its points ([`Model::point_entries`]).
+/// app: its points ([`Model::point_entries`]). Joined to a server, none:
+/// the server undoes it and the answer is waited for ([`in_background`]).
 pub fn long_undo(model: &Model, redo: bool) -> Option<usize> {
+    if model.remote.is_some() {
+        return None;
+    }
     let e = model.editing.as_ref().ok()?;
     let line = e.session.current_line();
     let seq = if redo {

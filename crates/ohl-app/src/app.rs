@@ -1346,6 +1346,7 @@ impl App {
         let sources = Sources {
             file,
             user: Some(user),
+            joined: true,
             ..self.template.clone()
         };
         // Opening closes the file open (not the server).
@@ -2005,28 +2006,17 @@ impl Ready {
             ..
         } = changes;
         let mut done = true;
-        // A library file of the project (the load types).
+        // A library file of the project (the load types): through the
+        // server when joined, as every change of the project. Refused:
+        // nothing else of the table is written, its changes stay to apply.
         if let Some((kind, name, text)) = project_library {
-            let result = match &mut self.model.editing {
-                Ok(e) => e
-                    .session
-                    .put_library_file(&e.user, &kind, &name, &text)
-                    .map_err(|e| e.to_string()),
-                Err(e) => Err(format!("read-only: {e}")),
-            };
-            match result {
-                Ok(()) => {
-                    // What reads the library files reads them again (the
-                    // load types table's rows).
-                    self.model.revisions.libraries += 1;
-                    self.status = Some((
-                        format!("{} saved in the project", kind.replace('-', " ")),
-                        false,
-                    ))
-                }
+            let said = format!("{} saved in the project", kind.replace('-', " "));
+            let op = ohl_server::Op::PutLibrary { kind, name, text };
+            match self.model.project_op(&said, op) {
+                Ok(_) => self.status = Some((said, false)),
                 Err(e) => {
-                    self.status = Some((e, true));
-                    done = false;
+                    self.status = Some((e.to_string(), true));
+                    return;
                 }
             }
         }

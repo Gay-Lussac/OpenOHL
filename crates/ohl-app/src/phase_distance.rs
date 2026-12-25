@@ -703,11 +703,11 @@ pub struct PhaseDistanceWindow {
     file_text: KeptFile,
     /// The values shown as tables, for their text.
     tables: Option<(String, Result<Vec<ValueTable>, String>)>,
-    values_error: Option<String>,
+    pub(crate) values_error: Option<String>,
     /// The project's copy of a values file to keep (`Some` text) or
     /// remove (`None`), done by [`PhaseDistanceWindow::apply_values`]
     /// after the window (a logged change of the project).
-    pending_values: Option<(String, Option<String>)>,
+    pub(crate) pending_values: Option<(String, Option<String>)>,
     /// The line's state against the saved report's, for this line version.
     since: Option<(u64, String, bool)>,
     pub(crate) job: Job<Report>,
@@ -994,7 +994,8 @@ const VALUES_KIND: &str = "phase-distance";
 
 /// The project's copy of the values file `name`, if an admin made one.
 fn project_values(model: &Model, name: &str) -> Option<String> {
-    let s = &model.editing.as_ref().ok()?.session;
+    // (A viewer's too: their session is kept apart.)
+    let s = model.session()?;
     s.library_files(VALUES_KIND)
         .ok()?
         .into_iter()
@@ -1019,7 +1020,7 @@ fn save_values(model: &mut Model, name: &str, text: &str) -> Result<(), String> 
     }
     let e = model
         .editing
-        .as_mut()
+        .as_ref()
         .map_err(|e| format!("read-only: {e}"))?;
     let time = e.session.now().map_err(|e| e.to_string())?;
     let body: String = text
@@ -1034,9 +1035,12 @@ fn save_values(model: &mut Model, name: &str, text: &str) -> Result<(), String> 
         "# Edited in OHL-Design by {} on {time} (the project's copy of {name}).\n{body}",
         e.user
     );
-    e.session
-        .put_library_file(&e.user, VALUES_KIND, name, &text)
-        .map_err(|e| e.to_string())
+    let op = ohl_server::Op::PutLibrary {
+        kind: VALUES_KIND.into(),
+        name: name.into(),
+        text,
+    };
+    values_op(model, op)
 }
 
 /// Removes the project's copy of values file `name` (admins).
@@ -1044,12 +1048,19 @@ fn reset_values(model: &mut Model, name: &str) -> Result<(), String> {
     if !is_admin(model) {
         return Err("only an admin of the project may change the values".into());
     }
-    let e = model
-        .editing
-        .as_mut()
-        .map_err(|e| format!("read-only: {e}"))?;
-    e.session
-        .delete_library_file(&e.user, VALUES_KIND, name)
+    let op = ohl_server::Op::DeleteLibrary {
+        kind: VALUES_KIND.into(),
+        name: name.into(),
+    };
+    values_op(model, op)
+}
+
+/// The project's copy of a values file changed: through the server when
+/// joined, as every change of the project.
+fn values_op(model: &mut Model, op: ohl_server::Op) -> Result<(), String> {
+    model
+        .project_op("the phase distance values", op)
+        .map(|_| ())
         .map_err(|e| e.to_string())
 }
 

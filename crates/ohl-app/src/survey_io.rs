@@ -333,6 +333,13 @@ impl Job {
 /// project to import into).
 fn project_of(model: &Model) -> Result<(PathBuf, Vec<String>), String> {
     model.can_edit()?;
+    if model.remote.is_some() {
+        return Err(
+            "joined on a server: point clouds are imported on the hosting computer, into the \
+             project itself; this copy is replaced at the next join"
+                .into(),
+        );
+    }
     let file = model.sources.file.clone();
     if !ohl_core::files::is_project_file(&file) {
         return Err("point clouds are imported into a project (.ohl)".into());
