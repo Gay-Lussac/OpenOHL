@@ -3472,9 +3472,9 @@ pub fn solve_positions(
         }
     }
     out.notes.extend(other_still_notes(&others));
-    // The suspension strings the wire lifts (2026-12-17), one note.
+    // What the solved sections say of themselves (2026-12-24).
     out.notes
-        .extend(ohl_line::solve::lifted_notes(by_case.iter().flatten().map(
+        .extend(crate::solve_notes::of_states(by_case.iter().flatten().map(
             |&j| {
                 (
                     cases[jobs[j].case].name.as_str(),
@@ -3482,13 +3482,6 @@ pub fn solve_positions(
                 )
             },
         )));
-    // What the solved sections say of themselves (2026-12-24).
-    out.notes.extend(crate::solve_notes::of_shapes(
-        by_case
-            .iter()
-            .flatten()
-            .flat_map(|&j| &solves.made[of_job[j]].sections.shapes),
-    ));
     if options.wind_steps.is_none()
         && let Some(n) = band_levels_note(&options.band_levels, band_gap)
     {

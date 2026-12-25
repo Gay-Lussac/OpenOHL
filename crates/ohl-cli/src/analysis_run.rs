@@ -665,10 +665,7 @@ fn solve(line: &Line, library: &ohl_cables::Library, case: &WeatherCase) -> Vec<
             Err(e) => println!("  section {} not solved: {e}", section.id),
         }
     }
-    for n in ohl_line::solve::lifted_notes([(case.name.as_str(), &shapes[..])]) {
-        println!("  {n}");
-    }
-    for n in ohl_clearance::solve_notes::of_shapes(&shapes) {
+    for n in ohl_clearance::solve_notes::of_states([(case.name.as_str(), &shapes[..])]) {
         println!("  {n}");
     }
     shapes

@@ -156,6 +156,7 @@ mod rows_in_view;
 mod rule_editor;
 mod rule_table;
 mod run_on;
+mod run_points;
 mod safety_volume;
 mod sag_limits;
 mod sagging_panel;

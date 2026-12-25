@@ -1579,37 +1579,6 @@ impl Input {
     }
 }
 
-/// The survey's coded points of the classes `wanted`: targets of the point
-/// rules as the LiDAR points are.
-pub(crate) fn coded_points(
-    survey: &[ohl_lidar::survey::SurveyTarget],
-    wanted: &[u8],
-) -> Vec<([f64; 3], u8)> {
-    survey
-        .iter()
-        .filter(|t| wanted.contains(&t.class))
-        .map(|t| (t.xyz, t.class))
-        .collect()
-}
-
-/// What a check says of the points it was not given: LiDAR points
-/// withheld, coded survey points no rule takes, survey points turned off.
-pub(crate) fn points_notes(
-    withheld: &[(u8, u64)],
-    survey: Option<&crate::model::Survey>,
-    wanted: &[u8],
-) -> Vec<String> {
-    let mut notes: Vec<String> =
-        crate::lidar_edit::withheld_note(withheld, |c| wanted.contains(&c))
-            .into_iter()
-            .collect();
-    if let Some(s) = survey {
-        notes.extend(ohl_lidar::survey::unchecked_note(&s.split.targets, wanted));
-        notes.extend(s.left_out_note());
-    }
-    notes
-}
-
 /// [`run`] for one parameter set: the check itself.
 fn run_one(input: &Input) -> Result<Report, String> {
     let named = input.surfaces.read();
@@ -1704,77 +1673,53 @@ fn run_one(input: &Input) -> Result<Report, String> {
     let rules = &resolved;
     // The LiDAR points of the point rules' classes, read once from the
     // point cloud in a corridor around the spans (every position checked
-    // against them).
-    let mut wanted: Vec<u8> = rules
-        .iter()
-        .zip(&point_classes)
-        .filter(|(r, _)| matches!(r.target, ohl_clearance::Target::Points { .. }))
-        .filter(|(r, _)| report.cases.iter().any(|c| ohl_clearance::applies(r, c)))
-        .flat_map(|(_, c)| c.iter().copied())
-        .collect();
-    wanted.sort_unstable();
-    wanted.dedup();
-    let mut points: Vec<([f64; 3], u8)> = Vec::new();
-    if let Some(spec) = input.cloud.as_ref().filter(|_| !wanted.is_empty()) {
-        let source = ohl_pointcloud::open_source(spec)?;
-        let corridor = ohl_lidar::Corridor::along_spans(line, input.corridor);
-        // Exit clause: 900 s and 20 s per million points of the rules'
-        // classes (decided 2026-10-27: it scales with the work); Stop.
-        let stats = source
-            .visit_with(
-                Some(&corridor),
-                Some(&wanted),
-                &budget(),
-                Some(&input.progress),
-                &mut |x, y, z, c| points.push(([x, y, z], c)),
+    // against them), and the survey file's coded points.
+    let wanted = crate::run_points::classes(rules, &point_classes, |r| {
+        report.cases.iter().any(|c| ohl_clearance::applies(r, c))
+    });
+    // Exit clause: 900 s and 20 s per million points of the rules' classes
+    // (decided 2026-10-27: it scales with the work); Stop.
+    let points = crate::run_points::RunPoints::read(
+        input.cloud.as_deref(),
+        input.survey.as_deref(),
+        &wanted,
+        || ohl_lidar::Corridor::along_spans(line, input.corridor),
+        &budget(),
+        Some(&input.progress),
+    )
+    .map_err(|e| {
+        if !input.cancel.is_cancelled() && started.elapsed() >= limit {
+            format!(
+                "{e} — the time limit of {} was reached: fewer rules, a narrower corridor or \
+                 fewer routes make the check faster",
+                ohl_clearance::zone::time_limit_text(input.points)
             )
-            .map_err(|e| {
-                if !input.cancel.is_cancelled() && started.elapsed() >= limit {
-                    format!(
-                        "{e} — the time limit of {} was reached: fewer rules, a narrower \
-                         corridor or fewer routes make the check faster",
-                        ohl_clearance::zone::time_limit_text(input.points)
-                    )
-                } else {
-                    e
-                }
-            })?;
+        } else {
+            e
+        }
+    })?;
+    if let Some(n) = points.lidar {
+        report
+            .notes
+            .push(format!("{n} LiDAR points of the rules' classes checked"));
+    }
+    if points.coded > 0 {
         report.notes.push(format!(
-            "{} LiDAR points of the rules' classes checked",
-            stats.points_visited
+            "{} coded survey point(s) of the rules' classes checked",
+            points.coded
         ));
     }
-    // The survey file's coded points (O28): targets as the LiDAR points,
-    // one rule set for both; those that left the terrain and no rule
-    // takes are said.
-    let survey = input
-        .survey
-        .as_ref()
-        .map_or(&[][..], |s| s.split.targets.as_slice());
-    let coded = coded_points(survey, &wanted);
-    let survey_targets = coded.len();
-    points.extend(coded);
-    if survey_targets > 0 {
-        report.notes.push(format!(
-            "{survey_targets} coded survey point(s) of the rules' classes checked"
-        ));
-    }
-    // Withheld LiDAR points (O41), survey points turned off or filtered
-    // out (O37): said, never gone silently.
     let withheld = match input.cloud.as_deref().filter(|_| !wanted.is_empty()) {
         Some(spec) => crate::lidar_edit::withheld_of(spec),
         None => Vec::new(),
     };
-    report
-        .notes
-        .extend(points_notes(&withheld, input.survey.as_deref(), &wanted));
-    let has_points = input.cloud.is_some() || survey_targets > 0;
+    report.notes.extend(crate::run_points::notes(
+        &withheld,
+        input.survey.as_deref(),
+        &wanted,
+    ));
     let mut feed = |classes: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)| {
-        for (p, c) in &points {
-            if classes.contains(c) {
-                visit(p[0], p[1], p[2], *c);
-            }
-        }
+        points.feed(classes, visit);
         Ok(())
     };
     let mut found: BTreeMap<Key, Finding> = BTreeMap::new();
@@ -1828,14 +1773,11 @@ fn run_one(input: &Input) -> Result<Report, String> {
                     still.add(&j.jumper, j);
                 }
                 let mut notes = still.notes();
-                notes.extend(ohl_line::solve::lifted_notes(
+                notes.extend(ohl_clearance::solve_notes::of_states(
                     states
                         .iter()
                         .zip(s)
                         .map(|(state, (shapes, _))| (state.name.as_str(), &shapes[..])),
-                ));
-                notes.extend(ohl_clearance::solve_notes::of_shapes(
-                    s.iter().flat_map(|(shapes, _)| shapes),
                 ));
                 other_notes = notes;
                 s.clone()
@@ -1854,9 +1796,11 @@ fn run_one(input: &Input) -> Result<Report, String> {
                     not_checked.other(format!("not solved{suffix}: {f}"));
                 }
                 let mut notes = ohl_clearance::zone_run::other_still_of(states, &s);
-                notes.extend(ohl_clearance::zone_run::lifted_of(states, &s));
-                notes.extend(ohl_clearance::solve_notes::of_shapes(
-                    s.shapes.iter().flatten(),
+                notes.extend(ohl_clearance::solve_notes::of_states(
+                    states
+                        .iter()
+                        .zip(&s.shapes)
+                        .map(|(state, shapes)| (state.name.as_str(), &shapes[..])),
                 ));
                 other_notes = notes;
                 s.shapes.into_iter().zip(s.jumpers).collect()
@@ -2038,7 +1982,7 @@ fn run_one(input: &Input) -> Result<Report, String> {
                     ground: input.ground.as_deref(),
                     surfaces: &surfaces,
                     point_classes: &point_classes,
-                    points: has_points.then_some(&mut feed as _),
+                    points: points.any().then_some(&mut feed as _),
                     other_wires: &others[k],
                     min_reach: 0.0,
                 },

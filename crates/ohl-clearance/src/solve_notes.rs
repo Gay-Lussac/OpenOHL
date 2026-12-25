@@ -18,7 +18,9 @@
 //!   the check looks at the lowest wire;
 //! - sections on routes of different parameters solved under one set
 //!   ([`one_set_only`]), where the caller does not keep the worst;
-//! - what a solved section says of itself ([`of_shapes`]).
+//! - what a solved section says of itself ([`of_shapes`]), with the
+//!   suspension strings the wire lifts in each weather case
+//!   ([`of_states`]; of the cases a rule is checked in, [`lifted_in`]).
 
 use std::collections::BTreeMap;
 
@@ -159,6 +161,33 @@ pub fn of_shapes<'a>(shapes: impl IntoIterator<Item = &'a SectionShape>) -> Vec<
         .into_iter()
         .map(|(words, sections)| format!("{words} (section(s) {})", named(&sections)))
         .collect()
+}
+
+/// What the solved sections of several states (each its weather case and
+/// its sections) say of themselves: the suspension strings the wire lifts,
+/// one note for the run ([`ohl_line::solve::lifted_notes`], 2026-12-17),
+/// and [`of_shapes`].
+pub fn of_states<'a>(
+    states: impl IntoIterator<Item = (&'a str, &'a [SectionShape])> + Clone,
+) -> Vec<String> {
+    let mut out = ohl_line::solve::lifted_notes(states.clone());
+    out.extend(of_shapes(states.into_iter().flat_map(|(_, shapes)| shapes)));
+    out
+}
+
+/// The note of the suspension strings the wire lifts in those of the
+/// `solved` cases (each by a calculation) that a rule is checked in
+/// (`checked`).
+pub(crate) fn lifted_in(
+    solved: &[(&str, Calc, &[SectionShape])],
+    checked: impl Fn(&str, Calc) -> bool,
+) -> Vec<String> {
+    ohl_line::solve::lifted_notes(
+        solved
+            .iter()
+            .filter(|(case, calc, _)| checked(case, *calc))
+            .map(|(case, _, shapes)| (*case, *shapes)),
+    )
 }
 
 /// Said of a section with a wire beyond its stress-strain curves.

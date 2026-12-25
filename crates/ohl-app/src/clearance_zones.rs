@@ -775,18 +775,13 @@ impl ZoneWindow {
         // The survey file's coded points (O28): read with the LiDAR
         // points, one rule set for both; those that left the terrain and
         // no rule takes are said.
-        let survey: Vec<([f64; 3], u8)> = model
-            .survey
-            .as_ref()
-            .map(|s| s.split.targets.iter().map(|t| (t.xyz, t.class)).collect())
-            .unwrap_or_default();
+        let survey = crate::run_points::coded(model.survey.as_deref(), None);
         let classes: Vec<u8> = rules
             .iter()
             .flat_map(|r| r.classes.iter().copied())
             .collect();
         let withheld = cloud.as_ref().map_or(&[][..], |_| &model.withheld_counts);
-        let survey_notes =
-            crate::clearance::points_notes(withheld, model.survey.as_deref(), &classes);
+        let survey_notes = crate::run_points::notes(withheld, model.survey.as_deref(), &classes);
         // "Down to the ground" by the terrain's classes, for this run (the
         // window's rows stay as they are): what was taken is said.
         let mut rules = rules;
@@ -1969,7 +1964,7 @@ fn run(
     states: Vec<WindState>,
     arc: Option<ohl_clearance::positions::BandMargins>,
     cloud: Option<String>,
-    survey: &[([f64; 3], u8)],
+    survey: &[crate::run_points::Point],
     ground: Option<Arc<ohl_terrain::Terrain>>,
     surfaces: &[(String, Arc<ohl_terrain::Terrain>)],
     scope: Option<std::collections::BTreeSet<String>>,
@@ -1991,11 +1986,7 @@ fn run(
                 visit: &mut dyn FnMut(f64, f64, f64, u8)| {
         // The survey's coded points of the classes asked for (O28): a
         // few, every one fed (the check keeps those within reach).
-        for (p, c) in survey {
-            if classes.contains(c) {
-                visit(p[0], p[1], p[2], *c);
-            }
-        }
+        crate::run_points::feed(survey, classes, visit);
         let Some(spec) = cloud.as_deref() else {
             return Ok(());
         };

@@ -1550,13 +1550,9 @@ impl PhaseDistanceWindow {
                         .iter()
                         .map(|f| format!("\"{name}\": not solved: {f}")),
                 );
-                notes.extend(ohl_line::solve::lifted_notes([(
-                    name.as_str(),
-                    &solved.shapes[..],
-                )]));
                 ohl_clearance::solve_notes::add(
                     &mut notes,
-                    ohl_clearance::solve_notes::of_shapes(&solved.shapes),
+                    ohl_clearance::solve_notes::of_states([(name.as_str(), &solved.shapes[..])]),
                 );
                 let cs = conductors(&line, &solved.shapes, &library);
                 outside = outside.or_else(|| on.outside(cs.iter().map(|c| &c.wire)));

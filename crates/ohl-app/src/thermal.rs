@@ -730,46 +730,24 @@ impl ThermalWindow {
                     .iter()
                     .map(|r| r.point_classes(|role| scheme.codes_with_role(role)))
                     .collect();
-                // The points of the point rules' classes, read once.
-                let wanted: Vec<u8> = rules
-                    .iter()
-                    .zip(&classes)
-                    .filter(|(r, _)| {
-                        matches!(r.target, Target::Points { .. })
-                            && ohl_clearance::applies(r, &base.name)
-                    })
-                    .flat_map(|(_, c)| c.iter().copied())
-                    .collect();
-                let mut points: Vec<(f64, f64, f64, u8)> = Vec::new();
-                if let (Some(spec), false) = (&cloud, wanted.is_empty()) {
-                    let (file, name) = ohl_lidar::cloud_spec(spec);
-                    let source =
-                        ohl_pointcloud::CloudSource::open(file, name).map_err(|e| e.to_string())?;
-                    let corridor = ohl_lidar::Corridor::along_spans(&on.along(&line), corridor);
-                    // Exit clause: ~1 s per 10⁷ points decoded.
-                    let budget = ohl_core::budget::Budget::new()
-                        .time_limit(Duration::from_secs(600))
-                        .cancel_token(token.clone());
-                    ohl_pointcloud::PointSource::visit(
-                        &source,
-                        Some(&corridor),
-                        Some(&wanted),
-                        &budget,
-                        &mut |x, y, z, k| points.push((x, y, z, k)),
-                    )?;
-                }
-                // The survey's coded points, as the other checks take them
-                // (2026-12-24; before, the command line only).
-                let coded = crate::clearance::coded_points(
-                    survey.as_ref().map_or(&[][..], |s| &s.split.targets),
+                // The points of the point rules' classes, read once (the
+                // survey's coded points too, as the other checks take them:
+                // 2026-12-24). Exit clause: ~1 s per 10⁷ points decoded.
+                let wanted = crate::run_points::classes(&rules, &classes, |r| {
+                    ohl_clearance::applies(r, &base.name)
+                });
+                let points = crate::run_points::RunPoints::read(
+                    cloud.as_deref(),
+                    survey.as_deref(),
                     &wanted,
-                );
-                let has_points = cloud.is_some() || !coded.is_empty();
-                points.extend(coded.iter().map(|(p, k)| (p[0], p[1], p[2], *k)));
-                let mut feed = |_: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)| {
-                    for &(x, y, z, k) in &points {
-                        visit(x, y, z, k);
-                    }
+                    || ohl_lidar::Corridor::along_spans(&on.along(&line), corridor),
+                    &ohl_core::budget::Budget::new()
+                        .time_limit(Duration::from_secs(600))
+                        .cancel_token(token.clone()),
+                    None,
+                )?;
+                let mut feed = |classes: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)| {
+                    points.feed(classes, visit);
                     Ok(())
                 };
                 let named = named.read();
@@ -779,10 +757,10 @@ impl ThermalWindow {
                     ground: ground.as_deref(),
                     surfaces: &surfaces,
                     point_classes: &classes,
-                    points: has_points.then_some(&mut feed as _),
+                    points: points.any().then_some(&mut feed as _),
                 };
                 let mut answer = run(&mut targets);
-                let said = crate::clearance::points_notes(&withheld, survey.as_deref(), &wanted);
+                let said = crate::run_points::notes(&withheld, survey.as_deref(), &wanted);
                 match &mut answer {
                     Answer::Limits(Ok(l)) => {
                         l.iter_mut().for_each(|l| l.notes.extend(said.clone()));
