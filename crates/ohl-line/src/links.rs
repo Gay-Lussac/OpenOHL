@@ -263,8 +263,9 @@ pub fn follow_moves(old: &Structure, new: &mut Structure) -> bool {
     changed
 }
 
-/// Attachment point `p` unlinked: kept where it is, its structure's loads
-/// refused until it is linked again.
+/// Attachment point `p` unlinked: kept where it is, its strings' loads
+/// left out of the structure's check (said NOT ON THE SAFE SIDE) until it is
+/// linked again.
 pub fn unlinked(p: &StructurePoint) -> StructurePoint {
     StructurePoint {
         joint: None,

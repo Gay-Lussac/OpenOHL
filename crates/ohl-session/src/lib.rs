@@ -871,8 +871,8 @@ pub enum Command {
         position: Point,
     },
     /// Unlink attachment point `label` of typed structure `structure`: it
-    /// stays at `position`, the structure's loads refused until it is
-    /// linked again.
+    /// stays at `position`, its strings' loads left out of the structure's
+    /// check (said NOT ON THE SAFE SIDE) until it is linked again.
     UnlinkPoint {
         /// Structure id.
         structure: String,

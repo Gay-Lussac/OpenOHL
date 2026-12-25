@@ -67,8 +67,9 @@ use crate::{Point, Structure};
 ///   positions (the point stays where it was); a point of its own is
 ///   linked to a joint at its position, else it is **unlinked**.
 /// - **Unlinked** (`unlinked`, or its joint is not in the type): it stays
-///   at `position`, its structure's loads are refused until it is linked
-///   again ([`StructurePoint::is_linked`]).
+///   at `position`, its strings' loads are left out of the structure's
+///   check, said NOT ON THE SAFE SIDE, until it is linked again
+///   ([`StructurePoint::is_linked`]).
 /// - **Structure without a type**: each point is its own joint; `joint`
 ///   and `offset` are not used.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

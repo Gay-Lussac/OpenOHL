@@ -70,7 +70,8 @@ use crate::stabilise::Stabilisation;
 /// How a placed structure links one of its attachment points (the line's
 /// structure point): as the structure type says, to a joint of the type
 /// at an offset (its own relink wins over the type's), or unlinked (its
-/// loads refused until it is linked again).
+/// loads left out of the check, said NOT ON THE SAFE SIDE, until it is
+/// linked again; the flexible structure is refused, [`Rigid::Unlinked`]).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Link {
     /// As the type links it ([`Model::point_load`]).

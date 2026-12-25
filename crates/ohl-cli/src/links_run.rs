@@ -61,8 +61,8 @@ pub struct LinkArgs {
     /// joint at the offset left (it stays where it is).
     #[arg(long, conflicts_with = "unlink")]
     nearest: bool,
-    /// Unlink it: it stays where it is, its structure's loads refused
-    /// until it is linked again.
+    /// Unlink it: it stays where it is, its strings' loads left out of the
+    /// structure's check (NOT ON THE SAFE SIDE) until it is linked again.
     #[arg(long)]
     unlink: bool,
     /// Structure type folder (default: Structures next to the file).
@@ -124,7 +124,7 @@ pub fn points(args: &PointsArgs) -> Result<(), String> {
             );
             for p in &s.points {
                 let state = if p.unlinked {
-                    "unlinked (loads refused)"
+                    "unlinked (its loads left out)"
                 } else if s.structure_type.is_none() {
                     "its own joint"
                 } else if p.joint.is_some() {
