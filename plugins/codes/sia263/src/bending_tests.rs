@@ -67,6 +67,7 @@ fn bar(shape: Shape, fy: f64, length: f64) -> Member {
         length,
         k: 1.0,
         lk: None,
+        lk_from_cut: false,
         capacity_tension: None,
         capacity_compression: None,
         joints: ["a".into(), "b".into()],

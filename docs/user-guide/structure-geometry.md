@@ -237,11 +237,9 @@ SIDE**), until it is linked. Files written before may give a point at a
 position of its own: read as before (on the joint at its place, said in
 the Advice, or — a stick figure's point — its own place). A point cannot
 be put on a member (a bar): it needs a joint. A joint inserted on a member
-cuts it, and its pieces keep the member's own length as buckling length
-(`lk`): the longer one its bracing may give does not count then, which the
-results say (**NOT ON THE SAFE SIDE**, since 2026-12-25). Empty the pieces'
-`lk` in Design › Member cross-sections, or place the point on a joint of the
-bracing. A point may sit at an **offset** from its joint: a
+cuts it; the pieces buckle as the member did, each axis between the points
+that hold it (since 2026-12-25; members cut before:
+[Lengths kept from a cut](structure-design.md#lengths-kept-from-a-cut)). A point may sit at an **offset** from its joint: a
 **rigid link**, drawn as a magenta rod, whose moment the analysis
 applies at the joint (where a frame member meets it; [Results](structure-results.md#fe-results)).
 A joint has a **kind**: *attach* (strings hang here), *support* (the
@@ -300,10 +298,11 @@ kind you gave it.
   fraction **at** of its length from its first joint, the member split
   there into two pieces that stay **continuous** — the same cross-section,
   kind and other fields on both sides (a rigid connection, not a hinge),
-  the first keeping its id, the second `<id>-2`, each with the whole
-  member's buckling length written as `lk` (**conservative**: the joint
-  braces nothing; set `lk` when it is braced;
-  [theory](../theory/structure-geometry.md#insert-a-joint-on-a-member)) —
+  the first keeping its id, the second `<id>-2`. The joint braces nothing
+  by itself: the pieces buckle as the member did, each axis between the
+  points that hold it, up to the new joint only where another member holds
+  that direction there
+  ([theory](../theory/structure-geometry.md#insert-a-joint-on-a-member)) —
   one undo step. Then link
   a point to it with the Link tool. A point on a joint that only bars
   (trusses) meet in a line cannot take a load across them: the results

@@ -327,3 +327,61 @@ fn dead_load_factor_scales_the_self_weight() {
         assert!(Model::parse(&portal("", bad, false)).is_err(), "{bad}");
     }
 }
+
+/// Pieces cut from member `arm` (6 m along x) at P: `p` where P is, `end`
+/// where its far joint is, `more` on each piece.
+fn cut_arm(p: [f64; 3], end: [f64; 3], more: &str) -> Result<Model, String> {
+    let at = |[x, y, z]: [f64; 3]| format!("[\"{x} m\", \"{y} m\", \"{z} m\"]");
+    Model::parse(&format!(
+        "[[material]]\nid = \"steel\"\nelasticity = \"210 GPa\"\nyield = \"355 MPa\"\n\
+         [[section]]\nid = \"s\"\nmaterial = \"steel\"\narea = \"20 cm2\"\ni_min = \"50 cm4\"\n\
+         [[node]]\nid = \"A\"\npoint = [\"0 m\", \"0 m\", \"0 m\"]\nsupport = \"fixed\"\n\
+         [[node]]\nid = \"P\"\npoint = {}\n[[node]]\nid = \"B\"\npoint = {}\nsupport = \"fixed\"\n\
+         [[member]]\nid = \"arm\"\nnodes = [\"A\", \"P\"]\nsection = \"s\"\ncut_from = \"arm\"\n{more}\n\
+         [[member]]\nid = \"arm-2\"\nnodes = [\"B\", \"P\"]\nsection = \"s\"\ncut_from = \"arm\"\n{more}\n",
+        at(p),
+        at(end)
+    ))
+}
+
+/// The buckling length of a cut member follows its pieces (2026-12-25):
+/// the whole 6 m wherever the joint lies on it, the new length when an end
+/// moved, and both marked as not given; the joint moved off the line, the
+/// length along the pieces, given to every axis (nothing holds the kink). A
+/// length, a `k` or ratios in the file win. A newer file than this program
+/// reads is refused by its version.
+#[test]
+fn a_cut_members_length_follows_its_pieces() {
+    let lk = |m: Model| {
+        m.members
+            .iter()
+            .map(|m| (m.lk, m.lk_from_cut))
+            .collect::<Vec<_>>()
+    };
+    let read = |p, end, more: &str| lk(cut_arm(p, end, more).unwrap());
+    let end = [6.0, 0.0, 0.0];
+    for x in [3.0, 1.5] {
+        assert_eq!(read([x, 0.0, 0.0], end, ""), [(Some(6.0), true); 2]);
+    }
+    assert_eq!(
+        read([3.0, 0.0, 0.0], [8.0, 0.0, 0.0], ""),
+        [(Some(8.0), true); 2]
+    );
+    // 3-4-5 on both sides: 10 m along the pieces, 74° bent.
+    assert_eq!(read([3.0, 0.0, 4.0], end, ""), [(Some(10.0), false); 2]);
+    let mid = [3.0, 0.0, 0.0];
+    assert_eq!(read(mid, end, "lk = \"2 m\""), [(Some(2.0), false); 2]);
+    assert_eq!(read(mid, end, "k = 0.5"), [(Some(3.0), false); 2]);
+    // With ratios, which a code takes in place of k: the whole length.
+    let ratios = "k = 0.5\ndesign = { length_ratios = [0.5, 0.5, 0.5] }";
+    assert_eq!(read(mid, end, ratios), [(Some(6.0), false); 2]);
+    // One piece and the joint deleted: what is left, its own length.
+    let text = "[[material]]\nid = \"steel\"\nelasticity = \"210 GPa\"\n\
+        [[section]]\nid = \"s\"\nmaterial = \"steel\"\narea = \"20 cm2\"\ni_min = \"50 cm4\"\n\
+        [[node]]\nid = \"A\"\npoint = [0, 0, 0]\nsupport = \"fixed\"\n\
+        [[node]]\nid = \"B\"\npoint = [3, 0, 0]\nsupport = \"fixed\"\n\
+        [[member]]\nid = \"arm\"\nnodes = [\"A\", \"B\"]\nsection = \"s\"\ncut_from = \"arm\"\n";
+    assert_eq!(lk(Model::parse(text).unwrap()), [(Some(3.0), true)]);
+    let newer = format!("format = \"ohl-structure-model\"\nversion = 9\n{text}");
+    assert!(Model::parse(&newer).unwrap_err().contains("version"));
+}

@@ -210,6 +210,10 @@ pub struct StructureApp {
     /// Where "Insert a joint" puts it on a member: the fraction of its
     /// length from its first joint (the member's menu).
     pub insert_at: f64,
+    /// The members cut by an earlier version, asked about (Design › Member
+    /// cross-sections): those left as they are, by their first piece
+    /// (none: not open; [`crate::cut_lengths`]).
+    pub cut_lengths: Option<std::collections::BTreeSet<String>>,
     /// The rigid links drawn in the 3D view (View › Display options › Rigid links).
     pub rigid_links: bool,
     /// The volumes on the strings drawn in the 3D view (View › Display options › Volumes on
@@ -369,6 +373,7 @@ impl StructureApp {
             link_ask: None,
             placed_links: Vec::new(),
             insert_at: 0.5,
+            cut_lengths: None,
             rigid_links: true,
             string_volumes: false,
             notices: Default::default(),

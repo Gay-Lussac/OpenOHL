@@ -142,14 +142,22 @@ pub fn limits(model: &Model) -> Result<Limits, String> {
     let params = p.parameters.as_ref().map_or("", |x| x.1.as_str());
     let input = crate::full::input(model, &[], params);
     let braces = crate::full::bracing(model);
-    let given = host
-        .member_limits(dir, &p.method, &input, &braces)
-        .map_err(|e| {
-            format!(
-                "member limits: plugin {} (method {}): {e}",
-                p.plugin, p.method
-            )
-        })?;
+    let whole = crate::full::whole_lengths(model);
+    let failed = |e: ohl_plugins::PluginError| {
+        format!(
+            "member limits: plugin {} (method {}): {e}",
+            p.plugin, p.method
+        )
+    };
+    let mut given = None;
+    if !whole.is_empty() {
+        given = host
+            .member_limits_whole_lengths(dir, &p.method, &input, &braces, &whole)
+            .map_err(failed)?;
+    }
+    if given.is_none() {
+        given = (host.member_limits(dir, &p.method, &input, &braces)).map_err(failed)?;
+    }
     let code = p.alias().map_or_else(
         || format!("{} of the plugin {}", p.method, p.plugin),
         str::to_owned,

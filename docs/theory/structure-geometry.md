@@ -326,11 +326,11 @@ before 1 for every pole, not said).
 A joint inserted at fraction \\( t \\) of a member from its first joint
 \\( \mathbf A \\) to \\( \mathbf B \\) lies at \\( \mathbf A + t(\mathbf B - \mathbf A) \\);
 the member is split there into two pieces with every field of the
-member. Each piece keeps the **whole member's buckling length**
-(`lk`, else \\( k L \\) of the whole member).
+member, each saying what it was cut from (`cut_from`).
 
-**Conservative:** a joint inserted to carry a string does not brace the
-member; each piece is checked as long as the whole member. Exact: the
-pieces' own buckling length where other members brace the joint (type it
-as `lk`). Details: [Attachment points, rigid links and joints on
+**The joint braces nothing by itself.** The pieces buckle as the member
+did: each axis between the points that hold it, through the inserted joint
+unless another member holds that direction there (2026-12-25; before, each
+piece kept the whole member's length on every axis). An `lk` you type wins.
+Details: [Attachment points, rigid links and joints on
 members](structures-fe.md#attachment-points-rigid-links-and-joints-on-members).

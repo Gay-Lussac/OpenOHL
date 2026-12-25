@@ -800,7 +800,8 @@ pub(crate) fn returning(
 }
 
 /// A member's buckling length for the first choice, m: its `lk`, else its
-/// `k` × its length between its joints, else that length.
+/// `k` × its length between its joints, else that length. (A piece cut at
+/// an attachment point too: its run goes on through the joint of the cut.)
 fn buckling_length(m: &ohl_structures::structures::TypeMember, length: f64) -> f64 {
     m.lk.as_deref()
         .and_then(|v| v.clone().try_into::<ohl_core::units::Length>().ok())

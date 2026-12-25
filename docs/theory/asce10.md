@@ -49,7 +49,7 @@ this method ([structure analysis](structures-fe.md#member-usage)).
 | \\( A, I_y, I_z, I_v \\) (minor principal) | the cross-section (library profile or `[[section]]` table) | radii of gyration \\( r = \sqrt{I/A} \\) |
 | \\( E, f_y, f_u \\) | the material; \\( E \\) at most the standard's 200 GPa (2026-12-24; before, the material's: a slender member of 210 GPa got up to 5 % too much, not on the safe side) | column curve, local buckling, net section, bearing |
 | shape and dimensions | the library profile | \\( w/t \\), shear centre, \\( C_w \\), \\( J \\), symmetry |
-| \\( L \\) | the member's `lk` when given, else its length between its joints | slenderness |
+| \\( L \\) | the member's `lk` when given, else its length between its joints; a member cut at an attachment point: as the member it was cut from ([below](#members-cut-at-an-attachment-point)) | slenderness |
 | length ratios \\( \rho_y, \rho_z, \rho_v \\) | `[member.design] length_ratios`, else the member's `k` (or `lk`) on all three; none of them given: **worked out from what braces the member** ([below](#buckling-lengths-from-what-braces-the-member)) | \\( L/r \\) per axis |
 | class | `class`: leg, bracing, redundant, crossing | slenderness limit, crossing rule |
 | ends' eccentricity and restraint | each end's `[[connection]]`, else `end_eccentricity`, `end_restraint` ([below](#end-conditions)) | effective slenderness |
@@ -91,7 +91,8 @@ A redundant member's nominal force asks the partner for 20 % of that force
 Otherwise its \\( L/r \\) is at least its whole length over the smaller
 geometric radius \\( \min(r_y, r_z) \\): it may buckle out of its plane
 over its full length. A piece of a diagonal cut at an attachment point has
-the whole diagonal's length there (`lk` over `k`, where that is longer;
+the whole diagonal's length there (its `lk`, given or taken from the member
+it was cut from, over `k`, where that is longer;
 2026-12-24: before, the piece's own, for a point in the middle up to four
 times the buckling strength, **not on the safe side**). **Conservative:** a
 partner compressed less than the member would still hold it partly; the standard's 3.7.4.4
@@ -195,6 +196,41 @@ within 5 % of the shorter length) gives a point there, held along it.
 - **Not taken** (the lengths longer, on the safe side): 3.7.4.4's
   \\( K' \\) for a force varying along a panel, 3.7.4.6's tests.
 
+#### Members cut at an attachment point
+
+*2026-12-25; built, in active development, not approved yet.* To hang a
+string part-way along a member, the member is cut in two at a joint
+([how](structures-fe.md#attachment-points-rigid-links-and-joints-on-members)).
+The pieces are continuous, and the joint itself holds nothing: a string, an
+insulator or the point's rigid link is no restraint. So the pieces follow
+the rule above like every other member: each axis over the stretch between
+the points that hold it. The run passes through the joint of the cut where
+nothing holds that axis there, and ends at it where another member does.
+Given lengths (`lk`, `k`, `length_ratios`) win, as ever. The ends of a
+stretch are taken as the uncut member's: one that ends where the whole
+member ends has the connection of that end (eccentric or not, restrained or
+not), and only one that ends at a joint along the member counts as held
+inside the run. Taking every end of a piece as inside the run would give a
+lower \\( KL/r \\) than the uncut member has (test
+`a_cut_members_far_end_is_an_end`, \\( KL/r = 102.4 \\)).
+
+Worked example (the plugin's test
+`a_member_cut_at_an_attachment_point_buckles_as_every_other`): a member of
+6 m held at its ends in its plane, sideways only at joints 12 m apart, of
+20 cm² and \\( I = 1000 \\) cm⁴ about both axes, \\( r = 70.7 \\) mm,
+355 MPa, concentric, a point at its middle.
+
+| | in its plane | sideways | \\( KL/r \\) | strength |
+|---|---|---|---|---|
+| nothing holds the middle joint | 6 m | 12 m | 169.7 | \\( \pi^2 E A / (KL/r)^2 = 137.1 \\) kN, as the member not cut |
+| another member holds it in the plane | 3 m | 12 m | 169.7 | 137.1 kN, as the member drawn in two there |
+| before 2026-12-25 | 6 m | 6 m | 84.9 | 480 kN, **not on the safe side** |
+
+A profile that can twist is free to over the stretch between the points
+anything holds it at, not the piece's own length (2026-12-25, of every
+member: before, one drawn in two at a joint nothing frames into was taken as
+held against twisting there, **not on the safe side**).
+
 Worked example (the plugin's test `a_crossing_diagonal_pair`): an L
 100×10 crossing diagonal of 5 m, eccentric at both ends, crossed at its
 middle. Its partner pulling 30 % of its compression: every axis over
@@ -261,7 +297,7 @@ strength is now up to 32 % lower for two angles, 17 % for a channel).
 taken so also where the axis of symmetry lies in the plane.
 
 **Conservative:** \\( K_t = 1 \\): the member is taken as free to warp over
-its whole length (said when the mode governs: "free to warp (K_t 1)").
+its whole length ([between the points anything holds it](#members-cut-at-an-attachment-point)) (said when the mode governs: "free to warp (K_t 1)").
 3.9.4's condition — check torsional buckling of an I section only when
 its length free to twist is longer than its weak-axis buckling length —
 is not tested: an I section is always checked.

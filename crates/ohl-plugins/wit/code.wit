@@ -2560,6 +2560,45 @@ world member-limits-export {
     export member-limits;
 }
 
+/// Member checks with **the members cut at an attachment point** told
+/// apart (2026-12-25; added to interface version 0.3 without changing
+/// anything else: a plugin without it is called as before, and OpenOHL says
+/// with the result that the pieces' lengths are not on the safe side where
+/// their bracing gives a longer one). A joint put on a member for an
+/// attachment point cuts it in pieces that stay continuous; the joint holds
+/// nothing by itself. Each piece's `lk` is the whole member's length: right
+/// for a method that works no length out from the bracing, but it is not a
+/// length somebody gave, and must not win over the bracing. `whole` names
+/// these members. For each, the plugin takes every buckling axis between
+/// the points of its run that hold it, as for a member giving no length of
+/// its own — over the joint of the cut where nothing holds that axis there,
+/// up to it where another member does — and what is not held at the joint
+/// (twisting) over the stretch between points held at all. Where it finds
+/// no bracing for the member, `lk` stays its length.
+interface member-check-whole-lengths {
+    use member-check-full.{full-input, full-output};
+    use member-check-bracing.{member-bracing};
+    use member-check-default-bolts.{default-bolt};
+    use member-limits.{member-limit};
+
+    /// Checks the members of `input` by method `method` as
+    /// `member-check-default-bolts`' `check-members-default-bolts`, with
+    /// `whole`: the ids of the members whose `lk` is the whole length of
+    /// the member they were cut from, not a length given.
+    check-members-whole-lengths: func(method: string, input: full-input, bracing: list<member-bracing>, defaults: list<default-bolt>, whole: list<string>) -> result<full-output, string>;
+
+    /// The limits as `member-limits`, with `whole` as above.
+    member-limits-whole-lengths: func(method: string, input: full-input, bracing: list<member-bracing>, whole: list<string>) -> result<list<member-limit>, string>;
+}
+
+/// The `member-check-whole-lengths` export with the member-check exports
+/// whose records it takes, bound together for the host (each looked up
+/// alone; not a world to build plugins for).
+world member-check-whole-lengths-export {
+    include member-limits-export;
+    export member-check-whole-lengths;
+}
+
 /// A plugin giving a design code for structures (2026-11-18): its members
 /// by `member-check` and `member-check-full`, its joints by
 /// `joint-check` and (with its parameters) `joint-check-full`, the bolt
@@ -2785,6 +2824,14 @@ world structure-code-pole-plugin {
     export pole-check;
 }
 
+/// `structure-code-pole-plugin` for a code that works buckling lengths out
+/// from the bracing: also for the pieces of a cut member (2026-12-25,
+/// `member-check-whole-lengths`).
+world structure-code-pole-whole-plugin {
+    include structure-code-pole-plugin;
+    export member-check-whole-lengths;
+}
+
 /// **The values a standard gives for the wind and the snow on a
 /// structure** (2026-12-22, roadmap O4, stage 2; added to interface
 /// version 0.3 without changing anything else: a plugin without it gives
@@ -2942,4 +2989,12 @@ world structure-load-values-export {
 world structure-code-loads-plugin {
     include structure-code-pole-plugin;
     export structure-load-values;
+}
+
+/// `structure-code-loads-plugin` for a code that works buckling lengths
+/// out from the bracing: also for the pieces of a cut member (2026-12-25,
+/// `member-check-whole-lengths`).
+world structure-code-loads-whole-plugin {
+    include structure-code-loads-plugin;
+    export member-check-whole-lengths;
 }

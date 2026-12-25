@@ -50,9 +50,10 @@ use crate::model::Member;
 /// of what it holds (SIA 263 4.2.3.7: 1 %).
 pub const SUPPORT_SHARE: f64 = 0.01;
 
-/// Whether member `m` gives its own buckling lengths: they win.
+/// Whether member `m` gives its own buckling lengths: they win. The `lk` of
+/// a piece cut at an attachment point is not given: the whole member's.
 pub fn given(m: &Member) -> bool {
-    m.lk.is_some() || m.k != 1.0 || m.design.length_ratios.is_some()
+    (m.lk.is_some() && !m.lk_from_cut) || m.k != 1.0 || m.design.length_ratios.is_some()
 }
 
 /// A member's buckling lengths worked out from its bracing, one load case.
@@ -66,6 +67,10 @@ pub struct Worked {
     pub v: Span,
     /// See `y`.
     pub u: Span,
+    /// Free to twist over this length, m: between the points anything holds
+    /// (a joint nothing frames into, as one put on a member for an
+    /// attachment point, does not hold it).
+    pub twist: f64,
     /// What was taken and why, in words.
     pub notes: Vec<String>,
     /// A key of the lengths (the capacities' store).
@@ -205,6 +210,18 @@ pub fn worked(m: &Member, b: &Bracing, cx: &Context) -> Worked {
                 .snapped(m.length)
         })
         .collect();
+    // Twisting: held at every point anything holds.
+    let twist = span(
+        b,
+        &m.id,
+        &held,
+        &Axis {
+            name: "twist",
+            displacement: None,
+            any: true,
+        },
+    )
+    .map_or(m.length, |s| s.snapped(m.length).length);
     for (a, s) in axes.iter().zip(&spans) {
         if s.unheld {
             notes.push(format!(
@@ -220,8 +237,8 @@ pub fn worked(m: &Member, b: &Bracing, cx: &Context) -> Worked {
         }
     }
     let mut key = 0xcbf2_9ce4_8422_2325u64;
-    for s in &spans {
-        key ^= s.length.to_bits();
+    for l in spans.iter().map(|s| s.length).chain([twist]) {
+        key ^= l.to_bits();
         key = key.wrapping_mul(0x0100_0000_01b3);
     }
     let [y, z, v, u]: [Span; 4] = spans.try_into().expect("four axes");
@@ -230,6 +247,7 @@ pub fn worked(m: &Member, b: &Bracing, cx: &Context) -> Worked {
         z,
         v,
         u,
+        twist,
         notes,
         key,
     }
@@ -283,14 +301,16 @@ impl<'a> Lengths<'a> {
     /// forces are `axial` and strength factor `strength` (none: no load
     /// case); none: it gives its own ([`given`]), has no bracing, or the
     /// bracing gives its own length about every axis ([`Worked::own`]: the
-    /// check as before).
+    /// check as before; not so for a piece of a cut member, whose `lk`
+    /// would be taken then).
     pub fn worked(
         &self,
         m: &Member,
         axial: Option<&HashMap<String, f64>>,
         strength: f64,
     ) -> Option<Worked> {
-        self.all(m, axial, strength).filter(|w| !w.own(m.length))
+        self.all(m, axial, strength)
+            .filter(|w| m.lk_from_cut || !w.own(m.length))
     }
 
     /// The same, also where the bracing gives the member's own length

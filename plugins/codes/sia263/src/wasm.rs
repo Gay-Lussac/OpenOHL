@@ -17,7 +17,7 @@ use crate::{
 
 wit_bindgen::generate!({
     path: "../../../crates/ohl-plugins/wit",
-    world: "ohl:plugin/structure-code-loads-plugin",
+    world: "ohl:plugin/structure-code-loads-whole-plugin",
     generate_all,
 });
 
@@ -29,7 +29,56 @@ use crate::model::{
 use exports::ohl::plugin::member_check_bracing as mb;
 use exports::ohl::plugin::member_check_default_bolts as md;
 use exports::ohl::plugin::member_check_full as full;
+use exports::ohl::plugin::member_check_whole_lengths as mw;
 use exports::ohl::plugin::member_limits as ml;
+
+/// The limits of `member-limits`; `whole`: as [`check_all`].
+fn limits_all(
+    method: String,
+    input: full::FullInput,
+    bracing: Vec<mb::MemberBracing>,
+    whole: &[String],
+) -> Result<Vec<ml::MemberLimit>, String> {
+    ours(&method)?;
+    let p = params::parse(&input.parameters)?;
+    params::set(p);
+    memo::start();
+    let members: Vec<Member> = input
+        .members
+        .iter()
+        .map(|w| Member {
+            lk_from_cut: whole.contains(&w.id),
+            ..member(w)
+        })
+        .collect();
+    let braced: HashMap<String, Bracing> = bracing
+        .iter()
+        .map(|x| (x.member.clone(), bracing_of(x)))
+        .collect();
+    let lengths = Lengths::new(&members, &braced);
+    let mut out = Vec::new();
+    for (w, m) in input.members.iter().zip(&members) {
+        // Its crossing partner not bracing it: the longer length.
+        let partner = (!w.crossing.is_empty()).then_some(false);
+        let plain = lengths.worked(m, None, 1.0);
+        let (c, _) = sia263::capacity_worked(m, partner, plain.as_ref());
+        out.extend(
+            crate::limits::member_limits(m, &c)
+                .into_iter()
+                .map(|l| ml::MemberLimit {
+                    member: w.id.clone(),
+                    name: l.name,
+                    value: l.value,
+                    maximum: l.maximum,
+                    minimum: l.minimum,
+                    compression: l.compression,
+                    clause: l.clause,
+                }),
+        );
+    }
+    memo::stop();
+    Ok(out)
+}
 
 impl ml::Guest for Sia263 {
     fn member_limits(
@@ -37,38 +86,41 @@ impl ml::Guest for Sia263 {
         input: full::FullInput,
         bracing: Vec<mb::MemberBracing>,
     ) -> Result<Vec<ml::MemberLimit>, String> {
+        limits_all(method, input, bracing, &[])
+    }
+}
+
+impl mw::Guest for Sia263 {
+    fn check_members_whole_lengths(
+        method: String,
+        input: full::FullInput,
+        bracing: Vec<mb::MemberBracing>,
+        defaults: Vec<md::DefaultBolt>,
+        whole: Vec<String>,
+    ) -> Result<full::FullOutput, String> {
         ours(&method)?;
         let p = params::parse(&input.parameters)?;
         params::set(p);
         memo::start();
-        let members: Vec<Member> = input.members.iter().map(member).collect();
-        let braced: HashMap<String, Bracing> = bracing
-            .iter()
-            .map(|x| (x.member.clone(), bracing_of(x)))
-            .collect();
-        let lengths = Lengths::new(&members, &braced);
-        let mut out = Vec::new();
-        for (w, m) in input.members.iter().zip(&members) {
-            // Its crossing partner not bracing it: the longer length.
-            let partner = (!w.crossing.is_empty()).then_some(false);
-            let plain = lengths.worked(m, None, 1.0);
-            let (c, _) = sia263::capacity_worked(m, partner, plain.as_ref());
-            out.extend(
-                crate::limits::member_limits(m, &c)
-                    .into_iter()
-                    .map(|l| ml::MemberLimit {
-                        member: w.id.clone(),
-                        name: l.name,
-                        value: l.value,
-                        maximum: l.maximum,
-                        minimum: l.minimum,
-                        compression: l.compression,
-                        clause: l.clause,
-                    }),
-            );
-        }
+        let results = check_all(&input, Some(&bracing), &defaults, &whole);
         memo::stop();
-        Ok(out)
+        Ok(full::FullOutput {
+            method_note: format!(
+                "{} (Construction en acier; {})",
+                sia263::TITLE,
+                params::words(&p)
+            ),
+            results,
+        })
+    }
+
+    fn member_limits_whole_lengths(
+        method: String,
+        input: full::FullInput,
+        bracing: Vec<mb::MemberBracing>,
+        whole: Vec<String>,
+    ) -> Result<Vec<ml::MemberLimit>, String> {
+        limits_all(method, input, bracing, &whole)
     }
 }
 
@@ -388,6 +440,7 @@ pub fn member(m: &full::Member) -> Member {
         length: m.length,
         k: m.k,
         lk: m.lk,
+        lk_from_cut: false,
         capacity_tension: m.capacity_tension,
         capacity_compression: m.capacity_compression,
         joints: [0, 1].map(|k| end(k).map_or(String::new(), |e| e.joint.clone())),
@@ -493,11 +546,14 @@ fn angle(m: &Member) -> bool {
 
 /// The check of every member of `input` (the parameters already set),
 /// with what braces each (`bracing`, `member-check-bracing`; none: the
-/// members' own lengths or assumed, as before).
+/// members' own lengths or assumed, as before). `whole`: the members whose
+/// `lk` is that of the member they were cut from, not one given
+/// (`member-check-whole-lengths`).
 pub fn check_all(
     input: &full::FullInput,
     bracing: Option<&[mb::MemberBracing]>,
     defaults: &[md::DefaultBolt],
+    whole: &[String],
 ) -> Vec<full::MemberResult> {
     let analysis = Analysis {
         single_angle_moments: input.single_angle_moments,
@@ -513,6 +569,7 @@ pub fn check_all(
         .iter()
         .map(|w| {
             let mut m = member(w);
+            m.lk_from_cut = whole.contains(&w.id);
             m.design.default_bolt = defaults.get(w.id.as_str()).map(|d| DefaultBolt {
                 diameter: d.diameter.filter(|x| x.is_finite() && *x > 0.0),
                 hole: d.hole.filter(|x| x.is_finite() && *x > 0.0),
@@ -654,7 +711,7 @@ impl full::Guest for Sia263 {
         let p = params::parse(&input.parameters)?;
         params::set(p);
         memo::start();
-        let results = check_all(&input, None, &[]);
+        let results = check_all(&input, None, &[], &[]);
         memo::stop();
         Ok(full::FullOutput {
             method_note: format!(
@@ -677,7 +734,7 @@ impl mb::Guest for Sia263 {
         let p = params::parse(&input.parameters)?;
         params::set(p);
         memo::start();
-        let results = check_all(&input, Some(&bracing), &[]);
+        let results = check_all(&input, Some(&bracing), &[], &[]);
         memo::stop();
         Ok(full::FullOutput {
             method_note: format!(
@@ -701,7 +758,7 @@ impl md::Guest for Sia263 {
         let p = params::parse(&input.parameters)?;
         params::set(p);
         memo::start();
-        let results = check_all(&input, Some(&bracing), &defaults);
+        let results = check_all(&input, Some(&bracing), &defaults, &[]);
         memo::stop();
         Ok(full::FullOutput {
             method_note: format!(

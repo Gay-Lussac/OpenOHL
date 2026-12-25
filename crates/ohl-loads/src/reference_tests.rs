@@ -520,8 +520,10 @@ fn the_reference_bodies_from_the_setups_models_are_those_of_before() {
 /// before has another part and is solved again once (the safe side). Again
 /// 2026-12-22: the example's own file `type-02.ohls` gained the buckling
 /// lengths of its long members (with the file of before, the part of before
-/// came out, checked).
-const PINNED_BEFORE: &str = "480dbc449a5b5ed0249473b184cfd891";
+/// came out, checked). Again 2026-12-25: a member gained what it was cut from
+/// (`cut_from`, structure file version 42; with the empty field left out of
+/// the types' text, the part of before came out, checked).
+const PINNED_BEFORE: &str = "b3aa70b3474fd17c015f45b5315ef709";
 
 /// A state solved with a wire after creep is out of date when the weather of
 /// the creep case changes, and says so (2026-12-23: before, it stayed in use);

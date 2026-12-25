@@ -126,7 +126,10 @@ pub(crate) const MEMBER_FIELDS: [(&str, &str, &str, &str); 5] = [
     (
         "lk",
         "lk",
-        "Effective length for buckling, instead of k × length (empty: k × length)",
+        "Effective length for buckling, instead of k × length; it wins over the bracing. Empty: \
+         k × length, or by a design code that takes lengths from the bracing each axis between \
+         the points that hold it. A member cut at an attachment point: empty, its pieces taken as \
+         the member they were cut from",
         "k × L",
     ),
     (
@@ -2197,6 +2200,7 @@ impl StructureApp {
                 }
             }
         });
+        crate::cut_lengths::row(ui, f, t, &mut self.cut_lengths, &mut self.message);
         let mut insert: Option<String> = None;
         egui::Grid::new("design").striped(true).show(ui, |ui| {
             for (h, tip) in [
@@ -2247,9 +2251,10 @@ impl StructureApp {
                             .button("Insert a joint")
                             .on_hover_text(
                                 "The member is split there into two pieces of the same fields \
-                                 (continuous: a rigid connection, each piece buckling over the \
-                                 whole member's length); link a point to the joint with the Link \
-                                 tool",
+                                 (continuous: a rigid connection). The joint holds nothing by \
+                                 itself: the pieces buckle as the member did, each axis between \
+                                 the points that hold it. Link a point to the joint with the \
+                                 Link tool",
                             )
                             .clicked()
                         {

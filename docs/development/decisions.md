@@ -8,6 +8,50 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (a member cut at an attachment point buckles as every other)
+
+**Decision (2026-12-25):** "the joint holds it in place in at least one dimension and reduces the
+buckling length so this should be dependent on which direction are held at the joint". Built, in active
+development (not approved yet).
+
+- **What was wrong.** To hang a string part-way along a member, the member is cut in two at a joint. Since
+  that was built (2026-10-21) both pieces kept the member's own length, on every axis, as if typed by hand. The
+  design codes then took no length from the bracing. Where a joint at the member's end is not held in every
+  direction, the member buckles past it over a longer stretch: **not on the safe side**, up to four times the
+  strength for twice the length. Where another member holds the joint of the cut, the length was too long
+  in that direction: on the safe side. Said with the results since 2026-12-25, not repaired.
+- **Now** the pieces follow the rule of every other member: each axis over the stretch between the points that
+  hold it in that direction. The joint of the cut holds nothing by itself (the pieces are continuous; a
+  string, an insulator, a point's rigid link are no restraint); another member framing into it holds the
+  member along its own direction only.
+- **By hand**, a member of 6 m, a point at its middle, its ends held in its plane, sideways only at joints 12 m
+  apart (20 cm², 1000 cm⁴, 355 MPa):
+
+| | in its plane | sideways | ASCE 10-97 | SIA 263 |
+|---|---|---|---|---|
+| before | 6 m | 6 m | 480 kN | 280 kN |
+| now; the member not cut gives the same | 6 m | 12 m | 137 kN | 100 kN |
+| now, another member holding the middle in the plane; drawn in two there gives the same | 3 m | 12 m | 137 kN | 100 kN |
+
+- **The file says what a piece was cut from** (`cut_from`), not a length. The whole length is worked out from
+  the pieces each time the file is read, so a joint moved or deleted, an end changed or a second cut leaves no
+  old length behind. A length typed (`lk`), a `k` or length ratios win, before the cut or after it.
+  Structure file version 42 and `.ohlfe` 8, written only when a member is cut; older files are unchanged,
+  and an older program refuses the new ones by their version.
+  The structures are part of what a line's stored reference state is compared by, so such a state is
+  out of date once and solved again; its result is the same.
+- **Members cut before** have an `lk` that may be typed or the cut's: nobody can tell. They keep it and the note
+  NOT ON THE SAFE SIDE. OHL-Structure lists them and asks:
+  [*Lengths kept from a cut…*](../user-guide/structure-design.md#lengths-kept-from-a-cut).
+- **Twisting**, for every member: a profile that can twist is free to between the points anything holds it at.
+  Before, a member drawn in two at a joint nothing frames into was taken as held there: **not on the safe side**,
+  by hand an I section's strength up to four times.
+- **Files of before with a point placed along a member** (`at`) are read as cut now: their pieces follow the
+  same rule. None of the shipped examples has one.
+- **The simple check** takes no length from the bracing: the whole member's length, as before.
+- **Interface.** One additive optional export, `member-check-whole-lengths` ([plugins](plugins.md#member-capacities)),
+  in both bundled plugins (0.2.2). A plugin without it is called as before, and the note stays.
+
 ## 2026-12-25 (limits of the departure angles in a rule file)
 
 Built, in active development (not approved yet).

@@ -272,7 +272,7 @@ mod tests {
             "member",
             "",
             apart!(TypeMember, names: [id, nodes], inside: [],
-                plain: [section, kind, reference, roll, k, pretension, orientation, lk,
+                plain: [section, kind, reference, roll, k, pretension, orientation, lk, cut_from,
                     capacity_tension, capacity_compression, dead_load_factor, bending, check,
                     design, group, made_by, bolt_grade]),
         );

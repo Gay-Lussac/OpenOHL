@@ -90,6 +90,7 @@ fn angle(h: f64, t: f64, fy: f64, length: f64) -> (Member, ohl_sections::Propert
         length,
         k: 1.0,
         lk: None,
+        lk_from_cut: false,
         capacity_tension: None,
         capacity_compression: None,
         joints: ["a".into(), "b".into()],

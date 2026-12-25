@@ -337,8 +337,19 @@ pub(crate) fn bracing(model: &Model) -> Vec<bwit::MemberBracing> {
         .collect()
 }
 
+/// The checked members whose `lk` is the whole length of the member they
+/// were cut from, not one given ([`ohl_structures_fe::Member::lk_from_cut`]).
+pub(crate) fn whole_lengths(model: &Model) -> Vec<String> {
+    let cut = |m: &&ohl_structures_fe::Member| m.check && m.lk_from_cut;
+    let ids = model.members.iter().filter(cut);
+    ids.map(|m| m.id.clone()).collect()
+}
+
 /// The check of `model` in `cases` by method `method` of the plugin in
-/// `dir`: through its `member-check-default-bolts` export with what braces
+/// `dir`: with members cut at an attachment point through its
+/// `member-check-whole-lengths` export (2026-12-25), else (and where it has
+/// none, the pieces' length then read as given: [`crate::cut`] says it)
+/// through its `member-check-default-bolts` export with what braces
 /// each member and the default bolt of each member whose data gives no
 /// bolts ([`crate::default_bolts`], 2026-11-26), else its
 /// `member-check-bracing` export (both: true; the plugin keeping its own
@@ -356,6 +367,13 @@ pub(crate) fn check_full(
     let braces = bracing(model);
     let defaults = crate::default_bolts::default_bolts(model);
     let records = crate::default_bolts::records(model, &defaults);
+    let whole = whole_lengths(model);
+    if !whole.is_empty()
+        && let Some(out) =
+            host.check_members_whole_lengths(dir, method, &input, &braces, &records, &whole)?
+    {
+        return Ok(Some((out, true)));
+    }
     if let Some(out) = host.check_members_default_bolts(dir, method, &input, &braces, &records)? {
         return Ok(Some((out, true)));
     }

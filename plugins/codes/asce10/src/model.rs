@@ -140,6 +140,10 @@ pub struct Member {
     pub k: f64,
     /// Effective length, m.
     pub lk: Option<f64>,
+    /// Its `lk` is the whole length of the member it was cut from at an
+    /// attachment point, not one given (`member-check-whole-lengths`,
+    /// 2026-12-25): the bracing decides, where there is any.
+    pub lk_from_cut: bool,
     /// Tension capacity given, N.
     pub capacity_tension: Option<f64>,
     /// Compression capacity given, N.

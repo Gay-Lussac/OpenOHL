@@ -2462,6 +2462,15 @@ fn analyse_one(
     ))
 }
 
+/// The members of `t` that look cut at an attachment point by an earlier
+/// version of this program, each as its pieces
+/// ([`ohl_structure_edit::links::cut_earlier`]), in line as the bracing's
+/// runs take it.
+pub fn members_cut_earlier(t: &ohl_structures::StructureType) -> Vec<Vec<String>> {
+    let in_line = ohl_structures_fe::bracing::IN_LINE_DEG.to_radians();
+    ohl_structure_edit::links::cut_earlier(t, in_line)
+}
+
 #[cfg(test)]
 mod order_tests {
     /// The cases solved side by side come back in their order, each the

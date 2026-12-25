@@ -542,14 +542,16 @@ pub const LAYOUT_PRACTICE_EXPORT: &str = "ohl:plugin/layout-practice@0.1.0";
 pub const LAYOUT_PRACTICE_MAX: usize = 64 * 1024;
 
 // One binding for `member-check-full`, `member-check-bracing`,
-// `member-check-default-bolts` and `member-limits`, whose functions take
-// the first's records (2026-11-19, 2026-11-26): each export is looked up
-// on its own ([`member_check_full_guest`], [`member_check_bracing_guest`],
-// [`member_check_default_bolts_guest`], [`member_limits_guest`]), so a
-// plugin without the newer ones loads as before.
+// `member-check-default-bolts`, `member-limits` and
+// `member-check-whole-lengths`, whose functions take the first's records
+// (2026-11-19, 2026-11-26, 2026-12-25): each export is looked up on its own
+// ([`member_check_full_guest`], [`member_check_bracing_guest`],
+// [`member_check_default_bolts_guest`], [`member_limits_guest`],
+// [`member_check_whole_lengths_guest`]), so a plugin without the newer ones
+// loads as before.
 mod member_check_full_bindings {
     wasmtime::component::bindgen!({
-        world: "member-limits-export",
+        world: "member-check-whole-lengths-export",
         path: "wit",
     });
 }
@@ -645,6 +647,25 @@ fn member_limits_guest<T: 'static>(
     let pre = instance.instance_pre(&*store);
     member_check_full_bindings::exports::ohl::plugin::member_limits::GuestIndices::new(&pre)?
         .load(&mut *store, instance)
+}
+
+/// Export name of the optional `member-check-whole-lengths` interface of
+/// any plugin (2026-12-25): the member check and the limits with the pieces
+/// of members cut at an attachment point told apart.
+pub const MEMBER_CHECK_WHOLE_LENGTHS_EXPORT: &str = "ohl:plugin/member-check-whole-lengths@0.1.0";
+
+/// The `member-check-whole-lengths` export of an instance, looked up alone.
+fn member_check_whole_lengths_guest<T: 'static>(
+    store: &mut wasmtime::Store<T>,
+    instance: &wasmtime::component::Instance,
+) -> wasmtime::Result<
+    member_check_full_bindings::exports::ohl::plugin::member_check_whole_lengths::Guest,
+> {
+    let pre = instance.instance_pre(&*store);
+    member_check_full_bindings::exports::ohl::plugin::member_check_whole_lengths::GuestIndices::new(
+        &pre,
+    )?
+    .load(&mut *store, instance)
 }
 
 /// What a plugin gave by `member-limits` for `input`, checked: only
@@ -3430,6 +3451,82 @@ impl WasmHost {
             .map_err(|e| classify(e, &p.manifest, "member-check-default-bolts", p.limits))?
             .map_err(|e| PluginError::Runtime(format!("plugin {name}: {e}")))?;
         check_full_output(&name, input, &given)?;
+        Ok(Some(given))
+    }
+
+    /// Whether the plugin in `dir` has the `member-check-whole-lengths`
+    /// export.
+    pub fn has_member_check_whole_lengths(&self, dir: &Path) -> Result<bool, PluginError> {
+        let manifest = Manifest::load(dir)?;
+        if manifest.plugin.tier != Tier::Wasm || !manifest.entry_path().is_file() {
+            return Ok(false);
+        }
+        let p = self.prepare(dir, None)?;
+        Ok(p.component
+            .get_export_index(None, MEMBER_CHECK_WHOLE_LENGTHS_EXPORT)
+            .is_some())
+    }
+
+    /// The members of `input` checked as
+    /// [`WasmHost::check_members_default_bolts`] does, with the members cut
+    /// at an attachment point (`whole`: their ids, whose `lk` is the whole
+    /// member's length and not one given), through the plugin's
+    /// `member-check-whole-lengths` export (2026-12-25). None: the plugin
+    /// has no such export (the caller then calls
+    /// [`WasmHost::check_members_default_bolts`]; their `lk` reads as
+    /// given). The results and errors as [`WasmHost::check_members_full`]'s.
+    pub fn check_members_whole_lengths(
+        &self,
+        dir: &Path,
+        method: &str,
+        input: &member_check_full::FullInput,
+        bracing: &[member_check_bracing::MemberBracing],
+        defaults: &[member_check_default_bolts::DefaultBolt],
+        whole: &[String],
+    ) -> Result<Option<member_check_full::FullOutput>, PluginError> {
+        let Some((mut p, instance)) =
+            self.optional_export(dir, MEMBER_CHECK_WHOLE_LENGTHS_EXPORT)?
+        else {
+            return Ok(None);
+        };
+        let export = member_check_whole_lengths_guest(&mut p.store, &instance)
+            .map_err(|e| classify(e, &p.manifest, "instantiation", p.limits))?;
+        let name = p.manifest.plugin.name.clone();
+        p.limits.start(&mut p.store);
+        let given = export
+            .call_check_members_whole_lengths(&mut p.store, method, input, bracing, defaults, whole)
+            .map_err(|e| classify(e, &p.manifest, "member-check-whole-lengths", p.limits))?
+            .map_err(|e| PluginError::Runtime(format!("plugin {name}: {e}")))?;
+        check_full_output(&name, input, &given)?;
+        Ok(Some(given))
+    }
+
+    /// The limits as [`WasmHost::member_limits`], with the members cut at
+    /// an attachment point (`whole`, as
+    /// [`WasmHost::check_members_whole_lengths`]). None: the plugin has no
+    /// `member-check-whole-lengths` export.
+    pub fn member_limits_whole_lengths(
+        &self,
+        dir: &Path,
+        method: &str,
+        input: &member_check_full::FullInput,
+        bracing: &[member_check_bracing::MemberBracing],
+        whole: &[String],
+    ) -> Result<Option<Vec<member_limits::MemberLimit>>, PluginError> {
+        let Some((mut p, instance)) =
+            self.optional_export(dir, MEMBER_CHECK_WHOLE_LENGTHS_EXPORT)?
+        else {
+            return Ok(None);
+        };
+        let export = member_check_whole_lengths_guest(&mut p.store, &instance)
+            .map_err(|e| classify(e, &p.manifest, "instantiation", p.limits))?;
+        let name = p.manifest.plugin.name.clone();
+        p.limits.start(&mut p.store);
+        let given = export
+            .call_member_limits_whole_lengths(&mut p.store, method, input, bracing, whole)
+            .map_err(|e| classify(e, &p.manifest, "member-check-whole-lengths", p.limits))?
+            .map_err(|e| PluginError::Runtime(format!("plugin {name}: {e}")))?;
+        check_limits_output(&name, input, &given)?;
         Ok(Some(given))
     }
 

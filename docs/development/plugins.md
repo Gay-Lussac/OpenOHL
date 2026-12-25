@@ -1252,6 +1252,21 @@ further optional export carries them:
   SIA 263 4.5.1.7).
 - `pole-check` (2026-12-22, `code.wit`, additive: found by its export
   name; world `pole-check-export`, and `structure-code-pole-plugin` for
+- `member-check-whole-lengths` (2026-12-25, `code.wit`, additive: found by
+  its export name; world `member-check-whole-lengths-export`, and
+  `structure-code-pole-whole-plugin`, `structure-code-loads-whole-plugin`
+  for a plugin with the whole structure-code interface; built, in active
+  development, not approved yet). **Members cut at an attachment point.**
+  `check-members-whole-lengths` and `member-limits-whole-lengths` take what
+  the checks above take and `whole`, the ids of the members whose `lk` is
+  the length of the member they were cut from. It is not a length somebody
+  gave: take each axis from the bracing, over the stretch between the points
+  that hold it, as for a member without `lk`; use the `lk` where the bracing
+  says nothing. The joint of the cut is in the bracing like any other, with
+  the members framing into it (none: it holds nothing). A plugin without the
+  export is called as before, takes the `lk` as given, and the result says
+  NOT ON THE SAFE SIDE where the bracing may give a longer one. Both bundled
+  plugins have it ([theory](../theory/asce10.md#members-cut-at-an-attachment-point)).
   a plugin with the whole structure-code interface; roadmap O4 stage 3;
   built, in active development, not approved yet). **The shaft of a pole
   by the plugin's code.** `pole-methods()` lists the pole methods: name

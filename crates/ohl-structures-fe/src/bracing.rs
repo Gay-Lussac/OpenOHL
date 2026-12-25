@@ -108,7 +108,10 @@ impl Bracing {
 
 /// Whether member `m` gives its own buckling lengths (`lk`, a `k` other
 /// than 1, or `length_ratios`): they win over the bracing (`k = 1` is the
-/// default and cannot be told from one not written).
+/// default and cannot be told from one not written). True too for a piece
+/// of a cut member, whose `lk` is the whole member's
+/// ([`crate::Member::lk_from_cut`]): a code that takes such pieces from the
+/// bracing is told which they are.
 pub fn lengths_given(m: &crate::Member) -> bool {
     m.lk.is_some() || m.k != 1.0 || m.design.length_ratios.is_some()
 }

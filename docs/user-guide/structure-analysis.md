@@ -76,6 +76,7 @@ kind = "truss"            # truss (default) | frame | cable | tension (version 2
 # check = false           # a modelling member: solved, not checked (version 3)
 k = 1.0                   # effective length factor for buckling
 # lk = "2.4 m"            # or the effective length itself (instead of k × length)
+# cut_from = "L1"         # a piece of member L1 cut at an attachment point: it buckles as L1 (version 8)
 # capacity_tension = "180 kN"      # the member's capacities, instead of the computed
 # capacity_compression = "95 kN"   #   ones (compression: buckling included)
 # dead_load_factor = 1.3  # its self-weight × this, instead of [analysis]'s

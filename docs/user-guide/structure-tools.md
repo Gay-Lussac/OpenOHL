@@ -673,9 +673,9 @@ from its first joint (0.5 at first).
 - The member is split there into two pieces that stay **continuous**
   (the same cross-section, kind and other fields; a rigid connection,
   not a hinge). The second piece is named `<id>-2`.
-- Each piece keeps the whole member's buckling length (`lk`):
-  **conservative**, as the joint braces nothing; set `lk` when it is
-  braced.
+- The joint braces nothing by itself: the pieces buckle as the member did,
+  each axis between the points that hold it. Another member at the joint
+  holds its own direction there. An `lk` you type wins.
 - Then link a point to it with the [Link](#link) tool.
 - **Undo**: one step.
 - Theory: [Insert a joint on a member](../theory/structure-geometry.md#insert-a-joint-on-a-member).

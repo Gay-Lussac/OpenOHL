@@ -45,6 +45,7 @@ mod context_menu;
 #[cfg(test)]
 mod create_ui_tests;
 mod create_window;
+mod cut_lengths;
 mod design_state;
 mod design_steps;
 mod detail_tools;

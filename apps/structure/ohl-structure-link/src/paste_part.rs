@@ -665,6 +665,12 @@ fn one_place(
     }
     for m in &made {
         if let Some(x) = ohl_structure_edit::edits::entry(doc, "member", "id", m) {
+            // Pieces of a member cut at an attachment point: of the copy,
+            // not of the one copied.
+            let from = x.get("cut_from").and_then(Item::as_str);
+            if let Some(n) = from.and_then(|c| member.get(c)) {
+                x.insert("cut_from", toml_edit::value(n.as_str()));
+            }
             // (Its joints and its own name are the new ones already.)
             let crossing = x
                 .get("design")

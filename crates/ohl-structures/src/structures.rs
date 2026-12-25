@@ -374,8 +374,17 @@ pub const STRUCTURE_FILE_FORMAT: &str = "ohl-structure";
 /// (`[[load_case.structure.wind]]`), a pressure that includes the shape
 /// (`includes_shape`, with `lee` and `above`) — raw tables here, read by
 /// the structure application; a file is written at 41 only when a case
-/// uses them ([`WIRE_PULLS_VERSION`]).
-pub const STRUCTURE_FILE_VERSION: u32 = 41;
+/// uses them ([`WIRE_PULLS_VERSION`]). Version 42 (2026-12-25) adds to a
+/// member the one it was cut from at an attachment point (`cut_from`:
+/// [`TypeMember::cut_from`], [`crate::on_members`]) in place of the `lk` a
+/// cut wrote before; a file is written at 42 only when a member is cut
+/// ([`CUT_FROM_VERSION`]).
+pub const STRUCTURE_FILE_VERSION: u32 = 42;
+
+/// The version of a member's `cut_from` (2026-12-25): an older program would
+/// check the pieces over their own lengths, so it refuses the file by its
+/// version.
+pub const CUT_FROM_VERSION: u32 = 42;
 
 /// The version of a load case's `[[load_case.pull]]` and of `includes_shape`,
 /// `lee` and `above` in its wind on the body (2026-12-22): an older program
@@ -920,6 +929,7 @@ impl SharedValues {
             &mut m.pretension,
             &mut m.orientation,
             &mut m.lk,
+            &mut m.cut_from,
             &mut m.capacity_tension,
             &mut m.capacity_compression,
             &mut m.dead_load_factor,
@@ -991,7 +1001,7 @@ pub struct TypeNode {
 
 /// A member of the pylon between two joints (levels 2 and 3). Without a
 /// section it is only a stick; the finite-element fields (`kind`,
-/// `reference`, `roll`, `orientation`, `k`, `lk`, `pretension`,
+/// `reference`, `roll`, `orientation`, `k`, `lk`, `cut_from`, `pretension`,
 /// `capacity_tension`, `capacity_compression`, `dead_load_factor`, `bending`,
 /// `check`) are read by
 /// `ohl_structures_fe`.
@@ -1030,6 +1040,12 @@ pub struct TypeMember {
     /// Effective length for buckling instead of k × length.
     #[serde(default, deserialize_with = "shared")]
     pub lk: Option<Shared>,
+    /// Version 42: the member it was cut from at an attachment point (its
+    /// id, a string): its pieces buckle as that member would, each axis
+    /// between the points that hold it ([`crate::on_members`]). An `lk`
+    /// wins.
+    #[serde(default, deserialize_with = "shared")]
+    pub cut_from: Option<Shared>,
     /// Tension capacity instead of the section's.
     #[serde(default, deserialize_with = "shared")]
     pub capacity_tension: Option<Shared>,
@@ -2959,9 +2975,7 @@ impl StructureType {
                 .map(|m| crate::on_members::MemberRow {
                     id: &m.id,
                     nodes: [&m.nodes[0], &m.nodes[1]],
-                    k: m.k,
-                    has_lk: m.lk.is_some(),
-                    has_ratios: (m.design.as_deref()).is_some_and(crate::on_members::gives_ratios),
+                    cut_from: m.cut_from.as_deref().and_then(toml::Value::as_str),
                 })
                 .collect::<Vec<_>>(),
             &along
@@ -2986,9 +3000,7 @@ impl StructureType {
             let Some(m) = self.members.iter_mut().find(|m| m.id == s.member) else {
                 continue;
             };
-            if let Some(lk) = s.lk {
-                m.lk = Some(Shared::new(crate::on_members::lk_value(lk)));
-            }
+            m.cut_from = Some(Shared::new(toml::Value::String(s.cut_from.clone())));
             for (k, piece) in s.pieces.iter().enumerate() {
                 if k == 0 {
                     m.nodes = piece.nodes.clone();

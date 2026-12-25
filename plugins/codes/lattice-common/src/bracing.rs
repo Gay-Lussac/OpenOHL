@@ -205,6 +205,61 @@ impl Span {
     }
 }
 
+/// Where the member that `id` is a piece of lies along the run (from, to):
+/// pieces cut at an attachment point, one after the other, whose lengths add
+/// up to the whole one's. `whole`: a piece's whole length, m (none: it is no
+/// such piece). None: it is none, or the pieces do not add up in the run.
+pub fn whole_member(
+    b: &Bracing,
+    id: &str,
+    whole: impl Fn(&str) -> Option<f64>,
+) -> Option<(f64, f64)> {
+    let l = whole(id)?;
+    let near = |a: f64, b: f64| (a - b).abs() <= EPS;
+    // Two such members of one length in line: each begins where the one
+    // before it is complete.
+    let mut from: Option<f64> = None;
+    let mut has = false;
+    for p in &b.run {
+        if !whole(&p.member).is_some_and(|w| near(w, l)) {
+            (from, has) = (None, false);
+            continue;
+        }
+        let start = *from.get_or_insert(p.start);
+        has |= p.member == id;
+        if near(p.end - start, l) {
+            if has {
+                return Some((start, p.end));
+            }
+            from = None;
+        }
+    }
+    None
+}
+
+impl Span {
+    /// The span of a piece of the member that lies at `whole` along the run
+    /// ([`whole_member`]): an end of the span at an end of that member is a
+    /// member's end, as it is for the member not cut, not inside the run.
+    pub fn of_whole(mut self, b: &Bracing, whole: Option<(f64, f64)>) -> Self {
+        let Some((from, to)) = whole else { return self };
+        for (end, point) in self.ends.iter_mut().zip(self.points) {
+            let Some(at) = point.map(|i| b.points[i].at).filter(|_| *end == End::Inside) else {
+                continue;
+            };
+            let first = (at - from).abs() <= EPS;
+            if !first && (at - to).abs() > EPS {
+                continue;
+            }
+            let there = |p: &&Piece| (if first { p.start } else { p.end } - at).abs() <= EPS;
+            if let Some(p) = b.run.iter().find(there) {
+                *end = End::Piece(p.member.clone(), usize::from(first != p.forward));
+            }
+        }
+        self
+    }
+}
+
 /// The span member `id` buckles over in direction `axis`: of the
 /// stretches between the points holding it (`held`, one per point of
 /// `b`) that overlap the member, the longest — a stretch to a free end of

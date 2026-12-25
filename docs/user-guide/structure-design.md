@@ -83,15 +83,42 @@ is left; each one undo step):
 
 | Column | Unit, default, range | What it does, what changes in the results |
 |---|---|---|
-| **member** | id | a right-click: **Insert a joint** at **at** (0.001–0.999 of its length from its first joint): the member split there into two pieces of the same fields, the second `<id>-2`, each with the whole member's buckling length (**conservative**; [Insert a joint](../theory/structure-geometry.md#insert-a-joint-on-a-member)) |
+| **member** | id | a right-click: **Insert a joint** at **at** (0.001–0.999 of its length from its first joint): the member split there into two pieces of the same fields, the second `<id>-2`, the two buckling as the member did ([Insert a joint](../theory/structure-geometry.md#insert-a-joint-on-a-member)) |
 | **cross-section** | the library's, then the file's; *— (a stick)* | its area, second moments and radii of gyration: its stiffness, self-weight and capacity ([Cross-section library](section-library.md)). A stick has no capacity: level 3 lists it |
 | **kind** | **truss** (default) / **frame** / **cable** / **tension** | **truss**: axial only; **frame**: bending and torsion too (rotations at its joints; a fixed support or an offset's moment needs one); **cable**: tension only, a guy; **tension**: a truss in tension, compression only up to its own buckling load (or none, with *tension-only: no compression*). File version 5 ([Elements](../theory/structures-fe.md#elements)) |
 | **k** | tick + 0.1–5 (unticked: not given) | the effective length factor for buckling: ticked, the buckling length is k × its length; unticked (the hover: "unticked: the buckling lengths from what braces the member"), the member checks work the buckling lengths out from what braces the member ([ASCE 10-97](../theory/asce10.md#buckling-lengths-from-what-braces-the-member), [SIA 263](../theory/sia263.md#flexural-buckling)) |
-| **lk** | length (empty: k × L) | its buckling length, instead of k × length ([Buckling lengths](../theory/asce10.md#buckling-lengths-from-what-braces-the-member)) |
+| **lk** | length (empty: k × L, or from the bracing) | its buckling length, instead of k × length; it wins over the bracing. A member cut at an attachment point: empty, its pieces taken as the member they were cut from ([Buckling lengths](../theory/asce10.md#buckling-lengths-from-what-braces-the-member)) |
 | **legs** | two structure directions, e.g. `x+y-` (empty: reference and roll) | an angle's legs (its local y, z) towards two directions of the structure ([Model and axes](../theory/structures-fe.md#model-and-axes)) |
 | **N tension** | force (empty: the cross-section's) | its tension capacity, instead of the cross-section's |
 | **N compression** | force (empty: computed) | its compression capacity, instead of the cross-section's and the buckling load |
 | **DLF** | number (empty: the analysis's) | the factor on its own self-weight, instead of the dead-load factor above |
+
+#### Lengths kept from a cut
+
+*Since 2026-12-25; built, in active development (not approved yet).* A joint
+put on a member for an attachment point cuts it in two. Until 2026-12-25 the
+cut wrote the whole member's length on both pieces as their **lk**. That reads
+as a length you typed, and wins over the bracing, which can give a longer
+one: the usage is then too low, **NOT ON THE SAFE SIDE**, and the results say
+so with the members.
+
+Whether you or the cut wrote it cannot be told from the file, so nothing is
+changed by itself. While the structure has such members, a line above the
+table counts them, with the button **Lengths kept from a cut…**:
+
+1. Click it: the members are listed with their pieces and the **lk** they keep.
+2. Take the tick off those whose length you typed.
+3. **Take them from the bracing**. The ticked pieces lose their **lk** and say
+   what they were cut from (`cut_from`): a design code then takes each axis
+   between the points that hold it. **Cancel** leaves everything as it is.
+
+One undo step. The file is raised to version 42, which older versions of the
+program refuse. The usage can rise (a longer length) or fall (another member
+holds the joint). The simple check keeps the whole length. Only pieces in line
+with one same **lk**, together that long, and without a **k** or length ratios
+of their own are listed. In a structure model file (`.ohlfe`), put
+`cut_from = "<the member's id>"` in place of the pieces' `lk` and
+`version = 8`.
 
 A larger cross-section or a shorter buckling length raises the
 capacity (lowers the usage); a frame member takes moments where a

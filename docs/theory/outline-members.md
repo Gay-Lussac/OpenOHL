@@ -139,7 +139,8 @@ taken from the lightest:
    directions** square to the run (by two members not in one plane with
    it, or by a support) on either side, the run's ends counting as held;
    never below the member's own (`lk`, else `k` × its length between its
-   joints). A joint braced in one plane only does not shorten it: the
+   joints; the run of a member cut at an attachment point goes on through
+   the joint of the cut). A joint braced in one plane only does not shorten it: the
    least radius is taken with the longest of the lengths — on the safe
    side, and what keeps a second-order solve from buckling there.
    Defaults: legs 100, diagonals and horizontals 150, redundants 200 —

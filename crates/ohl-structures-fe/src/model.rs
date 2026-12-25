@@ -103,7 +103,9 @@ use crate::units::Moment;
 
 /// `format` of a structure model file.
 pub const MODEL_FILE_FORMAT: &str = "ohl-structure-model";
-/// Newest format version read. Version 7 (2026-11-15) adds the optional
+/// Newest format version read. Version 8 (2026-12-25) adds a member's
+/// `cut_from` ([`Member::cut_from`]); a file is written at 8 only when it
+/// gives one. Version 7 (2026-11-15) adds the optional
 /// checks `[analysis] redundant_force` (percent) and `climbing_load`
 /// ([`Analysis::redundant_force`], [`Analysis::climbing_load`]); a file is
 /// written at 7 only when it gives one. Version 6 (2026-11-15) adds `[analysis]
@@ -117,7 +119,7 @@ pub const MODEL_FILE_FORMAT: &str = "ohl-structure-model";
 /// modelling member, a tower program's fictitious member). Version 2 adds
 /// the member kind `tension` (a truss in tension only); versions 1 and 2
 /// read as before.
-pub const MODEL_FILE_VERSION: u32 = 7;
+pub const MODEL_FILE_VERSION: u32 = 8;
 /// The model file version of `[analysis] tension_compression` (2026-11-15).
 pub const TENSION_COMPRESSION_MODEL_VERSION: u32 = 6;
 /// The model file version of `[analysis] redundant_force` (2026-11-15).
@@ -280,6 +282,8 @@ struct MemberFile {
     orientation: Option<String>,
     #[serde(default)]
     lk: Option<Length>,
+    #[serde(default)]
+    cut_from: Option<String>,
     #[serde(default)]
     capacity_tension: Option<Force>,
     #[serde(default)]
@@ -557,6 +561,32 @@ impl Section {
     }
 }
 
+/// The buckling length of members cut at an attachment point
+/// ([`Member::cut_from`]) whose file gives none: k times the whole member's
+/// length, as its pieces lie now ([`ohl_structures::on_members`]). With
+/// length ratios of its own a `k` below 1 stays out of it (a code would
+/// take both). Marked as not given ([`Member::lk_from_cut`]) where the
+/// bracing may decide: no `k` or ratios, and the pieces in line. Pieces
+/// that bend at the cut keep the whole length on every axis: nothing holds
+/// the joint, and a run of members in line ends there.
+fn lengths_from_cuts(nodes: &[Node], members: &mut [Member]) {
+    if members.iter().all(|m| m.cut_from.is_none()) {
+        return;
+    }
+    let points: Vec<[f64; 3]> = nodes.iter().map(|n| n.point).collect();
+    let rows: Vec<(Option<&str>, [usize; 2])> = members
+        .iter()
+        .map(|m| (m.cut_from.as_deref(), [m.i, m.j]))
+        .collect();
+    let whole = ohl_structures::on_members::whole_lengths(&points, &rows);
+    for (m, w) in members.iter_mut().zip(whole) {
+        let (None, Some(w)) = (m.lk, w) else { continue };
+        let ratios = m.design.length_ratios.is_some();
+        m.lk = Some(if ratios { m.k.max(1.0) } else { m.k } * w.length);
+        m.lk_from_cut = m.k == 1.0 && !ratios && w.bend <= crate::bracing::IN_LINE_DEG.to_radians();
+    }
+}
+
 /// A member between two nodes.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Member {
@@ -583,6 +613,14 @@ pub struct Member {
     /// Effective length for buckling, m, instead of k × length (none: k ×
     /// length).
     pub lk: Option<f64>,
+    /// The member it was cut from at an attachment point placed along it
+    /// (model file version 8, structure file version 42).
+    pub cut_from: Option<String>,
+    /// Its `lk` is not one given: the file has none, and the loader took the
+    /// whole length of the member it was cut from. A code that works lengths
+    /// out from the bracing works this member's out too; one that does not
+    /// takes the whole length on every axis.
+    pub lk_from_cut: bool,
     /// Tension capacity, N, instead of the section's (none: the section's
     /// allowable tension, else area × yield).
     pub capacity_tension: Option<f64>,
@@ -653,6 +691,8 @@ impl Member {
             k: 1.0,
             pretension: 0.0,
             lk: None,
+            cut_from: None,
+            lk_from_cut: false,
             capacity_tension: None,
             capacity_compression: None,
             dead_load_factor: None,
@@ -1363,6 +1403,8 @@ impl Model {
                 k: m.k,
                 pretension: m.pretension.si(),
                 lk: m.lk.map(Length::si),
+                cut_from: m.cut_from.clone(),
+                lk_from_cut: false,
                 capacity_tension: m.capacity_tension.map(Force::si),
                 capacity_compression: m.capacity_compression.map(Force::si),
                 dead_load_factor: m.dead_load_factor,
@@ -1388,6 +1430,7 @@ impl Model {
                 })?;
             members[k].design.crossing = Some(at);
         }
+        lengths_from_cuts(&nodes, &mut members);
         let loads = file
             .loads
             .iter()

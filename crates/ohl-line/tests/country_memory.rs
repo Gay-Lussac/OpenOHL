@@ -155,6 +155,7 @@ fn country_structures_memory() {
                     &m.pretension,
                     &m.orientation,
                     &m.lk,
+                    &m.cut_from,
                     &m.capacity_tension,
                     &m.capacity_compression,
                     &m.dead_load_factor,

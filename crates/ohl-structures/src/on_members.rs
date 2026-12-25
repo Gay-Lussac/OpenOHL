@@ -7,8 +7,18 @@
 //! inserted on the member instead and the member split there into pieces
 //! that stay **continuous** through the joint: the same properties on
 //! both sides, a rigid connection (moment continuity for frames, not a
-//! hinge), and each piece keeps the buckling length of the whole member
-//! (its `lk`, else k × its whole length).
+//! hinge).
+//!
+//! The joint itself holds nothing sideways: a string, an insulator or a
+//! point's rigid link is no restraint. So each piece says which member it
+//! was cut from (`cut_from`, structure file version 42, 2026-12-25), and
+//! its buckling length is worked out from that when it is read, never
+//! stored: [`whole_lengths`] adds up the pieces as they are now, so a joint
+//! moved or deleted, an end changed or a second cut cannot leave an old
+//! length behind. A design code takes each axis between the points that
+//! hold it, as for any other member. An `lk` in the file is one somebody
+//! typed, and wins. Files cut before hold an `lk` the cut wrote
+//! ([`cut_earlier`]): kept as they are.
 //!
 //! Files written before name a point's place along a member (`member`,
 //! `at`, 0–1 from its first joint). They are read as if the joint had
@@ -21,6 +31,7 @@
 //! the others (the next free). A point at an end of its member (`at` 0
 //! or 1) is on that end's joint: nothing is inserted.
 
+use ohl_core::geometry::vec3::dot;
 use ohl_core::units::Length;
 use serde::Deserialize;
 
@@ -53,9 +64,9 @@ pub struct MemberSplit {
     pub member: String,
     /// Its pieces from its first joint to its second.
     pub pieces: Vec<MemberPiece>,
-    /// The buckling length every piece takes (m): the whole member's,
-    /// k × its length; none: the member has its own `lk`, kept.
-    pub lk: Option<f64>,
+    /// The member every piece says it was cut from (`cut_from`): the
+    /// member itself, or the one it was a piece of already.
+    pub cut_from: String,
 }
 
 /// What [`plan`] inserts.
@@ -83,18 +94,162 @@ pub struct MemberRow<'a> {
     pub id: &'a str,
     /// Its joints.
     pub nodes: [&'a str; 2],
-    /// Its effective length factor (none: 1).
-    pub k: Option<f64>,
-    /// Whether it has its own `lk`.
-    pub has_lk: bool,
-    /// Whether its design data gives buckling length ratios: a code takes
-    /// them, not `k`, and multiplies the pieces' `lk` by them.
-    pub has_ratios: bool,
+    /// The member it was cut from already, if any.
+    pub cut_from: Option<&'a str>,
 }
 
-/// Whether a member's `[member.design]` gives buckling length ratios.
-pub fn gives_ratios(design: &toml::Value) -> bool {
-    design.get("length_ratios").is_some()
+/// The whole member a piece belongs to, as its pieces are now.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Whole {
+    /// Its length along the pieces, m.
+    pub length: f64,
+    /// The largest bend from one piece to the next, radians (0: straight;
+    /// π where the pieces branch).
+    pub bend: f64,
+}
+
+/// Per member, the whole member it is a piece of: the members cut from the
+/// same one (`cut_from`) that meet end to end, itself among them. None: it
+/// was not cut. `points`: the joints' positions, m; `members`: what each
+/// was cut from and its two joints.
+pub fn whole_lengths(
+    points: &[[f64; 3]],
+    members: &[(Option<&str>, [usize; 2])],
+) -> Vec<Option<Whole>> {
+    let mut of: std::collections::BTreeMap<&str, Vec<usize>> = Default::default();
+    for (k, (from, _)) in members.iter().enumerate() {
+        if let Some(f) = from {
+            of.entry(f).or_default().push(k);
+        }
+    }
+    let mut out = vec![None; members.len()];
+    for pieces in of.values() {
+        for &start in pieces {
+            if out[start].is_some() {
+                continue;
+            }
+            let mut found = vec![start];
+            let mut n = 0;
+            while n < found.len() {
+                let ends = members[found[n]].1;
+                for &p in pieces {
+                    if !found.contains(&p) && members[p].1.iter().any(|j| ends.contains(j)) {
+                        found.push(p);
+                    }
+                }
+                n += 1;
+            }
+            let mut at: std::collections::BTreeMap<usize, Vec<[f64; 3]>> = Default::default();
+            let mut length = 0.0;
+            for &p in &found {
+                let [i, j] = members[p].1;
+                let (d, l) = direction(points, i, j);
+                length += l;
+                at.entry(i).or_default().push(d);
+                at.entry(j).or_default().push(d.map(|x| -x));
+            }
+            let bend = at
+                .values()
+                .map(|d| match d.as_slice() {
+                    [_] => 0.0,
+                    [a, b] => (-dot(*a, *b)).clamp(-1.0, 1.0).acos(),
+                    _ => std::f64::consts::PI,
+                })
+                .fold(0.0, f64::max);
+            for p in found {
+                out[p] = Some(Whole { length, bend });
+            }
+        }
+    }
+    out
+}
+
+/// From joint `i` to `j`: the unit direction and the length, m.
+fn direction(points: &[[f64; 3]], i: usize, j: usize) -> ([f64; 3], f64) {
+    let d = [0, 1, 2].map(|k| points[j][k] - points[i][k]);
+    let l = dot(d, d).sqrt();
+    (d.map(|x| x / l.max(1e-12)), l)
+}
+
+/// The members that look cut by an earlier version of this program, each
+/// as its pieces in order: members meeting end to end in line with one
+/// same `lk` in the file, together that long. It cannot be known for
+/// certain — somebody may have typed the same length on each — so nothing
+/// is changed from this: it is said, and offered. `members`: the `lk`
+/// written (m; none, or one that is no candidate) and the two joints;
+/// `in_line`: the largest bend taken as in line, radians.
+pub fn cut_earlier(
+    points: &[[f64; 3]],
+    members: &[(Option<f64>, [usize; 2])],
+    in_line: f64,
+) -> Vec<Vec<usize>> {
+    let mut at: std::collections::BTreeMap<usize, Vec<usize>> = Default::default();
+    for (k, (lk, ends)) in members.iter().enumerate() {
+        if lk.is_some() {
+            for j in ends {
+                at.entry(*j).or_default().push(k);
+            }
+        }
+    }
+    // The member going on from `k` through joint `j` with the same length.
+    let next = |k: usize, j: usize| -> Option<usize> {
+        let away = |m: usize| {
+            let [a, b] = members[m].1;
+            direction(points, j, if a == j { b } else { a }).0
+        };
+        at.get(&j)?.iter().copied().find(|&o| {
+            o != k
+                && members[o].0 == members[k].0
+                && (-dot(away(k), away(o))).clamp(-1.0, 1.0).acos() <= in_line
+        })
+    };
+    let other = |k: usize, j: usize| {
+        let [a, b] = members[k].1;
+        if a == j { b } else { a }
+    };
+    let mut seen = vec![false; members.len()];
+    let mut out = Vec::new();
+    for start in 0..members.len() {
+        let Some(lk) = members[start].0 else { continue };
+        if seen[start] {
+            continue;
+        }
+        // Back to the first of them, then forwards.
+        let (mut k, mut j) = (start, members[start].1[0]);
+        let mut back = vec![k];
+        while let Some(o) = next(k, j).filter(|o| !back.contains(o)) {
+            back.push(o);
+            j = other(o, j);
+            k = o;
+        }
+        let mut line = vec![k];
+        let mut to = other(k, j);
+        while let Some(o) = next(k, to).filter(|o| !line.contains(o)) {
+            line.push(o);
+            to = other(o, to);
+            k = o;
+        }
+        for &m in &line {
+            seen[m] = true;
+        }
+        let length = |m: usize| direction(points, members[m].1[0], members[m].1[1]).1;
+        let mut from = 0;
+        while from < line.len() {
+            let mut sum = length(line[from]);
+            let last = (from + 1..line.len()).find(|&n| {
+                sum += length(line[n]);
+                (sum - lk).abs() <= 1e-6 * lk
+            });
+            match last {
+                Some(n) => {
+                    out.push(line[from..=n].to_vec());
+                    from = n + 1;
+                }
+                None => from += 1,
+            }
+        }
+    }
+    out
 }
 
 /// The next free id after `id`: `<id>-2`, `<id>-3`…
@@ -122,14 +277,9 @@ pub(crate) fn free_point_id(label: &str, taken: &mut std::collections::BTreeSet<
 
 /// Splits `members` at the joints `at` (member id, fraction, joint id):
 /// each member's pieces in order, the first keeping its id.
-pub fn split_members(
-    joints: &[(&str, [f64; 3])],
-    members: &[MemberRow],
-    at: &[(String, f64, String)],
-) -> Vec<MemberSplit> {
+pub fn split_members(members: &[MemberRow], at: &[(String, f64, String)]) -> Vec<MemberSplit> {
     let mut taken: std::collections::BTreeSet<String> =
         members.iter().map(|m| m.id.to_owned()).collect();
-    let pos = |id: &str| joints.iter().find(|j| j.0 == id).map(|j| j.1);
     let mut out = Vec::new();
     for m in members {
         let mut here: Vec<(f64, &str)> = at
@@ -157,21 +307,10 @@ pub fn split_members(
                 nodes: [w[0].to_owned(), w[1].to_owned()],
             })
             .collect();
-        let lk = (!m.has_lk).then(|| {
-            let (a, b) = (
-                pos(m.nodes[0]).unwrap_or_default(),
-                pos(m.nodes[1]).unwrap_or_default(),
-            );
-            let l = (0..3).map(|k| (b[k] - a[k]).powi(2)).sum::<f64>().sqrt();
-            // With ratios of its own a `k` below 1 stays out of it: a code
-            // would take both (2026-12-24; before, k times too short).
-            let k = m.k.unwrap_or(1.0);
-            (if m.has_ratios { k.max(1.0) } else { k }) * l
-        });
         out.push(MemberSplit {
             member: m.id.to_owned(),
             pieces,
-            lk,
+            cut_from: m.cut_from.unwrap_or(m.id).to_owned(),
         });
     }
     out
@@ -229,17 +368,12 @@ pub fn plan(
         });
         out.points.push((label.to_owned(), id));
     }
-    let all: Vec<(&str, [f64; 3])> = joints
-        .iter()
-        .copied()
-        .chain(out.joints.iter().map(|j| (j.id.as_str(), j.position)))
-        .collect();
     let at: Vec<(String, f64, String)> = out
         .joints
         .iter()
         .map(|j| (j.member.clone(), j.at, j.id.clone()))
         .collect();
-    out.splits = split_members(&all, members, &at);
+    out.splits = split_members(members, &at);
     Ok(out)
 }
 
@@ -251,11 +385,6 @@ pub fn point_value(p: [f64; 3]) -> toml::Value {
             .map(|v| toml::Value::String(format!("{v:?} m")))
             .collect(),
     )
-}
-
-/// A buckling length as written in files, exactly.
-pub fn lk_value(lk: f64) -> toml::Value {
-    toml::Value::String(format!("{lk:?} m"))
 }
 
 /// [`plan`] for the tables of a structure file (`[[node]]`,
@@ -291,8 +420,8 @@ pub fn plan_for_table(file: &toml::Table) -> Result<Option<OnMembers>, String> {
         .flatten()
         .filter_map(|n| Some((n.get("id")?.as_str()?.to_owned(), length3(n.get("point")?)?)))
         .collect();
-    /// Id, joints, `k`, and whether it has its own `lk` and length ratios.
-    type Row = (String, [String; 2], Option<f64>, [bool; 2]);
+    /// Id, joints and what it was cut from already.
+    type Row = (String, [String; 2], Option<String>);
     let rows: Vec<Row> = file
         .get("member")
         .and_then(toml::Value::as_array)
@@ -306,12 +435,9 @@ pub fn plan_for_table(file: &toml::Table) -> Result<Option<OnMembers>, String> {
                     ends.first()?.as_str()?.to_owned(),
                     ends.get(1)?.as_str()?.to_owned(),
                 ],
-                m.get("k")
-                    .and_then(|k| k.as_float().or_else(|| k.as_integer().map(|i| i as f64))),
-                [
-                    m.get("lk").is_some(),
-                    m.get("design").is_some_and(gives_ratios),
-                ],
+                m.get("cut_from")
+                    .and_then(toml::Value::as_str)
+                    .map(str::to_owned),
             ))
         })
         .collect();
@@ -322,12 +448,10 @@ pub fn plan_for_table(file: &toml::Table) -> Result<Option<OnMembers>, String> {
             .collect::<Vec<_>>(),
         &rows
             .iter()
-            .map(|(id, n, k, [lk, ratios])| MemberRow {
+            .map(|(id, n, from)| MemberRow {
                 id,
                 nodes: [&n[0], &n[1]],
-                k: *k,
-                has_lk: *lk,
-                has_ratios: *ratios,
+                cut_from: from.as_deref(),
             })
             .collect::<Vec<_>>(),
         &points
@@ -341,7 +465,7 @@ pub fn plan_for_table(file: &toml::Table) -> Result<Option<OnMembers>, String> {
 /// [`plan`] applied to the tables of a structure file: the joints
 /// inserted (kind `attach`) after the others, each split member's first
 /// piece in its place (its second joint the first inserted), the further
-/// pieces after the members (every field of the member, its `lk` set),
+/// pieces after the members (every field of the member, and `cut_from`),
 /// each point on its joint (`node`) instead of `member` and `at`.
 /// Whether anything changed.
 pub fn apply_to_table(file: &mut toml::Table) -> Result<bool, String> {
@@ -376,9 +500,7 @@ pub fn apply_to_table(file: &mut toml::Table) -> Result<bool, String> {
             continue;
         };
         let Some(t) = m.as_table_mut() else { continue };
-        if let Some(lk) = s.lk {
-            t.insert("lk".into(), lk_value(lk));
-        }
+        t.insert("cut_from".into(), toml::Value::String(s.cut_from.clone()));
         for (k, piece) in s.pieces.iter().enumerate() {
             let nodes = toml::Value::Array(
                 piece
@@ -427,28 +549,20 @@ mod tests {
         MemberRow {
             id,
             nodes: [a, b],
-            k: None,
-            has_lk: false,
-            has_ratios: false,
+            cut_from: None,
         }
     }
 
     /// Two points at one place share a joint; another place, another
-    /// joint; the member split in three pieces keeping its whole buckling
-    /// length; a point at an end is on that end's joint; ids taken get a
-    /// suffix.
+    /// joint; the member split in three pieces that say what they were cut
+    /// from; a point at an end is on that end's joint; ids taken get a
+    /// suffix. A piece cut again: still the first member's.
     #[test]
     fn joints_inserted_and_members_split() {
         let joints = [("N1", [0.0, 0.0, 30.0]), ("N2", [-8.0, 0.0, 30.0])];
         let p = plan(
             &joints,
-            &[
-                MemberRow {
-                    k: Some(0.5),
-                    ..row("arm", "N1", "N2")
-                },
-                row("arm-2", "N2", "N1"),
-            ],
+            &[row("arm", "N1", "N2"), row("arm-2", "N2", "N1")],
             &[
                 ("B", "arm", 0.75),
                 ("B2", "arm", 0.75),
@@ -479,17 +593,13 @@ mod tests {
             .map(|x| [x.nodes[0].as_str(), x.nodes[1].as_str()])
             .collect();
         assert_eq!(ends, [["N1", "N1-a"], ["N1-a", "B"], ["B", "N2"]]);
-        // k × the whole length: 0.5 × 8 m.
-        assert_eq!(s.lk, Some(4.0));
-        // With ratios of its own, which a code takes in place of k and
-        // multiplies the pieces' length by: the whole length, 8 m.
-        let with_ratios = MemberRow {
-            k: Some(0.5),
-            has_ratios: true,
-            ..row("arm", "N1", "N2")
+        assert_eq!(s.cut_from, "arm");
+        let again = MemberRow {
+            cut_from: Some("arm"),
+            ..row("arm-3", "N1", "N2")
         };
-        let p = plan(&joints, &[with_ratios], &[("B", "arm", 0.75)]).unwrap();
-        assert_eq!(p.splits[0].lk, Some(8.0));
+        let p = plan(&joints, &[again], &[("B", "arm-3", 0.75)]).unwrap();
+        assert_eq!(p.splits[0].cut_from, "arm");
         assert!(plan(&joints, &[row("arm", "N1", "N2")], &[("x", "nope", 0.5)]).is_err());
         assert!(plan(&joints, &[row("arm", "N1", "N2")], &[("x", "arm", 1.5)]).is_err());
     }
@@ -512,12 +622,109 @@ mod tests {
         assert_eq!(members.len(), 2);
         assert_eq!(members[1]["id"].as_str(), Some("beam-2"));
         assert_eq!(members[1]["section"].as_str(), Some("s"));
-        assert_eq!(members[0]["lk"].as_str(), Some("4.0 m"));
+        for m in members {
+            assert_eq!(m["cut_from"].as_str(), Some("beam"));
+            assert!(m.get("lk").is_none());
+        }
         let point = &file["point"].as_array().unwrap()[0];
         assert_eq!(point["node"].as_str(), Some("P1"));
         assert!(point.get("member").is_none() && point.get("at").is_none());
         let mut plain: toml::Table =
             toml::from_str("[[point]]\nlabel = \"x\"\nnode = \"A\"\n").unwrap();
         assert!(!apply_to_table(&mut plain).unwrap());
+    }
+
+    /// Along x at 0, 1.5, 3 and 6 m, one off the line, one far away.
+    const AT: [[f64; 3]; 6] = [
+        [0.0, 0.0, 0.0],
+        [1.5, 0.0, 0.0],
+        [3.0, 0.0, 0.0],
+        [6.0, 0.0, 0.0],
+        [6.0, 3.0, 0.0],
+        [20.0, 0.0, 0.0],
+    ];
+
+    /// The whole length follows the pieces as they are: cut twice, the
+    /// three together; a piece gone, the two left; an end moved, the new
+    /// length and its bend; the pieces apart, each its own; another
+    /// member's piece in line not counted.
+    #[test]
+    fn whole_lengths_follow_the_pieces() {
+        let a = Some("a");
+        let w = |m: &[(Option<&str>, [usize; 2])]| -> Vec<Option<(f64, f64)>> {
+            whole_lengths(&AT, m)
+                .into_iter()
+                .map(|w| w.map(|w| (w.length, w.bend.to_degrees().round())))
+                .collect()
+        };
+        assert_eq!(
+            w(&[(a, [0, 1]), (a, [2, 1]), (a, [2, 3]), (None, [3, 5])]),
+            [Some((6.0, 0.0)), Some((6.0, 0.0)), Some((6.0, 0.0)), None]
+        );
+        assert_eq!(w(&[(a, [0, 1]), (a, [1, 2])]), [Some((3.0, 0.0)); 2]);
+        assert_eq!(
+            w(&[(a, [0, 1]), (a, [2, 3])]),
+            [Some((1.5, 0.0)), Some((3.0, 0.0))]
+        );
+        assert_eq!(
+            w(&[(a, [0, 2]), (Some("b"), [2, 3])]),
+            [Some((3.0, 0.0)), Some((3.0, 0.0))]
+        );
+        // From 3 m along x to (6, 3): 45° off, √18 m.
+        let bent = w(&[(a, [0, 2]), (a, [2, 4])])[0].unwrap();
+        assert!((bent.0 - (3.0 + 18.0f64.sqrt())).abs() < 1e-12 && bent.1 == 45.0);
+        assert_eq!(
+            w(&[(a, [0, 2]), (a, [2, 3]), (a, [2, 4])])[0].unwrap().1,
+            180.0
+        );
+    }
+
+    /// Pieces an earlier version cut, told by their `lk`: together that
+    /// long and in line, whatever their order; not a length of another
+    /// size, not a bent line, not one member alone.
+    #[test]
+    fn members_cut_earlier_are_found() {
+        let line = 5f64.to_radians();
+        let six = Some(6.0);
+        assert_eq!(
+            cut_earlier(&AT, &[(six, [2, 1]), (six, [2, 3]), (six, [0, 1])], line),
+            [vec![1, 0, 2]]
+        );
+        // Two members cut one after the other, each 3 m.
+        let three = Some(3.0);
+        let halves = [
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [3.0, 0.0, 0.0],
+            [5.0, 0.0, 0.0],
+            [6.0, 0.0, 0.0],
+        ];
+        assert_eq!(
+            cut_earlier(
+                &halves,
+                &[
+                    (three, [0, 1]),
+                    (three, [1, 2]),
+                    (three, [2, 3]),
+                    (three, [3, 4])
+                ],
+                line
+            ),
+            [vec![0, 1], vec![2, 3]]
+        );
+        let none: Vec<Vec<usize>> = Vec::new();
+        assert_eq!(
+            cut_earlier(&AT, &[(Some(5.0), [0, 2]), (Some(5.0), [2, 3])], line),
+            none
+        );
+        let bent = Some(3.0 + 18.0f64.sqrt());
+        assert_eq!(
+            cut_earlier(&AT, &[(bent, [0, 2]), (bent, [2, 4])], line),
+            none
+        );
+        assert_eq!(
+            cut_earlier(&AT, &[(six, [0, 3]), (None, [3, 5])], line),
+            none
+        );
     }
 }

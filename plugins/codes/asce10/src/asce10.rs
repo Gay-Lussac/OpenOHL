@@ -376,7 +376,11 @@ fn capacity_of(m: &Member, partner_in_tension: Option<bool>, worked: Option<&Wor
     let a = s.area;
     let mut assumed: Vec<String> = Vec::new();
     // Slenderness.
-    let length = m.lk.unwrap_or(m.length);
+    let length = match worked {
+        // (A piece of a cut member has the whole one's `lk`.)
+        Some(_) => m.length,
+        None => m.lk.unwrap_or(m.length),
+    };
     let ratios = match (worked, d.length_ratios) {
         (Some(w), _) => w.axes.each_ref().map(|x| x.span.length / m.length),
         (None, Some(r)) => r,
@@ -432,9 +436,10 @@ fn capacity_of(m: &Member, partner_in_tension: Option<bool>, worked: Option<&Wor
     }
     // Torsional and torsional-flexural buckling (3.9.4-3.9.6).
     let mut mode = None;
-    let (twist, bend) = match unheld {
-        Some(_) => unheld_lengths(length, m.whole_length(), ratios),
-        None => (length, ratios),
+    let (twist, bend) = match (unheld, worked) {
+        (Some(_), _) => unheld_lengths(length, m.whole_length(), ratios),
+        (None, Some(w)) if w.twist != length => (w.twist, ratios.map(|r| r * length / w.twist)),
+        _ => (length, ratios),
     };
     match torsional_slenderness(s, twist, bend) {
         Some(Ok((t, what))) if t > l_r => {

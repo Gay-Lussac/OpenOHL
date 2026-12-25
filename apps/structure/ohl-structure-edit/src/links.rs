@@ -26,6 +26,10 @@ use crate::edits::{array, entry, next_id, point_value, raise_version};
 /// The version that reads a joint's `kind` and a point's `offset`.
 pub const LINKS_VERSION: i64 = 6;
 
+/// The version that reads what a member was cut from (`cut_from`,
+/// [`ohl_structures::structures::CUT_FROM_VERSION`]).
+pub const CUT_FROM_VERSION: i64 = ohl_structures::structures::CUT_FROM_VERSION as i64;
+
 /// The version that reads a point standing alone (`unlinked = true`,
 /// [`ohl_structures::UNLINKED_POINT_VERSION`]).
 pub const UNLINKED_VERSION: i64 = ohl_structures::UNLINKED_POINT_VERSION as i64;
@@ -334,9 +338,9 @@ pub fn move_point(
 /// its first joint (strictly between 0 and 1): a joint of kind attach
 /// there, the member split into two pieces that stay continuous — the
 /// same fields both sides (section, kind, orientation…: a rigid
-/// connection, not a hinge), each buckling over the whole member's
-/// length (its `lk`, else k × its length, written as `lk`;
-/// [`ohl_structures::on_members`]). The first piece keeps the member's
+/// connection, not a hinge), each saying which member it was cut from
+/// (`cut_from`; [`ohl_structures::on_members`]): the joint holds nothing
+/// sideways by itself, so the pieces buckle as the member would. The first piece keeps the member's
 /// id, the second takes `<id>-2` (the next free). The joint's id.
 pub fn insert_joint(
     doc: &mut DocumentMut,
@@ -363,39 +367,26 @@ pub fn insert_joint(
     let position = [0, 1, 2].map(|k| a[k] + at * (b[k] - a[k]));
     let like = t.nodes.last().map_or("N1", |n| n.id.as_str());
     let id = next_id(t.nodes.iter().map(|n| n.id.as_str()), like);
-    let joints: Vec<(&str, [f64; 3])> = t
-        .nodes
-        .iter()
-        .map(|n| (n.id.as_str(), n.point.map(|v| v.si())))
-        .chain(std::iter::once((id.as_str(), position)))
-        .collect();
     let rows: Vec<ohl_structures::on_members::MemberRow> = t
         .members
         .iter()
         .map(|x| ohl_structures::on_members::MemberRow {
             id: &x.id,
             nodes: [&x.nodes[0], &x.nodes[1]],
-            k: x.k,
-            has_lk: x.lk.is_some(),
-            has_ratios: (x.design.as_deref()).is_some_and(ohl_structures::on_members::gives_ratios),
+            cut_from: x.cut_from.as_deref().and_then(toml::Value::as_str),
         })
         .collect();
-    let split = ohl_structures::on_members::split_members(
-        &joints,
-        &rows,
-        &[(member.to_owned(), at, id.clone())],
-    )
-    .pop()
-    .ok_or("nothing to split")?;
+    let split =
+        ohl_structures::on_members::split_members(&rows, &[(member.to_owned(), at, id.clone())])
+            .pop()
+            .ok_or("nothing to split")?;
     let mut node = toml_edit::Table::new();
     node.insert("id", toml_edit::value(id.clone()));
     node.insert("point", point_value(position));
     node.insert("kind", toml_edit::value(JointKind::Attach.as_str()));
     array(doc, "node").push(node);
     let first = entry(doc, "member", "id", member).ok_or("no such member in the file")?;
-    if let Some(lk) = split.lk {
-        first.insert("lk", toml_edit::value(format!("{lk:?} m")));
-    }
+    first.insert("cut_from", toml_edit::value(split.cut_from.clone()));
     let mut pieces = Vec::new();
     for (k, piece) in split.pieces.iter().enumerate() {
         let mut nodes = toml_edit::Array::new();
@@ -449,8 +440,68 @@ pub fn insert_joint(
             }
         }
     }
-    raise_version(doc, LINKS_VERSION);
+    raise_version(doc, CUT_FROM_VERSION);
     Ok(id)
+}
+
+/// The members of `t` that look cut at an attachment point by an earlier
+/// version, which wrote the whole member's length as their `lk`: each as
+/// its pieces' ids ([`ohl_structures::on_members::cut_earlier`]; in line
+/// within `in_line`, radians). It cannot be known for certain that the
+/// length was not typed: to be offered, never done unasked
+/// ([`lengths_from_cut`]). Members with a `k` of their own or length ratios
+/// are left out: those win over the bracing with or without the `lk`.
+pub fn cut_earlier(t: &StructureType, in_line: f64) -> Vec<Vec<String>> {
+    if t.members.iter().all(|m| m.lk.is_none()) {
+        return Vec::new();
+    }
+    let index: std::collections::HashMap<&str, usize> = t
+        .nodes
+        .iter()
+        .enumerate()
+        .map(|(k, n)| (n.id.as_str(), k))
+        .collect();
+    let points: Vec<[f64; 3]> = t.nodes.iter().map(|n| n.point.map(|v| v.si())).collect();
+    let (mut rows, mut ids) = (Vec::new(), Vec::new());
+    for m in &t.members {
+        let [Some(&a), Some(&b)] = [0, 1].map(|e| index.get(m.nodes[e].as_str())) else {
+            continue;
+        };
+        let own = m.k.is_some_and(|k| k != 1.0)
+            || m.cut_from.is_some()
+            || (m.design.as_deref()).is_some_and(|d| d.get("length_ratios").is_some());
+        let lk =
+            m.lk.as_deref()
+                .filter(|_| !own)
+                .and_then(|v| v.clone().try_into::<ohl_core::units::Length>().ok())
+                .map(|l| l.si());
+        rows.push((lk, [a, b]));
+        ids.push(m.id.clone());
+    }
+    ohl_structures::on_members::cut_earlier(&points, &rows, in_line)
+        .into_iter()
+        .map(|g| g.into_iter().map(|k| ids[k].clone()).collect())
+        .collect()
+}
+
+/// The pieces of one member cut by an earlier version (`pieces`, in order)
+/// written as a cut now does: `cut_from` in place of the `lk` that cut
+/// wrote. How many members were changed.
+pub fn lengths_from_cut(doc: &mut DocumentMut, pieces: &[String]) -> usize {
+    let Some(from) = pieces.first() else { return 0 };
+    let mut n = 0;
+    for id in pieces {
+        if let Some(m) = entry(doc, "member", "id", id)
+            && m.remove("lk").is_some()
+        {
+            m.insert("cut_from", toml_edit::value(from.clone()));
+            n += 1;
+        }
+    }
+    if n > 0 {
+        raise_version(doc, CUT_FROM_VERSION);
+    }
+    n
 }
 
 /// The file `doc` as read now: points written along a member (`member`,
@@ -475,9 +526,7 @@ pub fn insert_joints_on_members(doc: &mut DocumentMut) -> Result<bool, String> {
         let Some(first) = entry(doc, "member", "id", &s.member) else {
             continue;
         };
-        if let Some(lk) = s.lk {
-            first.insert("lk", toml_edit::value(format!("{lk:?} m")));
-        }
+        first.insert("cut_from", toml_edit::value(s.cut_from.clone()));
         for (k, piece) in s.pieces.iter().enumerate() {
             let mut nodes = toml_edit::Array::new();
             nodes.push(piece.nodes[0].as_str());
@@ -503,7 +552,14 @@ pub fn insert_joints_on_members(doc: &mut DocumentMut) -> Result<bool, String> {
             p.insert("node", toml_edit::value(joint.clone()));
         }
     }
-    raise_version(doc, LINKS_VERSION);
+    raise_version(
+        doc,
+        if plan.splits.is_empty() {
+            LINKS_VERSION
+        } else {
+            CUT_FROM_VERSION
+        },
+    );
     Ok(true)
 }
 
@@ -820,9 +876,10 @@ mod tests {
     }
 
     /// A joint inserted on a member: an attach joint at the fraction, the
-    /// member split in two continuous pieces (the same fields, each
-    /// buckling over the whole member: lk = k × 4 m), the first keeping
-    /// the id; a point linked to it; the ends refused.
+    /// member split in two continuous pieces (the same fields, each saying
+    /// what it was cut from; no length written), the first keeping the id;
+    /// a point linked to it; the ends refused; an older program refuses the
+    /// file by its version.
     #[test]
     fn a_joint_inserted_on_a_member() {
         let text = TEXT.replace(
@@ -850,9 +907,10 @@ mod tests {
         for m in &t.members {
             assert_eq!(m.section.as_deref(), Some("L"));
             assert_eq!(m.kind.as_deref(), Some("frame"));
-            assert_eq!(m.lk.as_ref().and_then(|v| v.as_str()), Some("2.0 m"));
+            assert_eq!(m.cut_from.as_ref().and_then(|v| v.as_str()), Some("arm"));
+            assert!(m.lk.is_none());
         }
-        assert_eq!(doc["version"].as_integer(), Some(6));
+        assert_eq!(doc["version"].as_integer(), Some(42));
         link_point(&mut doc, &t, "A1", "N3", [0.0, 0.0, 1.0]).unwrap();
         assert_eq!(read(&doc).point_link("A1"), Some(("N3", [0.0, 0.0, 1.0])));
     }
@@ -878,5 +936,49 @@ mod tests {
         let mut plain: DocumentMut = TEXT.parse().unwrap();
         assert!(!insert_joints_on_members(&mut plain).unwrap());
         assert_eq!(plain.to_string(), TEXT);
+    }
+
+    /// Cut twice: every piece says the first member. The pieces an earlier
+    /// version cut (their `lk` the whole member's) are found and written so
+    /// when asked for; a length typed on one piece only, or with a `k`, is
+    /// not offered.
+    #[test]
+    fn cut_twice_and_cut_earlier() {
+        let mut doc: DocumentMut = TEXT.parse().unwrap();
+        let t = read(&doc);
+        insert_joint(&mut doc, &t, "arm", 0.5).unwrap();
+        let t = read(&doc);
+        insert_joint(&mut doc, &t, "arm-2", 0.5).unwrap();
+        let t = read(&doc);
+        let from: Vec<(&str, Option<&str>)> = t
+            .members
+            .iter()
+            .map(|m| (m.id.as_str(), m.cut_from.as_ref().and_then(|v| v.as_str())))
+            .collect();
+        let arm = Some("arm");
+        assert_eq!(from, [("arm", arm), ("arm-2", arm), ("arm-2-2", arm)]);
+        assert!(cut_earlier(&t, 0.05).is_empty());
+        // As an earlier version left it.
+        let old = doc
+            .to_string()
+            .replace("cut_from = \"arm\"", "lk = \"4.0 m\"")
+            .replace("version = 42", "version = 6");
+        let mut doc: DocumentMut = old.parse().unwrap();
+        let t = read(&doc);
+        let found = cut_earlier(&t, 0.05);
+        assert_eq!(found, [["arm", "arm-2", "arm-2-2"]]);
+        assert_eq!(lengths_from_cut(&mut doc, &found[0]), 3);
+        assert_eq!(doc["version"].as_integer(), Some(42));
+        let now = read(&doc);
+        assert!(now.members.iter().all(|m| m.lk.is_none()));
+        assert_eq!(now.members[2].cut_from, now.members[0].cut_from);
+        assert!(cut_earlier(&now, 0.05).is_empty());
+        for (a, b) in [
+            ("lk = \"4.0 m\"", "lk = \"4.0 m\"\nk = 0.5"),
+            ("lk = \"4.0 m\"", "lk = \"3.5 m\""),
+        ] {
+            let t = read(&old.replace(a, b).parse().unwrap());
+            assert!(cut_earlier(&t, 0.05).is_empty(), "{b}");
+        }
     }
 }

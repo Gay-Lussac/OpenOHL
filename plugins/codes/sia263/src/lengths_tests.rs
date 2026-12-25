@@ -15,6 +15,7 @@ use crate::bracing::{Piece, Point, Restraint};
 use crate::model::{
     Condition, EndConditions, MemberClass, MemberDesign, MemberKind, Section, Source,
 };
+use crate::shared::Capacity;
 use crate::sia263::capacity_worked;
 
 fn member(id: &str, s: Section, length: f64, eccentric: bool) -> Member {
@@ -35,6 +36,7 @@ fn member(id: &str, s: Section, length: f64, eccentric: bool) -> Member {
         length,
         k: 1.0,
         lk: None,
+        lk_from_cut: false,
         capacity_tension: None,
         capacity_compression: None,
         joints: ["a".into(), "b".into()],
@@ -48,15 +50,20 @@ fn member(id: &str, s: Section, length: f64, eccentric: bool) -> Member {
 
 /// An equal angle L 100×10, S 355.
 fn equal() -> Section {
+    profiled(ohl_sections::Shape::EqualAngle {
+        h: 0.1,
+        t: 0.01,
+        r: 0.012,
+    })
+}
+
+/// A section of `shape`, S 355.
+fn profiled(shape: ohl_sections::Shape) -> Section {
     let p = ohl_sections::Section {
         id: "L".into(),
         name: String::new(),
         description: String::new(),
-        shape: ohl_sections::Shape::EqualAngle {
-            h: 0.1,
-            t: 0.01,
-            r: 0.012,
-        },
+        shape,
         material: None,
         given: ohl_sections::Given::default(),
     };
@@ -264,5 +271,154 @@ fn given_lengths_win() {
         Lengths::new(&list, &set)
             .worked(&list[0], None, 1.0)
             .is_none()
+    );
+}
+
+/// An I section of 200 × 100 mm (web 6 mm, flanges 10 mm), S 355.
+fn i_section() -> Section {
+    profiled(ohl_sections::Shape::ISection {
+        h: 0.2,
+        b: 0.1,
+        tw: 0.006,
+        tf: 0.01,
+        r: 0.0,
+    })
+}
+
+/// Member `id` of `l` m: a bracing member, its ends concentric.
+fn bar(s: &Section, id: &str, l: f64) -> Member {
+    member(id, s.clone(), l, false)
+}
+
+/// A member of 6 m whose ends are held in its plane, sideways only at
+/// joints 12 m apart (two such members in line, 0–6–12 m), and an
+/// attachment point put on it at its middle, P: cut in two there, each
+/// piece's `lk` the whole 6 m. `at_p`: what holds P; `cut`: the first
+/// member in two pieces (else as drawn), `from_cut`: said to be so.
+fn with_a_point(s: &Section, at_p: Vec<Restraint>, cut: bool, from_cut: bool) -> Capacity {
+    let at = |id: &str, l: f64| bar(s, id, l);
+    let plane = || vec![r("B", [1.0, 0.0], false)];
+    let mut points = vec![
+        point(0.0, "N0", true, vec![]),
+        point(6.0, "N1", false, plane()),
+        point(12.0, "N2", true, vec![]),
+    ];
+    let mut run = vec![piece("M2", 6.0, 12.0)];
+    // What holds the points is short and stout.
+    let mut list: Vec<Member> = [("M2", 6.0), ("B", 1.0), ("B2", 1.0)]
+        .map(|(i, l)| at(i, l))
+        .into();
+    if cut {
+        points.insert(1, point(3.0, "P", false, at_p));
+        run.splice(0..0, [piece("M", 0.0, 3.0), piece("M-2", 3.0, 6.0)]);
+        list.extend(["M", "M-2"].map(|id| {
+            let mut m = at(id, 3.0);
+            if from_cut {
+                (m.lk, m.lk_from_cut) = (Some(6.0), true);
+            }
+            m
+        }));
+    } else {
+        run.insert(0, piece("M", 0.0, 6.0));
+        list.push(at("M", 6.0));
+    }
+    let b = Bracing {
+        run,
+        length: 12.0,
+        points,
+    };
+    let set: HashMap<String, Bracing> = list.iter().map(|m| (m.id.clone(), b.clone())).collect();
+    let lengths = Lengths::new(&list, &set);
+    let of = |id: &str| {
+        let m = list.iter().find(|m| m.id == id).unwrap();
+        let w = lengths.worked(m, None, 1.0);
+        capacity_worked(m, None, w.as_ref()).0
+    };
+    let c = of("M");
+    if cut {
+        // Both pieces alike.
+        assert_eq!(
+            of("M-2").compression.unwrap().0,
+            c.compression.as_ref().unwrap().0
+        );
+    }
+    c
+}
+
+/// By hand, a member of 20 cm² and I 1000 cm⁴ about both axes (i =
+/// √(1e-5/2e-3) = 70.7 mm): P held by nothing, 6 m in the plane and 12 m
+/// sideways: λ = 12/0.0707 = 169.7, λ̄ = 2.221, curve d, χ = 0.1484, N_K = 0.1484 · 355 · 2000 / 1.05 = 100.4 kN —
+/// the uncut member's; before, the 6 m kept (λ = 84.9) gave 280 kN (χ = 0.4142). P held in the
+/// plane too: 3 m and 12 m, the same as drawn in two there. An `lk` given
+/// still wins: 6 m on every axis.
+#[test]
+fn a_member_cut_at_an_attachment_point_buckles_as_every_other() {
+    let s = plain(20e-4, 1000e-8);
+    let n = |c: Capacity| c.compression.unwrap().0;
+    let uncut = n(with_a_point(&s, vec![], false, false));
+    let cut = n(with_a_point(&s, vec![], true, true));
+    assert!((cut - 100.38e3).abs() < 1e-3 * cut, "{cut}");
+    assert_eq!(cut, uncut);
+    let in_plane = || vec![r("B2", [1.0, 0.0], false)];
+    let held = n(with_a_point(&s, in_plane(), true, true));
+    assert_eq!(held, n(with_a_point(&s, in_plane(), true, false)));
+    // The lengths themselves, about each axis, and free to twist.
+    let lengths_at = |at_p: Vec<Restraint>| {
+        let m = Member {
+            lk: Some(6.0),
+            lk_from_cut: true,
+            ..bar(&s, "M", 3.0)
+        };
+        let b = Bracing {
+            run: vec![
+                piece("M", 0.0, 3.0),
+                piece("M-2", 3.0, 6.0),
+                piece("M2", 6.0, 12.0),
+            ],
+            length: 12.0,
+            points: vec![
+                point(0.0, "N0", true, vec![]),
+                point(3.0, "P", false, at_p),
+                point(6.0, "N1", false, vec![r("B", [1.0, 0.0], false)]),
+                point(12.0, "N2", true, vec![]),
+            ],
+        };
+        let set = HashMap::from([("M".to_owned(), b)]);
+        let list = [m, bar(&s, "B", 1.0), bar(&s, "B2", 1.0), bar(&s, "B3", 1.0)];
+        let w = Lengths::new(&list, &set)
+            .worked(&list[0], None, 1.0)
+            .unwrap();
+        [w.y.length, w.z.length, w.twist]
+    };
+    assert_eq!(lengths_at(vec![]), [12.0, 6.0, 6.0]);
+    assert_eq!(lengths_at(in_plane()), [12.0, 3.0, 3.0]);
+    // Held every way at P: the piece's own 3 m about every axis.
+    let both = vec![r("B2", [1.0, 0.0], false), r("B3", [0.0, 1.0], false)];
+    assert_eq!(lengths_at(both), [3.0, 3.0, 3.0]);
+    // Given by hand: kept.
+    let mut m = bar(&s, "M", 3.0);
+    m.lk = Some(6.0);
+    let given_ = n(capacity_worked(&m, None, None).0);
+    assert!((given_ - 280.05e3).abs() < 1e-3 * given_, "{given_}");
+    m.lk_from_cut = true;
+    m.design.length_ratios = Some([0.5; 3]);
+    assert!(given(&m));
+    m.design.length_ratios = None;
+    m.k = 0.8;
+    assert!(given(&m));
+}
+
+/// The same on an I section, whose torsional buckling counts: the piece
+/// twists over the 6 m between the points anything holds, not its own 3 m.
+#[test]
+fn a_cut_member_twists_as_the_whole() {
+    let s = i_section();
+    let n = |c: Capacity| c.compression.unwrap().0;
+    let uncut = n(with_a_point(&s, vec![], false, false));
+    assert!((n(with_a_point(&s, vec![], true, true)) - uncut).abs() < 1e-9 * uncut);
+    let in_plane = || vec![r("B2", [1.0, 0.0], false)];
+    assert_eq!(
+        n(with_a_point(&s, in_plane(), true, true)),
+        n(with_a_point(&s, in_plane(), true, false))
     );
 }

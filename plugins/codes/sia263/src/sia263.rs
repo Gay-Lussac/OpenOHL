@@ -1285,7 +1285,11 @@ fn capacity_of(
     );
     let crossed = matches!(shape, Some(ohl_sections::Shape::CrossAngle { .. }));
     // Buckling lengths (5.4.1.3): between the joints held.
-    let length = m.lk.unwrap_or(m.length);
+    let length = match worked {
+        // (A piece of a cut member has the whole one's `lk`.)
+        Some(_) => m.length,
+        None => m.lk.unwrap_or(m.length),
+    };
     let ratios = match (worked, d.length_ratios) {
         (Some(w), _) => [&w.y, &w.z, &w.v].map(|x| x.length / m.length),
         (None, Some(r)) => r,
@@ -1420,6 +1424,8 @@ fn capacity_of(
     // crossing diagonal not held out of its plane over its whole length.
     let (twist, bend) = if axes.iter().any(|a| a.0 == OUT_OF_PLANE) {
         crate::shared::unheld_lengths(length, m.whole_length(), ratios)
+    } else if let Some(w) = worked.filter(|w| w.twist != length) {
+        (w.twist, ratios.map(|r| r * length / w.twist))
     } else {
         (length, ratios)
     };
