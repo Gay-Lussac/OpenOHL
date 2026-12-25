@@ -347,9 +347,17 @@ fn danger_trees_with_swing_arc_ice_and_isoclearance_lines() {
     let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
         .args(["lidar", "vegetation"])
         .arg(example("synthetic-line.ohl.json"))
-        .args(["--pointcloud", &cloud, "--clearance", "{ by_voltage = [] }"])
+        .args(["--pointcloud", &cloud, "--weather"])
+        .arg(example("weather-cases.ohlwc"))
+        .args(["--case", "max temperature"])
+        .args(["--clearance", "{ by_voltage = [] }"])
         .output()
         .unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(!out.status.success());
+    assert!(
+        stderr.contains("--clearance") && stderr.contains("by_voltage needs at least one row"),
+        "{stderr}"
+    );
     std::fs::remove_dir_all(&dir).ok();
 }
