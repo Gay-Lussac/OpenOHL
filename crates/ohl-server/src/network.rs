@@ -685,9 +685,9 @@ const TILED: [Kind; 4] = [
 pub(crate) struct NetHost {
     common: Common,
     net: Network,
-    /// Why the models could not be read again after a job failed inside:
-    /// nothing is taken until they are.
-    unread: Option<String>,
+    /// The models could not be read again after a job failed inside (the
+    /// log says why): nothing is taken until they are.
+    unread: bool,
     readers: Arc<Readers>,
     name: String,
     crs: String,
@@ -832,7 +832,7 @@ impl NetHost {
                 .map_err(|e| e.to_string())?
                 .unwrap_or_default(),
             net,
-            unread: None,
+            unread: false,
             readers: Arc::new(Readers {
                 url: o.database.clone(),
                 idle: Mutex::new(Vec::new()),
@@ -4725,11 +4725,11 @@ impl NetHost {
         what: &str,
         f: impl FnOnce(&mut Self) -> Result<T, String>,
     ) -> Result<T, String> {
-        if self.unread.is_some() {
+        if self.unread {
             self.recover();
         }
-        if let Some(why) = &self.unread {
-            return Err(crate::server::not_read_again(what, why));
+        if self.unread {
+            return Err(crate::server::not_read_again(what));
         }
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&mut *self))) {
             Ok(r) => r,
@@ -4748,8 +4748,9 @@ impl NetHost {
 
     /// After a job failed inside: the models as the database holds them.
     fn recover(&mut self) {
-        self.unread = self.load().err();
-        if let Some(e) = &self.unread {
+        let read = self.load();
+        self.unread = read.is_err();
+        if let Err(e) = read {
             log(&format!("reading the network again: {e}"));
         }
     }

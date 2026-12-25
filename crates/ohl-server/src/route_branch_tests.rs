@@ -958,3 +958,61 @@ fn measured_on_the_server() {
         })
     );
 }
+
+/// A job failed inside and the database could not be read again: nothing
+/// is taken until it can, and the refusal says nothing of the error (it is
+/// in the server's log).
+#[test]
+fn a_network_not_read_again_takes_nothing_and_says_nothing_of_the_error() {
+    let Some((cluster, url)) = one_model("unread", 400) else {
+        return;
+    };
+    add_user(
+        &Network::connect(&url).unwrap(),
+        "bob",
+        "designer",
+        Scope::network(),
+    );
+    let m = model(&url, "CH");
+    let (id, (_, p)) = m.structures.iter().next().unwrap();
+    let server = Server::start_network(local("abcd2345"), net_options(&url)).unwrap();
+    let mut n = 0u64;
+    let bob = join_network(
+        &server.invitation_for("bob"),
+        "bob",
+        &NetJoin::default(),
+        &mut |_| {},
+    )
+    .unwrap();
+    let before = rows(&url, MAIN);
+    let mut c = postgres::Client::connect(&url, postgres::NoTls).unwrap();
+    // The table of the lines under another name, for a while.
+    c.batch_execute("ALTER TABLE line RENAME TO line_aside")
+        .unwrap();
+    let error = c.query("SELECT id FROM line", &[]).unwrap_err();
+    let error = error.as_db_error().unwrap().message().to_owned();
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    server
+        .jobs
+        .send(crate::server::Job::Panic { reply: tx })
+        .unwrap();
+    assert!(rx.blocking_recv().unwrap().is_err());
+    let mv = || moved(id, [p[0] + 1.0, p[1], p[2]]);
+    let refused = ask(&bob, &mut n, MAIN, mv()).unwrap_err();
+    assert!(
+        refused.contains("could not read its data again"),
+        "{refused}"
+    );
+    for part in [error.as_str(), "relation", "SQL", "line_aside", "database"] {
+        assert!(!refused.contains(part), "{part}: {refused}");
+    }
+    assert_eq!(rows(&url, MAIN), before);
+    // There again: taken again.
+    c.batch_execute("ALTER TABLE line_aside RENAME TO line")
+        .unwrap();
+    ask(&bob, &mut n, MAIN, mv()).unwrap();
+    assert_ne!(rows(&url, MAIN), before);
+    drop((bob, c));
+    server.stop();
+    drop(cluster);
+}

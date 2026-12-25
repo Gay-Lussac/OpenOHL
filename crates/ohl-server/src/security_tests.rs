@@ -145,6 +145,15 @@ fn nothing_is_taken_while_the_project_cannot_be_read_again() {
         refused.contains("could not read its data again"),
         "{refused}"
     );
+    // Nothing of the error itself, nor of where the file is.
+    let error = Session::open(&path).err().unwrap().to_string();
+    for part in [
+        error.as_str(),
+        dir.to_str().unwrap(),
+        path.file_name().unwrap().to_str().unwrap(),
+    ] {
+        assert!(!refused.contains(part), "{part}: {refused}");
+    }
     // The file is back: taken again, and in the file.
     std::fs::remove_dir(&path).unwrap();
     std::fs::rename(&aside, &path).unwrap();

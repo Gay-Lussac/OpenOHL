@@ -968,9 +968,9 @@ struct Authority {
     session: Session,
     /// The project file (read again after a job failed inside).
     path: PathBuf,
-    /// Why it could not be read again: the session is not the file's any
-    /// more, and nothing is taken until it is.
-    unread: Option<String>,
+    /// It could not be read again (the log says why): the session is not
+    /// the file's any more, and nothing is taken until it is.
+    unread: bool,
     copies: PathBuf,
     /// Changes of the project file in this run (requests, users added):
     /// the copy for joining clients is made again after one.
@@ -1356,11 +1356,11 @@ impl Authority {
         what: &str,
         f: impl FnOnce(&mut Self) -> Result<T, String>,
     ) -> Result<T, String> {
-        if self.unread.is_some() {
+        if self.unread {
             self.recover();
         }
-        if let Some(why) = &self.unread {
-            return Err(not_read_again(what, why));
+        if self.unread {
+            return Err(not_read_again(what));
         }
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&mut *self))) {
             Ok(r) => r,
@@ -1385,22 +1385,23 @@ impl Authority {
         match Session::open(&self.path) {
             Ok(s) => {
                 self.session = s;
-                self.unread = None;
+                self.unread = false;
             }
             Err(e) => {
                 log(&format!("reading the project again: {e}"));
-                self.unread = Some(e.to_string());
+                self.unread = true;
             }
         }
     }
 }
 
 /// The refusal of `what` while the server could not read what it serves
-/// again after an error inside (`why`).
-pub(crate) fn not_read_again(what: &str, why: &str) -> String {
+/// again after an error inside. Why is in its log only: the error may name
+/// its files, its database and what the asker may not see.
+pub(crate) fn not_read_again(what: &str) -> String {
     format!(
-        "{what}: refused. After an internal error the server could not read its data again \
-         ({why}); it takes nothing until it can, and tries again at each request"
+        "{what}: refused. After an internal error the server could not read its data again; it \
+         takes nothing until it can, and tries again at each request. Its log says why"
     )
 }
 
@@ -1912,7 +1913,7 @@ impl Server {
             common: Common::new(keys.clone(), options.newcomers, events),
             session,
             path: path.to_path_buf(),
-            unread: None,
+            unread: false,
             copies,
             state: 0,
             snapshot: None,

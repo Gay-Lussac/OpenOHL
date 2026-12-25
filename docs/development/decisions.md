@@ -294,7 +294,7 @@ cannot be told: it counts as deleted and new, as before.
 A panic inside a unit of work left the store in the unit's transaction: the server went on, answered later
 edits as made, and the file never had them. No such panic is known; a trial made one. A unit is now rolled
 back on a panic as on an error. A server that cannot read its project (or its network) again after an error
-inside refuses every request, says why, and tries again at each.
+inside refuses every request and tries again at each; the reason is in its log, not in the refusal.
 
 In OHL-Structure a run of a window that ends without an answer is said, and not started again with the same
 input (one helper for all windows).
