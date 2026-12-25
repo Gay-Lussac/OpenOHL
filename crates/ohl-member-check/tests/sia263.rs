@@ -463,3 +463,130 @@ fn the_solves_cap_is_the_plugins_compression() {
     let given = ohl_member_check::capacities(&m).unwrap();
     assert!(given[0].capacities.iter().any(|c| c.0 == "tension"));
 }
+
+/// A joint's bolt group (invented: one M16 8.8 in single shear and pulled,
+/// on a plate and a leg) through each of the plugin's exports for bolt
+/// groups, by `parameters`.
+fn group_by_every_export(parameters: &str) -> Vec<(&'static str, f64, String)> {
+    use ohl_member_check::joints::{
+        self as mc, GroupsChecked, groups as g, packing, prying, tension,
+    };
+    let ply = |part: &str, kind: &str| g::Ply {
+        part: part.into(),
+        kind: kind.into(),
+        thickness: 0.008,
+        fy: Some(355e6),
+        fu: Some(510e6),
+        redundant: false,
+        known: true,
+    };
+    let input = g::GroupInput {
+        structure: "s".into(),
+        parameters: String::new(),
+        cases: vec![g::LoadCase {
+            name: "c".into(),
+            strength: 1.0,
+        }],
+        groups: vec![g::Group {
+            id: 0,
+            joint: "N".into(),
+            kind: "end".into(),
+            part: "D".into(),
+            plies: vec![ply("G", "plate"), ply("D", "member")],
+            bolts: vec![g::GroupBolt {
+                diameter: 0.016,
+                hole: Some(0.018),
+                bolt_ultimate: Some(800e6),
+                shear_capacity: None,
+                shear_capacity_shank: None,
+                threads_in_shear: None,
+                grade: "8.8".into(),
+                planes: 1,
+                carries: vec!["D".into()],
+                at: (0.0, 0.0),
+            }],
+            loads: vec![vec![g::BoltLoad {
+                force: 40e3,
+                ends: vec![None, None],
+                sides: vec![None, None],
+                ahead: vec![None, None],
+            }]],
+            notes: Vec::new(),
+        }],
+    };
+    let p = ohl_structures_fe::model::PluginMethod {
+        plugin: "sia263".into(),
+        method: "sia263-2013".into(),
+        dir: None,
+        parameters: Some(("sia263.toml".into(), parameters.to_owned())),
+    };
+    let pulled = [tension::GroupTension {
+        id: 0,
+        bolts: vec![tension::BoltTension {
+            tension_capacity: None,
+            tees: Vec::new(),
+            unknown: Vec::new(),
+        }],
+        loads: vec![vec![10e3]],
+    }];
+    let pried = [prying::GroupPrying {
+        id: 0,
+        bolts: vec![prying::BoltPrying {
+            tension_capacity: None,
+            tees: Vec::new(),
+            plates: Vec::new(),
+            unknown: Vec::new(),
+        }],
+        loads: vec![vec![10e3]],
+    }];
+    let packed = [packing::GroupPacking {
+        id: 0,
+        packings: vec![Some(0.0)],
+    }];
+    [
+        (
+            "tension",
+            mc::check_joint_groups_tension(&p, &input, &pulled).0,
+        ),
+        (
+            "prying",
+            mc::check_joint_groups_prying(&p, &input, &pried).0,
+        ),
+        (
+            "packing",
+            mc::check_joint_groups_packing(&p, &input, &pried, &packed).0,
+        ),
+    ]
+    .into_iter()
+    .map(|(name, checked)| {
+        let GroupsChecked::Results(r) = checked else {
+            panic!("{name}: not checked");
+        };
+        let u = &r[0].usages[0];
+        (name, u.usage, u.check.clone())
+    })
+    .collect()
+}
+
+/// The parameter file's γ_M2 in every export for bolt groups (2026-12-25;
+/// before, the tension and prying ones took the standard's): the bolt's
+/// shear and tension resistances are divided by it, so its usage grows as
+/// 1.35 / 1.25.
+#[test]
+fn the_parameter_file_reaches_every_bolt_group_export() {
+    if !built() {
+        return;
+    }
+    let standard = group_by_every_export("");
+    let larger = group_by_every_export("[resistance]\ngamma_m2 = 1.35\n");
+    for ((name, u, check), (_, more, _)) in standard.iter().zip(&larger) {
+        assert!(
+            *u > 0.0 && (u - standard[2].1).abs() < 1e-12,
+            "{name}: {check}"
+        );
+        assert!(
+            (more / u - 1.35 / 1.25).abs() < 1e-9,
+            "{name}: {u} by the standard's factor, {more} by 1.35 ({check})"
+        );
+    }
+}

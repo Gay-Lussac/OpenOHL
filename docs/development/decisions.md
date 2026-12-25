@@ -16,6 +16,7 @@ Built, in active development (not approved yet). [ASCE 10-97](../theory/asce10.m
 - **Bending without a section modulus.** A frame member bent about an axis its section gives no modulus for is
   said NOT ON THE SAFE SIDE with the moment and what to give, by both codes alike; also where nothing of the
   member can be compared. By ASCE 10-97 the moment was left out without a word.
+- **SIA 263's γ_M1 and γ_M2 of the parameter file** are taken by every check of a joint's bolt groups.
 
 ## 2026-12-25 (wires, strings and parts to start from; strings without a weight)
 
@@ -188,9 +189,6 @@ Built, in active development (not approved yet). [Plugins](plugins.md),
 - **No result changes**, so the plugins keep their version (0.2.2). The plugins built before and after gave
   the same bytes for every example structure, a pylon with its joints laid out and 16 368 invented members
   with their joints, compared after each step.
-- **Seen, not changed**: in `sia263` the exports `joint-check-groups-tension` and `joint-check-groups-prying`
-  read a parameter file but check with the standard's γ_M1 and γ_M2. OpenOHL asks for
-  `joint-check-groups-packing`, which takes the file's.
 
 ## 2026-12-25 (libraries to start with)
 

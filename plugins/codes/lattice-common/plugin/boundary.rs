@@ -13,8 +13,7 @@
 //! library's function; each plugin's `wasm.rs` takes this file in with
 //! `#[path]` as its module `boundary` and gives, in its module `code`, what
 //! is the code's own: `NAME`, `DESCRIPTION`, `NEEDS_FULL`, `SLENDERNESS`,
-//! `LENGTHS_ASSUMED`, its `Capacity`, `parameters`,
-//! `parameters_of_pulled_groups`, `parameters_template`,
+//! `LENGTHS_ASSUMED`, its `Capacity`, `parameters`, `parameters_template`,
 //! `method_note`, `capacity`, `lengths`, `all_lengths`, `lengths_in_words`
 //! and `pole_methods`. What a code exports besides (the bolts' distances, a
 //! code's wind and snow values) is in its `wasm.rs`.
@@ -1086,7 +1085,7 @@ impl jgt::Guest for Plugin {
         tension: Vec<jgt::GroupTension>,
     ) -> Result<Vec<jgr::GroupResult>, String> {
         ours(&method)?;
-        code::parameters_of_pulled_groups(&input.parameters)?;
+        code::parameters(&input.parameters)?;
         let of = |id| tension.iter().find(|t| t.id == id).map(tension_of);
         Ok(groups_checked(&input, of, None))
     }
@@ -1099,7 +1098,7 @@ impl jgp::Guest for Plugin {
         tension: Vec<jgp::GroupPrying>,
     ) -> Result<Vec<jgr::GroupResult>, String> {
         ours(&method)?;
-        code::parameters_of_pulled_groups(&input.parameters)?;
+        code::parameters(&input.parameters)?;
         let of = |id| tension.iter().find(|t| t.id == id).map(prying_of);
         Ok(groups_checked(&input, of, None))
     }

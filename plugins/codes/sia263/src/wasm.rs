@@ -46,15 +46,6 @@ mod code {
         Ok(())
     }
 
-    /// The parameter file of `joint-check-groups-tension` and
-    /// `joint-check-groups-prying`: read, **its factors not taken** — those
-    /// two exports check with the standard's γ_M1 and γ_M2, as they did
-    /// before (seen 2026-12-25, left for a decision). OpenOHL asks for
-    /// `joint-check-groups-packing`, which takes them.
-    pub fn parameters_of_pulled_groups(text: &str) -> Result<(), String> {
-        params::parse(text).map(drop)
-    }
-
     /// A parameter file's template.
     pub fn parameters_template() -> Option<String> {
         Some(params::TEMPLATE.to_owned())

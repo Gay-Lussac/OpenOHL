@@ -42,11 +42,6 @@ mod code {
         params::parse(text)
     }
 
-    /// The parameter file of a bolt group in tension: the same.
-    pub fn parameters_of_pulled_groups(text: &str) -> Result<(), String> {
-        parameters(text)
-    }
-
     /// A parameter file's template: none.
     pub fn parameters_template() -> Option<String> {
         None

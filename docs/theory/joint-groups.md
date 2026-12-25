@@ -672,7 +672,7 @@ angle) — each code then takes its conservative case (below), said.
 ## SIA 263:2013
 
 Design values with \\( \gamma_{M2} = 1.25 \\) (4.1.3; the structure's
-parameter file for the plugin may change it).
+parameter file for the plugin may change it, in every check of the groups).
 
 | Check | Rule | Clause |
 |---|---|---|
