@@ -235,6 +235,30 @@ impl NetHost {
         self.held.retain(|h| h.client != client);
     }
 
+    /// At the server's start: what every model's branches change is read,
+    /// one model after the other in the same small steps as for a question,
+    /// each behind what users ask meanwhile. The first question about them
+    /// then finds them read, or fewer left. (Not when the network is read
+    /// again after a failure: what fails would fail for ever.)
+    pub(super) fn read_every_branch(&mut self) {
+        self.first_reads = self
+            .models
+            .iter()
+            .filter(|(_, m)| m.session.route_branches().is_ok_and(|b| !b.is_empty()))
+            .map(|(code, _)| code.to_string())
+            .collect();
+        self.read_next_model();
+    }
+
+    /// The next model of [`NetHost::read_every_branch`].
+    fn read_next_model(&mut self) {
+        while let Some(model) = self.first_reads.pop_front() {
+            if !self.reading.contains(&model) {
+                return self.read_branches_on(&model);
+            }
+        }
+    }
+
     /// Has the branches of model `model` read step by step.
     fn read_branches_on(&mut self, model: &str) {
         if self.reading.insert(model.to_owned()) {
@@ -267,6 +291,7 @@ impl NetHost {
             Err(e) => log(&format!("the branches of {model}: {e}")),
         }
         self.reading.remove(model);
+        self.read_next_model();
         let (now, later) = std::mem::take(&mut self.held)
             .into_iter()
             .partition(|h: &HeldAsk| h.model == model);

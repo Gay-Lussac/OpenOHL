@@ -1078,6 +1078,19 @@ fn only_the_branches_worked_on_are_in_memory() {
     let before: Vec<_> = (0..20).map(|k| rows(&url, &format!("b{k}"))).collect();
 
     let server = Server::start_network(local("abcd2345"), net_options(&url)).unwrap();
+    // What each changes is read after the start, nobody asking; none stays
+    // in memory for it.
+    let started = std::time::Instant::now();
+    loop {
+        let stats = server.probe(crate::network::Probe::Stats).unwrap();
+        let stats: serde_json::Value = serde_json::from_str(&stats).unwrap();
+        if stats["branches_reading"] == 0 {
+            assert_eq!(stats["branches_read"], 20);
+            break;
+        }
+        assert!(started.elapsed().as_secs() < 60, "{stats}");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
     assert_eq!(awake(&server), 1);
     let bob = join(&server);
     // Its page is read without it.

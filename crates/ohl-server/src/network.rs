@@ -761,6 +761,9 @@ pub(crate) struct NetHost {
     /// 2026-12-24 (OHL-Server's Branches page): the models whose branches
     /// are being read, and the questions waiting for it.
     reading: HashSet<String>,
+    /// 2026-12-25: the models whose branches are read since the server's
+    /// start, one model after the other, still to come.
+    first_reads: std::collections::VecDeque<String>,
     held: Vec<admin_routes::HeldAsk>,
     /// Refusals audited so far (whether an act's own path audited one).
     refusals: std::cell::Cell<u64>,
@@ -884,12 +887,14 @@ impl NetHost {
             admin_busy: Arc::default(),
             transfers: BTreeMap::new(),
             reading: HashSet::new(),
+            first_reads: std::collections::VecDeque::new(),
             held: Vec::new(),
             refusals: std::cell::Cell::new(0),
             refused_status: None,
         };
         host.load()?;
         host.stats.start_s = started.elapsed().as_secs_f64();
+        host.read_every_branch();
         if o.idle_solve {
             let mut all: Vec<TileKey> = host
                 .tiles
@@ -4640,6 +4645,11 @@ impl NetHost {
                     .map(|m| m.session.lines_awake())
                     .sum::<usize>()
                     .into();
+                stats["branches_read"] = (self.models.values())
+                    .map(|m| m.session.branches_read())
+                    .sum::<usize>()
+                    .into();
+                stats["branches_reading"] = (self.reading.len() + self.first_reads.len()).into();
                 // (Apart: the macro's recursion limit.)
                 stats["not_kept_ms"] = self.stats.not_kept.iter().map(|x| x.0).collect();
                 stats["not_kept_put_back"] = self.stats.not_kept.iter().map(|x| x.1).collect();

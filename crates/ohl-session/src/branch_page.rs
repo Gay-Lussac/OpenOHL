@@ -837,6 +837,12 @@ impl Session {
         Ok(left)
     }
 
+    /// The branches read ([`Session::read_branches`]) and kept.
+    #[doc(hidden)]
+    pub fn branches_read(&self) -> usize {
+        self.pages_lock().cores.len()
+    }
+
     /// The overlap index made from the pages' cores of the branches
     /// `open`, all read already.
     fn make_index(&self, open: &BTreeSet<String>) -> Result<(), SessionError> {

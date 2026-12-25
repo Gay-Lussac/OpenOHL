@@ -5677,8 +5677,9 @@ place; on a real project 401 such rows, 1.6 kB, where whole copies took
   (`Session::rest_lines`): at once when it was only read, else after 10
   minutes without work on it, and beyond the 16 worked on last. What a
   branch changed since a revision, and whether it holds changes not
-  committed, is read from its rows alone. A project file opens every
-  line as before.
+  committed, is read from its rows alone; the server does so for every
+  branch after its start, in steps behind the users' requests. A project
+  file opens every line as before.
 - **Writing**: every command writes the objects it changes as before;
   an object deleted from a line with a base leaves a tombstone (from a
   line without one, its row is deleted). Undo, redo, rollback, checkout,

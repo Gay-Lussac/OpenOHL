@@ -714,30 +714,24 @@ fn measure_a_start() {
         &mut |_| {},
     )
     .unwrap();
+    // Nobody asks: what every branch changes is read all the same.
     let waits = Waits::start(&server);
     let s = Instant::now();
-    bob.link
-        .send(ClientMsg::BranchOverlay {
-            model: "CH".into(),
-            branch: "work 001".into(),
-        })
-        .unwrap();
     loop {
         assert!(s.elapsed() < Duration::from_secs(300));
-        if let Some(Incoming::Msg(ServerMsg::BranchOverlay { result, .. })) =
-            bob.link.recv_timeout(Duration::from_millis(20))
-        {
-            let n = result.unwrap().objects.len();
-            assert!(n >= 5);
-            break eprintln!("start: {n} objects on the first overlay");
+        std::thread::sleep(Duration::from_millis(100));
+        let stats = server.probe(ohl_server::network::Probe::Stats).unwrap();
+        let stats: serde_json::Value = serde_json::from_str(&stats).unwrap();
+        if stats["branches_reading"] == 0 {
+            break eprintln!(
+                "start: {} branches read beside in {:.1} s; another user waited {:.0} ms at most",
+                stats["branches_read"],
+                s.elapsed().as_secs_f64(),
+                waits.longest()
+            );
         }
     }
-    let ms = s.elapsed().as_secs_f64() * 1e3;
-    std::thread::sleep(Duration::from_millis(400));
-    eprintln!(
-        "start: the first overlay in {ms:.0} ms; another user waited {:.0} ms at most",
-        waits.longest()
-    );
+    first_overlay(&mut bob, &waits);
     memory("every branch read");
     // (Elsewhere each time it is run on one network.)
     let apart = f64::from(std::process::id() % 100) / 1000.0;
@@ -770,6 +764,48 @@ fn measure_a_start() {
     drop(waits);
     drop(bob);
     server.stop();
+    // Asked for at once.
+    let server = serve(&url);
+    let mut bob = join_network(
+        &server.invitation_for("bob"),
+        "bob",
+        &NetJoin::default(),
+        &mut |_| {},
+    )
+    .unwrap();
+    let waits = Waits::start(&server);
+    eprintln!("start: asked for at once:");
+    first_overlay(&mut bob, &waits);
+    drop(waits);
+    drop(bob);
+    server.stop();
+}
+
+/// The changes of a branch asked for the first time since the start.
+fn first_overlay(bob: &mut Joined, waits: &Waits) {
+    let s = Instant::now();
+    bob.link
+        .send(ClientMsg::BranchOverlay {
+            model: "CH".into(),
+            branch: "work 001".into(),
+        })
+        .unwrap();
+    loop {
+        assert!(s.elapsed() < Duration::from_secs(300));
+        if let Some(Incoming::Msg(ServerMsg::BranchOverlay { result, .. })) =
+            bob.link.recv_timeout(Duration::from_millis(20))
+        {
+            let n = result.unwrap().objects.len();
+            assert!(n >= 5);
+            break eprintln!("start: {n} objects on the first overlay");
+        }
+    }
+    let ms = s.elapsed().as_secs_f64() * 1e3;
+    std::thread::sleep(Duration::from_millis(400));
+    eprintln!(
+        "start: the first overlay in {ms:.0} ms; another user waited {:.0} ms at most",
+        waits.longest()
+    );
 }
 
 /// What OHL-Design's Routes page asks and does on a network, by the maker

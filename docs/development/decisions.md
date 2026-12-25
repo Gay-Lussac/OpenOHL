@@ -205,6 +205,10 @@ Built, in active development (not approved yet).
 - **The same line.** Tested with random work on branches and the main line, every branch let go of after each
   step and made again: its objects with their versions, its line and its indexes as before, and the same
   answers about it.
+- **What every branch changes is read after the server's start**, nobody asking, in small steps behind the
+  users' requests: 8.2 s for 200 branches, a request waiting 0.31 s at most meanwhile. The first question
+  about all of them then takes 0.31 s instead of 10.7 s. After a failure of the database it is not read again
+  by itself, but at the first question.
 - **Nothing stored changes**, no message changes, and a project file opens every line as before.
 
 ## 2026-12-25 (a run without self-weight says so)

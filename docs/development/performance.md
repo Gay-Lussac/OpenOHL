@@ -3292,6 +3292,11 @@ OHL_MEASURE=start cargo test -p ohl-server-app --profile bench-fast --test route
 | its memory then | more than 17 GB (1) | **1.1 GB** |
 | the first question that needs every branch read | 66 s | **10.7 s** |
 | other users wait meanwhile at most | 0.58 s | 0.46 s |
+| since then read by the server itself after its start (3): time until all is read | – | **8.2 s** |
+| other users wait meanwhile at most | – | 0.31 s |
+| the first question after that | – | **0.31 s** |
+| the same question sent at once after the start | – | 9.0 s |
+| other users wait meanwhile at most | – | 0.66 s |
 | memory after it | – | 1.5 GB |
 | the first edit on a branch nobody worked on yet | 0.52 s (2) | 0.60 s |
 | the next edit on it | 0.33 s (2) | 0.35 s |
@@ -3299,18 +3304,20 @@ OHL_MEASURE=start cargo test -p ohl-server-app --profile bench-fast --test route
 (1) Opening the same network in the same program, stopped before every
 branch was open, for the machine's other work. The 241 s, 66 s and 0.58 s:
 measured earlier the same day. (2) With 10 branches; the first edit makes
-the branch's reference index, before and now.
+the branch's reference index, before and now. (3) Measured in a later run
+of the same day, the machine as busy; the other rows are the first run's.
 
 - **What the 10.7 s are.** The 20 branches with work not recorded take
   6.3 s: which routes that work lies on is read in the branch's line,
   made for it and let go of at once (0.3 s each). The other 180 take 1.9 s
   (10 ms each, from their rows and trees alone). The overlaps and the
   waits between two steps are the rest.
-- **All of it could be done beside a server's start:** it is reading only,
-  goes in steps with the other users' requests in between, and is kept.
-  Nobody would wait for it, but in the first 11 s a request could wait
-  behind one step, 0.46 s at most. Not built: a question asks for it once,
-  after a start.
+- **The server does it after its start, nobody asking:** one model after
+  the other, in the same small steps, each behind what users ask
+  meanwhile. It only reads. In those first seconds a request can wait
+  behind one step: 0.31 s at most in this run, 0.66 s when somebody also
+  asks for every branch at once. That question then waits for what is
+  still to be read, as before.
 - **A branch worked on holds about 270 MB** on this network (108 000
   objects). At most 16 of each model are kept, those worked on last, and
   none longer than 10 minutes after the last work on it: 4.4 GB at most
