@@ -69,7 +69,9 @@ fn scratch(tag: &str) -> PathBuf {
 #[test]
 fn ohl_asks_the_structure_side_for_a_structures_results() {
     let (ohl, tool) = programs();
-    // The example passes: end code 0.
+    // The example: its members are trusses of sections without a modulus, so
+    // what their own weight's bending adds is not known — no pass, end code
+    // 2 (2026-12-25; before, 0).
     let out = Command::new(&ohl)
         .args(["structure", "analyse"])
         .arg(example())
@@ -78,13 +80,36 @@ fn ohl_asks_the_structure_side_for_a_structures_results() {
         .output()
         .unwrap();
     let words = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(out.status.code(), Some(2), "{words}");
+    assert!(words.contains("The run: NOT ON THE SAFE SIDE"), "{words}");
+    assert!(
+        words.contains("is not known (no section modulus"),
+        "{words}"
+    );
+    // A copy whose sections give a modulus, as the remark asks (invented, so
+    // large that the bending adds less than 1 %): it passes, end code 0.
+    let copy_dir = scratch("copies");
+    let given = std::fs::read_to_string(example()).unwrap().replace(
+        "\ni_min = ",
+        "\nwy = \"100 cm3\"\nwz = \"100 cm3\"\ni_min = ",
+    );
+    let file = copy_dir.join("moduli").join("type-02.ohls");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, &given).unwrap();
+    let out = Command::new(&ohl)
+        .args(["structure", "analyse"])
+        .arg(&file)
+        .args(["--case", "model"])
+        .env_remove("OHL_STRUCTURE_REPORT")
+        .output()
+        .unwrap();
+    let words = String::from_utf8_lossy(&out.stdout);
     assert_eq!(out.status.code(), Some(0), "{words}");
     assert!(words.contains("The run: passes"), "{words}");
-    // The example with one member's bolts taken out: its connection is not
+    // That copy with one member's bolts taken out: its connection is not
     // checked, so no pass.
-    let copy_dir = scratch("no-bolts");
     let file = copy_dir.join("type-02.ohls");
-    let text = std::fs::read_to_string(example()).unwrap();
+    let text = given;
     let from = text.find("bolts = {").unwrap();
     let to = from + text[from..].find("}, ").unwrap() + 3;
     std::fs::write(&file, format!("{}{}", &text[..from], &text[to..])).unwrap();

@@ -412,7 +412,9 @@ pub fn bent(analysis: &Analysis, m: &Member, f: &MemberForces) -> bool {
 /// A member checked for its axial force alone (not a cable): its bending
 /// between its joints from the loads along it (its own weight, member
 /// wind, ice), said when it would add at least [`ANGLE_MOMENTS_SAID`] of
-/// its moment resistances `caps`.
+/// its moment resistances `caps`. About an axis without one (no section
+/// modulus or no yield strength) what it would add is not known: said,
+/// whatever the moment, from 1 N·m on.
 pub fn bending_left_out(
     analysis: &Analysis,
     m: &Member,
@@ -423,23 +425,46 @@ pub fn bending_left_out(
     if bent(analysis, m, f) || m.kind == MemberKind::Cable {
         return None;
     }
-    let [my, mz] = moments_along(f);
-    let add =
-        caps[0].map_or(0.0, |c| my / (strength * c)) + caps[1].map_or(0.0, |c| mz / (strength * c));
-    (add >= ANGLE_MOMENTS_SAID).then(|| {
+    let moments = moments_along(f);
+    let mut add = 0.0;
+    let mut unknown: Vec<&str> = Vec::new();
+    for ((axis, moment), cap) in ["y", "z"].into_iter().zip(moments).zip(caps) {
+        match cap.filter(|c| *c > 0.0) {
+            Some(c) => add += moment / (strength * c),
+            None if moment > 1.0 => unknown.push(axis),
+            None => {}
+        }
+    }
+    let would = if unknown.is_empty() {
+        if add < ANGLE_MOMENTS_SAID {
+            return None;
+        }
+        format!("it would add {:.0} %", add * 100.0)
+    } else {
+        let known = if add >= ANGLE_MOMENTS_SAID {
+            format!(
+                "it would add {:.0} % about the other axis, and ",
+                add * 100.0
+            )
+        } else {
+            String::new()
+        };
         format!(
-            "bending not checked (axial check{}): it would add {:.0} % (My {:.2}, Mz {:.2} kN m \
-             along it)",
-            if m.is_frame() {
-                ", single_angle_moments off — turn it on to take them"
-            } else {
-                ": a truss member — make it a frame to take them"
-            },
-            add * 100.0,
-            kn(my),
-            kn(mz)
+            "{known}what it would add about {} is not known (no section modulus or no yield \
+             strength: give the section's)",
+            unknown.join(" and ")
         )
-    })
+    };
+    Some(format!(
+        "bending not checked (axial check{}): {would} (My {:.2}, Mz {:.2} kN m along it)",
+        if m.is_frame() {
+            ", single_angle_moments off — turn it on to take them"
+        } else {
+            ": a truss member — make it a frame to take them"
+        },
+        kn(moments[0]),
+        kn(moments[1])
+    ))
 }
 
 /// The bending of a member ([`bent`]) about an axis without a moment

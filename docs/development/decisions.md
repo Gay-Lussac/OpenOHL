@@ -154,11 +154,15 @@ Built, in active development (not approved yet).
 ## 2026-12-25 (the lattice codes: what is not checked is said)
 
 Built, in active development (not approved yet). [ASCE 10-97](../theory/asce10.md#not-covered-by-the-program),
-[SIA 263](../theory/sia263.md). The plugins `asce10` and `sia263` are 0.2.3.
+[SIA 263](../theory/sia263.md). The plugins `asce10` and `sia263` are 0.2.4.
 
 - **Bending without a section modulus.** A frame member bent about an axis its section gives no modulus for is
   said NOT ON THE SAFE SIDE with the moment and what to give, by both codes alike; also where nothing of the
   member can be compared. By ASCE 10-97 the moment was left out without a word.
+- **The bending of a member checked for its axial force alone**, a truss: it was said with what it would add
+  where that is 1 % or more. Without a section modulus that counted as nothing; now it is said that what the
+  moment would add is not known, and why. So for every member of the example tower `type-02`, whose sections give
+  an area and a second moment only: its usages are the same, but its run is no longer a pass.
 - **ASCE 10-97's distances of a part without an ultimate strength.** Its end and edge distances are compared
   with the part of 4.5 that needs no strength (1.3 d and t + d/2); what is left, 1.2 P/(F_u t) and the spacing,
   is said NOT ON THE SAFE SIDE. In a joint's groups and in a plate alike; before, no distance was compared.

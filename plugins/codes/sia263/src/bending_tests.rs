@@ -680,3 +680,26 @@ fn bending_without_any_resistance_is_said() {
         "{u:?}"
     );
 }
+
+/// A truss of a section without a modulus, 0.2 kN m about y from the load
+/// along it: what its bending would add is not known, and said so
+/// (2026-12-25; before, nothing).
+#[test]
+fn a_truss_without_a_section_modulus_says_its_bending() {
+    let mut m = bar(Shape::RoundBar { d: 0.03 }, 235e6, 2.0);
+    (m.kind, m.frame) = (MemberKind::Truss, false);
+    let s = &mut m.section;
+    (s.profile, s.properties, s.wy, s.wz) = (None, None, None, None);
+    let mut f = forces(10e3, [0.0; 2], [0.0; 2], 2.0);
+    f.lumped_load = [0.0, 0.0, 0.2e3 * 8.0 / 4.0];
+    let u = used(&m, &f, None);
+    assert!(u.usage.is_some(), "{u:?}");
+    let mark = u.governs.find("[not on the safe side:").expect("the mark");
+    assert!(
+        u.governs[mark..].contains(
+            "make it a frame to take them): what it would add about y is not known (no section \
+             modulus or no yield strength: give the section's) (My 0.20, Mz 0.00 kN m along it)"
+        ),
+        "{u:?}"
+    );
+}

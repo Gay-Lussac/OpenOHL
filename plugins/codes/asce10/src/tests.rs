@@ -1471,3 +1471,49 @@ fn distances_without_an_ultimate_strength() {
         assert!(said.contains(w), "{w}: {said}");
     }
 }
+
+/// A truss (invented: 10 cm², S 235, 3 m, 10 kN of tension) under its own
+/// weight and wind, 0.2 kN m about y and 0.1 about z, checked for its axial
+/// force alone: with W_y = 20 cm³ and W_z = 10 cm³ the moments would add
+/// 0.2/4.7 + 0.1/2.35 = 8.5 %; without W_y only z's 4.3 % is known, without
+/// both nothing is (2026-12-25; before, a modulus not given counted as a
+/// moment of nothing, and nothing said).
+#[test]
+fn a_truss_without_a_section_modulus_says_its_bending() {
+    let analysis = crate::model::Analysis {
+        single_angle_moments: false,
+        no_compression: false,
+        redundant_force: None,
+    };
+    let mut s = elastic(1.0e-3, 40e-8);
+    s.yield_strength = Some(235e6);
+    let mut m = member("T", s, 3.0, MemberDesign::default(), None);
+    let mut f = axial(10e3, 3.0);
+    f.lumped_load = [0.0, 0.1e3 * 8.0 / 9.0, 0.2e3 * 8.0 / 9.0];
+    let mut said = |wy: Option<f64>, wz: Option<f64>| {
+        (m.section.wy, m.section.wz) = (wy, wz);
+        let u = crate::check::member_usage(&analysis, &m, &f, None, false, 1.0, None, None);
+        assert!((u.usage.unwrap() - 10.0 / 235.0).abs() < 1e-12, "{u:?}");
+        let mark = u.governs.find("[not on the safe side:").expect("the mark");
+        u.governs[mark..].to_owned()
+    };
+    let w = said(Some(20e-6), Some(10e-6));
+    assert!(
+        w.contains("it would add 9 % (My 0.20, Mz 0.10 kN m along it)"),
+        "{w}"
+    );
+    let w = said(None, Some(10e-6));
+    assert!(
+        w.contains(
+            "it would add 4 % about the other axis, and what it would add about y is not known \
+             (no section modulus or no yield strength: give the section's) (My 0.20, Mz 0.10 kN \
+             m along it)"
+        ),
+        "{w}"
+    );
+    let w = said(None, None);
+    assert!(
+        w.contains("make it a frame to take them): what it would add about y and z is not known"),
+        "{w}"
+    );
+}

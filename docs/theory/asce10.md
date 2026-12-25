@@ -889,6 +889,11 @@ by hand]` with the clause, and never shown as passing:
   without a yield strength; 2026-12-25): *its bending about y (…) not
   checked*. The moment is in no usage, however large: give the section's
   modulus, or its allowable moment;
+- a member checked for its axial force alone (a truss, or an angle modelled
+  as a frame) whose bending from the loads along it would add 1 % or more:
+  *bending not checked (axial check …): it would add … %*; without a section
+  modulus or a yield strength (2026-12-25) *what it would add … is not
+  known*: give the section's;
 - a frame whose shear reaches 1 % of \\( A f_y/\sqrt3 \\): *shear … and
   torsion … not checked (ASCE 10-97 3.15)* (the torsion is given with the
   shear, not screened alone).

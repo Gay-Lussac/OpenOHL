@@ -325,16 +325,21 @@ what was assumed (`ohl structure` is the same command):
 
 ```text
 type-02 — as written (by ohl-structure-report 0.0.4)
-members: 22.0 % in case model (member m2 (compression 38.4 kN of 174.3 kN (KL/r 130) [assumed: …]))
-  wind: not all checked
-  wind: members 6.5 % — member m2 (compression 11.3 kN of 174.3 kN (KL/r 130) [assumed: …])
+members: 22.0 % in case model (member m2 (compression 38.4 kN of 174.3 kN (KL/r 130) [assumed: …] [not on the safe side: …]))
+  wind: NOT ON THE SAFE SIDE
+  wind: members 6.5 % — member m2 (compression 11.3 kN of 174.3 kN (KL/r 130) [assumed: …] [not on the safe side: …])
       NOT ALL CHECKED: 6 row(s) without a value left out (no line value, no area, …): …
   …
-  model: passes
-  model: members 22.0 % — member m2 (compression 38.4 kN of 174.3 kN (KL/r 130) [assumed: …])
-The run: not all checked
+  model: NOT ON THE SAFE SIDE
+  model: members 22.0 % — member m2 (compression 38.4 kN of 174.3 kN (KL/r 130) [assumed: …] [not on the safe side: …])
+The run: NOT ON THE SAFE SIDE
+  NOT ON THE SAFE SIDE: 178 parts: bending not checked (axial check: a truss member …): what it would add about z is not known (no section modulus or no yield strength: give the section's) …
   not all checked: 4 parts: … (case wind, case ice, unbalanced, case body wind and 1 more)
 ```
+
+The example's sections give an area and a second moment only: what the
+members' own weight adds by bending them is not known, so its cases do not
+pass (since 2026-12-25). A section from the library gives its modulus.
 
 Its **end code** (2026-12-21) is 0 only when the run **passes** — every
 part checked, none over 100 %, none marked; 2 when it went through but a

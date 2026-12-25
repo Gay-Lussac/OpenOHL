@@ -258,7 +258,11 @@ fn fnv(text: &str) -> u64 {
 /// 40.6, 18.6 %), all by 4.5.2, and m-CH and m-EA-2 in the fourth digit; 9
 /// lower: m-POLE in A, B by 0.7, 0.5 % of its 1 % (its end
 /// moments not uniform any more beside its own weight's), m-EA-2 in the last
-/// bit; the rest in words.
+/// bit; the rest in words. Recorded again 2026-12-25: 2 136 lines, all of
+/// `type-02.ohls`, whose trusses' sections give no modulus, say that what
+/// their bending would add is not known; with those words taken out the lines
+/// hash to the value before (0x91c2_4e85_6629_0bcb), every usage's bits the
+/// same.
 #[test]
 fn the_examples_give_the_cores_numbers() {
     if !built() {
@@ -273,7 +277,7 @@ fn the_examples_give_the_cores_numbers() {
         lines(&repo().join(f), &sections, "sia263-2013", &mut out);
     }
     assert_eq!(out.lines().count(), 2256);
-    assert_eq!(fnv(&out), 0x91c2_4e85_6629_0bcb, "{out}");
+    assert_eq!(fnv(&out), 0x85b6_fe6a_de07_2339, "{out}");
 }
 
 /// The same examples by ASCE 10-97 (the default), now its bundled plugin
@@ -297,7 +301,8 @@ fn the_examples_give_the_cores_numbers() {
 /// steel gives 210): 1 045 usages higher, by up to 5.0 %, every one a
 /// compression by its column; none lower; m53 of `type-02.ohls` in case D
 /// (without its buckling lengths, as here) from 99.8 to 104.8 %. One line in
-/// words only.
+/// words only. Recorded again 2026-12-25 (as above): 2 136 lines in new
+/// words; without them the hash before (0x9b67_44c5_ab53_13f0).
 #[test]
 fn the_examples_keep_the_cores_asce10_numbers() {
     if !built() {
@@ -312,7 +317,7 @@ fn the_examples_keep_the_cores_asce10_numbers() {
         lines(&repo().join(f), &sections, "asce10-97", &mut out);
     }
     assert_eq!(out.lines().count(), 2256);
-    assert_eq!(fnv(&out), 0x9b67_44c5_ab53_13f0, "{out}");
+    assert_eq!(fnv(&out), 0x5f70_27b2_bd5d_bfc6, "{out}");
 }
 
 fn library() -> ohl_sections::SectionLibrary {
