@@ -62,7 +62,7 @@ line's default) the same structure gives the same bytes in every format.
 | `[[section]]` table | A, Iy, Iz, It only (no shape) |
 | material (library or `[[material]]`) | E, G, density, yield |
 | load table rows (`ohl_structure_loads::LoadTable`) | per case: a point's load at the joint carrying it (a point is always on a joint since 2026-10-21; a file that placed one along a member is read with a joint inserted there); a joint's load; a member's surface load as a **uniform load** (total ÷ length); right, ahead, down → x, y, −z; with a point's load the **moment** it puts on the joint ([below](#moments-on-the-joints), since 2026-12-25) |
-| recipe `self_weight` | the case's self-weight factor (case `model`: `[analysis] self_weight`) × the structure's dead-load factor (since 2026-12-24; the members' own factors: their mean by weight, said in the notes) |
+| recipe `self_weight` | the case's self-weight factor (1 without a recipe) × the structure's dead-load factor (since 2026-12-24; the members' own factors: their mean by weight, said in the notes); 0 in every case with `[analysis] self_weight = false`, as in the structure's own run (since 2026-12-25) |
 
 In the structure application the load table is the Load table panel's:
 for a placed structure the line's forces at that place (its cases first,
@@ -303,7 +303,8 @@ aluminium 60–80 GPa, concrete 20–50 GPa above 2000 kg/m³, timber below
   recipes say); SAF's action type is Permanent / Standard for every case
   and IFC's `.NOTDEFINED.`, because OpenOHL does not classify them.
 - **Self-weight** in SAF: only as text in the case's description (SAF
-  has no factor per case); in IFC4 as `SelfWeightCoefficients`.
+  has no factor per case); in IFC4 as `SelfWeightCoefficients`. A case
+  without self-weight (factor 0) has neither: no text, no coefficients.
 - **Effective length factor k** and **pretension**: IFC4 property set
   `OHL_Member` and CSV only; SAF has no column for them.
 - **Member wind areas**, wind bands, the structure's points, strings,

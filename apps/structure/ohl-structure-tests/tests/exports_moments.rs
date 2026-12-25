@@ -19,6 +19,9 @@
 //! - `offset and post`, C at (−0.3, 0, 0.2) m from L under (2, 1, −5) kN:
 //!   (0·(−5) − 0.2·1, 0.2·2 − 0.3·5, −0.3·1 − 0·2) = (−0.2, −1.1, −0.3),
 //!   with the post's (0.6, 0.5, −0.4): (0.4, −0.6, −0.7).
+//!
+//! The same files with the structure's own weight switched off
+//! (`[analysis] self_weight = false`): no case has any, as in the run.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -302,11 +305,12 @@ fn from_saf(book: &[xlsx::Sheet]) -> FromFile {
             .collect(),
         cases: (rows("StructuralLoadCase").iter())
             .map(|r| {
-                // The self-weight's factor is in the description only.
+                // The self-weight's factor is in the description only;
+                // nothing said: none.
                 let said = word(r, "Description");
-                let factor = said.rsplit_once("self-weight × ").unwrap().1;
+                let factor = said.rsplit_once("self-weight × ");
                 let case = FileCase {
-                    self_weight: factor.parse().unwrap(),
+                    self_weight: factor.map_or(0.0, |(_, f)| f.parse().unwrap()),
                     ..Default::default()
                 };
                 (word(r, "Name"), case)
@@ -461,7 +465,11 @@ fn from_ifc(text: &str) -> FromFile {
     };
     for (n, a) in f.of("IFCSTRUCTURALLOADCASE") {
         let mut case = FileCase {
-            self_weight: -real(&list(&a[10])[2]),
+            self_weight: if a[10] == "$" {
+                0.0
+            } else {
+                -real(&list(&a[10])[2])
+            },
             ..Default::default()
         };
         let group = f.of("IFCRELASSIGNSTOGROUP").find(|(_, r)| r[6] == *n);
@@ -501,21 +509,24 @@ fn own_run(text: &str, table: &LoadTable) -> BTreeMap<String, CaseResult> {
         .collect()
 }
 
+/// The structure in the three formats, each read back on its own.
+fn written_and_read(s: &ohl_structure_link::ExportStructure) -> [(&'static str, FromFile); 3] {
+    let book = xlsx::read(&saf::workbook(s).unwrap()).unwrap();
+    let ifc = ifc::ifc(s, &Default::default()).unwrap();
+    [
+        ("IFC4", from_ifc(&ifc)),
+        ("SAF", from_saf(&book)),
+        ("CSV", from_csv(&csv::tables(s))),
+    ]
+}
+
 #[test]
 fn a_program_reading_the_moments_finds_the_run_s_members() {
     let (text, table) = sample();
     let run = own_run(&text, &table);
     let s = ohl_structure_export::structure(&text, &library(), &Default::default(), Some(&table))
         .unwrap();
-    let book = xlsx::read(&saf::workbook(&s).unwrap()).unwrap();
-    let files = [
-        (
-            "IFC4",
-            from_ifc(&ifc::ifc(&s, &Default::default()).unwrap()),
-        ),
-        ("SAF", from_saf(&book)),
-        ("CSV", from_csv(&csv::tables(&s))),
-    ];
+    let files = written_and_read(&s);
     let mut unlike = Vec::new();
     for (format, file) in &files {
         assert_eq!((file.nodes.len(), file.members.len()), (5, 5), "{format}");
@@ -584,4 +595,63 @@ fn a_program_dropping_the_moments_bends_the_members_too_little() {
     );
     let [with, without] = second_end("offset", "arm");
     assert!(without < with / 3.0, "{with} {without}");
+}
+
+/// `[analysis] self_weight = false`: the run gives no case any self-weight,
+/// so the foot N0 carries the load alone, by hand 8 kN (`offset`, a case of
+/// the load table without a recipe), 5 kN (`heavy`, whose recipe asks for
+/// 1.35 times the self-weight) and 3 kN (`model`, the file's own
+/// `[[load]]`). The files say the same, in every format (before
+/// 2026-12-25 only `model` did: the others had the members' weight × 1.2
+/// on top, `heavy` × 1.62).
+#[test]
+fn a_self_weight_switched_off_is_off_in_every_case_of_the_files() {
+    let (text, sample_table) = sample();
+    let text = text.replacen(
+        "[analysis]\n",
+        "[analysis]\nself_weight = false\ndead_load_factor = 1.2\n",
+        1,
+    ) + r#"
+[[load]]
+node = "T"
+force = ["0 kN", "0 kN", "-3 kN"]
+
+[[load_case]]
+name = "heavy"
+self_weight = 1.35
+
+[[load_case.load]]
+value = "5 kN"
+direction = "down"
+points = ["A"]
+"#;
+    let (mut table, _) = ohl_structure_export::own_load_table(&text, &library()).unwrap();
+    (table.rows).extend(sample_table.rows.into_iter().filter(|r| r.case == "offset"));
+    let run = own_run(&text, &table);
+    let s = ohl_structure_export::structure(&text, &library(), &Default::default(), Some(&table))
+        .unwrap();
+    let mut unlike = Vec::new();
+    for (format, file) in &written_and_read(&s) {
+        assert_eq!(file.cases.len(), 3, "{format}");
+        for (case, by_hand) in [("offset", 8000.0), ("heavy", 5000.0), ("model", 3000.0)] {
+            let there = file.solve(case, true);
+            let column = run[case].members.iter().find(|m| m.id == "column");
+            let ours = column.unwrap().end_forces[0][2];
+            assert!(
+                (ours.abs() - by_hand).abs() < 1e-3,
+                "{case}: the run {ours}"
+            );
+            let theirs = there["column"][0][2];
+            if (theirs - ours).abs() > 1e-3 {
+                unlike.push(format!("{format}, {case}: {ours:.1}, {theirs:.1}"));
+            }
+        }
+    }
+    assert!(unlike.is_empty(), "{}", unlike.join("\n"));
+    // No factor, so no word on what is in it.
+    assert!(
+        !s.notes.iter().any(|n| n.contains("dead-load factor")),
+        "{:?}",
+        s.notes
+    );
 }

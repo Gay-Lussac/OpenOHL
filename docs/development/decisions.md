@@ -8,6 +8,22 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (a self-weight switched off is off in the exports too)
+
+Built, in active development (not approved yet). Found in the review of the code of 2026-12-24.
+
+- **What was wrong.** With `[analysis] self_weight = false` OHL-Structure's own run gives no load case any
+  self-weight. The IFC4, SAF and CSV exports did so for the case `model` only (the file's own `[[load]]`
+  tables); every other case kept its factor (its recipe's, else 1), since the exports were first written
+  (2026-10-17), and since 2026-12-24 times the dead-load factor. The other program then put the members'
+  weight on a structure whose file leaves it out: 1.9 kN more at the foot of the sample `joint-moments`,
+  where the load is 8 kN. On the safe side where the weight loads a member, not where it holds it.
+- **Now** every case has the factor 0 there, as in the run, and the note on the dead-load factor is left out
+  with it.
+- **What does not change:** a structure with its self-weight on (the default) gives the same files, byte for
+  byte; so do the samples.
+- **Checked** by reading the three formats back and comparing the force at the foot with the run and by hand.
+
 ## 2026-12-25 (a route's checkers approve its part of every branch)
 
 **Decision (2026-12-25):** question 38, yes: who may approve on a route approves that route's part

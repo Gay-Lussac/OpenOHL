@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 use ohl_core::geometry::cross;
 use ohl_core::geometry::vec3::{dot as dot3, sub};
 use ohl_sections::{SectionLibrary, Shape};
-use ohl_structure_loads::{At, LoadCaseRecipe, LoadRow, LoadTable, MODEL_CASE};
+use ohl_structure_loads::{At, LoadCaseRecipe, LoadRow, LoadTable};
 use ohl_structures::{LibraryItem, StructureType};
 use ohl_structures_fe::{MemberKind, Model};
 
@@ -594,8 +594,8 @@ pub fn member_axes(
 /// The structure file `text` (level 3: every member a section, a supported
 /// joint) as plain data, its sections looked up in `library` first; the
 /// load cases from `table` (none: no load cases), each with the
-/// self-weight factor of its recipe in `recipes` (case `model`: the
-/// file's `[analysis] self_weight`; a case without a recipe: 1). Rows
+/// self-weight factor of its recipe in `recipes` (a case without a recipe:
+/// 1), none at all where the file's `[analysis] self_weight` is off. Rows
 /// without a value, and loads at points no joint or member carries, are
 /// left out and listed in [`ExportStructure::notes`].
 pub fn export_structure(
@@ -881,7 +881,7 @@ pub(crate) fn export_of(
         } else {
             dead
         };
-        if dead != 1.0 {
+        if dead != 1.0 && model.analysis.self_weight {
             out.notes.push(format!(
                 "each load case's factor on the self-weight has the structure's dead-load \
                  factor in it, \u{d7} {dead:.4} (bolts, plates){}",
@@ -938,10 +938,13 @@ pub(crate) fn export_of(
         }
         for case in table.cases() {
             let recipe = recipes.iter().find(|r| r.name == case);
-            let self_weight = match recipe {
-                Some(r) => r.self_weight_factor(),
-                None if case == MODEL_CASE => f64::from(u8::from(model.analysis.self_weight)),
-                None => 1.0,
+            // As the run (`analyse_one`): the structure's own setting off,
+            // no case has a self-weight, whatever its recipe says
+            // (2026-12-25; before, only the case `model` had none).
+            let self_weight = if model.analysis.self_weight {
+                recipe.map_or(1.0, LoadCaseRecipe::self_weight_factor)
+            } else {
+                0.0
             };
             // Line forces taking a share of the spans' pull (2026-11-10):
             // said with the export.
