@@ -977,7 +977,10 @@ mod tests {
             .1
             .si();
         let [down, across] = s.forces(&case, 0.03);
-        let ice = PI / 6.0 * ((d + 2.0 * t).powi(3) - d.powi(3)) * rho * 9.80665;
+        let ice = PI / 6.0
+            * ((d + 2.0 * t).powi(3) - d.powi(3))
+            * rho
+            * ohl_core::units::STANDARD_GRAVITY;
         assert!((down - 100.0 - ice).abs() < 1e-6 * ice.max(1.0), "{down}");
         assert!((across - 500.0 * PI / 4.0 * (d + 2.0 * t).powi(2)).abs() < 1e-9);
         let side = Shape::Cylinder {
@@ -1007,7 +1010,7 @@ mod tests {
             length: 0.3,
             axis: Axis::Along,
         };
-        let newtons = small.ice_and_wind(0.03).0 * 913.0 * 9.80665;
+        let newtons = small.ice_and_wind(0.03).0 * 913.0 * ohl_core::units::STANDARD_GRAVITY;
         assert!((newtons - 43.71).abs() < 0.01, "{newtons}");
         let shell = 0.36 * 0.26 * 0.46 - 0.3 * 0.2 * 0.4;
         assert!((b.ice_and_wind(0.03).0 - shell).abs() < 1e-12);
