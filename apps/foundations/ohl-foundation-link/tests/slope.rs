@@ -182,6 +182,79 @@ fn a_code_that_asks_for_it_judges_it() {
     assert!(page.contains("The slope as a whole: F = ") && page.contains("<polyline"));
 }
 
+/// Its limit between the bank that slides in front of the foot and the body
+/// with the foot on it: not kept.
+#[test]
+fn a_bank_in_front_of_the_foot_is_judged_too() {
+    let mut ground = ground(33.0, 8.0);
+    ground.surface = GroundProfile::parse(
+        r#"
+        id = "edge"
+        version = 2
+        origin = "test"
+        slope = "8 deg"
+        slope_direction = "90 deg"
+        surface = { points = [["-25 m", "3.5 m"], ["0 m", "0 m"], ["6 m", "-0.85 m"], ["10 m", "-4.85 m"], ["30 m", "-4.85 m"]] }
+        [[layer]]
+        name = "loam"
+        weight = "19 kN/m3"
+        "#,
+    )
+    .unwrap()
+    .surface;
+    let Some((_, c, _)) = judged(&ground, "example-apart", 600) else {
+        return;
+    };
+    let s = (c.situations.iter())
+        .find(|s| s.name == "the slope as a whole")
+        .unwrap();
+    let with = s.results.as_ref().unwrap().slope.as_ref().unwrap();
+    let on = with.lowest_on().unwrap().2.factor;
+    assert!(lowest(with) < 1.07 && on > 1.07, "{} {on}", lowest(with));
+    let v = c.verdicts.iter().find(|v| v.clause == "E 11").unwrap();
+    assert_eq!(v.kept, Some(false), "{v:?}");
+    assert_ne!(c.outcome, Outcome::Kept);
+}
+
+/// F below 1 farther away than counts: no pass, also where the code judges
+/// the slope and finds the foot's own F kept.
+#[test]
+fn a_bank_that_slides_far_away_is_no_pass() {
+    let mut ground = ground(36.0, 3.0);
+    ground.surface = GroundProfile::parse(
+        r#"
+        id = "far"
+        version = 2
+        origin = "test"
+        slope = "3 deg"
+        slope_direction = "90 deg"
+        surface = { points = [["-20 m", "1 m"], ["0 m", "0 m"], ["80 m", "-4.2 m"], ["86 m", "-16.2 m"], ["110 m", "-16.2 m"]] }
+        [[layer]]
+        name = "loam"
+        weight = "19 kN/m3"
+        "#,
+    )
+    .unwrap()
+    .surface;
+    // (Undrained, with the same strength however deep, a body 170 m deep would
+    // take the foot along with the bank.)
+    ground.layers[0].undrained_strength = None;
+    for method in ["example-apart", "example-whole"] {
+        let Some((r, c, page)) = judged(&ground, method, 600) else {
+            return;
+        };
+        let s = r.slope.as_ref().unwrap();
+        let far = s.farther().unwrap().factor;
+        assert!(far < 1.0 && lowest(s) > 1.07, "{far} {}", lowest(s));
+        assert_ne!(c.outcome, Outcome::Kept);
+        let n: Vec<_> = (c.not_judged.iter())
+            .filter(|n| n.contains("the ground slides away from the feet"))
+            .collect();
+        assert_eq!((n.len(), n[0].lack), (1, Lack::Above), "{:?}", c.not_judged);
+        assert!(page.contains("work its way back"));
+    }
+}
+
 /// One that does not: F stands beside its verdict; a slope that slides is no
 /// pass, whatever it says.
 #[test]

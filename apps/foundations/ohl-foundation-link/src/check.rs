@@ -585,10 +585,11 @@ fn judge(
         .zip(out.situations.iter().map(|d| d.results.as_ref()))
         .collect();
     (out.inside, out.beside) = parts::judged(input.foundation, results, &done, &verdicts);
-    if let Some(s) = &results.slope
-        && out.beside.iter().any(|b| b == parts::SLOPE)
-    {
-        out.not_judged.extend(slope_against(s, input.loads));
+    if let Some(s) = &results.slope {
+        if out.beside.iter().any(|b| b == parts::SLOPE) {
+            out.not_judged.extend(slope_against(s, input.loads));
+        }
+        out.not_judged.extend(slides_farther_away(s));
     }
     if out.beside.iter().any(|b| b.starts_with(parts::BEAMS)) {
         out.not_safe.push(BEAMS.into());
@@ -648,6 +649,20 @@ fn slope_against(s: &Slope, loads: &SupportLoads) -> Vec<NotJudged> {
         }
     }
     out
+}
+
+/// The slope that slides farther from the feet than counts for them (F below
+/// 1): no method of a foot has it, so no verdict of a code is on it.
+fn slides_farther_away(s: &Slope) -> Option<NotJudged> {
+    let b = (s.farther()).filter(|b| s.finished() && b.factor < 1.0)?;
+    let what = format!(
+        "the slope as a whole: the ground slides {}, F below 1; no verdict of a code is on that",
+        b.away()
+    );
+    Some(NotJudged {
+        ratio: Some(1.0 / b.factor),
+        ..NotJudged::new(Lack::Above, what)
+    })
 }
 
 /// The footings of a frame whose pull has no meaningful ratio: a rule that

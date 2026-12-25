@@ -491,7 +491,7 @@ Built 2026-12-23, in active development (not approved yet). No change of the int
 ## The slope as a whole
 
 Built 2026-12-25, in active development (not approved yet). A body of ground slides downhill with the foundation
-on it. The calculator finds how many times stronger the ground is than this body needs, F, for the worst body, in
+on it, or right beside it. The calculator finds how many times stronger the ground is than this body needs, F, for the worst body, in
 every load case (`ohl_foundation_calc::slope`; [theory](../theory/foundations.md#the-slope-as-a-whole),
 [guide](../user-guide/foundations-app.md#the-slope-as-a-whole)). Off by default: it takes seconds to minutes.
 
@@ -524,6 +524,23 @@ exact. Spencer's method finds one for each strip, so a test carries it: feet pul
 body. Of 60 pairs of loads chosen at random, on a slope with a weak layer and on one of one soil, the wide strip was lower by 0.3 % at most, less than the 0.5 % the
 search is stopped at.
 
+**Beside the foundation.** Each foot's strip is searched a second time with nothing on it (`Under::Nothing`): bodies that begin
+no farther downhill, and end no farther uphill, than the ground the foot needs goes (`strips::needs`,
+[theory](../theory/foundations.md#ground-that-slides-beside-the-foundation)). The lower of the two counts, in the ratio, the headline,
+the line's table, the report and the Section. The first version gave a code the F of the body with the foot on it only: at the bank of a
+stream among the examples the bank in front of the block slides first, so a limit between the two passed. The search through the structure's middle looks everywhere; where its body
+takes ground a foot needs and is lower, it is put into that foot's strip at the same height of the surface
+(`found_elsewhere`), else it is only said.
+
+Three faults of the search showed only once bodies without a foundation were looked for in earnest:
+
+- ground not counted on had no strength in them, and gave F ≈ 0 with a body lying in it alone (now `Look::under`);
+- a body cracked far down the slope counted as near, by its uncracked beginning (`Look::before`);
+- a short bank lay between the steps of the grid (`strips::banks`: a search of its own round each).
+
+Each of the lowest starts now goes down by itself (`worst::Way`), instead of all of them on one grid that follows the lowest. On
+the bank of the example all of this takes about twice as long, and F came out lower by up to 1 %.
+
 **Directions.** The fall and every 15° up to 75° to both sides, and for each load case on along the shorter arc to the way it pushes and
 one step beyond. On a fall of 4° and one of 25° no direction beyond 75° ever governed (4°: F 3.0 along the fall, 7.9 to 10.4 at 75°,
 beyond 90° nothing slides); they are looked at all the same, no bound skips them. On level ground over a weak layer the way
@@ -537,6 +554,7 @@ the foundation's shape says that the user asked for it. A situation gets it only
 searched with that situation's factors. No change of the interface. Where no verdict stands on it:
 
 - F below 1, a search cut short, a value missing or a body without an answer: listed as *not judged*, so the outcome is no "kept";
+- F below 1 farther from the feet than counts: the same, also where the code judges the slope, for no method of a foot has it;
 - else it is one more part that the outcome's line names as not judged.
 
 **A factor on the weight of the ground** can help or harm, since the same weight drives a body and presses it onto its base.
@@ -544,8 +562,9 @@ A situation has one factor for it. The program calculates with that factor and w
 case. A code that asks for another factor on weight that drives than on weight that holds cannot say so here: that is said as
 NOT ON THE SAFE SIDE.
 
-**Time.** Measured on an invented pylon of four feet on three layers, 4 load cases: 4.7 million bodies, 101 s of one core, 10.7 s on ten
-cores (release build without link-time optimisation). It grows with feet × (load cases + 1) × layers: 20 cases about 45 s, 100 cases 3 to 4 minutes, worked out from that.
+**Time.** Measured on an invented pylon of four feet on an even slope of three layers, 4 load cases: 16.4 million bodies, 161 s of one core, 20 s on ten
+cores busy with other work too (release build without link-time optimisation). It grows with feet × (load cases + 2) × layers: 20 cases about 1 minute, 100 cases
+about 5, worked out from that, which is the time limit to begin with. A short bank in the surface adds one more search of each strip with nothing on it.
 Twice that where a layer has both strengths, and as much again for each situation in which a design code asks for it (twice there with a factor on the ground's weight). The
 estimate beside **Run** is made of the same numbers and learns from the runs on the computer.
 

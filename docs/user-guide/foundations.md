@@ -105,7 +105,7 @@ leg for every load case, by each published method whose values are given
 | `-o FILE` | The results (JSON) |
 | `-r FILE` | The report: one HTML page to print or save as PDF |
 | `--governing-only` | In the report, of each method only the load case that governs, and each one above the limit or without an answer; of forces that nothing is compared with, those with the largest and the smallest of each. All are calculated |
-| `--slope` | [The slope as a whole](foundations-app.md#the-slope-as-a-whole) too: the body of ground that slides first with the foundation on it, and F. Seconds to minutes; how far it is goes to the terminal |
+| `--slope` | [The slope as a whole](foundations-app.md#the-slope-as-a-whole) too: the body of ground that slides first, with the foundation on it or right beside it, and F. Seconds to minutes; how far it is goes to the terminal |
 | `--slope-minutes MIN` | The longest one search for it takes, 5 without it. Over it there is no F as a result, only the lowest found so far |
 | `--parts FILE or FOLDER …` | The libraries the foundation [names entries of](#a-library-of-parts-ohlfparts), in place of those beside it |
 
@@ -440,7 +440,7 @@ against it and about half of the friction on the sides, also on a slope that is 
 level needs `slope = "0 deg"`. Too steep for any source, about 27° in clay and 34° in sand for poles and blocks: no result, and the reason. `level_beside` is
 the level ground from the foundation's edge to where it falls away: near the edge it helps a pole a little, far
 enough away (20 widths) the ground counts as level. **The slope as a whole** can slide with the
-foundation on it. It is calculated only where [asked for](foundations-app.md#the-slope-as-a-whole), and needs [the surface along the fall](#the-surface-along-the-fall).
+foundation on it or right beside it. It is calculated only where [asked for](foundations-app.md#the-slope-as-a-whole), and needs [the surface along the fall](#the-surface-along-the-fall).
 
 **The ground uphill pushes the foundation downhill,** in every load case. The calculator adds that push itself
 ([how](../theory/foundations.md#ground-that-falls-away)) and shows it on its own line beside the structure's loads:

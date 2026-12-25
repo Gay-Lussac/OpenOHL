@@ -242,10 +242,11 @@ Without any factor, by the calculator's own resistances. What is said:
 
 ## The slope as a whole
 
-A foundation can hold in its ground and still go downhill together with it. Tick **The slope as a whole** and the
-run looks for the body of ground that slides first with the foundation on it, for every foot under every load case.
+A foundation can hold in its ground and still go downhill together with it, or lose the ground it stands against when the bank
+beside it slides. Tick **The slope as a whole** and the
+run looks for the body of ground that slides first, with the foundation on it or right beside it, for every foot under every load case. The lowest of all counts.
 
-![The Foundation panel with the slope as a whole ticked, its estimate and its time limit, and under the outcome F at its lowest and of the slope by itself, for an invented bank of a stream](../images/foundations-app-slope.png)
+![The Foundation panel with the slope as a whole ticked, its estimate and its time limit, and under the outcome F at its lowest, beside the foot, and F with the foot on the body, for an invented bank of a stream](../images/foundations-app-slope.png)
 
 **F** is how many times stronger the ground is than that body needs. At 1 it is in equilibrium, below 1 it slides. OHL-Foundations
 puts no limit on F: a design code's plugin does, or you.
@@ -267,8 +268,10 @@ puts no limit on F: a design code's plugin does, or you.
 
 | Words | What they mean |
 |---|---|
-| *F = 1.42 at its lowest (foot A, load case "…"), by itself F = 1.55* | The worst body with the foundation, and the worst of the slope without it. |
-| *THE SLOPE SLIDES …* | F is below 1. The outcome is then no "kept", whatever the design code says of the rest, unless it judges the slope itself. |
+| *F = 1.31 at its lowest, beside foot A, from 5.9 m in front of it on; 1.40 with foot A on it, under load case "…"* | The bank slides first, without the foundation, and takes ground the foundation needs: 1.31 counts. In front is the way the body slides. |
+| *F = 1.31 with foot A on it, under load case "…", at its lowest; 1.40 beside the feet* | The worst body carries the foundation. |
+| *… 1.10 farther away than counts* | The slope is worse where it does not touch the ground a foot needs. It is only said, as **NOT ON THE SAFE SIDE**: such a slide can work its way back. Where it lies stands with it. [How far counts](../theory/foundations.md#ground-that-slides-beside-the-foundation). |
+| *THE SLOPE SLIDES …* | F is below 1. The outcome is then no "kept", whatever the design code says of the rest, unless it judges the slope itself. Farther away than counts no code judges it: never "kept". |
 | *the foundation makes the slope worse* | F with it is below F of the slope by itself. |
 | *not finished … the lowest F found so far* | The time was over, or you stopped it. **NOT ON THE SAFE SIDE**: a lower one can follow. No result; raise the minutes and run again. |
 | *open at foot …* | No answer can be given for the worst body. Have it shown another way. |
@@ -285,16 +288,16 @@ the bank. A geotechnical engineer decides that.
 
 **The worst body of the slope** in [the Section](#the-section) draws it to scale, sliding to the right.
 
-![The worst body of an invented bank of a stream in the Section: its slices in orange from the crack at its head to the bed of the stream, the block with the pole on it, the layers as thin lines and the water as a broken one](../images/foundations-app-slope-body.png)
+![The worst body of an invented bank of a stream in the Section: its slices in orange from the crack at its head to the bed of the stream, uphill of it the block with the pole, whose ground it takes, the layers as thin lines and the water as a broken one](../images/foundations-app-slope-body.png)
 
-- **Which one:** the lowest F of all feet, the lowest of one foot, or that of the slope by itself.
-- **The words above it** name F, the foot and the load case, the feet on the body, how wide the strip is, how long and deep the body, the way it slides, and whether it is round or
+- **Which one:** the lowest F of all that count stands first, then for each foot the worst body with it on, and the worst beside it, and that of the slope by itself wherever it is.
+- **The sentence above it** names F, the feet on the body or where it lies beside one, the load case, how wide the strip is, how long and deep the body, the way it slides, and whether it is round or
   follows a layer.
 - **Orange** is the body, cut into its slices, with its base as a thick line and an arrow the way it goes. **Blue and broken** is the water; an upright blue line is the crack at the head. The thin lines are the undersides of
   the layers, the grey boxes the feet.
 - The choice is greyed until a run with the tick is there, and again once something changes.
 
-The report has the same picture, with the corners of the base as numbers and a table of the lowest F of every foot.
+The report has the same picture, with the corners of the base as numbers and a table of the lowest F of every foot, on the body and beside it.
 
 ## Feet that have moved
 

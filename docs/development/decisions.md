@@ -428,6 +428,9 @@ mostly a calculator and norms plugins that check the values".
   [how it is built](foundations-app.md#the-slope-as-a-whole)). The worst body comes from a fixed grid, not from chance.
 - **No limit on F** in the program; a design code's plugin judges it through the interface as it is. The one limit used is 1, equilibrium itself: below it a check is no
   "kept", also where the code has no rule for the slope.
+- **Ground that slides beside the foundation counts** like the ground it stands on: a slide in front of it takes what it pushes against and presses on. The first version of
+  the same day only said that value beside the other, so a pass was not on the safe side. It counts as far as the ground a foundation needs goes, twice its passive wedge and
+  Prandtl's figure beyond; farther away a lower F is said as NOT ON THE SAFE SIDE, and below 1 it is no pass either.
 - **The ground says how it goes on** (`surface`, ground files of version 2). A slope that gets steeper below the foundation is worse than the plane through the foot.
 - **Nothing is dropped in silence:** bodies without an answer are counted; a worst body that stands alone is open; a search cut short gives no result.
 - Two published examples stay out of the tests, because their values could be read in one source only.

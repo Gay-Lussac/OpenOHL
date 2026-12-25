@@ -50,7 +50,7 @@ const LAW: f64 = 1e-4;
 const LAW_TIED: f64 = 3e-3;
 /// Seconds one search for the worst body of the slope takes one core, along one
 /// layer; and how much of the others a computer's cores bring.
-const SEARCH: f64 = 0.11;
+const SEARCH: f64 = 0.17;
 const SHARED: f64 = 0.8;
 /// Seconds the first run of the program takes longer: the plugins' code is
 /// compiled then.

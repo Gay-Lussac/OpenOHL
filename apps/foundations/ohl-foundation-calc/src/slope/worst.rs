@@ -25,6 +25,8 @@ const COARSE: usize = 12;
 pub const FINE: usize = 24;
 /// Corners that are moved at the end.
 const CORNERS: usize = 13;
+/// So often at most, each time as the ground cracked before.
+const ROUNDS: usize = 6;
 /// The deepest a body is between its ends, of the distance between them.
 const DEEPEST: f64 = 0.5;
 
@@ -67,8 +69,19 @@ pub struct Look<'a> {
     pub stands: &'a [Stands],
     /// The one it has to hold (none: any body counts).
     pub holds: Option<usize>,
+    /// The layer under which bodies begin and end, and stay: what lies above
+    /// it holds nothing, weighs, and is cut upright at both ends (none: they
+    /// begin and end at the surface).
+    pub under: Option<usize>,
+    /// What slides has to begin no farther than here, m: a body that cracks
+    /// farther down begins at its crack (none: anywhere).
+    pub before: Option<f64>,
     pub pull: Pull,
 }
+
+/// How far below [`Look::under`] a base stays, m: along it the ground above
+/// would count.
+const BELOW: f64 = 1e-3;
 
 /// How many bodies were looked at, and how many without an answer.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
@@ -153,17 +166,22 @@ impl Room {
 }
 
 impl Look<'_> {
+    /// How high bodies begin and end at `s`, m.
+    fn top(&self, s: f64) -> f64 {
+        let sec = self.section;
+        (self.under).map_or_else(|| sec.surface(s), |l| sec.under(l, s))
+    }
+
     /// The base of a body, uphill first, and the middle of its circle; false:
     /// there is no such body.
     fn base(&self, at: Place, along: Option<usize>, room: &mut Room) -> Option<[f64; 2]> {
-        let sec = self.section;
         // (Closer together near the foundation than far from it.)
         let far = |r: [f64; 2], t: f64| r[0] + (r[1] - r[0]) * t * (0.25 + 0.75 * t);
         let (s0, s1) = (far(self.begins, at[0]), far(self.ends, at[1]));
         if s1 - s0 < 0.5 {
             return None;
         }
-        let (z0, z1) = (sec.surface(s0), sec.surface(s1));
+        let (z0, z1) = (self.top(s0), self.top(s1));
         let chord = (s1 - s0).hypot(z1 - z0);
         let deep = chord * (0.01 + (DEEPEST - 0.01) * at[2] * (0.3 + 0.7 * at[2]));
         let r = (chord * chord / 4.0 + deep * deep) / (2.0 * deep);
@@ -245,7 +263,17 @@ impl Look<'_> {
         if !self.section.cut(base, pieces, self.stands, cuts, slices) || slices.len() < 3 {
             return None;
         }
-        Some(solver.spencer(slices, self.pull))
+        let above = |k: &Slice| k.z > self.top(k.s) - BELOW;
+        if self.under.is_some() && slices.iter().any(above) {
+            return None;
+        }
+        let solved = solver.spencer(slices, self.pull);
+        if let (Ok(s), Some(before)) = (&solved, self.before)
+            && slices[s.from].s - slices[s.from].half > before
+        {
+            return None;
+        }
+        Some(solved)
     }
 
     /// One body.
@@ -313,7 +341,7 @@ impl Look<'_> {
     ) -> Found {
         (room.fine, room.solver) = (false, Solver::default());
         let mut out = Found::default();
-        let mut steps = [grid.ends, grid.ends, grid.deep].map(|n| 1.0 / n as f64);
+        let steps = [grid.ends, grid.ends, grid.deep].map(|n| 1.0 / n as f64);
         let mut found: Vec<(Place, f64)> = Vec::new();
         'all: for i in 0..=grid.ends {
             for j in 0..=grid.ends {
@@ -332,38 +360,48 @@ impl Look<'_> {
                 }
             }
         }
-        let mut top = lowest(found, steps, grid.apart);
-        if top.is_empty() {
+        let top = lowest(found, steps, grid.apart);
+        let Some(first) = top.first().map(|t| t.1) else {
             return out;
-        }
-        let first = top[0].1;
-        let mut before = first;
-        for round in 0..10 {
-            if !go() {
-                break;
-            }
-            steps = steps.map(|v| v / 2.0);
-            let mut all = top.clone();
-            for (at, _) in &top {
+        };
+        // Round each of the lowest by itself, else all end in one valley.
+        let mut ends: Vec<Way> = Vec::new();
+        for start in top {
+            let mut way = Way {
+                at: start,
+                before: start.1,
+                steps,
+            };
+            for round in 0..10 {
+                if !go() {
+                    break;
+                }
+                way.steps = way.steps.map(|v| v / 2.0);
+                way.before = way.at.1;
+                let from = way.at.0;
                 for i in 0..125 {
                     let by = [i % 5, i / 5 % 5, i / 25].map(|v| f64::from(v) - 2.0);
                     if by == [0.0; 3] {
                         continue;
                     }
-                    let p = [0, 1, 2].map(|d| at[d] + by[d] * steps[d]);
-                    if let Some(s) = self.look(p, along, room, &mut out) {
-                        all.push((p, s));
+                    let p = [0, 1, 2].map(|d| from[d] + by[d] * way.steps[d]);
+                    if let Some(s) = self.look(p, along, room, &mut out)
+                        && s < way.at.1
+                    {
+                        way.at = (p, s);
                     }
                 }
+                if round > 1 && way.before - way.at.1 < grid.until * way.at.1 {
+                    break;
+                }
             }
-            before = top[0].1;
-            top = lowest(all, steps, grid.apart);
-            if round > 1 && before - top[0].1 < grid.until * top[0].1 {
-                break;
+            if ends.iter().all(|e| e.at.0 != way.at.0) {
+                ends.push(way);
             }
         }
+        ends.sort_by(|a, b| a.at.1.total_cmp(&b.at.1));
         // (Of bodies that lie apart another than the lowest can fall farthest.)
-        for (place, _) in &top[..top.len().min(grid.moved)] {
+        for end in ends.iter().take(grid.moved) {
             if !go() {
                 break;
             }
@@ -371,14 +409,18 @@ impl Look<'_> {
             // answer: then the one it was found with stands.)
             let Some(mut w) = [true, false].into_iter().find_map(|fine| {
                 room.fine = fine;
-                self.at(*place, along, steps, room)
+                self.at(end.at.0, along, end.steps, room)
             }) else {
                 continue;
             };
-            w.steps = [first, before, w.solved.factor];
+            w.steps = [first, end.before, w.solved.factor];
             // (Then with its corners where the ground behind a crack is.)
-            for _ in 0..2 {
+            for _ in 0..ROUNDS {
+                let was = w.solved.factor;
                 self.moved(&mut w, room, &mut out.tally);
+                if w.solved.factor > was * (1.0 - 1e-4) {
+                    break;
+                }
             }
             if (out.worst.as_ref()).is_none_or(|o| w.solved.factor < o.solved.factor) {
                 out.worst = Some(w);
@@ -423,7 +465,6 @@ impl Look<'_> {
 
     /// Moves the corners of the base while the factor falls.
     fn moved(&self, w: &mut Worst, room: &mut Room, tally: &mut Tally) {
-        let sec = self.section;
         let (first, last) = (w.base[0][0], w.base[w.base.len() - 1][0]);
         let on = |s: f64| {
             let k = w
@@ -487,7 +528,7 @@ impl Look<'_> {
                     let mut n = at.clone();
                     n[i] = [n[i][0] + step * on, n[i][1] + step * up];
                     if i == 0 || i + 1 == at.len() {
-                        n[i][1] = sec.surface(n[i][0]);
+                        n[i][1] = self.top(n[i][0]);
                     }
                     let Some(r) = factor(&n, room) else { continue };
                     tally.bodies += 1;
@@ -509,6 +550,16 @@ impl Look<'_> {
             (w.solved, w.base, w.bishop, w.beside) = (best, at, None, beside);
         }
     }
+}
+
+/// The way down from one of the lowest on the first grid.
+struct Way {
+    /// Where it is, and the factor there.
+    at: (Place, f64),
+    /// The factor before the last halving.
+    before: f64,
+    /// Of the grid now.
+    steps: [f64; 3],
 }
 
 /// The corners of a base that is partly straight, with a few between.

@@ -87,15 +87,16 @@ const GIVE_MORE: &str = "Off: the feet do not move, whatever the loads. On: the 
 const SLOPE: &str = "The slope as a whole";
 
 /// What the tick does, said beside it.
-const SLOPE_EFFECT: &str = "Looks for the body of ground that slides first with the foundation on \
-     it, under every load case. F is how many times stronger the ground is than that body needs; 1 \
+const SLOPE_EFFECT: &str = "Looks for the body of ground that slides first, with the foundation on \
+     it under every load case, or right beside it with the ground it needs. F is how many times stronger the ground is than that body needs; 1 \
      is equilibrium. No limit is put on F here: a design code's plugin does that, or you.";
 
 const SLOPE_MORE: &str = "Off: each foot is calculated in its own ground, and that the slope can \
      slide as a whole is said to be left out. On: the ground is cut into strips as wide as each \
      foot's foundation, along the fall and every 15 degrees beside it, and in each strip bodies \
      round and along every layer are looked at on a fixed grid, by Spencer's method; the same input \
-     gives the same F. It needs the surface along the fall (`surface` of the ground) and weights \
+     gives the same F. Ground that slides without the foundation counts as far as the ground the \
+     foundation needs goes; what is worse farther away is said. It needs the surface along the fall (`surface` of the ground) and weights \
      and strengths of all layers. The lowest F stands beside the outcome, and the Section draws the \
      body. The other results stay as they are.";
 

@@ -192,6 +192,14 @@ fn the_slope_as_a_whole_of_a_bank() {
         lowest.as_f64().is_some_and(|f| f > 0.5 && f < 5.0),
         "{lowest}"
     );
+    // The bank in front of the block slides first: that counts.
+    let beside = &results["slope"]["feet"][0]["beside"]["body"]["factor"];
+    assert!(beside.as_f64() < lowest.as_f64(), "{beside} {lowest}");
+    let first = format!("F = {:.2} at its lowest, ", beside.as_f64().unwrap());
+    assert!(
+        said.contains(&first) && said.contains(" with foot "),
+        "{said}"
+    );
     assert!(report.contains("The slope as a whole") && report.contains("<polyline"));
 }
 

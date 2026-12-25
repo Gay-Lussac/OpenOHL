@@ -18,7 +18,7 @@ use ohl_foundation_model::ground::{GroundProfile, Plane, height_on};
 use ohl_foundation_model::loads::{FootLoad, SupportLoads};
 
 use super::section::{Section, Soil, Stands, Station};
-use super::{Task, pushes};
+use super::{Task, Under, pushes};
 use crate::Input;
 use crate::site::Site;
 
@@ -70,6 +70,46 @@ pub(super) struct Strip {
     /// With the drained and the undrained strengths.
     pub sections: [Section; 2],
     pub on: Vec<On>,
+    /// Where the surface is steeper than on both sides.
+    pub banks: Vec<Bank>,
+}
+
+/// A stretch of the surface steeper than what lies beside it.
+pub(super) struct Bank {
+    /// Its upper and its lower end, m along.
+    pub at: [f64; 2],
+    /// How far round it is looked, m along: four times its height beyond.
+    pub reach: [f64; 2],
+}
+
+/// Which stretches of the surface along `line` fall steeper than those beside
+/// them.
+pub(super) fn steepest(line: &[[f64; 2]]) -> impl Iterator<Item = usize> + use<> {
+    let falls: Vec<f64> = (line.windows(2))
+        .map(|w| (w[0][1] - w[1][1]) / (w[1][0] - w[0][0]).max(1e-9))
+        .collect();
+    (0..falls.len()).filter(move |&k| {
+        let beside = |k: Option<usize>| k.and_then(|k| falls.get(k)).copied().unwrap_or(0.0);
+        falls[k] > beside(k.checked_sub(1)).max(beside(Some(k + 1))).max(0.0) + 1e-6
+    })
+}
+
+/// The banks in the surface of `section`, whose bends lie at `kinks`; not
+/// those the steps of a grid over all of `reach` find.
+fn banks(section: &Section, kinks: &[f64], reach: [f64; 2]) -> Vec<Bank> {
+    let mut line: Vec<[f64; 2]> = kinks.iter().map(|&s| [s, section.surface(s)]).collect();
+    line.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    steepest(&line)
+        .map(|k| {
+            let [[from, high], [to, low]] = [line[k], line[k + 1]];
+            let far = 4.0 * (high - low);
+            Bank {
+                at: [from, to],
+                reach: [from - far, to + far],
+            }
+        })
+        .filter(|b| b.reach[1] - b.reach[0] < 0.5 * (reach[1] - reach[0]))
+        .collect()
 }
 
 /// What a foot's foundation puts on the ground.
@@ -84,6 +124,8 @@ struct Foot {
     arm: f64,
     /// Its weight more than that of the ground in its place, N.
     more: f64,
+    /// How far from its edge the ground it needs goes, m ([`needs`]).
+    needs: f64,
 }
 
 /// All strips.
@@ -106,8 +148,18 @@ pub(super) struct Strips<'a> {
 impl<'a> Strips<'a> {
     pub fn new(input: &Input<'a>, sites: &[Site]) -> Result<Self, String> {
         let ground = input.ground;
+        let friction = (ground.layers.iter())
+            .filter_map(|l| Some(l.friction_angle.as_ref()?.value.si()))
+            .fold(0.0, f64::max);
+        let raked = (input.foundation.footing.iter().flat_map(|f| &f.piles))
+            .map(|p| p.length.si() * p.rake.si().sin().abs())
+            .fold(0.0, f64::max);
         let feet = (sites.iter().zip(&input.loads.feet))
-            .map(|(s, f)| foot(s, [f.position[0], f.position[1]]))
+            .map(|(s, f)| {
+                let mut foot = foot(s, [f.position[0], f.position[1]])?;
+                foot.needs = raked + needs(foot.depth, foot.plan[0].max(foot.plan[1]), friction);
+                Ok(foot)
+            })
             .collect::<Result<Vec<_>, String>>()?;
         let (fall, line) = surface(ground)?;
         let water = ground.water_taken(NOWHERE);
@@ -120,7 +172,8 @@ impl<'a> Strips<'a> {
         let mut notes: Vec<String> = water.note.into_iter().collect();
         if let Some(d) = not_counted(ground) {
             notes.push(format!(
-                "the uppermost {d:.2} m of the ground, not counted on, weighs and holds nothing"
+                "the uppermost {d:.2} m of the ground, not counted on, weighs and holds nothing; \
+                 what slides in it alone takes nothing a foot counts on, and is not looked at"
             ));
             layers.insert(
                 0,
@@ -144,6 +197,14 @@ impl<'a> Strips<'a> {
                 "the {:.1} m of level ground downhill are not counted here: the surface falls \
                  through the structure's middle (safe side); its `points` say more",
                 level.value.si()
+            ));
+        }
+        if fall.is_some() {
+            let most = feet.iter().map(|f| f.needs).fold(0.0, f64::max);
+            notes.push(format!(
+                "ground that slides without a foot counts for it where it comes nearer than \
+                 {most:.1} m to its foundation: as far as the ground it needs goes, taken long \
+                 (safe side)"
             ));
         }
         let both = (ground.layers.iter())
@@ -232,20 +293,23 @@ impl<'a> Strips<'a> {
         let mut out = Vec::new();
         let kinds: &[bool] = if self.both { &[false, true] } else { &[false] };
         for (strip, s) in self.all.iter().enumerate() {
-            let mut of = |case: Option<usize>| {
+            let mut of = |under: Under| {
                 out.extend(kinds.iter().map(|undrained| Task {
                     strip,
                     undrained: *undrained,
-                    case,
+                    under,
                 }));
             };
+            // (Level ground does not slide by itself.)
+            if self.fall.is_some() && s.turned.abs() <= BESIDE {
+                of(Under::Nothing);
+            }
             let Some(foot) = s.foot else {
-                of(None);
                 continue;
             };
             for (k, ways) in turned[foot].iter().enumerate() {
                 if ways.contains(&s.turned) {
-                    of(k.checked_sub(1));
+                    of(k.checked_sub(1).map_or(Under::Foundation, Under::Case));
                 }
             }
         }
@@ -266,8 +330,11 @@ impl<'a> Strips<'a> {
             .collect();
         out.sort_by_key(|t| {
             let s = &self.all[t.strip];
-            let tells = s.foot.is_some_and(|f| most[f].contains(&t.case)) && t.case.is_some();
-            match (s.turned == 0, tells || t.case.is_none()) {
+            let tells = match t.under {
+                Under::Case(k) => s.foot.is_some_and(|f| most[f].contains(&Some(k))),
+                Under::Nothing | Under::Foundation => true,
+            };
+            match (s.turned == 0, tells) {
                 (true, true) => 0,
                 (true, false) => 1,
                 _ => 1 + s.turned.abs(),
@@ -343,6 +410,7 @@ impl<'a> Strips<'a> {
             })
             .collect();
         Ok(Strip {
+            banks: banks(&sections[0], &kinks, reach),
             foot,
             way,
             turned,
@@ -366,6 +434,15 @@ impl<'a> Strips<'a> {
         }
         let start = from[0] * right + from[1] * ahead;
         (self.line.iter()).map(|p| (p[0] - start) / falls).collect()
+    }
+
+    /// How much farther along the strip `s` of a foot the surface is as high as
+    /// in the one through the structure's middle turned like it, m; none: level
+    /// ground.
+    pub fn same_height(&self, s: &Strip) -> Option<f64> {
+        let (right, ahead) = self.fall?.sin_cos();
+        let (x, y) = s.way.sin_cos();
+        Some(-(s.from[0] * right + s.from[1] * ahead) / (x * right + y * ahead))
     }
 
     /// How high the surface lies at a place, m.
@@ -679,7 +756,18 @@ fn foot(site: &Site, at: [f64; 2]) -> Result<Foot, String> {
         depth: site.top + site.depth,
         arm: site.top + site.depth + site.foot,
         more: more + site.hangs + site.lies,
+        needs: 0.0,
     })
+}
+
+/// How far from its edge the ground goes that a foundation needs, so `deep`
+/// and `wide` (m) in ground with this friction angle (rad): twice Rankine's
+/// passive wedge on level ground in front of its depth (one on ground that
+/// falls away is longer), and beyond it all that moves when the ground under
+/// it gives way by Prandtl's figure.
+pub(super) fn needs(deep: f64, wide: f64, friction: f64) -> f64 {
+    let wedge = (PI / 4.0 + friction / 2.0).tan();
+    wedge * (2.0 * deep + wide * (PI / 2.0 * friction.tan()).exp())
 }
 
 impl Foot {
@@ -699,9 +787,28 @@ impl Strip {
         self.on.iter().position(|o| Some(o.foot) == self.foot)
     }
 
-    /// What presses on it, per metre of its width: the weight of the
-    /// foundations, and the loads on the feet where given.
-    pub fn stands(&self, of: &Strips, loads: Option<&[FootLoad]>) -> Vec<Stands> {
+    /// From where to where the ground goes that its foot needs, m.
+    pub fn near(&self, of: &Strips) -> Option<[f64; 2]> {
+        let own = &self.on[self.holds()?];
+        let needs = of.feet[own.foot].needs;
+        Some([own.from - needs, own.to + needs])
+    }
+
+    /// The feet on it, to draw them: which, from where to where, and their
+    /// underside.
+    pub fn feet(&self) -> Vec<(usize, [f64; 3])> {
+        (self.on.iter())
+            .map(|o| (o.foot, [o.from, o.to, o.base]))
+            .collect()
+    }
+
+    /// What presses on it, per metre of its width.
+    pub fn stands(&self, of: &Strips, under: Under, loads: &SupportLoads) -> Vec<Stands> {
+        let loads = match under {
+            Under::Nothing => return Vec::new(),
+            Under::Foundation => None,
+            Under::Case(c) => Some(&loads.cases[c].feet[..]),
+        };
         let (sin, cos) = self.way.sin_cos();
         (self.on.iter())
             .map(|o| {

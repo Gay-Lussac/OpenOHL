@@ -8,7 +8,7 @@
 
 use eframe::egui;
 use egui::{Align2, Color32, FontId, Pos2, Shape as Paint, Stroke, pos2, vec2};
-use ohl_foundation_calc::slope::{Body, Slope};
+use ohl_foundation_calc::slope::{Body, Slope, Under};
 use ohl_foundation_model::ground::height_on;
 use ohl_foundation_model::loads::SupportLoads;
 
@@ -21,11 +21,13 @@ pub(crate) const NOT_THERE: &str = "Run the foundation with \"The slope as a who
 /// Whose body.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 enum Of {
-    /// The one with the lowest F of all feet.
+    /// The one with the lowest F of all that count.
     #[default]
     Worst,
-    /// The one of a foot.
-    Foot(usize),
+    /// The worst with a foot on it.
+    On(usize),
+    /// The worst beside a foot.
+    Beside(usize),
     /// The slope's by itself.
     Itself,
 }
@@ -39,36 +41,39 @@ pub(crate) struct Pick {
 
 /// The choice whose body, and the body.
 pub(crate) fn ui(ui: &mut egui::Ui, pick: &mut Pick, s: &Slope, loads: &SupportLoads) {
+    let foot = |k: usize| s.feet.get(k).map_or("", |f| f.foot.as_str());
     let name = |of: Of| match of {
-        Of::Worst => "The lowest F of all feet".to_owned(),
-        Of::Foot(k) => (s.feet.get(k)).map_or(String::new(), |f| format!("Foot {}", f.foot)),
-        Of::Itself => "The slope by itself, no foundation".into(),
+        Of::Worst => "The lowest F of all that count".to_owned(),
+        Of::On(k) => format!("Foot {} on it", foot(k)),
+        Of::Beside(k) => format!("Beside foot {}", foot(k)),
+        Of::Itself => "The slope by itself, wherever it is worst".into(),
     };
     egui::ComboBox::from_id_salt("foundation-slope-body")
         .selected_text(name(pick.of))
-        .width(230.0)
+        .width(260.0)
         .show_ui(ui, |ui| {
-            let feet = (0..s.feet.len()).map(Of::Foot);
+            let feet = (0..s.feet.len()).flat_map(|k| [Of::On(k), Of::Beside(k)]);
             for of in std::iter::once(Of::Worst).chain(feet).chain([Of::Itself]) {
                 ui.selectable_value(&mut pick.of, of, name(of));
             }
         });
-    let found: Option<(String, &Body)> = match pick.of {
-        Of::Itself => (s.by_itself.body.as_ref()).map(|b| ("the slope by itself".into(), b)),
-        Of::Worst => (s.lowest()).map(|(k, c, b)| (under(s, k, c, loads), b)),
-        Of::Foot(k) => {
-            (s.feet.get(k).and_then(|f| f.lowest())).map(|(c, b)| (under(s, k, c, loads), b))
-        }
+    let found: Option<(Under, &Body)> = match pick.of {
+        Of::Worst => s.lowest().map(|(_, u, b)| (u, b)),
+        Of::On(k) => s.feet.get(k).and_then(|f| f.lowest_on()),
+        Of::Beside(k) => (s.feet.get(k))
+            .filter(|f| f.beside.open.is_none())
+            .and_then(|f| Some((Under::Nothing, f.beside.body.as_ref()?))),
+        Of::Itself => s.by_itself.body.as_ref().map(|b| (Under::Nothing, b)),
     };
-    let Some((of, body)) = found else {
+    let Some((under, body)) = found else {
         ui.weak("Nothing pushes a body to slide there, or there is no answer.");
         return;
     };
     let so_far = match s.stopped {
-        Some(_) => "NOT ON THE SAFE SIDE: the lowest F found so far, not finished: ",
+        Some(_) => "NOT ON THE SAFE SIDE, the search is not finished; the lowest found so far: ",
         None => "",
     };
-    let words = format!("{so_far}F = {:.2}, {of}: {}", body.factor, body.words());
+    let words = format!("{so_far}{}", sentence(body, under, loads));
     let text = egui::RichText::new(&words).strong();
     let text = match body.factor < 1.0 || s.stopped.is_some() {
         true => text.color(ui.visuals().warn_fg_color),
@@ -78,13 +83,15 @@ pub(crate) fn ui(ui: &mut egui::Ui, pick: &mut Pick, s: &Slope, loads: &SupportL
     draw(ui, body, &words, loads);
 }
 
-/// Which foot under which loads, in words.
-fn under(s: &Slope, foot: usize, case: Option<usize>, loads: &SupportLoads) -> String {
-    let id = &s.feet[foot].foot;
-    match case.and_then(|c| loads.cases.get(c)) {
-        Some(c) => format!("foot {id} under load case \"{}\"", c.title()),
-        None => format!("foot {id} without the structure's loads"),
-    }
+/// F and the body in one sentence.
+fn sentence(b: &Body, under: Under, loads: &SupportLoads) -> String {
+    let which = match under {
+        Under::Nothing if b.near.is_none() => "of the slope by itself".to_owned(),
+        Under::Nothing => b.place(),
+        _ => format!("{}, {}", b.place(), under.words(loads)),
+    };
+    let shape = b.shape();
+    format!("F = {:.2} for the worst body {which}: {shape}.", b.factor)
 }
 
 /// Draws `b` to scale, sliding to the right.

@@ -62,7 +62,7 @@ fn has(text: &str, name: &str) -> bool {
 
 /// What the slope as a whole is called, which no design code has to judge: it
 /// is calculated only where it was asked for.
-pub(crate) const SLOPE: &str = "the slope as a whole, with the foundation on it";
+pub(crate) const SLOPE: &str = "the slope as a whole, with the foundation on it or beside it";
 
 /// A part: what it is called, and the methods that are of it.
 struct Part {

@@ -1338,7 +1338,15 @@ fn the_slope_as_a_whole() {
     click(&mut h, "Section");
     click(&mut h, BODY);
     assert!(has(&h, "wide") && has(&h, "sliding towards"));
+    // First the lowest of all, here of the bank in front of the block; with
+    // the pole on it by choice.
+    assert!(has(&h, "for the worst body beside foot pole"));
     screen_shot(&mut h, "foundation-slope-body");
+    pick(&mut h, "The lowest F of all that count", "Foot pole on it");
+    assert!(has(
+        &h,
+        "for the worst body with foot pole on it, under load case"
+    ));
     // Back to the cut; and out of date there is no body of before.
     h.get_by_label("Across the line").click();
     h.run_steps(3);

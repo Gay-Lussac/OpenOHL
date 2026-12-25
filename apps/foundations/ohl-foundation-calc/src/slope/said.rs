@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The slope as a whole in the report: the lowest F of each foot, and the
-//! worst body drawn, so that a reader sees what slides.
+//! The slope as a whole in the report: the lowest F with each foot on the
+//! body and beside it, and the worst body drawn, so that a reader sees what
+//! slides.
 
 use ohl_document::{Column, Document, Table};
 use ohl_foundation_model::loads::SupportLoads;
 
-use super::{Body, Slope};
+use super::{Body, Slope, Under};
 use crate::report::escaped;
 
 /// Its section; `loads`: those it was calculated with.
@@ -30,35 +31,35 @@ pub(crate) fn section(doc: &mut Document, s: &Slope, loads: &SupportLoads) {
     ]);
     let mut row = |of: String, body: &Body, under: String| {
         t.row_flagged(
-            vec![of, format!("{:.3}", body.factor), under, body.words()],
+            vec![of, format!("{:.3}", body.factor), under, body.shape()],
             body.factor < 1.0,
         );
     };
-    if let Some(b) = &s.by_itself.body {
-        let of = "the slope by itself, 1 m wide".to_owned();
-        row(of, b, "no foundation, no loads".into());
-    }
     for f in &s.feet {
-        if let Some((case, b)) = f.lowest() {
-            let under = case.map_or("without the structure's loads".into(), |c| {
-                loads.cases[c].title()
-            });
-            row(format!("foot {}", f.foot), b, under);
+        if let Some((under, b)) = f.lowest_on() {
+            row(b.place(), b, under.words(loads));
+        }
+        if let Some(b) = f.beside.body.as_ref().filter(|_| f.beside.open.is_none()) {
+            row(b.place(), b, Under::Nothing.words(loads));
         }
     }
+    if let Some(b) = &s.by_itself.body {
+        let of = "the slope by itself, wherever it is worst, 1 m wide".to_owned();
+        row(of, b, "no foundation, no loads".into());
+    }
     doc.table(t);
-    if let Some((foot, _, b)) = s.lowest() {
+    if let Some((_, _, b)) = s.lowest() {
         let corners: Vec<String> = (b.base.iter())
             .map(|p| format!("{:.2}, {:.2}", p[0], p[1]))
             .collect();
         doc.figure(
             picture(b),
             format!(
-                "The body with the lowest F{}, foot {}: its slices, the surface, the undersides \
+                "The body with the lowest F{}, {}: its slices, the surface, the undersides \
                  of the layers (thin) and the water (dashed). Its base goes through (m along the \
                  way it slides, m up): {}.",
                 if s.stopped.is_some() { " so far" } else { "" },
-                s.feet[foot].foot,
+                b.place(),
                 corners.join("; ")
             ),
         );
@@ -123,9 +124,6 @@ fn picture(b: &Body) -> String {
     out + &format!(
         "<text x=\"4\" y=\"12\">F = {:.2}, {}</text></svg>",
         b.factor,
-        escaped(&match &b.feet[..] {
-            [] => "no foot on it".to_owned(),
-            all => format!("on it: {}", all.join(", ")),
-        })
+        escaped(&b.place())
     )
 }

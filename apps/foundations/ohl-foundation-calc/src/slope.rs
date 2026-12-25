@@ -3,15 +3,18 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The slope as a whole: a body of ground that slides with the foundation on
-//! it. How many times stronger the ground is than the worst such body needs,
-//! F, by E. Spencer's method (*Géotechnique* 17, 1967), for every foot under
-//! every load case; 1 is equilibrium itself. No limit is put on it here.
+//! it, or right beside it, with the ground it stands against. How many times
+//! stronger the ground is than the worst such body needs, F, by E. Spencer's
+//! method (*Géotechnique* 17, 1967), for every foot under every load case; 1
+//! is equilibrium itself. No limit is put on it here.
 //!
 //! The ground is cut into upright strips as wide as a foot's foundation,
 //! along the fall and every 15° beside it; nothing holds a body at its sides.
 //! What stands on a strip loads it with its share. In each strip the worst
-//! body is found on a fixed grid (`worst`): through the slope without the
-//! structure's loads, and with those of every load case.
+//! body is found on a fixed grid (`worst`): with the foundation on it, without
+//! the structure's loads and with those of every load case; and with nothing
+//! on it, as far from the foot as the ground it needs goes. What lies farther
+//! away is looked for too, and only said.
 //!
 //! It takes seconds to minutes, so it is asked for by itself
 //! ([`calculate`]), stops when told, and is no part of [`crate::calculate`].
@@ -49,7 +52,7 @@ use crate::{Input, column, framed, sites, slipped, strength_left, value};
 /// The id of its method, for a design code's plugin.
 pub const ID: &str = "slope";
 /// Its title.
-pub const TITLE: &str = "The slope as a whole, with the foundation on it";
+pub const TITLE: &str = "The slope as a whole, with the foundation on it or beside it";
 const SOURCE: &str = "E. Spencer, Géotechnique 17, 1967, 11-26 (upright slices, forces and moments \
                       in equilibrium); FHWA NHI-06-088, 2006, chapter 6";
 
@@ -70,6 +73,10 @@ pub struct Body {
     pub way: f64,
     /// The feet that stand on it, wholly or in part.
     pub feet: Vec<String>,
+    /// The foot it slides away beside (none: it has one on it, or is one of
+    /// the slope by itself).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub near: Option<Near>,
     /// How wide the strip is, m.
     pub width: f64,
     /// Its base, uphill first: along the way it slides from beside the
@@ -98,6 +105,15 @@ pub struct Body {
     /// What it takes to draw it.
     #[serde(skip)]
     pub drawn: Drawn,
+}
+
+/// A foot whose ground a body takes that slides without it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Near {
+    /// Its name.
+    pub foot: String,
+    /// The edges of its foundation, along as in [`Body::base`], m.
+    pub edges: [f64; 2],
 }
 
 /// The ground round a body, cut upright along the way it slides. Heights and
@@ -163,11 +179,25 @@ impl Outcome {
     }
 }
 
+/// What a body is looked at under.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Under {
+    /// Nothing: as if no foundation stood there.
+    Nothing,
+    /// The foundation, without the structure's loads.
+    Foundation,
+    /// It, with the loads of a load case.
+    Case(usize),
+}
+
 /// One foot.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct OnFoot {
     /// Its name.
     pub foot: String,
+    /// Beside it: nothing on the body, which comes as near as the ground the
+    /// foot needs goes.
+    pub beside: Outcome,
     /// With its foundation but without the structure's loads.
     pub without: Outcome,
     /// Under each load case.
@@ -175,25 +205,46 @@ pub struct OnFoot {
 }
 
 impl OnFoot {
-    /// What counts in load case `k`: the worse of with its loads and without
-    /// them, and whether it is the second.
-    pub fn counts(&self, k: usize) -> (&Outcome, bool) {
-        let (with, without) = (&self.cases[k], &self.without);
-        if without.rank() < with.rank() {
-            (without, true)
-        } else {
-            (with, false)
+    /// What counts in load case `k`: the worst of with its loads, without them
+    /// and beside the foot, and which it is.
+    pub fn counts(&self, k: usize) -> (&Outcome, Under) {
+        let mut worst = (&self.cases[k], Under::Case(k));
+        for other in [
+            (&self.without, Under::Foundation),
+            (&self.beside, Under::Nothing),
+        ] {
+            if other.0.rank() < worst.0.rank() {
+                worst = other;
+            }
         }
+        worst
     }
 
-    /// The load case (none: without the loads) with the lowest F, and its
-    /// body.
-    pub fn lowest(&self) -> Option<(Option<usize>, &Body)> {
-        let all = (self.cases.iter().enumerate()).map(|(k, o)| (Some(k), o));
-        (std::iter::once((None, &self.without)).chain(all))
-            .filter_map(|(k, o)| Some((k, o.body.as_ref().filter(|_| o.open.is_none())?)))
-            .min_by(|a, b| a.1.factor.total_cmp(&b.1.factor))
+    /// Beside it, without the loads, and under each load case.
+    fn all(&self) -> impl Iterator<Item = (Under, &Outcome)> {
+        let cases = (self.cases.iter().enumerate()).map(|(k, o)| (Under::Case(k), o));
+        [
+            (Under::Nothing, &self.beside),
+            (Under::Foundation, &self.without),
+        ]
+        .into_iter()
+        .chain(cases)
     }
+
+    /// The body with the lowest F, and what it is under.
+    pub fn lowest(&self) -> Option<(Under, &Body)> {
+        lowest_of(self.all())
+    }
+
+    /// The same of those with the foot on them.
+    pub fn lowest_on(&self) -> Option<(Under, &Body)> {
+        lowest_of(self.all().filter(|(u, _)| *u != Under::Nothing))
+    }
+}
+
+fn lowest_of<'a>(all: impl Iterator<Item = (Under, &'a Outcome)>) -> Option<(Under, &'a Body)> {
+    all.filter_map(|(u, o)| Some((u, o.body.as_ref().filter(|_| o.open.is_none())?)))
+        .min_by(|a, b| a.1.factor.total_cmp(&b.1.factor))
 }
 
 /// The slope as a whole.
@@ -253,25 +304,36 @@ fn taken<T>(input: &Input, f: impl FnOnce(&Input) -> Result<T, String>) -> Resul
     f(&input)
 }
 
-/// One search: a strip, and what loads it (none: only the foundations'
-/// weight; the slope by itself: not even they).
+/// One search: a strip, and what loads it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Task {
     strip: usize,
     undrained: bool,
-    case: Option<usize>,
+    under: Under,
 }
 
 /// What the time of a run goes with, before its loads are known: the searches
 /// it makes under so many `feet` and load `cases`, times the layers each looks
-/// along. (Directions beside the fall for the way a load case pushes are
+/// along. With nothing on the slope it searches once more round each bank.
+/// (Directions beside the fall for the way a load case pushes are
 /// counted as two more.)
 pub fn size(foundation: &FoundationType, ground: &GroundProfile, feet: usize, cases: usize) -> f64 {
     let feet = if foundation.slab.is_some() { 1 } else { feet };
     let both = (ground.layers.iter())
         .any(|l| l.friction_angle.is_some() && l.undrained_strength.is_some());
     let kinds = if both { 2 } else { 1 };
-    let searches = 11 + feet * 13 * (1 + cases);
+    let line = (ground.surface.as_ref())
+        .map(|s| s.line((ground.slope.as_ref()).map_or(0.0, |s| s.value.si())))
+        .unwrap_or_default();
+    let long = |a: [f64; 2], b: [f64; 2]| b[0] - a[0] + 8.0 * (a[1] - b[1]);
+    let whole = line
+        .first()
+        .zip(line.last())
+        .map_or(0.0, |(a, b)| b[0] - a[0]);
+    let banks = strips::steepest(&line)
+        .filter(|&k| long(line[k], line[k + 1]) < 0.5 * whole)
+        .count();
+    let searches = 11 * (1 + feet) * (1 + banks) + feet * 13 * (1 + cases);
     (searches * kinds * ground.layers.len().max(1)) as f64
 }
 
@@ -371,21 +433,26 @@ fn search(input: &Input, strips: &Strips, run: Run, grid: &Grid) -> Slope {
     for (_, f) in &found {
         tally.and(&f.tally);
     }
-    let outcome = |foot: Option<usize>, case: Option<usize>| {
+    let outcome = |foot: Option<usize>, under: Under| {
         let of = (found.iter()).filter(|(k, _)| {
             let t = &tasks[*k];
-            strips.all[t.strip].foot == foot && t.case == case
+            strips.all[t.strip].foot == foot && t.under == under
         });
         strips.outcome(of.map(|(k, f)| (&tasks[*k], f)), input)
     };
-    let by_itself = outcome(None, None);
+    let by_itself = outcome(None, Under::Nothing);
     let feet = (input.loads.feet.iter().enumerate())
-        .map(|(k, foot)| OnFoot {
-            foot: foot.id.clone(),
-            without: outcome(Some(k), None),
-            cases: (0..input.loads.cases.len())
-                .map(|c| outcome(Some(k), Some(c)))
-                .collect(),
+        .map(|(k, foot)| {
+            let mut beside = outcome(Some(k), Under::Nothing);
+            strips.found_elsewhere(&mut beside, &by_itself, k, input);
+            OnFoot {
+                foot: foot.id.clone(),
+                beside,
+                without: outcome(Some(k), Under::Foundation),
+                cases: (0..input.loads.cases.len())
+                    .map(|c| outcome(Some(k), Under::Case(c)))
+                    .collect(),
+            }
         })
         .collect();
     let mut out = Slope {
@@ -397,8 +464,8 @@ fn search(input: &Input, strips: &Strips, run: Run, grid: &Grid) -> Slope {
         assumptions: assumptions(input),
         notes: strips.notes.clone(),
     };
-    let more = out.bodies_said();
-    out.notes.extend(more);
+    let more = [out.bodies_said(), out.farther_away().into_iter().collect()];
+    out.notes.extend(more.into_iter().flatten());
     out
 }
 
@@ -413,32 +480,55 @@ impl Strips<'_> {
         go: &dyn Fn() -> bool,
     ) -> Found {
         let strip = &self.all[task.strip];
-        let stands = strip.stands(self, task.case.map(|c| &loads.cases[c].feet[..]));
-        let holds = strip.holds();
+        let stands = strip.stands(self, task.under, loads);
+        // (With nothing on it: it comes near enough to the foot.)
+        let free = task.under == Under::Nothing;
+        let holds = strip.holds().filter(|_| !free);
+        let near = strip.near(self).filter(|_| free);
+        let me = holds.map(|k| [stands[k].from, stands[k].to]);
         let mut out = Found::default();
-        let along = (0..self.layers.len() - 1)
-            .filter(|k| !self.layers[*k].top)
-            .map(Some);
-        for along in std::iter::once(None).chain(along) {
-            let mut reach = strip.reach;
-            for wider in 0..3 {
-                let me = holds.map(|k| stands[k]);
-                let look = Look {
-                    section: &strip.sections[usize::from(task.undrained)],
-                    begins: [me.map_or(reach[1], |f| f.from), reach[0]],
-                    ends: [me.map_or(reach[0], |f| f.to), reach[1]],
-                    stands: &stands,
-                    holds,
-                    pull: Pull::CracksFull,
-                    lowest: f64::NEG_INFINITY,
-                };
-                let found = look.worst(grid, along, room, go);
-                let edge = found.worst.as_ref().is_some_and(|w| w.at_edge);
-                out.take(found);
-                if !edge || wider == 2 || !go() {
-                    break;
+        // (A bank much shorter than the rest falls between the steps of the
+        // grid: once more round each.)
+        let banks = strip.banks.iter().filter(|_| free).map(Some);
+        for bank in std::iter::once(None).chain(banks) {
+            let along = (0..self.layers.len() - 1)
+                .filter(|k| !self.layers[*k].top)
+                .map(Some);
+            for along in std::iter::once(None).chain(along) {
+                let mut reach = bank.map_or(strip.reach, |b| b.reach);
+                for wider in 0..3 {
+                    // (The last place a body begins at, and the first it ends
+                    // at.)
+                    let [mut begins, mut ends] = me
+                        .or(near.map(|[from, to]| [to, from]))
+                        .unwrap_or([reach[1], reach[0]]);
+                    if free {
+                        let [upper, lower] = bank.map_or([reach[0], reach[1]], |b| b.at);
+                        (begins, ends) = (begins.min(lower), ends.max(upper));
+                        if begins <= reach[0] || ends >= reach[1] {
+                            break;
+                        }
+                    }
+                    let look = Look {
+                        section: &strip.sections[usize::from(task.undrained)],
+                        begins: [begins, reach[0]],
+                        ends: [ends, reach[1]],
+                        stands: &stands,
+                        holds,
+                        under: (free && self.layers[0].top).then_some(0),
+                        before: near.map(|n| n[1]),
+                        pull: Pull::CracksFull,
+                        lowest: f64::NEG_INFINITY,
+                    };
+                    let found = look.worst(grid, along, room, go);
+                    let edge = found.worst.as_ref().is_some_and(|w| w.at_edge);
+                    out.take(found);
+                    if !edge || wider == 2 || !go() {
+                        break;
+                    }
+                    let wide = 0.3 * (reach[1] - reach[0]);
+                    reach = [reach[0] - wide, reach[1] + wide];
                 }
-                reach = reach.map(|v| 1.6 * v);
             }
         }
         out
@@ -504,8 +594,7 @@ impl Strips<'_> {
             .or(worst.map(|w| &w.base))
             .cloned()
             .unwrap_or_default();
-        let loads = task.case.map(|c| &input.loads.cases[c].feet[..]);
-        let stands = strip.stands(self, loads);
+        let stands = strip.stands(self, task.under, input.loads);
         let section = &strip.sections[usize::from(task.undrained)];
         let (mut cuts, mut slices) = (Vec::new(), Vec::new());
         section.cut(&base, worst::FINE as f64, &stands, &mut cuts, &mut slices);
@@ -514,6 +603,9 @@ impl Strips<'_> {
         let crack = (solved.filter(|s| s.from > 0))
             .and_then(|s| slices.get(s.from))
             .map(|k| k.s - k.half);
+        let near = (task.under == Under::Nothing)
+            .then(|| self.near(strip, input))
+            .flatten();
         Body {
             factor,
             by_bishop: doubt.is_some(),
@@ -533,8 +625,51 @@ impl Strips<'_> {
             bishop: worst.and_then(|w| w.bishop),
             beside: worst.map_or([0, 0], |w| w.beside),
             at_edge: worst.is_some_and(|w| w.at_edge),
-            drawn: self.drawn(strip, section, &cuts, &base),
+            drawn: self.drawn(strip, section, &cuts, &base, near.as_ref()),
+            near,
             base,
+        }
+    }
+
+    /// The foot of `strip`, for a body with nothing on it.
+    fn near(&self, strip: &Strip, input: &Input) -> Option<Near> {
+        let own = &strip.on[strip.holds()?];
+        Some(Near {
+            foot: input.loads.feet[own.foot].id.clone(),
+            edges: [own.from, own.to],
+        })
+    }
+
+    /// The worst body of the slope by itself, where it takes ground that
+    /// `foot` needs and is lower than what was found `beside` it: the surface
+    /// is the same everywhere across its fall, so the body can slide there.
+    fn found_elsewhere(
+        &self,
+        beside: &mut Outcome,
+        by_itself: &Outcome,
+        foot: usize,
+        input: &Input,
+    ) {
+        if by_itself.rank() >= beside.rank() {
+            return;
+        }
+        let Some(body) = by_itself.body.as_ref().filter(|_| by_itself.open.is_none()) else {
+            return;
+        };
+        let strip = (self.all.iter())
+            .find(|s| s.foot == Some(foot) && s.way.rem_euclid(2.0 * PI) == body.way);
+        if let Some((strip, by)) = strip.and_then(|s| Some((s, self.same_height(s)?)))
+            && let Some([from, to]) = strip.near(self)
+            && body.crack.unwrap_or(body.base[0][0]) + by <= to
+            && body.base[body.base.len() - 1][0] + by >= from
+        {
+            let mut body = body.moved(by);
+            let section = &strip.sections[usize::from(body.undrained)];
+            let cuts: Vec<f64> = body.drawn.slices.iter().map(|p| p[0]).collect();
+            body.near = self.near(strip, input);
+            body.width = strip.width;
+            body.drawn = self.drawn(strip, section, &cuts, &body.base, body.near.as_ref());
+            beside.body = Some(body);
         }
     }
 
@@ -544,11 +679,17 @@ impl Strips<'_> {
         section: &section::Section,
         cuts: &[f64],
         base: &[[f64; 2]],
+        near: Option<&Near>,
     ) -> Drawn {
         let (first, last) = (base[0][0], base[base.len() - 1][0]);
-        // (As much ground beside it as half its length.)
+        // (As much ground beside it as half its length, and the foot whose
+        // ground it takes.)
         let beside = 0.5 * (last - first);
-        let (a, b) = (first - beside, last + beside);
+        let [from, to] = near.map_or([first, last], |n| n.edges);
+        let (a, b) = (
+            (first - beside).min(from - 1.0),
+            (last + beside).max(to + 1.0),
+        );
         let mut at = vec![a, b];
         at.extend(section.at.iter().map(|k| k.s).filter(|s| *s > a && *s < b));
         at.sort_by(f64::total_cmp);
@@ -564,9 +705,7 @@ impl Strips<'_> {
             } else {
                 Vec::new()
             },
-            feet: (strip.on.iter())
-                .map(|o| (o.foot, [o.from, o.to, o.base]))
-                .collect(),
+            feet: strip.feet(),
         }
     }
 }
@@ -624,6 +763,10 @@ fn assumptions(input: &Input) -> Vec<Assumption> {
              its sides does not hold it, though it would",
         ),
         safe(
+            "ground beside a foundation that slides without it counts like the ground it stands \
+             on, as if no concrete were in its way",
+        ),
+        safe(
             "a base that would have to pull at the head of the body cracks, the crack full of \
              water",
         ),
@@ -633,8 +776,9 @@ fn assumptions(input: &Input) -> Vec<Assumption> {
              of methods that let it change along the body",
         ),
         not_safe(
-            "the worst body is looked for on a grid: a finer one found an F lower by up to 1 %, by \
-             up to 2 % under a foot pulled almost out of its ground; safe with that much more",
+            "the worst body is looked for on a grid: far finer ones found an F lower by up to 1 % \
+             with a foot on the body, by up to 2 % beside it, by up to 10 % beside it at a bank \
+             steeper than 45°; safe with that much more",
         ),
         not_safe(
             "layers and seams that no borehole met are not in it: a thin weak one can decide where \
@@ -662,6 +806,13 @@ fn assumptions(input: &Input) -> Vec<Assumption> {
         out.push(not_safe_here(
             "the ground is taken as level all round: a bank or a cut beside it is not known; safe \
              once `surface` is given",
+        ));
+    }
+    if !ground.boreholes.is_empty() || ground.layers.iter().any(|l| l.slope.is_some()) {
+        out.push(not_safe_here(
+            "the layers are not the same everywhere: ground that slides left or right of the \
+             strips through the feet is not looked at, and can be weaker; safe with the weakest \
+             profile taken everywhere",
         ));
     }
     let f = input.foundation;
@@ -693,6 +844,7 @@ impl Slope {
             }
         }
         for (mine, its) in self.feet.iter_mut().zip(other.feet) {
+            mine.beside = std::mem::take(&mut mine.beside).or_worse(its.beside);
             mine.without = std::mem::take(&mut mine.without).or_worse(its.without);
             for (mine, its) in mine.cases.iter_mut().zip(its.cases) {
                 *mine = std::mem::take(mine).or_worse(its);
@@ -711,53 +863,87 @@ impl Slope {
         self.missing.is_empty() && self.stopped.is_none()
     }
 
-    /// The lowest F of all feet: which foot, under which load case (none:
-    /// without the structure's loads), and the body.
-    pub fn lowest(&self) -> Option<(usize, Option<usize>, &Body)> {
+    /// The lowest F of all feet: which foot, what the body is under, and the
+    /// body.
+    pub fn lowest(&self) -> Option<(usize, Under, &Body)> {
+        self.lowest_by(OnFoot::lowest)
+    }
+
+    /// The same of the bodies with a foot on them.
+    pub fn lowest_on(&self) -> Option<(usize, Under, &Body)> {
+        self.lowest_by(OnFoot::lowest_on)
+    }
+
+    fn lowest_by<'a>(
+        &'a self,
+        of: impl Fn(&'a OnFoot) -> Option<(Under, &'a Body)>,
+    ) -> Option<(usize, Under, &'a Body)> {
         (self.feet.iter().enumerate())
-            .filter_map(|(k, f)| f.lowest().map(|(c, b)| (k, c, b)))
+            .filter_map(|(k, f)| of(f).map(|(u, b)| (k, u, b)))
             .min_by(|a, b| a.2.factor.total_cmp(&b.2.factor))
     }
 
-    /// The feet and load cases (none: without the loads) that are open.
-    pub fn open(&self) -> impl Iterator<Item = (&str, Option<usize>, &str)> {
+    /// The feet, and what they are under, that are open.
+    pub fn open(&self) -> impl Iterator<Item = (&str, Under, &str)> {
         self.feet.iter().flat_map(|f| {
-            let all = (f.cases.iter().enumerate()).map(|(k, o)| (Some(k), o));
-            (std::iter::once((None, &f.without)).chain(all))
-                .filter_map(|(k, o)| Some((f.foot.as_str(), k, o.open.as_deref()?)))
+            f.all()
+                .filter_map(|(u, o)| Some((f.foot.as_str(), u, o.open.as_deref()?)))
         })
     }
 
+    /// The worst body of the slope by itself where it is lower than all that
+    /// count: it lies farther from every foot than the ground the foot needs.
+    pub fn farther(&self) -> Option<&Body> {
+        let least = self.lowest().map_or(f64::INFINITY, |l| l.2.factor);
+        // (Open beside a foot: it can be the one there.)
+        let open =
+            self.by_itself.open.is_some() || self.feet.iter().any(|f| f.beside.open.is_some());
+        (self.by_itself.body.as_ref()).filter(|b| !open && b.factor < least)
+    }
+
     /// It in short, to stand beside every verdict: the lowest F with where it
-    /// is, the one of the slope by itself, and before them what is wrong
+    /// is, the one with a foot on the body, and before them what is wrong
     /// ([`Self::beside_the_verdict`]). `loads`: those it was calculated with.
     pub fn in_short(&self, loads: &SupportLoads) -> String {
         let mut out = Vec::new();
         out.extend(self.beside_the_verdict());
-        if self.finished() {
-            let of =
-                |f: Option<f64>| f.map_or("nothing slides".to_owned(), |f| format!("F = {f:.2}"));
-            out.push(match self.lowest() {
-                Some((k, case, b)) => format!(
-                    "The slope as a whole: F = {:.2} at its lowest (foot {}, {}), by itself {}; F \
-                     is how many times stronger the ground is than the worst body needs, 1 is \
-                     equilibrium, no limit is put on it here",
-                    b.factor,
-                    self.feet[k].foot,
-                    case.map_or("without the structure's loads".to_owned(), |c| format!(
-                        "load case \"{}\"",
-                        loads.cases[c].title()
-                    )),
-                    of(self.by_itself.factor())
-                ),
-                None if self.open().next().is_some() => return out.join(". "),
-                None => format!(
-                    "The slope as a whole: nothing pushes a body with a foot on it to slide; the \
-                     slope by itself: {}",
-                    of(self.by_itself.factor())
-                ),
-            });
+        if !self.finished() {
+            return out.join(". ");
         }
+        let on = (self.lowest_on()).map(|(k, u, b)| {
+            format!(
+                "{:.2} with foot {} on it, {}",
+                b.factor,
+                self.feet[k].foot,
+                u.words(loads)
+            )
+        });
+        let mut said = match (self.lowest(), on) {
+            (Some((_, Under::Nothing, b)), on) => format!(
+                "F = {:.2} at its lowest, {}; {}",
+                b.factor,
+                b.place(),
+                on.unwrap_or_else(|| "with a foot on it nothing slides".to_owned())
+            ),
+            (Some(_), Some(on)) => {
+                let beside = (self.feet.iter())
+                    .filter_map(|f| f.beside.factor())
+                    .reduce(f64::min);
+                let beside = beside.map_or("without one nothing slides".into(), |f| {
+                    format!("{f:.2} without a foundation")
+                });
+                format!("F = {on}, at its lowest; {beside}")
+            }
+            _ if self.open().next().is_some() => return out.join(". "),
+            _ => "nothing pushes a body to slide that a foot stands on or needs".to_owned(),
+        };
+        if let Some(b) = self.farther() {
+            said += &format!("; {:.2} farther away than counts", b.factor);
+        }
+        out.push(format!(
+            "The slope as a whole: {said}. F is how many times stronger the ground is than the \
+             worst body needs, 1 is equilibrium, no limit is put on it here"
+        ));
         out.join(". ")
     }
 
@@ -780,21 +966,20 @@ impl Slope {
                  ({why}){so_far}, and a lower one can follow; safe once it runs to its end"
             ));
         }
-        let itself = self.by_itself.factor();
-        let lowest = self.lowest();
         let mut out = Vec::new();
-        if let Some((_, _, b)) = lowest.filter(|l| l.2.factor < 1.0) {
-            out.push(format!(
-                "THE SLOPE SLIDES with the foundation on it: F = {:.2}, below 1, the ground is \
-                 weaker than the body needs",
+        let slides = |b: &Body, place: String| {
+            format!(
+                "THE SLOPE SLIDES {place}: F = {:.2}, below 1, the ground is weaker than the body \
+                 needs",
                 b.factor
-            ));
-        } else if let Some(f) = itself.filter(|f| *f < 1.0) {
-            out.push(format!(
-                "THE SLOPE SLIDES by itself: F = {f:.2}, below 1, beside the foundation"
-            ));
+            )
+        };
+        if let Some((_, _, b)) = self.lowest().filter(|l| l.2.factor < 1.0) {
+            out.push(slides(b, b.place()));
+        } else if let Some(b) = self.farther().filter(|b| b.factor < 1.0) {
+            out.push(slides(b, b.away()));
         }
-        if let (Some((_, _, b)), Some(f)) = (lowest, itself)
+        if let (Some((_, _, b)), Some(f)) = (self.lowest_on(), self.by_itself.factor())
             && b.factor < f * (1.0 - FOUND_TO)
         {
             out.push(format!(
@@ -814,6 +999,27 @@ impl Slope {
             ));
         }
         (!out.is_empty()).then(|| out.join(". "))
+    }
+
+    /// What is said of the slope farther from the feet than counts for them.
+    fn farther_away(&self) -> Option<String> {
+        if self.stopped.is_some() {
+            return None;
+        }
+        if let Some(why) = &self.by_itself.open {
+            return Some(format!(
+                "NOT ON THE SAFE SIDE: farther from the feet than counts for them the slope by \
+                 itself is open: {why}; safe once it is shown another way"
+            ));
+        }
+        let b = self.farther()?;
+        Some(format!(
+            "NOT ON THE SAFE SIDE: {} the slope has a lower F, {:.2}, and it does not count for \
+             any foot; ground that slides there can work its way back to them; safe where the \
+             bank there is kept from sliding",
+            b.away(),
+            b.factor
+        ))
     }
 
     /// How many bodies were looked at, and what of those without an answer.
@@ -895,7 +1101,7 @@ impl Slope {
                     vertical: -load.force[2],
                 };
                 let mut case = CaseResult::new(k, c, demand);
-                let (counts, without) = of.counts(k);
+                let (counts, under) = of.counts(k);
                 case.open.clone_from(&counts.open);
                 let Some(body) = (counts.body.as_ref()).filter(|_| counts.open.is_none()) else {
                     if counts.open.is_none() {
@@ -906,13 +1112,25 @@ impl Slope {
                 };
                 case.ratio = Some(1.0 / body.factor);
                 case.values = body.values(self);
-                if without {
-                    case.notes.push(
+                let more = match under {
+                    Under::Case(_) => None,
+                    Under::Foundation => Some(
                         "the lowest F is the one without the structure's loads: they press the \
-                         body to its place"
-                            .to_owned(),
-                    );
-                }
+                         body to its place",
+                    ),
+                    Under::Nothing => {
+                        let on = [&of.cases[k], &of.without].map(Outcome::factor);
+                        if let Some(f) = on.into_iter().flatten().reduce(f64::min) {
+                            let what = "the same with the foot on the body";
+                            case.values.insert(1, value(what, "F₁", f, ""));
+                        }
+                        Some(
+                            "the lowest F is of ground that slides without the foot, and takes \
+                             what it stands on or against",
+                        )
+                    }
+                };
+                case.notes.extend(more.map(str::to_owned));
                 case.notes.push(body.words());
                 case
             })
@@ -922,16 +1140,64 @@ impl Slope {
     }
 }
 
+impl Under {
+    /// It in words, of a foot.
+    pub fn words(self, loads: &SupportLoads) -> String {
+        match self {
+            Self::Nothing => "without the foundation".to_owned(),
+            Self::Foundation => "without the structure's loads".to_owned(),
+            Self::Case(c) => (loads.cases.get(c)).map_or(String::new(), |c| {
+                format!("under load case \"{}\"", c.title())
+            }),
+        }
+    }
+}
+
 impl Body {
-    /// What it is, in words: which feet stand on it, how wide it is, where it
-    /// goes.
+    /// What it is, in words: which feet stand on it or where it lies beside
+    /// one, how wide it is, where it goes.
     pub fn words(&self) -> String {
-        let (first, last) = (self.base[0], self.base[self.base.len() - 1]);
-        let feet = match &self.feet[..] {
-            [] => "no foot on it".to_owned(),
-            [f] => format!("foot {f} on it"),
-            all => format!("feet {} on it", all.join(", ")),
+        format!("the worst body {}, {}", self.place(), self.shape())
+    }
+
+    /// Which feet stand on it, or where it lies beside one, in words.
+    pub fn place(&self) -> String {
+        let Some(Near { foot, edges }) = &self.near else {
+            return match &self.feet[..] {
+                [] => "with no foot on it".to_owned(),
+                [f] => format!("with foot {f} on it"),
+                all => format!("with feet {} on it", all.join(", ")),
+            };
         };
+        let [first, last] = self.ends();
+        if first >= edges[1] {
+            let gap = first - edges[1];
+            format!("beside foot {foot}, from {gap:.1} m in front of it on")
+        } else if last <= edges[0] {
+            let gap = edges[0] - last;
+            format!("beside foot {foot}, down to {gap:.1} m behind it")
+        } else {
+            format!("where foot {foot} stands, as if it were not there")
+        }
+    }
+
+    /// Where it lies from the middle of the structure, in words, for one that
+    /// lies farther from the feet than counts.
+    pub fn away(&self) -> String {
+        let side = |s: f64| match s < 0.0 {
+            true => format!("{:.0} m uphill", -s),
+            false => format!("{s:.0} m downhill"),
+        };
+        let [first, last] = self.ends().map(side);
+        format!(
+            "away from the feet, from {first} to {last} of the structure's middle (along the way \
+             it slides)"
+        )
+    }
+
+    /// How wide, long and deep it is, and where it goes, in words.
+    pub fn shape(&self) -> String {
+        let [first, last] = self.ends();
         let shape = match &self.follows {
             Some(l) => format!("along the underside of {l}"),
             None => "round".to_owned(),
@@ -942,13 +1208,27 @@ impl Body {
             ""
         };
         format!(
-            "the worst body: {feet}, {:.1} m wide, {:.1} m long and up to {:.1} m deep, sliding \
-             towards {:.0}° from the line ahead, {shape}{strength}",
+            "{:.1} m wide, {:.1} m long and up to {:.1} m deep, sliding towards {:.0}° from the \
+             line ahead, {shape}{strength}",
             self.width,
-            last[0] - first[0],
+            last - first,
             self.deepest(),
             self.way.to_degrees()
         )
+    }
+
+    /// Where it begins and ends, m along.
+    fn ends(&self) -> [f64; 2] {
+        [self.base[0][0], self.base[self.base.len() - 1][0]]
+    }
+
+    /// It so much farther along, m (of what is drawn only its slices).
+    fn moved(&self, by: f64) -> Self {
+        let mut out = self.clone();
+        let points = out.base.iter_mut().chain(&mut out.drawn.slices);
+        points.for_each(|p| p[0] += by);
+        out.crack = out.crack.map(|c| c + by);
+        out
     }
 
     /// The deepest its base lies below the surface, m.

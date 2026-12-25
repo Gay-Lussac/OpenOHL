@@ -96,6 +96,8 @@ fn published(section: &Section) -> Look<'_> {
         lowest: 20.0,
         stands: &[],
         holds: None,
+        under: None,
+        before: None,
         pull: Pull::Counted,
     }
 }
@@ -279,6 +281,8 @@ fn with<'a>(section: &'a Section, stands: &'a [Stands]) -> Look<'a> {
         lowest: -1e6,
         stands,
         holds: (!stands.is_empty()).then_some(0),
+        under: None,
+        before: None,
         pull: Pull::CracksFull,
     }
 }
@@ -519,18 +523,24 @@ fn every_foot_and_load_case_is_looked_at_the_worst_pull_and_push_first() {
     let share = size / tasks.len() as f64;
     assert!((0.8..1.25).contains(&share), "{size}, {}", tasks.len());
     let first: Vec<_> = (tasks.iter())
-        .take_while(|t| strips.all[t.strip].foot.is_none() || t.case != Some(0))
+        .take_while(|t| strips.all[t.strip].foot.is_none() || t.under != Under::Case(0))
         .filter(|t| strips.all[t.strip].foot == Some(0))
-        .map(|t| t.case)
+        .map(|t| t.under)
         .collect();
     assert!(
-        first.contains(&Some(1)) && first.contains(&Some(2)),
+        first.contains(&Under::Case(1)) && first.contains(&Under::Case(2)),
         "{first:?}"
     );
     for foot in 0..4 {
-        for case in [None, Some(0), Some(1), Some(2)] {
-            let ways =
-                (tasks.iter()).filter(|t| strips.all[t.strip].foot == Some(foot) && t.case == case);
+        for under in [
+            Under::Nothing,
+            Under::Foundation,
+            Under::Case(0),
+            Under::Case(1),
+            Under::Case(2),
+        ] {
+            let ways = (tasks.iter())
+                .filter(|t| strips.all[t.strip].foot == Some(foot) && t.under == under);
             assert!(ways.count() >= 11);
         }
     }
@@ -550,11 +560,12 @@ fn every_foot_and_load_case_is_looked_at_the_worst_pull_and_push_first() {
         "{body:?}"
     );
     assert!(body.words().contains("2.8 m wide") || body.width > 2.8);
-    // For a plugin: 1 / F, the worse of with and without the loads.
+    // For a plugin: 1 / F, the worst of with and without the loads and beside.
     let m = out.method(0, &loads);
     assert_eq!((m.id, m.cases.len()), (ID, 3));
-    let without = a.without.factor().unwrap();
-    assert!((m.cases[2].ratio.unwrap() - 1.0 / of(2).min(without)).abs() < 1e-12);
+    let [without, beside] = [&a.without, &a.beside].map(|o| o.factor().unwrap());
+    let least = of(2).min(without).min(beside);
+    assert!((m.cases[2].ratio.unwrap() - 1.0 / least).abs() < 1e-12);
 }
 
 #[test]
@@ -661,7 +672,7 @@ fn bodies_without_an_answer_are_counted_and_never_hidden() {
     let task = *strips
         .tasks(&loads)
         .iter()
-        .find(|t| t.case.is_some())
+        .find(|t| matches!(t.under, Under::Case(_)))
         .unwrap();
     let found = strips.search(&task, &loads, &COARSE, &mut Room::default(), &|| true);
     assert!(found.tally.bodies > 100 && found.tally.bodies >= found.tally.open());
@@ -696,4 +707,248 @@ fn bodies_without_an_answer_are_counted_and_never_hidden() {
     (none.worst, none.doubt) = (None, None);
     none.tally.unsolved[Unsolved::Pulls as usize] = 7;
     assert!(of(&none).open.unwrap().contains("7 too much of the base"));
+}
+
+#[test]
+fn the_ground_a_foundation_needs_is_taken_long() {
+    // Coulomb's wedge in front of a wall 1 m deep pushed level, the surface
+    // falling away from it: the base that gives the least resistance, and how
+    // far it goes. Up to 3° below the friction angle.
+    for angle in [17.0_f64, 27.0, 36.0] {
+        let wedge = |slope: f64| {
+            let falls = slope.to_radians().tan();
+            let bases = (0..10_000).map(|i| (-slope + 0.01 * f64::from(i)).to_radians());
+            (bases.skip(1))
+                .take_while(|t| t + angle.to_radians() < PI / 2.0 - 0.01)
+                .filter(|t| t + angle.to_radians() > 0.0)
+                .map(|t| {
+                    let far = 1.0 / (t.tan() + falls);
+                    ((t + angle.to_radians()).tan() * far, far)
+                })
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+                .unwrap()
+                .1
+        };
+        let friction = angle.to_radians();
+        // On level ground Rankine's: tan(45° + φ/2).
+        let level = (PI / 4.0 + friction / 2.0).tan();
+        assert!((wedge(0.0) / level - 1.0).abs() < 1e-3);
+        let twice = strips::needs(1.0, 0.0, friction);
+        assert!((twice / (2.0 * level) - 1.0).abs() < 1e-12);
+        assert!(wedge(angle - 3.0) < twice && wedge(angle - 3.0) > level);
+    }
+    // Prandtl's figure beside a base 1 m wide, without friction as wide as it.
+    assert!((strips::needs(0.0, 1.0, 0.0) - 1.0).abs() < 1e-12);
+    let by_hand = 60f64.to_radians().tan() * (PI / 2.0 * 30f64.to_radians().tan()).exp();
+    assert!((strips::needs(0.0, 1.0, PI / 6.0) - by_hand).abs() < 1e-12);
+}
+
+#[test]
+fn sand_that_slides_beside_the_foot_by_hand() {
+    // Dry, without cohesion: tan φ / tan θ however thin the sheet, and lower
+    // than with a foot in it, whose base lies deep in the slope's ground.
+    let ground = GroundProfile::parse(&format!(
+        r#"
+        id = "S"
+        version = 2
+        origin = "assumed"
+        slope = "20 deg"
+        slope_direction = "90 deg"
+        {LENGTHS}
+        water = {{ none_down_to = "40 m" }}
+        [[layer]]
+        name = "Sand"
+        weight = "19 kN/m3"
+        weight_saturated = "20 kN/m3"
+        friction_angle = "34 deg"
+        "#
+    ))
+    .unwrap();
+    let loads = loads(&[&[[0.0, 0.0, -50.0]]]);
+    let out = run(&ground, &loads);
+    let hand = 34f64.to_radians().tan() / 20f64.to_radians().tan();
+    let (foot, under, body) = out.lowest().unwrap();
+    assert_eq!((foot, under), (0, Under::Nothing));
+    assert!(
+        body.factor > 0.995 * hand && body.factor < 1.02 * hand,
+        "{} {hand}",
+        body.factor
+    );
+    assert!(out.lowest_on().unwrap().2.factor > body.factor);
+    let m = out.method(0, &loads);
+    assert!((m.cases[0].ratio.unwrap() - 1.0 / body.factor).abs() < 1e-12);
+}
+
+/// The bank of a stream among the examples, and the block.
+fn bank() -> (FoundationType, GroundProfile) {
+    let block = include_str!("../../../../../examples/foundations/block.ohlfo");
+    let bank = include_str!("../../../../../examples/foundations/stream-bank.ohlgr");
+    (
+        FoundationType::parse(block).unwrap(),
+        GroundProfile::parse(bank).unwrap(),
+    )
+}
+
+fn run_on(foundation: &FoundationType, ground: &GroundProfile, loads: &SupportLoads) -> Slope {
+    let input = Input {
+        foundation,
+        ground,
+        loads,
+        rotation_limit: None,
+        software: "test",
+    };
+    let run = Run {
+        budget: &Budget::new(),
+        progress: &|_, _| (),
+    };
+    let out = calculate_on(&input, run, &COARSE);
+    assert!(out.finished(), "{:?}", out.missing);
+    out
+}
+
+#[test]
+fn a_bank_that_slides_in_front_of_the_foot_counts() {
+    let (block, bank) = bank();
+    let loads = loads(&[&[[10.0, 0.0, -60.0]]]);
+    let out = run_on(&block, &bank, &loads);
+    let (_, under, body) = out.lowest().unwrap();
+    let (_, _, on) = out.lowest_on().unwrap();
+    assert_eq!(under, Under::Nothing);
+    assert!(body.factor < 0.99 * on.factor);
+    assert!(body.feet.is_empty() && body.near.as_ref().is_some_and(|n| n.foot == "A"));
+    // A code whose limit lies between the two is not kept: its ratio is the
+    // lower one's, and the other stands beside it.
+    let m = out.method(0, &loads);
+    let limit = 0.5 * (body.factor + on.factor);
+    let c = &m.cases[0];
+    assert!(c.ratio.unwrap() * limit > 1.0 && limit / on.factor < 1.0);
+    let of = |symbol: &str| c.values.iter().find(|v| v.symbol == symbol).unwrap().value;
+    assert_eq!((of("F"), of("F₁")), (body.factor, on.factor));
+    assert!(out.farther().is_none(), "{:?}", out.notes);
+    let said = out.in_short(&loads);
+    let first = format!("F = {:.2} at its lowest, ", body.factor);
+    let second = format!("{:.2} with foot A on it", on.factor);
+    assert!(said.contains(&first) && said.contains(&second), "{said}");
+}
+
+#[test]
+fn a_bank_far_away_is_only_said() {
+    // Hardly falling at the foot; 60 m farther on a bank 6 m high.
+    let ground = |foot: f64| {
+        let points = format!(
+            r#"points = [["-20 m", "0.7 m"], ["0 m", "0 m"], ["60 m", "-2.1 m"], ["{foot} m", "-8.1 m"], ["90 m", "-8.1 m"]]"#
+        );
+        let slope = "slope = \"2 deg\"\nslope_direction = \"90 deg\"";
+        ground(&format!("{slope}\nsurface = {{ {points} }}"), 17.0)
+    };
+    let loads = loads(&[&[[10.0, 0.0, -100.0]]]);
+    let bank = run(&ground(72.0), &loads);
+    let far = bank.farther().unwrap();
+    let (_, _, near) = bank.lowest().unwrap();
+    // (What counts is a body from the foot down to the bank: that much ground
+    // on level goes along only at a higher F.)
+    assert!(far.factor > 1.0 && far.factor < 0.95 * near.factor);
+    assert!(far.base[0][0] > 40.0, "{:?}", far.base);
+    // Not in the ratio; said, with where it is.
+    let m = bank.method(0, &loads);
+    assert!((m.cases[0].ratio.unwrap() - 1.0 / near.factor).abs() < 1e-12);
+    let note = bank.notes.iter().find(|n| n.contains("work its way back"));
+    assert!(note.is_some_and(|n| n.contains("NOT ON THE SAFE SIDE") && n.contains("downhill")));
+    assert!(
+        !bank
+            .beside_the_verdict()
+            .is_some_and(|w| w.contains("SLIDES"))
+    );
+    // Below 1 it stands before everything.
+    let steep = run(&ground(63.0), &loads);
+    // (So short a bank lies between the steps of the grid over all of the slope,
+    // which finds 0.70 there: the search round the bank finds a lower one.)
+    assert!(steep.by_itself.factor().unwrap() < 0.68);
+    // What counts slides within the ground the foot needs, also where the base
+    // cracks farther down than it begins.
+    let pad = FoundationType::parse(PAD).unwrap();
+    for ground in [ground(72.0), ground(63.0)] {
+        let input = Input {
+            foundation: &pad,
+            ground: &ground,
+            loads: &loads,
+            rotation_limit: None,
+            software: "test",
+        };
+        let all = strips(&input).unwrap();
+        let out = run(&ground, &loads);
+        let body = out.feet[0].beside.body.as_ref().unwrap();
+        let mut own = all.all.iter().filter(|s| s.foot == Some(0));
+        let own = own
+            .find(|s| s.way.rem_euclid(2.0 * PI) == body.way)
+            .unwrap();
+        let to = own.near(&all).unwrap()[1];
+        assert!(
+            body.crack.unwrap_or(body.base[0][0]) < to + 1e-6,
+            "{body:?}"
+        );
+    }
+    assert!(steep.farther().unwrap().factor < 1.0 && steep.lowest().unwrap().2.factor > 1.0);
+    let said = steep.beside_the_verdict().unwrap();
+    assert!(
+        said.starts_with("THE SLOPE SLIDES away from the feet"),
+        "{said}"
+    );
+}
+
+#[test]
+fn a_body_moved_across_the_slope_has_the_same_factor() {
+    // Found through the structure's middle, put into the strip of each foot
+    // where the surface is as high.
+    let slope = format!("slope = \"18 deg\"\nslope_direction = \"60 deg\"\n{LENGTHS}");
+    let (ground, loads) = (ground(&slope, 17.0), loads(&[&[[5.0, 0.0, -80.0]; 4]]));
+    let pad = FoundationType::parse(PAD).unwrap();
+    let input = Input {
+        foundation: &pad,
+        ground: &ground,
+        loads: &loads,
+        rotation_limit: None,
+        software: "test",
+    };
+    let strips = strips(&input).unwrap();
+    let solve = |strip: &Strip, base: &[[f64; 2]]| {
+        let (mut cuts, mut slices) = (Vec::new(), Vec::new());
+        assert!(strip.sections[0].cut(base, FINE as f64, &[], &mut cuts, &mut slices));
+        let solved = Solver::default().spencer(&mut slices, Pull::CracksFull);
+        solved.unwrap().factor
+    };
+    let itself = run(&ground, &loads).by_itself;
+    let body = itself.body.as_ref().unwrap();
+    let of = |foot: Option<usize>| {
+        let mut all = strips.all.iter();
+        all.find(|s| s.foot == foot && s.way.rem_euclid(2.0 * PI) == body.way)
+            .unwrap()
+    };
+    let f = solve(of(None), &body.base);
+    for foot in 0..4 {
+        let mut beside = Outcome::default();
+        strips.found_elsewhere(&mut beside, &itself, foot, &input);
+        let moved = beside.body.unwrap();
+        assert_eq!(moved.near.as_ref().unwrap().foot, loads.feet[foot].id);
+        let again = solve(of(Some(foot)), &moved.base);
+        assert!((again / f - 1.0).abs() < 1e-6, "{again} {f}");
+    }
+}
+
+#[test]
+fn ground_not_counted_on_weighs_on_a_body_beside_the_foot() {
+    // Taken as having no strength it would slide by itself, at F = 0.
+    let (block, bank) = bank();
+    let top = include_str!("../../../../../examples/foundations/stream-bank.ohlgr")
+        .replace("[surface]", "not_counted_to = \"0.8 m\"\n[surface]");
+    let top = GroundProfile::parse(&top).unwrap();
+    let loads = loads(&[&[[10.0, 0.0, -60.0]]]);
+    let [all, less] = [&bank, &top].map(|g| run_on(&block, g, &loads));
+    let of = |s: &Slope| s.feet[0].beside.factor().unwrap();
+    assert!(
+        of(&less) < of(&all) && of(&less) > 0.6 * of(&all),
+        "{} {}",
+        of(&less),
+        of(&all)
+    );
 }

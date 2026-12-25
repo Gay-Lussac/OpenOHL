@@ -1335,7 +1335,8 @@ further optional export carries them:
   (2026-12-25, no change of the interface). Where the user asked for it the
   shape has the word `slope_method`, its value the method's id (`slope`). A
   situation that names it in `methods` gets it with its own factors on loads
-  and ground, as one more method at every foot: `ratio` is 1 / F, F is among
+  and ground, as one more method at every foot: `ratio` is 1 / F, of the lowest F with
+  the foot on the body or beside it, F is among
   the values, and the notes say what the worst body is. A factor on the
   resistance does not belong on it. A verdict judges it where its title or its
   words name the method's title. Not asked for by a situation, or not judged:

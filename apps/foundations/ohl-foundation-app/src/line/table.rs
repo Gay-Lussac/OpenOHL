@@ -588,8 +588,8 @@ impl LineTable {
             );
             tool_window::question(
                 ui,
-                "The body of ground that slides first with the foundation on it, under every load \
-                 case, as with the same tick of the Foundation panel; F, how many times stronger \
+                "The body of ground that slides first, with the foundation on it or right beside \
+                 it, under every load case, as with the same tick of the Foundation panel; F, how many times stronger \
                  the ground is than it needs, stands beside the outcome. It takes seconds to \
                  minutes a structure (see the estimate), 10 min at most each",
             );

@@ -359,7 +359,7 @@ is not followed. A load test on the slope settles it.
 ## The slope as a whole
 
 *Built 2026-12-25, in active development (not approved yet).* A body of ground can slide downhill with the
-foundation on it. For every foot and load case the calculator looks for the body that slides first and gives
+foundation on it, or right beside it and take the ground the foundation stands against. For every foot and load case the calculator looks for the body that slides first and gives
 
 \\[ F = \frac{\text{strength of the ground along the base}}{\text{strength the body needs to stay}} \\]
 
@@ -380,6 +380,7 @@ method where a program has it. Bishop's formula, which leaves out the shear betw
 | Strips | upright, as wide as one foot's foundation; the ground at the sides does not hold them | conservative |
 | Directions | the fall and every 15° up to 75° beside it, and on to the way each load case pushes | neutral |
 | Loads | force, moment and the foundation's own weight at its underside; also without the structure's loads, the lower F counts | conservative |
+| Beside the foundation | bodies with nothing on them, as if no foundation stood there; they count as far as the ground goes that the foot needs, [taken long](#ground-that-slides-beside-the-foundation) | conservative |
 | Water | at its highest, its pressure by the full depth below it. Water that flows along the slope presses with cos² θ of that | conservative |
 | The head | a base that would have to pull cracks, and the crack is full of water | conservative |
 | Strengths | drained, and undrained where a layer has both: the lower F counts | conservative |
@@ -388,6 +389,35 @@ method where a program has it. Bishop's formula, which leaves out the shear betw
 
 A leg that pulls takes weight off the base, one that pushes downhill drives: all load cases are looked at, not only those that govern another method.
 
+### Ground that slides beside the foundation
+
+A bank can slide in front of a foundation that would hold on its own body. It then takes the ground the foundation pushes against and presses on.
+So the lowest of three counts, for every foot and load case: the body with the foot and its loads, the same without the
+structure's loads, and a body beside the foot with nothing on it.
+
+A body beside the foot counts where it comes nearer to the edge of the foundation than
+
+\\[ L = \tan\!\left(45° + \tfrac{\varphi'}{2}\right)\left(2D + B\,e^{\frac{\pi}{2}\tan\varphi'}\right) \\]
+
+with D the depth of the underside below the surface, B the larger width of the foundation and φ′ the largest friction angle of all layers.
+
+- *The first part* is twice Rankine's passive wedge on level ground, D tan(45° + φ′/2): what a foundation pushed level moves in front of it. On ground that falls away the wedge is
+  longer. Coulomb's wedge on such ground stays within twice that length until the slope is about 2° below φ′.
+- *The second* is how far the ground moves beside a base when it gives way below it (Prandtl's figure).
+- *Conservative:* the two hardly come together, a load at an angle makes the second shorter, and the widest foundation and the strongest layer are taken. With φ′ 36°, a block 1.6 m wide
+  and 2.2 m deep: L = 18.5 m.
+- With raked micropiles L begins where their toes are.
+- *Conservative:* a body may also go through the place of the foundation, as if no concrete were in its way.
+
+Uphill counts as far as downhill: ground that slides away behind the foundation takes what holds it against a pull that way.
+
+**Farther away** the slope by itself is looked at everywhere on the surface given. Where that F is lower than all that count it is said, with
+where the body lies: **NOT ON THE SAFE SIDE**, a slope that slides there can work its way back to the foundation. Safe where the
+bank there is kept from sliding. Below 1 it keeps the outcome from being a pass, as every F below 1.
+
+The surface is the same everywhere across its fall, so a body to the left or right of the foot has the same F as one in front of it.
+**NOT ON THE SAFE SIDE** where the ground beside the strips is weaker than in them; safe with boreholes there.
+
 **The surface.** How the ground goes on decides F as much as its strength. The ground says it with [`surface`](../user-guide/foundations.md#the-surface-along-the-fall): lengths, at the slope of
 the surface, or points. Beyond them it is taken as level. Without `surface` there is no result on ground that slopes.
 
@@ -395,12 +425,26 @@ the surface, or points. Beyond them it is taken as level. Without `surface` ther
 - Where the worst body reaches the end of what was looked at, that is said too.
 
 **The search** leaves nothing to chance. A round body has three numbers: where it begins, where it ends and how deep it goes. All combinations of a
-fixed grid are calculated, 24 × 24 × 12, then the same cut off at the underside of each layer. Round the six lowest that lie apart the grid is halved until F changes by less than 0.5 %. Then the
-corners of these bodies are moved for as long as F falls, and the lowest counts. Where the ground cracks behind the foundation only the part
-in front of the crack is moved. The same input gives the same F.
+fixed grid are calculated, 24 × 24 × 12, then the same cut off at the underside of each layer. From each of the six lowest that lie apart the grid is halved until F changes by less than 0.5 %,
+each on its own way down, so that they do not all end in one valley. Then the corners of these bodies are moved, up to six rounds while F still falls, and the lowest counts.
+Where the ground cracks behind the foundation only the part in front of the crack is moved. The same input gives the same F.
 
-On a grid twice as fine F changed by less than 0.1 % in the published examples. With 20 loads chosen at random on a foundation it was at most 0.1 % in 18,
-0.7 % in one, and 2 % in one where the foot was pulled almost out of its ground. **NOT ON THE SAFE SIDE** by that much, and said with every result; safe with that much more on F.
+- A bank much shorter than the rest of the slope falls between the steps of the grid. Bodies with nothing on them are looked for once more round each such bank.
+  On a bank 6 m high and 3 m long, 60 m from the foot, the grid alone found F = 0.67, with the search round the bank 0.62; a grid of 96 × 96 × 48 finds 0.61.
+- A body that cracks begins at its crack: what lies behind it does not slide.
+- Ground whose strength is not counted on, at the surface, weighs on a body beside the foundation and does not hold it. The body begins and ends at its underside.
+
+How near this comes to the lowest F was measured with far finer grids, up to 96 × 96 × 48.
+
+| Ground | With the foot on the body | Beside it |
+|---|---|---|
+| Even slopes of 10° and 18° | less than 0.5 % lower | less than 0.5 % |
+| The bank of a stream, a pad and a block under 14 loads | at most 1 % | at most 1.5 % |
+| Banks 3 m and 6 m high at 27° to 45°, 10 m to 60 m from the foot | at most 1 % | at most 2 % |
+| Banks 6 m high at 63° and 80°, 40 m and 60 m from the foot | at most 2 % | up to 10 % |
+
+**NOT ON THE SAFE SIDE** by that much, and said with every result; safe with that much more on F. At the last two banks the slope by itself has F = 0.33 to 0.62, so the
+outcome was no pass whatever the rest gave.
 
 **Bodies without an answer** are counted by reason: no equilibrium found, a base too steep, too much of the base that would have to pull, forces far outside the body.
 
