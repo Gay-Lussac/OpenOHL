@@ -447,6 +447,17 @@ How near this comes to the lowest F was measured with far finer grids, up to 96 
 **NOT ON THE SAFE SIDE** by that much, and said with every result; safe with that much more on F. At the last two banks the slope by itself has F = 0.33 to 0.62, so the
 outcome was no pass whatever the rest gave.
 
+**A low F at a steep bank can be a false alarm.** Above a bank steeper than about 60° the search can find a long body, cracked far back on
+nearly level ground, that ends in the bank and is held together by forces between its slices as steep as 45° or 60°. Spencer's method allows them, because it has one
+slope for all of these forces and no limit on it. No ground can carry them on an upright cut, so F is too low as a rule: *conservative*. In one case, a bank of
+63° and 6 m high, 40 m from the foot, such a body had F = 0.58; finer grids find the same.
+
+- **How to recognise it:** the result says *can be a false alarm* with F, how steep the forces stand and how steep the ground there is. It does where they are more than 10° steeper than the ground from the
+  body's crack to its end, and where some upright cut would have to carry more than its cohesion and friction, by the strongest layer, without F. In the Section the body is
+  long and flat, and its crack lies far uphill of the bank.
+- **It counts all the same**, and F below 1 is still no pass: the bank can be too steep by itself. A method that lets these forces change along the body (Morgenstern and Price's) shows which it is.
+- Not every such body is found out: the strongest layer is taken for the whole cut. One that is not said is still on the safe side.
+
 **Bodies without an answer** are counted by reason: no equilibrium found, a base too steep, too much of the base that would have to pull, forces far outside the body.
 
 - For a round one Bishop's formula is taken instead. Where that is lower than every F of Spencer's, it counts: *conservative*.

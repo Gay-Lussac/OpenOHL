@@ -131,6 +131,35 @@ fn held(k: &Slice, on: bool, factor: f64, [sin, cos]: [f64; 2]) -> (f64, f64) {
     )
 }
 
+/// Whether an upright cut between two of `all` slices has to carry more across
+/// than the whole strength of the ground, the largest `cohesion` and
+/// `friction` there: the body then holds together as no ground does, which
+/// comes from the one inclination for all cuts. (`all`: as they were before
+/// they were solved.)
+pub fn beyond(all: &mut [Slice], solved: &Solved, [cohesion, friction]: [f64; 2]) -> bool {
+    let mut solver = Solver {
+        last: Some([solved.factor, solved.inclination]),
+        ..Solver::default()
+    };
+    let Ok(again) = solver.spencer(all, Pull::CracksFull) else {
+        return false;
+    };
+    // (With coarser slices, or another answer.)
+    if (again.factor / solved.factor - 1.0).abs() > 0.01 {
+        return false;
+    }
+    let at = [again.inclination.sin(), again.inclination.cos()];
+    let of = &all[again.from..];
+    let mut force = 0.0_f64;
+    (of.windows(2).zip(&solver.off)).any(|(w, off)| {
+        force += held(&w[0], !off, again.factor, at).0;
+        let pushes = force.max(0.0);
+        // (A foundation carries it.)
+        let inside = w[0].loaded && w[1].loaded;
+        !inside && pushes * at[0].abs() > pushes * at[1] * friction + cohesion * w[1].height
+    })
+}
+
 /// Whether nothing pushes the body forwards: neither its weight on its base
 /// nor what acts on it.
 fn rests(all: &[Slice]) -> bool {

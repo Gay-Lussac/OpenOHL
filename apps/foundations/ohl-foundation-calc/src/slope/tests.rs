@@ -790,6 +790,15 @@ fn bank() -> (FoundationType, GroundProfile) {
 }
 
 fn run_on(foundation: &FoundationType, ground: &GroundProfile, loads: &SupportLoads) -> Slope {
+    run_by(&COARSE, foundation, ground, loads)
+}
+
+fn run_by(
+    grid: &Grid,
+    foundation: &FoundationType,
+    ground: &GroundProfile,
+    loads: &SupportLoads,
+) -> Slope {
     let input = Input {
         foundation,
         ground,
@@ -801,7 +810,7 @@ fn run_on(foundation: &FoundationType, ground: &GroundProfile, loads: &SupportLo
         budget: &Budget::new(),
         progress: &|_, _| (),
     };
-    let out = calculate_on(&input, run, &COARSE);
+    let out = calculate_on(&input, run, grid);
     assert!(out.finished(), "{:?}", out.missing);
     out
 }
@@ -951,4 +960,31 @@ fn ground_not_counted_on_weighs_on_a_body_beside_the_foot() {
         of(&less),
         of(&all)
     );
+}
+
+#[test]
+fn a_long_body_held_together_as_no_ground_is_can_be_a_false_alarm() {
+    // A bank 6 m high 40 m from the foot, at 63° and at 27°, and an even slope.
+    let ground = |to: f64| {
+        let points = format!(
+            r#"points = [["-20 m", "0.7 m"], ["0 m", "0 m"], ["40 m", "-1.4 m"], ["{to} m", "-7.4 m"], ["90 m", "-7.4 m"]]"#
+        );
+        let slope = "slope = \"2 deg\"\nslope_direction = \"90 deg\"";
+        ground(&format!("{slope}\nsurface = {{ {points} }}"), 17.0)
+    };
+    let loads = loads(&[&[[10.0, 0.0, -100.0]]]);
+    let pad = FoundationType::parse(PAD).unwrap();
+    // (The coarse grid does not find it.)
+    let run = |ground: &GroundProfile| run_by(&USED, &pad, ground, &loads);
+    let said = |s: &Slope| s.notes.iter().any(|n| n.contains("false alarm"));
+    let steep = run(&ground(43.0));
+    let (_, _, b) = steep.lowest().unwrap();
+    let falls = b
+        .too_steep
+        .unwrap_or_else(|| panic!("{b:?} {:?}", steep.farther()));
+    assert!(said(&steep) && b.inclination > falls + 0.17, "{b:?}");
+    assert!(steep.in_short(&loads).contains("can be a false alarm"));
+    // It counts all the same.
+    assert!((steep.method(0, &loads).cases[0].ratio.unwrap() - 1.0 / b.factor).abs() < 1e-12);
+    assert!(!said(&run(&ground(52.0))));
 }

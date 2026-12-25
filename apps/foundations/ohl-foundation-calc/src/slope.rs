@@ -89,6 +89,11 @@ pub struct Body {
     pub undrained: bool,
     /// The slope of the forces between its slices, rad.
     pub inclination: f64,
+    /// They stand steeper than any upright cut through this ground can carry,
+    /// and than the slope by more than 10°: how steep the slope is, rad. F is
+    /// then too low as a rule, and can be a false alarm.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub too_steep: Option<f64>,
     /// The ground uphill of here has cracked and does not hold it, m along
     /// (none: no crack).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -189,6 +194,10 @@ pub enum Under {
     /// It, with the loads of a load case.
     Case(usize),
 }
+
+/// How much steeper than the slope the forces between slices stand at least
+/// where they are said to be too steep, rad.
+const MORE_THAN_THE_SLOPE: f64 = 10.0 * PI / 180.0;
 
 /// One foot.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -464,7 +473,9 @@ fn search(input: &Input, strips: &Strips, run: Run, grid: &Grid) -> Slope {
         assumptions: assumptions(input),
         notes: strips.notes.clone(),
     };
-    let more = [out.bodies_said(), out.farther_away().into_iter().collect()];
+    let farther = out.farther().and_then(Body::false_alarm);
+    let farther = out.farther_away().into_iter().chain(farther).collect();
+    let more = [out.bodies_said(), farther];
     out.notes.extend(more.into_iter().flatten());
     out
 }
@@ -606,6 +617,15 @@ impl Strips<'_> {
         let near = (task.under == Under::Nothing)
             .then(|| self.near(strip, input))
             .flatten();
+        let from = crack.unwrap_or(first);
+        let falls = ((section.surface(from) - section.surface(last)) / (last - from)).atan();
+        let strongest = (section.soils.iter()).fold([0.0_f64; 2], |[c, f], s| {
+            [c.max(s.cohesion), f.max(s.friction)]
+        });
+        let too_steep = solved
+            .filter(|s| s.inclination > falls + MORE_THAN_THE_SLOPE)
+            .filter(|s| slices::beyond(&mut slices, s, strongest))
+            .map(|_| falls);
         Body {
             factor,
             by_bishop: doubt.is_some(),
@@ -620,6 +640,7 @@ impl Strips<'_> {
                 .map(|k| self.layers[k].name.clone()),
             undrained: task.undrained,
             inclination: solved.map_or(0.0, |s: Solved| s.inclination),
+            too_steep,
             crack,
             steps: worst.map_or([factor; 3], |w| w.steps),
             bishop: worst.and_then(|w| w.bishop),
@@ -940,6 +961,14 @@ impl Slope {
         if let Some(b) = self.farther() {
             said += &format!("; {:.2} farther away than counts", b.factor);
         }
+        let bodies = [self.lowest().map(|l| l.2), self.farther()];
+        for b in bodies
+            .into_iter()
+            .flatten()
+            .filter(|b| b.too_steep.is_some())
+        {
+            said += &format!("; F = {:.2} can be a false alarm, see the notes", b.factor);
+        }
         out.push(format!(
             "The slope as a whole: {said}. F is how many times stronger the ground is than the \
              worst body needs, 1 is equilibrium, no limit is put on it here"
@@ -1052,6 +1081,7 @@ impl Slope {
                 b.beside[0] + b.beside[1]
             ));
         }
+        out.extend(b.false_alarm());
         if b.at_edge {
             out.push(
                 "NOT ON THE SAFE SIDE: the worst body reaches as far as was looked; a longer one \
@@ -1215,6 +1245,22 @@ impl Body {
             self.deepest(),
             self.way.to_degrees()
         )
+    }
+
+    /// That its F can be a false alarm, and why.
+    fn false_alarm(&self) -> Option<String> {
+        let falls = self.too_steep?;
+        Some(format!(
+            "F = {:.2} {} can be a false alarm: the forces between the slices of this body stand at \
+             {:.0}°, where the ground there falls by {:.0}° and no upright cut through it can carry \
+             them; Spencer's method has them so for long bodies that end in a steep bank, and F is \
+             then too low as a rule (safe side); it counts all the same; look at the body, and have \
+             the bank shown by a method that lets these forces change along it",
+            self.factor,
+            self.place(),
+            self.inclination.to_degrees(),
+            falls.to_degrees()
+        ))
     }
 
     /// Where it begins and ends, m along.

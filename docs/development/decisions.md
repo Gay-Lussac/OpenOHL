@@ -486,6 +486,8 @@ mostly a calculator and norms plugins that check the values".
   Prandtl's figure beyond; farther away a lower F is said as NOT ON THE SAFE SIDE, and below 1 it is no pass either.
 - **The ground says how it goes on** (`surface`, ground files of version 2). A slope that gets steeper below the foundation is worse than the plane through the foot.
 - **Nothing is dropped in silence:** bodies without an answer are counted; a worst body that stands alone is open; a search cut short gives no result.
+- **A low F at a steep bank that can be a false alarm is said with it.** Spencer's one slope for all forces between slices finds long bodies there that no ground holds
+  together so. It is said where these forces stand more than 10° steeper than the ground and some upright cut carries more than its strength. F counts all the same.
 - Two published examples stay out of the tests, because their values could be read in one source only.
 
 ## 2026-12-25 (entries go along with a foundation; a withdrawn one)

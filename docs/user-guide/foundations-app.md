@@ -272,6 +272,7 @@ puts no limit on F: a design code's plugin does, or you.
 | *F = 1.31 with foot A on it, under load case "…", at its lowest; 1.40 beside the feet* | The worst body carries the foundation. |
 | *… 1.10 farther away than counts* | The slope is worse where it does not touch the ground a foot needs. It is only said, as **NOT ON THE SAFE SIDE**: such a slide can work its way back. Where it lies stands with it. [How far counts](../theory/foundations.md#ground-that-slides-beside-the-foundation). |
 | *THE SLOPE SLIDES …* | F is below 1. The outcome is then no "kept", whatever the design code says of the rest, unless it judges the slope itself. Farther away than counts no code judges it: never "kept". |
+| *F = … can be a false alarm* | Beside a steep bank the method can find a long body that no ground holds together so. F is too low there as a rule, and counts all the same. [How to recognise it](../theory/foundations.md#the-slope-as-a-whole). |
 | *the foundation makes the slope worse* | F with it is below F of the slope by itself. |
 | *not finished … the lowest F found so far* | The time was over, or you stopped it. **NOT ON THE SAFE SIDE**: a lower one can follow. No result; raise the minutes and run again. |
 | *open at foot …* | No answer can be given for the worst body. Have it shown another way. |
