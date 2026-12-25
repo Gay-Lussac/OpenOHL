@@ -336,10 +336,8 @@ pub struct Made {
     pub layers: Option<Vec<ReportLayer>>,
     /// The line's coordinate system.
     pub crs: String,
-    /// What it holds, in one line.
+    /// What it holds, in one line (how it is judged: [`Made::judged`]).
     pub verdict: String,
-    /// Flagged (heights above the limit) or not all made.
-    pub flagged: bool,
     /// What is not on the safe side.
     pub not_safe: Vec<String>,
     /// How its values are defined.
@@ -347,6 +345,11 @@ pub struct Made {
 }
 
 impl Made {
+    /// How its headline is judged: as the page says it.
+    pub fn judged(&self) -> ohl_document::Judgement {
+        self.document.judgement()
+    }
+
     /// A report of `kind` on a line in coordinate system `crs`.
     fn of(kind: Kind, crs: &str, r: ohl_reports::Report) -> Self {
         Self {
@@ -357,7 +360,6 @@ impl Made {
             layers: r.layers,
             crs: crs.to_owned(),
             verdict: r.verdict,
-            flagged: r.flagged,
             not_safe: r.not_safe,
             notes: r.notes,
         }
@@ -796,36 +798,23 @@ impl ReportsWindow {
             let crs = line.crs.clone();
             let made = match kind {
                 Kind::Criteria => {
-                    let d = ohl_reports::criteria::document(
-                        &ohl_reports::criteria::Inputs {
-                            line: &line,
-                            weather: &weather,
-                            weather_source: &weather_source,
-                            rule_files: &rules,
-                            load_cases: load_cases.as_deref(),
-                        },
-                        &title,
-                        &date,
-                    );
+                    let inputs = ohl_reports::criteria::Inputs {
+                        line: &line,
+                        weather: &weather,
+                        weather_source: &weather_source,
+                        rule_files: &rules,
+                        load_cases: load_cases.as_deref(),
+                    };
+                    let d = ohl_reports::criteria::document(&inputs, &title, &date);
                     let table = d.tables().next().cloned().unwrap_or_default();
                     Ok(Made {
                         kind,
-                        verdict: format!(
-                            "{} weather cases, {} rule files, {}",
-                            weather.len(),
-                            rules.len(),
-                            if load_cases.is_some() {
-                                "load cases"
-                            } else {
-                                "no load case file"
-                            }
-                        ),
+                        verdict: ohl_reports::criteria::verdict(&inputs),
                         document: d,
                         table,
                         others: Vec::new(),
                         layers: None,
                         crs,
-                        flagged: false,
                         not_safe: Vec::new(),
                         notes: Vec::new(),
                     })
@@ -873,7 +862,6 @@ impl ReportsWindow {
                     Ok(Made {
                         kind,
                         verdict: ohl_reports::heights::verdict(&h),
-                        flagged: h.above() + h.wires_above() + h.limits_not_read.len() > 0,
                         table: ohl_reports::heights::table(&h),
                         others: Vec::new(),
                         layers: Some(ohl_reports::gis::heights_layers(&h)),
@@ -921,31 +909,6 @@ impl ReportsWindow {
                             progress: &progress,
                         },
                     );
-                    let failed = s
-                        .sections
-                        .iter()
-                        .filter(|r| {
-                            matches!(r.sagging, Some(Err(_))) || matches!(r.length, Some(Err(_)))
-                        })
-                        .count();
-                    let verdict = format!(
-                        "{} structures, {} sections, {} spans{}{}{}",
-                        s.structures.len(),
-                        s.sections.len(),
-                        s.spans.len(),
-                        s.case
-                            .as_ref()
-                            .map_or(String::new(), |c| format!(" in {}", c.0)),
-                        if failed + s.not_solved.len() > 0 {
-                            format!(
-                                " — {} sections not made in full (Notes)",
-                                failed + s.not_solved.len()
-                            )
-                        } else {
-                            String::new()
-                        },
-                        if s.stopped { " — stopped" } else { "" }
-                    );
                     let mut notes = ohl_reports::summary::definitions(&s);
                     notes.extend(s.not_solved.iter().map(|(id, why)| format!("{id}: {why}")));
                     for r in &s.sections {
@@ -958,8 +921,7 @@ impl ReportsWindow {
                     }
                     Ok(Made {
                         kind,
-                        verdict,
-                        flagged: failed > 0 || s.stopped || !s.not_solved.is_empty(),
+                        verdict: ohl_reports::summary::verdict(&s),
                         table: if s.case.is_some() {
                             ohl_reports::summary::spans_table(&s)
                         } else {
@@ -1023,6 +985,7 @@ impl ReportsWindow {
                 let words = stale_words(what);
                 not_safe.insert(0, words.clone());
                 // Said first in the page too.
+                document.not_all_checked();
                 document
                     .blocks
                     .insert(0, ohl_document::Block::List(vec![words]));
@@ -1032,7 +995,6 @@ impl ReportsWindow {
             Ok(Made {
                 kind: Kind::Clearances,
                 verdict: ohl_reports::clearances::verdict(&inp),
-                flagged: !result.zone.findings.is_empty() || stale.is_some(),
                 table: ohl_reports::clearances::table(&rows),
                 others: Vec::new(),
                 layers: Some(ohl_reports::gis::clearance_layers(&rows)),
@@ -1087,7 +1049,6 @@ impl ReportsWindow {
             Ok(Made {
                 kind: Kind::Wires,
                 verdict: ohl_reports::wire_clearances::verdict(&inp),
-                flagged: !findings.is_empty() || stale.is_some() || !not_all.is_empty(),
                 table: ohl_reports::wire_clearances::table(&rows),
                 others: Vec::new(),
                 layers: Some(ohl_reports::gis::wire_clearance_layers(&rows)),
@@ -1131,7 +1092,6 @@ impl ReportsWindow {
             Ok(Made {
                 kind: Kind::Internal,
                 verdict: ohl_reports::internal::verdict(&inp),
-                flagged: run.report.failures().next().is_some() || stale.is_some(),
                 table: ohl_reports::internal::table(&inp, &drawings),
                 others: Vec::new(),
                 layers: Some(ohl_reports::gis::internal_layers(&inp)),
@@ -1162,7 +1122,6 @@ impl ReportsWindow {
             layers: None,
             crs: model.line.crs.clone(),
             verdict: r.verdict(),
-            flagged: !r.passes(),
             not_safe: r.open(),
             notes: r.definitions(),
         };
@@ -1608,12 +1567,7 @@ impl ReportsWindow {
             }
             Some(Ok(m)) => m,
         };
-        check_ui::verdict(
-            ui,
-            m.flagged,
-            &format!("{}: {}", m.kind.name(), m.verdict),
-            false,
-        );
+        check_ui::judged(ui, m.judged(), &format!("{}: {}", m.kind.name(), m.verdict));
         // Not on the safe side: always written (check pages' §6).
         for n in &m.not_safe {
             ui.label(
@@ -1806,6 +1760,7 @@ fn said_stale(
              run the check again (Checks › {window} clearances) and make the report again."
         );
         not_safe.insert(0, words.clone());
+        document.not_all_checked();
         document
             .blocks
             .insert(0, ohl_document::Block::List(vec![words]));

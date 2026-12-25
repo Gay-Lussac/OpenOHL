@@ -505,11 +505,16 @@ pub fn cases_not_in_project<'a, R: ohl_clearance::case_names::NamesCases + 'a>(
 }
 
 /// The `[check]` of a check's rule file holding its scope and its **Use
-/// local conditions** (none when it changes nothing).
-pub fn check_of(scope: &Scope, local: bool) -> Option<ohl_clearance::rules::CheckScope> {
+/// local conditions** (none when it changes nothing); what else the file
+/// `kept` had there stays.
+pub fn check_of(
+    kept: &ohl_clearance::kept::Kept,
+    scope: &Scope,
+    local: bool,
+) -> Option<ohl_clearance::rules::CheckScope> {
     let mut check = ohl_clearance::rules::CheckScope {
         local,
-        ..Default::default()
+        ..kept.check()
     };
     scope.write_check(&mut check);
     Some(check).filter(|c| !c.is_empty())
@@ -667,26 +672,16 @@ pub(crate) fn line_read() {
     SCOPES_READ.with(|n| n.set(n.get() + 1));
 }
 
-/// Under a window's rules, when its rule file or a preset gives limits of
-/// the departure angles: that they are kept, not checked there.
-pub fn departure_limits_kept(
+/// Under a window's rules: what its rule file holds that the window of
+/// `part` does not check, kept and written back.
+pub fn kept_said(
     ui: &mut egui::Ui,
-    limits: &[ohl_clearance::departure_limits::DepartureLimit],
+    kept: &ohl_clearance::kept::Kept,
+    part: ohl_clearance::rules::PresetCheck,
 ) {
-    if limits.is_empty() {
-        return;
+    for words in kept.words(part) {
+        ui.label(egui::RichText::new(words).small().weak());
     }
-    let names: Vec<&str> = limits.iter().map(|l| l.name.as_str()).collect();
-    ui.label(
-        egui::RichText::new(format!(
-            "Limits of the departure angles read with the rules: {} — not checked here; kept and \
-             written back with the rules, for the departure angles (Plans & sheets › Reports… › \
-             Departure angles and blowout).",
-            names.join(", ")
-        ))
-        .small()
-        .weak(),
-    );
 }
 
 /// The weather cases of a check's scope.
@@ -1475,6 +1470,25 @@ pub fn verdict(ui: &mut egui::Ui, failing: bool, text: &str, clickable: bool) ->
     } else {
         crate::menu::ok_color(ui)
     };
+    boxed(ui, color, text, clickable)
+}
+
+/// The headline of a report, in the colour of its judgement: green only
+/// where every value was compared and holds, the warning's where something
+/// is not checked, red beyond a limit, else the text's.
+pub fn judged(ui: &mut egui::Ui, j: ohl_document::Judgement, text: &str) {
+    use ohl_document::Judgement;
+    let color = match j {
+        Judgement::ValuesOnly => ui.visuals().text_color(),
+        Judgement::NotAllChecked => ui.visuals().warn_fg_color,
+        Judgement::Holds => crate::menu::ok_color(ui),
+        Judgement::Over => ui.visuals().error_fg_color,
+    };
+    boxed(ui, color, &format!("{}. {text}", j.words()), false);
+}
+
+/// `text` in a box of `color`; true when it was clicked.
+fn boxed(ui: &mut egui::Ui, color: egui::Color32, text: &str, clickable: bool) -> bool {
     let r = egui::Frame::group(ui.style())
         .stroke(egui::Stroke::new(1.5, color))
         .fill(color.gamma_multiply(0.12))

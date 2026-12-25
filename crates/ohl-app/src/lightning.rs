@@ -24,8 +24,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use eframe::egui;
+use ohl_clearance::kept::Kept;
 use ohl_clearance::lightning::{LightningRule, Method, StrikingDistance};
-use ohl_clearance::rules::{PresetCheck, RuleSet};
+use ohl_clearance::rules::{CheckScope, PresetCheck, RuleSet};
 use ohl_electrical::lightning::{self as engine, Cut, Report as EngineReport, Row};
 
 use crate::check_help as help;
@@ -160,10 +161,9 @@ pub struct LightningWindow {
     pub file: Option<PathBuf>,
     /// The rules.
     pub rules: Vec<LightningRule>,
-    /// The limits of the departure angles its rule file (or a preset)
-    /// gives (`[[departure_limit]]`): not checked here, kept and written
-    /// back.
-    pub departure_limits: Vec<ohl_clearance::departure_limits::DepartureLimit>,
+    /// What its rule file (or a preset) holds besides its rules: not
+    /// checked here, kept and written back.
+    pub kept: Kept,
     /// What was done last, in words (an error: true).
     pub status: Option<(String, bool)>,
     /// The check.
@@ -202,11 +202,11 @@ impl LightningWindow {
         if file.exists() {
             match RuleSet::load(&file) {
                 Ok(set) => {
-                    self.departure_limits = set.departure_limits;
-                    self.rules = set.lightning_rules;
-                    if let Some(c) = set.check {
+                    self.rules = set.lightning_rules.clone();
+                    if let Some(c) = set.check.clone() {
                         self.local = c.local;
                     }
+                    self.kept = Kept::of_file(set);
                 }
                 Err(e) => self.status = Some((e, true)),
             }
@@ -249,14 +249,19 @@ impl LightningWindow {
 
     /// The rules as a rule file.
     pub fn rule_set(&self) -> RuleSet {
-        RuleSet {
+        // (It has no scope of its own: the file's stays.)
+        let check = CheckScope {
+            local: self.local,
+            ..self.kept.check()
+        };
+        let own = RuleSet {
             name: "Lightning shielding".into(),
-            check: check_ui::check_of(&check_ui::Scope::default(), self.local),
+            check: Some(check).filter(|c| !c.is_empty()),
             checks: vec![PresetCheck::Lightning],
             lightning_rules: self.rules.clone(),
-            departure_limits: self.departure_limits.clone(),
             ..RuleSet::default()
-        }
+        };
+        self.kept.with(PresetCheck::Lightning, own)
     }
 
     /// Writes the rule file; the project's working copy goes into the
@@ -628,10 +633,7 @@ impl LightningWindow {
                         p.rules.lightning_rules.clone(),
                         pick.how,
                     );
-                    ohl_clearance::departure_limits::merge(
-                        &mut self.departure_limits,
-                        &p.rules.departure_limits,
-                    );
+                    self.kept.take(&p.rules);
                     let mut said = pick.said(&done, &lines);
                     if crate::local_solve::ask(&mut self.local, &p.rules) {
                         said.push_str(crate::local_solve::ASKED);
@@ -649,7 +651,7 @@ impl LightningWindow {
             match RuleSet::load(&p) {
                 Ok(set) => {
                     crate::local_solve::ask(&mut self.local, &set);
-                    self.departure_limits = set.departure_limits;
+                    self.kept.take(&set);
                     self.rules = set.lightning_rules;
                     changed = true;
                 }
@@ -664,7 +666,7 @@ impl LightningWindow {
                 Err(e) => (e, true),
             });
         }
-        check_ui::departure_limits_kept(ui, &self.departure_limits);
+        check_ui::kept_said(ui, &self.kept, PresetCheck::Lightning);
         changed
     }
 

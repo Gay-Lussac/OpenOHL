@@ -21,6 +21,7 @@ use std::path::PathBuf;
 
 use eframe::egui;
 use ohl_clearance::internal::{self, InternalReport, InternalRule, StructureBody};
+use ohl_clearance::kept::Kept;
 use ohl_clearance::rules::{PresetCheck, RuleSet};
 
 use crate::check_help as help;
@@ -151,10 +152,9 @@ pub struct InternalClearancesWindow {
     pub file: Option<PathBuf>,
     /// The rules.
     pub rules: Vec<InternalRule>,
-    /// The limits of the departure angles its rule file (or a preset)
-    /// gives (`[[departure_limit]]`): not checked here, kept and written
-    /// back.
-    pub departure_limits: Vec<ohl_clearance::departure_limits::DepartureLimit>,
+    /// What its rule file (or a preset) holds besides its rules: not
+    /// checked here, kept and written back.
+    pub kept: Kept,
     /// What was done last, in words (an error: true).
     pub status: Option<(String, bool)>,
     /// **Use local conditions** (decided 2026-11-03): the swing with the structures' wind
@@ -483,14 +483,14 @@ impl InternalClearancesWindow {
         if file.exists() {
             match RuleSet::load(&file) {
                 Ok(set) => {
-                    self.departure_limits = set.departure_limits;
-                    self.rules = set.internal_rules;
-                    if let Some(c) = set.check {
+                    self.rules = set.internal_rules.clone();
+                    if let Some(c) = set.check.clone() {
                         self.local = c.local;
                         self.scope = check_ui::Scope::of_check(&c);
                         self.wind_study_min = c.wind_study_min;
                         self.wind_study_cases = c.wind_study_cases;
                     }
+                    self.kept = Kept::of_file(set);
                 }
                 Err(e) => self.status = Some((e, true)),
             }
@@ -524,17 +524,17 @@ impl InternalClearancesWindow {
     /// The rules as a rule file.
     pub fn rule_set(&self) -> RuleSet {
         // The scope, Use local conditions and the wind study.
-        let mut check = check_ui::check_of(&self.scope, self.local).unwrap_or_default();
+        let mut check = check_ui::check_of(&self.kept, &self.scope, self.local).unwrap_or_default();
         check.wind_study_min = self.wind_study_min;
         check.wind_study_cases = self.wind_study_cases.clone();
-        RuleSet {
+        let own = RuleSet {
             name: "Internal clearances".into(),
             check: Some(check).filter(|c| !c.is_empty()),
             checks: vec![PresetCheck::Internal],
             internal_rules: self.rules.clone(),
-            departure_limits: self.departure_limits.clone(),
             ..RuleSet::default()
-        }
+        };
+        self.kept.with(PresetCheck::Internal, own)
     }
 
     /// Writes the rule file; the project's working copy goes into the
@@ -1278,10 +1278,7 @@ impl InternalClearancesWindow {
                         p.rules.internal_rules.clone(),
                         pick.how,
                     );
-                    ohl_clearance::departure_limits::merge(
-                        &mut self.departure_limits,
-                        &p.rules.departure_limits,
-                    );
+                    self.kept.take(&p.rules);
                     let mut said = pick.said(&done, &lines);
                     if crate::local_solve::ask(&mut self.local, &p.rules) {
                         said.push_str(crate::local_solve::ASKED);
@@ -1299,7 +1296,7 @@ impl InternalClearancesWindow {
             match RuleSet::load(&p) {
                 Ok(set) => {
                     crate::local_solve::ask(&mut self.local, &set);
-                    self.departure_limits = set.departure_limits;
+                    self.kept.take(&set);
                     self.rules = set.internal_rules;
                     changed = true;
                 }
@@ -1314,7 +1311,7 @@ impl InternalClearancesWindow {
                 Err(e) => (e, true),
             });
         }
-        check_ui::departure_limits_kept(ui, &self.departure_limits);
+        check_ui::kept_said(ui, &self.kept, PresetCheck::Internal);
         changed
     }
 

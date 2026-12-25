@@ -226,37 +226,191 @@ fn reports_window() {
     shot(&mut harness, "reports-wire-clearances.png");
 }
 
-/// Every check window keeps the limits of the departure angles its rule
-/// file gives and writes them back; a file without them stays without.
+/// A rule file with something in every table.
+const EVERY_TABLE: &str = r#"
+format = "ohl-clearance-rules"
+version = 4
+name = "everything"
+[wind]
+steps = true
+step = "50 Pa"
+sides = "both"
+[check]
+circuits = ["Example 1"]
+search_distance = "80 m"
+wind_study_min = 120.0
+cases = ["everyday"]
+[vegetation]
+classes = [42]
+root_ball = 0.05
+[aviation]
+height_limit = "60 m"
+source = "a law, article 1"
+[[departure_limit]]
+name = "clamp A"
+max_down_deg = 12.0
+[[rule]]
+name = "Ground"
+target = "ground"
+vertical = "7 m"
+[[rule]]
+name = "Radial"
+target = "ground"
+radial = "6 m"
+[[rule]]
+name = "Between wires"
+target = "same_line"
+radial = "3 m"
+[[tension_rule]]
+name = "Everyday"
+factor = 0.25
+[[string_rule]]
+name = "Strings"
+[[internal_rule]]
+name = "Inside"
+distance = "2 m"
+[[lightning_rule]]
+name = "Shield"
+method = "angle"
+outer_angle = 30.0
+[[ice_shedding_rule]]
+name = "Shed"
+distance = "2 m"
+factor = 0.5
+"#;
+
+/// Every window that writes a rule file writes back what it read of it and
+/// does not edit: each table, and what `[check]` holds for another window.
+/// A table added to the rule file later is asked for here: the pattern below
+/// names every field, and each must be in [`EVERY_TABLE`]. A window written
+/// later: the sources are searched for the ones that write a rule file.
 #[test]
-fn the_check_windows_keep_the_departure_limits() {
+fn the_check_windows_write_the_whole_rule_file_back() {
+    use ohl_clearance::RuleSet;
     let model = crate::bench::synthetic();
     let dir = crate::temp_dirs::removed_at_end(
-        std::env::temp_dir().join(format!("ohl-app-{}-departure-limits", std::process::id())),
+        std::env::temp_dir().join(format!("ohl-app-{}-whole-rule-file", std::process::id())),
     );
     std::fs::create_dir_all(&dir).unwrap();
-    for (name, limits) in [("with.ohlr", 1), ("without.ohlr", 0)] {
-        let file = dir.join(name);
-        let table = "[[departure_limit]]\nname = \"clamp A\"\nmax_down_deg = 12.0\n";
-        std::fs::write(&file, table.repeat(limits)).unwrap();
-        let set = ohl_clearance::RuleSet::load(&file).unwrap();
-        assert_eq!(set.departure_limits.len(), limits);
-        macro_rules! kept {
-            ($($window:ty),+) => {$({
-                let mut w = <$window>::default();
-                w.file = Some(file.clone());
-                w.show(&model);
-                let written = w.rule_set();
-                assert_eq!(written.departure_limits, set.departure_limits, "{}", stringify!($window));
-                assert_eq!(written.written_version() == 4, limits == 1);
-            })+};
+    let file = dir.join("everything.ohlr");
+    std::fs::write(&file, EVERY_TABLE).unwrap();
+    let read = RuleSet::load(&file).unwrap();
+    // The parts of a set, each by name and as written alone; the name of
+    // the set and the checks it declares are the window's.
+    let parts = |set: &RuleSet| -> Vec<(&'static str, String, bool)> {
+        let RuleSet {
+            name: _,
+            checks: _,
+            rules,
+            wind,
+            check,
+            vegetation,
+            tension_rules,
+            string_rules,
+            internal_rules,
+            lightning_rules,
+            ice_shedding_rules,
+            aviation,
+            departure_limits,
+        } = set;
+        let mut names: Vec<&str> = rules.iter().map(|r| r.name.as_str()).collect();
+        names.sort_unstable();
+        // (A window's scope and Use local conditions are its own.)
+        let check = check.as_ref().map(|c| (c.wind_study_min, &c.cases));
+        vec![
+            ("rule", format!("{names:?}"), rules.is_empty()),
+            ("wind", format!("{wind:?}"), wind.is_none()),
+            ("check", format!("{check:?}"), check.is_none()),
+            (
+                "vegetation",
+                format!("{vegetation:?}"),
+                vegetation.is_none(),
+            ),
+            (
+                "tension_rule",
+                format!("{tension_rules:?}"),
+                tension_rules.is_empty(),
+            ),
+            (
+                "string_rule",
+                format!("{string_rules:?}"),
+                string_rules.is_empty(),
+            ),
+            (
+                "internal_rule",
+                format!("{internal_rules:?}"),
+                internal_rules.is_empty(),
+            ),
+            (
+                "lightning_rule",
+                format!("{lightning_rules:?}"),
+                lightning_rules.is_empty(),
+            ),
+            (
+                "ice_shedding_rule",
+                format!("{ice_shedding_rules:?}"),
+                ice_shedding_rules.is_empty(),
+            ),
+            ("aviation", format!("{aviation:?}"), aviation.is_none()),
+            (
+                "departure_limit",
+                format!("{departure_limits:?}"),
+                departure_limits.is_empty(),
+            ),
+        ]
+    };
+    for (table, _, empty) in parts(&read) {
+        assert!(!empty, "EVERY_TABLE has no {table}");
+    }
+    let mut windows: Vec<(&str, RuleSet)> = Vec::new();
+    macro_rules! of {
+        ($($module:ident :: $window:ident),+) => {$({
+            let mut w = crate::$module::$window::default();
+            w.file = Some(file.clone());
+            w.show(&model);
+            windows.push((stringify!($module), w.rule_set()));
+        })+};
+    }
+    of!(
+        wire_tensions::WireTensionsWindow,
+        string_checks::StringChecksWindow,
+        lightning::LightningWindow,
+        ice_shedding::IceSheddingWindow,
+        internal_clearances::InternalClearancesWindow
+    );
+    for measure in [
+        ohl_clearance::zone::Measure::Vertical,
+        ohl_clearance::zone::Measure::Radial,
+    ] {
+        let mut w = crate::clearance_zones::ZoneWindow::new(measure);
+        w.file = Some(file.clone());
+        w.show(&model);
+        windows.push(("clearance_zones", w.rule_set()));
+    }
+    for (window, written) in &windows {
+        let again = RuleSet::parse(&written.to_toml()).unwrap();
+        for ((table, want, _), (_, got, _)) in parts(&read).into_iter().zip(parts(&again)) {
+            assert_eq!(got, want, "{window} changed [{table}]");
         }
-        kept!(
-            crate::wire_tensions::WireTensionsWindow,
-            crate::string_checks::StringChecksWindow,
-            crate::lightning::LightningWindow,
-            crate::ice_shedding::IceSheddingWindow,
-            crate::internal_clearances::InternalClearancesWindow
-        );
+        assert_eq!(again.written_version(), 4, "{window}");
+        // For the checks it was for, and the window's own.
+        for c in ohl_clearance::rules::PresetCheck::ALL {
+            assert!(again.is_for(c), "{window}: {c:?}");
+        }
+    }
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    for f in std::fs::read_dir(src).unwrap() {
+        let f = f.unwrap().path();
+        let module = f.file_stem().unwrap().to_string_lossy().into_owned();
+        if f.extension().is_some_and(|e| e == "rs")
+            && std::fs::read_to_string(&f)
+                .unwrap()
+                .contains("fn rule_set(&self) -> RuleSet")
+        {
+            assert!(
+                windows.iter().any(|(w, _)| *w == module),
+                "{module} is not tested here"
+            );
+        }
     }
 }

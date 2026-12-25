@@ -34,7 +34,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ohl_clearance::calculation::{Calc, label, line_for};
-use ohl_document::{Column, Document, Table};
+use ohl_document::{Column, Document, Judgement, Table};
 use ohl_line::{Line, Point};
 use ohl_weather::{WeatherCase, WindSide};
 
@@ -245,12 +245,7 @@ pub fn departure(inp: &Inputs<'_>, run: &Run<'_>) -> Departure {
                     blowout_of(line, &centres, &shapes, &words, wind, &mut out);
                     ohl_clearance::solve_notes::add(
                         &mut out.notes,
-                        ohl_clearance::solve_notes::of(
-                            line,
-                            Some(inp.library),
-                            &shapes,
-                            ohl_clearance::solve_notes::Check::BETWEEN,
-                        ),
+                        ohl_clearance::solve_notes::of(line, Some(inp.library), &shapes, NOTES),
                     );
                 }
                 Some(out)
@@ -677,6 +672,25 @@ pub fn definitions(d: &Departure) -> Vec<String> {
     ]
 }
 
+/// What the solves say here: every note of theirs but the clearance checks'
+/// on the structures (its words are of a clearance: [`RIGID`] says what it
+/// means for an angle and the blowout).
+const NOTES: ohl_clearance::solve_notes::Check<'static> = ohl_clearance::solve_notes::Check {
+    rigid: false,
+    ..ohl_clearance::solve_notes::Check::BETWEEN
+};
+
+/// The wires are solved with the structures rigid, at every calculation
+/// level.
+pub const RIGID: &str = "NOT ON THE SAFE SIDE — the structures rigid in the wire solve, at every \
+     calculation level. Left out: that they give, lean and turn under the wires' pull and the \
+     wind. Why it can be unsafe: where a structure gives, the wire is slacker, leaves its point \
+     steeper and swings out further; where it leans across the line, its wires are carried out \
+     with it; where it turns, the horizontal angles change by as much. So an angle and the \
+     blowout can be larger than shown. Safe: keep a margin to a clamp's limit and to the edge of \
+     the right of way, the more the softer the structures (wood and slender steel poles, long \
+     crossarms).";
+
 /// What is not on the safe side or not checked.
 pub fn not_safe(d: &Departure, a: &Against) -> Vec<String> {
     let mut out = Vec::new();
@@ -702,6 +716,7 @@ pub fn not_safe(d: &Departure, a: &Against) -> Vec<String> {
         );
     }
     out.extend(a.not_checked.iter().cloned());
+    out.push(RIGID.to_owned());
     out.push(
         "NOT ON THE SAFE SIDE — only the weather cases named here, every wire whole. Left out: \
          every other one, and what a broken wire turns. Why it can be unsafe: the largest \
@@ -786,7 +801,8 @@ fn report_in(line: &Line, d: &Departure, limits: &Limits, title: &str, date: &st
             }
         ));
     }
-    doc.para(verdict.clone());
+    let said = not_safe.iter().chain([&verdict]);
+    doc.verdict(Judgement::of(a.over() > 0, true, said), verdict.clone());
     let (table, blowout, cases) = (table(line, d), blowout_table(line, d), cases_table(line, d));
     let limited = limits_table(line, limits, &a);
     if !limits.given.is_empty() {
@@ -811,7 +827,6 @@ fn report_in(line: &Line, d: &Departure, limits: &Limits, title: &str, date: &st
         others,
         layers: Some(gis::departure_layers(line, d)),
         verdict,
-        flagged: d.stopped || !d.failed.is_empty() || a.over() > 0 || !limits.not_read.is_empty(),
         not_safe,
         notes,
     }
@@ -870,6 +885,51 @@ mod tests {
             },
         );
         (line, d)
+    }
+
+    /// A section on routes of different parameters is solved under the
+    /// first route's only: said in both reports solved here.
+    #[test]
+    fn one_set_of_parameters_only_is_said() {
+        let (mut line, library, cases) = example();
+        assert!(line.routes.len() > 1);
+        let mut other = line.parameters();
+        other.defaults.insulator_stiffness *= 0.25;
+        line.routes[1].parameters = Some(other);
+        assert!(!line.parameter_sets().several().is_empty());
+        let run = Run::default();
+        let d = departure(
+            &Inputs {
+                line: &line,
+                whole: &line,
+                library: &library,
+                cases: &cases[..1],
+                calculations: &[None],
+                sections: None,
+                notes: &[],
+            },
+            &run,
+        );
+        let w = crate::span_report::wind_weight(
+            &crate::span_report::Inputs {
+                line: &line,
+                whole: &line,
+                library: &library,
+                weather: &cases,
+                cases: &[cases[0].name.clone()],
+                conditions: &[ohl_loads::WireCondition::Initial],
+                sections: None,
+                notes: &[],
+            },
+            &run,
+        );
+        for notes in [&d.notes, &w.notes] {
+            assert!(
+                notes.iter().any(|n| n.starts_with("NOT ON THE SAFE SIDE")
+                    && n.contains("are on routes of different parameters")),
+                "{notes:?}"
+            );
+        }
     }
 
     /// On the example: in still air back + ahead is the line angle, in the
@@ -1025,7 +1085,8 @@ mod tests {
         }
         assert!(r.not_checked[0].contains("above the horizontal; horizontal"));
         let made = report(&line, &d, &limits, "Example", "2026-12-25");
-        assert!(made.flagged && made.verdict.contains("NOT ALL CHECKED"));
+        assert_eq!(made.document.judgement(), Judgement::Over);
+        assert!(made.verdict.contains("NOT ALL CHECKED"));
         assert_eq!(made.others[0].0, "limits");
         assert!(made.document.html().contains("a.ohlr, b.ohlr"));
         // Only a case the report has not, or a wire the line has not.
@@ -1065,6 +1126,7 @@ mod tests {
         // A file that does not read may hold a limit.
         limits.not_read.push("c.ohlr: no".into());
         let made = report(&line, &d, &limits, "Example", "2026-12-25");
-        assert!(made.flagged && made.not_safe.iter().any(|n| n.contains("c.ohlr: no")));
+        assert_eq!(made.document.judgement(), Judgement::NotAllChecked);
+        assert!(made.not_safe.iter().any(|n| n.contains("c.ohlr: no")));
     }
 }

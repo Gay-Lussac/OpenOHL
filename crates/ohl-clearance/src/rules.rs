@@ -1454,6 +1454,18 @@ pub enum PresetCheck {
 }
 
 impl PresetCheck {
+    /// Every one.
+    pub const ALL: [Self; 8] = [
+        Self::Vertical,
+        Self::Radial,
+        Self::Vegetation,
+        Self::Tension,
+        Self::Strings,
+        Self::Internal,
+        Self::Lightning,
+        Self::IceShedding,
+    ];
+
     /// `"vertical"`, `"radial"`, `"vegetation"`, `"tension"`, `"strings"`,
     /// `"internal"`, `"lightning"` or `"ice-shedding"`.
     pub fn as_str(self) -> &'static str {

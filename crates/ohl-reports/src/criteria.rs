@@ -12,7 +12,7 @@
 use std::path::{Path, PathBuf};
 
 use ohl_clearance::rules::{RuleSet, Target};
-use ohl_document::{Block, Column, Document, Table};
+use ohl_document::{Block, Column, Document, Judgement, Table};
 use ohl_line::Line;
 use ohl_weather::WeatherCase;
 
@@ -120,6 +120,20 @@ fn value_words(v: &serde_json::Value) -> String {
     }
 }
 
+/// What it holds, in one line.
+pub fn verdict(inputs: &Inputs<'_>) -> String {
+    format!(
+        "{} weather cases, {} rule files, {}",
+        inputs.weather.len(),
+        inputs.rule_files.len(),
+        if inputs.load_cases.is_some() {
+            "load cases"
+        } else {
+            "no load case file"
+        }
+    )
+}
+
 /// The criteria report of `inputs`.
 ///
 /// Expected cost: the rule and load case files read and parsed once.
@@ -136,6 +150,7 @@ pub fn document(inputs: &Inputs<'_>, title: &str, date: &str) -> Document {
          computed."
             .into(),
     ]);
+    d.verdict(Judgement::ValuesOnly, verdict(inputs));
 
     // Weather cases.
     d.h2("Weather cases");

@@ -133,9 +133,18 @@ to route …: … sections checked; … other routes not checked"
 
 ![The Reports window, Results tab: the line summary of the synthetic example, its notes, the buttons for the printable page, KML and shapefiles, and the spans' table](../images/reports/reports-summary.png)
 
-At the top, what was made in one line (in red when a structure is
-above the limit, a section was not made in full, or the run was
-stopped); under it, always written, what is **NOT ON THE SAFE SIDE**;
+At the top, what was made in one line, in a box that says how it is
+judged, in words and by its colour — the same on the printed page and,
+as `result:`, on the command line:
+
+| Box | Meaning |
+|---|---|
+| **Values only, nothing judged** (grey) | The report compares nothing: wind and weight spans, alignment points, criteria, a line summary made in full |
+| **NOT ALL CHECKED** (amber) | Nothing is over, but something was not compared: no limit given, a check not run or out of date, a section that did not solve, a run stopped |
+| **Every value compared is within its limit** (green) | Every value was compared with a limit, and holds |
+| **Beyond a limit** (red) | A value is over its limit, or a check failed |
+
+Under it, always written, what is **NOT ON THE SAFE SIDE**;
 then **Notes**: how each value is defined, which state and weather case
 it is in, and the sections not made with why.
 
@@ -251,10 +260,11 @@ the report then says **NOT CHECKED** with the file and why, in its verdict
 and among what is not on the safe side, until the file is corrected or a
 limit is typed (the command line stops with the error).
 The program writes no number of its own. The Vertical and Radial
-clearances windows **keep** an `[aviation]` table their rule file (or a
+clearances windows, and since 2026-12-25 every check window with a rule
+file, **keep** an `[aviation]` table their rule file (or a
 preset loaded into them) gives: not checked there, it is said under
 their rules (*Aviation height limit read with the rules: …*) and written
-back with them, so a design code's preset can give it through either
+back with them, so a design code's preset can give it through any
 window (decided 2026-12-12, O34 question f).
 
 ### Clearance report
@@ -566,7 +576,8 @@ shapefiles: a point per wire point, and the points of the largest blowout.
    governing rule, case and usage of its tension.
 3. **Strings** (Checks › Strings): per structure and string the
    governing load, swing or uplift rule. A string that gives no maximum
-   load is **not all checked**, never a pass, when a rule asks for its load.
+   load is **not all checked**, never a pass, when a rule asks for its load;
+   its usage stays empty where no load or swing was compared.
 4. **Structures** (Checks › Structure loads): per structure the governing
    load case and what governs in it.
 
@@ -643,7 +654,9 @@ makes it safe:
   allows into one); the blowout is
   measured at the points the wire is drawn by, and the report gives by
   how much the wire can lie further out between two of them; without an
-  alignment there is no blowout (NOT CHECKED).
+  alignment there is no blowout (NOT CHECKED). The structures are taken as
+  rigid: one that bends under the wires' pull changes the angles at it and
+  carries the wires further out than shown.
 - **Usage**: each check's own (its notes stand in the report), a check not
   run or out of date (above). A usage below 100 % says nothing about what
   a check does not look at.

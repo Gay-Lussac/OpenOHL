@@ -549,7 +549,8 @@ mod tests {
             wait(&mut w);
             let m = w.job.result.as_ref().unwrap().as_ref().unwrap();
             assert_eq!(m.table.rows[0].0[4], "120.0");
-            assert!(m.flagged && m.not_safe[0].starts_with("NOT CHECKED"));
+            assert_eq!(m.judged(), ohl_document::Judgement::Over);
+            assert!(m.not_safe[0].starts_with("NOT CHECKED"));
             let said = m.not_safe.join("\n");
             assert_eq!(said.contains("out of date"), stale.is_some());
             assert!(said.contains("the strings: the check was not run"));

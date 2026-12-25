@@ -19,6 +19,7 @@ use crate::check_ui::ticks;
 use std::path::PathBuf;
 
 use eframe::egui;
+use ohl_clearance::kept::Kept;
 use ohl_clearance::rules::{PresetCheck, RuleSet};
 use ohl_clearance::strings::{self, Measure, Source, StringKind, StringReport, StringRule};
 
@@ -77,10 +78,9 @@ pub struct StringChecksWindow {
     pub file: Option<PathBuf>,
     /// The rules.
     pub rules: Vec<StringRule>,
-    /// The limits of the departure angles its rule file (or a preset)
-    /// gives (`[[departure_limit]]`): not checked here, kept and written
-    /// back.
-    pub departure_limits: Vec<ohl_clearance::departure_limits::DepartureLimit>,
+    /// What its rule file (or a preset) holds besides its rules: not
+    /// checked here, kept and written back.
+    pub kept: Kept,
     /// What was done last, in words (an error: true).
     pub status: Option<(String, bool)>,
     /// **Use local conditions** (decided 2026-11-03): the strings' loads with the
@@ -122,13 +122,13 @@ impl StringChecksWindow {
         if file.exists() {
             match RuleSet::load(&file) {
                 Ok(set) => {
-                    self.departure_limits = set.departure_limits;
-                    self.rules = set.string_rules;
+                    self.rules = set.string_rules.clone();
                     // Use local conditions, from its [check].
-                    if let Some(c) = set.check {
+                    if let Some(c) = set.check.clone() {
                         self.local = c.local;
                         self.scope = check_ui::Scope::of_check(&c);
                     }
+                    self.kept = Kept::of_file(set);
                 }
                 Err(e) => self.status = Some((e, true)),
             }
@@ -148,22 +148,15 @@ impl StringChecksWindow {
 
     /// The rules as a rule file.
     pub fn rule_set(&self) -> RuleSet {
-        RuleSet {
+        let own = RuleSet {
             name: "String checks".into(),
-            rules: Vec::new(),
-            wind: None,
             // The scope and Use local conditions.
-            check: check_ui::check_of(&self.scope, self.local),
-            vegetation: None,
+            check: check_ui::check_of(&self.kept, &self.scope, self.local),
             checks: vec![PresetCheck::Strings],
-            tension_rules: Vec::new(),
             string_rules: self.rules.clone(),
-            internal_rules: Vec::new(),
-            lightning_rules: Vec::new(),
-            ice_shedding_rules: Vec::new(),
-            aviation: None,
-            departure_limits: self.departure_limits.clone(),
-        }
+            ..RuleSet::default()
+        };
+        self.kept.with(PresetCheck::Strings, own)
     }
 
     /// Writes the rule file; the project's working copy goes into the
@@ -628,10 +621,7 @@ impl StringChecksWindow {
                         p.rules.string_rules.clone(),
                         pick.how,
                     );
-                    ohl_clearance::departure_limits::merge(
-                        &mut self.departure_limits,
-                        &p.rules.departure_limits,
-                    );
+                    self.kept.take(&p.rules);
                     let mut said = pick.said(&done, &lines);
                     if crate::local_solve::ask(&mut self.local, &p.rules) {
                         said.push_str(crate::local_solve::ASKED);
@@ -649,7 +639,7 @@ impl StringChecksWindow {
             match RuleSet::load(&p) {
                 Ok(set) => {
                     crate::local_solve::ask(&mut self.local, &set);
-                    self.departure_limits = set.departure_limits;
+                    self.kept.take(&set);
                     self.rules = set.string_rules;
                     changed = true;
                 }
@@ -664,7 +654,7 @@ impl StringChecksWindow {
                 Err(e) => (e, true),
             });
         }
-        check_ui::departure_limits_kept(ui, &self.departure_limits);
+        check_ui::kept_said(ui, &self.kept, PresetCheck::Strings);
         changed
     }
 

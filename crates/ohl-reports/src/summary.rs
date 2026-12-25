@@ -19,7 +19,7 @@
 
 use ohl_cables::Library;
 use ohl_construction::chart::{ChartOptions, ChartState, Run, section_chart};
-use ohl_document::{Column, Document, Table};
+use ohl_document::{Column, Document, Judgement, Table};
 use ohl_line::solve::SectionShape;
 use ohl_line::{Line, Point, Stringing};
 use ohl_weather::WeatherCase;
@@ -759,6 +759,45 @@ pub fn not_safe(s: &LineSummary) -> Vec<String> {
     out
 }
 
+/// The sections not made in full: not solved, or their sagging data or
+/// wire length not made.
+fn not_made(s: &LineSummary) -> usize {
+    let failed = s
+        .sections
+        .iter()
+        .filter(|r| matches!(r.sagging, Some(Err(_))) || matches!(r.length, Some(Err(_))))
+        .count();
+    failed + s.not_solved.len()
+}
+
+/// What it holds, in one line.
+pub fn verdict(s: &LineSummary) -> String {
+    format!(
+        "{} structures, {} sections, {} spans{}{}{}",
+        s.structures.len(),
+        s.sections.len(),
+        s.spans.len(),
+        s.case
+            .as_ref()
+            .map_or(String::new(), |c| format!(" in {}", c.0)),
+        match not_made(s) {
+            0 => String::new(),
+            n => format!(" — {n} sections not made in full (Notes)"),
+        },
+        if s.stopped { " — stopped" } else { "" }
+    )
+}
+
+/// How it is judged: nothing in it has a limit; what was not made is not
+/// all there.
+pub fn judged(s: &LineSummary) -> Judgement {
+    if s.stopped || not_made(s) > 0 {
+        Judgement::NotAllChecked
+    } else {
+        Judgement::of(false, false, not_safe(s))
+    }
+}
+
 /// The summary as one printable document; `title` names the line,
 /// `date` the day it was made.
 pub fn document(s: &LineSummary, title: &str, date: &str) -> Document {
@@ -766,6 +805,7 @@ pub fn document(s: &LineSummary, title: &str, date: &str) -> Document {
     d.h2("What it holds");
     d.list(definitions(s));
     d.list(not_safe(s));
+    d.verdict(judged(s), verdict(s));
     if s.stopped {
         d.para("Stopped: only the sections made are in it.");
     }

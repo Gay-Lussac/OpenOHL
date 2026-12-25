@@ -487,17 +487,14 @@ pub fn run(a: &ReportArgs) -> Result<(), String> {
                 .map_or("no weather case file given".into(), |w| {
                     w.display().to_string()
                 });
-            let d = ohl_reports::criteria::document(
-                &ohl_reports::criteria::Inputs {
-                    line,
-                    weather: &cases,
-                    weather_source: &source,
-                    rule_files: &files,
-                    load_cases: load_cases.as_deref(),
-                },
-                &title,
-                &date,
-            );
+            let inputs = ohl_reports::criteria::Inputs {
+                line,
+                weather: &cases,
+                weather_source: &source,
+                rule_files: &files,
+                load_cases: load_cases.as_deref(),
+            };
+            let d = ohl_reports::criteria::document(&inputs, &title, &date);
             println!(
                 "criteria: {} weather cases, {} rule files, load cases {}",
                 cases.len(),
@@ -702,6 +699,8 @@ fn written(
     layers: Option<&[gis::ReportLayer]>,
     csv: Option<String>,
 ) -> Result<(), String> {
+    // (As the box over the window's results, in words.)
+    println!("result: {}", document.judgement().words());
     write(&a.html, document.html().as_bytes())?;
     if let Some(csv) = &csv {
         write(&a.csv, csv.as_bytes())?;

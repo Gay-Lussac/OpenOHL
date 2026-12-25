@@ -22,7 +22,7 @@ use std::fmt::Write as _;
 
 use ohl_clearance::wire_cut::WireCut;
 use ohl_clearance::zone_cut::MAX_CUTS;
-use ohl_document::{Column, Document, Table};
+use ohl_document::{Column, Document, Judgement, Table};
 use ohl_line::Line;
 
 use crate::clearances::target_name;
@@ -281,6 +281,12 @@ pub fn verdict(inp: &Inputs<'_>) -> String {
     }
 }
 
+/// How it is judged: it holds only where the check left nothing out.
+pub fn judged(inp: &Inputs<'_>) -> Judgement {
+    let said = not_safe(inp).into_iter().chain([verdict(inp)]);
+    Judgement::of(!inp.findings.is_empty(), true, said)
+}
+
 /// How the report's values are defined (said in every report).
 pub fn definitions(inp: &Inputs<'_>) -> Vec<String> {
     let mut out = vec![
@@ -363,7 +369,7 @@ pub fn document(inp: &Inputs<'_>, title: &str, date: &str) -> Document {
     let rows = rows(inp);
     let mut d = Document::new("Wire clearance report", title, date);
     d.h2("What it holds");
-    d.para(verdict(inp));
+    d.verdict(judged(inp), verdict(inp));
     d.list(definitions(inp));
     d.list(not_safe(inp));
     d.h2("Rules");

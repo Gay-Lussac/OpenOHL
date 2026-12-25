@@ -243,7 +243,9 @@ opened there at once. Each field says on hover what it changes.
   file or preset read (Import…, Preset ▾, the project's file) is kept,
   not checked here, and written back with the rules — the structure
   heights report takes it ([Reports](reports.md#the-aviation-limit-in-a-rule-file);
-  decided 2026-12-12).
+  decided 2026-12-12). The same for the limits of the departure angles, and
+  for the rules of other checks in the window's own file (*Also in this rule
+  file: …*).
 
 The fields of a rule are in the [table below](#every-field-of-a-rule).
 

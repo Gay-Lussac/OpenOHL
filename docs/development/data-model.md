@@ -1967,7 +1967,7 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   checked), `source`. Compared by the departure angles report
   (`ohl_reports::departure::against`). The check windows of OHL-Design
   keep the tables of the file or preset they read and write them back
-  (`departure_limits` of each). A preset gives them in its rule file's
+  (`ohl_clearance::kept::Kept`, below). A preset gives them in its rule file's
   text: no plugin interface change.
 
 - `[aviation]` (2026-12-12, optional, **file version 3**, written only
@@ -1979,10 +1979,25 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   (`ohl_reports::heights::aviation_limit`: the lowest of the project's
   rule files, said with its file; a typed limit or `--height-limit`
   overrides it). Empty table: no limit. Written by the user or a design
-  code's preset (no plugin interface change); the Vertical and Radial
-  clearances windows keep the table they read (`ZoneWindow::aviation`,
-  from their file, Import… or a preset) and write it back with their
-  rules (`ZoneWindow::rule_set`; O34 question f, 2026-12-12).
+  code's preset (no plugin interface change); every check window keeps
+  the table it read (`Kept`, from its file, Import… or a preset) and
+  writes it back with its rules (`rule_set` of each; O34 question f,
+  2026-12-12, every window since 2026-12-25).
+
+- **What a window writes back** (2026-12-25, `ohl_clearance::kept`): the
+  windows that write a rule file (vertical and radial clearances, wire
+  tensions, strings, lightning, ice shedding, internal clearances) hold
+  the whole set of their file (`Kept::of_file`, `Kept::of_clearances`) and
+  write their own part into it (`Kept::with`): their rules, name, scope
+  and *Use local conditions*, a clearance window its `[wind]`. Everything
+  else comes back as it was read: the other checks' rules, `[vegetation]`,
+  `[aviation]`, `[[departure_limit]]`, a key of `[check]` the window does
+  not show, and the `[[rule]]`s a clearance window does not take
+  (`zone::Imported::left`). A file imported into a window gives it
+  `[aviation]` and `[[departure_limit]]` only (`Kept::take`). A table added
+  to `RuleSet` is kept without more; `Kept` and the test over every window
+  (`the_check_windows_write_the_whole_rule_file_back`) name every field,
+  so the compiler asks for it.
 
 - `[[rule]]`: a target (LiDAR `classes`, the ground, other wires), a
   distance (`vertical` / `radial`, fixed or by voltage), the weather

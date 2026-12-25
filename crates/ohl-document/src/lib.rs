@@ -5,7 +5,8 @@
 //! The printable document every report of OpenOHL is printed from
 //! (roadmap O34): a title, the day it was made, the pre-alpha warning, and
 //! blocks — headings, paragraphs, lists (what is NOT ON THE SAFE SIDE
-//! marked), tables (rows above a limit flagged) and preformatted text —
+//! marked), the headline with its [`Judgement`], tables (rows above a
+//! limit flagged) and preformatted text —
 //! drawings (SVG written into the page), page breaks (a sheet per
 //! structure) —
 //! written as **one HTML page with no external resources** (styles inline,
@@ -41,6 +42,10 @@ section{break-before:page}}";
 /// What a [`Document`] adds to [`STYLE`]: flagged rows, preformatted
 /// text, a table's header repeated on every printed page.
 const DOCUMENT_STYLE: &str = "tr.flag td{background:#fdd;font-weight:bold}\
+.judged{border:2px solid #777;background:#f4f4f4;padding:6px 10px;margin:8px 0}\
+.judged.open{border-color:#a60;background:#fff4dc}\
+.judged.holds{border-color:#070;background:#eaf7ea}\
+.judged.over{border-color:#b00;background:#fee}\
 pre{font-size:8.5pt;background:#f6f6f6;border:1px solid #ddd;padding:6px;white-space:pre-wrap}\
 caption{text-align:left;font-weight:bold;padding:2px 0}\
 figure{margin:4px 0 10px;break-inside:avoid}figure svg{max-width:100%;height:auto;display:block}\
@@ -103,6 +108,72 @@ pub fn list(h: &mut String, items: &[String]) {
         }
     }
     h.push_str("</ul>\n");
+}
+
+/// How a report's headline may be read. Green is kept for the one case in
+/// which every value was compared with its limit and holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Judgement {
+    /// Values only: nothing was compared with a limit, and nothing had to
+    /// be.
+    #[default]
+    ValuesOnly,
+    /// Something is not checked, not solved or out of date; of what was
+    /// compared, nothing is beyond its limit.
+    NotAllChecked,
+    /// Every value was compared with its limit and holds.
+    Holds,
+    /// Something is beyond its limit (whatever else is not checked).
+    Over,
+}
+
+impl Judgement {
+    /// The judgement of a report: `over` something is beyond its limit,
+    /// `compared` its values are compared with limits, `said` its headline
+    /// and what it says is not on the safe side or not checked — with NOT
+    /// CHECKED or NOT ALL CHECKED in one of them it never holds.
+    pub fn of<S: AsRef<str>>(
+        over: bool,
+        compared: bool,
+        said: impl IntoIterator<Item = S>,
+    ) -> Self {
+        let open = || {
+            said.into_iter().any(|s| {
+                let s = s.as_ref();
+                s.contains("NOT CHECKED") || s.contains("NOT ALL CHECKED")
+            })
+        };
+        if over {
+            Self::Over
+        } else if open() {
+            Self::NotAllChecked
+        } else if compared {
+            Self::Holds
+        } else {
+            Self::ValuesOnly
+        }
+    }
+
+    /// In words, before the headline (a page printed without colours says
+    /// it too).
+    pub fn words(self) -> &'static str {
+        match self {
+            Self::ValuesOnly => "Values only, nothing judged",
+            Self::NotAllChecked => "NOT ALL CHECKED",
+            Self::Holds => "Every value compared is within its limit",
+            Self::Over => "Beyond a limit",
+        }
+    }
+
+    /// Its class in the page's style.
+    fn class(self) -> &'static str {
+        match self {
+            Self::ValuesOnly => "judged",
+            Self::NotAllChecked => "judged open",
+            Self::Holds => "judged holds",
+            Self::Over => "judged over",
+        }
+    }
 }
 
 /// A column of a [`Table`].
@@ -201,6 +272,9 @@ pub enum Block {
     Heading(u8, String),
     /// A paragraph.
     Para(String),
+    /// The headline: what was found, in a box of its judgement's colour
+    /// with the judgement in words.
+    Verdict(Judgement, String),
     /// A note, in grey.
     Note(String),
     /// A list; items starting with NOT ON THE SAFE SIDE marked.
@@ -262,6 +336,34 @@ impl Document {
         self.blocks.push(Block::Para(text.into()));
     }
 
+    /// Adds the headline `text`, judged `j`.
+    pub fn verdict(&mut self, j: Judgement, text: impl Into<String>) {
+        self.blocks.push(Block::Verdict(j, text.into()));
+    }
+
+    /// How the headline is judged (none: values only).
+    pub fn judgement(&self) -> Judgement {
+        self.blocks
+            .iter()
+            .find_map(|b| match b {
+                Block::Verdict(j, _) => Some(*j),
+                _ => None,
+            })
+            .unwrap_or_default()
+    }
+
+    /// Something else is not checked (the check is out of date): the
+    /// headline no longer holds; one beyond a limit stays so.
+    pub fn not_all_checked(&mut self) {
+        for b in &mut self.blocks {
+            if let Block::Verdict(j, _) = b
+                && *j != Judgement::Over
+            {
+                *j = Judgement::NotAllChecked;
+            }
+        }
+    }
+
     /// Adds a grey note.
     pub fn note(&mut self, text: impl Into<String>) {
         self.blocks.push(Block::Note(text.into()));
@@ -315,6 +417,15 @@ impl Document {
                 }
                 Block::Para(text) => {
                     let _ = writeln!(h, "<p>{}</p>", esc(text));
+                }
+                Block::Verdict(j, text) => {
+                    let _ = writeln!(
+                        h,
+                        "<p class=\"{}\"><strong>{}.</strong> {}</p>",
+                        j.class(),
+                        esc(j.words()),
+                        esc(text)
+                    );
                 }
                 Block::Note(text) => {
                     let _ = writeln!(h, "<p class=\"note\">{}</p>", esc(text));
@@ -405,6 +516,34 @@ mod tests {
         assert!(!h.contains("http"), "no external resources");
         assert!(!h.contains("<script"), "no scripts");
         assert_eq!(d.tables().count(), 1);
+    }
+
+    /// Green only where every value was compared and holds: NOT CHECKED in
+    /// the headline or in a note takes it away, a check found out of date
+    /// afterwards too; beyond a limit stays so. The page says it in words.
+    #[test]
+    fn a_headline_holds_only_where_everything_was_compared() {
+        use Judgement::*;
+        for (over, compared, said, want) in [
+            (false, false, "30 structures", ValuesOnly),
+            (false, false, "no limit: NOT CHECKED", NotAllChecked),
+            (false, true, "every span keeps it", Holds),
+            (false, true, "NOT ALL CHECKED: 1 span", NotAllChecked),
+            (true, true, "2 below; NOT ALL CHECKED", Over),
+        ] {
+            let j = Judgement::of(over, compared, [said]);
+            assert_eq!(j, want, "{said}");
+            let mut d = Document::new("x", "y", "z");
+            assert_eq!(d.judgement(), ValuesOnly);
+            d.verdict(j, said);
+            assert_eq!(d.judgement(), want);
+            let h = d.html();
+            assert!(h.contains(&format!("<strong>{}.</strong> {said}</p>", want.words())));
+            assert_eq!(h.contains("class=\"judged holds\""), want == Holds);
+            d.not_all_checked();
+            let after = if want == Over { Over } else { NotAllChecked };
+            assert_eq!(d.judgement(), after);
+        }
     }
 
     #[test]

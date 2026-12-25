@@ -19,6 +19,7 @@ use crate::check_ui::ticks;
 use std::path::PathBuf;
 
 use eframe::egui;
+use ohl_clearance::kept::Kept;
 use ohl_clearance::rules::{PresetCheck, RuleSet};
 use ohl_clearance::tension::{self, TensionMeasure, TensionReport, TensionRule};
 
@@ -134,10 +135,9 @@ pub struct WireTensionsWindow {
     pub file: Option<PathBuf>,
     /// The rules.
     pub rules: Vec<TensionRule>,
-    /// The limits of the departure angles its rule file (or a preset)
-    /// gives (`[[departure_limit]]`): not checked here, kept and written
-    /// back.
-    pub departure_limits: Vec<ohl_clearance::departure_limits::DepartureLimit>,
+    /// What its rule file (or a preset) holds besides its rules: not
+    /// checked here, kept and written back.
+    pub kept: Kept,
     /// What was done last, in words (an error: true).
     pub status: Option<(String, bool)>,
     /// The check.
@@ -171,13 +171,13 @@ impl WireTensionsWindow {
         if file.exists() {
             match RuleSet::load(&file) {
                 Ok(set) => {
-                    self.departure_limits = set.departure_limits;
-                    self.rules = set.tension_rules;
+                    self.rules = set.tension_rules.clone();
                     // Use local conditions, from its [check].
-                    if let Some(c) = set.check {
+                    if let Some(c) = set.check.clone() {
                         self.local = c.local;
                         self.scope = check_ui::Scope::of_check(&c);
                     }
+                    self.kept = Kept::of_file(set);
                 }
                 Err(e) => self.status = Some((e, true)),
             }
@@ -203,22 +203,15 @@ impl WireTensionsWindow {
 
     /// The rules as a rule file.
     pub fn rule_set(&self) -> RuleSet {
-        RuleSet {
+        let own = RuleSet {
             name: "Wire tensions".into(),
-            rules: Vec::new(),
-            wind: None,
             // The scope and Use local conditions.
-            check: check_ui::check_of(&self.scope, self.local),
-            vegetation: None,
+            check: check_ui::check_of(&self.kept, &self.scope, self.local),
             checks: vec![PresetCheck::Tension],
             tension_rules: self.rules.clone(),
-            string_rules: Vec::new(),
-            internal_rules: Vec::new(),
-            lightning_rules: Vec::new(),
-            ice_shedding_rules: Vec::new(),
-            aviation: None,
-            departure_limits: self.departure_limits.clone(),
-        }
+            ..RuleSet::default()
+        };
+        self.kept.with(PresetCheck::Tension, own)
     }
 
     /// Writes the rule file; the project's working copy goes into the
@@ -720,10 +713,7 @@ impl WireTensionsWindow {
                         p.rules.tension_rules.clone(),
                         pick.how,
                     );
-                    ohl_clearance::departure_limits::merge(
-                        &mut self.departure_limits,
-                        &p.rules.departure_limits,
-                    );
+                    self.kept.take(&p.rules);
                     let mut said = pick.said(&done, &lines);
                     if self.take_local(&p.rules) {
                         said.push_str(crate::local_solve::ASKED);
@@ -741,7 +731,7 @@ impl WireTensionsWindow {
             match RuleSet::load(&p) {
                 Ok(set) => {
                     self.take_local(&set);
-                    self.departure_limits = set.departure_limits;
+                    self.kept.take(&set);
                     self.rules = set.tension_rules;
                     changed = true;
                 }
@@ -756,7 +746,7 @@ impl WireTensionsWindow {
                 Err(e) => (e, true),
             });
         }
-        check_ui::departure_limits_kept(ui, &self.departure_limits);
+        check_ui::kept_said(ui, &self.kept, PresetCheck::Tension);
         changed
     }
 

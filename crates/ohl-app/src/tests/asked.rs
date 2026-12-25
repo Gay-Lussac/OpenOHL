@@ -346,6 +346,7 @@ fn the_heights_are_out_of_date_on_another_ground() {
 #[test]
 fn the_heights_say_a_rule_file_that_does_not_read() {
     use crate::reports::{Checks, Kind};
+    use ohl_document::Judgement;
     let dir = crate::temp_dirs::removed_at_end(
         std::env::temp_dir().join(format!("ohl-heights-rules-{}", std::process::id())),
     );
@@ -377,10 +378,11 @@ fn the_heights_say_a_rule_file_that_does_not_read() {
             panic!("no report")
         };
         assert_eq!(w.out_of_date(&model, &none), None);
-        (made.verdict.clone(), made.flagged, made.not_safe.join(" "))
+        (made.verdict.clone(), made.judged(), made.not_safe.join(" "))
     };
-    let (verdict, flagged, not_safe) = run(&mut w);
-    assert!(verdict.contains("NOT CHECKED") && flagged, "{verdict}");
+    let (verdict, judged, not_safe) = run(&mut w);
+    assert_eq!(judged, Judgement::NotAllChecked);
+    assert!(verdict.contains("NOT CHECKED"), "{verdict}");
     assert!(not_safe.contains("rules.ohlr"), "{not_safe}");
     std::fs::write(&rules, &good).unwrap();
     let later = std::time::SystemTime::now() + Duration::from_secs(5);
@@ -388,7 +390,8 @@ fn the_heights_say_a_rule_file_that_does_not_read() {
     f.set_modified(later).unwrap();
     let said = w.out_of_date(&model, &none).unwrap();
     assert!(said.contains("the rule files"), "{said}");
-    let (verdict, flagged, _) = run(&mut w);
-    assert!(verdict.contains("above 1.00 m") && flagged, "{verdict}");
+    let (verdict, judged, _) = run(&mut w);
+    assert_eq!(judged, Judgement::Over);
+    assert!(verdict.contains("above 1.00 m"), "{verdict}");
     assert!(!verdict.contains("NOT CHECKED"), "{verdict}");
 }

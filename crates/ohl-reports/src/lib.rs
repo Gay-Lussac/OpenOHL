@@ -60,7 +60,7 @@ pub mod usage;
 pub mod wire_clearances;
 
 pub use ohl_construction::chart::Run;
-pub use ohl_document::{Document, WARNING};
+pub use ohl_document::{Document, Judgement, WARNING};
 
 /// The ground the reports read heights from: a terrain surface and where
 /// it comes from, in words.
@@ -92,10 +92,9 @@ pub struct Report {
     pub others: Vec<(&'static str, ohl_document::Table)>,
     /// Its points and lines (none: it has no geometry).
     pub layers: Option<Vec<gis::ReportLayer>>,
-    /// What it holds, in one line.
+    /// What it holds, in one line (how it is judged: the document's,
+    /// [`Document::judgement`]).
     pub verdict: String,
-    /// Something in it is beyond a limit, or not all of it is there.
-    pub flagged: bool,
     /// What is not on the safe side or not checked.
     pub not_safe: Vec<String>,
     /// How its values are defined.

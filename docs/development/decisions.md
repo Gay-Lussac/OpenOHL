@@ -8,6 +8,24 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (reports: how a headline is judged; a rule file written back whole)
+
+Built, in active development (not approved yet).
+[Reports](../user-guide/reports.md#the-report), [data model](data-model.md#clearance-rules-ohlr).
+
+- **Green only where every value was compared and holds.** A headline was green as soon as nothing was
+  over, also where nothing is judged (wind and weight spans) or where it said NOT CHECKED. Now one of four:
+  values only (grey), not all checked (amber), every value compared is within its limit (green), beyond a
+  limit (red), in words and colour, the same in the window, on the page and on the command line. A text
+  among what is not on the safe side that says NOT CHECKED or NOT ALL CHECKED never leaves it green.
+- **The departure angles' own note** on rigid structures: it was the clearances' one.
+- **An empty usage** in the usage table for a string whose load was not compared, in place of 0.0 %.
+- **A check window writes its rule file back whole.** The wire tension, string, lightning, ice shedding and
+  internal clearance windows lost the `[aviation]` table of their file at the first change of a rule, and
+  every window the rules of other checks; the project's file was then written without them. What a file
+  lost before this change is not brought back: read it in again. A file imported into a window
+  still gives it only its own rules and the tables that belong to no check.
+
 ## 2026-12-25 (a network's branches are opened when they are worked on)
 
 Built, in active development (not approved yet).

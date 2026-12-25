@@ -8,7 +8,7 @@
 //! window and from the command line. What is not checked comes first; a
 //! table that is out of date gives no usage.
 
-use ohl_document::{Column, Document, Table};
+use ohl_document::{Column, Document, Judgement, Table};
 
 use crate::line_cases::{LineRow, LineSummary, Ran};
 use crate::made_cases::{Offer, kind_name};
@@ -52,6 +52,18 @@ impl LineReport<'_> {
     /// Whether every structure was checked and none is over.
     pub fn passes(&self) -> bool {
         self.outdated.is_none() && !self.rows.is_empty() && self.rows.iter().all(LineRow::passes)
+    }
+
+    /// How it is judged: it holds only where every structure was checked
+    /// with nothing left open.
+    pub fn judged(&self) -> Judgement {
+        if self.rows.iter().any(|r| self.flagged(r)) {
+            Judgement::Over
+        } else if self.passes() {
+            Judgement::Holds
+        } else {
+            Judgement::NotAllChecked
+        }
     }
 
     fn kind(&self, id: &str) -> String {
@@ -189,7 +201,7 @@ impl LineReport<'_> {
     /// The printable report on line `title`.
     pub fn document(&self, title: &str, date: &str) -> Document {
         let mut d = Document::new(REPORT, title, date);
-        d.para(self.verdict());
+        d.verdict(self.judged(), self.verdict());
         if self.outdated.is_none()
             && let Some(l) = self.summary().largest_words()
         {

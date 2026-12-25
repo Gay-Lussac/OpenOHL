@@ -346,6 +346,10 @@ pub struct Imported {
     pub check: Option<CheckScope>,
     /// Rules left out or changed, and why.
     pub notes: Vec<String>,
+    /// The rules no row was made of, as they were read — of one with both a
+    /// vertical and a radial distance the other distance: what a window
+    /// writing the file back keeps ([`crate::kept`]).
+    pub left: Vec<Rule>,
 }
 
 /// The rules of `set` for a window of `measure`: ground and point rules
@@ -377,6 +381,7 @@ pub fn from_rule_set(
                 if c.is_empty() {
                     out.notes
                         .push(note("left out: no class of the scheme matches its roles"));
+                    out.left.push(rule.clone());
                     continue;
                 }
                 c
@@ -385,6 +390,7 @@ pub fn from_rule_set(
                 out.notes.push(note(
                     "left out: a rule between wires (Clearances tab, ohl line)",
                 ));
+                out.left.push(rule.clone());
                 continue;
             }
         };
@@ -397,8 +403,17 @@ pub fn from_rule_set(
                 "left out: no {} clearance",
                 measure.as_str()
             )));
+            out.left.push(rule.clone());
             continue;
         };
+        let mut other = rule.clone();
+        match measure {
+            Measure::Vertical => other.vertical = None,
+            Measure::Radial => other.radial = None,
+        }
+        if other.vertical.is_some() || other.radial.is_some() {
+            out.left.push(other);
+        }
         if rule.exclude_near_ends > 0.0 || !rule.exclude_spans_at.is_empty() {
             out.notes.push(note("its exclusion zones are not kept"));
         }
@@ -425,6 +440,11 @@ pub fn from_rule_set(
             if kept.is_empty() {
                 out.notes
                     .push(note("left out: no required clearance for its voltages"));
+                // (With its other distance, if it has one: whole again.)
+                if rule.vertical.is_some() && rule.radial.is_some() {
+                    out.left.pop();
+                }
+                out.left.push(rule.clone());
                 Vec::new()
             } else {
                 vec![(kept, required.clone())]

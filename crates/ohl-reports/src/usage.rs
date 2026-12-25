@@ -13,7 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use ohl_clearance::calculation::label;
 use ohl_clearance::strings::{Measure, StringReport, StringRow, StringRule};
 use ohl_clearance::tension::{TensionReport, TensionRow, TensionRule};
-use ohl_document::{Column, Document, Table};
+use ohl_document::{Column, Document, Judgement, Table};
 use ohl_line::Line;
 use ohl_loads::capacity::{self, CaseUsage, UsageStatus};
 use ohl_structures_fe::check::usage_order;
@@ -374,7 +374,9 @@ fn strings(line: &Line, report: &StringReport, rules: &[StringRule], out: &mut U
                     (true, false) => "pass",
                 }
                 .into(),
-                usage: Some(r.usage),
+                // (A string hanging as it should has no share of a limit:
+                // the check's own 0 would read as compared.)
+                usage: (r.measure != Measure::Uplift || !r.pass).then_some(r.usage),
                 governs: string_words(r),
                 case: label(&r.case, r.calculation),
                 rule: rules.get(r.rule).map_or(String::new(), |r| r.name.clone()),
@@ -580,6 +582,19 @@ pub fn verdict(u: &Usage) -> String {
     out
 }
 
+/// How it is judged: it holds only where every wire, string and structure
+/// was checked in full.
+pub fn judged(u: &Usage) -> Judgement {
+    let some = |f: &dyn Fn(Standing) -> bool| u.rows.iter().any(|r| f(r.standing));
+    if some(&|s| s == Standing::Over) {
+        Judgement::Over
+    } else if !u.not_checked.is_empty() || some(&|s| s != Standing::Pass) {
+        Judgement::NotAllChecked
+    } else {
+        Judgement::of(false, !u.rows.is_empty(), &u.not_safe)
+    }
+}
+
 /// A usage in percent; not a number: said.
 fn percent(u: Option<f64>) -> String {
     match u {
@@ -648,7 +663,7 @@ pub fn report(inp: &Inputs<'_>, u: &Usage, title: &str, date: &str) -> Report {
         d.h2("NOT CHECKED");
         d.list(u.not_checked.clone());
     }
-    d.para(verdict(u));
+    d.verdict(judged(u), verdict(u));
     let mut others = Vec::new();
     for (kind, name) in ["wire", "string", "structure"].into_iter().zip(NAMES) {
         let t = table(u, Some(kind));
@@ -677,7 +692,6 @@ pub fn report(inp: &Inputs<'_>, u: &Usage, title: &str, date: &str) -> Report {
         others,
         layers: None,
         verdict: verdict(u),
-        flagged: !u.not_checked.is_empty() || u.rows.iter().any(|r| r.standing != Standing::Pass),
         not_safe,
         notes,
     }
@@ -728,7 +742,8 @@ mod tests {
         let r = report(&inp, &u, "Example", "2026-12-25");
         let html = r.document.html();
         assert!(html.find("<h2>NOT CHECKED</h2>").unwrap() < html.find("<table").unwrap());
-        assert!(r.flagged && r.verdict.contains("wires not checked"));
+        assert_eq!(r.document.judgement(), Judgement::NotAllChecked);
+        assert!(r.verdict.contains("wires not checked"));
         assert!(r.verdict.contains("NOT ALL CHECKED"));
         assert_eq!(r.table.rows.len(), line.structures.len());
     }
@@ -798,7 +813,7 @@ mod tests {
             assert_eq!(rows[0].usage, most);
         }
         // Failures first (a string lifted has usage 1), then the largest.
-        for r in of("string").iter().filter(|r| r.usage.is_some()) {
+        for r in of("string").iter().filter(|r| !r.governs.is_empty()) {
             let rows = || {
                 strings
                     .rows
@@ -811,7 +826,9 @@ mod tests {
                 .filter(|x| x.pass != fails)
                 .map(|x| x.usage)
                 .fold(0.0, f64::max);
-            assert_eq!(r.usage, Some(most));
+            // (Only hanging as it should, with no limit compared: empty,
+            // not 0 %.)
+            assert_eq!(r.usage, (fails || most > 0.0).then_some(most));
             // The example's strings give no maximum load, which the rule
             // asks for: none of them is a pass.
             if !fails {

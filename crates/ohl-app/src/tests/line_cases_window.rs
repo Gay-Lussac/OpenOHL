@@ -300,7 +300,8 @@ fn every_structure_is_confirmed_created_and_run() {
     let m = r.reports.job.result.as_ref().unwrap().as_ref().unwrap();
     assert_eq!(m.kind, crate::reports::Kind::DesignCode);
     assert_eq!(m.table.rows.len(), 8);
-    assert!(m.flagged && m.verdict.contains("NOT ALL CHECKED"));
+    assert_ne!(m.judged(), ohl_document::Judgement::Holds);
+    assert!(m.verdict.contains("NOT ALL CHECKED"));
     let csv = m.table.csv();
     let t2 = csv.lines().find(|l| l.starts_with("T2,")).unwrap();
     assert!(t2.contains("Suspension") && t2.contains(",yes,"), "{t2}");

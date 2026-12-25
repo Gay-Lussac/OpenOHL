@@ -15,7 +15,7 @@
 
 use std::collections::BTreeSet;
 
-use ohl_document::{Column, Document, Table};
+use ohl_document::{Column, Document, Judgement, Table};
 use ohl_line::{Line, Point};
 use ohl_loads::capacity::{PositionSpans, each_position};
 use ohl_loads::{LoadCase, WireCondition};
@@ -450,6 +450,12 @@ pub fn verdict(w: &WindWeight) -> String {
     )
 }
 
+/// How it is judged: nothing in it has a limit; what did not solve is not
+/// checked.
+pub fn judged(w: &WindWeight) -> Judgement {
+    Judgement::of(false, false, not_safe(w))
+}
+
 /// The structures' table.
 pub fn structures_table(w: &WindWeight) -> Table {
     let mut t = Table::new(vec![
@@ -553,7 +559,7 @@ pub fn report(w: &WindWeight, title: &str, date: &str) -> Report {
     d.h2("What it holds");
     d.list(notes.clone());
     d.list(not_safe.clone());
-    d.para(verdict(w));
+    d.verdict(judged(w), verdict(w));
     d.h2("Structures: the largest and the least");
     let structures = structures_table(w);
     d.table(structures.clone());
@@ -566,7 +572,6 @@ pub fn report(w: &WindWeight, title: &str, date: &str) -> Report {
         others: vec![("structures", structures)],
         layers: Some(gis::span_layers(w)),
         verdict: verdict(w),
-        flagged: w.stopped || !w.failed.is_empty(),
         not_safe,
         notes,
     }

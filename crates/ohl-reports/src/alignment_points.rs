@@ -8,7 +8,7 @@
 
 use std::collections::BTreeSet;
 
-use ohl_document::{Column, Document, Table};
+use ohl_document::{Column, Document, Judgement, Table};
 use ohl_line::route::{AT_VERTEX, AlignmentView, Plane};
 use ohl_line::staking::angle_text;
 use ohl_line::{Line, Point};
@@ -262,7 +262,7 @@ pub fn report(a: &AlignmentPoints, title: &str, date: &str) -> Report {
     let notes = definitions(a);
     d.h2("What it holds");
     d.list(notes.clone());
-    d.para(verdict(a));
+    d.verdict(Judgement::ValuesOnly, verdict(a));
     for x in &a.alignments {
         d.h2(format!("{} (route {})", x.name, x.route));
         let mut t = Table::new(columns(false));
@@ -282,7 +282,6 @@ pub fn report(a: &AlignmentPoints, title: &str, date: &str) -> Report {
         others: Vec::new(),
         layers: Some(gis::alignment_layers(a)),
         verdict: verdict(a),
-        flagged: false,
         not_safe: Vec::new(),
         notes,
     }

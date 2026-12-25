@@ -41,7 +41,8 @@ use std::time::{Duration, Instant};
 use eframe::egui;
 
 use crate::check_ui;
-use ohl_clearance::rules::Requirement;
+use ohl_clearance::kept::Kept;
+use ohl_clearance::rules::{PresetCheck, Requirement};
 use ohl_clearance::zone::{self, Imported, Measure, WindState, Zone, ZoneFinding, ZoneRule};
 use ohl_clearance::zone_progress::{Step, ZoneProgress};
 use ohl_clearance::{CheckScope, RuleSet, WindSteps};
@@ -95,8 +96,8 @@ mod guide_tests {
     use super::*;
 
     /// O34 question f (decided 2026-12-12): a rule file's `[aviation]`
-    /// read by the window is kept, said, and written back with its rules;
-    /// a file without one leaves none.
+    /// loaded into the window is kept, said, and written back with its
+    /// rules; a file without one, loaded after it, does not take it away.
     #[test]
     fn the_window_keeps_the_aviation_limit_it_read() {
         let model = crate::bench::synthetic();
@@ -109,22 +110,21 @@ mod guide_tests {
         .unwrap();
         for measure in [Measure::Vertical, Measure::Radial] {
             let mut w = ZoneWindow::new(measure);
+            assert!(!w.rule_set().to_toml().contains("[aviation]"));
+            assert!(w.kept.words(w.part()).is_empty());
             w.take(&model, &with);
-            assert_eq!(w.aviation, with.aviation);
-            let words = w.aviation_words().unwrap();
+            let words = w.kept.words(w.part()).join("\n");
             assert!(words.contains("60 m") && words.contains("a law, article 1"));
             let written = w.rule_set();
             assert_eq!(written.aviation, with.aviation);
             assert_eq!(written.departure_limits, with.departure_limits);
             assert!(written.to_toml().contains("[aviation]"));
-            // A file without one: none kept, nothing said.
             let mut without = with.clone();
             without.aviation = None;
             without.departure_limits.clear();
             w.take(&model, &without);
-            assert!(w.aviation.is_none() && w.aviation_words().is_none());
-            assert!(!w.rule_set().to_toml().contains("[aviation]"));
-            assert_eq!(w.rule_set().departure_limits, []);
+            assert_eq!(w.rule_set().aviation, with.aviation);
+            assert_eq!(w.rule_set().departure_limits, with.departure_limits);
         }
     }
 
@@ -277,13 +277,11 @@ pub struct ZoneWindow {
     scope: check_ui::Scope,
     /// The project's rule file of this window (`None`: not set yet).
     pub file: Option<PathBuf>,
-    /// The aviation height limit (`[aviation]`) of the last rule file or
-    /// preset read: not checked here, kept and written back with the rules
-    /// (decided 2026-12-12, O34 question f: the structure heights read it).
-    pub aviation: Option<ohl_clearance::rules::Aviation>,
-    /// The limits of the departure angles (`[[departure_limit]]`) of the
-    /// last rule file or preset read: kept and written back too.
-    pub departure_limits: Vec<ohl_clearance::departure_limits::DepartureLimit>,
+    /// What its rule file (or a preset) holds besides its rules, its wind
+    /// and its scope: not checked here, kept and written back (the aviation
+    /// height limit decided 2026-12-12, O34 question f; everything else
+    /// 2026-12-25).
+    pub kept: Kept,
     loaded: bool,
     dirty: bool,
     pub(crate) status: Option<(String, bool)>,
@@ -437,8 +435,7 @@ impl ZoneWindow {
             check: CheckScope::default(),
             scope: check_ui::Scope::default(),
             file: None,
-            aviation: None,
-            departure_limits: Vec::new(),
+            kept: Kept::default(),
             loaded: false,
             dirty: false,
             status: None,
@@ -545,7 +542,14 @@ impl ZoneWindow {
             .clone();
         if file.exists() {
             match RuleSet::load_with(&file, &(&defaults).into()) {
-                Ok(set) => self.take(model, &set),
+                Ok(set) => {
+                    self.take(model, &set);
+                    // (Kept as written: without the project's values where
+                    // the file gives none.)
+                    let set = RuleSet::load(&file).unwrap_or(set);
+                    let left = self.imported(model, &set).left;
+                    self.kept = Kept::of_clearances(set, left);
+                }
                 Err(e) => self.status = Some((e, true)),
             }
         }
@@ -579,6 +583,16 @@ impl ZoneWindow {
         (!why.is_empty()).then(|| why.join("; "))
     }
 
+    /// The rules of a rule file as this window reads them.
+    fn imported(&self, model: &Model, set: &RuleSet) -> Imported {
+        zone::from_rule_set(
+            set,
+            self.zone.measure,
+            |role| model.scheme.codes_with_role(role),
+            &line_voltages(model),
+        )
+    }
+
     /// Takes the rules of a rule file (replacing those shown).
     fn take(&mut self, model: &Model, set: &RuleSet) {
         let Imported {
@@ -588,17 +602,12 @@ impl ZoneWindow {
             wind,
             check,
             notes,
-        } = zone::from_rule_set(
-            set,
-            self.zone.measure,
-            |role| model.scheme.codes_with_role(role),
-            &line_voltages(model),
-        );
+            left: _,
+        } = self.imported(model, set);
         self.rules = rules;
         self.keep_a_rule();
-        // Its aviation height limit (O34 question f): the file's, kept.
-        self.aviation = set.aviation.clone();
-        self.departure_limits = set.departure_limits.clone();
+        // What belongs to no check: the file's, kept.
+        self.kept.take(set);
         if let Some(w) = width {
             self.zone.width = w;
         }
@@ -622,29 +631,18 @@ impl ZoneWindow {
     /// placeholder is never written).
     pub fn rule_set(&self) -> RuleSet {
         let set: Vec<ZoneRule> = self.rules.iter().filter(|r| !unset(r)).cloned().collect();
-        let mut out = zone::to_rule_set(self.title(), &self.zone, &self.wind, &self.check, &set);
-        out.aviation = self.aviation.clone();
-        out.departure_limits = self.departure_limits.clone();
-        out
+        self.kept.with(
+            self.part(),
+            zone::to_rule_set(self.title(), &self.zone, &self.wind, &self.check, &set),
+        )
     }
 
-    /// The aviation height limit kept, in words (none: no `[aviation]`
-    /// read).
-    pub fn aviation_words(&self) -> Option<String> {
-        let a = self.aviation.as_ref()?;
-        let limit = a.height_limit.map_or("no limit given".to_owned(), |h| {
-            format!("{h} m above the ground")
-        });
-        let source = if a.source.is_empty() {
-            String::new()
-        } else {
-            format!(" ({})", a.source)
-        };
-        Some(format!(
-            "Aviation height limit read with the rules: {limit}{source} — not checked here; \
-             kept and written back with the rules, for the structure heights (Plans & sheets › \
-             Reports… › Structure heights)."
-        ))
+    /// Which check of a rule file it is.
+    fn part(&self) -> PresetCheck {
+        match self.zone.measure {
+            Measure::Vertical => PresetCheck::Vertical,
+            Measure::Radial => PresetCheck::Radial,
+        }
     }
 
     /// Takes a preset chosen in *Preset ▾* (a plugin's or the project's):
@@ -669,14 +667,8 @@ impl ZoneWindow {
                         format!("{} {} rule(s) loaded", self.rules.len(), measure.as_str())
                     }
                     crate::rule_editor::Load::Merge => {
-                        // A preset's aviation limit merged in too.
-                        if p.rules.aviation.is_some() {
-                            self.aviation = p.rules.aviation.clone();
-                        }
-                        ohl_clearance::departure_limits::merge(
-                            &mut self.departure_limits,
-                            &p.rules.departure_limits,
-                        );
+                        // What belongs to no check merged in too.
+                        self.kept.take(&p.rules);
                         let theirs = zone::from_rule_set(
                             &p.rules,
                             measure,
@@ -1042,10 +1034,7 @@ impl ZoneWindow {
                         Some(RULES_HELP),
                     ));
                     self.rules_ui(ui, model, presets, &mut out);
-                    if let Some(words) = self.aviation_words() {
-                        ui.label(egui::RichText::new(words).small().weak());
-                    }
-                    check_ui::departure_limits_kept(ui, &self.departure_limits);
+                    check_ui::kept_said(ui, &self.kept, self.part());
                     ui.separator();
                     guide = guide.or(check_ui::section(
                         ui,

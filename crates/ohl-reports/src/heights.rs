@@ -11,7 +11,7 @@
 //! user or a design code's preset), never assumed; none given, nothing is
 //! checked, and the report says so.
 
-use ohl_document::{Column, Document, Table};
+use ohl_document::{Column, Document, Judgement, Table};
 use ohl_line::solve::SectionShape;
 use ohl_line::{Line, Point, Structure};
 
@@ -433,7 +433,7 @@ pub fn document(h: &Heights, title: &str, date: &str) -> Document {
     d.h2("What it holds");
     d.list(definitions(h));
     d.list(not_safe(h));
-    d.para(verdict(h));
+    d.verdict(judged(h), verdict(h));
     d.h2("Structures");
     d.table(table(h));
     if h.wire_case.is_some() {
@@ -474,6 +474,21 @@ pub fn verdict(h: &Heights) -> String {
             h.rows.len(),
             wires(None)
         ),
+    }
+}
+
+/// How it is judged: it holds only with a limit against which every
+/// structure and every span's wire was compared.
+pub fn judged(h: &Heights) -> Judgement {
+    let all = h.limit.is_some()
+        && h.limits_not_read.is_empty()
+        && h.rows.iter().all(|r| r.above.is_some())
+        && h.wire_case.is_some()
+        && h.wires_without_ground == 0;
+    match (h.above() + h.wires_above() > 0, all) {
+        (true, _) => Judgement::Over,
+        (false, true) => Judgement::Holds,
+        (false, false) => Judgement::NotAllChecked,
     }
 }
 
