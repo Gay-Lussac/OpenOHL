@@ -27,7 +27,7 @@ A string of length \\( L \\) hanging from attachment point \\( \mathbf P \\)
 at **angle** \\( a \\) from straight down and **direction** \\( d \\) in
 plan puts its wire point at
 
-\\[ \mathbf W = \mathbf P + L\\,\mathbf u(a, d), \qquad \mathbf u = (\sin a \sin d,\\; \sin a \cos d,\\; -\cos a). \\]
+\\[ \mathbf W = \mathbf P + L\,\mathbf u(a, d), \qquad \mathbf u = (\sin a \sin d,\; \sin a \cos d,\; -\cos a). \\]
 
 \\( a = 0 \\): straight down (a suspension string in still air); 90°:
 horizontal (a strain string, or a horizontal post); 180°: straight up (a
@@ -53,12 +53,12 @@ meet where both lengths reach. With \\( D = |\mathbf B - \mathbf A| \\) and
 \\( \hat{\mathbf e} = (\mathbf B - \mathbf A)/D \\), those points are a circle
 about the line AB:
 
-\\[ s = \frac{L_a^2 - L_b^2 + D^2}{2D}, \qquad h = \sqrt{L_a^2 - s^2}, \qquad \mathbf C = \mathbf A + s\\,\hat{\mathbf e}, \\]
+\\[ s = \frac{L_a^2 - L_b^2 + D^2}{2D}, \qquad h = \sqrt{L_a^2 - s^2}, \qquad \mathbf C = \mathbf A + s\,\hat{\mathbf e}, \\]
 
 centre \\( \mathbf C \\), radius \\( h \\), in the plane normal to
 \\( \hat{\mathbf e} \\). Of that circle the wire point is the point nearest
 where the first string's own direction points
-(\\( \mathbf A + L_a \mathbf u(a, d) \\)): \\( \mathbf W = \mathbf C + h\\,\hat{\mathbf v} \\),
+(\\( \mathbf A + L_a \mathbf u(a, d) \\)): \\( \mathbf W = \mathbf C + h\,\hat{\mathbf v} \\),
 \\( \hat{\mathbf v} \\) that point's direction from \\( \mathbf C \\) normal to
 \\( \hat{\mathbf e} \\) (if it lies on the line AB: straight down, a hanging
 V at its lowest). The angle and direction of both strings then follow from
@@ -82,7 +82,7 @@ x < 0, y > 0 (B), x < 0, y < 0 (C), x > 0, y < 0 (D).
   own **width** where ticked, the waist (the last panel's top) — and
   beyond the ends the end's line carried on:
 
-  \\[ w(z) = w_k + (w_{k+1} - w_k)\\,\frac{z - z_k}{z_{k+1} - z_k}. \\]
+  \\[ w(z) = w_k + (w_{k+1} - w_k)\,\frac{z - z_k}{z_{k+1} - z_k}. \\]
 
   A width given off the straight line of its neighbours is where the
   **slope changes** (a body with straight legs above a flared foot, say).
@@ -272,7 +272,7 @@ it, from \\( z_\text{foot} - \Delta z \\) to \\( z_\text{foot} \\).
   supported joints, else its lowest joints), a
   joint \\( \Delta z \\) lower on the line of the foot's leg (the member
   rising most steeply from it) carried on downwards:
-  \\( \mathbf F + \Delta z\\,(\mathbf F - \mathbf T)/(z_T - z_F) \\), \\( \mathbf T \\)
+  \\( \mathbf F + \Delta z\,(\mathbf F - \mathbf T)/(z_T - z_F) \\), \\( \mathbf T \\)
   the leg's upper joint; straight down where no member rises from it. The
   new joint takes the foot's support (none: pinned), the foot loses it; a leg member
   joins them; the faces between neighbouring new joints are braced as
@@ -295,13 +295,13 @@ check](structures-fe.md#pole-check)).
 A pole is described by its **outline**: a diameter at each height
 \\( z_i \\) (from the feet up), the outside lines straight between them:
 
-\\[ D(z) = D_i + (D_{i+1} - D_i)\\,\frac{z - z_i}{z_{i+1} - z_i}. \\]
+\\[ D(z) = D_i + (D_{i+1} - D_i)\,\frac{z - z_i}{z_{i+1} - z_i}. \\]
 
 A **round** pole's circumference is \\( \pi D \\). A **polygonal** pole of
 \\( n \\) sides has its diameter **across the flats**; its circumference
 (perimeter) is
 
-\\[ C = n\\,D \tan(\pi/n), \\]
+\\[ C = n\,D \tan(\pi/n), \\]
 
 so a circumference typed gives \\( D = C / (n \tan(\pi/n)) \\)
 (`ohl_structures::pole::polygon_width`). The **embedment** is the length

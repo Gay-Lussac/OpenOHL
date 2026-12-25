@@ -193,6 +193,7 @@ engineering use yet. The most valuable contributions right now are:
    cargo test --workspace --exclude ohl-py
    RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --workspace --exclude ohl-py
    mdbook build
+   python3 -I tools/check_formulas.py
    cargo run -p ohl-cli -- validate benchmarks
    python3 -I tools/check_doc_links.py
    python3 -I tools/check_svg_labels.py docs/images

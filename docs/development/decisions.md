@@ -8,6 +8,26 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (the manual's formulas without the internet, and as they are written)
+
+From the same decision ("the app should have as little as possible accesss to the internet"). Built,
+in active development (not approved yet). No calculation changes.
+
+- **The manual sets its formulas itself**, with a copy of KaTeX 0.16.9 (MIT, `docs/formulas/katex`)
+  in place of MathJax from a public server; loaded on pages with formulas only. Each page forbids the
+  browser anything from elsewhere (`theme/head.hbs`).
+- **Each formula reaches the page as it is written** (`tools/mdbook_formulas.py`, run by mdBook, needs
+  Python). Until now Markdown read them first: some 480 thin spaces stood as commas, and 11 formulas
+  (ASCE 10's stress by cases of w/t, the rigid end offset's matrix, the impedances and potential
+  coefficients of the line parameters ...) were shown as their source. Without Python the
+  book is not built.
+- **In a formula plain TeX is written**, one backslash for a command, two for a new row. Backslashes
+  doubled for the former way are single now; six places where a control character stood
+  for the first letter of a command are mended: \\( \bar g \\) (ASCE 10, `beyond_centre`),
+  \\( \beta_{Lf} \\) and \\( \beta_p \\) (SIA 263, `long_joint`, `packing_factor`).
+- **`tools/check_formulas.py`**, in `tools/check.sh` and before a manual is packaged, compares every
+  formula of the built book with its source and has KaTeX read it.
+
 ## 2026-12-25 (help pages packed in the plugin, and no new way to the internet)
 
 **Decision (2026-12-25):** "the help pages should be packed in the plugin not from the internet... the
@@ -24,8 +44,8 @@ approved yet). No calculation, interface version or plugin file changes.
 - **The list of what goes online** is a page, [Where the programs go online](internet-access.md), and
   `tools/check.sh` fails when a library for the network, a connection or a page that loads something
   from the internet comes in without being on it (`tools/check_internet.py`, reads the files only).
-- **Open**: two places on the list load a script from a public server when a page is opened: the
-  exported 3D page (three.js) and the manual's formulas (MathJax).
+- **Open**: one place on the list loads a script from a public server when a page is opened: the
+  exported 3D page (three.js).
 
 ## 2026-12-25 (bolts in tension: the moment about both axes)
 
@@ -4075,7 +4095,7 @@ interface or the finite-element structures.
   steadily (52–114 m over 3–4 spans), were not made over the sheaves
   ("cable element did not converge", a geometric mismatch of up to
   224 m), and 11 spans of a weather case with ice and wind on three
-  sections. None was too slack (\\( S/2C \\le 0.41 \\)). The sheaves
+  sections. None was too slack (\\( S/2C \le 0.41 \\)). The sheaves
   raise \\( H \\) uphill by 13–15 % there, so the search's first lower
   end (1 % below the equal-\\( H \\) tension) left too much wire and
   was halved, far below the root. A span after it then had no tension
@@ -4083,7 +4103,7 @@ interface or the finite-element structures.
   above the one brought); its search halved \\( H \\) towards zero, and
   the finite-element span failed near 0.3 N.
 - **The fix.** (a) A finite-element span trial failing while far too
-  slack (\\( 2H < q\\,S \\), \\( S \\) its extent across its load: the
+  slack (\\( 2H < q\,S \\), \\( S \\) its extent across its load: the
   non-linear section's rule) answers "too slack"; any other failure stays
   an error. (b) A span's search at a sheave closing against its too slack
   side holds no root and answers "too slack"; before, it handed on the
@@ -28669,7 +28689,7 @@ sheet height — the goal is that the drawing fits.
   saved check reports (vegetation, safety volumes) keep `loads_per` in
   their parameters, and one opened later is out of date when the line's
   option differs. Theory: the exact one the default, the other a
-  **Simplification** for comparison (about \\( T/EA \approx 0.1\\,\\% \\) less
+  **Simplification** for comparison (about \\( T/EA \approx 0.1\,\% \\) less
   ice and wind: slightly less sag and swing, on the unsafe side).
   Validation `tbice-002` (tbice-001 with the option: 42551.16362 N, sag
   7.715133902 m — tbice-001's value before this morning; hand check: the
@@ -28967,7 +28987,7 @@ sheet height — the goal is that the drawing fits.
   sheet's, at the data sheet's reference temperature: the wire library's
   new optional `reference_temperature` of a cable (wire library version
   2), else 20 °C. The calculations take it per metre of unstressed cable
-  at the stringing temperature, \\( w_s = w_{ref}\\, e^{-\alpha (t_s -
+  at the stringing temperature, \\( w_s = w_{ref}\, e^{-\alpha (t_s -
   t_{ref})} \\) (multiplicative: the linear finite elements, the closed
   forms, jumpers at their own temperature, the spotting at its
   condition's), or \\( w_{ref} (1 + \varepsilon(0, t_{ref})) / (1 +
@@ -28999,7 +29019,7 @@ sheet height — the goal is that the drawing fits.
   unsafe side). Now each cable element carries its own weight per unit
   unstressed length and its ice and wind per metre of its stretched
   length (`ohl_wirefe::CableElement::stretched_load`), applied as
-  \\( \mathbf q_s\\, L/L_0 \\) with the element's exact stretched length
+  \\( \mathbf q_s\, L/L_0 \\) with the element's exact stretched length
   (`CableProperties::stretched_length`); the solve is a fixed point on
   the elements' stretches (`Model::solve`: settled when no stretch
   changes by more than 10⁻¹¹, three solves in practice; exit clause 20

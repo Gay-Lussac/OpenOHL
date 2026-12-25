@@ -165,6 +165,8 @@ BOOK="$STAGE/book"
 echo "building the manual…"
 python3 -I tools/shipped_book.py "$STAGE/booksrc" --png
 mdbook build "$STAGE/booksrc" -d "$BOOK" > "$STAGE/mdbook.log" 2>&1 || { cat "$STAGE/mdbook.log" >&2; exit 1; }
+# Every formula as it is written, before the manual is shipped.
+python3 -I tools/check_formulas.py "$BOOK" "$STAGE/booksrc/docs"
 
 # Signs ad hoc, without the note that the linker's own signature is
 # replaced.

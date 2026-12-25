@@ -206,11 +206,15 @@ jobs:
           # the manual beside the folder (v0.0.4 shipped without it).
           # `pwd -W` gives Windows' form of it there (D:/a/…).
           root=$(pwd -W 2>/dev/null || pwd)
+          # book.toml calls `python3`, which Windows may not have.
+          export MDBOOK_PREPROCESSOR__FORMULAS__COMMAND="$(basename "$py") -I tools/mdbook_formulas.py"
           mdbook build booksrc -d "$root/$STAGE/book"
           if [ ! -f "$STAGE/book/index.html" ]; then
             echo "::error::the manual is not in $STAGE/book"
             exit 1
           fi
+          # Every formula as it is written, before the manual is shipped.
+          "$py" -I tools/check_formulas.py "$STAGE/book" booksrc/docs
           mkdir -p upload
           if [ "${{ runner.os }}" = "Windows" ]; then
             7z a "upload/$STAGE.zip" "$STAGE" > /dev/null

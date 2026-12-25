@@ -61,7 +61,7 @@ The documentation is an [mdBook](https://rust-lang.github.io/mdBook/) in [`docs/
 ```bash
 cargo install mdbook
 mdbook serve --open      # live preview in the browser
-mdbook build             # static site in target/book/
+mdbook build             # static site in target/book/ (needs python3)
 ```
 
 On macOS, double-clicking `Open the manual.command` does the same and installs mdBook the first time. `cargo doc --workspace --no-deps --open` builds the API reference of the crates.
@@ -147,5 +147,7 @@ See also [GOVERNANCE.md](GOVERNANCE.md) and the [Code of Conduct](CODE_OF_CONDUC
 ## Licence
 
 [GNU Affero General Public License v3.0 or later](LICENSE) ([ADR-0011](docs/adr/0011-license-agpl.md)): anyone may use, study, change and share OpenOHL, and every modified version — also one offered as a network service — must stay open under the same licence. The **plugin interface** (`crates/ohl-plugins/wit/`) and the plugins and their SDK under `plugins/` are under the [Mozilla Public License 2.0](LICENSE-MPL-2.0), so plugins for your own codes and data may keep any licence, closed ones included.
+
+The manual comes with [KaTeX](https://katex.org) 0.16.9 (`docs/formulas/katex`, in the shipped manual `book/formulas/katex`), which sets its formulas, under the [MIT License](docs/formulas/katex/LICENSE.txt).
 
 OpenOHL is an independent project. It is not affiliated with, endorsed by, or derived from any commercial software. All product names are trademarks of their respective owners. A qualified engineer must always verify engineering results.

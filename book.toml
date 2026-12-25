@@ -9,6 +9,14 @@ src = "docs"
 build-dir = "target/book"
 
 [output.html]
-mathjax-support = true
 git-repository-url = "https://github.com/Gay-Lussac/OpenOHL"
 edit-url-template = "https://github.com/Gay-Lussac/OpenOHL/edit/main/docs/{path}"
+
+# The formulas, as they are written, to the copy of KaTeX in docs/formulas
+# (theme/head.hbs). Without Python the build stops; where it is called
+# `python`: MDBOOK_PREPROCESSOR__FORMULAS__COMMAND="python -I tools/mdbook_formulas.py".
+[preprocessor.formulas]
+command = "python3 -I tools/mdbook_formulas.py"
+# (Named, mdBook runs it without asking first: a program that is missing or
+# fails stops the build, else it would be left out with a line in the log.)
+renderers = ["html"]

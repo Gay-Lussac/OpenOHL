@@ -723,7 +723,7 @@ Built 2026-11-27, in active development, not approved yet (the decision of that 
 - **Packings** (`joint-check-groups-packing`, additive to interface 0.3):
   each bolt's packings sent with its group (the second plate's packing
   where the bolt is one of its own bolts). SIA 263 applies 6.2.2.5's
-  \( eta_p \) above d/3; ASCE 10-97 has no rule (said, and a packing
+  \( \beta_p \) above d/3; ASCE 10-97 has no rule (said, and a packing
   above d/3 said NOT ON THE SAFE SIDE). A plugin without the export: its
   groups with a packing say "a … mm packing in its bolts' grip not sent …"
   NOT ON THE SAFE SIDE ((1) a code's reduction for packings left out,

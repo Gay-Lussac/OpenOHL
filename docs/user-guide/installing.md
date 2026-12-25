@@ -123,7 +123,8 @@ cargo run -p ohl-cli -- info                            # the command line
   OHL-Structure.command** at the top of the source tree: they build and
   start the application on its start page. The first start after a code
   change compiles for a few minutes; later starts take seconds.
-- **The manual** opened by Help: `cargo install mdbook` once, then
+- **The manual** opened by Help: `cargo install mdbook` once (building
+  needs Python 3 too, for the formulas), then
   `mdbook build` (into `target/book/`); without it, Help opens the
   Markdown pages. On macOS, **Open the manual.command** does both.
 - **The Python console** is built in by default (feature `python`): it

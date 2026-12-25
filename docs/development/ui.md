@@ -14,6 +14,11 @@ its glossary entry (term, meaning, the names it replaces, German) in the
 same change. After renaming a heading, run `python3 -I
 tools/check_doc_links.py`: mdbook does not check anchors.
 
+A formula is written in plain TeX between `\\(` and `\\)`, on a line of
+its own between `\\[` and `\\]`: one backslash for a command, two for a new
+row. It reaches the page as it is written; after `mdbook build`, `python3 -I
+tools/check_formulas.py` says which one does not, or is not read.
+
 ## Menus
 
 - **Menus of options stay open while boxes are ticked.** Display options,

@@ -45,7 +45,7 @@ tension \\( T_{\text{allowed}} \\) (`tension = "25 kN"`), or a largest
 **catenary constant** \\( C \\) (`catenary_constant = "1800 m"`): the
 horizontal tension is then compared with
 
-\\[ T_{\text{allowed}} = C\\,w \\]
+\\[ T_{\text{allowed}} = C\,w \\]
 
 \\( w \\) the **bare** weight per metre of the wire as strung (at the
 section's stringing temperature). **Conservative** in an iced or windy

@@ -202,7 +202,14 @@ else
 fi
 
 RUSTDOCFLAGS="-D warnings" $C doc -q --no-deps --workspace --exclude ohl-py && ok doc-ok || { echo doc-FAILED; exit 1; }
-mdbook build > /dev/null 2>&1 && ok mdbook-ok || { echo mdbook-FAILED; exit 1; }
+mdbook build > /dev/null 2>&1 && ok mdbook-ok || { mdbook build 2>&1 | tail -20; echo mdbook-FAILED; exit 1; }
+# Every formula in the built book as it is written, and read by KaTeX
+# where node or macOS' JavaScript is at hand (2026-12-25).
+FORMULAS=$(python3 -I tools/check_formulas.py) && ok "formulas-ok ($(echo "$FORMULAS" | tail -1))" || {
+    echo "$FORMULAS" | tail -30
+    echo formulas-FAILED
+    exit 1
+}
 python3 -I tools/check_doc_links.py > /dev/null && ok links-ok || { echo links-FAILED; exit 1; }
 python3 -I tools/check_summary.py > /dev/null && ok summary-ok || {
     python3 -I tools/check_summary.py | head -30

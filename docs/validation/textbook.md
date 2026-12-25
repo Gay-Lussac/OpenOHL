@@ -19,7 +19,7 @@ Every textbook case has two independent checks:
   `benchmarks/reference/textbook_reference.py` (Python standard library
   only; run `python3 -I benchmarks/reference/textbook_reference.py`, about
   a minute). It uses none of the code's formulas: a span is the *integral* of
-  its tangent \\( \mathbf F/|\mathbf F|\\,(1 + |\mathbf F|/EA) \\) along
+  its tangent \\( \mathbf F/|\mathbf F|\,(1 + |\mathbf F|/EA) \\) along
   its length, with the tension vector \\( \mathbf F(s) = \mathbf F_0 -
   \mathbf q s \\) from equilibrium, evaluated by Gauss–Legendre quadrature
   (64 nodes per piece; the script checks against 96 nodes: \\( 3\cdot
@@ -76,8 +76,8 @@ conserved (2026-10-21, below).
 | tbheat-001 | level 400 m, 25 kN at 10 °C → 150 °C, closed form, the weight given at 20 °C | the span's weight \\( 2\sqrt{T_{max}^2 - H^2} = w_sL_0 \\) = 6288.73 N + reference | \\( 10^{-7} \\) |
 | tbheat-002 | the same, finite elements | the same weight; 0.013 N from tbheat-001 + reference | \\( 10^{-7} \\), \\( 10^{-6} \\) m |
 | tbheat-003 | the same, the line's ruling-span method | the same weight; +8.28 N (the additive thermal form) + reference | \\( 10^{-7} \\), \\( 10^{-6} \\) m |
-| tbwref-001 | tbcos-001 with the weight given at 20 °C (strung at 10 °C) | \\( w_s = w\\,e^{10\alpha} \\) = 15.69378 N/m, parabolic cubic + reference; +1.38 N on tbcos-001 | \\( 10^{-7} \\) |
-| tbwref-002 | tbheat-002 with the library wire's mass at 40 °C | \\( w_s = w\\,e^{30\alpha} \\), the span's weight 6291.26 N + reference | \\( 10^{-7} \\), \\( 10^{-6} \\) m |
+| tbwref-001 | tbcos-001 with the weight given at 20 °C (strung at 10 °C) | \\( w_s = w\,e^{10\alpha} \\) = 15.69378 N/m, parabolic cubic + reference; +1.38 N on tbcos-001 | \\( 10^{-7} \\) |
+| tbwref-002 | tbheat-002 with the library wire's mass at 40 °C | \\( w_s = w\,e^{30\alpha} \\), the span's weight 6291.26 N + reference | \\( 10^{-7} \\), \\( 10^{-6} \\) m |
 | tbice-001 | the span of tbcos-002 (12 mm of ice at −5 °C) by finite elements, the ice per stretched metre | the closed form (tbcos-002) to 4.2·10⁻⁷, an integration of the ice following the local stretch to 3.3·10⁻⁷ + reference | \\( 10^{-7} \\), \\( 10^{-6} \\) m |
 | tbice-002 | tbice-001 with the solver option ice and wind per unstretched metre (2026-10-21, as other programs) | tbice-001's value before 2026-10-21 (42551.16 N); the supports carry the ice on the unstressed length, 8762.04 N + reference | \\( 10^{-7} \\), \\( 10^{-6} \\) m |
 

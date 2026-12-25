@@ -271,7 +271,7 @@ count (`zone::run_zone_check`, the parts' index).
   \\( \max(c_{\max}, w_{\max}) \\); a screen reports every height, so
   any \\( D \\) leaves some out). Why it can be unsafe: a point there is
   nearer than the rule asks and is not found, so a nearer obstacle is not
-  reported. What makes it safe: \\( D \\ge c_{\max} \\) (and
+  reported. What makes it safe: \\( D \ge c_{\max} \\) (and
   \\( \ge w_{\max} \\) vertically), or no \\( D \\); the search
   margin only adds points that cannot break a rule, so it is not needed
   for this. **Said** (decided 2026-12-06): in orange under the setting
@@ -332,7 +332,7 @@ direct (shortest) distance (EN 50341-1, 5.4.1, p. 81; LeV, Annex 3:
 A rule may say that its distances grow with the height above sea level,
 `altitude = { from = "1000 m", per_1000_m = 0.14 }`:
 
-\\[ d(h) = d \\cdot \\Big(1 + p \\, \\frac{\\max(h - h_0,\\, 0)}{1000\\ \\text{m}}\\Big) \\]
+\\[ d(h) = d \cdot \Big(1 + p \, \frac{\max(h - h_0,\, 0)}{1000\ \text{m}}\Big) \\]
 
 with \\( d \\) the rule's distance (fixed or by voltage), \\( h_0 \\) `from`
 and \\( p \\) `per_1000_m` — e.g. the Swiss LeV, Annex 6, Table 2.4.1:

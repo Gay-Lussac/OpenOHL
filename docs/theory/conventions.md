@@ -25,15 +25,15 @@ What the files store differs for two quantities, so that they read naturally:
 
 The conversion to radians and kelvin happens when the files are read; nothing is stored in radians or kelvin.
 
-Conversion factors are the exact definitions (international foot = 0.3048 m, avoirdupois pound = 0.453 592 37 kg, standard gravity \\( g_n = 9.806\\,65 \\) m/s²). They are checked against NIST SP 811 in the validation suite.
+Conversion factors are the exact definitions (international foot = 0.3048 m, avoirdupois pound = 0.453 592 37 kg, standard gravity \\( g_n = 9.806\,65 \\) m/s²). They are checked against NIST SP 811 in the validation suite.
 
 The type system enforces dimensional consistency, e.g. a distributed load times a length is a force:
 
-\\[ F = w \\, L \qquad [\mathrm{N}] = [\mathrm{N/m}] \cdot [\mathrm{m}] \\]
+\\[ F = w \, L \qquad [\mathrm{N}] = [\mathrm{N/m}] \cdot [\mathrm{m}] \\]
 
 and a wind pressure on a conductor diameter is a load per unit length:
 
-\\[ w_{wind} = q \\, d \qquad [\mathrm{N/m}] = [\mathrm{Pa}] \cdot [\mathrm{m}] \\]
+\\[ w_{wind} = q \, d \qquad [\mathrm{N/m}] = [\mathrm{Pa}] \cdot [\mathrm{m}] \\]
 
 ## Conservative assumptions and simplifications
 

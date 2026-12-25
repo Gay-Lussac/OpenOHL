@@ -1,0 +1,8 @@
+{{!-- This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+In the head of every page of the manual (2026-12-25): it loads its own files
+only, nothing from the internet, and sets its formulas itself. --}}
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data:; script-src 'self' file: 'unsafe-inline'; style-src 'self' file: 'unsafe-inline'; object-src 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<script src="{{ path_to_root }}formulas/formulas.js" defer></script>

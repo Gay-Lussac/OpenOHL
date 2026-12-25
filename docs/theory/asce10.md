@@ -325,8 +325,8 @@ be given to the additional stresses induced in the member." The plugin
 gives it that consideration, **on the safe side**, where a single angle's
 eccentric end gives its gauges (`asce10::beyond_centre`):
 
-- **the extra eccentricity** \( \Delta e = ar g - w/2 \): the gauges'
-  mean \( ar g \) from the heel less half the connected leg's width
+- **the extra eccentricity** \( \Delta e = \bar g - w/2 \): the gauges'
+  mean \( \bar g \) from the heel less half the connected leg's width
   \( w \), the largest over the member's eccentric ends (the leg given
   at the end, else the member's; none given: the short leg of an unequal
   angle, as the tension check assumes);
@@ -614,7 +614,7 @@ shear planes — and its **bearing cap in the part**, 4.4: the bearing
 stress (the bolt's force over its diameter times the part's thickness)
 may not exceed 1.5 times the specified minimum tensile strength of the
 connected part or of the bolt (the lower, as the member check takes it),
-so \\( P \\le 1.5 f_u d t \\)
+so \\( P \le 1.5 f_u d t \\)
 (`asce10::bearing_cap`, `asce10::force_without_analysis`; the basis said
 with the distances). **Conservative**: a force above either is refused by
 the member and joint checks, which still check both, so a bolt in a

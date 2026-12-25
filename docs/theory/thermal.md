@@ -80,8 +80,8 @@ dynamic viscosity (eq. 13a), density at the conductor elevation \\( H_e \\)
 **Forced convection** — the larger of the low and high Reynolds number
 forms (eqs. 3a, 3b),
 
-\\[ q_{c1} = K_{angle}\\,[1.01 + 1.35\\,N_{Re}^{0.52}]\\,k_f\\,(T - T_a), \qquad
-    q_{c2} = K_{angle}\\,0.754\\,N_{Re}^{0.6}\\,k_f\\,(T - T_a), \\]
+\\[ q_{c1} = K_{angle}\,[1.01 + 1.35\,N_{Re}^{0.52}]\,k_f\,(T - T_a), \qquad
+    q_{c2} = K_{angle}\,0.754\,N_{Re}^{0.6}\,k_f\,(T - T_a), \\]
 
 with \\( N_{Re} = D\rho_f V_w/\mu_f \\) and the wind direction factor
 \\( K_{angle} = 1.194 - \cos\varphi + 0.194\cos 2\varphi + 0.368\sin 2\varphi \\)
@@ -89,10 +89,10 @@ for the angle φ between wind and conductor axis (eq. 4a; 1 across, 0.388
 along). The formula is meant for 0–90°, so any angle given (negative, or
 beyond 90° or 360°) is first folded to the acute angle between the wind and
 the axis, \\( \varphi' = \arccos|\cos\varphi| \\): 180° is wind along the line,
-270° across it. The CIGRE angle factor below uses the same folded angle. **Natural convection** \\( q_{cn} = 3.645\\,\rho_f^{0.5} D^{0.75}
+270° across it. The CIGRE angle factor below uses the same folded angle. **Natural convection** \\( q_{cn} = 3.645\,\rho_f^{0.5} D^{0.75}
 (T - T_a)^{1.25} \\) (eq. 5a). The largest of the three is used.
 
-**Solar heating** \\( q_s = \alpha\\,Q_{se}\\,\sin\theta\\,D \\) (eq. 8): the
+**Solar heating** \\( q_s = \alpha\,Q_{se}\,\sin\theta\,D \\) (eq. 8): the
 total heat flux \\( Q_s \\) is a sixth-degree polynomial of the solar altitude
 for a clear or an industrial atmosphere (eq. 18, Table 4), times the
 elevation factor \\( 1 + 1.148\cdot10^{-4}H_e - 1.108\cdot10^{-8}H_e^2 \\)
@@ -115,22 +115,22 @@ conductor, the most solar heating for its altitude: the ampacity is lower
 and the temperature higher than for any real line direction. Exact: the
 line's azimuth given.
 Instead of the sun's position, a case may give the irradiance on the
-conductor directly (`solar_flux`): \\( P_S = \alpha\\,S\\,D \\) by every method.
+conductor directly (`solar_flux`): \\( P_S = \alpha\,S\,D \\) by every method.
 
 ## CIGRE TB 601 and TB 207
 
-Convection with Nusselt numbers, \\( P_C = \pi\lambda_f (T - T_a)\\,Nu \\):
+Convection with Nusselt numbers, \\( P_C = \pi\lambda_f (T - T_a)\,Nu \\):
 
-- **forced, across the conductor** \\( Nu_{90} = B\\,Re^n \\), Morgan's
+- **forced, across the conductor** \\( Nu_{90} = B\,Re^n \\), Morgan's
   coefficients: \\( Re \le 2650 \\): B = 0.641, n = 0.471; above, for a surface
   roughness \\( R_s = d/(2(D-d)) \le 0.05 \\): 0.178, 0.633; otherwise 0.048,
   0.800 (d: outer wire diameter; default \\( R_s = 0.1 \\), round outer wires);
 - **wind angle** δ: \\( Nu_\delta = Nu_{90}(A_1 + B_1\sin^{m_1}\delta) \\), with
   0.42, 0.68, 1.08 up to 24° and 0.42, 0.58, 0.90 above;
-- **natural** \\( Nu_{nat} = A_2(Gr\\,Pr)^{m_2} \\): 1.02, 0.148 below
-  \\( Gr\\,Pr = 10^2 \\); 0.850, 0.188 up to \\( 10^4 \\); 0.480, 0.250 above
+- **natural** \\( Nu_{nat} = A_2(Gr\,Pr)^{m_2} \\): 1.02, 0.148 below
+  \\( Gr\,Pr = 10^2 \\); 0.850, 0.188 up to \\( 10^4 \\); 0.480, 0.250 above
   (extrapolated past \\( 10^6 \\));
-- **low wind** (below 0.5 m/s): TB 601 takes at least \\( 0.55\\,Nu_{90} \\),
+- **low wind** (below 0.5 m/s): TB 601 takes at least \\( 0.55\,Nu_{90} \\),
   TB 207 at least the Nusselt number at δ = 45°.
 
 The largest of forced, low-wind and natural is used. Reynolds numbers below
@@ -145,15 +145,15 @@ conductivity \\( 2.42\cdot10^{-2} + 7.2\cdot10^{-5}T_f \\), kinematic viscosity
 
 **Solar heating** (TB 601), \\( P_S = \alpha_s I_T D \\) with
 
-\\[ I_T = I_B\left(\sin\eta + \tfrac{\pi}{2}F\sin H_s\right) + I_d\\,\tfrac{\pi}{2}(1 + F) \\]
+\\[ I_T = I_B\left(\sin\eta + \tfrac{\pi}{2}F\sin H_s\right) + I_d\,\tfrac{\pi}{2}(1 + F) \\]
 
 the direct beam \\( I_B \\) on a surface normal to it, the diffuse sky
 radiation \\( I_d \\) on a horizontal surface and the ground albedo F
 (default 0.1): the beam on the conductor, the sky over its upper half and
 the light reflected by the ground over its lower half. Clear sky:
-\\( I_B(0) = N_s\\,1280\sin H_s/(\sin H_s + 0.314) \\), at elevation y
+\\( I_B(0) = N_s\,1280\sin H_s/(\sin H_s + 0.314) \\), at elevation y
 \\( I_B = I_B(0)[1 + 1.4\cdot10^{-4}y(1367/I_B(0) - 1)] \\),
-\\( I_d = (430.5 - 0.3288\\,I_B)\sin H_s \\). The clearness ratio \\( N_s \\)
+\\( I_d = (430.5 - 0.3288\,I_B)\sin H_s \\). The clearness ratio \\( N_s \\)
 is taken 1.0 for a clear and 0.8 for an industrial atmosphere unless a case
 gives one (that mapping is an assumption of OpenOHL). **Simplification:**
 that mapping; an industrial atmosphere with clearer air than 0.8 heats more

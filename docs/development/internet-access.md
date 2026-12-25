@@ -76,5 +76,8 @@ font or a picture from the internet, but these:
 | File | What | State |
 |---|---|---|
 | `crates/ohl-line/src/export.rs` | the exported 3D page loads the drawing library three.js from a public server when it is opened | known, open: part of the calculating core, not changed without asking |
-| `book.toml` | each page of the manual asks a public server for the script that sets formulas (MathJax); without a connection the formulas stand as they are written | known, open: the script is not in the shipped manual |
 | `README.md` | the badges at its top | a text file; it is a page only on the repository's site |
+
+The manual sets its formulas with the copy of KaTeX shipped with it
+(`docs/formulas`, since 2026-12-25), and the head of each of its pages
+(`theme/head.hbs`) forbids the browser anything from elsewhere.

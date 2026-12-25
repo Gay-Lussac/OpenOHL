@@ -8,7 +8,8 @@ parts for developers.
 Standard library only; run from the repository root:
 
     python3 -I tools/shipped_book.py OUT [--png]
-        writes OUT/book.toml and OUT/docs: the book's sources as shipped,
+        writes OUT/book.toml, OUT/docs and what builds them (theme/,
+        tools/mdbook_formulas.py): the book's sources as shipped,
         then `mdbook build OUT -d <book>` builds the shipped book
     python3 -I tools/shipped_book.py --check
         the same into a temporary folder, then checks that every relative
@@ -172,7 +173,12 @@ def stage(root, out):
                 w.write(rewrite(f, text, left_out))
         else:
             shutil.copy2(src, dst)
-    shutil.copy2(os.path.join(root, "book.toml"), os.path.join(out, "book.toml"))
+    # What mdBook builds it with: its settings, the head of every page and
+    # the program that hands the formulas through.
+    for f in ("book.toml", "theme/head.hbs", "tools/mdbook_formulas.py"):
+        dst = os.path.join(out, f)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copy2(os.path.join(root, f), dst)
     return kept, left_out, dropped
 
 

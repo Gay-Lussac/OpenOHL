@@ -672,9 +672,9 @@ is drawn in the report.
 
 **Stiffness at the surface**, for a structure standing on it:
 
-\\[ \begin{pmatrix} H \\\\ M \end{pmatrix} =
-\begin{pmatrix} K_{uu} & K_{u\theta} \\\\ K_{u\theta} & K_{\theta\theta} \end{pmatrix}
-\begin{pmatrix} u \\\\ \theta \end{pmatrix} \\]
+\\[ \begin{pmatrix} H \\ M \end{pmatrix} =
+\begin{pmatrix} K_{uu} & K_{u\theta} \\ K_{u\theta} & K_{\theta\theta} \end{pmatrix}
+\begin{pmatrix} u \\ \theta \end{pmatrix} \\]
 
 \\(M\\) and \\(\theta\\) count positive where they tip the pole the way
 \\(H\\) pushes, so \\(K_{u\theta}\\) is below 0. It holds for its load
@@ -1261,13 +1261,13 @@ more of one, three questions are answered apart.
 With each foot between \\(-P_k\\) pressed and \\(+T_k\\) pulled, the sums of force and moments they can
 give fill a body, and its faces belong to the lines through two feet: on the one side of such a line
 every foot is at the one limit, on the other side at the other. The load case is carried up to the share
-\\(\\lambda\\) of its loads beside the own weight at which it meets the first face. Below 1 it **fails
+\\(\lambda\\) of its loads beside the own weight at which it meets the first face. Below 1 it **fails
 under this load case**: a result, no missing one, and it is not solved further.
 
 - Asked where the feet stand at one height and take no moments. Else how the horizontal forces and the
   moments are shared counts too, and only the second question decides.
 - *On the favourable side, and used only so:* the most a foot carries is taken as pressed in its middle
-  and not pushed sideways. So a fail is a fail; \\(\\lambda \\ge 1\\) is no pass.
+  and not pushed sideways. So a fail is a fail; \\(\lambda \ge 1\\) is no pass.
 
 **2. How do the others take over?** Elastic, then flat: the foot keeps the load it reached and goes on
 moving, the other feet take the rest. One held back again by the structure is elastic again. How the

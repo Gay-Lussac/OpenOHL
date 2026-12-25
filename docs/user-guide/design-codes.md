@@ -61,7 +61,7 @@ section: any table of the general part given again under `nna`
 cases. The notes list the keys the annex replaced.
 
 The wind pressure on conductors is
-\\( q = c_e(h)\cdot\tfrac{1}{2}\rho\\,(f\\,v_b)^2\cdot G_c\cdot C_c \\),
+\\( q = c_e(h)\cdot\tfrac{1}{2}\rho\,(f\,v_b)^2\cdot G_c\cdot C_c \\),
 with \\( f \\) = 1 for the extreme wind and the file's fraction for the
 other cases. Combined wind and ice is generated twice: ice dominant
 (\\( \gamma_I \\) on the ice, \\( \gamma_W\psi_W \\) on the wind) and wind

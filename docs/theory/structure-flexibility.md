@@ -853,27 +853,27 @@ own deflection.
 
 **A section's own conditions (decided 2026-12-06).** Each section's
 conditions are set in the Sections table and saved with the line: its
-first display case $W_s$, else still air without ice (zero wind
+first display case \\( W_s \\), else still air without ice (zero wind
 pressure, zero ice, standard air: no air density factor, no ambient
-temperature); when the section has a display temperature $T_s$, the
-conductor temperature of that case is replaced by $T_s$ — nothing else
-of $W_s$ changes (its wind and ice stay):
+temperature); when the section has a display temperature \\( T_s \\), the
+conductor temperature of that case is replaced by \\( T_s \\) — nothing else
+of \\( W_s \\) changes (its wind and ice stay):
 
-| display case | display temperature | the section's conditions $C_s$ |
+| display case | display temperature | the section's conditions \\( C_s \\) |
 |---|---|---|
-| $W_s$ | $T_s$ | $W_s$ with its conductor temperature $T_s$ |
-| $W_s$ | — | $W_s$ |
-| — | $T_s$ | still air without ice at $T_s$ |
-| — | — | the line's case $C_\text{line}$ (listed) |
+| \\( W_s \\) | \\( T_s \\) | \\( W_s \\) with its conductor temperature \\( T_s \\) |
+| \\( W_s \\) | — | \\( W_s \\) |
+| — | \\( T_s \\) | still air without ice at \\( T_s \\) |
+| — | — | the line's case \\( C_\text{line} \\) (listed) |
 
-$C_\text{line}$ is the line's case (the first case shown for the whole
+\\( C_\text{line} \\) is the line's case (the first case shown for the whole
 line; on the command line none: the section is refused, listed). A
 display case that is not a weather case is listed and nothing is put in
-its place (the section then takes $C_\text{line}$, said). Each $C_s$
+its place (the section then takes \\( C_\text{line} \\), said). Each \\( C_s \\)
 made from a temperature is named after it, so two temperatures never
 share a case; no weather case is written for it. The reference state of
 each section's own case and the case "Each section's own case (Sections
-table)" take the same $C_s$ (one function,
+table)" take the same \\( C_s \\) (one function,
 `ohl_loads::reference::section_conditions`) and the same coupled solve
 above: the state kept and the case drawn are one solve.
 

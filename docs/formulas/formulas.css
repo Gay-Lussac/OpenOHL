@@ -1,0 +1,8 @@
+/* This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+   SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+   License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/. */
+
+/* As large as the text around it; a wide formula scrolls in its own line. */
+.formula .katex { font-size: 1.1em; }
+.formula .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.2em 0; }
+@media print { .formula .katex-display { overflow: visible; } }
