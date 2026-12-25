@@ -93,14 +93,7 @@ pub(super) fn jumper_ui(ui: &mut egui::Ui, f: &mut JumperForm, model: &Model) {
             );
             ui.end_row();
             ui.label("wire type");
-            egui::ComboBox::from_id_salt("jumper-cable")
-                .selected_text(&j.cable)
-                .height(400.0)
-                .show_ui(ui, |ui| {
-                    for c in model.library.iter() {
-                        ui.selectable_value(&mut j.cable, c.id.clone(), &c.id);
-                    }
-                });
+            wire_type_combo(ui, "jumper-cable", &model.library, &mut j.cable);
             ui.end_row();
             if model.library.is_empty() {
                 ui.label("");

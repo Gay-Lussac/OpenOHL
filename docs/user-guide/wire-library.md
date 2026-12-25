@@ -5,6 +5,7 @@ A **wire library** describes conductors, earth wires and other wires. Each file 
 - **Fill-in template:** [`libraries/cables/TEMPLATE.ohlw.example`](https://github.com/Gay-Lussac/OpenOHL/blob/main/libraries/cables/TEMPLATE.ohlw.example) — every field, commented.
 - **Machine-readable schema:** [`docs/schema/ohl-wire-1.schema.json`](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/schema/ohl-wire-1.schema.json) (JSON Schema 2020-12) — for tools that create or check files.
 - **Working example:** `libraries/cables/acsr-examples.ohlw`.
+- **Wires to start from:** 61 ACSR and 22 earth wires of American sizes, [below](#the-shipped-wires).
 
 ## File format at a glance
 
@@ -184,6 +185,66 @@ mass_per_length = "0.75 kg/m"
 rated_tensile_strength = "75 kN"
 outer = { area = "270 mm²", modulus = "60 GPa", thermal_expansion = 23.0e-6 }
 ```
+
+## The shipped wires
+
+*Built, in active development (not approved yet).* Beside the example wire,
+`libraries/cables` holds wires to start from. **Compare every value with the
+data sheet of the wire you buy**: they are published values of 1980.
+
+| File | What is in it | Ids |
+|---|---|---|
+| `us-acsr.ohlw` | 61 ACSR of American sizes, by their code words (Drake, Lapwing …) | `us-acsr-drake` … |
+| `us-earth-wires.ohlw` | 6 steel strands and 16 aluminium-clad steel strands | `us-steel-3-8-in-high-strength`, `us-clad-steel-7-8-awg` … |
+
+The source of both: US Bureau of Reclamation, *Transmission Line Design
+Manual* (1980), a work of a US federal body, in the public domain in the
+United States. The tables and pages stand at the head of each file.
+
+To use one: **Structures › Wires library › Browse shipped…** (in a project
+the file is copied into it), then choose the wire in the section's window:
+its **wire type** list has a search over ids and names (`drake`, `795`,
+`26/7`). Hover the chosen one for its source.
+
+What is worked out or assumed in them; it stands in each wire's name and
+source too:
+
+- **The initial curve** is fitted to the manual's stretch on first loading,
+  within 0.3 %. It is known up to `max_strain` (58 to 81 % of the strength
+  for the ACSR, 70 % for the clad steel, about 50 % for the steel strands).
+  Beyond it the curve is a guess: a wire that gets there is warned about, by
+  weather case on the [Model page](project-windows.md#model), in `ohl line`
+  and in `ohl sagtension`, and every check made of it says **NOT ON THE SAFE
+  SIDE**. Well beyond it, from about 75 % of its breaking load, a wire may
+  also fail to solve, which is said as a failure.
+- **The creep curve (ACSR) is partly an assumption.** The manual gives the
+  ten-year creep at one tension: 18 % of the strength. From 6 to 18 % the
+  same creep is taken in full: a slacker wire creeps less, so its sag comes
+  out too large, safe for the clearance to the ground. Above 18 % the creep
+  grows in proportion to the initial stretch. The curve never gives less
+  creep than this, and up to 29 % more. **NOT ON THE SAFE SIDE above 18 %**
+  until creep tests of the wire confirm it: where the real creep is larger,
+  the wire hangs lower than computed. Safe: the maker's creep curve.
+- **No creep for the earth wires**: the source gives none. The program says
+  so with every check of the lowest wire after creep.
+- **One material for the whole ACSR**: the source gives no curves for the
+  aluminium and the steel apart. When hot, the real wire expands less once
+  its aluminium is slack, so the hot sags here are too large (safe for the
+  clearance to the ground).
+- **No resistance**: thermal ratings need `[cable.electrical]` added.
+
+*Checked* on a level span of 300 m, against the same wires with the
+ten-year creep in full at every tension and no stretch from load: strung at
+6 to 25 % of its strength no wire hangs higher with its curves (to within
+0.01 m), neither after ten years nor after ice of 12.7 mm with 190 Pa of
+wind. After ice of 25 mm with 400 Pa, Drake strung at 18 % hangs 0.88 m
+lower at 75 °C (10.03 m against 9.15 m). The curves gave less sag only for
+the smallest wire (Turkey) loaded to several times its breaking strength.
+**Below 6 % of the strength**, in slack spans, the curve gives less creep
+than that and the wire hangs higher, by 0.03 m at 3 %: NOT ON THE SAFE SIDE
+for the clearance to the ground until creep tests confirm it.
+
+Not in the libraries yet: European wires with creep data.
 
 ## For tool developers
 

@@ -502,3 +502,27 @@ fn initial_tensions_on_the_synthetic_country() {
         assert_eq!(good, shown.len());
     }
 }
+
+/// The drop-down of the wire types: each by its id and its name, which says
+/// what is assumed in the shipped wires, with a search; the one found is
+/// taken.
+#[test]
+fn a_wire_type_is_found_by_its_name() {
+    let library = ohl_cables::Library::load_dir(&root().join("libraries/cables")).unwrap();
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(900.0, 700.0))
+        .build_ui_state(
+            |ui, cable: &mut String| {
+                crate::editors::wire_type_combo(ui, "test-wire", &library, cable);
+            },
+            "acsr-drake-26-7".to_owned(),
+        );
+    h.run();
+    h.get_by_role(egui::accesskit::Role::ComboBox).click();
+    h.run();
+    h.event(egui::Event::Text("Lapwing".into()));
+    h.run();
+    h.get_by_label_contains("creep partly assumed").click();
+    h.run();
+    assert_eq!(h.state(), "us-acsr-lapwing");
+}

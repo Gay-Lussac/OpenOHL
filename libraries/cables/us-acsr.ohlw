@@ -1,0 +1,1437 @@
+# OpenOHL wire library (.ohlw): 61 ACSR of American sizes, with curves for the
+#   first loading and for ten years of creep, of the whole wire.
+# Source: US Bureau of Reclamation, Transmission Line Design Manual (H. H.
+#   Farr, 1980), tables B-12, C-1, C-2 and C-4 (pages 442 to 468), read on
+#   2026-12-25 at archive.org, item micro_IA41152850_0075. The manual says
+#   that its tables were prepared from data and curves of the Aluminum
+#   Association.
+# Licence: a work of a US federal body, in the public domain in the United
+#   States (17 U.S.C. 105).
+# To start from: compare every value with the data sheet of the wire you buy.
+#
+# What is worked out here, and what is assumed:
+# - Initial curve: fitted (a polynomial through zero that keeps rising) to the
+#   manual's stretch on first loading, stress / final modulus + permanent set.
+#   The largest departure is in each source line. Known up to max_strain;
+#   beyond it the curve is a guess, and the program warns when a wire gets
+#   there.
+# - Creep curve, AN ASSUMPTION: the manual gives the ten-year creep at one
+#   tension only (18 % of the strength, at 15.5 °C). From 6 to 18 % the same
+#   creep is taken in full (a wire strung slacker creeps less, so this is safe
+#   for the ground clearance); above 18 % the creep grows in proportion to the
+#   initial stretch. The curve is fitted so that it never gives less creep
+#   than that; how much more at most is in each source line. NOT ON THE SAFE
+#   SIDE above 18 % until creep tests of the wire confirm it: where the real
+#   creep is larger, the wire hangs lower than computed. The same below 6 %,
+#   where the curve goes to zero. Safe: the maker's creep curve.
+# - One material for the whole wire, with the whole wire's modulus and
+#   expansion: the manual gives no curves per metal. When hot, the aluminium
+#   goes slack and the real wire expands less, as its steel does: the hot sags
+#   here are then too large (safe for the ground clearance).
+# - The strengths are the manual's "ultimate strength" of the whole wire.
+# - No resistance in the source: thermal ratings need it added.
+format = "ohl-wire"
+version = 1
+
+[[cable]]
+id = "us-acsr-turkey"
+name = "Turkey 6 AWG 6/1 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.2 %, known to 61 % of the strength; ten-year creep 0.0465 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 22 % more creep"
+diameter = "5.03 mm"
+mass_per_length = "0.0537 kg/m"
+rated_tensile_strength = "5.29 kN"
+
+[cable.outer]
+area = "15.48 mm²"
+modulus = "79.014 GPa"
+thermal_expansion = 18.90e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 557.92, 2418.77, -18780.96, 60733.23, -108785.75, 110345.60, -59120.69, 12981.57]
+creep = [0.0, 50.11, 230.75, 63484.58, -572567.99, 2228748.71, -4645472.65, 5391756.30, -3284734.75, 819001.97]
+final_modulus = 790.14
+max_strain = 0.385
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-swan"
+name = "Swan 4 AWG 6/1 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.2 %, known to 62 % of the strength; ten-year creep 0.0455 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 22 % more creep"
+diameter = "6.35 mm"
+mass_per_length = "0.0854 kg/m"
+rated_tensile_strength = "8.27 kN"
+
+[cable.outer]
+area = "24.71 mm²"
+modulus = "79.014 GPa"
+thermal_expansion = 18.90e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 557.16, 2447.46, -19141.34, 62733.36, -114293.43, 118108.52, -64504.90, 14439.87]
+creep = [0.0, 50.11, 479.90, 59676.45, -548817.66, 2150204.03, -4496170.95, 5228121.08, -3188713.31, 795660.69]
+final_modulus = 790.14
+max_strain = 0.385
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-swanate"
+name = "Swanate 4 AWG 7/1 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 59 % of the strength; ten-year creep 0.0489 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 19 % more creep"
+diameter = "6.53 mm"
+mass_per_length = "0.0997 kg/m"
+rated_tensile_strength = "10.50 kN"
+
+[cable.outer]
+area = "26.52 mm²"
+modulus = "87.012 GPa"
+thermal_expansion = 17.64e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 743.16, 858.52, -7002.77, 15112.25, -13886.80, 4624.13]
+creep = [0.0, 69.98, -907.08, 98546.42, -891500.89, 3631307.51, -8010976.66, 9885119.39, -6414080.92, 1704305.36]
+final_modulus = 870.12
+max_strain = 0.364
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-sparrow"
+name = "Sparrow 2 AWG 6/1 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.2 %, known to 64 % of the strength; ten-year creep 0.0438 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 24 % more creep"
+diameter = "8.03 mm"
+mass_per_length = "0.1359 kg/m"
+rated_tensile_strength = "12.68 kN"
+
+[cable.outer]
+area = "39.23 mm²"
+modulus = "79.014 GPa"
+thermal_expansion = 18.90e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 555.56, 2508.46, -19913.49, 67068.69, -126415.78, 135528.88, -76856.36, 17865.30]
+creep = [0.0, 50.11, 794.01, 55813.08, -530013.75, 2101580.84, -4421907.59, 5159590.01, -3152948.86, 787525.17]
+final_modulus = 790.14
+max_strain = 0.385
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-sparate"
+name = "Sparate 2 AWG 7/1 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 61 % of the strength; ten-year creep 0.0475 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 20 % more creep"
+diameter = "8.25 mm"
+mass_per_length = "0.1588 kg/m"
+rated_tensile_strength = "16.19 kN"
+
+[cable.outer]
+area = "42.13 mm²"
+modulus = "87.012 GPa"
+thermal_expansion = 17.64e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 741.42, 911.43, -7466.26, 16641.24, -15832.76, 5455.62]
+creep = [0.0, 67.86, -508.28, 93463.68, -865082.59, 3558380.24, -7894205.24, 9775690.72, -6358149.48, 1692222.74]
+final_modulus = 870.12
+max_strain = 0.364
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-robin"
+name = "Robin 1 AWG 6/1 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.2 %, known to 65 % of the strength; ten-year creep 0.0432 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 25 % more creep"
+diameter = "9.02 mm"
+mass_per_length = "0.1714 kg/m"
+rated_tensile_strength = "15.79 kN"
+
+[cable.outer]
+area = "49.48 mm²"
+modulus = "79.014 GPa"
+thermal_expansion = 18.90e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 554.91, 2533.81, -20241.90, 68955.74, -131810.34, 143457.01, -82607.37, 19497.47]
+creep = [0.0, 50.11, 904.62, 54462.53, -523596.50, 2085679.48, -4399027.25, 5139875.79, -3143306.59, 785438.12]
+final_modulus = 790.14
+max_strain = 0.385
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-raven"
+name = "Raven 1/0 AWG 6/1 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.2 %, known to 66 % of the strength; ten-year creep 0.0423 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 25 % more creep"
+diameter = "10.11 mm"
+mass_per_length = "0.2161 kg/m"
+rated_tensile_strength = "19.48 kN"
+
+[cable.outer]
+area = "62.39 mm²"
+modulus = "79.014 GPa"
+thermal_expansion = 18.90e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 553.35, 2594.60, -21039.78, 73597.39, -145264.58, 163561.69, -97465.84, 23799.50]
+creep = [0.0, 50.11, 1149.78, 50642.29, -499325.42, 2003957.32, -4240903.84, 4963543.94, -3038124.22, 759481.18]
+final_modulus = 790.14
+max_strain = 0.385
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-quail"
+name = "Quail 2/0 AWG 6/1 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 69 % of the strength; ten-year creep 0.0405 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 25 % more creep"
+diameter = "11.35 mm"
+mass_per_length = "0.2725 kg/m"
+rated_tensile_strength = "23.62 kN"
+
+[cable.outer]
+area = "78.65 mm²"
+modulus = "79.014 GPa"
+thermal_expansion = 18.90e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 543.77, 2995.96, -26837.42, 111710.56, -272477.09, 385636.71, -290221.83, 89375.80]
+creep = [0.0, 50.11, 1007.77, 59763.72, -608571.67, 2558536.88, -5684050.05, 6981625.57, -4479305.47, 1171919.19]
+final_modulus = 790.14
+max_strain = 0.385
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-pigeon"
+name = "Pigeon 3/0 AWG 6/1 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 70 % of the strength; ten-year creep 0.0400 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 24 % more creep"
+diameter = "12.75 mm"
+mass_per_length = "0.3436 kg/m"
+rated_tensile_strength = "29.45 kN"
+
+[cable.outer]
+area = "99.23 mm²"
+modulus = "79.014 GPa"
+thermal_expansion = 18.90e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 542.81, 3039.67, -27547.05, 117085.51, -293450.16, 428566.61, -333476.82, 106224.55]
+creep = [0.0, 50.11, 965.95, 62751.46, -646063.99, 2757362.10, -6224210.26, 7769860.55, -5066412.57, 1347040.65]
+final_modulus = 790.14
+max_strain = 0.385
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-penguin"
+name = "Penguin 4/0 AWG 6/1 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 70 % of the strength; ten-year creep 0.0400 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 24 % more creep"
+diameter = "14.30 mm"
+mass_per_length = "0.4332 kg/m"
+rated_tensile_strength = "37.14 kN"
+
+[cable.outer]
+area = "125.10 mm²"
+modulus = "79.014 GPa"
+thermal_expansion = 18.90e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 542.86, 3037.46, -27511.12, 116812.33, -292378.68, 426358.18, -331231.44, 105340.57]
+creep = [0.0, 50.11, 969.29, 62584.98, -644090.34, 2747090.25, -6196497.02, 7729494.43, -5036320.80, 1338042.27]
+final_modulus = 790.14
+max_strain = 0.385
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-waxwing"
+name = "Waxwing 266.8 kcmil 18/1 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 77 % of the strength; ten-year creep 0.0587 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 22 % more creep"
+diameter = "15.47 mm"
+mass_per_length = "0.4307 kg/m"
+rated_tensile_strength = "30.60 kN"
+
+[cable.outer]
+area = "142.64 mm²"
+modulus = "68.031 GPa"
+thermal_expansion = 21.06e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 371.61, 2601.91, -19555.76, 72401.98, -169459.45, 247356.06, -200503.67, 67741.74]
+creep = [0.0, 115.91, -4501.12, 103535.51, -755501.75, 2744951.65, -5569981.93, 6411053.36, -3912094.12, 983035.58]
+final_modulus = 680.31
+max_strain = 0.419
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-merlin"
+name = "Merlin 336.4 kcmil 18/1 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 77 % of the strength; ten-year creep 0.0587 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 22 % more creep"
+diameter = "17.37 mm"
+mass_per_length = "0.5436 kg/m"
+rated_tensile_strength = "38.61 kN"
+
+[cable.outer]
+area = "179.94 mm²"
+modulus = "68.031 GPa"
+thermal_expansion = 21.06e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 371.61, 2601.80, -19553.91, 72386.83, -169395.46, 247214.45, -200349.51, 67676.96]
+creep = [0.0, 116.05, -4505.77, 103578.55, -755666.65, 2745188.32, -5569839.48, 6410220.82, -3911187.52, 982707.71]
+final_modulus = 680.31
+max_strain = 0.419
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-chickadee"
+name = "Chickadee 397.5 kcmil 18/1 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 80 % of the strength; ten-year creep 0.0567 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 21 % more creep"
+diameter = "18.87 mm"
+mass_per_length = "0.6423 kg/m"
+rated_tensile_strength = "44.22 kN"
+
+[cable.outer]
+area = "212.58 mm²"
+modulus = "68.031 GPa"
+thermal_expansion = 21.06e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 370.97, 2632.27, -20084.64, 76772.77, -188179.07, 289508.85, -247354.26, 87878.64]
+creep = [0.0, 98.74, -3958.58, 100127.14, -757593.51, 2830171.15, -5890749.06, 6950231.97, -4347713.85, 1120393.42]
+final_modulus = 680.31
+max_strain = 0.419
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-pelican"
+name = "Pelican 477 kcmil 18/1 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 80 % of the strength; ten-year creep 0.0560 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 21 % more creep"
+diameter = "20.68 mm"
+mass_per_length = "0.7709 kg/m"
+rated_tensile_strength = "52.49 kN"
+
+[cable.outer]
+area = "255.10 mm²"
+modulus = "68.031 GPa"
+thermal_expansion = 21.06e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 370.82, 2639.67, -20218.63, 77943.31, -193582.36, 302875.68, -263914.71, 95814.13]
+creep = [0.0, 97.86, -3952.76, 101496.16, -776187.50, 2928974.25, -6157249.30, 7337562.14, -4636819.84, 1207342.68]
+final_modulus = 680.31
+max_strain = 0.419
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-osprey"
+name = "Osprey 556.5 kcmil 18/1 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 81 % of the strength; ten-year creep 0.0557 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 22 % more creep"
+diameter = "22.33 mm"
+mass_per_length = "0.8989 kg/m"
+rated_tensile_strength = "60.94 kN"
+
+[cable.outer]
+area = "297.68 mm²"
+modulus = "68.031 GPa"
+thermal_expansion = 21.06e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 370.72, 2644.74, -20310.51, 78747.39, -197302.90, 312111.14, -275413.78, 101366.29]
+creep = [0.0, 98.21, -3988.21, 102814.28, -790494.44, 2999902.57, -6343277.57, 7604780.88, -4835496.61, 1267118.45]
+final_modulus = 680.31
+max_strain = 0.419
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-kingbird"
+name = "Kingbird 636 kcmil 18/1 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 81 % of the strength; ten-year creep 0.0559 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 21 % more creep"
+diameter = "23.88 mm"
+mass_per_length = "1.0283 kg/m"
+rated_tensile_strength = "69.84 kN"
+
+[cable.outer]
+area = "340.13 mm²"
+modulus = "68.031 GPa"
+thermal_expansion = 21.06e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 370.78, 2641.65, -20254.43, 78256.48, -195030.58, 306467.62, -268381.70, 97967.04]
+creep = [0.0, 97.94, -3964.00, 101984.61, -781655.22, 2956375.05, -6229439.69, 7441452.97, -4714104.06, 1230589.94]
+final_modulus = 680.31
+max_strain = 0.419
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-brant"
+name = "Brant 397.5 kcmil 24/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 70 % of the strength; ten-year creep 0.0510 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 25 % more creep"
+diameter = "19.61 mm"
+mass_per_length = "0.7621 kg/m"
+rated_tensile_strength = "64.94 kN"
+
+[cable.outer]
+area = "227.55 mm²"
+modulus = "72.602 GPa"
+thermal_expansion = 19.44e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 481.23, 1415.34, -7351.25, 13106.74, -10399.62, 3070.14]
+creep = [0.0, 49.47, 34.21, 43481.93, -348187.32, 1213135.82, -2265126.01, 2353553.34, -1282369.07, 285710.14]
+final_modulus = 726.02
+max_strain = 0.433
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-flicker"
+name = "Flicker 477 kcmil 24/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 71 % of the strength; ten-year creep 0.0499 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 25 % more creep"
+diameter = "21.49 mm"
+mass_per_length = "0.9145 kg/m"
+rated_tensile_strength = "76.51 kN"
+
+[cable.outer]
+area = "273.03 mm²"
+modulus = "72.602 GPa"
+thermal_expansion = 19.44e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 481.23, 1415.34, -7351.22, 13106.62, -10399.43, 3070.04]
+creep = [0.0, 49.47, 187.79, 41510.71, -337910.56, 1184898.06, -2220690.24, 2313258.06, -1262764.22, 281743.67]
+final_modulus = 726.02
+max_strain = 0.433
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-parakeet"
+name = "Parakeet 556.5 kcmil 24/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 72 % of the strength; ten-year creep 0.0492 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 25 % more creep"
+diameter = "23.22 mm"
+mass_per_length = "1.0670 kg/m"
+rated_tensile_strength = "88.07 kN"
+
+[cable.outer]
+area = "318.58 mm²"
+modulus = "72.602 GPa"
+thermal_expansion = 19.44e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 481.23, 1415.34, -7351.22, 13106.60, -10399.41, 3070.03]
+creep = [0.0, 49.47, 299.80, 40059.32, -330251.78, 1163555.00, -2186591.68, 2281861.40, -1247261.86, 278563.31]
+final_modulus = 726.02
+max_strain = 0.433
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-peacock"
+name = "Peacock 605 kcmil 24/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 72 % of the strength; ten-year creep 0.0494 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 25 % more creep"
+diameter = "24.21 mm"
+mass_per_length = "1.1608 kg/m"
+rated_tensile_strength = "96.08 kN"
+
+[cable.outer]
+area = "346.32 mm²"
+modulus = "72.602 GPa"
+thermal_expansion = 19.44e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 481.23, 1415.35, -7351.30, 13106.91, -10399.89, 3070.27]
+creep = [0.0, 49.47, 276.05, 40315.44, -331319.42, 1165802.93, -2189163.22, 2283422.89, -1247694.01, 278592.87]
+final_modulus = 726.02
+max_strain = 0.433
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-rook"
+name = "Rook 636 kcmil 24/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 74 % of the strength; ten-year creep 0.0477 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 25 % more creep"
+diameter = "24.82 mm"
+mass_per_length = "1.2188 kg/m"
+rated_tensile_strength = "97.86 kN"
+
+[cable.outer]
+area = "364.06 mm²"
+modulus = "72.602 GPa"
+thermal_expansion = 19.44e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 495.93, 870.30, -84.25, -33559.18, 151591.10, -314991.09, 351521.89, -203774.62, 48226.83]
+creep = [0.0, 49.47, 465.78, 39062.19, -332382.34, 1193307.88, -2276577.06, 2407118.10, -1331289.81, 300536.31]
+final_modulus = 726.02
+max_strain = 0.433
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-flamingo"
+name = "Flamingo 666 kcmil 24/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 72 % of the strength; ten-year creep 0.0492 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 25 % more creep"
+diameter = "25.40 mm"
+mass_per_length = "1.2783 kg/m"
+rated_tensile_strength = "105.42 kN"
+
+[cable.outer]
+area = "381.55 mm²"
+modulus = "72.602 GPa"
+thermal_expansion = 19.44e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 481.23, 1415.33, -7351.19, 13106.47, -10399.20, 3069.93]
+creep = [0.0, 49.47, 303.65, 40017.91, -330080.05, 1163196.70, -2186188.71, 2281625.09, -1247202.14, 278561.05]
+final_modulus = 726.02
+max_strain = 0.433
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-cuckoo"
+name = "Cuckoo 795 kcmil 24/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 73 % of the strength; ten-year creep 0.0485 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 25 % more creep"
+diameter = "27.74 mm"
+mass_per_length = "1.5239 kg/m"
+rated_tensile_strength = "124.11 kN"
+
+[cable.outer]
+area = "455.03 mm²"
+modulus = "72.602 GPa"
+thermal_expansion = 19.44e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 481.23, 1415.34, -7351.21, 13106.55, -10399.32, 3069.99]
+creep = [0.0, 49.47, 390.79, 39083.77, -326222.42, 1155192.01, -2177247.01, 2276428.47, -1245909.69, 278517.45]
+final_modulus = 726.02
+max_strain = 0.433
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-partridge"
+name = "Partridge 266.8 kcmil 26/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 65 % of the strength; ten-year creep 0.0502 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 20 % more creep"
+diameter = "16.31 mm"
+mass_per_length = "0.5466 kg/m"
+rated_tensile_strength = "50.26 kN"
+
+[cable.outer]
+area = "157.16 mm²"
+modulus = "74.188 GPa"
+thermal_expansion = 18.90e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 440.26, 1935.93, -12621.86, 41161.97, -83553.93, 101628.04, -66405.03, 17746.45]
+creep = [0.0, 41.14, 153.13, 43578.51, -353402.55, 1243923.68, -2346466.93, 2462666.38, -1354641.70, 304468.94]
+final_modulus = 741.88
+max_strain = 0.434
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-ostrich"
+name = "Ostrich 300 kcmil 26/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 65 % of the strength; ten-year creep 0.0502 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 20 % more creep"
+diameter = "17.27 mm"
+mass_per_length = "0.6142 kg/m"
+rated_tensile_strength = "56.49 kN"
+
+[cable.outer]
+area = "176.77 mm²"
+modulus = "74.188 GPa"
+thermal_expansion = 18.90e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 440.24, 1936.58, -12630.82, 41219.88, -83747.44, 101967.14, -66696.21, 17842.59]
+creep = [0.0, 41.14, 156.10, 43584.44, -353717.89, 1245710.08, -2350915.37, 2468318.84, -1358220.14, 305364.12]
+final_modulus = 741.88
+max_strain = 0.434
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-linnet"
+name = "Linnet 336.4 kcmil 26/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 65 % of the strength; ten-year creep 0.0496 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 20 % more creep"
+diameter = "18.31 mm"
+mass_per_length = "0.6890 kg/m"
+rated_tensile_strength = "62.72 kN"
+
+[cable.outer]
+area = "198.19 mm²"
+modulus = "74.188 GPa"
+thermal_expansion = 18.90e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 440.02, 1944.98, -12746.17, 41965.91, -86245.57, 106357.42, -70481.29, 19098.38]
+creep = [0.0, 41.14, 203.37, 43416.82, -355869.90, 1262103.06, -2396552.76, 2530487.19, -1399736.72, 316234.12]
+final_modulus = 741.88
+max_strain = 0.434
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-ibis"
+name = "Ibis 397.5 kcmil 26/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 67 % of the strength; ten-year creep 0.0484 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 20 % more creep"
+diameter = "19.89 mm"
+mass_per_length = "0.8139 kg/m"
+rated_tensile_strength = "72.51 kN"
+
+[cable.outer]
+area = "234.19 mm²"
+modulus = "74.188 GPa"
+thermal_expansion = 18.90e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 439.33, 1971.70, -13114.70, 44364.86, -94346.51, 120752.25, -83072.29, 23347.73]
+creep = [0.0, 41.14, 286.58, 43603.56, -365854.62, 1322205.39, -2556012.97, 2746603.05, -1545826.65, 355280.84]
+final_modulus = 741.88
+max_strain = 0.434
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-hawk"
+name = "Hawk 477 kcmil 26/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 67 % of the strength; ten-year creep 0.0483 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 20 % more creep"
+diameter = "21.79 mm"
+mass_per_length = "0.9777 kg/m"
+rated_tensile_strength = "86.74 kN"
+
+[cable.outer]
+area = "281.03 mm²"
+modulus = "74.188 GPa"
+thermal_expansion = 18.90e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 439.20, 1976.79, -13185.90, 44835.06, -95956.75, 123653.65, -85647.79, 24230.57]
+creep = [0.0, 41.14, 286.62, 43905.26, -369534.61, 1339745.79, -2598092.26, 2800540.62, -1581059.26, 364492.96]
+final_modulus = 741.88
+max_strain = 0.434
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-dove"
+name = "Dove 556.5 kcmil 26/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.2 %, known to 67 % of the strength; ten-year creep 0.0479 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 21 % more creep"
+diameter = "23.55 mm"
+mass_per_length = "1.1399 kg/m"
+rated_tensile_strength = "100.53 kN"
+
+[cable.outer]
+area = "327.93 mm²"
+modulus = "74.188 GPa"
+thermal_expansion = 18.90e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 452.72, 1513.14, -7684.39, 15014.15, -13648.72, 4686.57]
+creep = [0.0, 41.14, 559.65, 38318.01, -325350.64, 1164679.81, -2218561.01, 2344504.09, -1296575.45, 292707.91]
+final_modulus = 741.88
+max_strain = 0.434
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-squab"
+name = "Squab 605 kcmil 26/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 68 % of the strength; ten-year creep 0.0473 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 19 % more creep"
+diameter = "24.54 mm"
+mass_per_length = "1.2396 kg/m"
+rated_tensile_strength = "108.09 kN"
+
+[cable.outer]
+area = "356.52 mm²"
+modulus = "74.188 GPa"
+thermal_expansion = 18.90e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 438.08, 2020.40, -13800.06, 48937.64, -110212.90, 149791.76, -109326.96, 32532.69]
+creep = [0.0, 41.14, 241.85, 46829.68, -401892.92, 1491232.27, -2962216.06, 3271485.66, -1892337.70, 446946.98]
+final_modulus = 741.88
+max_strain = 0.434
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-grosbeak"
+name = "Grosbeak 636 kcmil 26/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 69 % of the strength; ten-year creep 0.0466 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 19 % more creep"
+diameter = "25.15 mm"
+mass_per_length = "1.3021 kg/m"
+rated_tensile_strength = "112.10 kN"
+
+[cable.outer]
+area = "374.77 mm²"
+modulus = "74.188 GPa"
+thermal_expansion = 18.90e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 436.63, 2077.42, -14616.80, 54493.28, -129923.37, 186837.21, -143911.75, 45083.60]
+creep = [0.0, 41.14, 133.87, 50984.75, -444516.34, 1688111.21, -3438595.49, 3896993.67, -2313799.39, 561002.09]
+final_modulus = 741.88
+max_strain = 0.434
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-starling"
+name = "Starling 715.5 kcmil 26/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 69 % of the strength; ten-year creep 0.0467 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 19 % more creep"
+diameter = "26.70 mm"
+mass_per_length = "1.4658 kg/m"
+rated_tensile_strength = "126.33 kN"
+
+[cable.outer]
+area = "421.61 mm²"
+modulus = "74.188 GPa"
+thermal_expansion = 18.90e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 436.84, 2069.26, -14498.50, 53680.80, -127014.73, 181316.00, -138696.01, 43164.93]
+creep = [0.0, 41.14, 147.90, 50435.33, -438815.28, 1661472.13, -3373347.37, 3810226.10, -2254573.57, 544763.92]
+final_modulus = 741.88
+max_strain = 0.434
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-drake"
+name = "Drake 795 kcmil 26/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 69 % of the strength; ten-year creep 0.0466 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 19 % more creep"
+diameter = "28.14 mm"
+mass_per_length = "1.6281 kg/m"
+rated_tensile_strength = "140.12 kN"
+
+[cable.outer]
+area = "468.45 mm²"
+modulus = "74.188 GPa"
+thermal_expansion = 18.90e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 436.64, 2077.23, -14614.06, 54474.45, -129855.91, 186709.02, -143790.50, 45038.93]
+creep = [0.0, 41.14, 134.21, 50971.93, -444384.58, 1687497.06, -3437091.28, 3894991.46, -2312430.93, 560626.37]
+final_modulus = 741.88
+max_strain = 0.434
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-oriole"
+name = "Oriole 336.4 kcmil 30/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 58 % of the strength; ten-year creep 0.0417 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 15 % more creep"
+diameter = "18.82 mm"
+mass_per_length = "0.7844 kg/m"
+rated_tensile_strength = "76.95 kN"
+
+[cable.outer]
+area = "210.26 mm²"
+modulus = "78.187 GPa"
+thermal_expansion = 17.82e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 561.43, 1037.75, -5424.64, 9883.57, -8142.59, 2489.42]
+creep = [0.0, 51.31, 1245.01, 49454.49, -500732.34, 2076373.54, -4559141.40, 5545188.50, -3527191.86, 915527.42]
+final_modulus = 781.87
+max_strain = 0.378
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-lark"
+name = "Lark 397.5 kcmil 30/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 59 % of the strength; ten-year creep 0.0414 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 16 % more creep"
+diameter = "20.47 mm"
+mass_per_length = "0.9268 kg/m"
+rated_tensile_strength = "90.30 kN"
+
+[cable.outer]
+area = "248.39 mm²"
+modulus = "78.187 GPa"
+thermal_expansion = 17.82e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 561.39, 1038.85, -5435.32, 9926.13, -8212.04, 2523.92]
+creep = [0.0, 51.31, 1310.42, 48605.60, -496239.36, 2063344.80, -4536248.70, 5520632.48, -3512426.74, 911740.54]
+final_modulus = 781.87
+max_strain = 0.378
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-hen"
+name = "Hen 477 kcmil 30/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 60 % of the strength; ten-year creep 0.0404 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 17 % more creep"
+diameter = "22.43 mm"
+mass_per_length = "1.1117 kg/m"
+rated_tensile_strength = "105.87 kN"
+
+[cable.outer]
+area = "298.06 mm²"
+modulus = "78.187 GPa"
+thermal_expansion = 17.82e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 561.25, 1043.04, -5476.15, 10089.01, -8478.73, 2657.53]
+creep = [0.0, 51.31, 1538.06, 45598.37, -480000.21, 2015218.79, -4449956.99, 5426636.52, -3455376.00, 897044.60]
+final_modulus = 781.87
+max_strain = 0.378
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-eagle"
+name = "Eagle 556.5 kcmil 30/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 60 % of the strength; ten-year creep 0.0404 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 17 % more creep"
+diameter = "24.21 mm"
+mass_per_length = "1.2977 kg/m"
+rated_tensile_strength = "123.66 kN"
+
+[cable.outer]
+area = "347.81 mm²"
+modulus = "78.187 GPa"
+thermal_expansion = 17.82e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 561.26, 1042.84, -5474.16, 10081.06, -8465.68, 2650.96]
+creep = [0.0, 51.31, 1528.15, 45720.99, -480619.72, 2016911.56, -4452743.54, 5429461.93, -3457012.27, 897456.61]
+final_modulus = 781.87
+max_strain = 0.378
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-tern"
+name = "Tern 795 kcmil 45/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 69 % of the strength; ten-year creep 0.0578 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 20 % more creep"
+diameter = "27.00 mm"
+mass_per_length = "1.3334 kg/m"
+rated_tensile_strength = "98.31 kN"
+
+[cable.outer]
+area = "430.71 mm²"
+modulus = "64.466 GPa"
+thermal_expansion = 20.70e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 377.35, 649.33, 3160.29, -46370.25, 171583.63, -315510.63, 317567.76, -167426.67, 36221.27]
+creep = [0.0, 52.66, -1429.53, 52734.70, -381066.08, 1300189.85, -2438376.45, 2575534.88, -1436477.83, 329058.89]
+final_modulus = 644.66
+max_strain = 0.416
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-ruddy"
+name = "Ruddy 900 kcmil 45/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 71 % of the strength; ten-year creep 0.0561 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 21 % more creep"
+diameter = "28.73 mm"
+mass_per_length = "1.5105 kg/m"
+rated_tensile_strength = "108.54 kN"
+
+[cable.outer]
+area = "487.42 mm²"
+modulus = "64.466 GPa"
+thermal_expansion = 20.70e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 378.29, 611.59, 3709.93, -50261.94, 186537.58, -347938.19, 356857.68, -192168.26, 42521.74]
+creep = [0.0, 47.15, -1102.78, 49076.11, -362601.30, 1248978.72, -2354948.36, 2495871.66, -1395212.17, 320110.87]
+final_modulus = 644.66
+max_strain = 0.416
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-rail"
+name = "Rail 954 kcmil 45/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 71 % of the strength; ten-year creep 0.0562 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 21 % more creep"
+diameter = "29.59 mm"
+mass_per_length = "1.5998 kg/m"
+rated_tensile_strength = "115.21 kN"
+
+[cable.outer]
+area = "516.84 mm²"
+modulus = "64.466 GPa"
+thermal_expansion = 20.70e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 378.24, 613.68, 3679.48, -50045.74, 185703.73, -346121.28, 354642.92, -190763.63, 42161.20]
+creep = [0.0, 47.41, -1118.79, 49268.44, -363644.05, 1252049.47, -2360182.84, 2501029.27, -1397937.50, 320708.49]
+final_modulus = 644.66
+max_strain = 0.416
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-ortolan"
+name = "Ortolan 1033.5 kcmil 45/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 72 % of the strength; ten-year creep 0.0554 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 21 % more creep"
+diameter = "30.81 mm"
+mass_per_length = "1.7337 kg/m"
+rated_tensile_strength = "123.22 kN"
+
+[cable.outer]
+area = "559.87 mm²"
+modulus = "64.466 GPa"
+thermal_expansion = 20.70e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 379.00, 583.10, 4127.25, -53237.30, 198068.16, -373207.34, 387871.90, -211990.59, 47652.33]
+creep = [0.0, 44.43, -936.76, 47130.26, -352407.97, 1220164.71, -2308013.53, 2451800.26, -1373042.49, 315481.72]
+final_modulus = 644.66
+max_strain = 0.416
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-bluejay"
+name = "Bluejay 1113 kcmil 45/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 72 % of the strength; ten-year creep 0.0553 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 21 % more creep"
+diameter = "31.98 mm"
+mass_per_length = "1.8676 kg/m"
+rated_tensile_strength = "132.56 kN"
+
+[cable.outer]
+area = "602.97 mm²"
+modulus = "64.466 GPa"
+thermal_expansion = 20.70e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 379.08, 579.75, 4176.37, -53589.01, 199437.90, -376226.44, 391602.54, -214393.08, 48279.23]
+creep = [0.0, 44.35, -927.56, 47034.23, -352009.13, 1219379.75, -2307337.37, 2451758.92, -1373329.11, 315606.72]
+final_modulus = 644.66
+max_strain = 0.416
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-bunting"
+name = "Bunting 1192.5 kcmil 45/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 72 % of the strength; ten-year creep 0.0555 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 21 % more creep"
+diameter = "33.07 mm"
+mass_per_length = "2.0001 kg/m"
+rated_tensile_strength = "142.34 kN"
+
+[cable.outer]
+area = "645.81 mm²"
+modulus = "64.466 GPa"
+thermal_expansion = 20.70e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 378.89, 587.40, 4064.06, -52785.39, 196311.08, -369342.51, 383108.02, -208931.04, 46856.23]
+creep = [0.0, 44.67, -954.54, 47336.91, -353451.58, 1222959.11, -2312258.85, 2455461.41, -1374707.18, 315790.49]
+final_modulus = 644.66
+max_strain = 0.416
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-bittern"
+name = "Bittern 1272 kcmil 45/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 72 % of the strength; ten-year creep 0.0554 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 21 % more creep"
+diameter = "34.16 mm"
+mass_per_length = "2.1340 kg/m"
+rated_tensile_strength = "151.68 kN"
+
+[cable.outer]
+area = "689.03 mm²"
+modulus = "64.466 GPa"
+thermal_expansion = 20.70e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 378.98, 583.82, 4116.62, -53161.17, 197771.57, -372553.38, 387063.51, -211469.84, 47516.42]
+creep = [0.0, 44.46, -939.54, 47162.91, -352569.42, 1220580.06, -2308607.90, 2452270.58, -1373231.16, 315510.59]
+final_modulus = 644.66
+max_strain = 0.416
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-dipper"
+name = "Dipper 1351.5 kcmil 45/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 72 % of the strength; ten-year creep 0.0553 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 21 % more creep"
+diameter = "35.20 mm"
+mass_per_length = "2.2650 kg/m"
+rated_tensile_strength = "161.03 kN"
+
+[cable.outer]
+area = "732.26 mm²"
+modulus = "64.466 GPa"
+thermal_expansion = 20.70e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 379.06, 580.70, 4162.51, -53489.77, 199051.49, -375374.95, 390550.61, -213715.77, 48102.51]
+creep = [0.0, 44.36, -929.49, 47050.01, -352044.05, 1219334.61, -2307025.15, 2451240.47, -1372955.26, 315505.24]
+final_modulus = 644.66
+max_strain = 0.416
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-bobolink"
+name = "Bobolink 1431 kcmil 45/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 72 % of the strength; ten-year creep 0.0553 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 21 % more creep"
+diameter = "36.25 mm"
+mass_per_length = "2.4004 kg/m"
+rated_tensile_strength = "170.37 kN"
+
+[cable.outer]
+area = "775.48 mm²"
+modulus = "64.466 GPa"
+thermal_expansion = 20.70e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 379.13, 577.64, 4207.48, -53811.69, 200304.75, -378136.13, 393961.09, -215911.35, 48675.31]
+creep = [0.0, 44.30, -922.90, 46995.27, -351915.23, 1219444.67, -2307987.98, 2452881.12, -1374148.96, 315830.59]
+final_modulus = 644.66
+max_strain = 0.416
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-nuthatch"
+name = "Nuthatch 1510.5 kcmil 45/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 73 % of the strength; ten-year creep 0.0548 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 21 % more creep"
+diameter = "37.24 mm"
+mass_per_length = "2.5329 kg/m"
+rated_tensile_strength = "178.37 kN"
+
+[cable.outer]
+area = "818.06 mm²"
+modulus = "64.466 GPa"
+thermal_expansion = 20.70e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 379.77, 552.09, 4579.65, -56444.99, 210406.68, -400002.01, 420441.95, -232643.13, 52973.40]
+creep = [0.0, 43.75, -863.23, 46403.71, -349594.31, 1215043.41, -2304052.17, 2451938.31, -1374933.91, 316235.47]
+final_modulus = 644.66
+max_strain = 0.416
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-lapwing"
+name = "Lapwing 1590 kcmil 45/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 73 % of the strength; ten-year creep 0.0548 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 21 % more creep"
+diameter = "38.15 mm"
+mass_per_length = "2.6668 kg/m"
+rated_tensile_strength = "187.71 kN"
+
+[cable.outer]
+area = "861.29 mm²"
+modulus = "64.466 GPa"
+thermal_expansion = 20.70e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 379.82, 550.18, 4607.76, -56646.86, 211195.58, -401748.68, 422612.64, -234050.66, 53343.59]
+creep = [0.0, 43.73, -861.13, 46398.25, -349697.75, 1215756.57, -2305954.12, 2454458.23, -1376584.19, 316661.60]
+final_modulus = 644.66
+max_strain = 0.416
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-condor"
+name = "Condor 795 kcmil 54/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 65 % of the strength; ten-year creep 0.0464 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 20 % more creep"
+diameter = "27.76 mm"
+mass_per_length = "1.5239 kg/m"
+rated_tensile_strength = "125.44 kN"
+
+[cable.outer]
+area = "455.03 mm²"
+modulus = "67.114 GPa"
+thermal_expansion = 19.26e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 428.60, 636.84, 1.07, -18170.88, 68064.98, -116343.71, 106226.40, -50233.70, 9682.98]
+creep = [0.0, 43.02, 669.90, 31609.42, -276895.84, 1007491.33, -1946184.07, 2084979.29, -1169394.34, 267936.99]
+final_modulus = 671.14
+max_strain = 0.424
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-canary"
+name = "Canary 900 kcmil 54/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 65 % of the strength; ten-year creep 0.0464 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 20 % more creep"
+diameter = "29.51 mm"
+mass_per_length = "1.7248 kg/m"
+rated_tensile_strength = "141.90 kN"
+
+[cable.outer]
+area = "515.16 mm²"
+modulus = "67.114 GPa"
+thermal_expansion = 19.26e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 428.62, 636.09, 10.93, -18234.90, 68290.50, -116789.09, 106712.54, -50506.76, 9744.53]
+creep = [0.0, 43.02, 677.48, 31500.30, -276251.22, 1005481.64, -1942604.43, 2081322.26, -1167402.46, 267489.04]
+final_modulus = 671.14
+max_strain = 0.424
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-cardinal"
+name = "Cardinal 954 kcmil 54/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 65 % of the strength; ten-year creep 0.0464 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 20 % more creep"
+diameter = "30.38 mm"
+mass_per_length = "1.8290 kg/m"
+rated_tensile_strength = "150.35 kN"
+
+[cable.outer]
+area = "546.06 mm²"
+modulus = "67.114 GPa"
+thermal_expansion = 19.26e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 428.63, 635.76, 15.37, -18263.80, 68392.36, -116990.45, 106932.58, -50630.51, 9772.45]
+creep = [0.0, 43.02, 681.08, 31448.45, -275945.67, 1004531.95, -1940918.54, 2079605.82, -1166470.65, 267280.13]
+final_modulus = 671.14
+max_strain = 0.424
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-curlew"
+name = "Curlew 1033.5 kcmil 54/7 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 65 % of the strength; ten-year creep 0.0463 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 20 % more creep"
+diameter = "31.65 mm"
+mass_per_length = "1.9807 kg/m"
+rated_tensile_strength = "162.80 kN"
+
+[cable.outer]
+area = "591.55 mm²"
+modulus = "67.114 GPa"
+thermal_expansion = 19.26e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 428.64, 635.42, 19.87, -18292.97, 68495.19, -117193.68, 107154.63, -50755.37, 9800.63]
+creep = [0.0, 43.02, 684.85, 31394.34, -275627.16, 1003543.06, -1939164.81, 2077821.91, -1165503.00, 267063.34]
+final_modulus = 671.14
+max_strain = 0.424
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-finch"
+name = "Finch 1113 kcmil 54/19 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 68 % of the strength; ten-year creep 0.0500 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 25 % more creep"
+diameter = "32.84 mm"
+mass_per_length = "2.1296 kg/m"
+rated_tensile_strength = "173.93 kN"
+
+[cable.outer]
+area = "635.42 mm²"
+modulus = "69.706 GPa"
+thermal_expansion = 19.44e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 515.60, 613.66, -4106.26, 7329.02, -5603.77, 1568.13]
+creep = [0.0, 53.94, 272.00, 39742.88, -335701.85, 1209222.05, -2319362.93, 2467710.12, -1374129.73, 312465.89]
+final_modulus = 697.06
+max_strain = 0.427
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-grackle"
+name = "Grackle 1192.5 kcmil 54/19 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 68 % of the strength; ten-year creep 0.0500 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 25 % more creep"
+diameter = "33.99 mm"
+mass_per_length = "2.2814 kg/m"
+rated_tensile_strength = "186.38 kN"
+
+[cable.outer]
+area = "680.64 mm²"
+modulus = "69.706 GPa"
+thermal_expansion = 19.44e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 515.60, 613.66, -4106.26, 7329.01, -5603.75, 1568.12]
+creep = [0.0, 53.94, 269.54, 39769.02, -335804.02, 1209410.02, -2319521.74, 2467740.06, -1374093.75, 312449.30]
+final_modulus = 697.06
+max_strain = 0.427
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-pheasant"
+name = "Pheasant 1272 kcmil 54/19 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 70 % of the strength; ten-year creep 0.0488 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 26 % more creep"
+diameter = "35.10 mm"
+mass_per_length = "2.4331 kg/m"
+rated_tensile_strength = "193.94 kN"
+
+[cable.outer]
+area = "726.45 mm²"
+modulus = "69.706 GPa"
+thermal_expansion = 19.44e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 515.60, 613.66, -4106.21, 7328.80, -5603.43, 1567.97]
+creep = [0.0, 53.94, 418.49, 38194.40, -329726.40, 1198592.89, -2311299.62, 2467694.92, -1377388.29, 313731.64]
+final_modulus = 697.06
+max_strain = 0.427
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-martin"
+name = "Martin 1351.5 kcmil 54/19 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 70 % of the strength; ten-year creep 0.0488 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 26 % more creep"
+diameter = "36.17 mm"
+mass_per_length = "2.5849 kg/m"
+rated_tensile_strength = "205.95 kN"
+
+[cable.outer]
+area = "771.61 mm²"
+modulus = "69.706 GPa"
+thermal_expansion = 19.44e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 515.60, 613.66, -4106.21, 7328.83, -5603.47, 1567.99]
+creep = [0.0, 53.94, 419.77, 38180.81, -329674.24, 1198501.36, -2311233.09, 2467699.70, -1377419.65, 313743.35]
+final_modulus = 697.06
+max_strain = 0.427
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-plover"
+name = "Plover 1431 kcmil 54/19 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 70 % of the strength; ten-year creep 0.0489 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 26 % more creep"
+diameter = "37.21 mm"
+mass_per_length = "2.7382 kg/m"
+rated_tensile_strength = "218.41 kN"
+
+[cable.outer]
+area = "816.77 mm²"
+modulus = "69.706 GPa"
+thermal_expansion = 19.44e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 515.60, 613.66, -4106.25, 7328.96, -5603.67, 1568.08]
+creep = [0.0, 53.93, 409.09, 38288.80, -330066.35, 1199108.95, -2311480.43, 2467320.04, -1376961.30, 313599.20]
+final_modulus = 697.06
+max_strain = 0.427
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-parrot"
+name = "Parrot 1510.5 kcmil 54/19 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 70 % of the strength; ten-year creep 0.0487 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 26 % more creep"
+diameter = "38.25 mm"
+mass_per_length = "2.8900 kg/m"
+rated_tensile_strength = "229.97 kN"
+
+[cable.outer]
+area = "862.58 mm²"
+modulus = "69.706 GPa"
+thermal_expansion = 19.44e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 515.60, 613.66, -4106.24, 7328.95, -5603.66, 1568.07]
+creep = [0.0, 53.94, 426.37, 38110.78, -329402.33, 1198011.33, -2310845.64, 2467670.02, -1377548.37, 313795.81]
+final_modulus = 697.06
+max_strain = 0.427
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-falcon"
+name = "Falcon 1590 kcmil 54/19 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.1 %, known to 70 % of the strength; ten-year creep 0.0488 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 26 % more creep"
+diameter = "39.24 mm"
+mass_per_length = "3.0418 kg/m"
+rated_tensile_strength = "242.43 kN"
+
+[cable.outer]
+area = "907.74 mm²"
+modulus = "69.706 GPa"
+thermal_expansion = 19.44e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 515.60, 613.66, -4106.21, 7328.83, -5603.48, 1567.99]
+creep = [0.0, 53.94, 416.36, 38216.80, -329812.66, 1198744.99, -2311410.81, 2467686.87, -1377335.26, 313711.72]
+final_modulus = 697.06
+max_strain = 0.427
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-chukar"
+name = "Chukar 1,780 kcmil 84/19 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.2 %, known to 71 % of the strength; ten-year creep 0.0713 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 29 % more creep"
+diameter = "40.69 mm"
+mass_per_length = "3.0865 kg/m"
+rated_tensile_strength = "226.86 kN"
+
+[cable.outer]
+area = "975.48 mm²"
+modulus = "66.811 GPa"
+thermal_expansion = 20.70e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 589.51, -1602.01, 19415.76, -131651.17, 462994.79, -920747.71, 1048187.81, -637611.47, 160797.42]
+creep = [0.0, 179.22, -4713.53, 80563.82, -489146.01, 1498362.13, -2567056.51, 2490551.86, -1277207.34, 268778.48]
+final_modulus = 668.11
+max_strain = 0.410
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-acsr-bluebird"
+name = "Bluebird 2156 kcmil 84/19 ACSR (creep partly assumed, US 1980)"
+kind = "acsr"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables B-12, C-1, C-2, C-4; initial curve fitted, within 0.2 %, known to 73 % of the strength; ten-year creep 0.0697 % at 18 % of the strength, ASSUMED at every other tension: the same creep from 6 to 18 %, above in proportion to the initial stretch; not proven by creep tests; creep curve fitted, never less, at most 28 % more creep"
+diameter = "44.75 mm"
+mass_per_length = "3.7368 kg/m"
+rated_tensile_strength = "268.23 kN"
+
+[cable.outer]
+area = "1181.29 mm²"
+modulus = "66.811 GPa"
+thermal_expansion = 20.70e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 591.15, -1683.11, 20825.85, -143215.19, 513683.64, -1045792.63, 1221435.04, -763210.64, 197844.15]
+creep = [0.0, 187.14, -5062.88, 87177.46, -540669.93, 1696789.08, -2981371.99, 2967981.66, -1562234.50, 337518.59]
+final_modulus = 668.11
+max_strain = 0.410
+reference_temperature = "15.5 °C"

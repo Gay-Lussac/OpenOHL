@@ -1,0 +1,523 @@
+# OpenOHL wire library (.ohlw): 22 earth wires of steel strand and of
+#   aluminium-clad steel strand, with curves for the first loading.
+# Source: US Bureau of Reclamation, Transmission Line Design Manual (H. H.
+#   Farr, 1980), table C-4 page 469 (sizes, strength, mass, expansion), tables
+#   B-5 and B-6 pages 419 to 422 (permanent set, moduli), read on 2026-12-25
+#   at archive.org, item micro_IA41152850_0075. The manual took its data from
+#   two makers of such wires.
+# Licence: a work of a US federal body, in the public domain in the United
+#   States (17 U.S.C. 105).
+# To start from: compare every value with the data sheet of the wire you buy.
+#
+# What is worked out here, and what is missing:
+# - Initial curve: fitted (a polynomial through zero that keeps rising) to the
+#   manual's stretch on first loading: tension / (area x final modulus) +
+#   permanent set. The largest departure is in each source line. Below the
+#   first point of the tables (10 % of the strength for clad steel, 8.9 kN for
+#   steel) it follows the straight line from zero. Known up to max_strain,
+#   about half the strength for steel and 70 % for clad steel; beyond it the
+#   curve is a guess, and the program warns when a wire gets there.
+# - NO CREEP in the source. NOT ON THE SAFE SIDE for the sag after years: the
+#   program says so with the results. Safe: the maker's creep data.
+# - The strengths are the manual's "ultimate strength" of the whole wire.
+# - The sizes 8M to 25M are named by their strength in thousands of pounds.
+format = "ohl-wire"
+version = 1
+
+[[cable]]
+id = "us-steel-3-8-in-high-strength"
+name = "Steel strand 3/8 in high strength, 7 wires (no creep data, US 1980)"
+kind = "steel"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables C-4, B-6; initial curve fitted, within 0.2 %; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "9.14 mm"
+mass_per_length = "0.4063 kg/m"
+rated_tensile_strength = "48.04 kN"
+
+[cable.outer]
+area = "51.10 mm²"
+modulus = "177.885 GPa"
+thermal_expansion = 11.52e-6
+strands = 7
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 1557.38, 63.57, 1839.27, -22636.25, 55219.62, -53335.13, 18280.78]
+final_modulus = 1778.85
+max_strain = 0.327
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-steel-3-8-in-extra-high-strength"
+name = "Steel strand 3/8 in extra high strength, 7 wires (no creep data, US 1980)"
+kind = "steel"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables C-4, B-6; initial curve fitted, within 0.2 %; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "9.14 mm"
+mass_per_length = "0.4063 kg/m"
+rated_tensile_strength = "68.50 kN"
+
+[cable.outer]
+area = "51.10 mm²"
+modulus = "177.885 GPa"
+thermal_expansion = 11.52e-6
+strands = 7
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 1717.59, -373.83, 8331.02, -59285.41, 171094.15, -256371.57, 210007.00, -89271.12, 15419.66]
+final_modulus = 1778.85
+max_strain = 0.428
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-steel-7-16-in-high-strength"
+name = "Steel strand 7/16 in high strength, 7 wires (no creep data, US 1980)"
+kind = "steel"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables C-4, B-6; initial curve fitted, within 0.2 %; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "11.05 mm"
+mass_per_length = "0.5938 kg/m"
+rated_tensile_strength = "64.50 kN"
+
+[cable.outer]
+area = "74.58 mm²"
+modulus = "177.885 GPa"
+thermal_expansion = 11.52e-6
+strands = 7
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 1563.78, -112.22, 4198.17, -37228.97, 97307.89, -105606.97, 41125.81]
+final_modulus = 1778.85
+max_strain = 0.296
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-steel-7-16-in-extra-high-strength"
+name = "Steel strand 7/16 in extra high strength, 7 wires (no creep data, US 1980)"
+kind = "steel"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables C-4, B-6; initial curve fitted, within 0.2 %; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "11.05 mm"
+mass_per_length = "0.5938 kg/m"
+rated_tensile_strength = "92.52 kN"
+
+[cable.outer]
+area = "74.58 mm²"
+modulus = "177.885 GPa"
+thermal_expansion = 11.52e-6
+strands = 7
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 1723.93, 282.73, -2329.07, 2225.83, -858.28, 119.42]
+final_modulus = 1778.85
+max_strain = 0.389
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-steel-1-2-in-high-strength"
+name = "Steel strand 1/2 in high strength, 7 wires (no creep data, US 1980)"
+kind = "steel"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables C-4, B-6; initial curve fitted, within 0.2 %; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "12.57 mm"
+mass_per_length = "0.7694 kg/m"
+rated_tensile_strength = "83.63 kN"
+
+[cable.outer]
+area = "96.58 mm²"
+modulus = "177.885 GPa"
+thermal_expansion = 11.52e-6
+strands = 7
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 1598.79, -68.43, -1444.08, 872.71]
+final_modulus = 1778.85
+max_strain = 0.293
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-steel-1-2-in-extra-high-strength"
+name = "Steel strand 1/2 in extra high strength, 7 wires (no creep data, US 1980)"
+kind = "steel"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables C-4, B-6; initial curve fitted, within 0.3 %; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "12.57 mm"
+mass_per_length = "0.7694 kg/m"
+rated_tensile_strength = "119.66 kN"
+
+[cable.outer]
+area = "96.58 mm²"
+modulus = "177.885 GPa"
+thermal_expansion = 11.52e-6
+strands = 7
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 1733.05, 137.54, -1687.26, 1296.61, -383.87, 40.34]
+final_modulus = 1778.85
+max_strain = 0.386
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-clad-steel-8m"
+name = "Aluminium-clad steel strand 8M (no creep data, US 1980)"
+kind = "other"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables C-4, B-5; initial curve fitted, within 0.3 %; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "6.91 mm"
+mass_per_length = "0.1949 kg/m"
+rated_tensile_strength = "35.59 kN"
+
+[cable.outer]
+area = "29.35 mm²"
+modulus = "158.58 GPa"
+thermal_expansion = 12.96e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 1401.97, 251.68, -1637.23, 2137.58, -1136.84, 209.23]
+final_modulus = 1585.80
+max_strain = 0.663
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-clad-steel-10m"
+name = "Aluminium-clad steel strand 10M (no creep data, US 1980)"
+kind = "other"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables C-4, B-5; initial curve fitted, within 0.3 %; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "7.77 mm"
+mass_per_length = "0.2455 kg/m"
+rated_tensile_strength = "44.48 kN"
+
+[cable.outer]
+area = "36.90 mm²"
+modulus = "158.58 GPa"
+thermal_expansion = 12.96e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 1401.04, 254.10, -1661.65, 2182.30, -1167.67, 216.27]
+final_modulus = 1585.80
+max_strain = 0.660
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-clad-steel-12-5m"
+name = "Aluminium-clad steel strand 12.5M (no creep data, US 1980)"
+kind = "other"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables C-4, B-5; initial curve fitted, within 0.3 %; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "8.71 mm"
+mass_per_length = "0.3095 kg/m"
+rated_tensile_strength = "55.60 kN"
+
+[cable.outer]
+area = "46.06 mm²"
+modulus = "158.58 GPa"
+thermal_expansion = 12.96e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 1401.27, 253.50, -1655.62, 2171.23, -1160.01, 214.51]
+final_modulus = 1585.80
+max_strain = 0.661
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-clad-steel-14m"
+name = "Aluminium-clad steel strand 14M (no creep data, US 1980)"
+kind = "other"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables C-4, B-5; initial curve fitted, within 0.3 %; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "9.22 mm"
+mass_per_length = "0.3453 kg/m"
+rated_tensile_strength = "62.28 kN"
+
+[cable.outer]
+area = "51.94 mm²"
+modulus = "158.58 GPa"
+thermal_expansion = 12.96e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 1400.18, 256.34, -1684.37, 2224.13, -1196.66, 222.91]
+final_modulus = 1585.80
+max_strain = 0.657
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-clad-steel-16m"
+name = "Aluminium-clad steel strand 16M (no creep data, US 1980)"
+kind = "other"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables C-4, B-5; initial curve fitted, within 0.3 %; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "9.80 mm"
+mass_per_length = "0.3899 kg/m"
+rated_tensile_strength = "71.17 kN"
+
+[cable.outer]
+area = "58.13 mm²"
+modulus = "158.58 GPa"
+thermal_expansion = 12.96e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 1403.58, 247.51, -1595.51, 2062.01, -1085.37, 197.67]
+final_modulus = 1585.80
+max_strain = 0.668
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-clad-steel-18m"
+name = "Aluminium-clad steel strand 18M (no creep data, US 1980)"
+kind = "other"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables C-4, B-5; initial curve fitted, within 0.2 %; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "10.59 mm"
+mass_per_length = "0.4554 kg/m"
+rated_tensile_strength = "80.07 kN"
+
+[cable.outer]
+area = "68.52 mm²"
+modulus = "158.58 GPa"
+thermal_expansion = 12.96e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 1402.55, -215.37, 6420.20, -54612.87, 195393.47, -366520.99, 375850.68, -199351.92, 42768.41]
+final_modulus = 1585.80
+max_strain = 0.644
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-clad-steel-20m"
+name = "Aluminium-clad steel strand 20M (no creep data, US 1980)"
+kind = "other"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables C-4, B-5; initial curve fitted, within 0.2 %; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "11.28 mm"
+mass_per_length = "0.5164 kg/m"
+rated_tensile_strength = "88.96 kN"
+
+[cable.outer]
+area = "77.68 mm²"
+modulus = "158.58 GPa"
+thermal_expansion = 12.96e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 1399.16, -216.55, 6645.29, -57615.79, 209499.95, -399047.00, 415359.66, -223584.06, 48678.77]
+final_modulus = 1585.80
+max_strain = 0.633
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-clad-steel-25m"
+name = "Aluminium-clad steel strand 25M (no creep data, US 1980)"
+kind = "other"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables C-4, B-5; initial curve fitted, within 0.3 %; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "13.18 mm"
+mass_per_length = "0.7069 kg/m"
+rated_tensile_strength = "111.21 kN"
+
+[cable.outer]
+area = "106.13 mm²"
+modulus = "158.58 GPa"
+thermal_expansion = 12.96e-6
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 1376.91, 320.43, -2380.73, 3609.71, -2236.33, 481.56]
+final_modulus = 1585.80
+max_strain = 0.590
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-clad-steel-7-12-awg"
+name = "Aluminium-clad steel strand 7 No. 12 AWG (no creep data, US 1980)"
+kind = "other"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables C-4, B-5; initial curve fitted, within 0.3 %; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "6.15 mm"
+mass_per_length = "0.1542 kg/m"
+rated_tensile_strength = "28.03 kN"
+
+[cable.outer]
+area = "23.16 mm²"
+modulus = "158.58 GPa"
+thermal_expansion = 12.96e-6
+strands = 7
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 1401.68, 252.42, -1644.72, 2151.26, -1146.23, 211.36]
+final_modulus = 1585.80
+max_strain = 0.662
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-clad-steel-7-11-awg"
+name = "Aluminium-clad steel strand 7 No. 11 AWG (no creep data, US 1980)"
+kind = "other"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables C-4, B-5; initial curve fitted, within 0.3 %; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "6.91 mm"
+mass_per_length = "0.1944 kg/m"
+rated_tensile_strength = "35.34 kN"
+
+[cable.outer]
+area = "29.23 mm²"
+modulus = "158.58 GPa"
+thermal_expansion = 12.96e-6
+strands = 7
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 1401.56, 252.74, -1647.87, 2157.02, -1150.20, 212.27]
+final_modulus = 1585.80
+max_strain = 0.662
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-clad-steel-7-10-awg"
+name = "Aluminium-clad steel strand 7 No. 10 AWG (no creep data, US 1980)"
+kind = "other"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables C-4, B-5; initial curve fitted, within 0.3 %; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "7.77 mm"
+mass_per_length = "0.2451 kg/m"
+rated_tensile_strength = "44.57 kN"
+
+[cable.outer]
+area = "36.84 mm²"
+modulus = "158.58 GPa"
+thermal_expansion = 12.96e-6
+strands = 7
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 1401.65, 252.51, -1645.54, 2152.76, -1147.27, 211.60]
+final_modulus = 1585.80
+max_strain = 0.662
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-clad-steel-7-9-awg"
+name = "Aluminium-clad steel strand 7 No. 9 AWG (no creep data, US 1980)"
+kind = "other"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables C-4, B-5; initial curve fitted, within 0.3 %; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "8.71 mm"
+mass_per_length = "0.3089 kg/m"
+rated_tensile_strength = "56.18 kN"
+
+[cable.outer]
+area = "46.45 mm²"
+modulus = "158.58 GPa"
+thermal_expansion = 12.96e-6
+strands = 7
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 1401.59, 252.66, -1647.13, 2155.67, -1149.27, 212.06]
+final_modulus = 1585.80
+max_strain = 0.662
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-clad-steel-7-8-awg"
+name = "Aluminium-clad steel strand 7 No. 8 AWG (no creep data, US 1980)"
+kind = "other"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables C-4, B-5; initial curve fitted, within 0.3 %; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "9.78 mm"
+mass_per_length = "0.3896 kg/m"
+rated_tensile_strength = "70.86 kN"
+
+[cable.outer]
+area = "58.58 mm²"
+modulus = "158.58 GPa"
+thermal_expansion = 12.96e-6
+strands = 7
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 1401.61, 252.61, -1646.55, 2154.60, -1148.53, 211.89]
+final_modulus = 1585.80
+max_strain = 0.662
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-clad-steel-7-7-awg"
+name = "Aluminium-clad steel strand 7 No. 7 AWG (no creep data, US 1980)"
+kind = "other"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables C-4, B-5; initial curve fitted, within 0.2 %; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "11.00 mm"
+mass_per_length = "0.4911 kg/m"
+rated_tensile_strength = "84.78 kN"
+
+[cable.outer]
+area = "73.87 mm²"
+modulus = "158.58 GPa"
+thermal_expansion = 12.96e-6
+strands = 7
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 1399.52, -216.51, 6622.75, -57305.44, 208024.99, -395619.30, 411168.61, -220997.67, 48044.04]
+final_modulus = 1585.80
+max_strain = 0.634
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-clad-steel-7-6-awg"
+name = "Aluminium-clad steel strand 7 No. 6 AWG (no creep data, US 1980)"
+kind = "other"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables C-4, B-5; initial curve fitted, within 0.2 %; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "12.34 mm"
+mass_per_length = "0.6195 kg/m"
+rated_tensile_strength = "101.11 kN"
+
+[cable.outer]
+area = "93.10 mm²"
+modulus = "158.58 GPa"
+thermal_expansion = 12.96e-6
+strands = 7
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 1389.96, -218.91, 7266.30, -66255.44, 251369.55, -498401.85, 539451.19, -301817.97, 68293.31]
+final_modulus = 1585.80
+max_strain = 0.607
+reference_temperature = "15.5 °C"
+
+[[cable]]
+id = "us-clad-steel-7-5-awg"
+name = "Aluminium-clad steel strand 7 No. 5 AWG (no creep data, US 1980)"
+kind = "other"
+source = "US Bureau of Reclamation, Transmission Line Design Manual (1980), tables C-4, B-5; initial curve fitted, within 0.3 %; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "13.87 mm"
+mass_per_length = "0.7811 kg/m"
+rated_tensile_strength = "120.24 kN"
+
+[cable.outer]
+area = "117.42 mm²"
+modulus = "158.58 GPa"
+thermal_expansion = 12.96e-6
+strands = 7
+
+[cable.outer.stress_strain]
+strain = "percent"
+stress_unit = "MPa"
+initial = [0.0, 1372.70, 332.68, -2523.65, 3917.24, -2485.66, 548.59]
+final_modulus = 1585.80
+max_strain = 0.580
+reference_temperature = "15.5 °C"

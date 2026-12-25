@@ -782,13 +782,7 @@ impl SpotWindow {
                 }
                 ui.end_row();
                 ui.label("Wire type");
-                egui::ComboBox::from_id_salt("spot-cable")
-                    .selected_text(&self.cable)
-                    .show_ui(ui, |ui| {
-                        for c in model.library.iter() {
-                            ui.selectable_value(&mut self.cable, c.id.clone(), &c.id);
-                        }
-                    });
+                crate::editors::wire_type_combo(ui, "spot-cable", &model.library, &mut self.cable);
                 ui.end_row();
                 let number = |ui: &mut egui::Ui,
                               label: &str,

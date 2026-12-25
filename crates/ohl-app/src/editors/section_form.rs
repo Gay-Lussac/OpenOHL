@@ -437,6 +437,36 @@ pub const BIMETALLIC_HELP: &str = "How the wire's aluminium (outer strands) is t
      model for the whole note, as the command line says it. Display only: nothing is solved \
      for it.";
 
+/// The drop-down `id` for choosing a wire type of `library`: each by its id
+/// and its name (which says where its values come from and what is assumed
+/// in them), with a search; on the button's hover, the name and the source
+/// of the one chosen.
+pub fn wire_type_combo(
+    ui: &mut egui::Ui,
+    id: &str,
+    library: &ohl_cables::Library,
+    cable: &mut String,
+) {
+    let rows = crate::object_list::Rows::plain(
+        library
+            .iter()
+            .map(|c| (c.id.clone(), format!("{} — {}", c.id, c.name))),
+    );
+    let how = crate::object_list::Choose {
+        current: Some(cable.as_str()),
+        ..Default::default()
+    };
+    let (picked, button) =
+        crate::object_list::combo(ui, id, &rows, cable.as_str(), Some(240.0), how);
+    if let Some(c) = library.get(cable) {
+        let source = c.source.as_deref().unwrap_or("not given");
+        button.on_hover_text(format!("{}\nSource: {source}", c.name));
+    }
+    if let Some(c) = picked {
+        *cable = c;
+    }
+}
+
 /// The button of [`empty_wire_library`].
 pub const OPEN_WIRE_LIBRARY: &str = "Open the wires library";
 
@@ -464,16 +494,7 @@ pub(super) fn section_ui(
             );
             ui.end_row();
             ui.label("wire type");
-            egui::ComboBox::from_id_salt("section-cable")
-                .selected_text(&f.cable)
-                .width(240.0)
-                .height(400.0)
-                .show_ui(ui, |ui| {
-                    for c in model.library.iter() {
-                        ui.selectable_value(&mut f.cable, c.id.clone(), &c.id)
-                            .on_hover_text(&c.name);
-                    }
-                });
+            wire_type_combo(ui, "section-cable", &model.library, &mut f.cable);
             ui.end_row();
             // Its bimetallic model (roadmap O22 item 1): a wire with a
             // core only.
