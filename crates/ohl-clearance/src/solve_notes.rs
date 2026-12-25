@@ -108,7 +108,7 @@ pub fn add(notes: &mut Vec<String>, more: impl IntoIterator<Item = String>) {
 }
 
 /// "A, B and 3 more".
-fn named<S: AsRef<str>>(of: &[S]) -> String {
+pub(crate) fn named<S: AsRef<str>>(of: &[S]) -> String {
     let mut out = of
         .iter()
         .take(NAMED)
@@ -356,6 +356,11 @@ pub fn before_creep(line: &Line, library: &ohl_cables::Library, calcs: &[Calc]) 
 /// The note of the sections on routes of different parameters, solved under
 /// one set only.
 pub fn one_set_only(line: &Line) -> Option<String> {
+    one_set_only_of(line, &|_| true)
+}
+
+/// [`one_set_only`] of the sections `on` says (by id).
+pub fn one_set_only_of(line: &Line, on: &dyn Fn(&str) -> bool) -> Option<String> {
     if !line.has_route_parameters() {
         return None;
     }
@@ -364,13 +369,14 @@ pub fn one_set_only(line: &Line) -> Option<String> {
         .several()
         .into_iter()
         .map(|k| line.sections[k].id.as_str())
+        .filter(|id| on(id))
         .collect();
     (!several.is_empty()).then(|| {
         format!(
             "NOT ON THE SAFE SIDE: section(s) {} are on routes of different parameters (Criteria › \
              Parameters per route) and computed here under the first route's only: under another \
-             route's the result can be worse. Safe: OHL-Design's wire clearances and structure \
-             loads, which keep the worst, or the check once per route's parameters",
+             route's the result can be worse. Safe: the wire clearances and the structure loads, \
+             which keep the worst, or the check once per route's parameters",
             named(&several)
         )
     })

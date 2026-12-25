@@ -593,6 +593,10 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
     let (weather, weather_from) = weather_cases(args, session.as_ref(), &libs)?;
     crate::reference_run::give_weather(&mut line, &weather.cases);
     let cases = weather.select(&args.case, &[])?;
+    let gone = ohl_clearance::case_names::not_in_project(
+        &rules,
+        weather.cases.iter().map(|c| c.name.as_str()),
+    );
     let (line, local) = crate::local::conditions(
         line,
         ohl_line::local::Purpose::Clearance,
@@ -825,6 +829,7 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
     if let Some(n) = survey.as_ref().and_then(coded_without_height) {
         result.zone.not_checked.other(n);
     }
+    result.zone.not_checked.merge(gone);
     print_report(&result, &scheme);
     if let Some(out) = &args.csv {
         std::fs::write(out, csv(&result, &scheme, &line))

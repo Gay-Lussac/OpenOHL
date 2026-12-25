@@ -295,14 +295,20 @@ pub struct PresetPick {
 impl PresetPick {
     /// The preset as this check takes it ([`crate::preset_cases::for_project`]:
     /// its `part`, the weather cases its rules name matched to the
-    /// project's) and what that does to the cases, line by line.
+    /// project's) and what that does to the cases, line by line, after the
+    /// project's changed values that are not in it.
     pub fn taken(
         &self,
         model: &crate::model::Model,
         part: Part,
     ) -> Result<(RulePresetChecked, Vec<String>), String> {
         crate::preset_cases::for_project(model, &self.preset, part)
-            .map(|(p, plan)| (p, plan.lines()))
+            .map(|(p, plan)| {
+                let mut lines =
+                    crate::preset_edits::preset_not_applied(model, &self.group, &self.preset);
+                lines.extend(plan.lines());
+                (p, lines)
+            })
             .map_err(|e| format!("preset {} {}: {e}", self.group, self.preset.name))
     }
 

@@ -857,7 +857,11 @@ pub fn sag_to_limits(
     };
     for (k, rule) in rules.iter().enumerate() {
         if let Some(e) = rule.problem() {
-            out.notes.push(format!("{e}: rule {} left out", k + 1));
+            out.notes.push(format!(
+                "NOT ON THE SAFE SIDE: {e}: rule {} left out, and the tensions found can be above \
+                 what it is meant to allow. Safe: its limit given",
+                k + 1
+            ));
         }
     }
     for section in &line.sections {
@@ -876,6 +880,52 @@ pub fn sag_to_limits(
     for id in sections {
         if !line.sections.iter().any(|s| &s.id == id) {
             out.notes.push(format!("no section {id}"));
+        }
+    }
+    out
+}
+
+/// What the rules taking `section` ask that sagging it to the limits cannot
+/// keep: a factor of a rated tensile strength its wire does not give, a
+/// weather case that is not among those given (`names`). Each NOT ON THE
+/// SAFE SIDE: the tension found is the largest the *other* rules and cases
+/// allow (2026-12-24: before, not said).
+fn left_out(
+    rules: &[TensionRule],
+    section: &ohl_line::Section,
+    wire: WireLimits,
+    names: &[&str],
+) -> Vec<String> {
+    let taking = rules
+        .iter()
+        .filter(|r| r.problem().is_none() && r.targets.takes(section));
+    let mut out = Vec::new();
+    for r in taking {
+        if r.allowed(wire.rts, wire.weight).is_none() {
+            out.push(format!(
+                "NOT ON THE SAFE SIDE: rule \"{}\" ({}) left out: wire type {} has no rated tensile \
+                 strength; the tension found can be above the share of it that is allowed. Safe: \
+                 the strength in the wire library",
+                r.name,
+                r.limit().describe(),
+                section.cable
+            ));
+            continue;
+        }
+        let missing: Vec<&str> = r
+            .cases
+            .iter()
+            .filter(|p| !names.iter().any(|n| ohl_core::pattern::matches(p, n)))
+            .map(String::as_str)
+            .collect();
+        if !missing.is_empty() {
+            out.push(format!(
+                "NOT ON THE SAFE SIDE: rule \"{}\": weather case(s) {} not among those of the \
+                 project: the tension found can be above what is allowed in them. Safe: the cases \
+                 in the weather case library under these names",
+                r.name,
+                missing.join(", ")
+            ));
         }
     }
     out
@@ -933,6 +983,7 @@ fn sag_section(
         );
         return result;
     }
+    result.notes = left_out(rules, section, wire, &names);
     let (temperature, condition) = (
         section.stringing.temperature(),
         section.stringing.condition(),
@@ -1541,6 +1592,69 @@ mod sag_tests {
             .map(|r| r.usage)
             .fold(0.0, f64::max);
         assert!(of_first > 0.99, "{of_first}");
+    }
+
+    /// A rule that takes the section and cannot be kept is said, NOT ON THE
+    /// SAFE SIDE, also when another one still limits it (2026-12-24: before,
+    /// it fell away without a word and the tension found was called the
+    /// tightest the rules allow): a factor of a strength the wire type does
+    /// not give, a weather case that is not there.
+    #[test]
+    fn a_rule_that_cannot_be_kept_is_said() {
+        let (line, library) = example();
+        let weather = [ohl_weather::WeatherCase::still(
+            "everyday",
+            Temperature::from_celsius(15.0),
+        )];
+        let id = line.sections[0].id.clone();
+        let rule = |name: &str, cases: &[&str]| TensionRule {
+            factor: 0.2,
+            measure: TensionMeasure::Horizontal,
+            cases: cases.iter().map(|c| (*c).to_owned()).collect(),
+            ..TensionRule::blank(name)
+        };
+        let rules = [
+            rule("everyday", &["everyday"]),
+            rule("ice", &["everyday", "ice 20 mm"]),
+            rule("frost", &["frost"]),
+        ];
+        let out = sag_to_limits(
+            &line,
+            &library,
+            &rules,
+            &weather,
+            std::slice::from_ref(&id),
+            &Default::default(),
+            &budget(),
+        );
+        let s = &out.sections[0];
+        assert!(s.stringing.is_some(), "{s:?}");
+        let said = |rule: &str, what: &str| {
+            s.notes.iter().any(|n| {
+                n.starts_with("NOT ON THE SAFE SIDE") && n.contains(rule) && n.contains(what)
+            })
+        };
+        assert!(said("\"ice\"", "ice 20 mm"), "{:?}", s.notes);
+        assert!(said("\"frost\"", "frost"), "{:?}", s.notes);
+        assert!(!said("\"everyday\"", ""), "{:?}", s.notes);
+        // A wire type without a rated strength: the factor rule left out,
+        // the one in newtons kept.
+        let wire = WireLimits {
+            rts: 0.0,
+            weight: 10.0,
+        };
+        let newtons = TensionRule {
+            tension: Some(20e3),
+            ..TensionRule::blank("newtons")
+        };
+        let left = left_out(
+            &[rule("share", &[]), newtons],
+            &line.sections[0],
+            wire,
+            &["everyday"],
+        );
+        assert_eq!(left.len(), 1, "{left:?}");
+        assert!(left[0].contains("\"share\"") && left[0].contains("no rated tensile strength"));
     }
 
     /// What is not sagged says why: a clipped section, a section no rule

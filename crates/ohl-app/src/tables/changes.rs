@@ -17,10 +17,7 @@ impl TableKind {
         page: &TablePage,
     ) -> Result<Changes, String> {
         if self == TableKind::WeatherCases {
-            return weather_file(model, rows, page).map(|file| Changes {
-                file: Some(file),
-                ..Changes::default()
-            });
+            return weather_file(model, rows, page);
         }
         if self == TableKind::Insulators {
             return insulator_changes(model, rows, page);

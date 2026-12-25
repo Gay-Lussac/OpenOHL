@@ -494,6 +494,16 @@ impl Scope {
     }
 }
 
+/// The weather cases `rules` name that the project does not have (one
+/// renamed or deleted since), for the check's list of what it left out.
+pub fn cases_not_in_project<'a, R: ohl_clearance::case_names::NamesCases + 'a>(
+    model: &'a Model,
+    rules: impl IntoIterator<Item = &'a R>,
+) -> ohl_clearance::NotChecked {
+    let names: Vec<&str> = model.cases.iter().map(|c| c.case.name.as_str()).collect();
+    ohl_clearance::case_names::not_in_project(rules, names)
+}
+
 /// The `[check]` of a check's rule file holding its scope and its **Use
 /// local conditions** (none when it changes nothing).
 pub fn check_of(scope: &Scope, local: bool) -> Option<ohl_clearance::rules::CheckScope> {

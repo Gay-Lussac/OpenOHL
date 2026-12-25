@@ -432,6 +432,21 @@ The window keeps to the screen: what is to settle scrolls, and the
 summary line (added, taken, removed, structures in both), **Import** and the
 status stay in sight below it.
 
+**What the import does not bring** (since 2026-12-24): the project's own
+settings stay — the criteria (creep-stretch, bimetallic model, calculation
+options, default values, electrical settings), the structures' reference case,
+the height datum and the coordinate system. Where the import's differ, the
+window says which before **Import**. In sight, **NOT ON THE SAFE SIDE**:
+
+- *another height datum*, or one given on one side only — what is left out:
+  the heights are taken as they are, nothing is converted; why it can be
+  unsafe: a wire can come out higher above the ground than it is; what makes
+  it safe: the heights converted first, where the two data differ;
+- *a coordinate system on one side only* — what is left out: whether both are
+  the same; why it can be unsafe: the import can stand in the wrong place;
+  what makes it safe: the coordinate system given in both (Project › Terrain ›
+  Coordinate system › Define).
+
 **Import** writes the library files, then the line as one change (one
 Undo takes the whole line back; the library files written stay). The
 coordinate systems must be the same (else reproject one first). The

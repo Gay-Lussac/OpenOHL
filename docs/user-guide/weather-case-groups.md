@@ -82,10 +82,13 @@ asks for.
 **What follows the merge** — the name of each case merged away becomes
 the kept case's name, each name once in a list:
 
-- the project's **rule files** (`cases`, `case_pairs`, tension rules),
+- the project's **rule files** (every key that names cases: `cases` and
+  `case_pairs`, an ice shedding rule's `bare`, a lightning rule's
+  `shield_cases`, the `[vegetation]` and `[check]` tables' lists),
   **load cases** (`weather`), **galloping files** (`cases`) and **sheet
   templates** (`[cases]`); nothing else of a file changes (comments and
   order kept); a pattern with `*` or `?` is left as written;
+- the **weather case groups** (Display weather cases);
 - the line's **creep-stretch cases** ([Creep-Stretch](creep-and-bimetallic.md#creep-stretch));
 - the **cases shown** and each section's **display cases**.
 
@@ -94,6 +97,20 @@ made; reopened, one naming a merged case says it is not in the model)
 and the plugins' own files. The weather case file must be the project's
 own (one of its libraries): a file elsewhere is refused, saying to copy
 it into the project first.
+
+### What follows a new name
+
+A weather case given another **name** in the Weather cases table (Project ›
+Criteria, or the Library view) or on the Weather cases library page of a
+project takes the same with it as a merge does (since 2026-12-24): the rule
+files, load cases, galloping files, sheet templates, groups, creep-stretch
+cases and shown cases above name it by its new name, one change with the
+renaming. Before, a rule went on naming the old one, and was then no longer
+checked in that case without a word.
+
+A name no case has any more — a case deleted, or a file changed outside the
+program — is said by every check whose rules name it, **NOT CHECKED** ([What
+was not checked](terrain.md#what-was-not-checked)).
 
 ## Display weather cases
 

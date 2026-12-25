@@ -263,7 +263,17 @@ modelled for), the envelope may miss the mixed state.
 - **Wire clearances** check each such section again under each of its
   other sets, the line's other wires within the rules' reach read as
   targets, solved under the same set; every finding under each set is
-  listed (named "under route B's parameters"), the worst governs.
+  listed (named "under route B's parameters"), the worst governs. The same
+  in OHL-Design, on the command line (`ohl line --rules`, `ohl report`) and
+  in a network's checks (since 2026-12-24;
+  `ohl_clearance::parameter_sets`).
+
+  > **NOT ON THE SAFE SIDE** (said in the results since 2026-12-24) — *what is
+  > left out:* a section of several sets under one of them beside another
+  > route's wire under that route's own set (in each run every other wire is
+  > under the one set); *why it can be unsafe:* the two can hang nearer to
+  > each other than in either run; *what makes it safe:* the same parameters
+  > on the routes that meet.
 - **Structure loads** (C3's question 10, decided 2026-12-10): for each set
   a section may be under but is not drawn with, the line **preferring**
   that set (`Line::preferring`: every section whose own routes carry it
@@ -272,7 +282,11 @@ modelled for), the envelope may miss the mixed state.
   load case and structure the **larger usage is kept** with its loads,
   and named in the structure's notes (the other's usage said too). A
   load case one set computes and another does not is listed as not
-  computed under that set. **Conservative assumption:** in the
+  computed under that set. The same in OHL-Design, on the command line
+  (`ohl line --load-cases`, `ohl report`) and on a network's shared towers,
+  where each set of each line is a case of its own, every combination of the
+  lines' sets taken (at most 64, more is said, **NOT ALL CHECKED**; since
+  2026-12-24, `ohl_loads::parameter_sets`). **Conservative assumption:** in the
   preferring line, a section on no route is taken under the preferred set
   as well (only where the usage is larger is it kept).
 
@@ -336,4 +350,19 @@ modelled for), the envelope may miss the mixed state.
   points and a wider zone checked) — said in their notes with the set
   giving each.
 - **Every other result** (the drawn wires, the tables, the profile, the
-  other checks) takes each section's governing set's solve.
+  wire tensions, the strings, the internal clearances, the clearance zones
+  and the vegetation, the thermal rating) takes each section's governing
+  set's solve. A check says so, **NOT ON THE SAFE SIDE**, with the sections
+  it concerns: *what is left out:* the other sets of their routes; *why it
+  can be unsafe:* the check can fail under one of them; *what makes it
+  safe:* the same parameters on the routes sharing the section.
+
+**Corrected 2026-12-24.** Until then only OHL-Design checked under each
+set. The command line and a network's checks took the first route's set for
+the wire clearances and the structure loads, without a word: **not on the
+safe side**. On the example line with both routes on every tower, one route
+with the cross-flow law for the wind at an angle to a wire and the other with
+the projected area, a wind of 1200 Pa from 45° loads a point of tower T2
+with 5.3 kN under the first and 7.5 kN under the second; the command line
+gave 5.3 kN. Results of lines whose sections are on routes of different
+parameters have to be made again there; every other line keeps its results.

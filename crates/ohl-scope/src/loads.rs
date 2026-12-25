@@ -25,6 +25,11 @@
 //! - **the worst kept**: per point and component the largest factored
 //!   load by size, with the line and case giving it.
 //!
+//! A line whose sections there are on routes of different parameters gives
+//! its loads under each of their sets
+//! ([`ohl_loads::parameter_sets::load_variants`]): each its own case here,
+//! named with the set (2026-12-24; before, the first route's set alone).
+//!
 //! Each line's own structure groups decide which of its cases its twin
 //! takes; the other lines' sections are solved in every case the twin
 //! takes (their own groups set aside: the tower is the case's line's).
@@ -147,6 +152,10 @@ pub struct CombinedCase {
 /// finite-element solve of the tower per case.
 pub const MAX_COMBINATIONS: usize = 256;
 
+/// Every combination of the lines' parameter sets on a tower, at most, per
+/// case.
+pub const MAX_SETS: usize = 64;
+
 /// What the usage check of a line's structures reads: its structure types
 /// (their capacity, models and poles) and the members' cross-section
 /// library, with the folder they were written to (removed when dropped:
@@ -221,6 +230,10 @@ type OwnPart = (Line, std::sync::Arc<ohl_cables::Library>);
 
 /// One line's loads in a case, or why the case failed.
 type CaseResult = Result<CaseLoads, String>;
+
+/// A line's loads per case under a parameter set (in words; none: its
+/// sections under their own routes').
+type UnderSet = (String, Vec<CaseResult>);
 
 /// The tower's loads in one case of line `own`: `twins` gives, per line,
 /// (model, its twin's id, its loads in that case). See the module's notes.
@@ -667,15 +680,39 @@ fn tower_loads(
             }
         }
         let library = net.library(m)?;
-        parts.push((m.clone(), t.clone(), part, library));
+        // Under each set of its sections there: the first its own.
+        let mut under = vec![(String::new(), part.clone())];
+        under.extend(
+            ohl_loads::parameter_sets::load_variants(&part)
+                .into_iter()
+                .filter(|(_, _, at)| at.contains(t))
+                .map(|(words, line, _)| (words, line)),
+        );
+        if under.len() > 1 {
+            notes.push(format!(
+                "structure {t}: line {m}'s sections on it are on routes of different parameters: \
+                 its loads there also under {}, each a case of its own named with its set (a case \
+                 named without one: each section under its first route's), the worst kept (the \
+                 safe side)",
+                (under.iter().skip(1))
+                    .map(|u| u.0.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+            notes.extend(ohl_loads::parameter_sets::mixed_sets_note(&part, &|s| {
+                s == t
+            }));
+        }
+        notes.extend(part.route_library_notes());
+        parts.push((m.clone(), t.clone(), part, library, under));
     }
     // The twins' axes: the loads are added in each one's own (the same
     // type: the same points), right only where they turn alike.
     let own_turn = parts
         .iter()
-        .find(|(m, t, _, _)| m == own_model && t == own_id)
-        .and_then(|(_, t, p, _)| p.structure(t).map(|s| s.orientation_deg));
-    for (m, t, part, _) in &parts {
+        .find(|(m, t, ..)| m == own_model && t == own_id)
+        .and_then(|(_, t, p, ..)| p.structure(t).map(|s| s.orientation_deg));
+    for (m, t, part, ..) in &parts {
         let turn = part.structure(t).map(|s| s.orientation_deg);
         if let (Some(a), Some(b)) = (own_turn, turn) {
             let off = ((b - a + 180.0).rem_euclid(360.0) - 180.0).abs();
@@ -708,44 +745,68 @@ fn tower_loads(
         };
         let known: Vec<String> = cases.loads.iter().map(|c| c.name.clone()).collect();
         // Every line's loads at its twin in line x's cases.
-        let mut per_line: Vec<(String, String, Vec<CaseResult>)> = Vec::new();
-        for (m, t, part, library) in &parts {
-            let solved = if m == x {
-                ohl_loads::structure_loads_each(
-                    part,
-                    library,
-                    &cases.weather,
-                    &cases.loads,
-                    &known,
-                    budget,
-                )
-            } else {
-                // The tower is line x's: its cases taken whole.
-                let mut part = part.clone();
-                part.structure_groups.clear();
-                ohl_loads::structure_loads_each(
-                    &part,
-                    library,
-                    &cases.weather,
-                    &cases.loads,
-                    &known,
-                    budget,
-                )
-            };
+        // (under each parameter set of its sections there, in words).
+        let mut per_line: Vec<(String, String, Vec<UnderSet>)> = Vec::new();
+        for (m, t, _, library, under) in &parts {
+            let solved = under
+                .iter()
+                .map(|(words, part)| {
+                    let mut part = std::borrow::Cow::Borrowed(part);
+                    if m != x {
+                        // The tower is line x's: its cases taken whole.
+                        part.to_mut().structure_groups.clear();
+                    }
+                    let words = match (words.as_str(), m == x) {
+                        ("", _) => String::new(),
+                        (w, true) => w.to_owned(),
+                        (w, false) => format!("line {m}'s {w}"),
+                    };
+                    let solved = ohl_loads::structure_loads_each(
+                        &part,
+                        library,
+                        &cases.weather,
+                        &cases.loads,
+                        &known,
+                        budget,
+                    );
+                    (words, solved)
+                })
+                .collect();
             per_line.push((m.clone(), t.clone(), solved));
         }
-        for (k, case) in cases.loads.iter().enumerate() {
+        let combinations =
+            set_combinations(&per_line.iter().map(|l| l.2.len()).collect::<Vec<_>>());
+        if combinations.1 {
+            out.not_all_checked.push(format!(
+                "structure {own_id}: the lines' parameter sets make more than {MAX_SETS} \
+                 combinations on it; the first {MAX_SETS} are taken — one left out can load it \
+                 more; safe: the same parameters on the routes sharing it"
+            ));
+        }
+        for (k, case, chosen) in (cases.loads.iter().enumerate())
+            .flat_map(|(k, c)| combinations.0.iter().map(move |s| (k, c, s)))
+        {
+            // Its name with the sets it is under.
+            let under: Vec<&str> = (per_line.iter().zip(chosen))
+                .map(|((_, _, sets), &s)| sets[s].0.as_str())
+                .filter(|w| !w.is_empty())
+                .collect();
+            let label = if under.is_empty() {
+                case.name.clone()
+            } else {
+                format!("{}, under {}", case.name, under.join(" and "))
+            };
             let mut twins: Vec<(String, String, &CaseLoads)> = Vec::new();
             let mut ok = true;
-            for (m, t, solved) in &per_line {
-                match solved.get(k) {
+            for ((m, t, sets), &s) in per_line.iter().zip(chosen) {
+                match sets[s].1.get(k) {
                     Some(Ok(l)) => {
                         for miss in &l.missing {
                             if miss.structure == *t {
                                 out.not_all_checked.push(format!(
                                     "structure {own_id}, line {x}'s case {}: line {m}'s {} \
                                      {} did not solve — its forces missing",
-                                    case.name,
+                                    label,
                                     miss.kind.as_str(),
                                     miss.id
                                 ));
@@ -756,8 +817,7 @@ fn tower_loads(
                     Some(Err(e)) => {
                         ok = false;
                         out.not_all_checked.push(format!(
-                            "structure {own_id}, line {x}'s case {}: line {m}: {e}",
-                            case.name
+                            "structure {own_id}, line {x}'s case {label}: line {m}: {e}"
                         ));
                     }
                     None => ok = false,
@@ -777,14 +837,15 @@ fn tower_loads(
                     .iter()
                     .find(|w| w.name == case.weather)
                     .cloned();
-                if let Some(c) = combine(own_id, x, &twins, case, weather) {
+                if let Some(mut c) = combine(own_id, x, &twins, case, weather) {
+                    c.case = label.clone();
                     combined.push(c);
                 } else {
                     continue;
                 }
                 cases_out.push(CaseOnTower {
                     line: x.clone(),
-                    case: case.name.clone(),
+                    case: label,
                     points,
                 });
             }
@@ -795,8 +856,8 @@ fn tower_loads(
     notes.dedup();
     let own = parts
         .into_iter()
-        .find(|(m, t, _, _)| m == own_model && t == own_id)
-        .map(|(_, _, p, l)| (p, l));
+        .find(|(m, t, ..)| m == own_model && t == own_id)
+        .map(|(_, _, p, l, _)| (p, l));
     Ok((
         TowerLoads {
             structure: own_id.to_owned(),
@@ -809,6 +870,28 @@ fn tower_loads(
         },
         own,
     ))
+}
+
+/// Every choice of one parameter set per line, `sets` the number each line
+/// has: the first set of every line first, at most [`MAX_SETS`]; whether
+/// there are more.
+pub(crate) fn set_combinations(sets: &[usize]) -> (Vec<Vec<usize>>, bool) {
+    let mut out = vec![vec![0; sets.len()]];
+    for (l, &n) in sets.iter().enumerate() {
+        let before = out.clone();
+        for s in 1..n {
+            out.extend(before.iter().map(|c| {
+                let mut c = c.clone();
+                c[l] = s;
+                c
+            }));
+            if out.len() > MAX_SETS {
+                out.truncate(MAX_SETS);
+                return (out, true);
+            }
+        }
+    }
+    (out, false)
 }
 
 /// Twins turned apart by more than this, degrees, are said NOT ALL

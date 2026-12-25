@@ -290,15 +290,19 @@ pub fn run(a: &ReportArgs) -> Result<(), String> {
                         .then_some(a.model.file.as_path()),
                 },
             )?;
+            p.see_cases(&cases);
             let (checked, _, mut local) = p.take_local(line, &chosen, a.local);
             let line = &checked;
             local.extend(ohl_clearance::solve_notes::of(
                 line,
                 Some(library),
                 [],
-                ohl_clearance::solve_notes::Check::below(&ohl_clearance::calculation::of_rules(
-                    p.rules(),
-                )),
+                ohl_clearance::solve_notes::Check {
+                    every_set: true,
+                    ..ohl_clearance::solve_notes::Check::below(
+                        &ohl_clearance::calculation::of_rules(p.rules()),
+                    )
+                },
             ));
             let mut c = crate::clearance_run::check_cases(line, library, &chosen, &mut p)?;
             for n in &local {

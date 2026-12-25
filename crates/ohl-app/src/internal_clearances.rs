@@ -622,12 +622,19 @@ impl InternalClearancesWindow {
             .extend(group_study_note(&crate::case_groups::groups(model)));
         let base = (!study.at.is_empty()).then(|| on.line(&model.line).clone());
         let cancel = self.job.cancel_token();
+        let mut gone = crate::check_ui::cases_not_in_project(model, &self.rules);
+        let of_study = ohl_clearance::CheckScope {
+            wind_study_cases: self.wind_study_cases.clone(),
+            ..Default::default()
+        };
+        gone.merge(crate::check_ui::cases_not_in_project(model, [&of_study]));
         let asked = self.asked();
         self.job.start_at(ctx, model.revision(), asked, move || {
             let started = std::time::Instant::now();
             let line = local.line();
             let mut solved = Vec::new();
             let mut notes = on.notes();
+            notes.extend(gone.notes());
             notes.extend(local.with_reference());
             notes.extend(ohl_line::bimetallic_notes(local.line(), &library));
             // Rigid at every calculation level until the structure body is

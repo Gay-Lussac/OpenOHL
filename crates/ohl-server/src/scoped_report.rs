@@ -201,6 +201,7 @@ pub(crate) fn report(
             not_all.extend(r.not_all_checked.iter().cloned());
             notes.extend(r.notes.iter().cloned());
             for rule in &r.rules {
+                let name = &set_seen(v, &rule.name);
                 let mut lowest: BTreeMap<&'static str, Finding> = BTreeMap::new();
                 let mut push = |f: Finding, findings: &mut Vec<Finding>| {
                     if f.violates {
@@ -217,13 +218,13 @@ pub(crate) fn report(
                 };
                 match &rule.outcome {
                     Outcome::NotChecked(why) => {
-                        not_all.push(format!("rule {}: {why}", rule.name));
+                        not_all.push(format!("rule {name}: {why}"));
                     }
                     Outcome::Wires(w) => {
                         for (a, x) in w {
                             results += 1;
                             violations += usize::from(x.violates());
-                            for f in wire_findings(v, &rule.name, a, None, x) {
+                            for f in wire_findings(v, name, a, None, x) {
                                 push(f, &mut findings);
                             }
                         }
@@ -232,7 +233,7 @@ pub(crate) fn report(
                         for (a, b, x) in p {
                             results += 1;
                             violations += usize::from(x.violates());
-                            for f in wire_findings(v, &rule.name, a, Some(b), x) {
+                            for f in wire_findings(v, name, a, Some(b), x) {
                                 push(f, &mut findings);
                             }
                         }
@@ -343,6 +344,7 @@ pub(crate) fn report(
                 for w in &t.worst {
                     for (k, measure) in measures.iter().enumerate() {
                         let (line, case) = &w.governing[k];
+                        let case = set_seen(v, case);
                         let own = *line == ws.model;
                         let line_seen = own
                             || t.twins
@@ -441,6 +443,18 @@ pub(crate) fn report(
     }
 }
 
+/// `name` of a rule or a case with the parameter set it was checked under
+/// ("ice, under route B's parameters"): the set's routes left out for a
+/// reader who may not see them.
+fn set_seen(v: &dyn Viewer, name: &str) -> String {
+    match name.split_once(", under ") {
+        Some((of, set)) if v.names_hidden(set) => {
+            format!("{of}, under the parameters of a route you may not see")
+        }
+        _ => name.to_owned(),
+    }
+}
+
 /// A shared tower's usage on every line's loads as a finding (its
 /// governing case, against 100 %), its notes (what was not checked, not
 /// a plain pass) and whether it is over its capacity.
@@ -453,6 +467,7 @@ fn usage_finding(
     use ohl_loads::capacity::UsageStatus;
     let mut notes = Vec::new();
     let line_words = |v: &mut dyn Viewer, line: &str, case: &str| -> (String, bool) {
+        let case = set_seen(v, case);
         let own = line == ws.model;
         let seen = own || t.twins.iter().filter(|n| n.model == line).any(|n| v.see(n));
         let words = if own {

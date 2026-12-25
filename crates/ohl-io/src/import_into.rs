@@ -245,6 +245,39 @@ pub const DEFAULT_TOLERANCE: f64 = 1.0;
 
 const USER: &str = "import";
 
+/// What the import does not bring over from the line `theirs`, a note each: a
+/// coordinate system given on one side only, another height datum, other
+/// settings of the line (2026-12-24: before, not said).
+fn settings_notes(existing: &Line, theirs: &Line) -> Vec<String> {
+    let mut out = Vec::new();
+    // (Two different ones are refused.)
+    if existing.crs != theirs.crs {
+        let (has, crs, not) = if existing.crs.is_empty() {
+            ("the import", &theirs.crs, "the project")
+        } else {
+            ("the project", &existing.crs, "the import")
+        };
+        out.push(format!(
+            "NOT ON THE SAFE SIDE: {has} is in \"{crs}\", {not} gives no coordinate system: its \
+             coordinates are taken as they are, and in another system the towers stand in the \
+             wrong place. Safe: the coordinate system given in both (Project › Terrain › Coordinate system › Define)"
+        ));
+    }
+    out.extend(ohl_session::join::height_datum_note(
+        existing,
+        theirs,
+        "the import",
+    ));
+    let settings = ohl_session::join::settings_that_differ(existing, theirs);
+    if !settings.is_empty() {
+        out.push(format!(
+            "the import's {} differ from the project's: the project's apply to what is imported",
+            settings.join(", ")
+        ));
+    }
+    out
+}
+
 /// The import of `imported` into `existing` (the project line's line)
 /// with its library files `existing_libs` (kind, name, text), as `options`
 /// say: what appears twice, settled by the choices given (else keeping
@@ -283,7 +316,7 @@ pub fn plan(
         renamed: Vec::new(),
         line: existing.clone(),
         libraries: Vec::new(),
-        notes: Vec::new(),
+        notes: settings_notes(existing, &imported.line),
     };
     // Not chosen: the project's (Add), the imported one (Replace).
     let default = if replace {

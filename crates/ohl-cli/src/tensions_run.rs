@@ -277,6 +277,8 @@ pub fn run(a: &TensionsArgs) -> Result<Verdict, String> {
         (report, change) = tension::envelope(report, at_level, level.level.number());
     }
     report.notes.splice(0..0, level.notes(&tally, change));
+    let gone = crate::analysis_run::cases_gone(&a.cases, &set.tension_rules)?;
+    report.notes.splice(0..0, gone);
     report.notes.splice(0..0, not_solved(&solved));
     for n in &report.notes {
         println!("  note: {n}");

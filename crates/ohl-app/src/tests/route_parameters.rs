@@ -241,7 +241,7 @@ fn the_structure_loads_keep_the_larger_usage_under_each_set() {
     for r in &mut every.routes {
         r.parameters = Some(p.clone());
     }
-    assert!(crate::route_parameters::load_variants(&every).is_empty());
+    assert!(ohl_loads::parameter_sets::load_variants(&every).is_empty());
     let a = crate::loads::run(
         &crate::loads::Inputs {
             line: every.clone(),
@@ -280,7 +280,7 @@ fn the_structure_loads_keep_the_larger_usage_under_each_set() {
             s.routes = both.clone();
         }
     }
-    let variants = crate::route_parameters::load_variants(&m.line);
+    let variants = ohl_loads::parameter_sets::load_variants(&m.line);
     assert!(!variants.is_empty());
     let env = crate::loads::run(&load_inputs(&m), &stages(), 0).unwrap();
     let given = crate::loads::run_one(&load_inputs(&m), &stages(), 0).unwrap();
@@ -319,7 +319,7 @@ fn the_structure_loads_keep_the_larger_usage_under_each_set() {
         }
     }
     assert!(compared > 0, "some structure computed under the other set");
-    let note = crate::route_parameters::loads_note(&m.line).unwrap();
+    let note = ohl_loads::parameter_sets::loads_note(&m.line).unwrap();
     assert!(
         note.contains("computed again under each other set"),
         "{note}"

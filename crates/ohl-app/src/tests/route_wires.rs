@@ -348,7 +348,7 @@ fn a_structure_on_routes_of_two_versions_takes_each_sets_own() {
         assert_eq!(under.structure(&t.id).unwrap(), want, "set {}", p.library);
     }
     // The structure loads' envelope takes it under each set.
-    let variants = crate::route_parameters::load_variants(&l);
+    let variants = ohl_loads::parameter_sets::load_variants(&l);
     assert!(
         variants
             .iter()

@@ -115,6 +115,8 @@ pub fn run(a: &StringsArgs) -> Result<Verdict, String> {
     }
     report.notes.splice(0..0, level.notes(&tally, change));
     report.notes.splice(0..0, local);
+    let gone = crate::analysis_run::cases_gone(&a.cases, &set.string_rules)?;
+    report.notes.splice(0..0, gone);
     report.notes.splice(0..0, not_solved(&solved));
     // No strength factor (decided 2026-12-06): said before the notes.
     if let Some(w) = report.strength_warning(&set.string_rules) {

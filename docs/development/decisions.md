@@ -87,6 +87,39 @@ Built, in active development (not approved yet).
   in 9 711 checks, none has two equal second moments, and every bolt force is
   the same as before.
 
+## 2026-12-24 (routes of different parameters: the worst in every front end)
+
+A section on routes of different parameters is checked under each set and the worst kept since
+2026-12-09, but only OHL-Design did so. The command line (`ohl line`, `ohl report`) and a network's
+checks took the first route's set for the wire clearances and the structure loads: not on the safe side
+(5.3 kN instead of 7.5 kN at a tower of the example line set up for it). The computation is now one copy
+for all (`ohl_clearance::parameter_sets`, `ohl_loads::parameter_sets`), and the result names the set
+that governs. On a network's shared towers every combination of the lines' sets is a case, 64 at most.
+
+The other checks still take the set a section is drawn with, as decided on 2026-12-10, and say so.
+
+## 2026-12-24 (a name that leads nowhere is said)
+
+Four places dropped a requirement without a word, and the result still read as complete:
+
+- **A weather case renamed.** Only a merge of two cases changed the rule files. After a renaming in
+  the table or on the library page, a rule went on naming the old case and was no longer checked in it.
+  Now what names the case follows (`merge_cases::rename_command`), and a case a rule names that is not in
+  the project is NOT CHECKED in every check and on the command line. One list says which keys name cases
+  (`ohl_clearance::case_names::KEYS`; a test compares it with the rule types): four of them did not
+  follow a merge or a preset before, among them `shield_cases` and `[vegetation] cases`.
+- **A preset's changed value.** After an update of a plugin, a value the project had changed may have no
+  place in the preset. The preset still counted it as changed, while the plugin's value stood. Now it
+  is said wherever the preset is chosen or loaded.
+- **Sagging to limits.** A rule giving a share of the rated strength was left out for a wire type
+  without one, and so was a case the project does not have; the tension was still called the tightest the
+  rules allow. Now the result says what was left out.
+- **Another project imported.** Its height datum, coordinate system and criteria were dropped. Joining
+  a file of the working set already compared them; the import now does the same.
+
+A project opened again also takes no result of the one before for its own any more: the number that
+says which state of the libraries a result was made from starts at another value each time.
+
 ## 2026-12-24 (between boreholes, the stiffer layer counts for a stiff foot)
 
 Built, in active development (not approved yet).
@@ -125,6 +158,7 @@ Built, in active development (not approved yet).
 - **A report of the governing load cases never leaves out** one above the limit, one without an answer or a verdict.
 - **Values nobody has confirmed** (typical, assumed, invented) are said as not on the safe side with every result,
   with the entry's name, not only listed as to be confirmed: a verdict reads the same with them as with real ones.
+
 
 ## 2026-12-24 (smaller corrections of the structures)
 
@@ -197,6 +231,7 @@ messages or in a file. [Security review](server-security-review.md#the-review-of
   on with the keys held.
 - **The folder of copies is made again** when the system cleaned it away while the server runs, and
   refused when others may enter it.
+
 
 ## 2026-12-24 (what is brought into a project replaces nothing of its name unasked)
 

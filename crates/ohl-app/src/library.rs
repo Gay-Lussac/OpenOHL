@@ -1406,6 +1406,8 @@ pub struct LibraryPage {
     /// Structure types: the file is open in OHL-Structure now (told by the
     /// application): not saved here, its own save would meet this one.
     pub open_there: bool,
+    /// The weather cases the last save renamed ([`Self::take_renamed`]).
+    renamed: std::collections::BTreeMap<String, String>,
     /// Each file's line in the list, read once (a file saved is read
     /// again).
     entries: HashMap<PathBuf, crate::pick_list::Entry>,
@@ -1512,6 +1514,7 @@ impl LibraryPage {
             changed: None,
             taken: None,
             open_there: false,
+            renamed: Default::default(),
             entries: HashMap::new(),
             uses: None,
         };
@@ -1640,6 +1643,19 @@ impl LibraryPage {
         if self.open_there {
             return Err(OPEN_THERE.into());
         }
+        // Weather cases renamed: the file's groups follow at once, what else
+        // names them once it is saved ([`Self::take_renamed`]).
+        let renamed = match (self.kind, self.edited.text()) {
+            (LibraryKind::WeatherCases, Some(text)) => {
+                crate::merge_cases::renamed_between(self.edited.saved(), text)
+            }
+            _ => Default::default(),
+        };
+        if !renamed.is_empty()
+            && let Some(doc) = self.edited.edit()
+        {
+            crate::merge_cases::rename_groups(doc, &renamed);
+        }
         self.raise_load_case_version();
         self.raise_wire_version();
         let (Some(path), Some(text)) = (self.file.clone(), self.text()) else {
@@ -1661,9 +1677,15 @@ impl LibraryPage {
         }
         self.changed = None;
         self.edited.set_saved(text);
+        self.renamed = renamed;
         // Its line in the list read again.
         self.entries.remove(&path);
         Ok(path)
+    }
+
+    /// The weather cases the last save renamed (old name → new), once.
+    pub fn take_renamed(&mut self) -> std::collections::BTreeMap<String, String> {
+        std::mem::take(&mut self.renamed)
     }
 
     /// A load case file giving the structures' own wind (`[case.structure]`)

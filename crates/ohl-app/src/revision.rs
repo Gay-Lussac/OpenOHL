@@ -633,7 +633,7 @@ pub fn fresh() -> u64 {
 }
 
 /// The revisions a model keeps ([`Model::revision`]).
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Revisions {
     /// The point cloud's points (a sum of point hashes, wrapping; 0: as
     /// opened).
@@ -643,12 +643,29 @@ pub struct Revisions {
     /// The ground surface.
     pub ground: u64,
     /// Counts the times the library files may have changed (the hash of
-    /// their texts is taken again then).
+    /// their texts is taken again then), from a number no other model had:
+    /// what is kept by it is never taken for the same project closed,
+    /// changed elsewhere and opened again (2026-12-24).
     pub libraries: u64,
     /// The line's hash, by the line's version.
     line_cache: Cell<Option<(u64, u64)>>,
     /// The library files' hash, by `libraries`.
     library_cache: Cell<Option<(u64, u64)>>,
+}
+
+impl Default for Revisions {
+    fn default() -> Self {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static OPENED: AtomicU64 = AtomicU64::new(1);
+        Self {
+            points: 0,
+            ground_points: 0,
+            ground: 0,
+            libraries: OPENED.fetch_add(1, Ordering::Relaxed) << 32,
+            line_cache: Cell::default(),
+            library_cache: Cell::default(),
+        }
+    }
 }
 
 impl Revisions {
@@ -965,6 +982,18 @@ mod tests {
         assert_ne!(before, now);
         let said = before.changed(&now, Uses::LINE).expect("out of date");
         assert!(said.starts_with("the calculation options"), "{said}");
+    }
+
+    /// Two models opened one after the other never have the same count of
+    /// library changes: what is kept by it is not taken from the one before
+    /// (the same project closed, changed elsewhere and opened again).
+    #[test]
+    fn a_project_opened_again_counts_from_another_number() {
+        let (mut a, b) = (Revisions::default(), Revisions::default());
+        assert_ne!(a.libraries, b.libraries);
+        a.libraries += 1_000;
+        assert!(a.libraries < b.libraries, "nor after its changes");
+        assert_eq!(a.copy().libraries, a.libraries);
     }
 
     #[test]

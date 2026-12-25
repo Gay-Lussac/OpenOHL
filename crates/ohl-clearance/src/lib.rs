@@ -83,6 +83,7 @@ pub fn rigid_structures_at(level: ohl_line::StructuresInSolve) -> String {
 pub mod blowout;
 pub mod calculation;
 pub mod case;
+pub mod case_names;
 pub mod checks;
 pub mod envelope;
 pub mod fall;
@@ -95,6 +96,7 @@ pub mod isoclearance;
 pub mod jumper_swaps;
 pub mod lightning;
 pub mod not_checked;
+pub mod parameter_sets;
 pub mod phase_distance;
 pub mod positions;
 pub mod rules;

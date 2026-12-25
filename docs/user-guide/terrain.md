@@ -700,6 +700,7 @@ makes it safe:
 |---|---|---|
 | a **span**, with the share of it | a rule to the ground (or to a surface) has no ground under that part of the wire: the terrain ends before the line does, or has a hole there | give the terrain there |
 | a **rule** | none of the weather cases it names was run; no ground, no such surface, no LiDAR points given; the class scheme has none of its classes | give what is missing, or correct the name in the rule |
+| a **weather case** a rule names | the project has none of that name (renamed or deleted elsewhere, or mistyped); the rule is checked in its other cases | give the case that name in the weather case library, or correct the name in the rule |
 
 ```text
 NOT CHECKED, NOT ON THE SAFE SIDE: rule "Ground": no ground under 2 spans: S2 span 1 (100 % of it), S2 span 2 (100 % of it); the wire can be nearer to the ground there than required: give the terrain there

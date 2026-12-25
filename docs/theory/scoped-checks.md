@@ -107,6 +107,14 @@ A section is a candidate when one of its spans' bounds comes within the
 reach of a checked wire. Each candidate is solved; its wires within the
 reach are listed as used, the others as read.
 
+**Routes of different parameters** (since 2026-12-24). A section of the
+working set on routes of several [parameter sets](route-parameters.md) is
+checked under each: the results under another set follow the others, named
+with it. A neighbour's section of several sets is taken under its first
+route's, **NOT ON THE SAFE SIDE** (*left out:* its other routes' sets; *why it
+can be unsafe:* its wire can hang nearer under them; *what makes it safe:*
+the same parameters on its routes), said with the sections.
+
 **The same results.** The rules run by one function on the working set's
 wires, this line's others and the other lines' (`ohl_scope::clearance::run_rules`),
 the wires taken in one order (by line, section, span): a pair's distances,
@@ -233,6 +241,11 @@ twin's points.
   each with its own line's settings and wires, and the loads at its twin's
   points taken. **The worst kept**: per point and component the largest
   factored load by size, with the line and case giving it.
+- **Routes of different parameters** (since 2026-12-24): a line whose sections
+  on the tower are on routes of several [parameter
+  sets](route-parameters.md) gives its loads under each, a case of its own
+  named with the set; every combination of the lines' sets is taken, at most
+  64 (more: **NOT ALL CHECKED**, said).
 - At a point holding one line's sections: that line's load there. At a
   point holding none: the case's line's own twin's (its strings only). The
   wind on the body: the case's line's, once.

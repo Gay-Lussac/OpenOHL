@@ -596,12 +596,10 @@ pub fn read_plugins(
                         let item = format!("sheet:{}", t.name);
                         let mine = edits.get(&plugin).map_or(&[][..], Vec::as_slice);
                         let (text, _) = crate::preset_edits::apply(&t.template, &item, mine);
-                        let n = mine.iter().filter(|e| e.item == item).count();
-                        if n > 0 {
-                            description = format!(
-                                "{description} ({n} value{} changed in this project)",
-                                if n == 1 { "" } else { "s" }
-                            );
+                        if let Some(changed) =
+                            crate::preset_edits::changed_words(&[(&item, &t.template)], mine)
+                        {
+                            description = format!("{description} ({changed})");
                         }
                         out.push((
                             format!("plugin:{plugin}/{}", t.name),

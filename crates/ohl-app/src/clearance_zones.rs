@@ -703,6 +703,7 @@ impl ZoneWindow {
         let cases: Vec<ohl_weather::WeatherCase> =
             model.cases.iter().map(|c| c.case.clone()).collect();
         let rules = self.rules.clone();
+        let gone = crate::check_ui::cases_not_in_project(model, &rules);
         let states = zone::wind_states(&cases, |n| rules.iter().any(|r| r.applies(n)), &self.wind);
         // The swing arc with its bands' margins (2026-10-21).
         let arc = self.wind.arc.then_some(self.wind.margins());
@@ -823,6 +824,7 @@ impl ZoneWindow {
                 rep.zone.notes.splice(0..0, parameters_note);
                 rep.zone.notes.extend(by_default);
                 rep.zone.notes.extend(survey_notes);
+                rep.zone.not_checked.merge(gone);
                 rep
             });
             let r = watch.refuse(r);

@@ -139,6 +139,8 @@ with the rows of the tension check itself (one implementation). \\( u \\) rises 
 
 Exit clauses: a time limit per section (60 s by default, `--seconds`; about 40 trials, each one section solve per weather case and calculation of the rules) — when it is reached the low end of the bracket is given, **within the rules but not the tightest**, and said; 60 trials at most. A section the rules do not bind below the RTS, a clipped section, a section no rule takes: not sagged, with the reason.
 
+**A rule that cannot be kept is said** (since 2026-12-24; before, it fell away without a word and the tension was still called the tightest the rules allow). **NOT ON THE SAFE SIDE** — *what is left out:* a rule giving a share of a rated tensile strength the wire type does not have, a rule without a usable limit, a weather case a rule names that is not among those given; *why it can be unsafe:* the tension found is the largest the **other** rules and cases allow and can be above what the one left out is meant to allow; *what makes it safe:* the strength in the wire library, the limit in the rule, the case in the weather case library under that name.
+
 Each section is sagged alone: sections sharing an assembly or joined by spacers keep the others as they are, and the whole line is checked afterwards (the command prints that check).
 
 **Not a conservative result by itself:** sagging to limits gives the **tightest** line the rules allow — the least sag, and the highest tensions and structure loads. The result says so: clearances and structures are to be checked after it.

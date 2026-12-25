@@ -521,6 +521,19 @@ pub(crate) fn cases(c: &CaseArgs, line: &mut Line) -> Result<Vec<WeatherCase>, S
     Ok(chosen)
 }
 
+/// The weather cases `rules` name that the weather case file does not have,
+/// a note each.
+pub(crate) fn cases_gone<'a, R: ohl_clearance::case_names::NamesCases + 'a>(
+    c: &CaseArgs,
+    rules: impl IntoIterator<Item = &'a R>,
+) -> Result<Vec<String>, String> {
+    let names: Vec<String> = (WeatherCases::load(&c.weather)?.cases.into_iter())
+        .map(|c| c.name)
+        .collect();
+    let rules: Vec<&R> = rules.into_iter().collect();
+    Ok(ohl_clearance::case_names::not_in_project(rules, names.iter().map(String::as_str)).notes())
+}
+
 /// Solves the line in each weather case of `cases` the rules apply to,
 /// once per calculation they ask (`applies`, `calc`; 2026-11-01), at the
 /// calculation level `level`: per case and calculation the rigid solve

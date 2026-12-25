@@ -1573,6 +1573,8 @@ pub fn ensure_presets(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugi
     // The project's edits of the presets' values, again when they change.
     let stamp = (r.model.sources.file.clone(), r.model.revisions.libraries);
     if !w.busy() && w.applied.as_ref() != Some(&stamp) {
+        // (A file of changed values not read: said by the window of the
+        // presets and by every load of one, `preset_edits::preset_not_applied`.)
         let (edits, _) = crate::preset_edits::of_model(&r.model);
         let (list, errors) = crate::preset_edits::apply_presets(&w.original, &edits);
         w.list = list;

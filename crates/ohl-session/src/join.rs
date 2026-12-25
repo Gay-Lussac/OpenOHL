@@ -1086,37 +1086,12 @@ pub fn plan(
         }
     }
     // The line's settings: the open project's apply to the joined routes.
-    let settings: [(&str, bool); 7] = [
-        (
-            "creep-stretch criteria",
-            differs(&open.creep_stretch, &theirs.creep_stretch),
-        ),
-        (
-            "bimetallic conductor model",
-            differs(&open.bimetallic, &theirs.bimetallic),
-        ),
-        ("calculation options", differs(&open.solver, &theirs.solver)),
-        (
-            "electrical settings",
-            differs(&open.electrical, &theirs.electrical),
-        ),
-        (
-            "reference case of the structures",
-            differs(&open.reference, &theirs.reference),
-        ),
-        (
-            "height datum",
-            differs(&open.height_datum, &theirs.height_datum),
-        ),
-        ("default values", differs(&open.defaults, &theirs.defaults)),
-    ];
-    for (what, d) in settings {
-        if d {
-            warnings.push(format!(
-                "the {what} of {file} differ from this project's: this project's apply to the \
-                 joined routes"
-            ));
-        }
+    warnings.extend(height_datum_note(open, &theirs, &file));
+    for what in settings_that_differ(open, &theirs) {
+        warnings.push(format!(
+            "the {what} of {file} differ from this project's: this project's apply to the \
+             joined routes"
+        ));
     }
 
     // 3. The library files, as the network import maps them.
@@ -1161,6 +1136,56 @@ pub fn plan(
         library_changes,
         blocked,
     })
+}
+
+/// The settings of the whole line that `theirs` has otherwise than `open`,
+/// in words: a line brought into another project takes that project's. (The
+/// height datum: [`height_datum_note`].)
+pub fn settings_that_differ(open: &Line, theirs: &Line) -> Vec<&'static str> {
+    [
+        (
+            "creep-stretch criteria",
+            differs(&open.creep_stretch, &theirs.creep_stretch),
+        ),
+        (
+            "bimetallic conductor model",
+            differs(&open.bimetallic, &theirs.bimetallic),
+        ),
+        ("calculation options", differs(&open.solver, &theirs.solver)),
+        (
+            "electrical settings",
+            differs(&open.electrical, &theirs.electrical),
+        ),
+        (
+            "reference case of the structures",
+            differs(&open.reference, &theirs.reference),
+        ),
+        ("default values", differs(&open.defaults, &theirs.defaults)),
+    ]
+    .into_iter()
+    .filter_map(|(what, d)| d.then_some(what))
+    .collect()
+}
+
+/// The heights of `theirs` (named `file`) are taken as they are; where its
+/// height datum is not `open`'s, or only one of the two gives one, said.
+pub fn height_datum_note(open: &Line, theirs: &Line, file: &str) -> Option<String> {
+    if !differs(&open.height_datum, &theirs.height_datum) {
+        return None;
+    }
+    let of = |l: &Line| match &l.height_datum {
+        Some(_) => format!("\"{}\"", l.height_datum_label()),
+        None => "not given".to_owned(),
+    };
+    Some(format!(
+        "NOT ON THE SAFE SIDE: the height datum of {file} is {}, this project's {}: its heights \
+         are taken as they are, not converted. Two datums of one country differ by decimetres, \
+         heights above the ellipsoid by tens of metres, and a span or a clearance between the \
+         two is wrong by as much. Safe: the same datum in both (Project › Terrain › Coordinate system › Define), the \
+         heights converted first where they differ",
+        of(theirs),
+        of(open)
+    ))
 }
 
 /// Whether two settings differ (compared as they are written).

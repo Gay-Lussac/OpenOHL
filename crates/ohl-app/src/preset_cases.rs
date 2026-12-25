@@ -235,6 +235,16 @@ impl Plan {
         out
     }
 
+    /// A key naming one case (an ice shedding rule's `bare`) in the
+    /// project's names.
+    fn one(&self, name: &str) -> String {
+        self.cases
+            .iter()
+            .find(|m| m.preset == name)
+            .map_or(name, |m| m.target.name())
+            .to_owned()
+    }
+
     /// The rules of `set` naming the project's cases (the presets go in
     /// by their text, [`Plan::rules_text`]; tests).
     #[cfg(test)]
@@ -254,69 +264,79 @@ impl Plan {
         }
         for r in &mut set.lightning_rules {
             r.cases = self.entries(&r.cases);
+            r.shield_cases = self.entries(&r.shield_cases);
         }
         for r in &mut set.ice_shedding_rules {
             r.cases = self.entries(&r.cases);
+            r.bare = r.bare.take().map(|b| self.one(&b));
+        }
+        if let Some(v) = &mut set.vegetation {
+            v.cases = self.entries(&v.cases);
+        }
+        if let Some(c) = &mut set.check {
+            c.cases = self.entries(&c.cases);
+            c.wind_study_cases = self.entries(&c.wind_study_cases);
         }
     }
 
-    /// A rule file's text with its rules naming the project's cases; the
-    /// rest of the text (comments, order) as written.
+    /// A rule file's text naming the project's cases, in every key that
+    /// names cases ([`ohl_clearance::case_names::KEYS`]); the rest of the
+    /// text (comments, order) as written.
     pub fn rules_text(&self, text: &str) -> Result<String, String> {
         let mut doc: DocumentMut = text.parse().map_err(|e| format!("{e}"))?;
-        // The clearance rules and (2026-10-22) the tension rules.
-        for key in [
-            "rule",
-            "tension_rule",
-            "string_rule",
-            "internal_rule",
-            "lightning_rule",
-            "ice_shedding_rule",
-        ] {
-            if let Some(list) = doc.get_mut(key).and_then(Item::as_array_of_tables_mut) {
-                self.rename_tables(list);
+        for (table, keys) in ohl_clearance::case_names::KEYS {
+            match doc.get_mut(table) {
+                Some(Item::ArrayOfTables(list)) => {
+                    for t in list.iter_mut() {
+                        self.rename_table(t, keys);
+                    }
+                }
+                Some(Item::Table(t)) => self.rename_table(t, keys),
+                _ => {}
             }
         }
         Ok(doc.to_string())
     }
 
-    /// [`Plan::rules_text`] of one array of tables.
-    fn rename_tables(&self, list: &mut toml_edit::ArrayOfTables) {
+    /// [`Plan::rules_text`] of one table: a list of names, a list of pairs
+    /// of names, or one name under each of `keys`.
+    fn rename_table(&self, t: &mut toml_edit::Table, keys: &[&str]) {
         let strings = |v: &Value| -> Option<Vec<String>> {
             v.as_array()?
                 .iter()
                 .map(|x| x.as_str().map(str::to_owned))
                 .collect()
         };
-        for t in list.iter_mut() {
-            if let Some(v) = t.get("cases").and_then(Item::as_value)
-                && let Some(old) = strings(v)
-            {
+        let pairs = |v: &Value| -> Option<Vec<[String; 2]>> {
+            v.as_array()?
+                .iter()
+                .map(|p| <[String; 2]>::try_from(strings(p)?).ok())
+                .collect()
+        };
+        for key in keys {
+            let Some(v) = t.get(key).and_then(Item::as_value) else {
+                continue;
+            };
+            let new: Option<Value> = if let Some(old) = v.as_str() {
+                let new = self.one(old);
+                (new != old).then(|| new.into())
+            } else if let Some(old) = strings(v) {
                 let new = self.entries(&old);
-                if new != old {
-                    t["cases"] = toml_edit::value(new.into_iter().collect::<toml_edit::Array>());
-                }
-            }
-            if let Some(v) = t.get("case_pairs").and_then(Item::as_value)
-                && let Some(arr) = v.as_array()
-            {
-                let old: Option<Vec<[String; 2]>> = arr
-                    .iter()
-                    .map(|p| {
-                        let p = strings(p)?;
-                        <[String; 2]>::try_from(p).ok()
-                    })
-                    .collect();
-                if let Some(old) = old {
-                    let new = self.pairs(&old);
-                    if new != old {
-                        let arr: toml_edit::Array = new
-                            .into_iter()
+                (new != old).then(|| Value::Array(new.into_iter().collect()))
+            } else if let Some(old) = pairs(v) {
+                let new = self.pairs(&old);
+                (new != old).then(|| {
+                    Value::Array(
+                        new.into_iter()
                             .map(|p| Value::Array(p.into_iter().collect()))
-                            .collect();
-                        t["case_pairs"] = toml_edit::value(arr);
-                    }
-                }
+                            .collect(),
+                    )
+                })
+            } else {
+                None
+            };
+            if let Some(new) = new {
+                t[*key] = toml_edit::value(new);
             }
         }
     }
@@ -559,12 +579,13 @@ impl Part {
                     rules.internal_rules.iter().flat_map(|r| &r.cases).collect();
                 matching(&named)
             }
-            // The lightning shielding check: the cases its rules name.
+            // The lightning shielding check: the cases its rules name, the
+            // shielding wires' own too.
             Part::Check(PresetCheck::Lightning) => {
                 let named: Vec<&String> = rules
                     .lightning_rules
                     .iter()
-                    .flat_map(|r| &r.cases)
+                    .flat_map(|r| r.cases.iter().chain(&r.shield_cases))
                     .collect();
                 matching(&named)
             }
@@ -578,7 +599,13 @@ impl Part {
                     .collect();
                 matching(&named)
             }
-            _ => matching(&named_by(&|r| self.takes(r))),
+            // `[check]` goes with the clearance rules
+            // ([`Part::of_preset`]): the cases it names too.
+            _ => {
+                let mut named = named_by(&|r| self.takes(r));
+                named.extend(rules.check.iter().flat_map(|c| &c.cases));
+                matching(&named)
+            }
         }
     }
 
@@ -1233,5 +1260,38 @@ case_pairs = [["ice by load", "Utility*"]]
         assert!(Part::Check(PresetCheck::Vertical).lists(&ground));
         assert!(!Part::Check(PresetCheck::Radial).lists(&ground));
         assert!(!Part::Check(PresetCheck::Vegetation).lists(&ground));
+    }
+
+    /// The keys beside `cases` and `case_pairs` that name cases take the
+    /// project's names too (2026-12-24: before, a rule whose bare case had a
+    /// name the project gives to other weather silently took the project's),
+    /// and the shielding wires' cases are brought with their rules.
+    #[test]
+    fn every_key_naming_a_case_follows() {
+        let rules = "format = \"ohl-clearance-rules\"\nversion = 1\n\
+             [[lightning_rule]]\nname = \"c\"\nmethod = \"angle\"\nouter_angle = 30.0\n\
+             cases = [\"Utility vegetation 80 °C\"]\nshield_cases = [\"cold\"]\n\
+             [[ice_shedding_rule]]\nname = \"i\"\ncases = [\"ice by load\"]\n\
+             bare = \"cold\"\ndistance = \"3 m\"\n\
+             [check]\nwind_study_cases = [\"cold\"]\n\
+             [vegetation]\ncases = [\"cold\"]\n";
+        let set = RuleSet::parse(&plan().rules_text(rules).unwrap()).unwrap();
+        let renamed = format!("cold{SUFFIX}");
+        assert_eq!(set.ice_shedding_rules[0].bare.as_deref(), Some(&*renamed));
+        assert_eq!(set.lightning_rules[0].cases, ["80 °C"]);
+        assert_eq!(set.lightning_rules[0].shield_cases, [renamed.as_str()]);
+        assert_eq!(
+            set.check.as_ref().unwrap().wind_study_cases,
+            [renamed.as_str()]
+        );
+        assert_eq!(set.vegetation.as_ref().unwrap().cases, [renamed.as_str()]);
+        let mut by_struct = RuleSet::parse(rules).unwrap();
+        plan().rename_rule_set(&mut by_struct);
+        assert_eq!(by_struct, set);
+        let brought = Part::Check(PresetCheck::Lightning).cases(
+            &RuleSet::parse(rules).unwrap(),
+            &WeatherCases::parse(PRESET).unwrap(),
+        );
+        assert_eq!(brought, ["Utility vegetation 80 °C", "cold"]);
     }
 }

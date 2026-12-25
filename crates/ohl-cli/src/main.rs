@@ -2567,6 +2567,9 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                     .then_some(file.as_path()),
             },
         )?;
+        if let Some(p) = weather {
+            prepared.see_cases(&ohl_weather::WeatherCases::load(p)?.cases);
+        }
         if !routes.is_empty() || !alignments.is_empty() {
             zones_run::known_routes(
                 &line,
@@ -2632,7 +2635,10 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                     &rules_line,
                     Some(&library),
                     [],
-                    ohl_clearance::solve_notes::Check::below(&groups),
+                    ohl_clearance::solve_notes::Check {
+                        every_set: true,
+                        ..ohl_clearance::solve_notes::Check::below(&groups)
+                    },
                 ),
             );
         }
@@ -2763,6 +2769,19 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 &mut extras,
                 &mut envelope,
             );
+            // Under each other set of the sections on routes of different
+            // parameters: the worst governs.
+            case_wires[g].extend(clearance_run::check_again(
+                &rules_line,
+                &library,
+                &cases,
+                calc,
+                &mut prepared,
+                &mut clearance_rows,
+                &mut extras,
+                &mut envelope,
+                &mut rules_not_solved,
+            )?);
         }
         prepared.set_rules(all_rules.clone());
         clearance_run::envelope_report(
@@ -3560,12 +3579,20 @@ fn structure_loads_report(
             None => ohl_sections::SectionLibrary::default(),
         };
         let budget = ohl_wirefe::default_fe_budget();
-        // Calculation level 3 or 4 (in active development): the
-        // structures set up once for every case (their stiffness at the
-        // stringing state, their own wind and ice per case; level 4 their
-        // full models too).
-        let chosen = line.solver.structures.level();
-        let level = chosen.flexible().then(|| {
+        let known: Vec<String> = set.cases.iter().map(|c| c.name.clone()).collect();
+        // The loads and their usage on a line: this one, and the line under
+        // each other set of its routes' parameters.
+        type Results = (
+            Vec<ohl_loads::CaseLoads>,
+            Vec<ohl_loads::capacity::CaseUsage>,
+        );
+        let compute = |line: &ohl_line::Line| -> Result<Results, String> {
+            // Calculation level 3 or 4 (in active development): the
+            // structures set up once for every case (their stiffness at the
+            // stringing state, their own wind and ice per case; level 4 their
+            // full models too).
+            let chosen = line.solver.structures.level();
+            let level = chosen.flexible().then(|| {
             let setup = ohl_loads::prepare_structure_loads_at(
                 line, library, types, &sections, &all, &set.cases, chosen, &budget, None, None,
             );
@@ -3592,21 +3619,41 @@ fn structure_loads_report(
             }
             setup
         });
-        let known: Vec<String> = set.cases.iter().map(|c| c.name.clone()).collect();
-        let mut results = ohl_loads::structure_loads_at(
-            line,
-            library,
-            &all,
-            &set.cases,
-            &known,
-            &budget,
-            level.as_ref(),
-        )
-        .into_iter()
-        .collect::<Result<Vec<_>, String>>()?;
-        // The wind on the structures' bands, and the ice and snow on
-        // them (load case file version 4).
-        ohl_loads::add_structure_loads(&mut results, line, types, &sections, &all);
+            let mut results = ohl_loads::structure_loads_at(
+                line,
+                library,
+                &all,
+                &set.cases,
+                &known,
+                &budget,
+                level.as_ref(),
+            )
+            .into_iter()
+            .collect::<Result<Vec<_>, String>>()?;
+            // The wind on the structures' bands, and the ice and snow on
+            // them (load case file version 4).
+            ohl_loads::add_structure_loads(&mut results, line, types, &sections, &all);
+            let usage = ohl_loads::capacity::usage_with_sections(
+                line, types, &sections, library, &all, &results,
+            );
+            Ok((results, usage))
+        };
+        let (mut results, mut usage) = compute(line)?;
+        for (words, variant, at) in ohl_loads::parameter_sets::load_variants(line) {
+            let (other, other_usage) =
+                compute(&variant).map_err(|e| format!("under {words}: {e}"))?;
+            ohl_loads::parameter_sets::keep_worst(
+                &mut results,
+                &mut usage,
+                &other,
+                other_usage,
+                &at,
+                &words,
+            );
+        }
+        if let Some(n) = ohl_loads::parameter_sets::loads_note(line) {
+            println!("note: {n}");
+        }
         println!(
             "structure loads: {} load cases in {:.1?}",
             results.len(),
@@ -3657,7 +3704,7 @@ fn structure_loads_report(
                 .map_err(|e| format!("{}: {e}", out.display()))?;
             println!("  written to {}", out.display());
         }
-        let usage = structure_usage_report(line, types, &sections, library, &all, &results);
+        structure_usage_report(&usage);
         extra_tables.push(ohl_io::tables::Table::from_csv(
             "Structure usage",
             &ohl_loads::capacity::usage_csv(&usage),
@@ -3671,21 +3718,11 @@ fn structure_loads_report(
     Ok(())
 }
 
-/// The structure checks of [`structure_loads_report`]: the usage worked
-/// out, the governing ones printed, the incomplete and approximate ones
-/// listed.
-fn structure_usage_report(
-    line: &ohl_line::Line,
-    types: &ohl_structures::StructureLibrary,
-    sections: &ohl_sections::SectionLibrary,
-    library: &ohl_cables::Library,
-    all: &[ohl_weather::WeatherCase],
-    results: &[ohl_loads::CaseLoads],
-) -> Vec<ohl_loads::capacity::CaseUsage> {
-    // Structure checks: the types' allowable spans and loads.
-    let usage =
-        ohl_loads::capacity::usage_with_sections(line, types, sections, library, all, results);
-    let governing = ohl_loads::capacity::governing(&usage);
+/// The structure checks of [`structure_loads_report`], the types' allowable
+/// spans and loads: the governing ones printed, the incomplete and
+/// approximate ones listed.
+fn structure_usage_report(usage: &[ohl_loads::capacity::CaseUsage]) {
+    let governing = ohl_loads::capacity::governing(usage);
     if !governing.is_empty() {
         let over = governing
             .iter()
@@ -3693,7 +3730,7 @@ fn structure_usage_report(
             .count();
         // Within their capacity, but with something not checked in a case
         // (2026-12-21: before, not said here).
-        let overall = ohl_loads::capacity::over_the_cases(&usage);
+        let overall = ohl_loads::capacity::over_the_cases(usage);
         let not_safe = |id: &str| {
             overall
                 .get(id)
@@ -3780,7 +3817,6 @@ fn structure_usage_report(
             println!("  {line}");
         }
     }
-    usage
 }
 
 /// `ohl line --stations`: every alignment's structures with their

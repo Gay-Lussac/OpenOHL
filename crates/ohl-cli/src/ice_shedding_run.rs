@@ -105,6 +105,7 @@ pub fn run(a: &IceSheddingArgs) -> Result<Verdict, String> {
         None,
         &budget,
     )?;
+    notes.extend(crate::analysis_run::cases_gone(&a.cases, rules)?);
     notes.extend(local);
     notes.extend(report.notes.iter().cloned());
     for n in &notes {

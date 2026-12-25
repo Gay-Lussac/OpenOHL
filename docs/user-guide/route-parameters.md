@@ -101,8 +101,14 @@ first, then the routes' in their order), and:
   depth, the largest band, margin and width: conservative), and say
   which in their notes.
 
+The wire clearances and the structure loads are the same in OHL-Design, on
+the command line and in a network's checks (since 2026-12-24; before, the last
+two took the first route's parameters only: make those results of such lines
+again).
+
 Every other result takes each section's drawn shape — its own routes'
-set's. Each set is solved only on its part of the line (the sections it
+set's; a check says so, **NOT ON THE SAFE SIDE**, where a section is on
+routes of different parameters. Each set is solved only on its part of the line (the sections it
 governs and what solving them reads), so a line of many sets costs about
 what one set costs.
 The theory: [Parameters per route](../theory/route-parameters.md).

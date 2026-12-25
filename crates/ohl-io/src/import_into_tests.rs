@@ -1642,3 +1642,48 @@ fn typed_loads_come_with_their_tower() {
     assert!(p.libraries.is_empty(), "{:?}", p.libraries);
     assert!(p.notes.iter().any(|n| n.contains("a.T3.loads.csv")));
 }
+
+/// The heights of an imported project are taken as they are: another height
+/// datum, one given on one side only, a coordinate system given on one side
+/// only and other settings of the line are said (2026-12-24: before, not a
+/// word).
+#[test]
+fn another_height_datum_and_other_settings_are_said() {
+    let datum = |name: &str| ohl_line::HeightDatum::parse(name, "").unwrap();
+    let notes = |ours: &Line, theirs: &Line| {
+        plan(ours, &[], &imported(theirs.clone()), &add())
+            .unwrap()
+            .notes
+    };
+    let mut ours = example();
+    ours.crs = "EPSG:2056".into();
+    ours.height_datum = datum("LN02");
+    let same = notes(&ours, &ours);
+    let new = |theirs: &Line| -> Vec<String> {
+        let mut of = notes(&ours, theirs);
+        of.retain(|n| !same.contains(n));
+        of
+    };
+    let mut theirs = ours.clone();
+    theirs.height_datum = datum("LHN95");
+    let said = new(&theirs);
+    assert_eq!(said.len(), 1, "{said:#?}");
+    assert!(
+        said[0].starts_with("NOT ON THE SAFE SIDE")
+            && said[0].contains("\"LHN95\"")
+            && said[0].contains("\"LN02\""),
+        "{said:?}"
+    );
+    theirs.height_datum = None;
+    assert!(new(&theirs)[0].contains("not given"));
+    let mut theirs = ours.clone();
+    theirs.crs = String::new();
+    let said = new(&theirs);
+    assert_eq!(said.len(), 1, "{said:#?}");
+    assert!(said[0].contains("the import gives no coordinate system"));
+    let mut theirs = ours.clone();
+    theirs.creep_stretch.creep_case = Some("another".into());
+    let said = new(&theirs);
+    assert_eq!(said.len(), 1, "{said:#?}");
+    assert!(said[0].contains("creep-stretch criteria"), "{said:?}");
+}

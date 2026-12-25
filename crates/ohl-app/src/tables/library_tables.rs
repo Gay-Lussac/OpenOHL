@@ -520,7 +520,7 @@ pub(super) fn weather_file(
     model: &Model,
     rows: &[Row],
     page: &TablePage,
-) -> Result<(PathBuf, String), String> {
+) -> Result<Changes, String> {
     let path =
         weather_path(model).ok_or_else(|| "the model has no weather case file".to_owned())?;
     // No file yet: the default case's row is written whole into a new one.
@@ -718,26 +718,23 @@ pub(super) fn weather_file(
         doc["version"] = toml_edit::value(needed);
     }
     // The weather case groups name the cases renamed by their new names.
-    if let Some(groups) = doc
-        .get_mut("group")
-        .and_then(toml_edit::Item::as_array_of_tables_mut)
-    {
-        for g in groups.iter_mut() {
-            if let Some(a) = g.get_mut("cases").and_then(toml_edit::Item::as_array_mut) {
-                for v in a.iter_mut() {
-                    if let Some((_, to)) = renamed
-                        .iter()
-                        .find(|(from, _)| Some(from.as_str()) == v.as_str())
-                    {
-                        *v = to.as_str().into();
-                    }
-                }
-            }
-        }
-    }
+    let renamed: std::collections::BTreeMap<String, String> = renamed.into_iter().collect();
+    crate::merge_cases::rename_groups(&mut doc, &renamed);
     let text = doc.to_string();
     ohl_weather::WeatherCases::parse(&text)?;
-    Ok((path, text))
+    // So does everything else of the project that names them (2026-12-24).
+    let commands = if renamed.is_empty() || model.editing.is_err() {
+        Vec::new()
+    } else {
+        crate::merge_cases::rename_command(model, &renamed)?
+            .map(|(what, command, _)| vec![(what, command)])
+            .unwrap_or_default()
+    };
+    Ok(Changes {
+        commands,
+        file: Some((path, text)),
+        ..Changes::default()
+    })
 }
 
 /// The project's own point and spread load types (its library file).

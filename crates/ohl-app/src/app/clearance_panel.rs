@@ -844,6 +844,7 @@ pub(crate) fn start_clearance_check(ctx: &egui::Context, r: &mut Ready) {
         ),
         line: ohl_line::Line::clone(&m.line),
         library: m.library.clone(),
+        gone: crate::check_ui::cases_not_in_project(m, &rules),
         states,
         solved: None,
         sections,

@@ -239,12 +239,14 @@ impl IceSheddingWindow {
         let targets = on.targets(&model.line);
         self.saving.stale = None;
         let cancel = self.job.cancel_token();
+        let gone = crate::check_ui::cases_not_in_project(model, &rules);
         let asked = self.asked();
         self.job.start_at(ctx, model.revision(), asked, move || {
             let started = std::time::Instant::now();
             let line = local.line();
             let (plan, mut notes) = engine::solves(&rules, &cases, cases.len());
             notes.splice(0..0, on.notes().into_iter().chain(local.rigid_notes()));
+            notes.extend(gone.notes());
             let mut shapes = Vec::new();
             for (case, calc) in &plan {
                 if cancel.is_cancelled() {

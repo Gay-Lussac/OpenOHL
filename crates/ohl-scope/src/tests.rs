@@ -728,6 +728,137 @@ fn shared_tower_loads_equal_the_whole() {
     eprintln!("loads: {towers} towers, {points} points, against one project at most {worst:.2e}");
 }
 
+/// The example line, one model, every structure on both of its routes:
+/// the first with the projected area for the wind at an angle to a wire
+/// (heavier), the other with the line's own (the cross-flow law); one weather
+/// case with 1200 Pa from 45°.
+fn two_sets(tag: &str) -> Net {
+    let mut net = two_shaped(tag);
+    let mut line = net.line("A").clone();
+    let both: Vec<String> = line.routes.iter().map(|r| r.id.clone()).collect();
+    for s in &mut line.structures {
+        s.routes = both.clone();
+    }
+    // (The sections are drawn with the line's own, the milder.)
+    line.routes[0].parameters = Some(line.parameters());
+    line.solver.wind.law = ohl_weather::ObliqueLaw::CrossFlow;
+    let mut session = Session::open(&net.dir.join("both.ohl")).expect("a project");
+    session.import(&line, "ana").expect("imports");
+    net.models = vec![("A".to_owned(), session)];
+    let mut cases = (*net.cases).clone();
+    let mut oblique =
+        WeatherCase::still("oblique", ohl_core::units::Temperature::from_celsius(5.0));
+    oblique.wind_pressure = ohl_core::units::Stress::from_pascals(1200.0);
+    oblique.wind_direction = Some(ohl_weather::WindDirection::Angle(45.0));
+    cases.weather.push(oblique);
+    let mut load = cases.loads[0].clone();
+    (load.name, load.weather) = ("oblique".to_owned(), "oblique".to_owned());
+    cases.loads = vec![load];
+    net.cases = Arc::new(cases);
+    net
+}
+
+/// The sections of a model on routes of different parameters: the scoped
+/// clearances and loads take each set, the worst kept and named
+/// (2026-12-24; before, the first route's set alone, the milder here).
+#[test]
+fn sections_of_several_sets_are_checked_under_each() {
+    let mut net = two_sets("sets");
+    let line = net.line("A").clone();
+    let milder = line.with_parameters(&line.parameters());
+    let heavier = line.with_parameters(line.routes[0].parameters.as_ref().expect("a set"));
+    let named = format!("under route {}'s parameters", line.routes[0].id);
+    let ws = WorkingSet {
+        model: "A".into(),
+        sections: line.sections.iter().map(|s| s.id.clone()).collect(),
+        jumpers: Vec::new(),
+        structures: vec!["T2".into()],
+    };
+    let budget = ohl_loads::default_budget();
+    let scoped = crate::loads::shared_tower_loads(&mut net, &ws, &budget).expect("scoped");
+    let cases = net.cases.clone();
+    let known: Vec<String> = cases.loads.iter().map(|c| c.name.clone()).collect();
+    let alone = |line: &Line| {
+        let l = ohl_loads::structure_loads_each(
+            line,
+            &net.library,
+            &cases.weather,
+            &cases.loads,
+            &known,
+            &budget,
+        )
+        .remove(0)
+        .expect("loads");
+        l.loads
+            .iter()
+            .find(|l| l.structure == "T2" && l.point == "A1")
+            .expect("the point")
+            .factored[0]
+            .abs()
+    };
+    let (mild, heavy) = (alone(&milder), alone(&heavier));
+    assert!(heavy > 1.2 * mild, "{heavy} N against {mild} N");
+    let tower = &scoped.towers[0];
+    let worst = tower
+        .worst
+        .iter()
+        .find(|w| w.point == "A1")
+        .expect("the point");
+    assert!(
+        (worst.factored[0].abs() - heavy).abs() < 1.0,
+        "{} N, not {heavy} N",
+        worst.factored[0]
+    );
+    assert!(
+        worst.governing[0].1.contains(&named),
+        "{:?}",
+        worst.governing
+    );
+
+    // The clearances: each rule under each set, named; the lowest over both
+    // the lower of the two.
+    let case = case(&net, "oblique");
+    let rules =
+        RuleSet::parse("[[rule]]\nname = \"own\"\ntarget = \"same_line\"\nradial = \"30 m\"\n")
+            .expect("rules")
+            .rules;
+    let scoped = clearance::clearances(&mut net, &ws, &rules, &case).expect("scoped");
+    let lowest = |r: &RuleResult| match &r.outcome {
+        Outcome::Pairs(p) => p
+            .iter()
+            .filter_map(|(_, _, x)| x.radial.as_ref())
+            .map(|x| x.distance)
+            .fold(f64::INFINITY, f64::min),
+        Outcome::Wires(w) => w
+            .iter()
+            .filter_map(|(_, x)| x.radial.as_ref())
+            .map(|x| x.distance)
+            .fold(f64::INFINITY, f64::min),
+        Outcome::NotChecked(why) => panic!("{why}"),
+    };
+    let under: Vec<(&str, f64)> = scoped
+        .rules
+        .iter()
+        .map(|r| (r.name.as_str(), lowest(r)))
+        .collect();
+    assert_eq!(under.len(), 2, "{under:?}");
+    assert_eq!(under[1].0, format!("own, {named}"));
+    assert!((under[0].1 - under[1].1).abs() > 1e-6, "{under:?}");
+}
+
+#[test]
+fn every_combination_of_the_sets_is_taken_up_to_a_limit() {
+    assert_eq!(
+        crate::loads::set_combinations(&[1, 1]),
+        (vec![vec![0, 0]], false)
+    );
+    let (all, more) = crate::loads::set_combinations(&[2, 3]);
+    assert_eq!((all.len(), more), (6, false));
+    assert_eq!(all[0], [0, 0]);
+    let (all, more) = crate::loads::set_combinations(&[9, 9]);
+    assert_eq!((all.len(), more), (crate::loads::MAX_SETS, true));
+}
+
 /// A structure type of every point label `labels` with allowable loads
 /// (Method 2): 50 kN each way, uplift 20 kN.
 fn tower_type(labels: &BTreeSet<String>) -> crate::loads::StructureChecks {

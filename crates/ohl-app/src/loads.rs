@@ -244,7 +244,7 @@ pub fn compute(i: &Inputs) -> (Outcome, Vec<CaseUsage>) {
 /// solves (each set on its part of the line) and the structures it holds.
 pub fn run(i: &Inputs, stages: &Stages, threads: usize) -> Option<Run> {
     let mut base = run_one(i, stages, threads)?;
-    for (words, variant, at) in crate::route_parameters::load_variants(&i.line) {
+    for (words, variant, at) in ohl_loads::parameter_sets::load_variants(&i.line) {
         let plan = i.plan.as_ref().map(|p| restricted(p, &at));
         if plan.as_ref().is_some_and(|p| p.order.is_empty()) {
             continue;
@@ -281,93 +281,19 @@ fn restricted(
 }
 
 /// Into `base`, from `other` (the structures `at` computed again under
-/// `words`): per load case and structure, the larger usage kept with its
-/// loads, named; a case `other` did not compute listed as not computed
-/// under `words`.
+/// `words`): per load case and structure the worse kept with its loads,
+/// named ([`ohl_loads::parameter_sets::keep_worst`]); a case `other` did not
+/// compute listed as not computed under `words`.
 fn kept_larger(base: &mut Run, other: Run, at: &std::collections::BTreeSet<String>, words: &str) {
-    use ohl_structures_fe::check::usage_order;
-    let usage = |s: &ohl_loads::capacity::StructureUsage| s.governing().map(|c| c.usage);
-    let larger = |a: Option<f64>, b: Option<f64>| match (a, b) {
-        (Some(a), Some(b)) => usage_order(a, b) == std::cmp::Ordering::Greater,
-        (Some(_), None) => true,
-        _ => false,
-    };
-    // (case, structure) taken from `other`.
-    let mut taken: std::collections::BTreeSet<(String, String)> = Default::default();
-    for case in other.usage {
-        let Some(mine) = base.usage.iter_mut().find(|c| c.case == case.case) else {
-            continue;
-        };
-        for s in case.structures {
-            if !at.contains(&s.structure) {
-                continue;
-            }
-            let Some(k) = mine
-                .structures
-                .iter()
-                .position(|b| b.structure == s.structure)
-            else {
-                continue;
-            };
-            let (theirs, ours) = (usage(&s), usage(&mine.structures[k]));
-            let show = |u: Option<f64>| u.map_or("none".to_owned(), |u| format!("{u:.2}"));
-            if larger(theirs, ours) {
-                let mut s = s;
-                s.notes.push(format!(
-                    "Parameters per route: under {words} — the larger usage, kept (under its \
-                     sections' own sets: {}; the safe side)",
-                    show(ours)
-                ));
-                taken.insert((case.case.clone(), s.structure.clone()));
-                mine.structures[k] = s;
-            } else {
-                mine.structures[k].notes.push(format!(
-                    "Parameters per route: also computed under {words} — usage {}, not larger",
-                    show(theirs)
-                ));
-            }
-        }
-    }
-    // The loads of a structure whose usage was taken from `other`.
     if let (Ok(mine), Ok(theirs)) = (&mut base.loads, &other.loads) {
-        for c in mine.iter_mut() {
-            let Some(t) = theirs.iter().find(|t| t.case.name == c.case.name) else {
-                continue;
-            };
-            let from: std::collections::BTreeSet<&str> = taken
-                .iter()
-                .filter(|(case, _)| *case == c.case.name)
-                .map(|(_, s)| s.as_str())
-                .collect();
-            if from.is_empty() {
-                continue;
-            }
-            swap_loads(&mut c.loads, &t.loads, &from);
-            c.missing.retain(|m| !from.contains(m.structure.as_str()));
-            c.missing.extend(
-                t.missing
-                    .iter()
-                    .filter(|m| from.contains(m.structure.as_str()))
-                    .cloned(),
-            );
-            for b in &mut c.broken_each {
-                if let Some(tb) = t.broken_each.iter().find(|x| x.span == b.span) {
-                    swap_loads(&mut b.loads, &tb.loads, &from);
-                }
-            }
-            if let (Some(l), Some(tl)) = (c.level.as_mut(), t.level.as_ref()) {
-                swap_loads(&mut l.rigid, &tl.rigid, &from);
-                swap_loads(&mut l.flexible, &tl.flexible, &from);
-            }
-            let mut names: Vec<&str> = from.into_iter().collect();
-            names.sort_unstable();
-            c.notes.push(format!(
-                "Parameters per route: the loads of {} structure(s) under {words}, where their \
-                 usage is larger (the safe side): {}",
-                names.len(),
-                names.join(", ")
-            ));
-        }
+        ohl_loads::parameter_sets::keep_worst(
+            mine,
+            &mut base.usage,
+            theirs,
+            other.usage,
+            at,
+            words,
+        );
     }
     // Cases not computed under `words`: never silently.
     for f in other.failed {
@@ -385,35 +311,6 @@ fn kept_larger(base: &mut Run, other: Run, at: &std::collections::BTreeSet<Strin
             structures,
         });
     }
-}
-
-/// `mine` with the loads at structures `from` taken from `theirs` (in
-/// place of the first of each structure's).
-fn swap_loads(
-    mine: &mut Vec<ohl_loads::AttachmentLoad>,
-    theirs: &[ohl_loads::AttachmentLoad],
-    from: &std::collections::BTreeSet<&str>,
-) {
-    let mut out = Vec::with_capacity(mine.len());
-    let mut done: std::collections::BTreeSet<&str> = Default::default();
-    for l in mine.drain(..) {
-        let s = l.structure.as_str();
-        if !from.contains(s) {
-            out.push(l);
-            continue;
-        }
-        if let Some(&s) = from.get(s)
-            && done.insert(s)
-        {
-            out.extend(theirs.iter().filter(|t| t.structure == s).cloned());
-        }
-    }
-    for &s in from {
-        if !done.contains(s) {
-            out.extend(theirs.iter().filter(|t| t.structure == s).cloned());
-        }
-    }
-    *mine = out;
 }
 
 /// The loads and their usage for one parameter set's way of taking the
@@ -1378,7 +1275,7 @@ impl LoadsPage {
             _ => (None, None),
         };
         // Parameters per route (O17, C3): said with the results.
-        let parameters_note = crate::route_parameters::loads_note(&model.line);
+        let parameters_note = ohl_loads::parameter_sets::loads_note(&model.line);
         let made_note = crate::line_cases_window::not_in_structure_loads(model, &plan.order);
         let notes: Vec<String> = [worked_note, parameters_note, made_note]
             .into_iter()

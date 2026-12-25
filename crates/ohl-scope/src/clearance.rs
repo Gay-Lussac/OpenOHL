@@ -31,8 +31,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ohl_clearance::case::{CaseTargets, Outcome as CaseOutcome, Skipped, check_case};
+use ohl_clearance::parameter_sets::Again;
 use ohl_clearance::rules::{Rule, Target};
 use ohl_clearance::{Wire, WireResult};
+use ohl_line::Line;
 use ohl_line::electrical::Potential;
 use ohl_weather::WeatherCase;
 use serde::{Deserialize, Serialize};
@@ -272,24 +274,118 @@ pub fn search_reach(reach: f64, checked: &[(WireId, Wire)]) -> f64 {
 /// Expected cost: the working set's sections solved, then the candidates
 /// near it (each section solved once, on what solving it alone reads),
 /// then the rules on what was found.
+///
+/// The working set's sections on routes of different parameters (and the
+/// jumpers at them) are checked again under each other set
+/// ([`ohl_clearance::parameter_sets`]), the line's other wires near solved
+/// under it too: each rule's results under it follow, named with the set, so
+/// that the worst governs. A neighbour's sections of several sets are taken
+/// under their first route's: said, NOT ON THE SAFE SIDE.
 pub fn clearances(
     net: &mut dyn Neighbourhood,
     ws: &WorkingSet,
     rules: &[Rule],
     case: &WeatherCase,
 ) -> Result<ClearanceResult, String> {
+    let (mut out, sets) = clearances_under(net, ws, ws, rules, case, None)?;
+    for set in sets {
+        let again = WorkingSet {
+            model: ws.model.clone(),
+            sections: (ws.sections.iter())
+                .filter(|s| set.sections.contains(*s))
+                .cloned()
+                .collect(),
+            jumpers: (ws.jumpers.iter())
+                .filter(|j| set.jumpers.contains(*j))
+                .cloned()
+                .collect(),
+            structures: Vec::new(),
+        };
+        if again.sections.is_empty() && again.jumpers.is_empty() {
+            continue;
+        }
+        let (r, _) = clearances_under(net, ws, &again, rules, case, Some(&set))?;
+        out.notes.push(set.note());
+        out.notes
+            .push(ohl_clearance::parameter_sets::LEFT_OUT.to_owned());
+        out.notes.extend(r.notes);
+        for n in r.not_all_checked {
+            let n = format!("under {}: {n}", set.words);
+            if !out.not_all_checked.contains(&n) {
+                out.not_all_checked.push(n);
+            }
+        }
+        // The working set's own wires are no neighbours.
+        let own = |n: &Neighbour| {
+            n.model == ws.model
+                && match n.kind {
+                    NeighbourKind::Section => ws.sections.contains(&n.id),
+                    NeighbourKind::Jumper => ws.jumpers.contains(&n.id),
+                    NeighbourKind::Structure => false,
+                }
+        };
+        out.pulled
+            .read
+            .extend(r.pulled.read.into_iter().filter(|n| !own(n)));
+        out.pulled
+            .used
+            .extend(r.pulled.used.into_iter().filter(|n| !own(n)));
+        if let (Reach::Wires { metres: b }, a) = (r.reach, out.reach)
+            && !matches!(a, Reach::Wires { metres } if metres >= b)
+        {
+            out.reach = r.reach;
+        }
+        // (What a rule does not check is said already.)
+        out.rules.extend(
+            r.rules
+                .into_iter()
+                .filter(|x| !matches!(x.outcome, Outcome::NotChecked(_)))
+                .map(|x| RuleResult {
+                    name: format!("{}, under {}", x.name, set.words),
+                    ..x
+                }),
+        );
+    }
+    out.notes.sort();
+    out.notes.dedup();
+    Ok(out)
+}
+
+/// [`clearances`] of `ws`, a part of `whole`, with its line under `under`
+/// (none: each section under its first route's set, and the sets some of its
+/// sections are to be checked again under given back).
+fn clearances_under(
+    net: &mut dyn Neighbourhood,
+    whole: &WorkingSet,
+    ws: &WorkingSet,
+    rules: &[Rule],
+    case: &WeatherCase,
+    under: Option<&Again>,
+) -> Result<(ClearanceResult, Vec<Again>), String> {
     let mut not_all = Vec::new();
     let mut notes = Vec::new();
     let ws_sections: BTreeSet<String> = ws.sections.iter().cloned().collect();
     let ws_jumpers: BTreeSet<String> = ws.jumpers.iter().cloned().collect();
     let library = net.library(&ws.model)?;
-    let part = net.part(&ws.model, &[], &ws.sections)?;
+    let part = net.part(&ws.model, &[], &whole.sections)?;
+    let sets = match under {
+        None => ohl_clearance::parameter_sets::again(&part),
+        Some(_) => Vec::new(),
+    };
+    let taken = |part: Line, model: &str| match under {
+        Some(set) if model == ws.model => part.with_parameters(&set.parameters),
+        _ => part,
+    };
+    let part = taken(part, &ws.model);
     notes.extend(local_note(&ws.model, &part, case));
     notes.extend(ohl_clearance::solve_notes::of(
         &part,
         Some(&library),
         [],
-        ohl_clearance::solve_notes::Check::BETWEEN,
+        ohl_clearance::solve_notes::Check {
+            every_set: true,
+            ..ohl_clearance::solve_notes::Check::BETWEEN
+        },
     ));
     let solved = solve_wires(&part, &library, case, &ws_sections, Some(&ws_jumpers));
     // The jumpers of two shapes without wind are said where a rule of the
@@ -414,7 +510,12 @@ pub fn clearances(
                     continue;
                 }
             };
+            let part = taken(part, &m);
             notes.extend(local_note(&m, &part, case));
+            notes.extend(
+                ohl_clearance::solve_notes::one_set_only_of(&part, &|s| secs.contains(s))
+                    .map(|n| n.replacen("section(s)", &format!("line {m}'s section(s)"), 1)),
+            );
             let solved = solve_wires(&part, &lib, case, &secs, None);
             for f in solved.failed {
                 not_all.push(format!(
@@ -507,7 +608,7 @@ pub fn clearances(
     notes.extend(near_still.values().flat_map(|s| s.notes()));
     notes.sort();
     notes.dedup();
-    Ok(ClearanceResult {
+    let result = ClearanceResult {
         case: case.name.clone(),
         reach: if reach_m > 0.0 {
             Reach::Wires { metres: reach_m }
@@ -518,5 +619,6 @@ pub fn clearances(
         pulled,
         not_all_checked: not_all,
         notes,
-    })
+    };
+    Ok((result, sets))
 }

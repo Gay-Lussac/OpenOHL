@@ -1874,6 +1874,44 @@ impl Ready {
         self.drop_gone_selection();
         self.clearances.stale = true;
         self.refresh_views();
+        self.follow_renamed_cases(kind);
+    }
+
+    /// The weather cases the page just saved renamed: what names them in the
+    /// project names them by their new names (its own step for Undo).
+    fn follow_renamed_cases(&mut self, kind: crate::library::LibraryKind) {
+        let Some(page) = self.libraries.get_mut(&kind) else {
+            return;
+        };
+        let renamed = page.take_renamed();
+        let in_use = page.file.is_some() && page.file == self.model.sources.weather;
+        if renamed.is_empty() || !in_use || self.model.editing.is_err() {
+            return;
+        }
+        let saved = self.status.take();
+        let said = match crate::merge_cases::rename_command(&self.model, &renamed) {
+            Ok(None) => None,
+            Ok(Some((what, command, _))) => {
+                let done = self.perform(crate::edit::Action::Command {
+                    what: what.clone(),
+                    command,
+                });
+                let failed = self.status.take().map_or(String::new(), |s| s.0);
+                Some(if done { (what, false) } else { (failed, true) })
+            }
+            Err(e) => Some((e, true)),
+        };
+        self.status = match (saved, said) {
+            (saved, None) => saved,
+            (saved, Some((said, bad))) => {
+                let (text, was_bad) = saved.unwrap_or_default();
+                let all = format!("{text}; {said}");
+                Some((all, bad || was_bad))
+            }
+        };
+        if let Some(page) = self.libraries.get_mut(&kind) {
+            page.message = self.status.clone();
+        }
     }
 
     /// Selects `target` and brings the views to it.

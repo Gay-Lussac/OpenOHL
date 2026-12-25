@@ -124,12 +124,12 @@ pub fn renames(groups: &[Group]) -> BTreeMap<String, String> {
 }
 
 /// Whether a value under `key` (in a table under `parent`) names weather
-/// cases.
+/// cases: a rule file's keys ([`ohl_clearance::case_names`]) and the other
+/// libraries'.
 fn names_cases(key: &str, parent: &str) -> bool {
-    matches!(
-        key,
-        "cases" | "case_pairs" | "weather" | "creep_case" | "case" | "weather_cases"
-    ) || parent == "cases"
+    ohl_clearance::case_names::is_key(key)
+        || matches!(key, "weather" | "creep_case" | "case" | "weather_cases")
+        || parent == "cases"
 }
 
 /// A list's entry as a key to find it again (strings, pairs of strings).
@@ -226,7 +226,7 @@ pub fn rename_text(text: &str, map: &BTreeMap<String, String>) -> Option<String>
 }
 
 /// A weather case file's text without the cases named in `map` (merged
-/// away); the rest as written.
+/// away), its groups holding the ones they became; the rest as written.
 pub fn without_cases(text: &str, map: &BTreeMap<String, String>) -> Result<String, String> {
     let mut doc: DocumentMut = text.parse().map_err(|e| format!("{e}"))?;
     if let Some(list) = doc.get_mut("case").and_then(Item::as_array_of_tables_mut) {
@@ -236,7 +236,52 @@ pub fn without_cases(text: &str, map: &BTreeMap<String, String>) -> Result<Strin
                 .is_none_or(|n| !map.contains_key(n))
         });
     }
+    rename_groups(&mut doc, map);
     Ok(doc.to_string())
+}
+
+/// The cases of a weather case file renamed from `before` to `after` (two
+/// texts of it): a name that is gone and a new one of the same weather, when
+/// there is one of each. A case renamed and given other values at once is
+/// not told from one deleted and another added: what names it is left as it
+/// is, and the checks say that the case is not there.
+pub fn renamed_between(before: &str, after: &str) -> BTreeMap<String, String> {
+    let (Ok(before), Ok(after)) = (
+        ohl_weather::WeatherCases::parse(before),
+        ohl_weather::WeatherCases::parse(after),
+    ) else {
+        return BTreeMap::new();
+    };
+    let not_in = |of: &ohl_weather::WeatherCases, other: &ohl_weather::WeatherCases| {
+        of.cases
+            .iter()
+            .filter(|c| !other.cases.iter().any(|o| o.name == c.name))
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    let (gone, new) = (not_in(&before, &after), not_in(&after, &before));
+    let same = |c: &ohl_weather::WeatherCase, of: &[ohl_weather::WeatherCase]| {
+        let mut it = of.iter().filter(|o| o.same_physics(c));
+        match (it.next(), it.next()) {
+            (Some(one), None) => Some(one.name.clone()),
+            _ => None,
+        }
+    };
+    gone.iter()
+        .filter_map(|c| {
+            let to = same(c, &new)?;
+            // (One of each: the new one's weather is no other gone case's.)
+            same(c, &gone).map(|_| (c.name.clone(), to))
+        })
+        .collect()
+}
+
+/// The weather case file `doc` with the names of `map` renamed in its groups
+/// (`[[group]] cases`), each once.
+pub fn rename_groups(doc: &mut DocumentMut, map: &BTreeMap<String, String>) {
+    if let Some(groups) = doc.get_mut("group") {
+        rename_item(groups, "group", "", map);
+    }
 }
 
 /// `cases` (names) with the names of `map` renamed, each once.
@@ -294,7 +339,62 @@ pub fn command(model: &Model, map: &BTreeMap<String, String>) -> Result<Merge, S
         ));
     }
     let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut changes = vec![("weather".to_owned(), name, without_cases(&text, map)?)];
+    let weather = ("weather".to_owned(), name, without_cases(&text, map)?);
+    let (commands, files) = following(model, map, vec![weather])?;
+    let what = if map.len() == 1 {
+        let (a, b) = map.iter().next().expect("one");
+        format!("weather case \"{a}\" merged into \"{b}\"")
+    } else {
+        format!(
+            "{} weather cases merged into those of the same weather",
+            map.len()
+        )
+    };
+    Ok((what, ohl_session::Command::Batch { commands }, files))
+}
+
+/// The cases of a weather case file renamed (`map`: old name → new) as one
+/// command for everything naming them (2026-12-24: before, only the file's
+/// groups followed); `None`: nothing names them. The file itself is written
+/// by its caller.
+pub fn rename_command(
+    model: &Model,
+    map: &BTreeMap<String, String>,
+) -> Result<Option<Merge>, String> {
+    let (commands, files) = following(model, map, Vec::new())?;
+    if commands.is_empty() {
+        return Ok(None);
+    }
+    let names: Vec<String> = map
+        .iter()
+        .map(|(a, b)| format!("\"{a}\" to \"{b}\""))
+        .collect();
+    Ok(Some((
+        format!(
+            "what names the weather case{} renamed: {}",
+            if map.len() == 1 { "" } else { "s" },
+            names.join(", ")
+        ),
+        ohl_session::Command::Batch { commands },
+        files,
+    )))
+}
+
+/// Everything of the project that names the cases of `map`, naming them by
+/// their new names: its library files ([`NAMING_KINDS`]), the line's and the
+/// routes' settings, the sections' display cases. The commands, with the
+/// library files `changes` first, and the library files they change.
+#[allow(clippy::type_complexity)]
+fn following(
+    model: &Model,
+    map: &BTreeMap<String, String>,
+    mut changes: Vec<(String, String, String)>,
+) -> Result<(Vec<ohl_session::Command>, Vec<(String, String)>), String> {
+    let e = model
+        .editing
+        .as_ref()
+        .map_err(|e| format!("read-only: {e}"))?;
+    let session = &e.session;
     for kind in NAMING_KINDS {
         for (n, t) in session.library_files(kind).map_err(|e| e.to_string())? {
             if let Some(new) = rename_text(&t, map) {
@@ -358,16 +458,7 @@ pub fn command(model: &Model, map: &BTreeMap<String, String>) -> Result<Merge, S
             });
         }
     }
-    let what = if map.len() == 1 {
-        let (a, b) = map.iter().next().expect("one");
-        format!("weather case \"{a}\" merged into \"{b}\"")
-    } else {
-        format!(
-            "{} weather cases merged into those of the same weather",
-            map.len()
-        )
-    };
-    Ok((what, ohl_session::Command::Batch { commands }, files))
+    Ok((commands, files))
 }
 
 /// The window, when open.
@@ -706,6 +797,63 @@ mod tests {
             .collect();
         assert_eq!(names, ["10 °C"]);
     }
+
+    /// Every key of a rule file that names cases follows, and the weather case
+    /// file's own groups: a group holding only the case merged away holds the
+    /// kept one after (2026-12-24: before, it named a case nobody has, and
+    /// the check run on the group left that weather out).
+    #[test]
+    fn the_groups_and_every_key_name_the_kept_case() {
+        let map = BTreeMap::from([("10 °C bis".to_owned(), "10 °C".to_owned())]);
+        let rules = "format = \"ohl-clearance-rules\"\nversion = 1\n\
+             [[lightning_rule]]\nname = \"c\"\nmethod = \"angle\"\nouter_angle = 30.0\n\
+             shield_cases = [\"10 °C bis\"]\n\
+             [[ice_shedding_rule]]\nname = \"i\"\nbare = \"10 °C bis\"\ndistance = \"3 m\"\n\
+             [check]\nwind_study_cases = [\"10 °C bis\", \"10 °C\"]\n";
+        let t = rename_text(rules, &map).unwrap();
+        let set = ohl_clearance::RuleSet::parse(&t).unwrap();
+        assert_eq!(set.lightning_rules[0].shield_cases, ["10 °C"]);
+        assert_eq!(set.ice_shedding_rules[0].bare.as_deref(), Some("10 °C"));
+        assert_eq!(set.check.unwrap().wind_study_cases, ["10 °C"]);
+        let weather = "format = \"ohl-weather-cases\"\nversion = 1\n\
+             [[case]]\nname = \"10 °C\"\ntemperature = \"10 °C\"\n\
+             [[case]]\nname = \"10 °C bis\"\ntemperature = \"10 °C\"\n\
+             [[group]]\nname = \"only it\"\ncases = [\"10 °C bis\"]\n\
+             [[group]]\nname = \"both\"\ncases = [\"10 °C\", \"10 °C bis\"]\n";
+        let kept = without_cases(weather, &map).unwrap();
+        let kept = ohl_weather::WeatherCases::parse(&kept).unwrap();
+        assert_eq!(kept.cases.len(), 1);
+        assert!(
+            kept.groups.iter().all(|g| g.cases == ["10 °C"]),
+            "{:?}",
+            kept.groups
+        );
+    }
+
+    /// A case renamed in the file's text is told by its weather; one renamed
+    /// and changed at once, or one of two alike, is not guessed.
+    #[test]
+    fn a_renamed_case_is_told_by_its_weather() {
+        let file = |cases: &[(&str, f64)]| {
+            let mut t = "format = \"ohl-weather-cases\"\nversion = 1\n".to_owned();
+            for (n, c) in cases {
+                t += &format!("[[case]]\nname = \"{n}\"\ntemperature = \"{c} °C\"\n");
+            }
+            t
+        };
+        let before = file(&[("a", 10.0), ("b", 20.0), ("c", 30.0)]);
+        let to = |after: &[(&str, f64)]| {
+            renamed_between(&before, &file(after))
+                .into_iter()
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            to(&[("x", 20.0), ("a", 10.0), ("y", 31.0)]),
+            [("b".to_owned(), "x".to_owned())]
+        );
+        assert!(to(&[("a", 10.0), ("x", 20.0), ("y", 20.0), ("c", 30.0)]).is_empty());
+        assert!(to(&[("a", 10.0), ("b", 20.0), ("c", 30.0), ("d", 40.0)]).is_empty());
+    }
 }
 
 #[cfg(test)]
@@ -771,5 +919,68 @@ mod project_tests {
         assert_eq!(own(&r).load_cases, ["10 °C"]);
         let lc = std::fs::read_to_string(r.model.sources.load_cases.clone().unwrap()).unwrap();
         assert!(lc.contains("weather = \"10 °C\""), "{lc}");
+    }
+
+    /// A case renamed, in the table and on the library's page: the rule and
+    /// the load case that name it, and the creep case, follow (2026-12-24:
+    /// before, they went on naming the old name, and a rule naming another
+    /// case too was checked in that one alone without a word).
+    #[test]
+    fn a_renamed_case_is_followed_by_what_names_it() {
+        use crate::library::{LibraryKind, LibraryPage, PageAction};
+        use crate::tables::{TableKind, TablePage};
+        let mut m = crate::tests::synthetic_project_with("rename-case", |l| {
+            l.creep_stretch.creep_case = Some("everyday".into());
+        });
+        let rules = "format = \"ohl-clearance-rules\"\nversion = 1\n\
+             [[rule]]\nname = \"g\"\ntarget = \"ground\"\nvertical = \"7 m\"\n\
+             cases = [\"everyday\", \"max temperature\"]\n";
+        m.editing
+            .as_mut()
+            .unwrap()
+            .session
+            .put_library_file("tester", "rules", "mine.ohlr", rules)
+            .unwrap();
+        m.refresh_project_libraries().unwrap();
+        let mut r = Ready::new(m);
+        let follows = |r: &Ready, name: &str| {
+            assert!(r.model.cases.iter().any(|c| c.case.name == name));
+            let files = |kind: &str| -> String {
+                let s = &r.model.editing.as_ref().unwrap().session;
+                let of = s.library_files(kind).unwrap();
+                of.into_iter().map(|f| f.1).collect()
+            };
+            let rules = files("rules");
+            assert!(
+                rules.contains(&format!("cases = [\"{name}\", \"max temperature\"]")),
+                "{rules}"
+            );
+            assert!(files("loadcases").contains(&format!("weather = \"{name}\"")));
+            let creep = r.model.line.creep_stretch.creep_case.clone();
+            assert_eq!(creep.as_deref(), Some(name));
+        };
+        follows(&r, "everyday");
+        // In the table.
+        let kind = TableKind::WeatherCases;
+        let rows = kind.rows(&r.model, 0);
+        let name = kind.column("Name\n ");
+        let row = rows.iter().find(|r| r.cells[name] == "everyday").unwrap();
+        let mut page = TablePage::default();
+        let typed = page.edits.entry(row.key.clone()).or_default();
+        typed.insert(name, "mean".into());
+        let changes = kind.changes(&r.model, 0, &rows, &page).unwrap();
+        r.apply_table(kind, changes);
+        assert!(!r.status.as_ref().unwrap().1, "{:?}", r.status);
+        follows(&r, "mean");
+        // On the library's page.
+        let kind = LibraryKind::WeatherCases;
+        let mut page = LibraryPage::new(kind, &r.model.sources);
+        let text = page.text().unwrap();
+        page.replace_text_for_test(&text.replace("\"mean\"", "\"usual\""));
+        let saved = page.save().unwrap();
+        r.libraries.insert(kind, page);
+        r.library_saved(kind, PageAction::Saved(saved));
+        assert!(!r.status.as_ref().unwrap().1, "{:?}", r.status);
+        follows(&r, "usual");
     }
 }

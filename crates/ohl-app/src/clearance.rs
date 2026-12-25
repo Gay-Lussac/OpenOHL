@@ -158,6 +158,8 @@ pub struct Input {
     /// The positions of the wires checked: each weather case of the rules
     /// (and of the scope) at each wind position.
     pub states: Vec<WindState>,
+    /// The weather cases the rules name that the project does not have.
+    pub gone: ohl_clearance::NotChecked,
     /// The positions solved already (one per state: its sections and
     /// jumpers); `None`: solved by the check.
     pub solved: Option<Vec<(Vec<SectionShape>, Vec<JumperShape>)>>,
@@ -389,6 +391,7 @@ impl Input {
                 other_shapes: false,
                 lifted_only: false,
             }],
+            gone: crate::check_ui::cases_not_in_project(m, &rules),
             solved: Some(vec![(shapes, jumpers)]),
             sections: Vec::new(),
             rules,
@@ -1055,20 +1058,25 @@ pub fn run(input: &Input) -> Result<Report, String> {
         return Ok(report);
     }
     let line = &input.line;
-    let sets = line.parameter_sets();
-    let several = sets.several();
     let routes = line.section_parameter_routes();
-    for (i, (p, _)) in sets.sets.iter().enumerate() {
-        let again: Vec<String> = several
+    for set in ohl_clearance::parameter_sets::again(line) {
+        let again: Vec<String> = set
+            .sections
             .iter()
-            .filter(|&&k| sets.governing(k) != i && sets.of_section[k].contains(&i))
-            .map(|&k| line.sections[k].id.clone())
             .filter(|id| input.sections.is_empty() || input.sections.contains(id))
+            .cloned()
             .collect();
         if again.is_empty() {
             continue;
         }
-        let words = sets.words(i);
+        // Their jumpers hang from other ends under this set: checked again
+        // too (2026-12-24; before, under the first route's set only).
+        let jumpers: BTreeSet<String> = set
+            .jumpers
+            .into_iter()
+            .filter(|j| input.worked.as_ref().is_none_or(|w| w.jumpers.contains(j)))
+            .collect();
+        let words = set.words;
         let others: BTreeMap<String, Vec<String>> = line
             .sections
             .iter()
@@ -1077,11 +1085,11 @@ pub fn run(input: &Input) -> Result<Report, String> {
             .map(|(k, s)| (s.id.clone(), routes[k].clone()))
             .collect();
         let extra = input.under(
-            line.with_parameters(p),
+            line.with_parameters(&set.parameters),
             again.clone(),
             Worked {
                 words: format!("the sections solved again under {words}"),
-                jumpers: BTreeSet::new(),
+                jumpers,
                 others,
             },
         );
@@ -1105,6 +1113,10 @@ pub fn run(input: &Input) -> Result<Report, String> {
              side; Project › Criteria › Parameters per route).",
             again.join(", ")
         ));
+        let left_out = ohl_clearance::parameter_sets::LEFT_OUT;
+        if !report.notes.iter().any(|n| n == left_out) {
+            report.notes.push(left_out.to_owned());
+        }
     }
     trim_cuts(&mut report.findings);
     Ok(report)
@@ -1118,6 +1130,8 @@ impl Input {
         Self {
             line,
             library: self.library.clone(),
+            // (Said once, by the first check.)
+            gone: Default::default(),
             states: self.states.clone(),
             solved: None,
             sections,
@@ -1357,6 +1371,7 @@ fn run_one(input: &Input) -> Result<Report, String> {
             .filter(|s| !s.band_only)
             .map(|s| s.name.as_str()),
     );
+    not_checked.merge(input.gone.clone());
     // The rules by calculation (decided 2026-11-01): each group checked on
     // the wires solved by its calculation (none: the sections' own, or the
     // method chosen), the others set aside; a case pair's two cases both

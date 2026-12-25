@@ -130,6 +130,7 @@ mod flexibility;
 // (plan of 2026-11-15, phase 6).
 pub mod full;
 mod options;
+pub mod parameter_sets;
 pub mod pole;
 mod pole_torsion;
 // The reference state of the structures (plan of 2026-11-15, phase 5b).

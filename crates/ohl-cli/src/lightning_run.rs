@@ -95,7 +95,7 @@ pub fn run(a: &LightningArgs) -> Result<Verdict, String> {
             .map(|r| r.map_err(|e| e.to_string()))
             .collect()
     };
-    let report = lightning::run(
+    let mut report = lightning::run(
         &line,
         &library,
         &cases,
@@ -106,6 +106,8 @@ pub fn run(a: &LightningArgs) -> Result<Verdict, String> {
         &AtomicUsize::new(0),
         &AtomicBool::new(false),
     )?;
+    let gone = crate::analysis_run::cases_gone(&a.cases, &set.lightning_rules)?;
+    report.notes.splice(0..0, gone);
     for n in local.iter().chain(&report.notes) {
         println!("  note: {n}");
     }

@@ -54,6 +54,9 @@ pub enum Why {
     /// None of the rule's weather cases is among those run (the names it
     /// gives).
     NoCase(Vec<String>),
+    /// Weather cases the rule names that are not in the project; it runs in
+    /// its others ([`crate::case_names::not_in_project`]).
+    NotInProject(Vec<String>),
     /// A pair of weather cases, one of them not among those run.
     NoCasePair(String, String),
     /// A rule to points, and no points given.
@@ -177,6 +180,15 @@ impl Entry {
                 "what it requires can be broken in them",
                 "run a weather case it names, or correct the names in the rule",
             ),
+            Why::NotInProject(cases) => (
+                format!(
+                    "{} not in the project (renamed or deleted?)",
+                    cases_are(cases)
+                ),
+                "what it requires can be broken there, the other cases alone are checked",
+                "give the case that name in the weather case library, or correct the name in \
+                 the rule",
+            ),
             Why::NoCasePair(a, b) => (
                 format!("its pair of weather cases [{a}, {b}] was not run"),
                 "what it requires can be broken between them",
@@ -230,6 +242,15 @@ pub fn is_no_case(note: &str) -> bool {
     note.starts_with(NOT) && note.contains(NO_CASE)
 }
 
+/// `weather case "A" is`, `weather cases "A", "B" are`.
+fn cases_are(cases: &[String]) -> String {
+    let names: Vec<String> = cases.iter().map(|c| format!("\"{c}\"")).collect();
+    match names.as_slice() {
+        [one] => format!("weather case {one} is"),
+        _ => format!("weather cases {} are", names.join(", ")),
+    }
+}
+
 /// "1 span", "12 spans".
 fn count(n: usize, what: &str) -> String {
     format!("{n} {what}{}", if n == 1 { "" } else { "s" })
@@ -254,6 +275,7 @@ impl Row<'_> {
             (Why::NoGround, _) => "no ground given".into(),
             (Why::NoSurface(n), _) => format!("no surface \"{n}\""),
             (Why::NoCase(_), _) => "none of its weather cases run".into(),
+            (Why::NotInProject(c), _) => format!("{} not in the project", cases_are(c)),
             (Why::NoCasePair(a, b), _) => format!("case pair [{a}, {b}] not run"),
             (Why::NoPoints, _) => "no LiDAR points given".into(),
             (Why::NoClass, _) => "none of its classes in the scheme".into(),
@@ -274,9 +296,12 @@ impl NotChecked {
     /// had no ground: more checked could have found a smaller clearance in
     /// that very case (a rule of other cases alone could not).
     pub fn can_lower(&self) -> bool {
-        self.entries
-            .iter()
-            .any(|e| !matches!(e.why, Why::NoCase(_) | Why::NoCasePair(..)))
+        self.entries.iter().any(|e| {
+            !matches!(
+                e.why,
+                Why::NoCase(_) | Why::NotInProject(_) | Why::NoCasePair(..)
+            )
+        })
     }
 
     /// Whether everything was checked.

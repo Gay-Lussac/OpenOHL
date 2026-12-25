@@ -14,6 +14,7 @@
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
+use ohl_clearance::parameter_sets::{Again, again};
 use ohl_clearance::{
     CaseTargets, NotChecked, Outcome, PairMode, PairResult, Rule, RuleSet, Skipped, Target, Wire,
     WireResult, WireSet, wires_both_shapes,
@@ -74,6 +75,9 @@ pub struct Prepared {
     other_voltages: Vec<Option<Potential>>,
     /// Survey points of the rules' classes without a height, not checked.
     without_height: Option<String>,
+    /// The weather cases the rules name that the weather case file does not
+    /// have ([`Prepared::see_cases`]).
+    gone: NotChecked,
     /// The sections and jumpers on the routes and alignments chosen
     /// (`--route`, `--alignment`; [`ohl_line::Line::wires_on`]); none:
     /// every wire.
@@ -81,9 +85,21 @@ pub struct Prepared {
         std::collections::BTreeSet<String>,
         std::collections::BTreeSet<String>,
     )>,
+    /// The parameter set some sections are checked again under now
+    /// ([`check_again`]): only their results are taken.
+    again: Option<Again>,
 }
 
 impl Prepared {
+    /// Looks for the weather cases the rules name in `project`: all the
+    /// cases of the weather case file, whichever are run.
+    pub fn see_cases(&mut self, project: &[ohl_weather::WeatherCase]) {
+        self.gone = ohl_clearance::case_names::not_in_project(
+            &self.rules,
+            project.iter().map(|c| c.name.as_str()),
+        );
+    }
+
     /// In plan: a screen's band, not its 1000 m (2026-10-27); at height
     /// `top` (the highest wire point: a rule's altitude term).
     fn reach(&self, rule: &Rule, top: f64) -> f64 {
@@ -571,7 +587,9 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
         voltages,
         other_voltages,
         without_height,
+        gone: NotChecked::default(),
         scope: None,
+        again: None,
     })
 }
 
@@ -607,6 +625,9 @@ fn rule_header(rule: &Rule, p: &Prepared) -> String {
 pub struct CaseWires {
     /// Case name.
     pub case: String,
+    /// The case in the results: its name, and the parameter set it is
+    /// checked again under.
+    label: String,
     /// This line's wires.
     pub wires: Vec<Wire>,
     /// Other lines' wires.
@@ -631,6 +652,7 @@ pub fn not_checked<'a>(p: &Prepared, all: impl Iterator<Item = &'a CaseWires>) -
     if let Some(n) = &p.without_height {
         out.other(n.clone());
     }
+    out.merge(p.gone.clone());
     out
 }
 
@@ -796,6 +818,8 @@ pub fn check(
     let read = line.reading_wires();
     let line = &*read;
     let rules = &p.rules;
+    let label = (p.again.as_ref()).map_or_else(|| case.name.clone(), |a| a.case(&case.name));
+    let takes = |w: &Wire| p.again.as_ref().is_none_or(|a| a.takes(&w.section));
     let mut wires = wires_both_shapes(line, shapes, jumpers);
     // The routes and alignments chosen only (decided 2026-10-27).
     if let Some((sections, jumpers)) = &p.scope {
@@ -807,6 +831,7 @@ pub fn check(
     if rules.is_empty() {
         return Ok(CaseWires {
             case: case.name.clone(),
+            label: case.name.clone(),
             wires,
             other: Vec::new(),
             still: Default::default(),
@@ -872,7 +897,7 @@ pub fn check(
     };
     let surfaces: Vec<(String, &Terrain)> =
         p.surfaces.iter().map(|(n, t)| (n.clone(), t)).collect();
-    let checks = ohl_clearance::check_case(
+    let mut checks = ohl_clearance::check_case(
         rules,
         &case.name,
         &wires,
@@ -887,11 +912,17 @@ pub fn check(
             min_reach: 0.0,
         },
     )?;
+    for c in &mut checks {
+        let same = matches!(rules[c.rule].target, Target::SameLine { .. });
+        if let Outcome::Pairs(pairs) = &mut c.outcome {
+            pairs.retain(|r| takes(&c.wires[r.a]) || (same && takes(&c.wires[r.b])));
+        }
+    }
     // Exit clause: the wires' ground once, seconds for a country.
     let not_checked = ohl_clearance::case::not_checked(
         rules,
         &checks,
-        &|_| true,
+        &takes,
         p.ground.as_ref(),
         &surfaces,
         &ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(1800)),
@@ -920,10 +951,15 @@ pub fn check(
                 }
             ),
             Outcome::Wires(results) => {
-                println!("  {}", lowest(results.iter()));
-                let mut bad: Vec<(usize, &WireResult)> = results
+                let results: Vec<(usize, &WireResult)> = results
                     .iter()
                     .enumerate()
+                    .filter(|(w, _)| takes(&wires[*w]))
+                    .collect();
+                println!("  {}", lowest(results.iter().map(|r| r.1)));
+                let mut bad: Vec<(usize, &WireResult)> = results
+                    .iter()
+                    .copied()
                     .filter(|(_, r)| r.violates())
                     .collect();
                 bad.sort_by(|x, y| {
@@ -944,13 +980,13 @@ pub fn check(
                     marker(
                         extras,
                         rule,
-                        format!("{} ({})", wire_name(&wires[*w]), case.name),
+                        format!("{} ({label})", wire_name(&wires[*w])),
                         r,
                     );
                 }
-                for (w, r) in results.iter().enumerate() {
+                for (w, r) in results {
                     csv_rows(&mut rows, rule, (&wires[w], line), (None, None), r);
-                    env.add(ri, &case.name, &wire_name(&wires[w]), None, r);
+                    env.add(ri, &label, &wire_name(&wires[w]), None, r);
                 }
             }
             Outcome::Pairs(pairs) => {
@@ -961,7 +997,7 @@ pub fn check(
                 report_pairs(
                     ri,
                     rule,
-                    &case.name,
+                    &label,
                     (wires, line),
                     (others, b_line),
                     pairs,
@@ -972,9 +1008,10 @@ pub fn check(
             }
         }
     }
-    push_rows(csv, &case.name, &rows);
+    push_rows(csv, &label, &rows);
     Ok(CaseWires {
         case: case.name.clone(),
+        label,
         wires,
         other: other_wires,
         still,
@@ -997,6 +1034,7 @@ pub fn cross_cases(
     let top =
         ohl_clearance::checks::top_of(all.iter().flat_map(|c| c.wires.iter().chain(&c.other)));
     let reach = p.rules.iter().map(|r| p.reach(r, top)).fold(0.0, f64::max);
+    let takes = |w: &Wire| p.again.as_ref().is_none_or(|a| a.takes(&w.section));
     for (ri, rule) in p.rules.iter().enumerate() {
         for [ca, cb] in &rule.case_pairs {
             let firsts: Vec<&CaseWires> = all
@@ -1016,7 +1054,7 @@ pub fn cross_cases(
             }
             for a in &firsts {
                 for b in &seconds {
-                    let label = format!("{} × {}", a.case, b.case);
+                    let label = format!("{} × {}", a.label, b.label);
                     println!("{} — {label}", rule_header(rule, p));
                     let mut rows = String::new();
                     // This rule's parts of the wires (exclusion zones).
@@ -1027,7 +1065,7 @@ pub fn cross_cases(
                                 ohl_clearance::checks::checked_parts(rule, &b.wires),
                                 reach,
                             );
-                            let pairs = ohl_clearance::checks::wire_pairs(
+                            let mut pairs = ohl_clearance::checks::wire_pairs(
                                 rule,
                                 &a_parts,
                                 &set,
@@ -1035,6 +1073,7 @@ pub fn cross_cases(
                                     include_same_phase: *include_same_phase,
                                 },
                             );
+                            pairs.retain(|r| takes(&a_parts[r.a]) || takes(&set.wires[r.b]));
                             report_pairs(
                                 ri,
                                 rule,
@@ -1052,12 +1091,13 @@ pub fn cross_cases(
                         }
                         _ => {
                             let set = WireSet::new(b.other.clone(), reach);
-                            let pairs = ohl_clearance::checks::wire_pairs(
+                            let mut pairs = ohl_clearance::checks::wire_pairs(
                                 rule,
                                 &a_parts,
                                 &set,
                                 PairMode::OtherLines,
                             );
+                            pairs.retain(|r| takes(&a_parts[r.a]));
                             report_pairs(
                                 ri,
                                 rule,
@@ -1076,6 +1116,83 @@ pub fn cross_cases(
             }
         }
     }
+}
+
+/// The rules of `p` now (those of calculation `calc`) in `cases` again under
+/// each other set of the sections on routes of different parameters
+/// ([`ohl_clearance::parameter_sets`]): the line solved under it, the results
+/// of those sections taken beside the others', the case named with the set.
+/// None on a line of one set. What did not solve goes to `not_solved`.
+///
+/// Expected cost: per such set one solve and one check of the line per case.
+#[allow(clippy::too_many_arguments)]
+pub fn check_again(
+    line: &Line,
+    library: &ohl_cables::Library,
+    cases: &[WeatherCase],
+    calc: ohl_clearance::calculation::Calc,
+    p: &mut Prepared,
+    csv: &mut String,
+    extras: &mut ViewerExtras,
+    env: &mut ohl_clearance::Envelope,
+    not_solved: &mut Vec<String>,
+) -> Result<Vec<CaseWires>, String> {
+    let mut out = Vec::new();
+    if p.rules.is_empty() {
+        return Ok(out);
+    }
+    for mut set in again(line) {
+        if let Some((sections, jumpers)) = &p.scope {
+            set.sections.retain(|s| sections.contains(s));
+            set.jumpers.retain(|j| jumpers.contains(j));
+        }
+        if set.sections.is_empty() && set.jumpers.is_empty() {
+            continue;
+        }
+        if out.is_empty() {
+            println!("note: {}", ohl_clearance::parameter_sets::LEFT_OUT);
+        }
+        println!("note: {}", set.note());
+        let under = line.with_parameters(&set.parameters);
+        let l = ohl_clearance::calculation::line_for(&under, calc);
+        let words = set.words.clone();
+        p.again = Some(set);
+        let mut wires: Vec<CaseWires> = Vec::new();
+        for case in cases {
+            let (shapes, jumpers) = solve(&l, library, case, |e| {
+                not_solved.push(format!("\"{}\" under {words}: {e}", case.name));
+            });
+            wires.push(check(
+                &l, library, case, &shapes, &jumpers, p, csv, extras, env,
+            )?);
+        }
+        cross_cases(&l, p, &wires, csv, extras, env);
+        p.again = None;
+        out.extend(wires);
+    }
+    Ok(out)
+}
+
+/// The sections and jumpers of `line` in `case`, each that does not solve
+/// said to `failed`.
+fn solve(
+    line: &Line,
+    library: &ohl_cables::Library,
+    case: &WeatherCase,
+    mut failed: impl FnMut(String),
+) -> (Vec<SectionShape>, Vec<JumperShape>) {
+    let mut shapes = Vec::new();
+    for (s, r) in (line.sections.iter()).zip(ohl_line::solve::solve_line(line, library, case)) {
+        match r {
+            Ok(x) => shapes.push(x),
+            Err(e) => failed(format!("section {} not solved: {e}", s.id)),
+        }
+    }
+    let jumpers = ohl_line::jumper::solve_jumpers(line, library, case, &shapes)
+        .into_iter()
+        .filter_map(Result::ok)
+        .collect();
+    (shapes, jumpers)
 }
 
 /// The envelope over all cases: per rule the lowest clearances with the
@@ -1307,8 +1424,8 @@ pub fn for_report(p: &Prepared, env: &ohl_clearance::Envelope, all: &[CaseWires]
             .split_once(" × ")
             .unwrap_or((f.case.as_str(), f.case.as_str()));
         let (Some(ka), Some(kb)) = (
-            all.iter().position(|c| c.case == ca),
-            all.iter().position(|c| c.case == cb),
+            all.iter().position(|c| c.label == ca),
+            all.iter().position(|c| c.label == cb),
         ) else {
             continue;
         };
@@ -1386,25 +1503,9 @@ pub fn check_cases(
         let mut extras = ViewerExtras::default();
         let mut csv = String::new();
         for case in cases {
-            let mut shapes = Vec::new();
-            for (s, r) in l
-                .sections
-                .iter()
-                .zip(ohl_line::solve::solve_line(&l, library, case))
-            {
-                match r {
-                    Ok(x) => shapes.push(x),
-                    Err(e) => out.not_checked.other(format!(
-                        "\"{}\": section {} not solved: {e}",
-                        case.name, s.id
-                    )),
-                }
-            }
-            let jumpers: Vec<JumperShape> =
-                ohl_line::jumper::solve_jumpers(&l, library, case, &shapes)
-                    .into_iter()
-                    .filter_map(Result::ok)
-                    .collect();
+            let (shapes, jumpers) = solve(&l, library, case, |e| {
+                out.not_checked.other(format!("\"{}\": {e}", case.name));
+            });
             case_wires.push(check(
                 &l,
                 library,
@@ -1418,6 +1519,21 @@ pub fn check_cases(
             )?);
         }
         cross_cases(&l, p, &case_wires, &mut csv, &mut extras, &mut env);
+        let mut not_solved = Vec::new();
+        case_wires.extend(check_again(
+            line,
+            library,
+            cases,
+            calc,
+            p,
+            &mut csv,
+            &mut extras,
+            &mut env,
+            &mut not_solved,
+        )?);
+        for text in not_solved {
+            out.not_checked.other(text);
+        }
         let part = for_report(p, &env, &case_wires);
         out.findings.extend(part.findings);
         out.rules.extend(part.rules);
@@ -1431,6 +1547,7 @@ pub fn check_cases(
         out.cutting += part.cutting;
     }
     p.set_rules(all_rules);
+    out.notes.extend(again(line).iter().map(Again::note));
     out.findings
         .sort_by(|a, b| (a.distance - a.required).total_cmp(&(b.distance - b.required)));
     for f in out

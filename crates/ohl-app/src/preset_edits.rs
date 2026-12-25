@@ -321,22 +321,101 @@ pub fn apply(text: &str, item: &str, edits: &[Edit]) -> (String, Vec<Option<Stat
     (doc.to_string(), states)
 }
 
+/// The edits of `item` that are not in `text`, a line each ("not applied:
+/// …"): the plugin no longer has the value, or the project's cannot be read.
+/// The same for the plugin's text and for one with the edits applied.
+pub fn not_applied(text: &str, item: &str, edits: &[Edit]) -> Vec<String> {
+    let (_, states) = apply(text, item, edits);
+    edits
+        .iter()
+        .zip(states)
+        .filter(|(e, _)| e.item == item)
+        .filter_map(|(e, s)| {
+            // (No state: the text itself cannot be read.)
+            let s = s.unwrap_or(State::Missing);
+            matches!(s, State::Missing | State::Invalid(_)).then(|| {
+                format!(
+                    "NOT ON THE SAFE SIDE where it is the stricter one: the project's {} = {} ({}) \
+                     is {}: the plugin's own rule applies. Look at it under File › Plugins › \
+                     Plugin manager › Presets… › Changes",
+                    e.path.join(" › "),
+                    e.value,
+                    e.item,
+                    s.words()
+                )
+            })
+        })
+        .collect()
+}
+
+/// "2 values changed in this project, 1 changed value not applied": what a
+/// preset's or template's description says of `edits` of its `items` (each
+/// with its text); `None`: no edit of them.
+pub fn changed_words(items: &[(&str, &str)], edits: &[Edit]) -> Option<String> {
+    let of = |item: &str| edits.iter().filter(|e| e.item == item).count();
+    let n: usize = items.iter().map(|(item, _)| of(item)).sum();
+    if n == 0 {
+        return None;
+    }
+    let left: usize = items
+        .iter()
+        .map(|(item, text)| not_applied(text, item, edits).len())
+        .sum();
+    let s = |n: usize| if n == 1 { "" } else { "s" };
+    let mut parts = Vec::new();
+    if n > left {
+        parts.push(format!(
+            "{} value{} changed in this project",
+            n - left,
+            s(n - left)
+        ));
+    }
+    if left > 0 {
+        parts.push(format!("{left} changed value{} NOT applied", s(left)));
+    }
+    Some(parts.join(", "))
+}
+
+/// The project's changed values of `plugin`'s rule preset `p` that are not in
+/// it, a line each: said where the preset is loaded.
+pub fn preset_not_applied(
+    model: &crate::model::Model,
+    plugin: &str,
+    p: &ohl_io::codes::RulePresetChecked,
+) -> Vec<String> {
+    let (edits, bad) = of_model(model);
+    let mut out: Vec<String> = bad
+        .into_iter()
+        .map(|e| format!("the project's changed values are not read: {e}"))
+        .collect();
+    if let Some(edits) = edits.get(plugin) {
+        out.extend(not_applied(
+            &p.rules_text,
+            &format!("rules:{}", p.name),
+            edits,
+        ));
+        out.extend(not_applied(
+            &p.weather_text,
+            &format!("weather:{}", p.name),
+            edits,
+        ));
+    }
+    out
+}
+
 /// The edits of a preset's rules and weather cases applied, the preset
 /// checked again; its description says how many values the project
-/// changed. Unchanged when none.
+/// changed, and how many of its changes are not in it. Unchanged when none.
 pub fn apply_preset(
     plugin: &str,
     p: &ohl_io::codes::RulePresetChecked,
     edits: &[Edit],
 ) -> Result<ohl_io::codes::RulePresetChecked, String> {
     let (ri, wi) = (format!("rules:{}", p.name), format!("weather:{}", p.name));
-    let n = edits
-        .iter()
-        .filter(|e| e.item == ri || e.item == wi)
-        .count();
-    if n == 0 {
+    let texts = [(&*ri, &*p.rules_text), (&*wi, &*p.weather_text)];
+    let Some(changed) = changed_words(&texts, edits) else {
         return Ok(p.clone());
-    }
+    };
     let (rules, _) = apply(&p.rules_text, &ri, edits);
     let (weather, _) = apply(&p.weather_text, &wi, edits);
     ohl_io::codes::RulePresetChecked::check(
@@ -344,9 +423,8 @@ pub fn apply_preset(
         ohl_plugins::RulePreset {
             name: p.name.clone(),
             description: format!(
-                "{} ({n} value{} changed in this project: File › Plugins › Plugin manager › Presets…)",
-                p.description,
-                if n == 1 { "" } else { "s" }
+                "{} ({changed}: File › Plugins › Plugin manager › Presets…)",
+                p.description
             ),
             rules,
             weather_cases: weather,
@@ -355,7 +433,8 @@ pub fn apply_preset(
 }
 
 /// The plugins' rule presets with the project's edits (a preset an edit
-/// makes invalid kept as the plugin gives it, and said).
+/// makes invalid kept as the plugin gives it, and said; so is an edit the
+/// plugin has no value or no preset for any more).
 pub fn apply_presets(
     original: &[crate::rule_editor::PluginPresets],
     edits: &Edits,
@@ -368,6 +447,33 @@ pub fn apply_presets(
                 return pp.clone();
             };
             let presets = pp.presets.as_ref().map(|list| {
+                for p in list {
+                    let of = |kind: &str, text: &str| {
+                        not_applied(text, &format!("{kind}:{}", p.name), e)
+                    };
+                    let left = of("rules", &p.rules_text)
+                        .into_iter()
+                        .chain(of("weather", &p.weather_text));
+                    errors.extend(left.map(|l| format!("{} \"{}\": {l}", pp.plugin, p.name)));
+                }
+                let mut gone: Vec<&str> = e
+                    .iter()
+                    .filter_map(|e| {
+                        e.item
+                            .strip_prefix("rules:")
+                            .or(e.item.strip_prefix("weather:"))
+                    })
+                    .filter(|name| !list.iter().any(|p| p.name == *name))
+                    .collect();
+                gone.sort_unstable();
+                gone.dedup();
+                errors.extend(gone.into_iter().map(|name| {
+                    format!(
+                        "{}: the project changed values of the preset \"{name}\", which the \
+                         plugin does not have (any more): they are in none of its presets",
+                        pp.plugin
+                    )
+                }));
                 list.iter()
                     .map(|p| match apply_preset(&pp.plugin, p, e) {
                         Ok(x) => x,
@@ -1147,5 +1253,61 @@ cases = ["hot"]
         assert_eq!(shown_value(true, "\"8 m\""), "8 m");
         assert_eq!(typed_value(false, "3.5").unwrap(), "3.5");
         assert!(typed_value(false, "a b").is_err());
+    }
+
+    /// A changed value the plugin no longer has (the rule named otherwise
+    /// since): not counted as changed, said in the preset's description, with
+    /// the presets' errors and where the preset is loaded — also from the
+    /// preset with the edits applied, which is what the windows hold.
+    #[test]
+    fn an_edit_the_plugin_has_no_value_for_is_said() {
+        let edit = |rule: &str, value: &str| Edit {
+            item: "rules:p".into(),
+            path: vec!["rule".into(), format!("name={rule}"), "vertical".into()],
+            original: "\"7 m\"".into(),
+            value: value.into(),
+            note: String::new(),
+        };
+        let edits = vec![edit("g", "\"8 m\""), edit("Ground", "\"9 m\"")];
+        let p = ohl_io::codes::RulePresetChecked::check(
+            "code",
+            ohl_plugins::RulePreset {
+                name: "p".into(),
+                description: "The roads".into(),
+                rules: RULES.into(),
+                weather_cases: "format = \"ohl-weather-cases\"\nversion = 1\n\
+                    [[case]]\nname = \"hot\"\ntemperature = \"80 °C\"\n"
+                    .into(),
+            },
+        )
+        .unwrap();
+        let applied = apply_preset("code", &p, &edits).unwrap();
+        assert!(
+            applied
+                .description
+                .contains("1 value changed in this project, 1 changed value NOT applied"),
+            "{}",
+            applied.description
+        );
+        for text in [&p.rules_text, &applied.rules_text] {
+            let left = not_applied(text, "rules:p", &edits);
+            assert_eq!(left.len(), 1, "{left:?}");
+            assert!(left[0].contains("name=Ground") && left[0].contains("\"9 m\""));
+        }
+        let given = crate::rule_editor::PluginPresets {
+            plugin: "code".into(),
+            dir: PathBuf::new(),
+            presets: Ok(vec![p]),
+        };
+        // (Its other preset is gone altogether.)
+        let mut edits = edits;
+        edits.push(Edit {
+            item: "rules:rails".into(),
+            ..edit("g", "\"9 m\"")
+        });
+        let (_, errors) = apply_presets(&[given], &Edits::from([("code".to_owned(), edits)]));
+        assert_eq!(errors.len(), 2, "{errors:#?}");
+        assert!(errors[0].contains("not applied"));
+        assert!(errors[1].contains("\"rails\""));
     }
 }
