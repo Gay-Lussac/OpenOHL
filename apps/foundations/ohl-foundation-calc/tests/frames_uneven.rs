@@ -264,6 +264,50 @@ fn a_frame_on_the_ground_the_structure_stood_on() {
     assert!(one > 1.1 * every, "{one} {every}");
 }
 
+/// Clay over gravel in two boreholes, the right one ended in the clay
+/// `ended` m deep. `clay`: its weight and Poisson's ratio; `gravel`: its
+/// highest stiffness.
+fn clay_or_gravel([weight, nu]: [f64; 2], ended: u32, gravel: &str) -> String {
+    let layer = |name: &str, weight: f64, angle: u32, low: u32, high: &str, nu: f64| {
+        format!(
+            "[[layer]]\nname = \"{name}\"\nweight = \"{weight} kN/m3\"\nweight_saturated = \"{} \
+             kN/m3\"\nfriction_angle = \"{angle} deg\"\nstiffness = \"{low} \
+             MPa\"\n{high}\npoisson_ratio = {nu}\n",
+            weight + 1.0
+        )
+    };
+    let hole = |name: &str, x: f64, layers: &str| {
+        format!(
+            "[[borehole]]\nname = \"{name}\"\nat = [{x:?}, 0.0]\nno_water_to = \"9 m\"\nlayer = \
+             [{layers}]\n"
+        )
+    };
+    [
+        "id = \"G\"\norigin = \"test\"\nslope = \"0 deg\"\n".to_owned(),
+        layer("Clay", weight, 24, 8, "stiffness_upper = \"20 MPa\"", nu),
+        layer("Gravel", 20.0, 35, 60, gravel, 0.3),
+        hole(
+            "A",
+            -9.0,
+            "{ name = \"Clay\", to = \"1 m\" }, { name = \"Gravel\", to = \"9 m\" }",
+        ),
+        hole(
+            "B",
+            9.0,
+            &format!("{{ name = \"Clay\", to = \"{ended} m\" }}"),
+        ),
+    ]
+    .concat()
+}
+
+/// What a footing on stiff ground takes per settlement, MN/m.
+fn stiff(r: &Results) -> Option<f64> {
+    let all = r.feet.iter().flat_map(|f| &f.methods).chain(r.together());
+    let mut inputs = all.flat_map(|m| &m.inputs);
+    let v = inputs.find(|v| v.name == "load per settlement of a footing, stiff ground")?;
+    Some(v.value / 1e6)
+}
+
 /// Clay over gravel, the right borehole ended in the clay: it can go on under
 /// every foot, and is taken as the weaker one; under one of them there can be
 /// the gravel all the same. By hand, per foot of 2.4 × 2.4 m with ν = 0.3:
@@ -271,41 +315,8 @@ fn a_frame_on_the_ground_the_structure_stood_on() {
 /// with M = 180 MPa 380.9 MN/m, with the clay's highest, 20 MPa, 42.3.
 #[test]
 fn a_foot_can_stand_on_the_stiffer_of_two_layers() {
-    let ground = |gravel: &str| {
-        let layer = |name: &str, weight: u32, angle: u32, low: u32, high: &str| {
-            format!(
-                "[[layer]]\nname = \"{name}\"\nweight = \"{weight} kN/m3\"\nweight_saturated = \
-                 \"{} kN/m3\"\nfriction_angle = \"{angle} deg\"\nstiffness = \"{low} \
-                 MPa\"\n{high}\npoisson_ratio = 0.3\n",
-                weight + 1
-            )
-        };
-        let hole = |name: &str, x: f64, layers: &str| {
-            format!(
-                "[[borehole]]\nname = \"{name}\"\nat = [{x:?}, 0.0]\nno_water_to = \"9 \
-                 m\"\nlayer = [{layers}]\n"
-            )
-        };
-        [
-            "id = \"G\"\norigin = \"test\"\nslope = \"0 deg\"\n".to_owned(),
-            layer("Clay", 18, 24, 8, "stiffness_upper = \"20 MPa\""),
-            layer("Gravel", 20, 35, 60, gravel),
-            hole(
-                "A",
-                -9.0,
-                "{ name = \"Clay\", to = \"1 m\" }, { name = \"Gravel\", to = \"9 m\" }",
-            ),
-            hole("B", 9.0, "{ name = \"Clay\", to = \"4 m\" }"),
-        ]
-        .concat()
-    };
+    let ground = |gravel: &str| clay_or_gravel([18.0, 0.3], 4, gravel);
     let tied = format!("{PAD}{TIED}");
-    let stiff = |r: &Results| -> Option<f64> {
-        let all = r.feet.iter().flat_map(|f| &f.methods).chain(r.together());
-        let mut inputs = all.flat_map(|m| &m.inputs);
-        let v = inputs.find(|v| v.name == "load per settlement of a footing, stiff ground")?;
-        Some(v.value / 1e6)
-    };
     let r = run(
         &tied,
         &ground("stiffness_upper = \"180 MPa\""),
@@ -342,4 +353,22 @@ fn a_foot_can_stand_on_the_stiffer_of_two_layers() {
         "{:?}",
         r.notes
     );
+}
+
+/// The clay heavier than the gravel, so that neither is the weaker one: the
+/// mean of both has the clay's Poisson's ratio, 0.4, with the gravel's highest
+/// stiffness. By hand with it alone: G = 180 / 6 = 30 MPa, 2 G / (1 − ν) =
+/// 100 MPa, times 2.4 m and 1.08: 259 MN/m, softer than the gravel by itself,
+/// 380.9. Now the higher G, 51.4 MPa, and the higher K, 140 MPa, of all:
+/// 4 G (3 K + G) / (3 K + 4 G) = 155.0 MPa, 401.7 MN/m.
+#[test]
+fn of_two_mixed_a_stiff_foot_has_the_stiffer_ones_own_values() {
+    let ground = clay_or_gravel([21.0, 0.4], 2, "stiffness_upper = \"180 MPa\"");
+    let r = run(&format!("{PAD}{TIED}"), &ground, &[0, 1, 2, 3]).unwrap();
+    let [g, k] = [180.0 * 0.4 / 1.4, 180.0 * 1.4 / 1.8_f64];
+    let plane = 4.0 * g * (3.0 * k + g) / (3.0 * k + 4.0 * g);
+    let by_hand = plane * 2.4 * 1.08;
+    assert!((by_hand - 401.7).abs() < 0.1);
+    let found = stiff(&r).unwrap();
+    assert!((found - by_hand).abs() < 1e-6 * by_hand, "{found}");
 }

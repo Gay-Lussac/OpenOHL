@@ -143,7 +143,8 @@ they leave more than one reading open:
   `stiffness_upper` and \\(\nu\\). *Conservative:* what a structure and beams get from feet that move
   unequally grows with the difference between a soft foot and a stiff one, and one foot can stand on the clay
   while the next stands on the gravel. The weaker layer at both ends would make that difference too small. One
-  of them without `stiffness_upper`: as if the layer taken had none.
+  of them without `stiffness_upper`: as if the layer taken had none. Where neither layer is weaker, their mean has the larger \\(\nu\\), which makes the same
+  `stiffness_upper` softer in shear; each layer's own pair of values counts beside it.
 - **NOT ON THE SAFE SIDE** outside the boreholes and beside the line between two: the nearest place
   between them carried on level, with the distance said. Safe with a borehole at the foot, or all round.
 - **NOT ON THE SAFE SIDE** below the end of a borehole: its lowest layer goes on. Said where the ground

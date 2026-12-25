@@ -693,6 +693,11 @@ Built, in active development (not approved yet).
   pads, 3.4 by 2.8 m, the largest difference between two feet goes from 104 to 153 mm, as on the
   same ground where the third borehole reaches the gravel. More states of the feet have no equilibrium (tied:
   10 of 175, before none), which each result says.
+- **Poisson's ratio (corrected 2026-12-25):** where neither layer is weaker in every value, their mean has the larger ratio with the higher stiffness, and is softer in
+  shear than the stiffer layer by itself. Under a foot that stands below where the boreholes show one of them, that layer's own values were not kept. Each now keeps its own
+  pair. On the ground above with thin clay (1 m deep, heavier than the gravel, ratio 0.4) the same tied pads: 367 to 569 MN/m per settlement on stiff ground, the pressure
+  under them from 2.18 to 2.80 times what the ground holds, the most used bracing from 96 to 100 %. The gravel alone would give 540 MN/m: the mean's higher bulk modulus
+  counts too, about 5 % more (conservative).
 - **One of the layers without a highest stiffness**: as before for a layer in the column. A stiff foot of a
   structure that gives then does not move at all (safe side); a frame is calculated on soft ground only, said as
   not on the safe side, with the layer to give the value for.

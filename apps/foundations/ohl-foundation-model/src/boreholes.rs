@@ -636,6 +636,8 @@ impl GroundProfile {
         ends.push(f64::INFINITY);
         let mut layers = self.layers.clone();
         let mut to: Vec<Option<f64>> = vec![None; count];
+        // (Those that are no longer as the file has them.)
+        let mut mixed = vec![false; count];
         let (mut top, mut now) = (0.0, 0);
         for end in ends {
             let at = if end.is_finite() {
@@ -670,18 +672,29 @@ impl GroundProfile {
                 layers[k] = all
                     .iter()
                     .fold(layers[k].clone(), |l, b| either(&l, of(*b)));
+                mixed[k] = true;
+            }
+            let all = &mut layers[k].instead;
+            let mut keep = |of: &Layer, to: f64| {
+                all.retain(|i| i.name != of.name);
+                all.push(Instead {
+                    name: of.name.clone(),
+                    to,
+                    stiffness_upper: of.stiffness_upper.clone(),
+                    poisson_ratio: of.poisson_ratio.clone(),
+                });
+            };
+            // (Mixed with another it has the larger Poisson's ratio of both,
+            // and is softer by it: as it is by itself it is kept too. Not one
+            // of those here: down to here.)
+            if mixed[k] {
+                let here = can.contains(&k);
+                keep(of(k), if here { end } else { top });
             }
             if end - top > 0.005 {
                 // (Deeper with every step down the column.)
-                let all = &mut layers[k].instead;
-                for of in can.iter().filter(|c| **c != k).map(|c| of(*c)) {
-                    all.retain(|i| i.name != of.name);
-                    all.push(Instead {
-                        name: of.name.clone(),
-                        to: end,
-                        stiffness_upper: of.stiffness_upper.clone(),
-                        poisson_ratio: of.poisson_ratio.clone(),
-                    });
+                for c in can.iter().filter(|c| **c != k) {
+                    keep(of(*c), end);
                 }
             }
             // (Said too where the weaker one is the one straight between, once
@@ -1118,6 +1131,39 @@ mod tests {
         // In no file.
         let column = g.under([5.0, 0.0]).unwrap();
         assert!(!toml::to_string(&column).unwrap().contains("instead"));
+    }
+
+    /// Clay heavier than the gravel: neither is the weaker one, and the mean of
+    /// both has the clay's Poisson's ratio with the gravel's highest stiffness.
+    /// The gravel as it is by itself is kept, on whichever side of the
+    /// straight line the mean is named after.
+    #[test]
+    fn of_two_mixed_each_keeps_its_own_poisson_ratio() {
+        let holes = [
+            hole("A", [0.0, 0.0], &ALL, ""),
+            hole("B", [10.0, 0.0], &[("Loam", 2.0), ("Gravel", 9.0)], ""),
+        ];
+        let mut g = ground(&holes.concat()).unwrap();
+        let values = [(18e3, 0.3, 20e6), (25e3, 0.4, 20e6), (20e3, 0.3, 180e6)];
+        for (l, (weight, nu, upper)) in g.layers.iter_mut().zip(values) {
+            l.weight = Some(Given::plain(crate::units::ForcePerVolume::new(weight)));
+            l.poisson_ratio = Some(Given::plain(nu));
+            l.stiffness_upper = Some(Given::plain(ohl_core::units::Stress::from_si(upper)));
+        }
+        let column = g.under([5.0, 0.0]).unwrap().layers;
+        let (both, mut found) = (["Clay", "Gravel"], 0);
+        for l in column
+            .iter()
+            .filter(|l| both.iter().all(|n| l.name.contains(n)))
+        {
+            let nu = |l: &Option<Given<f64>>| l.as_ref().unwrap().value;
+            assert_eq!(nu(&l.poisson_ratio), 0.4);
+            let own = l.instead.iter().find(|i| i.name == "Gravel").unwrap();
+            let upper = own.stiffness_upper.as_ref().unwrap().value.si();
+            assert_eq!((nu(&own.poisson_ratio), upper), (0.3, 180e6));
+            found += 1;
+        }
+        assert!(found > 0, "{column:?}");
     }
 
     #[test]
