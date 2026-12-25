@@ -391,6 +391,33 @@ each).
 **Accepted.** A user who sees any object of a route sees the name, maker
 and description of each branch over it (the rule of R4).
 
+## The review of the code (2026-12-24)
+
+*In active development, not approved yet.* What the server checks since
+this review, with the test that fails when the check is taken out
+(`review_tests.rs` unless another file is named).
+
+| What | What is checked | Test |
+|---|---|---|
+| Settings | decided as an edit of main, whichever branch the request names (a project file's server and a network's; a network: with every route protected against direct changes) | `locks_settings_and_words_follow_the_rights`, `a_setting_on_a_branch_is_decided_as_mains` (`security_tests.rs`) |
+| Soft locks | on an object the asker may edit, on the line they follow; kept by line, told to who follows it and sees all of it | `locks_settings_and_words_follow_the_rights`, `a_line_not_seen_is_a_line_not_there` |
+| Order of the answers | rights first, then locks: a refusal says neither that a hidden object is locked nor by whom | `locks_settings_and_words_follow_the_rights` |
+| Lines | a line the asker sees nothing of is answered as one that is not there, in every request that names one; its plugin set is not told | `a_line_not_seen_is_a_line_not_there` |
+| Words of a change | told to who sees all of it, else *a change that reaches further than what you see* | `locks_settings_and_words_follow_the_rights` |
+| Ids in a refusal | looked for as words, as `kind/id`, and whole where an id is more than a word | `a_refusal_does_not_name_what_is_hidden` (`network_rights.rs`) |
+| Names of branches over routes | kept (the record, rights and approvals go by the name) | `a_branch_over_routes_is_not_renamed` (`ohl-session`) |
+| Library changes that follow a structure | allowed with the structure's change; the file on its own asks for the library's right | `a_structures_files_go_with_it_and_copies_have_a_folder` |
+| Library changes undone or brought in | every check and package after them reads the libraries again | `an_undone_library_change_is_undone_in_the_checks` |
+| What a check says of a file | the file and the reason, no line of its text and no folder of the server | `packager.rs`, two tests |
+| Joining | an address shows first that it is reached; 128 connections at once may be on their way, each for 10 s; one of the server's places is taken after the join | `unfinished_connections_do_not_keep_a_user_out` (`hardening_tests.rs`) |
+| Large messages | 30 s plus 1 s per 256 KiB to arrive, then their share of the budget is free | `a_large_message_has_a_time_to_arrive` (`hardening_tests.rs`) |
+| The identity provider's keys | fetched by one sign-in at a time, at most every 30 s; the others use the keys held | `a_silent_provider_does_not_hold_the_others` (`oidc.rs`) |
+| The folder of copies | only the server's user may enter it; made again when it is gone, refused when others may enter | `a_structures_files_go_with_it_and_copies_have_a_folder` |
+
+**Accepted.** Ids with a hyphen are looked for whole in a refusal; a
+part of one is not. A sign-in token that cannot be checked because the
+provider does not answer counts as a wrong code for the address's wait.
+
 ## Not reviewed here
 
 The desktop applications, the plugins' sandbox (ADR-0003, its own

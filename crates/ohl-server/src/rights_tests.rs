@@ -31,6 +31,7 @@ use crate::{ClientMsg, HeldTile, Op, ServerMsg, TileKey};
 
 /// Takes messages until `until` ([`WAIT`] at most); every message kept in
 /// `log`.
+#[track_caller]
 pub(crate) fn pump(
     j: &Joined,
     log: &mut Vec<ServerMsg>,
@@ -41,6 +42,7 @@ pub(crate) fn pump(
 
 /// [`pump`] for at most `limit` (a check computed on the server takes
 /// longer when the machine is busy with the other tests).
+#[track_caller]
 pub(crate) fn pump_for(
     j: &Joined,
     log: &mut Vec<ServerMsg>,

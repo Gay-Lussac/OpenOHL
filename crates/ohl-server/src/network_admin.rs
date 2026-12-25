@@ -916,7 +916,8 @@ impl NetHost {
                 .common
                 .locks
                 .keys()
-                .filter(|t| {
+                .filter(|(line, _)| line.as_str() == &**code)
+                .filter(|(_, t)| {
                     t.split(':')
                         .nth(2)
                         .is_some_and(|id| m.places.get(Kind::Structure, id).is_some())

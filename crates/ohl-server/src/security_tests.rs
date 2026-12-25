@@ -225,6 +225,26 @@ fn settings_need_rights_and_share_no_paths() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A setting is the project's: with main protected, a designer does not
+/// change it by naming another branch.
+#[test]
+fn a_setting_on_a_branch_is_decided_as_mains() {
+    let dir = temp("setting-branch");
+    let path = project(&dir);
+    let mut s = Session::open(&path).unwrap();
+    s.create_line("alice", "x", "main").unwrap();
+    let set = Op::SetSetting {
+        key: "app.check_surface".into(),
+        value: Some("ground".into()),
+    };
+    assert!(crate::execute(&mut s, "bob", "x", &set).is_ok());
+    s.protect_branch("alice", "main", true).unwrap();
+    let e = crate::execute(&mut s, "bob", "x", &set).unwrap_err();
+    assert!(e.to_string().contains("main too"), "{e}");
+    assert!(crate::execute(&mut s, "alice", "x", &set).is_ok());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// L8: names with invisible characters, and names looking like a user's,
 /// are refused to newcomers.
 #[test]

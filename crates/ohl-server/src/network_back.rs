@@ -521,6 +521,7 @@ impl NetHost {
             })?;
             renames.push((*kind, id.clone(), to));
         }
+        crate::keep_private_dir(&self.copies)?;
         let scratch = self
             .copies
             .join(format!("back-scratch-{}.ohl", crate::random_code(16)));

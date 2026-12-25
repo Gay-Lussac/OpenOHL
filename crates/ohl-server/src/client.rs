@@ -428,7 +428,7 @@ pub(crate) fn pinned_tls(fp: [u8; 32], alpn: &[u8]) -> Result<rustls::ClientConf
     Ok(tls)
 }
 
-fn tls_client(fp: [u8; 32]) -> Result<quinn::ClientConfig, String> {
+pub(crate) fn tls_client(fp: [u8; 32]) -> Result<quinn::ClientConfig, String> {
     let tls = pinned_tls(fp, ALPN)?;
     let crypto =
         quinn::crypto::rustls::QuicClientConfig::try_from(tls).map_err(|e| e.to_string())?;

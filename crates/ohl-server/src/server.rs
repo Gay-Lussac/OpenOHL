@@ -65,8 +65,16 @@ pub const MAX_BACKOFF: u64 = 300;
 /// default ([`Options::max_per_address`]).
 pub const MAX_PENDING: usize = 8;
 
-/// QUIC connections at once, by default ([`Options::max_connections`]).
+/// QUIC connections joined at once, by default
+/// ([`Options::max_connections`]).
 pub const MAX_QUIC: usize = 256;
+
+/// QUIC connections not joined yet, of every address together: counted
+/// apart from the joined ones.
+pub const MAX_JOINING: usize = 128;
+
+/// A connection's encryption is agreed within this time.
+const HANDSHAKE: Duration = Duration::from_secs(10);
 
 /// The users' list is broadcast at most this often for presence changes
 /// (the latest one wins).
@@ -104,7 +112,7 @@ pub struct Options {
     /// Also serve the web client (HTTPS and WebSocket over TCP) on this
     /// address and port ([`crate::web`]).
     pub web: Option<SocketAddr>,
-    /// Connections at once (QUIC; more wait for a free one).
+    /// Joined connections at once (QUIC; one more is told to try later).
     pub max_connections: usize,
     /// Connections of one address not joined yet, every address (the
     /// computer's own too).
@@ -180,7 +188,11 @@ impl Event {
                 .map_err(|e| e.to_string())
         };
         let text = encode(&msg);
-        let redacted = redact(&msg).map(|m| encode(&m));
+        // What goes to who sees a whole line is for them as it is.
+        let redacted = match &to {
+            To::Line(_) => None,
+            _ => redact(&msg).map(|m| encode(&m)),
+        };
         Self {
             index: 0,
             answers,
@@ -480,6 +492,7 @@ pub(crate) enum Job {
         presence: Presence,
     },
     Lock {
+        client: u64,
         user: String,
         target: String,
         reply: oneshot::Sender<Result<(), String>>,
@@ -596,7 +609,9 @@ pub(crate) struct Common {
     /// Broadcasts sent.
     pub(crate) sent: u64,
     pub(crate) peers: BTreeMap<String, Peer>,
-    pub(crate) locks: BTreeMap<String, String>,
+    /// The soft locks: (the network's line, `""` for a project file; the
+    /// target) → who holds it.
+    pub(crate) locks: BTreeMap<(String, String), String>,
     /// The users' list last broadcast, and when it is due again (a
     /// presence changed since).
     pub(crate) peers_sent: Instant,
@@ -685,79 +700,116 @@ impl Common {
         self.broadcast_peers();
     }
 
+    /// Whether somebody else than `user` holds a soft lock on line `model`
+    /// (`""`: the project file's).
+    pub(crate) fn others_hold(&self, user: &str, model: &str) -> bool {
+        self.held_by_others(user, model).next().is_some()
+    }
+
+    fn held_by_others<'a>(
+        &'a self,
+        user: &'a str,
+        model: &'a str,
+    ) -> impl Iterator<Item = (&'a String, &'a String)> {
+        self.locks
+            .iter()
+            .filter(move |((m, _), u)| m == model && u.as_str() != user)
+            .map(|((_, t), u)| (t, u))
+    }
+
     /// The soft locks others hold on `targets` (`None`: the whole line)
-    /// of project line `line`: the first refused.
+    /// of project line `line` of `model` (`""`: the project file): the
+    /// first refused.
     pub(crate) fn locked(
         &self,
         user: &str,
+        model: &str,
         line: &str,
         targets: Option<Vec<(ohl_session::Kind, String)>>,
     ) -> Result<(), String> {
-        let held: Vec<(&String, &String)> = self
-            .locks
-            .iter()
-            .filter(|(_, u)| u.as_str() != user)
-            .collect();
-        if held.is_empty() {
-            return Ok(());
-        }
-        match targets {
-            None => {
-                let (t, u) = held[0];
-                Err(format!("{t} is being edited by {u}"))
-            }
-            Some(targets) => {
-                for (kind, oid) in targets {
-                    let t = lock_target(line, kind, &oid);
-                    if let Some(u) = self.locks.get(&t).filter(|u| u.as_str() != user) {
-                        return Err(format!("{t} is being edited by {u}"));
-                    }
-                }
-                Ok(())
-            }
+        let held: BTreeMap<&String, &String> = self.held_by_others(user, model).collect();
+        let found = match targets {
+            None => held.first_key_value().map(|(t, u)| (*t, *u)),
+            Some(targets) => targets.into_iter().find_map(|(kind, oid)| {
+                held.get_key_value(&lock_target(line, kind, &oid))
+                    .map(|(t, u)| (*t, *u))
+            }),
+        };
+        match found {
+            Some((t, u)) => Err(format!("{t} is being edited by {u}")),
+            None => Ok(()),
         }
     }
 
-    pub(crate) fn lock(&mut self, user: &str, target: String) -> Result<(), String> {
+    /// The soft locks on line `model` (`""`: the project file's), as the
+    /// clients on it are told them.
+    pub(crate) fn locks_on(&self, model: &str) -> BTreeMap<String, String> {
+        self.locks
+            .iter()
+            .filter(|((m, _), _)| m == model)
+            .map(|((_, t), u)| (t.clone(), u.clone()))
+            .collect()
+    }
+
+    /// The soft locks on line `model`, told to who follows it and sees all
+    /// of it.
+    fn broadcast_locks(&mut self, model: &str) {
+        let msg = ServerMsg::Locks {
+            locks: self.locks_on(model),
+        };
+        let to = if model.is_empty() {
+            To::All
+        } else {
+            To::Line(model.into())
+        };
+        self.send(Event::to(None, msg, to));
+    }
+
+    /// `user` holds `target` of line `model` (`""`: the project file's),
+    /// which [`Host::lock_on`] let them.
+    pub(crate) fn lock(&mut self, user: &str, model: &str, target: String) -> Result<(), String> {
         if self.peers.get(user).is_none_or(|p| p.role < Role::Designer) {
             return Err(format!("{user} may not edit, so holds no lock"));
         }
         if target.len() > crate::MAX_LABEL {
             return Err("lock target too long".into());
         }
-        match self.locks.get(&target) {
-            Some(u) if u != user => Err(format!("{target} is being edited by {u}")),
+        let key = (model.to_owned(), target);
+        match self.locks.get(&key) {
+            Some(u) if u != user => Err(format!("{} is being edited by {u}", key.1)),
             Some(_) => Ok(()),
             None if self.locks.values().filter(|u| *u == user).count() >= MAX_LOCKS => {
                 Err(format!("{user} holds {MAX_LOCKS} locks already"))
             }
             None => {
-                self.locks.insert(target, user.to_owned());
-                self.broadcast(ServerMsg::Locks {
-                    locks: self.locks.clone(),
-                });
+                self.locks.insert(key, user.to_owned());
+                self.broadcast_locks(model);
                 Ok(())
             }
         }
     }
 
     pub(crate) fn unlock(&mut self, user: &str, target: &str) {
-        if self.locks.get(target).is_some_and(|u| u == user) {
-            self.locks.remove(target);
-            self.broadcast(ServerMsg::Locks {
-                locks: self.locks.clone(),
-            });
+        self.let_go(|t, u| t == target && u == user);
+    }
+
+    /// The soft locks `which` (target, holder) names let go.
+    fn let_go(&mut self, which: impl Fn(&str, &str) -> bool) {
+        let mut on: std::collections::BTreeSet<String> = Default::default();
+        self.locks.retain(|(model, t), u| {
+            let goes = which(t, u);
+            if goes {
+                on.insert(model.clone());
+            }
+            !goes
+        });
+        for model in on {
+            self.broadcast_locks(&model);
         }
     }
 
     pub(crate) fn leave(&mut self, user: &str) {
-        let before = self.locks.len();
-        self.locks.retain(|_, u| u != user);
-        if self.locks.len() != before {
-            self.broadcast(ServerMsg::Locks {
-                locks: self.locks.clone(),
-            });
-        }
+        self.let_go(|_, u| u == user);
         if self.peers.remove(user).is_some() {
             self.broadcast_peers();
         }
@@ -784,13 +836,6 @@ impl Common {
     pub(crate) fn handle(&mut self, job: Job) -> Option<Job> {
         match job {
             Job::Presence { user, presence } => self.presence(&user, presence),
-            Job::Lock {
-                user,
-                target,
-                reply,
-            } => {
-                let _ = reply.send(self.lock(&user, target));
-            }
             Job::Unlock { user, target } => self.unlock(&user, &target),
             Job::Peers { reply } => {
                 let _ = reply.send(self.peers.values().cloned().collect());
@@ -806,6 +851,11 @@ pub(crate) trait Host {
     fn common(&mut self) -> &mut Common;
     /// A job (the common ones are answered before).
     fn handle(&mut self, job: Job);
+    /// The line (`""`: a project file has one) on which `client`'s `user`
+    /// may hold a soft lock on `target`, or why not.
+    fn lock_on(&mut self, _client: u64, _user: &str, _target: &str) -> Result<String, String> {
+        Ok(String::new())
+    }
     /// Phase 13: long work waits (checks, exports, bundles of a network):
     /// done when no other job waits.
     fn deferred(&self) -> bool {
@@ -867,6 +917,17 @@ pub(crate) fn run<H: Host>(mut host: H, jobs: std_mpsc::Receiver<Job>) {
         };
         match job {
             Some(Job::Stop) => break,
+            Some(Job::Lock {
+                client,
+                user,
+                target,
+                reply,
+            }) => {
+                let done = host
+                    .lock_on(client, &user, &target)
+                    .and_then(|line| host.common().lock(&user, &line, target));
+                let _ = reply.send(done);
+            }
             Some(job) => {
                 if let Some(job) = host.common().handle(job) {
                     host.handle(job);
@@ -1093,7 +1154,7 @@ impl Authority {
                 seq,
                 size,
                 peers: self.common.peers.values().cloned().collect(),
-                locks: self.common.locks.clone(),
+                locks: self.common.locks_on(""),
             },
             view: View::everything(),
         })
@@ -1137,9 +1198,9 @@ impl Authority {
         }
         // Soft locks: others' objects are refused (admins pass).
         let admin = self.session.role(user).map_err(|e| e.to_string())? == Some(Role::Admin);
-        if !admin && self.common.locks.values().any(|u| u != user) {
+        if !admin && self.common.others_hold(user, "") {
             let targets = self.targets(user, &op, &line)?;
-            self.common.locked(user, &line, targets)?;
+            self.common.locked(user, "", &line, targets)?;
         }
         // Whatever happens, the copy for joining clients is made again.
         self.state += 1;
@@ -1922,6 +1983,7 @@ impl Server {
                     });
                     let large = Arc::new(tokio::sync::Semaphore::new(LARGE_BUDGET >> 10));
                     let slots = Arc::new(tokio::sync::Semaphore::new(options.max_connections.max(1)));
+                    let joining = Arc::new(tokio::sync::Semaphore::new(MAX_JOINING));
                     let mut next = 0u64;
                     let mut stop_rx = stop_rx;
                     loop {
@@ -1929,25 +1991,34 @@ impl Server {
                             _ = &mut stop_rx => break,
                             incoming = endpoint.accept() => {
                                 let Some(incoming) = incoming else { break };
-                                // At most so many connections, and so many
-                                // of one address not joined yet.
-                                let (Ok(slot), Some(pending)) = (
-                                    slots.clone().try_acquire_owned(),
+                                // An address is counted once it has shown
+                                // that it receives what is sent to it.
+                                if !incoming.remote_address_validated() {
+                                    let _ = incoming.retry();
+                                    continue;
+                                }
+                                // At most so many not joined yet, and so
+                                // many of one address.
+                                let (Ok(place), Some(pending)) = (
+                                    joining.clone().try_acquire_owned(),
                                     gate.enter(incoming.remote_address().ip()),
                                 ) else {
                                     incoming.refuse();
                                     continue;
                                 };
+                                let waiting = (pending, place);
                                 next += 1;
                                 let (jobs, gate) = (net_jobs.clone(), gate.clone());
-                                let (large, token_check, sign_in) =
-                                    (large.clone(), token_check.clone(), sign_in.clone());
+                                let limits = Limits {
+                                    large: large.clone(),
+                                    slots: slots.clone(),
+                                    token_check: token_check.clone(),
+                                    sign_in: sign_in.clone(),
+                                };
                                 tokio::spawn(async move {
-                                    let limits = Limits { large, token_check, sign_in };
-                                    if let Err(e) = connection(incoming, next, jobs, gate, pending, limits).await {
+                                    if let Err(e) = connection(incoming, next, jobs, gate, waiting, limits).await {
                                         log(&format!("connection {next}: {e}"));
                                     }
-                                    drop(slot);
                                 });
                             }
                         }
@@ -2112,9 +2183,12 @@ pub(crate) fn log(text: &str) {
 }
 
 /// Phase 13: what a connection shares with the others: the budget of
-/// large messages, the checker of sign-in tokens.
+/// large messages, the places of joined ones, the checker of sign-in
+/// tokens.
 struct Limits {
     large: Arc<tokio::sync::Semaphore>,
+    /// The places of joined connections.
+    slots: Arc<tokio::sync::Semaphore>,
     token_check: Option<TokenCheck>,
     sign_in: Option<crate::sign_in::OidcOffer>,
 }
@@ -2125,11 +2199,14 @@ async fn connection(
     client: u64,
     jobs: std_mpsc::Sender<Job>,
     gate: Arc<Gate>,
-    pending: Pending,
+    waiting: (Pending, tokio::sync::OwnedSemaphorePermit),
     limits: Limits,
 ) -> Result<(), String> {
     let ip = incoming.remote_address().ip();
-    let conn = incoming.await.map_err(|e| e.to_string())?;
+    let conn = tokio::time::timeout(HANDSHAKE, incoming.into_future())
+        .await
+        .map_err(|_| format!("not connected in {} s", HANDSHAKE.as_secs()))?
+        .map_err(|e| e.to_string())?;
     let (mut send, mut recv) = tokio::time::timeout(Duration::from_secs(10), conn.accept_bi())
         .await
         .map_err(|_| "no stream in 10 s".to_owned())?
@@ -2216,8 +2293,19 @@ async fn connection(
     }
     let token = id_token.map(|t| (t, limits.token_check.clone()));
     let joined = join(&gate, ip, &jobs, client, user.clone(), code, options, token).await?;
-    drop(pending);
-    let joined = match joined {
+    drop(waiting);
+    // A place among the joined ones, taken only by who may join.
+    let joined = joined.and_then(|j| match limits.slots.clone().try_acquire_owned() {
+        Ok(slot) => Ok((j, slot)),
+        Err(_) => {
+            let _ = jobs.send(Job::Leave {
+                client,
+                user: user.clone(),
+            });
+            Err("the server has as many connections as it takes: try again later".into())
+        }
+    });
+    let (joined, _slot) = match joined {
         Ok(j) => j,
         Err(Refusal { reason, plugins }) => {
             if let Some(status) = plugins {
@@ -2605,6 +2693,7 @@ pub(crate) async fn dispatch(
         ClientMsg::Lock { target } => {
             let (tx, rx) = oneshot::channel();
             jobs.send(Job::Lock {
+                client,
                 user: user.to_owned(),
                 target,
                 reply: tx,

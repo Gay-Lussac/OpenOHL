@@ -432,7 +432,7 @@ pub(crate) fn empty(tile: TileKey, rev: Position, bounds: &Bounds, case: &str) -
 /// name something of `hidden`, taken out: an object, or a line with
 /// nothing left of it in the package (what its libraries left out).
 pub(crate) fn seen_notes(p: &mut TilePackage, hidden: &[(Arc<str>, Kind, String)]) {
-    let ids: HashSet<&str> = hidden.iter().map(|(_, _, id)| id.as_str()).collect();
+    use ohl_session::rights::names_id;
     let drawn: HashSet<&str> = (p.structures.iter().map(|x| x.model.as_str()))
         .chain(p.wires.iter().map(|x| x.model.as_str()))
         .chain(p.routes.iter().map(|x| x.model.as_str()))
@@ -443,7 +443,7 @@ pub(crate) fn seen_notes(p: &mut TilePackage, hidden: &[(Arc<str>, Kind, String)
         .map(|(m, _, _)| format!("{m}: "))
         .collect();
     p.notes.retain(|n| {
-        !ohl_session::rights::words(n).any(|w| ids.contains(w))
+        !hidden.iter().any(|(_, _, id)| names_id(n, id))
             && !unseen.iter().any(|m| n.starts_with(m.as_str()))
     });
 }
@@ -631,6 +631,29 @@ pub(crate) const CHECK_LIBRARIES: [(&str, &str); 7] = [
     ("sections", "sections"),
 ];
 
+/// A text of a check as the server says it: without the lines a reader of
+/// a file quotes from it (`3 | its text`, `  | ^^^`). Others stay as they
+/// are.
+#[cfg(feature = "offline-checks")]
+pub(crate) fn told(text: &str) -> String {
+    let quoted = |l: &&str| {
+        l.trim_start()
+            .trim_start_matches(|c: char| c.is_ascii_digit())
+            .trim_start()
+            .starts_with('|')
+    };
+    if !text.lines().any(|l| quoted(&l)) {
+        return text.to_owned();
+    }
+    let said: Vec<&str> = text
+        .lines()
+        .filter(|l| !quoted(l))
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    said.join(" ")
+}
+
 /// A model's structure types and member sections for its usage checks
 /// (the shared towers on the combined loads, 2026-11-25), from its
 /// library files `files` (kind → files; a kind without files: the shipped
@@ -661,13 +684,10 @@ pub(crate) fn structure_checks(
                 .into(),
         );
     }
-    // Its working folder (its parents made first: a server's work folder
-    // may not exist yet); errors without the server's paths.
+    // Its working folder (with its parents: a server's work folder may
+    // not exist yet); errors without the server's paths.
     let unwritable =
         |e: std::io::Error| format!("the structure libraries could not be laid out ({e})");
-    if let Some(parent) = work.parent() {
-        std::fs::create_dir_all(parent).map_err(unwritable)?;
-    }
     crate::private_dir(work).map_err(unwritable)?;
     let dir = work.join(format!("types-{}", crate::random_code(8)));
     crate::private_dir(&dir).map_err(unwritable)?;
@@ -686,13 +706,15 @@ pub(crate) fn structure_checks(
         }
         own.insert(folder.split('/').next().unwrap_or(folder));
     }
+    let folder = format!("{}/", dir.display());
+    let words = |what: &str, e: &str| format!("{what}: {}", told(e).replace(&folder, ""));
     let structures = if own.contains("structures") {
         dir.join("structures")
     } else {
         shipped_library("structures")
     };
     out.types = ohl_structures::StructureLibrary::load_dir(&structures)
-        .map_err(|e| format!("structure types: {e}"))?;
+        .map_err(|e| words("structure types", &e.to_string()))?;
     let sections = if own.contains("sections") {
         dir.join("sections")
     } else {
@@ -700,7 +722,7 @@ pub(crate) fn structure_checks(
     };
     if sections.exists() {
         out.sections = ohl_sections::SectionLibrary::load(&sections)
-            .map_err(|e| format!("cross-section library: {e}"))?;
+            .map_err(|e| words("cross-section library", &e.to_string()))?;
     }
     Ok(out)
 }
@@ -1258,7 +1280,34 @@ mod tests {
         plugin.get_mut("femodels").unwrap()[0].1 += "\n# capacity = \"plugin:any\"\n";
         let e = structure_checks(&plugin, &work, false).unwrap_err();
         assert!(e.contains("runs no plugins") && !e.contains('/'), "{e}");
+        // A file that does not read: said without its text and without the
+        // server's folder.
+        let mut bad = files.clone();
+        let line = "invented-words-of-the-file".to_owned();
+        bad.get_mut("structures")
+            .unwrap()
+            .push(("own.ohls".into(), line));
+        let e = structure_checks(&bad, &work, false).unwrap_err();
+        assert!(e.contains("own.ohls"), "{e}");
+        assert!(!e.contains("invented") && !e.contains("types-"), "{e}");
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// What a check says of a file: not the lines quoted from it.
+    #[cfg(feature = "offline-checks")]
+    #[test]
+    fn a_text_is_told_without_the_lines_quoted() {
+        let e = "TOML parse error at line 2, column 10\n  |\n2 | invented words of a file\n  |          ^\n\
+                 key with no value, expected `=`\n";
+        let said = told(&format!("case wind: model.ohlfe: {e}"));
+        assert!(
+            said.contains("model.ohlfe") && said.contains("line 2"),
+            "{said}"
+        );
+        assert!(!said.contains("invented") && !said.contains('|'), "{said}");
+        for plain in ["span 3\nof S1", "usage 98 % | 1", ""] {
+            assert_eq!(told(plain), plain);
+        }
     }
 
     /// A model's library with a wire type that does not read: a package

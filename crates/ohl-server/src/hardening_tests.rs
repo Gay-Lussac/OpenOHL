@@ -193,6 +193,114 @@ fn large_messages_share_a_budget() {
     const { assert!(crate::MAX_WEB_MESSAGE < crate::MAX_MESSAGE) };
 }
 
+/// A large message has a time to arrive, by its size: its share of the
+/// budget is free again after it.
+#[test]
+fn a_large_message_has_a_time_to_arrive() {
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .build()
+        .unwrap();
+    rt.block_on(async {
+        use tokio::io::AsyncWriteExt;
+        let (mut from, mut to) = tokio::io::duplex(1 << 10);
+        from.write_all(b"the start").await.unwrap();
+        // Bounded here too: the test ends when the reading does not.
+        let read = crate::read_body(&mut to, 2 << 20, Some(Duration::from_millis(50)));
+        let e = tokio::time::timeout(Duration::from_secs(10), read)
+            .await
+            .expect("given up in its time")
+            .unwrap_err();
+        assert!(e.contains("did not arrive"), "{e}");
+        // One that comes is read whole.
+        from.write_all(b"and").await.unwrap();
+        let got = crate::read_body(&mut to, 3, Some(Duration::from_secs(10))).await;
+        assert_eq!(got.unwrap(), b"and");
+    });
+    let most = crate::message_time(crate::MAX_MESSAGE).as_secs();
+    assert!((60..600).contains(&most), "{most} s");
+}
+
+/// Connections that never finish: from addresses that do not answer they
+/// take no place at all, from one that answers they are given up in time;
+/// a user joins.
+#[test]
+fn unfinished_connections_do_not_keep_a_user_out() {
+    use std::net::UdpSocket;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let dir = crate::tests::temp("unfinished");
+    let path = crate::tests::project(&dir);
+    for answers in [false, true] {
+        let options = crate::server::Options {
+            max_per_address: 1000,
+            ..crate::tests::local("abcd2345")
+        };
+        let server = crate::server::Server::start(&path, options).unwrap();
+        // Between the strangers and the server: what the server sends does
+        // not come back, or only its request to show the address.
+        let relay = UdpSocket::bind("127.0.0.1:0").unwrap();
+        relay
+            .set_read_timeout(Some(Duration::from_millis(20)))
+            .unwrap();
+        let (at, to) = (relay.local_addr().unwrap(), server.local_addr);
+        let stop = Arc::new(AtomicBool::new(false));
+        let ended = stop.clone();
+        let passing = std::thread::spawn(move || {
+            let mut strangers = None;
+            let mut buf = [0u8; 2048];
+            while !ended.load(Ordering::SeqCst) {
+                let Ok((n, from)) = relay.recv_from(&mut buf) else {
+                    continue;
+                };
+                // (Version 1's first byte of a retry: 1111xxxx.)
+                let retry = buf[0] & 0xf0 == 0xf0;
+                if from != to {
+                    strangers = Some(from);
+                    let _ = relay.send_to(&buf[..n], to);
+                } else if let Some(s) = strangers.filter(|_| answers && retry) {
+                    let _ = relay.send_to(&buf[..n], s);
+                }
+            }
+        });
+        let rt = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()
+            .unwrap();
+        let strangers = rt.block_on(async {
+            let bind = "127.0.0.1:0".parse().unwrap();
+            let mut endpoint = quinn::Endpoint::client(bind).unwrap();
+            let config = crate::client::tls_client(server.invitation.fingerprint).unwrap();
+            endpoint.set_default_client_config(config);
+            let tried: Vec<_> = (0..300)
+                .map(|_| endpoint.connect(at, "ohl-server").unwrap())
+                .collect();
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            (endpoint, tried)
+        });
+        let started = Instant::now();
+        let joined = loop {
+            match crate::tests::Client::join(&server.invitation_for("alice"), "alice", &dir) {
+                Ok(c) => break c,
+                // Free again well before a silent connection is dropped
+                // (30 s).
+                Err(e) => assert!(
+                    answers && started.elapsed() < Duration::from_secs(20),
+                    "answering: {answers}: {e}"
+                ),
+            }
+            std::thread::sleep(Duration::from_millis(200));
+        };
+        drop(joined);
+        drop(strangers);
+        rt.shutdown_background();
+        stop.store(true, Ordering::SeqCst);
+        passing.join().unwrap();
+        server.stop();
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// S7: personal codes of a generation and an end: the code of before
 /// stays valid until reissued; a reissued generation refuses the older;
 /// an end passed is said; nothing of it can be changed without the key.

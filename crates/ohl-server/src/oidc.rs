@@ -20,9 +20,11 @@
 //!   `nbf` reached, `iat` not in the future and not older than
 //!   `max_age`, a minute of leeway), a subject (`sub`).
 //!
-//! The keys are kept (an hour), fetched again when a token names a key
-//! not held (at most every 30 s: a stream of made-up `kid`s does not make
-//! the server fetch). Fetched over HTTPS only (plain HTTP for an issuer on
+//! The keys are kept (an hour), fetched again when they are older or a
+//! token names a key not held, at most every 30 s whatever the reason (a
+//! stream of made-up `kid`s does not make the server fetch) and by one
+//! join at a time: the others go on with the keys held, also while the
+//! provider does not answer. Fetched over HTTPS only (plain HTTP for an issuer on
 //! this computer: tests), the provider's CA given or the Mozilla roots,
 //! 1 MB at most, 10 s at most. The subject is mapped to a network user by
 //! a network admin (`ohl network rights map-identity`, the `net_identity`
@@ -34,7 +36,7 @@
 
 use std::collections::HashSet;
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Condvar, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::sign_in::check_url;
@@ -49,9 +51,12 @@ pub const MAX_TOKEN: usize = 8 << 10;
 /// The keys are kept this long.
 pub const KEYS_KEPT: Duration = Duration::from_secs(3600);
 
-/// The keys are fetched again at most this often (a token naming a key
-/// not held).
+/// The keys are fetched at most this often.
 pub const REFETCH_EVERY: Duration = Duration::from_secs(30);
+
+/// A join without any key waits this long for another's fetch (the
+/// discovery document and the keys, 10 s each at most).
+const FETCH_WAIT: Duration = Duration::from_secs(25);
 
 /// How the server checks ID tokens.
 #[derive(Debug, Clone)]
@@ -109,6 +114,8 @@ struct Keys {
     file_time: Option<SystemTime>,
     /// The last fetch tried.
     tried: Option<Instant>,
+    /// A join fetches them now.
+    fetching: bool,
     /// Fetches made (tests).
     fetches: usize,
 }
@@ -117,6 +124,18 @@ struct Keys {
 pub struct Oidc {
     config: OidcConfig,
     keys: Mutex<Keys>,
+    /// A fetch ended.
+    fetched: Condvar,
+}
+
+/// A fetch under way: ended whatever happens in it.
+struct Fetching<'a>(&'a Oidc);
+
+impl Drop for Fetching<'_> {
+    fn drop(&mut self) {
+        self.0.lock().fetching = false;
+        self.0.fetched.notify_all();
+    }
 }
 
 impl std::fmt::Debug for Oidc {
@@ -170,6 +189,7 @@ impl Oidc {
         Ok(Self {
             config,
             keys: Mutex::new(Keys::default()),
+            fetched: Condvar::new(),
         })
     }
 
@@ -273,50 +293,79 @@ impl Oidc {
     }
 
     /// The key `kid` names (none: the only key), fetched again when not
-    /// held or the keys are old (at most every [`REFETCH_EVERY`]).
+    /// held or the keys are old (at most every [`REFETCH_EVERY`], outside
+    /// the lock).
     fn key(&self, kid: Option<&str>) -> Result<Jwk, String> {
-        let find = |set: &JwkSet| -> Option<Jwk> {
+        let find = |keys: &Keys| -> Option<Jwk> {
+            let set = keys.set.as_ref()?;
             match kid {
                 Some(k) => set.find(k).cloned(),
                 None if set.keys.len() == 1 => set.keys.first().cloned(),
                 None => None,
             }
         };
+        let missing = |keys: &Keys| {
+            if keys.set.is_none() {
+                "the sign-in provider's keys could not be read: try again later".to_owned()
+            } else {
+                "the sign-in token's key is not the provider's".to_owned()
+            }
+        };
+        let file_time = || {
+            let file = self.config.jwks_file.as_ref()?;
+            std::fs::metadata(file).and_then(|m| m.modified()).ok()
+        };
         let mut keys = self.lock();
-        let file_changed = self.config.jwks_file.as_ref().is_some_and(|f| {
-            std::fs::metadata(f).and_then(|m| m.modified()).ok() != keys.file_time
-        });
-        let fresh = keys.read.is_some_and(|t| t.elapsed() < KEYS_KEPT) && !file_changed;
-        if fresh && let Some(k) = keys.set.as_ref().and_then(find) {
-            return Ok(k);
+        loop {
+            let changed = self.config.jwks_file.is_some() && file_time() != keys.file_time;
+            let fresh = keys.read.is_some_and(|t| t.elapsed() < KEYS_KEPT) && !changed;
+            let held = find(&keys);
+            if let Some(k) = held.as_ref().filter(|_| fresh) {
+                return Ok(k.clone());
+            }
+            if keys.fetching {
+                // Another join fetches them: with a key held, no wait.
+                if let Some(k) = held {
+                    return Ok(k);
+                }
+                let (k, waited) = self
+                    .fetched
+                    .wait_timeout(keys, FETCH_WAIT)
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                keys = k;
+                if waited.timed_out() {
+                    return Err(missing(&keys));
+                }
+                continue;
+            }
+            if !changed && keys.tried.is_some_and(|t| t.elapsed() < REFETCH_EVERY) {
+                return held.ok_or_else(|| missing(&keys));
+            }
+            break;
         }
-        let may_try = keys.set.is_none()
-            || file_changed
-            || !fresh
-            || keys.tried.is_none_or(|t| t.elapsed() >= REFETCH_EVERY);
-        if may_try {
-            keys.tried = Some(Instant::now());
-            keys.fetches += 1;
-            match self.fetch() {
-                Ok((set, time)) => {
-                    keys.set = Some(set);
-                    keys.read = Some(Instant::now());
-                    keys.file_time = time;
-                }
-                Err(e) => {
-                    crate::server::log(&format!("OIDC: the provider's keys: {e}"));
-                    if keys.set.is_none() {
-                        return Err("the sign-in provider's keys could not be read: try again \
-                                    later"
-                            .into());
-                    }
-                }
+        keys.tried = Some(Instant::now());
+        keys.fetches += 1;
+        keys.fetching = true;
+        drop(keys);
+        let fetching = Fetching(self);
+        let got = self.fetch();
+        let mut keys = self.lock();
+        match got {
+            Ok((set, time)) => {
+                keys.set = Some(set);
+                keys.read = Some(Instant::now());
+                keys.file_time = time;
+            }
+            Err(e) => {
+                // (A file: looked at again when it changes.)
+                keys.file_time = file_time();
+                crate::server::log(&format!("OIDC: the provider's keys: {e}"));
             }
         }
-        keys.set
-            .as_ref()
-            .and_then(find)
-            .ok_or_else(|| "the sign-in token's key is not the provider's".to_owned())
+        let found = find(&keys).ok_or_else(|| missing(&keys));
+        drop(keys);
+        drop(fetching);
+        found
     }
 
     /// Checks `token` now: who signed in, or why not (never the token).
@@ -625,6 +674,46 @@ pub(crate) mod tests {
         assert!(Oidc::new(OidcConfig::new("http://id.example.org", "a")).is_err());
         assert!(Oidc::new(OidcConfig::new("https://id.example.org", "")).is_err());
         assert!(format!("{oidc:?}").contains("ohl-server"));
+    }
+
+    /// Keys older than their hour while the provider does not answer: the
+    /// join that asks for new ones waits, the others go on with the keys
+    /// held, and nobody asks again for 30 s.
+    #[test]
+    fn a_silent_provider_does_not_hold_the_others() {
+        let mut idp = FakeIssuer::start();
+        let good = |idp: &FakeIssuer| idp.token("00u1", "ohl-server", 1, 300);
+        let mut c = OidcConfig::new(&idp.issuer, "ohl-server");
+        let silent = TcpListener::bind("127.0.0.1:0").unwrap();
+        c.jwks_url = Some(format!("http://{}/keys", silent.local_addr().unwrap()));
+        let oidc = Oidc::new(c).unwrap();
+        {
+            let mut keys = oidc.lock();
+            keys.set = serde_json::from_str(&idp.jwks.lock().unwrap()).unwrap();
+            // Read longer ago than they are kept.
+            keys.read = None;
+        }
+        std::thread::scope(|s| {
+            let first = s.spawn(|| oidc.verify(&good(&idp)));
+            let (mut asked, _) = silent.accept().unwrap();
+            let started = Instant::now();
+            for _ in 0..20 {
+                oidc.verify(&good(&idp)).unwrap();
+            }
+            assert!(started.elapsed() < Duration::from_secs(5));
+            let _ = asked.write_all(b"HTTP/1.1 503 Service Unavailable\r\n\r\n");
+            drop(asked);
+            assert!(first.join().unwrap().is_ok(), "with the keys held");
+        });
+        for _ in 0..5 {
+            oidc.verify(&good(&idp)).unwrap();
+        }
+        assert_eq!(oidc.fetches(), 1);
+        // A key it does not hold is refused, without another fetch.
+        idp.rotate();
+        let e = oidc.verify(&good(&idp)).unwrap_err();
+        assert!(e.contains("not the provider's"), "{e}");
+        assert_eq!(oidc.fetches(), 1);
     }
 
     /// A checker of tokens of `https://id.example.org` for `ohl-server`

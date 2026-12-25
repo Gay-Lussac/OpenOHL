@@ -382,6 +382,7 @@ pub(crate) fn report(
     // Texts naming what the reader may not see: replaced.
     let not_all: Vec<String> = not_all
         .into_iter()
+        .map(|t| crate::packager::told(&t))
         .map(|t| {
             if v.names_hidden(&t) {
                 "a neighbour you may not see could not be read or solved: not all checked"
@@ -393,6 +394,7 @@ pub(crate) fn report(
         .collect();
     let mut notes: Vec<String> = notes
         .into_iter()
+        .map(|t| crate::packager::told(&t))
         .map(|t| {
             if !v.names_hidden(&t) {
                 t

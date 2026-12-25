@@ -25,13 +25,13 @@
 //! - **Error messages** ([`sanitise`]): a refusal naming an object the
 //!   user may not see becomes [`HIDDEN_REFUSAL`] (no id, no place).
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, RwLock};
 
 use ohl_core::grid::Bounds;
 use ohl_session::rights::{
     BranchRef, HIDDEN_REFUSAL, Permission, Placement, RouteSettings, Target, UserRights,
-    may_approve, words,
+    is_one_word, may_approve, names_id, words,
 };
 use ohl_session::{Kind, Role, RoleSource, Session};
 use ohl_store_pg::library::LibraryState;
@@ -49,6 +49,10 @@ pub(crate) struct Place {
 #[derive(Debug, Default)]
 pub(crate) struct Places {
     map: HashMap<(Kind, String), Place>,
+    /// Those of [`ROUTED`] whose id is more than one word of a text
+    /// ([`ohl_session::rights::is_one_word`]): looked for as they are
+    /// written.
+    worded: HashSet<(Kind, String)>,
 }
 
 /// The kinds with routes (the line's elements).
@@ -98,12 +102,16 @@ impl Places {
         for key in objects {
             if !s.has_object(key.0, &key.1) {
                 self.map.remove(key);
+                self.worded.remove(key);
                 continue;
             }
             let place = Place {
                 bounds: s.spatial_entry(key.0, &key.1).map(|e| e.bounds),
                 routes: of.remove(key).unwrap_or_else(|| Arc::from(Vec::new())),
             };
+            if ROUTED.contains(&key.0) && !is_one_word(&key.1) {
+                self.worded.insert(key.clone());
+            }
             self.map.insert(key.clone(), place);
         }
     }
@@ -728,6 +736,20 @@ pub(crate) fn route_branch_rows(
         });
     }
     Ok(out)
+}
+
+/// Whether `rights` may know of branch over routes `name` of model `line`
+/// (none of that name: no).
+pub(crate) fn branch_seen(rights: &UserRights, line: &str, s: &Session, name: &str) -> bool {
+    s.route_branches().is_ok_and(|all| {
+        all.get(name).is_some_and(|b| {
+            let mut of = BranchOf::of(line, name, b);
+            // The routes it has brought to main too: just merged, it is
+            // told to who saw it.
+            of.routes = b.covered.iter().cloned().collect();
+            of.seen(rights)
+        })
+    })
 }
 
 /// O17, R3 and R5: branch `name`'s page (*What this branch changes*) as
@@ -1611,6 +1633,48 @@ pub(crate) fn check_objects(
     Ok(())
 }
 
+/// A soft lock on object `kind`/`id` of project line `branch` of model
+/// `line`: by who may edit the object there.
+pub(crate) fn check_lock(
+    rights: &UserRights,
+    line: &str,
+    s: &mut Session,
+    places: &Places,
+    branch: &str,
+    kind: Kind,
+    id: &str,
+) -> Result<(), String> {
+    let main = branch == ohl_session::versions::MAIN;
+    let record = if main { None } else { branch_record(s, branch) };
+    let on = record.as_ref().map(|(maker, routes)| BranchRef {
+        line,
+        name: branch,
+        maker,
+        routes,
+    });
+    let mut here = Places::default();
+    if !main && s.is_line(branch) {
+        s.with_line(branch, |s| {
+            here.update(s, &[(kind, id.to_owned())]);
+            Ok(())
+        })
+        .map_err(|e| e.to_string())?;
+    }
+    let place = if main { places } else { &here }.get(kind, id);
+    let t = target(line, kind, id, place);
+    let user = rights.user();
+    if place.is_some() && allows_on(rights, Permission::Edit, &t, on.as_ref()) {
+        Ok(())
+    } else if place.is_some() && allows_on(rights, Permission::See, &t, on.as_ref()) {
+        Err(format!(
+            "{user} may not edit {} {id} of line {line}, so holds no lock on it",
+            kind.as_str()
+        ))
+    } else {
+        Err(HIDDEN_REFUSAL.to_owned())
+    }
+}
+
 /// The libraries' side of the objects a command changed ([`LibCheck`]).
 fn check_library_objects(
     lib: &LibCheck,
@@ -1663,23 +1727,32 @@ fn check_library_objects(
 pub(crate) fn sanitise<'a>(
     rights: &UserRights,
     text: &str,
-    models: impl Iterator<Item = (&'a str, &'a Places)> + Clone,
+    models: impl Iterator<Item = (&'a str, &'a Places)>,
 ) -> String {
     if rights.sees_everything() {
         return text.to_owned();
     }
-    for w in words(text) {
-        for (line, places) in models.clone() {
-            for kind in ROUTED {
-                if let Some(p) = places.get(kind, w)
-                    && !sees(rights, line, kind, w, Some(p))
-                {
-                    return format!("refused: {HIDDEN_REFUSAL}");
-                }
-            }
-        }
+    // Its words, and those of `kind/id`.
+    let mut named: Vec<&str> = words(text)
+        .flat_map(|w| std::iter::once(w).chain(w.split('/')))
+        .collect();
+    named.sort_unstable();
+    named.dedup();
+    let mut hidden = false;
+    for (line, places) in models {
+        let unseen = |kind: Kind, id: &str| {
+            places
+                .get(kind, id)
+                .is_some_and(|p| !sees(rights, line, kind, id, Some(p)))
+        };
+        hidden |= named.iter().any(|w| ROUTED.iter().any(|k| unseen(*k, w)))
+            || (places.worded.iter()).any(|(k, id)| names_id(text, id) && unseen(*k, id));
     }
-    text.to_owned()
+    if hidden {
+        format!("refused: {HIDDEN_REFUSAL}")
+    } else {
+        text.to_owned()
+    }
 }
 
 /// The objects a change touched, as kept in the stream (`kind/id`).
@@ -1737,6 +1810,38 @@ fn settings(kind: Kind) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A refusal naming what its reader may not see is replaced, however
+    /// the id is written.
+    #[test]
+    fn a_refusal_does_not_name_what_is_hidden() {
+        let mut places = Places::default();
+        for id in ["T7", "Mast 12", "12(a)", "A:3"] {
+            let key = (Kind::Structure, id.to_owned());
+            if !is_one_word(id) {
+                places.worded.insert(key.clone());
+            }
+            let place = Place {
+                bounds: None,
+                routes: Arc::from(vec!["R1".to_owned()]),
+            };
+            places.map.insert(key, place);
+        }
+        let nobody = UserRights::none("zed");
+        let said = |text: &str| sanitise(&nobody, text, [("A", &places)].into_iter());
+        for text in [
+            "T7 is being edited by ana",
+            "structure/T7 is gone",
+            "structure Mast 12 is built",
+            "no wire on 12(a), sorry",
+            "main:structure:A:3 is being edited by ana",
+        ] {
+            assert_eq!(said(text), format!("refused: {HIDDEN_REFUSAL}"), "{text}");
+        }
+        for text in ["Mast 121 is built", "T70 is gone", "12 (a) or 12(b)", ""] {
+            assert_eq!(said(text), text);
+        }
+    }
 
     /// Every operation has a rule; the rules of the operations at large
     /// need the line whole, those of users and grants are refused.

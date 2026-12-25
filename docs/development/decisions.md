@@ -8,6 +8,41 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-24 (what the server checks of who may)
+
+From the review of the code. Built, in active development (not approved yet). Nothing changes in the
+messages or in a file. [Security review](server-security-review.md#the-review-of-the-code-2026-12-24).
+
+- **A setting is decided as main's**, whichever branch the request names: settings are the project's
+  and hold for main too. Who may not change main (a protected main, a protected route) does not
+  change a setting.
+- **A soft lock is asked for as an edit is**: only on an object its holder may edit, on the line they
+  follow. It holds on that line only and is told to who follows it and may see all of it (until now: to
+  who sees the whole network). Who sees a part may lock what they may edit, and is told of others'
+  locks when an edit is refused.
+- **Rights are looked at first**: a request on something its sender may not see gets the same answer
+  whether it is locked, there or not. A line one sees nothing of is answered as a line that does not
+  exist.
+- **What a change is called** (its undo's words, a merge's branch) is told to who sees all it
+  changed; to others: *a change that reaches further than what you see*.
+- **A refusal is looked through for ids of any form**, with spaces and signs in them too, before it is
+  told to who may not see what it names.
+- **A branch over routes keeps its name**: its record, rights and approvals go by it. Make a new
+  branch to give it another.
+- **A structure's own files follow it where their kind is locked**: renaming or deleting a structure
+  takes its typed loads and made cases along; the file changed on its own still asks for the library's
+  right.
+- **An undone library change is undone in the server's checks** at once, and in the plugins' files.
+- **What a check says of a file that does not read** names the file and the reason, without the lines
+  of its text.
+- **Joining**: an address is asked to show that it is reached before it takes a place; a connection
+  has 10 s to be made and takes one of the server's places only when it has joined. A large message
+  has 30 s plus 1 s per 256 KiB to arrive.
+- **The identity provider's keys are fetched beside the sign-ins**, at most every 30 s; the others go
+  on with the keys held.
+- **The folder of copies is made again** when the system cleaned it away while the server runs, and
+  refused when others may enter it.
+
 ## 2026-12-24 (every file of the user is written whole)
 
 Since 2026-12-23 the files edited in OHL-Structure and OHL-Foundations are written beside the old

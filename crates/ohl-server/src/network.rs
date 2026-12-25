@@ -299,6 +299,9 @@ pub enum Probe {
     /// uses and the places; an error says the first that differs (tests and
     /// measures).
     Compare(String),
+    /// The folder of the copies for joining clients.
+    #[cfg(test)]
+    Copies,
 }
 
 impl Server {
@@ -1514,6 +1517,45 @@ impl NetHost {
         }
     }
 
+    /// Line `code` as `rights` may know of it: refused in the same words
+    /// whether the network has no such line or the user sees nothing of it.
+    pub(super) fn line_seen(&self, rights: &UserRights, code: &str) -> Result<(), String> {
+        if self.models.contains_key(code) && rights.sees_some_of_line(code) {
+            Ok(())
+        } else {
+            Err(no_line())
+        }
+    }
+
+    /// Line `code`, if `rights` see something of it ([`Self::line_seen`]).
+    fn seen_line(&mut self, rights: &UserRights, code: &str) -> Result<&mut Model, String> {
+        self.line_seen(rights, code)?;
+        self.models.get_mut(code).ok_or_else(no_line)
+    }
+
+    /// What a change did (`what`), as `rights` may read it: without its
+    /// words when they name an object or a branch the user may not see.
+    /// `names`: `Some("")` for a change of the whole model (its words may
+    /// name any branch), else the branch over routes it names.
+    fn change_words(
+        &self,
+        rights: &UserRights,
+        code: &str,
+        what: &str,
+        names: Option<&str>,
+    ) -> String {
+        let seen = |branch: &str| {
+            (self.models.get(code))
+                .is_some_and(|m| nr::branch_seen(rights, code, &m.session, branch))
+        };
+        let further = names.is_some_and(|b| !rights.sees_whole_line(code) && !seen(b));
+        if further || self.sanitise(rights, what) != what {
+            "a change that reaches further than what you see".into()
+        } else {
+            what.to_owned()
+        }
+    }
+
     /// A message for `rights`: [`HIDDEN_REFUSAL`] when it names an object
     /// the user may not see.
     fn sanitise(&self, rights: &UserRights, text: &str) -> String {
@@ -1805,10 +1847,16 @@ impl NetHost {
         };
         let ws_model = o.working_set.as_ref().map(|w| w.model.clone());
         let followed = o.model.as_ref().or(ws_model.as_ref());
+        // The line whose soft locks it is told: one it sees whole (they name
+        // its objects).
+        let on_line: Option<Arc<str>> = followed
+            .filter(|m| rights.sees_whole_line(m))
+            .map(|m| m.as_str().into());
         if let Some(m) = followed
-            && !self.models.contains_key(m)
+            && let Err(why) = self.line_seen(&rights, m)
         {
-            return Err(format!("the network has no line {m}"));
+            self.audit_refused(user, &format!("follow line {m}"), &why);
+            return Err(why);
         }
         // A model followed whole: seen whole.
         if let Some(m) = &o.model
@@ -1982,15 +2030,18 @@ impl NetHost {
             seq,
             size: 0,
             peers: self.common.peers.values().cloned().collect(),
-            locks: self.common.locks.clone(),
+            locks: on_line
+                .as_deref()
+                .map(|m| self.common.locks_on(m))
+                .unwrap_or_default(),
         };
-        if restricted && let ServerMsg::Welcome { peers, locks, .. } = &mut welcome {
-            if let Some(ServerMsg::Peers { peers: p }) = crate::server::redact(&ServerMsg::Peers {
+        if restricted
+            && let ServerMsg::Welcome { peers, .. } = &mut welcome
+            && let Some(ServerMsg::Peers { peers: p }) = crate::server::redact(&ServerMsg::Peers {
                 peers: std::mem::take(peers),
-            }) {
-                *peers = p;
-            }
-            locks.clear();
+            })
+        {
+            *peers = p;
         }
         Ok(Joined {
             events,
@@ -2000,6 +2051,7 @@ impl NetHost {
             welcome,
             view: View {
                 restricted,
+                line: on_line,
                 ..View::default()
             },
         })
@@ -2060,6 +2112,7 @@ impl NetHost {
                 "the server is sending lines to {MAX_COPIES} others: join again in a minute"
             ));
         }
+        crate::keep_private_dir(&self.copies)?;
         let reader = self.readers.take()?;
         if let Err(e) = reader.begin_snapshot() {
             self.readers.give(reader);
@@ -2124,6 +2177,7 @@ impl NetHost {
                 "the server is sending lines to {MAX_COPIES} others: join again in a minute"
             ));
         }
+        crate::keep_private_dir(&self.copies)?;
         let started = Instant::now();
         let code = ws.spec.model.clone();
         let m = self
@@ -2199,6 +2253,7 @@ impl NetHost {
         at: Position,
         changed: &BTreeSet<(Kind, String)>,
         all: bool,
+        names: Option<&str>,
         routes: &[String],
     ) {
         // `all`: the change does not say which objects it changed (a
@@ -2284,6 +2339,10 @@ impl NetHost {
             }
         }
         for (id, rows) in out {
+            let what = self
+                .client_rights(id)
+                .map(|r| self.change_words(&r, code, what, names))
+                .unwrap_or_default();
             self.push(
                 id,
                 Some(Update::Seen(at)),
@@ -2319,9 +2378,9 @@ impl NetHost {
                         picks.len()
                     ));
                 }
-                let result = match self.models.get_mut(&model) {
-                    Some(m) => m.session.pick_extent(&picks).map_err(|e| e.to_string()),
-                    None => Err(format!("the network has no line {model}")),
+                let result = match self.seen_line(&rights, &model) {
+                    Ok(m) => m.session.pick_extent(&picks).map_err(|e| e.to_string()),
+                    Err(e) => Err(e),
                 };
                 let result = match result {
                     Ok(e) => self.check_extent(&rights, &model, &e).map(|()| e.summary),
@@ -2332,9 +2391,9 @@ impl NetHost {
             }
             NetAsk::RouteDetail { model, route } => {
                 let result = if self.visible(&rights, &model, Kind::Route, &route) {
-                    match self.models.get_mut(&model) {
-                        Some(m) => m.session.route_detail(&route).map_err(|e| e.to_string()),
-                        None => Err(format!("the network has no line {model}")),
+                    match self.seen_line(&rights, &model) {
+                        Ok(m) => m.session.route_detail(&route).map_err(|e| e.to_string()),
+                        Err(e) => Err(e),
                     }
                 } else {
                     Err(format!("no route {route} you may see on line {model}"))
@@ -2351,19 +2410,19 @@ impl NetHost {
                 ServerMsg::RouteDetail { model, result }
             }
             NetAsk::RouteBranches { model } => {
-                let result = match self.models.get(&model) {
-                    Some(m) => nr::route_branch_rows(&rights, &model, &m.session, &m.places),
-                    None => Err(format!("the network has no line {model}")),
+                let result = match self.seen_line(&rights, &model) {
+                    Ok(m) => nr::route_branch_rows(&rights, &model, &m.session, &m.places),
+                    Err(e) => Err(e),
                 };
                 ServerMsg::RouteBranches { model, result }
             }
             NetAsk::BranchOverlay { model, branch } => {
                 let started = Instant::now();
-                let result = match self.models.get_mut(&model) {
-                    Some(m) => {
+                let result = match self.seen_line(&rights, &model) {
+                    Ok(m) => {
                         nr::branch_overlay(&rights, &model, &mut m.session, &m.places, &branch)
                     }
-                    None => Err(format!("the network has no line {model}")),
+                    Err(e) => Err(e),
                 };
                 keep(
                     &mut self.stats.overlay_ms,
@@ -2500,10 +2559,7 @@ impl NetHost {
                     ));
                 }
                 let extent = {
-                    let m = self
-                        .models
-                        .get_mut(&spec.model)
-                        .ok_or_else(|| format!("the network has no line {}", spec.model))?;
+                    let m = self.seen_line(&rights, &spec.model)?;
                     m.session
                         .pick_extent(&spec.picks)
                         .map_err(|e| e.to_string())
@@ -2556,6 +2612,7 @@ impl NetHost {
                     return Err("seeing as another user: nothing is exported so".into());
                 }
                 // Phase 13: no name a client gave in a path.
+                crate::keep_private_dir(&self.copies)?;
                 let path = self.copies.join(format!("offline-{}.ohl", random_code(16)));
                 let result = self.client_export_here(user, &rights, working_set, reach, &path);
                 ServerMsg::WorkingSetExported {
@@ -2588,6 +2645,7 @@ impl NetHost {
                     return Err("seeing as another user: nothing is changed so".into());
                 }
                 // Phase 13: no name a client gave in a path.
+                crate::keep_private_dir(&self.copies)?;
                 let path = self.copies.join(format!("back-{}.ohl", random_code(16)));
                 let result = crate::base64::decode(&file)
                     .map_err(|e| format!("the file: {e}"))
@@ -2675,6 +2733,13 @@ impl NetHost {
         let model = model
             .or_else(|| c.model.clone())
             .ok_or("name the line (model) of the network the edit is on")?;
+        // What is told of a line, only to who sees something of it.
+        let rights = self.rights_of(user);
+        if let Err(why) = self.line_seen(&rights, &model) {
+            self.audit_refused(user, &format!("{model}/{line}: {}", op.describe()), &why);
+            return Err(why);
+        }
+        let c = self.clients.get(&client).ok_or("not joined")?;
         // 2026-12-08: read-only while the user's plugins do not match the
         // line's set; an edit naming a plugin outside it waits for an
         // admin.
@@ -2687,7 +2752,6 @@ impl NetHost {
                 return Err(why);
             }
         }
-        let rights = self.rights_of(user);
         // Phase 9: Update library pins planned here and carried out as the
         // server plans it; its carried-out form is never a client's.
         let op = match op {
@@ -2713,16 +2777,6 @@ impl NetHost {
                 .map_err(|e| self.sanitise(&rights, &e))?,
             op => op,
         };
-        let m = self
-            .models
-            .get(&model)
-            .ok_or_else(|| format!("the network has no line {model}"))?;
-        // Soft locks: others' objects are refused (admins pass).
-        let admin = m.session.role(user).map_err(|e| e.to_string())? == Some(Role::Admin);
-        if !admin && self.common.locks.values().any(|u| u != user) {
-            let targets = crate::server::targets(&m.session, user, &op, &line)?;
-            self.common.locked(user, &line, targets)?;
-        }
         self.apply(Some((client, id)), user, &model, &line, op)
             .map_err(|e| self.sanitise(&rights, &e))
     }
@@ -2864,6 +2918,15 @@ impl NetHost {
         if let Err(why) = early {
             self.audit_refused(user, &format!("{code}/{line}: {}", op.describe()), &why);
             return Err(format!("refused: {why}"));
+        }
+        // Soft locks, once the rights let the command be asked: others'
+        // objects are refused (admins pass; the server's own steps too).
+        if answers.is_some() && self.common.others_hold(user, code) {
+            let session = &self.models[code].session;
+            if session.role(user).map_err(|e| e.to_string())? != Some(Role::Admin) {
+                let targets = crate::server::targets(session, user, &op, line)?;
+                self.common.locked(user, code, line, targets)?;
+            }
         }
         // O17, R5: a merge of a branch over routes changes a built or
         // protected route on main without its route admin only where the
@@ -3038,7 +3101,10 @@ impl NetHost {
         // C2: a built or protected route's objects change on main only by
         // its route admin or through an approved review (its merge), and
         // Update library pins is decided by its own rule.
-        let mut guarded = if line == ohl_session::versions::MAIN
+        // A setting is the model's: main's results change with it,
+        // whichever branch the request names.
+        let mut guarded = if (line == ohl_session::versions::MAIN
+            || matches!(op, Op::SetSetting { .. }))
             && !matches!(op, Op::MergeReview { .. } | Op::LibraryPins { .. })
         {
             data.guarded_routes(code)
@@ -3102,6 +3168,13 @@ impl NetHost {
                 } else {
                     a.objects.clone()
                 };
+                // A structure's own files go with it, as in the session: it
+                // is what is decided.
+                let followed = s.files_that_followed(a.seq);
+                let objects: Vec<(Kind, String)> = objects
+                    .into_iter()
+                    .filter(|k| !followed.contains(k))
+                    .collect();
                 let decided = nr::check_objects(
                     &rights,
                     code,
@@ -3211,12 +3284,16 @@ impl NetHost {
                     | Op::RenameLine { .. }
                     | Op::DeleteLine { .. }
             );
+        // (A library file given back by an undo, brought in by a merge…:
+        // its command names the objects.)
         let library_op = line == main
             && !pins_in_place
-            && matches!(
+            && (matches!(
                 op,
                 Op::PutLibrary { .. } | Op::DeleteLibrary { .. } | Op::LibraryPins { .. }
-            );
+            ) || applied
+                .as_ref()
+                .is_some_and(|a| a.objects.iter().any(|(k, _)| *k == Kind::Library)));
         let on_main = applied.as_ref().filter(|_| line == main);
         if on_main.is_some() || whole_op || library_op {
             let changed: BTreeSet<(Kind, String)> = on_main
@@ -3224,7 +3301,21 @@ impl NetHost {
                 .unwrap_or_default();
             let all = whole_op || library_op || on_main.is_some_and(|a| a.whole);
             let what = op.describe();
-            self.feed_working_sets(code, user, &what, change.at, &changed, all, &change.routes);
+            let names = if whole_op {
+                Some("")
+            } else {
+                route_branch_named(op)
+            };
+            self.feed_working_sets(
+                code,
+                user,
+                &what,
+                change.at,
+                &changed,
+                all,
+                names,
+                &change.routes,
+            );
         }
         if let Op::SetSetting { key, value } = &op {
             log(&format!(
@@ -3454,7 +3545,18 @@ impl NetHost {
         // (their revision moves on: read again when next needed), at large
         // but for Update library pins changing no entry in use (C3's
         // question 20: no section, jumper or structure reads otherwise).
-        let scene_files = matches!(op,
+        // A command that gives a library file back or brings one in (an
+        // undo, a redo, a roll-back, a merge) names it among its objects;
+        // one that says not what it changed may have changed any.
+        let of_scene = |(k, id): &(Kind, String)| {
+            *k == Kind::Library
+                && id
+                    .split_once('/')
+                    .is_some_and(|(kind, _)| crate::web::SCENE_LIBRARIES.contains(&kind))
+        };
+        let given = line == main && applied.is_some_and(|a| a.objects.iter().any(of_scene));
+        let scene_files = given
+            || matches!(op,
             Op::PutLibrary { kind, .. } | Op::DeleteLibrary { kind, .. }
                 if crate::web::SCENE_LIBRARIES.contains(&kind.as_str()))
             || matches!(op, Op::LibraryPins { changes, entries, .. }
@@ -3621,7 +3723,7 @@ impl NetHost {
         if main_changed {
             m.rev += 1;
         }
-        if scene_files {
+        if scene_files || whole {
             m.libs_rev += 1;
         }
         for t in &touched {
@@ -4564,6 +4666,8 @@ impl NetHost {
                 self.stats.fail_next_commit = true;
                 Ok("{}".into())
             }
+            #[cfg(test)]
+            Probe::Copies => Ok(self.copies.display().to_string()),
             Probe::ClearCaches => {
                 self.packages.clear();
                 self.packager.caches.clear();
@@ -4813,6 +4917,11 @@ impl NetHost {
             return Err("not joined (let go): join again".into());
         };
         c.plugins = have.clone();
+        // The set of a line, to who sees something of it.
+        let rights = self
+            .client_rights(client)
+            .ok_or("not joined (let go): join again")?;
+        let model = model.filter(|m| self.line_seen(&rights, m).is_ok());
         if let Some(m) = model.and_then(|m| self.models.get(&m)) {
             let status = crate::plugin_gate::status(Some(&m.code), &m.plugins, &have);
             self.push(
@@ -4836,10 +4945,8 @@ impl NetHost {
     ) -> Result<crate::PluginSetView, String> {
         let by = by.ok_or("a network's plugin set is changed by its admins")?;
         let model = model.ok_or("name the line whose plugin set it is")?;
-        if !self.models.contains_key(model) {
-            return Err(format!("the network has no line {model}"));
-        }
         let rights = self.rights_of(by);
+        self.line_seen(&rights, model)?;
         if !rights.allows(Permission::ManageRights, &Target::Line(model)) {
             let why = format!(
                 "{by} may not see or change line {model}'s plugin set: its line admins and \
@@ -4897,9 +5004,44 @@ impl NetHost {
     }
 }
 
+impl NetHost {
+    /// The line client `client` may hold a soft lock on: the one it
+    /// follows, its `user` editing `target` there.
+    fn may_lock(&mut self, client: u64, user: &str, target: &str) -> Result<String, String> {
+        self.refresh_rights();
+        let c = self
+            .clients
+            .get(&client)
+            .ok_or("not joined (let go): join again")?;
+        if c.see_as.is_some() {
+            return Err("seeing as another user: nothing is held so".into());
+        }
+        let code = self
+            .followed(client)
+            .ok_or("follow a line first: a lock is on an object of it")?;
+        let mut parts = target.splitn(3, ':');
+        let (Some(branch), Some(kind), Some(id)) = (parts.next(), parts.next(), parts.next())
+        else {
+            return Err("a lock names a branch, a kind and an id".into());
+        };
+        let kind = Kind::parse(kind).map_err(|e| e.to_string())?;
+        let rights = self.rights_of(user);
+        self.line_seen(&rights, &code)?;
+        let Model {
+            session, places, ..
+        } = self.models.get_mut(&code).expect("seen");
+        nr::check_lock(&rights, &code, session, places, branch, kind, id)?;
+        Ok(code)
+    }
+}
+
 impl Host for NetHost {
     fn common(&mut self) -> &mut Common {
         &mut self.common
+    }
+
+    fn lock_on(&mut self, client: u64, user: &str, target: &str) -> Result<String, String> {
+        self.guarded("a soft lock", |h| h.may_lock(client, user, target))
     }
 
     fn handle(&mut self, job: Job) {
@@ -5255,6 +5397,12 @@ impl Host for NetHost {
     fn stop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.copies);
     }
+}
+
+/// What is said of a line of the network the asker sees nothing of, or that
+/// there is not.
+pub(super) fn no_line() -> String {
+    "there is no such line you have access to in this network".into()
 }
 
 /// O17, R5: the branch over routes an operation acts on (audited).

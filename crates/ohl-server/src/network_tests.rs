@@ -796,9 +796,17 @@ fn a_network_keeps_roles_and_locks() {
     assert!(e.contains("vic") && e.contains("viewer"), "{e}");
     let mut bob = C::join(&server.invitation_for("bob"), "bob", NetJoin::default()).unwrap();
     let e = bob.edit("NOPE", moved(&id, p)).unwrap_err();
-    assert!(e.contains("no line NOPE"), "{e}");
+    assert!(e.contains("no such line"), "{e}");
     // Carol holds the structure: Bob's move refused, the admin's passes.
-    let carol = C::join(&server.invitation_for("carol"), "carol", NetJoin::default()).unwrap();
+    // (A lock is on the line its holder follows, told to who follows it.)
+    let on_a = |file: &str| NetJoin {
+        model: Some(a.clone()),
+        file: Some(t.dir.join(file)),
+        ..NetJoin::default()
+    };
+    drop(bob);
+    let mut bob = C::join(&server.invitation_for("bob"), "bob", on_a("bob.ohl")).unwrap();
+    let carol = C::join(&server.invitation_for("carol"), "carol", on_a("carol.ohl")).unwrap();
     let target = crate::lock_target("main", ohl_session::Kind::Structure, &id);
     carol
         .joined

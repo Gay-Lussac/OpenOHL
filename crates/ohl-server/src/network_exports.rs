@@ -492,6 +492,7 @@ impl NetHost {
             return Err("seeing as another user: nothing is exported so".into());
         }
         // Phase 13: no name a client gave in a path.
+        crate::keep_private_dir(&self.copies)?;
         let path = self.copies.join(format!("offline-{}.ohl", random_code(16)));
         self.start_export(
             ExportTo::Client { client, id },

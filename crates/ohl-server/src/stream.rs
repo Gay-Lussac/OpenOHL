@@ -304,6 +304,9 @@ pub(crate) struct Touch {
 pub(crate) enum To {
     /// Everyone (file mode, users, locks, notices).
     All,
+    /// The clients on this line of a network that see all of it (its soft
+    /// locks).
+    Line(Arc<str>),
     /// The clients whose interest it touches (network mode).
     Touching(Arc<Touch>),
     /// Each network client turns it into its own heartbeat.
@@ -355,6 +358,9 @@ pub(crate) enum Deliver {
 pub(crate) struct View {
     /// Everything (file mode: a full replica).
     pub(crate) all: bool,
+    /// The line it follows, whole or by a working set, if it sees all of
+    /// it: whose soft locks it is told.
+    pub(crate) line: Option<Arc<str>>,
     pub(crate) models: BTreeSet<String>,
     pub(crate) routes: BTreeSet<String>,
     pub(crate) tiles: HashSet<TileKey>,
@@ -392,6 +398,9 @@ impl View {
     pub(crate) fn broadcast(&mut self, to: &To, text: &Utf8Bytes, client: u64) -> Option<Deliver> {
         match to {
             To::All => Some(Deliver::Shared(text.clone())),
+            To::Line(l) => {
+                (self.all || self.line.as_ref() == Some(l)).then(|| Deliver::Shared(text.clone()))
+            }
             To::Client(c) => (*c == client).then(|| Deliver::Shared(text.clone())),
             To::Heartbeat(at) => (!self.all).then(|| {
                 Deliver::Own(Box::new(ServerMsg::Heartbeat {

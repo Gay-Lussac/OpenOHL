@@ -481,10 +481,7 @@ impl NetHost {
         let what = format!("{code}: offline working set");
         // The working set as a join takes it: everything of it seen.
         let extent = {
-            let m = self
-                .models
-                .get_mut(&code)
-                .ok_or_else(|| format!("the network has no line {code}"))?;
+            let m = self.seen_line(rights, &code)?;
             m.session
                 .pick_extent_within(&spec.picks, perimeter)
                 .map_err(s)

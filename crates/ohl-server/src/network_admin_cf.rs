@@ -667,7 +667,8 @@ impl NetHost {
     fn transfer_dir(&self) -> Result<(String, PathBuf), String> {
         let token = random_code(24);
         let dir = self.copies.join(format!("admin-{token}"));
-        std::fs::create_dir_all(&dir).map_err(|e| format!("the server's folder: {e}"))?;
+        crate::keep_private_dir(&self.copies)?;
+        crate::private_dir(&dir).map_err(|e| format!("the server's folder: {e}"))?;
         Ok((token, dir))
     }
 

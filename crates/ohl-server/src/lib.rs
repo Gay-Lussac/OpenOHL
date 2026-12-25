@@ -912,6 +912,12 @@ fn run(session: &mut Session, user: &str, op: &Op) -> Result<Option<Applied>, Se
             session.require(user, Role::Designer)?;
             session.require_unrestricted(user)?;
             session.check_line_write(user)?;
+            // A setting is the project's, not the branch's the request
+            // names: main's results change with it.
+            let main = ohl_session::versions::MAIN;
+            session.check_write_on(user, main).map_err(|e| {
+                SessionError::Refused(format!("setting {key} holds for {main} too: {e}"))
+            })?;
             if value.as_deref().is_some_and(ohl_session::is_local_path) {
                 return Err(SessionError::Refused(format!(
                     "setting {key}: a path of one computer is not shared (a file name is)"
@@ -2363,12 +2369,28 @@ fn private_builder() -> std::fs::DirBuilder {
     builder
 }
 
-/// Makes folder `path` (its parent must exist) only its owner may enter,
-/// unless it exists.
+/// Makes folder `path` only its owner may enter, unless it exists; the
+/// folders above it that are gone too (the system may clean its temporary
+/// folder while a server runs).
 pub(crate) fn private_dir(path: &std::path::Path) -> std::io::Result<()> {
-    match private_builder().create(path) {
-        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && path.is_dir() => Ok(()),
-        r => r,
+    private_builder().recursive(true).create(path)
+}
+
+/// Folder `path` made by [`private_temp_dir`], made again when it is gone;
+/// refused when something others may enter has its name.
+#[cfg(feature = "network")]
+pub(crate) fn keep_private_dir(path: &std::path::Path) -> Result<(), String> {
+    let e = |e: std::io::Error| format!("the server's folder: {e}");
+    private_dir(path).map_err(e)?;
+    let m = std::fs::symlink_metadata(path).map_err(e)?;
+    #[cfg(unix)]
+    let private = std::os::unix::fs::PermissionsExt::mode(&m.permissions()) & 0o077 == 0;
+    #[cfg(not(unix))]
+    let private = true;
+    if m.is_dir() && private {
+        Ok(())
+    } else {
+        Err("the server's folder is not its own any more: start the server again".into())
     }
 }
 
@@ -2568,27 +2590,58 @@ pub async fn read_msg_budget<T: for<'de> Deserialize<'de>>(
     if len > max {
         return Err(format!("message of {len} bytes: too large"));
     }
-    let _permit = match budget {
+    let permit = match budget {
         Some(b) if len > LARGE_MESSAGE => {
             Some(take_budget(len, b, std::time::Duration::from_secs(30)).await?)
         }
         _ => None,
     };
-    // Grown as the bytes arrive, never allocated from the announced
-    // length alone (security review 2026-10-26, M4).
-    let mut buf = Vec::with_capacity(len.min(64 << 10));
-    let mut piece = vec![0u8; len.min(64 << 10)];
-    while buf.len() < len {
-        let want = (len - buf.len()).min(piece.len());
-        match stream.read(&mut piece[..want]).await {
-            Ok(Some(n)) => buf.extend_from_slice(&piece[..n]),
-            Ok(None) => return Err("the stream ended in a message".into()),
-            Err(e) => return Err(e.to_string()),
-        }
-    }
+    // Its share of the budget is held only as long as it may take.
+    let within = permit.as_ref().map(|_| message_time(len));
+    let buf = read_body(stream, len, within).await?;
     serde_json::from_slice(&buf)
         .map(Some)
         .map_err(|e| format!("bad message: {e}"))
+}
+
+/// How long a large message of `len` bytes may take to arrive: 30 s, and a
+/// second for each 256 KiB (a 64 MB one: under five minutes).
+pub(crate) fn message_time(len: usize) -> std::time::Duration {
+    std::time::Duration::from_secs(30 + (len / (256 << 10)) as u64)
+}
+
+/// The `len` bytes of a message, `within` that time if given.
+pub(crate) async fn read_body<R: tokio::io::AsyncRead + Unpin>(
+    stream: &mut R,
+    len: usize,
+    within: Option<std::time::Duration>,
+) -> Result<Vec<u8>, String> {
+    use tokio::io::AsyncReadExt;
+    let read = async {
+        // Grown as the bytes arrive, never allocated from the announced
+        // length alone (security review 2026-10-26, M4).
+        let mut buf = Vec::with_capacity(len.min(64 << 10));
+        let mut piece = vec![0u8; len.min(64 << 10)];
+        while buf.len() < len {
+            let want = (len - buf.len()).min(piece.len());
+            match stream.read(&mut piece[..want]).await {
+                Ok(0) => return Err("the stream ended in a message".to_owned()),
+                Ok(n) => buf.extend_from_slice(&piece[..n]),
+                Err(e) => return Err(e.to_string()),
+            }
+        }
+        Ok(buf)
+    };
+    match within {
+        Some(t) => tokio::time::timeout(t, read).await.map_err(|_| {
+            format!(
+                "a message of {} MB did not arrive in {} s",
+                len >> 20,
+                t.as_secs()
+            )
+        })?,
+        None => read.await,
+    }
 }
 
 /// Compares access codes in a time that does not depend on where they
@@ -2670,6 +2723,8 @@ mod plugin_network_tests;
 mod plugin_tests;
 #[cfg(test)]
 mod points_tests;
+#[cfg(all(test, feature = "network"))]
+mod review_tests;
 #[cfg(all(test, feature = "network"))]
 mod rights_tests;
 #[cfg(all(test, feature = "network"))]

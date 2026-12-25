@@ -472,10 +472,7 @@ impl NetHost {
         let (model, extent): (String, Extent) = match spec {
             Some(spec) => {
                 let extent = {
-                    let m = self
-                        .models
-                        .get_mut(&spec.model)
-                        .ok_or_else(|| format!("the network has no line {}", spec.model))?;
+                    let m = self.seen_line(rights, &spec.model)?;
                     m.session
                         .pick_extent(&spec.picks)
                         .map_err(|e| e.to_string())
