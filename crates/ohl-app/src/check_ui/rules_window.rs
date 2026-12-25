@@ -335,6 +335,7 @@ impl<R: WindowRule, A: Send + 'static> RulesWindow<R, A> {
     /// the switch **Use local conditions** (`local`: the wind taken, the
     /// check's name for the run times, what the wind is for). (Run clicked,
     /// the switch changed).
+    #[allow(clippy::too_many_arguments)]
     pub fn footer(
         &mut self,
         ui: &mut egui::Ui,

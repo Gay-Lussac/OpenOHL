@@ -27,6 +27,14 @@ not approved yet.
   5. Further sections (views, levels, export) after these.
 - **One window, one job**: what belongs to another check links to it
   rather than being repeated.
+- **What two windows do alike is written once** (2026-12-25). A window with a
+  rule file of its own holds a `check_ui::RulesWindow` (the file read and
+  written, presets, Import and Export, **Use local conditions**, what the views
+  draw) and gives only its rule type (`check_ui::WindowRule`) and its results;
+  a window whose setup is a project setting keeps it by `check_ui::keep`; the
+  field windows run by `FieldShared::prepare` (`field_common`). What a solve
+  leaves out comes from `ohl_clearance::solve_notes`, a run's LiDAR and survey
+  points from `run_points`.
 
 ## 2. Choosing quickly
 

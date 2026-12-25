@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (what the check windows do alike, once)
+
+Built, in active development (not approved yet). For whoever works on the code:
+[check pages](check-pages.md#1-the-shape-of-a-check-window). No result, file or text changes.
+
+- **Wire tensions, string checks, internal clearances, ice shedding and lightning shielding** share one
+  window for their rule file, presets, Import and Export, **Use local conditions** and what the views draw.
+- **The electric and the magnetic field** share one run: the weather case, the ground, the outputs one after
+  another, the sections without a solution, the largest over the routes' parameters, the order of the notes.
+- **Rows of equal usage** of wire tensions and string checks keep one order in every run, tested; the
+  largest over the calculation levels is one function for both.
+- **What a solve leaves out, and the points a run checks against**, each come from one place: copies of them
+  had come to say different things.
+
 ## 2026-12-25 (the choice of columns in a report)
 
 Built, in active development (not approved yet). [The report](../user-guide/reports.md#the-report), roadmap O34 part 6.
