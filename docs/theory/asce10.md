@@ -885,6 +885,10 @@ by hand]` with the clause, and never shown as passing:
   *lateral-torsional buckling not checked (ASCE 10-97 3.14)*, since
   2026-12-24 also of angles (3.14.8 gives a rule for equal legs, not
   built), their built-ups and a section whose shape is not known;
+- a frame bent about an axis its section gives no section modulus for (or
+  without a yield strength; 2026-12-25): *its bending about y (…) not
+  checked*. The moment is in no usage, however large: give the section's
+  modulus, or its allowable moment;
 - a frame whose shear reaches 1 % of \\( A f_y/\sqrt3 \\): *shear … and
   torsion … not checked (ASCE 10-97 3.15)* (the torsion is given with the
   shear, not screened alone).

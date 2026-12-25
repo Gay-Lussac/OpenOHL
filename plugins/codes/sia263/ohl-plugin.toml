@@ -1,6 +1,6 @@
 [plugin]
 name = "sia263"
-version = "0.2.2"
+version = "0.2.3"
 description = "SIA 263:2013 (Construction en acier): members, joints and bolt distances of lattice structures, steel pole shafts; SIA 265:2012: solid wood poles; SIA 261:2014: wind and snow values for structures — bundled with OpenOHL"
 sdk = "0.3"
 tier = "wasm"

@@ -1325,3 +1325,45 @@ fn nothing_jumps_where_the_axial_force_changes_sign() {
         }
     }
 }
+
+/// A frame member of given values (invented: 10 cm², S 235, 10 kN of
+/// tension, 50 kN m about y) whose section gives no section modulus: the
+/// moment is in no usage, so the result says it is not checked and what to
+/// give (2026-12-25; before, 4.3 % and nothing said of the bending). With
+/// W = 20 cm³, 50 of 4.7 kN m: counted, not said.
+#[test]
+fn bending_without_a_section_modulus_is_said() {
+    let analysis = crate::model::Analysis {
+        single_angle_moments: true,
+        no_compression: false,
+        redundant_force: None,
+    };
+    let used = |m: &Member, f: &crate::model::MemberForces| {
+        crate::check::member_usage(&analysis, m, f, None, false, 1.0, None, None)
+    };
+    let mut s = elastic(1.0e-3, 40e-8);
+    s.yield_strength = Some(235e6);
+    let mut m = member("F", s, 2.0, MemberDesign::default(), None);
+    m.kind = MemberKind::Frame;
+    m.frame = true;
+    let mut f = axial(10e3, 2.0);
+    f.end_forces[4] = 50e3;
+    f.end_forces[10] = -50e3;
+    let said = "its bending about y (50.00 kN m) not checked (no section modulus or no yield \
+                strength: give the section's)";
+    let u = used(&m, &f);
+    assert!((u.usage.unwrap() - 10.0 / 235.0).abs() < 1e-12, "{u:?}");
+    let mark = u.governs.find("[not on the safe side:").expect("the mark");
+    assert!(u.governs[mark..].contains(said), "{u:?}");
+    assert!(!u.governs.contains("bending about z"), "{u:?}");
+    m.section.wy = Some(20e-6);
+    let u = used(&m, &f);
+    assert!((u.usage.unwrap() - 10.0 / 235.0 - 50.0 / 4.7).abs() < 1e-9);
+    assert!(!u.governs.contains("bending about y"), "{u:?}");
+    // Without any resistance there is no usage, and still the words.
+    m.section.wy = None;
+    m.section.yield_strength = None;
+    let u = used(&m, &f);
+    assert_eq!(u.usage, None);
+    assert!(u.governs.contains(said), "{u:?}");
+}

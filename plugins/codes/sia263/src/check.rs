@@ -32,8 +32,9 @@ pub use ohl_lattice_common::check::{
     euler_load, is_single_angle, limit_mark, moments_along, shifted, usage_order,
 };
 use ohl_lattice_common::check::{
-    axial_alone, axial_and_bending, bending_left_out, bent, elastic_compression, marks,
-    moment_resistances, no_yield_compression, not_safe_mark, slack, tension_only_compression,
+    axial_alone, axial_and_bending, bending_left_out, bending_without_resistance, bent,
+    elastic_compression, marks, moment_resistances, no_yield_compression, not_safe_mark, slack,
+    tension_only_compression,
 };
 
 /// The member's usage in one case: its own forces `f`, and — a redundant
@@ -288,15 +289,7 @@ fn uncovered_clauses(
     // stability check leaves out (2026-12-24; before, not said).
     let moments = moments_along(f);
     let caps = moment_resistances(s, gamma_m1());
-    for (k, axis) in ["y", "z"].iter().enumerate() {
-        if moments[k] > 1.0 && caps[k].is_none_or(|c| c <= 0.0) {
-            out.push(format!(
-                "its bending about {axis} ({:.2} kN m) not checked (no section modulus or no \
-                 yield strength)",
-                moments[k] / 1000.0
-            ));
-        }
-    }
+    out.extend(bending_without_resistance(f, caps));
     let major = usize::from(s.iy < s.iz);
     let share = caps[major].map_or(0.0, |c| moments[major] / (strength * c));
     if share >= ANGLE_MOMENTS_SAID {

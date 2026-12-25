@@ -8,6 +8,15 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (the lattice codes: what is not checked is said)
+
+Built, in active development (not approved yet). [ASCE 10-97](../theory/asce10.md#not-covered-by-the-program),
+[SIA 263](../theory/sia263.md). The plugins `asce10` and `sia263` are 0.2.3.
+
+- **Bending without a section modulus.** A frame member bent about an axis its section gives no modulus for is
+  said NOT ON THE SAFE SIDE with the moment and what to give, by both codes alike; also where nothing of the
+  member can be compared. By ASCE 10-97 the moment was left out without a word.
+
 ## 2026-12-25 (wires, strings and parts to start from; strings without a weight)
 
 Built, in active development (not approved yet). [Shipped wires](../user-guide/wire-library.md#the-shipped-wires),

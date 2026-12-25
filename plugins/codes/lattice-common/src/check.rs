@@ -442,6 +442,26 @@ pub fn bending_left_out(
     })
 }
 
+/// The bending of a member ([`bent`]) about an axis without a moment
+/// resistance among `caps`: it is in no usage, so it is said, each
+/// axis with its largest moment (asce10 since 2026-12-25: before, left out
+/// without a word). Below 1 N·m nothing is said.
+pub fn bending_without_resistance(f: &MemberForces, caps: [Option<f64>; 2]) -> Vec<String> {
+    ["y", "z"]
+        .into_iter()
+        .zip(moments_along(f))
+        .zip(caps)
+        .filter(|((_, moment), cap)| *moment > 1.0 && cap.is_none_or(|c| c <= 0.0))
+        .map(|((axis, moment), _)| {
+            format!(
+                "its bending about {axis} ({:.2} kN m) not checked (no section modulus or no \
+                 yield strength: give the section's)",
+                kn(moment)
+            )
+        })
+        .collect()
+}
+
 /// The usage of a member checked for its axial force alone.
 pub fn axial_alone(axial: Option<(f64, String)>) -> MemberUsage {
     MemberUsage {
@@ -452,7 +472,9 @@ pub fn axial_alone(axial: Option<(f64, String)>) -> MemberUsage {
 
 /// The linear interaction N/N_c + M_y/M_y,c + M_z/M_z,c with the largest
 /// moments along the member ([`moments_along`]) against `caps`
-/// ([`moment_resistances`]); a part without a capacity left out.
+/// ([`moment_resistances`]); a part without a capacity left out. A member
+/// without an axial check has no words of its own to say it with: said
+/// here ([`bending_without_resistance`]).
 pub fn axial_and_bending(
     axial: Option<(f64, String)>,
     f: &MemberForces,
@@ -460,6 +482,11 @@ pub fn axial_and_bending(
     caps: [Option<f64>; 2],
 ) -> MemberUsage {
     let moments = moments_along(f);
+    let said = if axial.is_none() {
+        not_safe_mark(&bending_without_resistance(f, caps))
+    } else {
+        String::new()
+    };
     let mut parts: Vec<(f64, String)> = Vec::new();
     parts.extend(axial);
     for ((name, m), cap) in ["My", "Mz"].into_iter().zip(moments).zip(caps) {
@@ -473,7 +500,7 @@ pub fn axial_and_bending(
     if parts.is_empty() {
         return MemberUsage {
             usage: None,
-            governs: String::new(),
+            governs: said.trim_start().to_owned(),
         };
     }
     let usage = parts.iter().map(|p| p.0).sum();
@@ -488,7 +515,7 @@ pub fn axial_and_bending(
     };
     MemberUsage {
         usage: Some(usage),
-        governs,
+        governs: governs + &said,
     }
 }
 

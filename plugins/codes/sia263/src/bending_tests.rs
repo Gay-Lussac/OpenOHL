@@ -660,3 +660,23 @@ fn nothing_jumps_where_the_axial_force_changes_sign() {
         assert!(at(n, &more) >= u - 1e-9, "{k}");
     }
 }
+
+/// A section without a section modulus, a yield strength or an allowable
+/// force: no usage, and what is not checked is still said (2026-12-25;
+/// before, nothing).
+#[test]
+fn bending_without_any_resistance_is_said() {
+    let mut m = bar(Shape::RoundBar { d: 0.03 }, 235e6, 2.0);
+    let s = &mut m.section;
+    (s.profile, s.properties) = (None, None);
+    (s.yield_strength, s.ultimate, s.wy, s.wz) = (None, None, None, None);
+    let u = used(&m, &forces(1e3, [2e3, 2e3], [0.0; 2], 2.0), None);
+    assert_eq!(u.usage, None);
+    assert!(
+        u.governs.starts_with(
+            "[not on the safe side: its bending about y (2.00 kN m) not checked (no section \
+             modulus or no yield strength: give the section's)"
+        ),
+        "{u:?}"
+    );
+}
