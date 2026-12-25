@@ -99,6 +99,15 @@ pub fn section(page: &str, anchor: &str) -> Result<Section, String> {
         .ok_or_else(|| format!("the manual is not on this computer ({page})"))
 }
 
+/// The address of the manual's `page` at `anchor`, when the built book is on
+/// this computer (a plugin's help page may link to it).
+pub fn address(page: &str, anchor: &str) -> Option<String> {
+    match section(page, anchor) {
+        Ok(Section::Address(url)) => Some(url),
+        _ => None,
+    }
+}
+
 /// Opens `path` with the system's program for it (a web page in the
 /// browser, from this computer).
 pub fn open(path: &Path) -> Result<(), String> {

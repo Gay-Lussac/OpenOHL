@@ -785,6 +785,16 @@ impl StructureApp {
                                         // menu, Home (its overview) first.
                                         let dir = &l.found.dir;
                                         let pages = ohl_plugins::help::pages_of(dir);
+                                        if !pages.left_out.is_empty() {
+                                            ui.colored_label(
+                                                ui.visuals().warn_fg_color,
+                                                "help pages left out",
+                                            )
+                                            .on_hover_text(format!(
+                                                "The plugin {name} works without them:\n{}",
+                                                pages.left_out.join("\n")
+                                            ));
+                                        }
                                         let entries = pages.menu(dir);
                                         if !entries.is_empty() {
                                             ui.menu_button("Help", |ui| {
@@ -800,13 +810,18 @@ impl StructureApp {
                                                         .on_hover_text(page.display().to_string())
                                                         .clicked()
                                                     {
-                                                        help_error = ohl_plugins::help::viewable(
-                                                            dir,
-                                                            &page,
-                                                            &ohl_plugins::help::default_cache(),
-                                                        )
-                                                        .and_then(|f| crate::help::open(&f))
-                                                        .err();
+                                                        help_error =
+                                                            ohl_plugins::help::default_cache()
+                                                                .and_then(|c| {
+                                                                    ohl_plugins::help::viewable(
+                                                                        dir,
+                                                                        &page,
+                                                                        &c,
+                                                                        &ohl_ui::manual::address,
+                                                                    )
+                                                                })
+                                                                .and_then(|f| crate::help::open(&f))
+                                                                .err();
                                                     }
                                                     if i == 0 && what == "Home" {
                                                         ui.separator();

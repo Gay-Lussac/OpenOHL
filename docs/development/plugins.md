@@ -60,7 +60,7 @@ design-code = "docs/cases.md"       # its weather and load cases
 my-check = "docs/my-check.md"
 
 [help.preset]                       # per rule preset name
-"roads" = "docs/roads.html"
+"roads" = "docs/roads.md"
 
 [help.column]                       # per [[column]] name
 [help.sheet-template]               # per sheet template name
@@ -70,21 +70,34 @@ my-check = "docs/my-check.md"
 A sheet template or class scheme the manifest names by file is named by
 its file name without the extension (as the applications list it).
 
-- **Paths** are inside the plugin's folder (as for `entry`; `..` or an
-  absolute path is refused when the manifest is read) and end in `.md`,
-  `.markdown`, `.html` or `.htm`; an unknown key in `[help]` is refused.
-  `ohl plugin check` lists `help pages: N found` and reports each page
-  that is not there as an error. Install copies the whole folder, so the
-  pages (and their pictures) travel with the plugin.
-- **How they open**: an HTML page opens in the browser as it is. A
-  Markdown page is rendered (pulldown-cmark: tables, footnotes, heading
-  anchors as the manual's book makes them) into a plain HTML page in
-  `ohl-plugin-help/` in the system's temporary folder, together with the
-  other Markdown pages of its folder: a link to another `.md` page goes to
-  its rendered page, a relative picture or file is read from the plugin's
-  folder (a `file://` link), anchors work. Nothing is fetched from the
-  internet. A page is the plugin's own content, opened like any local web
-  page: install only plugins you trust (as for their code).
+- **Pages are Markdown** (`.md`, `.markdown`), inside the plugin's folder,
+  their names of letters, digits, `-`, `_`, `.` and spaces between them.
+  A page that is not (HTML, outside the folder, also by a link of the file
+  system) is **left out** when the plugin is loaded: the plugin works
+  without it, the Plugin manager says *help pages left out* and which, and
+  `ohl plugin check` reports it as an error (decided 2026-12-25; until
+  then an HTML page opened as it was). An unknown key in `[help]` is
+  refused. `ohl plugin check` lists `help pages: N found` and reports each
+  page that is not there as an error. Install copies the whole folder, so
+  the pages (and their pictures) travel with the plugin.
+- **How they open**: a page is rendered (pulldown-cmark: tables,
+  footnotes, heading anchors as the manual's book makes them) into a plain
+  HTML page in the folder `plugin-help` of the user's own data folder of the
+  programs (only the user may enter it), together with the other Markdown
+  pages of its folder, and opens in the browser. A page has at most 4 MB.
+- **Everything a page shows comes from the plugin's folder.** Nothing is
+  fetched from the internet: the rendered page forbids the browser scripts
+  and anything remote.
+
+  | In the page | What becomes of it |
+  |---|---|
+  | `[text](other.md#part)`, a page of the same folder | a link to its rendered page |
+  | `![text](fig.svg)`, `[text](fig.png)`, a picture (`.svg`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`) in the plugin's folder | shown, or opened by the link |
+  | `[text](manual:user-guide/clearances#rules)` | the page of the programs' manual on this computer, at that section (also written as the address of a page in an installed program's `Contents/Resources/book/`) |
+  | `[text](https://…)`, `mailto:` | stays a link, marked ↗ with the address in its tip, opened only when the reader clicks it |
+  | a picture from elsewhere (`https:`, `data:`, `..` out of the folder) | *[picture not in the plugin: …]*; an error of `ohl plugin check`, with the page and the address |
+  | any other link (`file:`, `javascript:`, an HTML page) | its text, no link; an error of `ohl plugin check` too |
+  | HTML written in the page | shown as it is written; only `<br>`, `<sub>` and `<sup>` work, a comment is left out |
 - **Where they appear** (OHL-Design): the window of a plugin's check
   (*Distance between conductors*, *… under unequal wind*: *user guide
   (plugin) ↗* under *1 What it checks* and *3 Rules*); beside a chosen

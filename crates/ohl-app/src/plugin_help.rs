@@ -7,7 +7,7 @@
 //! design code opens the page its plugin declares for it (`[help]` in its
 //! manifest); the Plugin manager's *Help* menu its overview (*Home*) and
 //! the others.
-//! A Markdown page is rendered to HTML first; both open in the browser
+//! A page is rendered to HTML first and opens in the browser
 //! ([`crate::help::open`]). No page declared: no button.
 
 use std::path::Path;
@@ -21,10 +21,24 @@ fn error_key(dir: &Path, topic: HelpTopic<'_>) -> egui::Id {
     egui::Id::new(("plugin-help-error", dir, format!("{topic:?}")))
 }
 
+/// Where the pages are rendered.
+#[cfg(not(test))]
+fn cache() -> Result<std::path::PathBuf, String> {
+    ohl_plugins::help::default_cache()
+}
+
+/// Tests: not in the user's own folder.
+#[cfg(test)]
+fn cache() -> Result<std::path::PathBuf, String> {
+    Ok(crate::temp_dirs::removed_at_end(std::env::temp_dir().join(
+        format!("ohl-app-plugin-pages-{}", std::process::id()),
+    )))
+}
+
 /// Opens the page of `topic` the plugin in `dir` declares: what was
 /// opened, or why not.
 pub fn open(dir: &Path, topic: HelpTopic<'_>) -> Result<std::path::PathBuf, String> {
-    let file = ohl_plugins::help::file_to_open(dir, topic)?;
+    let file = ohl_plugins::help::file_to_open(dir, topic, &cache()?, &ohl_ui::manual::address)?;
     crate::help::open(&file)?;
     Ok(file)
 }
@@ -90,6 +104,13 @@ pub fn button_labelled(
 /// then every other page it declares; nothing when it declares none.
 pub fn manager_buttons(ui: &mut egui::Ui, dir: &Path, plugin: &str) {
     let pages = ohl_plugins::help::pages_of(dir);
+    if !pages.left_out.is_empty() {
+        ui.colored_label(ui.visuals().warn_fg_color, "help pages left out")
+            .on_hover_text(format!(
+                "The plugin {plugin} works without them:\n{}",
+                pages.left_out.join("\n")
+            ));
+    }
     let entries = pages.menu(dir);
     if entries.is_empty() {
         return;
@@ -102,10 +123,12 @@ pub fn manager_buttons(ui: &mut egui::Ui, dir: &Path, plugin: &str) {
                 .on_hover_text(page.display().to_string())
                 .on_disabled_hover_text(format!("{} is not in its folder", page.display()));
             if r.clicked() {
-                let e =
-                    ohl_plugins::help::viewable(dir, &page, &ohl_plugins::help::default_cache())
-                        .and_then(|f| crate::help::open(&f))
-                        .err();
+                let e = cache()
+                    .and_then(|c| {
+                        ohl_plugins::help::viewable(dir, &page, &c, &ohl_ui::manual::address)
+                    })
+                    .and_then(|f| crate::help::open(&f))
+                    .err();
                 ui.data_mut(|d| d.insert_temp(error_key(dir, HelpTopic::Overview), e));
             }
             if i == 0 && what == "Home" {
@@ -191,7 +214,8 @@ mod tests {
             dir.join("ohl-plugin.toml"),
             "[plugin]\nname = \"p\"\nversion = \"0.1.0\"\nsdk = \"0.3\"\ntier = \"wasm\"\n\
              entry = \"p.wasm\"\n[help]\noverview = \"docs/index.md\"\n\
-             [help.check]\nmy-check = \"docs/check.md\"\nother = \"docs/check.md\"\n",
+             [help.check]\nmy-check = \"docs/check.md\"\nother = \"docs/check.md\"\n\
+             old = \"docs/old.html\"\n",
         )
         .unwrap();
         std::fs::write(dir.join("docs/index.md"), "# p\n").unwrap();
@@ -207,6 +231,7 @@ mod tests {
         let mut h = egui_kittest::Harness::new_ui(move |ui| manager_buttons(ui, &d, "p"));
         h.run();
         assert!(h.query_by_label("Help ↗").is_none(), "no second button");
+        h.get_by_label("help pages left out");
         assert!(h.query_by_label("pages…").is_none(), "no second button");
         h.get_by_label("Help").click();
         h.run();

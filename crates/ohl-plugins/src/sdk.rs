@@ -191,7 +191,7 @@ extension-points = {points}
 network = false
 filesystem = []
 
-# Its own help pages, in this folder (Markdown or HTML), opened by the
+# Its own help pages, in this folder (Markdown), opened by the
 # applications' "user guide" buttons; all optional:
 # [help]
 # overview = "docs/index.md"
@@ -563,6 +563,13 @@ impl WasmHost {
         for m in missing {
             r.push(Level::Error, format!("help page {m}"));
         }
+        // What a page may not have: left out, or not shown.
+        for m in &manifest.help.left_out {
+            r.push(Level::Error, format!("help page left out: {m}"));
+        }
+        for m in manifest.help.refused(&manifest.dir) {
+            r.push(Level::Error, format!("help page {m}"));
+        }
         let entry = manifest.entry_path();
         if !entry.is_file() {
             let hint = if p.tier == Tier::Wasm {
@@ -898,6 +905,30 @@ mod tests {
                 .any(|(l, t)| *l == Level::Ok && t == "help pages: 1 found"),
             "{r:?}"
         );
+        // What it would load from elsewhere: which page, which address; a
+        // page of HTML: left out.
+        std::fs::write(
+            dir.join("docs/index.md"),
+            "# x\n\n![p](https://example.org/p.png)\n",
+        )
+        .unwrap();
+        std::fs::write(
+            &manifest,
+            format!(
+                "{text}\n[help]\noverview = \"docs/index.md\"\ndesign-code = \"docs/c.html\"\n"
+            ),
+        )
+        .unwrap();
+        let r = host.check_plugin(&dir);
+        for said in [
+            "docs/index.md: picture https://example.org/p.png",
+            "left out: design code docs/c.html",
+        ] {
+            assert!(
+                (r.lines.iter()).any(|(l, t)| *l == Level::Error && t.contains(said)),
+                "{said}: {r:?}"
+            );
+        }
         std::fs::remove_dir_all(&dir).ok();
     }
 }

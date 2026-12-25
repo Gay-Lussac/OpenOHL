@@ -1164,10 +1164,8 @@ impl Manifest {
         if let Some(f) = &manifest.field_input {
             f.check().map_err(|m| bad(format!("field-input: {m}")))?;
         }
-        manifest
-            .help
-            .check()
-            .map_err(|m| bad(format!("help: {m}")))?;
+        // A help page that may not be used is left out, and said.
+        manifest.help.leave_out();
         if let Some(r) = &manifest.reach {
             r.check().map_err(|m| bad(format!("reach: {m}")))?;
         }
@@ -1240,10 +1238,7 @@ impl Manifest {
     /// The help page the plugin declares for `topic` (`[help]`), as an
     /// absolute path, when the file is there.
     pub fn help_page(&self, topic: HelpTopic<'_>) -> Option<PathBuf> {
-        self.help
-            .page(topic)
-            .map(|p| self.dir.join(p))
-            .filter(|p| p.is_file())
+        help::page_in(&self.dir, self.help.page(topic)?)
     }
 
     /// Checks that the plugin targets an interface version this host supports.
@@ -4173,13 +4168,14 @@ mod tests {
     }
 
     /// `[help]`: absent (none), present (the pages per topic), a page
-    /// outside the folder or not a page refused, a missing page found.
+    /// outside the folder or not Markdown left out and said (the plugin
+    /// loads), an unknown topic refused, a missing page found.
     #[test]
     fn help_pages() {
         assert!(manifest("0.3", "").help.is_empty());
         let m = manifest(
             "0.3",
-            "[help]\noverview = \"docs/index.md\"\ndesign-code = \"docs/cases.html\"\n\
+            "[help]\noverview = \"docs/index.md\"\ndesign-code = \"docs/cases.md\"\n\
              [help.check]\nmy-check = \"docs/check.md\"\n[help.preset]\n\"roads A\" = \"docs/roads.md\"",
         );
         assert_eq!(m.help.pages().len(), 4);
@@ -4203,13 +4199,13 @@ mod tests {
         for bad in [
             "[help]\noverview = \"../x.md\"",
             "[help]\noverview = \"docs/x.pdf\"",
-            "[help]\nunknown = \"x.md\"",
+            "[help]\noverview = \"docs/x.html\"",
         ] {
-            assert!(
-                Manifest::parse(&text(bad), Path::new("/plugins/t")).is_err(),
-                "{bad}"
-            );
+            let m = Manifest::parse(&text(bad), Path::new("/plugins/t")).unwrap();
+            assert!(m.help.is_empty() && m.help.left_out.len() == 1, "{bad}");
         }
+        let unknown = "[help]\nunknown = \"x.md\"";
+        assert!(Manifest::parse(&text(unknown), Path::new("/plugins/t")).is_err());
     }
 
     /// A plugin's help pages travel with it when it is installed.

@@ -6969,8 +6969,9 @@ unchanged, a manifest without it reads as before; hosts before refuse
 it, as every unknown key): `overview`, `design-code` (a path each) and
 the tables `check`, `preset`, `column`, `sheet-template`,
 `class-scheme` (name → path): the plugin's own help pages, inside its
-folder, `.md`/`.markdown` (rendered to HTML in a cache folder) or
-`.html`/`.htm`; unknown keys and paths outside the folder refused
+folder, `.md`/`.markdown`, rendered to HTML in the user's data folder;
+unknown keys refused, a path outside the folder or to another kind of
+file left out and said (since 2026-12-25; before, `.html`/`.htm` too)
 (`ohl_plugins::HelpPages`, [Help pages](plugins.md#help-pages)).
 The project's own default values (`defaults`) and calculation options
 (`solver`) are in the line a plugin receives.
