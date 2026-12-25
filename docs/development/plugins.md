@@ -97,7 +97,7 @@ its file name without the extension (as the applications list it).
   | `[text](https://…)`, `mailto:` | stays a link, marked ↗ with the address in its tip, opened only when the reader clicks it |
   | a picture from elsewhere (`https:`, `data:`, `..` out of the folder) | *[picture not in the plugin: …]*; an error of `ohl plugin check`, with the page and the address |
   | any other link (`file:`, `javascript:`, an HTML page) | its text, no link; an error of `ohl plugin check` too |
-  | HTML written in the page | shown as it is written; only `<br>`, `<sub>` and `<sup>` work, a comment is left out |
+  | HTML written in the page | shown as it is written; only `<br>`, `<sub>`, `<sup>` and a named place (`<a id="name"></a>`) work, a comment is left out |
 - **Where they appear** (OHL-Design): the window of a plugin's check
   (*Distance between conductors*, *… under unequal wind*: *user guide
   (plugin) ↗* under *1 What it checks* and *3 Rules*); beside a chosen

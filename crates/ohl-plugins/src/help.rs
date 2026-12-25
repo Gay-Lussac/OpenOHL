@@ -594,6 +594,14 @@ fn manual_page(path: &str) -> Option<&str> {
     (!page.is_empty() && !page.starts_with('/') && page.chars().all(plain)).then_some(page)
 }
 
+/// The name of a place in a page, `<a id="name">`: letters, digits, `-`
+/// and `_`, and nothing else in the mark.
+fn place_named(html: &str) -> Option<&str> {
+    let id = html.strip_prefix("<a id=\"")?.strip_suffix("\">")?;
+    let plain = |c: char| c.is_ascii_alphanumeric() || "-_".contains(c);
+    (!id.is_empty() && id.chars().all(plain)).then_some(id)
+}
+
 /// A heading's anchor as the manual's book makes it: lower case, letters
 /// and digits kept, spaces made `-`.
 fn slug(text: &str) -> String {
@@ -634,6 +642,8 @@ fn render(text: &str, place: &Place<'_>, fallback: &str) -> Rendered {
     let mut open: Vec<bool> = Vec::new();
     // HTML written in the page, a block of it.
     let mut block: Option<String> = None;
+    // The places named (`<a id="…">`) not closed yet.
+    let mut places = 0;
     for e in Parser::new_ext(text, options) {
         match e {
             Event::Start(Tag::Link {
@@ -724,6 +734,13 @@ fn render(text: &str, place: &Place<'_>, fallback: &str) -> Rendered {
                     events.push(Event::InlineHtml(t));
                 }
                 (None, c) if c.starts_with("<!--") => {}
+                // A place a link leads to: its name alone is kept.
+                (None, c) if place_named(c).is_some() => {
+                    let id = place_named(c).unwrap_or_default();
+                    events.push(Event::InlineHtml(format!("<a id=\"{id}\"></a>").into()));
+                    places += 1;
+                }
+                (None, "</a>") if places > 0 => places -= 1,
                 (None, _) => events.push(Event::Text(t)),
             },
             e => events.push(e),
@@ -834,7 +851,8 @@ mod tests {
         let (html, refused) = f.page(
             "# My check\n\nSee [the other](other.md#step-2), ![a](fig.svg) and \
              [web](https://example.org).\n\n## Step 2\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n\
-             [rules](manual:user-guide/clearances#rules), CO<sub>2</sub>, a <case> of it\n",
+             [rules](manual:user-guide/clearances#rules), CO<sub>2</sub>, a <case> of it\n\n\
+             - <a id=\"here\"></a>a place, [to it](#here)\n",
         );
         assert!(refused.is_empty(), "{refused:?}");
         assert!(html.contains("<title>My check</title>"), "{html}");
@@ -858,6 +876,8 @@ mod tests {
             html.contains("CO<sub>2</sub>, a &lt;case&gt; of it"),
             "{html}"
         );
+        assert!(html.contains("<a id=\"here\"></a>a place"), "{html}");
+        assert!(html.contains("href=\"#here\""), "{html}");
         // An older form of a link to the manual, of an installed program.
         let old = "[m](file:///Applications/X.app/Contents/Resources/book/user-guide/a.html#b)";
         let (html, _) = f.page(old);
@@ -882,7 +902,8 @@ mod tests {
              ![far](https://example.org/b.png) ![up](../../outside.svg) ![l](link.svg) \
              ![d](data:image/svg+xml,x) ![s](//example.org/c.png)\n\n\
              [j](javascript:alert(1)) [f](file:///etc/hosts) [h](page.html) [u](../../x.md) \
-             <javascript:alert(2)>\n\n<!-- a note -->\n\n## H {#h onclick=x}\n",
+             <javascript:alert(2)>\n\n<!-- a note -->\n\n\
+             on <a id=\"p\" onclick=\"x()\">here</a>\n\n## H {#h onclick=x}\n",
         );
         let body = &html[html.find("<body>").unwrap()..];
         assert!(
