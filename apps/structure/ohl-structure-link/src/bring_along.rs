@@ -388,7 +388,7 @@ pub fn bring_along(
         out.notes.push(format!(
             "bolt {id} is not in the bolt library here, or not the same: written at its \
              connections by diameter, hole and grade; its strengths and head sizes there do not \
-             come along"
+             come along (the check takes the strength of the member's own bolts here)"
         ));
     }
     for id in unknown {

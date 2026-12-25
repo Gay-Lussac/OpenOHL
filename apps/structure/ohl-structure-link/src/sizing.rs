@@ -2948,16 +2948,22 @@ pub(crate) fn size_from(
                                 let why = bolts_govern[g]
                                     .clone()
                                     .unwrap_or_else(|| "the bolts govern".into());
-                                match sizing_bolts::other_grade_words(b, p) {
-                                    Some(w) => format!("{why}; {w}"),
-                                    None => why,
-                                }
+                                let model = &f_first.model;
+                                [
+                                    Some(why),
+                                    sizing_bolts::other_grade_words(b, p),
+                                    sizing_bolts::taken_away(model, &set.members, p),
+                                ]
+                                .into_iter()
+                                .flatten()
+                                .collect::<Vec<_>>()
+                                .join("; ")
                             },
                         });
                     }
                 }
                 // Taken along by their joints (one bolt size per joint).
-                type Along = (BoltPick, Option<String>, Vec<String>);
+                type Along = (BoltPick, Option<String>, Vec<usize>);
                 let mut along_here: BTreeMap<(String, String), Along> = BTreeMap::new();
                 for &k in &index[g] {
                     if let Some(b) = taken.get(&k) {
@@ -2973,10 +2979,11 @@ pub(crate) fn size_from(
                             .entry((from, b.words()))
                             .or_insert_with(|| (b.clone(), other, Vec::new()))
                             .2
-                            .push(ids[k].clone());
+                            .push(k);
                     }
                 }
                 for ((from, to), (pick, other, members)) in along_here {
+                    let less = sizing_bolts::taken_away(&f_first.model, &members, &pick);
                     v.push(BoltChange {
                         from,
                         to: to.clone(),
@@ -2984,9 +2991,11 @@ pub(crate) fn size_from(
                         why: format!(
                             "one bolt size per joint: its joints' other bolts go to {to}'s size \
                              (the same count of the larger bolt){}",
-                            other.map_or(String::new(), |w| format!("; {w}"))
+                            (other.into_iter().chain(less))
+                                .map(|w| format!("; {w}"))
+                                .collect::<String>()
                         ),
-                        members,
+                        members: members.iter().map(|&k| ids[k].clone()).collect(),
                     });
                 }
                 v
@@ -3084,11 +3093,16 @@ pub(crate) fn size_from(
         ));
     }
     // (Only where the bolts govern: elsewhere no larger bolt is asked for.)
-    if (changes.iter()).any(|c| c.bolts_govern.is_some())
-        && let Some(w) = sizing_bolts::unreadable(&bolt_lib, &bolt_plan.sets)
-    {
-        notes.push(w);
+    if (changes.iter()).any(|c| c.bolts_govern.is_some()) {
+        notes.extend(sizing_bolts::left_out(&bolt_lib, &bolt_plan.sets));
     }
+    // A strength of the file as it is that is not its grade's: the sizer
+    // took it, and keeps it on every bolt it does not change.
+    notes.extend(crate::bolt_strengths::notes(
+        &whole,
+        &f_first.model,
+        &bolt_lib,
+    ));
     let other_grade = (changes.iter())
         .filter(|c| (c.bolts.iter()).any(|b| b.why.contains(sizing_bolts::OTHER_GRADE)))
         .count();

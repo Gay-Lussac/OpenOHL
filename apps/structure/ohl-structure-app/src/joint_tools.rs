@@ -544,6 +544,10 @@ impl StructureApp {
                     if let Some(o) = &was {
                         connection_edits::set_continuous(doc, t, &member, &joint, o, false)?;
                     }
+                    if let Some(v @ FieldValue::Bolts { .. }) = &value {
+                        connection_edits::set_end_bolts(doc, &member, &joint, v);
+                        return Ok(());
+                    }
                     connection_edits::set_connection_field(
                         doc,
                         &member,
@@ -1070,6 +1074,7 @@ impl StructureApp {
                          hole and grade are the library's",
                     );
             });
+            crate::detail_view::strength_of(ui, e.bolt.as_deref(), &lib.0);
             let typed = e.bolt.is_none();
             ui.horizontal_wrapped(|ui| {
                 ui.label("Bolts");

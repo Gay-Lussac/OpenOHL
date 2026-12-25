@@ -117,10 +117,20 @@ the group and in the notes. Before, the first of the next diameter by its
 name was taken, whatever its class. With the invented examples' library, and for
 members whose bolts have no class given, nothing changes; a bolt of the library
 without a class counts as of the same, one whose class is not two numbers
-(`8.8`) is left out and said. Ticking the group takes its bolts with its section; Apply writes
+(`8.8`), or to which the library gives no strength, is left out and said. Ticking the group takes its bolts with its section; Apply writes
 both in one undo step. On the command line the proposal is the line
 `bolts … → …` under the group. Built, in active development (not
 approved yet).
+
+A larger bolt is written **with its own values** (hole, shear capacity,
+ultimate strength, class); what the library does not give is taken away from the
+member, not left from the old bolt, and said where it is the strength. Before
+2026-12-25 the old bolt's `ultimate` stayed beside the new class. **A structure
+sized before** with a larger bolt of another class: the results say it ("bolts of
+grade 5.6 written with an ultimate strength of 800 MPa, the grade's is
+500 MPa"), NOT ON THE SAFE SIDE where the strength is too high. Choosing the
+members again does not repair it, as the bolts keep their size: set their grade by
+**Design › Bolt grade…** first, then choose again.
 
 **Per bolt size** (2026-11-27): a group whose members have bolts of
 several sizes gets one proposal per size — one line each in the Bolts

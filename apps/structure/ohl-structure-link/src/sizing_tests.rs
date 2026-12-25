@@ -772,6 +772,7 @@ fn a_larger_bolt_by_its_capacity() {
         diameter: 0.016,
         hole: None,
         shear_capacity: Some(60e3),
+        ultimate: None,
         bolt: None,
         grade: None,
     };
@@ -780,6 +781,7 @@ fn a_larger_bolt_by_its_capacity() {
         diameter: 0.020,
         hole: Some(0.022),
         shear_capacity: Some(94e3),
+        ultimate: Some(800e6),
         bolt: Some("M20".into()),
         grade: Some("8.8".into()),
     };
@@ -790,6 +792,13 @@ fn a_larger_bolt_by_its_capacity() {
     };
     // By the areas: 6 × (16/20)² = 3.84.
     assert_eq!(count_for(&m16, 6, &m20_bare), 4);
+    // And by the strengths where both give one: 3.84 × 1000/800 = 4.8.
+    let m16_strong = BoltPick {
+        shear_capacity: None,
+        ultimate: Some(1000e6),
+        ..m16.clone()
+    };
+    assert_eq!(count_for(&m16_strong, 6, &m20_bare), 5);
     assert_eq!(m20.words(), "2 × 20 mm (M20)");
 }
 
@@ -808,6 +817,7 @@ fn a_larger_bolt_of_the_same_grade_first() {
         diameter: d / 1e3,
         hole: None,
         shear_capacity: None,
+        ultimate: None,
         bolt: None,
         grade: grade.map(str::to_owned),
     };
@@ -918,6 +928,71 @@ fn a_larger_bolt_is_of_the_same_grade_in_a_run() {
         let said = (s.notes.iter()).any(|n| n.contains("not tried") && n.contains("X17-example"));
         assert_eq!(said, named, "{:?}", s.notes);
     }
+}
+
+/// A larger bolt has its own strength (2026-12-25; before, the old bolt's
+/// `ultimate` stayed beside the new grade): written into the file, read
+/// again and checked again, the usages are the run's own. A library giving
+/// a shear capacity only: the old strength is taken away, said; giving
+/// neither: the bolt is not tried, said.
+#[test]
+fn a_larger_bolt_with_its_own_strength_checked_again() {
+    let bolted = "bolts = { diameter = \"16 mm\", count = 2, grade = \"8.8\", \
+                  ultimate = \"800 MPa\", shear_capacity = \"10 kN\" }";
+    let text = TRUSS
+        .replace("\"2 m\"", "\"0.2 m\"")
+        .replace("\"4 m\"", "\"0.4 m\"")
+        .replace("capacity = \"simple\"", "capacity = \"asce10-97\"")
+        .replace("bolts = { diameter = \"16 mm\", count = 2 }", bolted);
+    let shipped = ohl_core::files::shipped_library("start/bolts").join("metric-bolts.ohlb");
+    let mut lib = ohl_structures::bolts::BoltLibrary::load(&shipped).unwrap();
+    lib.bolts.retain(|b| b.grade.as_deref() == Some("5.6"));
+    for only_capacity in [false, true] {
+        if only_capacity {
+            for b in &mut lib.bolts {
+                b.ultimate = None;
+                b.shear_capacity = Some(ohl_core::units::Force::from_si(40e3));
+            }
+        }
+        let s = size_with(&text, &Settings::default(), Some(&lib));
+        let all: Vec<String> = s.groups.iter().map(|g| g.group.name.clone()).collect();
+        let applied = sizing::apply(&text, &s, &all).unwrap();
+        let t = StructureType::parse(std::path::Path::new("t.ohls"), &applied).unwrap();
+        let model = crate::model_of(&t, &applied, None, &library()).unwrap();
+        let mut larger = 0;
+        for m in &model.members {
+            let b = m.design.bolts.unwrap();
+            let own = (b.ultimate, b.grade.unwrap().name());
+            if b.diameter < 0.0161 {
+                assert_eq!(own, (Some(800e6), "8.8".into()));
+                continue;
+            }
+            larger += 1;
+            let strength = (!only_capacity).then_some(500e6);
+            assert_eq!(own, (strength, "5.6".into()), "{applied}");
+        }
+        assert!(larger > 0, "{applied}");
+        assert!(crate::bolt_strengths::notes(&t, &model, &lib).is_empty());
+        let why = (s.groups.iter().flat_map(|g| &g.bolts)).any(|b| {
+            b.why
+                .contains("the old bolts' ultimate strength is taken away")
+        });
+        assert_eq!(why, only_capacity, "{:?}", s.groups);
+        // Checked again as a file: what the run said.
+        let again = size_with(&applied, &Settings::default(), Some(&lib));
+        let (said, now) = (s.usage[1].unwrap(), again.usage[0].unwrap());
+        assert!((said - now).abs() < 1e-9, "{said} {now}");
+    }
+    for b in &mut lib.bolts {
+        b.shear_capacity = None;
+    }
+    let s = size_with(&text, &Settings::default(), Some(&lib));
+    assert!((s.groups.iter().flat_map(|g| &g.bolts)).all(|b| b.pick.bolt.is_none()));
+    assert!(
+        (s.notes.iter()).any(|n| n.contains("not tried") && n.contains("neither a shear")),
+        "{:?}",
+        s.notes
+    );
 }
 
 /// O49 stage 1c (the decision of 2026-11-27): a proposal per bolt
@@ -1032,6 +1107,7 @@ fn one_bolt_size_per_joint() {
         diameter: 0.020,
         hole: None,
         shear_capacity: None,
+        ultimate: Some(800e6),
         bolt: None,
         grade: None,
     };

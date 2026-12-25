@@ -1239,6 +1239,50 @@ fn the_kind_is_toggled_and_the_rest_kept() {
     assert!(set_structure_kind(&mut doc, "mast").is_err());
 }
 
+/// Another bolt chosen at a member's end (2026-12-25): the shear planes
+/// given by hand stay, where the threads lie only with the same bolt.
+#[test]
+fn another_bolt_at_an_end_keeps_nothing_of_the_old_one() {
+    use crate::connection_edits::{self as ce, BoltLayout, FieldValue};
+    let bolt = |id: &str, count: u32| FieldValue::Bolts {
+        count,
+        bolt: Some(id.into()),
+        diameter: None,
+        hole: None,
+        grade: None,
+    };
+    let mut doc: DocumentMut = PYLON.parse().unwrap();
+    ce::set_end_bolts(&mut doc, "M2", "N2", &bolt("M16", 2));
+    let b = doc["connection"][0]["bolts"].as_inline_table_mut().unwrap();
+    b.insert("shear_planes", 1.into());
+    b.insert("threads_in_shear", true.into());
+    b.insert("hole", "17 mm".into());
+    let of = |doc: &DocumentMut| {
+        let t = read(doc);
+        let b = t.connection("M2", "N2").unwrap().bolts.clone().unwrap();
+        (b.count, b.hole, b.shear_planes, b.threads_in_shear)
+    };
+    // More of the same: how they are held stays.
+    ce::set_end_bolts(&mut doc, "M2", "N2", &bolt("M16", 3));
+    assert_eq!(of(&doc), (3, None, Some(1), Some(true)));
+    ce::set_end_bolts(&mut doc, "M2", "N2", &bolt("M20", 3));
+    assert_eq!(of(&doc), (3, None, Some(1), None));
+    // By the layout form too.
+    let l = BoltLayout {
+        count: 4,
+        bolt: None,
+        diameter: 0.016,
+        hole: None,
+        grade: None,
+        gauges: vec![0.03],
+        pitch: 0.05,
+        end: 0.03,
+        edge: None,
+    };
+    ce::set_bolt_layout(&mut doc, "M2", "N2", &l);
+    assert_eq!(of(&doc), (4, None, Some(1), None));
+}
+
 /// Stage 3: a field given makes the connection, cleared drops it; a
 /// layout in one go; carried fields copied; plates added, changed,
 /// removed.

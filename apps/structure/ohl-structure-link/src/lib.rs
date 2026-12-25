@@ -51,6 +51,9 @@ pub mod bigger_members;
 #[cfg(test)]
 mod bigger_members_tests;
 pub mod bolt_sizes;
+pub mod bolt_strengths;
+#[cfg(test)]
+mod bolt_strengths_tests;
 mod both_faces;
 #[cfg(test)]
 mod both_faces_tests;

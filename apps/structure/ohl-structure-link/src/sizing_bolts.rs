@@ -73,6 +73,8 @@ pub struct BoltPick {
     /// One bolt's shear capacity per plane, N (none: the code works it out
     /// from the bolt's strength).
     pub shear_capacity: Option<f64>,
+    /// Its ultimate tensile strength, Pa (none: not given).
+    pub ultimate: Option<f64>,
     /// The library bolt (none: the members' own bolt, more of them).
     pub bolt: Option<String>,
     /// Its grade as the files name it (none: not given).
@@ -190,6 +192,7 @@ pub fn pick_of(m: &ohl_structures_fe::model::Member) -> Option<BoltPick> {
         diameter: b.diameter,
         hole: b.hole,
         shear_capacity: b.shear_capacity,
+        ultimate: b.ultimate,
         bolt: None,
         grade: b.grade.map(|g| g.name()),
     })
@@ -230,6 +233,7 @@ pub fn base(model: &Model, members: &[usize]) -> Result<BoltPick, String> {
                     return Err("its members' bolts differ in size".into());
                 }
                 o.count = o.count.max(b.count);
+                o.ultimate = o.ultimate.or(b.ultimate);
             }
         }
     }
@@ -304,12 +308,12 @@ pub fn sets(model: &Model, index: &[Vec<usize>], lib: &BoltLibrary) -> Vec<BoltS
 /// whatever its grade). Of several of one diameter one with a shear
 /// capacity with the threads in the shear plane given (on the safe side),
 /// then the first by its id. A base without a grade takes any. A bolt whose
-/// grade cannot be read is left out ([`unreadable`]).
+/// grade cannot be read, or without a strength, is left out ([`left_out`]).
 pub fn options(lib: &BoltLibrary, base: &BoltPick) -> Vec<BoltPick> {
     let mut bolts: Vec<&ohl_structures::bolts::BoltType> = lib
         .bolts
         .iter()
-        .filter(|b| b.diameter.si() > base.diameter + 1e-9 && readable(b))
+        .filter(|b| b.diameter.si() > base.diameter + 1e-9 && readable(b) && strong(b))
         .collect();
     bolts.sort_by(|a, b| {
         a.diameter
@@ -331,6 +335,7 @@ pub fn options(lib: &BoltLibrary, base: &BoltPick) -> Vec<BoltPick> {
                 diameter: b.diameter.si(),
                 hole: b.hole.map(|h| h.si()),
                 shear_capacity: b.shear_capacity.map(|f| f.si()),
+                ultimate: b.ultimate.map(|s| s.si()),
                 bolt: Some(b.id.clone()),
                 grade: b.grade.clone(),
             });
@@ -345,23 +350,93 @@ fn readable(b: &ohl_structures::bolts::BoltType) -> bool {
     (b.grade.as_deref()).is_none_or(|g| ohl_structures_fe::design::Grade::parse(g).is_some())
 }
 
+/// Whether the library gives bolt `b` a strength: its shear capacity or its
+/// ultimate strength. Without either a code's plugin leaves its shear
+/// unchecked, so that it would pass as a proposal whatever its force.
+fn strong(b: &ohl_structures::bolts::BoltType) -> bool {
+    b.shear_capacity.is_some() || b.ultimate.is_some()
+}
+
 /// The library's bolts larger than some set's own left out of its
-/// proposals ([`options`]) because their grade cannot be read, in words
-/// (none: none left out).
-pub fn unreadable(lib: &BoltLibrary, sets: &[BoltSet]) -> Option<String> {
-    let least = (sets.iter().filter_map(|s| s.base.as_ref().ok()))
+/// proposals ([`options`]), in words: those whose grade cannot be read,
+/// those without a strength.
+pub fn left_out(lib: &BoltLibrary, sets: &[BoltSet]) -> Vec<String> {
+    let Some(least) = (sets.iter().filter_map(|s| s.base.as_ref().ok()))
         .map(|b| b.diameter)
-        .reduce(f64::min)?;
-    let out: Vec<String> = (lib.bolts.iter())
-        .filter(|b| b.diameter.si() > least + 1e-9 && !readable(b))
+        .reduce(f64::min)
+    else {
+        return Vec::new();
+    };
+    let larger = || (lib.bolts.iter()).filter(|b| b.diameter.si() > least + 1e-9);
+    let named: Vec<String> = larger()
+        .filter(|b| !readable(b))
         .map(|b| format!("{} (\"{}\")", b.id, b.grade.as_deref().unwrap_or_default()))
         .collect();
-    (!out.is_empty()).then(|| {
-        format!(
+    let bare: Vec<&str> = larger()
+        .filter(|b| readable(b) && !strong(b))
+        .map(|b| b.id.as_str())
+        .collect();
+    let mut out = Vec::new();
+    if !named.is_empty() {
+        out.push(format!(
             "bolts of the library not tried, their grade is not two numbers as \"8.8\": {}",
-            out.join(", ")
-        )
-    })
+            named.join(", ")
+        ));
+    }
+    if !bare.is_empty() {
+        out.push(format!(
+            "bolts of the library not tried, it gives them neither a shear capacity nor an \
+             ultimate strength (their shear could not be checked): {}",
+            bare.join(", ")
+        ));
+    }
+    out
+}
+
+/// Whether the grade `grade` of strength `ultimate` (Pa) set on a member's
+/// bolts (its `bolt_grade`) is also that of its new bolts `pick`: the same
+/// name, and the same strength where the library gives one.
+fn grade_stays(grade: &str, ultimate: Option<f64>, pick: &BoltPick) -> bool {
+    pick.grade.as_deref().map(str::trim) == Some(grade.trim())
+        && match (ultimate, pick.ultimate) {
+            (Some(a), Some(b)) => (a - b).abs() <= 1e-6 * a,
+            _ => true,
+        }
+}
+
+/// What of their old bolts `members` lose with the larger bolt `pick`
+/// without a value in its place, in words (none: nothing).
+pub fn taken_away(model: &Model, members: &[usize], pick: &BoltPick) -> Option<String> {
+    let new = pick.bolt.as_deref()?;
+    let mut strength = false;
+    let mut grades: BTreeSet<&str> = BTreeSet::new();
+    for &k in members {
+        let d = &model.members[k].design;
+        match &d.bolt_grade {
+            Some(g) if grade_stays(&g.grade, Some(g.ultimate.si()), pick) => continue,
+            Some(g) => {
+                grades.insert(g.grade.trim());
+            }
+            None => {}
+        }
+        strength |= d.bolts.is_some_and(|b| b.ultimate.is_some());
+    }
+    let mut out = Vec::new();
+    if strength && pick.ultimate.is_none() {
+        out.push(format!(
+            "the old bolts' ultimate strength is taken away and the library gives none for {new}: \
+             its shear capacity counts; what needs the strength is said as not checked (give \
+             `ultimate` in the library)"
+        ));
+    }
+    if !grades.is_empty() {
+        out.push(format!(
+            "the grade set on the old bolts ({}, Design › Bolt grade…) is taken away: {new} has \
+             its own",
+            grades.into_iter().collect::<Vec<_>>().join(", ")
+        ));
+    }
+    (!out.is_empty()).then(|| out.join("; "))
 }
 
 /// Whether `grade` is another than `base`'s: both given, and not the same.
@@ -391,11 +466,17 @@ pub fn other_grade_words(base: &BoltPick, pick: &BoltPick) -> Option<String> {
 
 /// The count of bolt `to` passing as `count` bolts of `from` do: by their
 /// per-plane capacities where both give one, else by the bolts' areas
-/// (d²); at least one.
+/// (d²) times their ultimate strengths where both give one; at least one.
 pub fn count_for(from: &BoltPick, count: u32, to: &BoltPick) -> u32 {
     let ratio = match (from.shear_capacity, to.shear_capacity) {
         (Some(a), Some(b)) if b > 0.0 => a / b,
-        _ => (from.diameter / to.diameter).powi(2),
+        _ => {
+            let strength = match (from.ultimate, to.ultimate) {
+                (Some(a), Some(b)) if b > 0.0 => a / b,
+                _ => 1.0,
+            };
+            (from.diameter / to.diameter).powi(2) * strength
+        }
     };
     ((f64::from(count) * ratio) - 1e-9).ceil().max(1.0) as u32
 }
@@ -473,16 +554,31 @@ pub fn short_by(
 }
 
 /// Member `id`'s own bolts in `doc` set to `pick`: the same bolt, at least
-/// `pick.count` of them; another bolt, `pick.count` of it with its hole
-/// and shear capacity (a capacity or hole given for the old bolt removed).
-/// False: no such member or bolts. The member of `extension` where it is
-/// one (as `sizing::member_of` finds it).
+/// `pick.count` of them; another bolt, `pick.count` of it with its own
+/// hole, shear capacity, ultimate strength and grade: each of the old bolt
+/// is replaced, or removed where `pick` gives none (until 2026-12-25 the old
+/// bolt's ultimate strength stayed), and so is a grade set on the member's
+/// bolts (`bolt_grade`) that is not the new bolt's. What belongs to the
+/// connection (`shear_planes`, `holes`) stays. False: no such member or
+/// bolts. The member of `extension` where it is one (as `sizing::member_of`
+/// finds it).
 pub fn set_bolts(
     doc: &mut DocumentMut,
     id: &str,
     pick: &BoltPick,
     extension: Option<&str>,
 ) -> bool {
+    let set = crate::sizing::member_of(doc, id, extension)
+        .and_then(|t| Some(t.get("bolt_grade")?.as_str()?.trim().to_owned()));
+    let stays = set.as_deref().is_none_or(|g| {
+        let rows = doc.get("bolt_grade").and_then(|x| x.as_array_of_tables());
+        let word = |t: &toml_edit::Table, k: &str| t.get(k)?.as_str().map(|s| s.trim().to_owned());
+        let ultimate = (rows.into_iter().flatten())
+            .find(|t| word(t, "grade").as_deref() == Some(g))
+            .and_then(|t| word(t, "ultimate")?.parse::<ohl_core::units::Stress>().ok())
+            .map(|s| s.si());
+        grade_stays(g, ultimate, pick)
+    });
     let Some(t) = crate::sizing::member_of(doc, id, extension) else {
         return false;
     };
@@ -533,6 +629,17 @@ pub fn set_bolts(
                 b.remove("shear_capacity");
             }
         }
+        match pick.ultimate {
+            Some(v) => {
+                b.insert(
+                    "ultimate",
+                    toml_edit::Value::from(crate::bolt_strengths::mpa(v)),
+                );
+            }
+            None => {
+                b.remove("ultimate");
+            }
+        }
         // (O49 stage 1c) The new bolt's grade, never the old one's.
         match &pick.grade {
             Some(g) => {
@@ -541,6 +648,9 @@ pub fn set_bolts(
             None => {
                 b.remove("grade");
             }
+        }
+        if !stays {
+            t.remove("bolt_grade");
         }
     }
     true

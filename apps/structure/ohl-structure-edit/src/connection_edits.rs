@@ -1127,6 +1127,38 @@ impl BoltLayout {
     }
 }
 
+/// `new` bolts (as [`FieldValue`] writes them) in place of `old`: the
+/// strengths are never written at an end, they are the library bolt's. The
+/// shear planes given by hand belong to the connection, not to the bolt, and
+/// stay; whether the threads lie in the shear plane belongs to the bolt (its
+/// grip) and stays only with the same bolt, else it is as not given (in the
+/// plane, on the safe side).
+fn in_place_of(old: Option<&Item>, new: Value) -> Value {
+    let Value::InlineTable(mut t) = new else {
+        return new;
+    };
+    if let Some(old) = old.and_then(Item::as_table_like) {
+        let word = |x: Option<&Item>| x.and_then(Item::as_str).map(|s| s.trim().to_owned());
+        let same = ["bolt", "diameter", "grade"]
+            .iter()
+            .all(|k| word(old.get(k)) == t.get(k).and_then(Value::as_str).map(str::to_owned));
+        for (k, stays) in [("shear_planes", true), ("threads_in_shear", same)] {
+            if stays && let Some(v) = old.get(k).and_then(Item::as_value) {
+                t.insert(k, v.clone());
+            }
+        }
+    }
+    Value::InlineTable(t)
+}
+
+/// Chooses the bolts of `member`'s end at `joint` ([`FieldValue::Bolts`]):
+/// the new bolt's values alone, none of the old one's left ([`in_place_of`]).
+pub fn set_end_bolts(doc: &mut DocumentMut, member: &str, joint: &str, bolts: &FieldValue) {
+    let t = find_or_make(doc, member, joint);
+    let v = in_place_of(t.get("bolts"), bolts.value());
+    t.insert("bolts", Item::Value(v));
+}
+
 /// Writes `layout` on `member`'s end at `joint` (one undo step for the
 /// caller): the bolts, the gauge lines and gauges, the pitch, end and
 /// edge distances; bolt points given before are dropped.
@@ -1143,7 +1175,8 @@ pub fn set_bolt_layout(doc: &mut DocumentMut, member: &str, joint: &str, l: &Bol
             l.grade.clone()
         },
     };
-    t.insert("bolts", Item::Value(bolts.value()));
+    let bolts = in_place_of(t.get("bolts"), bolts.value());
+    t.insert("bolts", Item::Value(bolts));
     t.insert(
         "gauge_lines",
         Item::Value(Value::from(l.gauges.len() as i64)),

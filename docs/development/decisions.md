@@ -8,6 +8,21 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (a new bolt has its own strength)
+
+Built, in active development (not approved yet).
+
+- **The member sizer writes a larger bolt with its own ultimate strength**, removes the old bolt's where the
+  library gives none, and says so; a grade set on the old bolts by Design › Bolt grade… goes too unless it is the
+  new bolt's. Before, the old `ultimate` stayed in the trials and in the file: a bolt of 5.6 could be checked with
+  the strength of 8.8, **NOT ON THE SAFE SIDE**. A library bolt with neither a shear capacity nor a strength is no
+  longer proposed (its shear could not be checked), and said.
+- **A strength that is not its grade's is said in the results** ([Bolt grade](../user-guide/bolt-grade.md#bolt-grade)),
+  so that a structure already written so is found; no value is changed by it.
+- **Bolts chosen at a member's end** (Joint details): shear planes given by hand stay, whether the threads lie in
+  the shear plane stays only with the same bolt. A bolt typed there, or without a strength in the library, says that
+  the check takes the strength of the member's own bolts.
+
 ## 2026-12-25 (a reject is one route's)
 
 Built, in active development (not approved yet).

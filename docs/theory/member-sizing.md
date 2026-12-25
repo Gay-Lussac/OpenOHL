@@ -443,10 +443,13 @@ section**: a heavier section never raises it. So, per trial:
    the next larger bolt of the project's bolt library (one per diameter,
    of the members' own grade while the library has a larger one of it,
    2026-12-25, another grade said; a bolt whose grade is not two numbers
-   as "8.8" left out and said; of several
+   as "8.8", or to which the library gives neither a shear capacity nor an
+   ultimate strength, left out and said: its shear could not be checked and
+   it would pass whatever its force; of several
    the one with a shear capacity with the threads in the shear plane where
    given — on the safe side), as many as pass as the group's count did, by
-   the bolts' per-plane capacities (else their areas).
+   the bolts' per-plane capacities (else their areas times their ultimate
+   strengths where both give one).
 3. A group failing by **bearing, block shear or the net section** goes on
    as before: those depend on the section's thickness and area, a heavier
    section can help.
@@ -457,9 +460,16 @@ Members whose bolts are given at their ends (`[[connection]]`, level 4)
 or not given have no bolt proposal (since stage 1c a group's members are
 taken by their bolts' size, below). The window's
 **Bolts** column and the command line's line under the group show them;
-Apply writes them in the same undo step as the sections (the count; a new
-bolt with its hole and shear capacity, a capacity or hole of the old bolt
-removed).
+Apply writes them in the same undo step as the sections: the count, or a
+new bolt with **its own values alone** — hole, shear capacity, ultimate
+strength and grade, each of the old bolt's removed where the library gives
+none (said for the strength), and so is a grade set on the old bolts
+(`bolt_grade`) that is not the new bolt's. The shear planes and the holes in
+one cross-section belong to the connection and stay. Until 2026-12-25 the
+old bolt's `ultimate` stayed, in the trials and in the file: going from 8.8
+to a larger bolt of 5.6, the shear was checked with 800 instead of 500 MPa,
+not on the safe side. The runs now say a strength that is not its grade's
+([Bolt grade](../user-guide/bolt-grade.md#bolt-grade)).
 
 **Measured** on eight private towers (one vertical case, kept privately):
 there no group's bolts govern — the same choice as without this step, the

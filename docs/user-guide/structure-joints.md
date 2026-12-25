@@ -188,7 +188,11 @@ out. Each change is one undo step.
   id is written) or one typed here, how many, diameter, hole, grade, one to
   three gauge lines (2: the second staggered by half a pitch; 3: the middle
   one) and their gauges, pitch,
-  end and edge distance, starting from what the row shows; it says how
+  end and edge distance, starting from what the row shows. A bolt typed here,
+  or one to which the library gives no strength, has none of its own: the form
+  says that the check takes that of the member's own bolts. Shear planes
+  written in the file by hand stay when another bolt is chosen
+  (2026-12-25). It says how
   far the bolts reach along the member and what does not fit the leg (a
   gauge beyond the leg less the edge distance, a pitch no larger than the
   bolt). The layout is checked against the design code's minimum

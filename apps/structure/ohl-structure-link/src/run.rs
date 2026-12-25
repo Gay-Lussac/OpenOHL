@@ -1345,6 +1345,9 @@ fn analyse(
                 // The bolt grades set on members' bolts (version 21):
                 // which, set by whom, from where (decided 2026-11-19).
                 run.notes.extend(m.bolt_grade_notes.iter().cloned());
+                // A bolt's strength that is not its grade's (2026-12-25).
+                run.notes
+                    .extend(crate::bolt_strengths::notes(t, &m, &bolts_of(input)));
                 // The self-weight: the counted mass where every joint is
                 // defined, else the dead-load factor (stage 4.6).
                 if t.model.is_none() {

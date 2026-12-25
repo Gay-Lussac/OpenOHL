@@ -476,6 +476,7 @@ impl StructureApp {
                     value: Some(value),
                 });
             }
+            strength_of(ui, b.bolt.as_deref(), &lib.0);
             // The library bolt's own values.
             if let Some(x) = b.bolt.as_deref().and_then(|id| lib.0.get(id)) {
                 egui::Grid::new(("picked-bolt-values", member, joint))
@@ -591,6 +592,29 @@ impl StructureApp {
         });
         (!close).then_some(acts)
     }
+}
+
+/// Says whose strength the check takes for the bolts of a member's end that
+/// have none of their own: typed there (no `bolt`), or of a library bolt
+/// without one.
+pub(crate) fn strength_of(
+    ui: &mut egui::Ui,
+    bolt: Option<&str>,
+    lib: &ohl_structures::bolts::BoltLibrary,
+) {
+    let why = match bolt.map(|id| lib.get(id)) {
+        None => "A bolt typed here has no strength of its own",
+        Some(Some(b)) if b.ultimate.is_none() && b.shear_capacity.is_none() => {
+            "The library gives this bolt no strength"
+        }
+        _ => return,
+    };
+    ui.label(
+        egui::RichText::new(format!(
+            "{why}: the check takes that of the member's own bolts."
+        ))
+        .weak(),
+    );
 }
 
 /// A plate's properties: the plates it is welded to, its thickness and
