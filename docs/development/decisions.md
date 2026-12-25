@@ -8,6 +8,25 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (help pages packed in the plugin, and no new way to the internet)
+
+**Decision (2026-12-25):** "the help pages should be packed in the plugin not from the internet... the
+app should have as little as possible accesss to the internet". Built, in active development (not
+approved yet). No calculation, interface version or plugin file changes.
+
+- **A plugin's help pages are Markdown only**, their pictures from the plugin's own folder. A page of
+  another kind is left out, the Plugin manager says so, `ohl plugin check` fails on it.
+  [Help pages](plugins.md#help-pages) says what becomes of each link and picture.
+- **A web address in a page stays a link**, marked and opened only at the reader's click. A link to the
+  programs' manual is `manual:user-guide/…`; the older form with the path of an installed program
+  still works, and now opens the manual of the program that shows the page.
+- **The rendered pages lie in the user's own data folder**, no longer in the temporary folder.
+- **The list of what goes online** is a page, [Where the programs go online](internet-access.md), and
+  `tools/check.sh` fails when a library for the network, a connection or a page that loads something
+  from the internet comes in without being on it (`tools/check_internet.py`, reads the files only).
+- **Open**: two places on the list load a script from a public server when a page is opened: the
+  exported 3D page (three.js) and the manual's formulas (MathJax).
+
 ## 2026-12-25 (bolts in tension: the moment about both axes)
 
 Decision (2026-12-25): the principal directions of a bolt group from the

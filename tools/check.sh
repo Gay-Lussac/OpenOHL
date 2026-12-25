@@ -209,6 +209,13 @@ python3 -I tools/check_summary.py > /dev/null && ok summary-ok || {
     echo summary-FAILED
     exit 1
 }
+# The programs go online only where docs/development/internet-access.md
+# says (2026-12-25).
+python3 -I tools/check_internet.py > /dev/null && ok internet-ok || {
+    python3 -I tools/check_internet.py | head -30
+    echo internet-FAILED
+    exit 1
+}
 # The manual as the applications ship it (2026-12-09): every link of a
 # shipped page resolves in the shipped book.
 python3 -I tools/shipped_book.py --check > /dev/null && ok shipped-book-ok || {

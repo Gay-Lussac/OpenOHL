@@ -271,6 +271,7 @@
 - [Staying on the safe side](development/safe-side.md)
 - [Validation cases](development/validation.md)
 - [Writing plugins](development/plugins.md)
+- [Where the programs go online](development/internet-access.md)
 - [Data model map](development/data-model.md)
   - [Data model review (2026-10)](development/data-model-review.md)
 - [Distance between conductors: the core's part](development/phase-distance-check.md)
