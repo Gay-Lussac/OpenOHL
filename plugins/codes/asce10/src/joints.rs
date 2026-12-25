@@ -100,8 +100,8 @@ fn asce10_bolted(g: &BoltGroup, s: &PlateSteel, n: f64, out: &mut Checked) {
             distance: false,
         }),
         None => out
-            .notes
-            .push("bearing not checked (no ultimate strength)".into()),
+            .not_safe
+            .push("bearing on the plate not checked (no ultimate strength)".into()),
     }
     let e = end_of(g, n);
     // Block shear (Eq. 3.10-1, applied to the plate's block).
@@ -153,8 +153,8 @@ fn asce10_bolted(g: &BoltGroup, s: &PlateSteel, n: f64, out: &mut Checked) {
             .notes
             .push("block shear not checked (the plate's edge not reached)".into()),
         _ => out
-            .notes
-            .push("block shear not checked (no yield or ultimate strength)".into()),
+            .not_safe
+            .push("block shear of the plate not checked (no yield or ultimate strength)".into()),
     }
     // Net section (3.10.1), tension.
     if n > 0.0 {
@@ -174,21 +174,62 @@ fn asce10_bolted(g: &BoltGroup, s: &PlateSteel, n: f64, out: &mut Checked) {
         }
     }
     // End and edge distances (4.5.1, 4.5.3; the plate's edge sheared or
-    // flame-cut: the larger edge distance).
-    if let Some(fu) = s.fu {
-        let [end_min, _, edge_min] =
-            crate::asce10::bolt_minimums(d, t, fu, Some(force / nb), false, true);
-        plate_distances(
-            e,
-            g.edge,
-            [end_min, edge_min],
-            [
-                "ASCE 10-97 4.5.1",
-                "ASCE 10-97 4.5.3, Eq. 4.5-7: sheared edge",
-            ],
-            out,
-        );
+    // flame-cut: the larger edge distance). Without its ultimate strength
+    // by the part of them that needs none.
+    let [end_min, _, edge_min] =
+        crate::asce10::bolt_minimums(d, t, s.fu.unwrap_or(0.0), Some(force / nb), false, true);
+    plate_distances(
+        e,
+        g.edge,
+        [end_min, edge_min],
+        [
+            "ASCE 10-97 4.5.1",
+            "ASCE 10-97 4.5.3, Eq. 4.5-7: sheared edge",
+        ],
+        out,
+    );
+    if s.fu.is_none() {
+        out.not_safe.extend(distances_by_size_alone(
+            "the plate",
+            force,
+            [e.is_some(), g.edge.is_some(), false],
+        ));
     }
+}
+
+/// What is said of the distances of a part without an ultimate strength,
+/// its bolt carrying `force`: `there`, which of its end, edge and spacing
+/// distances the bolts have (none: nothing left out). ASCE 10-97 4.5.1's
+/// end distance is the largest of three: Eq. 4.5-1's 1.2 P/(F_u t) needs
+/// the strength, Eqs. 4.5-2 and 4.5-3's 1.3 d and t + d/2 do not; 4.5.3's
+/// edge distance is a share of it; 4.5.2's spacing (Eq. 4.5-5) is a
+/// strength's alone, with 0.6 d for the next hole.
+pub(crate) fn distances_by_size_alone(part: &str, force: f64, there: [bool; 3]) -> Option<String> {
+    let [end, edge, spacing] = there;
+    let sized = match (end, edge) {
+        (true, true) => "end and edge distances",
+        (true, false) => "end distance",
+        (false, true) => "edge distance",
+        (false, false) => "",
+    };
+    if force <= 0.0 || (sized.is_empty() && !spacing) {
+        return None;
+    }
+    let mut left = Vec::new();
+    if !sized.is_empty() {
+        left.push(format!(
+            "its {sized} compared with the bolt's size and the thickness alone (Eqs. 4.5-2, \
+             4.5-3), not with the force"
+        ));
+    }
+    if spacing {
+        left.push("the spacing of its bolts not checked (Eq. 4.5-5)".to_owned());
+    }
+    Some(format!(
+        "{part} without an ultimate strength: {} — 1.2 P/(F_u t) of ASCE 10-97 4.5 can ask for \
+         more and the bolt tear out; give the ultimate strength",
+        left.join(", ")
+    ))
 }
 
 /// The checks of a weld: none — ASCE 10-97 gives no weld resistance

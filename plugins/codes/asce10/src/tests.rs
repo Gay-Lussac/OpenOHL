@@ -1367,3 +1367,107 @@ fn bending_without_a_section_modulus_is_said() {
     assert_eq!(u.usage, None);
     assert!(u.governs.contains(said), "{u:?}");
 }
+
+/// An M16 of 20 kN 10 mm from the end and 8 mm from the edge of an 8 mm
+/// part without an ultimate strength (invented): its distances against
+/// the part of 4.5 that needs none, by hand 1.3 d = 20.8 mm (4.5-2; t +
+/// d/2 = 16 mm, 4.5-3) and 0.85 × 20.8 + 1.5875 = 19.27 mm (4.5-7), and
+/// the rest said, in a joint's bolt group and in a plate alike
+/// (2026-12-25; before, no distance checked and nothing said of them).
+#[test]
+fn distances_without_an_ultimate_strength() {
+    use crate::{groups, joints};
+    let least = |c: &joints::Checked, what: &str| -> Option<(f64, f64)> {
+        let x = c.checks.iter().find(|x| x.what.contains(what))?;
+        assert!(x.distance, "{x:?}");
+        Some((x.demand, x.resistance))
+    };
+    let near = |a: Option<(f64, f64)>, least: f64, there: f64| {
+        let (d, r) = a.expect("the distance checked");
+        assert!((d - least).abs() < 1e-9 && r == there, "{d} {r}");
+    };
+    let bolt = groups::Bolt {
+        diameter: 0.016,
+        hole: Some(0.0175),
+        ultimate: Some(800e6),
+        shear_capacity: None,
+        shank: None,
+        threads_in: None,
+        grade: "8.8".into(),
+        planes: 1,
+        carries: vec!["D1".into()],
+        at: [0.0, 0.0],
+    };
+    let ply = |redundant: bool| groups::Ply {
+        part: "D1".into(),
+        member: false,
+        thickness: 0.008,
+        fy: Some(355e6),
+        fu: None,
+        redundant,
+        known: true,
+    };
+    let load = groups::Load {
+        force: 20e3,
+        ends: vec![Some(0.010)],
+        sides: vec![Some(0.008)],
+        ahead: vec![Some(0.030)],
+    };
+    let c = groups::bolt_checks(&bolt, &[ply(false)], &load);
+    near(least(&c, "end distance"), 0.0208, 0.010);
+    near(least(&c, "edge distance"), 0.85 * 0.0208 + 0.0015875, 0.008);
+    assert!(
+        !c.checks.iter().any(|x| x.what.contains("spacing")),
+        "{c:?}"
+    );
+    let said = c.not_safe.join("; ");
+    for w in [
+        "bearing on D1 not checked (no ultimate strength)",
+        "D1 without an ultimate strength: its end and edge distances compared with the bolt's \
+         size and the thickness alone",
+        "the spacing of its bolts not checked (Eq. 4.5-5)",
+        "give the ultimate strength",
+    ] {
+        assert!(said.contains(w), "{w}: {said}");
+    }
+    // A redundant member's end and edge distances need no strength: the
+    // larger of t + d/2 and 1.2 d = 19.2 mm (4.5-3, 4.5-4).
+    let c = groups::bolt_checks(&bolt, &[ply(true)], &load);
+    near(least(&c, "end distance"), 0.0192, 0.010);
+    let said = c.not_safe.join("; ");
+    assert!(
+        !said.contains("end and edge") && said.contains("spacing"),
+        "{said}"
+    );
+    // The plate of one member's bolts.
+    let g = joints::BoltGroup {
+        count: 1,
+        diameter: 0.016,
+        hole: Some(0.0175),
+        bolt_ultimate: Some(800e6),
+        lines: 1,
+        per_line: 1,
+        pitch: None,
+        span: 0.0,
+        end: [Some(0.010); 2],
+        edge: Some(0.008),
+        width: 0.060,
+        width_words: "given".into(),
+    };
+    let plate = joints::PlateSteel {
+        thickness: 0.008,
+        fy: Some(355e6),
+        fu: None,
+    };
+    let c = joints::bolted(&g, &plate, 20e3);
+    near(least(&c, "end distance"), 0.0208, 0.010);
+    near(least(&c, "edge distance"), 0.85 * 0.0208 + 0.0015875, 0.008);
+    let said = c.not_safe.join("; ");
+    for w in [
+        "bearing on the plate not checked (no ultimate strength)",
+        "block shear of the plate not checked",
+        "the plate without an ultimate strength: its end and edge distances compared",
+    ] {
+        assert!(said.contains(w), "{w}: {said}");
+    }
+}

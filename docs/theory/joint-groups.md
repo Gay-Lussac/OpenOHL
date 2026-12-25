@@ -654,6 +654,13 @@ angle) — each code then takes its conservative case (below), said.
   checked — said **NOT ON THE SAFE SIDE** (the standard's bearing takes no
   distance, so a bolt too near the end would not be found; give where the
   member's steel stops).
+- **A ply without an ultimate strength** (2026-12-25): its bearing is not
+  checked. Its end and edge distances are compared with the part of 4.5.1
+  that needs no strength, 1.3 d and t + d/2 (Eqs. 4.5-2, 4.5-3; a redundant
+  member's rule needs none at all). Eq. 4.5-1's 1.2 P/(F_u t) is left out
+  and the spacing (Eq. 4.5-5) not checked, said **NOT ON THE SAFE SIDE**: a
+  heavily loaded bolt can need more and tear out. Give the ply's ultimate
+  strength.
 - No bolt strength given (neither a shear capacity nor F_u): the bolt's
   shear not checked, said NOT ON THE SAFE SIDE; the bearing then on the
   ply's F_u alone (said).

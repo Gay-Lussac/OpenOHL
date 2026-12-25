@@ -32,7 +32,7 @@
 //! shear and tension together (4.3.4, Eq. 4.3-2) and each flange's bending
 //! (the model's mechanism).
 
-use crate::joints::{Checked, PlateCheck};
+use crate::joints::{Checked, PlateCheck, distances_by_size_alone};
 use ohl_lattice_common::groups::{
     self, Distance, NO_TENSION_CAPACITY, PryingCode, bolt_in_shear, bolt_tension, ply_distance,
     shear_with_tension,
@@ -182,31 +182,51 @@ pub fn bolt_checks(b: &Bolt, plies: &[Ply], l: &Load) -> Checked {
     );
     for (i, p) in plies.iter().enumerate() {
         let t = p.thickness;
-        let Some(fu_p) = p.fu else {
-            out.not_safe.push(format!(
+        match (p.fu, b.ultimate) {
+            (None, _) => out.not_safe.push(format!(
                 "bearing on {} not checked (no ultimate strength)",
                 p.part
-            ));
-            continue;
-        };
-        let fu = match b.ultimate {
-            Some(fb) => fu_p.min(fb),
-            None => {
-                note_once(
-                    &mut out.notes,
-                    format!("bearing on {}: its F_u (the bolt's not given)", p.part),
-                );
-                fu_p
+            )),
+            (Some(fu_p), fb) => {
+                if fb.is_none() {
+                    note_once(
+                        &mut out.notes,
+                        format!("bearing on {}: its F_u (the bolt's not given)", p.part),
+                    );
+                }
+                out.checks.push(PlateCheck {
+                    what: format!("bearing on {} (ASCE 10-97 4.4)", p.part),
+                    demand: f,
+                    resistance: 1.5 * fb.map_or(fu_p, |fb| fu_p.min(fb)) * d * t,
+                    distance: false,
+                });
             }
-        };
-        out.checks.push(PlateCheck {
-            what: format!("bearing on {} (ASCE 10-97 4.4)", p.part),
-            demand: f,
-            resistance: 1.5 * fu * d * t,
-            distance: false,
-        });
-        let [end_min, space_min, edge_min] =
-            crate::asce10::bolt_minimums(d, t, fu_p, Some(f), p.redundant, !p.member);
+        }
+        // Without its ultimate strength by the part of the distances that
+        // needs none (4.5.1, 4.5.3).
+        let [end_min, space_min, edge_min] = crate::asce10::bolt_minimums(
+            d,
+            t,
+            p.fu.unwrap_or(0.0),
+            Some(f),
+            p.redundant,
+            !p.member,
+        );
+        if p.fu.is_none() {
+            let there = |x: &[Option<f64>]| x.get(i).copied().flatten().is_some();
+            // A redundant member's end and edge distances need no strength
+            // (Eqs. 4.5-3, 4.5-4).
+            let by_force = !p.redundant;
+            out.not_safe.extend(distances_by_size_alone(
+                &p.part,
+                f,
+                [
+                    by_force && p.known && there(&l.ends),
+                    by_force && there(&l.sides),
+                    there(&l.ahead),
+                ],
+            ));
+        }
         if let Some(e) = l.ends.get(i).copied().flatten() {
             if p.known {
                 out.checks.push(ply_distance(
@@ -224,7 +244,9 @@ pub fn bolt_checks(b: &Bolt, plies: &[Ply], l: &Load) -> Checked {
                 ));
             }
         }
-        if let Some(a) = l.ahead.get(i).copied().flatten() {
+        if let Some(a) = l.ahead.get(i).copied().flatten()
+            && p.fu.is_some()
+        {
             out.checks.push(ply_distance(
                 Distance::Spacing,
                 &p.part,

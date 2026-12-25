@@ -161,6 +161,12 @@ Exact: the split from a model of the joint, or given.
   \\( A_v = A_t = 606 \\) mm², 400.6 kN. A side edge not reached: that
   path not checked, said (not on the safe side: a tear along it would not
   be found; give the plate's outline).
+- **A plate without an ultimate strength** (2026-12-25): its end and edge
+  distances are compared with 1.3 d and t + d/2 alone (Eqs. 4.5-2, 4.5-3);
+  bearing and block shear are not checked and Eq. 4.5-1's 1.2 P/(F_u t) is
+  left out, said **NOT ON THE SAFE SIDE** (the
+  force can ask for more and the bolts tear out; give the plate's ultimate
+  strength).
 - **Net section**: 3.10.1 is the rule for tension members; the plate's
   section across the bolt group is checked by it in tension only.
 - **Edge**: the plate's edges taken as sheared or flame-cut (Eq. 4.5-7,
