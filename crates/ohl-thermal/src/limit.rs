@@ -867,6 +867,23 @@ mod tests {
         assert!(crate::sections::not_safe_notes(&earthed, &library).is_empty());
     }
 
+    /// A string without a weight or a wind area is said with the clearance
+    /// limit, with the notes of the wires' solve.
+    #[test]
+    fn strings_without_values_are_said_with_the_limit() {
+        use ohl_clearance::solve_notes::{NO_WEIGHT_PREFIX, NO_WIND_AREA_PREFIX};
+        let (mut line, library, _) = example();
+        let has =
+            |line: &Line, p: &str| line_notes(line, &library).iter().any(|n| n.starts_with(p));
+        for s in line.structures.iter_mut().flat_map(|s| &mut s.strings) {
+            (s.weight, s.wind_area) = (900.0, 0.9);
+        }
+        assert!(!has(&line, NO_WEIGHT_PREFIX) && !has(&line, NO_WIND_AREA_PREFIX));
+        let light = &mut line.structures[1].strings[0];
+        (light.weight, light.wind_area) = (0.0, 0.0);
+        assert!(has(&line, NO_WEIGHT_PREFIX) && has(&line, NO_WIND_AREA_PREFIX));
+    }
+
     #[test]
     fn ranges_and_errors() {
         // Nothing required: every section passes the whole range.

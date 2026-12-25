@@ -8,7 +8,7 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
-## 2026-12-25 (a rounded-up mass and the swing)
+## 2026-12-25 (a rounded-up mass and the swing; string notes in every check)
 
 Built, in active development (not approved yet).
 
@@ -17,6 +17,11 @@ Built, in active development (not approved yet).
   and the loads, but a heavier wire swings less: at most 0.4° too little, 2 cm on a suspension string of 3 m, 4 cm
   at mid-span of 300 m. The values stay: a mass rounded down would be unsafe for the sag and the loads. Safe: the
   mass and the diameter of the data sheet.
+- **A string without a weight or a wind area is now also said in Sag to the limits and, by its name, for another
+  line** checked with `ohl line --other-line`, with everything else the wires' solve leaves out
+  (`ohl_clearance::solve_notes::of`). Before, those two said only the local factors, and for the other line the
+  single parameter set. The internal clearances, the temperature limit and the line itself already said it; a test
+  now holds each of them to it.
 
 ## 2026-12-25 (what the check windows do alike, once)
 

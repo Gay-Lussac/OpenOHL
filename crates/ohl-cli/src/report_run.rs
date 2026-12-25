@@ -499,7 +499,7 @@ fn one(a: &ReportArgs) -> Result<One, String> {
                 },
             )?;
             p.see_cases(&cases);
-            let (checked, _, mut local) = p.take_local(line, &chosen, a.local);
+            let (checked, _, mut local) = p.take_local(line, library, &chosen, a.local);
             let line = &checked;
             local.extend(ohl_clearance::solve_notes::of(
                 line,

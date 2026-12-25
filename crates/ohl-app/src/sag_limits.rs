@@ -244,7 +244,15 @@ impl SagToLimitsWindow {
             );
             let mut notes = local.notes();
             notes.extend(left_out);
-            notes.extend(ohl_clearance::solve_notes::low_factors(line));
+            ohl_clearance::solve_notes::add(
+                &mut notes,
+                ohl_clearance::solve_notes::of(
+                    line,
+                    Some(&library),
+                    [],
+                    ohl_clearance::solve_notes::Check::FORCES,
+                ),
+            );
             notes.extend(out.notes);
             local.finish(LOCAL.1, started.elapsed());
             Ok(Found {

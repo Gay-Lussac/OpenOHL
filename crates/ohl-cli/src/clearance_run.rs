@@ -109,10 +109,12 @@ impl Prepared {
     /// `line` as its wires are checked in `cases`: with the structures'
     /// local conditions when asked (`flag`, or the rule file's `[check]
     /// local`), the other lines with theirs; whether asked, and what to
-    /// say.
+    /// say: of the other lines also what the solve of their wires leaves
+    /// out ([`ohl_clearance::solve_notes::of`], as of this line).
     pub fn take_local(
         &mut self,
         line: &Line,
+        library: &ohl_cables::Library,
         cases: &[WeatherCase],
         flag: bool,
     ) -> (Line, bool, Vec<String>) {
@@ -129,10 +131,21 @@ impl Prepared {
         let (line, mut notes) = take(line.clone());
         for o in &mut self.other_lines {
             let gives = ohl_line::local::has_local(o);
-            let (other, said) = take(o.clone());
-            let mut said = said;
-            said.extend(ohl_clearance::solve_notes::low_factors(&other));
-            said.extend(ohl_clearance::solve_notes::one_set_only(&other));
+            let (other, mut said) = take(o.clone());
+            // (They are solved by their own calculations. That structures
+            // are taken as rigid is said once, with this line's notes.)
+            ohl_clearance::solve_notes::add(
+                &mut said,
+                ohl_clearance::solve_notes::of(
+                    &other,
+                    Some(library),
+                    [],
+                    ohl_clearance::solve_notes::Check {
+                        rigid: false,
+                        ..ohl_clearance::solve_notes::Check::below(&[None])
+                    },
+                ),
+            );
             if gives || !said.is_empty() {
                 notes.extend(said.into_iter().map(|n| format!("{}: {n}", other.name)));
             }

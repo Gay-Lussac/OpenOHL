@@ -366,6 +366,15 @@ fn sag_to_the_limits_takes_the_local_conditions() {
     rule.cases = vec!["glaze ice".into()];
     rule.factor = 0.4;
     model.line.structures[0].local.wire_ice = Some(2.0);
+    // A suspension string without a weight (the others have none for the
+    // wind area).
+    let light = &mut model.line.structures[1].strings[0];
+    (light.weight, light.insulator) = (0.0, None);
+    let strings = [
+        ohl_clearance::solve_notes::NO_WEIGHT_PREFIX,
+        ohl_clearance::solve_notes::NO_WIND_AREA_PREFIX,
+    ];
+    let of_strings = |n: &str| strings.iter().any(|p| n.starts_with(p));
     let ctx = egui::Context::default();
     let find = |local: bool| {
         let mut w = crate::sag_limits::SagToLimitsWindow::default();
@@ -393,13 +402,19 @@ fn sag_to_the_limits_takes_the_local_conditions() {
         (horizontal_tension, found.notes)
     };
     let (without, said) = find(false);
+    for p in strings {
+        assert!(said.iter().any(|n| n.starts_with(p)), "{p}: {said:?}");
+    }
     assert!(
-        said.iter().any(|n| n.contains("NOT ON THE SAFE SIDE")),
+        said.iter()
+            .any(|n| n.contains("NOT ON THE SAFE SIDE") && !of_strings(n)),
         "{said:?}"
     );
     let (with, said) = find(true);
     assert!(
-        !said.iter().any(|n| n.contains("NOT ON THE SAFE SIDE")),
+        !said
+            .iter()
+            .any(|n| n.contains("NOT ON THE SAFE SIDE") && !of_strings(n)),
         "{said:?}"
     );
     assert!(said[0].contains("1 structure(s)"), "{said:?}");

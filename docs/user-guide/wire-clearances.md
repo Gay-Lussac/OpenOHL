@@ -468,5 +468,8 @@ envelope over them and the case pairs), and **`--other-line FILE`**
 (repeatable) adds the wires of other lines for the `other_lines` rules
 ([Terrain and ground clearance](terrain.md),
 [Envelopes over weather cases](terrain.md#envelopes-over-weather-cases)).
+What the solve of another line's wires leaves out (a string without a weight
+or a wind area, no creep data …) is said with that line's name before it
+([list](../theory/clearances.md#what-the-wires-solve-leaves-out)).
 `ohl line` checks each case as it is: it ignores `[wind]` (no steps, no
 swing arc) and `[check]`.

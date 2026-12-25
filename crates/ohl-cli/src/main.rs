@@ -2591,7 +2591,8 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
             "The tensions, sags and drawings of this command never take them (--local: its \
              clearance rules do); `ohl tensions --local` does",
         );
-        let (rules_line, rules_local, said) = prepared.take_local(&line, &cases, *local_rules);
+        let (rules_line, rules_local, said) =
+            prepared.take_local(&line, &library, &cases, *local_rules);
         // Its rules on wires of their own: solved again for them.
         let own_wires = rules_local && rules_line != line;
         if !prepared.rules().is_empty() {
