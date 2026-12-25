@@ -860,6 +860,14 @@ impl Analyses {
                 } else if model.analysis.climbing_load.is_none() {
                     notes.push(format!("model: {}", ohl_member_check::NO_CLIMBING_LOAD));
                 }
+                // Members cut at an attachment point whose bracing may give
+                // a longer buckling length: said once (2026-12-25).
+                if let Some(note) = ohl_member_check::cut::cut_members_note(model) {
+                    let n = format!("model: {note}");
+                    if !notes.contains(&n) {
+                        notes.push(n);
+                    }
+                }
                 // Eccentric member ends (connection shifts): those whose
                 // moment was left out at a joint only bars meet.
                 if let Some(note) = ohl_structures_fe::eccentricity_note(model, &solution) {

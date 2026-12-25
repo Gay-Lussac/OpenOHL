@@ -61,8 +61,12 @@ approved yet).
   it did for a structure of members.
 - **An attachment point placed along a member still turns the lengths from
   its bracing off** for that member: its pieces carry a buckling length,
-  which reads as one given by hand. Can be unsafe where a joint does not hold
-  it out of plane; open, as it needs a mark in the core's member.
+  which reads as one given by hand. Since 2026-12-25 it is said with the
+  result, **NOT ON THE SAFE SIDE**, for every cut member whose bracing may
+  give a longer length, also for pieces cut by an earlier version, with what
+  makes it safe: empty the pieces' `lk`, or place the point on a joint of
+  the bracing. That the lengths from the bracing count by themselves is open:
+  it needs a mark that the design codes' plugins can read.
 
 ## 2026-12-24 (what the server checks of who may)
 

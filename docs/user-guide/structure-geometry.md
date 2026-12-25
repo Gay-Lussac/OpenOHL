@@ -236,7 +236,12 @@ Advice and in the results (their loads left out, **NOT ON THE SAFE
 SIDE**), until it is linked. Files written before may give a point at a
 position of its own: read as before (on the joint at its place, said in
 the Advice, or — a stick figure's point — its own place). A point cannot
-be put on a member (a bar): it needs a joint. It may sit at an **offset** from its joint: a
+be put on a member (a bar): it needs a joint. A joint inserted on a member
+cuts it, and its pieces keep the member's own length as buckling length
+(`lk`): the longer one its bracing may give does not count then, which the
+results say (**NOT ON THE SAFE SIDE**, since 2026-12-25). Empty the pieces'
+`lk` in Design › Member cross-sections, or place the point on a joint of the
+bracing. A point may sit at an **offset** from its joint: a
 **rigid link**, drawn as a magenta rod, whose moment the analysis
 applies at the joint (where a frame member meets it; [Results](structure-results.md#fe-results)).
 A joint has a **kind**: *attach* (strings hang here), *support* (the

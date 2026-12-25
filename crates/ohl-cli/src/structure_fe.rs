@@ -603,6 +603,9 @@ pub fn fe(args: &FeArgs) -> Result<(), String> {
         if let Some(note) = ohl_structures_fe::local_displacement_note(&model, &s) {
             println!("  {note}");
         }
+        if let Some(note) = ohl_member_check::cut::cut_members_note(&model) {
+            println!("  {note}");
+        }
         if let Some(note) = ohl_structures_fe::eccentricity_note(&model, &s) {
             println!("  {note}");
         }
