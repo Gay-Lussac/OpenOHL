@@ -146,7 +146,8 @@ fn results_follow_the_extension_chosen() {
     }
     // The extension chosen (as its combo box does): solved again.
     h.state_mut().ext.shown = Some("+2".into());
-    h.run();
+    // (Not until it is still: it is not while the solve goes on.)
+    h.run_steps(2);
     assert!(h.state().results.running() || h.state().results.ran_ext.is_some());
     wait(&mut h);
     let (ext, joint, m) = moment(&h);

@@ -161,8 +161,12 @@ fn scoped_checks_on_the_server() {
     assert!(full.pulled.lines.contains(&other), "{:?}", full.pulled);
     assert_eq!(full.pulled.hidden, 0);
     // The wire types left out, of the own line and the other, each once.
-    let said =
-        |line: &str| format!("{line}: wire library: wire type faulty left out: does not read: ");
+    // (Of several files, with the file it is in.)
+    let said = |line: &str| {
+        format!(
+            "{line}: wire library: acsr-examples.ohlw: wire type faulty left out: does not read: "
+        )
+    };
     let notes = left_out(&full);
     assert_eq!(notes.len(), 2, "{:?}", full.notes);
     assert!(notes[0].starts_with(&said(&code)), "{notes:?}");

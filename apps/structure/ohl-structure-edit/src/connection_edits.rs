@@ -1152,7 +1152,7 @@ fn in_place_of(old: Option<&Item>, new: Value) -> Value {
 }
 
 /// Chooses the bolts of `member`'s end at `joint` ([`FieldValue::Bolts`]):
-/// the new bolt's values alone, none of the old one's left ([`in_place_of`]).
+/// the new bolt's values alone, none of the old one's left (`in_place_of`).
 pub fn set_end_bolts(doc: &mut DocumentMut, member: &str, joint: &str, bolts: &FieldValue) {
     let t = find_or_make(doc, member, joint);
     let v = in_place_of(t.get("bolts"), bolts.value());
