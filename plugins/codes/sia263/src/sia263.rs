@@ -59,7 +59,8 @@ use ohl_lattice_common::check::moments_along;
 pub use ohl_lattice_common::ends::DEFAULT_BOLT;
 use ohl_lattice_common::ends::{
     BothEnds, EndCapacity, StandardHole, angle_legs, assumed_hole, assumed_hole_note,
-    condition_words, end_bolts, leg_holes, notes_of_both, plies_in_bearing, typical_bolt, unbolted,
+    condition_words, end_bolts, end_words, leg_holes, notes_of_both, plies_in_bearing,
+    typical_bolt, unbolted,
 };
 
 /// The method's name in files and results.
@@ -1600,11 +1601,9 @@ fn capacity_of(
     }
     if ends.connected.contains(&true) {
         for end in 0..2 {
-            out.joints.push(format!(
-                "{} {}",
-                m.joints[end],
-                condition_words(&ends.eccentric[end], "eccentric", "concentric")
-            ));
+            let conditions = condition_words(&ends.eccentric[end], "eccentric", "concentric");
+            out.joints
+                .push(end_words(&m.joints[end], &conditions, d.ends[end].as_ref()));
         }
     }
     (out, stability.filter(|_| !outside))

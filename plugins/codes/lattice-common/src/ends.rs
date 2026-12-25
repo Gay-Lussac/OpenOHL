@@ -325,6 +325,25 @@ pub fn notes_of_both(notes: [&[String]; 2], joints: &[String; 2]) -> Vec<String>
     out
 }
 
+/// A member's end at `joint` in words: its `conditions`, its bolt and what
+/// OpenOHL says of its data (a bolt in no library, capacities dropped for
+/// another grade); no connection given, said.
+pub fn end_words(joint: &str, conditions: &str, end: Option<&EndDesign>) -> String {
+    let mut line = format!("{joint} {conditions}");
+    match end {
+        Some(e) => {
+            if let Some(b) = &e.bolt {
+                line.push_str(&format!(", bolt {b}"));
+            }
+            for n in &e.notes {
+                line.push_str(&format!(", {n}"));
+            }
+        }
+        None => line.push_str(", no connection given"),
+    }
+    line
+}
+
 /// A condition of an end in words (`yes` or `no`) with where it comes from.
 pub fn condition_words(c: &Condition, yes: &str, no: &str) -> String {
     let word = match c.value {

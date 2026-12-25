@@ -14,8 +14,8 @@ use crate::joints::{
     self, BoltGroup, PlateSteel, WeldInput, WeldKind, bolted, contact_width, weld,
 };
 use crate::model::{
-    Bolts, Condition, ConnectedLeg, EndConditions, Grade, Member, MemberClass, MemberDesign,
-    MemberKind, OntoLeg, Section, Source,
+    Bolts, Condition, ConnectedLeg, EndConditions, EndDesign, Grade, Member, MemberClass,
+    MemberDesign, MemberKind, OntoLeg, Section, Source,
 };
 use crate::params::{GAMMA_M1, GAMMA_M2};
 use crate::sia263::{self, Curve, Element, K_INTERNAL, K_OUTSTAND, chi, epsilon, eta, omega, rho};
@@ -972,4 +972,31 @@ fn limits_exceeded_are_marked() {
             u.governs
         );
     }
+}
+
+/// What OpenOHL says of an end's data, and its bolt, stand with the member
+/// (2026-12-25; before, only the end's condition): an invented angle with a
+/// connection at one end, its bolt in no library.
+#[test]
+fn an_ends_bolt_and_notes_are_shown() {
+    crate::params::set(crate::params::Params::default());
+    let (mut m, _) = angle(0.08, 0.008, 355e6, 2.0);
+    m.conditions.connected = [true, false];
+    m.design.ends[0] = Some(EndDesign {
+        bolt: Some("M17".into()),
+        notes: vec!["bolt M17: in no bolt library".into()],
+        ..EndDesign::default()
+    });
+    let (c, _) = sia263::capacity_worked(&m, None, None);
+    assert_eq!(c.joints.len(), 2, "{:?}", c.joints);
+    assert!(
+        c.joints[0].ends_with(", bolt M17, bolt M17: in no bolt library"),
+        "{:?}",
+        c.joints
+    );
+    assert!(
+        c.joints[1].ends_with(", no connection given"),
+        "{:?}",
+        c.joints
+    );
 }

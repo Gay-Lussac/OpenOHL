@@ -95,7 +95,8 @@ pub use ohl_lattice_common::capacity::{
 pub use ohl_lattice_common::ends::DEFAULT_BOLT;
 use ohl_lattice_common::ends::{
     BothEnds, EndCapacity, StandardHole, angle_legs, assumed_hole, assumed_hole_note,
-    condition_words, end_bolts, leg_holes, notes_of_both, plies_in_bearing, typical_bolt, unbolted,
+    condition_words, end_bolts, end_words, leg_holes, notes_of_both, plies_in_bearing,
+    typical_bolt, unbolted,
 };
 
 /// The method's name in files and results.
@@ -653,23 +654,13 @@ fn capacity_of(m: &Member, partner_in_tension: Option<bool>, worked: Option<&Wor
     // Where the conditions come from, for a member with connections.
     if ends.connected.contains(&true) {
         for end in 0..2 {
-            let mut line = format!(
-                "{} {}, {}",
-                at(end),
+            let conditions = format!(
+                "{}, {}",
                 condition_words(&ends.eccentric[end], "eccentric", "concentric"),
                 condition_words(&ends.restrained[end], "restrained", "not restrained")
             );
-            if let Some(e) = &d.ends[end] {
-                if let Some(b) = &e.bolt {
-                    line.push_str(&format!(", bolt {b}"));
-                }
-                for n in &e.notes {
-                    line.push_str(&format!(", {n}"));
-                }
-            } else {
-                line.push_str(", no connection given");
-            }
-            out.joints.push(line);
+            out.joints
+                .push(end_words(at(end), &conditions, d.ends[end].as_ref()));
         }
     }
     out

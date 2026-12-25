@@ -569,7 +569,8 @@ no connection is checked from its design data as before. In the **FE
 results**, what governs a member with connections says per end where
 each condition comes from (`[joints: N2 eccentric (worked out: one leg
 bolted), restrained (worked out: 2 bolts onto L2); N4 …]`) and names
-the end that governs (`bolt shear at N2`); the run takes the bolts of
+the end that governs (`bolt shear at N2`); the end's bolt and what is
+said of its data follow (`bolt M17: in no bolt library`). The run takes the bolts of
 the bolt libraries beside the structure (`Bolts/`).
 
 ## Member details

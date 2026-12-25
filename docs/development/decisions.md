@@ -20,6 +20,8 @@ Built, in active development (not approved yet). [ASCE 10-97](../theory/asce10.m
   with the part of 4.5 that needs no strength (1.3 d and t + d/2); what is left, 1.2 P/(F_u t) and the spacing,
   is said NOT ON THE SAFE SIDE. In a joint's groups and in a plate alike; before, no distance was compared.
 - **SIA 263's γ_M1 and γ_M2 of the parameter file** are taken by every check of a joint's bolt groups.
+- **An end's bolt and what is said of its data** (a bolt in no library, capacities dropped for another grade)
+  stand with the member's result by SIA 263 too, as by ASCE 10-97.
 
 ## 2026-12-25 (wires, strings and parts to start from; strings without a weight)
 
