@@ -25,6 +25,7 @@
 //!   is empty, and what is missing says so.
 
 mod brief;
+mod carry;
 mod choose;
 mod doc;
 mod edit;

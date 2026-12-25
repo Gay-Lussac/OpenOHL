@@ -16,6 +16,9 @@ use ohl_foundation_model::choice::{Choice, StandsOn};
 use ohl_foundation_model::library::{Named, NotTaken};
 use ohl_structure_edit::write_whole;
 
+use crate::carry::{After, Carry, change};
+use crate::doc::Doc;
+use crate::edit::Does;
 use crate::files::{BESIDE, name, written};
 use crate::of_line::word;
 use crate::pages::Which;
@@ -52,6 +55,16 @@ pub(crate) struct Chosen {
     confirm: Option<(String, bool)>,
     /// When the last one was written here.
     given: Option<Instant>,
+}
+
+/// Where a file picked stands for the line.
+enum Beside {
+    /// Where it is, or in no file.
+    Stays,
+    /// The same text stands there already.
+    Same(PathBuf),
+    /// Copied to there.
+    Copy(PathBuf),
 }
 
 impl Chosen {
@@ -219,7 +232,7 @@ impl FoundationPanel {
                 }
             });
             if used {
-                self.use_them(host, at, want.clone(), says.clone());
+                self.use_them(host, at, want.clone(), says.clone(), None);
             }
         }
         if let Some(s) = self.chosen.said.clone() {
@@ -282,10 +295,45 @@ impl FoundationPanel {
         })
     }
 
-    fn use_them(&mut self, host: &Host, at: &ChoiceAt, want: StandsOn, says: StandsOn) {
+    /// What is picked used for the structure. Asked first where the library
+    /// there lacks entries the foundation names or has others (`carried`: that
+    /// is answered; the entries written there, and what changes in the
+    /// foundation's copy).
+    pub(crate) fn use_them(
+        &mut self,
+        host: &Host,
+        at: &ChoiceAt,
+        want: StandsOn,
+        says: StandsOn,
+        carried: Option<(Vec<String>, Vec<Does>)>,
+    ) {
+        self.chosen.said = None;
+        let there = [Which::Foundation, Which::Ground].map(|w| self.beside(host, w));
+        let [Ok(foundation), Ok(ground)] = there else {
+            self.chosen.error = there.into_iter().find_map(Result::err);
+            return;
+        };
+        let to = match &foundation {
+            Beside::Stays => None,
+            Beside::Copy(f) => Some((f, false)),
+            Beside::Same(f) => Some((f, true)),
+        };
+        if let (None, Some((f, stays)), Some(p)) = (&carried, to, &self.foundation) {
+            let after = After::Use(want.clone(), says.clone());
+            self.carry = Carry::of(p, f.clone(), stays, after);
+            if self.carry.is_some() {
+                self.chosen.error = None;
+                return;
+            }
+        }
+        let (entries, changes) = carried.unwrap_or_default();
         let mut copied = Vec::new();
-        for which in [Which::Foundation, Which::Ground] {
-            match self.bring_beside(host, which) {
+        let both = [
+            (Which::Foundation, foundation, &changes[..]),
+            (Which::Ground, ground, &[]),
+        ];
+        for (which, there, changes) in both {
+            match self.bring_beside(which, there, changes) {
                 Ok(c) => copied.extend(c),
                 Err(e) => {
                     self.chosen.error = Some(e);
@@ -303,20 +351,27 @@ impl FoundationPanel {
         });
         self.chosen.error = done.err();
         if self.chosen.error.is_none() {
-            self.chosen.said = (!copied.is_empty())
-                .then(|| format!("Copied beside the structure: {}", copied.join(", ")));
+            let said = [
+                ("Copied beside the structure", copied),
+                ("Into the library there", entries),
+            ];
+            let said: Vec<String> = (said.into_iter())
+                .filter(|(_, names)| !names.is_empty())
+                .map(|(what, names)| format!("{what}: {}", names.join(", ")))
+                .collect();
+            self.chosen.said = (!said.is_empty()).then(|| said.join(". "));
             self.chosen.given = Some(Instant::now());
         }
         self.look_again();
     }
 
-    /// The file picked, where the line and OHL-Structure find it by its id: in
-    /// `Foundations` or `Grounds` beside the structure. One from elsewhere is
-    /// copied there (its name), never over another one.
-    fn bring_beside(&mut self, host: &Host, which: Which) -> Result<Option<String>, String> {
+    /// Where the file picked is to stand for the line and OHL-Structure to find
+    /// it by its id: in `Foundations` or `Grounds` beside the structure. One
+    /// from elsewhere is copied there (its name), never over another one.
+    fn beside(&mut self, host: &Host, which: Which) -> Result<Beside, String> {
         let Some((path, id)) = (self.picked_path(which).map(Path::to_path_buf)).zip(self.id(which))
         else {
-            return Ok(None);
+            return Ok(Beside::Stays);
         };
         let dir = host.dir.ok_or("The structure is in no folder")?;
         let folder = BESIDE[which as usize];
@@ -330,14 +385,14 @@ impl FoundationPanel {
         let is_there = |f: &Path| f.parent().is_some_and(|p| same(p, &home));
         match found {
             // (A structure on its own finds them one folder up, too.)
-            Ok(f) if same(&f, &path) && (is_there(&f) || !host.in_line()) => return Ok(None),
+            Ok(f) if same(&f, &path) && (is_there(&f) || !host.in_line()) => {
+                return Ok(Beside::Stays);
+            }
             Ok(f) if same(&f, &path) => {}
             Ok(f) => {
                 let text = |p: &Path| std::fs::read(p).ok();
                 if is_there(&f) && text(&f).is_some() && text(&f) == text(&path) {
-                    self.put(which, Some(f));
-                    self.keep();
-                    return Ok(None);
+                    return Ok(Beside::Same(f));
                 }
                 return Err(format!(
                     "{} beside the structure says it is {} {id} too: give one of them another id",
@@ -356,13 +411,40 @@ impl FoundationPanel {
                 name(&to)
             ));
         }
+        Ok(Beside::Copy(to))
+    }
+
+    /// Does what [`Self::beside`] says, the copy with `changes`: its name.
+    fn bring_beside(
+        &mut self,
+        which: Which,
+        there: Beside,
+        changes: &[Does],
+    ) -> Result<Option<String>, String> {
+        let to = match there {
+            Beside::Stays => return Ok(None),
+            Beside::Same(f) => {
+                self.put(which, Some(f));
+                self.keep();
+                return Ok(None);
+            }
+            Beside::Copy(to) => to,
+        };
+        let Some((path, id)) = (self.picked_path(which).map(Path::to_path_buf)).zip(self.id(which))
+        else {
+            return Ok(None);
+        };
         let text =
             std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         if Named::read(&text).is_none_or(|n| n.id != id) {
             return Err(format!("{} was changed meanwhile: look again", name(&path)));
         }
-        std::fs::create_dir_all(&home).map_err(|e| format!("{}: {e}", home.display()))?;
-        write_whole(&to, text.as_bytes()).map_err(|e| format!("{}: {e}", to.display()))?;
+        let mut doc = Doc::new(text);
+        change(&mut doc, changes)?;
+        if let Some(home) = to.parent() {
+            std::fs::create_dir_all(home).map_err(|e| format!("{}: {e}", home.display()))?;
+        }
+        write_whole(&to, doc.text().as_bytes()).map_err(|e| format!("{}: {e}", to.display()))?;
         self.put(which, Some(to.clone()));
         self.keep();
         Ok(Some(name(&to)))

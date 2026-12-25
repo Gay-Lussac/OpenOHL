@@ -201,6 +201,8 @@ pub struct FoundationPanel {
     pub(crate) entry_wanted: Option<String>,
     /// Values about to be made an entry.
     pub(crate) take_in: Option<crate::take_in::TakeIn>,
+    /// Entries that could go along to another library.
+    pub(crate) carry: Option<crate::carry::Carry>,
     /// The cut shown.
     pub(crate) cut: crate::section::Cut,
     norm: Option<String>,
@@ -417,7 +419,7 @@ impl FoundationPanel {
             if self.page == Page::Feet {
                 self.page = Page::Calculation;
             }
-            self.ask = None;
+            (self.ask, self.carry) = (None, None);
             self.chosen = Default::default();
             self.follow_line(host, true);
             self.take_back();
@@ -640,6 +642,7 @@ impl FoundationPanel {
             Page::Feet => self.file_page(ui, host, Which::Feet),
         }
         self.question(ui.ctx(), host);
+        self.carry_ui(ui.ctx(), host);
         asked
     }
 

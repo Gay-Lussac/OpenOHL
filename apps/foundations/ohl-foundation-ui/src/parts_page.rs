@@ -109,7 +109,7 @@ fn new_text() -> String {
 
 /// The folder a library beside the structures in `dir` is kept in: the one
 /// there is, else the one it gets.
-fn folder_of(dir: &Path) -> PathBuf {
+pub(crate) fn folder_of(dir: &Path) -> PathBuf {
     let all: Vec<PathBuf> = (folders_from(dir).iter())
         .map(|f| f.join(PARTS_FOLDER))
         .collect();
@@ -119,20 +119,19 @@ fn folder_of(dir: &Path) -> PathBuf {
         .unwrap_or_else(|| dir.join(PARTS_FOLDER))
 }
 
-/// Writes `entry` into the library beside the structures in `dir`, the first
-/// file of it (made where there is none): the file. Refused where the id is
-/// there already, and where the file does not read.
-pub(crate) fn write_entry(dir: &Path, entry: &Entry) -> Result<PathBuf, String> {
-    let folder = folder_of(dir);
-    let all = files_with_extension(&folder, PARTS_FILE_EXTENSION);
+/// Writes `entries` into the library in `folder`, the first file of it (made
+/// where there is none), all or none: the file. Refused where an id is there
+/// already, and where the file does not read.
+pub(crate) fn write_entries(folder: &Path, entries: &[Entry]) -> Result<PathBuf, String> {
+    let all = files_with_extension(folder, PARTS_FILE_EXTENSION);
     for f in &all {
         let text = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
         let read = parts::read_file(&text).map_err(|e| format!("{}: {e}", f.display()))?;
-        if read.iter().any(|e| e.id == entry.id) {
+        if let Some(e) = entries.iter().find(|e| read.iter().any(|r| r.id == e.id)) {
             return Err(format!(
                 "{} has an entry {} already: give it another id",
                 f.display(),
-                entry.id
+                e.id
             ));
         }
     }
@@ -143,9 +142,11 @@ pub(crate) fn write_entry(dir: &Path, entry: &Entry) -> Result<PathBuf, String> 
     } else {
         Picked::<Library>::open(file.clone())
     };
-    add(&mut p, entry)?;
+    for e in entries {
+        add(&mut p, e)?;
+    }
     p.read.as_ref().map_err(Clone::clone)?;
-    std::fs::create_dir_all(&folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+    std::fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
     match p.doc.save(Some(&file), false) {
         Ok(f) => Ok(f),
         Err(NotSaved::Failed(e)) => Err(e),
@@ -1227,14 +1228,14 @@ mod tests {
                 format!("id = \"{id}\"\norigin = \"test\"\nsource = \"s\"\nstrength = \"30 MPa\"");
             Entry::of(List::Concrete, &toml::from_str(&t).unwrap())
         };
-        let f = write_entry(&dir, &e("a")).unwrap();
-        assert_eq!(write_entry(&dir, &e("b")).unwrap(), f);
+        let f = write_entries(&folder_of(&dir), &[e("a")]).unwrap();
+        assert_eq!(write_entries(&folder_of(&dir), &[e("b")]).unwrap(), f);
         assert!(
-            write_entry(&dir, &e("a"))
+            write_entries(&folder_of(&dir), &[e("a")])
                 .unwrap_err()
                 .contains("another id")
         );
-        assert!(write_entry(&dir, &e("not good")).is_err());
+        assert!(write_entries(&folder_of(&dir), &[e("not good")]).is_err());
         let read = parts::read_file(&std::fs::read_to_string(&f).unwrap()).unwrap();
         let ids: Vec<&str> = read.iter().map(|e| e.id.as_str()).collect();
         assert_eq!(ids, ["a", "b"]);

@@ -15,6 +15,7 @@ use ohl_foundation_model::ground::GroundProfile;
 use ohl_ui::messages::{error_label, message};
 use ohl_ui::tool_window::{self, Keys, Pressed};
 
+use crate::carry::{After, Carry};
 use crate::doc::{Disk, NotSaved};
 use crate::edit::form;
 use crate::files::{FOUNDATIONS, GROUNDS, MOVEMENTS};
@@ -436,6 +437,15 @@ impl FoundationPanel {
             self.ask = Some(Ask::Others(which, path, then));
             return;
         }
+        if let (Which::Foundation, false, Some(p)) = (which, sure.of_entries, &self.foundation)
+            && p.doc.path() != Some(&path)
+        {
+            let after = After::Save(then.clone(), sure);
+            self.carry = Carry::of(p, path.clone(), false, after);
+            if self.carry.is_some() {
+                return;
+            }
+        }
         let done = self.file(which).map(|f| f.save(Some(&path), sure.over));
         match done {
             Some(Ok(())) => {
@@ -546,7 +556,7 @@ impl FoundationPanel {
             (Ask::Others(_, path, then), 0) => {
                 let sure = Sure {
                     of_others: true,
-                    over: false,
+                    ..Sure::default()
                 };
                 self.save_file(which, Some(path), then, sure);
             }
@@ -554,6 +564,7 @@ impl FoundationPanel {
                 let sure = Sure {
                     of_others: true,
                     over: true,
+                    ..Sure::default()
                 };
                 self.save_file(which, None, then, sure);
             }
@@ -563,12 +574,12 @@ impl FoundationPanel {
 
     /// Whether a question waits for its answer.
     pub fn asking(&self) -> bool {
-        self.ask.is_some() || self.take_in.is_some()
+        self.ask.is_some() || self.take_in.is_some() || self.carry.is_some()
     }
 
     /// Escape on the question: nothing is done.
     pub fn cancel_question(&mut self) {
-        if self.ask.take().is_none() {
+        if self.ask.take().is_none() && self.carry.take().is_none() {
             self.take_in = None;
         }
     }
@@ -596,6 +607,7 @@ impl FoundationPanel {
     /// the structure shown next.
     pub fn drop_changes(&mut self) {
         (self.foundation, self.ground, self.feet, self.ask) = (None, None, None, None);
+        self.carry = None;
         self.aside.clear();
     }
 
@@ -747,12 +759,14 @@ impl FoundationPanel {
 }
 
 /// What was asked already on the way to a save.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct Sure {
     /// Others use the file.
     pub of_others: bool,
     /// Someone else wrote it.
     pub over: bool,
+    /// The library there lacks entries it names, or has others.
+    pub of_entries: bool,
 }
 
 /// Names, the first few.

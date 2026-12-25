@@ -86,7 +86,7 @@ impl Kept for FoundationType {
 }
 
 /// All a foundation can name an entry of, to choose from.
-const LISTS: [List; 6] = [
+pub(crate) const LISTS: [List; 6] = [
     List::Concrete,
     List::Reinforcement,
     List::Micropile,

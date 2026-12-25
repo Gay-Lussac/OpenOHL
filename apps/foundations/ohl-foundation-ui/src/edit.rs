@@ -93,7 +93,7 @@ struct Act {
     does: Does,
 }
 
-enum Does {
+pub(crate) enum Does {
     Set(String, Value),
     Remove(Vec<String>),
     Describe(String, &'static str, String),
@@ -114,7 +114,7 @@ enum Does {
 }
 
 impl Does {
-    fn on(&self, d: &mut DocumentMut) -> Result<(), String> {
+    pub fn on(&self, d: &mut DocumentMut) -> Result<(), String> {
         match self {
             Self::Set(way, v) => tree::set(d, way, v.clone()),
             Self::Remove(ways) => {
@@ -148,6 +148,25 @@ impl Does {
             Self::Leave => Ok(()),
         }
     }
+}
+
+/// The values the table `way` of `p` takes from its entry written in, instead
+/// of the name at `name` (none: it takes none).
+pub(crate) fn written_in<T: Kept>(p: &Picked<T>, way: &str, name: &str) -> Option<Does> {
+    let t = p.looked.taken.iter().find(|t| t.way == way)?;
+    let of = |k: &str| match k.starts_with("steel.") {
+        true => k.to_owned(),
+        false => below(way, k),
+    };
+    let values = (t.values.iter())
+        .filter_map(|(k, _)| {
+            let at = of(k);
+            let v = tree::value_of(crate::picked::at(&p.looked.filled, &at)?)?;
+            Some((at, v))
+        })
+        .collect();
+    let note = format!("of the entry {t}").replace('\n', " ");
+    Some(Does::WriteIn(name.to_owned(), values, note))
 }
 
 /// The fields of `p`; true when its text changed.
@@ -507,26 +526,11 @@ impl<T: Kept> Form<'_, T> {
                 }
             });
         }
-        let taken = self.p.looked.taken.iter().find(|t| t.way == way);
-        if let Some(t) = taken {
+        if let Some(does) = written_in(self.p, way, here) {
             let r = ui.small_button("Write the values in");
             let tip = "The entry's values into this file and its name out: the foundation can be \
                        passed on alone, and does not change with the library any more";
             if r.on_hover_text(tip).clicked() {
-                let of = |k: &str| match k.starts_with("steel.") {
-                    true => k.to_owned(),
-                    false => below(way, k),
-                };
-                let filled = &self.p.looked.filled;
-                let values = (t.values.iter())
-                    .filter_map(|(k, _)| {
-                        let at = of(k);
-                        let v = tree::value_of(crate::picked::at(filled, &at)?)?;
-                        Some((at, v))
-                    })
-                    .collect();
-                let note = format!("of the entry {t}").replace('\n', " ");
-                let does = Does::WriteIn(here.to_owned(), values, note);
                 self.act("The entry's values written in", None, does);
             }
         }

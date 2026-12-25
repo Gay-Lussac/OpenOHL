@@ -15,7 +15,7 @@ use ohl_ui::messages::error_label;
 use ohl_ui::tool_window::{self, Keys, Pressed};
 
 use crate::panel::{FoundationPanel, Host};
-use crate::parts_page::{PARTS_GUIDE, write_entry};
+use crate::parts_page::{PARTS_GUIDE, folder_of, write_entries};
 use crate::picked::{Kept, Picked};
 use crate::tree;
 
@@ -103,7 +103,12 @@ impl TakeIn {
     fn make(&self, p: &mut Picked<FoundationType>, dir: &Path) -> Result<String, String> {
         let e = self.entry(p).ok_or("the values are not there any more")?;
         Entry::read(e.list, &e.table())?;
-        let file = write_entry(dir, &e)?;
+        // (One in a file looks beside itself, not in the folder above `dir`.)
+        let folder = match p.doc.path() {
+            Some(_) => dir.join(PARTS_FOLDER),
+            None => folder_of(dir),
+        };
+        let file = write_entries(&folder, std::slice::from_ref(&e))?;
         name(p, &self.way, e.list, &e.id)?;
         Ok(format!("{} is written into {}", e.id, file.display()))
     }
