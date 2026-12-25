@@ -115,6 +115,7 @@ pub mod volumes;
 pub mod wire_arc;
 pub mod wire_cut;
 pub mod wirefit;
+pub mod work_sites;
 pub mod zone;
 pub mod zone_arc;
 pub mod zone_cut;

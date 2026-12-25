@@ -304,6 +304,20 @@ pub struct VegetationArgs {
     /// points, with the case and position of each, as CSV.
     #[arg(long)]
     pub csv: Option<PathBuf>,
+    /// Group the findings into work sites for the people who cut, listed
+    /// and written as CSV: a row per site with its place, its spans, its
+    /// size, its points and its worst margins.
+    #[arg(long, value_name = "FILE")]
+    pub sites: Option<PathBuf>,
+    /// Write every finding with the number of its work site as CSV.
+    #[arg(long, value_name = "FILE")]
+    pub site_points: Option<PathBuf>,
+    /// The grouping distance of the work sites, m: findings no farther
+    /// apart in plan, or joined by a chain of such steps, are one site
+    /// (larger: fewer and larger sites; 0: every place alone; no finding
+    /// changes).
+    #[arg(long, default_value_t = ohl_clearance::work_sites::DEFAULT_DISTANCE)]
+    pub site_distance: f64,
     /// Write isoclearance lines over the corridor: .geojson, .dxf or .csv
     /// by the extension (repeatable).
     #[arg(long)]
@@ -1083,6 +1097,62 @@ pub fn classify(a: ClassifyArgs) -> Result<(), String> {
     Ok(())
 }
 
+impl VegetationArgs {
+    /// Whether the findings are grouped into work sites.
+    fn wants_sites(&self) -> bool {
+        self.sites.is_some() || self.site_points.is_some()
+    }
+}
+
+/// The findings of `ohl lidar vegetation` in work sites: listed, and
+/// written as asked.
+fn work_sites(
+    a: &VegetationArgs,
+    line: &Line,
+    positions: &ohl_clearance::positions::Positions,
+    results: &[ohl_clearance::vegetation::WireVegetation],
+) -> Result<(), String> {
+    use ohl_clearance::work_sites as ws;
+    let findings = ws::findings_of(results);
+    let names = ws::span_names(positions, line);
+    let sites = ws::work_sites(&findings, a.site_distance);
+    println!(
+        "work sites: {} of {} findings, those within {} m of each other in plan together",
+        sites.sites.len(),
+        findings.len(),
+        a.site_distance
+    );
+    const SHOWN: usize = 20;
+    for (k, s) in sites.sites.iter().take(SHOWN).enumerate() {
+        println!(
+            "  site {}: {} points ({} grow in, {} fall in), worst margin {:.2} m, {:.0} × {:.0} m at ({:.1}, {:.1}): {}",
+            k + 1,
+            s.points,
+            s.grow_in,
+            s.fall_in,
+            s.worst(&findings),
+            s.length,
+            s.width,
+            s.centre[0],
+            s.centre[1],
+            ws::spans_words(s, &names)
+        );
+    }
+    if sites.sites.len() > SHOWN {
+        println!(
+            "  … {} more (every one in the files)",
+            sites.sites.len() - SHOWN
+        );
+    }
+    if let Some(path) = &a.sites {
+        write(path, &ws::sites_csv(&sites, &findings, &names))?;
+    }
+    if let Some(path) = &a.site_points {
+        write(path, &ws::site_points_csv(&sites, &findings, &names))?;
+    }
+    Ok(())
+}
+
 /// Runs `ohl lidar vegetation`.
 pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
     let (mut line, library) = load(&a.model)?;
@@ -1184,8 +1254,13 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
         max_tree_height: a.max_tree_height,
         max_base_ground_distance: Some(a.max_base_ground_distance).filter(|d| d.is_finite()),
         structures: line.solver.structures,
+        // Every finding, for the work sites.
+        keep_all: a.wants_sites(),
         ..VegetationParams::default()
     };
+    if !a.site_distance.is_finite() || a.site_distance < 0.0 {
+        return Err("--site-distance: a distance of 0 m or more".into());
+    }
     let band_levels = ohl_clearance::positions::BandLevels::from_options(
         a.band_spacing,
         a.band_levels,
@@ -1400,6 +1475,9 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
             &line,
         ));
         write(path, &text)?;
+    }
+    if a.wants_sites() {
+        work_sites(&a, &line, &positions, &results)?;
     }
     if !a.isoclearance.is_empty() {
         let Some(ground) = terrain.as_ref() else {

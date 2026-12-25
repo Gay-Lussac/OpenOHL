@@ -916,6 +916,13 @@ From a review on 2026-11-10.
    with a source for the value; the full growth is on the safe side.
 3. **Work sites.** Findings grouped into sites (neighbouring points as
    one area with its size and its worst finding), for the people who cut.
+   *Status (2026-12-25), built, in active development (not approved
+   yet):* in the window's results beside the table per span, with each
+   site's points, and as CSV from the command line
+   ([user guide](docs/user-guide/vegetation.md#work-sites)). Open
+   question: along a forest edge one site can run over many spans; a
+   longest site, cut at the structures, as a setting — recommended once
+   crews have used the lists. A printed report of the sites: O34.
 4. **Export for maps**: the findings and sites as KML and shapefiles.
 5. **Decide the default of the ground stopping a falling tree**: the
    trunk rests on the ground today (the physical choice, said in the

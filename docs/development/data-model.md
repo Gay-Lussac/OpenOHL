@@ -2642,6 +2642,18 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   (`ohl-app` `scene::Layer`; since 2026-12-25 `Questionable` beside them,
   the points of `Report::questionable`) draw `vegetation::Overlay`; its drawings
   export carries the last run's lines (`drawings::IsoLines`).
+- **Work sites** (2026-12-25; derived, never stored):
+  `ohl_clearance::work_sites` — `Finding` (`point`, `class`, `span`: a
+  number of the caller's, `grow` and `fall`: its margins), from a run with
+  `keep_all` by `findings_of(results)`; `work_sites(findings, distance)` →
+  `WorkSites` (`distance`, `sites`, the worst first, `site_of` per
+  finding), a `WorkSite` with `findings` (places in the list, the worst
+  first), `points`, `grow_in`, `fall_in`, `worst_grow`, `worst_fall`
+  (places in the list), `spans` (number, findings), `centre`, `heights`,
+  `outline`, `length`, `width`, `area`; `SpanName` (`section`, `span`,
+  `structures`) from `span_names(positions, line)`; `spans_words`,
+  `sites_csv`, `site_points_csv`. In the window: `vegetation::Report::
+  findings`, `span_names`, `vegetation_sites::SitesView`.
 - **Clearance presets** of design-code plugins are such rule files,
   `<plugin>-<name>.ohlr` among the project's rule files, each with a
   weather case file of the same name among its weather case files (the
@@ -5987,7 +5999,13 @@ grow-in is by a rectangle has `clearance_across` and `clearance_up` in its
 settings (as `clearance`; absent: radially), per span `required_up` and
 `nearest_gap` [across, up, margin], per worst point `gap` [across, up],
 and `results` `version` 3 (`vegetation::SAVED_VERSION`; refused by an
-older program, which would show it as radial). Opened again, it is out of date when the line
+older program, which would show it as radial). Also since 2026-12-25, for
+the work sites and passed over by an older program: `places` [[section,
+span]], and `grow_in_places` and `fall_in_places`, packed beside the
+points: the count, the margins in mm (rounded down) as differences, then
+each point's place (index into `places`) and class; absent in older runs
+(`Report::placed` false: no work sites until run again). The setting
+`site_distance` (m) is written when it is not 10. Opened again, it is out of date when the line
 state, `points_state` or `ground` differ from now. Isoclearance lines are
 not saved (run again to draw them).
 

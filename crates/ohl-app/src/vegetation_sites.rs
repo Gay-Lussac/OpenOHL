@@ -1,0 +1,323 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! The work sites of the vegetation panel's results (2026-12-25): the
+//! findings grouped into areas for the people who cut
+//! ([`ohl_clearance::work_sites`]). The results' table shows the spans,
+//! the work sites, or the points of one site; a site or a point clicked is
+//! brought into the views. The grouping distance only sorts the findings
+//! of the run shown: changed without running the check again.
+
+use eframe::egui;
+use ohl_clearance::work_sites::{self, Finding, SpanName, WorkSites};
+
+use crate::check_help as help;
+use crate::check_ui::{self, Cell, Col, Row};
+use crate::vegetation::Report;
+
+/// The help of the grouping distance.
+const DISTANCE_HELP: (&str, &str) = (
+    "Findings no farther apart than this in plan belong to one work site, and so do findings \
+     joined by a chain of such steps.",
+    "Choose what a crew works through without moving on. A larger distance: fewer and larger \
+     sites — along a forest edge one site can run over many spans; a smaller one: more and \
+     smaller sites; 0: every place alone. It sorts the findings of this run only: no finding is \
+     added, left out or changed, and the check is not run again (about 0.1 s for 100 000 \
+     findings).",
+);
+
+/// What a run saved before the sites says.
+pub const NO_PLACES: &str = "This run was saved before the work sites (2026-12-25), without the \
+    span, class and margin of each point: run the check again for its sites.";
+
+/// Which table the results show.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Shown {
+    /// A row per span.
+    #[default]
+    Spans,
+    /// A row per work site.
+    Sites,
+    /// The findings of the site chosen.
+    Points,
+}
+
+/// What the kept grouping was made of: the answer shown (runs, saved runs)
+/// and the distance's bits.
+type Key = (u64, u64, u64);
+
+/// The sites of the report shown, and how they are looked at.
+#[derive(Default)]
+pub struct SitesView {
+    /// The table shown.
+    pub shown: Shown,
+    /// The site whose points are listed (its place in the sites).
+    pub site: usize,
+    /// The grouping kept, with the findings it groups.
+    kept: Option<(Key, Vec<Finding>, WorkSites)>,
+    rows: check_ui::CachedRows<Key>,
+    points: check_ui::CachedRows<(Key, usize)>,
+    /// A box to bring into the views: its lowest and highest corners.
+    pub go: Option<[[f64; 3]; 2]>,
+}
+
+impl SitesView {
+    /// The findings of `report` (the `answer`th shown) and their sites at
+    /// `distance`: grouped once per answer and distance. None: a run
+    /// saved without its points' places.
+    pub fn grouped(
+        &mut self,
+        report: &Report,
+        answer: (u64, u64),
+        distance: f64,
+    ) -> Option<(&[Finding], &WorkSites)> {
+        if !report.placed {
+            return None;
+        }
+        let key = (answer.0, answer.1, distance.to_bits());
+        if self.kept.as_ref().is_none_or(|k| k.0 != key) {
+            // The same answer, another distance: the findings kept.
+            let list = match self.kept.take() {
+                Some((k, list, _)) if (k.0, k.1) == answer => list,
+                _ => report.findings(),
+            };
+            let sites = work_sites::work_sites(&list, distance);
+            self.kept = Some((key, list, sites));
+            self.site = 0;
+        }
+        self.kept.as_ref().map(|k| (k.1.as_slice(), &k.2))
+    }
+
+    /// The choice of the table and, for the sites, the grouping distance.
+    /// The table to show (the spans' where there are no sites).
+    pub fn choose(
+        &mut self,
+        ui: &mut egui::Ui,
+        report: &Report,
+        answer: (u64, u64),
+        distance: &mut f64,
+    ) -> Shown {
+        let count = self
+            .grouped(report, answer, *distance)
+            .map(|x| x.1.sites.len());
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Table");
+            ui.selectable_value(&mut self.shown, Shown::Spans, "by span")
+                .on_hover_text("A row per span: what was found near it");
+            let text = count.map_or("by work site".into(), |n| format!("by work site ({n})"));
+            ui.add_enabled_ui(count.is_some(), |ui| {
+                ui.selectable_value(&mut self.shown, Shown::Sites, text)
+                    .on_hover_text(
+                        "The findings grouped into areas for the people who cut: a row each, \
+                         the worst first",
+                    )
+                    .on_disabled_hover_text(NO_PLACES);
+            });
+            if count.is_none() {
+                self.shown = Shown::Spans;
+            }
+            if self.shown == Shown::Points {
+                let text = format!("points of site {}", self.site + 1);
+                ui.selectable_value(&mut self.shown, Shown::Points, text);
+            }
+            if self.shown != Shown::Spans {
+                ui.separator();
+                let label = ui
+                    .label("grouping distance [m]")
+                    .on_hover_text(DISTANCE_HELP.1);
+                if ui
+                    .add(
+                        egui::DragValue::new(distance)
+                            .speed(0.5)
+                            .range(0.0..=1000.0)
+                            .update_while_editing(false),
+                    )
+                    .labelled_by(label.id)
+                    .on_hover_text(DISTANCE_HELP.1)
+                    .changed()
+                {
+                    // (The site chosen is another one now.)
+                    self.shown = Shown::Sites;
+                }
+                help::question_both(ui, DISTANCE_HELP.0, DISTANCE_HELP.1);
+            }
+        });
+        self.shown
+    }
+
+    /// The table of the sites, or of the points of the one chosen. `below`
+    /// is kept free under it.
+    pub fn table(
+        &mut self,
+        ui: &mut egui::Ui,
+        report: &Report,
+        line: &ohl_line::Line,
+        answer: (u64, u64),
+        distance: f64,
+        below: f32,
+    ) {
+        let (shown, site) = (self.shown, self.site);
+        if self.grouped(report, answer, distance).is_none() {
+            return;
+        }
+        let Some((key, list, sites)) = &self.kept else {
+            return;
+        };
+        // (Made only when rows or a file are.)
+        let names = || report.span_names(line);
+        let clicked = if shown == Shown::Points {
+            let rows = self
+                .points
+                .get_or_build((*key, site), || point_rows(list, sites, site, &names()));
+            check_ui::ResultTable::new(
+                "vegetation-site-points",
+                vec![
+                    Col::text("Span"),
+                    Col::text("Found"),
+                    Col::num("Class"),
+                    Col::num("x [m]"),
+                    Col::num("y [m]"),
+                    Col::num("z [m]"),
+                    Col::num("Grow-in margin [m]"),
+                    Col::num("Fall-in margin [m]"),
+                ],
+            )
+            .rows_kept(rows)
+            .no_filter()
+            .span_structures(0)
+            .csv("work-site-points.csv")
+            .below(below)
+            .ui(ui)
+        } else {
+            let rows = self
+                .rows
+                .get_or_build(*key, || site_rows(list, sites, &names()));
+            check_ui::ResultTable::new(
+                "vegetation-sites",
+                vec![
+                    Col::num("Site").tip("Numbered from the worst margin on"),
+                    Col::num("Points")
+                        .tip("Vegetation points found; one found at several spans counts once"),
+                    Col::num("Grow-in [points]"),
+                    Col::num("Fall-in [trees]"),
+                    Col::num("Worst grow-in [m]").tip(
+                        "The smallest grow-in margin: how far its point is inside the required \
+                         distance, growth and buffer included",
+                    ),
+                    Col::num("Worst fall-in [m]")
+                        .tip("The smallest margin of a falling tree to the allowance"),
+                    Col::num("Size [m]").tip(
+                        "Its length (its two points farthest apart) × its width square to that, \
+                         of the points: crowns beyond them and the room to work not counted",
+                    ),
+                    Col::num("Area [m²]").tip("Inside the outline of its points"),
+                    Col::num("Middle x, y [m]").tip("The mean of its points, line coordinates"),
+                    Col::text("Spans").tip("The spans its points were found at"),
+                ],
+            )
+            .rows_kept(rows)
+            .no_filter()
+            .csv("work-sites.csv")
+            .full_csv(
+                "work-site-points.csv",
+                "Every finding of every site: its site, span, structures, class, place and \
+                 margins",
+                || work_sites::site_points_csv(sites, list, &names()),
+            )
+            .below(below)
+            .ui(ui)
+        };
+        let Some(k) = clicked else {
+            return;
+        };
+        let Some(s) = sites
+            .sites
+            .get(if shown == Shown::Points { site } else { k })
+        else {
+            return;
+        };
+        if shown == Shown::Points {
+            self.go = s.findings.get(k).map(|&f| [list[f].point; 2]);
+        } else {
+            (self.shown, self.site) = (Shown::Points, k);
+            self.go = Some(extent(s));
+        }
+    }
+}
+
+/// The box round site `s`.
+fn extent(s: &work_sites::WorkSite) -> [[f64; 3]; 2] {
+    let mut out = [
+        [f64::INFINITY, f64::INFINITY, s.heights[0]],
+        [f64::NEG_INFINITY, f64::NEG_INFINITY, s.heights[1]],
+    ];
+    for p in &s.outline {
+        for k in 0..2 {
+            out[0][k] = out[0][k].min(p[k]);
+            out[1][k] = out[1][k].max(p[k]);
+        }
+    }
+    out
+}
+
+/// A row per site.
+fn site_rows(list: &[Finding], sites: &WorkSites, names: &[SpanName]) -> Vec<Row> {
+    let count = |n: usize| Cell::sorted(n.to_string(), n as f64);
+    let margin = |k: Option<usize>, of: fn(&Finding) -> Option<f64>| {
+        Cell::num(k.and_then(|k| of(&list[k])), 2)
+    };
+    sites
+        .sites
+        .iter()
+        .enumerate()
+        .map(|(k, s)| {
+            Row::new(
+                vec![
+                    count(k + 1),
+                    count(s.points),
+                    count(s.grow_in),
+                    count(s.fall_in),
+                    margin(s.worst_grow, |f| f.grow),
+                    margin(s.worst_fall, |f| f.fall),
+                    Cell::sorted(format!("{:.1} × {:.1}", s.length, s.width), s.length),
+                    Cell::num(Some(s.area), 0),
+                    Cell::sorted(
+                        format!("{:.1}, {:.1}", s.centre[0], s.centre[1]),
+                        s.centre[0],
+                    ),
+                    Cell::text(work_sites::spans_words(s, names)),
+                ],
+                true,
+            )
+        })
+        .collect()
+}
+
+/// A row per finding of site `site`, the worst first.
+fn point_rows(list: &[Finding], sites: &WorkSites, site: usize, names: &[SpanName]) -> Vec<Row> {
+    sites
+        .sites
+        .get(site)
+        .map_or(&[][..], |s| &s.findings)
+        .iter()
+        .map(|&k| {
+            let f = &list[k];
+            let name = names.get(f.span as usize).cloned().unwrap_or_default();
+            Row::new(
+                vec![
+                    Cell::span(&name.section, name.span),
+                    Cell::text(f.kind()),
+                    Cell::sorted(f.class.to_string(), f64::from(f.class)),
+                    Cell::num(Some(f.point[0]), 2),
+                    Cell::num(Some(f.point[1]), 2),
+                    Cell::num(Some(f.point[2]), 2),
+                    Cell::num(f.grow, 2),
+                    Cell::num(f.fall, 2),
+                ],
+                true,
+            )
+            .export(name.structures)
+        })
+        .collect()
+}

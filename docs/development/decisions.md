@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (vegetation findings in work sites)
+
+Built, in active development (not approved yet).
+[Work sites](../user-guide/vegetation.md#work-sites), roadmap O25 point 3.
+
+- **Neighbours within a distance, and chains of them**: the one grouping with a single answer, whatever the
+  order of the points; a grid or a starting point would cut a stand differently after every scan.
+- **The grouping distance sorts, nothing else**: it is not a setting of the check, does not make a run out of
+  date, and is kept with the window's setup.
+- **Numbered from the worst margin on**, for each kind its worst finding; a site's size is that of its points,
+  said so.
+- **A saved run keeps each point's span, class and margin** beside its points; the version stays, an older
+  program passes over them.
+
 ## 2026-12-25 (grow-in by a horizontal and a vertical distance)
 
 Built, in active development (not approved yet).

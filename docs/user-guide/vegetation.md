@@ -143,6 +143,39 @@ near vegetation):
 | Fall margin [m] | the worst falling tree's margin to A (negative: it reaches by that much) |
 | Case, position (fall) | its case and position |
 
+#### Work sites
+
+**by work site** above the table groups the findings into areas for the
+people who cut (2026-12-25), a row each, numbered from the worst margin
+on:
+
+| Column | Meaning |
+|---|---|
+| Points | the vegetation points found; one found at several spans counts once |
+| Grow-in, Fall-in | how many of them grow in, how many are danger trees |
+| Worst grow-in, Worst fall-in [m] | the smallest margin of each kind (negative: too close by that much) |
+| Size, Area | the length between its two points farthest apart × the width square to it, and the area inside the outline of its points; the crowns beyond them and the room to work are not counted |
+| Middle x, y | the mean of its points, in the line's coordinates |
+| Spans | every span its points were found at |
+
+A click on a site brings it into the views and lists its points: each
+with its span, class, place and margins; a click on a point goes there.
+**Export CSV…** writes the rows shown, **Full report (CSV)…** every
+finding of every site with its site's number.
+
+The **grouping distance** (10 m) says which findings belong together:
+those no farther apart than this in plan, and those joined by a chain of
+such steps. A larger distance gives fewer and larger sites — along a
+forest edge one site can run over many spans —, a smaller one more and
+smaller; 0 takes every place alone. It only sorts the findings: none is
+added, left out or changed, and changing it does not run the check again
+(about 0.1 s for 100 000 findings). A run saved before the work sites has
+to be run again to see them.
+
+![The Results tab, by work site: a row per site with its points, worst margins, size, area, middle and spans, the grouping distance above](../images/analyses/vegetation-sites.png)
+
+*The work sites of the same run, invented trees: 16 at a grouping distance of 10 m.*
+
 Below the table: the **notes** (what was not checked or is *not on the
 safe side*, the scope, the unbalanced ice's solves), the **Questionable
 trees** (open, in warning colour, when there are any: the span each is
@@ -323,6 +356,7 @@ command line `ohl lidar vegetation` takes the same values as options.
 | unbalanced ice | `unbalanced_ice`, `unbalanced_ice_value` | `--unbalanced-ice` | `case`; mm; N/m; N (command line: `thickness=` in m) | off, 5 | see [Wire positions](#wire-positions) |
 | points kept per span | `keep` | — (10) | points | 10 | the worst points listed |
 | isoclearance lines | `isoclearance`: `interval`, `max_level`, `spacing` | `--isoclearance FILE`, `--iso-interval`, `--iso-max`, `--iso-spacing` | m | off; 5, 40, 1 | the contours of the ground's clearance |
+| grouping distance (Results, *by work site*) | `site_distance` (only when changed) | `--site-distance` with `--sites FILE`, `--site-points FILE` | m | 10 | findings this near in plan are one work site |
 | Wires by | `calculation` | — | e.g. `"max-sag-fe"` | each section's own | how the wires are solved |
 | Use local conditions | `local` | — | — | off | the local wind, snow and ice factors |
 | — (kept, unused) | `jumper_band_margin` | — | m | 0 | the jumpers are not checked here |

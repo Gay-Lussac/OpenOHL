@@ -1051,6 +1051,129 @@ fn grow_in_by_a_rectangle() {
     std::fs::remove_dir_all(file.parent().unwrap()).ok();
 }
 
+/// The findings in work sites (2026-12-25): the table by work site, a
+/// site clicked listing its points and brought into the views; another
+/// grouping distance groups the same findings again, the run not out of
+/// date; a saved run has the same sites, one saved before them says to run
+/// it again.
+#[test]
+fn the_findings_in_work_sites() {
+    use crate::vegetation_sites::{NO_PLACES, Shown, SitesView};
+    let file = forest("veg-sites");
+    let mut h = harness(load(&file), false);
+    h.run_steps(3);
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.vegetation.show(0);
+        r.vegetation.settings.clearance = ohl_clearance::rules::Requirement::Fixed(6.0);
+    }
+    h.run_steps(3);
+    run(&mut h);
+    h.run_steps(2);
+    let report = {
+        let r = h.state_mut().ready().unwrap();
+        r.vegetation.result().0.unwrap().as_ref().unwrap().clone()
+    };
+    // Every point found is one finding, a danger tree that also grows in
+    // at the same span once with both margins.
+    let list = report.findings();
+    let count =
+        |f: fn(&ohl_clearance::work_sites::Finding) -> bool| list.iter().filter(|x| f(x)).count();
+    assert_eq!(count(|f| f.grow.is_some()), report.grow.len());
+    assert_eq!(count(|f| f.fall.is_some()), report.fall.len());
+    assert!(count(|f| f.grow.is_some() && f.fall.is_some()) > 0);
+    assert!(list.iter().all(|f| f.margin() < 0.0));
+    let sites = ohl_clearance::work_sites::work_sites(&list, 10.0);
+    // The clumps lie 80 m apart: a site each.
+    assert!(sites.sites.len() > 5, "{}", sites.sites.len());
+    let all: usize = sites.sites.iter().map(|s| s.findings.len()).sum();
+    assert_eq!(all, list.len());
+    // The table.
+    h.get_by_label(&format!("by work site ({})", sites.sites.len()))
+        .click();
+    h.run_steps(2);
+    h.get_by_label_contains("grouping distance [m]");
+    h.get_by_label("Worst grow-in [m]");
+    {
+        // Another distance: the same findings in other sites, not run
+        // again.
+        let r = h.state_mut().ready().unwrap();
+        assert_eq!(r.vegetation.sites.shown, Shown::Sites);
+        r.vegetation.settings.site_distance = 200.0;
+        assert_eq!(r.vegetation.out_of_date(&r.model), None);
+    }
+    h.run_steps(2);
+    let fewer = ohl_clearance::work_sites::work_sites(&list, 200.0);
+    assert!(fewer.sites.len() < sites.sites.len());
+    h.get_by_label(&format!("by work site ({})", fewer.sites.len()));
+    h.state_mut()
+        .ready()
+        .unwrap()
+        .vegetation
+        .settings
+        .site_distance = 10.0;
+    h.run_steps(2);
+    // The first site, by the spans in its row: its points listed.
+    let names = {
+        let r = h.state_mut().ready().unwrap();
+        report.span_names(&r.model.line)
+    };
+    let words = ohl_clearance::work_sites::spans_words(&sites.sites[0], &names);
+    assert!(h.query_all_by_label(&words).next().is_some());
+    let [x, y] = sites.sites[0].centre;
+    h.get_by_label(&format!("{x:.1}, {y:.1}")).click();
+    h.run_steps(3);
+    h.get_by_label("points of site 1");
+    let points = sites.sites[0].findings.len();
+    h.get_by_label(&format!("{points} of {points} rows shown"));
+    {
+        let r = h.state_mut().ready().unwrap();
+        let v = &r.vegetation.sites;
+        assert_eq!((v.shown, v.site), (Shown::Points, 0));
+        if let Some(cam) = &r.view3d.camera {
+            let c = sites.sites[0].centre;
+            let d = (cam.target[0] - c[0]).hypot(cam.target[1] - c[1]);
+            assert!(d <= sites.sites[0].length, "{d}");
+        }
+    }
+    // Saved and read back: the same sites (the margins to the millimetre,
+    // rounded down).
+    h.state_mut()
+        .ready()
+        .unwrap()
+        .vegetation
+        .set_save_name("sites");
+    h.run_steps(2);
+    h.get_by_label("Save in Performed checks").click_accesskit();
+    h.run_steps(3);
+    let r = h.state_mut().ready().unwrap();
+    let mut saved = r.model.session().unwrap().report("sites").expect("saved");
+    let (back, _) = crate::vegetation::saved::read(&saved).unwrap();
+    assert!(back.placed);
+    let mut view = SitesView::default();
+    let (found, again) = view.grouped(&back, (1, 1), 10.0).unwrap();
+    assert_eq!(found.len(), list.len());
+    let told = |w: &ohl_clearance::work_sites::WorkSites| {
+        let mut v: Vec<_> = w
+            .sites
+            .iter()
+            .map(|s| (s.points, s.grow_in, s.fall_in, s.spans.len()))
+            .collect();
+        v.sort_unstable();
+        v
+    };
+    assert_eq!(told(again), told(&sites));
+    // Saved before: no places, no sites, said.
+    for k in ["places", "grow_in_places", "fall_in_places"] {
+        saved.results.as_object_mut().unwrap().remove(k).expect(k);
+    }
+    let (old, _) = crate::vegetation::saved::read(&saved).unwrap();
+    assert!(!old.placed && old.grow.len() == back.grow.len());
+    assert!(view.grouped(&old, (2, 1), 10.0).is_none());
+    assert!(NO_PLACES.contains("run the check again"));
+    std::fs::remove_dir_all(file.parent().unwrap()).ok();
+}
+
 /// The synthetic project with invented trees beside its first spans: a
 /// ground point every 4 m, clumps of trees of 6 to 24 m now left, now
 /// right of the wires, and in the second span no ground point near them
@@ -1165,6 +1288,12 @@ fn vegetation_rendered_for_review() {
     run(&mut h);
     h.run_steps(4);
     save(&mut h, "results");
+    h.get_by_label_contains("by work site (").click();
+    h.run_steps(3);
+    save(&mut h, "sites");
+    h.state_mut().ready().unwrap().vegetation.sites.shown = crate::vegetation_sites::Shown::Points;
+    h.run_steps(3);
+    save(&mut h, "site-points");
     h.get_by_label("Dock as a panel").click();
     h.run_steps(3);
     for (tab, name) in [

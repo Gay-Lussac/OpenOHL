@@ -253,6 +253,35 @@ fn danger_trees_with_swing_arc_ice_and_isoclearance_lines() {
     assert!((margin - inside).abs() < 0.0011, "{nearest}");
     assert!(!rectangle(&[]).0);
     assert!(!rectangle(&["--clearance-up", "4", "--clearance", "5"]).0);
+    // The findings in work sites: the two trees 12 m apart, one site each
+    // at 10 m, one at 15 m; every finding written once.
+    let (sites, site_points) = (dir.join("sites.csv"), dir.join("site-points.csv"));
+    for (distance, n) in [("10", 2), ("15", 1)] {
+        let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
+            .args(["lidar", "vegetation"])
+            .arg(example("synthetic-line.ohl.json"))
+            .args(["--pointcloud", &cloud, "--weather"])
+            .arg(example("weather-cases.ohlwc"))
+            .args(["--case", "max temperature", "--clearance", "4"])
+            .args(["--fall-in", "--max-base-ground-distance", "3"])
+            .args(["--site-distance", distance, "--sites"])
+            .arg(&sites)
+            .arg("--site-points")
+            .arg(&site_points)
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        assert!(out.status.success(), "{stdout}");
+        assert!(stdout.contains(&format!("work sites: {n} of ")), "{stdout}");
+        assert!(stdout.contains("  site 1: "), "{stdout}");
+        let table = std::fs::read_to_string(&sites).unwrap();
+        assert!(table.starts_with(ohl_clearance::work_sites::SITES_CSV_HEADER));
+        assert_eq!(table.lines().count(), 1 + n, "{table}");
+        assert!(table.contains("(S1 span 1)"), "{table}");
+        let table = std::fs::read_to_string(&site_points).unwrap();
+        let rows: std::collections::BTreeSet<&str> = table.lines().skip(1).collect();
+        assert_eq!(rows.len(), table.lines().count() - 1, "none twice");
+    }
     // A requirement that does not read: refused with the reason.
     let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
         .args(["lidar", "vegetation"])

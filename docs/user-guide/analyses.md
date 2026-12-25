@@ -366,6 +366,16 @@ output's *nearest* is then the straight distance of the point deepest in
 the rectangle, and the CSV has two more columns at its end, `across_m`
 and `up_m`: its distances in plan and in height.
 
+**Work sites** (`--sites FILE`, `--site-points FILE`; 2026-12-25): the
+findings grouped into areas for the people who cut — those no farther
+apart in plan than `--site-distance` (10 m), or joined by a chain of such
+steps, are one site; no finding is left out. The first 20 are listed, the
+worst first; `--sites` writes a row per site
+(`site,x,y,lowest_z,highest_z,points,grow_in,fall_in,worst_grow_margin_m,worst_fall_margin_m,length_m,width_m,area_m2,spans`),
+`--site-points` a row per finding with its site
+(`site,section,span,from_structure,to_structure,class,x,y,z,grow_margin_m,fall_margin_m`).
+See [Work sites](vegetation.md#work-sites).
+
 ### The vegetation panel
 
 **Checks › Vegetation…** opens the same check in a window: the weather

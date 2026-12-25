@@ -1935,6 +1935,19 @@ impl Ready {
         }
     }
 
+    /// Brings the views to the box `lo`–`hi` (a work site of the
+    /// vegetation check, or one point) with some room round it; the
+    /// selection stays.
+    pub fn show_box(&mut self, lo: [f64; 3], hi: [f64; 3]) {
+        const ROOM: f64 = 15.0;
+        let centre = [0, 1, 2].map(|k| 0.5 * (lo[k] + hi[k]));
+        if let Some(cam) = self.view3d.camera.as_mut() {
+            cam.target = centre;
+            cam.distance = 1.1 * ohl_core::geometry::vec3::dist(lo, hi) + 4.0 * ROOM;
+        }
+        self.plan.frame(lo.map(|v| v - ROOM), hi.map(|v| v + ROOM));
+    }
+
     /// Selects every one of `targets` (a check's result row about several
     /// objects: a circuit's or a section's spans; a table's conductor path
     /// or circuit), the views brought to the first and widened to show

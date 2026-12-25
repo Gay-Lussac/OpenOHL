@@ -729,6 +729,41 @@ two colours; no line to the wire any more) while its panel is open, and
 saves them with a run in the performed checks. Drawing only: the plan and
 the profile mark one point a pixel, nothing computed is coarsened.
 
+### Work sites
+
+For the people who cut, the findings (every grow-in and fall-in point at
+every span) are grouped into sites (`ohl_clearance::work_sites`,
+2026-12-25). Two findings belong together when they are no farther apart
+in plan than the grouping distance \\( D \\), and so do findings joined by
+a chain of such steps: the groups are the connected parts of the graph
+with an edge between any two findings within \\( D \\) (single linkage).
+That has one answer: it does not depend on the order of the points, on a
+starting point or on a grid, every finding is in one site exactly once,
+and a site ends only where nothing found is within \\( D \\) of it. It
+sorts results and computes no distance to a wire. What it does not do:
+limit a site's length — along a forest edge the chain goes on.
+
+A site's points are its distinct vegetation points (one found at two
+spans is two findings and one point); its length is the largest distance
+between two of them in plan, its width the extent square to that, its
+area that of their convex hull. **These are the points', not the
+work's**: crowns beyond the points seen and the room to work in are not
+counted.
+
+How: the findings lie in square cells of side \\( D/\sqrt2 \\), all of a
+cell within \\( D \\) of each other; for two cells near each other only
+whether one pair is within \\( D \\) is asked, by boxes halved until they
+are too far apart or near enough; then the parts are joined (union-find).
+Near linear in the number of findings: 100 000 findings took 0.02 to 0.07 s
+(release build; 50 km of line, a dense wood, two dense stands just over
+\\( D \\) apart).
+
+Check by hand (`the_sites_by_hand`), \\( D \\) = 10 m: points at (0, 0),
+(8, 6) and (16, 0) are 10, 10 and 16 m apart, one site: 16 m long, 6 m
+wide, 48 m², its middle at (8, 2); a point at (40, 0) is 24 m on, a site
+of its own. At 9.99 m they are four. Further tests: the sites against
+every pair compared, the findings in another order, every finding once.
+
 ### How it is made fast
 
 How the computation is made fast, with its measured times: [Performance](../development/performance.md#lidar-clearance-checks-how-they-are-made-fast).

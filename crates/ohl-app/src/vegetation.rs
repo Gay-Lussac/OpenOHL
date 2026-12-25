@@ -45,6 +45,7 @@ use ohl_clearance::vegetation::{
     DEFAULT_MAX_BASE_GROUND_DISTANCE, DEFAULT_SEARCH_DISTANCE, Rectangle, VegetationCheck,
     VegetationParams, WireVegetation,
 };
+use ohl_clearance::work_sites::{Finding, SpanName};
 use ohl_io::codes::RulePresetChecked;
 use ohl_session::packing::{Reader, Writer};
 use ohl_session::reports::{self, CheckReport, ReportStatus};
@@ -57,6 +58,7 @@ use crate::model::Model;
 use crate::run_on::{Reads, RunOn};
 use crate::scene::Layer;
 use crate::selection::Selection;
+use crate::vegetation_sites::{Shown, SitesView};
 
 /// The id of a saved vegetation run in the library of performed checks.
 pub const CHECK_ID: &str = "ohl.vegetation";
@@ -319,6 +321,9 @@ pub struct Settings {
     pub ice: (Ice, f64),
     /// Worst points kept per span.
     pub keep: usize,
+    /// The grouping distance of the work sites, m (2026-12-25: sorts the
+    /// findings only).
+    pub site_distance: f64,
     /// Isoclearance lines asked for, and how.
     pub iso: (bool, IsoParams),
     /// How the wires are solved (decided 2026-11-01: e.g. max sag; none:
@@ -355,6 +360,7 @@ impl Default for Settings {
             steps: WindSteps::default(),
             ice: (Ice::Off, 5.0),
             keep: p.keep,
+            site_distance: ohl_clearance::work_sites::DEFAULT_DISTANCE,
             iso: (false, IsoParams::default()),
             calculation: None,
         }
@@ -488,6 +494,9 @@ impl Settings {
                 "spacing": self.iso.1.spacing,
             })),
         });
+        if self.site_distance != Self::default().site_distance {
+            out["site_distance"] = json!(self.site_distance);
+        }
         // Written only when used: the settings of a radial check as before.
         if self.by_rectangle {
             out["clearance_across"] = json!(self.across.to_toml());
@@ -594,6 +603,7 @@ impl Settings {
                     .get("keep")
                     .and_then(Value::as_u64)
                     .map_or(d.keep, |k| k as usize),
+                site_distance: num("site_distance", d.site_distance),
                 iso: (iso_on, iso),
                 // Runs saved before 2026-11-01: each section's own.
                 calculation: v
@@ -615,6 +625,13 @@ pub struct FoundPoint {
     pub base: Option<[f64; 3]>,
     /// Its case and position.
     pub label: u32,
+    /// The span it was found against ([`Report::places`]).
+    pub place: u32,
+    /// Its class.
+    pub class: u8,
+    /// Its margin of this kind, m (below 0; not a number: a run saved
+    /// before 2026-12-25).
+    pub margin: f64,
 }
 
 /// A questionable point (decided 2026-11-11): a vegetation point without
@@ -691,6 +708,11 @@ pub struct Report {
     pub grow: Vec<FoundPoint>,
     /// Every danger tree (top and base).
     pub fall: Vec<FoundPoint>,
+    /// The spans the points found are of (section, span).
+    pub places: Vec<(String, usize)>,
+    /// Every point found has its place, class and margin (not in a run
+    /// saved before 2026-12-25: no work sites then).
+    pub placed: bool,
     /// The cases and positions named (indices from the points and rows).
     pub labels: Vec<String>,
     /// Vegetation points read.
@@ -738,14 +760,22 @@ impl Report {
             })
         };
         let mut spans = Vec::new();
+        let mut places = Vec::new();
         let (mut grow, mut fall) = (Vec::new(), Vec::new());
         for (k, ((s, r), req)) in (positions.spans.iter().zip(results).zip(required)).enumerate() {
+            let place = places.len() as u32;
+            if !r.all.is_empty() {
+                places.push((s.wire.section.clone(), s.wire.span));
+            }
             for f in &r.all {
                 if f.grows {
                     grow.push(FoundPoint {
                         point: f.point,
                         base: None,
                         label: label(f.position),
+                        place,
+                        class: f.class,
+                        margin: f.grow_margin.unwrap_or(f64::NAN),
                     });
                 }
                 if f.falls {
@@ -753,6 +783,9 @@ impl Report {
                         point: f.point,
                         base: f.base,
                         label: label(f.fall_position),
+                        place,
+                        class: f.class,
+                        margin: f.fall_margin.unwrap_or(f64::NAN),
                     });
                 }
             }
@@ -798,6 +831,8 @@ impl Report {
             spans,
             grow,
             fall,
+            places,
+            placed: true,
             labels,
             points: 0,
             positions: positions.positions.len(),
@@ -839,6 +874,53 @@ impl Report {
                 }
             })
             .collect();
+    }
+
+    /// Every point found with its span and margins, a danger tree that
+    /// also grows in at the same span once with both; the spans numbered
+    /// as in [`Report::span_names`].
+    pub fn findings(&self) -> Vec<Finding> {
+        let key = |p: &FoundPoint| (p.point.map(f64::to_bits), p.class, p.place);
+        let mut out: Vec<Finding> = Vec::with_capacity(self.grow.len() + self.fall.len());
+        // The grow-in points of a place, class and span not yet met by a
+        // danger tree (a cloud can hold a point twice).
+        let mut open: HashMap<_, Vec<usize>> = HashMap::new();
+        for p in &self.grow {
+            open.entry(key(p)).or_default().push(out.len());
+            out.push(Finding {
+                point: p.point,
+                class: p.class,
+                span: p.place,
+                grow: Some(p.margin),
+                fall: None,
+            });
+        }
+        for p in &self.fall {
+            match open.get_mut(&key(p)).and_then(Vec::pop) {
+                Some(k) => out[k].fall = Some(p.margin),
+                None => out.push(Finding {
+                    point: p.point,
+                    class: p.class,
+                    span: p.place,
+                    grow: None,
+                    fall: Some(p.margin),
+                }),
+            }
+        }
+        out
+    }
+
+    /// The names of the spans the findings are numbered by, their
+    /// structures from `line`.
+    pub fn span_names(&self, line: &ohl_line::Line) -> Vec<SpanName> {
+        self.places
+            .iter()
+            .map(|(section, span)| SpanName {
+                section: section.clone(),
+                span: *span,
+                structures: line.span_structures(section, *span),
+            })
+            .collect()
     }
 
     /// The span a questionable point is near.
@@ -1085,6 +1167,8 @@ pub struct Out {
     /// A preset to apply (its plugin, the preset): its weather cases
     /// missing from the project created, then selected.
     pub preset: Option<(String, RulePresetChecked)>,
+    /// A box to bring into the views (a work site, a point of it).
+    pub frame: Option<[[f64; 3]; 2]>,
     /// The colours of the two layers chosen.
     pub colors: Option<[[u8; 3]; 2]>,
     /// A section of the user guide to open.
@@ -1109,6 +1193,8 @@ pub struct VegetationWindow {
     /// The results table's rows, by the answers taken (runs, saved runs
     /// shown) and the report's spans.
     rows: check_ui::CachedRows<(u64, u64, usize)>,
+    /// The work sites of the report shown.
+    pub(crate) sites: SitesView,
     /// What the views draw now: shown, report, colours.
     drawn: Option<(bool, u64, [[u8; 3]; 2])>,
     /// A saved run shown: what changed since it was saved, when it was
@@ -1456,6 +1542,8 @@ impl VegetationWindow {
         } else {
             (rest.across, rest.up) = (unused.across, unused.up);
         }
+        // It sorts the findings only.
+        rest.site_distance = unused.site_distance;
         let steps = std::mem::take(&mut rest.steps);
         let a = crate::revision::Asked::nothing()
             .the(
@@ -1772,9 +1860,15 @@ impl VegetationWindow {
                                     (self.job.generation, self.generation, report.spans.len());
                                 let line = &model.line;
                                 let rows = self.rows.get_or_build(key, || table_rows(report, line));
-                                if let Some(go) = report_ui(ui, report, line, rows) {
+                                let mut sites = SitesUi {
+                                    view: &mut self.sites,
+                                    answer: (self.job.generation, self.generation),
+                                    distance: &mut self.settings.site_distance,
+                                };
+                                if let Some(go) = report_ui(ui, report, line, rows, &mut sites) {
                                     out.go = Some(go);
                                 }
+                                out.frame = self.sites.go.take();
                             }
                         }
                         if self.report().is_some() {
@@ -2636,6 +2730,15 @@ fn table_rows(report: &Report, line: &ohl_line::Line) -> Vec<check_ui::Row> {
         .collect()
 }
 
+/// The work sites as the results show them.
+struct SitesUi<'a> {
+    view: &'a mut SitesView,
+    /// The answer shown (runs, saved runs).
+    answer: (u64, u64),
+    /// The grouping distance, m.
+    distance: &'a mut f64,
+}
+
 /// The results: the verdict, the exports, the spans in the shared table
 /// (spans 1-based, the units in the headers; a row clicked goes to its
 /// span), the notes and the worst points folded under it.
@@ -2644,6 +2747,7 @@ fn report_ui(
     report: &Report,
     line: &ohl_line::Line,
     rows: check_ui::KeptRows<'_>,
+    sites: &mut SitesUi<'_>,
 ) -> Option<Selection> {
     let mut go = None;
     let (enc, fall) = report
@@ -2755,6 +2859,32 @@ fn report_ui(
             );
         }
     });
+    // Room for the folds below: the notes, the worst points, the save
+    // row, and the questionable trees' list open (2026-11-12: it covered
+    // the worst points).
+    let below = check_ui::FOLDS_BELOW + 70.0 + if questionable > 0 { 290.0 } else { 0.0 };
+    if sites.view.choose(ui, report, sites.answer, sites.distance) == Shown::Spans {
+        go = span_table(ui, report, rows, below).or(go);
+    } else {
+        sites
+            .view
+            .table(ui, report, line, sites.answer, *sites.distance, below);
+    }
+    check_ui::notes_fold(ui, "vegetation", &report.notes);
+    if let Some(s) = questionable_ui(ui, report) {
+        go = Some(s);
+    }
+    worst_points_ui(ui, report);
+    go
+}
+
+/// The table of the spans; the span clicked.
+fn span_table(
+    ui: &mut egui::Ui,
+    report: &Report,
+    rows: check_ui::KeptRows<'_>,
+    below: f32,
+) -> Option<Selection> {
     use check_ui::Col;
     let rectangle = report.settings.by_rectangle;
     let clicked = check_ui::ResultTable::new(
@@ -2783,22 +2913,16 @@ fn report_ui(
     .rows_kept(rows)
     .span_structures(0)
     .csv("vegetation-spans.csv")
-    // Room for the folds below: the notes, the worst points, the save
-    // row, and the questionable trees' list open (2026-11-12: it covered
-    // the worst points).
-    .below(check_ui::FOLDS_BELOW + 70.0 + if questionable > 0 { 290.0 } else { 0.0 })
-    .ui(ui);
-    if let Some(k) = clicked {
-        let r = &report.spans[k];
-        go = Some(Selection::Span {
-            section: r.section.clone(),
-            span: r.span,
-        });
-    }
-    check_ui::notes_fold(ui, "vegetation", &report.notes);
-    if let Some(s) = questionable_ui(ui, report) {
-        go = Some(s);
-    }
+    .below(below)
+    .ui(ui)?;
+    report.spans.get(clicked).map(|r| Selection::Span {
+        section: r.section.clone(),
+        span: r.span,
+    })
+}
+
+/// The worst points of every span, folded.
+fn worst_points_ui(ui: &mut egui::Ui, report: &Report) {
     let worst: usize = report.spans.iter().map(|r| r.worst.len()).sum();
     egui::CollapsingHeader::new(format!("Worst points ({worst})"))
         .id_salt("vegetation-worst")
@@ -2840,7 +2964,6 @@ fn report_ui(
                 },
             );
         });
-    go
 }
 
 /// The heading of the questionable points' list: how many, and how many
@@ -2950,6 +3073,9 @@ pub fn handle(r: &mut crate::app::Ready, out: Out) {
     if let Some(target) = out.go {
         r.go_to(target);
     }
+    if let Some([lo, hi]) = out.frame {
+        r.show_box(lo, hi);
+    }
     if let Some(colors) = out.colors {
         r.model.vegetation_colors = colors;
     }
@@ -3022,12 +3148,53 @@ pub mod saved {
                 point,
                 base: bases.as_ref().map(|b| [point[0], point[1], m(b[i])]),
                 label: u32::try_from(r.u()?).map_err(|e| e.to_string())?,
+                // (Read by `unpack_places`, if saved.)
+                place: u32::MAX,
+                class: 0,
+                margin: f64::NAN,
             });
         }
         if !r.done() {
             return Err("bytes left over".into());
         }
         Ok(out)
+    }
+
+    /// The place, class and margin of each point (2026-12-25), beside the
+    /// points: the margins in mm, rounded down — never better than they
+    /// were.
+    fn pack_places(list: &[FoundPoint]) -> Result<String, String> {
+        let mut w = Writer::default();
+        w.u(list.len() as u64);
+        w.deltas(list.iter().map(|p| (p.margin * 1000.0).floor() as i64));
+        for p in list {
+            w.u(u64::from(p.place));
+            w.u(u64::from(p.class));
+        }
+        ohl_session::packing::pack(&w.0)
+    }
+
+    /// Reads [`pack_places`] back onto the points `list` (their spans one
+    /// of `places`).
+    fn unpack_places(text: &str, list: &mut [FoundPoint], places: usize) -> Result<(), String> {
+        let raw = ohl_session::packing::unpack(text, 1 << 31)?;
+        let mut r = Reader(&raw);
+        if r.u()? != list.len() as u64 {
+            return Err("places of another number of points".into());
+        }
+        let margins = r.deltas(list.len())?;
+        for (p, m) in list.iter_mut().zip(margins) {
+            p.margin = m as f64 / 1000.0;
+            p.place = u32::try_from(r.u()?).map_err(|e| e.to_string())?;
+            p.class = u8::try_from(r.u()?).map_err(|e| e.to_string())?;
+            if p.place as usize >= places {
+                return Err(format!("a point of span {} of {places}", p.place));
+            }
+        }
+        if !r.done() {
+            return Err("bytes left over".into());
+        }
+        Ok(())
     }
 
     /// The results of a report.
@@ -3070,6 +3237,12 @@ pub mod saved {
             "grow_in": pack_points(&report.grow, false)?,
             "fall_in": pack_points(&report.fall, true)?,
         });
+        // For the work sites; an older program passes over them.
+        if report.placed {
+            out["places"] = report.places.iter().map(|(s, k)| json!([s, k])).collect();
+            out["grow_in_places"] = json!(pack_places(&report.grow)?);
+            out["fall_in_places"] = json!(pack_places(&report.fall)?);
+        }
         // The questionable points: written only when there are some, the
         // version raised with them (an older program then refuses the
         // run instead of showing it without them).
@@ -3204,14 +3377,33 @@ pub mod saved {
                 })
             })
             .collect();
-        let questionable_spans = list("questionable_spans")
-            .iter()
-            .filter_map(|s| Some((s.get(0)?.as_str()?.to_owned(), s.get(1)?.as_u64()? as usize)))
-            .collect();
+        let named = |k: &str| -> Vec<(String, usize)> {
+            list(k)
+                .iter()
+                .filter_map(|s| {
+                    Some((s.get(0)?.as_str()?.to_owned(), s.get(1)?.as_u64()? as usize))
+                })
+                .collect()
+        };
+        let questionable_spans = named("questionable_spans");
+        let (mut grow, mut fall) = (points("grow_in", false)?, points("fall_in", true)?);
+        let places = named("places");
+        // A run saved before 2026-12-25: no places.
+        let mut placed = true;
+        for (k, points) in [("grow_in_places", &mut grow), ("fall_in_places", &mut fall)] {
+            match v.get(k).and_then(Value::as_str) {
+                Some(t) => {
+                    unpack_places(t, points, places.len()).map_err(|e| format!("{k}: {e}"))?;
+                }
+                None => placed = false,
+            }
+        }
         let report = Report {
             spans,
-            grow: points("grow_in", false)?,
-            fall: points("fall_in", true)?,
+            grow,
+            fall,
+            places,
+            placed,
             labels: strings("labels"),
             points: v.get("points").and_then(Value::as_u64).unwrap_or(0),
             positions: v.get("positions").and_then(Value::as_u64).unwrap_or(0) as usize,
@@ -3246,11 +3438,22 @@ pub mod saved {
                     ],
                     base: None,
                     label: (i % 7) as u32,
+                    place: (i % 3) as u32,
+                    class: 3 + (i % 3) as u8,
+                    margin: -f64::from(i % 900) * 0.01 - 0.0004,
                 })
                 .collect();
             let text = pack_points(&grow, false).unwrap();
             assert!(text.len() < 12 * grow.len(), "{}", text.len());
-            let back = unpack_points(&text, false).unwrap();
+            let mut back = unpack_points(&text, false).unwrap();
+            // Their places beside: margins rounded down to the millimetre.
+            let text = pack_places(&grow).unwrap();
+            assert!(unpack_places(&text, &mut back, 2).is_err(), "3 spans");
+            unpack_places(&text, &mut back, 3).unwrap();
+            for (a, b) in back.iter().zip(&grow) {
+                assert_eq!((a.place, a.class), (b.place, b.class));
+                assert!(a.margin < 0.0 && a.margin <= b.margin && b.margin - a.margin < 0.0011);
+            }
             for (a, b) in back.iter().zip(&grow) {
                 for k in 0..3 {
                     assert!((a.point[k] - b.point[k]).abs() < 0.0005);
