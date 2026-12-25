@@ -73,6 +73,7 @@ fn span_wires(k: usize, phi: f64, sag: f64) -> Vec<(Wire, Axis)> {
             surface_radius: 0.015,
             polyline_error: 0.002,
             other_shape: false,
+            under: None,
         };
         out.push((wire, Axis::new(a1, a2).unwrap()));
     }

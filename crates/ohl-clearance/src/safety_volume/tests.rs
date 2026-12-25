@@ -30,6 +30,7 @@ fn straight(length: f64, y: f64, z: f64, kv: Option<f64>) -> Wire {
         surface_radius: 0.0,
         polyline_error: 0.0,
         other_shape: false,
+        under: None,
     }
 }
 

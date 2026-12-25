@@ -35,6 +35,7 @@ use crate::geometry::{
     P3, closest_between_segments, closest_on_segment, closest_on_triangle, crossing_in_plan,
     distance, over_in_plan,
 };
+use crate::parameter_sets::Under;
 use crate::rules::{Required, Rule};
 
 /// Spacing of wire samples for the radial distance to the ground, m: the
@@ -95,6 +96,11 @@ pub struct Wire {
     /// ([`JumperShape::other_still`], [`wires_both_shapes`]): a wire of its
     /// own beside the jumper in the shape it is solved in (2026-12-17).
     pub other_shape: bool,
+    /// The parameter set it is solved under, where the wires of sections on
+    /// routes of different sets are checked beside each other, each section
+    /// there under every set it takes
+    /// ([`crate::parameter_sets::EachUnder`]); none: one wire for each span.
+    pub under: Option<Under>,
 }
 
 /// What the name of a jumper's wire ends with where it is in its second
@@ -319,6 +325,7 @@ pub fn wires_of(line: &Line, shapes: &[SectionShape], jumpers: &[JumperShape]) -
                 surface_radius: span.surface_radius,
                 polyline_error: span.polyline_error,
                 other_shape: false,
+                under: None,
                 ends: section.map_or(Vec::new(), |s| {
                     let mut e: Vec<String> = s.points.iter().skip(k).take(2).map(key).collect();
                     // Its clamps jumpers hang on: where taps join them to
@@ -355,6 +362,7 @@ pub fn wires_of(line: &Line, shapes: &[SectionShape], jumpers: &[JumperShape]) -
             surface_radius: j.surface_radius,
             polyline_error: j.polyline_error,
             other_shape: false,
+            under: None,
             ends: def.map_or(Vec::new(), |d| {
                 let end = |e: &ohl_line::JumperEnd| match e {
                     ohl_line::JumperEnd::Wire(p) => key(p),
@@ -2001,7 +2009,8 @@ pub enum PairMode {
 /// `include_same_phase`. Wires sharing an end point (within 1 cm) are
 /// connected — adjacent spans, a jumper and its sections — and not checked
 /// against each other; nor is a jumper in its two shapes
-/// ([`wires_both_shapes`]).
+/// ([`wires_both_shapes`]). Of wires checked beside each other under several
+/// parameter sets, those under different ones ([`Under::pair`]).
 pub fn wire_pairs(rule: &Rule, a: &[Wire], b: &WireSet, mode: PairMode) -> Vec<PairResult> {
     let mut pairs: HashMap<(usize, usize), WireResult> = HashMap::new();
     // What depends on the two wires only, worked out once per pair and not
@@ -2027,6 +2036,9 @@ pub fn wire_pairs(rule: &Rule, a: &[Wire], b: &WireSet, mode: PairMode) -> Vec<P
             for (j, k) in candidates {
                 let other = &b.wires[j];
                 let required = *of_pair.entry(j).or_insert_with(|| {
+                    if !Under::pair(wire, other) {
+                        return None;
+                    }
                     let same_phase = other.circuit == wire.circuit && other.phase == wire.phase;
                     let circuits = rule.circuits.admits(&wire.circuit, &other.circuit);
                     let skip = match mode {
@@ -2178,6 +2190,7 @@ mod tests {
             surface_radius: 0.0,
             polyline_error: 0.0,
             other_shape: false,
+            under: None,
         }
     }
 

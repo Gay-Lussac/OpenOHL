@@ -7,15 +7,39 @@
 //! checked again, and under which set. One copy for OHL-Design, the command
 //! line and the server's scoped checks (2026-12-24: before, only OHL-Design
 //! checked again, and the others took the first route's set).
+//!
+//! **Two wires, each under a set of its own** ([`EachUnder`], 2026-12-25). A
+//! distance between two wires depends on where those two hang and on nothing
+//! else, and a section hangs where it does under one of the sets it takes
+//! ([`ohl_line::parameters::ParameterSets::of_section`]). So the pairs of (section, set) are all
+//! there is: every wire of every section under every set it takes is put into
+//! one list ([`EachUnder::together`]), and the checks between wires run once on
+//! that list, a pair being two different sections under two different sets
+//! ([`Under::pair`]). Two under the same set are in that set's own run, two
+//! drawn as they are in the first; no combination of three wires or more can
+//! bring two of them nearer than their own pair does. Nothing is solved that
+//! the runs under each set do not solve.
+//!
+//! What is not one of these states is a section *solved together* with another
+//! one, each under a set of its own ([`EachUnder::left_out`]): an assembly, a
+//! spacer or a jumper joins them. The structures do not: every clearance check
+//! solves the wires on rigid structures, at every calculation level, and says
+//! so ([`crate::rigid_structures`]); one wire's pull moves no other through
+//! its tower there.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use ohl_line::Line;
 use ohl_line::parameters::Parameters;
 
+use crate::checks::{PairResult, Wire};
+use crate::rules::{Rule, Target};
+
 /// A set some sections are checked again under.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Again {
+    /// Its place among the line's sets ([`ohl_line::parameters::ParameterSets::sets`]).
+    pub set: usize,
     /// The set in words: "route B's parameters".
     pub words: String,
     /// The set: the line is solved under it with
@@ -55,13 +79,237 @@ impl Again {
     }
 }
 
-/// What checking sections again under each set leaves out: every other wire
-/// is taken under the same set there, not under its own route's.
-pub const LEFT_OUT: &str = "NOT ON THE SAFE SIDE: sections on routes of different parameters are \
-    checked under each set with every other wire under the same set. Left out: such a section under \
-    one route's parameters beside another route's wire under that route's own. Why it can be unsafe: \
-    the two can hang nearer to each other than in either run. Safe: the same parameters on the \
-    routes that meet (Project › Criteria › Parameters per route)";
+/// The set a wire is under in a list that holds a section's wires under
+/// several ([`EachUnder`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Under {
+    /// The set ([`ohl_line::parameters::ParameterSets::sets`]).
+    pub set: usize,
+    /// It is the one the section is drawn with: as in the first run, every
+    /// section under its own first route's set.
+    pub drawn: bool,
+}
+
+impl Under {
+    /// Whether `a` and `b` are a pair to check: any two wires of a list
+    /// without sets; else two different sections (jumpers) under two
+    /// different sets, but not both as drawn. A section is under one set at a
+    /// time, two under the same set are checked in that set's run, and two as
+    /// drawn in the first.
+    pub fn pair(a: &Wire, b: &Wire) -> bool {
+        match (a.under, b.under) {
+            (Some(x), Some(y)) => x.set != y.set && !(x.drawn && y.drawn) && a.section != b.section,
+            _ => true,
+        }
+    }
+}
+
+/// The wires of a line whose sections take several sets, each under every one
+/// it takes, to be checked beside each other (the module's notes).
+#[derive(Debug, Clone)]
+pub struct EachUnder {
+    /// Each set in words.
+    words: Vec<String>,
+    /// Per section and `jumper:ID`: its place in the line and the set it is
+    /// drawn with.
+    of: HashMap<String, (usize, usize)>,
+    /// The sections solved together with another one, where the two can be
+    /// under different sets ([`coupled`]).
+    coupled: Vec<String>,
+}
+
+impl EachUnder {
+    /// Of `line`; none where no section takes several sets: nothing to check
+    /// beside what is drawn.
+    ///
+    /// Expected cost: none when no route carries parameters; else the sets of
+    /// the line once and a pass over its jumpers.
+    pub fn of(line: &Line) -> Option<Self> {
+        if !line.has_route_parameters() {
+            return None;
+        }
+        let sets = line.parameter_sets();
+        if sets.several().is_empty() {
+            return None;
+        }
+        let index = ohl_line::index::LineIndex::of(line);
+        let mut of = HashMap::new();
+        for (k, s) in line.sections.iter().enumerate() {
+            of.insert(s.id.clone(), (k, sets.governing(k)));
+        }
+        for (n, j) in line.jumpers.iter().enumerate() {
+            // As the solve takes it: the set of the section at its first end.
+            let set = (index.jumper_section(line, j))
+                .and_then(|s| of.get(&s.id))
+                .map_or(0, |(_, set)| *set);
+            of.insert(format!("jumper:{}", j.id), (line.sections.len() + n, set));
+        }
+        Some(Self {
+            words: (0..sets.sets.len()).map(|i| sets.words(i)).collect(),
+            of,
+            coupled: (coupled(line, &sets.own).into_iter())
+                .map(|k| line.sections[k].id.clone())
+                .collect(),
+        })
+    }
+
+    /// `wires` as drawn, each with the set it is under.
+    pub fn drawn(&self, wires: &[Wire]) -> Vec<Wire> {
+        let under = |w: &Wire| Under {
+            set: self.of.get(&w.section).map_or(0, |(_, set)| *set),
+            drawn: true,
+        };
+        (wires.iter())
+            .map(|w| Wire {
+                under: Some(under(w)),
+                ..w.clone()
+            })
+            .collect()
+    }
+
+    /// Of `wires`, solved under `set`, those of the sections checked again
+    /// under it.
+    pub fn under(set: &Again, wires: &[Wire]) -> Vec<Wire> {
+        let under = Some(Under {
+            set: set.set,
+            drawn: false,
+        });
+        (wires.iter())
+            .filter(|w| set.takes(&w.section))
+            .map(|w| Wire { under, ..w.clone() })
+            .collect()
+    }
+
+    /// The lists of one weather case (one wind position) as one, by
+    /// [`EachUnder::place`].
+    pub fn together(&self, lists: impl IntoIterator<Item = Vec<Wire>>) -> Vec<Wire> {
+        let mut all: Vec<Wire> = lists.into_iter().flatten().collect();
+        all.sort_by_key(|w| self.place(w));
+        all
+    }
+
+    /// The place of wire `w` in such a list: in the line's order, then by its
+    /// set, so that a pair is told in the same order whatever its sets are.
+    pub fn place(&self, w: &Wire) -> (usize, usize, bool, Option<Under>) {
+        let k = self.of.get(&w.section).map_or(usize::MAX, |(k, _)| *k);
+        (k, w.span, w.other_shape, w.under)
+    }
+
+    /// "under route B's parameters": the set `under`.
+    pub fn named(&self, under: Option<Under>) -> String {
+        let words = under.and_then(|u| self.words.get(u.set));
+        words.map_or(String::new(), |w| format!("under {w}"))
+    }
+
+    /// The sets of a pair: "the wire under route A's parameters, the other
+    /// under route B's parameters".
+    pub fn pair_words(&self, a: Option<Under>, b: Option<Under>) -> String {
+        format!("the wire {}, the other {}", self.named(a), self.named(b))
+    }
+
+    /// What a check that took the wires so says.
+    pub fn note(&self) -> String {
+        "Sections on routes of different parameters: their wires also checked beside each other \
+         and beside the line's other wires with each wire under a set of its own, in every \
+         combination of the sets their routes give; the worst governs (the safe side; Criteria › \
+         Parameters per route)."
+            .to_owned()
+    }
+
+    /// What it leaves out, where the line has it: sections solved together,
+    /// each under a set of its own.
+    pub fn left_out(&self) -> Option<String> {
+        (!self.coupled.is_empty()).then(|| {
+            format!(
+                "NOT ON THE SAFE SIDE: section(s) {} are joined to another section by a common \
+                 assembly, a spacer or a jumper, and the two can be under different parameters; \
+                 they are solved together, both under one set. Left out: the two joined, each \
+                 under its own route's set. Why it can be unsafe: they, or the jumper between \
+                 them, then hang otherwise than in either solve, perhaps nearer to each other or \
+                 to a third wire. Safe: the same parameters on the routes that meet (Criteria › \
+                 Parameters per route)",
+                crate::solve_notes::named(&self.coupled.iter().collect::<Vec<_>>())
+            )
+        })
+    }
+}
+
+/// The sections (indices) joined to another one by an assembly, a spacer or a
+/// jumper where the sets `own` of the joined ones are not one and the same: two
+/// sections that both take the same two sets count, as the one can be under
+/// the first and the other under the second. (Not through a structure: the
+/// clearance checks solve on rigid ones.)
+///
+/// Expected cost: a pass over the sections, spacers and jumpers.
+fn coupled(line: &Line, own: &[Vec<usize>]) -> BTreeSet<usize> {
+    let mut groups = ohl_line::solve::coupled_groups(line);
+    groups.extend(ohl_line::solve::spacer_groups(line));
+    let mut holding: HashMap<&ohl_line::SectionPoint, Vec<usize>> = HashMap::new();
+    let mut index: HashMap<&str, usize> = HashMap::new();
+    for (k, s) in line.sections.iter().enumerate() {
+        index.insert(&s.id, k);
+        for p in &s.points {
+            holding.entry(p).or_default().push(k);
+        }
+    }
+    for j in &line.jumpers {
+        let mut joined = Vec::new();
+        for end in [&j.from, &j.to] {
+            match end {
+                ohl_line::JumperEnd::Wire(at) => {
+                    joined.extend(holding.get(at).into_iter().flatten().copied());
+                }
+                ohl_line::JumperEnd::Tap { tap } => joined.extend(
+                    (line.tap_section(tap, 0)).and_then(|s| index.get(s.id.as_str()).copied()),
+                ),
+            }
+        }
+        groups.push(joined);
+    }
+    let mut out = BTreeSet::new();
+    for group in groups {
+        let sections: BTreeSet<usize> = group.into_iter().collect();
+        let sets: BTreeSet<usize> = (sections.iter().flat_map(|&k| &own[k]).copied()).collect();
+        if sections.len() > 1 && sets.len() > 1 {
+            out.extend(sections);
+        }
+    }
+    out
+}
+
+/// The rules of `rules` between the wires of one line, the others kept in
+/// their places but applying to no case ([`crate::calculation::only`]): those
+/// checked with each wire under a set of its own. None without one.
+pub fn between(rules: &[Rule]) -> Option<Vec<Rule>> {
+    let is = |r: &Rule| {
+        matches!(r.target, Target::SameLine { .. }) && r.cases != [crate::calculation::NO_CASE]
+    };
+    rules.iter().any(is).then(|| {
+        (rules.iter())
+            .map(|r| {
+                let mut r = r.clone();
+                if !is(&r) {
+                    r.cases = vec![crate::calculation::NO_CASE.into()];
+                    r.case_pairs = Vec::new();
+                }
+                r
+            })
+            .collect()
+    })
+}
+
+/// `pairs` of the wires `a` and `b` by the sets the two are under.
+pub fn by_sets(
+    a: &[Wire],
+    b: &[Wire],
+    pairs: Vec<PairResult>,
+) -> BTreeMap<(Option<Under>, Option<Under>), Vec<PairResult>> {
+    let mut out: BTreeMap<_, Vec<PairResult>> = BTreeMap::new();
+    for p in pairs {
+        out.entry((a[p.a].under, b[p.b].under)).or_default().push(p);
+    }
+    out
+}
 
 /// The sets sections of `line` are checked again under; empty for a line of
 /// one set.
@@ -104,6 +352,7 @@ pub fn again(line: &Line) -> Vec<Again> {
                 .map(|(j, _)| (*j).to_owned())
                 .collect();
             (!sections.is_empty()).then(|| Again {
+                set: i,
                 words: sets.words(i),
                 parameters: parameters.clone(),
                 sections,
@@ -111,4 +360,309 @@ pub fn again(line: &Line) -> Vec<Again> {
             })
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::case::{CaseTargets, Outcome, check_case, check_case_pairs};
+    use crate::rules::RuleSet;
+
+    /// The example line, every structure on both of its routes, the second
+    /// with softer strings: sections S1, S2 and S3 each under two sets.
+    fn line() -> Line {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples/synthetic-line/synthetic-line.ohl.json");
+        let mut line = Line::load(&path).unwrap();
+        let both: Vec<String> = line.routes.iter().map(|r| r.id.clone()).collect();
+        for s in &mut line.structures {
+            s.routes = both.clone();
+        }
+        let mut p = line.parameters();
+        p.defaults.insulator_stiffness *= 0.25;
+        line.routes[1].parameters = Some(p);
+        line
+    }
+
+    /// A level wire of `section` along x at height `z`.
+    fn wire(section: &str, z: f64) -> Wire {
+        Wire {
+            section: section.into(),
+            span: 0,
+            circuit: section.into(),
+            phase: "L1".into(),
+            potential: None,
+            bundle: vec![],
+            points: (0..=50).map(|k| [2.0 * f64::from(k), 0.0, z]).collect(),
+            ends: vec![],
+            surface_radius: 0.0,
+            polyline_error: 0.0,
+            other_shape: false,
+            under: None,
+        }
+    }
+
+    fn rules(text: &str) -> Vec<Rule> {
+        RuleSet::parse(text).unwrap().rules
+    }
+
+    /// By hand: S1 hangs at 20 m under the line's parameters and at 17 m
+    /// under route B's, S2 below it at 15 m and at 12 m, S3 at 5 m under
+    /// both. Under one set for both, S1 and S2 are 5 m apart each time; S1
+    /// under B's above S2 under the line's 17 − 15 = 2 m, the other way round
+    /// 20 − 12 = 8 m. Every pair of two sections under two sets is there once,
+    /// in the line's order, and no pair of a section with itself or of two
+    /// under one set.
+    #[test]
+    fn two_wires_nearest_each_under_its_own_set() {
+        let line = line();
+        let each = EachUnder::of(&line).unwrap();
+        let sets = again(&line);
+        assert_eq!(sets.len(), 1);
+        let drawn = [wire("S1", 20.0), wire("S2", 15.0), wire("S3", 5.0)];
+        let other = [wire("S3", 5.0), wire("S2", 12.0), wire("S1", 17.0)];
+        let list = each.together([EachUnder::under(&sets[0], &other), each.drawn(&drawn)]);
+        assert_eq!(list.len(), 6);
+        let all = rules("[[rule]]\nname = \"r\"\ntarget = \"same_line\"\nradial = \"30 m\"\n");
+        let rules = between(&all).unwrap();
+        let targets = || CaseTargets {
+            voltages: &[None],
+            other_voltages: &[],
+            ground: None,
+            surfaces: &[],
+            point_classes: &[],
+            points: None,
+            other_wires: &[],
+            min_reach: 0.0,
+        };
+        let distances = |wires: &[Wire]| -> Vec<(String, String, f64)> {
+            let c = check_case(&rules, "any", wires, targets())
+                .unwrap()
+                .remove(0);
+            let Outcome::Pairs(pairs) = &c.outcome else {
+                panic!("{c:?}")
+            };
+            let name = |w: &Wire| {
+                let u = w.under.map_or(String::new(), |u| format!(" {}", u.set));
+                format!("{}{u}", w.section)
+            };
+            (pairs.iter())
+                .map(|p| {
+                    let d = p.result.radial.unwrap().distance;
+                    (name(&c.wires[p.a]), name(&c.wires[p.b]), d)
+                })
+                .collect()
+        };
+        for one in [&drawn[..], &other[..]] {
+            let of = distances(one);
+            let d = of.iter().find(|x| !x.0.contains('3') && !x.1.contains('3'));
+            assert!((d.unwrap().2 - 5.0).abs() < 1e-9, "{of:?}");
+        }
+        let mut found = distances(&list);
+        found.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
+        let want = [
+            ("S1 0", "S2 1", 8.0),
+            ("S1 0", "S3 1", 15.0),
+            ("S1 1", "S2 0", 2.0),
+            ("S1 1", "S3 0", 12.0),
+            ("S2 0", "S3 1", 10.0),
+            ("S2 1", "S3 0", 7.0),
+        ];
+        assert_eq!(found.len(), want.len(), "{found:?}");
+        for (f, w) in found.iter().zip(want) {
+            assert_eq!((f.0.as_str(), f.1.as_str()), (w.0, w.1));
+            assert!((f.2 - w.2).abs() < 1e-9, "{f:?}, not {w:?}");
+        }
+        // In words.
+        let (a, b) = (list[1].under, list[2].under);
+        assert_eq!(
+            each.pair_words(a, b),
+            "the wire under route branch's parameters, the other under the line's parameters"
+        );
+    }
+
+    /// The same across two weather cases: S1 with ice 3 m lower than given
+    /// above, against S2 without: 17 − 3 − 15 = −1 m of height, 1 m apart, S1
+    /// under route B's set with ice and S2 under the line's.
+    #[test]
+    fn a_case_pair_with_each_wire_under_its_own_set() {
+        let line = line();
+        let each = EachUnder::of(&line).unwrap();
+        let set = again(&line).remove(0);
+        let list = |lower: f64| {
+            each.together([
+                each.drawn(&[wire("S1", 20.0 - lower), wire("S2", 15.0 - lower)]),
+                EachUnder::under(&set, &[wire("S1", 17.0 - lower), wire("S2", 12.0 - lower)]),
+            ])
+        };
+        let (ice, bare) = (list(3.0), list(0.0));
+        let all = rules(
+            "[[rule]]\nname = \"r\"\ntarget = \"same_line\"\nradial = \"30 m\"\n\
+             case_pairs = [[\"ice\", \"bare\"]]\n",
+        );
+        let cases = [("ice", ice.as_slice()), ("bare", bare.as_slice())];
+        let c = check_case_pairs(&between(&all).unwrap(), &cases, &[None]).remove(0);
+        let mut found: Vec<(String, usize, String, usize, f64)> = (c.pairs.iter())
+            .map(|p| {
+                let (a, b) = (&c.wires[p.a], &c.others[p.b]);
+                let d = p.result.radial.unwrap().distance;
+                let set = |w: &Wire| w.under.unwrap().set;
+                (a.section.clone(), set(a), b.section.clone(), set(b), d)
+            })
+            .collect();
+        found.sort_by(|a, b| a.4.total_cmp(&b.4));
+        assert_eq!(found.len(), 4, "{found:?}");
+        let (a, i, b, j, d) = &found[0];
+        assert_eq!((a.as_str(), *i, b.as_str(), *j), ("S1", 1, "S2", 0));
+        assert!((d - 1.0).abs() < 1e-9, "{d}");
+    }
+
+    /// One wire is never a pair with itself: not a span under one set with the
+    /// same span under the other, not two spans of one section, not a jumper
+    /// in its two shapes, nor any of them across a pair of cases; and wires
+    /// joined at a point are none either, though under two sets their ends lie
+    /// apart.
+    #[test]
+    fn one_wire_under_two_sets_is_no_pair() {
+        let line = line();
+        let each = EachUnder::of(&line).unwrap();
+        let set = again(&line).remove(0);
+        let along = |section: &str, span: usize, z: f64| Wire {
+            span,
+            ends: vec![
+                format!("{section}:{span}"),
+                format!("{section}:{}", span + 1),
+            ],
+            // Beside each other, 1 m apart, so that they lie within reach.
+            points: wire(section, z)
+                .points
+                .iter()
+                .map(|p| [p[0], span as f64, z])
+                .collect(),
+            ..wire(section, z)
+        };
+        let shapes = |section: &str, z: f64| {
+            [false, true].map(|other_shape| Wire {
+                other_shape,
+                ends: vec!["S1:0".into(), "S2:0".into()],
+                ..wire(section, z)
+            })
+        };
+        let under = |set: usize, wires: Vec<Wire>| -> Vec<Wire> {
+            let under = Some(Under {
+                set,
+                drawn: set == 0,
+            });
+            wires.into_iter().map(|w| Wire { under, ..w }).collect()
+        };
+        let list = |z: f64| {
+            let all = |z: f64| {
+                let mut w: Vec<Wire> = (0..3).map(|k| along("S1", k, z)).collect();
+                w.extend(shapes("jumper:J", z + 0.5));
+                w
+            };
+            each.together([under(0, all(20.0 + z)), under(set.set, all(17.0 + z))])
+        };
+        let text = |more: &str| {
+            format!(
+                "[[rule]]\nname = \"r\"\ntarget = \"same_line\"\nradial = \"30 m\"\n\
+                 include_same_phase = true\n{more}"
+            )
+        };
+        let (a, b) = (list(0.0), list(0.3));
+        // The jumper hangs at S1's first point: joined to span 0, to the
+        // others it is another wire.
+        let two = |x: &Wire, y: &Wire| {
+            assert_ne!(x.section, y.section, "{x:?} {y:?}");
+            assert!(![x, y].iter().any(|w| w.section == "S1" && w.span == 0));
+            assert_ne!(x.under.unwrap().set, y.under.unwrap().set);
+        };
+        let targets = CaseTargets {
+            voltages: &[None],
+            other_voltages: &[],
+            ground: None,
+            surfaces: &[],
+            point_classes: &[],
+            points: None,
+            other_wires: &[],
+            min_reach: 0.0,
+        };
+        let one = between(&rules(&text(""))).unwrap();
+        let c = check_case(&one, "a", &a, targets).unwrap().remove(0);
+        let Outcome::Pairs(pairs) = &c.outcome else {
+            panic!("{c:?}")
+        };
+        // Spans 1 and 2 with the jumper, each way round, in both its shapes.
+        assert_eq!(pairs.len(), 2 * 2 * 2);
+        for p in pairs {
+            two(&c.wires[p.a], &c.wires[p.b]);
+        }
+        let of_cases = between(&rules(&text("case_pairs = [[\"a\", \"b\"]]\n"))).unwrap();
+        let cases = [("a", a.as_slice()), ("b", b.as_slice())];
+        let c = check_case_pairs(&of_cases, &cases, &[None]).remove(0);
+        assert!(!c.pairs.is_empty());
+        for p in &c.pairs {
+            two(&c.wires[p.a], &c.others[p.b]);
+        }
+    }
+
+    /// Sections joined by a jumper: said as left out where the two can be
+    /// under different sets, also when both take the same two (before, only
+    /// where they take different ones). Flexible structures join none: the
+    /// clearance checks solve on rigid ones at every calculation level, the
+    /// same wires to the last bit.
+    #[test]
+    fn what_is_solved_together_is_said_and_a_tower_joins_nothing() {
+        let mut line = line();
+        let jumpers = std::mem::take(&mut line.jumpers);
+        assert_eq!(EachUnder::of(&line).unwrap().left_out(), None);
+        let library = ohl_cables::Library::load(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libraries/cables"),
+        )
+        .unwrap();
+        let mut case = ohl_weather::WeatherCase::still(
+            "wind",
+            ohl_core::units::Temperature::from_celsius(5.0),
+        );
+        case.wind_pressure = ohl_core::units::Stress::from_pascals(600.0);
+        let states = crate::zone::wind_states(&[case], |_| true, &Default::default());
+        let wires = |line: &Line| {
+            let s = crate::zone::solve_states(
+                line,
+                &library,
+                &states,
+                &[],
+                true,
+                &ohl_core::budget::Budget::new(),
+                &Default::default(),
+            )
+            .unwrap();
+            assert!(s.failed.is_empty(), "{:?}", s.failed);
+            let points: Vec<_> = (s.shapes[0].iter())
+                .flat_map(|x| x.spans.iter().map(|x| x.points.clone()))
+                .collect();
+            points
+        };
+        let rigid = wires(&line);
+        line.solver.structures = ohl_line::StructuresInSolve::Full;
+        assert_eq!(wires(&line), rigid);
+        assert_eq!(EachUnder::of(&line).unwrap().left_out(), None);
+        // The example's jumper at T3, between S1 and S3.
+        line.jumpers = jumpers;
+        let said = EachUnder::of(&line).unwrap().left_out().unwrap();
+        assert!(said.starts_with("NOT ON THE SAFE SIDE"), "{said}");
+        assert!(said.contains("S1, S3") && !said.contains("S2"), "{said}");
+    }
+
+    /// A line of one set: nothing is made, nothing more is run; nor for rules
+    /// that are not between the line's wires.
+    #[test]
+    fn a_line_of_one_set_has_nothing_beside() {
+        let mut line = line();
+        assert!(EachUnder::of(&line).is_some());
+        line.routes[1].parameters = None;
+        assert!(EachUnder::of(&line).is_none() && again(&line).is_empty());
+        let ground = rules("[[rule]]\nname = \"g\"\ntarget = \"ground\"\nvertical = 7\n");
+        assert!(between(&ground).is_none());
+    }
 }

@@ -14,7 +14,7 @@
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use ohl_clearance::parameter_sets::{Again, again};
+use ohl_clearance::parameter_sets::{Again, EachUnder, Under, again};
 use ohl_clearance::{
     CaseTargets, NotChecked, Outcome, PairMode, PairResult, Rule, RuleSet, Skipped, Target, Wire,
     WireResult, WireSet, wires_both_shapes,
@@ -132,6 +132,7 @@ impl Prepared {
             let (other, said) = take(o.clone());
             let mut said = said;
             said.extend(ohl_clearance::solve_notes::low_factors(&other));
+            said.extend(ohl_clearance::solve_notes::one_set_only(&other));
             if gives || !said.is_empty() {
                 notes.extend(said.into_iter().map(|n| format!("{}: {n}", other.name)));
             }
@@ -1122,9 +1123,12 @@ pub fn cross_cases(
 /// each other set of the sections on routes of different parameters
 /// ([`ohl_clearance::parameter_sets`]): the line solved under it, the results
 /// of those sections taken beside the others', the case named with the set.
-/// None on a line of one set. What did not solve goes to `not_solved`.
+/// Then the rules between the wires with each wire under a set of its own
+/// ([`check_each_under`]), those of the cases as drawn being `drawn`. None on
+/// a line of one set. What did not solve goes to `not_solved`.
 ///
-/// Expected cost: per such set one solve and one check of the line per case.
+/// Expected cost: per such set one solve and one check of the line per case;
+/// and one more check between the wires per case.
 #[allow(clippy::too_many_arguments)]
 pub fn check_again(
     line: &Line,
@@ -1132,6 +1136,7 @@ pub fn check_again(
     cases: &[WeatherCase],
     calc: ohl_clearance::calculation::Calc,
     p: &mut Prepared,
+    drawn: &[CaseWires],
     csv: &mut String,
     extras: &mut ViewerExtras,
     env: &mut ohl_clearance::Envelope,
@@ -1141,6 +1146,12 @@ pub fn check_again(
     if p.rules.is_empty() {
         return Ok(out);
     }
+    let Some(each) = EachUnder::of(line) else {
+        return Ok(out);
+    };
+    // Per case its wires under every set.
+    let mut lists: Vec<Vec<Vec<Wire>>> =
+        (drawn.iter()).map(|c| vec![each.drawn(&c.wires)]).collect();
     for mut set in again(line) {
         if let Some((sections, jumpers)) = &p.scope {
             set.sections.retain(|s| sections.contains(s));
@@ -1149,14 +1160,11 @@ pub fn check_again(
         if set.sections.is_empty() && set.jumpers.is_empty() {
             continue;
         }
-        if out.is_empty() {
-            println!("note: {}", ohl_clearance::parameter_sets::LEFT_OUT);
-        }
         println!("note: {}", set.note());
         let under = line.with_parameters(&set.parameters);
         let l = ohl_clearance::calculation::line_for(&under, calc);
         let words = set.words.clone();
-        p.again = Some(set);
+        p.again = Some(set.clone());
         let mut wires: Vec<CaseWires> = Vec::new();
         for case in cases {
             let (shapes, jumpers) = solve(&l, library, case, |e| {
@@ -1168,9 +1176,95 @@ pub fn check_again(
         }
         cross_cases(&l, p, &wires, csv, extras, env);
         p.again = None;
+        for (of, c) in lists.iter_mut().zip(&wires) {
+            of.push(EachUnder::under(&set, &c.wires));
+        }
         out.extend(wires);
     }
+    if !out.is_empty() {
+        let lists: Vec<(&str, Vec<Wire>)> = (drawn.iter().zip(lists))
+            .map(|(c, of)| (c.case.as_str(), each.together(of)))
+            .collect();
+        check_each_under(line, p, &each, &lists, csv, extras, env)?;
+    }
     Ok(out)
+}
+
+/// The rules of `p` between the wires of `line`, each wire under a set of its
+/// own ([`EachUnder`]): `cases` holds each case's name and its wires under
+/// every set. The results are named as a case pair's: the first wire's case
+/// with its set, the second's with its own; without one, as drawn.
+fn check_each_under(
+    line: &Line,
+    p: &Prepared,
+    each: &EachUnder,
+    cases: &[(&str, Vec<Wire>)],
+    csv: &mut String,
+    extras: &mut ViewerExtras,
+    env: &mut ohl_clearance::Envelope,
+) -> Result<(), String> {
+    let Some(rules) = ohl_clearance::parameter_sets::between(&p.rules) else {
+        return Ok(());
+    };
+    println!(
+        "note: {} Named as a case pair: the first wire in the first, the second in the second; \
+         without a set, as drawn.",
+        each.note()
+    );
+    if let Some(n) = each.left_out() {
+        println!("note: {n}");
+    }
+    let label = |case: &str, under: Option<Under>| match under {
+        Some(u) if !u.drawn => format!("{case}, {}", each.named(under)),
+        _ => case.to_owned(),
+    };
+    let mut report = |ri: usize, cases: [&str; 2], a: &[Wire], b: &[Wire], pairs| {
+        for ((x, y), pairs) in ohl_clearance::parameter_sets::by_sets(a, b, pairs) {
+            let label = format!("{} × {}", label(cases[0], x), label(cases[1], y));
+            println!("{} — {label}", rule_header(&rules[ri], p));
+            let mut rows = String::new();
+            report_pairs(
+                ri,
+                &rules[ri],
+                &label,
+                (a, line),
+                (b, Some(line)),
+                &pairs,
+                &mut rows,
+                extras,
+                env,
+            );
+            push_rows(csv, &label, &rows);
+        }
+    };
+    for (case, wires) in cases {
+        let checks = ohl_clearance::check_case(
+            &rules,
+            case,
+            wires,
+            CaseTargets {
+                voltages: &p.voltages,
+                other_voltages: &p.other_voltages,
+                ground: None,
+                surfaces: &[],
+                point_classes: &[],
+                points: None,
+                other_wires: &[],
+                min_reach: 0.0,
+            },
+        )?;
+        for c in checks {
+            if let Outcome::Pairs(pairs) = c.outcome {
+                report(c.rule, [case, case], &c.wires, &c.wires, pairs);
+            }
+        }
+    }
+    let of: Vec<(&str, &[Wire])> = cases.iter().map(|(n, w)| (*n, w.as_slice())).collect();
+    for c in ohl_clearance::check_case_pairs(&rules, &of, &p.voltages) {
+        let names = [cases[c.first].0, cases[c.second].0];
+        report(c.rule, names, &c.wires, &c.others, c.pairs);
+    }
+    Ok(())
 }
 
 /// The sections and jumpers of `line` in `case`, each that does not solve
@@ -1520,17 +1614,19 @@ pub fn check_cases(
         }
         cross_cases(&l, p, &case_wires, &mut csv, &mut extras, &mut env);
         let mut not_solved = Vec::new();
-        case_wires.extend(check_again(
+        let again = check_again(
             line,
             library,
             cases,
             calc,
             p,
+            &case_wires,
             &mut csv,
             &mut extras,
             &mut env,
             &mut not_solved,
-        )?);
+        )?;
+        case_wires.extend(again);
         for text in not_solved {
             out.not_checked.other(text);
         }
@@ -1548,6 +1644,12 @@ pub fn check_cases(
     }
     p.set_rules(all_rules);
     out.notes.extend(again(line).iter().map(Again::note));
+    if let Some(each) = EachUnder::of(line)
+        && ohl_clearance::parameter_sets::between(p.rules()).is_some()
+    {
+        out.notes.push(each.note());
+        out.notes.extend(each.left_out());
+    }
     out.findings
         .sort_by(|a, b| (a.distance - a.required).total_cmp(&(b.distance - b.required)));
     for f in out

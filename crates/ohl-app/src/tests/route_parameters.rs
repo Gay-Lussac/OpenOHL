@@ -363,3 +363,121 @@ fn the_check_windows_take_the_finest_settings_of_the_sets() {
     let with = crate::route_parameters::with_check_defaults(&m.line, &d);
     assert_eq!(with.parameter_sets().sets.len(), sets.sets.len());
 }
+
+/// Two wires each under its own route's set (2026-12-25; before, only said to
+/// be left out): at the solved positions, on the swing arc between them, at
+/// the wind steps of a span the band does not hold, and across a pair of
+/// cases. The wires hang side by side on the same towers, the wind from 45°
+/// swinging one more than the other by the two laws: nearer than under either
+/// set for both.
+#[test]
+fn two_wires_are_checked_each_under_its_own_set() {
+    use ohl_clearance::rules::WindSteps;
+    use ohl_weather::ObliqueLaw;
+    let mut m = synthetic();
+    let both: Vec<String> = m.line.routes.iter().map(|r| r.id.clone()).collect();
+    for s in &mut m.line.structures {
+        s.routes = both.clone();
+    }
+    m.line.solver.wind.law = ObliqueLaw::CrossFlow;
+    let mut p = m.line.parameters();
+    p.solver.wind.law = ObliqueLaw::Projected;
+    m.line.routes[1].parameters = Some(p);
+    let mut wind =
+        ohl_weather::WeatherCase::still("oblique", ohl_core::units::Temperature::from_celsius(5.0));
+    let still = ohl_weather::WeatherCase {
+        name: "still".into(),
+        ..wind.clone()
+    };
+    wind.wind_pressure = ohl_core::units::Stress::from_pascals(1200.0);
+    wind.wind_direction = Some(ohl_weather::WindDirection::Angle(45.0));
+    let rules = ohl_clearance::RuleSet::parse(
+        "[[rule]]\nname = \"wires\"\ntarget = \"same_line\"\nradial = 30.0\n\
+         cases = [\"oblique\"]\n\
+         [[rule]]\nname = \"pair\"\ntarget = \"same_line\"\nradial = 30.0\n\
+         case_pairs = [[\"oblique\", \"still\"]]\n",
+    )
+    .unwrap()
+    .rules;
+    let run_at = |m: &model::Model, steps: &WindSteps, pascals: f64| {
+        let mut cases = [wind.clone(), still.clone()];
+        cases[0].wind_pressure = ohl_core::units::Stress::from_pascals(pascals);
+        crate::clearance::run(&crate::clearance::Input {
+            solved: None,
+            states: ohl_clearance::zone::wind_states(&cases, |_| true, steps),
+            arc: steps.arc.then(|| steps.margins()),
+            ..super::clearances::clearance_input(m, rules.clone())
+        })
+        .unwrap()
+    };
+    let run = |m: &model::Model, steps: &WindSteps| run_at(m, steps, 1200.0);
+    // The lowest of S1 against S2 by the rules named so.
+    let lowest = |r: &crate::clearance::Report, rule: &str| {
+        let of =
+            |s: &Selection, id: &str| matches!(s, Selection::Span { section, .. } if section == id);
+        (r.findings.iter())
+            .filter(|f| f.rule == rule && of(&f.wire, "S1"))
+            .filter(|f| f.other.as_ref().is_some_and(|o| of(o, "S2")))
+            .min_by(|a, b| a.distance.total_cmp(&b.distance))
+            .unwrap_or_else(|| panic!("no finding of {rule}"))
+            .clone()
+    };
+    let own = |rule: &str| format!("{rule} (each wire under a set of its own)");
+    let under = |rule: &str| format!("{rule} (under route branch's parameters)");
+    let plain = run(&m, &WindSteps::default());
+    for rule in ["wires", "pair"] {
+        let f = lowest(&plain, &own(rule));
+        assert!(
+            f.case.contains("under route branch's parameters")
+                && f.case.contains("under the line's parameters"),
+            "{}",
+            f.case
+        );
+        assert_eq!(plain.states[f.state].name, "oblique");
+        let (a, b) = (lowest(&plain, rule), lowest(&plain, &under(rule)));
+        if rule == "wires" {
+            assert!(f.distance < a.distance.min(b.distance) - 0.1, "{f:?}");
+        }
+    }
+    assert!(plain.rules.iter().any(|r| r.0 == own("wires")));
+    assert!(plain.rules.iter().any(|r| r.0 == under("wires")));
+    // The two that the jumper at T3 joins, S1 and S3, are said.
+    assert!(
+        plain
+            .notes
+            .iter()
+            .any(|n| n.contains("Left out") && n.contains("S3")),
+        "{:?}",
+        plain.notes
+    );
+    // On the swing arc the two are nowhere farther apart than at its ends.
+    let arc = WindSteps {
+        arc: true,
+        ..Default::default()
+    };
+    let swung = run(&m, &arc);
+    let at_ends = lowest(&plain, &own("wires")).distance;
+    assert!(lowest(&swung, &own("wires")).distance <= at_ends + 1e-6);
+    // A span the band does not hold, at its steps (a low wind: few of them):
+    // never above the run without them, and each finding at its position.
+    let swung = run_at(&m, &arc, 60.0);
+    crate::clearance::UNHELD.with(|u| *u.borrow_mut() = vec![(0, "S2".to_owned(), 1)]);
+    let stepped = run_at(&m, &arc, 60.0);
+    crate::clearance::UNHELD.with(|u| u.borrow_mut().clear());
+    assert!(stepped.states.iter().any(|s| s.lifted_only));
+    for r in [&plain, &swung, &stepped] {
+        for f in r.findings.iter().filter(|f| !f.case.contains("swing")) {
+            let at = r.states[f.state].describe();
+            assert!(f.case.starts_with(&at), "{} at {at}", f.case);
+        }
+    }
+    let (with, without) = (
+        lowest(&stepped, &own("wires")),
+        lowest(&swung, &own("wires")),
+    );
+    assert!(with.distance <= without.distance + 1e-6);
+    // One set on both routes: nothing beside.
+    m.line.routes[1].parameters = None;
+    let one = run(&m, &WindSteps::default());
+    assert!(one.findings.iter().all(|f| !f.rule.contains("own")));
+}

@@ -1565,6 +1565,7 @@ impl Calculation for GallopingSpan {
                     surface_radius: 0.0,
                     polyline_error: 0.0,
                     other_shape: false,
+                    under: None,
                 },
                 diameter: 0.03,
                 target: false,
@@ -1890,6 +1891,7 @@ impl Calculation for ClearanceSurface {
             surface_radius: radius,
             polyline_error: error,
             other_shape: false,
+            under: None,
         };
         let flat = |x: f64, y: f64| ohl_terrain::SurveyPoint {
             x,
@@ -1996,6 +1998,7 @@ impl Calculation for FallIn {
             surface_radius: 0.0,
             polyline_error: 0.0,
             other_shape: false,
+            under: None,
         };
         let params = VegetationParams {
             clearance: 0.0,
@@ -2075,6 +2078,7 @@ impl Calculation for SwingArcCase {
                     surface_radius: 0.0,
                     polyline_error: 0.0,
                     other_shape: false,
+                    under: None,
                 },
                 &axis,
             )
@@ -2156,6 +2160,7 @@ impl Calculation for SwingArcClearance {
                     surface_radius: 0.0,
                     polyline_error: 0.0,
                     other_shape: false,
+                    under: None,
                 },
                 &axis,
             )
@@ -2245,6 +2250,7 @@ impl Calculation for JumperBand {
                 surface_radius: 0.0,
                 polyline_error: 0.0,
                 other_shape: false,
+                under: None,
             })
         };
         let (still, blown) = (len("still_sag")?, len("blown_sag")?);
@@ -2818,6 +2824,7 @@ impl Calculation for SafetyVolumeCase {
             surface_radius: r,
             polyline_error: 0.0,
             other_shape: false,
+            under: None,
         };
         let params = SafetyParams {
             distance: Requirement::Fixed(d),

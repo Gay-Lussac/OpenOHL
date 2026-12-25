@@ -268,12 +268,46 @@ modelled for), the envelope may miss the mixed state.
   in a network's checks (since 2026-12-24;
   `ohl_clearance::parameter_sets`).
 
-  > **NOT ON THE SAFE SIDE** (said in the results since 2026-12-24) — *what is
-  > left out:* a section of several sets under one of them beside another
-  > route's wire under that route's own set (in each run every other wire is
-  > under the one set); *why it can be unsafe:* the two can hang nearer to
-  > each other than in either run; *what makes it safe:* the same parameters
-  > on the routes that meet.
+  **Two wires, each under a set of its own** (since 2026-12-25;
+  `ohl_clearance::parameter_sets::EachUnder`). A distance between two wires
+  depends on where these two hang and on nothing else, and each section hangs
+  as it does under one of the sets it takes. So every pair of two sections (or
+  jumpers) is checked with the one under set *i* and the other under set *j*,
+  for every *i* the one takes and every *j* the other takes: in every weather
+  case, at every wind position (the solved ones, the swing between them, the
+  steps of a span the swing band does not hold, one wind for both) and in every
+  pair of cases. That is all there is: a third wire does not change the
+  distance of two, so no combination of the whole line can bring them nearer
+  than one of their own pairs does. Two under the same set are in that set's
+  run, two as drawn in the first; only the others are added. The rules to the
+  ground and to points look at one wire at a time and need no more than each
+  set.
+
+  *By hand:* a wire hangs at 20 m under route A's parameters and at 17 m under
+  route B's, the one below it at 15 m and at 12 m. Under either set for both
+  they are 5 m apart. The upper one under B's and the lower one under A's:
+  17 − 15 = 2 m.
+
+  Through a **tower**, one wire moves no other here: the clearance checks
+  solve the wires on rigid structures at every calculation level, 3 and 4
+  too, and say in each result what that leaves out ([Structure
+  flexibility](structure-flexibility.md)). A wire is never paired with itself:
+  not one section under two sets, not two spans of one section.
+
+  What a section takes counts the sets of the sections it is solved together
+  with, so some of the pairs cannot occur: **conservative**. The findings name
+  the set of each of the two wires. Cost: nothing on a line of one set. Else one
+  more check between the wires per case; the wires are those of the runs under
+  each set (OHL-Design solves the sections concerned and those near them once
+  more under each).
+
+  > **NOT ON THE SAFE SIDE** (said in the results where the line has it) —
+  > *what is left out:* two sections **solved together** (a common assembly, a
+  > spacer, a jumper) with each under a set of its own; *why it can be unsafe:* they, or the jumper between
+  > them, then hang otherwise than in either solve, perhaps nearer to each other
+  > or to a third wire; *what makes it safe:* the same parameters on the routes that meet. The same
+  > holds for another line's wires near, which are taken under their first
+  > route's set.
 - **Structure loads** (C3's question 10, decided 2026-12-10): for each set
   a section may be under but is not drawn with, the line **preferring**
   that set (`Line::preferring`: every section whose own routes carry it
@@ -364,5 +398,6 @@ safe side**. On the example line with both routes on every tower, one route
 with the cross-flow law for the wind at an angle to a wire and the other with
 the projected area, a wind of 1200 Pa from 45° loads a point of tower T2
 with 5.3 kN under the first and 7.5 kN under the second; the command line
-gave 5.3 kN. Results of lines whose sections are on routes of different
+gave 5.3 kN. Until 2026-12-25 no front end checked two wires each under a set
+of its own (said in the results of 2026-12-24 only). Results of lines whose sections are on routes of different
 parameters have to be made again there; every other line keeps its results.

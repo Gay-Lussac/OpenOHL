@@ -999,6 +999,7 @@ pub(crate) mod tests {
                 surface_radius: 0.0,
                 polyline_error: 0.0,
                 other_shape: false,
+                under: None,
             },
             diameter_mm: 30.0,
             mass_kg_m: 3.0,

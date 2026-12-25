@@ -70,7 +70,12 @@ first, then the routes' in their order), and:
 - **Wire clearances** check it again under each other set, against the
   line's other wires as targets: its findings under each are listed
   ("… (under route B's parameters)"), the worst governs, said in the
-  notes;
+  notes. Two wires are also checked **each under a set of its own**, in every
+  combination their routes give ("… (each wire under a set of its own)", since
+  2026-12-25; the weather case then says which wire is under which): the two
+  can come nearest to each other there. On the command line such a result is
+  named as a pair of cases is, "ice × ice, under route B's parameters": the
+  first wire as drawn, the second under B's;
 - the **structure loads** (Compute structure loads) compute each
   structure where such a section hangs again under each other set of its
   routes (every such section under it), and keep the **larger usage**,

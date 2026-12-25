@@ -180,3 +180,97 @@ fn the_wire_clearances_keep_the_worst_set() {
         );
     }
 }
+
+/// Two wires each under its own route's set (2026-12-25; before, only said to
+/// be left out): S1 and S2 beside each other on the same towers, the wind from
+/// 45° swinging the one more under the projected area than the other under the
+/// cross-flow law. The lowest distance of the run is that of the wires solved
+/// here under one law each, below what either law gives for both.
+#[test]
+fn two_wires_each_under_its_own_set() {
+    let dir = folder("each");
+    std::fs::write(
+        dir.join("rules.ohlr"),
+        "format = \"ohl-clearance-rules\"\nversion = 1\nname = \"invented\"\n\
+         [[rule]]\nname = \"wires\"\ntarget = \"same_line\"\nradial = \"30 m\"\n\
+         include_same_phase = true\n",
+    )
+    .unwrap();
+    let run = |name: &str, line: ObliqueLaw, main: Option<ObliqueLaw>| {
+        let file = example(&dir, name, line, main);
+        let csv = dir.join(format!("{name}.csv"));
+        let (_, out, err) = common::ohl_status(&[
+            "line".as_ref(),
+            file.as_os_str(),
+            "--weather".as_ref(),
+            dir.join("cases.ohlwc").as_os_str(),
+            "--rules".as_ref(),
+            dir.join("rules.ohlr").as_os_str(),
+            "--clearance-csv".as_ref(),
+            csv.as_os_str(),
+        ]);
+        assert!(!err.contains("error:"), "{out}{err}");
+        // (A case's name may hold the set, with a comma: quoted.)
+        let table = std::fs::read_to_string(&csv)
+            .unwrap()
+            .replace("oblique, under", "oblique under");
+        // The lowest of S1 against S2, and its case.
+        let low = (table.lines().skip(1))
+            .map(|l| l.split(',').collect::<Vec<_>>())
+            .filter(|r| r[0] != "envelope" && r[3] == "S1" && r[7] == "S2")
+            .map(|r| (r[11].parse::<f64>().unwrap(), r[0].replace('"', "")))
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .expect("a pair");
+        (low, out)
+    };
+    let ((projected, _), alone) = run("projected", Projected, None);
+    let ((cross, _), _) = run("cross", CrossFlow, None);
+    assert!(!alone.contains("a set of its own"), "{alone}");
+    let ((mixed, case), said) = run("both", CrossFlow, Some(Projected));
+    // By hand: each section solved under its own law.
+    let library = ohl_cables::Library::load(&root().join("libraries/cables")).unwrap();
+    let weather = std::fs::read_to_string(dir.join("cases.ohlwc")).unwrap();
+    let weather = ohl_weather::WeatherCases::parse(&weather)
+        .unwrap()
+        .cases
+        .remove(0);
+    let points = |law: ObliqueLaw, section: &str| -> Vec<[f64; 3]> {
+        let line = ohl_line::Line::load(&example(&dir, "one", law, None)).unwrap();
+        let k = line.sections.iter().position(|s| s.id == section).unwrap();
+        let shape = ohl_line::solve::solve_line(&line, &library, &weather).remove(k);
+        shape
+            .unwrap()
+            .spans
+            .iter()
+            .flat_map(|s| s.points.clone())
+            .collect()
+    };
+    let nearest = |a: ObliqueLaw, b: ObliqueLaw| {
+        let (a, b) = (points(a, "S1"), points(b, "S2"));
+        let mut least = f64::INFINITY;
+        for p in &a {
+            for q in &b {
+                let d: f64 = (0..3).map(|k| (p[k] - q[k]).powi(2)).sum();
+                least = least.min(d.sqrt());
+            }
+        }
+        least
+    };
+    let want = nearest(Projected, CrossFlow).min(nearest(CrossFlow, Projected));
+    // (Less the two wires' radii, 28 mm, and the points' spacing.)
+    assert!(
+        (want - mixed - 0.028).abs() < 0.03,
+        "{mixed} m, by hand {want} m"
+    );
+    assert!(
+        mixed < projected.min(cross) - 0.1,
+        "{mixed}, {projected}, {cross}"
+    );
+    assert!(
+        case.contains(" × ") && case.contains("under route main's parameters"),
+        "{case}"
+    );
+    assert!(said.contains("each wire under a set of its own"), "{said}");
+    // The two that the jumper at T3 joins are said.
+    assert!(said.contains("Left out: the two joined"), "{said}");
+}

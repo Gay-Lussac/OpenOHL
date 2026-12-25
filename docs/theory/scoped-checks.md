@@ -110,7 +110,11 @@ reach are listed as used, the others as read.
 **Routes of different parameters** (since 2026-12-24). A section of the
 working set on routes of several [parameter sets](route-parameters.md) is
 checked under each: the results under another set follow the others, named
-with it. A neighbour's section of several sets is taken under its first
+with it. The rules between the line's own wires are also checked with each
+wire under a set of its own ([every pair of
+sets](route-parameters.md#sections-on-routes-of-different-parameters-the-worst-kept),
+since 2026-12-25), the line's sections near the working set among them.
+Another line's section of several sets is taken under its first
 route's, **NOT ON THE SAFE SIDE** (*left out:* its other routes' sets; *why it
 can be unsafe:* its wire can hang nearer under them; *what makes it safe:*
 the same parameters on its routes), said with the sections.

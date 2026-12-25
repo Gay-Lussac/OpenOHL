@@ -3702,6 +3702,7 @@ pub fn add_unbalanced_ice(
             surface_radius: s.surface_radius,
             polyline_error: s.polyline_error,
             other_shape: false,
+            under: None,
             ..span.wire.clone()
         };
         let axis = span.axis;
@@ -3736,6 +3737,7 @@ mod tests {
             surface_radius: 0.0,
             polyline_error: 0.0,
             other_shape: false,
+            under: None,
         }
     }
 

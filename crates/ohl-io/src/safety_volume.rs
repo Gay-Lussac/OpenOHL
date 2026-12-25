@@ -548,6 +548,7 @@ mod tests {
             surface_radius: 0.01,
             polyline_error: 0.0,
             other_shape: false,
+            under: None,
         };
         let p = SafetyParams {
             distance: Requirement::Fixed(3.0),

@@ -823,9 +823,12 @@ fn sections_of_several_sets_are_checked_under_each() {
             .expect("rules")
             .rules;
     let scoped = clearance::clearances(&mut net, &ws, &rules, &case).expect("scoped");
+    // (Of the sections: a jumper is compared with nothing below.)
+    let section = |w: &clearance::WireId| !w.section.starts_with("jumper:");
     let lowest = |r: &RuleResult| match &r.outcome {
         Outcome::Pairs(p) => p
             .iter()
+            .filter(|(a, b, _)| section(a) && section(b))
             .filter_map(|(_, _, x)| x.radial.as_ref())
             .map(|x| x.distance)
             .fold(f64::INFINITY, f64::min),
@@ -841,9 +844,77 @@ fn sections_of_several_sets_are_checked_under_each() {
         .iter()
         .map(|r| (r.name.as_str(), lowest(r)))
         .collect();
-    assert_eq!(under.len(), 2, "{under:?}");
     assert_eq!(under[1].0, format!("own, {named}"));
     assert!((under[0].1 - under[1].1).abs() > 1e-6, "{under:?}");
+
+    // And with each wire under a set of its own (2026-12-25; before, only
+    // said to be left out): by the wires solved under each set, taken here one
+    // by one.
+    let own = "under the line's parameters";
+    let wires = |line: &Line| {
+        let shapes: Vec<_> = ohl_line::solve::solve_line(line, &net.library, &case)
+            .into_iter()
+            .map(|r| r.expect("solves"))
+            .collect();
+        ohl_clearance::wires_of(line, &shapes, &[])
+    };
+    let (of_line, of_route) = (wires(&milder), wires(&heavier));
+    let place = |w: &ohl_clearance::Wire| line.sections.iter().position(|s| s.id == w.section);
+    // (A point every tenth of the pieces of its polyline.)
+    let dense = |w: &ohl_clearance::Wire| -> Vec<[f64; 3]> {
+        (w.points.windows(2))
+            .flat_map(|s| {
+                (0..=10).map(|t| {
+                    let t = f64::from(t) / 10.0;
+                    [0, 1, 2].map(|k| s[0][k] + (s[1][k] - s[0][k]) * t)
+                })
+            })
+            .collect()
+    };
+    let nearest = |first: &[ohl_clearance::Wire], second: &[ohl_clearance::Wire]| {
+        let mut least = f64::INFINITY;
+        for a in first {
+            for b in second.iter().filter(|b| place(a) < place(b)) {
+                let (on_a, on_b) = (dense(a), dense(b));
+                for p in &on_a {
+                    for q in &on_b {
+                        let d = (0..3).map(|k| (p[k] - q[k]).powi(2)).sum::<f64>().sqrt();
+                        least = least.min(d - a.surface_radius - b.surface_radius);
+                    }
+                }
+            }
+        }
+        least
+    };
+    assert_eq!(under.len(), 4, "{under:?}");
+    for (first, second, words) in [
+        (
+            &of_line,
+            &of_route,
+            format!("the wire {own}, the other {named}"),
+        ),
+        (
+            &of_route,
+            &of_line,
+            format!("the wire {named}, the other {own}"),
+        ),
+    ] {
+        let found = under.iter().find(|u| u.0 == format!("own, {words}"));
+        let found = found.unwrap_or_else(|| panic!("{words}: {under:?}")).1;
+        let want = nearest(first, second);
+        assert!(
+            (found - want).abs() < 0.05,
+            "{words}: {found} m, not {want} m"
+        );
+    }
+    let least = |k: &[(&str, f64)]| k.iter().map(|x| x.1).fold(f64::INFINITY, f64::min);
+    assert!(least(&under[2..]) < least(&under[..2]) - 0.05, "{under:?}");
+    // The two that a jumper joins are said.
+    assert!(
+        (scoped.notes.iter()).any(|n| n.contains("Left out: the two joined")),
+        "{:?}",
+        scoped.notes
+    );
 }
 
 #[test]

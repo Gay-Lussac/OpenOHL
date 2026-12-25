@@ -2772,17 +2772,19 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
             );
             // Under each other set of the sections on routes of different
             // parameters: the worst governs.
-            case_wires[g].extend(clearance_run::check_again(
+            let again = clearance_run::check_again(
                 &rules_line,
                 &library,
                 &cases,
                 calc,
                 &mut prepared,
+                &case_wires[g],
                 &mut clearance_rows,
                 &mut extras,
                 &mut envelope,
                 &mut rules_not_solved,
-            )?);
+            )?;
+            case_wires[g].extend(again);
         }
         prepared.set_rules(all_rules.clone());
         clearance_run::envelope_report(

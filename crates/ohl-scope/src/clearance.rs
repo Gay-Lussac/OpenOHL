@@ -31,7 +31,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ohl_clearance::case::{CaseTargets, Outcome as CaseOutcome, Skipped, check_case};
-use ohl_clearance::parameter_sets::Again;
+use ohl_clearance::parameter_sets::{self, Again, EachUnder};
 use ohl_clearance::rules::{Rule, Target};
 use ohl_clearance::{Wire, WireResult};
 use ohl_line::Line;
@@ -279,15 +279,21 @@ pub fn search_reach(reach: f64, checked: &[(WireId, Wire)]) -> f64 {
 /// jumpers at them) are checked again under each other set
 /// ([`ohl_clearance::parameter_sets`]), the line's other wires near solved
 /// under it too: each rule's results under it follow, named with the set, so
-/// that the worst governs. A neighbour's sections of several sets are taken
-/// under their first route's: said, NOT ON THE SAFE SIDE.
+/// that the worst governs. Then the rules between the line's wires with each
+/// wire under a set of its own ([`EachUnder`]). Another line's sections of
+/// several sets are taken under their first route's: said, NOT ON THE SAFE
+/// SIDE.
 pub fn clearances(
     net: &mut dyn Neighbourhood,
     ws: &WorkingSet,
     rules: &[Rule],
     case: &WeatherCase,
 ) -> Result<ClearanceResult, String> {
-    let (mut out, sets) = clearances_under(net, ws, ws, rules, case, None)?;
+    let first = clearances_under(net, ws, ws, rules, case, None)?;
+    let (mut out, sets) = (first.result, first.sets);
+    // (On a line of one set nothing more is read.)
+    let several = first.several || !sets.is_empty();
+    let mut runs = vec![(None, first.wires)];
     for set in sets {
         let again = WorkingSet {
             model: ws.model.clone(),
@@ -304,10 +310,10 @@ pub fn clearances(
         if again.sections.is_empty() && again.jumpers.is_empty() {
             continue;
         }
-        let (r, _) = clearances_under(net, ws, &again, rules, case, Some(&set))?;
+        let under = clearances_under(net, ws, &again, rules, case, Some(&set))?;
+        let r = under.result;
+        runs.push((Some(set.parameters.clone()), under.wires));
         out.notes.push(set.note());
-        out.notes
-            .push(ohl_clearance::parameter_sets::LEFT_OUT.to_owned());
         out.notes.extend(r.notes);
         for n in r.not_all_checked {
             let n = format!("under {}: {n}", set.words);
@@ -346,9 +352,157 @@ pub fn clearances(
                 }),
         );
     }
+    if several {
+        each_under(net, ws, rules, case, &runs, &mut out)?;
+    }
     out.notes.sort();
     out.notes.dedup();
     Ok(out)
+}
+
+/// The rules between the wires of working set `ws`'s line with each wire
+/// under a parameter set of its own ([`EachUnder`], 2026-12-25): the wires of
+/// its sections and of the line's sections near them, each under every set it
+/// takes. `runs` holds the wires solved so far with the set they were solved
+/// under (none: each as drawn); their results go to `out`, a rule's by the two
+/// sets, named.
+///
+/// Expected cost: none where no such section takes several sets; else the
+/// sections near that take some solved under those no run solved them under.
+fn each_under(
+    net: &mut dyn Neighbourhood,
+    ws: &WorkingSet,
+    rules: &[Rule],
+    case: &WeatherCase,
+    runs: &[(Option<ohl_line::parameters::Parameters>, Vec<Wire>)],
+    out: &mut ClearanceResult,
+) -> Result<(), String> {
+    let Some(between) = parameter_sets::between(rules) else {
+        return Ok(());
+    };
+    // (Rules across weather cases are said not checked already.)
+    if wire_rules(&between, &case.name).is_empty() {
+        return Ok(());
+    }
+    let own: BTreeSet<&String> = ws.sections.iter().collect();
+    let jumper = |w: &Wire| w.section.starts_with("jumper:");
+    let all: BTreeSet<String> = (runs.iter().flat_map(|(_, w)| w))
+        .filter(|w| !jumper(w))
+        .map(|w| w.section.clone())
+        .chain(ws.sections.iter().cloned())
+        .collect();
+    let ids: Vec<String> = all.iter().cloned().collect();
+    let part = net.part(&ws.model, &[], &ids)?;
+    let Some(each) = EachUnder::of(&part) else {
+        return Ok(());
+    };
+    let sets: Vec<Again> = (parameter_sets::again(&part).into_iter())
+        .filter(|a| a.sections.iter().any(|s| all.contains(s)))
+        .collect();
+    if sets.is_empty() {
+        return Ok(());
+    }
+    let library = net.library(&ws.model)?;
+    let mut failed: Vec<String> = Vec::new();
+    // The wires of `sections` as `line` has them, and of the jumpers at them.
+    let mut solve = |line: &Line, sections: &BTreeSet<String>, words: &str| -> Vec<Wire> {
+        let solved = solve_wires(line, &library, case, sections, None);
+        failed.extend((solved.failed.into_iter()).map(|f| format!("{words}{f}: not checked")));
+        solved.wires
+    };
+    let has = |wires: &[Wire], s: &str| wires.iter().any(|w| w.section == s);
+    // As drawn: the first run's, and those only another run came near to.
+    let (_, first) = &runs[0];
+    let missing: BTreeSet<String> = (all.iter()).filter(|s| !has(first, s)).cloned().collect();
+    let mut drawn = first.clone();
+    if !missing.is_empty() {
+        let more = solve(&part, &missing, "");
+        drawn.extend((more.into_iter()).filter(|w| !has(first, &w.section)));
+    }
+    let mut lists = vec![each.drawn(&drawn)];
+    for set in &sets {
+        let solved = runs
+            .iter()
+            .find(|(p, _)| p.as_ref() == Some(&set.parameters))
+            .map_or(&[][..], |(_, w)| w.as_slice());
+        let missing: BTreeSet<String> = (set.sections.iter())
+            .filter(|s| all.contains(*s) && !has(solved, s))
+            .cloned()
+            .collect();
+        let mut wires = solved.to_vec();
+        if !missing.is_empty() {
+            let line = part.with_parameters(&set.parameters);
+            let more = solve(&line, &missing, &format!("under {}: ", set.words));
+            wires.extend((more.into_iter()).filter(|w| !has(solved, &w.section)));
+        }
+        lists.push(EachUnder::under(set, &wires));
+    }
+    let wires = each.together(lists);
+    let voltages = distinct(wires.iter().map(|w| w.potential));
+    let longest: Vec<(WireId, Wire)> = (wires.iter())
+        .map(|w| (WireId::of(&ws.model, w), w.clone()))
+        .collect();
+    let reach = match out.reach {
+        Reach::Wires { metres } => metres,
+        _ => 0.0,
+    };
+    let found = check_case(
+        &between,
+        &case.name,
+        &wires,
+        CaseTargets {
+            voltages: &voltages,
+            other_voltages: &[],
+            ground: None,
+            surfaces: &[],
+            point_classes: &[],
+            points: None,
+            other_wires: &[],
+            min_reach: search_reach(reach, &longest),
+        },
+    )?;
+    let checked = |w: &Wire| match w.section.strip_prefix("jumper:") {
+        Some(j) => ws.jumpers.iter().any(|x| x == j),
+        None => own.contains(&w.section),
+    };
+    for c in found {
+        let CaseOutcome::Pairs(mut pairs) = c.outcome else {
+            continue;
+        };
+        pairs.retain(|p| checked(&c.wires[p.a]) || checked(&c.wires[p.b]));
+        for ((a, b), pairs) in parameter_sets::by_sets(&c.wires, &c.wires, pairs) {
+            let id = |k: usize| WireId::of(&ws.model, &c.wires[k]);
+            out.rules.push(RuleResult {
+                rule: c.rule,
+                name: format!("{}, {}", between[c.rule].name, each.pair_words(a, b)),
+                outcome: Outcome::Pairs(
+                    (pairs.into_iter())
+                        .map(|p| (id(p.a), id(p.b), p.result))
+                        .collect(),
+                ),
+            });
+        }
+    }
+    for f in failed {
+        if !out.not_all_checked.contains(&f) {
+            out.not_all_checked.push(f);
+        }
+    }
+    out.notes.push(each.note());
+    out.notes.extend(each.left_out());
+    Ok(())
+}
+
+/// What [`clearances_under`] gives.
+struct UnderOne {
+    result: ClearanceResult,
+    /// The sets some of the working set's sections are to be checked again
+    /// under (of a run under none).
+    sets: Vec<Again>,
+    /// A section of the line near them takes several sets.
+    several: bool,
+    /// The line's wires it solved: the working set's and those near.
+    wires: Vec<Wire>,
 }
 
 /// [`clearances`] of `ws`, a part of `whole`, with its line under `under`
@@ -361,9 +515,10 @@ fn clearances_under(
     rules: &[Rule],
     case: &WeatherCase,
     under: Option<&Again>,
-) -> Result<(ClearanceResult, Vec<Again>), String> {
+) -> Result<UnderOne, String> {
     let mut not_all = Vec::new();
     let mut notes = Vec::new();
+    let mut several = false;
     let ws_sections: BTreeSet<String> = ws.sections.iter().cloned().collect();
     let ws_jumpers: BTreeSet<String> = ws.jumpers.iter().cloned().collect();
     let library = net.library(&ws.model)?;
@@ -512,10 +667,15 @@ fn clearances_under(
             };
             let part = taken(part, &m);
             notes.extend(local_note(&m, &part, case));
-            notes.extend(
-                ohl_clearance::solve_notes::one_set_only_of(&part, &|s| secs.contains(s))
-                    .map(|n| n.replacen("section(s)", &format!("line {m}'s section(s)"), 1)),
-            );
+            let one_set = ohl_clearance::solve_notes::one_set_only_of(&part, &|s| secs.contains(s));
+            if m == ws.model {
+                // (This line's own are taken under each set: [`each_under`].)
+                several |= one_set.is_some();
+            } else {
+                notes.extend(
+                    one_set.map(|n| n.replacen("section(s)", &format!("line {m}'s section(s)"), 1)),
+                );
+            }
             let solved = solve_wires(&part, &lib, case, &secs, None);
             for f in solved.failed {
                 not_all.push(format!(
@@ -620,5 +780,10 @@ fn clearances_under(
         not_all_checked: not_all,
         notes,
     };
-    Ok((result, sets))
+    Ok(UnderOne {
+        result,
+        sets,
+        several,
+        wires: line.into_iter().map(|(_, w)| w).collect(),
+    })
 }

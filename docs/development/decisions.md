@@ -8,6 +8,29 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (two wires, each under its own route's parameters)
+
+Where sections are on routes of different parameters, the wire clearances were checked once under each set,
+with every wire under that one set. Two wires can come nearest to each other with each under a set of its
+own; since 2026-12-24 the results said that this was left out. Now it is checked, in OHL-Design, on the command
+line and in a network's checks (`ohl_clearance::parameter_sets::EachUnder`): every pair of two sections in
+every combination of the sets the two take, at every wind position and in the pairs of cases
+([theory](../theory/route-parameters.md#sections-on-routes-of-different-parameters-the-worst-kept)).
+
+- **Why not one more run of the line per set** with every section that can take the set under it: two
+  sections that share both routes then still have the same set in every run. The distance of two wires depends
+  on these two only, so the pairs of sets are enough, and complete.
+- **Not through a tower:** the clearance checks solve on rigid structures at every calculation level, as each
+  result says; the set of one wire moves no other there.
+- **Cost**, on the command line, an invented line of 280 pylons and 120 sections, all on every route, in 5
+  weather cases: with one set 0.9 s and the same file as before; with two 2.7 s (before 1.8 s); with four
+  4.5 s (before 2.6 s). Nothing more is solved there.
+- **Still left out, and said:** two sections solved together with each under its own set, and other lines'
+  sections of several sets. The structure loads keep their own note: there the wires of a structure add up,
+  and pairs are not enough.
+- A finding under another set showed the wind position of the same number in the first run, which could be
+  another one; it now shows its own.
+
 ## 2026-12-25 (the exported 3D page asks nothing of any server)
 
 **Decision (2026-12-25):** the 3D page `ohl line --html` writes draws with code of its own, in the

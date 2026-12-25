@@ -125,13 +125,13 @@ impl Swing {
         }
     }
 
-    /// The arc of wire `w` (one of [`Swing::wires`]: by its section and
-    /// span).
+    /// The arc of wire `w` (one of [`Swing::wires`]: by its section, its
+    /// span and the parameter set it is under).
     pub fn arc_of(&self, arcs: &[ZoneArc], w: &Wire) -> Option<usize> {
-        self.arcs
-            .iter()
-            .copied()
-            .find(|&k| arcs[k].wire.section == w.section && arcs[k].wire.span == w.span)
+        self.arcs.iter().copied().find(|&k| {
+            let of = &arcs[k].wire;
+            of.section == w.section && of.span == w.span && of.under == w.under
+        })
     }
 
     /// The wires at sample `k` (0 ..= samples): each swung that far,
@@ -171,6 +171,7 @@ mod tests {
             surface_radius: 0.0,
             polyline_error: 0.0,
             other_shape: false,
+            under: None,
         }
     }
 
