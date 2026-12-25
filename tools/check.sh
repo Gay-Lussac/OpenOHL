@@ -6,6 +6,7 @@
 # The full local check before a push (CI is started by hand: this is what
 # keeps `main` green). Runs what CI runs, stopping at the first failure:
 # formatting, both clippy runs, the WebAssembly plugins the tests need,
+# clippy on every plugin crate with its tests,
 # every test (plugin and GPU tests required, not skipped), rustdoc, the
 # book, the documentation links, the book's table of contents (every page
 # once, the manual's parts in order), the validation benchmarks, every plugin
@@ -198,6 +199,22 @@ for d in plugins/*/*; do
     TESTED=$((TESTED + 1))
 done
 ok "plugin-tests-ok ($TESTED crates)"
+
+# Clippy over every plugin crate as a native build, its tests too: the loop
+# above lints the WebAssembly build only, which leaves the tests, and the
+# crates the plugins share, unread (2026-12-25). One target folder for all:
+# their dependencies are built once (about a minute from nothing, seconds
+# after).
+LINTED=0
+for d in plugins/*/*; do
+    [ -f "$d/Cargo.toml" ] || continue
+    (cd "$d" && CARGO_TARGET_DIR="$OUT" $C clippy -q --all-targets -- -D warnings) || {
+        echo "plugins-clippy-all-targets-FAILED $d"
+        exit 1
+    }
+    LINTED=$((LINTED + 1))
+done
+ok "plugins-clippy-ok ($LINTED crates, all targets)"
 
 # With cargo-nextest installed, the test programs run side by side
 # (2026-11-17: 899 s instead of about 1,030 s one after another; with the
