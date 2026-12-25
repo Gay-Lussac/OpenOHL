@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (vegetation: points read as far as the check looks)
+
+Built, in active development (not approved yet).
+[Theory](../theory/lidar-analysis.md#how-far-points-are-read), roadmap O25.
+
+- **How far points are read goes by the largest distance any wire needs at its voltage**, grow-in and fall-in
+  alike, and by how far the wires swing from their chords. Before, a distance by voltage counted with its base or
+  a default, the swing not at all, and the command line read the search distance alone: points beyond were not
+  looked at and nothing said so (not on the safe side). The check of the points read was right.
+- **The reach asks for the voltages** (`VegetationParams::near_reach`, `fall_reach`, `reach`): a reach without
+  them cannot be asked for by mistake.
+- **The search distance is the least that is read**, not the most; the command line says when it reads farther.
+
 ## 2026-12-25 (the slope as a whole on the line's terrain)
 
 Built, in active development (not approved yet). [The slope on the line's

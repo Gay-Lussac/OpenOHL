@@ -105,15 +105,37 @@ section above, bit for bit.
 desktop application): root-ball fraction \\( k = 0.05 \\), clearance
 allowance \\( A = 2 \\) m, a ground point within 5 m of a tree base, a
 50 m search distance (the half width of the corridor around the spans'
-chords in which points are read). They are the utility practice; a
-design-code plugin's preset may give others, and every one can be set
-(\\( k = 0 \\), \\( A = 0 \\), no limit). Before 2026-10-20 the command
+chords in which points are read; at least the
+[width the check needs](#how-far-points-are-read)). They are the utility
+practice; a design-code plugin's preset may give others, and every one can
+be set (\\( k = 0 \\), \\( A = 0 \\), no limit). Before 2026-10-20 the command
 line's defaults were 0, 0, no limit and 60 m — its results with the
 defaults change. Every distance is to the conductor's surface, as above. Code:
 `ohl_clearance::fall`, `ohl_clearance::positions`,
 `ohl_clearance::vegetation`, `ohl_clearance::isoclearance`. The window
 in plain words, every setting and what is and is not conservative:
 [Vegetation and danger trees](../user-guide/vegetation.md).*
+
+### How far points are read
+
+The check looks at grow-in within \\( c + g + b + 5 \\) m of a wire's
+surface (by a rectangle: within its corner's distance, each side widened
+the same way), and at tree bases within
+\\( k h + \sqrt{h^2 + (k h)^2} + A \\), \\( h \\) the tallest tree with
+its growth. \\( c \\) and \\( A \\) are here the **largest of any wire
+checked**, each at its system's voltage. Points are read from the cloud
+within the larger of the two in plan of the spans' chords, plus how far
+the wires' surfaces lie from their chords in the positions checked (a
+swing band by its largest radius and widest angle: at least as far as any
+wire in it), or within the search distance when that is larger. With
+unbalanced ice the wires are measured again once solved, and the points
+read again when they swing further out.
+
+Until 2026-12-25 a distance by voltage counted here with its base or a
+default only, the wires' swing was left out, and the command line read the
+search distance alone: a point beyond was **not looked at and not said** —
+not on the safe side where a distance by voltage is much larger than its
+base, a wire swings far, or the search distance is set small.
 
 ### Wire positions checked
 

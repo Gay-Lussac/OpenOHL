@@ -367,7 +367,10 @@ impl Default for Settings {
     }
 }
 
-/// A requirement's single distance, or the largest of its rows.
+/// A requirement's single distance, the largest of its rows or its base:
+/// for the drawings, and what a check starts from before it knows the
+/// wires' voltages (it takes the distance of each wire's own; how far
+/// points are read goes by them too, [`VegetationParams::read_width`]).
 fn largest(r: &Requirement) -> f64 {
     match r {
         Requirement::Fixed(d) => *d,
@@ -1395,21 +1398,23 @@ impl VegetationWindow {
             let (file, name) = ohl_lidar::cloud_spec(&spec);
             let source =
                 ohl_pointcloud::CloudSource::open(file, name).map_err(|e| e.to_string())?;
-            let reach = params.near_reach().max(if params.fall_in {
-                params.fall_reach()
-            } else {
-                0.0
-            });
-            let corridor = ohl_lidar::Corridor::along_spans(&covered, reach.max(corridor_width));
+            // As far as the check looks from any wire in any position, by
+            // the largest distances required at the wires' voltages.
+            let width = corridor_width.max(params.read_width(&positions, &covered));
             let mm = |v: f64, k: usize| ((v - origin[k]) * 1000.0).round() as i32;
-            let mut points: Vec<([i32; 3], u8)> = Vec::new();
-            ohl_pointcloud::PointSource::visit(
-                &source,
-                Some(&corridor),
-                Some(&classes),
-                &budget,
-                &mut |x, y, z, c| points.push(([mm(x, 0), mm(y, 1), mm(z, 2)], c)),
-            )?;
+            let read = |width: f64| -> Result<Vec<([i32; 3], u8)>, String> {
+                let corridor = ohl_lidar::Corridor::along_spans(&covered, width);
+                let mut points = Vec::new();
+                ohl_pointcloud::PointSource::visit(
+                    &source,
+                    Some(&corridor),
+                    Some(&classes),
+                    &budget,
+                    &mut |x, y, z, c| points.push(([mm(x, 0), mm(y, 1), mm(z, 2)], c)),
+                )?;
+                Ok(points)
+            };
+            let mut points = read(width)?;
             let at = |v: i32, k: usize| v as f64 / 1000.0 + origin[k];
             let mut notes = on.notes();
             notes.extend(local.with_reference());
@@ -1436,7 +1441,7 @@ impl VegetationWindow {
             if let Some(mode) = ice {
                 let spans = ohl_clearance::vegetation::spans_near(
                     &positions,
-                    reach,
+                    params.reach(&positions.voltages()),
                     points.iter().map(|(p, _)| [at(p[0], 0), at(p[1], 1)]),
                 );
                 let solves = ohl_clearance::positions::add_unbalanced_ice(
@@ -1453,6 +1458,11 @@ impl VegetationWindow {
                     spans.len(),
                     positions.spans.len()
                 ));
+                // A wire with more ice on its own span swings further out.
+                let wider = params.read_width(&positions, &covered);
+                if wider > width {
+                    points = read(wider)?;
+                }
             }
             let positions = Arc::new(positions);
             let mut check =
@@ -1507,7 +1517,7 @@ impl VegetationWindow {
             if let Some(n) = ohl_clearance::vegetation::questionable_note(
                 questionable_points,
                 questionable.len(),
-                &params,
+                check.fall_reach(),
             ) {
                 notes.push(n);
             }

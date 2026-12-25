@@ -1212,6 +1212,43 @@ fn the_findings_for_maps() {
     std::fs::remove_dir_all(file.parent().unwrap()).ok();
 }
 
+/// Points are read as far as the check looks, by the distance at the
+/// wires' voltage (2026-12-25): 1 m + 0.355 m/kV above 0 is 79.1 m at the
+/// line's 220 kV. With a search distance of 1 m the same points are found
+/// as with 79.1 m given for every wire; before, they were read within
+/// 6 m of the spans, by the base alone.
+#[test]
+fn points_are_read_as_far_as_the_distance_by_voltage() {
+    use ohl_clearance::rules::Requirement;
+    let (file, mut h) = opened("veg-reach");
+    let mut found = |clearance: Requirement| {
+        let r = h.state_mut().ready().unwrap();
+        r.vegetation.show(0);
+        r.vegetation.settings.fall_in = false;
+        r.vegetation.settings.search = 1.0;
+        r.vegetation.settings.clearance = clearance;
+        h.run_steps(3);
+        run(&mut h);
+        let r = h.state_mut().ready().unwrap();
+        let mut found: Vec<_> = {
+            let report = r.vegetation.result().0.unwrap().as_ref().unwrap();
+            let at = |p: &[f64; 3]| p.map(|v| (v * 1000.0).round() as i64);
+            report.grow.iter().map(|p| at(&p.point)).collect()
+        };
+        found.sort_unstable();
+        found
+    };
+    let by_voltage = found(Requirement::Formula {
+        base: 1.0,
+        per_kv: 0.355,
+        above_kv: 0.0,
+    });
+    let one = found(Requirement::Fixed(1.0 + 0.355 * 220.0));
+    assert!(one.len() > 100, "{}", one.len());
+    assert_eq!(by_voltage, one);
+    std::fs::remove_dir_all(file.parent().unwrap()).ok();
+}
+
 /// The synthetic project with invented trees beside its first spans: a
 /// ground point every 4 m, clumps of trees of 6 to 24 m now left, now
 /// right of the wires, and in the second span no ground point near them

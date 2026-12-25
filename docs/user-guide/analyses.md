@@ -303,7 +303,8 @@ span (in parallel on every core):
 
 **Defaults** (since 2026-10-20, the same in the desktop application):
 root ball 0.05, allowance 2 m, a ground point within 5 m of a tree base,
-a 50 m search distance (`--corridor`) — the utility practice; a
+a 50 m search distance (`--corridor`; points are read farther out where
+the check looks farther, and the output says so) — the utility practice; a
 design-code plugin's preset may give others. Before, the command line's
 defaults were 0, 0, no limit and 60 m: **runs that relied on the
 defaults now give other results.** With `--root-ball 0

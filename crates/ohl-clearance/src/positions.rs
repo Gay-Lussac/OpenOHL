@@ -14,6 +14,7 @@
 //! of its pieces, looked for outward from the point's place along the
 //! span ([`WireShape`]); to a swing arc, [`SwingArc::nearest`].
 
+use std::collections::HashMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
@@ -1772,6 +1773,34 @@ impl SwingArc {
             .fold(0.0, f64::max)
     }
 
+    /// At most how far the band reaches in plan from a chord, m; `off`:
+    /// a point's distance from it in plan. Between two stations a place's
+    /// radius and the sines of its angles are at most the larger of
+    /// theirs; the plane square to a sloping axis leans along it, which
+    /// can lead past the chord's end near a structure.
+    fn plan_spread(&self, off: impl Fn(P3) -> f64) -> f64 {
+        let lean = self.axis.u[2].abs();
+        let at = |s: f64| {
+            let p = self.place(s);
+            let quarter = std::f64::consts::FRAC_PI_2;
+            let sine = if p.from.abs().max(p.to.abs()) >= quarter {
+                1.0
+            } else {
+                p.from.sin().abs().max(p.to.sin().abs())
+            };
+            (off(self.centre(s)), p.radius, sine)
+        };
+        let ends: Vec<_> = self.stations.iter().map(|&s| (s, at(s))).collect();
+        ends.windows(2)
+            .map(|w| {
+                let ((s0, (c0, r0, q0)), (s1, (c1, r1, q1))) = (w[0], w[1]);
+                let r = r0.max(r1);
+                let past = (r * lean - s0.min(self.axis.length - s1)).max(0.0);
+                c0.max(c1) + r * q0.max(q1) + past
+            })
+            .fold(0.0, f64::max)
+    }
+
     /// Its bands along another axis `axis` (the span's, when the band is
     /// about the case's own, 2026-12-14): between each two stations, every
     /// direction within the larger of their [`SwingArc::spread_about`]
@@ -2063,6 +2092,62 @@ impl Positions {
             bands,
             pressure,
         });
+    }
+
+    /// The nominal voltages of the spans' wires, kV (an earthed wire: 0),
+    /// each once, lowest first.
+    pub fn voltages(&self) -> Vec<f64> {
+        let mut v: Vec<f64> = self
+            .spans
+            .iter()
+            .map(|s| s.wire.kv().unwrap_or(0.0))
+            .collect();
+        v.sort_by(f64::total_cmp);
+        v.dedup();
+        v
+    }
+
+    /// How far the wires' surfaces reach in plan from the chords of
+    /// `line`'s spans (wire point to wire point), over every position, m:
+    /// what a corridor about the chords has to be wider by than the reach
+    /// from a wire. An upper bound: a swing arc by its largest radius and
+    /// widest angle between each two stations.
+    pub fn plan_spread(&self, line: &Line) -> f64 {
+        let mut structures: HashMap<&str, &ohl_line::Structure> = HashMap::new();
+        for s in &line.structures {
+            structures.entry(s.id.as_str()).or_insert(s);
+        }
+        let mut sections: HashMap<&str, &ohl_line::Section> = HashMap::new();
+        for s in &line.sections {
+            sections.entry(s.id.as_str()).or_insert(s);
+        }
+        let chord = |s: &Span| -> Option<[P3; 2]> {
+            let of = sections.get(s.wire.section.as_str())?;
+            let at = |k: usize| {
+                let p = of.points.get(k)?;
+                let w = structures.get(p.structure.as_str())?.wire_at_set(p.set)?;
+                Some([w.position[0], w.position[1], 0.0])
+            };
+            Some([at(s.wire.span)?, at(s.wire.span + 1)?])
+        };
+        let mut most = 0.0f64;
+        for s in &self.spans {
+            let flat = |p: P3| [p[0], p[1], 0.0];
+            let [a, b] = chord(s).unwrap_or([flat(s.axis.a1), flat(s.axis.a2)]);
+            let off = |p: P3| {
+                let p = flat(p);
+                distance(p, closest_on_segment(p, a, b).0)
+            };
+            for &k in &s.positions {
+                let shape = &self.positions[k].shape;
+                let spread = match shape {
+                    Shape::Wire(w) => w.wire.points.iter().map(|p| off(*p)).fold(0.0, f64::max),
+                    Shape::Arc(arc) => arc.plan_spread(off),
+                };
+                most = most.max(spread + shape.outer());
+            }
+        }
+        most
     }
 
     /// The span of `section`, span index `span`.
@@ -4715,6 +4800,53 @@ mod tests {
             p.describe(of(1, PositionKind::Left).unwrap()),
             "w, left (from 0° (from ahead: blowing back))"
         );
+    }
+
+    /// How far the wires reach in plan from the line's chords, by hand: a
+    /// level 100 m span at y = 0, the line's chord drawn at y = 1 (as
+    /// where a string leans); blown flat to the right (−y) with a sag of
+    /// 4 m, 1 + 4 = 5 m; its swing band between ±30° with a sag of 5 m,
+    /// 1 + 5 · sin 30° = 3.5 m and the band's margin; every wire within
+    /// the band no farther. In still air the chord's own 1 m.
+    #[test]
+    fn how_far_the_wires_reach_in_plan_from_the_chords() {
+        let line = Line::from_json(
+            r#"{
+  "format": "ohl-line", "version": 17, "name": "chord", "crs": "local",
+  "structures": [
+    {"id": "A", "position": [0, 0, 0], "wires": [{"label": "W1", "position": [0, 1, 20], "set": 1}]},
+    {"id": "B", "position": [100, 0, 0], "wires": [{"label": "W1", "position": [100, 1, 20], "set": 1}]}
+  ],
+  "sections": [
+    {"id": "S", "cable": "x", "circuit_name": "c", "phase_label": "L1",
+     "points": [{"structure": "A", "set": 1}, {"structure": "B", "set": 1}],
+     "stringing": {"kind": "tension", "horizontal_tension": 1000, "temperature": 15}}
+  ]
+}"#,
+        )
+        .unwrap();
+        let ax = axis();
+        let still = wire(hanging(0.0, 4.0));
+        let mut p = Positions::of_wires("w", vec![still.clone()]);
+        assert!((p.plan_spread(&line) - 1.0).abs() < 1e-12);
+        let phi = 30f64.to_radians();
+        let shape = |phi: f64, sag: f64| WireShape::new(wire(hanging(phi, sag)), &ax);
+        let arc = SwingArc::new(ax, &shape(-phi, 5.0), &shape(0.0, 4.0), &shape(phi, 5.0)).unwrap();
+        let outer = arc.outer;
+        for f in [0.0, 0.3, 0.7, 1.0] {
+            for side in [0, 2] {
+                for q in arc.swung(side, f) {
+                    assert!((q[1] - 1.0).abs() <= 3.5 + 1e-9, "{q:?}");
+                }
+            }
+        }
+        p.add(0, 0, PositionKind::Arc, Shape::Arc(arc));
+        assert!((p.plan_spread(&line) - (3.5 + outer)).abs() < 1e-9);
+        let flat = std::f64::consts::FRAC_PI_2;
+        p.add(0, 0, PositionKind::Right, Shape::Wire(shape(flat, 4.0)));
+        assert!((p.plan_spread(&line) - 5.0).abs() < 1e-9);
+        // The voltages of the wires, each once, an earthed one 0.
+        assert_eq!(p.voltages(), [0.0]);
     }
 
     #[test]

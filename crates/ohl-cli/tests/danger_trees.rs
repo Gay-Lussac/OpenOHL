@@ -311,6 +311,38 @@ fn danger_trees_with_swing_arc_ice_and_isoclearance_lines() {
         "{e}"
     );
     assert!(!kml.exists());
+    // Points are read as far as the distance at the wires' voltage goes
+    // (2026-12-25), whatever the search distance: 5 m + 0.04 m/kV is
+    // 13.8 m at 220 kV, and the top of the tree 12 m beside the span, 5 m
+    // above the wire, 13 m away. It grows in, and with an allowance by
+    // voltage of the same size it falls in, as with 13.8 m for every
+    // wire. Before, it lay outside the 5 m read and was not looked at.
+    let reach = |distance: &str| {
+        let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
+            .args(["lidar", "vegetation"])
+            .arg(example("synthetic-line.ohl.json"))
+            .args(["--pointcloud", &cloud, "--weather"])
+            .arg(example("weather-cases.ohlwc"))
+            .args(["--case", "max temperature", "--corridor", "5", "--fall-in"])
+            .args(["--clearance", distance, "--fall-allowance", distance])
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "{stdout}\n{stderr}");
+        let row = stdout
+            .lines()
+            .find(|l| l.trim_start().starts_with("S1 span 0"))
+            .unwrap_or_else(|| panic!("{stdout}"))
+            .to_owned();
+        (row, stdout)
+    };
+    let (row, stdout) = reach("{ base = \"5 m\", per_kv = 0.04 }");
+    let cols: Vec<&str> = row.split_whitespace().collect();
+    assert_eq!((cols[3], cols[4]), ("2", "2"), "{stdout}");
+    assert_eq!(row, reach("13.8").0);
+    assert!(stdout.contains("(--corridor 5 m)"), "{stdout}");
+    assert!(stdout.contains("(clearance 13.80 + "), "{stdout}");
     // A requirement that does not read: refused with the reason.
     let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
         .args(["lidar", "vegetation"])

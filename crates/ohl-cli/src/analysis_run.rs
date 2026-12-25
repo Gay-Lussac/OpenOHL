@@ -297,7 +297,8 @@ pub struct VegetationArgs {
     #[arg(long, value_parser = unbalanced_ice)]
     pub unbalanced_ice: Option<ohl_clearance::positions::UnbalancedIce>,
     /// Search distance: half width of the corridor around the spans'
-    /// chords, m (the points read, and the isoclearance lines).
+    /// chords, m (the points read, and the isoclearance lines). Points are
+    /// read farther out by themselves where the check looks farther.
     #[arg(long, default_value_t = ohl_clearance::vegetation::DEFAULT_SEARCH_DISTANCE)]
     pub corridor: f64,
     /// Write per span the counts and the nearest, worst falling and worst
@@ -1188,6 +1189,10 @@ fn work_sites(
     Ok(())
 }
 
+/// The vegetation points read (whole millimetres from the first structure,
+/// and their class) and the ground made of the ground points.
+type Read = (Vec<([i32; 3], u8)>, Option<ohl_terrain::Terrain>);
+
 /// Runs `ohl lidar vegetation`.
 pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
     let (mut line, library) = load(&a.model)?;
@@ -1231,38 +1236,6 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
     // Points kept in memory as whole millimetres from the first structure.
     let origin = line.structures.first().map_or([0.0; 3], |s| s.position);
     let mm = |v: f64, k: usize| ((v - origin[k]) * 1000.0).round() as i32;
-    let mut veg: Vec<([i32; 3], u8)> = Vec::new();
-    let mut ground = ohl_lidar::LowestPerCell::new(Some(1.0));
-    let started = Instant::now();
-    let corridor = ohl_lidar::Corridor::along_spans(&line, a.corridor);
-    source.visit(
-        Some(&corridor),
-        Some(&wanted),
-        &reading_budget(),
-        &mut |x, y, z, c| {
-            if is_ground[c as usize] {
-                ground.add(x, y, z);
-            }
-            if is_veg[c as usize] {
-                veg.push(([mm(x, 0), mm(y, 1), mm(z, 2)], c));
-            }
-        },
-    )?;
-    let terrain = if ground.points().len() >= 3 {
-        Some(ground.terrain(Some(50.0)).map_err(|e| e.to_string())?)
-    } else {
-        None
-    };
-    println!(
-        "points: {} — {} vegetation points of classes {classes:?}, ground {} points ({:.1?})",
-        source.describe(),
-        veg.len(),
-        ground.points().len(),
-        started.elapsed()
-    );
-    if a.fall_in && terrain.is_none() {
-        println!("  no ground points: the fall-in check is left out");
-    }
     use ohl_clearance::rules::Requirement;
     let fixed = |r: &Option<Requirement>| match r {
         Some(Requirement::Fixed(d)) => Some(*d),
@@ -1327,13 +1300,58 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
         },
         &budget,
     )?;
-    let at = |v: i32, k: usize| v as f64 / 1000.0 + origin[k];
-    if let Some(mode) = a.unbalanced_ice {
-        let reach = if params.fall_in {
-            params.near_reach().max(params.fall_reach())
+    let solved = t.elapsed();
+    // The points and the ground, read once the wires are solved: as far as
+    // the check looks from any wire in any position, by the largest
+    // distances required at the wires' voltages (2026-12-25; before, the
+    // search distance alone).
+    let read = |width: f64| -> Result<Read, String> {
+        let mut veg: Vec<([i32; 3], u8)> = Vec::new();
+        let mut ground = ohl_lidar::LowestPerCell::new(Some(1.0));
+        let started = Instant::now();
+        source.visit(
+            Some(&ohl_lidar::Corridor::along_spans(&line, width)),
+            Some(&wanted),
+            &reading_budget(),
+            &mut |x, y, z, c| {
+                if is_ground[c as usize] {
+                    ground.add(x, y, z);
+                }
+                if is_veg[c as usize] {
+                    veg.push(([mm(x, 0), mm(y, 1), mm(z, 2)], c));
+                }
+            },
+        )?;
+        let terrain = if ground.points().len() >= 3 {
+            Some(ground.terrain(Some(50.0)).map_err(|e| e.to_string())?)
         } else {
-            params.near_reach()
+            None
         };
+        println!(
+            "points: {} — {} vegetation points of classes {classes:?}, ground {} points ({:.1?})",
+            source.describe(),
+            veg.len(),
+            ground.points().len(),
+            started.elapsed()
+        );
+        if width > a.corridor {
+            println!(
+                "  read within {width:.1} m of the spans' chords, as far as the check looks \
+                 (--corridor {} m)",
+                a.corridor
+            );
+        }
+        Ok((veg, terrain))
+    };
+    let width = a.corridor.max(params.read_width(&positions, &line));
+    let (mut veg, mut terrain) = read(width)?;
+    if a.fall_in && terrain.is_none() {
+        println!("  no ground points: the fall-in check is left out");
+    }
+    let at = |v: i32, k: usize| v as f64 / 1000.0 + origin[k];
+    let t = Instant::now();
+    if let Some(mode) = a.unbalanced_ice {
+        let reach = params.reach(&positions.voltages());
         let spans = ohl_clearance::vegetation::spans_near(
             &positions,
             reach,
@@ -1353,7 +1371,13 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
             spans.len(),
             positions.spans.len()
         );
+        // A wire with more ice on its own span swings further out.
+        let wider = params.read_width(&positions, &line);
+        if wider > width {
+            (veg, terrain) = read(wider)?;
+        }
     }
+    let solved = solved + t.elapsed();
     for n in &positions.notes {
         println!("  {n}");
     }
@@ -1377,7 +1401,7 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
         },
         count(PositionKind::Still) + count(PositionKind::StepLeft) + count(PositionKind::StepRight),
         count(PositionKind::Ice) + count(PositionKind::IceLeft) + count(PositionKind::IceRight),
-        t.elapsed()
+        solved
     );
     let positions = Arc::new(positions);
     let t = Instant::now();
@@ -1411,7 +1435,7 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
     if let Some(n) = ohl_clearance::vegetation::questionable_note(
         questionable_points,
         questionable.len(),
-        &params,
+        check.fall_reach(),
     ) {
         println!("  warning: {n}");
         const SHOWN: usize = 20;
@@ -1441,6 +1465,8 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
             );
         }
     }
+    // With the distances applied: by voltage, the largest of any wire.
+    let params = check.params().clone();
     let results = check.finish();
     let (enc, fall): (u64, u64) = results
         .iter()
@@ -1534,6 +1560,7 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
             spacing: a.iso_spacing,
             coarse: a.iso_coarse,
         };
+        let corridor = ohl_lidar::Corridor::along_spans(&line, a.corridor);
         let bounds = corridor
             .bounds()
             .ok_or("isoclearance lines: no span to draw them along")?;

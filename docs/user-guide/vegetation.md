@@ -76,8 +76,11 @@ quality](../theory/lidar-analysis.md#arc-or-steps-speed-and-quality).
 The points of the **vegetation classes** (by default those whose role is
 vegetation in the project's class scheme) are read again from the point
 cloud for each run, within the **search distance** of the spans (50 m,
-measured in plan from each span's chord; widened by itself when a check
-reaches further).
+measured in plan from each span's chord). It is widened by itself to what
+the check looks at: the largest distance any wire needs at its voltage
+(or the tallest tree's fall), and how far the wires hang or swing from
+their chords in the positions checked (since 2026-12-25). A windy case
+or a larger distance therefore reads more points.
 
 ### 4. Grow-in: too close now or after growth
 
@@ -306,7 +309,7 @@ vegetation part is taken ([Presets per check](design-codes.md#presets-per-check)
 | Setting | Default | What changes in the result | Time |
 |---|---|---|---|
 | **classes** | by role: vegetation | the LiDAR classes checked as vegetation (a tick menu of the project's class scheme; *By role* goes back) | more classes, more points |
-| **search distance ± [m]** | 50 m | the half width of the corridor read around the spans' chords (and over which the isoclearance lines are drawn); widened by itself to what the checks reach | a wider corridor reads more points |
+| **search distance ± [m]** | 50 m | the half width of the corridor read around the spans' chords (and over which the isoclearance lines are drawn); widened by itself to what the check looks at: the largest distance at the wires' voltages, the tallest tree, the wires' swing | a wider corridor reads more points |
 | **points kept per span** | 10 | how many worst points per span the *Worst points* list keeps; every point found is still counted, listed in the CSV and drawn | none |
 | **isoclearance lines** | off | the ground's clearance to the nearest wire contoured **every [m]** (5) up to **hide above [m]** (40) on a **grid [m]** (1); a drawing only, the checks use the exact distances | a finer grid or a wider corridor: longer |
 
@@ -358,7 +361,7 @@ command line `ohl lidar vegetation` takes the same values as options.
 | smallest tree | `min_tree_height` | — | m | 2 | lower points are not trees |
 | tallest tree | `max_tree_height` | `--max-tree-height` | m | 40 | the reach searched |
 | tree base to a ground point within | `max_base_ground_distance` | `--max-base-ground-distance` | m | 5 (none: no limit; `inf`) | a base only with a ground point this near |
-| search distance | `search_distance` | `--corridor` | m | 50 | half width of the corridor read |
+| search distance | `search_distance` | `--corridor` | m | 50 | half width of the corridor read, at least what the check looks at |
 | swing arc | `swing_arc` | `--swing-arc` | — | on in the window (a setting saved without it: off); off on the command line | the positions between the blowouts |
 | band margin | `band_margin` | `--band-margin` | m | 0.15 | the band widened |
 | band level every | `band_spacing` (at first `band_levels`, a count) | `--band-spacing` | Pa | 200 (0: none) | the band's intermediate solved pressures, at most this far apart |

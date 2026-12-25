@@ -927,6 +927,10 @@ From a review on 2026-11-10.
    *Status (2026-12-25), built, in active development (not approved
    yet):* from the window's results and the command line, with the
    writers the reports use; no KML for local coordinates, said why.
+   *Also (2026-12-25), built, in active development (not approved yet):*
+   points are read as far as the check looks, by the largest distance at
+   the wires' voltages and their swing
+   ([theory](docs/theory/lidar-analysis.md#how-far-points-are-read)).
 5. **Decide the default of the ground stopping a falling tree**: the
    trunk rests on the ground today (the physical choice, said in the
    report); the full circle of the tree top flags more below steep

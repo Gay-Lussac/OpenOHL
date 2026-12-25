@@ -83,15 +83,6 @@ pub struct Rectangle {
     pub up: crate::rules::Requirement,
 }
 
-/// The largest distance of a requirement at any voltage, m: a table's
-/// largest row, a formula at 1 200 kV (above every system in use).
-pub fn largest_at_any(r: &crate::rules::Requirement) -> f64 {
-    match r {
-        crate::rules::Requirement::ByVoltage(rows) => rows.iter().map(|x| x.1).fold(0.0, f64::max),
-        _ => r.largest(&[0.0, 1200.0]),
-    }
-}
-
 /// What the vegetation check looks for.
 #[derive(Debug, Clone, PartialEq)]
 pub struct VegetationParams {
@@ -204,27 +195,61 @@ impl VegetationParams {
         (self.growth_per_year * self.years).max(0.0)
     }
 
-    /// How far from a wire's surface points are looked at for grow-in, m.
-    /// With a rectangle: its corner's distance (the largest of its
-    /// distances by voltage), the search margin and the conductor's size
+    /// How far from a wire's surface points are looked at for grow-in, m:
+    /// the largest clearance required at the voltages `kvs` of the wires
+    /// checked ([`Positions::voltages`]; an earthed wire: 0 kV) with the
+    /// growth, the buffer and the search margin. With a rectangle: its
+    /// corner's distance, the search margin and the conductor's size
     /// taken in both ways.
-    pub fn near_reach(&self) -> f64 {
+    ///
+    /// The voltages are asked for because a distance by voltage has no
+    /// reach without them: `clearance` alone is then only its base or a
+    /// default (2026-12-25: points were read, and the spans for the
+    /// unbalanced ice chosen, as far as that).
+    pub fn near_reach(&self, kvs: &[f64]) -> f64 {
+        let more = self.growth() + self.buffer + SEARCH_MARGIN;
         if let Some(r) = &self.rectangle {
-            let to = |q: &crate::rules::Requirement| {
-                largest_at_any(q) + self.growth() + self.buffer + SEARCH_MARGIN
-            };
-            return to(&r.across).max(0.0).hypot(to(&r.up).max(0.0)) + OUTER_ROOM;
+            let to = |q: &crate::rules::Requirement| (q.largest(kvs) + more).max(0.0);
+            return to(&r.across).hypot(to(&r.up)) + OUTER_ROOM;
         }
-        self.clearance + self.growth() + self.buffer + SEARCH_MARGIN
+        let clearance = self
+            .clearance_by_voltage
+            .as_ref()
+            .map_or(self.clearance, |r| r.largest(kvs));
+        clearance + more
     }
 
     /// How far from a wire's surface tree bases are looked at for
-    /// fall-in, m: the tallest tree grown, its root ball and the
-    /// allowance.
-    pub fn fall_reach(&self) -> f64 {
+    /// fall-in, m: the tallest tree grown, its root ball and the largest
+    /// allowance at the voltages `kvs` of the wires checked (as
+    /// [`VegetationParams::near_reach`]).
+    pub fn fall_reach(&self, kvs: &[f64]) -> f64 {
         let h = self.max_tree_height + self.growth();
         let root = self.root_ball.max(0.0) * h;
-        root + h.hypot(root) + self.fall_allowance.max(0.0)
+        let allowance = self
+            .allowance_by_voltage
+            .as_ref()
+            .map_or(self.fall_allowance, |r| r.largest(kvs));
+        root + h.hypot(root) + allowance.max(0.0)
+    }
+
+    /// How far from a wire's surface the check looks, m: for grow-in and,
+    /// when asked for, for fall-in.
+    pub fn reach(&self, kvs: &[f64]) -> f64 {
+        let near = self.near_reach(kvs);
+        if self.fall_in {
+            near.max(self.fall_reach(kvs))
+        } else {
+            near
+        }
+    }
+
+    /// How far from the chords of `line`'s spans, in plan, points have to
+    /// be read for the check of `positions` to see all it looks at, m: its
+    /// reach, and how far the wires hang or swing from their chords
+    /// ([`Positions::plan_spread`]).
+    pub fn read_width(&self, positions: &Positions, line: &ohl_line::Line) -> f64 {
+        self.reach(&positions.voltages()) + positions.plan_spread(line)
     }
 }
 
@@ -641,6 +666,11 @@ pub struct VegetationCheck {
     allowance: Arc<Vec<f64>>,
     /// Per span: the rectangle's vertical distance, m (none: radially).
     required_up: Option<Arc<Vec<f64>>>,
+    /// How far from a wire's surface points are looked at for grow-in, and
+    /// tree bases for fall-in, m: by the largest distances required of any
+    /// wire checked.
+    near_reach: f64,
+    fall_reach: f64,
     /// Spans whose voltage is above a table's last row, in words.
     beyond: Vec<String>,
 }
@@ -736,10 +766,9 @@ impl VegetationCheck {
         if params.allowance_by_voltage.is_some() {
             params.fall_allowance = allowance.iter().copied().fold(0.0, f64::max);
         }
-        let mut reach = params.near_reach();
-        if params.fall_in {
-            reach = reach.max(params.fall_reach());
-        }
+        let kvs = positions.voltages();
+        let (near_reach, fall_reach) = (params.near_reach(&kvs), params.fall_reach(&kvs));
+        let reach = params.reach(&kvs);
         let n = positions.spans.len();
         let index = SpanIndex::new(&positions, reach, 10f64.max(reach / 4.0));
         Self {
@@ -761,8 +790,16 @@ impl VegetationCheck {
             required: Arc::new(required),
             allowance: Arc::new(allowance),
             required_up,
+            near_reach,
+            fall_reach,
             beyond,
         }
+    }
+
+    /// How far from a wire's surface tree bases are looked at for fall-in,
+    /// m ([`VegetationParams::fall_reach`] at the wires' voltages).
+    pub fn fall_reach(&self) -> f64 {
+        self.fall_reach
     }
 
     /// The questionable points, nearest to the wires first: every one
@@ -1191,7 +1228,7 @@ impl VegetationCheck {
         };
         let required: &[f64] = &self.required;
         let growth = params.growth();
-        let near_reach = params.near_reach();
+        let (near_reach, fall_reach) = (self.near_reach, self.fall_reach);
         let mut g = ground.and_then(|t| t.height(x, y));
         let mut why = NoBase::NoGroundBelow;
         if params.fall_in
@@ -1209,7 +1246,7 @@ impl VegetationCheck {
             // point has a base: the caller says that once.
             if ground.is_some()
                 && let Some((span, distance)) = nearest_span_in_plan(geo, index, x, y)
-                && distance <= params.fall_reach()
+                && distance <= fall_reach
             {
                 self.questionable_points += 1;
                 self.questionable.push(Questionable {
@@ -1231,7 +1268,7 @@ impl VegetationCheck {
         if params.fall_in
             && let Some(h) = height.filter(|h| *h > params.max_tree_height)
             && nearest_span_in_plan(geo, index, x, y)
-                .is_some_and(|n| n.1 <= params.fall_reach() + h - params.max_tree_height)
+                .is_some_and(|n| n.1 <= fall_reach + h - params.max_tree_height)
         {
             self.too_tall += 1;
             self.tallest = self.tallest.max(h);
@@ -1239,7 +1276,6 @@ impl VegetationCheck {
         let base = [x, y, g.unwrap_or(z)];
         let tree =
             is_tree.then(|| Tree::new(base, height.unwrap_or(0.0) + growth, params.root_ball));
-        let fall_reach = params.fall_reach();
         let mut touched = std::mem::take(&mut self.touched);
         touched.clear();
         for sp in index.near(x, y) {
@@ -1581,8 +1617,9 @@ pub fn questionable_csv(
 }
 
 /// What a report says of the questionable points: `listed` of `count`
-/// (none: nothing to say). Starts with "NOT CHECKED".
-pub fn questionable_note(count: u64, listed: usize, p: &VegetationParams) -> Option<String> {
+/// (none: nothing to say), looked for within `reach` m of a span
+/// ([`VegetationCheck::fall_reach`]). Starts with "NOT CHECKED".
+pub fn questionable_note(count: u64, listed: usize, reach: f64) -> Option<String> {
     if count == 0 {
         return None;
     }
@@ -1592,13 +1629,12 @@ pub fn questionable_note(count: u64, listed: usize, p: &VegetationParams) -> Opt
         format!("the {listed} nearest to the wires listed as questionable")
     };
     Some(format!(
-        "NOT CHECKED, NOT ON THE SAFE SIDE: {count} vegetation point{} within {:.1} m of a span \
+        "NOT CHECKED, NOT ON THE SAFE SIDE: {count} vegetation point{} within {reach:.1} m of a span \
          in plan (the reach of the tallest tree checked) with no tree base — no ground below \
          {} or no ground point within the search distance: their fall-in is not worked out, \
          so such a tree could reach a wire unseen; {all} — give the ground there (terrain) or \
          check them on site",
         if count == 1 { "" } else { "s" },
-        p.fall_reach(),
         if count == 1 { "it" } else { "them" },
     ))
 }
@@ -2195,6 +2231,74 @@ mod tests {
         );
     }
 
+    /// How far the check looks goes by the largest distance any wire needs
+    /// (2026-12-25), by hand: 5 m + 0.02 m/kV at 380 kV is 12.6 m, far
+    /// above the base of 5 m. Grow-in is looked for within 12.6 + 5 m of a
+    /// wire; a fall-in allowance of 1 m + 0.02 m/kV is 8.6 m, so a tree of
+    /// 40 m without a root ball reaches 48.6 m. A point 12 m below the
+    /// wire grows in by 0.6 m, and a tree of 38 m whose base is 46 m from
+    /// the wire falls in by 0.6 m. The single distances beside the rules
+    /// (5 m and 2 m, which nothing uses) change nothing.
+    #[test]
+    fn the_reach_is_by_the_largest_distance_of_any_wire() {
+        use crate::rules::Requirement;
+        use ohl_line::electrical::{Potential, SystemKind};
+        let mut wire = level_wire();
+        wire.potential = Some(Potential {
+            nominal_kv: 380.0,
+            kind: SystemKind::Ac,
+            frequency_hz: None,
+            to_earth: [380.0 / 3f64.sqrt(), 0.0],
+        });
+        let formula = |base: f64| Requirement::Formula {
+            base,
+            per_kv: 0.02,
+            above_kv: 0.0,
+        };
+        let params = VegetationParams {
+            clearance_by_voltage: Some(formula(5.0)),
+            allowance_by_voltage: Some(formula(1.0)),
+            fall_in: true,
+            ..plain()
+        };
+        let positions = Positions::of_wires("w", vec![wire.clone()]);
+        let kvs = positions.voltages();
+        assert_eq!(kvs, [380.0]);
+        assert!((params.near_reach(&kvs) - 17.6).abs() < 1e-9);
+        assert!((params.fall_reach(&kvs) - 48.6).abs() < 1e-9);
+        assert_eq!(params.reach(&kvs), params.fall_reach(&kvs));
+        let near_only = VegetationParams {
+            fall_in: false,
+            ..params.clone()
+        };
+        assert_eq!(near_only.reach(&kvs), params.near_reach(&kvs));
+        // An earthed wire: the bases.
+        assert!((params.near_reach(&[0.0]) - 10.0).abs() < 1e-9);
+        // A rectangle of both: its corner.
+        let rectangle = VegetationParams {
+            rectangle: Some(Rectangle {
+                across: formula(5.0),
+                up: Requirement::Fixed(3.0),
+            }),
+            ..near_only.clone()
+        };
+        let corner = 17.6f64.hypot(8.0) + OUTER_ROOM;
+        assert!((rectangle.near_reach(&kvs) - corner).abs() < 1e-9);
+        // The check finds as far.
+        let mut c = VegetationCheck::new(vec![wire], &[5], params);
+        assert!((c.fall_reach() - 48.6).abs() < 1e-9);
+        let beside = (46.0f64.powi(2) - 10.0f64.powi(2)).sqrt();
+        c.visit(Some(&flat(0.0)), 150.0, 0.0, 8.0, 5);
+        c.visit(Some(&flat(10.0)), 150.0, beside, 48.0, 5);
+        let r = &c.results[0];
+        assert_eq!((r.encroaching, r.fall_in), (1, 1));
+        let near = r.nearest.unwrap();
+        assert!((near.grow_margin(c.params()) + 0.6).abs() < 1e-9);
+        let falls = r.worst_fall.unwrap();
+        assert_eq!(falls.point[1], beside);
+        assert!((falls.fall_margin.unwrap() + 0.6).abs() < 1e-9);
+    }
+
     /// Questionable points (decided 2026-11-11): a vegetation point without
     /// a tree base is listed — where, near which span, why — when a tree
     /// of the tallest height checked could reach a span from there, and
@@ -2232,7 +2336,7 @@ mod tests {
         };
         // The reach of the tallest tree checked: 40 m (no root ball, no
         // allowance, no growth here).
-        assert!((params.fall_reach() - 40.0).abs() < 1e-9);
+        assert!((params.fall_reach(&[]) - 40.0).abs() < 1e-9);
         let points = [
             // With a ground point 4 m away: a base, checked, not listed.
             (150.0, 0.0, 25.0),
@@ -2277,7 +2381,7 @@ mod tests {
         assert_eq!(merged.questionable_points, 3);
         assert_eq!(merged.questionable(), &list[..]);
         // What the report says, and the CSV's rows.
-        let note = questionable_note(3, list.len(), &params).unwrap();
+        let note = questionable_note(3, list.len(), check.fall_reach()).unwrap();
         assert!(
             note.starts_with(
                 "NOT CHECKED, NOT ON THE SAFE SIDE: 3 vegetation points within 40.0 m"
@@ -2288,8 +2392,8 @@ mod tests {
             note.contains("every one listed as questionable — give the ground there"),
             "{note}"
         );
-        assert!(questionable_note(0, 0, &params).is_none());
-        let some = questionable_note(25_000, QUESTIONABLE_KEPT, &params).unwrap();
+        assert!(questionable_note(0, 0, 40.0).is_none());
+        let some = questionable_note(25_000, QUESTIONABLE_KEPT, 40.0).unwrap();
         assert!(some.contains("the 10000 nearest to the wires listed as questionable — "));
         let positions = Arc::clone(check.positions());
         // Section S's first span runs from structure A to B.
