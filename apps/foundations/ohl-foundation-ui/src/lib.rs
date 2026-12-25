@@ -54,6 +54,7 @@ mod tree;
 mod work;
 
 pub use ohl_foundation_calc::report::LoadCases;
+pub use ohl_foundation_calc::slope::size as slope_size;
 
 pub use brief::{Brief, Governs, Meant, about_words, in_brief, in_brief_and_full, states_on};
 pub use choose::ChoiceAt;
