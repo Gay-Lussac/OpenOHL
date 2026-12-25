@@ -653,10 +653,12 @@ and `route-branch` do ([Route histories](#route-histories), [Branches
 over routes](#branches-over-routes)), in two parts chosen at the top of
 the page: **Route histories** and **Branches over routes**. Every button
 that changes the project is one operation of the project file (the
-operation log lists it); joined to a server the page only reads (route
-tags, snapshots and branches over routes are worked on in a project file
-for now). A project written by an earlier version and opened read-only
-keeps no route histories: the page says so in red.
+operation log lists it). Joined to a **network**, its server tells what is
+shown and does what you ask: [the Routes page on a
+network](#the-routes-page-on-a-network). Joined to a served project file
+(`ohl serve`) the page only reads. A project written by an earlier
+version and opened read-only keeps no route histories: the page says so
+in red.
 
 ![The Routes page, its part Route histories: the routes main and branch and the model's own history, each with its main's revision, its tags and History; route main's revisions with Objects and edits and Tag…; the snapshots with the name and note fields and Take a snapshot; Check the route histories](../images/project/versions-the-routes-page.png)
 
@@ -725,6 +727,53 @@ branch is chosen too.
 | **Review and approvals per route**: route, state (*no approval needed*, *waiting*, *approved*, *rejected*), approved by, rejected by, lapsed, **Approve**, **Reject** | Each route the branch changed. Into a protected main every route needs an approval as it is now; *lapsed* names who decided before the route's part changed since. **Approve**/**Reject** (a named reviewer or an admin, never its maker; with the comment below) once it is submitted. |
 | **Reviewers** (names, comma separated), **Submit for review** | Its maker, a member or an admin, its changes committed: a review into main naming its reviewers. Then *Submitted: review #n, reviewers …* and the **Comment** field for the decisions. |
 | **What was done on it** (*n*) | Every act on the branch, newest first, with who and when. |
+
+#### The Routes page on a network
+
+*Built 2026-12-24, in active development (not approved yet).* While you
+follow a [working set](working-set.md) of a network, your file holds a part
+of the line and none of its branches. The page then asks the network's
+server, and the server does what you ask: submit, approve, reject, merge.
+Open it from the **Versions** menu: **This branch › What it changes…**,
+**Submit for review…** or **Merge…**, then click a branch.
+
+**From a branch to main, step by step**
+
+1. **Submit** (who works on the branch): **Members and rights…**, the
+   reviewers, **Submit for review**.
+2. **Read** (who approves): **What this branch changes…**.
+3. **Approve** or **Reject**, route by route: **Members and rights…**. Both
+   stay greyed out until you have read what the branch changes, as it is
+   now.
+4. **Merge** (who works on the branch): **Merge all at once…** shows what
+   changes on main, first. Settle the conflicts if there are any, then
+   **Merge**.
+
+![Members and rights of a branch on a network: made by planner; submitted for review to tester; the route waiting for an approval, Approve and Reject beside it; the comment; what was done on it](../images/project/versions-network-rights.png)
+
+**What is different from a project file**
+
+| Control | On a network |
+|---|---|
+| the lines at the top | What the server is asked just now, with a spinner; how the last act ended: *Done: …* or, in red, *Not done:* and why. You can go on working meanwhile. |
+| **Search**, **Ask again** | Finds branches by name, route, maker or state (each word); at most 200 are shown at a time. **Ask again** (or the window's **Refresh**) asks the server again. Where the chosen branch stands is asked again every 30 seconds. |
+| *waits for* | The built or protected routes still without an approval. |
+| **Submit for review**, **Approve**, **Reject**, **Merge…** | Greyed out with the reason when the server would refuse. It decides again at the click, by your rights at that moment ([who may do what](server.md#branches-over-routes-on-a-network-o17-r5-in-active-development)). |
+| **Approve**, **Reject** | Count for the branch **as you read it**. If somebody commits on it meanwhile, nothing is approved: *it changed since you looked at it*. Read it again, then decide. One **Reject**, on any route, closes the review: the branch is submitted again before anybody approves it. Nobody approves a branch they made. |
+| **Merge** | Counts for what was shown. If the branch or main changed meanwhile, nothing is merged; your choices stay and the page is worked out again. Main must have no changes without a commit. |
+| *n object(s) you may not see* | Counted, never named. So is a conflict on an object that got another number, unless you see the whole model. If the merge changes something you may not change on main, somebody who may merges it. |
+| **Show** | Greyed out for objects outside your working set. |
+| **Route histories** | Greyed out: a route's history is on the [Routes page of OHL-Server](ohl-server.md#routes). |
+| *This server is of an older program…* | The branches are listed; the rest is greyed out until the server is updated. |
+
+![A branch merged on a network: what it changes on main, the message and Merge](../images/project/versions-network-merge.png)
+
+**Not on this page yet**, on a network: making, widening and dropping a
+branch, bringing main's changes in, members' rights (in
+[OHL-Server](ohl-server.md#members-and-rights)), the engineering impact and
+the comparison of the checks (OHL-Server compares them). A branch comes from
+work brought back ([Offline copy](offline-working-set.md)) or from the command
+line ([network commands](network-commands.md)).
 
 ### Merge a review and Revert a revision
 

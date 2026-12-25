@@ -228,6 +228,9 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
             });
         w.open = open;
     }
+    // On a network: what the Routes page asks its server, sent; what it
+    // answered to an act, told to the page. Nothing is waited for.
+    crate::network_branches::exchange(r, &mut w.routes);
     if let Some(name) = w.switch_to.take() {
         r.switch_line(&name);
     }
@@ -453,6 +456,9 @@ impl VersionsWindow {
             }
             if ui.small_button("Refresh").clicked() {
                 self.serial += 1;
+                if self.page == Page::Routes {
+                    self.routes.ask_again();
+                }
             }
         });
         ui.horizontal(|ui| {

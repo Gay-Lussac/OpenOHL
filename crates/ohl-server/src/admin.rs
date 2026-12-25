@@ -44,8 +44,10 @@ use serde::{Deserialize, Serialize};
 /// [`AdminAsk::RouteHistory`], [`AdminAsk::ExportRoutes`],
 /// [`AdminAsk::Branches`], [`AdminAsk::BranchPage`],
 /// [`AdminAsk::BranchMembers`], [`AdminAsk::BranchOverlay`], and the audit
-/// of one branch, [`AuditFilter::branch`]).
-pub const ADMIN: u32 = 5;
+/// of one branch, [`AuditFilter::branch`]; 6 (2026-12-24):
+/// [`crate::ClientMsg::OnBranch`], any user's own work on the branches
+/// over routes).
+pub const ADMIN: u32 = 6;
 
 /// The oldest admin messages' version the app works with (stages A and
 /// B; the pages of stages C to F need [`ADMIN`] 2).

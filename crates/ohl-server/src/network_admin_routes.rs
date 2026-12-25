@@ -56,7 +56,18 @@ pub(super) struct HeldAsk {
     user: String,
     id: u64,
     model: String,
-    ask: AdminAsk,
+    ask: Held,
+}
+
+/// What waits.
+#[derive(Debug)]
+pub(super) enum Held {
+    /// An admin message.
+    Admin(Box<AdminAsk>),
+    /// A user's question on a branch ([`crate::ClientMsg::OnBranch`]).
+    OnBranch(crate::on_branch::BranchAsk),
+    /// The overlay of a branch ([`crate::ClientMsg::BranchOverlay`]).
+    Overlay(String),
 }
 
 /// The longest name or list an audit row of these messages holds.
@@ -125,20 +136,16 @@ impl NetHost {
         | AdminAsk::BranchOverlay { model, branch } = &ask
             && let Some(m) = self.models.get(model)
             && nr::BranchOf::read(&m.session, model, branch).is_some_and(|b| b.seen(me))
-            && m.session.read_branches(READ_TIME).unwrap_or(0) > 0
+            && self
+                .hold(
+                    client,
+                    user,
+                    id,
+                    &model.clone(),
+                    Held::Admin(Box::new(ask.clone())),
+                )?
+                .is_none()
         {
-            let model = model.clone();
-            if self.held.iter().filter(|h| h.client == client).count() >= HELD_MAX {
-                return Err("the branches are being read: ask again in a moment".into());
-            }
-            self.read_branches_on(&model);
-            self.held.push(HeldAsk {
-                client,
-                user: user.to_owned(),
-                id,
-                model,
-                ask,
-            });
             return Ok(None);
         }
         let answer = match ask {
@@ -187,9 +194,40 @@ impl NetHost {
                 if e == HIDDEN {
                     self.audit_refused(user, &brief(&format!("admin: {what} {on}")), &e);
                 }
-                Err(self.failed(me, e))
+                Err(self.admin_failed(me, e))
             }
         }
+    }
+
+    /// Has question `ask` on model `model` wait until every open branch of
+    /// it is read (none); all read: given back, to answer now.
+    pub(super) fn hold(
+        &mut self,
+        client: u64,
+        user: &str,
+        id: u64,
+        model: &str,
+        ask: Held,
+    ) -> Result<Option<Held>, String> {
+        let left = self
+            .models
+            .get(model)
+            .map_or(0, |m| m.session.read_branches(READ_TIME).unwrap_or(0));
+        if left == 0 {
+            return Ok(Some(ask));
+        }
+        if self.held.iter().filter(|h| h.client == client).count() >= HELD_MAX {
+            return Err("the branches are being read: ask again in a moment".into());
+        }
+        self.read_branches_on(model);
+        self.held.push(HeldAsk {
+            client,
+            user: user.to_owned(),
+            id,
+            model: model.to_owned(),
+            ask,
+        });
+        Ok(None)
     }
 
     /// The questions of connection `client` still waiting, dropped.
@@ -233,22 +271,33 @@ impl NetHost {
             .into_iter()
             .partition(|h: &HeldAsk| h.model == model);
         self.held = later;
-        for h in now {
+        if !now.is_empty() {
             // Decided again by the rights as they are now.
-            let what = h.ask.describe();
-            let done = self.guarded(&format!("the admin's {what}"), |s| {
-                s.admin(h.client, &h.user, h.id, h.ask)
-            });
-            if let Err(e) = done {
-                self.push(
-                    h.client,
-                    None,
-                    None,
-                    Some(ServerMsg::Admin {
-                        id: h.id,
-                        result: Err(e),
+            self.refresh_rights();
+        }
+        for h in now {
+            let HeldAsk {
+                client, user, id, ..
+            } = h;
+            let (what, model) = (format!("a question on {model}'s branches"), h.model);
+            let (done, refused): (_, fn(u64, String) -> ServerMsg) = match h.ask {
+                Held::Admin(ask) => (
+                    self.guarded(&what, |s| s.admin(client, &user, id, *ask)),
+                    |id, e| ServerMsg::Admin { id, result: Err(e) },
+                ),
+                Held::OnBranch(ask) => (
+                    self.guarded(&what, |s| s.on_branch(client, &user, id, &model, ask)),
+                    |id, e| ServerMsg::OnBranch { id, result: Err(e) },
+                ),
+                Held::Overlay(branch) => (
+                    self.guarded(&what, |s| {
+                        s.net_ask(client, &user, NetAsk::BranchOverlay { model, branch })
                     }),
-                );
+                    |_, e| ServerMsg::Notice { text: e },
+                ),
+            };
+            if let Err(e) = done {
+                self.push(client, None, None, Some(refused(id, e)));
             }
         }
     }
@@ -256,7 +305,7 @@ impl NetHost {
     /// An answer that could not be worked out, for `me`: whole to who sees
     /// everything; to others only that it failed (the error may name what
     /// they may not see), the server's log keeping why.
-    fn failed(&self, me: &UserRights, e: String) -> String {
+    fn admin_failed(&self, me: &UserRights, e: String) -> String {
         if e == HIDDEN || me.sees_everything() {
             return e;
         }
@@ -632,7 +681,7 @@ impl NetHost {
     }
 
     /// Branch `branch`'s page, with its checks when asked.
-    fn branch_page_view(
+    pub(super) fn branch_page_view(
         &self,
         me: &UserRights,
         model: &str,
@@ -658,7 +707,7 @@ impl NetHost {
     }
 
     /// Branch `branch`'s members, approvals and acts as `me` may know them.
-    fn branch_members(
+    pub(super) fn branch_members(
         &mut self,
         me: &UserRights,
         model: &str,

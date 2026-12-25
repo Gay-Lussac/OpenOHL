@@ -711,7 +711,15 @@ audit (action `route_branch`).
 The server tells a client the branches it may see with each one's base
 per route and the routes waiting for an approval, and a branch's changed
 objects with where they are for a map (objects the user may not see are
-counted, never named). OHL-Server's pages for them come later (R6b).
+counted, never named).
+
+**In the apps** (2026-12-24, in active development): OHL-Design submits,
+approves, rejects and merges ([the Routes page on a
+network](versions.md#the-routes-page-on-a-network)); OHL-Server shows every
+branch and gives rights on it ([Branches](ohl-server.md#branches)). An
+approval and a merge count for the branch **as their user saw it**: changed
+since, the server refuses and says so. Each act and each refusal is in the
+audit.
 
 ### Offline working sets (phase 12, in active development)
 

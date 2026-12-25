@@ -379,6 +379,13 @@ pub(crate) enum NetAsk {
         model: String,
         branch: String,
     },
+    /// 2026-12-24: a branch asked about or acted on
+    /// ([`crate::ClientMsg::OnBranch`]).
+    OnBranch {
+        id: u64,
+        model: String,
+        ask: crate::on_branch::BranchAsk,
+    },
     /// Phase 10: a check on a working set, its neighbours pulled in.
     Check {
         id: u64,
@@ -416,6 +423,11 @@ impl NetAsk {
                 | NetAsk::Export { .. }
                 | NetAsk::Import { .. }
                 | NetAsk::Branches { .. }
+                // (The whole main line read, as the merge itself does.)
+                | NetAsk::OnBranch {
+                    ask: crate::on_branch::BranchAsk::Plan { .. },
+                    ..
+                }
         )
     }
 }
@@ -2579,6 +2591,22 @@ pub(crate) async fn dispatch(
             Some(ServerMsg::Notice {
                 text: "too many working set requests: slow down".into(),
             })
+        }
+        // Its own limit's refusal carries its id: the page waits for it.
+        ClientMsg::OnBranch { id, .. } if !pace.interest.take() => Some(ServerMsg::OnBranch {
+            id,
+            result: Err("too many questions at once: slow down".into()),
+        }),
+        ClientMsg::OnBranch { id, model, ask } => {
+            net_ask(jobs, client, user, NetAsk::OnBranch { id, model, ask })
+                .await?
+                .map(|m| match m {
+                    ServerMsg::Notice { text } => ServerMsg::OnBranch {
+                        id,
+                        result: Err(text),
+                    },
+                    other => other,
+                })
         }
         ClientMsg::Pick { id, model, picks } => {
             net_ask(jobs, client, user, NetAsk::Pick { id, model, picks }).await?

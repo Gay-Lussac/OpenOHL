@@ -93,6 +93,11 @@ offline copy (shortened 2026-12-17, [O51](../roadmap.md)).
 | **Offline copy ›** **Import bundle…** | Reads such a file: its branch is made, or moved forward, under a name you choose; a small window reports what was added. |
 | **Offline copy ›** **Export working set for offline work…**, **Check the offline working set…**, **Make the bundle of offline work…**, **Bring offline work back…** | A network's working set taken offline and its work brought back onto a branch (2026-11-21): see [Offline working sets in OHL-Design](offline-working-set.md). |
 
+**Joined to a network**, **What it changes…**, **Submit for review…** and
+**Merge…** open the network's branches over routes: click the one you mean
+([the Routes page on a network](versions.md#the-routes-page-on-a-network)).
+**New branch…** is greyed out there; its hover says where branches come from.
+
 An entry that does not apply to the branch you work on is greyed out, and
 its hover says why (*What it changes…* on main, for example).
 

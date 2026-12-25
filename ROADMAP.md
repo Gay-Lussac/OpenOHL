@@ -14785,6 +14785,12 @@ or three, L four or more. The phases, in order:
           recommended; question 38 still open. Left out: what each
           change of a route's history did (in OHL-Design), a right on
           several routes in one step, bringing an export back.
+          **Submitting, approving, rejecting and merging on a network**
+          built 2026-12-24 in OHL-Design (in active development, not
+          approved yet; [the Routes page on a
+          network](docs/user-guide/versions.md#the-routes-page-on-a-network)).
+          Left out there: making, widening and dropping a branch, bringing
+          in, members' rights.
       - [ ] R7 The network's migration (M, in C8).
       - [ ] R8 Measured again (S, in C10).
       **Reused unchanged**: the content store (blobs by hash), the trie

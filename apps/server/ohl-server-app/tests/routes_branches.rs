@@ -450,8 +450,9 @@ fn the_routes_and_branches_pages() {
 /// The 12 000-pylon synthetic country as one model with 200 open branches
 /// of 5 towers each, 20 of them with work not recorded: the answers' times
 /// (first, on a server just started, then kept), how long another user
-/// waits meanwhile, and the frames'. By hand: `cargo test -p
-/// ohl-server-app --release --test routes_branches -- --ignored
+/// waits meanwhile, and the frames'; then what OHL-Design's Routes page
+/// asks and does (`OHL_MEASURE=design`: this alone). By hand: `cargo test
+/// -p ohl-server-app --release --test routes_branches -- --ignored
 /// --nocapture`.
 #[test]
 #[ignore]
@@ -505,6 +506,10 @@ fn measure_the_routes_and_branches_of_the_twelve_thousand_pylon_country() {
         );
         drop(bob);
         server.stop();
+    }
+    if std::env::var("OHL_MEASURE").is_ok_and(|v| v == "design") {
+        design_page(&t.url);
+        return;
     }
     for user in ["admin", "lena"] {
         // A server just started: nothing read of the branches yet.
@@ -656,6 +661,120 @@ fn measure_the_routes_and_branches_of_the_twelve_thousand_pylon_country() {
         waits.longest()
     );
     drop(waits);
+    drop(h);
+    server.stop();
+    design_page(&t.url);
+}
+
+/// What OHL-Design's Routes page asks and does on a network, by the maker
+/// of the branches, on a server just started: first and again, and how
+/// long another user waits meanwhile.
+fn design_page(url: &str) {
+    use ohl_server::on_branch::{BranchAsk, BranchReply};
+    let server = serve(url);
+    let mut bob = join_network(
+        &server.invitation_for("bob"),
+        "bob",
+        &NetJoin::default(),
+        &mut |_| {},
+    )
+    .unwrap();
+    let waits = Waits::start(&server);
+    let mut time = |what: &str, msg: &dyn Fn(u64) -> ClientMsg| {
+        waits.longest();
+        let id = bob.link.next_id();
+        let s = Instant::now();
+        bob.link.send(msg(id)).unwrap();
+        let told = loop {
+            assert!(s.elapsed() < Duration::from_secs(300), "{what}");
+            match bob.link.recv_timeout(Duration::from_millis(20)) {
+                Some(Incoming::Msg(ServerMsg::OnBranch { id: i, result })) if i == id => {
+                    break Some(result.unwrap());
+                }
+                Some(Incoming::Msg(ServerMsg::Response { id: i, result })) if i == id => {
+                    result.unwrap();
+                    break None;
+                }
+                Some(Incoming::Msg(ServerMsg::BranchOverlay { result, .. })) => {
+                    result.unwrap();
+                    break None;
+                }
+                Some(Incoming::Msg(ServerMsg::RouteBranches { result, .. })) => {
+                    result.unwrap();
+                    break None;
+                }
+                _ => {}
+            }
+        };
+        let ms = s.elapsed().as_secs_f64() * 1e3;
+        // (What waited behind it is told by the next small question.)
+        std::thread::sleep(Duration::from_millis(400));
+        eprintln!(
+            "12k: design: {what} in {ms:.0} ms; another user waited {:.0} ms at most",
+            waits.longest()
+        );
+        told
+    };
+    let model = || "CH".to_owned();
+    let work = || "work 001".to_owned();
+    let on = |ask: BranchAsk| {
+        move |id: u64| ClientMsg::OnBranch {
+            id,
+            model: "CH".into(),
+            ask: ask.clone(),
+        }
+    };
+    let overlay = |_: u64| ClientMsg::BranchOverlay {
+        model: model(),
+        branch: work(),
+    };
+    time("the overlay as the first question", &overlay);
+    time("the overlay again", &overlay);
+    let mut seen = String::new();
+    for round in ["first", "again"] {
+        time(&format!("the branches, {round}"), &|_| {
+            ClientMsg::RouteBranches { model: model() }
+        });
+        let ask = on(BranchAsk::Standing { branch: work() });
+        if let Some(BranchReply::Standing(s)) = time(&format!("where it stands, {round}"), &ask) {
+            seen = s.seen;
+        }
+        let ask = on(BranchAsk::Page {
+            branch: work(),
+            checks: false,
+        });
+        time(&format!("what it changes, {round}"), &ask);
+    }
+    let ask = on(BranchAsk::Submit {
+        branch: work(),
+        seen: seen.clone(),
+        reviewers: Vec::new(),
+        note: String::new(),
+    });
+    time("submitted", &ask);
+    for round in ["first", "again"] {
+        let ask = on(BranchAsk::Plan {
+            branch: work(),
+            routes: None,
+            choices: Default::default(),
+        });
+        let Some(BranchReply::Plan(p)) = time(&format!("what merging changes, {round}"), &ask)
+        else {
+            panic!("no plan");
+        };
+        assert_eq!((p.refusal.as_deref(), p.conflicts.len()), (None, 0));
+        seen = p.seen;
+    }
+    let ask = on(BranchAsk::Merge {
+        branch: work(),
+        seen,
+        routes: None,
+        message: None,
+        choices: Default::default(),
+    });
+    time("merged", &ask);
+    drop(waits);
+    drop(bob);
     server.stop();
 }
 

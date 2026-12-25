@@ -162,6 +162,34 @@ Built, in active development (not approved yet).
   in 9 711 checks, none has two equal second moments, and every bolt force is
   the same as before.
 
+## 2026-12-24 (OHL-Design: a branch submitted, approved and merged on a network)
+
+OHL-Design's Routes page while joined to a network. Built, in active development (not approved
+yet). [The Routes page on a network](../user-guide/versions.md#the-routes-page-on-a-network),
+[messages](data-model.md#a-branch-over-routes-asked-for-and-acted-on-by-ohl-design-2026-12-24),
+[security review](server-security-review.md#branches-submitted-approved-and-merged-in-ohl-design-2026-12-24).
+
+- **The same page as in a project file**, its words and tables shared; only where the answers come
+  from differs. The server works out what a branch changes, where it stands and what a merge would
+  do.
+- **No frame waits for the server**: questions are sent after a frame, answers taken between two.
+- **An approval counts for the state its user read**, and a merge for the state it was worked out
+  at, the mains' included. Changed since, the server refuses. Before, an approval counted for
+  whatever the branch was when the request arrived: a decision that names no state is now refused on
+  a network. No program sends one there.
+- **Approve waits until the page was read**: a button beside a route's name alone would approve
+  something nobody looked at.
+- **Work not committed blocks** submitting, approving and merging: it would be left out without a
+  word.
+- **Merging waits for a main without uncommitted changes**, the rule there was.
+- **At most 300 conflicts are settled in the window**; above, main's changes are brought into the
+  branch first.
+- **Additive, protocol 4 kept**: one message each way, admin messages 6 as the sign that a server
+  knows it. An older server's branches are listed, the rest greyed out.
+- **OHL-Design's changes of a branch on the map are read step by step**, as OHL-Server's are: other
+  users are served in between.
+- **Not built**: making, widening and dropping a branch, bringing in and members' rights on this page.
+
 ## 2026-12-24 (routes of different parameters: the worst in every front end)
 
 A section on routes of different parameters is checked under each set and the worst kept since

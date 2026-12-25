@@ -29,8 +29,58 @@ use crate::routes_tests::{admin, model, one_model, route_scope};
 use crate::server::Server;
 use crate::{ClientMsg, Op, ServerMsg};
 
-/// A user's request on `line` of model `CH`, answered.
-fn ask(j: &Joined, next: &mut u64, line: &str, op: Op) -> Result<String, String> {
+/// A user's decision on every route the branch changed, each on the state
+/// of the branch as it is ([`crate::on_branch`]).
+fn decided(j: &Joined, next: &mut u64, name: &str, approve: bool) -> Result<String, String> {
+    use crate::on_branch::BranchAsk;
+    let s = crate::on_branch_tests::standing(j, next, name)?;
+    let mut done = Err("the branch changed no route".to_owned());
+    for (route, _) in &s.decide {
+        let ask = BranchAsk::Decide {
+            branch: name.into(),
+            seen: s.seen.clone(),
+            route: route.clone(),
+            approve,
+            comment: String::new(),
+        };
+        done = crate::on_branch_tests::put_to(j, next, "CH", ask).map(|x| format!("{x:?}"));
+        done.as_ref().map_err(Clone::clone)?;
+    }
+    done
+}
+
+/// A merge as the Routes page makes it: worked out, then made for the
+/// state it was worked out at.
+fn merged_as_shown(j: &Joined, next: &mut u64, name: &str) -> Result<String, String> {
+    use crate::on_branch::BranchAsk;
+    let p = crate::on_branch_tests::plan(j, next, name, Default::default())?;
+    let ask = BranchAsk::Merge {
+        branch: name.into(),
+        seen: p.seen,
+        routes: None,
+        message: None,
+        choices: Default::default(),
+    };
+    crate::on_branch_tests::put_to(j, next, "CH", ask).map(|x| format!("{x:?}"))
+}
+
+/// A user's request on `line` of model `CH`, answered (an approval, and a
+/// merge without a message, as the Routes page asks for them).
+pub(crate) fn ask(j: &Joined, next: &mut u64, line: &str, op: Op) -> Result<String, String> {
+    match &op {
+        Op::DecideRouteApproval {
+            name,
+            route: None,
+            approve,
+            comment,
+        } if comment.is_empty() => return decided(j, next, name, *approve),
+        Op::MergeRouteBranch {
+            name,
+            message: None,
+            ..
+        } => return merged_as_shown(j, next, name),
+        _ => {}
+    }
     *next += 1;
     let id = *next;
     j.link
@@ -52,7 +102,7 @@ fn ask(j: &Joined, next: &mut u64, line: &str, op: Op) -> Result<String, String>
     }
 }
 
-fn join(server: &Server, who: &str) -> Joined {
+pub(crate) fn join(server: &Server, who: &str) -> Joined {
     let j = join_network(
         &server.invitation_for(who),
         who,
@@ -65,7 +115,7 @@ fn join(server: &Server, who: &str) -> Joined {
 }
 
 /// [`join`] again once the server let the user's connection go.
-fn rejoin(server: &Server, who: &str) -> Joined {
+pub(crate) fn rejoin(server: &Server, who: &str) -> Joined {
     for _ in 0..200 {
         match join_network(
             &server.invitation_for(who),
@@ -86,7 +136,7 @@ fn rejoin(server: &Server, who: &str) -> Joined {
     panic!("{who} not let go")
 }
 
-fn on_branch(branch: &str, route: &str) -> Scope {
+pub(crate) fn on_branch(branch: &str, route: &str) -> Scope {
     Scope {
         line: Some("CH".into()),
         route: Some(route.into()),
@@ -95,7 +145,13 @@ fn on_branch(branch: &str, route: &str) -> Scope {
     }
 }
 
-fn grant(url: &str, by: &str, to: &str, role: &str, scope: Scope) -> Result<String, String> {
+pub(crate) fn grant(
+    url: &str,
+    by: &str,
+    to: &str,
+    role: &str,
+    scope: Scope,
+) -> Result<String, String> {
     admin(
         url,
         by,
@@ -109,7 +165,7 @@ fn grant(url: &str, by: &str, to: &str, role: &str, scope: Scope) -> Result<Stri
     )
 }
 
-fn new_branch(name: &str, routes: &[&str]) -> Op {
+pub(crate) fn new_branch(name: &str, routes: &[&str]) -> Op {
     Op::CreateRouteBranch {
         name: name.into(),
         routes: routes.iter().map(|r| (*r).to_owned()).collect(),
@@ -137,7 +193,7 @@ fn decide(name: &str, approve: bool) -> Op {
 }
 
 /// Each object of `line` of model `CH` (its JSON as written).
-fn rows(url: &str, line: &str) -> BTreeMap<(String, String), String> {
+pub(crate) fn rows(url: &str, line: &str) -> BTreeMap<(String, String), String> {
     let mut c = postgres::Client::connect(url, postgres::NoTls).unwrap();
     c.query(
         "SELECT kind, id, json FROM object WHERE line_id = 'CH' AND branch = $1 AND gone = 0",
@@ -552,7 +608,16 @@ fn no_user_writes_outside_their_rights_on_branches_over_routes() {
                 },
                 None,
             )),
-            4 if !b.is_empty() => Some((b.clone(), merge(&b), None)),
+            4 if !b.is_empty() => {
+                // Asked for directly, or as the Routes page does.
+                let mut op = merge(&b);
+                if let Op::MergeRouteBranch { message, .. } = &mut op
+                    && step.is_multiple_of(2)
+                {
+                    *message = None;
+                }
+                Some((b.clone(), op, None))
+            }
             5 if !b.is_empty() => Some((
                 b.clone(),
                 Op::SubmitRouteBranch {

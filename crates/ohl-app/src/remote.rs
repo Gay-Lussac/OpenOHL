@@ -374,7 +374,29 @@ impl Model {
                 None
             }
             ServerMsg::Response { id: i, result } if Some(i) == id => Some(result),
-            ServerMsg::Response { .. } => None,
+            // (An act on a branch, not waited for: the Routes page's.)
+            ServerMsg::Response { id, result } => {
+                if let Some(n) = self.remote.as_mut().and_then(|r| r.network.as_mut())
+                    && let Some(said) = n.branches.acted(id, result)
+                {
+                    others.push(said);
+                }
+                None
+            }
+            ServerMsg::OnBranch { id, result } => {
+                if let Some(n) = self.remote.as_mut().and_then(|r| r.network.as_mut())
+                    && let Some(said) = n.branches.answered(id, result)
+                {
+                    others.push(said);
+                }
+                None
+            }
+            ServerMsg::RouteBranches { result, .. } => {
+                if let Some(n) = self.remote.as_mut().and_then(|r| r.network.as_mut()) {
+                    n.branches.listed(result);
+                }
+                None
+            }
             ServerMsg::Peers { peers } => {
                 if let Some(r) = &mut self.remote {
                     r.peers = peers;
@@ -504,9 +526,8 @@ impl Model {
             | ServerMsg::CatchUp { .. }
             | ServerMsg::Extent { .. }
             | ServerMsg::RouteDetail { .. }
-            // Branches over routes on a network (R5): asked by a
-            // client's own branch page, not by this connection.
-            | ServerMsg::RouteBranches { .. }
+            // (A branch drawn over the map: asked by the map's own
+            // client.)
             | ServerMsg::BranchOverlay { .. }
             // OHL-Design asks no admin messages (OHL-Server does).
             | ServerMsg::Admin { .. } => None,

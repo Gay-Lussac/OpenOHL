@@ -492,7 +492,8 @@ pub(crate) fn check_route_branch(
 ) -> Result<(), String> {
     let user = rights.user();
     let Some((maker, routes)) = branch_record(s, name) else {
-        return Err(format!("no branch over routes \"{name}\" on line {line}"));
+        // (As one its asker may not see.)
+        return Err(HIDDEN_REFUSAL.to_owned());
     };
     let b = BranchRef {
         line,

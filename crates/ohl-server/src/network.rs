@@ -103,6 +103,10 @@ mod admin_cf;
 // `admin`).
 #[path = "network_admin_routes.rs"]
 mod admin_routes;
+// 2026-12-24: the branches over routes as OHL-Design's Routes page works
+// on them (a child module, as `admin`).
+#[path = "network_branches.rs"]
+mod branches;
 use crate::packager::{BuildJob, Built, Caches, LibFiles, Lru, Packager, Part};
 use crate::server::{
     Common, CopyWait, Event, Host, Job, JoinOptions, Joined, Listening, MAX_COPIES, NetAsk,
@@ -750,6 +754,8 @@ pub(crate) struct NetHost {
     /// are being read, and the questions waiting for it.
     reading: HashSet<String>,
     held: Vec<admin_routes::HeldAsk>,
+    /// Refusals audited so far (whether an act's own path audited one).
+    refusals: std::cell::Cell<u64>,
     /// 2026-12-08: the plugin status of the last join refused for its
     /// plugins (sent before the refusal).
     refused_status: Option<Box<crate::PluginStatus>>,
@@ -871,6 +877,7 @@ impl NetHost {
             transfers: BTreeMap::new(),
             reading: HashSet::new(),
             held: Vec::new(),
+            refusals: std::cell::Cell::new(0),
             refused_status: None,
         };
         host.load()?;
@@ -1516,6 +1523,7 @@ impl NetHost {
     /// A refusal in the audit (with what was asked, in full: the audit is
     /// the network admins').
     fn audit_refused(&self, user: &str, what: &str, why: &str) {
+        self.refusals.set(self.refusals.get() + 1);
         if let Err(e) = self.net.audit(user, "refused", what, why) {
             log(&format!("the audit: {e}"));
         }
@@ -2421,23 +2429,10 @@ impl NetHost {
                 ServerMsg::RouteBranches { model, result }
             }
             NetAsk::BranchOverlay { model, branch } => {
-                let started = Instant::now();
-                let result = match self.seen_line(&rights, &model) {
-                    Ok(m) => {
-                        nr::branch_overlay(&rights, &model, &mut m.session, &m.places, &branch)
-                    }
-                    Err(e) => Err(e),
-                };
-                keep(
-                    &mut self.stats.overlay_ms,
-                    started.elapsed().as_secs_f64() * 1e3,
-                );
-                let result = result.map_err(|e| self.sanitise(&rights, &e));
-                ServerMsg::BranchOverlay {
-                    model,
-                    branch,
-                    result,
-                }
+                return self.overlay_asked(client, user, &rights, model, branch);
+            }
+            NetAsk::OnBranch { id, model, ask } => {
+                return self.on_branch(client, user, id, &model, ask);
             }
             NetAsk::Set { spec } => {
                 let started = Instant::now();
@@ -2716,7 +2711,29 @@ impl NetHost {
         })
     }
 
+    /// An edit a client asks for. An approval of a branch over routes says
+    /// which state of it was looked at: it comes with
+    /// [`crate::ClientMsg::OnBranch`] only.
     fn request(
+        &mut self,
+        client: u64,
+        user: &str,
+        id: u64,
+        op: Op,
+        line: String,
+        model: Option<String>,
+    ) -> Result<(), String> {
+        if matches!(op, Op::DecideRouteApproval { .. }) {
+            let why = "an approval names the state of the branch looked at: approve it on the \
+                       Routes page of OHL-Design (this program is older than the server)";
+            self.audit_refused(user, &op.describe(), why);
+            return Err(format!("refused: {why}"));
+        }
+        self.request_op(client, user, id, op, line, model)
+    }
+
+    /// [`NetHost::request`], its form accepted.
+    fn request_op(
         &mut self,
         client: u64,
         user: &str,
@@ -2781,6 +2798,15 @@ impl NetHost {
                 .map_err(|e| self.sanitise(&rights, &e))?,
             op => op,
         };
+        // The session asks the reviewers' roles: worked out for those who
+        // have not joined since the rights were read.
+        if let Op::SubmitReview { reviewers, .. } | Op::SubmitRouteBranch { reviewers, .. } = &op {
+            for r in reviewers {
+                if self.rights.active(r) {
+                    self.rights_of(r);
+                }
+            }
+        }
         self.apply(Some((client, id)), user, &model, &line, op)
             .map_err(|e| self.sanitise(&rights, &e))
     }
@@ -2936,35 +2962,13 @@ impl NetHost {
         // protected route on main without its route admin only where the
         // route's part was approved by somebody else who may approve it now.
         let approved: BTreeSet<String> = match &op {
-            Op::MergeRouteBranch { name, .. } => {
-                let users: BTreeSet<String> = self.models[code]
-                    .session
-                    .route_approvals(name)
-                    .map(|v| v.into_iter().flat_map(|a| a.approved).collect())
-                    .unwrap_or_default();
-                let of: HashMap<String, Arc<UserRights>> = users
-                    .into_iter()
-                    .map(|u| {
-                        let r = self.rights_of(&u);
-                        (u, r)
-                    })
-                    .collect();
-                match nr::approved_routes(&self.models[code].session, code, name, user, &mut |u| {
-                    of.get(u)
-                        .cloned()
-                        .unwrap_or_else(|| Arc::new(UserRights::none(u)))
-                }) {
-                    Ok(a) => a,
-                    Err(why) => {
-                        self.audit_refused(
-                            user,
-                            &format!("{code}/{line}: {}", op.describe()),
-                            &why,
-                        );
-                        return Err(format!("refused: {why}"));
-                    }
+            Op::MergeRouteBranch { name, .. } => match self.approved_now(code, name, user) {
+                Ok(a) => a,
+                Err(why) => {
+                    self.audit_refused(user, &format!("{code}/{line}: {}", op.describe()), &why);
+                    return Err(format!("refused: {why}"));
                 }
-            }
+            },
             _ => BTreeSet::new(),
         };
         // O17, R5: the objects of a branch over routes decided on it (its

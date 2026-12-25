@@ -70,6 +70,9 @@ pub struct NetState {
     pub my_rights: Option<ohl_server::MyRights>,
     /// The Roles page asked the server for them (once a connection).
     pub my_rights_asked: bool,
+    /// The branches over routes as the server last told them (the Routes
+    /// page of Versions, 2026-12-24).
+    pub(crate) branches: crate::network_branches::NetBranches,
 }
 
 impl std::fmt::Debug for NetState {

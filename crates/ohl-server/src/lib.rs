@@ -72,6 +72,7 @@ pub(crate) mod network_rights;
 pub mod offline_checks;
 #[cfg(feature = "network")]
 pub mod oidc;
+pub mod on_branch;
 #[cfg(feature = "offline-checks")]
 pub(crate) mod packager;
 pub mod plugin_gate;
@@ -1343,6 +1344,19 @@ pub enum ClientMsg {
         /// The branch.
         branch: String,
     },
+    /// 2026-12-24: a question about, or an act on, a branch over routes of
+    /// a network (OHL-Design's Routes page; answered with
+    /// [`ServerMsg::OnBranch`] of the same id, an act carried out with
+    /// [`ServerMsg::Response`]; a server whose [`admin::ADMIN`] is below
+    /// [`on_branch::ON_BRANCH_FROM`] does not know it).
+    OnBranch {
+        /// Chosen by the client.
+        id: u64,
+        /// The model.
+        model: String,
+        /// What is asked or done.
+        ask: on_branch::BranchAsk,
+    },
     /// Phase 10: a check on a working set, its neighbours pulled in by the
     /// check's reach and computed on the server (answered with
     /// [`ServerMsg::CheckResult`] of the same id; later, once, with
@@ -1918,6 +1932,14 @@ pub enum ServerMsg {
         branch: String,
         /// Its changes, or why not.
         result: Result<BranchOverlay, String>,
+    },
+    /// 2026-12-24: the answer to a [`ClientMsg::OnBranch`] of the same id
+    /// (an act: only why it was refused).
+    OnBranch {
+        /// The question's or act's.
+        id: u64,
+        /// The answer, or why not.
+        result: Result<on_branch::BranchReply, String>,
     },
     /// Phase 10: a scoped check's result, for [`ClientMsg::Check`] of the
     /// same id.
@@ -2717,6 +2739,8 @@ mod library_tests;
 mod network_tests;
 #[cfg(all(test, feature = "network"))]
 mod offline_tests;
+#[cfg(all(test, feature = "network"))]
+mod on_branch_tests;
 #[cfg(all(test, feature = "network"))]
 mod plugin_network_tests;
 #[cfg(test)]

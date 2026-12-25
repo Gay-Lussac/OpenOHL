@@ -3266,12 +3266,40 @@ afterwards.
 - A server just started needs about a third of a second for each open
   branch, once. A question about one branch's changes needs them all read
   (the overlaps), so the first one waits: the last row.
-- OHL-Design's own question for a branch's changes on a network reads
-  them in one go, everybody waiting (not measured on this country).
+- (OHL-Design's own question for a branch's changes read them in one go;
+  since 2026-12-24 it reads them step by step too.)
 - **Memory.** The server keeps the whole line of every branch: the
   measuring program, stopped while the server was still opening the 200
   branches, held 7.8 GB (one look, the test's own set-up included). It
   grows with branches times the size of the network.
+
+## OHL-Design's Routes page on a network (2026-12-25)
+
+What the page asks and does, on the same country and branches, by the
+branches' maker (a designer of the whole network), on a server just
+started; one run, the machine shared with other builds. From the question
+sent to the answer received:
+
+```bash
+OHL_MEASURE=design cargo test -p ohl-server-app --profile bench-fast --test routes_branches measure -- --ignored --nocapture
+```
+
+| What | First, again | Others wait at most |
+|---|---|---|
+| a branch's changes on the map, the first question of all | **66 s**, 78 ms | 0.58 s |
+| the 200 branches | 21 ms, 21 ms | 17 ms |
+| where a branch stands | 173 ms, 165 ms | 172 ms |
+| what it changes | 92 ms, 92 ms | 83 ms |
+| submitted for review | 124 ms | 118 ms |
+| what merging it changes | 244 ms, 242 ms | 232 ms |
+| merged | 0.83 s | **0.71 s** |
+
+- The first question waits for every branch to be read, step by step; the
+  page says so, the view goes on. In OHL-Design's test (300 pylons, not
+  optimised) the longest frame while the server answered was 3 ms.
+- A merge holds the other users for most of its time: it is one unit of
+  work.
+- Where a branch stands is asked again every 30 s by each open page.
 
 ## Automatic joint layout: the run made faster (O44 L9, 2026-11-21)
 

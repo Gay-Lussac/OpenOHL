@@ -434,11 +434,10 @@ model after the other; whole lines are exported and imported on the
 where they stand and who works on them. On a network they come from work
 brought back to it (`ohl network import-branches`).
 
-**Not possible in any window yet:** submitting, approving and merging a
-branch **on a network**. The server takes these, but OHL-Design's Routes
-page only reads while joined to a server. So a built or protected route
-of a network is changed by its route admin for now. (In a project file on
-your computer, OHL-Design does all of it.)
+This page shows branches and gives rights on them. **Submitting,
+approving, rejecting and merging** a branch is done in OHL-Design, joined
+to the network: [the Routes page on a
+network](versions.md#the-routes-page-on-a-network).
 
 ![The Branches page: the table, and what the branch picked changes](../images/ohl-server/ohl-server-branches.png)
 

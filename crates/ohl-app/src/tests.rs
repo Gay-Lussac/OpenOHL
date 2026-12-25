@@ -53,6 +53,7 @@ mod multi_select;
 pub(crate) mod names_taken;
 mod navigation;
 mod network;
+mod network_branches;
 mod network_windows;
 mod objects;
 mod other_line_winds;

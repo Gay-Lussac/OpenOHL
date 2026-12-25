@@ -204,15 +204,8 @@ pub struct Names {
 }
 
 impl Names {
-    /// `other` brought into `into` (`here`: the line worked on).
-    fn lines(s: &Session, into: &str, other: &str, here: bool, suffix: &str) -> Self {
-        let other_name = if s.is_line(other) || other.len() < 12 {
-            other.to_owned()
-        } else if other.chars().all(|c| c.is_ascii_hexdigit()) {
-            format!("revision {}", short(other))
-        } else {
-            other.to_owned()
-        };
+    /// `other` brought into `into` (`here`: the line worked on), as called.
+    fn called(into: &str, other_name: String, here: bool, suffix: &str) -> Self {
         let this = if here {
             "this line".to_owned()
         } else {
@@ -233,7 +226,22 @@ impl Names {
                 other_name.clone(),
             ],
             sides: [this, other_name],
+            shown: None,
+        }
+    }
+
+    /// `other` brought into `into` (`here`: the line worked on).
+    fn lines(s: &Session, into: &str, other: &str, here: bool, suffix: &str) -> Self {
+        let other_name = if s.is_line(other) || other.len() < 12 {
+            other.to_owned()
+        } else if other.chars().all(|c| c.is_ascii_hexdigit()) {
+            format!("revision {}", short(other))
+        } else {
+            other.to_owned()
+        };
+        Self {
             shown: (s.is_line(other) && other != s.current_line()).then(|| other.to_owned()),
+            ..Self::called(into, other_name, here, suffix)
         }
     }
 
@@ -290,24 +298,6 @@ pub struct ConflictObject {
     pub target: Option<Selection>,
     /// It is in the line that changes (not deleted there).
     pub in_line: bool,
-}
-
-/// A conflict's object key and field path: `structure:T3` and `position`
-/// of `structure:T3/position` (`None`: the whole object). Told with the
-/// conflict's words, an id being free to hold a `/`.
-fn split_key(c: &Conflict) -> (&str, Option<&str>) {
-    if c.key.starts_with("library:") {
-        return (&c.key, None);
-    }
-    for (i, _) in c.key.match_indices('/') {
-        let (object, path) = (&c.key[..i], &c.key[i + 1..]);
-        if c.what.strip_suffix(path).map(str::trim_end)
-            == Some(object.replacen(':', " ", 1).as_str())
-        {
-            return (object, Some(path));
-        }
-    }
-    (&c.key, None)
 }
 
 /// What Show selects for an object of kind `kind`.
@@ -411,7 +401,7 @@ fn whole_rows(kind: &str, c: &Conflict, names: &Names) -> (String, Vec<FieldRow>
 pub fn by_object(conflicts: &[Conflict], names: &Names) -> Vec<ConflictObject> {
     let mut out: Vec<ConflictObject> = Vec::new();
     for c in conflicts {
-        let (key, path) = split_key(c);
+        let (key, path) = c.split_key();
         let (kind, id) = key.split_once(':').unwrap_or((key, ""));
         // An object's conflicts follow one another.
         let at = match out.last() {
@@ -568,6 +558,9 @@ pub struct Plan {
     /// the line merged and their differences: for the engineering impact.
     pub(crate) before: Option<State>,
     pub(crate) merged: Option<(State, Diff)>,
+    /// Worked out by a network's server: the state of the branch and the
+    /// mains it was worked out at (the merge names it).
+    pub(crate) seen: Option<String>,
 }
 
 /// A merge as the session worked it out, before it is put in words.
@@ -578,11 +571,14 @@ struct Raw {
     conflicts: Vec<Conflict>,
     before: Option<State>,
     merged: Option<(State, Diff)>,
+    /// What it changes, where it was not worked out here.
+    changes: Option<Changes>,
     problem: Option<String>,
     notes: Vec<String>,
     refusal: Option<Refusal>,
     nothing: bool,
     here: bool,
+    seen: Option<String>,
 }
 
 impl Plan {
@@ -591,7 +587,9 @@ impl Plan {
         Self {
             open: objects.iter().filter(|o| o.open).count(),
             objects,
-            changes: raw.merged.as_ref().map(|(_, d)| Changes::of(d)),
+            changes: raw
+                .changes
+                .or_else(|| raw.merged.as_ref().map(|(_, d)| Changes::of(d))),
             names: raw.names,
             headline: raw.headline,
             problem: raw.problem,
@@ -601,6 +599,7 @@ impl Plan {
             here: raw.here,
             before: raw.before,
             merged: raw.merged,
+            seen: raw.seen,
         }
     }
 
@@ -685,6 +684,7 @@ fn merge(s: &Session, other: &str, names: Names, choices: &Choices) -> Result<Ra
         notes: plan.notes,
         refusal: uncommitted(s)?,
         here: true,
+        ..Raw::default()
     })
 }
 
@@ -844,6 +844,7 @@ fn revert(s: &Session, revision: &str, choices: &Choices) -> Result<Raw, String>
         refusal: uncommitted(s)?,
         nothing,
         here: true,
+        ..Raw::default()
     })
 }
 
@@ -860,28 +861,10 @@ fn route_merge(
     let plan = s
         .route_merge_plan(branch, group.as_ref(), choices)
         .map_err(text)?;
-    let list = plan
-        .routes
-        .iter()
-        .map(|r| crate::versions_routes::route_name(r))
-        .collect::<Vec<_>>()
-        .join(", ");
-    let suffix = if plan.all {
-        " (all at once)".to_owned()
-    } else {
-        format!(" ({list})")
-    };
+    let (suffix, headline) = into_mains(&plan.routes, 0, plan.all);
     let names = Names::lines(s, ohl_session::versions::MAIN, branch, true, &suffix);
     Ok(Raw {
-        headline: format!(
-            "Into the mains of {list}: one revision of the main line, with a revision of each \
-             route{}.",
-            if plan.all {
-                ""
-            } else {
-                "; these routes leave the branch, the others stay open"
-            }
-        ),
+        headline,
         names,
         conflicts: plan.conflicts,
         before: None,
@@ -891,7 +874,88 @@ fn route_merge(
         notes: plan.notes,
         refusal: uncommitted(s)?,
         here: true,
+        ..Raw::default()
     })
+}
+
+/// What a merge into the mains of `routes` (and of `hidden` more its
+/// asker may not see) is called and does, in words.
+fn into_mains<'a>(
+    routes: impl IntoIterator<Item = &'a String>,
+    hidden: usize,
+    all: bool,
+) -> (String, String) {
+    let mut list: Vec<String> = routes
+        .into_iter()
+        .map(|r| crate::versions_routes::route_name(r))
+        .collect();
+    if hidden > 0 {
+        list.push(format!("{hidden} route(s) you may not see"));
+    }
+    let list = list.join(", ");
+    let suffix = if all {
+        " (all at once)".to_owned()
+    } else {
+        format!(" ({list})")
+    };
+    let headline = format!(
+        "Into the mains of {list}: one revision of the main line, with a revision of each \
+         route{}.",
+        if all {
+            ""
+        } else {
+            "; these routes leave the branch, the others stay open"
+        }
+    );
+    (suffix, headline)
+}
+
+/// A [`Source::RouteMerge`] a network's server worked out, in the same
+/// words; `drawn`: whether an object (its kind and id) is in the working
+/// set here, to show.
+pub fn from_server(
+    p: &ohl_server::on_branch::BranchPlan,
+    drawn: &dyn Fn(&str, &str) -> bool,
+) -> Plan {
+    let (suffix, headline) = into_mains(&p.routes, p.hidden_routes, p.all);
+    let mut changes = Changes::of(&p.changes);
+    changes.summary.clone_from(&p.summary);
+    changes.more += p.more;
+    if p.hidden > 0 {
+        changes
+            .rows
+            .push(format!("{} object(s) you may not see", p.hidden));
+    }
+    let mut plan = Plan::of(Raw {
+        names: Names::called(
+            ohl_session::versions::MAIN,
+            p.branch.clone(),
+            false,
+            &suffix,
+        ),
+        headline,
+        conflicts: p.conflicts.clone(),
+        changes: Some(changes),
+        problem: p.problem.clone(),
+        notes: p.notes.clone(),
+        refusal: p.refusal.clone().map(|text| Refusal {
+            text,
+            commit_here: false,
+        }),
+        here: true,
+        seen: Some(p.seen.clone()),
+        ..Raw::default()
+    });
+    for o in &mut plan.objects {
+        let shown = o
+            .key
+            .split_once(':')
+            .is_some_and(|(kind, id)| drawn(kind, id));
+        if !shown {
+            o.target = None;
+        }
+    }
+    plan
 }
 
 /// [`Source::RouteBringIn`]: the bring in of the mains (a stage: of its

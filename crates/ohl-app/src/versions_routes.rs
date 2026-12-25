@@ -27,17 +27,20 @@
 //!   approvals (approved, rejected, lapsed) and what was done on it.
 //!
 //! Every change is a project operation (`ohl_server::Op`), applied in the
-//! project file; joined to a server the page only reads (the server serves
-//! them since R5; its pages are R6b's). What it shows is read again when the project
-//! changes, never per frame.
+//! project file; joined to a served project file the page only reads. On a
+//! network ([`net`]) its server tells what is shown and does what is asked:
+//! branches submitted, approved, rejected and merged, in the same words.
+//! What it shows is read again when the project changes, never per frame.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use eframe::egui;
 use ohl_server::Op;
+use ohl_server::admin::ApprovalRow;
+use ohl_server::on_branch::BranchAsk;
 use ohl_session::LogEntry;
 use ohl_session::branch_page::{BranchPage, CheckRow};
-use ohl_session::branch_rights::{ApprovalState, AuditEntry, BranchGrantEntry, Membership};
+use ohl_session::branch_rights::{AuditEntry, BranchGrantEntry, Membership};
 use ohl_session::collab::Grant;
 use ohl_session::route_branches::{BranchState, BranchWork, Overlap, Overlaps, RouteBranch};
 use ohl_session::route_histories::{
@@ -48,6 +51,10 @@ use ohl_session::versions::{MAIN, short};
 use crate::app::Ready;
 use crate::merge_conflicts::{Settling, Source};
 use crate::versions::weak;
+
+// On a network: what its server tells (a child module: the page's state).
+#[path = "versions_network.rs"]
+mod net;
 
 /// The most revisions of a route listed (the newest).
 const SHOWN: usize = 300;
@@ -137,7 +144,7 @@ struct RightsRead {
     grants: Vec<BranchGrantEntry>,
     /// Per route it covers, the grants not given there.
     without: Vec<(String, Vec<BranchGrantEntry>)>,
-    approvals: Result<Vec<ApprovalState>, String>,
+    approvals: Result<Vec<ApprovalRow>, String>,
     /// Its open review: id and reviewers.
     review: Option<(i64, Vec<String>)>,
     audit: Vec<AuditEntry>,
@@ -290,6 +297,8 @@ pub(crate) struct RoutesPage {
     /// The chosen branch's Widen is scrolled to (Versions › This branch › Widen to
     /// route…).
     focus_widen: bool,
+    /// On a network: what its server is asked and told.
+    net: net::NetPage,
 }
 
 impl RoutesPage {
@@ -383,6 +392,10 @@ impl RoutesPage {
         ops: &mut Vec<(String, Op)>,
     ) -> Asked {
         let mut asked = Asked::default();
+        if crate::network_branches::on_network(&r.model) {
+            self.network_ui(ui, r, ops, &mut asked);
+            return asked;
+        }
         let Some(s) = r.model.session() else {
             return asked;
         };
@@ -404,8 +417,9 @@ impl RoutesPage {
         if joined {
             weak(
                 ui,
-                "Joined to a server: read only here (route tags, snapshots and branches over \
-                 routes are worked on in a project file for now).",
+                "Joined to a served project file: read only here (route tags, snapshots and \
+                 branches over routes are worked on in the project file itself; on a network its \
+                 server does what is asked on this page).",
             );
         }
         if !data.kept {
@@ -1432,7 +1446,7 @@ impl RoutesPage {
             }
         }
         // A merge or bring in being settled.
-        self.settling(ui, r, can_edit, ops, asked);
+        self.settling(ui, r, (!can_edit).then_some("Read-only"), ops, asked);
     }
 
     fn open_settle(&mut self, source: Source) {
@@ -1448,7 +1462,7 @@ impl RoutesPage {
         &mut self,
         ui: &mut egui::Ui,
         r: &Ready,
-        can_edit: bool,
+        refused: Option<&str>,
         ops: &mut Vec<(String, Op)>,
         asked: &mut Asked,
     ) {
@@ -1476,19 +1490,26 @@ impl RoutesPage {
             }
             if ui
                 .add_enabled(
-                    can_edit && resp.is_ready(),
+                    refused.is_none() && resp.is_ready(),
                     egui::Button::new(st.source.apply_label()),
                 )
                 .on_hover_text(st.source.apply_hover())
-                .on_disabled_hover_text(if can_edit {
-                    resp.why_not()
-                } else {
-                    "Read-only"
-                })
+                .on_disabled_hover_text(refused.unwrap_or(resp.why_not()))
                 .clicked()
             {
                 st.error = None;
                 let message = self.merge_message.trim();
+                if let (Some(seen), Source::RouteMerge { branch, routes }) = (st.seen(), &st.source)
+                {
+                    self.net.act(BranchAsk::Merge {
+                        branch: branch.clone(),
+                        seen: seen.to_owned(),
+                        routes: routes.clone(),
+                        message: (!message.is_empty()).then(|| message.to_owned()),
+                        choices: st.choices.clone(),
+                    });
+                    return;
+                }
                 ops.push(st.source.op(
                     current.as_deref().unwrap_or(MAIN),
                     &st.choices,
@@ -1503,6 +1524,9 @@ impl RoutesPage {
                 close = true;
             }
         });
+        if let Some(ask) = st.wants.take() {
+            self.net.ask(ask);
+        }
         if close {
             self.settle = None;
         }
@@ -1554,100 +1578,13 @@ impl RoutesPage {
             }
             None => return,
         };
-        ui.label(egui::RichText::new(page.title()).strong());
-        if !page.description.is_empty() {
-            weak(ui, &page.description);
-        }
-        weak(
-            ui,
-            "Worked out from the branch's own changes over its bases, kept current with each \
-             command; the checks and the engineering impact are worked out when asked.",
-        );
-        let routes = |v: &[String]| -> String {
-            if v.is_empty() {
-                "none".to_owned()
-            } else {
-                v.iter()
-                    .map(|x| route_name(x))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            }
-        };
-        if page.uncommitted {
-            weak(
-                ui,
-                "Its work not committed is counted here (commit before merging).",
-            );
-        }
+        page_head(ui, &page);
         egui::ScrollArea::vertical()
             .id_salt("route-branch-changes")
             .auto_shrink([false, true])
             .min_scrolled_height(620.0)
             .show(ui, |ui| {
-                use ohl_session::branch_page::Part;
-                for (part, lines) in page.parts() {
-                    ui.strong(part.title());
-                    if part == Part::Objects && !page.counts.is_empty() {
-                        egui::Grid::new("route-branch-counts")
-                            .striped(true)
-                            .spacing(crate::check_help::GRID_SPACING)
-                            .show(ui, |ui| {
-                                for h in ["kind", "added", "changed", "deleted", "replaced"] {
-                                    ui.strong(h);
-                                }
-                                ui.end_row();
-                                for c in &page.counts {
-                                    ui.label(&c.kind);
-                                    ui.label(c.added.to_string());
-                                    ui.label(c.changed.to_string());
-                                    ui.label(c.deleted.to_string());
-                                    ui.label(c.replaced.to_string());
-                                    ui.end_row();
-                                }
-                            });
-                    }
-                    for l in &lines {
-                        if l.weak {
-                            weak(ui, &l.text);
-                        } else if l.tip.is_empty() {
-                            ui.label(&l.text);
-                        } else {
-                            ui.label(&l.text).on_hover_text(&l.tip);
-                        }
-                    }
-                    if part == Part::Objects {
-                        // The structures changed, to show in the views.
-                        let structures: Vec<&str> = page
-                            .objects
-                            .iter()
-                            .filter(|o| {
-                                o.kind == "structure" && o.how != ohl_session::branch_page::How::Deleted
-                            })
-                            .map(|o| o.id.as_str())
-                            .collect();
-                        if !structures.is_empty() {
-                            ui.horizontal_wrapped(|ui| {
-                                ui.label("Show:");
-                                for id in structures.iter().take(24) {
-                                    if ui
-                                        .small_button(*id)
-                                        .on_hover_text(
-                                            "Selects it and brings the views to it (worked on line)",
-                                        )
-                                        .clicked()
-                                    {
-                                        asked.show =
-                                            Some(crate::selection::Selection::Structure((*id).to_owned()));
-                                    }
-                                }
-                                if structures.len() > 24 {
-                                    weak(ui, format!("… {} more", structures.len() - 24));
-                                }
-                            });
-                        }
-                    }
-                    ui.add_space(4.0);
-                }
+                page_parts(ui, &page, &|_| true, asked);
                 ui.strong("Checks and impact (worked out when asked)");
                 ui.horizontal_wrapped(|ui| {
                     if ui
@@ -1718,28 +1655,7 @@ impl RoutesPage {
                     }
                     match c {
                         Err(e) => error(ui, e),
-                        Ok(list) if list.is_empty() => {
-                            weak(ui, "No performed check on main or the branch.")
-                        }
-                        Ok(list) => {
-                            egui::Grid::new("route-branch-checks")
-                                .striped(true)
-                                .spacing(crate::check_help::GRID_SPACING)
-                                .show(ui, |ui| {
-                                    for h in ["report", "check", "main", "branch", "state"] {
-                                        ui.strong(h);
-                                    }
-                                    ui.end_row();
-                                    for x in list {
-                                        ui.label(&x.report);
-                                        ui.label(&x.title);
-                                        ui.label(x.main.as_deref().unwrap_or("—"));
-                                        ui.label(x.branch.as_deref().unwrap_or("—"));
-                                        ui.label(&x.state);
-                                        ui.end_row();
-                                    }
-                                });
-                        }
+                        Ok(list) => checks_table(ui, list),
                     }
                 }
                 if let Some((k, n, i)) = &self.page_impact
@@ -1755,30 +1671,220 @@ impl RoutesPage {
                     }
                 }
                 ui.add_space(4.0);
-                egui::CollapsingHeader::new(format!("Every object ({})", page.objects.len()))
-                    .id_salt("route-branch-every-object")
-                    .show(ui, |ui| {
-                        for o in page.objects.iter().take(SHOWN) {
-                            ui.label(format!(
-                                "{} {}: {} — {}",
-                                o.kind,
-                                o.id,
-                                o.how.as_str(),
-                                routes(&o.routes)
-                            ));
-                        }
-                        if page.objects.len() > SHOWN {
-                            weak(
-                                ui,
-                                format!(
-                                    "… {} more (Save as HTML lists them all)",
-                                    page.objects.len() - SHOWN
-                                ),
-                            );
-                        }
-                    });
+                every_object(ui, &page);
             });
     }
+}
+
+/// The heading of a branch's page.
+fn page_head(ui: &mut egui::Ui, page: &BranchPage) {
+    ui.label(egui::RichText::new(page.title()).strong());
+    if !page.description.is_empty() {
+        weak(ui, &page.description);
+    }
+    weak(
+        ui,
+        "Worked out from the branch's own changes over its bases, kept current with each \
+         command; the checks and the engineering impact are worked out when asked.",
+    );
+    if page.uncommitted {
+        weak(
+            ui,
+            "Its work not committed is counted here (commit before merging).",
+        );
+    }
+}
+
+/// The parts of a branch's page; `drawn`: whether a structure is in the
+/// views here (its button shows it).
+fn page_parts(
+    ui: &mut egui::Ui,
+    page: &BranchPage,
+    drawn: &dyn Fn(&str) -> bool,
+    asked: &mut Asked,
+) {
+    use ohl_session::branch_page::Part;
+    for (part, lines) in page.parts() {
+        ui.strong(part.title());
+        if part == Part::Objects && !page.counts.is_empty() {
+            egui::Grid::new("route-branch-counts")
+                .striped(true)
+                .spacing(crate::check_help::GRID_SPACING)
+                .show(ui, |ui| {
+                    for h in ["kind", "added", "changed", "deleted", "replaced"] {
+                        ui.strong(h);
+                    }
+                    ui.end_row();
+                    for c in &page.counts {
+                        ui.label(&c.kind);
+                        ui.label(c.added.to_string());
+                        ui.label(c.changed.to_string());
+                        ui.label(c.deleted.to_string());
+                        ui.label(c.replaced.to_string());
+                        ui.end_row();
+                    }
+                });
+        }
+        for l in &lines {
+            if l.weak {
+                weak(ui, &l.text);
+            } else if l.tip.is_empty() {
+                ui.label(&l.text);
+            } else {
+                ui.label(&l.text).on_hover_text(&l.tip);
+            }
+        }
+        if part == Part::Objects {
+            // The structures changed, to show in the views.
+            let structures: Vec<&str> = page
+                .objects
+                .iter()
+                .filter(|o| {
+                    o.kind == "structure" && o.how != ohl_session::branch_page::How::Deleted
+                })
+                .map(|o| o.id.as_str())
+                .collect();
+            if !structures.is_empty() {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label("Show:");
+                    for id in structures.iter().take(24) {
+                        if ui
+                            .add_enabled(drawn(id), egui::Button::new(*id).small())
+                            .on_hover_text("Selects it and brings the views to it (worked on line)")
+                            .on_disabled_hover_text("Not in your working set")
+                            .clicked()
+                        {
+                            asked.show =
+                                Some(crate::selection::Selection::Structure((*id).to_owned()));
+                        }
+                    }
+                    if structures.len() > 24 {
+                        weak(ui, format!("… {} more", structures.len() - 24));
+                    }
+                });
+            }
+        }
+        ui.add_space(4.0);
+    }
+}
+
+/// Main's performed checks against the branch's.
+fn checks_table(ui: &mut egui::Ui, list: &[CheckRow]) {
+    if list.is_empty() {
+        weak(ui, "No performed check on main or the branch.");
+        return;
+    }
+    egui::Grid::new("route-branch-checks")
+        .striped(true)
+        .spacing(crate::check_help::GRID_SPACING)
+        .show(ui, |ui| {
+            for h in ["report", "check", "main", "branch", "state"] {
+                ui.strong(h);
+            }
+            ui.end_row();
+            for x in list {
+                ui.label(&x.report);
+                ui.label(&x.title);
+                ui.label(x.main.as_deref().unwrap_or("—"));
+                ui.label(x.branch.as_deref().unwrap_or("—"));
+                ui.label(&x.state);
+                ui.end_row();
+            }
+        });
+}
+
+/// Every object a branch changed, on a click.
+fn every_object(ui: &mut egui::Ui, page: &BranchPage) {
+    let all = page.objects.len() + page.objects_more;
+    egui::CollapsingHeader::new(format!("Every object ({all})"))
+        .id_salt("route-branch-every-object")
+        .show(ui, |ui| {
+            for o in page.objects.iter().take(SHOWN) {
+                let routes = if o.routes.is_empty() {
+                    "none".to_owned()
+                } else {
+                    o.routes
+                        .iter()
+                        .map(|x| route_name(x))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                };
+                ui.label(format!(
+                    "{} {}: {} — {routes}",
+                    o.kind,
+                    o.id,
+                    o.how.as_str(),
+                ));
+            }
+            if all > SHOWN.min(page.objects.len()) {
+                weak(
+                    ui,
+                    format!(
+                        "… {} more (Save as HTML lists {})",
+                        all - SHOWN.min(page.objects.len()),
+                        if page.objects_more > 0 {
+                            format!("the first {}", page.objects.len())
+                        } else {
+                            "them all".to_owned()
+                        }
+                    ),
+                );
+            }
+        });
+}
+
+/// Where each route's approval stands; `buttons` draws what is done on a
+/// route, at the end of its row.
+fn approvals_grid(
+    ui: &mut egui::Ui,
+    list: &[ApprovalRow],
+    mut buttons: impl FnMut(&mut egui::Ui, &str),
+) {
+    egui::Grid::new("route-branch-approvals")
+        .striped(true)
+        .spacing(crate::check_help::GRID_SPACING)
+        .show(ui, |ui| {
+            for h in ["route", "state", "approved by", "rejected by", "lapsed", ""] {
+                ui.strong(h);
+            }
+            ui.end_row();
+            for a in list {
+                ui.label(route_name(&a.route));
+                ui.label(a.state());
+                ui.label(a.approved.join(", "));
+                ui.label(a.rejected.join(", "));
+                ui.label(a.lapsed.join(", "))
+                    .on_hover_text("Decided before the route's part changed");
+                ui.horizontal(|ui| buttons(ui, &a.route));
+                ui.end_row();
+            }
+        });
+}
+
+/// What was done on a branch, newest first.
+fn acts_list(ui: &mut egui::Ui, acts: &[(&str, &str, String)]) {
+    egui::CollapsingHeader::new(format!("What was done on it ({})", acts.len()))
+        .id_salt("route-branch-audit")
+        .default_open(true)
+        .show(ui, |ui| {
+            egui::ScrollArea::vertical()
+                .id_salt("route-branch-audit-scroll")
+                .max_height(180.0)
+                .show(ui, |ui| {
+                    for (time, user, what) in acts {
+                        ui.label(format!("{} {user} {what}", when(time)));
+                    }
+                });
+        });
+}
+
+/// The reviewers typed, one by one.
+fn reviewers_of(text: &str) -> Vec<String> {
+    text.split(',')
+        .map(str::trim)
+        .filter(|x| !x.is_empty())
+        .map(str::to_owned)
+        .collect()
 }
 
 fn route_combo<'a>(
@@ -2040,59 +2146,33 @@ impl RoutesPage {
             Err(e) => error(ui, e),
             Ok(list) if list.is_empty() => weak(ui, "It changed no route yet (commit first)."),
             Ok(list) => {
-                egui::Grid::new("route-branch-approvals")
-                    .striped(true)
-                    .spacing(crate::check_help::GRID_SPACING)
-                    .show(ui, |ui| {
-                        for h in ["route", "state", "approved by", "rejected by", "lapsed", ""] {
-                            ui.strong(h);
+                let may = can_edit && read.review.is_some() && me != rec.by;
+                approvals_grid(ui, list, |ui, route| {
+                    for (word, approve) in [("Approve", true), ("Reject", false)] {
+                        if ui
+                            .add_enabled(may, egui::Button::new(word))
+                            .on_disabled_hover_text(
+                                "A named reviewer or an admin, once it is submitted; never its \
+                                 maker",
+                            )
+                            .clicked()
+                        {
+                            ops.push((
+                                format!(
+                                    "branch {name} {} on {}",
+                                    if approve { "approved" } else { "rejected" },
+                                    route_name(route)
+                                ),
+                                Op::DecideRouteApproval {
+                                    name: name.clone(),
+                                    route: Some(route.to_owned()),
+                                    approve,
+                                    comment: self.approval_comment.trim().to_owned(),
+                                },
+                            ));
                         }
-                        ui.end_row();
-                        for a in list {
-                            ui.label(route_name(&a.route));
-                            ui.label(if !a.needed {
-                                "no approval needed"
-                            } else if !a.rejected.is_empty() {
-                                "rejected"
-                            } else if !a.approved.is_empty() {
-                                "approved"
-                            } else {
-                                "waiting"
-                            });
-                            ui.label(a.approved.join(", "));
-                            ui.label(a.rejected.join(", "));
-                            ui.label(a.lapsed.join(", "))
-                                .on_hover_text("Decided before the route's part changed");
-                            let may = can_edit && read.review.is_some() && me != rec.by;
-                            ui.horizontal(|ui| {
-                                for (word, approve) in [("Approve", true), ("Reject", false)] {
-                                    if ui
-                                        .add_enabled(may, egui::Button::new(word))
-                                        .on_disabled_hover_text(
-                                            "A named reviewer or an admin, once it is submitted; \
-                                             never its maker",
-                                        )
-                                        .clicked()
-                                    {
-                                        ops.push((
-                                            format!(
-                                                "branch {name} {} on {}",
-                                                if approve { "approved" } else { "rejected" },
-                                                route_name(&a.route)
-                                            ),
-                                            Op::DecideRouteApproval {
-                                                name: name.clone(),
-                                                route: Some(a.route.clone()),
-                                                approve,
-                                                comment: self.approval_comment.trim().to_owned(),
-                                            },
-                                        ));
-                                    }
-                                }
-                            });
-                            ui.end_row();
-                        }
-                    });
+                    }
+                });
             }
         }
         match &read.review {
@@ -2128,13 +2208,7 @@ impl RoutesPage {
                             )
                             .clicked()
                         {
-                            let reviewers = self
-                                .reviewers
-                                .split(',')
-                                .map(str::trim)
-                                .filter(|x| !x.is_empty())
-                                .map(str::to_owned)
-                                .collect();
+                            let reviewers = reviewers_of(&self.reviewers);
                             ops.push((
                                 format!("branch {name} submitted for review"),
                                 Op::SubmitRouteBranch {
@@ -2150,29 +2224,23 @@ impl RoutesPage {
         }
         // What was done on it.
         ui.add_space(6.0);
-        egui::CollapsingHeader::new(format!("What was done on it ({})", read.audit.len()))
-            .id_salt("route-branch-audit")
-            .default_open(true)
-            .show(ui, |ui| {
-                egui::ScrollArea::vertical()
-                    .id_salt("route-branch-audit-scroll")
-                    .max_height(180.0)
-                    .show(ui, |ui| {
-                        for a in read.audit.iter().rev() {
-                            ui.label(format!(
-                                "{} {} {}{}",
-                                when(&a.time),
-                                a.user,
-                                a.act,
-                                if a.detail.is_empty() {
-                                    String::new()
-                                } else {
-                                    format!(": {}", a.detail)
-                                }
-                            ));
-                        }
-                    });
-            });
+        let acts: Vec<(&str, &str, String)> = read
+            .audit
+            .iter()
+            .rev()
+            .map(|a| {
+                (
+                    a.time.as_str(),
+                    a.user.as_str(),
+                    if a.detail.is_empty() {
+                        a.act.clone()
+                    } else {
+                        format!("{}: {}", a.act, a.detail)
+                    },
+                )
+            })
+            .collect();
+        acts_list(ui, &acts);
     }
 }
 
@@ -2208,7 +2276,20 @@ fn read_rights(s: &ohl_session::Session, name: &str, me: &str, b: &Branch) -> Ri
         me: s.membership(me, name).map_err(|e| e.to_string()),
         grants: s.branch_grants(Some(name)).unwrap_or_default(),
         without,
-        approvals: s.route_approvals(name).map_err(|e| e.to_string()),
+        approvals: s
+            .route_approvals(name)
+            .map(|v| {
+                v.into_iter()
+                    .map(|a| ApprovalRow {
+                        route: a.route,
+                        needed: a.needed,
+                        approved: a.approved,
+                        rejected: a.rejected,
+                        lapsed: a.lapsed,
+                    })
+                    .collect()
+            })
+            .map_err(|e| e.to_string()),
         review,
         audit: s.route_branch_audit(Some(name)).unwrap_or_default(),
         users: s

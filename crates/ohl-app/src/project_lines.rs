@@ -325,8 +325,9 @@ fn routes_page(r: &mut Ready, current: &str, part: crate::versions_routes::Part)
 fn new_branch_entry(ui: &mut egui::Ui, r: &mut Ready, all: &[LineInfo], current: &str) {
     let rights = Rights::of(r);
     let kept = crate::versions_routes::routes_kept(r);
+    let network = kept && crate::network_branches::on_network(&r.model);
     if ui
-        .add_enabled(rights.edit, egui::Button::new("New branch…"))
+        .add_enabled(rights.edit && !network, egui::Button::new("New branch…"))
         .on_hover_text(if kept {
             "A branch over routes: its name, the routes it covers (your working set's ticked), \
              made from the routes' mains, a tag or another branch (the Routes page's New branch); \
@@ -335,7 +336,12 @@ fn new_branch_entry(ui: &mut egui::Ui, r: &mut Ready, all: &[LineInfo], current:
             "A copy of the branch you work on, covering every route (this project keeps no route \
              histories); you keep working on this one until you choose the new one"
         })
-        .on_disabled_hover_text("Read-only: designers and admins make branches")
+        .on_disabled_hover_text(if network {
+            "On a network a branch over routes comes from work brought back to it (Versions › \
+             Offline copy), or from the command line"
+        } else {
+            "Read-only: designers and admins make branches"
+        })
         .clicked()
     {
         let mut w = std::mem::take(&mut r.versions);
@@ -357,6 +363,7 @@ fn branch_entries(ui: &mut egui::Ui, r: &mut Ready, all: &[LineInfo], current: &
     let worked = Worked::of(r, current);
     let kept = crate::versions_routes::routes_kept(r);
     let joined = r.model.remote.is_some();
+    let network = crate::network_branches::on_network(&r.model);
     // A branch over routes, open, changed by its maker or an admin.
     let maker = match &worked {
         Worked::Routes(b) => {
@@ -377,7 +384,10 @@ fn branch_entries(ui: &mut egui::Ui, r: &mut Ready, all: &[LineInfo], current: &
     };
     let over_routes = matches!(worked, Worked::Routes(_));
     if ui
-        .add_enabled(over_routes, egui::Button::new("What it changes…"))
+        .add_enabled(
+            over_routes || network,
+            egui::Button::new("What it changes…"),
+        )
         .on_hover_text(
             "Its page: routes covered, reached and read live, objects by kind, sections and \
              structures whose results change, library files, shared towers, circuits, overlaps; \
@@ -386,7 +396,11 @@ fn branch_entries(ui: &mut egui::Ui, r: &mut Ready, all: &[LineInfo], current: &
         .on_disabled_hover_text(worked.not_over_routes())
         .clicked()
     {
-        routes_page(r, current, Part::Changes);
+        if network {
+            r.versions.show_routes(Part::Branches);
+        } else {
+            routes_page(r, current, Part::Changes);
+        }
         ui.close();
     }
     let others = all.iter().any(|l| l.name != current);
@@ -439,6 +453,7 @@ fn branch_entries(ui: &mut egui::Ui, r: &mut Ready, all: &[LineInfo], current: &
         ui.close();
     }
     let submit = match &worked {
+        _ if network => Ok(()),
         Worked::Main => Err("Main is not submitted: work on a branch".to_owned()),
         _ if !rights.edit => Err("Read-only".to_owned()),
         Worked::Whole if !all.iter().any(LineInfo::is_main) => {
@@ -448,7 +463,10 @@ fn branch_entries(ui: &mut egui::Ui, r: &mut Ready, all: &[LineInfo], current: &
     };
     if ui
         .add_enabled(submit.is_ok(), egui::Button::new("Submit for review…"))
-        .on_hover_text(if over_routes {
+        .on_hover_text(if network {
+            "A branch over routes of the network: choose it on the Routes page, then Members and \
+             rights… (its server decides who may)"
+        } else if over_routes {
             "Asks for the branch to be merged into its routes' mains: its Members and rights on \
              the Routes page, with the reviewers and the routes needing approval"
         } else {
@@ -458,7 +476,9 @@ fn branch_entries(ui: &mut egui::Ui, r: &mut Ready, all: &[LineInfo], current: &
         .on_disabled_hover_text(submit.clone().err().unwrap_or_default())
         .clicked()
     {
-        if over_routes {
+        if network {
+            r.versions.show_routes(Part::Branches);
+        } else if over_routes {
             routes_page(r, current, Part::Rights);
         } else {
             r.lines_window = Some(LinesWindow::Review {
@@ -470,6 +490,10 @@ fn branch_entries(ui: &mut egui::Ui, r: &mut Ready, all: &[LineInfo], current: &
     if ui
         .button("Merge…")
         .on_hover_text(match &worked {
+            _ if network => {
+                "A branch over routes of the network into its routes' mains: choose it on the \
+                 Routes page, then Merge all at once… or a merge group (its server decides)"
+            }
             Worked::Routes(_) => {
                 "Into its routes' mains, all at once or one merge group at a time, each showing \
                  what it does before Merge (made while working on main: Work on main there)"
@@ -486,6 +510,7 @@ fn branch_entries(ui: &mut egui::Ui, r: &mut Ready, all: &[LineInfo], current: &
         .clicked()
     {
         match &worked {
+            _ if network => r.versions.show_routes(Part::Branches),
             Worked::Routes(_) => routes_page(r, current, Part::Branches),
             Worked::Main if kept => r.versions.show_routes(Part::Branches),
             _ => r.versions.show_page(Page::Reviews),

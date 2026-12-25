@@ -6914,6 +6914,30 @@ word. A `BranchPage` is now read from JSON too; two counts
 (`live_more`, `objects_more`: what a shortened page left out) are left
 out when 0, so a saved page is unchanged.
 
+### A branch over routes, asked for and acted on by OHL-Design (2026-12-24)
+
+Built, in active development (not approved yet). Additive, protocol 4 kept; no stored format
+changes. A server knows it from admin messages **version 6** (`network`'s `admin`) on; an older
+one is never sent it. Types: `ohl_server::on_branch`; handled in
+`crates/ohl-server/src/network_branches.rs`.
+
+Client `on_branch` {`id`, `model`, `ask`}; server `on_branch` {`id`, `result`: the reply or the
+refusal}. An act carried out is answered as any edit is, with `response` of its `id`.
+
+| `ask` (fields) | `reply` (`data`) | Meaning |
+|---|---|---|
+| `page` {`branch`, `checks`} | `page` (`seen`, `page`: `BranchPage`, `checks`?) | what it changes |
+| `standing` {`branch`} | `standing` (`members`: `MembersView`, `seen`, `uncommitted`, `groups`, `review`? {`id`, `reviewers`, `hidden`}, `submit`?, `merge`?, `decide` [[`route`, `why not`?]]) | where it stands; a reason where the asker may not |
+| `plan` {`branch`, `routes`?, `choices`} | `plan` (`branch`, `routes`, `hidden_routes`, `all`, `seen`, `conflicts` ≤ 300, `changes`: `Diff` without the values, ≤ 300, `summary`, `more`, `hidden`, `problem`?, `notes`, `refusal`?) | what a merge would change; nothing is changed |
+| `submit` {`branch`, `seen`, `reviewers`, `note`} | – | submitted for review |
+| `decide` {`branch`, `seen`, `route`, `approve`, `comment`} | – | one route's part approved or rejected |
+| `merge` {`branch`, `seen`, `routes`?, `message`?, `choices`} | – | merged into the mains |
+
+`seen` is the state looked at, opaque to a client: the branch's last commit, `*` after it when work
+is not committed; a plan's also `+` and a SHA-256 over the last revision of each route's main it goes
+into and of the model's own history. An act whose `seen` is not the state now is refused. On a
+network `decide_route_approval` sent as a plain operation is refused: it names no state.
+
 ### The plugin set (protocol 4)
 
 **Built 2026-12-08** (built, in active development, not approved yet;

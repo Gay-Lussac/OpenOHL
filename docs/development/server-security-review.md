@@ -391,6 +391,43 @@ each).
 **Accepted.** A user who sees any object of a route sees the name, maker
 and description of each branch over it (the rule of R4).
 
+## Branches submitted, approved and merged in OHL-Design (2026-12-24)
+
+*In active development, not approved yet.* The message `on_branch`
+(`crates/ohl-server/src/on_branch.rs`, `network_branches.rs`), for every
+user of a network. Tests: `on_branch_tests.rs`, the property over random
+acts in `route_branch_tests.rs`, and OHL-Design's
+`tests/network_branches.rs`.
+
+| Question or act | Who may | Audited | What it could leak or do, and why it does not |
+|---|---|---|---|
+| `page` | who sees the branch | a hidden branch | the page OHL-Server has, the same function: hidden objects counted |
+| `standing` | who sees the branch | a hidden branch | members and approvers as in `branch_members`; reviewers told to who works on the branch or decides on it, else counted; merge groups only of routes the asker sees |
+| `plan` | who may merge | a hidden branch | conflicts and changes of objects the asker sees, a conflict's words naming its own object only; the others, and those of renumbered objects (an id may be another object's now), counted, and the merge then refused; the changes without their values; 300 conflicts, 4 MiB and 300 changes at most; one at a time per user in the queue of heavy questions |
+| `submit` | who works on the branch | yes, and each refusal | the branch open, everything committed |
+| `decide` | review on the route on that branch, never the maker | yes, and each refusal | see below |
+| `merge` | who works on the branch, with edit on main of what changes | yes, and each refusal | decided a second time object by object, as every merge is |
+
+- **Decided at the act**: each act reads the rights as they are when it is
+  carried out, not as when the page was drawn. A right taken away in between:
+  refused (tested).
+- **Bound to what was seen**: each act names the state its user looked at.
+  A commit since, or for a merge a change of the mains: refused, never carried
+  over (tested). A decision naming no state is refused.
+- **Four eyes**: the maker of a branch does not approve it (tested). An
+  approval counts at the merge only while its giver may still approve
+  (tested).
+- **Hidden and not there are one answer**, for the branch, the model and
+  the route (tested, each question and act).
+- **Seeing as another user**: nothing is answered, nothing done (tested, each).
+- **Sizes**: names 200 characters, texts 2000, 50 reviewers, 1000 routes;
+  the client's own pace holds here too.
+- **What failed** is told whole to who sees the whole model, to others
+  without the reason, which the server's log keeps.
+
+**Accepted.** `seen` tells who may merge that some route's main moved, a
+hidden one too, not which.
+
 ## The review of the code (2026-12-24)
 
 *In active development, not approved yet.* What the server checks since

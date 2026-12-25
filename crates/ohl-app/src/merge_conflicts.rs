@@ -27,7 +27,7 @@ use ohl_session::impact::Impact;
 use ohl_session::versions::{Choices, Side};
 
 use crate::app::Ready;
-pub use crate::merge_plan::{ConflictObject, Names, Plan, Refusal, Source, work_out};
+pub use crate::merge_plan::{ConflictObject, Names, Plan, Refusal, Source, from_server, work_out};
 use crate::model::Model;
 use crate::selection::Selection;
 use crate::versions::weak;
@@ -59,6 +59,11 @@ pub struct Settling {
     error_new: bool,
     /// Closing was asked for with choices made: asked again first.
     pub asking: bool,
+    /// On a network: what to ask its server to have the plan worked out
+    /// for the choices made (sent by the page; [`crate::network_branches`]).
+    pub wants: Option<ohl_server::on_branch::BranchAsk>,
+    /// The server is working the plan out.
+    working: bool,
     cache: Option<Box<Cache>>,
     impact: Option<Impact>,
 }
@@ -88,6 +93,8 @@ impl Settling {
             error: None,
             error_new: false,
             asking: false,
+            wants: None,
+            working: false,
             cache: None,
             impact: None,
         }
@@ -116,6 +123,13 @@ impl Settling {
     /// Works the plan out again when the choices or the project changed
     /// since it was (else nothing is read).
     pub fn refresh(&mut self, model: &Model) {
+        // On a network the server works it out: asked for, never waited
+        // for.
+        if let Some(planned) = crate::network_branches::planned(model, &self.source, &self.choices)
+        {
+            self.refresh_from(model, planned);
+            return;
+        }
         // A drag previews the line every frame without changing the
         // project: worked out when it ends.
         if model.previewing && self.cache.is_some() {
@@ -147,6 +161,48 @@ impl Settling {
             choices: self.choices.clone(),
             plan,
         }));
+    }
+
+    /// [`Settling::refresh`] with what the network's server answered.
+    fn refresh_from(&mut self, model: &Model, planned: crate::network_branches::Planned) {
+        use crate::network_branches::Planned;
+        self.working = !matches!(planned, Planned::Ready(..));
+        match planned {
+            Planned::Ask(ask) => self.wants = Some(ask),
+            Planned::Waiting => {}
+            Planned::Ready(number, plan) => {
+                let key = (number, 0, 0);
+                if self.cache.as_ref().is_some_and(|c| c.key == key) {
+                    return;
+                }
+                let drawn = |kind: &str, id: &str| match kind {
+                    "structure" => model.line.structure(id).is_some(),
+                    "section" => model.line.sections.iter().any(|x| x.id == id),
+                    "jumper" => model.line.jumpers.iter().any(|x| x.id == id),
+                    _ => false,
+                };
+                if !std::mem::take(&mut self.error_new) {
+                    self.error = None;
+                }
+                self.cache = Some(Box::new(Cache {
+                    key,
+                    choices: self.choices.clone(),
+                    plan: plan
+                        .as_ref()
+                        .map(|p| from_server(p, &drawn))
+                        .map_err(Clone::clone),
+                }));
+            }
+        }
+    }
+
+    /// The state the plan shown was worked out at by a network's server
+    /// (the merge names it); none while another is worked out.
+    pub fn seen(&self) -> Option<&str> {
+        if self.working {
+            return None;
+        }
+        self.cache.as_ref()?.plan.as_ref().ok()?.seen.as_deref()
     }
 
     /// Closing asked for: at once when nothing was settled, else asked
@@ -192,6 +248,12 @@ impl Response {
 pub fn panel(ui: &mut egui::Ui, r: &Ready, st: &mut Settling) -> Response {
     let mut out = Response::default();
     st.refresh(&r.model);
+    if st.working {
+        ui.horizontal(|ui| {
+            ui.spinner();
+            ui.label("The server works out what the merge changes…");
+        });
+    }
     let Some(cache) = st.cache.take() else {
         return out;
     };
@@ -225,7 +287,11 @@ pub fn panel(ui: &mut egui::Ui, r: &Ready, st: &mut Settling) -> Response {
                 }
                 impact_row(ui, r, plan, &mut st.impact);
             }
-            out.ready = Some(plan.ready());
+            out.ready = Some(if st.working {
+                Err("The server works out what the merge changes: a moment")
+            } else {
+                plan.ready()
+            });
         }
     }
     if let Some(e) = &st.error {

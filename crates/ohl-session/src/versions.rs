@@ -236,7 +236,7 @@ impl Change {
 
 /// A field changed: its path in the object's JSON (`position`,
 /// `stringing.tension`; `(order)`: its place among its kind).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FieldChange {
     /// Path.
     pub path: String,
@@ -247,7 +247,7 @@ pub struct FieldChange {
 }
 
 /// An object that differs.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ObjectChange {
     /// Kind.
     pub kind: Kind,
@@ -260,7 +260,7 @@ pub struct ObjectChange {
 }
 
 /// A library file that differs.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LibraryChange {
     /// Library kind (`cables`, `structures`…).
     pub kind: String,
@@ -273,7 +273,7 @@ pub struct LibraryChange {
 }
 
 /// Differences between two states.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Diff {
     /// Objects, by kind and id.
     pub objects: Vec<ObjectChange>,
@@ -372,7 +372,7 @@ pub type Choices = BTreeMap<String, Side>;
 
 /// Both sides changed the same object (or field, or library file)
 /// differently.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Conflict {
     /// Key to choose by: `structure:T3` (the whole object),
     /// `structure:T3/position` (a field), `library:cables/x.ohlw`.
@@ -391,6 +391,26 @@ pub struct Conflict {
     /// ancestor): both can be kept ([`Side::Both`]), the other side's
     /// under this id.
     pub keep_both: Option<String>,
+}
+
+impl Conflict {
+    /// Its object's key and its field's path: `structure:T3` and
+    /// `position` of `structure:T3/position` (`None`: the whole object).
+    /// Told with the conflict's words, an id being free to hold a `/`.
+    pub fn split_key(&self) -> (&str, Option<&str>) {
+        if self.key.starts_with("library:") {
+            return (&self.key, None);
+        }
+        for (i, _) in self.key.match_indices('/') {
+            let (object, path) = (&self.key[..i], &self.key[i + 1..]);
+            if self.what.strip_suffix(path).map(str::trim_end)
+                == Some(object.replacen(':', " ", 1).as_str())
+            {
+                return (object, Some(path));
+            }
+        }
+        (&self.key, None)
+    }
 }
 
 /// What a merge does.
