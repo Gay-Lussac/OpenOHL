@@ -7,7 +7,8 @@ SIA 263:2013 in `plugins/codes/sia263/src/joints.rs` (`bolted`, `weld`,
 `contact_width`, `weld_with`, `line_force`), the same checks moved there,
 reached through the plugin interface `joint-check-moments` (2026-11-18:
 `joint-check-full`'s records with what acts on a part beside its force)
-with the structure's parameter file for the plugin (one call with every
+with the structure's parameter file for the plugin; what both codes do
+alike is in `plugins/codes/lattice-common/src/joints.rs` (one call with every
 part and case; `crates/ohl-structures-fe/src/plates.rs` keeps the parts'
 records) — with the geometry and
 forces of `apps/structure/ohl-structure-link/src/plate_checks.rs`

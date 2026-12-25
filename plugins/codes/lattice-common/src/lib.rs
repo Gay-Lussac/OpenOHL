@@ -2,28 +2,37 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The code the two lattice structure-code plugins, **asce10** (ASCE
-//! 10-97) and **sia263** (SIA 263:2013), have in common, moved here from
-//! both unchanged (2026-12-01) so that it lives once. Used by these two
-//! plugins only; each re-exports what it uses under its own module paths
-//! (`crate::model::Section`, `crate::check::usage_order`, …), so their
-//! code and results are the same as before.
+//! What the two lattice structure-code plugins, **asce10** (ASCE 10-97)
+//! and **sia263** (SIA 263:2013), do alike, written once: what was the
+//! same to the letter (moved 2026-12-01) and what differed by a clause, a
+//! factor or a word only (2026-12-25), which each code hands in. Used by
+//! these two plugins only; each re-exports what it uses under its own
+//! module paths (`crate::model::Section`, `crate::check::usage_order`, …).
 //!
-//! Only plain data and rules that are the same in both codes are here:
-//! what differs between the codes (a member's design data, the
-//! capacities, the bolt and plate checks, the wit-bindgen conversions)
-//! stays in each plugin. AGPL-3.0-or-later, as the two plugins.
+//! What is a standard's own stays in its plugin, also where the two read
+//! alike: the capacities, the bolt and weld resistances, the least
+//! distances, the limits on the sizes, the clauses not covered. The
+//! plugin interface's records are read by `plugin/boundary.rs`, which is
+//! no part of this crate: each plugin compiles it (its types are made
+//! there). AGPL-3.0-or-later, as the two plugins.
 //!
-//! - [`bracing`]: buckling lengths from what braces a member.
-//! - [`model`]: the records OpenOHL sends that both codes read the same
-//!   (a section, a member's forces, its bolts, …).
-//! - [`check`]: a member's usage record, the marks in what governs, the
-//!   largest moments along a member, the order of usages.
-//! - [`joints`], [`groups`], [`bends`]: the records of plate, bolt group
-//!   and bend checks.
+//! - [`model`]: the records OpenOHL sends: a member with its design data
+//!   and its ends, a section, forces, bolts.
+//! - [`bracing`], [`lengths`]: what braces a member; the stretch between
+//!   the points that hold an axis, the length a member twists over.
+//! - [`ends`]: an end's bolts, an angle's holes and bolted legs, both ends
+//!   of a member together.
+//! - [`check`]: a member's usage from its axial force and its moments, a
+//!   redundant member's nominal force, the marks in what governs, the
+//!   order of usages.
+//! - [`joints`], [`groups`], [`bends`]: a member's bolts in a plate, a
+//!   joint's bolt groups with the prying of flanges and plates, a bent
+//!   plate's bend; each code gives a [`joints::PlateCode`], a
+//!   [`groups::PryingCode`], a [`bends::BendCode`].
 //! - [`capacity`]: an end's proved shear planes, torsional and
 //!   torsional-flexural buckling by elastic theory.
 //! - [`limits`]: a slenderness limit's record.
+//! - [`memo`]: what a call works out once and keeps.
 //! - [`pole`]: the records of a pole's check, a hollow shaft's section and
 //!   the governing section of each load case (2026-12-22, from the core).
 

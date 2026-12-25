@@ -8,6 +8,31 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (the lattice codes' checks written once)
+
+Built, in active development (not approved yet). [Plugins](plugins.md),
+`plugins/codes/lattice-common/README.md`.
+
+- **What was doubled.** `asce10` and `sia263` held about 55 functions the same but for a clause, a factor
+  or a word; on 2026-12-01 only what was the same to the letter had moved. A repair could be made in one
+  and forgotten in the other.
+- **Now once, in `ohl-lattice-common`**: a member's record with its design data, an end's bolts, holes and
+  bolted legs, the parts of its buckling lengths and of its usage, a call's memory, a plate's bolts, a bend,
+  the prying of flanges and plates, a joint's bolt groups. What a code decides is handed in: its
+  resistances, least distances, factors and clauses.
+- **The plugin interface's records are read in one source too** (`lattice-common/plugin/boundary.rs`). Their
+  types are made in each plugin, so it cannot be a function of a library: each plugin compiles the file and
+  gives, in its module `code`, what is its own.
+- **Left apart**: the capacities, the bolt and weld resistances, the least distances, the limits on the
+  sizes, what a code does not cover, what holds a buckling length. They read alike, but each is its
+  standard's.
+- **No result changes**, so the plugins keep their version (0.2.2). The plugins built before and after gave
+  the same bytes for every example structure, a pylon with its joints laid out and 16 368 invented members
+  with their joints, compared after each step.
+- **Seen, not changed**: in `sia263` the exports `joint-check-groups-tension` and `joint-check-groups-prying`
+  read a parameter file but check with the standard's γ_M1 and γ_M2. OpenOHL asks for
+  `joint-check-groups-packing`, which takes the file's.
+
 ## 2026-12-25 (libraries to start with)
 
 Built, in active development (not approved yet).

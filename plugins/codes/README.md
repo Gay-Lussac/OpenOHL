@@ -64,8 +64,10 @@ and Member details, γ_M1 the steel pole shafts too; `asce10` takes none).
 clearance presets).
 
 `lattice-common/` (`ohl-lattice-common`, 2026-12-01) holds what `asce10`
-and `sia263` have in common (buckling lengths from bracing, the records
-both codes read the same, a hollow pole shaft's section); used by these two only, AGPL-3.0-or-later as
+and `sia263` do alike (the records OpenOHL sends and the plugin interface's
+reading, buckling lengths from bracing, a member's ends and usage, plates,
+bends and bolt groups, a hollow pole shaft's section), each code handing in
+its resistances, factors and clauses; used by these two only, AGPL-3.0-or-later as
 they are (the other plugins and `common/` are MPL-2.0).
 
 Build one (or all) for WebAssembly:

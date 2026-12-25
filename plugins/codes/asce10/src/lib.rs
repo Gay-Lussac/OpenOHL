@@ -41,10 +41,12 @@
 //!   empty is refused, so that a value meant for it is never silently left
 //!   out.
 //!
-//! What it has in common with the other lattice code plugin (buckling
-//! lengths from bracing, the records both codes read the same) is in
-//! `ohl-lattice-common` (`plugins/codes/lattice-common`, 2026-12-01),
-//! re-exported under this plugin's module paths.
+//! What it does as the other lattice code plugin does (reading the
+//! interface's records, buckling lengths from bracing, a member's ends and
+//! usage, plates, bends, bolt groups) is in `plugins/codes/lattice-common`
+//! (`ohl-lattice-common`, 2026-12-01, 2026-12-25), re-exported under this
+//! plugin's module paths; this plugin hands in its code's resistances,
+//! factors and clauses.
 //!
 //! Build with `cargo build --release --target wasm32-wasip2`; its own
 //! tests with `cargo test` (natively).

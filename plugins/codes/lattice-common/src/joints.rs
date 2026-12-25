@@ -7,6 +7,8 @@
 //! checks, what acts on a part beside its force, a weld's input; a gusset
 //! plate's effective length factor in compression.
 
+use crate::check::usage_order;
+use crate::groups::GroupResult;
 use crate::mm;
 
 /// What is said of a plate in compression.
@@ -85,6 +87,34 @@ impl Checked {
             .max_by(order);
         counted.or_else(|| all.iter().copied().max_by(order))
     }
+}
+
+/// A part's checks of every load case together (`checked`, with each case's
+/// strength factor): per case what governs it, the one using most over the
+/// cases (the first of equals), each note once.
+pub fn cases_together(
+    checked: &[Checked],
+    strengths: impl IntoIterator<Item = f64>,
+) -> GroupResult {
+    let mut out = GroupResult::default();
+    let mut worst: Option<f64> = None;
+    for (c, strength) in checked.iter().zip(strengths) {
+        for note in &c.notes {
+            note_once(&mut out.notes, note.clone());
+        }
+        for w in &c.not_safe {
+            note_once(&mut out.not_safe, w.clone());
+        }
+        let governing = c.governing(strength).map(|(u, c)| (u, c.what.clone()));
+        if let Some((u, what)) = &governing
+            && worst.is_none_or(|w| usage_order(*u, w).is_gt())
+        {
+            worst = Some(*u);
+            out.governs = what.clone();
+        }
+        out.usages.push(governing);
+    }
+    out
 }
 
 /// What acts on a part beside its force in one load case (sizes, N and
@@ -499,5 +529,37 @@ pub fn plate_distances(
 pub fn note_once(out: &mut Vec<String>, w: String) {
     if !out.contains(&w) {
         out.push(w);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Two cases (invented): the notes of both once, the case of the larger
+    /// usage governs, a case without a check has none.
+    #[test]
+    fn the_cases_of_a_part_together() {
+        let of = |demand: f64| Checked {
+            checks: vec![PlateCheck {
+                what: format!("bearing under {demand}"),
+                demand,
+                resistance: 100.0,
+                distance: false,
+            }],
+            notes: vec!["the hole assumed".into()],
+            not_safe: Vec::new(),
+        };
+        let none = Checked {
+            not_safe: vec!["not checked".into()],
+            ..Checked::default()
+        };
+        let r = cases_together(&[of(40.0), none, of(60.0)], [0.5, 1.0, 1.0]);
+        assert_eq!(r.usages[0], Some((0.8, "bearing under 40".into())));
+        assert_eq!(r.usages[1], None);
+        assert_eq!(r.usages[2], Some((0.6, "bearing under 60".into())));
+        assert_eq!(r.governs, "bearing under 40");
+        assert_eq!(r.notes, ["the hole assumed"]);
+        assert_eq!(r.not_safe, ["not checked"]);
     }
 }

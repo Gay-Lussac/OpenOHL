@@ -37,15 +37,8 @@ pub struct BendLoad {
     pub moment_in_plane: f64,
 }
 
-/// A bend's result: per case its usage and check, what governs, notes,
-/// what is not on the safe side.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct BendResult {
-    pub usages: Vec<Option<(f64, String)>>,
-    pub governs: String,
-    pub notes: Vec<String>,
-    pub not_safe: Vec<String>,
-}
+/// A bend's result, as a bolt group's.
+pub type BendResult = crate::groups::GroupResult;
 
 /// What a code gives of its own to the check of a bend.
 #[derive(Debug, Clone, PartialEq)]

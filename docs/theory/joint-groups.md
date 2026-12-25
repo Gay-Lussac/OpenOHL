@@ -5,7 +5,8 @@ Implemented in `apps/structure/ohl-structure-link/src/joint_groups.rs`
 mechanics of `crates/ohl-structures-fe/src/bolt_groups.rs` (`elastic`,
 `Plane`) and each bolt's checks in the design codes' bundled plugins —
 ASCE 10-97 in `plugins/codes/asce10/src/groups.rs`, SIA 263:2013 in
-`plugins/codes/sia263/src/groups.rs` — reached through the plugin
+`plugins/codes/sia263/src/groups.rs`, what both do alike (the prying, a
+group's cases) in `plugins/codes/lattice-common/src/groups.rs` — reached through the plugin
 interface `joint-check-groups` (2026-11-19; one call with every group and
 case) and, with the bolts in tension, `joint-check-groups-tension`
 (2026-11-19) or, with the gusset plates' own prying too,

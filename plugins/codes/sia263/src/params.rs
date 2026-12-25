@@ -63,6 +63,11 @@ pub fn filler_ultimate() -> f64 {
     NOW.with(|p| p.get().filler_ultimate)
 }
 
+/// The parameters of the call.
+pub fn now() -> Params {
+    NOW.with(Cell::get)
+}
+
 /// The parameters of the calls that follow.
 pub fn set(p: Params) {
     NOW.with(|c| c.set(p));
