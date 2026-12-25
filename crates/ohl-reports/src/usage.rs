@@ -164,6 +164,10 @@ fn taken<'a, T>(last: &'a Last<T>, k: usize, source: &str, out: &mut Usage) -> O
 ///
 /// Expected cost: linear in the checks' rows; nothing is solved.
 pub fn usage(inp: &Inputs<'_>) -> Usage {
+    ohl_line::lookups::indexed(inp.line, None, || usage_in(inp))
+}
+
+fn usage_in(inp: &Inputs<'_>) -> Usage {
     let mut out = Usage::default();
     if let Some((report, rules)) = taken(&inp.wires, 0, inp.sources[0], &mut out) {
         wires(inp.line, report, rules, &mut out);
@@ -335,26 +339,56 @@ fn strings(line: &Line, report: &StringReport, rules: &[StringRule], out: &mut U
             e.0 = r;
         }
     }
+    // The strings a rule asks to check the load of, that give no maximum
+    // load: what was checked of them (their swing, their uplift) is no pass.
+    let of = |r: &'_ StringRow| (r.structure.clone(), r.string.clone());
+    let with_load: BTreeSet<(String, String)> = report
+        .rows
+        .iter()
+        .filter(|r| r.measure.is_force() && r.measure != Measure::Uplift)
+        .map(of)
+        .collect();
+    let without_load: BTreeSet<(String, String)> = report
+        .rows
+        .iter()
+        .filter(|r| rules.get(r.rule).is_some_and(|x| x.load))
+        .map(of)
+        .filter(|k| !with_load.contains(k))
+        .collect();
     let mut rows: Vec<Row> = by
         .iter()
-        .map(|((structure, string), (r, over))| Row {
-            kind: "string",
-            id: format!("{structure} {string}"),
-            of: if r.strain { "tension" } else { "suspension" }.into(),
-            standing: if r.pass {
-                Standing::Pass
-            } else {
-                Standing::Over
-            },
-            status: if r.pass { "pass" } else { "over" }.into(),
-            usage: Some(r.usage),
-            governs: string_words(r),
-            case: label(&r.case, r.calculation),
-            rule: rules.get(r.rule).map_or(String::new(), |r| r.name.clone()),
-            note: match over {
-                0 | 1 => String::new(),
-                n => format!("{n} limits not kept"),
-            },
+        .map(|((structure, string), (r, over))| {
+            let unloaded = without_load.contains(&((*structure).to_owned(), (*string).to_owned()));
+            Row {
+                kind: "string",
+                id: format!("{structure} {string}"),
+                of: if r.strain { "tension" } else { "suspension" }.into(),
+                standing: match (r.pass, unloaded) {
+                    (false, _) => Standing::Over,
+                    (true, true) => Standing::NotAll,
+                    (true, false) => Standing::Pass,
+                },
+                status: match (r.pass, unloaded) {
+                    (false, _) => "over",
+                    (true, true) => "not all checked",
+                    (true, false) => "pass",
+                }
+                .into(),
+                usage: Some(r.usage),
+                governs: string_words(r),
+                case: label(&r.case, r.calculation),
+                rule: rules.get(r.rule).map_or(String::new(), |r| r.name.clone()),
+                note: {
+                    let mut note = Vec::new();
+                    if *over > 1 {
+                        note.push(format!("{over} limits not kept"));
+                    }
+                    if unloaded {
+                        note.push("its load not checked: no maximum load given".to_owned());
+                    }
+                    note.join("; ")
+                },
+            }
         })
         .collect();
     let none: Vec<(String, String)> = line
@@ -778,6 +812,12 @@ mod tests {
                 .map(|x| x.usage)
                 .fold(0.0, f64::max);
             assert_eq!(r.usage, Some(most));
+            // The example's strings give no maximum load, which the rule
+            // asks for: none of them is a pass.
+            if !fails {
+                assert_eq!(r.standing, Standing::NotAll);
+                assert!(r.note.contains("no maximum load"));
+            }
         }
         let made = report(&inp, &u, "Example", "2026-12-25");
         assert_eq!(made.table.rows.len(), u.rows.len());

@@ -546,7 +546,8 @@ wire point, and the points of the largest blowout.
 2. **Wires** (Checks › Wire tensions): per section and wire type the
    governing rule, case and usage of its tension.
 3. **Strings** (Checks › Strings): per structure and string the
-   governing load, swing or uplift rule.
+   governing load, swing or uplift rule. A string that gives no maximum
+   load is **not all checked**, never a pass, when a rule asks for its load.
 4. **Structures** (Checks › Structure loads): per structure the governing
    load case and what governs in it.
 
