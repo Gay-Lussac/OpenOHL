@@ -27,6 +27,9 @@
 //! - [`span_report`]: the **wind and weight spans** — per structure and
 //!   wire point, by weather case and condition of the wires, the back, the
 //!   ahead and the whole.
+//! - [`departure`]: the **departure angles and the blowout** — each wire's
+//!   direction back and ahead of its wire points in the wind from both
+//!   sides, and how far each span reaches beside the alignment.
 //! - [`gis`]: the reports' points and lines as **KML** (WGS84) and as
 //!   **shapefiles** (the line's coordinate system).
 //!
@@ -36,6 +39,7 @@
 
 pub mod clearances;
 pub mod criteria;
+pub mod departure;
 pub mod figure;
 pub mod gis;
 pub mod heights;

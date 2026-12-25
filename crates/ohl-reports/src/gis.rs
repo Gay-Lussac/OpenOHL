@@ -22,7 +22,10 @@
 //!   for a vertical rule, to the target), the findings below their rule
 //!   flagged;
 //! - wind and weight spans: `wind_weight` (points: the structures, with
-//!   the largest wind span, the least and the largest weight span).
+//!   the largest wind span, the least and the largest weight span);
+//! - departure angles: `departures` (points: the wire points, each side's
+//!   largest and least angles) and `blowout` (points: where each span
+//!   reaches furthest to the right and to the left of the alignment).
 
 use std::fmt::Write as _;
 use std::io::Write as _;
@@ -279,6 +282,82 @@ pub fn span_layers(w: &crate::span_report::WindWeight) -> Vec<ReportLayer> {
         );
     }
     vec![l]
+}
+
+/// The departure angles' and the blowout's layers.
+pub fn departure_layers(
+    line: &ohl_line::Line,
+    d: &crate::departure::Departure,
+) -> Vec<ReportLayer> {
+    use Kind::{Number, Text};
+    let mut l = ReportLayer::new(
+        "departures",
+        vec![
+            ("id", Text),
+            ("section", Text),
+            ("circuit", Text),
+            ("phase", Text),
+            ("side", Text),
+            ("vert_max", Number),
+            ("vert_min", Number),
+            ("hor_right", Number),
+            ("hor_left", Number),
+            ("turned", Number),
+        ],
+    );
+    for (at, side, values) in crate::departure::largest(line, d) {
+        let Some(s) = line.section_by_id(at.0) else {
+            continue;
+        };
+        let Some(w) = s.points.get(at.1).and_then(|p| line.wire_point(p)) else {
+            continue;
+        };
+        let mut cells: Vec<Cell> = vec![
+            s.points[at.1].structure.as_str().into(),
+            s.id.as_str().into(),
+            s.circuit_name.as_str().into(),
+            s.phase_label.as_str().into(),
+            side.into(),
+        ];
+        cells.extend(values.into_iter().map(Cell::from));
+        l.push(Geometry::Point(w.position), cells, false);
+    }
+    let mut b = ReportLayer::new(
+        "blowout",
+        vec![
+            ("section", Text),
+            ("span", Number),
+            ("from", Text),
+            ("to", Text),
+            ("side", Text),
+            ("offset_m", Number),
+            ("case", Text),
+            ("wind", Text),
+        ],
+    );
+    for s in crate::departure::largest_blowout(line, d) {
+        let [from, to] = line.span_structures(s.section, s.span);
+        for (side, (v, p), r) in [
+            ("right", s.right.right, s.right),
+            ("left", s.left.left, s.left),
+        ] {
+            b.push(
+                Geometry::Point(p),
+                vec![
+                    s.section.into(),
+                    (s.span + 1).into(),
+                    from.as_str().into(),
+                    to.as_str().into(),
+                    side.into(),
+                    v.into(),
+                    r.case.as_str().into(),
+                    r.wind.into(),
+                ],
+                false,
+            );
+        }
+    }
+    vec![l, b]
 }
 
 /// The clearance report's layers: its findings' wire points and the
