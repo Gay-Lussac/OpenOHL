@@ -403,7 +403,7 @@ fn country_checks_window_benchmark() {
     while h
         .state_mut()
         .ready()
-        .is_some_and(|r| r.model.ground_waits().is_some())
+        .is_some_and(|r| r.model.checks_wait().is_some())
         && waited.elapsed().as_secs() < 600
     {
         h.step();

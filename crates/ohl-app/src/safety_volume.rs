@@ -877,7 +877,7 @@ impl SafetyVolumeWindow {
 
     /// Starts a run on the model as it is.
     pub fn start(&mut self, model: &Model, ctx: &egui::Context) {
-        if self.job.waits_for_ground(model) {
+        if self.job.must_wait(model) {
             return;
         }
         let cases: Vec<ohl_weather::WeatherCase> = self

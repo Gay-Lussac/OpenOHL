@@ -148,6 +148,7 @@ impl ClassWindow {
                     }
                 });
                 ui.separator();
+                crate::cloud_counts::said_instead(ui, model);
                 let counts: std::collections::HashMap<u8, u64> =
                     model.class_counts.iter().copied().collect();
                 let codes: BTreeSet<u8> = model

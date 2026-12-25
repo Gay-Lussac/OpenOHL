@@ -8,6 +8,25 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (a cloud's points per class counted after the opening)
+
+Built, in active development (not approved yet).
+[The points per class](../user-guide/terrain.md#lidar-points-by-place), roadmap O52,
+[measured](performance.md#a-clouds-points-per-class-counted-after-the-opening-2026-12-25).
+
+- **What the opening still read of every block is read after it**: the points per class, those withheld
+  per class, and the index of the blocks of a file of before 2026-12-18. Only of a cloud whose points are
+  read by place (over 20 million points); a smaller one is counted at the opening as before, bounded.
+- **Nothing half read is ever used.** Both counts come from one state of the file, all at once; until then
+  there are none, and a run is refused with the reason (`Model::checks_wait`), however it was asked for:
+  a check's notes on withheld points and its time limit come from them. Points changed meanwhile: counted
+  again.
+- **Counts that cannot be read refuse the checks** (the safe side), with the reason and *Read again*.
+- **While the index is made nothing is written to the project**: it holds the file, and an edit would wait
+  for it without a word. Refused with the reason instead.
+- **Closing stops it**: the statement under way is ended (its writing taken back), the thread waited for
+  (two seconds at most), the ground being made stopped after its piece.
+
 ## 2026-12-26 (the lattice codes: nothing undefined looks like a pass)
 
 Built, in active development (not approved yet). [ASCE 10-97](../theory/asce10.md#not-covered-by-the-program),

@@ -243,7 +243,7 @@ impl LineFoundations {
 
     /// Solves the line and writes the file of the structures `ids`.
     fn make(&mut self, model: &Model, of: Of, ids: Vec<String>, ctx: &egui::Context) {
-        if self.making.waits_for_ground(model) {
+        if self.making.must_wait(model) {
             return;
         }
         self.one_case.stop();

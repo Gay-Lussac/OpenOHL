@@ -32,7 +32,7 @@ pub(super) fn clearance_frame(ctx: &egui::Context, r: &mut Ready) {
     // Checks run on demand (Run, Checks menu), or after every edit
     // when asked.
     let again = r.clearances.stale && r.clearances.auto && r.clearances.report.is_some();
-    if (again || r.clearances.wanted_with_ground) && r.model.ground_waits().is_none() {
+    if (again || r.clearances.wanted_with_ground) && r.model.checks_wait().is_none() {
         start_clearance_check(ctx, r);
     }
 }
@@ -741,8 +741,8 @@ pub(crate) fn clearance_states(r: &Ready) -> Vec<ohl_clearance::zone::WindState>
 pub(crate) fn start_clearance_check(ctx: &egui::Context, r: &mut Ready) {
     // Asked before its ground is there: run once it is
     // ([`clearance_frame`]), never without it.
-    r.clearances.wanted_with_ground = r.model.ground_waits().is_some();
-    if let Some(why) = r.model.ground_waits() {
+    r.clearances.wanted_with_ground = r.model.checks_wait().is_some();
+    if let Some(why) = r.model.checks_wait() {
         r.status = Some((format!("the clearance check waits: {why}"), false));
         return;
     }

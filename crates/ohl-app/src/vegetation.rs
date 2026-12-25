@@ -1289,7 +1289,7 @@ impl VegetationWindow {
     }
 
     pub(crate) fn start(&mut self, model: &Model, ctx: &egui::Context) {
-        if self.job.waits_for_ground(model) {
+        if self.job.must_wait(model) {
             return;
         }
         let Some(spec) = model.cloud.clone() else {

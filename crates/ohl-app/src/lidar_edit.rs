@@ -996,6 +996,11 @@ impl Model {
                     (None, true, false) => self.points.push(to),
                     _ => {}
                 }
+                // (Not counted yet, or not at all: read afterwards, with
+                // this change, [`crate::cloud_counts`].)
+                if self.counts_wait.is_some() {
+                    continue;
+                }
                 let (kept, held) = (&mut counts, &mut withheld);
                 let from_counts = if ch.from.withheld {
                     &mut *held
@@ -1067,6 +1072,18 @@ pub struct GroundFor {
     /// The ground with the pieces far from the routes now worked on let
     /// go, sent before those near them are made ([`ground_there`]).
     first: Option<std::sync::mpsc::Receiver<GroundMade>>,
+    /// Stops the making when the project is closed.
+    stop: StopAtEnd,
+}
+
+/// A token cancelled when it is dropped.
+#[derive(Default)]
+struct StopAtEnd(ohl_core::budget::CancelToken);
+
+impl Drop for StopAtEnd {
+    fn drop(&mut self) {
+        self.0.cancel();
+    }
 }
 
 /// How far from a span the ground is made before what needs it may run, m:
@@ -1182,6 +1199,7 @@ pub(crate) fn ground_there(
     routes: BTreeSet<String>,
     budget: u64,
     first: Option<&dyn Fn(GroundMade)>,
+    stop: &ohl_core::budget::CancelToken,
 ) -> Result<GroundMade, String> {
     let t = std::time::Instant::now();
     let keys = ground.keys_near(boxes);
@@ -1217,7 +1235,7 @@ pub(crate) fn ground_there(
         )
     });
     if refused.is_none() {
-        ground.prepare(&keys, &|| t.elapsed() < GROUND_MOST)?;
+        ground.prepare(&keys, &|| t.elapsed() < GROUND_MOST && !stop.is_cancelled())?;
         log::info!(
             "ground: {missing} pieces made or taken in {:.1?}, {there} there before",
             t.elapsed()
@@ -1248,6 +1266,7 @@ fn ground_asked(
     corridor: f64,
     boxes: &[Box2],
     routes: BTreeSet<String>,
+    stop: &ohl_core::budget::CancelToken,
 ) -> Result<GroundMade, String> {
     let source = ohl_pointcloud::open_source(spec)?;
     let corridor = ohl_lidar::Corridor::along_spans(line, corridor);
@@ -1273,6 +1292,7 @@ fn ground_asked(
             routes,
             PIECES_KEPT_BYTES,
             None,
+            stop,
         )?;
         // (All of it there, and no triangle: no ground.)
         let empty = made
@@ -1417,6 +1437,7 @@ fn not_built(r: &mut crate::app::Ready, why: String) {
 pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) {
     use crate::scene::Layer;
     let _span = crate::perf::span("lidar and ground");
+    crate::cloud_counts::frame(ctx, r);
     run_frame(ctx, r);
     crate::lidar_window::frame(ctx, r, editor_open);
     // A box or lasso drawn in a view: its points in the Edit window.
@@ -1490,21 +1511,29 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
     }
     // The ground built again (once the build under way, if any, is done:
     // it read the points before this change).
+    // (After the index of the blocks, where that is being made: each
+    // would look over every block without it.)
     if r.lidar_ground_again
         && !r.lidar_ground.running()
+        && r.model.index_being_made().is_none()
         && let Some(spec) = r.model.cloud.clone()
     {
         r.lidar_ground_again = false;
         let ground: Vec<u8> = r.model.scheme.codes_with_role("ground");
-        let line = r.model.line.clone();
+        // (What the routes worked on hold is worked out with it: 0.2 s of a
+        // frame on a country, the first time.)
+        let model = r.model.shared_copy();
         let corridor = r.model.sources.corridor;
-        let on = r.model.scope_kept();
         let routes = r.model.work_routes.clone();
         // The ground it gives: that of the ground points now.
         r.lidar_ground_rev = r.model.revisions.ground_points;
+        let stop = r.lidar_ground_for.stop.0.clone();
         r.lidar_ground.start(ctx, move || {
+            let on = model.scope_kept();
+            let line = model.line.clone();
+            drop(model);
             let boxes = span_boxes(&line, on.as_deref().map(|s| &s.sections));
-            ground_asked(&spec, &ground, &line, corridor, &boxes, routes)
+            ground_asked(&spec, &ground, &line, corridor, &boxes, routes, &stop)
         });
     }
     // A surface became the ground, or the points' ground is there: nothing
@@ -1616,7 +1645,7 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
         }
     }
     pieces_for_the_routes(ctx, r);
-    crate::check_ui::tell_ground_waits(ctx, r.model.ground_waits());
+    crate::check_ui::tell_ground_waits(ctx, r.model.checks_wait());
 }
 
 /// Other routes are worked on than the ground's pieces were made for: those
@@ -1667,6 +1696,7 @@ fn pieces_for_the_routes(ctx: &egui::Context, r: &mut crate::app::Ready) {
     r.model.ground_wait = Some(crate::model::GroundWait::Making);
     let (tx, rx) = std::sync::mpsc::channel();
     r.lidar_ground_for.first = Some(rx);
+    let stop = r.lidar_ground_for.stop.0.clone();
     let ctx2 = ctx.clone();
     r.lidar_ground.start(ctx, move || {
         let send = |made| {
@@ -1680,6 +1710,7 @@ fn pieces_for_the_routes(ctx: &egui::Context, r: &mut crate::app::Ready) {
             routes,
             PIECES_KEPT_BYTES,
             Some(&send),
+            &stop,
         )
     });
 }

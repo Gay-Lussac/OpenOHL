@@ -845,6 +845,9 @@ impl SurfacesWindow {
                         "A surface from the point cloud: the lowest point of each cell of the \
                          classes ticked, triangulated",
                         |ui| {
+                    if crate::cloud_counts::said_instead(ui, model) {
+                        return;
+                    }
                     let classes = lidar_classes(model);
                     let has_points = model.cloud.is_some() && !classes.is_empty();
                     ui.add_enabled_ui(has_points, |ui| {
@@ -1155,6 +1158,11 @@ impl SurfacesWindow {
                 let (Some(cloud), scheme) = (model.cloud.clone(), model.scheme.clone()) else {
                     return false;
                 };
+                // (Its classes are ticked among those counted.)
+                if let Err(why) = crate::cloud_counts::known(model) {
+                    self.status = Some((why, true));
+                    return false;
+                }
                 let build = self.lidar.clone();
                 let corridor = build
                     .corridor

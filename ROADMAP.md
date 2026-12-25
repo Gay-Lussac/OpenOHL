@@ -15795,12 +15795,16 @@ Built 2026-12-17, in active development (not approved yet):
   [measured](docs/development/performance.md#turning-a-countrys-3d-view-2026-12-18).
   Not reached: the frame of a tick in Versions › Working on… (0.3–1.4 s).
 
+- **The opening does not grow with the points** (2026-12-25, in active
+  development, not approved yet): the points per class of a large cloud, and
+  the index of its blocks in a file of before 2026-12-18, are read in the
+  background; what needs them waits and says so, no check runs before
+  ([user guide](docs/user-guide/terrain.md#lidar-points-by-place),
+  [measured](docs/development/performance.md#a-clouds-points-per-class-counted-after-the-opening-2026-12-25)).
+
 Planned, nothing of it built:
 
-1. **What else the opening reads of every point's block** (the points per
-   class, the share held in memory) read in the background too, so that the
-   opening does not grow with the points.
-2. **A memory limit** of one's own for points and ground, by default from the
+1. **A memory limit** of one's own for points and ground, by default from the
    computer's memory; the view says when it shows a coarser share for it.
    (Now: the ground of the routes worked on is refused, with the reason,
    where it would take more than half of the computer's memory.)

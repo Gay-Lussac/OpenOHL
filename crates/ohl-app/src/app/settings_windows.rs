@@ -1071,6 +1071,7 @@ pub(super) fn survey_window(ctx: &egui::Context, r: &mut Ready) {
             // The shared spacing (decided 2026-10-27).
             ui.spacing_mut().item_spacing = crate::check_help::ITEM_SPACING;
             crate::help::guide_button(ui, "Survey data display options", SURVEY_HELP);
+            crate::cloud_counts::said_instead(ui, &r.model);
             ui.horizontal(|ui| {
                 ui.label("Classes shown:");
                 if ui.button("All").clicked() {

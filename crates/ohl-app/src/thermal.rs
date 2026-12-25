@@ -586,7 +586,7 @@ impl ThermalWindow {
     pub fn start(&mut self, model: &Model, rules: Vec<Rule>, ctx: &egui::Context) {
         // Not before the ground is there, however it was asked for (the
         // results kept stay; the footer says why).
-        if let Some(why) = model.ground_waits() {
+        if let Some(why) = model.checks_wait() {
             if self.mode == ClearanceMode::Limit && self.limits.is_none() {
                 self.limits = Some(Err(format!("not run: {why}")));
             }

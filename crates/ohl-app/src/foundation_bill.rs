@@ -421,7 +421,7 @@ impl FoundationBill {
     /// Counts the line's as they are now, on a thread of its own. Nothing
     /// is set for it: the route and the rows chosen are shown only.
     pub fn run(&mut self, model: &Model, ctx: &egui::Context) {
-        if self.job.running() || self.job.waits_for_ground(model) {
+        if self.job.running() || self.job.must_wait(model) {
             return;
         }
         let on = StoodOn::of(model);

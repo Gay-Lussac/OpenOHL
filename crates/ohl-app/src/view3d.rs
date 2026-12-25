@@ -2265,6 +2265,12 @@ impl View3d {
                 ui.ctx().request_repaint();
                 continue;
             }
+            // The point cloud's nodes are listed from the index of its
+            // blocks: after that is made ([`crate::cloud_counts`]).
+            if layer == Layer::Points && model.index_being_made().is_some() {
+                self.dirty.insert(layer);
+                continue;
+            }
             // (Each layer's time by its name in the layer panel.)
             let _layer = crate::perf::span(layer.name());
             self.generation += 1;
@@ -2715,7 +2721,11 @@ impl View3d {
         let streaming = crate::perf::span("3d point stream");
         // The point cloud: the nodes for this view within the budget.
         if let Some(p) = &mut self.points {
-            if visible.contains(&Layer::Points) {
+            if visible.contains(&Layer::Points) && model.counts_pending() {
+                // Which classes are drawn whole (the small ones) is said by
+                // their number of points: each node read once, with it.
+                p.octree.stats.pending = 1;
+            } else if visible.contains(&Layer::Points) {
                 let px_height = f64::from(rect.height() * ui.ctx().pixels_per_point()).max(1.0);
                 let pixels_per_radian = 0.5 * px_height / (0.5 * camera.fov_y).tan();
                 if Self::stream_points(p, model, lod, &frustum, pixels_per_radian, device) {

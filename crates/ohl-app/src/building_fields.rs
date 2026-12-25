@@ -267,7 +267,7 @@ impl BuildingFieldsWindow {
 
     /// Starts a search: the plugin's presets only (no field computed).
     fn start(&mut self, model: &Model, ctx: &egui::Context, plugins: &[(String, PathBuf)]) {
-        if self.job.waits_for_ground(model) {
+        if self.job.must_wait(model) {
             return;
         }
         let Some(plugin) = self.plugin(plugins).cloned() else {
@@ -485,6 +485,7 @@ impl BuildingFieldsWindow {
         let (role_b, role_g) = table.as_ref().map_or((Vec::new(), Vec::new()), |t| {
             (roles(&t.roles), roles(&t.ground_roles))
         });
+        crate::cloud_counts::said_instead(ui, model);
         let classes = cloud_classes(model);
         let mut b: BTreeSet<u8> = self
             .st

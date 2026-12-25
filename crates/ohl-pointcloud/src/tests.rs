@@ -947,6 +947,54 @@ fn nodes_read_by_level_of_detail() {
     std::fs::remove_dir_all(dir).ok();
 }
 
+/// Making the index ended from another thread ([`Interrupter`]): nothing
+/// of it is in the file, and the store works on; the counts are those of
+/// both sums.
+#[test]
+fn what_a_store_does_is_ended_from_another_thread() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let dir = scratch("interrupt");
+    let db = dir.join("p.ohl");
+    let mut store = Store::open(&db).unwrap();
+    let points = synthetic(2_600_000.0, 300, 120);
+    let n = points.len() as u64;
+    store
+        .import_points("s", "", None, 4.0, 0.001, points, &Budget::new())
+        .unwrap();
+    let cloud = store.cloud(None).unwrap();
+    let without = "DROP INDEX pointcloud_block_place; DROP INDEX pointcloud_lod_count;";
+    store.conn.execute_batch(without).unwrap();
+    let end = store.interrupter();
+    let over = AtomicBool::new(false);
+    std::thread::scope(|s| {
+        s.spawn(|| {
+            while !over.load(Ordering::Relaxed) {
+                end.interrupt();
+                std::thread::yield_now();
+            }
+        });
+        let t = std::time::Instant::now();
+        let mut ended = false;
+        while !ended && t.elapsed().as_secs() < 30 {
+            match store.index_blocks() {
+                Err(_) => ended = true,
+                // (Between two calls: made; taken away, tried again.)
+                Ok(_) => while store.conn.execute_batch(without).is_err() {},
+            }
+        }
+        over.store(true, Ordering::Relaxed);
+        assert!(ended, "never ended");
+    });
+    assert!(!store.has_index().unwrap(), "none of it left");
+    let counts = store.counts(&cloud).unwrap();
+    assert_eq!(counts.classes, store.class_counts(&cloud).unwrap());
+    assert_eq!(counts.withheld, store.withheld_counts(&cloud).unwrap());
+    assert_eq!(counts.classes.iter().map(|c| c.1).sum::<u64>(), n);
+    assert!(store.index_blocks().unwrap(), "made by the next call");
+    assert_eq!(store.counts(&cloud).unwrap(), counts);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// The index of the blocks (2026-12-18): a new store has it; a file of an
 /// earlier build without it reads the same (class counts, blocks in an
 /// area, the nodes and their points) and gets it from

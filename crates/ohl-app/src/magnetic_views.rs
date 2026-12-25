@@ -1061,7 +1061,7 @@ impl MagneticFieldWindow {
             .filter(|k| !self.common.panel.done.iter().any(|c| c.key == *k))
             .collect();
         // (Not before the ground is there.)
-        if missing.is_empty() || self.common.panel.job.running() || model.ground_waits().is_some() {
+        if missing.is_empty() || self.common.panel.job.running() || model.checks_wait().is_some() {
             return;
         }
         let ground = model.ground_for_checks();

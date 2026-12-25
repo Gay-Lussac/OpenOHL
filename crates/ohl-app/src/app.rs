@@ -445,6 +445,9 @@ pub struct Ready {
     /// The point cloud read again after a LiDAR import
     /// ([`crate::cloud_reload`]).
     pub cloud_reload: crate::job::Job<crate::cloud_reload::Read>,
+    /// The points per class of a large cloud, read after the opening
+    /// ([`crate::cloud_counts`]).
+    pub cloud_counts: crate::cloud_counts::Reading,
     /// The check whose clearance violations the views draw.
     pub marks_from: MarksFrom,
     /// The Clearances window's violations drawn (the window open with a
@@ -711,6 +714,7 @@ impl Ready {
             lidar_ground: Default::default(),
             lidar_ground_for: Default::default(),
             cloud_reload: Default::default(),
+            cloud_counts: Default::default(),
             lidar_ground_again: false,
             points_run: None,
             lidar_window: None,
@@ -1057,6 +1061,11 @@ impl App {
     /// Closes the file open: the project is written through, the view
     /// settings are kept for the next file; the start page shows.
     pub fn close(&mut self) {
+        // The LiDAR points being counted: stopped first (it may be writing
+        // the index of the blocks, which the checkpoint would wait for).
+        if let State::Ready(r) = &mut self.state {
+            r.cloud_counts.stop();
+        }
         if let State::Ready(r) = &self.state {
             note_joined(r);
             if let Ok(e) = &r.model.editing
@@ -1276,6 +1285,10 @@ impl App {
         let State::Ready(r) = &self.state else {
             return;
         };
+        if let Some(why) = r.model.index_being_made() {
+            w.error = Some(why);
+            return;
+        }
         let file = r.model.sources.file.clone();
         let user = r
             .model
@@ -3814,6 +3827,7 @@ fn status_bar(ui: &mut egui::Ui, ready: &mut Ready) {
                 }
                 None => {}
             }
+            crate::cloud_counts::status(ui, &mut ready.model);
             if ready.hotbar.tool().measuring()
                 && let Some(text) = ready.measuring.readout()
             {

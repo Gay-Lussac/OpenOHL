@@ -293,7 +293,7 @@ fn load_budget(file: &Path, ground_later: Option<u64>, budget: usize) -> Model {
 
 /// [`load_budget`], none of a cloud of more points than `streamed_above`
 /// read at the opening ([`Sources::streamed_above`]).
-fn load_sources(
+pub(crate) fn load_sources(
     file: &Path,
     ground_later: Option<u64>,
     budget: usize,
@@ -603,6 +603,7 @@ fn far_pieces_are_let_go_before_those_near_are_made() {
         Default::default(),
         0,
         Some(&send),
+        &Default::default(),
     )
     .unwrap();
     let firsts = firsts.into_inner();
@@ -636,6 +637,7 @@ fn far_pieces_are_let_go_before_those_near_are_made() {
         Default::default(),
         u64::MAX,
         Some(&send),
+        &Default::default(),
     )
     .unwrap();
     assert_eq!(firsts.into_inner(), 0);
@@ -864,7 +866,7 @@ fn the_ground_of_fixed_points_is_that_of_its_method() {
 }
 
 /// LiDAR ground points beside every span of the synthetic project.
-fn project_with_cloud_along(name: &str) -> PathBuf {
+pub(crate) fn project_with_cloud_along(name: &str) -> PathBuf {
     let first = crate::tests::synthetic_project(name);
     let file = first.sources.file.clone();
     let along = ohl_lidar::Corridor::along_spans(&first.line, 30.0);
@@ -1074,7 +1076,16 @@ fn the_profile_reads_its_points_by_place() {
 fn a_cloud_not_read_at_the_opening_is_read_by_place() {
     let (file, o) = project_with_cloud("lidar-streamed", 400);
     let all = load(&file);
-    let by_place = load_sources(&file, None, 1_000_000, Some(1_000));
+    let mut by_place = load_sources(&file, None, 1_000_000, Some(1_000));
+    // (They are counted after the opening.)
+    assert!(by_place.class_counts.is_empty() && by_place.counts_pending());
+    assert_eq!(by_place.cloud_points, 160_000);
+    assert!(
+        by_place.points_by_place().is_some(),
+        "known before they are"
+    );
+    by_place.read_counts_now();
+    assert!(by_place.counts_wait.is_none());
     assert!(all.points.len() == 160_000 && all.points_by_place().is_none());
     assert!(by_place.points.is_empty());
     assert_eq!(by_place.class_counts, all.class_counts);

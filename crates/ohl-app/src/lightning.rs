@@ -229,7 +229,7 @@ impl LightningWindow {
     /// Starts a check: each weather case of the rules solved in the
     /// background, every span checked by each rule of the case.
     pub fn start(&mut self, model: &Model, ctx: &egui::Context) {
-        if self.job.waits_for_ground(model) {
+        if self.job.must_wait(model) {
             return;
         }
         if let Some(why) = self.why_not_run(model) {

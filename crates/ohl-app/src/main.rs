@@ -37,6 +37,7 @@ mod class_colors;
 mod clearance;
 mod clearance_zones;
 mod clipping_offsets;
+mod cloud_counts;
 mod cloud_reload;
 mod codes;
 mod color_tool;
@@ -233,6 +234,8 @@ mod area_tests;
 mod bench;
 #[cfg(test)]
 mod check_footer_tests;
+#[cfg(test)]
+mod cloud_counts_tests;
 #[cfg(test)]
 mod country_bench;
 #[cfg(test)]

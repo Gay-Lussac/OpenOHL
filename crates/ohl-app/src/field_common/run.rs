@@ -205,7 +205,7 @@ impl<A: Send + 'static> FieldShared<A> {
     /// model (none: said as the answer). Its inputs are kept in the project
     /// from the next frame.
     pub(crate) fn begin(&mut self, model: &Model) -> bool {
-        if self.job.waits_for_ground(model) {
+        if self.job.must_wait(model) {
             return false;
         }
         self.commit = true;

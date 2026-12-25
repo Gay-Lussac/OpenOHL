@@ -62,23 +62,30 @@ pub fn apply(r: &mut Ready, read: CloudRead, log: Vec<String>) {
     use std::hash::{Hash, Hasher};
     let m = &mut r.model;
     // Every class there was or is: drawn again.
-    let classes: BTreeSet<u8> = m
-        .class_counts
-        .iter()
-        .chain(&read.class_counts)
-        .map(|(c, _)| *c)
-        .collect();
+    // (Any of them where they are not counted yet.)
+    let classes: BTreeSet<u8> = if m.counts_wait.is_some() || read.counts_wait.is_some() {
+        (0..=u8::MAX).collect()
+    } else {
+        m.class_counts
+            .iter()
+            .chain(&read.class_counts)
+            .map(|(c, _)| *c)
+            .collect()
+    };
     let n = read.points.len();
     m.cloud = read.cloud;
     m.points = read.points.into();
     m.class_counts = read.class_counts;
     m.withheld_counts = read.withheld_counts;
+    // (A large cloud: counted again from now, [`crate::cloud_counts`].)
+    m.counts_wait = read.counts_wait;
+    m.cloud_points = read.cloud_points;
     m.scheme = read.scheme;
     m.log.extend(log);
     // The points are others: what was computed from them is out of date
     // (a new revision, never the one before).
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    (&m.cloud, &m.class_counts, n).hash(&mut h);
+    (&m.cloud, &m.class_counts, m.cloud_points, n).hash(&mut h);
     let mark = h.finish() | 1;
     m.revisions.points = m.revisions.points.wrapping_add(mark);
     m.revisions.ground_points = m.revisions.ground_points.wrapping_add(mark);
@@ -89,10 +96,11 @@ pub fn apply(r: &mut Ready, read: CloudRead, log: Vec<String>) {
     });
     r.visible.insert(Layer::Points);
     r.status = Some((
-        format!(
-            "{} points shown of the point cloud, read again after the import",
-            n
-        ),
+        if m.counts_wait.is_some() {
+            "the point cloud is read again after the import, by place as it is drawn".to_owned()
+        } else {
+            format!("{n} points shown of the point cloud, read again after the import")
+        },
         false,
     ));
 }

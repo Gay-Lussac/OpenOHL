@@ -1334,7 +1334,8 @@ pub(super) fn terrain_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<crate
     });
     ui.separator();
     ui.menu_button("Survey data", |ui| {
-        if r.model.points.is_empty() {
+        // (A large cloud holds no point in memory: read by place.)
+        if r.model.points.is_empty() && r.model.cloud.is_none() {
             ui.add_enabled(false, egui::Button::new("LiDAR: no point cloud"));
             return;
         }

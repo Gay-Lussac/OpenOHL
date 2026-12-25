@@ -100,7 +100,8 @@ impl Model {
     /// Whether the project can be written: what does not need the ground
     /// (the routes worked on, the branches).
     pub fn may_write(&self) -> Result<(), String> {
-        self.editing.as_ref().map(|_| ()).map_err(Clone::clone)
+        self.editing.as_ref().map(|_| ()).map_err(Clone::clone)?;
+        self.index_being_made().map_or(Ok(()), Err)
     }
 
     /// Whether undo and redo may be asked: an editor's, or a viewer's of
@@ -516,6 +517,9 @@ impl Model {
         if self.remote.is_some() {
             return self.remote_request(what, ohl_server::Op::Do { command });
         }
+        if let Some(why) = self.index_being_made() {
+            return Err(EditError::Refused(why));
+        }
         let started = Instant::now();
         let viewer = ohl_session::annotations::only(&command);
         // On a branch over routes, what it covers but is not ticked
@@ -558,6 +562,10 @@ impl Model {
         &mut self,
         routes: Option<std::collections::BTreeSet<String>>,
     ) -> Result<(), EditError> {
+        // (Else the window would wait for the file.)
+        if let Some(why) = self.index_being_made() {
+            return Err(EditError::Refused(why));
+        }
         let e = self
             .editing
             .as_mut()
@@ -624,6 +632,9 @@ impl Model {
         if self.remote.is_some() {
             return self.remote_request("undo", ohl_server::Op::Undo);
         }
+        if let Some(why) = self.index_being_made() {
+            return Err(EditError::Refused(why));
+        }
         let started = Instant::now();
         // (As [`Model::apply`]: what a route not ticked holds stays.)
         if let Some(e) = self.unticked_reversal(false) {
@@ -643,6 +654,9 @@ impl Model {
     pub fn redo(&mut self) -> Result<String, EditError> {
         if self.remote.is_some() {
             return self.remote_request("redo", ohl_server::Op::Redo);
+        }
+        if let Some(why) = self.index_being_made() {
+            return Err(EditError::Refused(why));
         }
         let started = Instant::now();
         // (As [`Model::apply`]: what a route not ticked holds stays.)

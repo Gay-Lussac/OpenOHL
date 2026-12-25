@@ -1107,6 +1107,13 @@ pub struct Model {
     /// gone for every view and check; each check says how many it left
     /// out, [`crate::lidar_edit::withheld_note`]).
     pub withheld_counts: Vec<(u8, u64)>,
+    /// The two above are not known yet, or could not be read: they are
+    /// empty then, and what needs them waits ([`Model::checks_wait`],
+    /// [`crate::cloud_counts`]).
+    pub counts_wait: Option<crate::cloud_counts::CountsWait>,
+    /// The points of the whole cloud, as its row in the project says
+    /// (known at the opening, before they are counted by class).
+    pub cloud_points: u64,
     /// The log entries of this run of the app changing
     /// [`crate::lidar_edit::BACKGROUND`] points or more, by entry: their
     /// undo or redo runs in the background too.
@@ -3111,6 +3118,8 @@ impl Model {
             hidden_classes: self.hidden_classes.clone(),
             class_counts: self.class_counts.clone(),
             withheld_counts: self.withheld_counts.clone(),
+            counts_wait: self.counts_wait.clone(),
+            cloud_points: self.cloud_points,
             point_entries: Default::default(),
             points_changed: None,
             ground_from_lidar: self.ground_from_lidar,
@@ -3358,7 +3367,11 @@ impl Model {
     /// ([`crate::profile`]); none: those loaded are all, or nearly, or
     /// the cloud's file is not there (none is made by asking).
     pub fn points_by_place(&self) -> Option<&str> {
-        let all: u64 = self.class_counts.iter().map(|c| c.1).sum();
+        let all: u64 = if self.counts_wait.is_some() {
+            self.cloud_points
+        } else {
+            self.class_counts.iter().map(|c| c.1).sum()
+        };
         self.cloud.as_deref().filter(|spec| {
             all > 2 * self.points.len() as u64 && ohl_lidar::cloud_spec(spec).0.is_file()
         })
@@ -4738,6 +4751,11 @@ pub struct CloudRead {
     /// Withheld points per class (O41: gone for every view and check,
     /// said by each).
     pub withheld_counts: Vec<(u8, u64)>,
+    /// The points per class are left to be read after the opening
+    /// ([`crate::cloud_counts`]): none of the two above is known.
+    pub counts_wait: Option<crate::cloud_counts::CountsWait>,
+    /// The points of the whole cloud ([`Model::cloud_points`]).
+    pub cloud_points: u64,
     /// The class scheme: this user's, else the cloud's own, else the
     /// standard classes.
     pub scheme: ohl_lidar::ClassScheme,
@@ -4909,6 +4927,8 @@ pub fn read_cloud(
     });
     let mut points = Vec::new();
     let mut class_counts: Vec<(u8, u64)> = Vec::new();
+    let mut counts_wait = None;
+    let mut cloud_points = 0;
     let mut scheme = ohl_lidar::ClassScheme::asprs();
     // No point cloud: this user's scheme still sorts a survey's codes (O28).
     if cloud.is_none()
@@ -4917,13 +4937,33 @@ pub fn read_cloud(
         scheme = s;
     }
     if let Some(spec) = cloud.clone() {
+        let t = Instant::now();
+        // A project's cloud or a COPC file.
+        let source = ohl_pointcloud::open_source(&spec)?;
+        let total = source.points().unwrap_or(0);
+        cloud_points = total;
+        let (file, _) = ohl_lidar::cloud_spec(&spec);
+        let of_project = !ohl_pointcloud::copc::is_copc(file);
+        // A large cloud of a project: none of its points is read here
+        // (the sample of the whole cloud grew with it: 15 million points
+        // decoded of 945 million, 10 to 20 s; some 4 minutes for a country
+        // of 15 billion). What is drawn and worked out reads it by place.
+        // Nor are its blocks looked over: its index and its points per
+        // class come after the opening (`crate::cloud_counts`).
+        let streamed = of_project && sources.streamed_above.is_some_and(|most| total > most);
         // A project's cloud of an earlier build: the index of its blocks
         // made once, so that what follows looks up its blocks from it.
-        let (file, _) = ohl_lidar::cloud_spec(&spec);
-        if !ohl_pointcloud::copc::is_copc(file)
-            && let Ok(store) = ohl_pointcloud::Store::open(file)
-            && store.has_index().is_ok_and(|has| !has)
-        {
+        let without_index = of_project
+            && ohl_pointcloud::Store::open(file)
+                .and_then(|s| s.has_index())
+                .is_ok_and(|has| !has);
+        if streamed {
+            counts_wait = Some(if without_index {
+                crate::cloud_counts::CountsWait::Indexing
+            } else {
+                crate::cloud_counts::CountsWait::Counting
+            });
+        } else if without_index && let Ok(store) = ohl_pointcloud::Store::open(file) {
             let t = Instant::now();
             match store.index_blocks() {
                 Ok(_) => step(format!(
@@ -4936,9 +4976,6 @@ pub fn read_cloud(
                 )),
             }
         }
-        let t = Instant::now();
-        // A project's cloud or a COPC file.
-        let source = ohl_pointcloud::open_source(&spec)?;
         // The cloud's own: one that no longer reads (e.g. an old format
         // kept with the points) never stops the project opening.
         if let Some(text) = source.class_scheme() {
@@ -4967,9 +5004,12 @@ pub fn read_cloud(
         // the cloud's size. (Thinning every class alike and leaving out the
         // ground classes, as before, lost whole classes of a real survey:
         // roads, water, bridges, and classes of 6 to 500 points.)
-        let total = source.points().unwrap_or(0);
         let stride = (total as usize / sources.point_budget.max(1)).max(1);
-        let known = source.class_counts();
+        let known = if streamed {
+            None
+        } else {
+            source.class_counts()
+        };
         class_counts = known.clone().unwrap_or_default();
         let mut thinning = Thinning::new(&class_counts, stride);
         // The ground as the surface window builds it from LiDAR.
@@ -4977,9 +5017,15 @@ pub fn read_cloud(
         let mut ground_points = ohl_lidar::LowestPerCell::new(Some(build.cell));
         if need_ground
             && sources.ground_later.is_some_and(|most| total > most)
-            && class_counts
-                .iter()
-                .any(|(c, n)| *n > 0 && is_ground[*c as usize])
+            && if known.is_some() {
+                class_counts
+                    .iter()
+                    .any(|(c, n)| *n > 0 && is_ground[*c as usize])
+            } else {
+                // (Not counted yet: whether there is a ground point is
+                // found when the ground is made.)
+                !ground_classes.is_empty()
+            }
         {
             step("ground: made from the LiDAR points after the opening, in the background".into());
             ground_later = true;
@@ -4989,13 +5035,6 @@ pub fn read_cloud(
         // Exit clause: decoding is ~1 s per 10⁷ points; 10 min is far beyond.
         let budget =
             ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(600));
-        // A large cloud of a project, its classes counted: none read here
-        // (the sample of the whole cloud grew with it: 15 million points
-        // decoded of 945 million, 10 to 20 s; some 4 minutes for a country
-        // of 15 billion). What is drawn and worked out reads it by place.
-        let streamed = known.is_some()
-            && !ohl_pointcloud::copc::is_copc(ohl_lidar::cloud_spec(&spec).0)
-            && sources.streamed_above.is_some_and(|most| total > most);
         let stats = if streamed {
             if need_ground && !ground_classes.is_empty() {
                 ground = crate::lidar_edit::ground_of(
@@ -5081,6 +5120,7 @@ pub fn read_cloud(
     }
     let withheld_counts = cloud
         .as_deref()
+        .filter(|_| counts_wait.is_none())
         .map(crate::lidar_edit::withheld_of)
         .unwrap_or_default();
     Ok(CloudRead {
@@ -5088,6 +5128,8 @@ pub fn read_cloud(
         points,
         class_counts,
         withheld_counts,
+        counts_wait,
+        cloud_points,
         scheme,
         ground,
         ground_later,
@@ -5415,6 +5457,8 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         points,
         class_counts,
         withheld_counts,
+        counts_wait,
+        cloud_points,
         scheme,
         ground: lidar_ground,
         ground_later,
@@ -5635,6 +5679,8 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         hidden_classes,
         class_counts,
         withheld_counts,
+        counts_wait,
+        cloud_points,
         point_entries: Default::default(),
         points_changed: None,
         ground_from_lidar,

@@ -368,6 +368,10 @@ impl WireFitWindow {
     }
 
     pub(crate) fn start(&mut self, model: &Model, ctx: &egui::Context) {
+        // (What it says of the withheld points of the wires is known then.)
+        if self.job.must_wait(model) {
+            return;
+        }
         // The structures as deflected in the reference case when current
         // (the switch ticked, the default), else as drawn — said.
         // On the scope's sections (each wire's points are its own).

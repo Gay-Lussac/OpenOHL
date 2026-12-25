@@ -354,6 +354,7 @@ impl LidarWindow {
     pub fn start(&mut self, model: &Model, preview: bool) -> Result<(), String> {
         let action = self.action.ok_or("choose an action")?;
         self.selection.check()?;
+        crate::cloud_counts::known(model)?;
         let (file, name) = crate::lidar_edit::cloud_of(model)?;
         let (sel, of) = self.effective();
         let total = match of {
@@ -680,8 +681,16 @@ fn step_ui(
         });
         // A5: classes.
         let mut on = f.classes.is_some();
-        if ui.checkbox(&mut on, "of the classes").changed() {
+        let known = crate::cloud_counts::known(model);
+        let tick = ui.add_enabled(
+            known.is_ok(),
+            egui::Checkbox::new(&mut on, "of the classes"),
+        );
+        if tick.changed() {
             f.classes = on.then(|| model.class_counts.iter().map(|c| c.0).collect());
+        }
+        if let Err(why) = known {
+            tick.on_disabled_hover_text(why);
         }
         ui.horizontal_wrapped(|ui| {
             if let Some(cs) = &mut f.classes {
@@ -780,6 +789,7 @@ pub fn ui(ctx: &egui::Context, w: &mut LidarWindow, model: &Model) -> Option<Ask
             if let Err(why) = &cloud {
                 crate::menu::message(ui, why.clone(), Some(ui.visuals().error_fg_color));
             }
+            crate::cloud_counts::said_instead(ui, model);
             let read_only = model.can_edit().err();
             if let Some(why) = &read_only {
                 crate::menu::message(ui, format!("Read-only: {why}"), Some(ui.visuals().warn_fg_color));
@@ -929,8 +939,11 @@ fn preview_ui(ui: &mut egui::Ui, w: &mut LidarWindow, model: &Model, cloud: bool
         });
         ui.ctx().request_repaint_after(Duration::from_millis(100));
     } else {
+        let waits = crate::cloud_counts::known(model).err();
         let why = if !cloud {
             Some("no point cloud of the project")
+        } else if let Some(why) = &waits {
+            Some(why.as_str())
         } else if w.action.is_none() {
             Some("choose an action")
         } else if w.drawing.is_some() {

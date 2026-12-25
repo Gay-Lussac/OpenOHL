@@ -102,6 +102,7 @@ pub fn estimate(n: u64) -> String {
 impl Clean {
     /// Starts a search of the model's cloud in the background.
     pub fn start(&mut self, model: &Model) -> Result<(), String> {
+        crate::cloud_counts::known(model)?;
         let (file, name) = crate::lidar_edit::cloud_of(model)?;
         let watch = Watch::default();
         let w = watch.clone();
@@ -262,7 +263,7 @@ pub fn ui(ui: &mut egui::Ui, c: &mut Clean, model: &Model, editable: bool) -> Op
             }
         });
         ui.ctx().request_repaint_after(Duration::from_millis(100));
-    } else {
+    } else if !crate::cloud_counts::said_instead(ui, model) {
         ui.horizontal(|ui| {
             if ui
                 .button("Find duplicates")

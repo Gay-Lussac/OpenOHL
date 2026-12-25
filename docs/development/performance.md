@@ -6331,6 +6331,42 @@ every route of a synthetic country). Not built, proposed:
   country); it is what is solved, so it stays, but it could be made on a
   thread while the view shows the routes as not calculated yet.
 
+### A cloud's points per class counted after the opening (2026-12-25)
+
+What the opening still read of every block of a large cloud (the points per
+class, those withheld, and once the index of the blocks in a file of before
+2026-12-18) is read after it
+([decision log](decisions.md#2026-12-25-a-clouds-points-per-class-counted-after-the-opening)).
+Measured on an invented network of 12 000 pylons with invented points in 64 m
+squares around each (553 026 blocks, 22 million points: few in each block, as
+the lists of the blocks are what is measured), one route worked on, the file
+already read from the disk, three openings each in turns, other builds
+running (load 9–35 on 10 cores):
+
+```bash
+cargo test --profile bench-fast -p ohl-app opening_with_many_lidar_blocks -- --ignored --nocapture
+```
+
+| | Before (read at the opening) | After: the model there | Its counts there, after that |
+|---|---|---|---|
+| The index there (load 9–12) | 3.9–4.0 s, of which 0.09–0.10 s | 3.9 s (the first 4.6 s) | with the first picture |
+| No index, a file of before (load 9–11) | 4.9–5.2 s, of which 1.1–1.2 s | 3.9 s | 1.3 s |
+| The index there (load 33–35) | 5.1 s, of which 0.09–0.10 s | 4.9–5.5 s | with the first picture |
+| No index (load 32–34) | 5.8–6.1 s, of which 1.2–1.4 s | 4.5–4.9 s | 1.4 s |
+
+- "Before" is the same build reading them before the window opens: the same
+  work in the same place as until now.
+- What is gained is 0.1 s for half a million blocks at each opening, and the
+  index once; both grew with the points. Not measured: a file not yet read
+  from the disk (on 945 million points in 59 930 blocks the index took 5.5 s
+  at the first opening,
+  [2026-12-18](#opening-a-countrys-lidar-without-reading-its-points-2026-12-18)),
+  and blocks as full as a survey's.
+- Closed while the index is made: 31–115 ms until the project is let go.
+- One frame of 206–210 ms when the ground's making began, the routes' spans
+  looked for in it: now looked for on its thread; the slowest frame while the
+  index is made is then 110–130 ms, the profile's wires painted (at load 32–34).
+
 ## Lists of a whole country (2026-12-17)
 
 The lists to choose from, with the routes worked on first and the rest folded

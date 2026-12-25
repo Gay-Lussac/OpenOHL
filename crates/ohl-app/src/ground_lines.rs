@@ -462,7 +462,7 @@ fn surface_name(source: &str) -> String {
 /// without a point cloud).
 fn no_lidar_ground(model: &Model) -> Option<String> {
     model.cloud.as_ref()?;
-    if let Some(why) = model.ground_waits() {
+    if let Some(why) = model.checks_wait() {
         return Some(why);
     }
     let classes = model.scheme.codes_with_role("ground");
@@ -1100,6 +1100,7 @@ fn key(
     model.cloud.hash(&mut h);
     model.scheme.codes_with_role("ground").hash(&mut h);
     model.class_counts.hash(&mut h);
+    model.checks_wait().hash(&mut h);
     h.finish()
 }
 

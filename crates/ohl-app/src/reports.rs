@@ -824,7 +824,7 @@ impl ReportsWindow {
 
     /// Runs the report of the model as it is now, in the background.
     pub fn start(&mut self, model: &Model, ctx: &egui::Context, checks: &Checks<'_>) {
-        if self.job.waits_for_ground(model) {
+        if self.job.must_wait(model) {
             return;
         }
         if self.why_not(model, checks).is_some() {

@@ -695,7 +695,7 @@ impl ZoneWindow {
         }
         // Not before its ground is there, however it was asked for (a
         // report kept stays).
-        if let Some(why) = model.ground_waits() {
+        if let Some(why) = model.checks_wait() {
             if self.report.is_none() {
                 self.report = Some(Err(format!("not run: {why}")));
             }
@@ -1112,6 +1112,7 @@ impl ZoneWindow {
             model.line_version,
             self.settings_hash(),
             model.revisions.points,
+            model.counts_wait.is_some(),
             model.working_on(),
             // (The rules that apply: by the names of the weather cases.)
             model
@@ -2168,7 +2169,8 @@ fn line_voltages(model: &Model) -> Vec<f64> {
 }
 
 /// The classes to tick: (code, name) of the point cloud's classes, else
-/// the class scheme's, and those the rules use.
+/// the class scheme's (those of a large cloud not counted yet too), and
+/// those the rules use.
 fn cloud_classes(model: &Model, rules: &[ZoneRule]) -> Vec<(u8, String)> {
     let mut codes: std::collections::BTreeSet<u8> =
         model.class_counts.iter().map(|(c, _)| *c).collect();

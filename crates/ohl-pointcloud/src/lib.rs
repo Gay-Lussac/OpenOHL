@@ -194,6 +194,33 @@ pub struct Stats {
     pub points_visited: u64,
 }
 
+/// The points of a cloud per class ([`Store::counts`]).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Counts {
+    /// Points per class (withheld points not counted), by class.
+    pub classes: Vec<(u8, u64)>,
+    /// Withheld points per class, by class.
+    pub withheld: Vec<(u8, u64)>,
+}
+
+/// Ends what a [`Store`] is doing, from another thread.
+#[derive(Clone)]
+pub struct Interrupter(std::sync::Arc<rusqlite::InterruptHandle>);
+
+impl std::fmt::Debug for Interrupter {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Interrupter")
+    }
+}
+
+impl Interrupter {
+    /// The statement under way fails, what it wrote is taken back;
+    /// without one under way it does nothing (one begun afterwards runs).
+    pub fn interrupt(&self) {
+        self.0.interrupt();
+    }
+}
+
 /// Points per grid tile ([`Store::tiles`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TileCounts {
@@ -755,6 +782,30 @@ impl Store {
             Ok((r.get::<_, i64>(0)? as u8, r.get::<_, i64>(1)? as u64))
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// The points per class of a cloud and its withheld points per class
+    /// ([`Store::class_counts`], [`Store::withheld_counts`]), both of one
+    /// state of the file: a change of points written meanwhile, by this
+    /// program or another, is in both or in neither.
+    ///
+    /// Cost: one look over the index of the blocks (0.09 s for 553 000
+    /// blocks already read from the disk, 2026-12-25);
+    /// [`Store::interrupter`] ends it early.
+    pub fn counts(&self, cloud: &CloudInfo) -> Result<Counts, StoreError> {
+        let one = self.conn.unchecked_transaction()?;
+        let counts = Counts {
+            classes: self.class_counts(cloud)?,
+            withheld: self.withheld_counts(cloud)?,
+        };
+        one.finish()?;
+        Ok(counts)
+    }
+
+    /// Ends what this store is reading or writing, from another thread
+    /// ([`Interrupter::interrupt`]).
+    pub fn interrupter(&self) -> Interrupter {
+        Interrupter(std::sync::Arc::new(self.conn.get_interrupt_handle()))
     }
 
     /// Points per tile of `level` of the project's chunk grid — what a

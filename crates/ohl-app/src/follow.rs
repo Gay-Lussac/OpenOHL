@@ -729,6 +729,7 @@ impl Follow {
                 ui.label(egui::RichText::new(&self.status).small());
                 ui.separator();
                 ui.label(egui::RichText::new("Snap to the LiDAR classes").strong());
+                let waits = crate::cloud_counts::said_instead(ui, model);
                 egui::ScrollArea::vertical()
                     .max_height(180.0)
                     .show(ui, |ui| {
@@ -746,7 +747,7 @@ impl Follow {
                                 }
                             }
                         }
-                        if model.class_counts.is_empty() {
+                        if model.class_counts.is_empty() && !waits {
                             ui.label(egui::RichText::new("No LiDAR points loaded").weak());
                         }
                     });

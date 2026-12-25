@@ -417,7 +417,7 @@ impl LineCasesWindow {
 
     /// Reads the table for `asked`, what the user set in it kept.
     fn start(&mut self, asked: Asked, model: &Model, ctx: &egui::Context) {
-        if self.table.waits_for_ground(model) {
+        if self.table.must_wait(model) {
             return;
         }
         let ids = match &asked.ticks {

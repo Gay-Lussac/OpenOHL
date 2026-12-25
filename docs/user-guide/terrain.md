@@ -922,6 +922,28 @@ spread over the place. The view says which share it shows, and while they
 are read the thinned share is shown, said too. The checks never take the
 points held for the views: they read theirs from the file.
 
+**The points per class are counted after the opening** (built 2026-12-25, in
+active development, not approved yet). Of a project's cloud of more than
+20 million points the window opens before its points are counted by class:
+the counting reads the list of the cloud's blocks, which grows with the
+points. While it lasts the status bar says *counting the LiDAR points…*
+(on hover: what waits). The checks wait for it — their notes on withheld
+points and their time limits come from the counts —: **Run** is grey with
+the reason, and a check asked for before starts by itself or says why it
+did not run. The lists of the classes, **Edit LiDAR points** and **Build
+from LiDAR** say that the points are still being counted, and the 3D view
+draws its points once they are. Moving the views, editing the line and
+choosing the routes worked on do not wait. Points changed meanwhile are
+counted again; no count is ever shown half read. Where the points cannot be
+counted (the project file moved away, say) the status bar says so in red
+with **Read again**, and no check runs until they are.
+
+A project file written before 2026-12-18 has no index of its LiDAR blocks: it
+is made once, after the first opening (*making the index of the LiDAR
+blocks (once)…*). Nothing can be written to the project until it is there,
+said with the reason where an edit is tried. Closing the project, or opening
+another, stops both.
+
 ## The terrain surface
 
 The points are triangulated (constrained Delaunay, the
