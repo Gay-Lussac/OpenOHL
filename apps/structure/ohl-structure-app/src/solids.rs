@@ -81,7 +81,20 @@ impl StructureApp {
                     self.solids.pending = None;
                     self.take(k, Arc::new(s), Arc::new(p), Arc::new(b));
                 }
-                Err(mpsc::TryRecvError::Disconnected) => self.solids.pending = None,
+                // Not worked out again for the same structure; its members
+                // are drawn as lines.
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    let k = *k;
+                    self.solids.pending = None;
+                    self.take(k, Arc::default(), Arc::default(), Arc::default());
+                    self.message = Some((
+                        format!(
+                            "Profiles as placed: {}; drawn as lines",
+                            crate::runs::STOPPED
+                        ),
+                        true,
+                    ));
+                }
                 Err(mpsc::TryRecvError::Empty) => {}
             }
         }

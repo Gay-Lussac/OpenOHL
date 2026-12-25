@@ -419,7 +419,7 @@ impl PluginsState {
     pub fn poll(&mut self, ctx: &egui::Context) {
         let mut done = Vec::new();
         for (k, (name, rx)) in self.describing.iter().enumerate() {
-            if let Ok(r) = rx.try_recv() {
+            if let Some(r) = crate::runs::answer(rx) {
                 self.details.insert(name.clone(), r);
                 done.push(k);
             }
@@ -429,7 +429,7 @@ impl PluginsState {
         }
         if let Some(w) = &mut self.code
             && let Some(rx) = &w.running
-            && let Ok(r) = rx.try_recv()
+            && let Some(r) = crate::runs::answer(rx)
         {
             w.result = Some(r);
             w.running = None;

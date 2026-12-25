@@ -104,3 +104,28 @@ fn escape_closes_the_orient_window_and_changes_nothing() {
     assert_eq!(h.state().file.as_ref().unwrap().text(), before);
     std::fs::remove_dir_all(dir).ok();
 }
+
+/// A run that ended without an answer says so and is not started again for
+/// the same input (2026-12-24: before, it was, at every frame, without a
+/// word); another input runs.
+#[test]
+fn a_run_that_stopped_is_said_and_not_repeated() {
+    let (mut h, dir) = open("orient-stopped");
+    h.state_mut().open_orient_window();
+    h.step();
+    let lost = |h: &mut Harness<'static, StructureApp>| {
+        h.state_mut().orient_window.as_mut().unwrap().lose_run()
+    };
+    assert!(lost(&mut h), "a run going on");
+    for _ in 0..3 {
+        h.step();
+        let w = h.state().orient_window.as_ref().unwrap();
+        assert_eq!(w.error.as_deref(), Some(crate::runs::STOPPED));
+        assert!(!w.working() && w.preview.is_none());
+    }
+    h.state_mut().orient_window.as_mut().unwrap().replace = true;
+    wait_preview(&mut h);
+    let w = h.state().orient_window.as_ref().unwrap();
+    assert_eq!(w.error, None);
+    std::fs::remove_dir_all(dir).ok();
+}

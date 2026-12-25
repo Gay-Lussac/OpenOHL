@@ -69,6 +69,9 @@ pub struct ApplyWindow {
     job: Job,
     /// Why there is no list.
     pub error: Option<String>,
+    /// The inputs `error` was given for: not run again while they are the
+    /// same.
+    failed: Option<u64>,
 }
 
 impl ApplyWindow {
@@ -86,6 +89,7 @@ impl ApplyWindow {
             preview: None,
             job: None,
             error: None,
+            failed: None,
         }
     }
 
@@ -244,8 +248,8 @@ impl StructureApp {
         };
         let key = w.key(revision, self.libs_stamp);
         if let Some((k, rx)) = &w.job {
-            match rx.try_recv() {
-                Ok(r) => {
+            match crate::runs::answer(rx) {
+                Some(r) => {
                     if *k == key {
                         match r {
                             Ok(p) => {
@@ -262,19 +266,19 @@ impl StructureApp {
                                 w.preview = Some(p);
                                 w.error = None;
                             }
-                            Err(e) => w.error = Some(e),
+                            Err(e) => (w.error, w.failed) = (Some(e), Some(key)),
                         }
                     }
                     w.job = None;
                 }
-                Err(std::sync::mpsc::TryRecvError::Empty) => {
-                    ctx.request_repaint_after(std::time::Duration::from_millis(100));
-                }
-                Err(_) => w.job = None,
+                None => ctx.request_repaint_after(std::time::Duration::from_millis(100)),
             }
         }
+        if w.failed.is_some_and(|k| k != key) {
+            (w.failed, w.error) = (None, None);
+        }
         let fresh = w.preview.as_ref().is_some_and(|p| p.key == key);
-        if !fresh && w.error.is_none() && w.job.as_ref().is_none_or(|(k, _)| *k != key) {
+        if !fresh && w.failed.is_none() && w.job.as_ref().is_none_or(|(k, _)| *k != key) {
             let lib = self.loads.sections.clone();
             let joint = w.joint.clone();
             let (limit_deg, sizes) = (w.limit_deg, w.sizes);

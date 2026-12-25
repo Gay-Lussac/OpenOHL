@@ -10,7 +10,7 @@
 //! held is asked of the drawing itself ([`ohl_structure_link::stands`]).
 
 use std::hash::{Hash, Hasher};
-use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::sync::mpsc::{Receiver, channel};
 
 use eframe::egui;
 use ohl_structure_edit::propose::{
@@ -162,15 +162,11 @@ impl StructureApp {
         if w.built.as_ref().is_none_or(|b| b.key != key) {
             w.built = w.plan.as_ref().ok().map(|p| build(key, &f.text(), &t, p));
         }
-        if let Some((k, rx)) = &w.job {
-            match rx.try_recv() {
-                Ok(r) => {
-                    w.stands = Some((*k, r));
-                    w.job = None;
-                }
-                Err(TryRecvError::Empty) => {}
-                Err(TryRecvError::Disconnected) => w.job = None,
-            }
+        if let Some((k, rx)) = &w.job
+            && let Some(r) = crate::runs::answer(rx)
+        {
+            w.stands = Some((*k, r));
+            w.job = None;
         }
         if w.job.is_none()
             && w.stands.as_ref().is_none_or(|s| s.0 != key)
@@ -268,6 +264,12 @@ impl StructureApp {
                                 "Asked of the drawing alone, with one probe section and 1 kN at \
                                  each attachment point. How strong it must be, the calculation \
                                  says, with the real cross-sections and load cases.",
+                            );
+                        }
+                        Some(Err(e)) if *e == crate::runs::STOPPED => {
+                            crate::app::error_label(
+                                ui,
+                                format!("Whether it stands is not known: {e}"),
                             );
                         }
                         Some(Err(e)) => {

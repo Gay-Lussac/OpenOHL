@@ -2795,22 +2795,18 @@ pub(crate) fn poll_usage_job(
     ctx: &egui::Context,
 ) -> Option<String> {
     let (_, rx) = job.as_ref()?;
-    match rx.try_recv() {
-        Ok(Ok(u)) => {
+    match crate::runs::answer(rx) {
+        Some(Ok(u)) => {
             *usage = Some(u);
             *job = None;
             None
         }
-        Ok(Err(e)) => {
+        Some(Err(e)) => {
             *job = None;
             Some(e)
         }
-        Err(std::sync::mpsc::TryRecvError::Empty) => {
+        None => {
             ctx.request_repaint_after(std::time::Duration::from_millis(200));
-            None
-        }
-        Err(_) => {
-            *job = None;
             None
         }
     }

@@ -275,6 +275,53 @@ fn the_groups_window_makes_a_group_one_command_per_change() {
     assert_eq!(stored, r.model.line.structure_groups);
 }
 
+/// A bound typed and left by a click on another group, on New group or on
+/// Delete group goes to the group it was typed for (2026-12-24: before, the
+/// click picked the other group first and the text was gone without a word).
+#[test]
+fn a_rule_left_by_a_click_on_another_group_is_kept() {
+    let mut h = app(synthetic_project_with("lc-left", |l| {
+        for name in ["high", "low"] {
+            l.structure_groups.push(ohl_line::StructureGroup::new(name));
+        }
+    }));
+    h.state_mut().ready().unwrap().structure_groups.open = true;
+    h.run();
+    let groups = |h: &mut Harness<'_, App>| {
+        let r = h.state_mut().ready().unwrap();
+        r.model.line.structure_groups.clone()
+    };
+    // (The second "from m": the station's is the first.)
+    fn elevation<'h>(h: &'h Harness<'_, App>) -> egui_kittest::Node<'h> {
+        h.get_all_by_role_and_label(egui::accesskit::Role::TextInput, "from m")
+            .nth(1)
+            .expect("the elevation's field")
+    }
+    let type_into = |h: &mut Harness<'_, App>, text: &str| {
+        elevation(h).scroll_to_me();
+        h.run();
+        elevation(h).click();
+        h.run();
+        elevation(h).type_text(text);
+        h.run();
+    };
+    type_into(&mut h, "1000");
+    h.get_by_label("low").click();
+    h.run();
+    let g = groups(&mut h);
+    assert_eq!(g[0].rules.elevation_from, Some(1000.0));
+    assert_eq!(g[1].rules.elevation_from, None);
+    assert_eq!(h.state_mut().ready().unwrap().structure_groups.picked, 1);
+    // The same with New group, which is picked.
+    type_into(&mut h, "500");
+    h.get_by_label("New group").click();
+    h.run();
+    let g = groups(&mut h);
+    assert_eq!(g.len(), 3);
+    assert_eq!(g[1].rules.elevation_from, Some(500.0));
+    assert_eq!(h.state_mut().ready().unwrap().structure_groups.picked, 2);
+}
+
 /// A group ticking no load case (2026-11-15, the former "none"): its
 /// structures take none — the Structures table and the Properties say so;
 /// one undo gives the case back.

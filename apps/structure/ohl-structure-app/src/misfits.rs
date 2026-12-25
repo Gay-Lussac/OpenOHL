@@ -92,14 +92,12 @@ impl StructureApp {
             return;
         }
         if let Some(rx) = &m.job {
-            match rx.try_recv() {
-                Ok(Ok(w)) => (m.joints, m.job) = (w, None),
-                Ok(Err(e)) => (m.not, m.job) = (Some(e), None),
-                Err(std::sync::mpsc::TryRecvError::Empty) => {
-                    ui.ctx()
-                        .request_repaint_after(std::time::Duration::from_millis(100));
-                }
-                Err(_) => m.job = None,
+            match crate::runs::answer(rx) {
+                Some(Ok(w)) => (m.joints, m.job) = (w, None),
+                Some(Err(e)) => (m.not, m.job) = (Some(e), None),
+                None => ui
+                    .ctx()
+                    .request_repaint_after(std::time::Duration::from_millis(100)),
             }
         }
         if m.joints.is_empty() && m.not.is_none() {

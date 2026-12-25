@@ -146,8 +146,22 @@ pub struct GroupsWindow {
     buffers: HashMap<String, (String, String)>,
     /// Why the last change was refused (shown in the window).
     pub error: Option<String>,
+    /// What was clicked above the picked group's fields: done after them, so
+    /// that a field left by that click still gives its text to its own group.
+    then: Option<Then>,
     /// The groups resolved, with what they were resolved from.
     cache: Option<(u64, Vec<StructureGroup>, CaseSets)>,
+}
+
+/// A click in *2 Groups*.
+#[derive(Debug, Clone, Copy)]
+enum Then {
+    /// Another group picked.
+    Pick(usize),
+    /// *New group*.
+    New,
+    /// *Delete group*.
+    Delete,
 }
 
 /// What the window asks for this frame.
@@ -383,7 +397,50 @@ impl GroupsWindow {
         help::body(ui, "structure-groups-window", |ui| {
             self.body(ui, model, selected, &mut out);
         });
+        if out.command.is_some() && self.then.is_some() {
+            // The field just left first; the click at the next frame.
+            ui.ctx().request_repaint();
+        } else if let Some(then) = self.then.take() {
+            self.done(then, model, &mut out);
+        }
         out
+    }
+
+    /// A click in *2 Groups* done.
+    fn done(&mut self, then: Then, model: &Model, out: &mut Out) {
+        match then {
+            Then::Pick(k) => {
+                self.picked = k;
+                self.buffers.clear();
+            }
+            Then::New => {
+                let mut all = Self::stored(model);
+                let mut probe = model.line.clone();
+                probe.structure_groups = all.clone();
+                let name = probe.free_group_name("group 1");
+                all.push(StructureGroup::new(&name));
+                let k = all.len() - 1;
+                if let Some(c) = self.command(model, format!("new structure group \"{name}\""), all)
+                {
+                    out.command = Some(c);
+                    self.picked = k;
+                    self.buffers.clear();
+                }
+            }
+            Then::Delete => {
+                let mut all = Self::stored(model);
+                if self.picked < all.len() {
+                    let gone = all.remove(self.picked);
+                    out.command = self.command(
+                        model,
+                        format!("structure group \"{}\" deleted", gone.name),
+                        all,
+                    );
+                    self.picked = self.picked.saturating_sub(1);
+                    self.buffers.clear();
+                }
+            }
+        }
     }
 
     fn body(&mut self, ui: &mut egui::Ui, model: &Model, selected: &[String], out: &mut Out) {
@@ -503,8 +560,7 @@ impl GroupsWindow {
                                     })
                                     .clicked()
                                 {
-                                    self.picked = k;
-                                    self.buffers.clear();
+                                    self.then = Some(Then::Pick(k));
                                 }
                                 ui.label(sets.members(k).len().to_string());
                                 if let Some(case) = &g.load_case {
@@ -551,19 +607,7 @@ impl GroupsWindow {
                     .on_hover_text("An empty group: name it, give it structures and load cases")
                     .clicked()
                 {
-                    let mut all = Self::stored(model);
-                    let mut probe = model.line.clone();
-                    probe.structure_groups = all.clone();
-                    let name = probe.free_group_name("group 1");
-                    all.push(StructureGroup::new(&name));
-                    let k = all.len() - 1;
-                    if let Some(c) =
-                        self.command(model, format!("new structure group \"{name}\""), all)
-                    {
-                        out.command = Some(c);
-                        self.picked = k;
-                        self.buffers.clear();
-                    }
+                    self.then = Some(Then::New);
                 }
                 if !groups.is_empty()
                     && ui
@@ -583,17 +627,7 @@ impl GroupsWindow {
                         )
                         .clicked()
                 {
-                    let mut all = Self::stored(model);
-                    if self.picked < all.len() {
-                        let gone = all.remove(self.picked);
-                        out.command = self.command(
-                            model,
-                            format!("structure group \"{}\" deleted", gone.name),
-                            all,
-                        );
-                        self.picked = self.picked.saturating_sub(1);
-                        self.buffers.clear();
-                    }
+                    self.then = Some(Then::Delete);
                 }
             });
         });

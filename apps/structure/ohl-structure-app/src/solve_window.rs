@@ -143,8 +143,8 @@ impl StructureApp {
             h.finish()
         };
         if let Some((k, rx)) = &w.job {
-            match rx.try_recv() {
-                Ok(r) => {
+            match crate::runs::answer(rx) {
+                Some(r) => {
                     if *k == key {
                         match r {
                             Ok(s) => {
@@ -160,14 +160,7 @@ impl StructureApp {
                     }
                     w.job = None;
                 }
-                Err(std::sync::mpsc::TryRecvError::Empty) => {
-                    ctx.request_repaint_after(std::time::Duration::from_millis(100));
-                }
-                Err(_) => {
-                    w.error = Some("the solve stopped".into());
-                    w.failed = Some(*k);
-                    w.job = None;
-                }
+                None => ctx.request_repaint_after(std::time::Duration::from_millis(100)),
             }
         }
         if w.failed.is_some_and(|k| k != key) {

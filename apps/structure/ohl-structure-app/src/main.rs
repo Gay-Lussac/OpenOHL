@@ -97,6 +97,7 @@ mod results_tab;
 mod review_window;
 mod roll_ui;
 mod rows;
+mod runs;
 mod section_editor;
 mod select_more;
 #[cfg(test)]

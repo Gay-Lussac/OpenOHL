@@ -339,8 +339,8 @@ impl StructureApp {
             return;
         };
         if let Some(job) = &w.job {
-            match job.rx.try_recv() {
-                Ok(r) => {
+            match crate::runs::answer(&job.rx) {
+                Some(r) => {
                     let job = w.job.take().expect("a job");
                     match r {
                         Ok(creation) => {
@@ -354,15 +354,12 @@ impl StructureApp {
                         Err(e) => w.error = Some(e),
                     }
                 }
-                Err(std::sync::mpsc::TryRecvError::Empty) => {
-                    ctx.request_repaint_after(std::time::Duration::from_millis(200));
-                }
-                Err(_) => w.job = None,
+                None => ctx.request_repaint_after(std::time::Duration::from_millis(200)),
             }
         }
         if let Some(job) = &w.job4 {
-            match job.rx.try_recv() {
-                Ok(r) => {
+            match crate::runs::answer(&job.rx) {
+                Some(r) => {
                     let job = w.job4.take().expect("a job");
                     match r {
                         Ok(run) => {
@@ -375,10 +372,7 @@ impl StructureApp {
                         Err(e) => w.error = Some(e),
                     }
                 }
-                Err(std::sync::mpsc::TryRecvError::Empty) => {
-                    ctx.request_repaint_after(std::time::Duration::from_millis(200));
-                }
-                Err(_) => w.job4 = None,
+                None => ctx.request_repaint_after(std::time::Duration::from_millis(200)),
             }
         }
         // The file's groups with a section (given by hand): each may be

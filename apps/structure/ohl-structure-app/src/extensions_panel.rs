@@ -374,7 +374,7 @@ impl StructureApp {
                     let r = ui.add(egui::TextEdit::singleline(buf).desired_width(90.0));
                     if r.lost_focus() && *buf != current {
                         let typed = buf.trim().to_owned();
-                        let _ = f.edit("cross-section", |doc, _| {
+                        let r = f.edit("cross-section", |doc, _| {
                             ext::set_field(
                                 doc,
                                 &name,
@@ -384,6 +384,12 @@ impl StructureApp {
                                 (!typed.is_empty()).then_some(typed.as_str()),
                             )
                         });
+                        if let Err(e) = r {
+                            self.message = Some((
+                                format!("cross-section \"{typed}\" of {} not taken: {e}", m.id),
+                                true,
+                            ));
+                        }
                         self.buffers.remove(&key);
                     } else if !r.has_focus() && *buf != current {
                         *buf = current;

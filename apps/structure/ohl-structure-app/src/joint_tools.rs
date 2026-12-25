@@ -1501,7 +1501,37 @@ fn length_cell_signed(
         .get(&key)
         .cloned()
         .unwrap_or_else(|| current.clone());
-    let color = source_color(ui, v.source);
+    let read = |t: &str| {
+        if signed {
+            typed_mm_signed(t)
+        } else {
+            typed_mm(t)
+        }
+    };
+    // What was left and is no length stays to be mended, in red.
+    let refused = |t: &str| {
+        let t = t.trim();
+        !t.is_empty() && t != current.trim() && read(t).is_none()
+    };
+    let color = if refused(&text) {
+        ui.visuals().error_fg_color
+    } else {
+        source_color(ui, v.source)
+    };
+    let not_taken = if refused(&text) {
+        format!(
+            "NOT TAKEN: \"{}\" is no length in mm{}; the value is still {}.\n",
+            text.trim(),
+            if signed { "" } else { " (0 or more)" },
+            if current.is_empty() {
+                "not given"
+            } else {
+                current.as_str()
+            }
+        )
+    } else {
+        String::new()
+    };
     let r = ui
         .add(
             egui::TextEdit::singleline(&mut text)
@@ -1510,20 +1540,18 @@ fn length_cell_signed(
                 .hint_text("—"),
         )
         .on_hover_text(format!(
-            "{tip} ({}); right-click: not given here",
+            "{not_taken}{tip} ({}); right-click: not given here",
             v.source.words()
         ));
     let mut out = None;
     if r.lost_focus() {
-        buffers.remove(&key);
-        if text.trim() != current.trim() {
-            out = if text.trim().is_empty() {
-                Some(None)
-            } else if signed {
-                typed_mm_signed(&text).map(Some)
-            } else {
-                typed_mm(&text).map(Some)
-            };
+        if refused(&text) {
+            buffers.insert(key, text);
+        } else {
+            buffers.remove(&key);
+            if text.trim() != current.trim() {
+                out = Some(read(&text));
+            }
         }
     } else if r.has_focus() {
         buffers.insert(key, text);

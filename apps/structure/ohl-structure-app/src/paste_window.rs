@@ -256,15 +256,12 @@ impl StructureApp {
         let has_images = !images(t).is_empty();
         let groups = other_sections(&w.part, t);
         if let Some((k, rx)) = &w.job {
-            match rx.try_recv() {
-                Ok(r) => {
+            match crate::runs::answer(rx) {
+                Some(r) => {
                     w.tried = Some((*k, r));
                     w.job = None;
                 }
-                Err(std::sync::mpsc::TryRecvError::Empty) => {
-                    ctx.request_repaint_after(std::time::Duration::from_millis(100));
-                }
-                Err(_) => w.job = None,
+                None => ctx.request_repaint_after(std::time::Duration::from_millis(100)),
             }
         }
         let fresh = w.tried.as_ref().is_some_and(|x| x.0 == key);

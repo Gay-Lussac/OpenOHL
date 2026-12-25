@@ -63,6 +63,9 @@ pub struct OrientWindow {
     job: Job,
     /// Why there is no preview.
     pub error: Option<String>,
+    /// The inputs `error` was given for: not run again while they are the
+    /// same.
+    failed: Option<u64>,
 }
 
 impl OrientWindow {
@@ -72,6 +75,19 @@ impl OrientWindow {
         (revision, libs, members, self.replace).hash(&mut h);
         (self.method == OrientMethod::Planes).hash(&mut h);
         h.finish()
+    }
+
+    /// The run going on ends without an answer, as after a panic; false:
+    /// none is going on.
+    #[cfg(test)]
+    pub(crate) fn lose_run(&mut self) -> bool {
+        self.job.as_mut().map(|(_, rx)| *rx = channel().1).is_some()
+    }
+
+    /// A run is going on.
+    #[cfg(test)]
+    pub(crate) fn working(&self) -> bool {
+        self.job.is_some()
     }
 }
 
@@ -91,6 +107,7 @@ impl StructureApp {
             preview: None,
             job: None,
             error: None,
+            failed: None,
         });
     }
 
@@ -148,27 +165,27 @@ impl StructureApp {
         };
         let key = w.key(revision, self.libs_stamp, &members);
         if let Some((k, rx)) = &w.job {
-            match rx.try_recv() {
-                Ok(r) => {
+            match crate::runs::answer(rx) {
+                Some(r) => {
                     if *k == key {
                         match r {
                             Ok(p) => {
                                 w.preview = Some(p);
                                 w.error = None;
                             }
-                            Err(e) => w.error = Some(e),
+                            Err(e) => (w.error, w.failed) = (Some(e), Some(key)),
                         }
                     }
                     w.job = None;
                 }
-                Err(std::sync::mpsc::TryRecvError::Empty) => {
-                    ctx.request_repaint_after(std::time::Duration::from_millis(100));
-                }
-                Err(_) => w.job = None,
+                None => ctx.request_repaint_after(std::time::Duration::from_millis(100)),
             }
         }
+        if w.failed.is_some_and(|k| k != key) {
+            (w.failed, w.error) = (None, None);
+        }
         let fresh = w.preview.as_ref().is_some_and(|p| p.key == key);
-        if !fresh && w.job.as_ref().is_none_or(|(k, _)| *k != key) {
+        if !fresh && w.failed.is_none() && w.job.as_ref().is_none_or(|(k, _)| *k != key) {
             let lib = self.loads.sections.clone();
             let ask = OrientAsk {
                 members: members.clone(),
