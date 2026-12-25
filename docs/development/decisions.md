@@ -8,6 +8,16 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (vegetation findings for maps)
+
+Built, in active development (not approved yet).
+[Vegetation](../user-guide/vegetation.md#6-the-results), roadmap O25 point 4.
+
+- **The reports' writers** (`ohl_reports::gis`), with four layers of their own; no second exporter.
+- **No KML for invented or local coordinates**: a map would show the trees somewhere else. The shapefiles are
+  written in the line's coordinates without a projection file, which a GIS then asks for.
+- **Results out of date are not written for maps**: a file on a phone does not say that the line changed since.
+
 ## 2026-12-25 (vegetation findings in work sites)
 
 Built, in active development (not approved yet).

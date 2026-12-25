@@ -376,6 +376,12 @@ worst first; `--sites` writes a row per site
 (`site,section,span,from_structure,to_structure,class,x,y,z,grow_margin_m,fall_margin_m`).
 See [Work sites](vegetation.md#work-sites).
 
+**For maps** (`--shapefile FILE.zip`, `--kml FILE.kml`; 2026-12-25): the
+findings, the work sites, their outlines and the questionable trees as
+layers, the shapefiles in the line's coordinates, the KML in WGS 84. KML
+needs the line's coordinate system (EPSG:<code>): refused with the reason
+for invented or local coordinates.
+
 ### The vegetation panel
 
 **Checks › Vegetation…** opens the same check in a window: the weather

@@ -924,6 +924,9 @@ From a review on 2026-11-10.
    longest site, cut at the structures, as a setting — recommended once
    crews have used the lists. A printed report of the sites: O34.
 4. **Export for maps**: the findings and sites as KML and shapefiles.
+   *Status (2026-12-25), built, in active development (not approved
+   yet):* from the window's results and the command line, with the
+   writers the reports use; no KML for local coordinates, said why.
 5. **Decide the default of the ground stopping a falling tree**: the
    trunk rests on the ground today (the physical choice, said in the
    report); the full circle of the tree top flags more below steep

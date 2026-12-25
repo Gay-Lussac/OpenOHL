@@ -2653,7 +2653,11 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   `outline`, `length`, `width`, `area`; `SpanName` (`section`, `span`,
   `structures`) from `span_names(positions, line)`; `spans_words`,
   `sites_csv`, `site_points_csv`. In the window: `vegetation::Report::
-  findings`, `span_names`, `vegetation_sites::SitesView`.
+  findings`, `span_names`, `vegetation_sites::SitesView`. For maps:
+  `ohl_reports::gis::vegetation_layers(&gis::Vegetation { findings, sites,
+  names, questionable })` → the layers `vegetation_points`, `work_sites`,
+  `work_site_outlines`, `questionable_trees`, written by
+  `gis::shapefiles` and `gis::kml` as the reports'.
 - **Clearance presets** of design-code plugins are such rule files,
   `<plugin>-<name>.ohlr` among the project's rule files, each with a
   weather case file of the same name among its weather case files (the

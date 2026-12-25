@@ -12,9 +12,27 @@
 use eframe::egui;
 use ohl_clearance::work_sites::{self, Finding, SpanName, WorkSites};
 
+use ohl_reports::gis;
+
 use crate::check_help as help;
 use crate::check_ui::{self, Cell, Col, Row};
 use crate::vegetation::Report;
+
+/// The two files for maps, with their hover.
+const MAPS: [(Map, &str, &str); 2] = [
+    (
+        Map::Shapefiles,
+        "Shapefiles…",
+        "For a GIS, in the line's coordinates: every finding with its work site, the sites, \
+         their outlines and the questionable trees, zipped",
+    ),
+    (
+        Map::Kml,
+        "KML…",
+        "For an earth viewer or a phone on site, in WGS 84: the same layers. Not in invented \
+         or local coordinates: the places would be wrong",
+    ),
+];
 
 /// The help of the grouping distance.
 const DISTANCE_HELP: (&str, &str) = (
@@ -43,6 +61,15 @@ pub enum Shown {
     Points,
 }
 
+/// A file for maps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Map {
+    /// Zipped shapefiles in the line's coordinates.
+    Shapefiles,
+    /// KML in WGS 84.
+    Kml,
+}
+
 /// What the kept grouping was made of: the answer shown (runs, saved runs)
 /// and the distance's bits.
 type Key = (u64, u64, u64);
@@ -60,6 +87,8 @@ pub struct SitesView {
     points: check_ui::CachedRows<(Key, usize)>,
     /// A box to bring into the views: its lowest and highest corners.
     pub go: Option<[[f64; 3]; 2]>,
+    /// What the last file for maps came to, and whether it failed.
+    message: Option<(String, bool)>,
 }
 
 impl SitesView {
@@ -87,6 +116,85 @@ impl SitesView {
             self.site = 0;
         }
         self.kept.as_ref().map(|k| (k.1.as_slice(), &k.2))
+    }
+
+    /// The findings and sites of `report` for maps: the file's name and
+    /// its bytes. `stale`: what changed since the run — then refused.
+    pub fn map_file(
+        &mut self,
+        what: Map,
+        report: &Report,
+        line: &ohl_line::Line,
+        answer: (u64, u64),
+        distance: f64,
+        stale: Option<&str>,
+    ) -> Result<(String, Vec<u8>), String> {
+        if let Some(s) = stale {
+            return Err(format!(
+                "not written: {s} changed since this run; run it again first"
+            ));
+        }
+        let (findings, sites) = self.grouped(report, answer, distance).ok_or(NO_PLACES)?;
+        let questionable: Vec<_> = report
+            .questionable
+            .iter()
+            .map(|q| (q.point, q.class, report.why(q)))
+            .collect();
+        let layers = gis::vegetation_layers(&gis::Vegetation {
+            findings,
+            sites,
+            names: &report.span_names(line),
+            questionable: &questionable,
+        });
+        Ok(match what {
+            Map::Shapefiles => (
+                "vegetation-shapefiles.zip".into(),
+                gis::shapefiles(&layers, &line.crs)?,
+            ),
+            Map::Kml => {
+                let words = format!(
+                    "Vegetation and danger trees: {} findings in {} work sites, {} questionable \
+                     trees; weather cases: {}",
+                    findings.len(),
+                    sites.sites.len(),
+                    report.questionable_points,
+                    report.cases.join(", ")
+                );
+                (
+                    "vegetation.kml".into(),
+                    gis::kml(&layers, &line.crs, &line.name, &words)?.into_bytes(),
+                )
+            }
+        })
+    }
+
+    /// The buttons writing the files for maps, and what the last one came
+    /// to.
+    pub fn maps_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        report: &Report,
+        line: &ohl_line::Line,
+        answer: (u64, u64),
+        distance: f64,
+        stale: Option<&str>,
+    ) {
+        ui.label("for maps:");
+        for (what, name, hover) in MAPS {
+            if ui.button(name).on_hover_text(hover).clicked() {
+                self.message = match self.map_file(what, report, line, answer, distance, stale) {
+                    Ok((name, bytes)) => crate::job::save_bytes(&name, &bytes),
+                    Err(e) => Some((e, true)),
+                };
+            }
+        }
+        if let Some((m, error)) = &self.message {
+            crate::menu::message(
+                ui,
+                egui::RichText::new(m).small(),
+                error.then_some(ui.visuals().warn_fg_color),
+            );
+        }
     }
 
     /// The choice of the table and, for the sites, the grouping distance.

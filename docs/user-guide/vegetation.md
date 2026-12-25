@@ -193,6 +193,17 @@ and how many questionable trees there are when not all are drawn.
 
 *The findings in the plan and the profile, invented trees: the violet crosses stand where the scan has no ground point under the firs.*
 
+**for maps** (2026-12-25) writes what was found for a GIS or a phone on
+site, in four layers: `vegetation_points` (every finding with its kind,
+its work site, class, span and margins), `work_sites` (the middle of
+each, with its counts, worst margins, size and spans),
+`work_site_outlines` (a line round the points of each) and
+`questionable_trees` (with the reason). **Shapefiles…** in the line's
+coordinates, zipped; **KML…** in WGS 84, for an earth viewer. KML is
+refused, with the reason, when the project's coordinates are invented or
+local (no EPSG code): the places would be wrong; the shapefiles can still
+be written. Results out of date are not written: run again first.
+
 **Export points CSV…** writes every span's counts, its worst points and
 every point found (with its case and position, and a row per questionable
 tree); **Export CSV…** under the table writes its rows as shown;
@@ -220,7 +231,7 @@ written under the fields. The units are in the labels.
 
 ![The Vegetation window, Setup tab: 1 What it checks, 2 Scope, 3 Rules for grow-in and fall-in, 4 Model folded, 5 Colours, the Run footer](../images/analyses/vegetation-setup.png)
 
-*The window as it opens (Setup tab), on the synthetic example line with its example LiDAR tile, a required clearance of 8 m.*
+*The Setup tab on the synthetic example line with invented trees beside it, a required clearance of 6 m, measured radially.*
 
 ### 1 What it checks
 
@@ -320,9 +331,9 @@ danger trees*, *Vegetation: questionable trees*.
 - **Run** and **Stop**: the check runs in the background (an hour at
   most); Stop keeps the previous results.
 
-![The Vegetation window, Results tab after a run: the verdict, the notes and the table of vegetation points too close](../images/analyses/vegetation-results.png)
+![The Vegetation window, Results tab after a run: the verdict, the files for maps, the table by span and the questionable trees](../images/analyses/vegetation-results.png)
 
-*The Results tab after a run on the synthetic example line with its example LiDAR tile, a required clearance of 8 m.*
+*The Results tab after a run on the synthetic example line with invented trees, a required clearance of 6 m; there is no ground point under some of the firs of S1 span 2: questionable trees.*
 
 ## Every value you can set
 
@@ -427,5 +438,6 @@ Not on the safe side, and said in the results each time it applies:
 `ohl lidar vegetation` runs the same check from the command line, with
 the options in the table above, a table per span on the screen and
 `--csv` for every span's counts and worst points (and the questionable
-trees), each span's `from_structure` and `to_structure` beside it:
+trees), each span's `from_structure` and `to_structure` beside it, and
+the work sites and the files for maps (`--sites`, `--kml`, `--shapefile`):
 [Vegetation and danger trees](analyses.md#vegetation-and-danger-trees).

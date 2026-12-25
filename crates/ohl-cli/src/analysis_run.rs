@@ -318,6 +318,14 @@ pub struct VegetationArgs {
     /// changes).
     #[arg(long, default_value_t = ohl_clearance::work_sites::DEFAULT_DISTANCE)]
     pub site_distance: f64,
+    /// Write the findings, the work sites with their outlines and the
+    /// questionable trees for an earth viewer (WGS 84; refused when the
+    /// line's coordinates are not of a known system).
+    #[arg(long, value_name = "FILE")]
+    pub kml: Option<PathBuf>,
+    /// Write the same as zipped shapefiles in the line's coordinates.
+    #[arg(long, value_name = "FILE")]
+    pub shapefile: Option<PathBuf>,
     /// Write isoclearance lines over the corridor: .geojson, .dxf or .csv
     /// by the extension (repeatable).
     #[arg(long)]
@@ -1100,7 +1108,10 @@ pub fn classify(a: ClassifyArgs) -> Result<(), String> {
 impl VegetationArgs {
     /// Whether the findings are grouped into work sites.
     fn wants_sites(&self) -> bool {
-        self.sites.is_some() || self.site_points.is_some()
+        self.sites.is_some()
+            || self.site_points.is_some()
+            || self.kml.is_some()
+            || self.shapefile.is_some()
     }
 }
 
@@ -1111,6 +1122,7 @@ fn work_sites(
     line: &Line,
     positions: &ohl_clearance::positions::Positions,
     results: &[ohl_clearance::vegetation::WireVegetation],
+    questionable: &[([f64; 3], u8, String)],
 ) -> Result<(), String> {
     use ohl_clearance::work_sites as ws;
     let findings = ws::findings_of(results);
@@ -1149,6 +1161,32 @@ fn work_sites(
     }
     if let Some(path) = &a.site_points {
         write(path, &ws::site_points_csv(&sites, &findings, &names))?;
+    }
+    if a.kml.is_none() && a.shapefile.is_none() {
+        return Ok(());
+    }
+    use ohl_reports::gis;
+    let layers = gis::vegetation_layers(&gis::Vegetation {
+        findings: &findings,
+        sites: &sites,
+        names: &names,
+        questionable,
+    });
+    if let Some(path) = &a.shapefile {
+        let zip = gis::shapefiles(&layers, &line.crs)?;
+        std::fs::write(path, zip).map_err(|e| format!("{}: {e}", path.display()))?;
+        println!("written to {}", path.display());
+    }
+    if let Some(path) = &a.kml {
+        let what = format!(
+            "Vegetation and danger trees: {} findings in {} work sites, {} questionable trees",
+            findings.len(),
+            sites.sites.len(),
+            questionable.len()
+        );
+        let text =
+            gis::kml(&layers, &line.crs, &line.name, &what).map_err(|e| format!("--kml: {e}"))?;
+        write(path, &text)?;
     }
     Ok(())
 }
@@ -1477,7 +1515,17 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
         write(path, &text)?;
     }
     if a.wants_sites() {
-        work_sites(&a, &line, &positions, &results)?;
+        let questionable: Vec<_> = questionable
+            .iter()
+            .map(|q| {
+                (
+                    q.point,
+                    q.class,
+                    q.why.words(params.max_base_ground_distance),
+                )
+            })
+            .collect();
+        work_sites(&a, &line, &positions, &results, &questionable)?;
     }
     if !a.isoclearance.is_empty() {
         let Some(ground) = terrain.as_ref() else {

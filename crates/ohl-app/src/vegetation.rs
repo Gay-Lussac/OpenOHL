@@ -1864,6 +1864,7 @@ impl VegetationWindow {
                                     view: &mut self.sites,
                                     answer: (self.job.generation, self.generation),
                                     distance: &mut self.settings.site_distance,
+                                    stale: stale.as_deref(),
                                 };
                                 if let Some(go) = report_ui(ui, report, line, rows, &mut sites) {
                                     out.go = Some(go);
@@ -2737,6 +2738,8 @@ struct SitesUi<'a> {
     answer: (u64, u64),
     /// The grouping distance, m.
     distance: &'a mut f64,
+    /// What changed since the run.
+    stale: Option<&'a str>,
 }
 
 /// The results: the verdict, the exports, the spans in the shared table
@@ -2848,6 +2851,9 @@ fn report_ui(
         {
             save_csv("danger-trees.csv", &report.csv(line));
         }
+        sites
+            .view
+            .maps_ui(ui, report, line, sites.answer, *sites.distance, sites.stale);
         if let Some((lines, _)) = &report.lines
             && ui
                 .button(format!("Export {} lines (CSV)…", lines.len()))

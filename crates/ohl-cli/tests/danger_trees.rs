@@ -282,6 +282,35 @@ fn danger_trees_with_swing_arc_ice_and_isoclearance_lines() {
         let rows: std::collections::BTreeSet<&str> = table.lines().skip(1).collect();
         assert_eq!(rows.len(), table.lines().count() - 1, "none twice");
     }
+    // For maps: the shapefiles in the line's coordinates; the synthetic
+    // line's are invented, so the KML is refused, and why.
+    let (zip, kml) = (dir.join("trees.zip"), dir.join("trees.kml"));
+    let maps = |flag: &str, file: &std::path::Path| {
+        Command::new(env!("CARGO_BIN_EXE_ohl"))
+            .args(["lidar", "vegetation"])
+            .arg(example("synthetic-line.ohl.json"))
+            .args(["--pointcloud", &cloud, "--weather"])
+            .arg(example("weather-cases.ohlwc"))
+            .args(["--case", "max temperature", "--clearance", "4", flag])
+            .arg(file)
+            .output()
+            .unwrap()
+    };
+    let out = maps("--shapefile", &zip);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(std::fs::read(&zip).unwrap().starts_with(b"PK"));
+    let out = maps("--kml", &kml);
+    let e = String::from_utf8_lossy(&out.stderr).into_owned();
+    assert!(!out.status.success());
+    assert!(
+        e.contains("--kml: ") && e.contains("coordinate system"),
+        "{e}"
+    );
+    assert!(!kml.exists());
     // A requirement that does not read: refused with the reason.
     let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
         .args(["lidar", "vegetation"])

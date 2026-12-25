@@ -258,6 +258,20 @@ pub fn case_combo(ui: &mut egui::Ui, id: &str, names: &[String], case: &mut usiz
         });
 }
 
+/// Saves `bytes` where the user says, `name` proposed: what it came to and
+/// whether it failed (none: no place chosen).
+pub fn save_bytes(name: &str, bytes: &[u8]) -> Option<(String, bool)> {
+    let ext = name.rsplit('.').next().unwrap_or_default();
+    let path = rfd::FileDialog::new()
+        .add_filter(ext.to_uppercase(), &[ext])
+        .set_file_name(name)
+        .save_file()?;
+    Some(match std::fs::write(&path, bytes) {
+        Ok(()) => (format!("wrote {}", path.display()), false),
+        Err(e) => (format!("{}: {e}", path.display()), true),
+    })
+}
+
 /// Saves `text` to a CSV file chosen by the user.
 pub fn save_csv(name: &str, text: &str) {
     if let Some(path) = rfd::FileDialog::new()

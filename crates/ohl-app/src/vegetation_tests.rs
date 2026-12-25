@@ -1174,6 +1174,44 @@ fn the_findings_in_work_sites() {
     std::fs::remove_dir_all(file.parent().unwrap()).ok();
 }
 
+/// The files for maps (2026-12-25): the synthetic line's coordinates are
+/// invented, so no KML, and the window says why; the shapefiles are
+/// written, and the KML once the line has a known system; a run out of
+/// date is not written.
+#[test]
+fn the_findings_for_maps() {
+    use crate::vegetation_sites::{Map, SitesView};
+    let (file, mut h) = opened("veg-maps");
+    run(&mut h);
+    h.run_steps(2);
+    h.get_by_label("Shapefiles…");
+    h.get_by_label("KML…").click();
+    h.run_steps(2);
+    h.get_by_label_contains("coordinate system");
+    let r = h.state_mut().ready().unwrap();
+    let report = r.vegetation.result().0.unwrap().as_ref().unwrap().clone();
+    let mut line = r.model.line.clone();
+    let mut view = SitesView::default();
+    let mut file_of = |what, line: &ohl_line::Line, stale| {
+        view.map_file(what, &report, line, (1, 1), 10.0, stale)
+    };
+    let e = file_of(Map::Kml, &line, None).unwrap_err();
+    assert!(e.contains("coordinate system"), "{e}");
+    let (name, zip) = file_of(Map::Shapefiles, &line, None).unwrap();
+    assert_eq!(name, "vegetation-shapefiles.zip");
+    assert!(zip.starts_with(b"PK"));
+    let e = file_of(Map::Shapefiles, &line, Some("the line")).unwrap_err();
+    assert!(e.contains("the line changed since this run"), "{e}");
+    line.crs = "EPSG:2056".into();
+    let (name, kml) = file_of(Map::Kml, &line, None).unwrap();
+    assert_eq!(name, "vegetation.kml");
+    let kml = String::from_utf8(kml).unwrap();
+    assert!(kml.contains("<name>work site 1</name>"));
+    let points = report.findings().len();
+    assert!(kml.matches("<Placemark>").count() > points);
+    std::fs::remove_dir_all(file.parent().unwrap()).ok();
+}
+
 /// The synthetic project with invented trees beside its first spans: a
 /// ground point every 4 m, clumps of trees of 6 to 24 m now left, now
 /// right of the wires, and in the second span no ground point near them

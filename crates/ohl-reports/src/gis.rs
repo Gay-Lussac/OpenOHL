@@ -27,11 +27,16 @@
 //!   largest and least angles) and `blowout` (points: where each span
 //!   reaches furthest to the right and to the left of the alignment);
 //! - alignment points: `alignment_points` (points) and `alignments`
-//!   (lines).
+//!   (lines);
+//! - the vegetation check ([`vegetation_layers`]): `vegetation_points`
+//!   (points: every finding, with its work site), `work_sites` (points:
+//!   the middle of each), `work_site_outlines` (lines: round its points)
+//!   and `questionable_trees` (points: no tree base, fall-in not checked).
 
 use std::fmt::Write as _;
 use std::io::Write as _;
 
+use ohl_clearance::work_sites::{self, Finding, SpanName, WorkSites};
 use ohl_crs::{Crs, Heights as KeepHeights, Transformation};
 use ohl_io::gis::{Geometry, Kind, Layer};
 use ohl_io::tables::Cell;
@@ -587,6 +592,125 @@ pub fn internal_layers(inp: &crate::internal::Inputs<'_>) -> Vec<ReportLayer> {
     vec![points, marks]
 }
 
+/// What the vegetation check found, for maps ([`vegetation_layers`]).
+#[derive(Clone, Copy)]
+pub struct Vegetation<'a> {
+    /// The findings ([`ohl_clearance::work_sites::findings_of`]).
+    pub findings: &'a [Finding],
+    /// Their work sites ([`ohl_clearance::work_sites::work_sites`]).
+    pub sites: &'a WorkSites,
+    /// The names of the spans the findings are numbered by.
+    pub names: &'a [SpanName],
+    /// The questionable points listed: the point, its class, why it has no
+    /// tree base.
+    pub questionable: &'a [(ohl_line::Point, u8, String)],
+}
+
+/// The vegetation check's layers (2026-12-25): every finding (flagged),
+/// every work site with its spans, size, counts and worst margins — its
+/// middle at the height of its lowest finding, and the outline of its
+/// points where it has more than one place —, and the questionable trees.
+pub fn vegetation_layers(v: &Vegetation<'_>) -> Vec<ReportLayer> {
+    use Kind::{Number, Text};
+    let mut points = ReportLayer::new(
+        "vegetation_points",
+        vec![
+            ("kind", Text),
+            ("site", Number),
+            ("class", Number),
+            ("section", Text),
+            ("span", Number),
+            ("from", Text),
+            ("to", Text),
+            ("grow_m", Number),
+            ("fall_m", Number),
+        ],
+    );
+    // By site, the worst finding first.
+    for (k, s) in v.sites.sites.iter().enumerate() {
+        for f in s.findings.iter().filter_map(|&i| v.findings.get(i)) {
+            let name = v.names.get(f.span as usize).cloned().unwrap_or_default();
+            points.push(
+                Geometry::Point(f.point),
+                vec![
+                    f.kind().into(),
+                    (k + 1).into(),
+                    usize::from(f.class).into(),
+                    name.section.as_str().into(),
+                    (name.span + 1).into(),
+                    name.structures[0].as_str().into(),
+                    name.structures[1].as_str().into(),
+                    f.grow.into(),
+                    f.fall.into(),
+                ],
+                true,
+            );
+        }
+    }
+    let columns = || {
+        vec![
+            ("what", Text),
+            ("site", Number),
+            ("points", Number),
+            ("grow_in", Number),
+            ("fall_in", Number),
+            ("grow_m", Number),
+            ("fall_m", Number),
+            ("length_m", Number),
+            ("width_m", Number),
+            ("area_m2", Number),
+            ("spans", Text),
+        ]
+    };
+    let mut middles = ReportLayer::new("work_sites", columns());
+    let mut outlines = ReportLayer::new("work_site_outlines", columns());
+    for (k, s) in v.sites.sites.iter().enumerate() {
+        let margin = |i: Option<usize>, of: fn(&Finding) -> Option<f64>| -> Cell {
+            i.and_then(|i| v.findings.get(i)).and_then(of).into()
+        };
+        let cells = || -> Vec<Cell> {
+            vec![
+                "work site".into(),
+                (k + 1).into(),
+                s.points.into(),
+                s.grow_in.into(),
+                s.fall_in.into(),
+                margin(s.worst_grow, |f| f.grow),
+                margin(s.worst_fall, |f| f.fall),
+                s.length.into(),
+                s.width.into(),
+                s.area.into(),
+                work_sites::spans_words(s, v.names).into(),
+            ]
+        };
+        let at = |p: [f64; 2]| [p[0], p[1], s.heights[0]];
+        middles.push(Geometry::Point(at(s.centre)), cells(), false);
+        if s.outline.len() > 1 {
+            let mut ring: Vec<ohl_line::Point> = s.outline.iter().map(|p| at(*p)).collect();
+            if ring.len() > 2 {
+                ring.push(ring[0]);
+            }
+            outlines.push(Geometry::Line(ring), cells(), false);
+        }
+    }
+    let mut questionable = ReportLayer::new(
+        "questionable_trees",
+        vec![("what", Text), ("class", Number), ("why", Text)],
+    );
+    for (p, class, why) in v.questionable {
+        questionable.push(
+            Geometry::Point(*p),
+            vec![
+                "not checked: class".into(),
+                usize::from(*class).into(),
+                why.as_str().into(),
+            ],
+            false,
+        );
+    }
+    vec![points, middles, outlines, questionable]
+}
+
 /// The layers as zipped shapefiles (`<layer>.shp`, `.shx`, `.dbf`,
 /// `.cpg`, and `.prj` when `crs` is an EPSG system), in the line's
 /// coordinates.
@@ -754,5 +878,96 @@ mod tests {
         )));
         assert_eq!(k.matches("<Placemark>").count(), line.structures.len());
         assert!(kml(&layers, "", "x", "y").is_err());
+    }
+
+    /// The vegetation's findings and sites: three trees 6 m apart beside
+    /// one span and one 40 m on, 10 m grouping — two sites, one outline
+    /// (a triangle closed: four corners); every finding a point with its
+    /// site; read back from the shapefile; KML in a real coordinate system
+    /// only.
+    #[test]
+    fn the_vegetation_goes_to_kml_and_shapefiles() {
+        let at = |x: f64, y: f64, grow: Option<f64>, fall: Option<f64>| Finding {
+            point: [2_600_000.0 + x, 1_200_000.0 + y, 420.0 + x],
+            class: 5,
+            span: 0,
+            grow,
+            fall,
+        };
+        let findings = [
+            at(0.0, 0.0, Some(-0.25), None),
+            at(6.0, 0.0, Some(-1.5), Some(-3.0)),
+            at(3.0, 5.0, None, Some(-0.5)),
+            at(46.0, 0.0, None, Some(-0.75)),
+        ];
+        let sites = work_sites::work_sites(&findings, 10.0);
+        let names = [SpanName {
+            section: "S1".into(),
+            span: 2,
+            structures: ["T3".into(), "T4".into()],
+        }];
+        let questionable = [(
+            [2_600_020.0, 1_200_010.0, 430.0],
+            4,
+            "no ground below it".to_owned(),
+        )];
+        let layers = vegetation_layers(&Vegetation {
+            findings: &findings,
+            sites: &sites,
+            names: &names,
+            questionable: &questionable,
+        });
+        let count: Vec<(&str, usize)> = layers
+            .iter()
+            .map(|l| (l.layer.name, l.layer.features.len()))
+            .collect();
+        assert_eq!(
+            count,
+            [
+                ("vegetation_points", 4),
+                ("work_sites", 2),
+                ("work_site_outlines", 1),
+                ("questionable_trees", 1)
+            ]
+        );
+        // dBASE: names of at most 10 characters, a cell per column.
+        for l in &layers {
+            assert!(l.layer.columns.iter().all(|c| c.0.len() <= 10));
+            assert!(
+                l.layer
+                    .features
+                    .iter()
+                    .all(|f| f.1.len() == l.layer.columns.len())
+            );
+        }
+        let Geometry::Line(ring) = &layers[2].layer.features[0].0 else {
+            panic!("a line");
+        };
+        assert_eq!((ring.len(), ring[0]), (4, ring[3]));
+        assert_eq!(ring[0], [2_600_000.0, 1_200_000.0, 420.0]);
+        let zip = shapefiles(&layers, "EPSG:2056").unwrap();
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(zip)).unwrap();
+        let mut shp = Vec::new();
+        std::io::Read::read_to_end(
+            &mut archive.by_name("vegetation_points.shp").unwrap(),
+            &mut shp,
+        )
+        .unwrap();
+        let back = ohl_io::shapefile::read_shp(&shp).unwrap();
+        // The worst site first, its worst finding first.
+        assert_eq!(back.len(), 4);
+        assert_eq!(back[0], Geometry::Point(findings[1].point));
+        let k = kml(&layers, "EPSG:2056", "Example", "Vegetation").unwrap();
+        assert_eq!(k.matches("<Placemark>").count(), 8);
+        assert!(k.contains("<name>work site 1</name>"), "{k}");
+        assert!(k.contains("<value>T3–T4 (S1 span 3)</value>"));
+        assert!(k.contains("<value>no ground below it</value>"));
+        // Invented local coordinates: shapefiles, no KML, and why.
+        for crs in ["", "local", "invented grid"] {
+            let e = kml(&layers, crs, "x", "y").unwrap_err();
+            assert!(e.contains("coordinate system"), "{e}");
+            assert!(e.contains("EPSG:<code>"), "{e}");
+            assert!(shapefiles(&layers, crs).is_ok());
+        }
     }
 }
