@@ -15,7 +15,7 @@
 
 use std::collections::BTreeSet;
 
-use ohl_document::{Column, Document, Judgement, Table};
+use ohl_document::{Column, Document, Flag, Judgement, Table};
 use ohl_line::{Line, Point};
 use ohl_loads::capacity::{PositionSpans, each_position};
 use ohl_loads::{LoadCase, WireCondition};
@@ -456,6 +456,16 @@ pub fn judged(w: &WindWeight) -> Judgement {
     Judgement::of(false, false, not_safe(w))
 }
 
+/// The flag of a least weight span below 0: the wires lift there (no limit
+/// is compared).
+fn uplift(least: Option<f64>) -> Flag {
+    if least.is_some_and(|v| v < 0.0) {
+        Flag::Note("uplift")
+    } else {
+        Flag::None
+    }
+}
+
 /// The structures' table.
 pub fn structures_table(w: &WindWeight) -> Table {
     let mut t = Table::new(vec![
@@ -481,7 +491,7 @@ pub fn structures_table(w: &WindWeight) -> Table {
                 format!("{}, {}", r.case, r.condition.words())
             }));
         }
-        t.row_flagged(cells, s.least.is_some_and(|(v, _)| v < 0.0));
+        t.row_flagged(cells, uplift(s.least.map(|g| g.0)));
     }
     t
 }
@@ -544,7 +554,7 @@ pub fn table(w: &WindWeight) -> Table {
                 opt(x.map(|x| x.total[0]), 2),
                 opt(x.map(|x| x.total[1]), 2),
             ],
-            x.is_some_and(|x| x.total[0] < 0.0),
+            uplift(x.map(|x| x.total[0])),
         );
     }
     t

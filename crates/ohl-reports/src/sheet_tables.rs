@@ -874,7 +874,10 @@ mod tests {
                 "2.50"
             ]
         );
-        assert!(ice.rows[0].1 && !ice.rows[1].1, "the pair below flagged");
+        assert!(
+            ice.rows[0].1.is_set() && !ice.rows[1].1.is_set(),
+            "the pair below flagged"
+        );
         let volumes = report(&saved(
             "ohl.safety-volume",
             json!({"volumes": [{"name": "C1", "circuit": "C1", "kv": 220.0,
@@ -917,7 +920,7 @@ mod tests {
         );
         assert_eq!(magnetic.rows[0].0[5], "-21.5 … 23.0");
         assert_eq!(magnetic.rows[1].0[5], "below the limit");
-        assert!(magnetic.rows[0].1 && !magnetic.rows[1].1);
+        assert!(magnetic.rows[0].1.is_set() && !magnetic.rows[1].1.is_set());
         let electric = report(&saved(
             "ohl.electric-field",
             json!({"case": "summer", "field": {"limit_kv_m": 5.0, "profiles": [
@@ -940,7 +943,7 @@ mod tests {
             electric.rows[0].0,
             ["T1–T2", "150.0", "5.500", "-3.0", "-0.500"]
         );
-        assert!(electric.rows[0].1, "over the limit flagged");
+        assert!(electric.rows[0].1.is_set(), "over the limit flagged");
     }
 
     /// A check not known: the longest list's plain fields (one object

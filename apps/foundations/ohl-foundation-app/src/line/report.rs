@@ -20,7 +20,7 @@ use std::time::Instant;
 
 use eframe::egui;
 use ohl_core::budget::CancelToken;
-use ohl_document::{Column, Document, Table};
+use ohl_document::{Column, Document, Flag, Table};
 use ohl_foundation_link::check::parameters_file;
 use ohl_foundation_link::check_report::{today, without_home};
 use ohl_foundation_link::library;
@@ -506,20 +506,29 @@ fn from(folder: &Path, path: &Path) -> String {
 }
 
 /// How a row came out, in words, and whether it is marked.
-fn result(r: &Row) -> (String, bool) {
+fn result(r: &Row) -> (String, Flag) {
     match (&r.state, &r.current) {
         (State::Current(_), Some(k)) => match k.came_to {
-            CameTo::Kept => (k.said(), k.to_settle > 0 || !r.confirmed || k.slope_wrong()),
-            CameTo::NotKept => (k.said(), true),
-            CameTo::Open => (format!("no verdict. {}", k.said()), true),
+            CameTo::Kept => (
+                k.said(),
+                Flag::of(k.slope_wrong(), k.to_settle > 0 || !r.confirmed),
+            ),
+            CameTo::NotKept => (k.said(), Flag::Beyond),
+            CameTo::Open => (format!("no verdict. {}", k.said()), Flag::NotChecked),
             CameTo::Calculated => (
                 match &k.slope {
                     Some((slope, _)) => format!("no verdict: calculated, not checked. {slope}"),
                     None => "no verdict: calculated, not checked".into(),
                 },
-                k.no_resistance || k.ratio.is_some_and(|r| r > 1.0) || k.slope_wrong(),
+                Flag::of(
+                    k.no_resistance || k.ratio.is_some_and(|r| r > 1.0) || k.slope_wrong(),
+                    true,
+                ),
             ),
-            CameTo::Failed => (format!("no verdict: not calculated: {}", k.words), true),
+            CameTo::Failed => (
+                format!("no verdict: not calculated: {}", k.words),
+                Flag::NotChecked,
+            ),
         },
         (State::Changed(what), _) => (
             format!(
@@ -527,14 +536,14 @@ fn result(r: &Row) -> (String, bool) {
                 r.date,
                 what.join(", ")
             ),
-            true,
+            Flag::NotChecked,
         ),
         _ => (
             match &r.not_ready {
                 Some(why) => format!("no verdict: not run, it cannot be: {why}"),
                 None => "no verdict: not run".into(),
             },
-            false,
+            Flag::NotChecked,
         ),
     }
 }
@@ -549,7 +558,8 @@ fn table(rows: &[Row]) -> Table {
         Column::text("Result"),
         Column::text("Open"),
         Column::text("Run on"),
-    ]);
+    ])
+    .saying();
     for r in rows {
         let named = |k: usize| match (&r.stands[k], r.no_file[k]) {
             (None, _) => "none".to_owned(),

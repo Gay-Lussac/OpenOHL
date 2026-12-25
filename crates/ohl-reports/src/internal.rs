@@ -90,7 +90,8 @@ pub fn table(inp: &Inputs<'_>, drawings: &[Option<(usize, &InternalView)>]) -> T
         Column::num("Member X (m)"),
         Column::num("Member Y (m)"),
         Column::num("Member Z (m)"),
-    ]);
+    ])
+    .saying();
     for (r, d) in inp.report.rows.iter().zip(drawings) {
         t.row_flagged(
             vec![
@@ -545,7 +546,7 @@ mod tests {
         );
         let t = table(&inp, &d);
         assert_eq!(t.rows.len(), 3);
-        assert_eq!(t.rows.iter().filter(|x| x.1).count(), 1);
+        assert_eq!(t.rows.iter().filter(|x| x.1.is_set()).count(), 1);
         let html = document(&inp, "Example", "2026-12-12").html();
         assert_eq!(html.matches("<svg ").count(), 2);
         assert!(html.contains("1.20 m &lt; 1.50 m"), "the view's words");

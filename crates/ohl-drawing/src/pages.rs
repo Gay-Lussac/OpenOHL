@@ -31,7 +31,7 @@
 //!   AVAILABLE; both in the warnings too: never a stale table printed
 //!   silently.
 
-use ohl_document::Table;
+use ohl_document::{Flag, Table};
 
 use crate::inset::{SheetTable, draw_part, part_height, row_height, sheet_rows, wrapped};
 use crate::layout::{Sheet, set_page};
@@ -116,7 +116,7 @@ struct Part<'a> {
     title: String,
     stale: Vec<String>,
     table: &'a Table,
-    all: &'a [(Vec<String>, bool)],
+    all: &'a [(Vec<String>, Flag)],
     rows: std::ops::Range<usize>,
     continued: bool,
     /// The next page's number, when the table goes on there.
@@ -129,7 +129,7 @@ struct Whole {
     title: String,
     stale: Vec<String>,
     table: Table,
-    rows: Vec<(Vec<String>, bool)>,
+    rows: Vec<(Vec<String>, Flag)>,
 }
 
 /// Lays `tables` out on pages of `room` (left, top, width, height) at
@@ -403,7 +403,7 @@ pub fn set_pages(d: &RouteDrawing, o: &Options, sheets: &[Sheet]) -> SetPages {
         .collect();
     // The drawing list: its rows depend on how many pages it takes
     // (its own continued pages are in it): laid out until that settles.
-    let list_rows = |list_pages: usize| -> Vec<(Vec<String>, bool)> {
+    let list_rows = |list_pages: usize| -> Vec<(Vec<String>, Flag)> {
         let mut rows = Vec::new();
         let paper = |p: &Page| p.name.clone();
         let row = |label: String,
@@ -417,7 +417,7 @@ pub fn set_pages(d: &RouteDrawing, o: &Options, sheets: &[Sheet]) -> SetPages {
                 r.push(range);
             }
             r.push(paper(p));
-            (r, false)
+            (r, Flag::None)
         };
         let set_stations = format!(
             "{} – {}",

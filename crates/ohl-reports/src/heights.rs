@@ -11,7 +11,7 @@
 //! user or a design code's preset), never assumed; none given, nothing is
 //! checked, and the report says so.
 
-use ohl_document::{Column, Document, Judgement, Table};
+use ohl_document::{Column, Document, Flag, Judgement, Table};
 use ohl_line::solve::SectionShape;
 use ohl_line::{Line, Point, Structure};
 
@@ -507,7 +507,8 @@ pub fn wires_table(h: &Heights) -> Table {
         Column::num("Ground (m)"),
         Column::num("Height (m)"),
         Column::text("Above the limit"),
-    ]);
+    ])
+    .saying();
     for r in &h.wires {
         t.row_flagged(
             vec![
@@ -524,7 +525,11 @@ pub fn wires_table(h: &Heights) -> Table {
                 fmt(r.height, 2),
                 flag_words(r.above).into(),
             ],
-            r.above == Some(true),
+            // (Without a limit there is nothing to check.)
+            Flag::of(
+                r.above == Some(true),
+                h.limit.is_some() && r.above.is_none(),
+            ),
         );
     }
     t
@@ -543,7 +548,8 @@ pub fn table(h: &Heights) -> Table {
         Column::num("Top z (m)"),
         Column::num("Height (m)"),
         Column::text("Above the limit"),
-    ]);
+    ])
+    .saying();
     for r in &h.rows {
         t.row_flagged(
             vec![
@@ -558,7 +564,11 @@ pub fn table(h: &Heights) -> Table {
                 fmt(r.height, 2),
                 flag_words(r.above).into(),
             ],
-            r.above == Some(true),
+            // (Without a limit there is nothing to check.)
+            Flag::of(
+                r.above == Some(true),
+                h.limit.is_some() && r.above.is_none(),
+            ),
         );
     }
     t
@@ -589,7 +599,14 @@ mod tests {
         let none = heights(&line, None, Some(ground), None, "");
         assert_eq!(none.rows.len(), line.structures.len());
         assert!(none.rows.iter().all(|r| r.above.is_none()));
-        assert_eq!(table(&none).rows.iter().filter(|r| r.1).count(), 0);
+        assert_eq!(
+            table(&none)
+                .rows
+                .iter()
+                .filter(|r| r.1 == Flag::Beyond)
+                .count(),
+            0
+        );
         let words = definitions(&none).join(" ");
         assert!(words.contains("none given"), "{words}");
         // Each top the highest point modelled, the height above the lower
@@ -608,7 +625,14 @@ mod tests {
         let some = heights(&line, None, Some(ground), Some(limit), "given");
         let above = some.above();
         assert!(above > 0 && above < some.rows.len());
-        assert_eq!(table(&some).rows.iter().filter(|r| r.1).count(), above);
+        assert_eq!(
+            table(&some)
+                .rows
+                .iter()
+                .filter(|r| r.1 == Flag::Beyond)
+                .count(),
+            above
+        );
         let html = document(&some, "Example", "2026-12-12").html();
         assert!(html.contains("tr class=\"flag\""));
         assert!(html.contains("NOT ON THE SAFE SIDE — the wires are not in it"));

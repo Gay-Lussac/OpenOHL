@@ -8,7 +8,7 @@
 //! window and from the command line. What is not checked comes first; a
 //! table that is out of date gives no usage.
 
-use ohl_document::{Column, Document, Judgement, Table};
+use ohl_document::{Column, Document, Flag, Judgement, Table};
 
 use crate::line_cases::{LineRow, LineSummary, Ran};
 use crate::made_cases::{Offer, kind_name};
@@ -91,7 +91,7 @@ impl LineReport<'_> {
         }
     }
 
-    /// Over its capacity, or its run failed.
+    /// Over its capacity, or its run failed: the headline is then red.
     fn flagged(&self, r: &LineRow) -> bool {
         self.outdated.is_none()
             && match &r.ran {
@@ -99,6 +99,14 @@ impl LineReport<'_> {
                 Ran::Failed(_) => true,
                 Ran::Done(x) => x.standing == Standing::Fails,
             }
+    }
+
+    /// How the row of `r` is flagged: red over its capacity, amber without
+    /// a result that counts (not run, failed, out of date) or with one that
+    /// leaves something open.
+    fn flag(&self, r: &LineRow) -> Flag {
+        let over = self.flagged(r) && !matches!(r.ran, Ran::Failed(_));
+        Flag::of(over, self.outdated.is_some() || !r.passes())
     }
 
     /// Load case, clause and what governs of `r` (empty: no usage given).
@@ -126,7 +134,8 @@ impl LineReport<'_> {
             Column::text("Clause"),
             Column::text("Governs"),
             Column::text("Not checked"),
-        ]);
+        ])
+        .saying();
         for r in self.rows {
             let [case, clause, governs] = self.governing(r).map(str::to_owned);
             t.row_flagged(
@@ -146,7 +155,7 @@ impl LineReport<'_> {
                     governs,
                     r.open().join(" | "),
                 ],
-                self.flagged(r),
+                self.flag(r),
             );
         }
         t
@@ -223,7 +232,8 @@ impl LineReport<'_> {
             Column::text("Governing load case"),
             Column::text("Clause"),
             Column::text("Governs"),
-        ]);
+        ])
+        .saying();
         for r in self.rows {
             let [case, clause, governs] = self.governing(r).map(str::to_owned);
             t.row_flagged(
@@ -238,7 +248,7 @@ impl LineReport<'_> {
                     clause,
                     governs,
                 ],
-                self.flagged(r),
+                self.flag(r),
             );
         }
         d.table(t);

@@ -13,7 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use ohl_clearance::calculation::label;
 use ohl_clearance::strings::{Measure, StringReport, StringRow, StringRule};
 use ohl_clearance::tension::{TensionReport, TensionRow, TensionRule};
-use ohl_document::{Column, Document, Judgement, Table};
+use ohl_document::{Column, Document, Flag, Judgement, Table};
 use ohl_line::Line;
 use ohl_loads::capacity::{self, CaseUsage, UsageStatus};
 use ohl_structures_fe::check::usage_order;
@@ -633,7 +633,7 @@ pub fn table(u: &Usage, kind: Option<&str>) -> Table {
         columns.push(Column::text("Rule"));
     }
     columns.push(Column::text("Note"));
-    let mut t = Table::new(columns);
+    let mut t = Table::new(columns).saying();
     for r in u.rows.iter().filter(|r| kind.is_none_or(|k| k == r.kind)) {
         let mut cells = Vec::new();
         if kind.is_none() {
@@ -651,7 +651,10 @@ pub fn table(u: &Usage, kind: Option<&str>) -> Table {
             cells.push(r.rule.clone());
         }
         cells.push(r.note.clone());
-        t.row_flagged(cells, r.standing != Standing::Pass);
+        t.row_flagged(
+            cells,
+            Flag::of(r.standing == Standing::Over, r.standing != Standing::Pass),
+        );
     }
     t
 }

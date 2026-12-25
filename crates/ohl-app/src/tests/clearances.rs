@@ -106,7 +106,7 @@ fn the_wire_clearance_report_takes_the_checks_last_run() {
     let made = w.job.result.as_ref().unwrap().as_ref().unwrap();
     assert_eq!(made.table.rows.len(), rep.findings.len());
     for ((cells, flag), f) in made.table.rows.iter().zip(&rep.findings) {
-        assert!(flag);
+        assert!(flag.is_set());
         assert_eq!(cells[1], f.rule);
         assert_eq!(cells[3], f.wire.describe());
         assert_eq!(cells[10], format!("{:.2}", f.distance));

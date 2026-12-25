@@ -8,6 +8,17 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (rows not checked are amber, not red)
+
+Built, in active development (not approved yet). [The report](../user-guide/reports.md#the-report).
+
+- **Two kinds of flag** (`ohl_document::Flag`): beyond a limit red, not checked amber. A row showed red for
+  both, so a string without a limit looked like one over it. A third, with its own word, marks what is worth a
+  look where no limit is compared (*uplift*, *not counted*): amber.
+- **Never the colour alone**: a column says it in words, the report's own (*Status*, *Result*) or one put
+  first. The CSV column `flagged` holds the word (it was `yes`).
+- A failed run keeps the headline red, its row is amber: it has no result.
+
 ## 2026-12-25 (vegetation findings for maps)
 
 Built, in active development (not approved yet).

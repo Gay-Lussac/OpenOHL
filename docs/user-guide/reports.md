@@ -165,7 +165,12 @@ Under the buttons, the report's main table (sorted, filtered and copied
 as every result table; **CSV…** writes it): the line summary's spans
 (its sections when there is no weather case), the heights' structures
 (those above the limit red), the criteria's weather cases, the
-clearance report's findings (those below a rule red). A report with
+clearance report's findings (those below a rule red). A row beyond a
+limit is **red**, a row not checked or worth a look (a weight span below
+0: *uplift*; a part *not counted*) **amber**, and a word says it as well:
+the report's own **Status** or **Result** column, else a first column
+**Flag**. The printed page shows the same; a CSV file of `ohl report` has
+it in its last column, `flagged` (`beyond limit`, `not checked`, …). A report with
 more than one table has them side by side under **Table**: pick one to
 read, sort and write it.
 

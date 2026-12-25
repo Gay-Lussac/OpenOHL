@@ -1307,6 +1307,12 @@ an EPSG system).
 | `wire_data::WireData` | — | metric | per wire type of the sections taken and their jumpers a `WireSheet`: `fields` (every field of `ohl_cables::Cable`), `derived`, `polynomials`, `curves`, `points`, `source`, `file`, `head` (the file's leading comments); `missing` (not in the library) |
 | `clearances::Row` | — | m | per finding (`clearances::findings(result)`: below their rule as the check lists them, then each rule's lowest that keeps it): `drawing` (the number of its cross-section), `below`, `rule`, `span`, `section`, `span_index`, `from`, `to`, `circuit`, `phase`, `case`, `position`, `target`, `found`, `required` (a screen: in plan and its band), `screen`, `count`, `wire`, `target_point`, `drawn` (`ZoneFinding::drawn`) |
 
+A table of a report (`ohl_document::Table`): `columns`, `rows` (cells and a
+`Flag`: `None`, `NotChecked`, `Note(word)`, `Beyond`), `says` (a column of its
+own says the flag in words; else the page and the window put a column `Flag`
+first). CSV: a last column `flagged` with the flag's word when a row has one
+(2026-12-25; before: `yes`).
+
 The curves of a wire (`ohl_reports::wire_curves`: `Curves { lines, rts,
 temperature, marked, notes }`, strain in %, tension in kN of one
 subconductor) are drawn by the wire library, a span's properties and the

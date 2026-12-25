@@ -471,7 +471,7 @@ fn the_line_in_a_report() {
     assert!(t2.contains(&used(&h, "T2")), "{t2}");
     assert!(t2.contains("no verdict: calculated, not checked"), "{t2}");
     let t3 = row(&html, "T3");
-    assert!(t3.starts_with("<tr class=\"flag\">"), "{t3}");
+    assert!(t3.starts_with("<tr class=\"open\">"), "{t3}");
     assert!(
         t3.contains("OUT OF DATE, no verdict") && t3.contains("another one since: the foundation"),
         "{t3}"

@@ -8,7 +8,7 @@
 
 use std::path::Path;
 
-use ohl_document::{Column, Document, Table};
+use ohl_document::{Column, Document, Flag, Table};
 use ohl_foundation_calc::Input;
 use ohl_foundation_calc::report::{LoadCases, NOT_CHECKED, begin, calculation, shown, summary};
 use ohl_foundation_calc::result::{Results, Value};
@@ -195,7 +195,8 @@ fn section(doc: &mut Document, c: &Checked, o: &Open) {
         Column::num("Usage"),
         Column::text("Verdict"),
         Column::text("How"),
-    ]);
+    ])
+    .saying();
     for v in &c.verdicts {
         let mut how = v.words.clone();
         if let Some(n) = &v.not_safe {
@@ -214,7 +215,7 @@ fn section(doc: &mut Document, c: &Checked, o: &Open) {
                 kept(v).into(),
                 how,
             ],
-            v.kept != Some(true),
+            Flag::of(v.kept == Some(false), v.kept.is_none()),
         );
     }
     doc.table(t);

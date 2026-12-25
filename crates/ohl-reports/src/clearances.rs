@@ -19,7 +19,7 @@ use std::fmt::Write as _;
 
 use ohl_clearance::zone::{Measure, ZoneCheckResult, ZoneFinding};
 use ohl_clearance::zone_cut::{CutWire, MAX_CUTS, ZoneCut};
-use ohl_document::{Column, Document, Judgement, Table};
+use ohl_document::{Column, Document, Flag, Judgement, Table};
 use ohl_line::Line;
 
 use crate::figure::{Frame, Labels, Style, ZONE_STYLE, around};
@@ -242,7 +242,8 @@ pub fn table(rows: &[Row]) -> Table {
         Column::num("Target X (m)"),
         Column::num("Target Y (m)"),
         Column::num("Target Z (m)"),
-    ]);
+    ])
+    .saying();
     for r in rows {
         t.row_flagged(
             vec![
@@ -306,9 +307,10 @@ pub fn not_checked_table(inp: &Inputs<'_>) -> Option<Table> {
         Column::text("To"),
         Column::text("Rule"),
         Column::text("Why not checked"),
-    ]);
+    ])
+    .saying();
     for r in rows {
-        t.row_flagged(r.to_vec(), true);
+        t.row_flagged(r.to_vec(), Flag::NotChecked);
     }
     Some(t)
 }
@@ -955,7 +957,10 @@ mod tests {
                 );
                 let t = table(&rows);
                 assert_eq!(t.rows.len(), rows.len());
-                assert_eq!(t.rows.iter().filter(|x| x.1).count(), r.zone.findings.len());
+                assert_eq!(
+                    t.rows.iter().filter(|x| x.1.is_set()).count(),
+                    r.zone.findings.len()
+                );
                 let d = document(&inp, "Example", "2026-12-12");
                 let html = d.html();
                 assert_eq!(html.matches("<svg ").count(), r.cuts.len());

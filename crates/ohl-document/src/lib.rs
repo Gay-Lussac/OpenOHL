@@ -5,8 +5,8 @@
 //! The printable document every report of OpenOHL is printed from
 //! (roadmap O34): a title, the day it was made, the pre-alpha warning, and
 //! blocks — headings, paragraphs, lists (what is NOT ON THE SAFE SIDE
-//! marked), the headline with its [`Judgement`], tables (rows above a
-//! limit flagged) and preformatted text —
+//! marked), the headline with its [`Judgement`], tables (rows beyond a
+//! limit or not checked flagged, [`Flag`]) and preformatted text —
 //! drawings (SVG written into the page), page breaks (a sheet per
 //! structure) —
 //! written as **one HTML page with no external resources** (styles inline,
@@ -41,7 +41,7 @@ section{break-before:page}}";
 
 /// What a [`Document`] adds to [`STYLE`]: flagged rows, preformatted
 /// text, a table's header repeated on every printed page.
-const DOCUMENT_STYLE: &str = "tr.flag td{background:#fdd;font-weight:bold}\
+const DOCUMENT_STYLE: &str = "tr.flag td{background:#fdd;font-weight:bold}tr.open td{background:#fff4dc}\
 .judged{border:2px solid #777;background:#f4f4f4;padding:6px 10px;margin:8px 0}\
 .judged.open{border-color:#a60;background:#fff4dc}\
 .judged.holds{border-color:#070;background:#eaf7ea}\
@@ -179,6 +179,79 @@ impl Judgement {
     }
 }
 
+/// How a row of a [`Table`] is flagged: by its colour and always in words
+/// too (a page printed without colours, a CSV file).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Flag {
+    /// Not flagged.
+    #[default]
+    None,
+    /// Not checked, no verdict or out of date (amber).
+    NotChecked,
+    /// Worth a look, with its word: no limit is exceeded (amber).
+    Note(&'static str),
+    /// Beyond a limit (red).
+    Beyond,
+}
+
+impl Flag {
+    /// Beyond a limit when `beyond`, else not checked when `open`.
+    pub fn of(beyond: bool, open: bool) -> Self {
+        match (beyond, open) {
+            (true, _) => Self::Beyond,
+            (_, true) => Self::NotChecked,
+            _ => Self::None,
+        }
+    }
+
+    /// In words (empty: not flagged).
+    pub fn words(self) -> &'static str {
+        match self {
+            Self::None => "",
+            Self::NotChecked => "not checked",
+            Self::Note(word) => word,
+            Self::Beyond => "beyond limit",
+        }
+    }
+
+    /// Whether the row is flagged at all.
+    pub fn is_set(self) -> bool {
+        self != Self::None
+    }
+
+    /// The graver of two (rows merged into one).
+    pub fn worse(self, other: Self) -> Self {
+        let grave = |f: Self| match f {
+            Self::None => 0,
+            Self::Note(_) => 1,
+            Self::NotChecked => 2,
+            Self::Beyond => 3,
+        };
+        if grave(other) > grave(self) {
+            other
+        } else {
+            self
+        }
+    }
+}
+
+/// `true`: beyond a limit.
+impl From<bool> for Flag {
+    fn from(beyond: bool) -> Self {
+        Self::of(beyond, false)
+    }
+}
+
+/// Whether it is flagged at all.
+impl PartialEq<bool> for Flag {
+    fn eq(&self, flagged: &bool) -> bool {
+        self.is_set() == *flagged
+    }
+}
+
+/// The heading of the column that says a row's flag in words.
+pub const FLAG_COLUMN: &str = "Flag";
+
 /// A column of a [`Table`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct Column {
@@ -213,8 +286,11 @@ pub struct Table {
     pub caption: String,
     /// The columns.
     pub columns: Vec<Column>,
-    /// The rows: cells, and whether the row is flagged (above a limit).
-    pub rows: Vec<(Vec<String>, bool)>,
+    /// The rows: cells, and how the row is flagged.
+    pub rows: Vec<(Vec<String>, Flag)>,
+    /// A column of its own says each flagged row's flag in words
+    /// (`Status`): the page and the window add none.
+    pub says: bool,
 }
 
 impl Table {
@@ -224,23 +300,38 @@ impl Table {
             caption: String::new(),
             columns,
             rows: Vec::new(),
+            says: false,
         }
+    }
+
+    /// The same table, a column of its own saying each flagged row's flag
+    /// in words ([`Self::says`]).
+    pub fn saying(mut self) -> Self {
+        self.says = true;
+        self
+    }
+
+    /// Whether the page and the window put a column [`FLAG_COLUMN`] before
+    /// the others: a row is flagged and no column says it.
+    pub fn wants_flag_column(&self) -> bool {
+        !self.says && self.rows.iter().any(|r| r.1.is_set())
     }
 
     /// Adds a row.
     pub fn row(&mut self, cells: Vec<String>) {
-        self.rows.push((cells, false));
+        self.rows.push((cells, Flag::None));
     }
 
-    /// Adds a row, flagged when `flag`.
-    pub fn row_flagged(&mut self, cells: Vec<String>, flag: bool) {
-        self.rows.push((cells, flag));
+    /// Adds a row flagged `flag` (`true`: beyond a limit).
+    pub fn row_flagged(&mut self, cells: Vec<String>, flag: impl Into<Flag>) {
+        self.rows.push((cells, flag.into()));
     }
 
-    /// The table as CSV (a header row of the column names, a column
-    /// `flagged` when a row is).
+    /// The table as CSV (a header row of the column names; when a row is
+    /// flagged a last column `flagged` with the flag in words, empty for a
+    /// row that is not).
     pub fn csv(&self) -> String {
-        let flags = self.rows.iter().any(|r| r.1);
+        let flags = self.rows.iter().any(|r| r.1.is_set());
         let mut out = self
             .columns
             .iter()
@@ -260,7 +351,8 @@ impl Table {
                     .join(","),
             );
             if flags {
-                out.push_str(if *flag { ",yes" } else { "," });
+                out.push(',');
+                out.push_str(&ohl_core::text::csv_field(flag.words()));
             }
             out.push('\n');
         }
@@ -461,12 +553,23 @@ fn table_html(h: &mut String, t: &Table) {
         let _ = write!(h, "<caption>{}</caption>", esc(&t.caption));
     }
     h.push_str("<thead><tr>");
+    let say = t.wants_flag_column();
+    if say {
+        let _ = write!(h, "<th>{FLAG_COLUMN}</th>");
+    }
     for c in &t.columns {
         let _ = write!(h, "<th>{}</th>", esc(&c.name));
     }
     h.push_str("</tr></thead>\n<tbody>\n");
     for (cells, flag) in &t.rows {
-        h.push_str(if *flag { "<tr class=\"flag\">" } else { "<tr>" });
+        h.push_str(match flag {
+            Flag::None => "<tr>",
+            Flag::Beyond => "<tr class=\"flag\">",
+            Flag::NotChecked | Flag::Note(_) => "<tr class=\"open\">",
+        });
+        if say {
+            let _ = write!(h, "<td>{}</td>", esc(flag.words()));
+        }
         for (k, cell) in cells.iter().enumerate() {
             if t.columns.get(k).is_some_and(|c| c.numeric) {
                 let _ = write!(h, "<td class=\"n\">{}</td>", esc(cell));
@@ -509,7 +612,9 @@ mod tests {
         assert!(h.contains("Line summary — Example &lt;line&gt;"));
         assert!(h.contains(WARNING));
         assert!(h.contains("<li class=\"notsafe\">NOT ON THE SAFE SIDE"));
-        assert!(h.contains("<tr class=\"flag\"><td>T2</td><td class=\"n\">70.00</td>"));
+        assert!(h.contains(
+            "<tr class=\"flag\"><td>beyond limit</td><td>T2</td><td class=\"n\">70.00</td>"
+        ));
         assert!(h.contains("Two &amp; three."));
         assert!(h.contains("<pre>a = &quot;b&quot;</pre>"));
         assert!(h.contains(
@@ -556,10 +661,54 @@ mod tests {
         t.row_flagged(vec!["T,2".into(), "70.00".into()], true);
         assert_eq!(
             t.csv(),
-            "Structure,Height (m),flagged\nT1,30.00,\n\"T,2\",70.00,yes\n"
+            "Structure,Height (m),flagged\nT1,30.00,\n\"T,2\",70.00,beyond limit\n"
         );
         let mut u = Table::new(vec![Column::text("A")]);
         u.row(vec!["x".into()]);
         assert_eq!(u.csv(), "A\nx\n");
+    }
+
+    /// A row not checked is amber, one beyond a limit red, each with its
+    /// word in the page and the CSV file; no column more where one of the
+    /// table's own says it.
+    #[test]
+    fn a_row_not_checked_is_not_shown_as_one_beyond_a_limit() {
+        let table = || {
+            let mut t = Table::new(vec![Column::text("Span")]);
+            for (span, flag) in [
+                ("A", Flag::None),
+                ("B", Flag::Beyond),
+                ("C", Flag::NotChecked),
+                ("D", Flag::Note("uplift")),
+            ] {
+                t.row_flagged(vec![span.into()], flag);
+            }
+            t
+        };
+        let html = |t: Table| {
+            let mut d = Document::new("x", "y", "z");
+            d.table(t);
+            d.html()
+        };
+        let h = html(table());
+        for row in [
+            "<th>Flag</th><th>Span</th>",
+            "<tr><td></td><td>A</td>",
+            "<tr class=\"flag\"><td>beyond limit</td><td>B</td>",
+            "<tr class=\"open\"><td>not checked</td><td>C</td>",
+            "<tr class=\"open\"><td>uplift</td><td>D</td>",
+        ] {
+            assert!(h.contains(row), "{row}");
+        }
+        assert_eq!(
+            table().csv(),
+            "Span,flagged\nA,\nB,beyond limit\nC,not checked\nD,uplift\n"
+        );
+        let h = html(table().saying());
+        assert!(!h.contains("<th>Flag</th>") && h.contains("<tr class=\"open\"><td>C</td>"));
+        assert_eq!(Flag::NotChecked.worse(Flag::Beyond), Flag::Beyond);
+        assert_eq!(Flag::NotChecked.worse(Flag::Note("x")), Flag::NotChecked);
+        assert_eq!(Flag::from(true), Flag::Beyond);
+        assert!(Flag::NotChecked == true && Flag::None == false);
     }
 }

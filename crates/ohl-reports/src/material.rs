@@ -10,7 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ohl_bom::parts::{NOT_IN_LIBRARY, PartTotal, PartsBill, quantity_text};
-use ohl_document::{Block, Column, Document, Judgement, Table};
+use ohl_document::{Block, Column, Document, Flag, Judgement, Table};
 use ohl_line::{Line, Point};
 
 use crate::{Report, gis, opt};
@@ -267,10 +267,19 @@ pub fn table(m: &Material) -> Table {
             ];
             cells.extend(part_cells(p));
             cells.extend([from.clone(), keys(p)]);
-            t.row_flagged(cells, p.missing);
+            t.row_flagged(cells, not_counted(p.missing));
         }
     }
     t
+}
+
+/// The flag of a row not counted (in full).
+fn not_counted(is: bool) -> Flag {
+    if is {
+        Flag::Note("not counted")
+    } else {
+        Flag::None
+    }
 }
 
 /// The parts added up.
@@ -282,7 +291,7 @@ pub fn totals_table(m: &Material) -> Table {
     for p in &m.totals {
         let mut cells = part_cells(p);
         cells.extend([p.structures.len().to_string(), keys(p)]);
-        t.row_flagged(cells, p.missing);
+        t.row_flagged(cells, not_counted(p.missing));
     }
     t
 }
@@ -314,7 +323,7 @@ pub fn structures_table(m: &Material) -> Table {
                 format!("{kg:.3}"),
                 note.join("; "),
             ],
-            !s.not_counted.is_empty(),
+            not_counted(!s.not_counted.is_empty()),
         );
     }
     t
@@ -366,7 +375,7 @@ pub fn report(inp: &Inputs<'_>, m: &Material, title: &str, date: &str) -> Report
         for (p, from) in s.parts.iter().zip(&s.from) {
             let mut cells = part_cells(p);
             cells.push(from.clone());
-            t.row_flagged(cells, p.missing);
+            t.row_flagged(cells, not_counted(p.missing));
         }
         d.table(t);
     }

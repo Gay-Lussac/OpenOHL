@@ -35,7 +35,7 @@
 
 use std::collections::BTreeMap;
 
-use ohl_document::Table;
+use ohl_document::{Flag, Table};
 
 use crate::annotation::{Shape, SheetAnnotation, SheetPlace, Source};
 use crate::furniture::fit_line;
@@ -109,7 +109,7 @@ pub fn sources(list: &[SheetAnnotation]) -> Vec<String> {
 /// earlier sheet, and its last line (rows following or left out).
 struct Shown {
     /// The rows (cells, flagged).
-    rows: Vec<(Vec<String>, bool)>,
+    rows: Vec<(Vec<String>, Flag)>,
     /// Continued from an earlier sheet.
     continued: bool,
     /// The last line: "continued on sheet n", "… n rows left out".
@@ -120,7 +120,7 @@ struct Shown {
 
 /// The rows of `t` the sheet holding `held` shows: those of its
 /// structures, merged as `t` says.
-pub(crate) fn sheet_rows(t: &SheetTable, held: &[&str]) -> Vec<(Vec<String>, bool)> {
+pub(crate) fn sheet_rows(t: &SheetTable, held: &[&str]) -> Vec<(Vec<String>, Flag)> {
     let Some(of) = &t.structures else {
         return t.table.rows.clone();
     };
@@ -134,7 +134,7 @@ pub(crate) fn sheet_rows(t: &SheetTable, held: &[&str]) -> Vec<(Vec<String>, boo
     let Some((sum, list)) = t.merge else {
         return rows.collect();
     };
-    let mut out: Vec<(Vec<String>, bool)> = Vec::new();
+    let mut out: Vec<(Vec<String>, Flag)> = Vec::new();
     for (cells, flag) in rows {
         let key = |c: &[String]| -> Vec<String> {
             c.iter()
@@ -151,7 +151,7 @@ pub(crate) fn sheet_rows(t: &SheetTable, held: &[&str]) -> Vec<(Vec<String>, boo
                 if !cells[list].is_empty() {
                     c[list] = format!("{}, {}", c[list], cells[list]);
                 }
-                *f |= flag;
+                *f = f.worse(flag);
             }
             None => out.push((cells, flag)),
         }
@@ -400,7 +400,7 @@ fn rule(a: [f64; 2], b: [f64; 2], pen: &Pen) -> Item {
 
 /// The columns' widths in `width` mm: each its widest text (heading or
 /// any row of `rows`) at size `s`, scaled to fill the width.
-fn widths(table: &Table, rows: &[(Vec<String>, bool)], s: f64, width: f64) -> Vec<f64> {
+fn widths(table: &Table, rows: &[(Vec<String>, Flag)], s: f64, width: f64) -> Vec<f64> {
     let natural: Vec<f64> = table
         .columns
         .iter()
@@ -408,7 +408,7 @@ fn widths(table: &Table, rows: &[(Vec<String>, bool)], s: f64, width: f64) -> Ve
         .map(|(k, c)| {
             let cells = rows
                 .iter()
-                .filter_map(|(r, bold)| Some(crate::pdf::text_width(r.get(k)?, s, *bold)))
+                .filter_map(|(r, bold)| Some(crate::pdf::text_width(r.get(k)?, s, bold.is_set())))
                 .fold(0.0, f64::max);
             crate::pdf::text_width(&c.name, s, true).max(cells) + 2.0
         })
@@ -433,8 +433,8 @@ pub(crate) fn draw_part(
     at: [f64; 3],
     s: f64,
     (title, stale): (&str, &[String]),
-    (table, all): (&Table, &[(Vec<String>, bool)]),
-    rows: &[(Vec<String>, bool)],
+    (table, all): (&Table, &[(Vec<String>, Flag)]),
+    rows: &[(Vec<String>, Flag)],
     (continued, footer): (bool, Option<String>),
 ) -> f64 {
     let pen = t.pen(Layer::Tables, Pen::new(Color::BLACK, 0.25));
@@ -483,7 +483,7 @@ fn draw_one(
     title: &str,
     stale: &[String],
     table: &Table,
-    all: &[(Vec<String>, bool)],
+    all: &[(Vec<String>, Flag)],
     shown: &Shown,
     (pen, color): (&Pen, Color),
 ) {
@@ -506,10 +506,18 @@ fn draw_one(
     for (k, c) in table.columns.iter().enumerate() {
         let w = ws[k];
         cell(items, [x, base(y), w], s, &c.name, true, c.numeric, color);
-        for (j, (r, bold)) in shown.rows.iter().enumerate() {
+        for (j, (r, flag)) in shown.rows.iter().enumerate() {
             let v = r.get(k).map_or("", String::as_str);
             let yy = y + rh * (j as f64 + 1.0);
-            cell(items, [x, base(yy), w], s, v, *bold, c.numeric, color);
+            cell(
+                items,
+                [x, base(yy), w],
+                s,
+                v,
+                flag.is_set(),
+                c.numeric,
+                color,
+            );
         }
         x += w;
     }

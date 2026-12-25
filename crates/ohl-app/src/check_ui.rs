@@ -1632,6 +1632,8 @@ pub struct Cell {
     pub key: Key,
     /// Shown in the error colour (the value below its requirement).
     pub bad: bool,
+    /// Shown in the warning colour (not checked), unless `bad`.
+    pub open: bool,
     /// More about it on hover (e.g. how it was found), before the row's
     /// own hover.
     pub tip: Option<String>,
@@ -1645,6 +1647,7 @@ impl Cell {
             key: Key::Text(text.to_lowercase()),
             text,
             bad: false,
+            open: false,
             tip: None,
         }
     }
@@ -1655,6 +1658,7 @@ impl Cell {
             text: crate::job::or_dash(v, digits),
             key: Key::Num(v.unwrap_or(f64::INFINITY)),
             bad: false,
+            open: false,
             tip: None,
         }
     }
@@ -1665,6 +1669,7 @@ impl Cell {
             text: text.into(),
             key: Key::Num(v),
             bad: false,
+            open: false,
             tip: None,
         }
     }
@@ -1681,6 +1686,7 @@ impl Cell {
             text: sel.describe(),
             key: Key::Text(format!("{section}\u{0}{span:08}")),
             bad: false,
+            open: false,
             tip: None,
         }
     }
@@ -1688,6 +1694,12 @@ impl Cell {
     /// Shown in the error colour.
     pub fn bad(mut self, bad: bool) -> Self {
         self.bad = bad;
+        self
+    }
+
+    /// Shown in the warning colour.
+    pub fn open(mut self, open: bool) -> Self {
+        self.open = open;
         self
     }
 
@@ -2355,6 +2367,8 @@ impl<'a> ResultTable<'a> {
                                 let mut t = egui::RichText::new(&cell.text);
                                 if cell.bad {
                                     t = t.color(ui.visuals().error_fg_color);
+                                } else if cell.open {
+                                    t = t.color(ui.visuals().warn_fg_color);
                                 }
                                 let hover = match &cell.tip {
                                     Some(more) => format!("{more}\n\n{tip}"),

@@ -823,7 +823,10 @@ mod tests {
             assert!(!cut.other.as_ref().unwrap().near.is_empty());
         }
         let t = table(&rows);
-        assert_eq!(t.rows.iter().filter(|x| x.1).count(), findings.len());
+        assert_eq!(
+            t.rows.iter().filter(|x| x.1.is_set()).count(),
+            findings.len()
+        );
         let html = document(&inp, "Example", "2026-12-12").html();
         assert_eq!(html.matches("<svg ").count(), findings.len());
         assert!(!html.contains("http"), "no external resources");

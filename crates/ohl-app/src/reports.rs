@@ -21,7 +21,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use eframe::egui;
 use ohl_clearance::zone::{Measure, ZoneCheckResult};
-use ohl_document::{Document, Table};
+use ohl_document::{Document, Flag, Table};
 use ohl_reports::criteria::CriteriaFile;
 use ohl_reports::gis::ReportLayer;
 use ohl_reports::summary::{CaseShapes, SummaryOptions};
@@ -1668,16 +1668,18 @@ impl ReportsWindow {
         let rows = self
             .rows
             .get_or_build((self.job.generation, self.shown), || table_rows(table));
-        let cols: Vec<Col> = table
-            .columns
-            .iter()
-            .map(|c| {
+        let flag = table
+            .wants_flag_column()
+            .then(|| Col::text(ohl_document::FLAG_COLUMN));
+        let cols: Vec<Col> = flag
+            .into_iter()
+            .chain(table.columns.iter().map(|c| {
                 if c.numeric {
                     Col::num(c.name.clone())
                 } else {
                     Col::text(c.name.clone())
                 }
-            })
+            }))
             .collect();
         check_ui::ResultTable::new("report-table", cols)
             .rows_kept(rows)
@@ -1943,26 +1945,29 @@ fn last_run_words(kind: Kind, checks: &Checks<'_>) -> (String, bool) {
     }
 }
 
-/// The rows of a document's table (numbers kept as written).
+/// The rows of a document's table (numbers kept as written), each with its
+/// flag in words first where no column says it.
 fn table_rows(t: &Table) -> Vec<check_ui::Row> {
+    let say = t.wants_flag_column();
     t.rows
         .iter()
         .map(|(cells, flag)| {
+            let said = say.then(|| Cell::text(flag.words()));
+            let shown = cells
+                .iter()
+                .zip(&t.columns)
+                .map(|(c, col)| match c.parse::<f64>() {
+                    Ok(v) if col.numeric => {
+                        Cell::num(Some(v), c.split_once('.').map_or(0, |(_, d)| d.len()))
+                    }
+                    _ => Cell::text(c),
+                });
             check_ui::Row::new(
-                cells
-                    .iter()
-                    .zip(&t.columns)
-                    .map(|(c, col)| {
-                        match c.parse::<f64>() {
-                            Ok(v) if col.numeric => {
-                                Cell::num(Some(v), c.split_once('.').map_or(0, |(_, d)| d.len()))
-                            }
-                            _ => Cell::text(c),
-                        }
-                        .bad(*flag)
-                    })
+                said.into_iter()
+                    .chain(shown)
+                    .map(|c| c.bad(*flag == Flag::Beyond).open(flag.is_set()))
                     .collect(),
-                *flag,
+                flag.is_set(),
             )
         })
         .collect()
@@ -2094,7 +2099,7 @@ mod tests {
             assert_eq!(m.kind, Kind::Clearances);
             assert_eq!(m.table.rows.len(), result.zone.findings.len());
             for ((cells, flag), f) in m.table.rows.iter().zip(&result.zone.findings) {
-                assert!(flag);
+                assert!(flag.is_set());
                 assert_eq!(cells[10], format!("{:.2}", f.distance));
                 assert_eq!(cells[11], format!("{:.2}", f.required));
             }

@@ -141,7 +141,7 @@ fn reports_window() {
         let r = harness.state_mut().ready().unwrap();
         let m = r.reports.job.result.as_ref().unwrap().as_ref().unwrap();
         assert_eq!(m.kind, crate::reports::Kind::Heights);
-        let flagged = m.table.rows.iter().filter(|r| r.1).count();
+        let flagged = m.table.rows.iter().filter(|r| r.1.is_set()).count();
         assert!(flagged > 0 && flagged < m.table.rows.len());
     }
     shot(&mut harness, "reports-heights.png");

@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 
 use ohl_core::text::csv_field;
-use ohl_document::{Column, Document, Table, esc};
+use ohl_document::{Column, Document, Flag, Table, esc};
 use ohl_line::Line;
 use ohl_line::staking::{Staking, StakingRow, angle_text};
 
@@ -589,7 +589,8 @@ fn sheet(d: &mut Document, index: &Index<'_>, with_legs: bool, id: &str) {
             Column::num("Member (m)"),
             Column::num("Total (m)"),
             Column::num("Batter (°)"),
-        ]);
+        ])
+        .saying();
         t.caption = "Legs, with the extension as placed".into();
         for r in rows.iter().copied() {
             t.row_flagged(
@@ -608,7 +609,7 @@ fn sheet(d: &mut Document, index: &Index<'_>, with_legs: bool, id: &str) {
                     opt(r.total(), 3),
                     num(r.batter_deg, 2),
                 ],
-                r.fit != Fit::Fits,
+                Flag::of(matches!(r.fit, Fit::Short | Fit::Deep), r.fit != Fit::Fits),
             );
         }
         d.table(t);
@@ -666,7 +667,7 @@ fn sheet(d: &mut Document, index: &Index<'_>, with_legs: bool, id: &str) {
                     opt(g.slope_deg, 2),
                     g.note.clone(),
                 ],
-                g.anchor.is_none(),
+                Flag::of(false, g.anchor.is_none()),
             );
         }
         d.table(t);
