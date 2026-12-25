@@ -28,7 +28,9 @@ it is worked out, and what it assumes: [The member sizer](../theory/member-sizin
      takes its bolt at mid-leg (the hole clear of the root fillet, the
      code's edge distance to the toe); it is long enough for the bolts its
      ends have or their force needs (the code's end distance and spacing,
-     one line); a plate of the [detailing practice](detailing-practice.md)
+     one line; since 2026-12-25 never closer than
+     [their nuts can be tightened](../theory/member-sizing.md#the-joint-fit-limits):
+     M16 37 mm); a plate of the [detailing practice](detailing-practice.md)
      takes its leg.
 
    Where no section both passes and fits its joints, the lightest passing

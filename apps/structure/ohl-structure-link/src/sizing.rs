@@ -2072,7 +2072,9 @@ pub(crate) fn size_from(
     }
     let doc = structure_doc(input.text)?;
     progress("the detailing practice in force");
-    let rules = FitRules::for_structure(input.structure, input.text, input.dir);
+    let bolt_lib = bolt_library(input);
+    let rules =
+        FitRules::for_structure(input.structure, input.text, input.dir).with_bolts(&bolt_lib);
     let mut cache = FitCache::default();
     let f0 = match first {
         Some(f) => f,
@@ -2218,7 +2220,6 @@ pub(crate) fn size_from(
         })
         .collect();
     let current0: Vec<String> = groups.iter().map(|g| g.section.clone()).collect();
-    let bolt_lib = bolt_library(input);
     let mut bolt_plan = {
         let sets = sizing_bolts::sets(&f0.model, &index, &bolt_lib);
         let mut of_group = vec![Vec::new(); groups.len()];

@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (room for the nuts, the example bolts' grades, a material's id)
+
+Built, in active development (not approved yet).
+
+- **[Room to tighten the nuts](../theory/member-sizing.md#the-joint-fit-limits)** in the member sizer's joint fit and
+  the bolt tools: bolts at least the nut's width across its points + 9.5 mm apart (ASCE 10-97, commentary
+  C4.5.2), where the code's spacing by the force per bolt is less. Before, 85 bolts M16 of a capacity of 0.5 kN
+  passed on a 2 m member. The code plugin keeps the standard's formula; the joint layout's engine is unchanged.
+- **The invented example bolts have grades of two numbers** (7.7, 9.7): with names the member sizer stopped where
+  it took one. A library bolt whose grade it cannot read is now left out and said, the run goes on.
+- **A material or cross-section typed with an id of another file of the library is refused**, new or renamed,
+  both files named, as at the import: the library is read as a whole and would not read any more.
+
 ## 2026-12-25 (the structure loads, each section under its own route's parameters)
 
 Where several sections on routes of different parameters hang at one structure, its loads were computed

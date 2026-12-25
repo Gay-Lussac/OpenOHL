@@ -333,6 +333,22 @@ Worked out with the rules the joint layout and the bolt tools already use
   never below the default minimums the layout draws a picked bolt with
   (the larger of the two). A member end with neither is not checked
   (counted, said).
+- **Room to tighten the nuts** (2026-12-25, built, in active development, not
+  approved yet): the spacing s is never below the width of the nut across its
+  points + 9.5 mm (3/8 in.), by the commentary of ASCE 10-97, C4.5.2. The standard's
+  own spacing, s = 1.2 P/(f_u t) + 0.6 d (4.5.2, Eq. 4.5-5), is one of strength: a
+  bolt passing little force gets less than its nut is wide, which the
+  commentary says too. An example: M16, P = 10 kN, t = 8 mm, f_u = 490 MPa:
+  1.2 · 10 000/(490 · 8) + 0.6 · 16 = 12.7 mm for strength; the nut 24 mm across
+  its flats, 24 · 2/√3 = 27.7 mm across its points, + 9.5 = **37.2 mm**, which is
+  taken. The larger of the two counts, whatever the code (a wrench needs its
+  room by every one), and a member too short for its bolts is said with what
+  governs. The nuts' widths across the flats: M12 to M30 from BOLTS (nut.blt,
+  LGPL-2.1-or-later), 1/2 to 1 in. 1.5 d from FreeCAD Fasteners (LGPL-2.1; 3/4 in. gives the
+  1.3 in. across the points of the standard's Table C4.1); a bolt of the
+  library with a wider `head_across_flats` counts instead. A size of neither:
+  at least the structure's default minimum (3 d). The bolt tools take the same
+  (`ohl_structure_link::nut_room`).
 - **The detailing practice in force** (O44 L29, Structures › Detailing
   practice): the structure file's own `[layout_practice]` over its code
   plugin's, value by value, over the default — exactly as Lay out joints
@@ -350,7 +366,8 @@ Per member:
 2. **The member holds its bolts**: per end n = the larger of the bolts it
    has (its own; without: the practice's count for its class) and ⌈N/P⌉
    (N the member's largest axial force over the cases divided by the
-   case's strength factor), in one line, 2e + (n − 1)s per end; both
+   case's strength factor), in one line, 2e + (n − 1)s per end (s with the
+   room for the nuts, above); both
    ends' sum at most the member's length between its joints.
 3. **A plate the shop makes takes its leg**: where the practice lists
    plate thicknesses, one at least as thick as the member's leg (a plate
@@ -537,6 +554,8 @@ a member whose leg does not take it stops it at its joint, said).
   member failing with it keeps its bolts (said).
 - **Assumed, not a safety question** (they decide whether a joint can be
   built, not its strength; Lay out joints checks the real joint): the
+  nuts' widths (ordinary hexagon nuts: a wider one, of structural or
+  heavy bolts, only where the bolt library gives its width); the
   gauge at mid-leg; the length between the joints' work points (the steel
   is shorter by its ends' cuts, so a member passing may still be short
   where the layout pulls its ends back — Lay out joints then says so); the
@@ -624,6 +643,9 @@ and the rounds' times measured in the last run.
   `a_larger_bolt_by_its_capacity`): a truss whose bolts govern — more
   bolts proposed, the run passes, Apply writes them for the ticked group
   only; the count of a larger bolt by its capacity.
+- Unit tests (`nut_room`, `joint_fit_by_hand`): the nuts' widths against
+  the shipped metric library and the standard's Table C4.1; the least spacing
+  by hand (M16: 37.2 mm); a member too short said with what governs.
 - Unit tests (`ohl-structure-link` `sizing_tests`): the groups (by group
   and section, split, mirror images), the lightest passing section per
   group and the next lighter failing, the joint-fit limits by hand (pieces

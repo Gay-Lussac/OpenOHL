@@ -530,7 +530,12 @@ bolt P is the member's largest axial force over the last analysis
 can pass by the code (on the safe side): its shear capacity, by ASCE
 10-97 since 2026-11-24 the smaller of that and its bearing in the part
 (1.5 f_u d t, 4.4 — the joint checks still check the bearing); without
-either, the force terms are left out (said). The edge (since 2026-11-26): a
+either, the force terms are left out (said). **The spacing** (since
+2026-12-25, built, in active development, not approved yet) also leaves room to tighten
+the nuts, the larger of the two: "spacing ≥ 37 mm (room to tighten the nuts,
+27.7 mm across their points + 9.5 mm; for strength 13 mm, 4.5.2)"
+([how](../theory/member-sizing.md#the-joint-fit-limits)). So bolts laid out closer
+than that are now ringed; nothing is moved. The edge (since 2026-11-26): a
 member's own leg of a rolled angle profile is taken as rolled (its toe as
 rolled; the smaller minimum) unless the connection says `rolled_edge =
 false` — give that for a toe that is flame-cut or sheared —, a plate's

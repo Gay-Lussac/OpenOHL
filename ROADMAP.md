@@ -6898,7 +6898,10 @@ only where it helps):
    questions): the split kept; the second plate's own bolts in Results'
    joint checks and the second plate on the first plate's leg bolts (or
    stopped short of them) — O49 stage 1c; its own bolts the joint's bolt
-   size (decided: one bolt size per joint).
+   size (decided: one bolt size per joint). **Open (2026-12-25):** the second
+   plate's own bolts are laid out at the code's spacing for strength, which can be
+   less than the room to tighten the nuts the member sizer and the bolt tools
+   now leave ([theory](docs/theory/member-sizing.md#the-joint-fit-limits)).
 - [ ] L34. **The joint layout made physically sound** (asked
   2026-11-28: *"Can you please also review the physical aspects of the
   joint layout so that what's done make sense"*). An engineering review of

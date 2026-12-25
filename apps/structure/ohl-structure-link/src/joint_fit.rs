@@ -34,7 +34,8 @@
 //!    the practice's count for its class) and ⌈N / P⌉ (N its largest force
 //!    over the cases, the strength factor taken out; P the force one bolt
 //!    passes by its code), each end needing 2 e + (n − 1) s (e, s: the
-//!    code's end distance and spacing). An end where the member goes on in
+//!    code's end distance and spacing; the spacing never below the room to
+//!    tighten the nuts, [`crate::nut_room`], 2026-12-25). An end where the member goes on in
 //!    line through its joint as a piece of the same section (within the
 //!    core's angle for one part) holds no bolts there: one part, by the
 //!    rule of 2026-11-19 ("a change of section is a splice; the
@@ -57,6 +58,7 @@ use std::path::Path;
 use ohl_structures_fe::Model;
 use ohl_structures_fe::bolt_rules::{BoltRules, Force};
 
+use crate::nut_room::Nuts;
 use crate::practice::{DetailingPractice, RecordedPractice};
 
 /// The detailing practice's rules the joint fit keeps to.
@@ -67,6 +69,8 @@ pub struct FitRules {
     layout: crate::LayoutSettings,
     /// The practice's bolts per end of the picked bolt.
     bolt_count: u32,
+    /// The nuts' widths, for the room to tighten them.
+    nuts: Nuts,
     /// Where the practice comes from, in words ("the default practice",
     /// "the structure's own over the plugin asce10's").
     pub source: String,
@@ -95,6 +99,7 @@ impl FitRules {
         Self {
             layout,
             bolt_count: practice.bolt_count,
+            nuts: Nuts::default(),
             source,
             refused,
         }
@@ -109,6 +114,13 @@ impl FitRules {
     ) -> Self {
         let (p, refused) = practice_for(structure.layout_practice.as_ref(), text, dir);
         Self::of(p.as_ref(), refused)
+    }
+
+    /// These rules with the nuts of the bolts of library `lib`.
+    #[must_use]
+    pub fn with_bolts(mut self, lib: &ohl_structures::bolts::BoltLibrary) -> Self {
+        self.nuts = Nuts::of(lib);
+        self
     }
 
     /// The bolts per end the layout gives an end of class `class` without
@@ -201,6 +213,8 @@ pub struct FitProblem {
 struct EndNeed {
     end: f64,
     spacing: f64,
+    /// What the spacing is, in words.
+    spacing_by: String,
     edge: f64,
     force: Option<f64>,
     diameter: f64,
@@ -214,6 +228,10 @@ impl EndNeed {
         Self {
             end: r.end,
             spacing: r.spacing,
+            spacing_by: match &r.assumed {
+                Some(_) => "the default minimum".into(),
+                None => "the code's minimum".into(),
+            },
             edge: r.edge,
             force: match r.force {
                 Force::Capacity(p) | Force::Analysis(p) if p > 0.0 => Some(p),
@@ -224,6 +242,17 @@ impl EndNeed {
             root: r.root,
             count,
         }
+    }
+
+    /// The bolts at least so far apart that their nuts can be tightened
+    /// ([`Nuts::least`]).
+    fn with_nuts(mut self, nuts: &Nuts, model: &Model) -> Self {
+        let (least, words) = nuts.least(self.diameter, &model.bolt_defaults);
+        if self.spacing < least - 1e-9 {
+            self.spacing_by = format!("{words}; {} {} mm", self.spacing_by, mm(self.spacing));
+            self.spacing = least;
+        }
+        self
     }
 
     /// The least gauge from the heel: the hole clear of the root fillet.
@@ -342,6 +371,10 @@ fn default_need(model: &Model, k: usize, d: f64, cache: &mut FitCache) -> EndNee
     let out = EndNeed {
         end,
         spacing,
+        spacing_by: match spacing > floor.spacing * d {
+            true => "the code's minimum".into(),
+            false => "the default minimum".into(),
+        },
         edge,
         force,
         diameter: d,
@@ -473,11 +506,13 @@ pub fn joint_fit_cached(
                     }
                 },
             };
-            needs.push(need);
+            needs.push(need.map(|n| n.with_nuts(&rules.nuts, model)));
         }
         let force = axial.get(k).copied().unwrap_or(0.0);
         let mut length_needed = 0.0;
         let mut length_known = true;
+        // The ends' bolts in rows: how far apart, and by what.
+        let mut apart: Vec<String> = Vec::new();
         for (e, need) in needs.iter().enumerate() {
             let Some(n) = need else {
                 // A piece going on in line: nothing to hold at that end.
@@ -521,6 +556,10 @@ pub fn joint_fit_cached(
             let needed = n.force.map_or(1.0, |p| (force / p).ceil().max(1.0));
             let count = f64::from(n.count.unwrap_or(1).max(1)).max(needed);
             length_needed += 2.0 * n.end + (count - 1.0) * n.spacing;
+            let words = format!("{} mm apart: {}", mm(n.spacing), n.spacing_by);
+            if count > 1.0 && !apart.contains(&words) {
+                apart.push(words);
+            }
         }
         let length = model.length(m);
         if length_known && length_needed > length + 1e-9 {
@@ -531,10 +570,11 @@ pub fn joint_fit_cached(
                 words: format!(
                     "{}: {} mm between its joints, its bolts in one line need {} mm (both ends: \
                      the code's end distances and spacing, the bolts each end has or its force \
-                     needs)",
+                     needs{})",
                     m.id,
                     mm(length),
-                    mm(length_needed)
+                    mm(length_needed),
+                    apart.iter().map(|w| format!("; {w}")).collect::<String>()
                 ),
             });
         }

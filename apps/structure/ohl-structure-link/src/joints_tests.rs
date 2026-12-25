@@ -258,6 +258,19 @@ fn the_default_minimums_where_no_code_gives_any() {
     {
         assert_eq!(r.code, "asce10-97");
         assert!((r.spacing - 4.0 * d).abs() > 1e-6, "{r:?}");
+        // Bolts passing little force: room to tighten the nuts, more than
+        // the strength needs, both said (2026-12-25); by their bearing cap,
+        // 2.4 d, the code's own.
+        let little = Some(10e3);
+        let r2 =
+            crate::bolt_rules(&asce, &library(), &Default::default(), "D1", "N2", little).unwrap();
+        assert!((r2.spacing - 0.0372).abs() < 1e-4, "{r2:?}");
+        let c = &r2.clauses[1];
+        assert!(c.starts_with("room to tighten the nuts, 27.7 mm") && c.contains("for strength "));
+        assert!(
+            (r.spacing - 2.4 * d).abs() < 1e-9 && r.clauses[1] == "4.5.2",
+            "{r:?}"
+        );
     }
 }
 

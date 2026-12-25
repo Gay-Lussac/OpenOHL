@@ -518,6 +518,23 @@ fn joint_fit_by_hand() {
     assert!(length(&p, "need 96 mm"), "{p:?}");
     let (p, _) = fit(&short(&spliced));
     assert!(length(&p, "need 192 mm"), "{p:?}");
+    assert!(length(&p, "; 48 mm apart: the default minimum)"), "{p:?}");
+    // By a code whose spacing for strength is small, the bolts passing
+    // little force: apart as their nuts need, 24 mm × 2/√3 + 9.5 = 37 mm, and
+    // both said.
+    let weak = "bolts = { diameter = \"16 mm\", count = 5, grade = \"8.8\", \
+                shear_capacity = \"10 kN\" }";
+    let coded = TRUSS
+        .replace("capacity = \"simple\"", "capacity = \"asce10-97\"")
+        .replace("bolts = { diameter = \"16 mm\", count = 2 }", weak);
+    let (p, _) = fit(&short(&coded));
+    assert!(
+        length(
+            &p,
+            "; 37 mm apart: room to tighten the nuts, 27.7 mm across their points + 9.5 mm; the code's minimum "
+        ),
+        "{p:?}"
+    );
 }
 
 /// A section not in the library: its group left as it is, said.

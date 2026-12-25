@@ -182,6 +182,7 @@ mod member_solids_tests;
 mod member_view;
 pub mod not_whole;
 mod notch;
+pub mod nut_room;
 mod orient;
 #[cfg(test)]
 mod orient_tests;

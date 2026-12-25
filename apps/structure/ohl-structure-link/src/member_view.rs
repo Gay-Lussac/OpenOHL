@@ -471,8 +471,9 @@ pub fn no_bolt_rules(text: &str) -> Option<String> {
 /// of the structure's capacity method
 /// ([`ohl_structures_fe::bolt_rules::rules`]): `force` the member's
 /// largest axial force over the last analysis, N (none: no analysis — the
-/// bolt's shear capacity). None: no model, no such member end, or the
-/// method has no bolt rules.
+/// bolt's shear capacity). The spacing leaves room to tighten the nuts
+/// ([`crate::nut_room`], 2026-12-25; before, the code's for strength alone).
+/// None: no model, no such member end, or the method has no bolt rules.
 pub fn bolt_rules(
     text: &str,
     sections: &SectionLibrary,
@@ -507,5 +508,7 @@ pub fn bolt_rules_in(
     } else {
         return None;
     };
-    rules_in(&model, idx, end, force, None)
+    let mut r = rules_in(&model, idx, end, force, None)?;
+    crate::nut_room::Nuts::of(bolts).raise(&mut r, &model.bolt_defaults);
+    Some(r)
 }
