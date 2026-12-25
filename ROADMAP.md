@@ -1622,6 +1622,20 @@ milliseconds (no solve): `ohl parts` on the typed example
 line, reading the line and the libraries included, under 0.01 s
 (optimised build, 5 runs; `ohl bom` 0.01 s).
 
+*Status (2026-12-25): libraries to start from built, in active
+development (not approved yet)*: 61 ACSR with curves for load and creep, 22
+earth wires ([wires](docs/user-guide/wire-library.md#the-shipped-wires)), 30
+strings from 34.5 to 400 kV
+([strings](docs/user-guide/structure-library.md#the-shipped-strings)) and
+the parts 19 of them are made of
+([parts](docs/user-guide/library-editors.md#the-shipped-parts)), all from US
+federal documents; the lists of wire types and of a string's assemblies
+searched by name; a string without a weight or a wind area said with every
+result. Open: European strings for 110, 220 and 380 kV with published
+weights, the creep of European wires, resistances of the American wires for
+the thermal ratings.
+A user compares every value with the data sheet of what is bought.
+
 > **Question (2026-12-13, part 1):** the status of an item (new,
 > existing, moved, removed) — kept per object, or derived from two
 > project lines (as built, as planned) and their difference?

@@ -8,6 +8,33 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (wires, strings and parts to start from; strings without a weight)
+
+Built, in active development (not approved yet). [Shipped wires](../user-guide/wire-library.md#the-shipped-wires),
+[shipped strings](../user-guide/structure-library.md#the-shipped-strings),
+[shipped parts](../user-guide/library-editors.md#the-shipped-parts).
+
+**Decision (2026-12-25):** "the goal is to have some already defined libraries to start".
+
+- **Only works of US federal bodies**, in the public domain there: 83 wires, 30 strings, 7 parts. Each file
+  names its source, licence and page. Company data sheets and standards' tables are not copied.
+- **One form per wire.** The ACSR come with curves of the whole wire, which count the stretch of creep and
+  of load. The simple form (creep as a temperature shift) was left out: it leaves out the stretch of a heavy
+  load.
+- **The creep between the known points is on the safe side for the ground clearance**: from 6 to 18 % of
+  the strength the ten-year creep of 18 % in full, above in proportion to the initial stretch; the fitted
+  curve never gives less. First it was taken in proportion everywhere; such a wire strung at 8 to 15 % hung
+  up to 0.25 m higher than with the creep in full. What stays an assumption stands in each wire's name.
+- **Beyond the known strain the curve is still a guess**, but its permanent stretch no longer falls before
+  the breaking strength is reached: the first fit lost stretch there in 53 of 83 wires.
+- **Ids start with `us-`** so that the examples keep theirs and stay first in the lists.
+- **A string without a weight or a wind area is said**, NOT ON THE SAFE SIDE, in one function beside the
+  missing assemblies (`ohl_clearance::solve_notes::strings_without_values`). A missing weight is unsafe for the
+  loads and at tension strings, a missing wind area for the swing and the loads.
+- **The wire type lists** of the section, jumper and spotting windows and a string's library label have the
+  search of the object lists; **Browse shipped…** opens the shipped files.
+- Missing: European strings for 110, 220 and 380 kV with published weights, creep of European wires.
+
 ## 2026-12-25 (a larger bolt only where the member is too short)
 
 Built, in active development (not approved yet).

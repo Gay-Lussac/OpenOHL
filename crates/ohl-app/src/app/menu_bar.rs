@@ -1415,6 +1415,10 @@ pub(super) fn model_panel(
             r.go_to_failure(k, &id);
         }
         left_out_ui(ui, r.model.library.skipped());
+        // Of every weather case: the strings taken as zero.
+        for n in r.model.panel_facts().strings_without_values(&r.model.line) {
+            ui.colored_label(ui.visuals().warn_fg_color, egui::RichText::new(n).small());
+        }
         ui.separator();
         // The file's name, its path on hover (never printed: as OHL-Structure's
         // header).

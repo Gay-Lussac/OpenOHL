@@ -526,3 +526,54 @@ fn a_wire_type_is_found_by_its_name() {
     h.run();
     assert_eq!(h.state(), "us-acsr-lapwing");
 }
+
+/// On the Model page: a shipped wire strained beyond where its curves are
+/// known, by weather case, and the strings computed without a weight or a
+/// wind area.
+#[test]
+fn the_model_page_says_curves_exceeded_and_strings_without_values() {
+    let ex = root().join("examples/synthetic-line");
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-beyond-curves-{}", std::process::id())),
+    );
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("line.ohl.json");
+    let text = std::fs::read_to_string(ex.join("synthetic-line.ohl.json")).unwrap();
+    std::fs::write(&file, text.replace("acsr-drake-26-7", "us-acsr-linnet")).unwrap();
+    let model = model::load(
+        Sources {
+            file,
+            library: Some(root().join("libraries/cables")),
+            weather: Some(ex.join("weather-cases.ohlwc")),
+            point_budget: 1000,
+            corridor: 60.0,
+            ..Sources::default()
+        },
+        &|_| {},
+    )
+    .unwrap();
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1400.0, 2400.0))
+        .build_eframe(|_| App::with_model(model, None));
+    h.run();
+    // Solved when shown: the case with ice and wind.
+    {
+        let r = h.state_mut().ready().unwrap();
+        let ice = (r.model.cases.iter())
+            .position(|c| c.case.name == "rime ice + wind")
+            .unwrap();
+        r.show_cases(vec![ice]);
+    }
+    let started = std::time::Instant::now();
+    while h.query_all_by_label_contains("stress-strain").count() == 0 {
+        assert!(started.elapsed().as_secs() < 60, "no warning in 60 s");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        h.step();
+    }
+    // (The assemblies give the weights; none gives a wind area.)
+    let said = ohl_clearance::solve_notes::NO_WIND_AREA_PREFIX;
+    assert!(h.query_by_label_contains(said).is_some(), "{said}");
+    let not = ohl_clearance::solve_notes::NO_WEIGHT_PREFIX;
+    assert!(h.query_by_label_contains(not).is_none(), "{not}");
+    std::fs::remove_dir_all(&dir).ok();
+}

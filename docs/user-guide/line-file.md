@@ -119,8 +119,8 @@ What hangs on a structure is given explicitly (each point, wire point and string
 | `angle_deg` | no (0) | Its angle from straight down, degrees: 0 hanging, 90 level, 180 up. |
 | `direction_deg` | no (0) | Its direction in plan, in the structure's axes, degrees: 0 ahead along the line, 90 to the right, 180 back, 270 to the left. |
 | `insulator` | no | Insulator assembly id from the [insulator library](structure-library.md) (its weight, stiffness and wind area when resolved, where the string gives none). An assembly the library does not have: the line opens, but what the string holds is not solved until the assembly is added, another is chosen, or the string has its own weight and wind area. |
-| `weight` | no (0) | Weight, N, half at each end. |
-| `wind_area` | no (0) | Area the wind blows on, m², half at each end (0: its assembly's, if it has one). Every string takes it: suspension, strain and a jumper's helping strings. |
+| `weight` | no (0) | Weight, N, half at each end (0: its assembly's; none there either: [said with the results](structure-library.md#a-string-without-a-weight-or-a-wind-area)). |
+| `wind_area` | no (0) | Area the wind blows on, m², half at each end (0: its assembly's; none there either: said the same). Every string takes it: suspension, strain and a jumper's helping strings. |
 | `stiffness` | no | Axial stiffness EA, N (default 5·10⁷ N). |
 | `compression` | no | Compression it may take, N: it then acts both ways (a post, one of two strings to a wire point designed to push), and the solve **flags** it beyond that. Without it: tension only, slack when pushed. |
 | `strain` | no (false) | A strain (dead-end) string, else a suspension string: a set on its wire point is a strain point (the conductor ends there). Solved, it lines up with its conductor by equilibrium. |

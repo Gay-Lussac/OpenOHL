@@ -12,6 +12,8 @@
 //! - a local wind or ice factor below 1 ([`low_factors`]);
 //! - a string whose insulator assembly is not in the library
 //!   ([`missing_insulators`]);
+//! - a string without a weight or a wind area, taken as zero
+//!   ([`strings_without_values`]);
 //! - wires before creep, or without creep data ([`before_creep`]), where
 //!   the check looks at the lowest wire;
 //! - sections on routes of different parameters solved under one set
@@ -88,6 +90,7 @@ pub fn of<'a>(
     }
     out.extend(low_factors(line));
     out.extend(missing_insulators(line));
+    out.extend(strings_without_values(line));
     if let (Some(calcs), Some(library)) = (check.lowest, library) {
         out.extend(before_creep(line, library, calcs));
     }
@@ -300,6 +303,75 @@ pub fn missing_insulators(line: &Line) -> Option<String> {
     })
 }
 
+/// The strings of `line` (as resolved) computed without a weight, and those
+/// computed without a wind area: neither the string nor its insulator
+/// assembly gives one, which the solve takes as zero. Not those whose
+/// assembly the library lacks ([`missing_insulators`]: not solved), nor
+/// the tension strings whose weight the solve estimates from where the
+/// data puts them (a lone string at a dead end, not called a tension
+/// string by its data).
+///
+/// Expected cost: linear in the strings and the sections (no solve).
+pub fn strings_without_values(line: &Line) -> Vec<String> {
+    // The dead ends of the sections, found once ([`Line::is_dead_end`]
+    // reads every section).
+    let mut ends: std::collections::HashSet<(&str, u32)> = std::collections::HashSet::new();
+    for s in &line.sections {
+        for p in s.points.first().into_iter().chain(s.points.last()) {
+            ends.insert((p.structure.as_str(), p.set));
+        }
+    }
+    let (mut weight, mut wind) = (Vec::new(), Vec::new());
+    for s in &line.structures {
+        for x in &s.strings {
+            let named = x.insulator.as_deref().is_some_and(|i| !i.is_empty());
+            if named && x.stiffness.is_none() {
+                continue;
+            }
+            let estimated = || {
+                let end = s.wire(&x.wire).and_then(|w| w.set);
+                !x.strain
+                    && s.strings_to(&x.wire).count() == 1
+                    && end.is_some_and(|set| ends.contains(&(s.id.as_str(), set)))
+            };
+            if x.weight == 0.0 && !estimated() {
+                weight.push(format!("{} {}", s.id, x.label));
+            }
+            if x.wind_area == 0.0 {
+                wind.push(format!("{} {}", s.id, x.label));
+            }
+        }
+    }
+    let weight = (!weight.is_empty()).then(|| {
+        format!(
+            "{NO_WEIGHT_PREFIX}: the string(s) {} have no weight and are computed as weighing \
+             nothing. Left out: their own weight. Unsafe for the loads on the structures (too \
+             small) and, at tension strings, for the clearances below (the real string droops \
+             and the wires hang lower). A suspension string swings further than it will: unsafe \
+             only where less swing is the worse case. Safe: the weight of the data sheet, at the \
+             string or in its insulator assembly",
+            named(&weight)
+        )
+    });
+    let wind = (!wind.is_empty()).then(|| {
+        format!(
+            "{NO_WIND_AREA_PREFIX}: the string(s) {} have no wind area and are computed as \
+             standing out of the wind. Left out: the wind on them. Unsafe for the swing and for \
+             the loads on the structures in every case with wind (both too small). Safe: the \
+             wind area of the string (its length by its width, where the data sheet gives none), \
+             at the string or in its insulator assembly",
+            named(&wind)
+        )
+    });
+    weight.into_iter().chain(wind).collect()
+}
+
+/// How [`strings_without_values`] starts on the weight.
+pub const NO_WEIGHT_PREFIX: &str = "STRINGS WITHOUT A WEIGHT, NOT ON THE SAFE SIDE";
+
+/// How [`strings_without_values`] starts on the wind area.
+pub const NO_WIND_AREA_PREFIX: &str = "STRINGS WITHOUT A WIND AREA, NOT ON THE SAFE SIDE";
+
 /// Whether wire type `cable` stretches with time in the model it is
 /// computed with (the condition after creep is not its initial one).
 pub fn creeps(cable: &ohl_cables::Cable) -> bool {
@@ -430,6 +502,52 @@ mod tests {
         let x = &mut line.structures[1].strings[0];
         (x.weight, x.wind_area, x.stiffness) = (800.0, 0.5, Some(5e7));
         assert_eq!(missing_insulators(&line), None);
+    }
+
+    /// A string without a weight or a wind area is taken as zero: said with
+    /// every check, each on its own, until the value is given. Not where the
+    /// assembly is missing (said so), nor for the weight of a lone string at
+    /// a dead end, which the solve estimates.
+    #[test]
+    fn a_string_without_a_weight_or_a_wind_area_is_said() {
+        let mut line = line();
+        assert!(strings_without_values(&line).is_empty(), "assembly missing");
+        line.structures[1].strings[0].insulator = None;
+        let n = strings_without_values(&line);
+        assert_eq!(n.len(), 2, "{n:?}");
+        assert!(n[0].starts_with(NO_WEIGHT_PREFIX) && n[1].starts_with(NO_WIND_AREA_PREFIX));
+        for n in &n {
+            assert!(n.contains("NOT ON THE SAFE SIDE") && n.contains("T2 S1"));
+            assert!(n.contains("Left out:") && n.contains("Unsafe") && n.contains("Safe:"));
+        }
+        for check in [Check::BETWEEN, Check::FORCES, Check::below(&[None])] {
+            let all = of(&line, Some(&library()), [], check);
+            assert!(n.iter().all(|n| all.contains(n)), "{all:?}");
+        }
+        // An assembly of the library that gives none is said as well.
+        let x = &mut line.structures[1].strings[0];
+        (x.insulator, x.stiffness) = (Some("zero".into()), Some(5e7));
+        assert_eq!(strings_without_values(&line), n);
+        line.structures[1].strings[0].weight = 800.0;
+        assert_eq!(strings_without_values(&line), n[1..]);
+        line.structures[1].strings[0].wind_area = 0.5;
+        assert!(strings_without_values(&line).is_empty());
+
+        // At a dead end: the weight is estimated, unless the string is
+        // called a tension string.
+        let mut end = line.structures[1].strings[0].clone();
+        (end.weight, end.wind_area) = (0.0, 0.5);
+        line.structures[0].strings = vec![end.clone()];
+        assert!(strings_without_values(&line).is_empty());
+        line.structures[0].strings[0].strain = true;
+        let n = strings_without_values(&line);
+        assert_eq!(n.len(), 1, "{n:?}");
+        assert!(n[0].starts_with(NO_WEIGHT_PREFIX) && n[0].contains("T1 S1"));
+        // Two strings to the clamp: not estimated.
+        line.structures[0].strings[0].strain = false;
+        end.label = "S2".into();
+        line.structures[0].strings.push(end);
+        assert!(strings_without_values(&line)[0].contains("T1 S1, T1 S2"));
     }
 
     /// Before creep is said of a check of the lowest wire, by the section's

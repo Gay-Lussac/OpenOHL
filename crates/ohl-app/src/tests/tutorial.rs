@@ -1221,10 +1221,10 @@ fn the_tutorial_builds_a_first_line() {
             panic!("no string checks");
         };
         // The uplift checked; the starter's strings have no limits of
-        // their own: said in the notes.
+        // their own and no wind area: said in the notes.
         assert!(!rep.report.rows.is_empty());
         assert_eq!(rep.report.failures().count(), 0);
-        assert_eq!(rep.report.notes.len(), 2, "{:?}", rep.report.notes);
+        assert_eq!(rep.report.notes.len(), 3, "{:?}", rep.report.notes);
     }
     shot_of(&mut h, "string-checks", "String checks");
     h.state_mut().ready().unwrap().string_checks.open = false;

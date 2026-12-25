@@ -937,10 +937,11 @@ fn the_checks_menu_opens_the_galloping_window() {
             // Two phases on T1–T5: four spans, two methods.
             assert_eq!(rep.rows.len(), 8);
             // (What the solve leaves out, only.)
+            let of_the_solve = ["rigid", "knee point", "STRINGS WITHOUT A W"];
             assert!(
                 rep.notes
                     .iter()
-                    .all(|n| n.contains("rigid") || n.contains("knee point")),
+                    .all(|n| of_the_solve.iter().any(|w| n.contains(w))),
                 "{:?}",
                 rep.notes
             );

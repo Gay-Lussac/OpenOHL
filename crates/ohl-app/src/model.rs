@@ -2249,6 +2249,7 @@ pub struct PanelFacts {
     phases: std::sync::OnceLock<std::collections::BTreeMap<String, Option<(usize, usize)>>>,
     wires_at: std::sync::OnceLock<std::collections::HashMap<String, WiresAt>>,
     section_wires: std::sync::Mutex<std::collections::HashMap<String, Option<String>>>,
+    string_values: std::sync::OnceLock<Vec<String>>,
 }
 
 /// The spans and jumpers at a structure ([`PanelFacts::wires_at`]).
@@ -2304,6 +2305,13 @@ impl PanelFacts {
             .get(id)
             .cloned()
             .unwrap_or_default()
+    }
+
+    /// The strings computed without a weight or a wind area
+    /// ([`ohl_clearance::solve_notes::strings_without_values`]).
+    pub fn strings_without_values(&self, line: &Line) -> &[String] {
+        self.string_values
+            .get_or_init(|| ohl_clearance::solve_notes::strings_without_values(line))
     }
 
     /// Section `id`'s wire as its route's library set reads it
