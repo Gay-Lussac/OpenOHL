@@ -11,7 +11,8 @@
 OUT: the file, THIRD-PARTY-NOTICES.txt in the packages beside LICENSE.
 --target: the systems the programs are built for; --python: OHL-Design with
 its Python console; --book: the built manual shipped with them, whose
-script, style and fonts are listed too. Standard library only, and no
+script, style and fonts are listed too. The data of others in the libraries to
+start with (DATA) are listed always. Standard library only, and no
 download: cargo is asked offline, the texts come from the libraries' sources
 as cargo keeps them (after a build, or `cargo fetch --locked`) and from the
 Rust toolchain's own list of its standard library.
@@ -340,8 +341,36 @@ Written by tools/third_party.py from the sources of the parts.
     return "\n".join(out) + "\n", parts, len(texts), bare, unnamed
 
 
+# Values of others in libraries/start, which every package holds.
+STARTED = ROOT / "libraries" / "start"
+DATA = [
+    ("Blueprints (values in the libraries to start with)", "at ee03e45eaaa6, 2026-12-14", "MIT",
+     "https://github.com/Blueprints-org/blueprints", ["Copyright © 2025 Blueprints"], "Blueprints-MIT.txt"),
+    ("BOLTS (values in the libraries to start with)", "at 05a2acd1f777, 2022-11-02", "LGPL-2.1-or-later",
+     "https://github.com/boltsparts/BOLTS_archive",
+     ["Copyright © 2016 Bernd Hahnebach (angles, channels)", "Copyright © 2013 Johannes Reinhardt (bolts, nuts)"],
+     "LGPL-2.1.txt"),
+]
+
+
+def data(parts):
+    """The values of others in the libraries: not software, but passed on
+    with the same notices."""
+    files = {f: f.read_text("utf-8") for f in sorted(STARTED.rglob("*.ohl*"))}
+    for name, version, licence, where, copyright, text in DATA:
+        short = name.split(" (")[0]
+        of = [f.relative_to(STARTED).as_posix() for f, t in files.items() if re.search(rf"\b{short}\b", t)]
+        if not of:
+            sys.exit(f"tools/third_party.py: no library in {STARTED} names {short}")
+        part = parts[(name, version)] = Part(name, version, licence, where, used="the libraries to start with")
+        part.copyright = list(copyright)
+        part.note = "Changed for OpenOHL on 2026-12-25. In libraries/start: " + ", ".join(of)
+        part.texts = [(text, (STARTED / "licences" / text).read_text("utf-8").strip("\n"))]
+
+
 def gather(targets, python, book):
     parts = {}
+    data(parts)
     programs = [["-p", p, "--target", t] + (["--no-default-features"] if p == "ohl-app" and not python else [])
                 for p in PROGRAMS for t in targets]
     linked(ROOT, programs, targets, "the programs", parts)
@@ -371,6 +400,12 @@ def test():
     text, parts, texts, bare, unnamed = written({1: a, 2: b, 3: c})
     assert (len(parts), texts, [p.name for p in bare], [p.name for p in unnamed]) == (3, 1, ["c"], ["c"]), text
     assert "A. Person" in text and text.count("Permission is hereby granted") == 1
+    kept = {}
+    data(kept)
+    text, *_, bare, unnamed = written(kept)
+    assert len(kept) == len(DATA) and not bare and not unnamed, text
+    assert "© 2013 Johannes Reinhardt" in text and "Version 2.1, February 1999" in text
+    assert "Copyright © 2025 Blueprints" in text and "metric-bolts.ohlb" in text
     with tempfile.TemporaryDirectory() as d:
         for f in ("LICENSE-MIT", "src/license.rs", "vendor/x/COPYING", "fonts/OFL.txt", "README.md", "licenses/a.txt",
                   "fonts/A.ttf", "fonts/A.txt", "fonts/b.txt"):

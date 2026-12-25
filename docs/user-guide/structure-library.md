@@ -380,7 +380,8 @@ A member end is given once; the gauges are one per gauge line; a hole is no smal
 active development, not approved yet). The bolts the connections name,
 kept like the cross-sections: `Bolts/` beside the structure files,
 imported and exported in OHL-Structure (File › Import and Export). None of a
-standard's values is built in; `libraries/bolts/example-bolts.ohlb`
+standard's values is built in. Shipped to start with are the [metric
+bolts](#metric-bolts-to-start-with); `libraries/bolts/example-bolts.ohlb`
 holds invented ones. (The bolt grade command offers SIA 263:2013 Table 2's
 strength classes, written into the structure file when set:
 [Bolt grade](bolt-grade.md).) A project keeps its bolt libraries (library kind
@@ -424,6 +425,40 @@ bolt two libraries give: the first kept, said. A connection naming a
 bolt no library has: said (the Libraries panel and the joint's notes), its
 bolts unknown unless a diameter is typed. The checks do not read the
 libraries yet (stage 4).
+
+#### Metric bolts to start with
+
+*2026-12-25, built, in active development, not approved yet.*
+`libraries/start/bolts/metric-bolts.ohlb` holds 21 hexagon bolts from free
+data: M12, M16, M20, M22, M24, M27 and M30, each in the classes 5.6, 8.8 and
+10.9 (`M20-8.8`). **Metric bolts** in OHL-Structure's Libraries panel, in
+File › Import › Bolt libraries, in New structure and where a member window
+finds no bolt brings them beside a structure; nothing is brought by itself.
+A project's own bolts stay as they are: of a bolt two files give, the
+file first by name counts, and it is said.
+
+> **Compare the bolts with your supplier's, and the holes with what the
+> workshop drills, before a real design.**
+
+| Value | From | Checked |
+|---|---|---|
+| tensile strength and yield strength, **characteristic**, no code's factor | Blueprints (MIT licence), EN 1993-1-8 table 3.1 | by the class's own numbers |
+| `tension_capacity` | the tensile strength × the stress area of the same source, rounded down to 0.1 kN; not a design value | by the thread's formula, π/4 (d − 0.9382 P)², within 0.25 % |
+| `hole` | Blueprints, Eurocode's normal holes | *one source only* |
+| head and nut | BOLTS (LGPL-2.1-or-later), ISO 4014 and ISO 4032, the nut's greatest height | *one source only* |
+
+**What changes once they are beside a structure**, or any library with more
+sizes: a member without bolts of its own is checked for its joints with the
+largest bolt of the library its leg takes, now up to M30; and where the
+member sizer proposes a larger bolt it takes, of the next diameter, the first
+by name where none gives a shear capacity: here class 10.9, also for a member
+bolted with 8.8. The proposal names the bolt; Apply only what you want, or
+delete from the file the classes you do not use.
+
+Left empty: the shear capacities, which depend on the design code, the grip
+and the mass. American bolts
+(A394, A325) are not there: their strengths or their heads rest on no
+source that can be passed on.
 
 **Kind.** `kind` (`lattice`, `pole`, `portal`, `other`) says what the structure is; OHL-Structure changes it with **Geometry › Structure kind**. A lattice tower or a portal has joint details; a pole has the Pole panels. Changing it deletes nothing.
 

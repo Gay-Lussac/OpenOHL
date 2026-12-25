@@ -516,6 +516,53 @@ mod tests {
         ultimate = \"800 MPa\"\nshear_capacity = \"60 kN\"\nhead_across_flats = \"24 mm\"\n\
         mass_kg = 0.1\n";
 
+    /// The metric bolts to start with (`libraries/start/bolts`): their
+    /// strengths by class, and their ultimate tensile load the tensile
+    /// strength on the thread's stress area π/4 (d − 0.9382 P)², P the
+    /// coarse pitch, as tables give it: to three digits (M16: 157 mm² for
+    /// 156.7), and the load rounded down to 0.1 kN.
+    #[test]
+    fn the_metric_bolts_to_start_with() {
+        const TEXT: &str = include_str!("../../../libraries/start/bolts/metric-bolts.ohlb");
+        for word in ["MIT licence", "LGPL-2.1-or-later", "supplier"] {
+            assert!(TEXT.contains(word), "{word}");
+        }
+        let l = BoltLibrary::parse(TEXT).unwrap();
+        assert_eq!(l.bolts.len(), 21);
+        for b in &l.bolts {
+            let d = b.diameter.si() * 1000.0;
+            let pitch = match d.round() as u32 {
+                12 => 1.75,
+                16 => 2.0,
+                20 | 22 => 2.5,
+                24 | 27 => 3.0,
+                30 => 3.5,
+                _ => panic!("{}", b.id),
+            };
+            let area = std::f64::consts::FRAC_PI_4 * ((d - 0.9382 * pitch) / 1000.0).powi(2);
+            let (fu, fy) = (b.ultimate.unwrap().si(), b.yield_strength.unwrap().si());
+            let load = b.tension_capacity.unwrap().si();
+            assert!(load <= fu * area * 1.0025, "{}", b.id);
+            assert!(load >= fu * area * 0.9975 - 100.0, "{}", b.id);
+            // (The class says both: 8.8 is 800 MPa, and 0.8 of it.)
+            let grade = b.grade.as_deref().unwrap();
+            assert_eq!(b.id, format!("M{d:.0}-{grade}"));
+            let (a, c) = grade.split_once('.').unwrap();
+            let (a, c): (f64, f64) = (a.parse().unwrap(), c.parse().unwrap());
+            assert!((fu - a * 100e6).abs() < 1.0 && (fy - a * c * 10e6).abs() < 1.0);
+            assert!(b.hole.unwrap().si() > b.diameter.si());
+            assert!(b.drawn().iter().all(Option::is_some));
+            // Left to the design code.
+            assert!(b.shear_capacity.is_none() && b.shear_capacity_shank.is_none());
+            assert!(
+                b.description
+                    .as_deref()
+                    .unwrap()
+                    .contains("not a design value")
+            );
+        }
+    }
+
     #[test]
     fn a_library_is_read_and_checked() {
         let l = BoltLibrary::parse(LIB).unwrap();
