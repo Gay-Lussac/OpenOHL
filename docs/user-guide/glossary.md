@@ -47,7 +47,9 @@ Mastvorlage (to confirm). *In files:* the format id `ohl-structure-template` and
 it: a rigid link whose moment the structure analysis applies at the
 joint. Several attachment points may share a joint. A point the
 structure no longer has a joint for is **unlinked**: it keeps its place,
-and the structure's loads are refused until it is linked again. When a
+and until it is linked again the structure is checked without the loads of
+the strings hanging from it, **NOT ON THE SAFE SIDE**, which the results
+say. When a
 structure is replaced by another type, its attachment points are matched
 to the new joints: exactly (a joint at the same position), else the
 nearest attach joint is offered with the distance left as the offset;

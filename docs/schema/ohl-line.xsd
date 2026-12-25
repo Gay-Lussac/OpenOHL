@@ -427,8 +427,9 @@
                     none: as its type's point of the label, or a joint at
                     its position), at an offset from it in the structure's
                     axes (offset_x, offset_y, offset_z, m: a rigid link);
-                    unlinked: kept where it is, its structure's loads
-                    refused until it is linked again (line file 7).</xs:documentation>
+                    unlinked: kept where it is, its structure checked
+                    without its loads, said not on the safe side,
+                    until it is linked again (line file 7).</xs:documentation>
                 </xs:annotation>
                 <xs:complexType>
                   <xs:attribute name="label" type="xs:string" use="required"/>

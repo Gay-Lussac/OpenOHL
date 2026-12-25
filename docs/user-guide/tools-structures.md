@@ -462,8 +462,9 @@ the joint ([Glossary](glossary.md#structures)).
 - A structure without a type has no joints (its points are their own);
   a wire point is not linked (it hangs from its string).
 - Relinking a linked point is the same two clicks. **Unlink** is in the
-  point's Properties; an unlinked point is drawn red and its structure's
-  loads are refused until it is linked again.
+  point's Properties; an unlinked point is drawn red, and until it is
+  linked again its structure is checked without the loads of the strings
+  hanging from it, **NOT ON THE SAFE SIDE**, which the results say.
 - A linked point moved later keeps its joint; its offset follows.
 - An attachment point and a joint are separate objects, even with the
   same name (a derived type's point `A1` on its joint `A1`): the joint
