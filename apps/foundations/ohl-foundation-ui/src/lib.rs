@@ -65,7 +65,7 @@ pub use ohl_foundation_link::profiles::profiles;
 pub use ohl_foundation_model::inside::Profiles;
 pub use pages::{EDIT_GUIDE, GROUND_GUIDE, MEASURED_GUIDE, SAVE_GUIDE};
 pub use panel::{Asked, FoundationPanel, GIVING_GUIDE, GUIDE, Host, SLOPE_GUIDE, TITLE};
-pub use parts_page::{PARTS_GUIDE, PartsPage, Wanted};
+pub use parts_page::{PARTS_GUIDE, PartsPage, Shipped, Wanted};
 pub use section::{SECTION_GUIDE, STEEL_INSIDE};
 pub use seen::{SEEN_GUIDE, Seen, SeenAt};
 pub use times::{Size, Times};

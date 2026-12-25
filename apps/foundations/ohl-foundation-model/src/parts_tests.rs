@@ -382,3 +382,96 @@ fn a_foundation_changes_with_its_own_entries_only() {
     );
     assert_eq!(name_key("footing.fill"), None);
 }
+
+/// The libraries to start with (`libraries/start/foundation-parts`): each
+/// reads, no id twice, every entry says where it is from and what it is;
+/// areas and strengths by their own formulas.
+#[test]
+fn the_parts_to_start_with() {
+    const FILES: [(&str, usize, &str); 4] = [
+        (
+            "concretes",
+            9,
+            include_str!(
+                "../../../../libraries/start/foundation-parts/european-concretes.ohlfparts"
+            ),
+        ),
+        (
+            "reinforcing steels",
+            8,
+            include_str!(
+                "../../../../libraries/start/foundation-parts/european-reinforcing-steels.ohlfparts"
+            ),
+        ),
+        (
+            "micropiles",
+            16,
+            include_str!(
+                "../../../../libraries/start/foundation-parts/fhwa-micropile-parts.ohlfparts"
+            ),
+        ),
+        (
+            "anchor bolts",
+            8,
+            include_str!(
+                "../../../../libraries/start/foundation-parts/metric-anchor-bolts.ohlfparts"
+            ),
+        ),
+    ];
+    let number = |v: Option<&toml::Value>| -> f64 {
+        let text = v.and_then(toml::Value::as_str).unwrap();
+        text.split(' ').next().unwrap().parse().unwrap()
+    };
+    let examples = library();
+    let mut ids = std::collections::BTreeSet::new();
+    for (what, n, text) in FILES {
+        assert!(text.contains("supplier") && text.contains("no design code's factor"));
+        let all = read_file(text).unwrap_or_else(|e| panic!("{what}: {e}"));
+        assert_eq!(all.len(), n, "{what}");
+        for e in all {
+            assert!(ids.insert(e.id.clone()), "{} twice", e.id);
+            assert!(examples.all().all(|(_, x)| x.id != e.id), "{}", e.id);
+            assert!(e.source.contains("one source only"), "{}", e.id);
+            let value = |k: &str| number(e.values.get(k));
+            match e.list {
+                List::Concrete => {
+                    assert!(e.name.starts_with(&format!("C{}/", value("strength"))));
+                    assert!(!e.values.contains_key("elasticity"), "{}", e.id);
+                }
+                List::Reinforcement => {
+                    let fy = value("yield_strength");
+                    assert!(e.name.starts_with(&format!("B{fy}")), "{}", e.id);
+                    assert!(!e.values.contains_key("tensile_strength"), "{}", e.id);
+                }
+                List::Micropile => match e.values.get("casing").and_then(toml::Value::as_table) {
+                    Some(c) => assert!([551.0, 241.0].contains(&number(c.get("yield")))),
+                    // (The strengths are the table's loads over its areas,
+                    // rounded down: never above the grade's.)
+                    None => {
+                        let grade: f64 = e.id.rsplit_once("-g").unwrap().1.parse().unwrap();
+                        assert!(value("bar_yield") <= grade, "{}", e.id);
+                        assert!(value("bar_yield") < value("bar_tensile"), "{}", e.id);
+                    }
+                },
+                List::AnchorBolt => {
+                    let d = value("diameter");
+                    let pitch = match d as u32 {
+                        20 => 2.5,
+                        24 => 3.0,
+                        30 => 3.5,
+                        36 => 4.0,
+                        _ => panic!("{}", e.id),
+                    };
+                    let area = std::f64::consts::FRAC_PI_4 * (d - 0.9382f64 * pitch).powi(2);
+                    let off = value("thread_area") / area - 1.0;
+                    assert!(off.abs() < 0.002, "{}: {off}", e.id);
+                    let (fy, fu) = (value("yield_strength"), value("tensile_strength"));
+                    let class = [("5.6", 300.0, 500.0), ("8.8", 640.0, 800.0)];
+                    let grade = e.values["grade"].as_str().unwrap();
+                    assert!(class.contains(&(grade, fy, fu)), "{}", e.id);
+                }
+                l => panic!("{}: {l:?}", e.id),
+            }
+        }
+    }
+}

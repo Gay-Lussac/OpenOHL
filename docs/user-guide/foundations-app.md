@@ -581,8 +581,9 @@ Steel lost to rust is this foundation's own: type the bar's area and the casing'
 
 ![The library of foundation parts with invented entries: the lists on the left, one micropile with the foundation that names it, its section drawn to scale and its fields](../images/foundation-parts.png)
 
-On the left the entries by list, below them, grey, those **offered**: by plugins, by the program's
-examples, by a file you open. On the right the entry: who names it, its drawing, its values.
+On the left the entries by list, below them, grey, those **offered**: by plugins, by a file you open, by
+the [libraries to start with](#concretes-steels-micropiles-and-anchor-bolts-to-start-with), by the
+program's examples, which say *invented*. On the right the entry: who names it, its drawing, its values.
 
 | Control | What it does |
 |---|---|
@@ -611,6 +612,33 @@ examples, by a file you open. On the right the entry: who names it, its drawing,
 - **The classes of SIA 262:2013** (concrete C12/15 to C50/60, bars B500A to B700B) are offered by the
   plugin *sia263* that comes with OpenOHL: the characteristic strengths, without any factor. The
   stiffness of the concrete is not in a class (clause 3.1.2.3.3): type it.
+
+### Concretes, steels, micropiles and anchor bolts to start with
+
+*2026-12-25, built, in active development, not approved yet.* Four libraries of common classes and sizes from
+free data come with OpenOHL (`libraries/start/foundation-parts`). They are offered on the page by name, before
+the invented examples; **Take into the library** or **Take all** copies them, with where they were taken from.
+Nothing is taken by itself, and what a library holds already stays as it is.
+
+| Offered as | Entries | From | Left empty |
+|---|---|---|---|
+| **European concretes** | C12/15 to C50/60, `en-c30-37` … | EN 1992-1-1 table 3.1, as in Blueprints (MIT licence) | the stiffness: it depends on the aggregate; the note gives the mean one |
+| **European reinforcing steels** | B400, B500 (A, B, C) and B550 (A, B), `en-b500b` … | EN 1992-1-1 annex C, as in Blueprints; the diameters from a published list | the tensile strength: the source gives its least ratio to the yield strength only |
+| **FHWA micropile parts** | 9 solid bars, 7 casings, `fhwa-bar-32-g420`, `fhwa-casing-177.8x12.65` … | FHWA-SA-97-070, June 2000, tables 4-2 and 4-5 | everything but the bar, or the casing: drill hole, grout, the other part, stiffness |
+| **metric anchor bolts** | M20, M24, M30, M36 of the classes 5.6 and 8.8, `m24-8.8` … | EN 1993-1-8 table 3.1, as in Blueprints | the embedded end and the length |
+
+> **Compare every value you use with your supplier's before a real design.** Every entry rests on *one source
+> only* and says so. The micropile parts are American sizes and steels of the year 2000.
+
+- **Strengths are characteristic or minimum values, no design code's factor is in them.** The design code's plugin
+  puts its own on.
+- **Checked** (2026-12-25): the anchor bolts' areas by the thread's formula, within 0.2 %; the casings' areas in the
+  table by their sizes, within 0.4 % (one that did not fit was left out); the bars' strengths are the table's
+  loads over its areas, rounded down. Three casings' loads in the table fit a higher strength than it states: the
+  lower is taken. The concretes and reinforcing steels were read once.
+- **Not there**: American concretes, reinforcing bars and anchor bolts (F1554): their strengths rest on one
+  source that was not checked against another. Hollow bars: makers' values, of which no source may be passed on. Take
+  them from the maker's data sheet.
 
 ### A foundation goes to another library
 

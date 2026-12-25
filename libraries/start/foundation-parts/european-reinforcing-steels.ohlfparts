@@ -1,0 +1,108 @@
+# Reinforcing steels B400, B500 and B550 of classes A, B and C of EN 1992-1-1, annex C.
+# A library to start with, not a maker's or a standard's table: compare every size you
+# use with your supplier's before a real design.
+#
+# CHARACTERISTIC yield strengths, no design code's factor in them. Left empty: the tensile
+# strength (the source gives its least ratio to the yield strength only, in the note).
+# Blueprints, "Copyright © 2025 Blueprints", MIT licence (github.com/Blueprints-org/blueprints),
+# reinforcement_steel.py. Changed by OpenOHL on 2026-12-25: put into this format.
+# The licences' texts: libraries/start/licences beside the programs.
+
+format = "ohl-foundation-parts"
+version = 1
+
+[[reinforcement]]
+id = "en-b500a"
+name = "B500A"
+origin = "standard"
+source = "EN 1992-1-1 annex C, as in Blueprints (MIT licence), reinforcement_steel.py, one source only; diameters: a published list of the sizes of EN 10080; read 2026-12-25"
+note = "Characteristic yield strength. The tensile strength is given by its least ratio to the yield strength only, 1.05. Other diameters (14, 28 mm) are in use: add those the supplier has. No code's factor in it."
+grade = "B500A"
+yield_strength = "500 MPa"
+elasticity = "200 GPa"
+density = "7850 kg/m3"
+diameters = ["8 mm", "10 mm", "12 mm", "16 mm", "20 mm", "25 mm", "32 mm", "40 mm"]
+
+[[reinforcement]]
+id = "en-b500b"
+name = "B500B"
+origin = "standard"
+source = "EN 1992-1-1 annex C, as in Blueprints (MIT licence), reinforcement_steel.py, one source only; diameters: a published list of the sizes of EN 10080; read 2026-12-25"
+note = "Characteristic yield strength. The tensile strength is given by its least ratio to the yield strength only, 1.08. Other diameters (14, 28 mm) are in use: add those the supplier has. No code's factor in it."
+grade = "B500B"
+yield_strength = "500 MPa"
+elasticity = "200 GPa"
+density = "7850 kg/m3"
+diameters = ["8 mm", "10 mm", "12 mm", "16 mm", "20 mm", "25 mm", "32 mm", "40 mm"]
+
+[[reinforcement]]
+id = "en-b500c"
+name = "B500C"
+origin = "standard"
+source = "EN 1992-1-1 annex C, as in Blueprints (MIT licence), reinforcement_steel.py, one source only; diameters: a published list of the sizes of EN 10080; read 2026-12-25"
+note = "Characteristic yield strength. The tensile strength is given by its least ratio to the yield strength only, 1.15. Other diameters (14, 28 mm) are in use: add those the supplier has. No code's factor in it."
+grade = "B500C"
+yield_strength = "500 MPa"
+elasticity = "200 GPa"
+density = "7850 kg/m3"
+diameters = ["8 mm", "10 mm", "12 mm", "16 mm", "20 mm", "25 mm", "32 mm", "40 mm"]
+
+[[reinforcement]]
+id = "en-b550a"
+name = "B550A"
+origin = "standard"
+source = "EN 1992-1-1 annex C, as in Blueprints (MIT licence), reinforcement_steel.py, one source only; diameters: a published list of the sizes of EN 10080; read 2026-12-25"
+note = "Characteristic yield strength. The tensile strength is given by its least ratio to the yield strength only, 1.05. Other diameters (14, 28 mm) are in use: add those the supplier has. No code's factor in it."
+grade = "B550A"
+yield_strength = "550 MPa"
+elasticity = "200 GPa"
+density = "7850 kg/m3"
+diameters = ["8 mm", "10 mm", "12 mm", "16 mm", "20 mm", "25 mm", "32 mm", "40 mm"]
+
+[[reinforcement]]
+id = "en-b550b"
+name = "B550B"
+origin = "standard"
+source = "EN 1992-1-1 annex C, as in Blueprints (MIT licence), reinforcement_steel.py, one source only; diameters: a published list of the sizes of EN 10080; read 2026-12-25"
+note = "Characteristic yield strength. The tensile strength is given by its least ratio to the yield strength only, 1.08. Other diameters (14, 28 mm) are in use: add those the supplier has. No code's factor in it."
+grade = "B550B"
+yield_strength = "550 MPa"
+elasticity = "200 GPa"
+density = "7850 kg/m3"
+diameters = ["8 mm", "10 mm", "12 mm", "16 mm", "20 mm", "25 mm", "32 mm", "40 mm"]
+
+[[reinforcement]]
+id = "en-b400a"
+name = "B400A"
+origin = "standard"
+source = "EN 1992-1-1 annex C, as in Blueprints (MIT licence), reinforcement_steel.py, one source only; diameters: a published list of the sizes of EN 10080; read 2026-12-25"
+note = "Characteristic yield strength. The tensile strength is given by its least ratio to the yield strength only, 1.05. Other diameters (14, 28 mm) are in use: add those the supplier has. No code's factor in it."
+grade = "B400A"
+yield_strength = "400 MPa"
+elasticity = "200 GPa"
+density = "7850 kg/m3"
+diameters = ["8 mm", "10 mm", "12 mm", "16 mm", "20 mm", "25 mm", "32 mm", "40 mm"]
+
+[[reinforcement]]
+id = "en-b400b"
+name = "B400B"
+origin = "standard"
+source = "EN 1992-1-1 annex C, as in Blueprints (MIT licence), reinforcement_steel.py, one source only; diameters: a published list of the sizes of EN 10080; read 2026-12-25"
+note = "Characteristic yield strength. The tensile strength is given by its least ratio to the yield strength only, 1.08. Other diameters (14, 28 mm) are in use: add those the supplier has. No code's factor in it."
+grade = "B400B"
+yield_strength = "400 MPa"
+elasticity = "200 GPa"
+density = "7850 kg/m3"
+diameters = ["8 mm", "10 mm", "12 mm", "16 mm", "20 mm", "25 mm", "32 mm", "40 mm"]
+
+[[reinforcement]]
+id = "en-b400c"
+name = "B400C"
+origin = "standard"
+source = "EN 1992-1-1 annex C, as in Blueprints (MIT licence), reinforcement_steel.py, one source only; diameters: a published list of the sizes of EN 10080; read 2026-12-25"
+note = "Characteristic yield strength. The tensile strength is given by its least ratio to the yield strength only, 1.15. Other diameters (14, 28 mm) are in use: add those the supplier has. No code's factor in it."
+grade = "B400C"
+yield_strength = "400 MPa"
+elasticity = "200 GPa"
+density = "7850 kg/m3"
+diameters = ["8 mm", "10 mm", "12 mm", "16 mm", "20 mm", "25 mm", "32 mm", "40 mm"]

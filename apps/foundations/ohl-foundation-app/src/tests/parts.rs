@@ -24,7 +24,12 @@ fn an_example_is_taken_into_an_empty_library() {
     assert!(has(&h, "Pick an entry on the left") && has(&h, "none yet"));
     // The classes of the standard, of the plugin that comes with OpenOHL.
     assert!(has(&h, "Plugin sia263") && has(&h, "C30/37"));
-    click(&mut h, "Solid bar 40 in a casing, hole 180 (invented)");
+    // The libraries to start with stand by name before the invented examples.
+    assert!(has(&h, "C50/60") && has(&h, "M24 class 8.8"));
+    let example = "Solid bar 40 in a casing, hole 180 (invented)";
+    last(&h, example).scroll_to_me();
+    h.run_steps(4);
+    click(&mut h, example);
     assert!(has(&h, "Invented, an example"));
     click(&mut h, "Take into the library");
     assert!(has(&h, "No foundation in this folder names it") || has(&h, "Named by"));
@@ -33,6 +38,8 @@ fn an_example_is_taken_into_an_empty_library() {
     let saved = text(&dir, file);
     assert!(saved.contains("example-pile-180") && saved.contains("Taken from the"));
     assert!(has(&h, "Saved: foundation-parts.ohlfparts"));
+    last(&h, "Take all 13").scroll_to_me();
+    h.run_steps(4);
     click(&mut h, "Take all 13");
     h.run_steps(4);
     assert_eq!(h.state().parts.unsaved(), ["foundation-parts.ohlfparts"]);

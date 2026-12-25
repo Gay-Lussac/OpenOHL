@@ -8,6 +8,34 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (libraries to start with)
+
+Built, in active development (not approved yet).
+[Profiles and steels](../user-guide/section-library.md#the-libraries-to-start-with),
+[bolts](../user-guide/structure-library.md#metric-bolts-to-start-with),
+[foundation parts](../user-guide/foundations-app.md#concretes-steels-micropiles-and-anchor-bolts-to-start-with).
+
+- **Decision (2026-12-25):** "some already defined libraries to start". Common European
+  profiles, steels, metric bolts, concretes, reinforcing steels, anchor bolts and the micropile sizes of a
+  public manual, from free data.
+- **A folder of their own, `libraries/start`.** The folders `libraries/sections` and `libraries/bolts` are read
+  whole (new structures, the server, the command line): files put there would have come into structures nobody
+  asked them for. No format changes and no core crate.
+- **Nothing by itself.** They are offered by name, beside the examples marked *invented*, and copied when
+  asked for. In New structure the tick is off: the other structures of the folder would have them to choose from
+  too.
+- **Values cautious**: areas and second moments worked out with the toe radii and rounded down (the least second
+  moment still up to 1.6 % above a maker's rounded value), the lower of two strengths, no code's factor, *one source only* where it is one, empty where the source gives none.
+  Tests calculate the angles from their dimensions and the bolts from the thread a second time.
+- **Licences**: MIT (Blueprints) and LGPL-2.1-or-later (BOLTS). The second may be taken as version 3, which
+  is the GPL 3 with more permissions, and section 13 of the GPL 3 and of the AGPL 3 allows the two in one work; the MIT
+  licence asks for its notice. The files stay under their own licence, named at their head; both texts are in
+  `libraries/start/licences` and in `THIRD-PARTY-NOTICES.txt`.
+- **Not taken**: American angles, bolts, concretes and bars, F1554: the terms of a source are not clear, or
+  there is one source only and no check against another.
+- **Long lists are searched**: where more than twenty cross-sections can be picked, the list has a search and a
+  heading per shape.
+
 ## 2026-12-25 (the wire data as a page)
 
 Built, in active development (not approved yet). [Wire data](../user-guide/reports.md#wire-data), roadmap

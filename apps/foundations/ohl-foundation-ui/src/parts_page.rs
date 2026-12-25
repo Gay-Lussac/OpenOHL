@@ -4,8 +4,8 @@
 
 //! The library of foundation parts as a page of its own: its entries by list,
 //! each with its fields, its drawing and the foundations that name it; below
-//! them the entries that plugins, the program's examples and files opened
-//! offer. Those are never named by a foundation directly: taken into the
+//! them the entries that plugins, the libraries shipped to start with, the
+//! program's examples and files opened offer. Those are never named by a foundation directly: taken into the
 //! library they are the project's own, and stay as they are when the plugin
 //! changes.
 
@@ -40,9 +40,11 @@ const INTRO: &str = "Concretes, reinforcing steels, micropiles and anchor bolts 
 const MORE: &str = "A foundation takes the values of an entry it names; a value typed in the foundation counts \
      instead of the entry's, and is said. An entry changed here changes every foundation that names \
      it, and their results are out of date: the page says which they are. Say for each where its \
-     values come from. The grey entries below are offered by plugins and as examples: take one \
-     into the library to use it. The examples are invented, for no real foundation. Nothing is \
-     written before Save.";
+     values come from. The grey entries below are offered by plugins, as libraries to start \
+     with and as examples: take one into the library to use it. Those to start with are common \
+     sizes and classes from free data, not a maker's table: compare every value with your \
+     supplier's before a real design. The examples are invented, for no real foundation. Nothing \
+     is written before Save.";
 
 /// The name of a library's file where there is none yet.
 const FIRST: &str = "foundation-parts";
@@ -80,13 +82,46 @@ enum Ask {
 /// A foundation's file, when it was written, and the entries it names.
 type Names = (Option<SystemTime>, Vec<(List, String)>);
 
+/// A folder of libraries shipped with the program, to be taken from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Shipped {
+    /// Common sizes and classes to start with.
+    ToStartWith(PathBuf),
+    /// Invented examples.
+    Examples(PathBuf),
+}
+
+impl Shipped {
+    fn folder(&self) -> &Path {
+        match self {
+            Self::ToStartWith(d) | Self::Examples(d) => d,
+        }
+    }
+
+    /// Whose the entries of `file` in it are, in words.
+    fn words(&self, file: &Path) -> String {
+        if matches!(self, Self::Examples(_)) {
+            return "examples of the program, invented".to_owned();
+        }
+        let stem = file.file_stem().unwrap_or_default().to_string_lossy();
+        let words: Vec<&str> = (stem.split('-'))
+            .map(|w| match w {
+                "european" => "European",
+                "fhwa" => "FHWA",
+                w => w,
+            })
+            .collect();
+        format!("{} shipped to start with", words.join(" "))
+    }
+}
+
 /// The page's state.
 #[derive(Default)]
 pub struct PartsPage {
     /// The folder of the structures it is the library of.
     dir: Option<PathBuf>,
-    /// The program's examples.
-    examples: Option<PathBuf>,
+    /// The folders of what is shipped.
+    shipped: Vec<Shipped>,
     files: Vec<Picked<Library>>,
     offered: Vec<Offer>,
     /// Why something offered cannot be read.
@@ -199,10 +234,10 @@ fn some(names: &[String]) -> String {
 }
 
 impl PartsPage {
-    /// The library beside the structures in the folder `dir`, with the
-    /// examples in `examples`. Changes not saved of another folder's stay
-    /// where they are, and that one is shown.
-    pub fn open(&mut self, dir: &Path, examples: Option<PathBuf>) {
+    /// The library beside the structures in the folder `dir`, with what is
+    /// `shipped` offered. Changes not saved of another folder's stay where
+    /// they are, and that one is shown.
+    pub fn open(&mut self, dir: &Path, shipped: Vec<Shipped>) {
         let same = self.dir.as_deref() == Some(dir);
         if !same && self.unsaved().is_empty() {
             *self = Self {
@@ -215,7 +250,7 @@ impl PartsPage {
             let text = "Shown is the library with changes not saved: save them first";
             self.said = Some((text.to_owned(), true));
         }
-        self.examples = examples;
+        self.shipped = shipped;
         self.look(true);
         self.offers();
     }
@@ -248,15 +283,18 @@ impl PartsPage {
         for f in &self.opened {
             from_file(&format!("file {}", file_name(f)), f);
         }
-        let examples = (self.examples.iter())
-            .flat_map(|d| files_with_extension(d, PARTS_FILE_EXTENSION))
+        let shipped = (self.shipped.iter())
+            .flat_map(|s| {
+                let files = files_with_extension(s.folder(), PARTS_FILE_EXTENSION);
+                files.into_iter().map(|f| (s.words(&f), f))
+            })
             .collect::<Vec<_>>();
-        for f in examples {
+        for (from, f) in shipped {
             // (In the examples' own folder they are the library itself.)
             let own = |p: &Picked<Library>| p.doc.path().and_then(|p| p.canonicalize().ok());
             let at = f.canonicalize().ok();
             if at.is_none() || !self.files.iter().any(|p| own(p) == at) {
-                from_file("examples of the program, invented", &f);
+                from_file(&from, &f);
             }
         }
         if let Some(At::Offer(k)) = self.at
@@ -792,8 +830,9 @@ impl PartsPage {
                 tool_window::heading(
                     ui,
                     "Offered",
-                    "Not in the library: entries of the plugins found, of files opened and the \
-                     program's examples. Click one to look at it and to take it",
+                    "Not in the library: entries of the plugins found, of files opened, the \
+                     libraries shipped to start with and the program's examples. Click one to \
+                     look at it and to take it",
                 );
                 let mut last = "";
                 for (k, o) in self.offered.iter().enumerate() {
@@ -1177,7 +1216,7 @@ mod tests {
     fn an_entry_offered_is_taken_changed_and_removed() {
         let dir = folder("take");
         let mut p = PartsPage::default();
-        p.open(&dir, Some(examples().join(PARTS_FOLDER)));
+        p.open(&dir, vec![Shipped::Examples(examples().join(PARTS_FOLDER))]);
         assert!(p.files.is_empty() && p.offered.len() >= 6);
         p.take_offered("example-pile-180");
         assert_eq!(p.unsaved(), ["new library"]);
@@ -1217,6 +1256,61 @@ mod tests {
         p.remove(0, List::Micropile, 0);
         assert!(!p.save());
         assert!(matches!(&p.ask, Some(Ask::Save(l)) if l[0].contains("find nothing")));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The libraries to start with are offered by name before the invented
+    /// examples, and are all taken as they are.
+    #[test]
+    fn the_libraries_to_start_with_are_offered() {
+        let dir = folder("start");
+        let start = examples().join("../../libraries/start/foundation-parts");
+        let mut p = PartsPage::default();
+        let from = vec![
+            Shipped::ToStartWith(start),
+            Shipped::Examples(examples().join(PARTS_FOLDER)),
+        ];
+        p.open(&dir, from);
+        assert!(p.problems.is_empty(), "{:?}", p.problems);
+        let mut names: Vec<&str> = p.offered.iter().map(|o| o.from.as_str()).collect();
+        names.retain(|n| !n.starts_with("plugin "));
+        names.dedup();
+        assert_eq!(
+            names,
+            [
+                "European concretes shipped to start with",
+                "European reinforcing steels shipped to start with",
+                "FHWA micropile parts shipped to start with",
+                "metric anchor bolts shipped to start with",
+                "examples of the program, invented"
+            ]
+        );
+        // An id of its own each, plugins' and examples' included.
+        let mut ids: Vec<&str> = p.offered.iter().map(|o| o.entry.id.as_str()).collect();
+        let n = ids.len();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), n);
+        let all: Vec<usize> = (p.offered.iter().enumerate())
+            .filter(|(_, o)| o.from.contains("to start with"))
+            .map(|(k, _)| k)
+            .collect();
+        assert_eq!(all.len(), 41);
+        for k in all {
+            assert_ne!(p.offered[k].entry.origin, Some(EntryOrigin::Example));
+            p.take(k);
+        }
+        assert!(p.save(), "{:?} {:?}", p.said, p.ask);
+        let file = dir.join("FoundationParts/foundation-parts.ohlfparts");
+        let read = parts::read_file(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!(read.len(), 41);
+        let c = read.iter().find(|e| e.id == "en-c30-37").unwrap();
+        assert!(
+            c.note.contains("Taken from the European concretes"),
+            "{}",
+            c.note
+        );
+        assert!(c.source.contains("one source only"), "{}", c.source);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

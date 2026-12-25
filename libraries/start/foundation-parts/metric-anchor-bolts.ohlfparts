@@ -1,0 +1,124 @@
+# Metric anchor bolts M20 to M36, classes 5.6 and 8.8.
+# A library to start with, not a maker's or a standard's table: compare every size you
+# use with your supplier's before a real design.
+#
+# CHARACTERISTIC strengths, no design code's factor in them. Left empty: the embedded end
+# (plate or hook) and the length, given with the foundation.
+# Stress areas and strengths: Blueprints, "Copyright © 2025 Blueprints", MIT licence (github.com/Blueprints-org/blueprints),
+# bolts.py, its values of EN 1993-1-8 table 3.1.
+# Changed by OpenOHL on 2026-12-25: put into this format. The licences' texts: libraries/start/licences beside the programs.
+
+format = "ohl-foundation-parts"
+version = 1
+
+[[anchor_bolt]]
+id = "m20-5.6"
+name = "M20 class 5.6"
+origin = "standard"
+source = "EN 1993-1-8 table 3.1, as in Blueprints (MIT licence), bolts.py, one source only; read 2026-12-25"
+note = "Characteristic strengths, no code's factor in them. The embedded end (plate or hook) is to be given."
+diameter = "20 mm"
+thread_area = "245 mm2"
+grade = "5.6"
+yield_strength = "300 MPa"
+tensile_strength = "500 MPa"
+elasticity = "210 GPa"
+density = "7850 kg/m3"
+
+[[anchor_bolt]]
+id = "m24-5.6"
+name = "M24 class 5.6"
+origin = "standard"
+source = "EN 1993-1-8 table 3.1, as in Blueprints (MIT licence), bolts.py, one source only; read 2026-12-25"
+note = "Characteristic strengths, no code's factor in them. The embedded end (plate or hook) is to be given."
+diameter = "24 mm"
+thread_area = "353 mm2"
+grade = "5.6"
+yield_strength = "300 MPa"
+tensile_strength = "500 MPa"
+elasticity = "210 GPa"
+density = "7850 kg/m3"
+
+[[anchor_bolt]]
+id = "m30-5.6"
+name = "M30 class 5.6"
+origin = "standard"
+source = "EN 1993-1-8 table 3.1, as in Blueprints (MIT licence), bolts.py, one source only; read 2026-12-25"
+note = "Characteristic strengths, no code's factor in them. The embedded end (plate or hook) is to be given."
+diameter = "30 mm"
+thread_area = "561 mm2"
+grade = "5.6"
+yield_strength = "300 MPa"
+tensile_strength = "500 MPa"
+elasticity = "210 GPa"
+density = "7850 kg/m3"
+
+[[anchor_bolt]]
+id = "m36-5.6"
+name = "M36 class 5.6"
+origin = "standard"
+source = "EN 1993-1-8 table 3.1, as in Blueprints (MIT licence), bolts.py, one source only; read 2026-12-25"
+note = "Characteristic strengths, no code's factor in them. The embedded end (plate or hook) is to be given."
+diameter = "36 mm"
+thread_area = "817 mm2"
+grade = "5.6"
+yield_strength = "300 MPa"
+tensile_strength = "500 MPa"
+elasticity = "210 GPa"
+density = "7850 kg/m3"
+
+[[anchor_bolt]]
+id = "m20-8.8"
+name = "M20 class 8.8"
+origin = "standard"
+source = "EN 1993-1-8 table 3.1, as in Blueprints (MIT licence), bolts.py, one source only; read 2026-12-25"
+note = "Characteristic strengths, no code's factor in them. The embedded end (plate or hook) is to be given."
+diameter = "20 mm"
+thread_area = "245 mm2"
+grade = "8.8"
+yield_strength = "640 MPa"
+tensile_strength = "800 MPa"
+elasticity = "210 GPa"
+density = "7850 kg/m3"
+
+[[anchor_bolt]]
+id = "m24-8.8"
+name = "M24 class 8.8"
+origin = "standard"
+source = "EN 1993-1-8 table 3.1, as in Blueprints (MIT licence), bolts.py, one source only; read 2026-12-25"
+note = "Characteristic strengths, no code's factor in them. The embedded end (plate or hook) is to be given."
+diameter = "24 mm"
+thread_area = "353 mm2"
+grade = "8.8"
+yield_strength = "640 MPa"
+tensile_strength = "800 MPa"
+elasticity = "210 GPa"
+density = "7850 kg/m3"
+
+[[anchor_bolt]]
+id = "m30-8.8"
+name = "M30 class 8.8"
+origin = "standard"
+source = "EN 1993-1-8 table 3.1, as in Blueprints (MIT licence), bolts.py, one source only; read 2026-12-25"
+note = "Characteristic strengths, no code's factor in them. The embedded end (plate or hook) is to be given."
+diameter = "30 mm"
+thread_area = "561 mm2"
+grade = "8.8"
+yield_strength = "640 MPa"
+tensile_strength = "800 MPa"
+elasticity = "210 GPa"
+density = "7850 kg/m3"
+
+[[anchor_bolt]]
+id = "m36-8.8"
+name = "M36 class 8.8"
+origin = "standard"
+source = "EN 1993-1-8 table 3.1, as in Blueprints (MIT licence), bolts.py, one source only; read 2026-12-25"
+note = "Characteristic strengths, no code's factor in them. The embedded end (plate or hook) is to be given."
+diameter = "36 mm"
+thread_area = "817 mm2"
+grade = "8.8"
+yield_strength = "640 MPa"
+tensile_strength = "800 MPa"
+elasticity = "210 GPa"
+density = "7850 kg/m3"

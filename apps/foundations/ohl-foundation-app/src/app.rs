@@ -275,8 +275,15 @@ impl FoundationsApp {
     /// The library of foundation parts beside the structures in the folder
     /// `dir`, at the entry `id`.
     pub fn open_parts(&mut self, dir: &Path, id: Option<&str>) {
+        use ohl_foundation_ui::Shipped;
+        let start = ohl_ui::manual::shipped("libraries/start/foundation-parts");
         let examples = ohl_ui::manual::shipped("examples/foundations/FoundationParts");
-        self.parts.open(dir, examples);
+        let shipped = [
+            start.map(Shipped::ToStartWith),
+            examples.map(Shipped::Examples),
+        ];
+        self.parts
+            .open(dir, shipped.into_iter().flatten().collect());
         if let Some(id) = id {
             self.parts.show(id);
         }

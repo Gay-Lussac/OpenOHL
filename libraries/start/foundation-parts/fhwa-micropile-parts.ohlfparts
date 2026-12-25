@@ -1,0 +1,160 @@
+# Solid bars and steel casings for micropiles, from the tables 4-2 and 4-5 of FHWA-SA-97-070,
+# "Micropile Design and Construction Guidelines" (US Federal Highway Administration, June
+# 2000), a report of the United States government that reserves no copyright.
+# A library to start with, not a maker's or a standard's table: compare every size you
+# use with your supplier's before a real design.
+# American sizes and steels of the year 2000: whether they are sold today is not checked.
+#
+# MINIMUM strengths, no design code's factor in them. Each entry is a bar or a casing alone:
+# the drill hole, the grout, the other part and the stiffness are left empty and are to be
+# given. Left out: the 63 mm bar (one maker's) and the casing 203.2 x 12.74, whose printed
+# area (8230 mm2) does not fit its size (7623 mm2).
+
+format = "ohl-foundation-parts"
+version = 1
+
+[[micropile]]
+id = "fhwa-bar-25-g420"
+name = "Solid bar 25 mm, grade 420"
+origin = "standard"
+source = "FHWA-SA-97-070 (US federal, June 2000), table 4-2, p. 4-28, one source only; read 2026-12-25"
+note = "The bar alone: drill hole, casing, grout and stiffness are to be given. Table: yield load 211 kN, tensile 316 kN; strengths here are those loads over the area, rounded down (the text says 420/620 and 520/690)."
+bar_area = "510 mm2"
+bar_yield = "413 MPa"
+bar_tensile = "619 MPa"
+
+[[micropile]]
+id = "fhwa-bar-29-g420"
+name = "Solid bar 29 mm, grade 420"
+origin = "standard"
+source = "FHWA-SA-97-070 (US federal, June 2000), table 4-2, p. 4-28, one source only; read 2026-12-25"
+note = "The bar alone: drill hole, casing, grout and stiffness are to be given. Table: yield load 267 kN, tensile 400 kN; strengths here are those loads over the area, rounded down (the text says 420/620 and 520/690)."
+bar_area = "645 mm2"
+bar_yield = "413 MPa"
+bar_tensile = "619 MPa"
+
+[[micropile]]
+id = "fhwa-bar-32-g420"
+name = "Solid bar 32 mm, grade 420"
+origin = "standard"
+source = "FHWA-SA-97-070 (US federal, June 2000), table 4-2, p. 4-28, one source only; read 2026-12-25"
+note = "The bar alone: drill hole, casing, grout and stiffness are to be given. Table: yield load 339 kN, tensile 508 kN; strengths here are those loads over the area, rounded down (the text says 420/620 and 520/690)."
+bar_area = "819 mm2"
+bar_yield = "413 MPa"
+bar_tensile = "619 MPa"
+
+[[micropile]]
+id = "fhwa-bar-36-g420"
+name = "Solid bar 36 mm, grade 420"
+origin = "standard"
+source = "FHWA-SA-97-070 (US federal, June 2000), table 4-2, p. 4-28, one source only; read 2026-12-25"
+note = "The bar alone: drill hole, casing, grout and stiffness are to be given. Table: yield load 416 kN, tensile 624 kN; strengths here are those loads over the area, rounded down (the text says 420/620 and 520/690)."
+bar_area = "1006 mm2"
+bar_yield = "413 MPa"
+bar_tensile = "619 MPa"
+
+[[micropile]]
+id = "fhwa-bar-43-g420"
+name = "Solid bar 43 mm, grade 420"
+origin = "standard"
+source = "FHWA-SA-97-070 (US federal, June 2000), table 4-2, p. 4-28, one source only; read 2026-12-25"
+note = "The bar alone: drill hole, casing, grout and stiffness are to be given. Table: yield load 600 kN, tensile 901 kN; strengths here are those loads over the area, rounded down (the text says 420/620 and 520/690)."
+bar_area = "1452 mm2"
+bar_yield = "413 MPa"
+bar_tensile = "619 MPa"
+
+[[micropile]]
+id = "fhwa-bar-57-g420"
+name = "Solid bar 57 mm, grade 420"
+origin = "standard"
+source = "FHWA-SA-97-070 (US federal, June 2000), table 4-2, p. 4-28, one source only; read 2026-12-25"
+note = "The bar alone: drill hole, casing, grout and stiffness are to be given. Table: yield load 1068 kN, tensile 1601 kN; strengths here are those loads over the area, rounded down (the text says 420/620 and 520/690)."
+bar_area = "2581 mm2"
+bar_yield = "413 MPa"
+bar_tensile = "619 MPa"
+
+[[micropile]]
+id = "fhwa-bar-36-g520"
+name = "Solid bar 36 mm, grade 520"
+origin = "standard"
+source = "FHWA-SA-97-070 (US federal, June 2000), table 4-2, p. 4-28, one source only; read 2026-12-25"
+note = "The bar alone: drill hole, casing, grout and stiffness are to be given. Table: yield load 520 kN, tensile 690 kN; strengths here are those loads over the area, rounded down (the text says 420/620 and 520/690)."
+bar_area = "1006 mm2"
+bar_yield = "516 MPa"
+bar_tensile = "685 MPa"
+
+[[micropile]]
+id = "fhwa-bar-43-g520"
+name = "Solid bar 43 mm, grade 520"
+origin = "standard"
+source = "FHWA-SA-97-070 (US federal, June 2000), table 4-2, p. 4-28, one source only; read 2026-12-25"
+note = "The bar alone: drill hole, casing, grout and stiffness are to be given. Table: yield load 751 kN, tensile 997 kN; strengths here are those loads over the area, rounded down (the text says 420/620 and 520/690)."
+bar_area = "1452 mm2"
+bar_yield = "516 MPa"
+bar_tensile = "685 MPa"
+
+[[micropile]]
+id = "fhwa-bar-57-g520"
+name = "Solid bar 57 mm, grade 520"
+origin = "standard"
+source = "FHWA-SA-97-070 (US federal, June 2000), table 4-2, p. 4-28, one source only; read 2026-12-25"
+note = "The bar alone: drill hole, casing, grout and stiffness are to be given. Table: yield load 1334 kN, tensile 1770 kN; strengths here are those loads over the area, rounded down (the text says 420/620 and 520/690)."
+bar_area = "2581 mm2"
+bar_yield = "516 MPa"
+bar_tensile = "685 MPa"
+
+[[micropile]]
+id = "fhwa-casing-139.7x9.17"
+name = "Casing 139.7 x 9.17 mm, API N-80"
+origin = "standard"
+source = "FHWA-SA-97-070 (US federal, June 2000), table 4-5, p. 4-34, one source only; read 2026-12-25"
+note = "The casing alone: bar, drill hole, grout and stiffness are to be given, and whether it is screwed together (a screwed joint is weaker than the pipe: some road authorities let half its strength be assumed)."
+casing = { diameter = "139.7 mm", wall = "9.17 mm", yield = "551 MPa" }
+
+[[micropile]]
+id = "fhwa-casing-177.8x12.65"
+name = "Casing 177.8 x 12.65 mm, API N-80"
+origin = "standard"
+source = "FHWA-SA-97-070 (US federal, June 2000), table 4-5, p. 4-34, one source only; read 2026-12-25"
+note = "The casing alone: bar, drill hole, grout and stiffness are to be given, and whether it is screwed together (a screwed joint is weaker than the pipe: some road authorities let half its strength be assumed)."
+casing = { diameter = "177.8 mm", wall = "12.65 mm", yield = "551 MPa" }
+
+[[micropile]]
+id = "fhwa-casing-177.8x18.54"
+name = "Casing 177.8 x 18.54 mm, API N-80"
+origin = "standard"
+source = "FHWA-SA-97-070 (US federal, June 2000), table 4-5, p. 4-34, one source only; read 2026-12-25"
+note = "The casing alone: bar, drill hole, grout and stiffness are to be given, and whether it is screwed together (a screwed joint is weaker than the pipe: some road authorities let half its strength be assumed)."
+casing = { diameter = "177.8 mm", wall = "18.54 mm", yield = "551 MPa" }
+
+[[micropile]]
+id = "fhwa-casing-244.5x11.99"
+name = "Casing 244.5 x 11.99 mm, API N-80"
+origin = "standard"
+source = "FHWA-SA-97-070 (US federal, June 2000), table 4-5, p. 4-34, one source only; read 2026-12-25"
+note = "The casing alone: bar, drill hole, grout and stiffness are to be given, and whether it is screwed together (a screwed joint is weaker than the pipe: some road authorities let half its strength be assumed)."
+casing = { diameter = "244.5 mm", wall = "11.99 mm", yield = "551 MPa" }
+
+[[micropile]]
+id = "fhwa-casing-141.3x12.7"
+name = "Casing 141.3 x 12.7 mm, ASTM A519/A106"
+origin = "standard"
+source = "FHWA-SA-97-070 (US federal, June 2000), table 4-5, p. 4-34, one source only; read 2026-12-25"
+note = "The casing alone: bar, drill hole, grout and stiffness are to be given, and whether it is screwed together (a screwed joint is weaker than the pipe: some road authorities let half its strength be assumed). The table's yield loads fit about 374 MPa, not the 241 MPa it states: the lower is taken."
+casing = { diameter = "141.3 mm", wall = "12.7 mm", yield = "241 MPa" }
+
+[[micropile]]
+id = "fhwa-casing-168.3x12.7"
+name = "Casing 168.3 x 12.7 mm, ASTM A519/A106"
+origin = "standard"
+source = "FHWA-SA-97-070 (US federal, June 2000), table 4-5, p. 4-34, one source only; read 2026-12-25"
+note = "The casing alone: bar, drill hole, grout and stiffness are to be given, and whether it is screwed together (a screwed joint is weaker than the pipe: some road authorities let half its strength be assumed). The table's yield loads fit about 374 MPa, not the 241 MPa it states: the lower is taken."
+casing = { diameter = "168.3 mm", wall = "12.7 mm", yield = "241 MPa" }
+
+[[micropile]]
+id = "fhwa-casing-273.1x15.9"
+name = "Casing 273.1 x 15.9 mm, ASTM A519/A106"
+origin = "standard"
+source = "FHWA-SA-97-070 (US federal, June 2000), table 4-5, p. 4-34, one source only; read 2026-12-25"
+note = "The casing alone: bar, drill hole, grout and stiffness are to be given, and whether it is screwed together (a screwed joint is weaker than the pipe: some road authorities let half its strength be assumed). The table's yield loads fit about 374 MPa, not the 241 MPa it states: the lower is taken."
+casing = { diameter = "273.1 mm", wall = "15.9 mm", yield = "241 MPa" }

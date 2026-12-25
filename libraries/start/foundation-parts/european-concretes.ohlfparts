@@ -1,0 +1,93 @@
+# Concrete strength classes C12/15 to C50/60 of EN 1992-1-1. (The Swiss classes, with the
+# values of SIA 262, are offered by the plugin sia263.)
+# A library to start with, not a maker's or a standard's table: compare every size you
+# use with your supplier's before a real design.
+#
+# CHARACTERISTIC strengths on cylinders, no design code's factor in them. Left empty: the
+# stiffness (it depends on the aggregate; the note gives the mean one).
+# Blueprints, "Copyright © 2025 Blueprints", MIT licence (github.com/Blueprints-org/blueprints), concrete.py.
+# Changed by OpenOHL on 2026-12-25: put into this format. The licences' texts: libraries/start/licences beside the programs.
+
+format = "ohl-foundation-parts"
+version = 1
+
+[[concrete]]
+id = "en-c12-15"
+name = "C12/15"
+origin = "standard"
+source = "EN 1992-1-1 table 3.1, as in Blueprints (MIT licence), concrete.py, one source only; read 2026-12-25"
+note = "Characteristic strength on cylinders. Mean stiffness with quartzite aggregate 22 (fcm/10)^0.3 = 27.1 GPa, lower with limestone or sandstone: to be given for the foundation. No code's factor in it."
+class = "C12/15"
+strength = "12 MPa"
+
+[[concrete]]
+id = "en-c16-20"
+name = "C16/20"
+origin = "standard"
+source = "EN 1992-1-1 table 3.1, as in Blueprints (MIT licence), concrete.py, one source only; read 2026-12-25"
+note = "Characteristic strength on cylinders. Mean stiffness with quartzite aggregate 22 (fcm/10)^0.3 = 28.6 GPa, lower with limestone or sandstone: to be given for the foundation. No code's factor in it."
+class = "C16/20"
+strength = "16 MPa"
+
+[[concrete]]
+id = "en-c20-25"
+name = "C20/25"
+origin = "standard"
+source = "EN 1992-1-1 table 3.1, as in Blueprints (MIT licence), concrete.py, one source only; read 2026-12-25"
+note = "Characteristic strength on cylinders. Mean stiffness with quartzite aggregate 22 (fcm/10)^0.3 = 30.0 GPa, lower with limestone or sandstone: to be given for the foundation. No code's factor in it."
+class = "C20/25"
+strength = "20 MPa"
+
+[[concrete]]
+id = "en-c25-30"
+name = "C25/30"
+origin = "standard"
+source = "EN 1992-1-1 table 3.1, as in Blueprints (MIT licence), concrete.py, one source only; read 2026-12-25"
+note = "Characteristic strength on cylinders. Mean stiffness with quartzite aggregate 22 (fcm/10)^0.3 = 31.5 GPa, lower with limestone or sandstone: to be given for the foundation. No code's factor in it."
+class = "C25/30"
+strength = "25 MPa"
+
+[[concrete]]
+id = "en-c30-37"
+name = "C30/37"
+origin = "standard"
+source = "EN 1992-1-1 table 3.1, as in Blueprints (MIT licence), concrete.py, one source only; read 2026-12-25"
+note = "Characteristic strength on cylinders. Mean stiffness with quartzite aggregate 22 (fcm/10)^0.3 = 32.8 GPa, lower with limestone or sandstone: to be given for the foundation. No code's factor in it."
+class = "C30/37"
+strength = "30 MPa"
+
+[[concrete]]
+id = "en-c35-45"
+name = "C35/45"
+origin = "standard"
+source = "EN 1992-1-1 table 3.1, as in Blueprints (MIT licence), concrete.py, one source only; read 2026-12-25"
+note = "Characteristic strength on cylinders. Mean stiffness with quartzite aggregate 22 (fcm/10)^0.3 = 34.1 GPa, lower with limestone or sandstone: to be given for the foundation. No code's factor in it."
+class = "C35/45"
+strength = "35 MPa"
+
+[[concrete]]
+id = "en-c40-50"
+name = "C40/50"
+origin = "standard"
+source = "EN 1992-1-1 table 3.1, as in Blueprints (MIT licence), concrete.py, one source only; read 2026-12-25"
+note = "Characteristic strength on cylinders. Mean stiffness with quartzite aggregate 22 (fcm/10)^0.3 = 35.2 GPa, lower with limestone or sandstone: to be given for the foundation. No code's factor in it."
+class = "C40/50"
+strength = "40 MPa"
+
+[[concrete]]
+id = "en-c45-55"
+name = "C45/55"
+origin = "standard"
+source = "EN 1992-1-1 table 3.1, as in Blueprints (MIT licence), concrete.py, one source only; read 2026-12-25"
+note = "Characteristic strength on cylinders. Mean stiffness with quartzite aggregate 22 (fcm/10)^0.3 = 36.3 GPa, lower with limestone or sandstone: to be given for the foundation. No code's factor in it."
+class = "C45/55"
+strength = "45 MPa"
+
+[[concrete]]
+id = "en-c50-60"
+name = "C50/60"
+origin = "standard"
+source = "EN 1992-1-1 table 3.1, as in Blueprints (MIT licence), concrete.py, one source only; read 2026-12-25"
+note = "Characteristic strength on cylinders. Mean stiffness with quartzite aggregate 22 (fcm/10)^0.3 = 37.3 GPa, lower with limestone or sandstone: to be given for the foundation. No code's factor in it."
+class = "C50/60"
+strength = "50 MPa"
