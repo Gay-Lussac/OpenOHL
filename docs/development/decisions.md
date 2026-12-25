@@ -8,6 +8,28 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (the exported 3D page asks nothing of any server)
+
+**Decision (2026-12-25):** the 3D page `ohl line --html` writes draws with code of its own, in the
+page. The one change in the core (`ohl-line`) for it; no calculation is touched. Built, in active
+development (not approved yet). [The 3D page](../user-guide/line-file.md#the-3d-page),
+[where the programs go online](internet-access.md).
+
+- **What was wrong.** The page loaded the library three.js from a public server each time it was
+  opened: no picture without the internet, and that server learned of each opening.
+- **Now** `crates/ohl-line/src/viewer.js` is put into the page: plain WebGL 2, no library. The
+  page's Content-Security-Policy allows nothing from outside, and no script but this one, named by its
+  hash.
+- **The same picture and controls**, the same data in it. Changed besides: the first view is across
+  the line whatever its direction (before, from the south-east, along a line running that way);
+  lines are 1¼ pixels of the page wide, not one pixel of a fine screen; two fingers pan and
+  zoom, and the page says so on such a screen; without WebGL 2 it says so in place of a black page.
+- **Names of a file** are written without `<` in the page's data, so that none can end its script or open
+  a comment in it. A colour is set as a colour, not written into the page's text.
+- **Pages written before** still ask that server: write them anew.
+- **Checked** by tests (no web address in the page, the hash, names with `</script>`, more than 65 535
+  ground points) and by `tools/check_internet.py`, whose exception for this page is gone.
+
 ## 2026-12-25 (a self-weight switched off is off in the exports too)
 
 Built, in active development (not approved yet). Found in the review of the code of 2026-12-24.
@@ -167,8 +189,8 @@ approved yet). No calculation, interface version or plugin file changes.
 - **The list of what goes online** is a page, [Where the programs go online](internet-access.md), and
   `tools/check.sh` fails when a library for the network, a connection or a page that loads something
   from the internet comes in without being on it (`tools/check_internet.py`, reads the files only).
-- **Open**: one place on the list loads a script from a public server when a page is opened: the
-  exported 3D page (three.js).
+- **Open then**: one place on the list loaded a script from a public server when a page was opened,
+  the exported 3D page. Closed the same day (above).
 
 ## 2026-12-25 (bolts in tension: the moment about both axes)
 

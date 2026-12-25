@@ -66,6 +66,7 @@ LOADS = [
         (r"\bimport\b[^;\n]{0,200}?[\"']" + FAR, "a script"),
         (r"\"(?:imports|three)\"\s*:\s*[{\s]*(?:\"[^\"]*\"\s*:\s*)?\"" + FAR, "a script"),
         (r"\b(?:fetch|importScripts|EventSource|WebSocket)\(\s*[\"'`](?:https?|wss?)://[\w.-]+\.", "data"),
+        (r"\.src\s*=\s*[\"'`]" + FAR + r"|\bnew\s+(?:Shared)?Worker\(\s*[\"'`]" + FAR, "a script or picture"),
         (r"!\[[^\]\n]*\]\(\s*<?" + FAR, "a picture"),
         (r"\b(?:cdnjs\.|cdn\.|unpkg\.com|fonts\.googleapis|fonts\.gstatic)", "a public server's file"),
         (r"^\s*mathjax-support\s*=\s*true", "the formulas' script"),
@@ -187,6 +188,8 @@ def test():
         ("a.css", "@font-face { src: url(https://x.org/a.woff) }"),
         ("a.js", 'import * as T from "https://x.org/t.js";'),
         ("a.js", "fetch('https://x.org/a.json')"),
+        ("a.js", 'const s = document.createElement("script"); s.src = "https://x.org/a.js";'),
+        ("a.js", "new Worker('https://x.org/a.js')"),
         ("a.rs", 'const P: &str = "<script src=\\"https://x.org/a.js\\"></script>";'),
         ("a.md", "![a](https://x.org/a.png)"),
         ("a.svg", '<image href="https://x.org/a.png"/>'),
@@ -197,6 +200,7 @@ def test():
         ("a.svg", '<svg xmlns="http://www.w3.org/2000/svg"><use href="#a"/></svg>'),
         ("a.md", "[a](https://x.org) ![a](images/a.png)"),
         ("a.js", "new WebSocket(`wss://${location.host}/ws`); fetch(url)"),
+        ("a.js", 'a.href = "https://x.org"; picture.src = "a.png"; // see https://x.org'),
     ]
     for name, text in far:
         assert loads(name, text), (name, text)

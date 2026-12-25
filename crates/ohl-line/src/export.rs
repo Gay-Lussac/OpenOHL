@@ -57,9 +57,11 @@ pub fn spans_csv(shapes: &[SectionShape]) -> String {
 }
 
 /// A self-contained HTML page showing structures, insulators and wires in
-/// 3D (three.js from a CDN). Coordinates are shifted to a local origin (the
-/// first structure) so that the graphics card's 32-bit floats keep
-/// millimetre precision even with national-grid coordinates (~2.6e6 m).
+/// 3D. Its drawing code is in it (`viewer.js`, plain WebGL): opened, it asks
+/// nothing of any server, and its Content-Security-Policy forbids it to.
+/// Coordinates are shifted to a local origin (the first structure) so that
+/// the graphics card's 32-bit floats keep millimetre precision even with
+/// national-grid coordinates (~2.6e6 m).
 ///
 /// Wires are coloured by phase ([`Line::section_color`]) with a legend;
 /// insulators of solved sections are drawn to their solved clamps (V-string
@@ -252,16 +254,46 @@ pub fn viewer_html_with(
         ground_triangles,
         markers.join(",")
     );
-    VIEWER_TEMPLATE
-        .replace("__TITLE__", &html_escape(title))
-        .replace("__DATA__", &data)
+    let (title, policy) = (html_escape(title), script_hash(VIEWER_SCRIPT));
+    // The template's words between `__` in one pass: what is put in is not
+    // searched again (a title may say `__DATA__`).
+    let mut page = String::with_capacity(data.len() + 32 * 1024);
+    for (k, part) in VIEWER_TEMPLATE.split("__").enumerate() {
+        page.push_str(match part {
+            _ if k % 2 == 0 => part,
+            "TITLE" => &title,
+            "POLICY" => &policy,
+            "SCRIPT" => VIEWER_SCRIPT,
+            "DATA" => &data,
+            other => unreachable!("the viewer's template says __{other}__"),
+        });
+    }
+    page
 }
 
-/// A JSON string literal safe inside a `<script>` element.
+/// A JSON string literal safe inside a `<script>` element: without `<`
+/// neither `</script>` nor `<!--` can be read out of a name.
 fn json_string(text: &str) -> String {
     serde_json::to_string(text)
         .expect("strings serialise")
-        .replace("</", "<\\/")
+        .replace('<', "\\u003c")
+}
+
+/// What a Content-Security-Policy calls the script `text`, the only one it
+/// lets run: `sha256-` and the hash in base 64.
+fn script_hash(text: &str) -> String {
+    use sha2_hw::{Digest, Sha256};
+    const DIGITS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::from("sha256-");
+    for three in Sha256::digest(text.as_bytes()).chunks(3) {
+        let byte = |k: usize| u32::from(three.get(k).copied().unwrap_or(0));
+        let bits = (byte(0) << 16) | (byte(1) << 8) | byte(2);
+        for k in 0..4 {
+            let digit = DIGITS[((bits >> (18 - 6 * k)) & 63) as usize];
+            out.push(if k <= three.len() { digit as char } else { '=' });
+        }
+    }
+    out
 }
 
 fn html_escape(text: &str) -> String {
@@ -270,98 +302,40 @@ fn html_escape(text: &str) -> String {
         .replace('>', "&gt;")
 }
 
+/// The page's drawing code.
+const VIEWER_SCRIPT: &str = include_str!("viewer.js");
+
 const VIEWER_TEMPLATE: &str = r#"<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '__POLICY__'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #10151c; color: #dfe6ee; font: 13px system-ui, sans-serif; }
-  #info { position: absolute; top: 8px; left: 10px; background: rgba(16,21,28,.8); padding: 6px 10px; border-radius: 6px; }
-  canvas { display: block; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #10151c; color: #dfe6ee; font: 13px system-ui, sans-serif; }
+  [hidden] { display: none !important; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #info { position: absolute; top: 8px; left: 10px; max-width: calc(100% - 40px); background: rgba(16,21,28,.8); padding: 6px 10px; border-radius: 6px; }
+  #none { max-width: 34em; margin: 6px 0 0; }
   #legend { margin-top: 4px; }
   #legend span { display: inline-block; margin-right: 10px; white-space: nowrap; }
   #markers { margin-top: 4px; color: #ff8080; max-height: 30vh; overflow: auto; }
-  #legend i { display: inline-block; width: 14px; height: 3px; margin-right: 4px; vertical-align: middle; }
+  #legend i { display: inline-block; width: 14px; height: 3px; background: #fff; margin-right: 4px; vertical-align: middle; }
+  .fingers { display: none; }
+  @media (pointer: coarse) { .mouse { display: none; } .fingers { display: inline; } }
 </style>
 </head>
 <body>
-<div id="info"><b>__TITLE__</b><br>drag: rotate · right-drag: pan · wheel: zoom · <span id="counts"></span><br>
-<label>vertical exaggeration <input id="exag" type="range" min="1" max="10" step="1" value="1"> <span id="exagv">×1</span></label>
+<canvas id="view" role="img" aria-label="The line in 3D"></canvas>
+<div id="info"><b>__TITLE__</b><br><span id="counts"></span>
+<div id="controls"><span class="mouse">drag: rotate · right-drag: pan · wheel: zoom</span><span class="fingers">one finger: rotate · two fingers: pan and zoom</span><br>
+<label>vertical exaggeration <input id="exag" type="range" min="1" max="10" step="1" value="1" autocomplete="off"> <span id="exagv">×1</span></label></div>
+<p id="none" hidden>This browser cannot draw the line in 3D: WebGL 2 is missing or turned off. Open the page in a current browser with hardware acceleration turned on.</p>
+<noscript><p>The line is drawn by the script in this page, and scripts are turned off in this browser.</p></noscript>
 <div id="legend"></div><div id="markers"></div></div>
-<script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
-</script>
-<script type="module">
-import * as THREE from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-const data = __DATA__;
-// Local coordinates: x east, y north, z up. three.js is y-up: map (x, y, z) -> (x, z, -y).
-const v = p => new THREE.Vector3(p[0], p[2], -p[1]);
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x10151c);
-const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.5, 200000);
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setSize(innerWidth, innerHeight);
-document.body.appendChild(renderer.domElement);
-const controls = new OrbitControls(camera, renderer.domElement);
-const model = new THREE.Group();
-scene.add(model);
-const line = (points, color) => model.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points.map(v)), new THREE.LineBasicMaterial({ color })));
-data.structures.forEach(s => s.sticks.length ? s.sticks.forEach(m => line(m, 0x9aa7b4)) : line([s.base, s.top], 0x9aa7b4));
-// Insulators: [top, clamp, slack]; slack V-string legs in magenta.
-data.insulators.forEach(i => line([i[0], i[1]], i[2] ? 0xff4fd8 : 0x6fd3ff));
-data.wires.forEach(w => line(w.p, new THREE.Color(w.c)));
-// Ground surface (lit, flat-shaded) and markers.
-if (data.ground.t.length) {
-  const g = new THREE.BufferGeometry();
-  const p = data.ground.p, pos = new Float32Array(p.length);
-  for (let k = 0; k < p.length; k += 3) { pos[k] = p[k]; pos[k + 1] = p[k + 2]; pos[k + 2] = -p[k + 1]; }
-  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  g.setIndex(data.ground.t);
-  g.computeVertexNormals();
-  model.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x4f6b45, side: THREE.DoubleSide, flatShading: true })));
-  scene.add(new THREE.HemisphereLight(0xdfe6ee, 0x202a20, 1.6));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.2);
-  sun.position.set(1, 2, 1);
-  scene.add(sun);
-}
-const markerList = document.getElementById("markers");
-data.markers.forEach(([p, label]) => {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(2, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff3030 }));
-  m.position.copy(v(p));
-  model.add(m);
-  const item = document.createElement("div");
-  item.textContent = "⚠ " + label;
-  markerList.append(item);
-});
-const legend = document.getElementById("legend");
-data.legend.forEach(([label, color]) => {
-  const item = document.createElement("span");
-  item.innerHTML = `<i style="background:${color}"></i>`;
-  item.append(label);
-  legend.append(item);
-});
-const box = new THREE.Box3().setFromObject(model);
-const center = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()).length();
-controls.target.copy(center);
-// Start looking across the line from the side, far enough to see all of it.
-camera.position.copy(center).add(new THREE.Vector3(size * 0.35, size * 0.45, size * 0.75));
-controls.update();
-document.getElementById("counts").textContent = `${data.structures.length} structures, ${data.wires.length} spans and jumpers`;
-// Vertical exaggeration scales heights (three.js y) around the line's centre height.
-const exag = document.getElementById("exag"), exagv = document.getElementById("exagv");
-exag.addEventListener("input", () => {
-  const k = Number(exag.value);
-  model.scale.set(1, k, 1);
-  model.position.y = center.y * (1 - k);
-  exagv.textContent = `×${k}`;
-});
-addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
-renderer.setAnimationLoop(() => renderer.render(scene, camera));
-</script>
+<script type="application/json" id="data">__DATA__</script>
+<script>__SCRIPT__</script>
 </body>
 </html>
 "#;
@@ -406,5 +380,63 @@ mod tests {
         // Default phase colours: phases 1 and 2 of the example.
         assert!(html.contains(crate::DEFAULT_PHASE_COLORS[0]));
         assert!(html.contains(crate::DEFAULT_PHASE_COLORS[1]));
+    }
+
+    /// The data of a page, as the browser finds it: up to the first `</`.
+    fn data(html: &str) -> serde_json::Value {
+        let (_, rest) = html.split_once("id=\"data\">").unwrap();
+        serde_json::from_str(rest.split_once("</").unwrap().0).unwrap()
+    }
+
+    /// The page asks nothing of any server: no address in it, and a policy
+    /// that lets only its own script run.
+    #[test]
+    fn the_viewer_loads_nothing_from_outside() {
+        let html = viewer_html(&crate::tests::example(), &[], "x");
+        for far in [
+            "http:", "https:", "ws:", "wss:", "=\"//", "(//", " src", "href", "import ", "import(",
+            "url(",
+        ] {
+            assert!(!html.contains(far), "{far}");
+        }
+        assert!(html.contains("default-src 'none'"));
+        // (The hash of a text of its own, as `openssl dgst -sha256 -binary |
+        // base64` gives it.)
+        assert_eq!(
+            script_hash("alert(1)"),
+            "sha256-bhHHL3z2vDgxUt0W3dWQOrprscmda2Y5pLsLg4GF+pI="
+        );
+        let (_, rest) = html.split_once("<script>").unwrap();
+        let (script, _) = rest.split_once("</script>").unwrap();
+        assert!(html.contains(&format!("script-src '{}';", script_hash(script))));
+        assert_eq!(html.matches("<script").count(), 2);
+    }
+
+    /// Names that would end the script, open a comment in it or stand for
+    /// one of the template's words stay names.
+    #[test]
+    fn names_stay_names_in_the_viewer() {
+        let mut line = crate::tests::example();
+        let bad = "</script><!--<script>\"\\ __DATA__ __SCRIPT__ é";
+        line.structures[0].id = bad.into();
+        let extras = ViewerExtras {
+            ground: Some((
+                vec![line.structures[0].position; 70_000],
+                vec![[0, 1, 69_999]],
+            )),
+            markers: vec![(line.structures[0].position, bad.into())],
+            ..ViewerExtras::default()
+        };
+        let html = viewer_html_with(&line, &[], bad, &extras);
+        assert_eq!(html.matches("</script>").count(), 2);
+        assert!(!html.contains("<!--"));
+        let data = data(&html);
+        assert_eq!(data["structures"][0]["id"], bad);
+        assert_eq!(data["markers"][0][1], bad);
+        assert_eq!(data["ground"]["t"][2], 69_999);
+        assert_eq!(
+            data["structures"][0]["base"],
+            serde_json::json!([0.0, 0.0, 0.0])
+        );
     }
 }

@@ -25,7 +25,7 @@ they say.
 | `ohl network …`, `ohl serve --database` | a user runs the command | the PostgreSQL database named |
 | every program | the reader clicks a web or mail address in the manual or in a plugin's help page | that address, in the browser |
 
-Nothing else but the files named
+Nothing else but the file named
 [at the end](#pages-that-load-something-from-the-internet): no search for
 updates, no use statistics, no error reports, no fonts, maps or libraries
 fetched. OHL-Structure and OHL-Foundations do not go online.
@@ -71,13 +71,19 @@ or join).
 ## Pages that load something from the internet
 
 Checked: no page the programs ship or write loads a script, a style, a
-font or a picture from the internet, but these:
+font or a picture from the internet, but this one:
 
 | File | What | State |
 |---|---|---|
-| `crates/ohl-line/src/export.rs` | the exported 3D page loads the drawing library three.js from a public server when it is opened | known, open: part of the calculating core, not changed without asking |
 | `README.md` | the badges at its top | a text file; it is a page only on the repository's site |
 
 The manual sets its formulas with the copy of KaTeX shipped with it
 (`docs/formulas`, since 2026-12-25), and the head of each of its pages
 (`theme/head.hbs`) forbids the browser anything from elsewhere.
+
+The 3D page `ohl line --html` writes draws with its own code
+(`crates/ohl-line/src/viewer.js`, since 2026-12-25; before, it loaded the
+library three.js from a public server when it was opened). It holds its
+data and its script and works without the internet; its head forbids the
+browser anything from elsewhere and any script but that one. **A page
+written before that date still asks that server**: write it anew.

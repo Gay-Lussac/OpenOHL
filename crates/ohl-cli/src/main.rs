@@ -454,7 +454,8 @@ struct LineArgs {
     /// Weather cases to run, by tag (repeatable).
     #[arg(long)]
     tag: Vec<String>,
-    /// Write a standalone 3D viewer (HTML).
+    /// Write a 3D page of the line (HTML): one file for a browser, which needs
+    /// no internet.
     #[arg(long)]
     html: Option<PathBuf>,
     /// Write all wire points as CSV.
