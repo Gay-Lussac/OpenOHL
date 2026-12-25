@@ -1629,7 +1629,8 @@ strings from 34.5 to 400 kV
 ([strings](docs/user-guide/structure-library.md#the-shipped-strings)) and
 the parts 19 of them are made of
 ([parts](docs/user-guide/library-editors.md#the-shipped-parts)), all from US
-federal documents; the lists of wire types and of a string's assemblies
+federal documents; 29 conductor sizes common in Switzerland, their values
+worked out from their wires, without creep; the lists of wire types and of a string's assemblies
 searched by name; a string without a weight or a wind area said with every
 result. Open: European strings for 110, 220 and 380 kV with published
 weights, the creep of European wires, resistances of the American wires for

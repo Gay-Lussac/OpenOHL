@@ -33,6 +33,12 @@ Built, in active development (not approved yet). [Shipped wires](../user-guide/w
   loads and at tension strings, a missing wind area for the swing and the loads.
 - **The wire type lists** of the section, jumper and spotting windows and a string's library label have the
   search of the object lists; **Browse shipped…** opens the shipped files.
+- **29 conductor sizes common in Switzerland**, with values worked out from the number and diameter of their
+  wires, no table copied and no maker named. **Decision (2026-12-25):** "Ok if it's annonymised then yes".
+  Densities, resistivities and strengths come from open documents named in the file's head; modulus and thermal
+  expansion from annex 11 of the Swiss Ordinance on Electrical Lines (SR 734.31), nothing else of it. For the
+  strength of hard-drawn aluminium wire by diameter no open source was found: its lowest value is taken for all,
+  up to 6.4 % under a published table. They have no creep data: NOT ON THE SAFE SIDE, said in each name.
 - Missing: European strings for 110, 220 and 380 kV with published weights, creep of European wires.
 
 ## 2026-12-25 (a larger bolt only where the member is too short)

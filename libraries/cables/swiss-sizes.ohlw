@@ -1,0 +1,449 @@
+# OpenOHL wire library (.ohlw): 29 conductor sizes common in Switzerland: 11
+#   of aluminium alloy (AL3), 9 of aluminium with a steel core (AL1/ST1A), 9
+#   of aluminium alloy with a steel core (AL3/ST1A).
+# Every value is WORKED OUT from the number and diameter of the wires; none is
+#   copied from a table. To start from: compare every value with the data
+#   sheet of the wire you buy.
+#
+# NOT ON THE SAFE SIDE for the sag after years: NO CREEP DATA. Without it the
+#   wire is computed as it was strung, and the real one hangs lower. The
+#   program says so with the results. Safe: the maker's creep data.
+#
+# How each value is worked out, and from what:
+# - area = number of wires x pi/4 x diameter². The number in the designation
+#   is the area in mm².
+# - diameter: the layers of wires on each other (37 wires: 7 wire diameters,
+#   61: 9, 91: 11; with a steel core: the core, and two aluminium wires per
+#   layer).
+# - mass_per_length = 1.03 x aluminium area x 2.703 kg/dm³ + steel area x 8.00
+#   kg/dm³. Density of aluminium and its alloy: [1], table 1. The 3 % for the
+#   twist: [1] takes 2 % in its tables for cables up to 1013 mm² and 3 %
+#   above; 3 % for all here, on the heavy side. Steel: the mass of galvanised
+#   strand per area, twist included, in [2], page 469: 7.95 to 7.97 kg/dm³,
+#   rounded up.
+# - dc_resistance at 20 °C = 1.03 x resistivity / aluminium area; the steel is
+#   left out. Resistivity: AL1 0.028264 ohm mm²/m, 61 % conductivity [1],
+#   table 1; AL3 0.03253, from its least conductivity of 53 % [3] and the
+#   0.0172406 of 100 % (10.371 ohm cmil/ft [1], page 1).
+# - rated_tensile_strength = aluminium area x 155 N/mm² (AL1) or 295 N/mm²
+#   (AL3) + steel area x 1100 N/mm²: the sum of the wires, the steel at 1 %
+#   stretch, where the aluminium breaks ([4], [5]). 295 N/mm² is the least of
+#   the alloy's wires [3]. 155 N/mm² is the lowest of hard-drawn pure
+#   aluminium wire [3]; wires of these diameters are stronger, so the strength
+#   is on the low side. 1100 N/mm²: core wire of a common steel-cored
+#   conductor at 1 % stretch [4].
+# - modulus and thermal_expansion: Swiss Ordinance of 30 March 1994 on
+#   Electrical Lines (Verordnung über elektrische Leitungen, SR 734.31), annex
+#   11, state 1 August 2025: stranded aluminium 54, stranded alloy 57,
+#   stranded steel 185 kN/mm²; 23e-6 and 11.5e-6 per °C.
+# Mass and resistance are rounded up, strength down.
+#
+# [1] National Bureau of Standards, Handbook 109, Aluminum Wire Tables (1972),
+#   https://nvlpubs.nist.gov/nistpubs/Legacy/hb/nbshandbook109.pdf
+# [2] US Bureau of Reclamation, Transmission Line Design Manual (1980),
+#   archive.org, item micro_IA41152850_0075
+# [3] A. Allamki and others, Precipitation Hardening of the Electrical
+#   Conductor Aluminum Alloy 6201, Metals 13 (2023) 1111,
+#   https://doi.org/10.3390/met13061111 (licence CC BY 4.0), which gives the
+#   295 N/mm² and 53 % after EN 50183
+# [4] US patent 4514237 (1985)
+# [5] US patent 9847152; the factors below 1 it applies to the American
+#   strengths are not applied here
+# All read on 2026-12-25.
+format = "ohl-wire"
+version = 1
+
+[[cable]]
+id = "swiss-239-al3"
+name = "239-AL3, no creep data (37 x 2.87 mm)"
+kind = "aaac"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "20.09 mm"
+mass_per_length = "0.6665 kg/m"
+rated_tensile_strength = "70.61 kN"
+outer = { area = "239.36 mm²", modulus = "57 GPa", thermal_expansion = 23.0e-6, strands = 37 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.1400 Ω/km" }
+
+[[cable]]
+id = "swiss-301-al3"
+name = "301-AL3, no creep data (37 x 3.22 mm)"
+kind = "aaac"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "22.54 mm"
+mass_per_length = "0.8389 kg/m"
+rated_tensile_strength = "88.88 kN"
+outer = { area = "301.30 mm²", modulus = "57 GPa", thermal_expansion = 23.0e-6, strands = 37 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.1113 Ω/km" }
+
+[[cable]]
+id = "swiss-299-al3"
+name = "299-AL3, no creep data (61 x 2.50 mm)"
+kind = "aaac"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "22.50 mm"
+mass_per_length = "0.8337 kg/m"
+rated_tensile_strength = "88.33 kN"
+outer = { area = "299.43 mm²", modulus = "57 GPa", thermal_expansion = 23.0e-6, strands = 61 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.1119 Ω/km" }
+
+[[cable]]
+id = "swiss-403-al3"
+name = "403-AL3, no creep data (61 x 2.90 mm)"
+kind = "aaac"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "26.10 mm"
+mass_per_length = "1.1218 kg/m"
+rated_tensile_strength = "118.86 kN"
+outer = { area = "402.92 mm²", modulus = "57 GPa", thermal_expansion = 23.0e-6, strands = 61 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.0832 Ω/km" }
+
+[[cable]]
+id = "swiss-497-al3"
+name = "497-AL3, no creep data (61 x 3.22 mm)"
+kind = "aaac"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "28.98 mm"
+mass_per_length = "1.3830 kg/m"
+rated_tensile_strength = "146.53 kN"
+outer = { area = "496.74 mm²", modulus = "57 GPa", thermal_expansion = 23.0e-6, strands = 61 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.0675 Ω/km" }
+
+[[cable]]
+id = "swiss-551-al3"
+name = "551-AL3, no creep data (61 x 3.39 mm)"
+kind = "aaac"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "30.51 mm"
+mass_per_length = "1.5329 kg/m"
+rated_tensile_strength = "162.42 kN"
+outer = { area = "550.58 mm²", modulus = "57 GPa", thermal_expansion = 23.0e-6, strands = 61 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.0609 Ω/km" }
+
+[[cable]]
+id = "swiss-548-al3"
+name = "548-AL3, no creep data (91 x 2.77 mm)"
+kind = "aaac"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "30.47 mm"
+mass_per_length = "1.5268 kg/m"
+rated_tensile_strength = "161.77 kN"
+outer = { area = "548.39 mm²", modulus = "57 GPa", thermal_expansion = 23.0e-6, strands = 91 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.0611 Ω/km" }
+
+[[cable]]
+id = "swiss-600-al3"
+name = "600-AL3, no creep data (61 x 3.54 mm)"
+kind = "aaac"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "31.86 mm"
+mass_per_length = "1.6716 kg/m"
+rated_tensile_strength = "177.11 kN"
+outer = { area = "600.38 mm²", modulus = "57 GPa", thermal_expansion = 23.0e-6, strands = 61 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.0559 Ω/km" }
+
+[[cable]]
+id = "swiss-601-al3"
+name = "601-AL3, no creep data (91 x 2.90 mm)"
+kind = "aaac"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "31.90 mm"
+mass_per_length = "1.6735 kg/m"
+rated_tensile_strength = "177.31 kN"
+outer = { area = "601.07 mm²", modulus = "57 GPa", thermal_expansion = 23.0e-6, strands = 91 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.0558 Ω/km" }
+
+[[cable]]
+id = "swiss-802-al3"
+name = "802-AL3, no creep data (91 x 3.35 mm)"
+kind = "aaac"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "36.85 mm"
+mass_per_length = "2.2331 kg/m"
+rated_tensile_strength = "236.61 kN"
+outer = { area = "802.09 mm²", modulus = "57 GPa", thermal_expansion = 23.0e-6, strands = 91 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.0418 Ω/km" }
+
+[[cable]]
+id = "swiss-1000-al3"
+name = "1000-AL3, no creep data (91 x 3.74 mm)"
+kind = "aaac"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "41.14 mm"
+mass_per_length = "2.7833 kg/m"
+rated_tensile_strength = "294.91 kN"
+outer = { area = "999.71 mm²", modulus = "57 GPa", thermal_expansion = 23.0e-6, strands = 91 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.0336 Ω/km" }
+
+[[cable]]
+id = "swiss-194-45-al1"
+name = "194-AL1/45-ST1A, no creep data (30 x 2.87 + 7 x 2.87 mm)"
+kind = "acsr"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "20.09 mm"
+mass_per_length = "0.9027 kg/m"
+rated_tensile_strength = "79.89 kN"
+outer = { area = "194.08 mm²", modulus = "54 GPa", thermal_expansion = 23.0e-6, strands = 30 }
+core = { area = "45.28 mm²", modulus = "185 GPa", thermal_expansion = 11.5e-6, strands = 7 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.1501 Ω/km" }
+
+[[cable]]
+id = "swiss-212-49-al1"
+name = "212-AL1/49-ST1A, no creep data (30 x 3.00 + 7 x 3.00 mm)"
+kind = "acsr"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "21.00 mm"
+mass_per_length = "0.9863 kg/m"
+rated_tensile_strength = "87.29 kN"
+outer = { area = "212.06 mm²", modulus = "54 GPa", thermal_expansion = 23.0e-6, strands = 30 }
+core = { area = "49.48 mm²", modulus = "185 GPa", thermal_expansion = 11.5e-6, strands = 7 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.1373 Ω/km" }
+
+[[cable]]
+id = "swiss-244-57-al1"
+name = "244-AL1/57-ST1A, no creep data (30 x 3.22 + 7 x 3.22 mm)"
+kind = "acsr"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "22.54 mm"
+mass_per_length = "1.1362 kg/m"
+rated_tensile_strength = "100.57 kN"
+outer = { area = "244.30 mm²", modulus = "54 GPa", thermal_expansion = 23.0e-6, strands = 30 }
+core = { area = "57.00 mm²", modulus = "185 GPa", thermal_expansion = 11.5e-6, strands = 7 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.1192 Ω/km" }
+
+[[cable]]
+id = "swiss-282-66-al1"
+name = "282-AL1/66-ST1A, no creep data (30 x 3.46 + 7 x 3.46 mm)"
+kind = "acsr"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "24.22 mm"
+mass_per_length = "1.3119 kg/m"
+rated_tensile_strength = "116.12 kN"
+outer = { area = "282.07 mm²", modulus = "54 GPa", thermal_expansion = 23.0e-6, strands = 30 }
+core = { area = "65.82 mm²", modulus = "185 GPa", thermal_expansion = 11.5e-6, strands = 7 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.1033 Ω/km" }
+
+[[cable]]
+id = "swiss-357-46-al1"
+name = "357-AL1/46-ST1A, no creep data (54 x 2.90 + 7 x 2.90 mm)"
+kind = "acsr"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "26.10 mm"
+mass_per_length = "1.3630 kg/m"
+rated_tensile_strength = "106.14 kN"
+outer = { area = "356.68 mm²", modulus = "54 GPa", thermal_expansion = 23.0e-6, strands = 54 }
+core = { area = "46.24 mm²", modulus = "185 GPa", thermal_expansion = 11.5e-6, strands = 7 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.0817 Ω/km" }
+
+[[cable]]
+id = "swiss-440-57-al1"
+name = "440-AL1/57-ST1A, no creep data (54 x 3.22 + 7 x 3.22 mm)"
+kind = "acsr"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "28.98 mm"
+mass_per_length = "1.6804 kg/m"
+rated_tensile_strength = "130.86 kN"
+outer = { area = "439.74 mm²", modulus = "54 GPa", thermal_expansion = 23.0e-6, strands = 54 }
+core = { area = "57.00 mm²", modulus = "185 GPa", thermal_expansion = 11.5e-6, strands = 7 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.0663 Ω/km" }
+
+[[cable]]
+id = "swiss-487-63-al1"
+name = "487-AL1/63-ST1A, no creep data (54 x 3.39 + 7 x 3.39 mm)"
+kind = "acsr"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "30.51 mm"
+mass_per_length = "1.8625 kg/m"
+rated_tensile_strength = "145.04 kN"
+outer = { area = "487.40 mm²", modulus = "54 GPa", thermal_expansion = 23.0e-6, strands = 54 }
+core = { area = "63.18 mm²", modulus = "185 GPa", thermal_expansion = 11.5e-6, strands = 7 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.0598 Ω/km" }
+
+[[cable]]
+id = "swiss-531-69-al1"
+name = "531-AL1/69-ST1A, no creep data (54 x 3.54 + 7 x 3.54 mm)"
+kind = "acsr"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "31.86 mm"
+mass_per_length = "2.0309 kg/m"
+rated_tensile_strength = "158.16 kN"
+outer = { area = "531.48 mm²", modulus = "54 GPa", thermal_expansion = 23.0e-6, strands = 54 }
+core = { area = "68.90 mm²", modulus = "185 GPa", thermal_expansion = 11.5e-6, strands = 7 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.0548 Ω/km" }
+
+[[cable]]
+id = "swiss-748-97-al1"
+name = "748-AL1/97-ST1A, no creep data (96 x 3.15 + 19 x 2.55 mm)"
+kind = "acsr"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "37.95 mm"
+mass_per_length = "2.8592 kg/m"
+rated_tensile_strength = "222.69 kN"
+outer = { area = "748.14 mm²", modulus = "54 GPa", thermal_expansion = 23.0e-6, strands = 96 }
+core = { area = "97.03 mm²", modulus = "185 GPa", thermal_expansion = 11.5e-6, strands = 19 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.0390 Ω/km" }
+
+[[cable]]
+id = "swiss-194-45-al3"
+name = "194-AL3/45-ST1A, no creep data (30 x 2.87 + 7 x 2.87 mm)"
+kind = "other"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "20.09 mm"
+mass_per_length = "0.9027 kg/m"
+rated_tensile_strength = "107.06 kN"
+outer = { area = "194.08 mm²", modulus = "57 GPa", thermal_expansion = 23.0e-6, strands = 30 }
+core = { area = "45.28 mm²", modulus = "185 GPa", thermal_expansion = 11.5e-6, strands = 7 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.1727 Ω/km" }
+
+[[cable]]
+id = "swiss-212-49-al3"
+name = "212-AL3/49-ST1A, no creep data (30 x 3.00 + 7 x 3.00 mm)"
+kind = "other"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "21.00 mm"
+mass_per_length = "0.9863 kg/m"
+rated_tensile_strength = "116.98 kN"
+outer = { area = "212.06 mm²", modulus = "57 GPa", thermal_expansion = 23.0e-6, strands = 30 }
+core = { area = "49.48 mm²", modulus = "185 GPa", thermal_expansion = 11.5e-6, strands = 7 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.1581 Ω/km" }
+
+[[cable]]
+id = "swiss-244-57-al3"
+name = "244-AL3/57-ST1A, no creep data (30 x 3.22 + 7 x 3.22 mm)"
+kind = "other"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "22.54 mm"
+mass_per_length = "1.1362 kg/m"
+rated_tensile_strength = "134.77 kN"
+outer = { area = "244.30 mm²", modulus = "57 GPa", thermal_expansion = 23.0e-6, strands = 30 }
+core = { area = "57.00 mm²", modulus = "185 GPa", thermal_expansion = 11.5e-6, strands = 7 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.1372 Ω/km" }
+
+[[cable]]
+id = "swiss-282-66-al3"
+name = "282-AL3/66-ST1A, no creep data (30 x 3.46 + 7 x 3.46 mm)"
+kind = "other"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "24.22 mm"
+mass_per_length = "1.3119 kg/m"
+rated_tensile_strength = "155.61 kN"
+outer = { area = "282.07 mm²", modulus = "57 GPa", thermal_expansion = 23.0e-6, strands = 30 }
+core = { area = "65.82 mm²", modulus = "185 GPa", thermal_expansion = 11.5e-6, strands = 7 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.1188 Ω/km" }
+
+[[cable]]
+id = "swiss-357-46-al3"
+name = "357-AL3/46-ST1A, no creep data (54 x 2.90 + 7 x 2.90 mm)"
+kind = "other"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "26.10 mm"
+mass_per_length = "1.3630 kg/m"
+rated_tensile_strength = "156.08 kN"
+outer = { area = "356.68 mm²", modulus = "57 GPa", thermal_expansion = 23.0e-6, strands = 54 }
+core = { area = "46.24 mm²", modulus = "185 GPa", thermal_expansion = 11.5e-6, strands = 7 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.0940 Ω/km" }
+
+[[cable]]
+id = "swiss-440-57-al3"
+name = "440-AL3/57-ST1A, no creep data (54 x 3.22 + 7 x 3.22 mm)"
+kind = "other"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "28.98 mm"
+mass_per_length = "1.6804 kg/m"
+rated_tensile_strength = "192.42 kN"
+outer = { area = "439.74 mm²", modulus = "57 GPa", thermal_expansion = 23.0e-6, strands = 54 }
+core = { area = "57.00 mm²", modulus = "185 GPa", thermal_expansion = 11.5e-6, strands = 7 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.0762 Ω/km" }
+
+[[cable]]
+id = "swiss-487-63-al3"
+name = "487-AL3/63-ST1A, no creep data (54 x 3.39 + 7 x 3.39 mm)"
+kind = "other"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "30.51 mm"
+mass_per_length = "1.8625 kg/m"
+rated_tensile_strength = "213.28 kN"
+outer = { area = "487.40 mm²", modulus = "57 GPa", thermal_expansion = 23.0e-6, strands = 54 }
+core = { area = "63.18 mm²", modulus = "185 GPa", thermal_expansion = 11.5e-6, strands = 7 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.0688 Ω/km" }
+
+[[cable]]
+id = "swiss-531-69-al3"
+name = "531-AL3/69-ST1A, no creep data (54 x 3.54 + 7 x 3.54 mm)"
+kind = "other"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "31.86 mm"
+mass_per_length = "2.0309 kg/m"
+rated_tensile_strength = "232.57 kN"
+outer = { area = "531.48 mm²", modulus = "57 GPa", thermal_expansion = 23.0e-6, strands = 54 }
+core = { area = "68.90 mm²", modulus = "185 GPa", thermal_expansion = 11.5e-6, strands = 7 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.0631 Ω/km" }
+
+[[cable]]
+id = "swiss-748-97-al3"
+name = "748-AL3/97-ST1A, no creep data (96 x 3.15 + 19 x 2.55 mm)"
+kind = "other"
+source = "Size common in Switzerland, values worked out from its wires (formulas and sources: head of swiss-sizes.ohlw); modulus and expansion: Swiss Ordinance on Electrical Lines, SR 734.31, annex 11; no creep given: NOT ON THE SAFE SIDE for the sag after years"
+diameter = "37.95 mm"
+mass_per_length = "2.8592 kg/m"
+rated_tensile_strength = "327.43 kN"
+outer = { area = "748.14 mm²", modulus = "57 GPa", thermal_expansion = 23.0e-6, strands = 96 }
+core = { area = "97.03 mm²", modulus = "185 GPa", thermal_expansion = 11.5e-6, strands = 19 }
+
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.0448 Ω/km" }

@@ -5,7 +5,7 @@ A **wire library** describes conductors, earth wires and other wires. Each file 
 - **Fill-in template:** [`libraries/cables/TEMPLATE.ohlw.example`](https://github.com/Gay-Lussac/OpenOHL/blob/main/libraries/cables/TEMPLATE.ohlw.example) — every field, commented.
 - **Machine-readable schema:** [`docs/schema/ohl-wire-1.schema.json`](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/schema/ohl-wire-1.schema.json) (JSON Schema 2020-12) — for tools that create or check files.
 - **Working example:** `libraries/cables/acsr-examples.ohlw`.
-- **Wires to start from:** 61 ACSR and 22 earth wires of American sizes, [below](#the-shipped-wires).
+- **Wires to start from:** 61 ACSR and 22 earth wires of American sizes, 29 conductor sizes common in Switzerland, [below](#the-shipped-wires).
 
 ## File format at a glance
 
@@ -190,14 +190,16 @@ outer = { area = "270 mm²", modulus = "60 GPa", thermal_expansion = 23.0e-6 }
 
 *Built, in active development (not approved yet).* Beside the example wire,
 `libraries/cables` holds wires to start from. **Compare every value with the
-data sheet of the wire you buy**: they are published values of 1980.
+data sheet of the wire you buy**: the American ones are published values of
+1980, the Swiss ones are worked out.
 
 | File | What is in it | Ids |
 |---|---|---|
 | `us-acsr.ohlw` | 61 ACSR of American sizes, by their code words (Drake, Lapwing …) | `us-acsr-drake` … |
 | `us-earth-wires.ohlw` | 6 steel strands and 16 aluminium-clad steel strands | `us-steel-3-8-in-high-strength`, `us-clad-steel-7-8-awg` … |
+| `swiss-sizes.ohlw` | 29 conductor sizes common in Switzerland: 11 of aluminium alloy (AL3), 9 AL1/ST1A, 9 AL3/ST1A | `swiss-600-al3`, `swiss-357-46-al1` … |
 
-The source of both: US Bureau of Reclamation, *Transmission Line Design
+The source of the two American files: US Bureau of Reclamation, *Transmission Line Design
 Manual* (1980), a work of a US federal body, in the public domain in the
 United States. The tables and pages stand at the head of each file.
 
@@ -206,8 +208,8 @@ the file is copied into it), then choose the wire in the section's window:
 its **wire type** list has a search over ids and names (`drake`, `795`,
 `26/7`). Hover the chosen one for its source.
 
-What is worked out or assumed in them; it stands in each wire's name and
-source too:
+What is worked out or assumed in the American ones; it stands in each wire's
+name and source too:
 
 - **The initial curve** is fitted to the manual's stretch on first loading,
   within 0.3 %. It is known up to `max_strain` (58 to 81 % of the strength
@@ -243,6 +245,31 @@ the smallest wire (Turkey) loaded to several times its breaking strength.
 **Below 6 % of the strength**, in slack spans, the curve gives less creep
 than that and the wire hangs higher, by 0.03 m at 3 %: NOT ON THE SAFE SIDE
 for the clearance to the ground until creep tests confirm it.
+
+**The sizes common in Switzerland** (`600-AL3, no creep data (61 x 3.54 mm)`) take only the
+number and diameter of the wires as given; every value is worked out from
+them, and the head of the file names the source of each figure:
+
+| Value | Worked out as | Figures |
+|---|---|---|
+| Area | number of wires × π/4 × diameter² | |
+| Diameter | the layers of wires on each other | |
+| Mass | aluminium area × density × 1.03 for the twist + steel area × mass per area | 2.703 kg/dm³; steel strand 8.00 kg/dm³, twist included |
+| Resistance (DC, 20 °C) | resistivity / aluminium area × 1.03 for the twist; steel left out | AL1 0.028264, AL3 0.03253 Ω mm²/m |
+| Strength | the sum of the wires, the steel at 1 % stretch | AL1 155, AL3 295, steel 1100 N/mm² |
+| Modulus, expansion | taken from the Swiss Ordinance on Electrical Lines (SR 734.31), annex 11 | 54, 57, steel 185 kN/mm²; 23·10⁻⁶, steel 11.5·10⁻⁶ per °C |
+
+Mass and resistance are rounded up, strength down. Compared with a
+published table of the same sizes, mass is 0.3 to 1.5 % higher and
+resistance 0.1 to 1 % higher; the strength is the same to 1.7 % lower with
+AL3, and 1.6 to 6.4 % lower with AL1, whose thin wires are stronger than the
+least value taken here.
+
+**NOT ON THE SAFE SIDE for the sag after years: they have no creep data.**
+The wire is computed as it was strung, and the real one hangs lower, so the
+clearance to the ground comes out too large. It stands in each wire's name
+and source, and the program says so with every check of the lowest wire
+after creep. Safe: the maker's creep data, entered in a copy of the wire.
 
 Not in the libraries yet: European wires with creep data.
 
