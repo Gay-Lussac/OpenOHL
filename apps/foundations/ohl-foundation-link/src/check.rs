@@ -1521,6 +1521,7 @@ density = "2420 kg/m3"
             ground: String::new(),
             measures: Vec::new(),
             from_uphill: Vec::new(),
+            slope: None,
             feet: vec![FootResult {
                 foot: "a".into(),
                 methods,

@@ -25,7 +25,7 @@ use crate::footings::PULLS;
 use crate::result::{
     BeamForces, CaseResult, FootResult, Kind, MethodResult, NOT_COMPLETE, Results, Side, Value,
 };
-use crate::{hold, movement, sections};
+use crate::{hold, movement, sections, slope};
 
 /// Said at the top of every report and result.
 pub const NOT_CHECKED: &str = "Calculated, not checked: no norm plugin. The ratios are demand \
@@ -157,6 +157,25 @@ fn ground_table(g: &GroundProfile) -> Table {
         if far.is_some() {
             given_row(&mut t, site, what, far.as_ref(), g);
         }
+    }
+    if let Some(s) = &g.surface {
+        let lengths = [s.uphill, s.downhill].map(|l| l.map(|l| read(&l)).unwrap_or_default());
+        let points: Vec<String> = (s.points.iter())
+            .map(|p| format!("{}, {}", p[0], p[1]))
+            .collect();
+        t.row(vec![
+            site.into(),
+            "surface along its fall".into(),
+            match points.is_empty() {
+                true => format!("even, {} uphill and {} downhill", lengths[0], lengths[1]),
+                false => format!("how far, how high: {}", points.join("; ")),
+            },
+            s.origin.unwrap_or(g.origin).words().into(),
+            match s.source.as_str() {
+                "" => g.source.clone(),
+                own => own.to_owned(),
+            },
+        ]);
     }
     if g.not_counted_to.is_some() {
         given_row(
@@ -1127,7 +1146,7 @@ fn around(beams: &[BeamForces]) -> String {
 }
 
 /// A foot's name inside a drawing.
-fn escaped(text: &str) -> String {
+pub(crate) fn escaped(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;")
 }
 
@@ -1574,6 +1593,9 @@ pub fn calculation(
         for m in &f.methods {
             method(doc, m, which);
         }
+    }
+    if let Some(s) = &r.slope {
+        slope::said::section(doc, s, input.loads);
     }
     if r.together().next().is_some() {
         doc.h2("The structure with all its feet");

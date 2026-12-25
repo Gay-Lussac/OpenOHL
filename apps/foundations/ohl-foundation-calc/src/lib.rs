@@ -27,6 +27,7 @@
 //! - [`giving`]: the same movements as the structure's calculation takes them;
 //! - [`group`]: a footing's pad and its micropiles on common springs;
 //! - [`frame`]: footings tied to a frame by beams, with the ground;
+//! - [`slope`]: the slope as a whole, sliding with the foundation on it;
 //! - [`within`]: what the concrete and the steel inside take.
 //!
 //! Theory: `docs/theory/foundations.md`.
@@ -58,6 +59,7 @@ mod root;
 pub mod search;
 pub mod sections;
 pub mod site;
+pub mod slope;
 pub mod springs;
 pub mod sulzberger;
 mod tied;
@@ -293,6 +295,7 @@ fn by_every_method(input: &Input, columns: &[Column], sites: &[Site]) -> Results
         movement,
         frame,
         inside: Vec::new(),
+        slope: None,
         notes,
         not_calculated: left_out,
         to_confirm: (input.ground.to_confirm().into_iter())

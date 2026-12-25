@@ -15,7 +15,8 @@ use serde::Serialize;
 
 use crate::beam::HeadStiffness;
 use crate::column::Under;
-use crate::frame;
+use crate::slope::Slope;
+use crate::{Input, downhill, frame, framed};
 
 /// `format` of a results file.
 pub const RESULTS_FORMAT: &str = "ohl-foundation-results";
@@ -400,6 +401,10 @@ pub struct Results {
     /// chimney, pad or block takes ([`crate::within::add`]).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub inside: Vec<InsideResult>,
+    /// The slope as a whole, with the foundation on it: only where it was
+    /// asked for ([`Results::with_slope`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub slope: Option<Slope>,
     /// What applies to all of it.
     pub notes: Vec<String>,
     /// What is not calculated and can matter.
@@ -495,6 +500,32 @@ impl Results {
     /// under all of them (a slab), which has one place in [`Self::feet`].
     pub fn inside_is_of_one(&self) -> bool {
         self.feet.len() == 1 && self.inside.len() > 1
+    }
+
+    /// Puts `slope`, calculated for `input` as these are, beside the other
+    /// methods of every foot: it is one more way to fail, and the lowest
+    /// counts.
+    pub fn with_slope(&mut self, slope: Slope, input: &Input) -> Result<(), String> {
+        let on_one = (input.foundation.slab.as_ref())
+            .map(|_| framed::on_one(input.loads))
+            .transpose()?;
+        let loads = on_one.as_ref().unwrap_or(input.loads);
+        for (k, f) in self.feet.iter_mut().enumerate() {
+            let cases = f.lowest.len();
+            let mut methods = std::mem::take(&mut f.methods);
+            methods.push(slope.method(k, loads));
+            *f = FootResult::new(&f.foot, methods, cases);
+        }
+        if slope.finished() {
+            self.slope_is_calculated();
+        }
+        self.slope = Some(slope);
+        Ok(())
+    }
+
+    /// What says that the slope as a whole is not calculated goes.
+    pub fn slope_is_calculated(&mut self) {
+        (self.not_calculated).retain(|n| !n.starts_with(downhill::AS_A_WHOLE));
     }
 
     /// Only the methods with the ids `keep` (empty: all), for whoever asks

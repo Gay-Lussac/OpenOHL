@@ -9,7 +9,7 @@
 use ohl_core::units::{Angle, Area, Force, ForcePerLength, Length, Stress};
 use ohl_foundation_calc::Input;
 use ohl_foundation_calc::result::{self, Kind, Results, Side};
-use ohl_foundation_calc::{framed, movement};
+use ohl_foundation_calc::{framed, movement, slope};
 use ohl_foundation_model::foundation::{Anchorage, Contact, Fill, FoundationType};
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::inside::Profiles;
@@ -388,6 +388,10 @@ pub fn subject(
             if !ids.is_empty() {
                 s.words.push(("inside_methods".into(), ids.join(" ")));
             }
+            // (Only where the user asked for it: it takes its time.)
+            if results.slope.is_some() {
+                s.words.push(("slope_method".into(), slope::ID.into()));
+            }
             s
         },
         cases: (loads.cases.iter())
@@ -595,6 +599,7 @@ mod tests {
             frame: Vec::new(),
             inside: Vec::new(),
             from_uphill: Vec::new(),
+            slope: None,
             movement: Some(method(
                 movement::STRUCTURE,
                 case(vec![lean], Some("foot b: comes out")),

@@ -269,6 +269,9 @@ pub fn under_a_base(slope: f64, friction_angle: f64, n: [f64; 3]) -> [f64; 3] {
     ]
 }
 
+/// How it begins that the slope as a whole is not calculated.
+pub(crate) const AS_A_WHOLE: &str = "NOT ON THE SAFE SIDE: the slope as a whole is not calculated";
+
 /// What is not calculated of a slope, and what whoever builds on it has to
 /// see to.
 pub(crate) fn not_calculated(sites: &[Site], given: &GroundProfile) -> Vec<String> {
@@ -302,10 +305,10 @@ pub(crate) fn not_calculated(sites: &[Site], given: &GroundProfile) -> Vec<Strin
         .and_then(|u| u.friction_angle)
         .is_some_and(|a| falls.angle > a / 2.0);
     out.push(format!(
-        "NOT ON THE SAFE SIDE: the slope as a whole is not calculated: ground that slopes by \
-         {degrees:.1}° can slide with the foundation in it, wet or cut at its foot sooner{}. Have a \
+        "{AS_A_WHOLE}: ground that slopes by {degrees:.1}° can slide with the foundation in it, wet or cut at its foot sooner{}. Have a \
          geotechnical engineer show that the slope stands with the foundation's loads on it, in \
-         the wettest season too; safe once that is shown",
+         the wettest season too, or have the slope as a whole calculated with a surface along its \
+         fall that is as it is there; safe once that is shown",
         if half {
             "; this one is steeper than half the ground's friction angle, where the source of the \
              bearing capacity asks for that proof itself"
