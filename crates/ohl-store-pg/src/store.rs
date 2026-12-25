@@ -800,18 +800,17 @@ impl Store for PgStore {
             .map(|r| r.get(0)))
     }
 
-    fn last_own_entry(
-        &self,
-        user: &str,
-        line: &str,
-    ) -> Result<Option<(i64, String, Option<i64>)>, SessionError> {
+    fn last_redoable(&self, user: &str, line: &str) -> Result<Option<i64>, SessionError> {
         Ok(self
             .row(
-                "SELECT seq, kind, undone_by FROM oplog WHERE line_id = $1 AND user_name = $2
-                     AND branch = $3 AND kind IN ('do', 'undo', 'redo') ORDER BY seq DESC LIMIT 1",
+                "SELECT seq FROM oplog WHERE line_id = $1 AND user_name = $2 AND branch = $3
+                     AND kind = 'undo' AND undone_by IS NULL
+                     AND seq > COALESCE((SELECT MAX(seq) FROM oplog WHERE line_id = $1
+                         AND user_name = $2 AND branch = $3 AND kind = 'do'), 0)
+                 ORDER BY seq DESC LIMIT 1",
                 &[&self.line, &user, &line],
             )?
-            .map(|r| (r.get(0), r.get(1), r.get(2))))
+            .map(|r| r.get(0)))
     }
 
     fn inverses_after(&self, seq: i64, line: &str) -> Result<Vec<String>, SessionError> {

@@ -2033,6 +2033,24 @@ pub fn connection_conflicts(
     choices: &crate::versions::Choices,
     always: bool,
 ) {
+    // Ids given to other objects: looked at by the merge itself, object by
+    // object ([`crate::renumbered`]).
+    if crate::renumbered::names(base, ours, theirs).is_none() {
+        connections_broken(base, ours, theirs, merged, conflicts, choices, always);
+    }
+}
+
+/// [`connection_conflicts`], an object of one id the same object on every
+/// side.
+pub(crate) fn connections_broken(
+    base: &crate::versions::State,
+    ours: &crate::versions::State,
+    theirs: &crate::versions::State,
+    merged: &mut crate::versions::State,
+    conflicts: &mut Vec<crate::versions::Conflict>,
+    choices: &crate::versions::Choices,
+    always: bool,
+) {
     use crate::versions::Side;
     let same = |a: Option<&crate::Json>, b: Option<&crate::Json>| match (a, b) {
         (None, None) => true,

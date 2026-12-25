@@ -108,6 +108,18 @@ plan says which one it takes):
 - a field changed differently on both sides, or an object deleted on one
   side and changed on the other, is a **conflict**.
 
+**Structures numbered on.** A merge follows the structure, not its number:
+with a structure added in the middle and the ones behind it renumbered on
+one side, what the other side changed on T7 goes to that structure, whatever
+its number is now. It is recognised by its data (all the same but for the
+id) or by its place (not moved in plan); routes, alignments and their
+points, sections, jumpers and spacers in the same way. An object renumbered
+*and* moved *and* changed on the same side cannot be recognised: it counts
+as deleted, and the new one as added. The same structure given another
+number on each side is a conflict of its own (`structure:T6/id`). A number
+both sides gave, each to another structure, stays yours; theirs comes in
+under a free one (`T9 (2)`), which the listing says.
+
 Conflicts are listed with their key, the common value and both sides; the
 merge is refused until each one is settled:
 

@@ -813,7 +813,7 @@ pub fn diff(a: &State, b: &State) -> Diff {
     out
 }
 
-fn object_key(kind: Kind, id: &str) -> String {
+pub(crate) fn object_key(kind: Kind, id: &str) -> String {
     format!("{}:{id}", kind.as_str())
 }
 
@@ -835,7 +835,7 @@ pub type Patch = BTreeMap<(Kind, String), Option<(i64, crate::Json)>>;
 
 /// The kinds two sides can both keep under one id ([`Side::Both`]): those
 /// the rename command renames, what refers to them following.
-const KEPT_BOTH: [Kind; 7] = [
+pub(crate) const KEPT_BOTH: [Kind; 7] = [
     Kind::Structure,
     Kind::Section,
     Kind::Jumper,
@@ -964,8 +964,42 @@ pub fn keep_both(
     Ok((patch, settled))
 }
 
-/// [`merge_states`] with `patch` laid over `theirs` ([`keep_both`]).
+/// `theirs` with `patch` laid over it.
+fn patched<'a>(theirs: &'a State, patch: &Patch) -> std::borrow::Cow<'a, State> {
+    let mut out = std::borrow::Cow::Borrowed(theirs);
+    for (k, v) in patch {
+        match v {
+            Some(v) => out.to_mut().objects.insert(k.clone(), v.clone()),
+            None => out.to_mut().objects.remove(k),
+        };
+    }
+    out
+}
+
+/// [`merge_states`] with `patch` laid over `theirs` ([`keep_both`]). Where a
+/// side gave ids of `base` to other objects, by the objects and not by their
+/// ids (`crate::renumbered`): the merged objects may then have ids none of
+/// the three states has.
 pub fn merge_states_with(
+    base: &State,
+    ours: &State,
+    theirs: &State,
+    patch: &Patch,
+    choices: &Choices,
+) -> (State, Vec<Conflict>) {
+    let whole = patched(theirs, patch);
+    let Some(names) = crate::renumbered::names(base, ours, &whole) else {
+        return merge_by_id(base, ours, theirs, patch, choices);
+    };
+    crate::renumbered::merge(base, ours, &whole, &names, choices, |b, o, t| {
+        let (mut merged, mut conflicts) = merge_by_id(b, o, t, &Patch::new(), choices);
+        crate::shared::connections_broken(b, o, t, &mut merged, &mut conflicts, choices, true);
+        (merged, conflicts)
+    })
+}
+
+/// [`merge_states_with`], an object of one id the same object everywhere.
+fn merge_by_id(
     base: &State,
     ours: &State,
     theirs: &State,
@@ -1272,7 +1306,7 @@ fn renames<'a>(
 /// A choice of one side: [`Side::Both`] where both cannot be kept (a
 /// conflict that is not two objects made under one id, or one already
 /// renamed by [`keep_both`]) is no choice.
-fn one_side(choice: Option<&Side>) -> Option<Side> {
+pub(crate) fn one_side(choice: Option<&Side>) -> Option<Side> {
     choice.copied().filter(|s| *s != Side::Both)
 }
 
@@ -1378,7 +1412,7 @@ pub(crate) type Placed = (i64, crate::Json);
 /// Whether two objects' values are the same: one and the same (shared
 /// between the states — most objects of two lines of one project: no
 /// comparison of their data), or equal.
-fn same(a: Option<&crate::Json>, b: Option<&crate::Json>) -> bool {
+pub(crate) fn same(a: Option<&crate::Json>, b: Option<&crate::Json>) -> bool {
     match (a, b) {
         (None, None) => true,
         (Some(a), Some(b)) => crate::Json::ptr_eq(a, b) || a == b,
@@ -2872,6 +2906,14 @@ impl Session {
         let o = side(&d_o, ours)?;
         let t = side(&d_t, theirs)?;
         let (part, mut conflicts) = merge_states_with(&base, &o, &t, &Patch::new(), choices);
+        // (Objects given another id by the merge itself, a side having
+        // renumbered: whole states where one is taken after all.)
+        let mut keys = keys;
+        for key in part.objects.keys() {
+            if keys.insert(key.clone()) && working.objects.contains_key(key) {
+                return Ok(None);
+            }
+        }
         let mut merged = working.clone();
         for key in &keys {
             match part.objects.get(key) {

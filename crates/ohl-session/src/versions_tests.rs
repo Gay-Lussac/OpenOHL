@@ -821,6 +821,33 @@ fn a_failed_unit_leaves_nothing() {
     assert_eq!(s.revisions().unwrap().len(), revisions + 1);
 }
 
+/// A panic inside a unit leaves nothing either, and the store is not left
+/// in the unit's transaction: the file opens beside the session, and what
+/// is changed afterwards is in it. Before: "database is locked", and later
+/// edits answered as made were never in the file.
+#[test]
+fn a_panic_inside_a_unit_is_rolled_back() {
+    let (path, mut s) = with_branch("unit-panic");
+    let t6 = position(&s, "T6");
+    let log = s.log().unwrap().len();
+    let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        s.unit(|s| -> Result<(), SessionError> {
+            shift(s, "ana", "T6", 7.0)?;
+            panic!("a bug inside a unit")
+        })
+    }));
+    assert!(caught.is_err());
+    assert_eq!(position(&s, "T6"), t6);
+    assert_eq!(s.log().unwrap().len(), log);
+    let beside = Session::open(&path).unwrap();
+    assert_eq!(position(&beside, "T6"), t6);
+    drop(beside);
+    shift(&mut s, "ana", "T6", 2.0).unwrap();
+    drop(s);
+    let s = Session::open(&path).unwrap();
+    assert_eq!(position(&s, "T6")[0], t6[0] + 2.0);
+}
+
 /// The merged line is checked with its libraries (review 2026-11-10): one
 /// line stops using a structure type and deletes its file, the other puts
 /// a structure on that type. Each line is valid; merged, the structure has

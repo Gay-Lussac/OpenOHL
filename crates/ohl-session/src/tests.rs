@@ -120,6 +120,48 @@ fn commands_are_validated_and_report_dirty_sections() {
     );
 }
 
+/// Two undos, two redos, in any order with further undos; a change made
+/// after an undo ends it. Before: only the last undo could be redone.
+#[test]
+fn several_undos_are_redone_one_by_one() {
+    let (_, mut s) = project("redo-several");
+    let p = position(&s, "T4")[0];
+    let to = |s: &mut Session, dx: f64| {
+        let [_, y, z] = position(s, "T4");
+        s.apply(
+            "ana",
+            Command::MoveStructure {
+                id: "T4".into(),
+                position: [p + dx, y, z],
+            },
+        )
+        .unwrap();
+    };
+    let at = |s: &Session| position(s, "T4")[0] - p;
+    to(&mut s, 1.0);
+    to(&mut s, 2.0);
+    s.undo("ana").unwrap();
+    s.undo("ana").unwrap();
+    assert_eq!(at(&s), 0.0);
+    s.redo("ana").unwrap();
+    assert_eq!(at(&s), 1.0);
+    // Undone again and redone again, between the two.
+    s.undo("ana").unwrap();
+    assert_eq!(at(&s), 0.0);
+    s.redo("ana").unwrap();
+    assert_eq!(at(&s), 1.0);
+    s.redo("ana").unwrap();
+    assert_eq!(at(&s), 2.0);
+    assert!(s.redo("ana").is_err());
+    // Two undone, a new change: nothing to redo any more.
+    s.undo("ana").unwrap();
+    s.undo("ana").unwrap();
+    assert_eq!(at(&s), 0.0);
+    to(&mut s, 4.0);
+    assert!(s.redo("ana").is_err());
+    assert_eq!(at(&s), 4.0);
+}
+
 #[test]
 fn undo_is_per_user_and_refuses_to_overwrite_others() {
     let (_, mut s) = project("undo");
@@ -152,6 +194,7 @@ fn undo_is_per_user_and_refuses_to_overwrite_others() {
     s.redo("ana").unwrap();
     assert_eq!(position(&s, "T4")[0], p[0] + 1.0);
     assert!(s.redo("ana").is_err());
+    // (Several undone: [`several_undos_are_redone_one_by_one`].)
     // Ben moves T4 further: Ana's undo would overwrite his change — refused.
     s.apply("ben", moved(3.0)).unwrap();
     let err = s.undo("ana").unwrap_err().to_string();

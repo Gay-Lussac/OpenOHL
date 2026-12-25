@@ -956,6 +956,9 @@ struct Authority {
     session: Session,
     /// The project file (read again after a job failed inside).
     path: PathBuf,
+    /// Why it could not be read again: the session is not the file's any
+    /// more, and nothing is taken until it is.
+    unread: Option<String>,
     copies: PathBuf,
     /// Changes of the project file in this run (requests, users added):
     /// the copy for joining clients is made again after one.
@@ -1333,12 +1336,20 @@ impl Authority {
 
     /// Runs `f`; a panic inside it (a bug) is refused instead of stopping
     /// the server, and the session read again from the project file (what
-    /// the job had not stored is gone with it).
+    /// the job had not stored is gone with it). While it could not be read
+    /// again, `f` is refused: a change answered as made may not be in the
+    /// file.
     fn guarded<T>(
         &mut self,
         what: &str,
         f: impl FnOnce(&mut Self) -> Result<T, String>,
     ) -> Result<T, String> {
+        if self.unread.is_some() {
+            self.recover();
+        }
+        if let Some(why) = &self.unread {
+            return Err(not_read_again(what, why));
+        }
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&mut *self))) {
             Ok(r) => r,
             Err(_) => {
@@ -1360,10 +1371,25 @@ impl Authority {
         self.state += 1;
         self.snapshot = None;
         match Session::open(&self.path) {
-            Ok(s) => self.session = s,
-            Err(e) => log(&format!("reading the project again: {e}")),
+            Ok(s) => {
+                self.session = s;
+                self.unread = None;
+            }
+            Err(e) => {
+                log(&format!("reading the project again: {e}"));
+                self.unread = Some(e.to_string());
+            }
         }
     }
+}
+
+/// The refusal of `what` while the server could not read what it serves
+/// again after an error inside (`why`).
+pub(crate) fn not_read_again(what: &str, why: &str) -> String {
+    format!(
+        "{what}: refused. After an internal error the server could not read its data again \
+         ({why}); it takes nothing until it can, and tries again at each request"
+    )
 }
 
 impl Host for Authority {
@@ -1874,6 +1900,7 @@ impl Server {
             common: Common::new(keys.clone(), options.newcomers, events),
             session,
             path: path.to_path_buf(),
+            unread: None,
             copies,
             state: 0,
             snapshot: None,

@@ -121,6 +121,40 @@ fn a_failing_job_does_not_stop_the_server() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A job failed inside and the project file could not be read again:
+/// nothing is taken, said why, until it can be read. Before: the old
+/// session went on, its edits answered as made.
+#[test]
+fn nothing_is_taken_while_the_project_cannot_be_read_again() {
+    let dir = temp("unread");
+    let path = project(&dir);
+    let server = Server::start(&path, local("abcd2345")).unwrap();
+    let mut alice = Client::join(&server.invitation_for("alice"), "alice", &dir).unwrap();
+    let id = alice.replica.line().structures[1].id.clone();
+    let p = position(&alice.replica, &id);
+    let p1 = [p[0] + 1.0, p[1], p[2]];
+    // A folder in its place, for a while.
+    let aside = dir.join("aside.ohl");
+    std::fs::rename(&path, &aside).unwrap();
+    std::fs::create_dir(&path).unwrap();
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    server.jobs.send(Job::Panic { reply: tx }).unwrap();
+    assert!(rx.blocking_recv().unwrap().is_err());
+    let refused = alice.request(moved(&id, p1)).unwrap_err();
+    assert!(
+        refused.contains("could not read its data again"),
+        "{refused}"
+    );
+    // The file is back: taken again, and in the file.
+    std::fs::remove_dir(&path).unwrap();
+    std::fs::rename(&aside, &path).unwrap();
+    alice.request(moved(&id, p1)).unwrap();
+    drop(alice);
+    server.stop();
+    assert_eq!(position(&Session::open(&path).unwrap(), &id), p1);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// L5: an undo reverses objects someone else holds: refused like an
 /// edit; admins pass the locks.
 #[test]

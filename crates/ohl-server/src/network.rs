@@ -681,6 +681,9 @@ const TILED: [Kind; 4] = [
 pub(crate) struct NetHost {
     common: Common,
     net: Network,
+    /// Why the models could not be read again after a job failed inside:
+    /// nothing is taken until they are.
+    unread: Option<String>,
     readers: Arc<Readers>,
     name: String,
     crs: String,
@@ -823,6 +826,7 @@ impl NetHost {
                 .map_err(|e| e.to_string())?
                 .unwrap_or_default(),
             net,
+            unread: None,
             readers: Arc::new(Readers {
                 url: o.database.clone(),
                 idle: Mutex::new(Vec::new()),
@@ -4697,12 +4701,19 @@ impl NetHost {
     }
 
     /// Runs `f`; a panic inside it (a bug) is refused instead of stopping
-    /// the server, and every model read again from the database.
+    /// the server, and every model read again from the database. While they
+    /// could not be read again, `f` is refused.
     fn guarded<T>(
         &mut self,
         what: &str,
         f: impl FnOnce(&mut Self) -> Result<T, String>,
     ) -> Result<T, String> {
+        if self.unread.is_some() {
+            self.recover();
+        }
+        if let Some(why) = &self.unread {
+            return Err(crate::server::not_read_again(what, why));
+        }
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&mut *self))) {
             Ok(r) => r,
             Err(_) => {
@@ -4710,13 +4721,19 @@ impl NetHost {
                     "{what} failed inside the server (a bug): refused; the network is read again"
                 ));
                 let _ = self.net.roll_back_unit();
-                if let Err(e) = self.load() {
-                    log(&format!("reading the network again: {e}"));
-                }
+                self.recover();
                 Err(format!(
                     "{what}: refused, an internal error of the server (it keeps running)"
                 ))
             }
+        }
+    }
+
+    /// After a job failed inside: the models as the database holds them.
+    fn recover(&mut self) {
+        self.unread = self.load().err();
+        if let Some(e) = &self.unread {
+            log(&format!("reading the network again: {e}"));
         }
     }
 }

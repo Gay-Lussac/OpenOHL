@@ -858,6 +858,18 @@ impl Session {
         }
         let (part, mut conflicts) =
             merge_states_with(&base_s, &ours_s, &theirs_s, &Patch::new(), choices);
+        // (Objects given another id by the merge itself, a side having
+        // renumbered.)
+        for k in part.objects.keys() {
+            if keys.insert(k.clone()) && working.objects.contains_key(k) {
+                return Err(refused(format!(
+                    "branch \"{name}\" and the main line renumbered objects, and {} {} is \
+                     another one on a route not merged here: merge the whole branch",
+                    k.0.as_str(),
+                    k.1
+                )));
+            }
+        }
         let mut merged = working.clone();
         for k in &keys {
             match part.objects.get(k) {

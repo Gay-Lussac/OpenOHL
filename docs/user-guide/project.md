@@ -173,7 +173,9 @@ those 28 in 4.6 ms (command, log and solve), against 11.7 ms for all 554.
 - **Undo is per user**: `undo` reverses the user's own last command. It is
   refused if another user has since changed one of the same objects (judged
   by content: if they changed it back, undo is allowed) — nobody's work is
-  overwritten silently. `redo` reverses the user's last undo.
+  overwritten silently. `redo` reverses
+  the user's last undo; after several undos as many redos, the last undo
+  first, until the user makes another change.
 - **Admin rollback**: `rollback SEQ` reverses any log entry (same conflict
   rule); `rollback SEQ --after` brings the whole model back to its state just
   after entry `SEQ`, as one logged entry.

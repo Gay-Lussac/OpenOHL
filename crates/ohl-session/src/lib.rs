@@ -4404,15 +4404,22 @@ impl Session {
         }
         self.conn.savepoint("ohl_unit")?;
         self.unit = Some(UnitKept::default());
-        let out = f(self);
+        // A panic inside is rolled back like an error, then goes on: else
+        // the store would stay in the unit's transaction, and what is
+        // written after it would never be kept (the server goes on after a
+        // panic of one request).
+        let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(self)));
         let kept = self.unit.take().expect("set above");
-        let out = out.and_then(|v| {
-            self.conn.release("ohl_unit")?;
-            Ok(v)
+        let out = out.map(|out| {
+            out.and_then(|v| {
+                self.conn.release("ohl_unit")?;
+                Ok(v)
+            })
         });
         let failed = match out {
-            Ok(v) => return Ok((v, Held(kept))),
-            Err(e) => e,
+            Ok(Ok(v)) => return Ok((v, Held(kept))),
+            Ok(Err(e)) => Ok(e),
+            Err(panic) => Err(panic),
         };
         {
             // (After a failed RELEASE the savepoint is still there.)
@@ -4464,7 +4471,10 @@ impl Session {
                 }
             }
         }
-        Err(failed)
+        match failed {
+            Ok(e) => Err(e),
+            Err(panic) => std::panic::resume_unwind(panic),
+        }
     }
 
     /// Puts back in memory what a unit of work that succeeded here but was
@@ -5213,13 +5223,10 @@ impl Session {
     }
 
     /// The log entry (an undo) `user`'s next redo on project line `line`
-    /// reverses, if nothing of theirs happened since.
+    /// reverses: as many redos as there were undos, the last first, until
+    /// they make another change.
     pub fn redo_entry(&self, user: &str, line: &str) -> Result<Option<i64>, SessionError> {
-        let last: Option<(i64, String, Option<i64>)> = self.conn.last_own_entry(user, line)?;
-        Ok(match last {
-            Some((seq, kind, None)) if kind == "undo" => Some(seq),
-            _ => None,
-        })
+        self.conn.last_redoable(user, line)
     }
 
     /// The objects log entry `seq` changed (what reversing it changes).
@@ -5242,7 +5249,8 @@ impl Session {
         self.reverse(user, seq, "undo")
     }
 
-    /// Redoes `user`'s last undo (if nothing of theirs happened since).
+    /// Redoes `user`'s last undo not redone yet (if they changed nothing
+    /// since).
     pub fn redo(&mut self, user: &str) -> Result<Applied, SessionError> {
         let seq = self.redo_entry(user, &self.current)?;
         self.require_to_reverse(user, seq)?;
@@ -5391,6 +5399,7 @@ pub mod places;
 mod places_tests;
 pub mod plugin_set;
 pub mod points;
+mod renumbered;
 pub mod replace;
 pub mod reports;
 pub mod reproject;
@@ -5429,6 +5438,8 @@ mod link_tests;
 mod points_tests;
 #[cfg(test)]
 mod read_only_tests;
+#[cfg(test)]
+mod renumbered_tests;
 #[cfg(test)]
 mod replace_tests;
 #[cfg(test)]

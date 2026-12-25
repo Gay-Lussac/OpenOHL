@@ -469,12 +469,9 @@ pub trait Store: Send {
     fn set_entry_note(&self, seq: i64, note: &str) -> Result<(), SessionError>;
     /// `user`'s last entry on `line` an undo reverses.
     fn last_undoable(&self, user: &str, line: &str) -> Result<Option<i64>, SessionError>;
-    /// `user`'s last do, undo or redo on `line`: seq, kind, undone_by.
-    fn last_own_entry(
-        &self,
-        user: &str,
-        line: &str,
-    ) -> Result<Option<(i64, String, Option<i64>)>, SessionError>;
+    /// `user`'s last undo on `line` not reversed yet, nothing of theirs
+    /// done after it: what a redo reverses.
+    fn last_redoable(&self, user: &str, line: &str) -> Result<Option<i64>, SessionError>;
     /// The inverses of line `line`'s entries after `seq`, newest first.
     fn inverses_after(&self, seq: i64, line: &str) -> Result<Vec<String>, SessionError>;
     /// The last entry's sequence number (0: none).

@@ -27,7 +27,7 @@ use ohl_structures::placed_files as names;
 use crate::{Command, Kind, Session, library_entry_of, library_id, library_value};
 
 /// The library kind of these files.
-const KIND: &str = "loads";
+pub(crate) const KIND: &str = "loads";
 
 /// What follows a command's structures.
 #[derive(Default)]
@@ -116,6 +116,20 @@ fn given_to(name: &str, text: &str, id: &str) -> Option<String> {
         doc["structure"] = toml_edit::value(id);
         Some(doc.to_string())
     }
+}
+
+/// The file `name` with `text` for the structure `new` gives for its own:
+/// its name and text; none: of no structure, or of one that keeps its name.
+pub(crate) fn given_another(
+    name: &str,
+    text: &str,
+    new: &dyn Fn(&str) -> Option<String>,
+) -> Option<(String, String)> {
+    let (stem, part, ending) = names::taken_apart(name)?;
+    let of = owner(name, text).filter(|of| stands_for(part, of))?;
+    let to = new(&of)?;
+    let text = given_to(name, text, &to)?;
+    Some((format!("{stem}.{}{ending}", names::file_part(&to)), text))
 }
 
 /// Whether a file name's part `part` can stand for structure `id`: its own

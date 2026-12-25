@@ -283,11 +283,9 @@ fn log(open: Open<'_>) {
     s.note_reversal(e4, e1).unwrap();
     assert_eq!(s.last_undoable("ana", main).unwrap(), None);
     assert_eq!(s.last_undoable("ana", "b").unwrap(), Some(e3));
-    assert_eq!(
-        s.last_own_entry("ana", main).unwrap(),
-        Some((e4, "undo".to_owned(), None))
-    );
-    assert_eq!(s.last_own_entry("cy", main).unwrap(), None);
+    assert_eq!(s.last_redoable("ana", main).unwrap(), Some(e4));
+    assert_eq!(s.last_redoable("ana", "b").unwrap(), None);
+    assert_eq!(s.last_redoable("ben", main).unwrap(), None);
     let row: EntryRow = s.entry(e4).unwrap().unwrap();
     assert_eq!(row.0, e4);
     assert!(is_time_ms(&row.1), "{}", row.1);

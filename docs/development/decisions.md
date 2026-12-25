@@ -8,6 +8,41 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (a merge follows a pylon that got another number)
+
+A merge took the object of one id for the same object on both sides. After a pylon added in the middle and
+the ones behind it numbered on by one, what the other branch had changed on T7 went to the pylon called T7
+now, another one at another place, without a conflict. The same pylon renamed on both branches gave two
+pylons at one place.
+
+Now the merge first finds out which object is which (`ohl_session::renumbered`): the one with the same data
+but for its id, or the one standing at the same place. Where an id went to another object, or one object got
+two, both sides are written with the ids of their common state, merged, and given their new ids. Two new ids
+for one object are a question of their own (`structure:T6/id`); a number both sides gave, each to another
+object, stays ours, and the other's comes in under a free one, said as *keep both* is. A merge without any of
+this is worked out as before.
+
+The log was considered as the source and not taken: it keeps the objects written and deleted, not that one
+became the other, and a bundle brought back has none.
+
+**Limit:** an object renumbered, changed in its data *and* moved (or one without a place, such as a section)
+cannot be told: it counts as deleted and new, as before.
+
+## 2026-12-25 (after an error inside, nothing is answered as made that is not kept)
+
+A panic inside a unit of work left the store in the unit's transaction: the server went on, answered later
+edits as made, and the file never had them. No such panic is known; a trial made one. A unit is now rolled
+back on a panic as on an error. A server that cannot read its project (or its network) again after an error
+inside refuses every request, says why, and tries again at each.
+
+In OHL-Structure a run of a window that ends without an answer is said, and not started again with the same
+input (one helper for all windows).
+
+## 2026-12-25 (as many redos as undos)
+
+After several undos only the last could be done again. Redo now goes back through them one by one, until the
+user makes another change. Another user's change of the same object still refuses it.
+
 ## 2026-12-25 (the licences of the software of others)
 
 Built, in active development (not approved yet). No library and no calculation changes.
