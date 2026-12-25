@@ -836,10 +836,11 @@ mod tests {
     /// A long joint and a packing (O49 stage 1c, invented, by hand): two
     /// M16 8.8 carrying D1, 300 mm apart — L_j 300 mm above 15 d = 240 mm:
     /// β_Lf = 1 − (300 − 240)/(200 × 16) = 0.98125 (SIA 263 6.2.2.2); a 10
-    /// mm packing in their grip, above d/3 = 5.33 mm: β_p = 9 × 16/(8 × 16
-    /// + 3 × 10) = 144/158 = 0.91139 (6.2.2.5). Shear per plane 46.32 kN
-    /// (73) × 0.98125 × 0.91139 = 41.42 kN. A third bolt carrying R1 alone
-    /// takes β_p only; a packing not known is said not on the safe side.
+    /// mm packing in their grip, above d/3 = 5.33 mm:
+    /// β_p = 9 × 16/(8 × 16 + 3 × 10) = 144/158 = 0.91139 (6.2.2.5).
+    /// Shear per plane 46.32 kN (73) × 0.98125 × 0.91139 = 41.42 kN. A
+    /// third bolt carrying R1 alone takes β_p only; a packing not known is
+    /// said not on the safe side.
     #[test]
     fn a_long_joint_and_a_packing_reduce_the_bolt_shear() {
         let at = |x: f64, carries: &[&str]| Bolt {

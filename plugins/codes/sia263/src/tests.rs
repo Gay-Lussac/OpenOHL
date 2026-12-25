@@ -594,11 +594,12 @@ fn a_fillet_weld_with_its_moments() {
 /// hand): a = 5 mm, L = 200 mm given, plates of 10 and 12 mm at 90°,
 /// S355; F = 60 kN, M = 1 kN m about the weld's middle, T = 0.3 kN m about
 /// the seam. (87) per unit length a 0.6 f_uE / γ_M2 = 0.005 × 244.8 =
-/// 1 224 kN/m. **One fillet** (sides 1, L = 200 mm): F/L 300 + 6M/L² 150
-/// + 6T/(L a) 1 800 = 2 250 kN/m, 183.8 % — its root opened, 6.3.6.5 said
-/// (avoid), nothing not safe. **Two fillets** (sides 2, each 100 mm,
-/// e = the thinner plate's 10 mm): F/2l 300 + 6M/(2 l²) 300 + T/(e l) 300
-/// = 900 kN/m, (87) 180 kN of 244.8 kN, 73.53 %; (88) s = 7.071 mm,
+/// 1 224 kN/m. **One fillet** (sides 1, L = 200 mm):
+/// F/L 300 + 6M/L² 150 + 6T/(L a) 1 800 = 2 250 kN/m, 183.8 % — its root
+/// opened, 6.3.6.5 said (avoid), nothing not safe. **Two fillets** (sides
+/// 2, each 100 mm, e = the thinner plate's 10 mm):
+/// F/2l 300 + 6M/(2 l²) 300 + T/(e l) 300 = 900 kN/m, (87) 180 kN of
+/// 244.8 kN, 73.53 %; (88) s = 7.071 mm,
 /// 0.8 f_y / γ_M2 = 227.2 N/mm²: 900 / 1 606.5 = 56.02 %. **Not given**:
 /// both, the worse (one fillet's) governing, said. Two fillets with the
 /// seam's length (not given, 200 mm each): 150 + 75 + 150 = 375 kN/m.

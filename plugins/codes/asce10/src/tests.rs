@@ -546,10 +546,10 @@ fn holes_in_each_leg_without_bolts() {
 /// 4 (80 − 4) = 304 mm², fy 355 MPa; a 12 mm bolt with a 13.5 mm hole sent:
 /// punched 15.1 mm, net 304 − 2 × 15.1 × 4 = 183.2 mm², one leg bolted × 0.9
 /// × 355 MPa = 58.5324 kN (the 20 mm bolt: 304 − 2 × 23.2 × 4 = 118.4 mm²,
-/// 37.8288 kN). A default without a hole: its standard hole (4.1), 12 + 1.6
-/// + 1.6 = 15.2 mm. No diameter sent (the leg takes no library bolt): the
-/// 20 mm bolt, OpenOHL's why said. The member's other end's bolt still
-/// first.
+/// 37.8288 kN). A default without a hole: its standard hole (4.1),
+/// 12 + 1.6 + 1.6 = 15.2 mm. No diameter sent (the leg takes no library
+/// bolt): the 20 mm bolt, OpenOHL's why said. The member's other end's bolt
+/// still first.
 #[test]
 fn default_bolt_sent_for_holes_in_each_leg() {
     let (s, q) = profiled(ohl_sections::Shape::EqualAngle {
