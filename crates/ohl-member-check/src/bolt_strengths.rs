@@ -8,7 +8,9 @@
 //! (SIA 263 takes a factor by it). Until 2026-12-25 the member sizer wrote
 //! a larger bolt's diameter, hole, shear capacity and grade and left the
 //! old bolt's `ultimate`: such a file reads "5.6" with the strength of 8.8.
-//! [`notes`] says it in the results, with what to do. It changes no value.
+//! [`notes`] says it in the results of OHL-Structure, in the member sizer's
+//! notes and on the command line (`ohl structure`), with what to do. It
+//! changes no value.
 //!
 //! Compared for the grades of [`ohl_structures::bolts::SIA263_GRADES`]
 //! (the strengths the Bolt grade command writes); another grade is known
@@ -29,8 +31,8 @@ const SAME: f64 = 0.01;
 const NAMED: usize = 8;
 
 /// What to do about it.
-const TO_DO: &str = "Set the grade of these members' bolts again (Design › Bolt grade…: its \
-                     strength then counts), or correct `ultimate` in their design data. A larger \
+const TO_DO: &str = "Set the grade of these members' bolts again (OHL-Structure, Design › Bolt \
+                     grade…: its strength then counts), or correct `ultimate` in their design data. A larger \
                      bolt written by Choose the members… before 2026-12-25 kept the old bolt's \
                      strength: choose the members again after that";
 
@@ -41,7 +43,7 @@ fn against(grade: &str, ultimate: f64) -> Option<(f64, std::cmp::Ordering)> {
 }
 
 /// Pascals in words.
-pub(crate) fn mpa(v: f64) -> String {
+pub fn mpa(v: f64) -> String {
     format!("{} MPa", (v / 1e3).round() / 1e3)
 }
 
@@ -131,8 +133,8 @@ pub fn notes(t: &StructureType, model: &Model, lib: &BoltLibrary) -> Vec<String>
         out.push(format!(
             "{}bolts of grade {g} at {} member end(s) ({}) without a strength of their own: the \
              check takes that of the member's own bolts, {u}{}. Choose a bolt of the library that \
-             gives its strength at these ends, or set the grade of these members' bolts (Design › \
-             Bolt grade…)",
+             gives its strength at these ends, or set the grade of these members' bolts \
+             (OHL-Structure, Design › Bolt grade…)",
             if above { "NOT ON THE SAFE SIDE: " } else { "" },
             ids.len(),
             listed(&ids),

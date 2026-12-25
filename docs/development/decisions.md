@@ -188,7 +188,8 @@ Built, in active development (not approved yet).
   the strength of 8.8, **NOT ON THE SAFE SIDE**. A library bolt with neither a shear capacity nor a strength is no
   longer proposed (its shear could not be checked), and said.
 - **A strength that is not its grade's is said in the results** ([Bolt grade](../user-guide/bolt-grade.md#bolt-grade)),
-  so that a structure already written so is found; no value is changed by it.
+  so that a structure already written so is found; no value is changed by it. `ohl structure` on the command line
+  says the same, by the same function (`ohl_member_check::bolt_strengths`).
 - **Bolts chosen at a member's end** (Joint details): shear planes given by hand stay, whether the threads lie in
   the shear plane stays only with the same bolt. A bolt typed there, or without a strength in the library, says that
   the check takes the strength of the member's own bolts.

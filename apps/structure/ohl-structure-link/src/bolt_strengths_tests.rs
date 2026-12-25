@@ -48,7 +48,10 @@ fn a_strength_that_is_not_its_grades_is_said() {
          the grade's is 500 MPa (SIA 263:2013"
     ));
     assert!(above[0].contains("6 member(s) (AC, CE, BD, CD, BC, DE)"));
-    assert!(above[0].contains("Design › Bolt grade…"), "{above:?}");
+    assert!(
+        above[0].contains("OHL-Structure, Design › Bolt grade…"),
+        "{above:?}"
+    );
     let below = said(&truss("ultimate = \"20 MPa\", grade = \"5.6\""), &none);
     assert!(
         below.len() == 1 && below[0].starts_with("bolts of grade 5.6"),

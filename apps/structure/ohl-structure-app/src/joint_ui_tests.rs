@@ -1039,6 +1039,10 @@ fn the_detail_view_goes_back_and_shows_what_is_picked() {
     assert_eq!(h.state_mut().focused(), Some(Panel::JointDetails));
     h.get_by_label_contains("Bolt 2 of 3 — D1 at N2");
     h.get_by_label("Bolt of the library");
+    // Typed, it has no strength: said.
+    let typed = "A bolt typed here has no strength";
+    h.get_by_label_contains(typed);
+    crate::tool_window_tests::panel_shot(&mut h, "picked-bolt-typed");
     // The bolt library offered: one of its bolts for this end's bolts.
     h.get_by_value("typed here").click();
     h.run();
@@ -1048,6 +1052,7 @@ fn the_detail_view_goes_back_and_shows_what_is_picked() {
     let c = file(&h).connection("D1", "N2").cloned().unwrap();
     let b = c.bolts.unwrap();
     assert_eq!(b.bolt.as_deref(), Some("X17-example"));
+    assert!(h.query_by_label_contains(typed).is_none());
     assert_eq!(b.count, 3);
     h.get_by_label("Library bolt");
     // Escape lets go of the bolt picked.

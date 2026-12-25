@@ -51,7 +51,7 @@ pub mod bigger_members;
 #[cfg(test)]
 mod bigger_members_tests;
 pub mod bolt_sizes;
-pub mod bolt_strengths;
+pub use ohl_member_check::bolt_strengths;
 #[cfg(test)]
 mod bolt_strengths_tests;
 mod both_faces;

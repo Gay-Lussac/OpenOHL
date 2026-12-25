@@ -72,6 +72,7 @@
 
 use std::path::{Path, PathBuf};
 
+pub mod bolt_strengths;
 pub mod cut;
 pub mod default_bolts;
 pub mod full;

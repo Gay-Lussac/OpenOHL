@@ -603,17 +603,14 @@ pub(crate) fn strength_of(
     lib: &ohl_structures::bolts::BoltLibrary,
 ) {
     let why = match bolt.map(|id| lib.get(id)) {
-        None => "A bolt typed here has no strength of its own",
+        None => "A bolt typed here has no strength",
         Some(Some(b)) if b.ultimate.is_none() && b.shear_capacity.is_none() => {
             "The library gives this bolt no strength"
         }
         _ => return,
     };
     ui.label(
-        egui::RichText::new(format!(
-            "{why}: the check takes that of the member's own bolts."
-        ))
-        .weak(),
+        egui::RichText::new(format!("{why}: the check takes the member's own bolts'.")).weak(),
     );
 }
 

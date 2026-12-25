@@ -80,8 +80,8 @@ footnote).
   active development, not approved yet): bolts written with a grade of the
   table above and another `ultimate` (more than 1 % off), and bolts at a
   member's end without a strength of their own, of another grade than the
-  member's bolts whose strength the check takes for them. The run's notes name
-  the members, NOT ON THE SAFE SIDE where the strength is above the grade's;
+  member's bolts whose strength the check takes for them. The run's notes, and `ohl structure` on the
+  command line, name the members, NOT ON THE SAFE SIDE where the strength is above the grade's;
   setting the grade here puts it right. A grade not in the table is not compared.
 - Every run says it: the run's notes ("bolt grade 8.8 set by command:
   f_ub 800 MPa, f_yb 640 MPa (SIA 263:2013, 3.4.2, Table 2) — on the bolts

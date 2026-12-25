@@ -377,6 +377,21 @@ pub fn fe(args: &FeArgs) -> Result<(), String> {
             "first order"
         }
     );
+    // A bolt's strength that is not its grade's (2026-12-25), as in
+    // OHL-Structure's results; once, it is the same in every case. (A model
+    // file, `.ohlfe`, has no structure type to read it from.)
+    if ohl_core::files::has_extension(
+        &args.model,
+        ohl_structures::structures::STRUCTURE_FILE_EXTENSION,
+    ) {
+        let text = std::fs::read_to_string(&args.model)
+            .map_err(|e| format!("{}: {e}", args.model.display()))?;
+        let t =
+            ohl_structures::StructureType::parse(&args.model, &text).map_err(|e| e.to_string())?;
+        for note in ohl_member_check::bolt_strengths::notes(&t, &model, &bolts) {
+            println!("  {note}");
+        }
+    }
     let a = args.wind_dir.to_radians();
     // Drag and shielding factors from the cross-section library's [wind] when
     // given; else the model's generic drag and no shielding (said).
