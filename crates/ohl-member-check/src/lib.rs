@@ -78,7 +78,10 @@ pub mod full;
 pub mod joints;
 pub mod limits;
 pub mod load_values;
+pub mod notes;
 pub mod pole;
+
+pub use notes::angle_frames_note;
 
 use ohl_plugins::member_check as wit;
 use ohl_sections::Shape;

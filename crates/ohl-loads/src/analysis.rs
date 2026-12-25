@@ -862,7 +862,14 @@ impl Analyses {
                 }
                 // Members cut at an attachment point whose bracing may give
                 // a longer buckling length: said once (2026-12-25).
-                if let Some(note) = ohl_member_check::cut::cut_members_note(model) {
+                // Single angles as frames: the same.
+                for note in [
+                    ohl_member_check::cut::cut_members_note(model),
+                    ohl_member_check::angle_frames_note(model),
+                ]
+                .into_iter()
+                .flatten()
+                {
                     let n = format!("model: {note}");
                     if !notes.contains(&n) {
                         notes.push(n);

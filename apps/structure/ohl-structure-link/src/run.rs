@@ -1389,6 +1389,7 @@ fn analyse(
     if let Some(m) = &model {
         run.sections = sections_of(m);
         run.notes.extend(ohl_member_check::cut::cut_members_note(m));
+        run.notes.extend(ohl_member_check::angle_frames_note(m));
     }
     // The placed structure's measured foot movements on the model's
     // supports (the line's rule).

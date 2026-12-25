@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (single angles as frames: said, not on the safe side)
+
+Built, in active development (not approved yet). Found in the review of the code of 2026-12-24.
+
+- **What is wrong, since the solver exists.** A frame bends about the axes along an angle's legs, without
+  the product of inertia. About its weak axis an angle is then up to about 2.5 times too stiff in the solve.
+  Two pieces of 1 m of L60×8 in line carry 80 kN there, by hand 63.8 kN. The member check takes the weak
+  axis and is not touched. Towers whose members are trusses, the default, are not concerned.
+- **Now said:** a run with P-Delta that has single angles as frames says NOT ON THE SAFE SIDE, with how many, by
+  how much and what makes it safe, in OHL-Structure, OHL-Design and `ohl structures fe`; the theory page
+  [says why](../theory/structures-fe.md#single-angles-as-frames). No number changes.
+- **Open:** the exact stiffness, a change of the solver's core.
+
 ## 2026-12-25 (foundation checks in the plugin kit's list)
 
 Built, in active development (not approved yet). Found in the review of the code of 2026-12-24.
