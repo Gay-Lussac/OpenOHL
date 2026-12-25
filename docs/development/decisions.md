@@ -8,6 +8,21 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (entries go along with a foundation; a withdrawn one)
+
+Built, in active development (not approved yet).
+
+- **A foundation used for a structure of another folder, or saved elsewhere, asks about the entries it names**
+  that the library there lacks or has with other values under the same id
+  ([guide](../user-guide/foundations-app.md#a-foundation-goes-to-another-library)). Before, the copy named entries
+  nobody had there, or took silently the values of another entry with the same id.
+- **Nothing is chosen for the user where values differ**, and an entry that is there is never replaced: other
+  foundations may name it. Another origin or another document counts as differing too, as it decides what a result
+  says of the value.
+- **A withdrawn entry of the library of parts** is treated as one of every other library: withdrawing it is not
+  refused, those that name it keep it and are counted, and a foundation that did not name it before is refused, in
+  the same words. So far only sections, jumpers, structures and spacers were held to it.
+
 ## 2026-12-25 (a merge follows a pylon that got another number)
 
 A merge took the object of one id for the same object on both sides. After a pylon added in the middle and

@@ -56,6 +56,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Editor: structure (Add structure / Edit on a structure) | OHL-Design | tool Add structure, Edit | [tools-structures#add-structure](tools-structures.md#add-structure) (Placement… too) |
 | Electric field | OHL-Design | Checks › Electrical › Electric field… | [electric-field](electric-field.md) |
 | Electrical systems table | OHL-Design | Tables menu / quick bar | [tables#the-electrical-systems-table](tables.md#the-electrical-systems-table) |
+| Entries the foundation names | OHL-Foundations | Use for (the structure) or Save as…, where the library there lacks some or has others | [foundations-app#a-foundation-goes-to-another-library](foundations-app.md#a-foundation-goes-to-another-library) |
 | Export LAS/LAZ | OHL-Design | File › Export › LiDAR points (LAS/LAZ)… | [lidar-points#export-laslaz](lidar-points.md#export-laslaz) |
 | Export options | OHL-Structure | File › Export › Export options… | [structure-app#export-options](structure-app.md#export-options) |
 | Extensions | OHL-Structure | Body menu | [structure-body#extensions](structure-body.md#extensions) |

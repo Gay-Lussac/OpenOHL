@@ -556,7 +556,8 @@ library entries it uses.
   before.
 - **Withdrawn entries.** A maintainer withdraws an entry: lines using it
   keep it (it stays in later releases) and are shown it in their status;
-  no object may start using it.
+  no object may start using it. A foundation is held to it too, for the
+  parts it names, in a line's own files and in the network's.
 - **Where is it used?** `ohl network library uses KIND ENTRY` lists the
   lines, routes and objects using an entry — only those you may see; an
   entry you may not see is "not found", as one that is not there.

@@ -94,6 +94,7 @@ structure to be open from there.
 | What is said | What it means |
 |---|---|
 | *Copied beside the structure: …* | A file picked elsewhere was copied into `Foundations` or `Grounds` beside the structure, where the line finds it. Never over another file. |
+| *Into the library there: …* | Entries it names that went along, [as you said](#a-foundation-goes-to-another-library). |
 | *Save the foundation first*, *… has no id* | The line names a file by its `id` and reads what is saved. |
 | *The line has not taken it* | OHL-Design does not have this structure open, or refused. Look what it says, or open the structure from there and use it again. |
 | *Chosen here before, and not what the line says* | The line was changed since, or never took it. **The line stays as it is**; **Forget it** deletes the old choice. |
@@ -554,6 +555,30 @@ examples, by a file you open. On the right the entry: who names it, its drawing,
   plugin *sia263* that comes with OpenOHL: the characteristic strengths, without any factor. The
   stiffness of the concrete is not in a class (clause 3.1.2.3.3): type it.
 
+### A foundation goes to another library
+
+A foundation can be used for a structure of another folder (**Use for**), or saved to somewhere else (**Save
+as…**). Where the library there lacks an entry it names, or has another one under the same id, the window
+**Entries the foundation names** asks first (2026-12-25, built, in active development, not approved yet).
+
+![The window Entries the foundation names, with invented values: a micropile the library there lacks, to be brought along, and a concrete that is there with another strength, both values side by side](../images/foundation-carry.png)
+
+| Choice | What it does | Offered |
+|---|---|---|
+| **Bring it along** | Writes the entry into the library there. | where the library lacks it; chosen already |
+| **Take the one there** | The foundation takes the values of that library: its results change. | where one with this id is there |
+| **Bring it along under another id** | Writes it there under the id typed, which the foundation's copy names then. | where the id is taken there |
+| **Write its values into the foundation** | The copy has the values itself and names no entry. | where the foundation is copied or saved |
+| **Leave it** | Nothing. The foundation cannot be calculated there until the entry is added. | where the library has none to take |
+
+- **Nothing is written before Use it so or Save it so.** **Cancel** leaves everything as it was.
+- **An entry that is there is never replaced**: other foundations may name it. Where the two differ, each value
+  that does is shown, and one of the choices has to be made.
+- **The file the foundation came from stays as it is.** Only the copy changes. Where the same file stands beside
+  the structure already, its text stays too: the entry is brought along, the one there taken, or it is left.
+- **Bolts of cleats and the steel of plates** are in libraries of the structures, which are not written from
+  here. Write their values in, or add them there.
+
 ## Make or edit a ground
 
 **New…** beside **Ground** starts one with a single layer and no value; **Edit**
@@ -639,7 +664,7 @@ Nothing is written into a file before you save.
 | Control | What it does |
 |---|---|
 | **Save** (⌘S, Ctrl+S on the page) | Writes the changes into the file. A new one asks for its file. Greyed while a field does not read. |
-| **Save as…** (Shift+⌘S on the page) | Writes another file, which is picked from then on. |
+| **Save as…** (Shift+⌘S on the page) | Writes another file, which is picked from then on. Where the library there lacks entries it names, [asks](#a-foundation-goes-to-another-library). |
 | **Undo**, **Redo** (⌘Z, Shift+⌘Z on the page) | One step per field typed in, also after saving. |
 
 - **All else in the file stays** as it was, byte for byte: comments, line ends,

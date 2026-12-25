@@ -620,9 +620,9 @@ version, origin, source, and the own values beside the entry's. Report, panel an
 | Norm plugin | the filled values under the names they have today, so a plugin needs no change. New names beside them: the entry, its origin and source, the tensile strengths, the thread area, the stated loads with their kind and condition. The lists of `foundation-check.wit` are open for that |
 | Command line | `FoundationParts/` beside the foundation, or `--parts <file or folder>`; `ohl-foundation parts` lists and checks a library; the kind in `ohl project` |
 | Merge of versions | entry by entry, nothing to add |
-| Server | entries with versions like every list. New: an entry is used by a structure *through* its foundation; without that step it would look unused, or used by everybody |
+| Server | entries with versions like every list. New: an entry is used by a structure *through* its foundation; without that step it would look unused, or used by everybody. A withdrawn entry stays for the foundations that name it; one that did not name it before is refused, as an object that starts using a withdrawn wire is |
 | Joining projects | entries alike are taken once, new ones added, one with other values under the same id refused until it is settled, all as for wires. The kind joins `REFERENCED_KINDS`, so an entry is looked for in every file |
-| One foundation file opened from elsewhere | the entries it names are looked for beside it. Those the project lacks are offered to be taken along; one that differs is shown with both values and nothing is taken by itself |
+| One foundation file opened from elsewhere | the entries it names are looked for beside it. Those the project lacks are offered to be taken along; one that differs is shown with both values and nothing is taken by itself. Asked where the foundation is copied beside another structure or saved elsewhere; the one there can be taken, the other brought under another id, or its values written into the copy |
 | Passing a foundation on alone | *Write the values in*: names out, values in, and the source as a comment |
 
 ### The classes of a standard
@@ -680,13 +680,9 @@ and anchor bolts have no classes there.
 |---|---|
 | Lists, entries, laying in, fingerprint | `ohl-foundation-model`, `parts.rs` |
 | Libraries found, plugin files | `ohl-foundation-link`, `library.rs` |
-| The page, the drawing, the row *Entry*, *Make an entry* | `ohl-foundation-ui`, `parts_page.rs`, `parts_drawing.rs`, `edit.rs`, `take_in.rs` |
-| Project kind, usage | `ohl-session`, `country.rs`; `ohl-store-pg`, `library.rs`; `ohl-app`, `model.rs` |
+| The page, the drawing, the row *Entry*, *Make an entry* | `ohl-foundation-ui`, `parts_page.rs`, `parts_drawing.rs`, `edit.rs`, `take_in.rs`, `carry.rs` (entries that go along) |
+| Project kind, usage | `ohl-session`, `country.rs`; `ohl-store-pg`, `library.rs`; `ohl-server`, `network_rights.rs`; `ohl-app`, `model.rs` |
 
 ### Open
 
-- The entries a foundation names are not offered to be taken along when its file is opened from
-  elsewhere: they are looked for beside it, and one that is not there is said.
 - *Who names it* on the page counts the foundations beside the library, not the structures on them.
-- The server says which structures use an entry through their foundations; it does not refuse
-  to withdraw one that only a foundation names.
