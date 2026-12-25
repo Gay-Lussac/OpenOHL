@@ -884,6 +884,17 @@ fn check_head_text(
             &[&kind, &file],
         )?
         .map(|r| r.get(0));
+    // What it did not name before and is withdrawn: refused as in a line.
+    let named = old.as_deref().map(|old| country::named_in(kind, old));
+    for (k, e) in country::named_in(kind, text) {
+        let before = named.iter().flatten().any(|n| *n == (k, e.clone()));
+        if !before && withdrawn_of(c, k)?.iter().any(|(_, w)| *w == e) {
+            return Err(refused(format!(
+                "entry {e} of library {k} is withdrawn: library {kind}/{file} may not start \
+                 using it (pick another)"
+            )));
+        }
+    }
     if let Some(old) = old {
         let old = country::entries(file, &old).unwrap_or_default();
         for (f, e) in withdrawn_of(c, kind)? {

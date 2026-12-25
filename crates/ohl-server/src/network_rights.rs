@@ -29,6 +29,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, RwLock};
 
 use ohl_core::grid::Bounds;
+use ohl_session::country::FOUNDATION_KINDS;
 use ohl_session::rights::{
     BranchRef, HIDDEN_REFUSAL, Permission, Placement, RouteSettings, Target, UserRights,
     is_one_word, may_approve, names_id, words,
@@ -878,7 +879,15 @@ pub(crate) fn check_library_need(
     };
     match op {
         Op::PutLibrary { kind, name, text } => {
-            lib.check_file(user, line, branch, kind, name, Some(text))
+            lib.check_file(user, line, branch, kind, name, Some(text))?;
+            // (No object is told as changed by it: decided here, against the
+            // file as the project line has it.)
+            let id = format!("{kind}/{name}");
+            let old = s.line_object_value(branch, Kind::Library, &id);
+            let old = old.as_ref().and_then(|v| v.get_str("text"));
+            let before = ohl_session::country::named_in(kind, &old.unwrap_or_default());
+            let now = ohl_session::country::named_in(kind, text);
+            check_new_uses(lib, Kind::Library, &id, now, &before)
         }
         Op::DeleteLibrary { kind, name } => lib.check_file(user, line, branch, kind, name, None),
         Op::SubmitReview { branch: from, .. } => blocked(from),
@@ -901,25 +910,42 @@ pub(crate) struct LibCheck<'a> {
 }
 
 /// What each element of a model's main branch uses of the libraries
-/// (library kind, entry), those using something only.
+/// (library kind, entry), those using something only; a foundation in its
+/// files too, which names entries of the library of foundation parts.
 pub(crate) type UsesCache = HashMap<(Kind, String), Vec<(&'static str, String)>>;
 
 const USING: [Kind; 4] = [Kind::Section, Kind::Jumper, Kind::Structure, Kind::Spacer];
+
+/// Whether object `kind`/`id` can use entries of the libraries.
+fn can_use(kind: Kind, id: &str) -> bool {
+    let foundation = || (id.split_once('/')).is_some_and(|(k, _)| k == FOUNDATION_KINDS[0]);
+    USING.contains(&kind) || kind == Kind::Library && foundation()
+}
+
+/// What object `kind`/`id` of `s`'s line worked on uses of the libraries.
+fn uses_in(s: &Session, kind: Kind, id: &str) -> Vec<(&'static str, String)> {
+    let Some(v) = s.object_value(kind, id).filter(|_| can_use(kind, id)) else {
+        return Vec::new();
+    };
+    if kind != Kind::Library {
+        return ohl_session::country::uses_of(kind, &v.value());
+    }
+    let text = v.get_str("text").unwrap_or_default();
+    ohl_session::country::named_in(FOUNDATION_KINDS[0], &text)
+}
 
 /// The uses of every element of `s`'s line worked on.
 pub(crate) fn uses_cache(s: &Session) -> UsesCache {
     let keys: Vec<(Kind, String)> = s
         .object_keys()
-        .filter(|(k, _)| USING.contains(k))
+        .filter(|(k, id)| can_use(*k, id))
         .cloned()
         .collect();
     let mut out = UsesCache::new();
     for (k, id) in keys {
-        if let Some(v) = s.object_value(k, &id) {
-            let u = ohl_session::country::uses_of(k, &v.value());
-            if !u.is_empty() {
-                out.insert((k, id), u);
-            }
+        let u = uses_in(s, k, &id);
+        if !u.is_empty() {
+            out.insert((k, id), u);
         }
     }
     out
@@ -934,13 +960,10 @@ pub(crate) fn uses_changed(
 ) -> Vec<(Kind, String)> {
     let mut out = Vec::new();
     for key in objects {
-        if !USING.contains(&key.0) {
+        if !can_use(key.0, &key.1) {
             continue;
         }
-        let now = s
-            .object_value(key.0, &key.1)
-            .map(|v| ohl_session::country::uses_of(key.0, &v.value()))
-            .unwrap_or_default();
+        let now = uses_in(s, key.0, &key.1);
         let was = cache.get(key).cloned().unwrap_or_default();
         if now != was {
             if now.is_empty() {
@@ -1675,6 +1698,29 @@ pub(crate) fn check_lock(
     }
 }
 
+/// No withdrawn entry among what object `kind`/`id` uses `now` and did not
+/// `before`.
+fn check_new_uses(
+    lib: &LibraryState,
+    kind: Kind,
+    id: &str,
+    now: Vec<(&'static str, String)>,
+    before: &[(&'static str, String)],
+) -> Result<(), String> {
+    for used in now {
+        let (k, entry) = &used;
+        let withdrawn = lib.withdrawn.contains(&((*k).to_owned(), entry.clone()));
+        if withdrawn && !before.contains(&used) {
+            return Err(format!(
+                "entry {entry} of library {k} is withdrawn: {} {id} may not start using it (pick \
+                 another)",
+                kind.as_str()
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// The libraries' side of the objects a command changed ([`LibCheck`]).
 fn check_library_objects(
     lib: &LibCheck,
@@ -1684,40 +1730,23 @@ fn check_library_objects(
     changed: &[(Kind, String)],
 ) -> Result<(), String> {
     for (kind, id) in changed {
-        let value = s.object_value(*kind, id);
         match kind {
             Kind::Library if !lib.pins => {
                 let Some((k, name)) = id.split_once('/') else {
                     continue;
                 };
+                let value = s.object_value(*kind, id);
                 let text = value.as_ref().and_then(|v| v.get_str("text"));
                 lib.state
                     .check_file(user, line, lib.branch, k, name, text.as_deref())?;
             }
-            Kind::Section | Kind::Jumper | Kind::Structure | Kind::Spacer => {
-                let Some(v) = value else {
-                    continue;
-                };
-                let uses = ohl_session::country::uses_of(*kind, &v.value());
-                for (k, entry) in uses {
-                    if !lib.state.withdrawn.contains(&(k.to_owned(), entry.clone())) {
-                        continue;
-                    }
-                    let before = lib
-                        .before
-                        .get(&(*kind, id.clone()))
-                        .is_some_and(|u| u.iter().any(|(a, b)| *a == k && *b == entry));
-                    if !before {
-                        return Err(format!(
-                            "entry {entry} of library {k} is withdrawn: {} {id} may not start \
-                             using it (pick another)",
-                            kind.as_str()
-                        ));
-                    }
-                }
-            }
+            // (Update library pins is the server's own.)
+            Kind::Library => continue,
             _ => {}
         }
+        let before = lib.before.get(&(*kind, id.clone()));
+        let before = before.map_or(&[][..], Vec::as_slice);
+        check_new_uses(lib.state, *kind, id, uses_in(s, *kind, id), before)?;
     }
     Ok(())
 }

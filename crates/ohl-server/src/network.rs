@@ -3610,9 +3610,13 @@ impl NetHost {
                 m.uses = nr::uses_cache(&m.session);
             } else {
                 // Only the elements whose uses changed (a move: none).
+                // (What a file names goes with all files, below.)
                 let changed: Vec<(Kind, String)> = applied
                     .map(|a| nr::uses_changed(&m.session, &mut m.uses, &a.objects))
-                    .unwrap_or_default();
+                    .unwrap_or_default()
+                    .into_iter()
+                    .filter(|(k, _)| *k != Kind::Library)
+                    .collect();
                 if !changed.is_empty() {
                     let rows = ohl_store_pg::library::uses_of_session(&m.session, Some(&changed));
                     let from: Vec<(String, String)> = changed

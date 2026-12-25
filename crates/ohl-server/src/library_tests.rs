@@ -395,6 +395,63 @@ fn country_libraries_on_the_server() {
     assert!(spare.iter().any(|u| u.object == section), "{spare:?}");
     assert_eq!(net.uses(&admin, "cables", DRAKE).unwrap().len(), before - 1);
 
+    // The parts a foundation names: the same, in the line's own files and in
+    // the network's.
+    let example = |file: &str| {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        std::fs::read_to_string(dir.join("../../examples/foundations").join(file)).unwrap()
+    };
+    let pad = example("pad-on-named-micropiles.ohlfo");
+    let other = pad.replace("example-concrete-25", "example-concrete-35");
+    assert_ne!(pad, other);
+    let put_head = |kind: &str, file: &str, text: &str| {
+        let c = L::PutFile {
+            kind: kind.into(),
+            file: file.into(),
+            text: text.into(),
+            emergency: false,
+        };
+        lib(&net, "admin", c)
+    };
+    let parts = example("FoundationParts/example-parts.ohlfparts");
+    put_head("foundation-parts", "parts.ohlfparts", &parts).unwrap();
+    let put_pad = |n: u64, text: &str| {
+        let op = Op::PutLibrary {
+            kind: "foundations".into(),
+            name: "pad.ohlfo".into(),
+            text: text.into(),
+        };
+        ask(&bob, n, &a, "main", op)
+    };
+    put_pad(20, &pad).unwrap();
+    for (entry, uses) in [
+        ("example-concrete-25", "(1 use)"),
+        ("example-concrete-35", "(0 uses)"),
+    ] {
+        let c = L::WithdrawEntry {
+            kind: "foundation-parts".into(),
+            file: "parts.ohlfparts".into(),
+            entry: entry.into(),
+            note: String::new(),
+        };
+        let said = lib(&net, "admin", c).unwrap();
+        assert!(said.contains(uses), "{said}");
+    }
+    put_pad(21, &format!("{pad}# changed\n")).unwrap();
+    let e = put_pad(22, &other).unwrap_err();
+    assert!(
+        e.contains(
+            "entry example-concrete-35 of library foundation-parts is withdrawn: library \
+             foundations/pad.ohlfo may not start using it"
+        ),
+        "{e}"
+    );
+    let e = put_head("foundations", "other.ohlfo", &other).unwrap_err();
+    assert!(
+        e.contains("example-concrete-35") && e.contains("may not start using it"),
+        "{e}"
+    );
+
     // Built: only whoever reviews the whole line moves its pins.
     lib(
         &net,
