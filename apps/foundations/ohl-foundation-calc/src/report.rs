@@ -177,6 +177,15 @@ fn ground_table(g: &GroundProfile) -> Table {
             },
         ]);
     }
+    if let Some(r) = g.relief.as_ref().filter(|_| g.surface.is_none()) {
+        t.row(vec![
+            site.into(),
+            "surface for the slope as a whole".into(),
+            format!("the terrain, {:.0} m to each side", r.reach()),
+            Origin::Map.words().into(),
+            "the line's terrain".into(),
+        ]);
+    }
     if g.not_counted_to.is_some() {
         given_row(
             &mut t,

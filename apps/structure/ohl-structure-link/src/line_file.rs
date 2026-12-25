@@ -549,8 +549,12 @@ impl LineFile {
         if let Some(mut now) = by_now {
             for p in &mut places {
                 if let Some(f) = now.structures.remove(&p.structure) {
-                    let surface = p.foundation.as_ref().and_then(|f| f.surface);
-                    p.foundation = Some(PlacedFoundation { surface, ..f });
+                    let before = p.foundation.take().unwrap_or_default();
+                    p.foundation = Some(PlacedFoundation {
+                        surface: before.surface,
+                        terrain: before.terrain,
+                        ..f
+                    });
                 }
             }
         }

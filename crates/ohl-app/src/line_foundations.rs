@@ -292,9 +292,8 @@ impl LineFoundations {
                     return Err("stopped".into());
                 }
                 let of = (inputs.line.structure(id)).zip(terrain.as_deref());
-                let surface = of.and_then(|(s, t)| crate::stands_on::surface(t, s));
-                if let Some(f) = inputs.foundations.get_mut(id) {
-                    f.surface = surface;
+                if let (Some(f), Some((s, t))) = (inputs.foundations.get_mut(id), of) {
+                    crate::stands_on::see_terrain(f, t, s);
                 }
                 progress.terrain.fetch_add(1, Ordering::Relaxed);
             }

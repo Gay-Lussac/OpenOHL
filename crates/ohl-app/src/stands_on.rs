@@ -21,7 +21,7 @@ use ohl_foundation_model::ground::{GROUND_FILE_EXTENSION, GroundProfile};
 use ohl_foundation_model::library::{Named, the_one};
 use ohl_foundation_model::parts::{self, List, PARTS_FILE_EXTENSION, PARTS_FOLDER};
 use ohl_line::{GroundConfirmed, Structure, StructureFoundation};
-use ohl_structure_loads::{PlacedFoundation, PlacedSurface};
+use ohl_structure_loads::{PlacedFoundation, PlacedSurface, PlacedTerrain};
 
 use crate::editors::StructureForm;
 use crate::model::{FOUNDATION_PARTS, FOUNDATIONS, GROUNDS, Model};
@@ -224,8 +224,8 @@ pub fn placed(model: &Model) -> HashMap<String, PlacedFoundation> {
         .collect()
 }
 
-/// The same of `s` alone, without its [`surface`]: that is looked at for the
-/// structures handed over only.
+/// The same of `s` alone, without what [`see_terrain`] sees: that is looked at
+/// for the structures handed over only.
 pub fn placed_one(s: &Structure, crs: Option<&str>) -> PlacedFoundation {
     let f = stands_on(s);
     PlacedFoundation {
@@ -236,7 +236,15 @@ pub fn placed_one(s: &Structure, crs: Option<&str>) -> PlacedFoundation {
         crs: crs.map(str::to_owned),
         right_deg: Some(s.orientation_deg),
         surface: None,
+        terrain: None,
     }
+}
+
+/// Puts what `terrain` is where `s` stands into `f`: how it falls there, and
+/// its heights round it.
+pub fn see_terrain(f: &mut PlacedFoundation, terrain: &ohl_terrain::Terrain, s: &Structure) {
+    f.surface = surface(terrain, s);
+    f.terrain = round(terrain, s);
 }
 
 /// How far round a structure's middle the terrain is looked at, m: about
@@ -264,6 +272,58 @@ pub fn surface(terrain: &ohl_terrain::Terrain, s: &Structure) -> Option<PlacedSu
     }
     let up = points[0][2];
     PlacedSurface::through(&points).map(|p| PlacedSurface { up, ..p })
+}
+
+/// The net of heights round a structure handed over: a point every metre, 80 m
+/// to each side. The ground a foundation needs beside it goes 20 m to 60 m as
+/// a rule, and the terrain's own points lie half a metre to two apart.
+const NET: (f64, usize) = (1.0, 80);
+
+/// The heights of `terrain` round `s`, in the structure's own directions and
+/// above its place in the line; none: there is none where it stands.
+///
+/// Expected cost: some 10 ms for a terrain with points every metre.
+pub fn round(terrain: &ohl_terrain::Terrain, s: &Structure) -> Option<PlacedTerrain> {
+    let [x, y, z] = s.position;
+    terrain.height(x, y)?;
+    let (step, half) = NET;
+    #[allow(clippy::cast_precision_loss)]
+    let far = step * half as f64;
+    // The longest side of each triangle, the ground it has and its middle.
+    let mut sides: Vec<([f64; 2], [f64; 2])> = Vec::new();
+    terrain.triangles_near(x, y, far, |c| {
+        let long = |a: [f64; 3], b: [f64; 3]| (a[0] - b[0]).hypot(a[1] - b[1]);
+        let side = long(c[0], c[1]).max(long(c[1], c[2])).max(long(c[2], c[0]));
+        let twice =
+            (c[1][0] - c[0][0]) * (c[2][1] - c[0][1]) - (c[2][0] - c[0][0]) * (c[1][1] - c[0][1]);
+        let middle = [0, 1].map(|k| (c[0][k] + c[1][k] + c[2][k]) / 3.0 - s.position[k]);
+        sides.push(([side, twice.abs()], middle));
+    });
+    sides.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
+    let all: f64 = sides.iter().map(|s| s.0[1]).sum();
+    let mut sum = 0.0;
+    let apart = (sides.iter()).find(|s| {
+        sum += s.0[1];
+        sum >= 0.5 * all
+    });
+    let apart = apart.map_or(0.0, |s| s.0[0]);
+    let (sin, cos) = s.orientation_deg.to_radians().sin_cos();
+    let widest = sides
+        .last()
+        .map_or((0.0, [0.0; 2]), |&([long, _], [x, y])| {
+            (long, [x * cos + y * sin, y * cos - x * sin])
+        });
+    Some(PlacedTerrain::new(
+        step,
+        half,
+        apart,
+        widest,
+        |[right, ahead]| {
+            let [a, b, _] =
+                ohl_line::links::from_structure_axes(s.orientation_deg, [right, ahead, 0.0]);
+            Some(terrain.height(x + a, y + b)? - z)
+        },
+    ))
 }
 
 /// What `s` stands on, as OHL-Foundations and OHL-Structure are told.

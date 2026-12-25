@@ -111,7 +111,9 @@
 //! of the structure's loads. Its `surface` ([`PlacedSurface`], version 15):
 //! how the line's terrain falls there; `right_deg` and the surface's `up`
 //! (version 16): the way the structure looks and how high the terrain lies in
-//! its middle, for boreholes with coordinates.
+//! its middle, for boreholes with coordinates. Its `terrain`
+//! ([`PlacedTerrain`], version 18): the heights of the line's terrain round
+//! the structure, for the slope as a whole.
 //!
 //! Since 2026-11-15 (decided: Line › Criteria › Loads for structures is
 //! gone) the line sends the placed structure's library cases only, each
@@ -127,6 +129,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::recipe::{LineQuantity, LoadCaseRecipe};
 use crate::table::LineValues;
+use crate::terrain::PlacedTerrain;
 
 /// `format` of a line-values file.
 pub const LINE_VALUES_FILE_FORMAT: &str = "ohl-structure-line-values";
@@ -141,10 +144,14 @@ pub const LINE_VALUES_FILE_FORMAT: &str = "ohl-structure-line-values";
 /// 2026-12-13; 13: the wire ends, 2026-12-22; 14: what the placed
 /// structure stands on, 2026-12-23; 15: how the terrain falls there,
 /// 2026-12-23; 16: the way it looks, 2026-12-23; 17: the structures
-/// whose files were named alike, 2026-12-24; older files are read too).
+/// whose files were named alike, 2026-12-24; 18: the terrain round the
+/// structure, 2026-12-25; older files are read too).
 /// The newest version read; a file is written at the lowest its values
 /// need ([`PlacedValues::needed_version`]).
-pub const LINE_VALUES_FILE_VERSION: u32 = 17;
+pub const LINE_VALUES_FILE_VERSION: u32 = 18;
+/// The version before the terrain round the placed structure (what a file
+/// without it is written as at most).
+pub const LINE_VALUES_FILE_VERSION_WITHOUT_TERRAIN: u32 = 17;
 /// The version of a file that names no structure whose files were named
 /// alike ([`PlacedValues::named_alike`]).
 pub const LINE_VALUES_FILE_VERSION_WITHOUT_ALIKE: u32 = 16;
@@ -346,6 +353,10 @@ pub struct PlacedFoundation {
     /// there, or an older file).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub surface: Option<PlacedSurface>,
+    /// The line's terrain round it (version 18; none: no terrain under it, or
+    /// an older file).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terrain: Option<PlacedTerrain>,
 }
 
 /// The plane nearest to the line's terrain round a placed structure.
@@ -832,8 +843,10 @@ impl PlacedValues {
         let moments = !self.values.moments.is_empty()
             || self.others.iter().any(|o| !o.values.moments.is_empty());
         let stands = self.foundation.as_ref();
-        if !self.named_alike.is_empty() {
+        if stands.is_some_and(|f| f.terrain.is_some()) {
             LINE_VALUES_FILE_VERSION
+        } else if !self.named_alike.is_empty() {
+            LINE_VALUES_FILE_VERSION_WITHOUT_TERRAIN
         } else if stands
             .is_some_and(|f| f.right_deg.is_some() || f.surface.is_some_and(|s| s.up != 0.0))
         {

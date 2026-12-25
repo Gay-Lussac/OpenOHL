@@ -36,6 +36,7 @@ pub mod piles;
 pub mod plan;
 pub mod problem;
 pub mod quantities;
+pub mod relief;
 pub mod steel;
 #[cfg(test)]
 mod steel_tests;

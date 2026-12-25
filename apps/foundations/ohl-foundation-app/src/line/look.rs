@@ -454,7 +454,10 @@ impl Round<'_> {
         let stands = p.foundation.clone().unwrap_or_default();
         now.prints.place = {
             let at = (stands.at, &stands.crs, stands.right_deg, &stands.surface);
-            print(format!("{at:?}").as_bytes())
+            // (Only the slope as a whole reads the terrain round it.)
+            let round = stands.terrain.as_ref().filter(|_| asked.slope);
+            let round = round.map_or(String::new(), |t| t.print().to_string());
+            print(format!("{at:?}{round}").as_bytes())
         };
         let (mut foundation, mut ground) = (None, None);
         match &stands.foundation_type {
@@ -525,7 +528,8 @@ impl Round<'_> {
             now.size.states = states_on(foundation.as_deref(), ground.as_deref(), feet, false);
         }
         if let (true, Some(f), Some(g)) = (asked.slope, &foundation, &ground) {
-            now.size = now.size.with_slope(f, g, feet);
+            let g = ohl_foundation_link::on_line(g, Some(&stands));
+            now.size = now.size.with_slope(f, &g, feet);
         }
         now
     }

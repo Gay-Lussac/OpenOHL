@@ -379,7 +379,7 @@ method where a program has it. Bishop's formula, which leaves out the shear betw
 | Taken | How | Side |
 |---|---|---|
 | Strips | upright, as wide as one foot's foundation; the ground at the sides does not hold them | conservative |
-| Directions | the fall and every 15° up to 75° beside it, and on to the way each load case pushes | neutral |
+| Directions | with a surface given: the fall and every 15° up to 75° beside it, and on to the way each load case pushes. On the line's terrain: every 15° all round | neutral; [what falls between two](#the-slope-on-the-lines-terrain) is not on the safe side |
 | Loads | force, moment and the foundation's own weight at its underside; also without the structure's loads, the lower F counts | conservative |
 | Beside the foundation | bodies with nothing on them, as if no foundation stood there; they count as far as the ground goes that the foot needs, [taken long](#ground-that-slides-beside-the-foundation) | conservative |
 | Water | at its highest, its pressure by the full depth below it. Water that flows along the slope presses with cos² θ of that | conservative |
@@ -416,14 +416,60 @@ Uphill counts as far as downhill: ground that slides away behind the foundation 
 where the body lies: **NOT ON THE SAFE SIDE**, a slope that slides there can work its way back to the foundation. Safe where the
 bank there is kept from sliding. Below 1 it keeps the outcome from being a pass, as every F below 1.
 
-The surface is the same everywhere across its fall, so a body to the left or right of the foot has the same F as one in front of it.
+A surface that is given is the same everywhere across its fall, so a body to the left or right of the foot has the same F as one in front of it. On the line's terrain each foot has its own.
 **NOT ON THE SAFE SIDE** where the ground beside the strips is weaker than in them; safe with boreholes there.
 
 **The surface.** How the ground goes on decides F as much as its strength. The ground says it with [`surface`](../user-guide/foundations.md#the-surface-along-the-fall): lengths, at the slope of
-the surface, or points. Beyond them it is taken as level. Without `surface` there is no result on ground that slopes.
+the surface, or points. Beyond them it is taken as level. Without `surface` it is taken from the [line's terrain](#the-slope-on-the-lines-terrain), for a
+structure placed in a line that has one; with neither there is no result on ground that slopes.
 
 - **NOT ON THE SAFE SIDE** with lengths only: a bank, a cut or an edge below the foundation is steeper, and F is then lower. Safe with points.
 - Where the worst body reaches the end of what was looked at, that is said too.
+
+### The slope on the line's terrain
+
+Where the ground's file gives no `surface`, a structure placed in a line has the line's terrain round it: its heights every metre, 80 m to each side, in the
+structure's own directions. A surface that is typed always counts before it, and the result says which one was used.
+
+**A surface for each strip.** With points typed, the ground is the same everywhere across its fall. The terrain is not: along each strip the surface is what the
+terrain has there. It is taken straight between a few of its points, at most 0.2 m beside it.
+
+**Which way.** The way a body slides is not known beforehand, and the slope at the foot does not say it: a bank can lie behind a structure on level ground. So every
+direction is looked at, every 15° all round, through each foot and through the structure's middle, for every load case. What that can miss:
+
+- A *long* bank lies between two of these ways at worst 7.5° off its fall. Along such a way it is flatter by the cosine, less than 1 %.
+- A *short* bank, or a cut that runs towards the foot, can lie between them: at a distance a they are 0.26 a apart, 10 m at 40 m.
+  **NOT ON THE SAFE SIDE**, and said. Safe with the `points` of a `surface` through it.
+- The ground that each foot needs is searched for its steepest place, over 4 m. Where that is more than 5° steeper than every strip met, the result says where it is and which way it falls:
+  **NOT ON THE SAFE SIDE**, safe with `points` through that place.
+
+**What a terrain does not show.** All of it is said with the result as **NOT ON THE SAFE SIDE**, because each can hide a bank that is steeper or higher, and F is then too high:
+
+| Left out | Why it can be unsafe | What makes it safe |
+|---|---|---|
+| Banks and walls shorter than the terrain's points lie apart. The result says how far that is for half of the ground, and at its widest | between two points it is drawn straight: a bank 1 m long in points 2 m apart is half as steep | `points` measured there |
+| Places where nothing was measured and the terrain is drawn straight across: a building, water, a hole in the survey. Said with the place where the points lie more than 5 m and three times as far apart as elsewhere | an edge or a bed below the water is not in it | `points` measured there |
+| Holes, and where the terrain ends | nothing is put in its place. No body that would reach there is looked at | a `surface` that goes on |
+| Ground farther than the 80 m | a bank there can work its way back | a `surface` that goes as far |
+
+- **The edges of every bank are rounded** by the heights a metre apart and the 0.2 m. An invented bank 5 m high at 30° had F = 1.388 from the terrain and 1.375 with its exact points: 0.9 % too high.
+  **NOT ON THE SAFE SIDE** by about that, and said; safe with the `points` of the bank.
+- **A hole or an end nearer to a foot than [the ground it needs](#ground-that-slides-beside-the-foundation)** leaves what slides beside it **open**: no F is given for that, and no design code's check passes. If F is
+  below 1 without it, that is said instead.
+- Under the foundation itself the terrain has to be known, else there is no result.
+
+**The layers below it.** A ground says how deep its layers lie below the surface, where it was looked at. On the terrain that is an assumption:
+
+- *One column, or boreholes without heights:* a layer lies as deep below the terrain as the file has it below its surface, everywhere, down a bank too.
+  **NOT ON THE SAFE SIDE**: layers often go on level into a bank, and a weak one or the water then comes out in it. Safe with boreholes that give the height of their
+  `surface`, or with undersides and water that have a `slope` of their own (`0 deg` is level). Not said where the terrain is level.
+- *Boreholes with heights:* each layer lies as deep as at the boreholes or as high as there; the weaker counts. *Conservative.*
+- *The ground was taken at another height* than the structure's: its layers are still taken by their depth. By more than 0.5 m that is said, **NOT ON THE SAFE SIDE**; safe with a borehole at the structure.
+- *The file's heights are not the terrain's* at the same place, by more than 0.5 m: two systems of heights, or ground filled or dug since. Said, **NOT ON THE SAFE SIDE**; safe once the two agree.
+
+The other methods go on with the slope of the plane [within 5 m](#the-loads-and-the-ground), or the file's. Where the terrain falls steeper right below a foot, that is said.
+
+### How the lowest is searched
 
 **The search** leaves nothing to chance. A round body has three numbers: where it begins, where it ends and how deep it goes. All combinations of a
 fixed grid are calculated, 24 × 24 × 12, then the same cut off at the underside of each layer. From each of the six lowest that lie apart the grid is halved until F changes by less than 0.5 %,

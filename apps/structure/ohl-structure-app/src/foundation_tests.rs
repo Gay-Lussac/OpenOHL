@@ -88,6 +88,7 @@ fn seen_as_the_line_says() {
             crs: Some("EPSG:2056".into()),
             surface: None,
             right_deg: None,
+            terrain: None,
         });
         v.at_needed_version().save(&values).unwrap();
     };

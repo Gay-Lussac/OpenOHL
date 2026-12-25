@@ -465,6 +465,9 @@ and the result says so.
 ### The surface along the fall
 
 For [the slope as a whole](foundations-app.md#the-slope-as-a-whole) only: how the ground goes on uphill and downhill. All other methods leave it aside.
+
+**Without it the line's terrain is taken**, 80 m to each side, for a structure opened from a line that has one. Give a `surface` where the terrain does not show the ground
+as it is: a wall, a cut, a bank shorter than its points lie apart, the bed of a stream, or ground that will be dug. What is given here counts, and the result says so.
 Files that have it are `version = 2`; every other file stays version 1.
 
 ```toml
@@ -494,7 +497,7 @@ source = "Survey of the bank (invented)"
 - **Give points where the ground gets steeper below the foundation** (an edge, a cut, a bank). With lengths only it is taken as
   even, and the result says NOT ON THE SAFE SIDE.
 - Go on down to where the ground is level, or to a stream's bed. In clay a longer slope is a worse one.
-- They come from a survey or a map for now. Reading them from the line's terrain is a later step.
+- They come from a survey or a map. [What the line's terrain does not show](../theory/foundations.md#the-slope-on-the-lines-terrain) stands with the result.
 
 ### Several boreholes
 

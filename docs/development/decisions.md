@@ -8,6 +8,25 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (the slope as a whole on the line's terrain)
+
+Built, in active development (not approved yet). [The slope on the line's
+terrain](../theory/foundations.md#the-slope-on-the-lines-terrain).
+
+- **The line's terrain where the ground's file gives no `surface`**, for one structure and in a run over a line. A typed one always
+  counts, and the result says which was used.
+- **All directions, every 15°**: the slope at the foot does not say where a bank lies. What falls between two of them is said, and
+  the steepest place no strip met is named.
+- **No gap is filled.** A strip ends where the terrain does. Nearer to a foot than the ground it needs, what slides there is open and no
+  check passes.
+- **A net of heights every metre, 80 m to each side**, goes over with the structure's values (line values version 18): enough
+  for the ground a foundation needs, 20 m to 60 m as a rule.
+- **Layers as deep below the terrain as the file has them**, or by the boreholes' heights where these are given; said where it matters.
+- **Another ground surface is another state of the line** for a structure open in OHL-Structure or OHL-Foundations too: its values are written
+  again. Before, only a change of the line did that.
+- **With boreholes that have heights, a typed `surface` with points counts for their layers too**: before, the readings between the
+  boreholes followed the even slope, also down a bank.
+
 ## 2026-12-25 (a rounded-up mass and the swing; string notes in every check)
 
 Built, in active development (not approved yet).

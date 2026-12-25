@@ -18,7 +18,7 @@ use ohl_structure_link::line_file::{
     LINE_FILE_SUFFIX, LineFile, LineHead, Wanted, older_path, write,
 };
 use ohl_structure_link::line_inputs::{LineFiles, LineInputs, structure_file};
-use ohl_structure_loads::PlacedFoundation;
+use ohl_structure_loads::{PlacedFoundation, PlacedTerrain};
 
 use super::*;
 use crate::line::kept::{self, CameTo, Kept};
@@ -171,6 +171,7 @@ fn line_of(tag: &str, n: usize) -> Line {
             crs: Some("local (invented)".into()),
             right_deg: Some(s.orientation_deg),
             surface: None,
+            terrain: None,
         };
         inputs.foundations.insert(s.id.clone(), stands);
     }
@@ -1011,4 +1012,51 @@ fn every_part_of_a_result_is_compared() {
         ..asked.clone()
     };
     assert_eq!(k.changed(&of("1"), &give), ["whether the feet give"]);
+}
+
+/// The terrain round a structure changes its result where the slope as a whole
+/// was asked for, and no other; the run looks at the slope on it.
+#[test]
+fn another_terrain_is_another_result_of_the_slope() {
+    let mut l = line("terrain");
+    let falls = |more: f64| {
+        PlacedTerrain::new(2.0, 40, 2.8, (4.0, [0.0; 2]), move |[right, _]| {
+            Some(-0.1 * right - more * (right - 20.0).clamp(0.0, 5.0))
+        })
+    };
+    let mut looker = crate::line::look::Looker::default();
+    let mut places = |l: &Line, slope: bool| {
+        l.write();
+        let file = LineFile::open(&l.file).unwrap();
+        let k = file.find("T2").unwrap();
+        let asked = kept::Asked {
+            slope,
+            ..kept::Asked::default()
+        };
+        let mut now = looker.look_at(&file, k..k + 1, &asked);
+        now.remove(0).prints.place
+    };
+    let none = [false, true].map(|slope| places(&l, slope));
+    assert_eq!(none[0], none[1], "nothing to read: as before");
+    let mut on = |more: f64| {
+        l.inputs.foundations.get_mut("T2").unwrap().terrain = Some(falls(more));
+        [false, true].map(|slope| places(&l, slope))
+    };
+    let (even, bank) = (on(0.0), on(0.6));
+    assert_eq!((&even[0], &bank[0]), (&none[0], &none[0]));
+    assert!(even[1] != none[1] && bank[1] != even[1]);
+
+    let mut h = open_line(&l.file);
+    table_mut(&mut h).asked.slope = true;
+    looked(&mut h, "asked", |_| true);
+    run(&mut h, &["T2"]);
+    let said = table(&h).kept["T2"].slope.clone();
+    let said = said.map(|s| s.0).unwrap_or_default();
+    assert!(said.contains("F = "), "{said}");
+    assert_eq!(state(&h, "T2"), State::Current(CameTo::Calculated));
+    l.inputs.foundations.get_mut("T2").unwrap().terrain = Some(falls(0.0));
+    l.write();
+    looked(&mut h, "out of date", |h| {
+        state(h, "T2") != State::Current(CameTo::Calculated)
+    });
 }

@@ -3,34 +3,45 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! A ground where its line says the structure stands: the terrain's surface,
-//! and its boreholes by coordinates.
+//! round it too, and its boreholes by coordinates.
 
 use std::borrow::Cow;
 
 use ohl_core::units::Angle;
 use ohl_foundation_model::boreholes::Site;
 use ohl_foundation_model::ground::GroundProfile;
-use ohl_structure_loads::{PlacedFoundation, PlacedSurface};
+use ohl_foundation_model::relief::Relief;
+use ohl_structure_loads::{PlacedFoundation, PlacedSurface, PlacedTerrain};
 
 /// Where a slope is from that the line's terrain gives.
 pub const BY_TERRAIN: &str = "the line's terrain";
 
 /// `ground` at `site`, with the line's terrain for its surface where the
-/// file says none.
+/// file says none, and the `terrain` round it for the slope as a whole.
 pub fn on_terrain<'g>(
     ground: &'g GroundProfile,
     site: Option<&Site>,
     surface: Option<&PlacedSurface>,
+    terrain: Option<&PlacedTerrain>,
 ) -> Cow<'g, GroundProfile> {
     let falls = surface.and_then(|s| {
         let [slope, way] = [s.slope_deg, s.falls_to_deg].map(|d| Angle::from_si(d.to_radians()));
         ground.on_surface(slope, way, BY_TERRAIN)
     });
     let there = falls.map_or(Cow::Borrowed(ground), Cow::Owned);
-    if there.boreholes.is_empty() {
-        return there;
+    let there = match there.boreholes.is_empty() {
+        true => there,
+        false => Cow::Owned(there.at_site(site)),
+    };
+    let relief = terrain.and_then(|t| {
+        let mut r = Relief::new(t.step, t.half, [t.apart, t.widest], t.heights.clone())?;
+        r.widest_at = Some(t.widest_at);
+        Some(r)
+    });
+    match (relief, site) {
+        (Some(r), Some(site)) => Cow::Owned(there.on_relief(r, site)),
+        _ => there,
     }
-    Cow::Owned(there.at_site(site))
 }
 
 /// The same by what a line-values file says of the structure.
@@ -39,7 +50,9 @@ pub fn on_line<'g>(
     line: Option<&PlacedFoundation>,
 ) -> Cow<'g, GroundProfile> {
     let site = line.map(site);
-    on_terrain(ground, site.as_ref(), line.and_then(|l| l.surface.as_ref()))
+    let surface = line.and_then(|l| l.surface.as_ref());
+    let terrain = line.and_then(|l| l.terrain.as_ref());
+    on_terrain(ground, site.as_ref(), surface, terrain)
 }
 
 /// Where the structure stands.

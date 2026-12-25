@@ -727,3 +727,61 @@ fn pictures_of_the_foundations() {
         "bom-foundations",
     );
 }
+
+/// The terrain round a structure is handed over in the structure's own
+/// directions, above its place, with how far apart its points lie and where
+/// farthest; nothing where it has a hole or ends.
+#[test]
+fn the_terrain_round_a_structure_looks_its_way() {
+    use crate::stands_on::{round, see_terrain};
+    let m = project("foundations-terrain");
+    let mut s = m.line.structure("T2").unwrap().clone();
+    let [x, y, z] = s.position;
+    // A point every 2 m, 100 m to each side but for 60 m on to the north, none
+    // in a pond 12 m wide; level, then down 1 in 2 from 10 m east on.
+    let pond = |a: f64, b: f64| (a + 30.0).abs() < 6.0 && (b + 20.0).abs() < 6.0;
+    let height = |a: f64| z + 0.5 - 0.5 * (a - 10.0).max(0.0);
+    let grid = || {
+        (-50..=50).flat_map(|i| (-50..=30).map(move |j| (2.0 * f64::from(i), 2.0 * f64::from(j))))
+    };
+    let points: Vec<[f64; 3]> = (grid().filter(|(a, b)| !pond(*a, *b)))
+        .map(|(a, b)| [x + a, y + b, height(a)])
+        .collect();
+    let of = |edge| ohl_terrain::Terrain::from_xyz(&points, edge).unwrap();
+    let (open, bridged) = (of(Some(4.0)), of(None));
+    // Its right points 30° north of east.
+    s.orientation_deg = 30.0;
+    let net = round(&open, &s).unwrap();
+    assert_eq!((net.step, net.half), (1.0, 80));
+    let at = |net: &ohl_structure_loads::PlacedTerrain, right: i32, ahead: i32| {
+        net.heights[usize::try_from((ahead + 80) * 161 + right + 80).unwrap()]
+    };
+    let (sin, cos) = 30f64.to_radians().sin_cos();
+    for (right, ahead) in [(0, 0), (40, 0), (0, -50), (25, -30), (-20, 10)] {
+        let [r, a] = [right, ahead].map(f64::from);
+        let east = r * cos - a * sin;
+        let got = f64::from(at(&net, right, ahead).unwrap()) / 100.0;
+        // (Where it bends the triangles cut the corner a little.)
+        assert!(
+            (got - (height(east) - z)).abs() < 0.3,
+            "{right} {ahead}: {got}"
+        );
+    }
+    // The middle of the pond, 30 m west and 20 m south: right −36, ahead −2.3.
+    assert_eq!(at(&net, -36, -2), None);
+    // North of the terrain's end.
+    assert_eq!(at(&net, 40, 60), None);
+    // Triangles with sides of 2 m: 2.8 m is their longest.
+    assert!((net.apart - 8f64.sqrt()).abs() < 1e-6 && net.widest <= 4.0 + 1e-6);
+    // Drawn straight across the pond: how wide and where is known.
+    let across = round(&bridged, &s).unwrap();
+    assert!(at(&across, -36, -2).is_some());
+    assert!(across.widest > 9.0, "{}", across.widest);
+    let [r, a] = across.widest_at;
+    assert!((r + 36.0).hypot(a + 2.3) < 9.0, "{r} {a}");
+    // Off the terrain there is none, and neither a slope.
+    s.position[1] += 90.0;
+    let mut f = crate::stands_on::placed_one(&s, None);
+    see_terrain(&mut f, &open, &s);
+    assert!(f.terrain.is_none() && f.surface.is_none());
+}

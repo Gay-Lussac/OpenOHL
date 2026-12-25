@@ -1498,6 +1498,7 @@ fn line_says_it(place: &Place, [foundation, ground]: [&str; 2], confirmed: bool)
             up: 0.0,
         }),
         right_deg: None,
+        terrain: None,
     });
     write(&v, place.line_values.as_ref().unwrap());
 }

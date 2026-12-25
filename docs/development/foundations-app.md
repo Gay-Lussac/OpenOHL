@@ -499,6 +499,7 @@ every load case (`ohl_foundation_calc::slope`; [theory](../theory/foundations.md
 |---|---|
 | `slope.rs` | the results (`Slope`, `OnFoot`, `Outcome`, `Body`), the run on all processors with its budget, the words that stand beside every verdict, the method for a plugin |
 | `slope/strips.rs` | the upright strips under each foot, the directions, what stands on a strip, the order of the searches |
+| `slope/strips/terrain.rs` | the surface taken from the line's terrain: what is said of it, and where it ends too near |
 | `slope/section.rs` | the ground cut along a strip, a body cut into slices |
 | `slope/slices.rs` | Spencer's and Bishop's equations for one body |
 | `slope/worst.rs` | the search for the worst body of one strip under one load case |
@@ -578,7 +579,20 @@ with other work the runs took 3.7 and 8.7 minutes. The fixed limit of 5 minutes 
 giving feet and in a design code's situations it is of the load cases really searched there. In a run over a line's structures it is as many times longer as structures are worked on side by side.
 A limit typed by the user counts as typed.
 
-Open: the profile of the surface from the line's terrain; earthquakes; bodies that cut a pole; a hand calculation is still
+**On the line's terrain.** OHL-Design hands over a net of heights round each structure (`stands_on::round`, line values
+[version 18](data-model.md)); `ohl_foundation_link::on_terrain` puts it into the ground as `relief` (`ohl_foundation_model::relief`), which is in no
+file. A net and not the triangles: it is of one size, needs no terrain code in the calculator, and its own step is no coarser than the points of a
+flown survey. `Strips::new` then gives each strip its own surface and looks all round. Two things that hold for a surface that is typed do not hold here:
+
+- a body found through the structure's middle is not moved to another strip (`found_elsewhere` counts it where it lies, if near enough to the foot);
+- the search does not widen past the ends of a strip, and nothing beyond them is level.
+
+The heights are thinned to the bends that matter (0.2 m), else a flown survey's noise would be a thousand small banks.
+
+Measured on an invented bank with four feet and 4 load cases, on ten cores busy with other work: 21 s from a terrain, 11 s with the surface typed, 15.7 and 11.4 million bodies. The estimate
+takes 0.6 ms, as it follows 24 ways through the net; the panel makes it a few times for each picture.
+
+Open: earthquakes; bodies that cut a pole; a hand calculation is still
 the only check of loads on the slope, as no published example with two agreeing sources was found.
 
 ## A library of foundation parts

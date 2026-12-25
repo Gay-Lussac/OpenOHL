@@ -19,7 +19,7 @@ use eframe::egui;
 use ohl_foundation_model::boreholes::Site;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::library::{Named, NotTaken, the_one};
-use ohl_structure_loads::{PlacedFoundation, PlacedSurface};
+use ohl_structure_loads::{PlacedFoundation, PlacedSurface, PlacedTerrain};
 
 use crate::files::{BESIDE, FOUNDATIONS, GROUNDS, MOVEMENTS, beside, name, written};
 use crate::pages::{Then, Which};
@@ -44,6 +44,8 @@ pub struct OfLine {
     pub right_deg: Option<f64>,
     /// How the line's terrain falls there (none: not said).
     pub surface: Option<PlacedSurface>,
+    /// Its heights round the structure (none: not said).
+    pub terrain: Option<PlacedTerrain>,
 }
 
 /// Slopes, or what lies between two planes, up to that count as one, rad.
@@ -59,6 +61,7 @@ impl From<&PlacedFoundation> for OfLine {
             crs: f.crs.clone(),
             right_deg: f.right_deg,
             surface: f.surface,
+            terrain: f.terrain.clone(),
         }
     }
 }
@@ -80,7 +83,25 @@ impl OfLine {
             up: l.surface.map_or(0.0, |s| s.up),
         });
         let surface = line.and_then(|l| l.surface.as_ref());
-        ohl_foundation_link::on_terrain(ground, site.as_ref(), surface)
+        let terrain = line.and_then(|l| l.terrain.as_ref());
+        ohl_foundation_link::on_terrain(ground, site.as_ref(), surface, terrain)
+    }
+
+    /// Which surface the slope as a whole is looked at with, in words (none:
+    /// neither the file nor the line gives one).
+    pub(crate) fn slope_on(line: Option<&Self>, ground: &GroundProfile) -> Option<String> {
+        let there = Self::on_terrain(line, ground);
+        match (&ground.surface, &there.relief) {
+            (Some(_), Some(_)) => {
+                Some("On the surface the ground's file gives, not the line's terrain".to_owned())
+            }
+            (Some(_), None) => Some("On the surface the ground's file gives".to_owned()),
+            (None, Some(r)) => Some(format!(
+                "On the line's terrain, {:.0} m to each side",
+                r.reach()
+            )),
+            (None, None) => None,
+        }
     }
 
     /// What the terrain says of the surface against `ground`'s file, and
@@ -419,5 +440,37 @@ mod tests {
             let slope = taken.slope.as_ref().unwrap().value.si().to_degrees();
             assert!((slope - slope_deg).abs() < 1e-9);
         }
+    }
+
+    /// The terrain round the structure is for the slope as a whole, turned with
+    /// the structure's boreholes; which surface counts is said.
+    #[test]
+    fn which_surface_the_slope_is_on() {
+        let text = |more: &str| {
+            format!(
+                "id = \"G\"\nversion = 2\norigin = \"report\"\nslope = \"0 deg\"\n{more}\n[[layer]]\nname = \"a\"\n"
+            )
+        };
+        let bare = GroundProfile::parse(&text("")).unwrap();
+        let typed =
+            "slope_direction = \"0 deg\"\nsurface = { downhill = \"9 m\", uphill = \"9 m\" }";
+        let typed = GroundProfile::parse(&text(typed)).unwrap();
+        let round = PlacedTerrain::new(1.0, 80, 2.8, (30.0, [4.0, 5.0]), |[x, _]| Some(-0.5 * x));
+        let line = OfLine {
+            at: [10.0, 20.0, 400.0],
+            terrain: Some(round),
+            ..OfLine::default()
+        };
+        let there = OfLine::on_terrain(Some(&line), &bare);
+        let r = there.relief.as_ref().unwrap();
+        assert!((r.at([8.0, 3.0]).unwrap() + 4.0).abs() < 1e-9);
+        assert_eq!((r.reach(), r.widest_at), (80.0, Some([4.0, 5.0])));
+        // The slope the other methods take stays the file's.
+        assert_eq!(there.slope, bare.slope);
+        let on = |l: Option<&OfLine>, g| OfLine::slope_on(l, g).unwrap_or_default();
+        assert!(on(Some(&line), &bare).contains("the line's terrain, 80 m"));
+        assert!(on(Some(&line), &typed).contains("not the line's terrain"));
+        assert!(!on(None, &typed).contains("terrain"));
+        assert_eq!(OfLine::slope_on(None, &bare), None);
     }
 }

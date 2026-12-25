@@ -24,7 +24,7 @@
 //! file as `<stem>.<structure>.line-values.json`
 //! (`ohl_structure_loads::line_values_path`) and passed with
 //! `--line-values FILE --structure ID`; written again (in the background)
-//! when the line changes while the application runs, and read again
+//! when the line or its ground changes while the application runs, and read again
 //! there. The file also carries the placed structure's own links of its
 //! attachment points where they differ from its type's (a relink or a
 //! move made here, line-values version 9, 2026-11-15): OHL-Structure says
@@ -88,6 +88,12 @@ pub(crate) const POLL: Duration = Duration::from_millis(500);
 /// How long the line stays unchanged before its values are computed
 /// again (a drag changes it many times).
 const SETTLE: Duration = Duration::from_millis(1000);
+
+/// The line's version and the ground surface's ([`Model::line_version`],
+/// [`crate::revision::Revision::ground`]): the values of another ground are
+/// others, the line unchanged (2026-12-25; before, a ground made or changed
+/// after the program was opened was not handed over).
+type LineAndGround = (u64, u64);
 
 /// A placed structure open in the structure application: whose loads,
 /// in which line, and its files beside the structure file.
@@ -506,16 +512,16 @@ fn signature(dirs: &[PathBuf], extensions: &[&str]) -> u64 {
 pub struct StructureApps {
     watched: Vec<Watched>,
     last: Option<Instant>,
-    /// The line's version the placed structures' values were last
+    /// The line and ground the placed structures' values were last
     /// computed from.
-    values_version: Option<u64>,
+    values_version: Option<LineAndGround>,
     /// The line check's Use local conditions they were written with.
     values_local: bool,
     /// The calculation level (its number; 0: none yet) they were computed
     /// at.
     values_level: u8,
-    /// The line's version seen last, and since when.
-    seen: Option<(u64, Instant)>,
+    /// The line and ground seen last, and since when.
+    seen: Option<(LineAndGround, Instant)>,
     /// A computation of the values running: what went wrong, when done.
     computing: Option<Receiver<Vec<String>>>,
     /// The program started (none: `Program::find` it).
@@ -945,7 +951,7 @@ impl StructureApps {
     }
 
     /// While placed structures are open in a structure application: their
-    /// line-values files written again when the line changed (once it has
+    /// line-values files written again when the line or its ground changed (once it has
     /// been unchanged for a second; computed on a thread of their own, one
     /// computation at a time), and when the line's check's **Use local
     /// conditions** (`local`) changed. What went wrong in a computation
@@ -971,7 +977,7 @@ impl StructureApps {
             }
         }
         let placed = self.placed();
-        let version = model.line_version;
+        let version = (model.line_version, model.revisions.ground);
         if placed.is_empty()
             || (self.values_version == Some(version)
                 && self.values_local == local
@@ -1004,9 +1010,8 @@ impl StructureApps {
         std::thread::spawn(move || {
             for p in placed.iter().filter(|_| terrain.is_some()) {
                 let of = (inputs.line.structure(&p.structure)).zip(terrain.as_deref());
-                let surface = of.and_then(|(s, t)| crate::stands_on::surface(t, s));
-                if let Some(f) = inputs.foundations.get_mut(&p.structure) {
-                    f.surface = surface;
+                if let (Some(f), Some((s, t))) = (inputs.foundations.get_mut(&p.structure), of) {
+                    crate::stands_on::see_terrain(f, t, s);
                 }
             }
             let _ = tx.send(write_all(&inputs, &placed));

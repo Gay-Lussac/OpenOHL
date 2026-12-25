@@ -23,6 +23,7 @@ use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::inside::Profiles;
 use ohl_foundation_model::loads::SupportLoads;
 use ohl_render::Scene;
+use ohl_structure_loads::PlacedTerrain;
 use ohl_ui::messages::{error_label, ok_color};
 use ohl_ui::rows::Table;
 use ohl_ui::tool_window;
@@ -93,12 +94,17 @@ const SLOPE_EFFECT: &str = "Looks for the body of ground that slides first, with
 
 const SLOPE_MORE: &str = "Off: each foot is calculated in its own ground, and that the slope can \
      slide as a whole is said to be left out. On: the ground is cut into strips as wide as each \
-     foot's foundation, along the fall and every 15 degrees beside it, and in each strip bodies \
+     foot's foundation, along the fall and every 15 degrees beside it (on the line's terrain all round), and in each strip bodies \
      round and along every layer are looked at on a fixed grid, by Spencer's method; the same input \
      gives the same F. Ground that slides without the foundation counts as far as the ground the \
-     foundation needs goes; what is worse farther away is said. It needs the surface along the fall (`surface` of the ground) and weights \
+     foundation needs goes; what is worse farther away is said. It needs the surface along the fall (`surface` of the ground, or the line's terrain) and weights \
      and strengths of all layers. The lowest F stands beside the outcome, and the Section draws the \
      body. The other results stay as they are.";
+
+const SLOPE_SURFACE: &str = "The surface the bodies are looked for under. One given in the ground's file \
+     (`surface`) counts; without one the line's terrain is taken, as OHL-Design handed it over, and \
+     every direction is looked at. What a terrain does not show is said with the result: a bank \
+     shorter than its points lie apart, ground under water, and where it ends.";
 
 const SLOPE_LIMIT: &str = "The longest one search for the worst body takes. Without a tick it follows \
      the estimate: four times that, and 5 minutes at least. With it, it is yours. Over it, or with Stop, \
@@ -439,7 +445,10 @@ impl FoundationPanel {
         self.ground.as_ref().map(Picked::says).hash(&mut h);
         self.feet.as_ref().map(Picked::says).hash(&mut h);
         let surface = host.of_line.as_ref().and_then(|l| l.surface);
-        (surface.map(|s| [s.slope_deg, s.falls_to_deg].map(f64::to_bits))).hash(&mut h);
+        (surface.map(|s| [s.slope_deg, s.falls_to_deg, s.up].map(f64::to_bits))).hash(&mut h);
+        // (Only the slope as a whole reads the terrain round it.)
+        let terrain = host.of_line.as_ref().and_then(|l| l.terrain.as_ref());
+        (terrain.filter(|_| self.slope).map(PlacedTerrain::print)).hash(&mut h);
         self.feet_give.hash(&mut h);
         self.slope.hash(&mut h);
         self.norm.hash(&mut h);
@@ -948,6 +957,12 @@ impl FoundationPanel {
             ui.label("");
             ui.horizontal(|ui| self.slope_limit(ui, host));
             ui.end_row();
+            let ground = (self.ground.as_ref()).and_then(|p| p.read.as_ref().ok());
+            if let Some(on) = ground.and_then(|g| OfLine::slope_on(host.of_line.as_ref(), g)) {
+                ui.label("");
+                ui.weak(on).on_hover_text(SLOPE_SURFACE);
+                ui.end_row();
+            }
             wrapped_row(ui, |ui| {
                 ui.weak(SLOPE_EFFECT);
             });
@@ -995,7 +1010,10 @@ impl FoundationPanel {
             ..host.size
         };
         match (foundation, ground) {
-            (Some(f), Some(g)) if slope => size.with_slope(f, g, host.feet.len()),
+            (Some(f), Some(g)) if slope => {
+                let g = OfLine::on_terrain(host.of_line.as_ref(), g);
+                size.with_slope(f, &g, host.feet.len())
+            }
             _ => size,
         }
     }

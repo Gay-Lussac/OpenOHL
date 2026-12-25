@@ -11,11 +11,14 @@
 //! with the loads in proportion, so it is a mix of the narrow ones, and one of
 //! these is as bad (a test shows it).
 
+mod terrain;
+
 use std::f64::consts::PI;
 
 use ohl_core::units::{Angle, Stress};
 use ohl_foundation_model::ground::{GroundProfile, Plane, height_on};
 use ohl_foundation_model::loads::{FootLoad, SupportLoads};
+use ohl_foundation_model::relief::{Ends, Relief};
 
 use super::once::Once;
 use super::section::{Section, Soil, Stands, Station};
@@ -31,6 +34,12 @@ const ROUND: i32 = 24;
 const NOWHERE: f64 = 1e6;
 /// So many on each side of the fall: 75°.
 const BESIDE: i32 = 5;
+
+/// The surface a slope is looked at with: that of the ground's file, else the
+/// line's terrain.
+pub(super) fn relief(ground: &GroundProfile) -> Option<&Relief> {
+    ground.relief.as_ref().filter(|_| ground.surface.is_none())
+}
 
 /// A layer as it is cut.
 pub(super) struct Layer {
@@ -73,6 +82,9 @@ pub(super) struct Strip {
     pub on: Vec<On>,
     /// Where the surface is steeper than on both sides.
     pub banks: Vec<Bank>,
+    /// Along the line's terrain: why it ends uphill and downhill. Beyond
+    /// [`Self::reach`] nothing is known then.
+    pub ends: Option<[Ends; 2]>,
 }
 
 /// A stretch of the surface steeper than what lies beside it.
@@ -95,10 +107,34 @@ pub(super) fn steepest(line: &[[f64; 2]]) -> impl Iterator<Item = usize> + use<>
     })
 }
 
-/// The banks in the surface of `section`, whose bends lie at `kinks`; not
-/// those the steps of a grid over all of `reach` find.
-fn banks(section: &Section, kinks: &[f64], reach: [f64; 2]) -> Vec<Bank> {
-    let mut line: Vec<[f64; 2]> = kinks.iter().map(|&s| [s, section.surface(s)]).collect();
+/// How many banks along the surface `line` are searched by themselves.
+pub(super) fn banks_in(line: &[[f64; 2]]) -> usize {
+    let long = |a: [f64; 2], b: [f64; 2]| b[0] - a[0] + 8.0 * (a[1] - b[1]);
+    let whole = (line.first().zip(line.last())).map_or(0.0, |(a, b)| b[0] - a[0]);
+    steepest(line)
+        .filter(|&k| long(line[k], line[k + 1]) < 0.5 * whole)
+        .count()
+}
+
+/// How many ways through the structure's middle are looked at on a terrain,
+/// and the banks along all of them.
+pub(super) fn banks_round(r: &Relief) -> (usize, usize) {
+    let along = |k: i32| {
+        let d = (f64::from(k) * STEP).sin_cos();
+        r.along([0.0; 2], d.into(), 0.0)
+    };
+    // (Back along one way is the next one half round, its banks others.)
+    let banks = (0..ROUND)
+        .filter_map(along)
+        .map(|w| banks_in(&w.line))
+        .sum();
+    (ROUND.unsigned_abs() as usize, banks)
+}
+
+/// The banks in the surface with this `height`, whose bends lie at `kinks`;
+/// not those the steps of a grid over all of `reach` find.
+fn banks(height: &dyn Fn(f64) -> f64, kinks: &[f64], reach: [f64; 2]) -> Vec<Bank> {
+    let mut line: Vec<[f64; 2]> = kinks.iter().map(|&s| [s, height(s)]).collect();
     line.sort_by(|a, b| a[0].total_cmp(&b[0]));
     steepest(&line)
         .map(|k| {
@@ -114,7 +150,8 @@ fn banks(section: &Section, kinks: &[f64], reach: [f64; 2]) -> Vec<Bank> {
 }
 
 /// What a foot's foundation puts on the ground.
-struct Foot {
+pub(super) struct Foot {
+    id: String,
     /// Right and ahead of the structure's middle, m.
     at: [f64; 2],
     plan: [f64; 2],
@@ -132,11 +169,14 @@ struct Foot {
 /// All strips.
 pub(super) struct Strips<'a> {
     ground: &'a GroundProfile,
-    feet: Vec<Foot>,
+    pub(super) feet: Vec<Foot>,
     pub layers: Vec<Layer>,
     pub all: Vec<Strip>,
-    /// The way the surface falls; none: it is level.
+    /// The way the surface falls; none: it is level. With the line's terrain
+    /// the one the directions are counted from.
     fall: Option<f64>,
+    /// The line's terrain, where the surface is taken from it.
+    relief: Option<&'a Relief>,
     /// The surface along it.
     line: Vec<[f64; 2]>,
     /// A layer has both a drained and an undrained strength.
@@ -157,12 +197,20 @@ impl<'a> Strips<'a> {
             .fold(0.0, f64::max);
         let feet = (sites.iter().zip(&input.loads.feet))
             .map(|(s, f)| {
-                let mut foot = foot(s, [f.position[0], f.position[1]])?;
+                let mut foot = foot(s, &f.id, [f.position[0], f.position[1]])?;
                 foot.needs = raked + needs(foot.depth, foot.plan[0].max(foot.plan[1]), friction);
                 Ok(foot)
             })
             .collect::<Result<Vec<_>, String>>()?;
-        let (fall, line) = surface(ground)?;
+        let relief = relief(ground);
+        let (fall, line) = match relief {
+            // (All round is looked: this one is among them.)
+            Some(_) => (
+                Some((ground.slope_direction.as_ref()).map_or(0.0, |a| a.value.si())),
+                Vec::new(),
+            ),
+            None => surface(ground)?,
+        };
         let water = ground.water_taken(NOWHERE);
         let mut layers: Vec<Layer> = (0..ground.layers.len())
             .map(|k| Layer {
@@ -216,6 +264,7 @@ impl<'a> Strips<'a> {
             layers,
             all: Vec::new(),
             fall,
+            relief,
             line,
             both,
             water: water.depth.is_some(),
@@ -226,7 +275,7 @@ impl<'a> Strips<'a> {
         }
         let turned = out.turned(input.loads);
         if fall.is_some() {
-            for k in -BESIDE..=BESIDE {
+            for k in out.round() {
                 let strip = out.strip(None, k)?;
                 out.all.push(strip);
             }
@@ -240,7 +289,18 @@ impl<'a> Strips<'a> {
                 out.all.push(strip);
             }
         }
+        out.notes.extend(out.of_the_terrain());
         Ok(out)
+    }
+
+    /// The directions looked at where the surface alone decides, as
+    /// [`STEP`]s from the fall: on a terrain all round, for it can fall any
+    /// way.
+    fn round(&self) -> std::ops::RangeInclusive<i32> {
+        match self.relief {
+            Some(_) => 1 - ROUND / 2..=ROUND / 2,
+            None => -BESIDE..=BESIDE,
+        }
     }
 
     /// The directions looked at for each foot, without the structure's loads
@@ -252,8 +312,10 @@ impl<'a> Strips<'a> {
         // (The nearest direction, from −11 to 12.)
         #[allow(clippy::cast_possible_truncation)]
         let near = |way: f64| within_round(((way - zero) / STEP).round() as i32);
-        let base = if self.fall.is_some() { BESIDE } else { -1 };
-        let without: Vec<i32> = (-base..=base).collect();
+        let without: Vec<i32> = match self.fall {
+            Some(_) => self.round().collect(),
+            None => Vec::new(),
+        };
         (0..self.feet.len())
             .map(|foot| {
                 let mut out = vec![without.clone()];
@@ -266,6 +328,9 @@ impl<'a> Strips<'a> {
                     })
                     .map(near);
                     let mut ways = without.clone();
+                    if self.relief.is_some() {
+                        return ways;
+                    }
                     if self.fall.is_some() {
                         for k in own.into_iter().chain(whole) {
                             let side = if k < 0 { -1 } else { 1 };
@@ -302,7 +367,7 @@ impl<'a> Strips<'a> {
                 }));
             };
             // (Level ground does not slide by itself.)
-            if self.fall.is_some() && s.turned.abs() <= BESIDE {
+            if self.fall.is_some() && self.round().contains(&s.turned) {
                 of(Under::Nothing);
             }
             let Some(foot) = s.foot else {
@@ -362,26 +427,32 @@ impl<'a> Strips<'a> {
 
         let long = self.feet.iter().map(|f| f.wide(d)).fold(0.0, f64::max);
         let deep = self.feet.iter().map(|f| f.depth).fold(0.0, f64::max);
-        let kinks = self.kinks(d, from);
         let own = of.map_or(0.0, |f| f.at[0] * d[0] + f.at[1] * d[1]);
+        let along = match self.relief {
+            Some(r) => Some(self.along(r, foot, from, d, own)?),
+            None => None,
+        };
+        let kinks = match &along {
+            Some(w) => w.line.iter().map(|p| p[0]).collect(),
+            None => self.kinks(d, from),
+        };
+        let height = |s: f64| match &along {
+            Some(w) => height_on(&w.line, s),
+            None => self.surface(at(s)),
+        };
         let margin = (3.0 * (deep + long)).max(10.0);
         // (Nearly along the contour the ends of the fall lie far away.)
         let far = self.line.iter().map(|p| p[0].abs()).fold(margin, f64::max);
-        let reach = [
-            kinks
-                .iter()
-                .copied()
-                .fold(own, f64::min)
-                .max(own - 1.5 * far)
-                - margin,
-            kinks
-                .iter()
-                .copied()
-                .fold(own, f64::max)
-                .min(own + 1.5 * far)
-                + margin,
-        ];
-        let (stations, weakest) = self.stations(&at, &kinks, reach)?;
+        let ends = [f64::min, f64::max].map(|f| kinks.iter().copied().fold(own, f));
+        // (Nothing is known beyond the terrain.)
+        let reach = match &along {
+            Some(_) => ends,
+            None => [
+                ends[0].max(own - 1.5 * far) - margin,
+                ends[1].min(own + 1.5 * far) + margin,
+            ],
+        };
+        let (stations, weakest) = self.stations(&at, &height, &kinks, reach)?;
         let sections = [false, true]
             .map(|undrained| {
                 Ok::<_, String>(Section {
@@ -413,8 +484,15 @@ impl<'a> Strips<'a> {
                 })
             })
             .collect();
+        let mut banks = banks(&|s| sections[0].surface(s), &kinks, reach);
+        if along.is_some() {
+            for b in &mut banks {
+                b.reach = [b.reach[0].max(reach[0]), b.reach[1].min(reach[1])];
+            }
+        }
         Ok(Strip {
-            banks: banks(&sections[0], &kinks, reach),
+            banks,
+            ends: along.map(|w| w.ends),
             foot,
             way,
             turned,
@@ -442,11 +520,25 @@ impl<'a> Strips<'a> {
 
     /// How much farther along the strip `s` of a foot the surface is as high as
     /// in the one through the structure's middle turned like it, m; none: level
-    /// ground.
+    /// ground. (A terrain is another one there: as far along.)
     pub fn same_height(&self, s: &Strip) -> Option<f64> {
+        if self.relief.is_some() {
+            return Some(0.0);
+        }
         let (right, ahead) = self.fall?.sin_cos();
         let (x, y) = s.way.sin_cos();
         Some(-(s.from[0] * right + s.from[1] * ahead) / (x * right + y * ahead))
+    }
+
+    /// Whether a body of the slope by itself lies near enough beside `strip`,
+    /// turned like its own, to take ground its foot needs. (Where the surface
+    /// is the same everywhere across its fall it can slide in either.)
+    pub fn beside(&self, strip: &Strip, from: [f64; 2]) -> bool {
+        let Some(foot) = strip.foot.filter(|_| self.relief.is_some()) else {
+            return true;
+        };
+        let off = (strip.from[0] - from[0]).hypot(strip.from[1] - from[1]);
+        off <= self.feet[foot].needs + 0.5 * strip.width
     }
 
     /// How high the surface lies at a place, m.
@@ -460,12 +552,16 @@ impl<'a> Strips<'a> {
     fn stations(
         &self,
         at: &dyn Fn(f64) -> [f64; 2],
+        height: &dyn Fn(f64) -> f64,
         kinks: &[f64],
         reach: [f64; 2],
     ) -> Result<(Vec<Station>, GroundProfile), String> {
         // (Layers with a slope of their own go on where a body is looked for
         // farther away.)
-        let [lo, hi] = [reach[0].min(-1.0) * 3.0, reach[1].max(1.0) * 3.0];
+        let [lo, hi] = match self.relief {
+            Some(_) => reach,
+            None => [reach[0].min(-1.0) * 3.0, reach[1].max(1.0) * 3.0],
+        };
         let mut cuts = vec![lo, hi];
         cuts.extend(kinks.iter().filter(|s| **s > lo && **s < hi));
         let drilled = !self.ground.boreholes.is_empty();
@@ -485,7 +581,7 @@ impl<'a> Strips<'a> {
         let mut weakest = self.ground.clone();
         let mut lines = Vec::with_capacity(cuts.len());
         for s in &cuts {
-            lines.push(self.heights(at(*s), drilled.then_some(&mut weakest))?);
+            lines.push(self.heights(at(*s), height(*s), drilled.then_some(&mut weakest))?);
         }
         // Where two of them cross each other.
         let mut out: Vec<(f64, Vec<f64>)> = Vec::new();
@@ -531,18 +627,18 @@ impl<'a> Strips<'a> {
         Ok((stations, weakest))
     }
 
-    /// The heights at a place: of the surface, the water, the undersides of
+    /// The heights at a place: of the `surface`, the water, the undersides of
     /// the layers but the last. Between boreholes the layers' strengths there
     /// lower those in `weakest`.
     fn heights(
         &self,
         at: [f64; 2],
+        surface: f64,
         weakest: Option<&mut GroundProfile>,
     ) -> Result<Vec<f64>, String> {
-        let surface = self.surface(at);
         let under = weakest
             .is_some()
-            .then(|| self.ground.under(at))
+            .then(|| self.ground.under_at(at, surface))
             .transpose()?;
         let here = under.as_ref().unwrap_or(self.ground);
         if let Some(w) = weakest {
@@ -719,7 +815,7 @@ fn surface(ground: &GroundProfile) -> Result<(Option<f64>, Vec<[f64; 2]>), Strin
             Some(0.0) => level,
             Some(_) => Err(
                 "how far the slope goes on, or its profile, is not given (`surface` of \
-                            the ground)"
+                            the ground), and no line gives its terrain there"
                     .into(),
             ),
             None => Err(
@@ -740,7 +836,7 @@ fn surface(ground: &GroundProfile) -> Result<(Option<f64>, Vec<[f64; 2]>), Strin
     Ok((Some(way), line))
 }
 
-fn foot(site: &Site, at: [f64; 2]) -> Result<Foot, String> {
+fn foot(site: &Site, id: &str, at: [f64; 2]) -> Result<Foot, String> {
     let more = if site.embedded {
         // (A pole weighs about what the ground in its place did.)
         0.0
@@ -754,6 +850,7 @@ fn foot(site: &Site, at: [f64; 2]) -> Result<Foot, String> {
             .map_err(|m: ohl_foundation_model::origin::Missing| m.to_string())?
     };
     Ok(Foot {
+        id: id.to_owned(),
         at,
         plan: site.plan,
         round: site.round,

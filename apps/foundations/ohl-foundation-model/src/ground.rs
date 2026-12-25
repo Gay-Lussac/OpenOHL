@@ -86,6 +86,7 @@ use serde::{Deserialize, Serialize};
 use crate::boreholes::{Between, Borehole, Stood};
 use crate::origin::{Given, Missing, Origin};
 use crate::problem::{Problem, Problems};
+use crate::relief::Relief;
 use crate::units::{ForcePerVolume, WATER};
 
 /// `format` of a ground file.
@@ -181,6 +182,10 @@ pub struct GroundProfile {
     /// Those as a structure sees them ([`Self::at_site`]); never in a file.
     #[serde(skip)]
     pub(crate) stood: Option<Stood>,
+    /// The surface round a structure by its line's terrain, for the slope as
+    /// a whole where [`Self::surface`] is not given; never in a file.
+    #[serde(skip)]
+    pub relief: Option<Relief>,
 }
 
 /// The surface along the way it falls, from the structure's middle: either
@@ -655,11 +660,17 @@ impl GroundProfile {
         self.under_of(at).map(|(g, _)| g)
     }
 
+    /// [`Self::under`] between boreholes, where the surface there lies `rise` m
+    /// higher than in the structure's middle.
+    pub fn under_at(&self, at: [f64; 2], rise: f64) -> Result<Self, String> {
+        self.between(at, Some(rise)).map(|(g, _)| g)
+    }
+
     /// [`Self::under`], and how the place lies between the boreholes (none:
     /// it has none).
     pub fn under_of(&self, at: [f64; 2]) -> Result<(Self, Option<Between>), String> {
         if !self.boreholes.is_empty() {
-            return self.between(at).map(|(g, b)| (g, Some(b)));
+            return self.between(at, None).map(|(g, b)| (g, Some(b)));
         }
         self.under_planes(at).map(|g| (g, None))
     }

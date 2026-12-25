@@ -243,6 +243,15 @@ fn the_line_is_handed_over_and_watched() {
         written_since(&file, &source).is_none()
     });
 
+    // Another ground surface, the line the same: said too.
+    let model = &mut h.state_mut().ready().unwrap().model;
+    let ground = std::mem::replace(&mut model.revisions.ground, crate::revision::fresh());
+    until(&mut h, "the ground said", |_| older.exists());
+    let said = std::fs::read_to_string(&older).unwrap();
+    assert!(said.contains("ground"), "{said}");
+    h.state_mut().ready().unwrap().model.revisions.ground = ground;
+    until(&mut h, "the ground is back", |_| !older.exists());
+
     // What a structure stands on is another one: the loads are the same, so
     // the table goes on with it.
     let model = &mut h.state_mut().ready().unwrap().model;

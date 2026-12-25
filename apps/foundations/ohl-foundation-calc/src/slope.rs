@@ -40,6 +40,7 @@ use ohl_core::budget::{Budget, Stop};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::loads::{FootLoad, SupportLoads};
+use ohl_foundation_model::relief::Relief;
 use serde::Serialize;
 
 use self::once::Once;
@@ -347,19 +348,18 @@ pub fn size(foundation: &FoundationType, ground: &GroundProfile, feet: usize, ca
     let both = (ground.layers.iter())
         .any(|l| l.friction_angle.is_some() && l.undrained_strength.is_some());
     let kinds = if both { 2 } else { 1 };
+    let layers = ground.layers.len().max(1);
+    if let Some(r) = strips::relief(ground) {
+        let (ways, banks) = strips::banks_round(r);
+        let searches = (1 + feet) * (ways + banks) + feet * ways * (1 + cases);
+        return (searches * kinds * layers) as f64;
+    }
     let line = (ground.surface.as_ref())
         .map(|s| s.line((ground.slope.as_ref()).map_or(0.0, |s| s.value.si())))
         .unwrap_or_default();
-    let long = |a: [f64; 2], b: [f64; 2]| b[0] - a[0] + 8.0 * (a[1] - b[1]);
-    let whole = line
-        .first()
-        .zip(line.last())
-        .map_or(0.0, |(a, b)| b[0] - a[0]);
-    let banks = strips::steepest(&line)
-        .filter(|&k| long(line[k], line[k + 1]) < 0.5 * whole)
-        .count();
+    let banks = strips::banks_in(&line);
     let searches = 11 * (1 + feet) * (1 + banks) + feet * 13 * (1 + cases);
-    (searches * kinds * ground.layers.len().max(1)) as f64
+    (searches * kinds * layers) as f64
 }
 
 /// The same of `input`, whose loads are known: those searched once count once.
@@ -516,6 +516,10 @@ fn search(input: &Input, strips: &Strips, run: Run, grid: &Grid) -> Slope {
         .map(|(k, foot)| {
             let mut beside = outcome(Some(k), Under::Nothing);
             strips.found_elsewhere(&mut beside, &by_itself, k, input);
+            // (One that slides already is said as it is.)
+            if beside.open.is_none() && beside.factor().is_none_or(|f| f >= 1.0) {
+                beside.open = strips.terrain_ends(k);
+            }
             let mut cases: Vec<Outcome> = Vec::with_capacity(input.loads.cases.len());
             for c in 0..input.loads.cases.len() {
                 let first = once.first(c);
@@ -608,8 +612,16 @@ impl Strips<'_> {
                     if !edge || wider == 2 || !go() {
                         break;
                     }
+                    // (Along a terrain it ends where that does.)
+                    if strip.ends.is_some() && bank.is_none() {
+                        break;
+                    }
                     let wide = 0.3 * (reach[1] - reach[0]);
                     reach = [reach[0] - wide, reach[1] + wide];
+                    if strip.ends.is_some() {
+                        let all = strip.reach;
+                        reach = [reach[0].max(all[0]), reach[1].min(all[1])];
+                    }
                 }
             }
         }
@@ -754,8 +766,15 @@ impl Strips<'_> {
             && let Some([from, to]) = strip.near(self)
             && body.crack.unwrap_or(body.base[0][0]) + by <= to
             && body.base[body.base.len() - 1][0] + by >= from
+            && self.beside(strip, body.drawn.from)
         {
             let mut body = body.moved(by);
+            if strip.ends.is_some() {
+                // (It stays where it is: the terrain is another one here.)
+                body.near = self.near(strip, input);
+                beside.body = Some(body);
+                return;
+            }
             let section = &strip.sections[usize::from(body.undrained)];
             let cuts: Vec<f64> = body.drawn.slices.iter().map(|p| p[0]).collect();
             body.near = self.near(strip, input);
@@ -847,6 +866,34 @@ fn why_not(t: &Tally) -> String {
     all.join(", ")
 }
 
+/// Said where layers are taken along with a surface that is the line's
+/// terrain.
+fn as_deep_everywhere(ground: &GroundProfile, relief: &Relief) -> Option<Assumption> {
+    let drilled = !ground.boreholes.is_empty();
+    if drilled && ground.boreholes.iter().all(|b| b.surface.is_some()) {
+        return Some(safe(
+            "between boreholes with heights each layer lies as deep below the line's terrain as \
+             below theirs, or at the height it has there: the weaker one counts",
+        ));
+    }
+    let own = |k: usize| ground.layers[k].slope.is_some();
+    let last = ground.layers.len().saturating_sub(1);
+    let water = ground.water.as_ref().is_some_and(|w| w.depth.is_some());
+    let along = drilled
+        || !(0..last).all(own)
+        || (water && ground.water.as_ref().is_some_and(|w| w.slope.is_none()));
+    let level = relief.is_level();
+    (along && !level).then(|| {
+        not_safe_here(
+            "the layers and the groundwater lie as deep below the line's terrain as the ground's \
+             file has them below its surface, also down a bank and where the terrain is as high as \
+             nobody drilled: a weak layer or water that comes out of a bank is then missed; safe \
+             with boreholes that give the height of their `surface`, or with undersides and water \
+             that have a `slope` of their own (0 deg: level)",
+        )
+    })
+}
+
 /// What it assumes.
 fn assumptions(input: &Input) -> Vec<Assumption> {
     let mut out = vec![
@@ -894,7 +941,9 @@ fn assumptions(input: &Input) -> Vec<Assumption> {
              with its `points`",
         ));
     }
-    if ground.surface.is_none() {
+    if let Some(r) = strips::relief(ground) {
+        out.extend(as_deep_everywhere(ground, r));
+    } else if ground.surface.is_none() {
         out.push(not_safe_here(
             "the ground is taken as level all round: a bank or a cut beside it is not known; safe \
              once `surface` is given",

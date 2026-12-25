@@ -119,6 +119,7 @@ mod placed;
 mod pulls;
 mod recipe;
 mod table;
+mod terrain;
 
 pub use by_hand::{Pull, STORED_FROM_LINE, TYPED_BY_HAND, WireLoad, parse_sets, typed_by_hand};
 pub use ohl_structures::placed_files::{
@@ -136,11 +137,12 @@ pub use placed::{
     LINE_VALUES_FILE_VERSION_WITHOUT_FEET, LINE_VALUES_FILE_VERSION_WITHOUT_FOUNDATION,
     LINE_VALUES_FILE_VERSION_WITHOUT_LEVELS, LINE_VALUES_FILE_VERSION_WITHOUT_LINKS,
     LINE_VALUES_FILE_VERSION_WITHOUT_MOMENTS, LINE_VALUES_FILE_VERSION_WITHOUT_SET_PARTS,
-    LINE_VALUES_FILE_VERSION_WITHOUT_SURFACE, LINE_VALUES_FILE_VERSION_WITHOUT_WIRE_ENDS,
-    MissingWire, NO_LOAD_CASE_FILE, OtherPlace, PlacedFeet, PlacedFoot, PlacedFoundation,
-    PlacedLink, PlacedSurface, PlacedValues, SpanSide, StringArea, WireAttachment, WireEnd,
-    foundation_choice_path, incomplete_text, line_values_path, links_changed, made_cases_path,
-    older_made_cases_path, older_overrides_path, overrides_path, set_aside_path,
+    LINE_VALUES_FILE_VERSION_WITHOUT_SURFACE, LINE_VALUES_FILE_VERSION_WITHOUT_TERRAIN,
+    LINE_VALUES_FILE_VERSION_WITHOUT_WIRE_ENDS, MissingWire, NO_LOAD_CASE_FILE, OtherPlace,
+    PlacedFeet, PlacedFoot, PlacedFoundation, PlacedLink, PlacedSurface, PlacedValues, SpanSide,
+    StringArea, WireAttachment, WireEnd, foundation_choice_path, incomplete_text, line_values_path,
+    links_changed, made_cases_path, older_made_cases_path, older_overrides_path, overrides_path,
+    set_aside_path,
 };
 pub use pulls::{WirePull, wire_pull_text, wire_pulls_text};
 pub use recipe::{
@@ -154,6 +156,7 @@ pub use table::{
     evaluate, evaluate_with_areas, line_pressure, model_rows, needs_members,
     resolve_line_pressures, targets,
 };
+pub use terrain::PlacedTerrain;
 
 #[cfg(test)]
 mod parts_tests;

@@ -4207,8 +4207,13 @@ OHL-Structure: Design › Weight & quantities (`Panel::Quantities`,
 
 **Line-values file** (`<stem>.<placed structure>.line-values.json`
 beside the structure file, `ohl_structure_loads::PlacedValues`, JSON,
-`format = "ohl-structure-line-values"`, version 6 to 17; versions 1
-to 5 are read too; 17 (2026-12-24) adds `named_alike` (the ids of the other structures of the type in
+`format = "ohl-structure-line-values"`, version 6 to 18; versions 1
+to 5 are read too; 18 (2026-12-25) adds `terrain` to `foundation` — `PlacedTerrain`: the line's terrain round the structure
+(`ohl_app::stands_on::round`), a square net that looks the way the structure does: `step` (m, 1), `half` (steps to each side, 80),
+`apart` and `widest` (the longest side of its triangles, half of the ground having less, and the longest, m), `widest_at` (where that one is, right and ahead, m),
+`rises` (whole cm: the first height above `at`, then how much higher each is than the last one known; row by row from the back, in each from
+the left; null: no terrain there), 50 KB to 100 KB a structure in a line file, about 400 KB in a file of its own; none without a terrain where it stands; the slope as a whole alone reads it
+(`GroundProfile.relief`, never in a ground's file) (`LINE_VALUES_FILE_VERSION_WITHOUT_TERRAIN` 17) —; 17 (2026-12-24) adds `named_alike` (the ids of the other structures of the type in
 the line whose files had this one's name before that day; written only when there are any,
 `LINE_VALUES_FILE_VERSION_WITHOUT_ALIKE` 16) —; 16 (2026-12-23) adds `right_deg` to `foundation` (the way the structure's right points,
 degrees from east, counter-clockwise: its `orientation_deg`) and `up` to its `surface` (how much higher than

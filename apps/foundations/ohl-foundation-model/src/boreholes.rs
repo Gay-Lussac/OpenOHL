@@ -567,8 +567,14 @@ impl GroundProfile {
 
     /// The ground straight down at `at` between the boreholes, as one whose
     /// undersides and water go along with the surface, and how it was taken.
-    /// Layers below one that goes on are left out.
-    pub(crate) fn between(&self, at: [f64; 2]) -> Result<(Self, Between), String> {
+    /// Layers below one that goes on are left out. `rise`: how much higher the
+    /// surface lies there than in the structure's middle, m (none: by the
+    /// ground's slope).
+    pub(crate) fn between(
+        &self,
+        at: [f64; 2],
+        rise: Option<f64>,
+    ) -> Result<(Self, Between), String> {
         let made;
         let stood = match &self.stood {
             Some(s) => s,
@@ -593,7 +599,7 @@ impl GroundProfile {
             let there = self.straight(&shares)?;
             let middle =
                 self.straight(&crate::boreholes::shares(places, &stood.triangles, [0.0; 2]).0)?;
-            let rise = self.surface_at(at).unwrap_or(there - middle);
+            let rise = (rise.or_else(|| self.surface_at(at))).unwrap_or(there - middle);
             Some(stood.height.unwrap_or(middle) + rise - there)
         })()
         .unwrap_or(0.0);

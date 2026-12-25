@@ -246,13 +246,14 @@ A foundation can hold in its ground and still go downhill together with it, or l
 beside it slides. Tick **The slope as a whole** and the
 run looks for the body of ground that slides first, with the foundation on it or right beside it, for every foot under every load case. The lowest of all counts.
 
-![The Foundation panel with the slope as a whole ticked, its estimate and its time limit, and under the outcome F at its lowest, beside the foot, and F with the foot on the body, for an invented bank of a stream](../images/foundations-app-slope.png)
+![The Foundation panel with the slope as a whole ticked, its estimate, its time limit and the surface it is on, and under the outcome F at its lowest, beside the foot, and F with the foot on the body, for an invented bank of a stream](../images/foundations-app-slope.png)
 
 **F** is how many times stronger the ground is than that body needs. At 1 it is in equilibrium, below 1 it slides. OHL-Foundations
 puts no limit on F: a design code's plugin does, or you.
 
-1. Give the ground its slope, where it falls to, and [how it goes on](foundations.md#the-surface-along-the-fall) up and
-   down the slope. Every layer needs its weight and its strength.
+1. Say how the ground goes on. **From a line that has a terrain** there is nothing to do: the terrain round the structure is taken. Otherwise give the ground its
+   slope, where it falls to, and [how it goes on](foundations.md#the-surface-along-the-fall) up and down the slope. What you give counts before the terrain;
+   under the tick stands which of the two is used. Every layer needs its weight and its strength.
 2. Tick **The slope as a whole**. Under it stands the time a run takes with it and without, and the most a search may take.
 3. Press **Run**. Beside it stands how many of the searches are done. With many load cases this takes long: about 5 minutes for
    100 that differ, on ten cores. Those with the same loads take no time.
@@ -277,7 +278,10 @@ puts no limit on F: a design code's plugin does, or you.
 | *the foundation makes the slope worse* | F with it is below F of the slope by itself. |
 | *not finished … the lowest F found so far* | The time was over, or you stopped it. **NOT ON THE SAFE SIDE**: a lower one can follow. No result; run again: the limit now follows how slow this search was. With a limit of your own, raise the minutes. |
 | *load cases that put the same loads on every foot were searched once* | Their results are the same to the last digit, so one search stands for them. All are listed. |
-| *open at foot …* | No answer can be given for the worst body. Have it shown another way. |
+| *open at foot …* | No answer can be given for the worst body, or the line's terrain ends too near to the foot. The words after it say which. Have it shown another way, or give the ground a `surface`. |
+| *the surface is the line's terrain …* | How far it goes, how far apart its points lie, and [what it does not show](../theory/foundations.md#the-slope-on-the-lines-terrain). Look at the site for walls, cuts and water. |
+| *the terrain has a hole or ends … from foot …* | Nothing is put there. **NOT ON THE SAFE SIDE**: a body that would reach it is not looked at. Give a `surface` that goes on. |
+| *the ground falls by … towards …, and the strips looked at met …* | A steep place lies between the directions looked at. Give `points` through it. |
 
 A slope that slides, a search not finished and an open body keep the outcome from being a pass. That the foundation makes the slope
 worse is only said.
@@ -686,7 +690,7 @@ opens the page **Ground layers** for a ground picked.
 | **Slope of the surface**, **It falls towards** | The steepest at the site. Ground falling away carries and holds less, and every method takes it off, whichever way the loads act. Not given: taken as level, and the result says so. |
 | **Level downhill** | How far from the foundation's edge the ground is level before it falls away. Empty: the slope starts under it. [What it changes](foundations.md#the-ground-ohlgr). |
 | **Level uphill** | How far from its edge the ground is level before it rises. Empty: it rises at once, as on a terrace cut into the slope. With **Level downhill** given too, the ground uphill pushes the foundation less. |
-| **The surface along its fall** | For [the slope as a whole](#the-slope-as-a-whole) only. **how far it goes on**: at the slope given, **Downhill** and **Uphill**. **points**: how far from the structure's middle and how high, uphill first, as `-20 m, 5 m; 9 m, -2 m; 17 m, -7 m`. Give points where it gets steeper below the foundation. |
+| **The surface along its fall** | For [the slope as a whole](#the-slope-as-a-whole) only. Empty: the line's terrain is taken, where there is one. **how far it goes on**: at the slope given, **Downhill** and **Uphill**. **points**: how far from the structure's middle and how high, uphill first, as `-20 m, 5 m; 9 m, -2 m; 17 m, -7 m`. Give points where it gets steeper below the foundation. |
 | **Layers** | The table shows every value with its origin; a click on a layer opens it below. **Add a layer** puts an empty one below it. |
 
 ### Boreholes, one a column
