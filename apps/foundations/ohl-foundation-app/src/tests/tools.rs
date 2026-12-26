@@ -231,3 +231,107 @@ fn a_size_is_dragged_in_the_section() {
     drag(&mut h, at, vec2(0.0, -20.0));
     assert!(metres(&h, "Length") < long);
 }
+
+const ADD: &str = "Add a foundation\u{2026}";
+
+/// A pad under each leg made from nothing in the 3D view: seen before it is
+/// there, its measures by clicks and typed, one step once added; nothing is
+/// run, and nothing is lost unasked.
+#[test]
+fn a_foundation_is_added_under_the_feet() {
+    if ohl_render::headless_device().is_err() {
+        eprintln!("skipping: no GPU");
+        return;
+    }
+    const WIDTH: &str = "Pad across the line";
+    let dir = folder("add");
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    click(&mut h, ADD);
+    assert!(h.state().panel.is_adding());
+    assert!(is_disabled(&h, "Block") && !is_disabled(&h, "Pad under each leg"));
+    assert!(is_disabled(&h, "Add") && has(&h, "Next: Pad across the line. "));
+    // Drawn from the start, and it goes with the pointer.
+    let drawn = |h: &mut Harness<'static, FoundationsApp>| h.state_mut().foundation_drawn();
+    let first = drawn(&mut h).expect("a ghost");
+    go(&mut h, egui::pos2(930.0, 560.0));
+    assert_ne!(drawn(&mut h), Some(first));
+    assert_eq!(says(&h, WIDTH, 0), "", "nothing is set before the click");
+    click_at(&mut h, egui::pos2(930.0, 560.0));
+    let wide = metres(&h, WIDTH);
+    assert!(wide > 0.0 && ((wide * 20.0).round() / 20.0 - wide).abs() < 1e-9);
+    assert!(has(&h, "Next: Pad along the line. "));
+    typed(&mut h, WIDTH, 0, "2.4");
+    typed(&mut h, "Pad along the line", 0, "2.2");
+    assert!(has(&h, "Next: Depth. "));
+    go(&mut h, egui::pos2(960.0, 640.0));
+    screen_shot(&mut h, "foundation-add");
+    click_at(&mut h, egui::pos2(960.0, 640.0));
+    assert!(metres(&h, "Depth") > 0.0);
+    typed(&mut h, "Depth", 0, "2");
+    typed(&mut h, "Height of the pad", 0, "3");
+    typed(&mut h, "Its side", 0, "0.6");
+    assert!(is_disabled(&h, "Add"), "a pad higher than it lies deep");
+    typed(&mut h, "Height of the pad", 0, "0.5");
+    assert!(!is_disabled(&h, "Add"));
+    // Nothing of it is there yet.
+    assert!(has(&h, "Pick a foundation first"));
+    click(&mut h, "Add");
+    assert!(!h.state().panel.is_adding() && !h.state().panel.running());
+    assert!(has(&h, "Still needed: Id, "), "what it needs is asked for");
+    assert_eq!(says(&h, WIDTH, 0), "2.4 m");
+    let there = drawn(&mut h);
+    assert!(there.is_some(), "seen though it is not whole yet");
+    look_at_the_feet(&mut h, 3.0);
+    screen_shot(&mut h, "foundation-added");
+    key(&mut h, Modifiers::COMMAND, Key::Z);
+    assert_eq!(says(&h, WIDTH, 0), "");
+    assert!(is_disabled(&h, "Undo"), "all of it was one step");
+    key(&mut h, Modifiers::COMMAND | Modifiers::SHIFT, Key::Z);
+    assert_eq!(drawn(&mut h), there);
+
+    // Another one: Escape leaves all as it was, Add asks for what is not
+    // saved first.
+    let slab = "Slab under all legs";
+    click(&mut h, ADD);
+    click(&mut h, slab);
+    key(&mut h, Modifiers::NONE, Key::Escape);
+    assert!(!h.state().panel.is_adding());
+    assert_eq!(drawn(&mut h), there);
+    click(&mut h, ADD);
+    click(&mut h, slab);
+    // (The window's fields are drawn after the page's.)
+    for (label, text) in [
+        ("Pad across the line", "9"),
+        ("Pad along the line", "9"),
+        ("Depth", "1.5"),
+        ("Height of the pad", "0.6"),
+        ("Its side", "0.7"),
+    ] {
+        typed(&mut h, label, 1, text);
+    }
+    key(&mut h, Modifiers::NONE, Key::Enter);
+    assert!(has(&h, "Changes not saved"));
+    click(&mut h, "Don't save");
+    assert!(!h.state().panel.is_adding());
+    assert_eq!(says(&h, "Pad across the line", 0), "9 m");
+}
+
+/// Under a structure with one foot: the pole itself, as thick as it is.
+#[test]
+fn a_pole_is_set_in_the_ground() {
+    if ohl_render::headless_device().is_err() {
+        eprintln!("skipping: no GPU");
+        return;
+    }
+    let dir = folder("add-pole");
+    let mut h = open(&dir.join("tutorial-pole.ohls"));
+    click(&mut h, ADD);
+    assert!(is_disabled(&h, "Slab under all legs") && !is_disabled(&h, "Block"));
+    assert!(has(&h, "Next: Depth. "));
+    typed(&mut h, "Depth", 0, "2.2");
+    screen_shot(&mut h, "foundation-add-pole");
+    key(&mut h, Modifiers::NONE, Key::Enter);
+    assert_eq!(says(&h, "Depth", 0), "2.2 m");
+    assert!(has(&h, "Still needed: Id"));
+    assert!(h.state_mut().foundation_drawn().is_some());
+}

@@ -372,28 +372,32 @@ pub(crate) const FOUNDATION: &[Part] = &[
     inside::STEEL,
 ];
 
-const EMBEDDED: &[Part] = &[
-    Part::One(needed(
-        "depth",
-        "Depth",
-        Kind::Quantity(&M),
-        "The pole's end below the surface",
-    )),
-    Part::One(open(
-        "diameter",
-        "Diameter of the pole",
-        Kind::Quantity(&M),
-        "the structure's",
-        "In the ground, the smallest where it changes. Not given: the structure's at its ground \
+const POLE_DEPTH: Field = needed(
+    "depth",
+    "Depth",
+    Kind::Quantity(&M),
+    "The pole's end below the surface",
+);
+const POLE_DIAMETER: Field = open(
+    "diameter",
+    "Diameter of the pole",
+    Kind::Quantity(&M),
+    "the structure's",
+    "In the ground, the smallest where it changes. Not given: the structure's at its ground \
          line",
-    )),
-    Part::One(open(
-        "hole_diameter",
-        "Diameter of the hole",
-        Kind::Quantity(&M),
-        "as the pole",
-        "Not given: driven, or as wide as the pole",
-    )),
+);
+const HOLE: Field = open(
+    "hole_diameter",
+    "Diameter of the hole",
+    Kind::Quantity(&M),
+    "as the pole",
+    "Not given: driven, or as wide as the pole",
+);
+
+const EMBEDDED: &[Part] = &[
+    Part::One(POLE_DEPTH),
+    Part::One(POLE_DIAMETER),
+    Part::One(HOLE),
     Part::One(open(
         "fill",
         "Filled with",
@@ -431,6 +435,7 @@ const EMBEDDED: &[Part] = &[
 ];
 
 const DEPTH_HELP: &str = "The underside below the surface";
+const DEPTH: Field = needed("depth", "Depth", Kind::Quantity(&M), DEPTH_HELP);
 const ABOVE: Field = open(
     "above_ground",
     "Above ground",
@@ -450,40 +455,42 @@ const CONTACT: Field = open(
      given: said in the result",
 );
 
-const BLOCK: &[Part] = &[
-    Part::Either(Either {
-        label: "In plan",
-        help: "Rectangular, its sides along and across the line, or round",
-        options: &[
-            (
-                "rectangular",
-                &[
-                    needed(
-                        "length",
-                        "Along the line",
-                        Kind::Quantity(&M),
-                        "Its side along the line",
-                    ),
-                    needed(
-                        "width",
-                        "Across the line",
-                        Kind::Quantity(&M),
-                        "Its side across the line",
-                    ),
-                ],
-            ),
-            (
-                "round",
-                &[needed(
-                    "diameter",
-                    "Diameter",
+const IN_PLAN: Either = Either {
+    label: "In plan",
+    help: "Rectangular, its sides along and across the line, or round",
+    options: &[
+        (
+            "rectangular",
+            &[
+                needed(
+                    "length",
+                    "Along the line",
                     Kind::Quantity(&M),
-                    "Of the round block",
-                )],
-            ),
-        ],
-    }),
-    Part::One(needed("depth", "Depth", Kind::Quantity(&M), DEPTH_HELP)),
+                    "Its side along the line",
+                ),
+                needed(
+                    "width",
+                    "Across the line",
+                    Kind::Quantity(&M),
+                    "Its side across the line",
+                ),
+            ],
+        ),
+        (
+            "round",
+            &[needed(
+                "diameter",
+                "Diameter",
+                Kind::Quantity(&M),
+                "Of the round block",
+            )],
+        ),
+    ],
+};
+
+const BLOCK: &[Part] = &[
+    Part::Either(IN_PLAN),
+    Part::One(DEPTH),
     Part::One(ABOVE),
     Part::One(CONTACT),
     Part::Sub(Sub {
@@ -629,7 +636,7 @@ const FOOTING: &[Part] = &[
     Part::One(WIDTH),
     Part::One(PAD_HEIGHT),
     Part::Either(CHIMNEY),
-    Part::One(needed("depth", "Depth", Kind::Quantity(&M), DEPTH_HELP)),
+    Part::One(DEPTH),
     Part::One(ABOVE),
     Part::One(CONTACT),
     Part::One(ANCHORAGE),
@@ -648,7 +655,7 @@ const SLAB: &[Part] = &[
     Part::One(WIDTH),
     Part::One(PAD_HEIGHT),
     Part::Either(CHIMNEY),
-    Part::One(needed("depth", "Depth", Kind::Quantity(&M), DEPTH_HELP)),
+    Part::One(DEPTH),
     Part::One(ABOVE),
     Part::One(CONTACT),
     Part::One(ANCHORAGE),
@@ -662,25 +669,29 @@ const SLAB: &[Part] = &[
     inside::PILE_HEAD_BARS,
 ];
 
+const BEAM_WIDTH: Field = needed(
+    "width",
+    "Width of a beam",
+    Kind::Quantity(&M),
+    "No wider than the pads",
+);
+const BEAM_HEIGHT: Field = needed(
+    "height",
+    "Its height",
+    Kind::Quantity(&M),
+    "From its underside to its top",
+);
+const BEAM_UNDERSIDE: Field = needed(
+    "underside",
+    "Its underside",
+    Kind::Quantity(&M),
+    "Below the surface, no deeper than the pads",
+);
+
 const FRAME: &[Part] = &[
-    Part::One(needed(
-        "width",
-        "Width of a beam",
-        Kind::Quantity(&M),
-        "No wider than the pads",
-    )),
-    Part::One(needed(
-        "height",
-        "Its height",
-        Kind::Quantity(&M),
-        "From its underside to its top",
-    )),
-    Part::One(needed(
-        "underside",
-        "Its underside",
-        Kind::Quantity(&M),
-        "Below the surface, no deeper than the pads",
-    )),
+    Part::One(BEAM_WIDTH),
+    Part::One(BEAM_HEIGHT),
+    Part::One(BEAM_UNDERSIDE),
     Part::One(needed(
         "on_ground",
         "The beams lie on",
@@ -719,6 +730,42 @@ const FRAME: &[Part] = &[
     inside::BEAM_BARS,
 ];
 
+const PILE_HEADS: Field = needed(
+    "at",
+    "Heads",
+    Kind::Heads(&M),
+    "From the middle of the pad: across the line, then along it; one pile after the other with \
+         a semicolon between: 0.7 m, 0.7 m; 0.7 m, -0.7 m. Under the leg ahead on the right; \
+         positive points away from the middle of the structure",
+);
+const PILE_RAKE: Field = open(
+    "rake",
+    "Leans by",
+    Kind::Quantity(&DEG),
+    "0 deg, upright",
+    "Off the upright. Not given: upright",
+);
+const PILE_TOWARDS: Field = open(
+    "towards",
+    "Leans towards",
+    Kind::Quantity(&DEG),
+    NOT_GIVEN,
+    "The way the toe goes, from the line ahead, clockwise seen from above: 90 deg is outwards \
+         across the line. Only for piles that lean",
+);
+const PILE_LENGTH: Field = needed(
+    "length",
+    "Length",
+    Kind::Quantity(&M),
+    "Along the pile, from the pad's underside to its toe",
+);
+const PILE_HOLE: Field = needed(
+    "diameter",
+    "Diameter of the hole",
+    Kind::Quantity(&MM),
+    "The drilled hole's",
+);
+
 const PILE: &[Part] = &[
     Part::One(open(
         "name",
@@ -727,35 +774,10 @@ const PILE: &[Part] = &[
         NOT_GIVEN,
         "Results name the row so",
     )),
-    Part::One(needed(
-        "at",
-        "Heads",
-        Kind::Heads(&M),
-        "From the middle of the pad: across the line, then along it; one pile after the other with \
-         a semicolon between: 0.7 m, 0.7 m; 0.7 m, -0.7 m. Under the leg ahead on the right; \
-         positive points away from the middle of the structure",
-    )),
-    Part::One(open(
-        "rake",
-        "Leans by",
-        Kind::Quantity(&DEG),
-        "0 deg, upright",
-        "Off the upright. Not given: upright",
-    )),
-    Part::One(open(
-        "towards",
-        "Leans towards",
-        Kind::Quantity(&DEG),
-        NOT_GIVEN,
-        "The way the toe goes, from the line ahead, clockwise seen from above: 90 deg is outwards \
-         across the line. Only for piles that lean",
-    )),
-    Part::One(needed(
-        "length",
-        "Length",
-        Kind::Quantity(&M),
-        "Along the pile, from the pad's underside to its toe",
-    )),
+    Part::One(PILE_HEADS),
+    Part::One(PILE_RAKE),
+    Part::One(PILE_TOWARDS),
+    Part::One(PILE_LENGTH),
     Part::One(needed(
         "bond_length",
         "Bond length",
@@ -766,12 +788,7 @@ const PILE: &[Part] = &[
         "A micropile of the library of foundation parts, by its id: its hole, bar, casing and \
          grout count here where nothing is typed below. How far down its casing goes is typed here",
     ),
-    Part::One(needed(
-        "diameter",
-        "Diameter of the hole",
-        Kind::Quantity(&MM),
-        "The drilled hole's",
-    )),
+    Part::One(PILE_HOLE),
     Part::Either(Either {
         label: "Bar",
         help: "By its diameter, or by its area where its thread or a hole in it counts",
@@ -1746,6 +1763,61 @@ pub(crate) const NEW: [(&str, &str, &[&str]); 7] = [
         &["[frame]"],
     ),
 ];
+
+/// The measures of a shape: the table they are in, its title (none: the
+/// shape's own) and its fields.
+pub(crate) type Sizes = (&'static str, Option<&'static str>, &'static [Part]);
+
+const PAD_SIZES: &[Part] = &[
+    Part::One(WIDTH),
+    Part::One(LENGTH),
+    Part::One(DEPTH),
+    Part::One(PAD_HEIGHT),
+    Part::Either(CHIMNEY),
+    Part::One(ABOVE),
+];
+const PILE_SIZES: &[Part] = &[
+    Part::One(PILE_HEADS),
+    Part::One(PILE_LENGTH),
+    Part::One(PILE_HOLE),
+    Part::One(PILE_RAKE),
+    Part::One(PILE_TOWARDS),
+];
+
+/// The measures the shape at `k` of [`NEW`] is seen by, in the order they are
+/// asked for.
+pub(crate) fn sizes(k: usize) -> Vec<Sizes> {
+    let (_, shape, more) = NEW[k.min(NEW.len() - 1)];
+    let own: &'static [Part] = match shape {
+        "embedded" => &[
+            Part::One(POLE_DEPTH),
+            Part::One(POLE_DIAMETER),
+            Part::One(HOLE),
+        ],
+        "block" => &[Part::Either(IN_PLAN), Part::One(DEPTH), Part::One(ABOVE)],
+        _ => PAD_SIZES,
+    };
+    let mut out: Vec<Sizes> = vec![(shape, None, own)];
+    if more.contains(&"[frame]") {
+        out.push((
+            "frame",
+            Some("Beams between the footings"),
+            &[
+                Part::One(BEAM_WIDTH),
+                Part::One(BEAM_UNDERSIDE),
+                Part::One(BEAM_HEIGHT),
+            ],
+        ));
+    }
+    if more.contains(&"[[footing.pile]]") {
+        out.push((
+            "footing.pile.0",
+            Some("Micropiles, the first row"),
+            PILE_SIZES,
+        ));
+    }
+    out
+}
 
 #[cfg(test)]
 pub(crate) mod tests {

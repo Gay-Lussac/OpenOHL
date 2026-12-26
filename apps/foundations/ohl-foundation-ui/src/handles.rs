@@ -178,7 +178,7 @@ pub(crate) fn stepped(m: &Measure, value: f64, cm: f64) -> f64 {
 }
 
 /// What stands at `m` in the file, in words.
-pub(crate) fn says(p: &Picked<FoundationType>, m: &Measure) -> String {
+fn says(p: &Picked<FoundationType>, m: &Measure) -> String {
     let kind = forms::field(FoundationType::FORM, &m.way).map(|f| f.kind);
     let value = p.value(&m.way).and_then(bare);
     match (value, kind) {
@@ -272,7 +272,7 @@ impl FoundationPanel {
     /// goes through.
     pub(crate) fn sizes(&self, host: &Host, cut: Option<Cut>) -> Vec<Measure> {
         let of = (self.foundation.as_ref())
-            .filter(|p| self.page == Page::Foundation && p.drawn_now)
+            .filter(|p| self.page == Page::Foundation && p.drawn_now && self.adding.is_none())
             .and_then(Picked::drawn);
         let Some(f) = of else {
             return Vec::new();
@@ -304,6 +304,11 @@ impl FoundationPanel {
             camera,
             rect: r.rect,
         };
+        if self.adding.is_some() {
+            self.handles.shown[0].clear();
+            self.add_in_space(ui, host, r, &paper);
+            return false;
+        }
         let mut all = placed(self.sizes(host, None), &paper);
         // Of one foot and one beam at a time: those nearest to the pointer.
         let busy = self.handles.drag.is_some() || self.handles.exact.is_some();

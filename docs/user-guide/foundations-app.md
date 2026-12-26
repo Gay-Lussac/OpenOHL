@@ -362,6 +362,38 @@ deep, a bond longer than its pile. The 3D view then shows the foundation as it
 was before. What only shows under this structure (beams between four feet under a pole) is
 said too, before Run.
 
+### Add a foundation
+
+![The window Add a foundation over the 3D view: the shapes to pick from, the measures given so far, and the new pads in blue under the pylon's feet, their depth going with the pointer](../images/foundations-app-add.png)
+
+**What it is for.** A new foundation set in place under the structure's own feet, seen before it is there.
+
+**How to use it:**
+
+1. Click **Add a foundation…** over the 3D view. The view goes to the feet, and the window opens.
+2. Pick the shape. One that cannot stand under this structure is greyed; its hover says why.
+3. Move the pointer in the 3D view: the first measure goes with it. Click to set it; the next one follows.
+   Or type any of them in the window. The heads of micropiles and the diameter of their holes are typed.
+4. **Add**. The page **Measures** opens and lists what is still needed: its id, what its concrete
+   weighs, the fill of the pit.
+
+| Control | What it does |
+|---|---|
+| The shapes | As in **New…**. Another one keeps the measures both have. |
+| The fields | The measures of the shape, in the order the pointer sets them. *needed*: not given yet. |
+| **Next: …** | What the next click in the 3D view sets. |
+| **Add** (Enter) | Puts it in place of the foundation picked. Greyed until every measure is there; its hover names the first that is not. Where that one has changes not saved, asks first. |
+| **Cancel** (Escape) | Nothing changes. |
+
+**Keys:** **Alt** held: without steps, as in [Drag a size](#drag-a-size). A drag turns the view all the while.
+
+**Good to know:**
+
+- **No measure is proposed.** One not given yet is drawn as thin as a line.
+- The file of the foundation picked before stays as it is; pick it again from the list to go back.
+- **Undo** on the page **Measures** takes back the whole of it in one step: a foundation of that shape without a measure.
+- Nothing is calculated before **Run**, and nothing is written into a file before **Save**.
+
 ### Drag a size
 
 ![A pad under a leg of the tutorial's pylon, its side being dragged in the 3D view: the orange square on its face, its value beside it, the field on the left with the same value](../images/foundations-app-drag.png)
@@ -840,7 +872,8 @@ where its depth was given. The ground is drawn level even where the file gives
 it a slope. Beams and a slab need four feet on the corners of a rectangle; else
 they are left out here and the run says why it refuses them.
 
-On the page **Measures** its sizes can be dragged here ([Drag a size](#drag-a-size)).
+On the page **Measures** its sizes can be dragged here ([Drag a size](#drag-a-size));
+**Add a foundation…** over the view sets a new one under the feet ([Add a foundation](#add-a-foundation)).
 
 ![An invented pole in the ground: the hole's fill round it, the brown line of the surface, the blue one of the groundwater](../images/foundations-app-pole.png)
 

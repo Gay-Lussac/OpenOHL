@@ -8,14 +8,15 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
-## 2026-12-26 (foundations: a tool to drag their sizes)
+## 2026-12-26 (foundations: the first two tools to build them)
 
 Built, in active development (not approved yet). No calculation and no format changes. Guide:
+[Add a foundation](../user-guide/foundations-app.md#add-a-foundation),
 [Drag a size](../user-guide/foundations-app.md#drag-a-size); roadmap: OHL-Foundations point 14.
 
 - **Decision (2026-12-26):** "Same for the foundations if not already done it would be nice to have a set of tools to build them in the app from scratch".
-- **No tool proposes a measure.** What a drag sets is where the pointer was. No value of a standard; a run never starts
-  by itself.
+- **No tool proposes a measure.** *Needed* stays needed: a measure not given yet is drawn as thin as a line, and what a
+  click sets is where the pointer was. No value of a standard; a run never starts by itself.
 - **The sizes have handles only on the page Measures.** Only there does Undo take them back, and on the other pages a
   drag that turns the view must never change a foundation.
 - **One type stands under all feet, mirrored**, as before: a size dragged at one foot changes at all of them, and there

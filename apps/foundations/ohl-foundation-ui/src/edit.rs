@@ -54,6 +54,8 @@ pub(crate) struct Unread {
 /// What the fields keep beside the text.
 #[derive(Default)]
 pub(crate) struct Editing {
+    /// Its fields' own among those of others drawn at once.
+    pub of: &'static str,
     typing: Option<Typing>,
     /// By the way to their value.
     pub unread: BTreeMap<String, Unread>,
@@ -79,6 +81,13 @@ impl Editing {
     pub fn forget(&mut self) {
         self.typing = None;
         self.unread.clear();
+    }
+
+    /// The option of `e` in the table `t` at `way`: the one it has keys of,
+    /// else the one chosen.
+    pub fn option(&self, e: &Either, t: &toml::Table, way: &str) -> usize {
+        let chosen = || self.either.get(&below(way, e.label)).copied();
+        option_of(e, t).or_else(chosen).unwrap_or(0)
     }
 
     /// The row of `way` looked at.
@@ -593,7 +602,7 @@ impl<T: Kept> Form<'_, T> {
     }
 
     fn id(&self, way: &str) -> egui::Id {
-        egui::Id::new(("foundation-field", T::EXTENSION, way))
+        egui::Id::new(("foundation-field", T::EXTENSION, self.state.of, way))
     }
 
     /// A box to type in: what it says now, when it was typed in.

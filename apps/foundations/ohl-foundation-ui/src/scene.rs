@@ -38,6 +38,8 @@ pub(crate) const CLASH: [u8; 4] = [235, 30, 60, 255];
 pub(crate) const GOVERNS: [u8; 4] = [255, 70, 225, 255];
 /// How much of the concrete is left to see with the steel in it shown.
 const SEEN_THROUGH: u8 = 55;
+/// The same of a foundation not in place yet, and its colour.
+const GHOST: [u8; 4] = [90, 190, 255, 110];
 
 /// The largest force is drawn this long, m.
 const LONGEST: f64 = 3.0;
@@ -59,6 +61,8 @@ pub(crate) struct Drawn<'a> {
     pub inside: Option<&'a SteelInside>,
     /// The pieces of it that govern the row clicked.
     pub governs: &'a [Marked],
+    /// It is not in place yet: seen through.
+    pub ghost: bool,
 }
 
 /// A piece of steel: under which foot (none: of a beam), what, its number.
@@ -322,6 +326,9 @@ pub(crate) fn scene(d: &Drawn) -> Scene {
         if d.inside.is_some() && b.part != Part::Pole {
             c[3] = c[3].min(SEEN_THROUGH);
         }
+        if d.ghost {
+            c = GHOST;
+        }
         body(&mut s, &b.shape, c);
     }
     if let Some(f) = d.inside {
@@ -382,6 +389,7 @@ mod tests {
             loads: &[load(-200.0), load(100.0)],
             inside: None,
             governs: &[],
+            ghost: false,
         });
         let b = s.bounds().unwrap();
         assert!((b.max[2] - 3.0).abs() < 1e-12, "{:?}", b.max);

@@ -96,6 +96,8 @@ pub(crate) enum Then {
     Pick(Option<PathBuf>),
     /// A new one, by its place in the menu.
     New(usize),
+    /// The one of the tool Add a foundation.
+    Add,
 }
 
 /// A question.
@@ -375,6 +377,14 @@ impl FoundationPanel {
                 self.page = Page::Foundation;
                 self.keep();
             }
+            (Which::Foundation, Then::Add) => {
+                if let Some(p) = self.adding.take().and_then(crate::adding::Adding::made) {
+                    self.foundation = Some(p);
+                    self.page = Page::Foundation;
+                    self.keep();
+                }
+            }
+            (_, Then::Add) => {}
             (Which::Ground, Then::New(_)) => {
                 self.ground = Some(Picked::new(NEW_GROUND.to_owned()));
                 self.page = Page::Ground;

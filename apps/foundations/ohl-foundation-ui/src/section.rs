@@ -190,7 +190,9 @@ impl FoundationPanel {
             }
         });
         self.cut = cut;
-        let foundation = self.foundation.as_ref().and_then(Picked::drawn);
+        let ghost = self.ghost();
+        let foundation =
+            (ghost.as_ref()).or_else(|| self.foundation.as_ref().and_then(Picked::drawn));
         let ground = (self.ground.as_ref()).and_then(|p| p.shown().zip(p.shown_values()));
         let there = ground.map(|(g, _)| OfLine::on_terrain(host.of_line.as_ref(), g));
         let mut ground = there.as_deref().zip(ground.map(|g| g.1));
@@ -214,7 +216,9 @@ impl FoundationPanel {
             (
                 "foundation",
                 foundation.is_some(),
-                (self.foundation.as_ref()).is_some_and(|p| p.read.is_err() && !p.drawn_early()),
+                ghost.is_none()
+                    && (self.foundation.as_ref())
+                        .is_some_and(|p| p.read.is_err() && !p.drawn_early()),
             ),
             (
                 "ground",
@@ -237,6 +241,9 @@ impl FoundationPanel {
                 "The ground falls by {deg:.0} deg, not said where to: drawn level."
             ));
         }
+        if ghost.is_some() {
+            notes.push("The foundation is the one being added, not in place yet.".to_owned());
+        }
         for n in &notes {
             ui.colored_label(ui.visuals().warn_fg_color, n);
         }
@@ -244,7 +251,8 @@ impl FoundationPanel {
         let bodies = foundation.map_or(Vec::new(), |f| lie.bodies(f, feet, host.pole));
         let foot = feet.get(cut.foot).copied().unwrap_or_default();
         let governs = self.governs();
-        let steel = (self.steel()).map(|f| section_steel::of(f, &bodies, feet, cut, &governs));
+        let steel = (self.steel().filter(|_| ghost.is_none()))
+            .map(|f| section_steel::of(f, &bodies, feet, cut, &governs));
         let drawn = Drawn {
             flat: &flat(&bodies, feet, cut),
             steel: steel.as_ref(),

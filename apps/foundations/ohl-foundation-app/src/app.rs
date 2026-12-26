@@ -386,6 +386,10 @@ impl FoundationsApp {
         if let Some(on) = steel {
             self.panel.show_steel(on);
         }
+        if seen.as_ref().is_some_and(|s| s.add) {
+            self.view.look_at_foundation();
+            self.with_host(FoundationPanel::add_foundation);
+        }
         self.view.taken = seen
             .and_then(|s| {
                 self.with_host(|panel, host| panel.drag_in_space(ui, host, &s.response, &s.camera))

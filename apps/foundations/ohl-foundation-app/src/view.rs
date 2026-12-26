@@ -8,7 +8,7 @@
 //! (`ohl_structure_scene`), the foundation as its panel hands it over.
 
 use eframe::{egui, egui_wgpu};
-use ohl_foundation_ui::STEEL_INSIDE;
+use ohl_foundation_ui::{ADD_A_FOUNDATION, STEEL_INSIDE};
 use ohl_render::{Bounds, Camera, GpuScene, Scene};
 use ohl_structure_edit::{Geometry, compass_radius};
 use ohl_structure_scene::{Members, compass_labels, scene};
@@ -56,6 +56,8 @@ pub struct View {
 
 /// What was drawn, for what is dragged on it.
 pub struct Seen {
+    /// Its button Add a foundation was clicked.
+    pub add: bool,
     pub response: egui::Response,
     pub camera: Camera,
 }
@@ -85,6 +87,11 @@ impl View {
     /// The key of the foundation drawn now.
     pub fn foundation_key(&self) -> Option<u64> {
         self.foundation.as_ref().map(|f| f.0)
+    }
+
+    /// The feet and what is under them, on the next frame.
+    pub fn look_at_foundation(&mut self) {
+        self.go = Some(Go::Foundation);
     }
 
     /// The view close to `feet`: `half` m to all sides (tests).
@@ -191,12 +198,18 @@ impl View {
             shown.foot,
             shown.ahead,
         );
-        self.buttons(ui, rect, steel);
-        Some(Seen { response, camera })
+        let add = self.buttons(ui, rect, steel);
+        Some(Seen {
+            add,
+            response,
+            camera,
+        })
     }
 
-    /// The buttons over the view's top left.
-    fn buttons(&mut self, ui: &mut egui::Ui, rect: egui::Rect, steel: &mut Option<bool>) {
+    /// The buttons over the view's top left; whether a foundation is to be
+    /// added.
+    fn buttons(&mut self, ui: &mut egui::Ui, rect: egui::Rect, steel: &mut Option<bool>) -> bool {
+        let mut add = false;
         let bar = egui::Rect::from_min_size(
             rect.min + egui::vec2(6.0, 6.0),
             egui::vec2((rect.width() - 12.0).max(0.0), 28.0),
@@ -237,9 +250,17 @@ impl View {
                 *on = !*on;
                 ui.ctx().request_repaint();
             }
+            ui.separator();
+            add = ui
+                .small_button(format!("{ADD_A_FOUNDATION}\u{2026}"))
+                .on_hover_text(
+                    "A new one, its shape picked and its measures set here under the feet",
+                )
+                .clicked();
         });
         if self.go.is_some() || self.standard.is_some() {
             ui.ctx().request_repaint();
         }
+        add
     }
 }

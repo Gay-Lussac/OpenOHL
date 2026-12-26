@@ -281,6 +281,7 @@ impl Seen {
             loads: &[],
             inside: None,
             governs: &[],
+            ghost: false,
         });
         Some((key, Some(s)))
     }

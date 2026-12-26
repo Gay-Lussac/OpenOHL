@@ -247,6 +247,8 @@ pub struct FoundationPanel {
     pub(crate) cut: crate::section::Cut,
     /// What sizes are dragged at in the drawings.
     pub(crate) handles: crate::handles::Handles,
+    /// The foundation being added, not in place yet.
+    pub(crate) adding: Option<crate::adding::Adding>,
     norm: Option<String>,
     /// The files offered, and the checks found, with what went wrong.
     files: [Vec<PathBuf>; 3],
@@ -481,6 +483,7 @@ impl FoundationPanel {
             }
             (self.ask, self.carry) = (None, None);
             self.handles = Default::default();
+            self.adding = None;
             self.chosen = Default::default();
             self.follow_line(host, true);
             self.take_back();
@@ -1378,16 +1381,22 @@ impl FoundationPanel {
     ) -> Option<(u64, Option<Scene>)> {
         let now = self.refresh(host, ctx);
         // (While a field does not read, as it was before.)
-        let of = self.foundation.as_ref()?.drawn()?;
+        let ghost = self.ghost();
+        let of = match &ghost {
+            Some(g) => g,
+            None => self.foundation.as_ref()?.drawn()?,
+        };
         let ground = (self.ground.as_ref().and_then(Picked::shown))
             .map(|g| OfLine::on_terrain(host.of_line.as_ref(), g));
         // (The row clicked of a result out of date marks nothing.)
-        let shown = self.current();
+        let shown = self.current().filter(|_| ghost.is_none());
         let row = shown.and_then(|s| s.rows.get(self.picked?));
+        let inside = self.steel().filter(|_| ghost.is_none());
         let mut h = DefaultHasher::new();
         now.hash(&mut h);
         row.is_some().then_some(self.picked).hash(&mut h);
-        self.steel().map(|_| self.found.0).hash(&mut h);
+        inside.map(|_| self.found.0).hash(&mut h);
+        (ghost.as_ref()).map(|g| format!("{g:?}")).hash(&mut h);
         let key = h.finish();
         if drawn == Some(key) {
             return Some((key, None));
@@ -1404,8 +1413,9 @@ impl FoundationPanel {
             lie: &lie,
             picked: row.map_or(&[], |r| &r.feet),
             loads,
-            inside: self.steel(),
+            inside,
             governs: &self.governs(),
+            ghost: ghost.is_some(),
         });
         Some((key, Some(s)))
     }

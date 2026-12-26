@@ -399,6 +399,26 @@ pub(crate) fn at<'a>(table: &'a toml::Table, way: &str) -> Option<&'a toml::Valu
     Some(v)
 }
 
+/// Puts `value` where the way `way` leads to, its tables being there.
+pub(crate) fn put(table: &mut toml::Table, way: &str, value: toml::Value) {
+    let Some((key, rest)) = way.split_once('.') else {
+        table.insert(way.to_owned(), value);
+        return;
+    };
+    match table.get_mut(key) {
+        Some(toml::Value::Table(t)) => put(t, rest, value),
+        Some(toml::Value::Array(rows)) => {
+            if let Some((k, rest)) = rest.split_once('.')
+                && let Some(toml::Value::Table(t)) =
+                    k.parse::<usize>().ok().and_then(|k| rows.get_mut(k))
+            {
+                put(t, rest, value);
+            }
+        }
+        _ => {}
+    }
+}
+
 /// `key` below `way`.
 pub(crate) fn below(way: &str, key: impl std::fmt::Display) -> String {
     if way.is_empty() {
@@ -518,7 +538,7 @@ impl Walk {
 
 /// What `values` say, and what they read as with stand-ins for what is
 /// missing.
-fn look<T: Kept>(values: &toml::Table, parts: &Parts) -> (Looked, Option<T>) {
+pub(crate) fn look<T: Kept>(values: &toml::Table, parts: &Parts) -> (Looked, Option<T>) {
     let mut copy = values.clone();
     let of_entries = T::fill(&mut copy, parts);
     let mut walk = Walk {
