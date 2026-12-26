@@ -1446,8 +1446,15 @@ fn condition(
                     Given,
                 ),
                 // No diameter (a bolt in no library): the member's bolts,
-                // as the check takes them.
-                None => member_bolts(design),
+                // as the check takes them: the smaller number of the two
+                // (2026-12-26; before, the member's).
+                None => {
+                    let mut own = member_bolts(design);
+                    if let Some(x) = own.value.as_mut().filter(|_| b.count > 0) {
+                        x.count = x.count.min(b.count);
+                    }
+                    own
+                }
             }
         }
         (None, _) => member_bolts(design),

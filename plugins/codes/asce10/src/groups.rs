@@ -32,7 +32,7 @@
 //! shear and tension together (4.3.4, Eq. 4.3-2) and each flange's bending
 //! (the model's mechanism).
 
-use crate::joints::{Checked, PlateCheck, distances_by_size_alone};
+use crate::joints::{Checked, NO_BOLT_ULTIMATE, PlateCheck, distances_by_size_alone};
 use ohl_lattice_common::groups::{
     self, Distance, NO_TENSION_CAPACITY, PryingCode, bolt_in_shear, bolt_tension, ply_distance,
     shear_with_tension,
@@ -190,10 +190,7 @@ pub fn bolt_checks(b: &Bolt, plies: &[Ply], l: &Load) -> Checked {
             ),
             (Some(fu_p), fb) => {
                 if fb.is_none() {
-                    note_once(
-                        &mut out.notes,
-                        format!("bearing on {}: its F_u (the bolt's not given)", p.part),
-                    );
+                    note_once(&mut out.not_safe, NO_BOLT_ULTIMATE.into());
                 }
                 out.checks.push(PlateCheck {
                     what: format!("bearing on {} (ASCE 10-97 4.4)", p.part),

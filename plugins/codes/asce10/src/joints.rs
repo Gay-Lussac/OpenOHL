@@ -74,6 +74,11 @@ fn strut(fy: f64, kl_r: f64, [b, t]: [f64; 2]) -> (f64, String) {
     )
 }
 
+/// What is said of a bearing by 4.4 whose bolts' own ultimate strength is
+/// not known (2026-12-26, the members' words; before, only a note).
+pub(crate) const NO_BOLT_ULTIMATE: &str = "bearing by the bolts' own f_u not checked (not given): \
+     taken by the steel alone, a bolt of a lower f_u bears less; give the bolts' ultimate strength";
+
 fn asce10_bolted(g: &BoltGroup, s: &PlateSteel, n: f64, out: &mut Checked) {
     let t = s.thickness;
     let force = n.abs();
@@ -89,8 +94,7 @@ fn asce10_bolted(g: &BoltGroup, s: &PlateSteel, n: f64, out: &mut Checked) {
     let fu_b = match (s.fu, g.bolt_ultimate) {
         (Some(p), Some(b)) => Some(p.min(b)),
         (Some(p), None) => {
-            out.notes
-                .push("bearing on the plate's F_u (the bolt's not given)".into());
+            out.not_safe.push(NO_BOLT_ULTIMATE.into());
             Some(p)
         }
         (None, _) => None,

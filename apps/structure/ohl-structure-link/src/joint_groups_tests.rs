@@ -111,6 +111,74 @@ fn a_diagonal_lapped_onto_the_leg_gives_the_legs_bearing() {
     assert_eq!(j["N2"].usage, Some(u));
 }
 
+/// The bolts of an end the joint checks take as the member check does
+/// (2026-12-26): a bolt in no library with the smaller number of the two
+/// (two at the end, four in D1's data: half of 40 kN each, before a
+/// quarter); a library bolt's strength with its own grade, not the one typed
+/// beside it (5.8 of 500 MPa: SIA 263's factor is 0.5, of a 5.6 0.6);
+/// D1's strength for bolts of another diameter without a grade said not on
+/// the safe side; and a bearing without the bolts' own F_u by ASCE 10-97.
+#[test]
+fn an_ends_bolts_as_the_member_check_takes_them() {
+    if !built("asce10") {
+        return;
+    }
+    let lib = ohl_structures::bolts::BoltLibrary::parse(
+        "format = \"ohl-bolts\"\nversion = 1\n\n[[bolt]]\nid = \"X16\"\n\
+         diameter = \"16 mm\"\ngrade = \"5.8\"\nultimate = \"500 MPa\"\n\
+         [[bolt]]\nid = \"G5\"\ndiameter = \"16 mm\"\ngrade = \"5.6\"\n\
+         [[bolt]]\nid = \"G10\"\ndiameter = \"16 mm\"\ngrade = \"10.9\"\n",
+    )
+    .unwrap();
+    let plans = |member: &str, end: &str| {
+        let text = format!("{TOWER}{AT_N2}")
+            .replace(
+                "bolts = { diameter = \"16 mm\", count = 1 }",
+                &format!("bolts = {{ diameter = \"16 mm\", {member} }}"),
+            )
+            .replace("diameter = \"16 mm\", grade = \"8.8\"", end);
+        plate_plans(&text, &library(), &lib).unwrap()
+    };
+    let bearing = |member: &str, end: &str| {
+        let p = plans(member, end);
+        (plate_usage_cases(&p, &[("one", 1.0, &axial(40e3))]).remove(0))
+            .into_iter()
+            .find(|x| x.part == PlatePart::Bearing)
+            .unwrap()
+    };
+    let missing = bearing("count = 4", "bolt = \"M99\"");
+    assert!((missing.force - 20e3).abs() < 1e-6, "{}", missing.force);
+    let own = plans("count = 2", "bolt = \"X16\", grade = \"5.6\"");
+    assert_eq!(
+        own.groups.bearing_strengths(),
+        vec![("5.8".to_owned(), Some(500e6)); 2]
+    );
+    let of =
+        |x: &PlateUsage, w: &str| x.governs.contains(w) || x.notes.iter().any(|n| n.contains(w));
+    let size = "NOT ON THE SAFE SIDE: strength and grade of D1's 20 mm bolts not given";
+    let strength = "count = 2, ultimate = \"800 MPa\", grade = \"8.8\"";
+    let other = bearing(strength, "diameter = \"20 mm\"");
+    assert!(of(&other, size), "{other:?}");
+    let same = bearing(strength, "diameter = \"16 mm\"");
+    assert!(!of(&same, "strength and grade of D1's"), "{same:?}");
+    // (The member's strength without a grade, for a library's 5.6 and 10.9.)
+    for (bolt, marked) in [("G5", true), ("G10", false)] {
+        let x = bearing(
+            "count = 2, ultimate = \"800 MPa\"",
+            &format!("bolt = \"{bolt}\""),
+        );
+        let said = "NOT ON THE SAFE SIDE: strength of D1's 5.6 bolts not given";
+        assert_eq!(of(&x, said), marked, "{x:?}");
+    }
+    let steel = "bearing by the bolts' own f_u not checked";
+    assert!(!of(&same, steel), "{same:?}");
+    let capacity = bearing(
+        "count = 2, shear_capacity = \"60 kN\"",
+        "diameter = \"16 mm\"",
+    );
+    assert!(of(&capacity, steel), "{capacity:?}");
+}
+
 /// The same by SIA 263 (the bundled `sia263`): bearing (76) with e_1
 /// along each bolt's force in the leg, the bolt shear of Table 16.
 #[test]
@@ -669,7 +737,7 @@ fn a_plate_under_a_members_end_bolts_takes_the_force_followed_through() {
         "{}",
         r1.governs
     );
-    assert!(!r0.governs.contains(unsafe_mark), "{}", r0.governs);
+    assert!(!r0.governs.contains("turns"), "{}", r0.governs);
     let r3 = on_plate(&with(0.0, 20e3));
     assert!((r3.force - 20_000.0).abs() < 1.0, "{r3:?}");
     assert!(r3.governs.contains("turns 45°"), "{}", r3.governs);

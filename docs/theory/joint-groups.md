@@ -663,7 +663,9 @@ angle) — each code then takes its conservative case (below), said.
   strength.
 - No bolt strength given (neither a shear capacity nor F_u): the bolt's
   shear not checked, said NOT ON THE SAFE SIDE; the bearing then on the
-  ply's F_u alone (said). So it is too for an end's bolts of another grade
+  ply's F_u alone, said NOT ON THE SAFE SIDE too (4.4 limits it by the bolt's
+  F_u as well; 2026-12-26, before, only a note, also where the bolt's shear
+  capacity is given). So it is too for an end's bolts of another grade
   than the member's that give no strength of their own (2026-12-26; before,
   the member's strength was taken for them), and an end whose bolt is in no
   bolt library stands for the smaller number of bolts and of shear planes,

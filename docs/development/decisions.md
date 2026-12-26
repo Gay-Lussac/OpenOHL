@@ -38,6 +38,10 @@ Built, in active development (not approved yet). [ASCE 10-97](../theory/asce10.m
   that distance grows with the force on a bolt; without an analysis the most a bolt can pass was taken, so that strong
   bolts, and most of all bolts of unknown strength, made the plate look wider. Usages of such plates rise by ASCE
   10-97, also where the bolts' strength is known; by SIA 263, whose distances take no force, nothing changes.
+- **The joints' own checks follow the same rules**: the bolts of an end in no bolt library are drawn and shared in the
+  smaller number of the two; the grade that gives SIA 263's shear factor is the one that belongs to the strength used;
+  another diameter without a grade, or a weaker grade than the strength taken for it, is said NOT ON THE SAFE SIDE; so is a bearing by ASCE 10-97 (4.4) whose bolts give no
+  f_u, before only a note.
 
 ## 2026-12-26 (a structure is checked as the version of its type its route holds)
 

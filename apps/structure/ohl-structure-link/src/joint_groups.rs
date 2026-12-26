@@ -323,6 +323,16 @@ pub(crate) struct GroupPlans {
 
 #[cfg(test)]
 impl GroupPlans {
+    /// (Tests) The grade and the ultimate strength (Pa) of each bolt onto a
+    /// member.
+    pub(crate) fn bearing_strengths(&self) -> Vec<(String, Option<f64>)> {
+        self.groups
+            .iter()
+            .filter(|g| !g.holding && g.ends_of.is_none())
+            .flat_map(|g| g.bolts.iter().map(|b| (b.grade.clone(), b.ultimate)))
+            .collect()
+    }
+
     /// (Tests) Each group of the bolts onto a member: its joint, the
     /// member(s), what each of its bolts carries, why it does not fit, its
     /// notes.
@@ -439,6 +449,7 @@ pub(crate) fn placed_given(a: &Arrival) -> bool {
 }
 
 fn bolt_of(a: &Arrival, model: &Model, at: V3, bolts: &BoltLibrary) -> Option<Bolt> {
+    let lib = |id: &Option<String>| id.as_deref().and_then(|id| bolts.get(id));
     let set = a.bolts.value.as_ref()?;
     let idx = model.members.iter().position(|m| m.id == a.member);
     let (merged, shank, threads) = idx
@@ -476,21 +487,24 @@ fn bolt_of(a: &Arrival, model: &Model, at: V3, bolts: &BoltLibrary) -> Option<Bo
         ultimate: set_grade
             .map(|g| g.ultimate.si())
             .or(merged.and_then(|b| b.ultimate))
-            .or_else(|| {
-                set.bolt
-                    .as_deref()
-                    .and_then(|id| bolts.get(id))
-                    .and_then(|l| l.ultimate)
-                    .map(|u| u.si())
-            }),
+            .or_else(|| lib(&set.bolt).and_then(|l| l.ultimate).map(|u| u.si())),
         shear: merged.and_then(|b| b.shear_capacity),
         shank,
         threads_in: threads,
         tension,
+        // The grade as the member check takes it, with that strength
+        // (2026-12-26; before, the one typed even where the strength was
+        // the library's of another grade, or the member's).
         grade: set_grade
             .map(|g| g.grade.trim().to_owned())
-            .or_else(|| set.grade.clone())
             .or_else(|| merged.and_then(|b| b.grade).map(|g| g.name()))
+            .or_else(|| match merged {
+                // The strength known, whose grade it is not (a name that is
+                // no strength class goes with it as it is).
+                Some(b) if b.ultimate.is_some() => (set.grade.clone())
+                    .filter(|g| ohl_structures_fe::design::Grade::parse(g).is_none()),
+                _ => (lib(&set.bolt).and_then(|l| l.grade.clone())).or_else(|| set.grade.clone()),
+            })
             .unwrap_or_default(),
         planes: a.planes.0.value.unwrap_or(1).max(1),
         carries: vec![format!(
@@ -502,17 +516,65 @@ fn bolt_of(a: &Arrival, model: &Model, at: V3, bolts: &BoltLibrary) -> Option<Bo
         tees: Vec::new(),
         plates: Vec::new(),
         unknown: Vec::new(),
-        grades: set_grade.map(BoltGrade::words).into_iter().collect(),
+        grades: (set_grade.map(BoltGrade::words).into_iter())
+            .chain(idx.and_then(|k| lent_strength(model, k, a.end)))
+            .collect(),
         given: placed_given(a),
     })
 }
 
-/// The bolt grades set on the members `bolts` carry, once each, for a
-/// group's notes.
+/// What is said of a bolt at member `k`'s end `end` whose strength is the
+/// member's and may be another's (2026-12-26; as the member check says it):
+/// of another diameter, its own grade not given either; or of a grade whose
+/// strength is below the member's, which names no grade.
+fn lent_strength(model: &Model, k: usize, end: usize) -> Option<String> {
+    let d = &model.members[k].design;
+    let own = d.ends.get(end)?.as_ref()?.bolts?;
+    let theirs = d.bolts?;
+    let (size, taken) = (own.diameter?, theirs.ultimate?);
+    if own.ultimate.is_some() || own.shear_capacity.is_some() {
+        return None;
+    }
+    let of = &model.members[k].id;
+    let what = match (own.grade, theirs.grade) {
+        (None, _) if (size - theirs.diameter).abs() >= 1e-9 => format!(
+            "strength and grade of {of}'s {:.0} mm bolts not given, the strength of its {:.0} mm \
+             bolts taken",
+            size * 1e3,
+            theirs.diameter * 1e3
+        ),
+        (Some(g), None) => {
+            let g = g.name();
+            let known = ohl_structures::bolts::StandardGrade::sia263(&g);
+            if known.is_some_and(|x| x.ultimate_mpa * 1e6 >= taken) {
+                return None;
+            }
+            format!(
+                "strength of {of}'s {g} bolts not given, that of its own bolts taken, of no grade"
+            )
+        }
+        _ => return None,
+    };
+    Some(format!(
+        "NOT ON THE SAFE SIDE: {what} — a weaker bolt carries less; name a library bolt that \
+         gives its strength"
+    ))
+}
+
+/// The bolt grades set on the members `bolts` carry, and strengths that may
+/// be another bolt's, once each, for a group's notes.
 fn grade_notes(bolts: &[Bolt]) -> Vec<String> {
     let mut v = Vec::new();
     for w in bolts.iter().flat_map(|b| b.grades.iter()) {
-        push_once(&mut v, format!("bolts: {w}"));
+        let marked = w.starts_with("NOT ON THE SAFE SIDE");
+        push_once(
+            &mut v,
+            if marked {
+                w.clone()
+            } else {
+                format!("bolts: {w}")
+            },
+        );
     }
     v
 }
