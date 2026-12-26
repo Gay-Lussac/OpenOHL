@@ -222,12 +222,12 @@ window).
 
 ## The Import bundle window
 
-![The Import bundle window: its user guide button, the bundle file named with its project line main, its revisions and its last revision, the field "as project line" holding "main (imported 1)", and the buttons Import and Cancel](../images/user-guide/import-bundle.png)
+![The Import bundle window: its user guide button, the bundle file named with its branch main, its revisions and its last revision, the field "as branch" holding "main (imported 1)", and the buttons Import and Cancel](../images/user-guide/import-bundle.png)
 
-**What it does**: reads a **bundle** — a project line's committed
+**What it does**: reads a **bundle** — a branch's committed
 revisions and their contents, written by **Versions › Offline copy ›
 Export line as bundle…** in another copy of the project (or by `ohl
-project bundle --export`) — into this project file, as a project line of
+project bundle --export`) — into this project file, as a branch of
 the name you choose. It is for **project files** carried between copies,
 not for a network (the network's steps are the Offline working set
 window's, above). Built, in active development (not approved yet).
@@ -252,8 +252,8 @@ window's, above). Built, in active development (not approved yet).
 |---|---|---|---|
 | **Import bundle: user guide ↗** | | | Opens this section. |
 | **✕** (top right) | | | Closes the window; nothing is imported. |
-| *FILE: project line NAME with N revision(s), up to REVISION.* | | | What the bundle holds: its line, how many revisions, its last one. |
-| **as branch** | text | the bundle's line name; when that is the line you work on, the first free *NAME (imported K)* | The project line the bundle's revisions end on here. **A new name** makes a new line at the bundle's last revision. **The name of a line of this project** moves that line forward to it — only when its last revision is in the bundle's history. |
+| *FILE: branch NAME with N revision(s), up to REVISION.* | | | What the bundle holds: its branch, how many revisions, its last one. |
+| **as branch** | text | the name of the bundle's branch; when that is the branch you work on, the first free *NAME (imported K)* | The branch the bundle's revisions end on here. **A new name** makes a new branch at the bundle's last revision. **The name of a branch of this project** moves that branch forward to it — only when its last revision is in the bundle's history. |
 | **Import** | | | Imports (greyed while the name is empty). The bundle's contents are checked against their hashes first; then everything is written, or nothing. |
 | **Cancel** | | | Closes the window; nothing changes. |
 | The report (a box that scrolls) | | | *Project line NAME made at REVISION* (or *moved forward to*), *(the bundle of line B)*, how many revisions were new and how many the project had already, how long it took, and that **the line you work on is not changed**. Refused: the reason in red, with **Back** (to try another name) and **Close**. |

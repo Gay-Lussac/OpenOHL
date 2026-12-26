@@ -162,7 +162,7 @@ circuit, each one undoable change.
 
 ## Model
 
-![The Model page: Layers in their groups (Ground & survey, Line, Results, Backgrounds) with their ticks; height ×; the file's name; Loaded, folded](../images/project/model-page.png)
+![The Model page: Layers in their groups (Ground & survey, Line, Results, Backgrounds) with their ticks; height ×; the orange note on the strings without a wind area; the file's name; Loaded, folded](../images/project/model-page.png)
 
 **What it is**: a page (View › Advanced › Model; on the left by default) with the
 **layers** of the views, the sections that **failed to solve** and the

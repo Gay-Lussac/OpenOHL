@@ -894,7 +894,7 @@ page opens (a server of version 3 of the admin messages or later; an
 older one is said, and a network admin sees them in
 [OHL-Server](ohl-server.md)).
 
-![The Roles page on a network: its user guide button, the sentence that the network's rights decide, "You: tester — a network admin (you manage every right of the network)", "Groups: none", "Your assignments (your own and your groups'), in order:" with four lines "user:tester is line_admin on line L001" to L004 and "#5 user:tester is network_admin on the network", the grey line on roles and denies, and the Ask again button](../images/user-guide/roles-page-network.png)
+![The Roles page on a network: its user guide button, the sentence that the network's rights decide, "You: tester — a network admin (you manage every right of the network)", "Groups: none", "Your assignments (your own and your groups'), in order:" with four entries "user:tester is route_admin on line L001 (may approve each route's part, on L001, of every branch)" to L004 and "#5 user:tester is network_admin on the network (may approve each route's part of every branch)", the grey line on roles and denies, and the Ask again button](../images/user-guide/roles-page-network.png)
 
 | Line | What it shows or does |
 |---|---|

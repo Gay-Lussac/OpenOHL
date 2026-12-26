@@ -5,7 +5,7 @@ Default values…** in OHL-Design: the values **new objects start with**
 in this project, and the values **the calculations take where an
 object, a wire type, a weather or ambient case or a rule file gives none
 of its own**. They are kept in the line's settings — saved with the
-project (each project line its own) and in the line file — so everyone
+project (each branch its own) and in the line file — so everyone
 working on the line computes with the same ones.
 Display settings are not here: they stay yours (View › Display options).
 

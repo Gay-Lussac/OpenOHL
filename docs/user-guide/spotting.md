@@ -166,13 +166,13 @@ run*.
 
 ![The Spot structures window before a run: in the footer, beside Run, 127 stations, 23692 states — under a second (from a sample)](../images/structures/spot-structures.png)
 
-**During the run** the footer shows a bar and *152550 of 594860 states,
-0.4 s, about 1.3 s left* (the round's states done, its time and the time
+**During the run** the footer shows a bar and *153906 of 594860 states,
+0.5 s, about 1.3 s left* (the round's states done, its time and the time
 left at its pace), with weather cases *round 2 of at most 4: …*; before the
 rounds, *reading the obstacles: … points* while the point cloud is read,
 else *preparing the route*. **Stop** ends it at once (no placement then).
 
-![The Spot structures window during a run with a 2 m step: in the footer a bar at 25 %, 152550 of 594860 states, 0.4 s, about 1.3 s left, and Stop](../images/structures/spot-structures-running.png)
+![The Spot structures window during a run with a 2 m step: in the footer a bar at 25 %, 153906 of 594860 states, 0.5 s, about 1.3 s left, and Stop](../images/structures/spot-structures-running.png)
 
 *A run with a 2 m step on the example line, caught under way.*
 
