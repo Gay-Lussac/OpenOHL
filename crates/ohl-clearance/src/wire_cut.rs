@@ -49,6 +49,9 @@ pub struct WireCut {
     pub wires: Vec<CutWire>,
     /// The surroundings were added (the wires crossing the plane).
     pub surroundings: bool,
+    /// Some wires of the line were not at hand to add ([`WireIndex::of_line`]:
+    /// of routes not checked, or not solved).
+    pub part: bool,
     /// Found on the swing arc between the blowouts: the two wires at that
     /// swing only (the other wires' positions there are not kept).
     pub swing: bool,
@@ -289,6 +292,7 @@ pub fn cut(
         other,
         wires: Vec::new(),
         surroundings: false,
+        part: false,
         swing: false,
         ground: Vec::new(),
         zone_width,
@@ -312,6 +316,8 @@ pub struct WireIndex<'a> {
     wires: Vec<([f64; 4], &'a Wire)>,
     /// The widest box in x, m.
     widest: f64,
+    /// Not every wire of the line is among them.
+    part: bool,
 }
 
 impl<'a> WireIndex<'a> {
@@ -344,7 +350,24 @@ impl<'a> WireIndex<'a> {
             .collect();
         out.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
         let widest = out.iter().map(|(b, _)| b[2] - b[0]).fold(0.0, f64::max);
-        Self { wires: out, widest }
+        Self {
+            wires: out,
+            widest,
+            part: false,
+        }
+    }
+
+    /// Looks whether every section and jumper of `line` is among the wires:
+    /// if not, the cross-sections say that some are left out
+    /// ([`WireCut::part`]).
+    ///
+    /// Expected cost: linear in the wires and the line's sections.
+    pub fn of_line(mut self, line: &ohl_line::Line) -> Self {
+        let there: std::collections::HashSet<&str> =
+            self.wires.iter().map(|(_, w)| w.section.as_str()).collect();
+        self.part = (line.sections.iter()).any(|s| !there.contains(s.id.as_str()))
+            || (line.jumpers.iter()).any(|j| !there.contains(format!("jumper:{}", j.id).as_str()));
+        self
     }
 
     /// The wires crossing `cut`'s plane within its half width, added to
@@ -386,6 +409,7 @@ impl<'a> WireIndex<'a> {
         });
         cut.wires = out;
         cut.surroundings = true;
+        cut.part = self.part;
     }
 }
 
@@ -475,5 +499,24 @@ mod tests {
         assert!(c.surroundings);
         assert_eq!(c.wires.len(), 2);
         assert_eq!(c.wires[0].section, "B");
+        assert!(!c.part);
+        // Every section and jumper of the line among the wires, then one
+        // less: said in the cut.
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples/synthetic-line/synthetic-line.ohl.json");
+        let line = ohl_line::Line::load(&path).unwrap();
+        let ids = (line.sections.iter().map(|s| s.id.clone()))
+            .chain(line.jumpers.iter().map(|j| format!("jumper:{}", j.id)));
+        let mut wires: Vec<Wire> = ids
+            .map(|section| Wire {
+                section,
+                ..a.clone()
+            })
+            .collect();
+        for part in [false, true] {
+            WireIndex::new(&wires).of_line(&line).add_wires(&mut c);
+            assert_eq!(c.part, part);
+            wires.pop();
+        }
     }
 }

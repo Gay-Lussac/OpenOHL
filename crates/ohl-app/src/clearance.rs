@@ -1507,6 +1507,7 @@ fn each_under(input: &Input, report: &mut Report) -> Result<(), String> {
     // Their cross-sections: the two wires and the ground.
     add_surroundings(
         &mut found,
+        &input.line,
         0..told.len(),
         &[],
         &between,
@@ -2186,6 +2187,7 @@ fn run_one(input: &Input) -> Result<Report, String> {
             .collect();
         add_surroundings(
             &mut found,
+            &input.line,
             offset..offset + drawn.len(),
             &drawn,
             rules,
@@ -2266,11 +2268,13 @@ fn run_one(input: &Input) -> Result<Report, String> {
 /// calculation group's): the [`MAX_CUTS`] worst keep theirs, given the
 /// wires crossing their planes in their wind position (`wires`, by
 /// position less the group's offset) and the ground their rule checks
-/// (its surface, else `ground`); the others' are dropped.
+/// (its surface, else `ground`); the others' are dropped. Wires of `line`
+/// that are not among `wires` are said to be left out.
 ///
 /// [`MAX_CUTS`]: ohl_clearance::zone_cut::MAX_CUTS
 fn add_surroundings(
     found: &mut BTreeMap<Key, Finding>,
+    line: &Line,
     states: std::ops::Range<usize>,
     wires: &[&[Wire]],
     rules: &[Rule],
@@ -2301,7 +2305,7 @@ fn add_surroundings(
         {
             index
                 .entry(k)
-                .or_insert_with(|| ohl_clearance::wire_cut::WireIndex::new(*w))
+                .or_insert_with(|| ohl_clearance::wire_cut::WireIndex::new(*w).of_line(line))
                 .add_wires(cut);
         }
         let surface = rules

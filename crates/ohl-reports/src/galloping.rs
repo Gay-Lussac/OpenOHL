@@ -24,7 +24,7 @@ use ohl_core::budget::Budget;
 use ohl_document::{Column, Document, Judgement, Table};
 use ohl_line::Line;
 
-use crate::figure::{Frame, Labels, Style, ZONE_STYLE, around, found_words};
+use crate::figure::{Frame, Labels, Style, ZONE_STYLE, around, found_words, not_drawn};
 use crate::wire_clearances::wire_name;
 use crate::{Report, fmt, gis, out_of_date, warns};
 
@@ -105,14 +105,11 @@ impl Checked {
 
     /// What its cross-sections leave out, in a sentence.
     fn not_drawn(&self) -> String {
-        let mut what = vec!["jumpers"];
-        if self.part {
-            what.push("wires of the routes and circuits not checked");
-        }
-        if self.not_solved > 0 {
-            what.push("wires of sections not solved");
-        }
-        format!("Not drawn: {}.", what.join(", "))
+        not_drawn(&[
+            ("jumpers", true),
+            ("wires of the routes and circuits not checked", self.part),
+            ("wires of sections not solved", self.not_solved > 0),
+        ])
     }
 
     /// How many pairs × methods are below the requirement.
@@ -214,6 +211,7 @@ fn cut(p: &Pair, points: &[[f64; 3]]) -> Option<WireCut> {
         other: None,
         wires: Vec::new(),
         surroundings: false,
+        part: false,
         swing: false,
         ground: Vec::new(),
         zone_width: None,
@@ -690,7 +688,7 @@ fn legend(cut: &WireCut, r: &Row<'_>, frame: &Frame) -> String {
     let left_out = (frame.break_words()).map_or(String::new(), |w| format!(" {w}"));
     format!(
         "Looking along the span, to scale, ±{} m across. Red: {} at rest and its ellipse{zone}; \
-         blue: {} at rest and its ellipse; dots: the other wires at rest. {}{left_out}",
+         blue: {} at rest and its ellipse; dots: the other wires at rest.{}{left_out}",
         fmt(cut.half_width, 0),
         wire_name(&p.a),
         wire_name(&p.b),

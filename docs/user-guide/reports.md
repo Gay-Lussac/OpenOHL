@@ -421,7 +421,7 @@ right), at least 15 m and up to 100 m each side:
 
 | What | Drawn |
 |---|---|
-| Wires crossing the plane | Black dots, labelled *section/span*: every span and jumper solved in the finding's wind position, their centre lines |
+| Wires crossing the plane | Black dots, labelled *section/span*: every span and jumper solved in the finding's wind position, their centre lines. Wires the check did not solve (of routes or circuits not checked) are not there, and the legend says so |
 | The wire point checked | Red (below its rule) or blue (a rule's lowest), labelled with its span |
 | The target | × — brown for the ground, purple for a LiDAR class, named |
 | The ground | Brown, filled: the surface the rule checks along the plane |
@@ -521,7 +521,7 @@ point), looking along it (right is right), at least 15 m and up to
 |---|---|
 | The wire point found | Red, labelled with its wire |
 | The other wire of a pair | Blue: its piece within 10 m of the plane seen along the wire (a crossing line shows as a line across, a wire beside as a short stroke), and a dot where it crosses the plane — in **its own** case and wind (a case pair: the second case's) |
-| The wires crossing the plane | Black dots, labelled *section span*: every span and jumper of the line in the finding's wind position. On the swing arc between the blowouts only the pair is drawn (the other wires' positions at that swing are not kept, said) |
+| The wires crossing the plane | Black dots, labelled *section span*: every span and jumper of the line in the finding's wind position. Wires the check did not solve (of routes or circuits not checked) are not there, and the legend says so. On the swing arc between the blowouts only the pair is drawn (the other wires' positions at that swing are not kept, said) |
 | The target | × , named: the other wire's point, the ground, a LiDAR point |
 | The ground | Brown, filled: the surface the rule checks (else the check's ground), when there is one |
 | The required zone | Red, dashed, from the wire's centre line: a vertical rule's zone (its band either side, its distance deep), a radial rule's circle, a screen's band |

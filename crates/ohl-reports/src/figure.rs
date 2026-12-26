@@ -358,6 +358,21 @@ fn ticks(a: f64, b: f64, step: f64) -> Vec<f64> {
     out
 }
 
+/// What a cross-section leaves out, in the words of its legend: the parts
+/// that are true (none: nothing). A drawing never looks complete when it is
+/// not (2026-12-26).
+pub fn not_drawn(what: &[(&str, bool)]) -> String {
+    let what: Vec<&str> = what.iter().filter(|w| w.1).map(|w| w.0).collect();
+    if what.is_empty() {
+        return String::new();
+    }
+    format!(" Not drawn: {}.", what.join(", "))
+}
+
+/// Wires that a clearance check did not solve, for [`not_drawn`]: those of
+/// routes and circuits not checked, and those without a solution.
+pub const NOT_SOLVED: &str = "wires this check did not solve";
+
 /// "4.12 m < 5.00 m" (below) or "6.00 m ≥ 5.00 m"; below by less than two
 /// decimals show, with as many as it takes ("3.996 m < 4.000 m").
 pub fn found_words(found: f64, required: f64) -> String {

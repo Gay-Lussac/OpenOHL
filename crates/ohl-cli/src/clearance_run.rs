@@ -1618,7 +1618,12 @@ fn named_wire(name: &str) -> (String, usize) {
 ///
 /// Expected cost: the entries once; per cross-section its two wires and
 /// the wires meeting its plane (each case's wires indexed once).
-pub fn for_report(p: &Prepared, env: &ohl_clearance::Envelope, all: &[CaseWires]) -> ForReport {
+pub fn for_report(
+    line: &Line,
+    p: &Prepared,
+    env: &ohl_clearance::Envelope,
+    all: &[CaseWires],
+) -> ForReport {
     use ohl_clearance::wire_cut::{WireIndex, add_ground, cut};
     // With the rule's index: names need not be unique.
     let mut findings: Vec<(
@@ -1717,7 +1722,7 @@ pub fn for_report(p: &Prepared, env: &ohl_clearance::Envelope, all: &[CaseWires]
         let mut c = cut(a, b, h.wire, h.target, f.required, zone_width);
         index
             .entry(ka)
-            .or_insert_with(|| WireIndex::new(&all[ka].wires))
+            .or_insert_with(|| WireIndex::new(&all[ka].wires).of_line(line))
             .add_wires(&mut c);
         if let Some(g) = &p.ground {
             add_ground(&mut c, g);
@@ -1807,7 +1812,7 @@ pub fn check_cases(
         for text in not_solved {
             out.not_checked.other(text);
         }
-        let part = for_report(p, &env, &case_wires);
+        let part = for_report(line, p, &env, &case_wires);
         out.findings.extend(part.findings);
         out.rules.extend(part.rules);
         out.cases = part.cases;

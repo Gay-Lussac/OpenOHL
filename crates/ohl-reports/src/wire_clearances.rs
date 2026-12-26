@@ -26,7 +26,7 @@ use ohl_document::{Column, Document, Judgement, Table};
 use ohl_line::Line;
 
 use crate::clearances::target_name;
-use crate::figure::{Frame, Labels, Style, ZONE_STYLE, around, found_words};
+use crate::figure::{Frame, Labels, NOT_SOLVED, Style, ZONE_STYLE, around, found_words, not_drawn};
 use crate::fmt;
 
 /// One finding as the check gives it.
@@ -466,7 +466,7 @@ fn legend(cut: &WireCut, f: &Finding, frame: &Frame) -> String {
     };
     // (Not kept for every finding: [`WireCut::surroundings`].)
     let crossing = if cut.surroundings {
-        "; dots: the wires crossing here"
+        "; dots: the wires of this line crossing here"
     } else {
         ""
     };
@@ -478,9 +478,13 @@ fn legend(cut: &WireCut, f: &Finding, frame: &Frame) -> String {
     let left_out = frame
         .break_words()
         .map_or(String::new(), |w| format!(" {w}"));
+    let not = not_drawn(&[
+        ("other wires", !cut.surroundings),
+        (NOT_SOLVED, cut.surroundings && cut.part),
+    ]);
     format!(
         "Looking along the wire, to scale, ±{} m across. Red dot: the wire point \
-         found{crossing}{other}; ×: the target{ground}; red area: {zone}.{left_out}",
+         found{crossing}{other}; ×: the target{ground}; red area: {zone}.{not}{left_out}",
         fmt(cut.half_width, 0)
     )
 }
@@ -775,7 +779,9 @@ mod tests {
                 }
                 let (a, b) = (&c.wires[p.a], &c.wires[p.b]);
                 let mut cut = ohl_clearance::wire_cut::cut(a, Some(b), h.wire, h.target, req, None);
-                ohl_clearance::wire_cut::WireIndex::new(&c.wires).add_wires(&mut cut);
+                ohl_clearance::wire_cut::WireIndex::new(&c.wires)
+                    .of_line(&line)
+                    .add_wires(&mut cut);
                 ohl_clearance::wire_cut::add_ground(&mut cut, &terrain);
                 out.push(Finding {
                     rule: rules[c.rule].name.clone(),
@@ -846,6 +852,18 @@ mod tests {
         assert!(!html.contains("http"), "no external resources");
         assert!(html.contains("NOT ON THE SAFE SIDE"));
         assert!(html.contains(" m &lt; 30.00 m"));
+        // Of a part of the line: said under its drawing.
+        let words = format!("Not drawn: {NOT_SOLVED}.");
+        let mut part = findings.clone();
+        for (k, f) in part.iter_mut().enumerate() {
+            f.cut.as_mut().unwrap().part = k == 0;
+        }
+        let some = Inputs {
+            findings: &part,
+            ..inp
+        };
+        let said = document(&some, "Example", "2026-12-12").html();
+        assert_eq!(said.matches(&words).count(), 1);
         // Nothing below a small distance: the verdict says so.
         let (line, none) = check(0.5);
         let inp = Inputs {

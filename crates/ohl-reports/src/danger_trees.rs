@@ -25,8 +25,8 @@ use ohl_document::{Column, Document, Judgement, Table};
 use ohl_line::{Line, Point};
 use ohl_terrain::Terrain;
 
-use crate::figure::{Frame, Labels, Style, ZONE_STYLE, around, found_words};
-use crate::{Report, fmt, gis, opt, out_of_date, warns};
+use crate::figure::{Frame, Labels, Style, ZONE_STYLE, around, found_words, not_drawn};
+use crate::{Report, fmt, gis, out_of_date, warns};
 
 /// What the drawing of a point shows beside it.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -757,10 +757,8 @@ fn legend(c: &TreeCut, frame: &Frame) -> String {
         "; brown: the ground"
     };
     let left_out = (frame.break_words()).map_or(String::new(), |w| format!(" {w}"));
-    format!(
-        "From the side, to scale. Red dot: the wire; {held}{ground}. Not drawn: other wires, \
-         other vegetation points.{left_out}"
-    )
+    let not = not_drawn(&[("other wires", true), ("other vegetation points", true)]);
+    format!("From the side, to scale. Red dot: the wire; {held}{ground}.{not}{left_out}")
 }
 
 /// The angles of the arc of a falling tree drawn, from upright down to a

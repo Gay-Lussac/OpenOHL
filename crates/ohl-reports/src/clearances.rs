@@ -22,7 +22,7 @@ use ohl_clearance::zone_cut::{CutWire, MAX_CUTS, ZoneCut};
 use ohl_document::{Column, Document, Flag, Judgement, Table};
 use ohl_line::Line;
 
-use crate::figure::{Frame, Labels, Style, ZONE_STYLE, around};
+use crate::figure::{Frame, Labels, NOT_SOLVED, Style, ZONE_STYLE, around, found_words, not_drawn};
 use crate::fmt;
 
 /// What the report is made from.
@@ -470,13 +470,17 @@ pub fn document(inp: &Inputs<'_>, title: &str, date: &str) -> Document {
     if !r.cuts.is_empty() {
         d.h2("Cross-sections");
     }
+    // (Of routes and circuits not checked, of voltages no rule takes, or
+    // without a solution.)
+    let solved: std::collections::HashSet<&String> = r.sections.iter().collect();
+    let part = !r.failed.is_empty() || (inp.line.sections.iter()).any(|s| !solved.contains(&s.id));
     for row in &rows {
         let Some(cut) = row.drawing.and_then(|n| r.cuts.get(n - 1)) else {
             continue;
         };
         d.h3(heading(row));
         d.para(caption(row, cut));
-        let (drawing, words) = figure(cut, inp.measure, row);
+        let (drawing, words) = figure(cut, inp.measure, row, part);
         d.figure(drawing, words);
     }
     d
@@ -599,7 +603,7 @@ fn caption(row: &Row, cut: &ZoneCut) -> String {
 }
 
 /// The words under a cross-section (drawn in `frame`).
-fn legend(cut: &ZoneCut, measure: Measure, frame: &Frame) -> String {
+fn legend(cut: &ZoneCut, measure: Measure, frame: &Frame, part: bool) -> String {
     let zone = match (cut.zone_width, measure, cut.finding.band) {
         (Some(b), _, Some(_)) => format!("the screen's band ±{} m in plan", fmt(b, 2)),
         (Some(w), Measure::Vertical, None) => format!(
@@ -618,10 +622,11 @@ fn legend(cut: &ZoneCut, measure: Measure, frame: &Frame) -> String {
         .break_words()
         .map_or(String::new(), |w| format!(" {w}"));
     format!(
-        "Looking along the span, to scale, ±{} m across. Dots: the wires crossing here; \
+        "Looking along the span, to scale, ±{} m across. Dots: the wires of this line crossing here; \
          red/blue: the wire point checked; ×: the target; brown: the ground; red area: \
-         {zone}{band}.{left_out}",
-        fmt(cut.half_width, 0)
+         {zone}{band}.{}{left_out}",
+        fmt(cut.half_width, 0),
+        not_drawn(&[(NOT_SOLVED, part)])
     )
 }
 
@@ -868,9 +873,14 @@ fn svg(cut: &ZoneCut, measure: Measure, row: &Row, frame: &Frame) -> String {
 }
 
 /// A cross-section's drawing and the words under it.
-pub fn figure(cut: &ZoneCut, measure: Measure, row: &Row) -> (String, String) {
+///
+/// `part`: the check did not solve every wire of the line.
+pub fn figure(cut: &ZoneCut, measure: Measure, row: &Row, part: bool) -> (String, String) {
     let frame = frame(cut, measure);
-    (svg(cut, measure, row, &frame), legend(cut, measure, &frame))
+    (
+        svg(cut, measure, row, &frame),
+        legend(cut, measure, &frame, part),
+    )
 }
 
 #[cfg(test)]
@@ -968,6 +978,17 @@ mod tests {
                 );
                 let d = document(&inp, "Example", "2026-12-12");
                 let html = d.html();
+                // Every section solved: nothing left out of the drawings.
+                assert!(!html.contains(NOT_SOLVED));
+                let mut some = r.clone();
+                some.sections.pop();
+                let some = Inputs {
+                    result: &some,
+                    ..inp
+                };
+                let words = format!("Not drawn: {NOT_SOLVED}.");
+                let said = document(&some, "Example", "2026-12-12").html();
+                assert_eq!(said.matches(&words).count(), r.cuts.len());
                 assert_eq!(html.matches("<svg ").count(), r.cuts.len());
                 assert!(!html.contains("http"), "no external resources");
                 assert!(!html.contains("<script"));
