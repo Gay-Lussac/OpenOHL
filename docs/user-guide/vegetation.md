@@ -177,7 +177,7 @@ added, left out or changed, and changing it does not run the check again
 (about 0.1 s for 100 000 findings). A run saved before the work sites has
 to be run again to see them.
 
-![The Results tab, by work site: a row per site with its points, worst margins, size, area, middle and spans, the grouping distance above](../images/analyses/vegetation-sites.png)
+![The Results tab, by work site: under the verdict the notes in red, then a row per site with its points, worst margins, size, area, middle and spans, the grouping distance above](../images/analyses/vegetation-sites.png)
 
 *The work sites of the same run, invented trees: 16 at a grouping distance of 10 m.*
 
@@ -339,7 +339,7 @@ danger trees*, *Vegetation: questionable trees*.
 - **Run** and **Stop**: the check runs in the background (an hour at
   most); Stop keeps the previous results.
 
-![The Vegetation window, Results tab after a run: the verdict, the files for maps, the table by span and the questionable trees](../images/analyses/vegetation-results.png)
+![The Vegetation window, Results tab after a run: the verdict, in red what is not on the safe side (a line above the box counts them: "5 notes in red, scroll"), the files for maps and the table by span](../images/analyses/vegetation-results.png)
 
 *The Results tab after a run on the synthetic example line with invented trees, a required clearance of 6 m; there is no ground point under some of the firs of S1 span 2: questionable trees.*
 

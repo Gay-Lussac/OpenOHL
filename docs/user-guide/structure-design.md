@@ -282,7 +282,7 @@ built from and says which self-weight a run takes. It counts again in the
 background whenever the file or the libraries change (a few tenths of a
 second on a real tower of 1 000 joints).
 
-![The Weight & quantities panel on an invented joint: the Self weight choices (larger of counted and factor, dead-load factor only, counted mass only), the totals of members, plates and bolts with their light count, the counted mass against the members × the dead-load factor, the bill of materials and the notes, those not on the safe side in red](../images/structure-quantities.png)
+![The Weight & quantities panel on an invented joint: the Self weight choices (larger of counted and factor, dead-load factor only, counted mass only), the totals of members, plates and bolts with their light count, the counted mass against the members × the dead-load factor, in red what is not on the safe side, the bill of materials and the other notes](../images/structure-quantities.png)
 
 1. **Self weight** — where a run's self-weight comes from once every joint
    is defined (one undo step; `self_weight_from` in the file, version 19):

@@ -35,7 +35,9 @@ starter's invented values, not those of any regulation.
 
 3. Click **Run**. The **Results** tab opens: a green banner, every span
    clear, the worst margin about +2.6 m (S1 span 3 at the maximum
-   temperature).
+   temperature). Under it, in red, stands what the check leaves out and
+   what makes it safe: here the structures taken as rigid, and three more
+   ([always in sight](../user-guide/desktop-app.md#red-notes-are-always-in-sight)).
 
    ![The Results: every span clear](../images/tutorial/tutorial-vertical-clearances-clear.png)
 
@@ -70,10 +72,10 @@ starter's invented values, not those of any regulation.
 ## String checks
 
 1. Choose **Checks › String checks…** and click **Run**.
-2. Read the banner and open **Notes**: the uplift of the suspension
-   strings passes. The starter's strings have no load or swing limits of
-   their own, so those are not checked: the banner is red and says **NOT
-   ALL CHECKED** until the limits are given.
+2. Read the banner and the red notes under it: the uplift of the
+   suspension strings passes. The starter's strings have no load or swing
+   limits of their own, so those are not checked: the banner is red and
+   says **NOT ALL CHECKED** until the limits are given.
 
    ![The String checks results: a red banner, not all checked; of what
    was checked, every string within its limits](../images/tutorial/tutorial-string-checks.png)

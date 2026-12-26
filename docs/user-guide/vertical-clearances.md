@@ -157,7 +157,7 @@ reported, at any height.
 
 ### 6. The results and the red marks
 
-![The Results tab after a run on the example line: the red verdict "3 spans below a rule — worst margin −7.33 m", the line "3 spans below a rule; 0 LiDAR points read", Only violations, Search, Group by and Export CSV, the table with the columns Span, Rule, Required, To surface, Margin, Case and wind, Target and Too close, then Notes and Where the time went folded](../images/clearances/vertical-clearances-results.png)
+![The Results tab after a run on the example line: the red verdict "3 spans below a rule — worst margin −7.33 m", the line "3 spans below a rule; 0 LiDAR points read", in red what is not on the safe side (a line above the box counts them: "4 notes in red, scroll"), Only violations, Search, Group by and Export CSV, the table with the columns Span, Rule, Required, To surface, Margin, Case and wind, Target and Too close, then Notes and Where the time went folded](../images/clearances/vertical-clearances-results.png)
 
 *The Results tab on the example line with the invented 12 m rule: three
 spans below it at the maximum temperature, the worst first.*
@@ -193,7 +193,7 @@ red and says **NOT ALL CHECKED**. A click on such a row goes to the
 span. What can be on the list, and what to do about it:
 [What was not checked](terrain.md#what-was-not-checked).
 
-![The Results tab after a run on the example line with a terrain that ends before the line does: the red verdict "2 spans below a rule … NOT ALL CHECKED: 4 spans not all checked", under it the red note "NOT CHECKED, NOT ON THE SAFE SIDE: rule invented 12 m: no ground under 4 spans", and in the table, under the two spans below the rule, four rows whose Target says "NOT CHECKED: no ground under 100 % of it" or "80 % of it"](../images/clearances/vertical-not-all-checked.png)
+![The Results tab after a run on the example line with a terrain that ends before the line does: the red verdict "2 spans below a rule … NOT ALL CHECKED: 4 spans not all checked", under it the red note "NOT CHECKED, NOT ON THE SAFE SIDE: rule invented 12 m: no ground under 4 spans", the box of the other notes in red, and in the table, under the two spans below the rule, four rows whose Target says "NOT CHECKED: no ground under 100 % of it" or "80 % of it"](../images/clearances/vertical-not-all-checked.png)
 
 *The same rule on a terrain that ends in the third span: two spans have no
 ground under any of their wires, two under a fifth of them only.*

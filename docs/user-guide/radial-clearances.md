@@ -140,7 +140,7 @@ take it from the regulation you work to.
 
 ### 6. The results and the red marks
 
-![The Results tab after a run on the example line: the red verdict "3 spans below a rule — worst margin −7.31 m", Only violations, Search, Group by and Export CSV, the table with the columns Span, Rule, Required, To surface, Margin, Case and wind, Target and Too close, then Notes and Where the time went folded](../images/clearances/radial-clearances-results.png)
+![The Results tab after a run on the example line: the red verdict "3 spans below a rule — worst margin −7.31 m", in red what is not on the safe side (a line above the box counts them: "4 notes in red, scroll"), Only violations, Search, Group by and Export CSV, the table with the columns Span, Rule, Required, To surface, Margin, Case and wind, Target and Too close, then Notes and Where the time went folded](../images/clearances/radial-clearances-results.png)
 
 *The Results tab on the example line with the invented 12 m rule: three
 spans below it at the maximum temperature, the worst first.*

@@ -179,7 +179,7 @@ checks. Each window says so, never silently.
    rules' reach, and what their wires' solve leaves out (*line B: a
    string without a weight…*) — and whether anything is NOT ALL CHECKED.
 
-   ![The Wire clearances window's Results after Run: the red verdict with the violations, the lines naming the export and the sections of each line within the rules' reach, the orange line saying they may be stale, and the table whose Other wire column names the other lines' wires as LINE:SECTION span N](../images/user-guide/offline-neighbours-clearances.png)
+   ![The Wire clearances window's Results after Run: the red verdict with the violations, the lines naming the export and the sections of each line within the rules' reach, the orange line saying they may be stale, in red what is not on the safe side (a line above the box counts them: "7 notes in red, scroll"), and the table whose Other wire column names the other lines' wires as LINE:SECTION span N](../images/user-guide/offline-neighbours-clearances.png)
 
 **What each window does with them**:
 

@@ -135,7 +135,7 @@ the last run), **Run** and **Stop**
 
 ## The results
 
-![The Ice shedding window, Results tab after a run on the example line: the verdict, the notes folded, the table of every pair with its span, other wire, rule, case, rise, jump, before, after, required, where and verdict, and Save in Performed checks below](../images/analyses/ice-shedding-results.png)
+![The Ice shedding window, Results tab after a run on the example line: the verdict, in red what is not on the safe side (a line above the box counts them: "3 notes in red, scroll"), the other notes folded, the table of every pair with its span, other wire, rule, case, rise, jump, before, after, required, where and verdict, and Save in Performed checks below](../images/analyses/ice-shedding-results.png)
 
 *The Results tab after a run on the example line (every row shown): the
 branch S3 leaves T3 1.2 m from S2's wire, so its first span fails against

@@ -206,7 +206,7 @@ between a checked wire and another route's is found and listed, a pair
 of two of the other routes' wires is not. Then one row per rule,
 measure and wire pair below its rule, the worst first:
 
-![The Results tab after a run on the example line: the red verdict "16 violations in 5 weather cases (7 wind positions) … NOT ALL CHECKED", under it in red that the rule "Crossed lines" was not checked (no other line given), the ground measured to, Notes folded, Only violations unticked, Search, Group by and Export CSV, the table with the columns Wire, Other wire, Rule, Measure, Required, Found, Margin and Case (Count further right)](../images/clearances/wire-clearances-results.png)
+![The Results tab after a run on the example line: the red verdict "16 violations in 5 weather cases (7 wind positions) … NOT ALL CHECKED", under it in red that the rule "Crossed lines" was not checked (no other line given), the ground measured to, in red what is not on the safe side (a line above the box counts them: "3 notes in red, scroll"), Notes folded, Only violations unticked, Search, Group by and Export CSV, the table with the columns Wire, Other wire, Rule, Measure, Required, Found, Margin and Case (Count further right)](../images/clearances/wire-clearances-results.png)
 
 *The Results tab after a run (the example rule file, invented values),
 with Only violations unticked.*

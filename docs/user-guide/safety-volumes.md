@@ -238,8 +238,8 @@ of the line, *CRS*). Also in the Results tab.
 
 - One line: how many volumes from how many wire positions, the weather
   cases, the distance and the wind.
-- **NOT ON THE SAFE SIDE** notes, written in warning colour above the
-  table (2026-11-12): the structures rigid in the wire solve (always);
+- **NOT ON THE SAFE SIDE** notes, written in red above the table
+  ([always in sight](desktop-app.md#red-notes-are-always-in-sight)): the structures rigid in the wire solve (always);
   the windy cases at their full blowouts only (without the arc and the
   steps); the jumpers on their bands without a margin (the arc alone,
   jumper band margin 0 m, a line with jumpers).
@@ -257,7 +257,7 @@ of the line, *CRS*). Also in the Results tab.
   | **Outside by ≤ [m]** | m | the most the mesh lies outside the exact volume, measured | [The mesh](../theory/safety-volumes.md#the-mesh) |
   | **Time [s]** | s | the time the volume took | — |
 
-![The Results tab after a run on the example line: the line "3 volumes from 11 wire positions", three NOT ON THE SAFE SIDE notes in orange (the structures rigid, the jumpers without a band margin, the wires before creep), Search and Export CSV, the table with the columns Volume, Voltage, Distance, Triangles, Volume, Outside by and Time, then Save in Performed checks and Export](../images/clearances/safety-volumes-results.png)
+![The Results tab after a run on the example line: the line "3 volumes from 11 wire positions", the NOT ON THE SAFE SIDE notes in red (the structures rigid, the jumpers without a band margin and those below), the other notes folded, Search and Export CSV, the table with the columns Volume, Voltage, Distance, Triangles, Volume, Outside by and Time, then Save in Performed checks and Export](../images/clearances/safety-volumes-results.png)
 
 *The Results tab after a run (an invented distance of 3 m).*
 - **Save in the library of performed checks as** (default *safety
