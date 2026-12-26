@@ -44,6 +44,10 @@ written into a file of its own has its working set built in.
 An object is **another route's** when one of its routes is not in your
 working set.
 
+![Two routes seen from above on the same towers T1 to T3; there they part, route A to T4 and T5, route B to T6 and T7. Only route A is ticked. T4 and T5 can be changed freely; T1 to T3 can be moved, but not changed so that route B's wires lose their hold; T6 and T7 are refused](../images/project/shared-towers.svg)
+
+*Route A ticked, route B not: what can be changed where.*
+
 ## What is refused
 
 Each refusal says which route and which of its objects stop you, and

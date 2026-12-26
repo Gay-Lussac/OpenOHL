@@ -29,6 +29,13 @@ temperature, ice), with `--temperature`, `--ice-thickness` and
 `--wind-pressure`. Blown-out wires are checked over the ground they are blown
 over.
 
+![A profile of three spans: ground points joined by triangles into one surface; over the first span a vertical distance straight down to the ground, over the second a radial distance to a tree's points, a class of their own; under the third no ground, because the points there lie farther apart than the longest triangle side, and the span is said not to be checked](../images/terrain/ground-of-a-check.svg)
+
+*What a check measures to: the ground made of the points, the points of a
+class, and where there is no ground. How each is set:
+[Clearance rules](#clearance-rules-ohlr), [Ground from LiDAR](#ground-from-lidar),
+[What was not checked](#what-was-not-checked).*
+
 ## Plan and profile drawings
 
 `--drawings DIR` writes, for every route, a plan and profile sheet `ROUTE.svg` and the profiles as `ROUTE-profile.csv`:

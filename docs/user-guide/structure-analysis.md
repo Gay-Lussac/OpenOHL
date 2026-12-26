@@ -281,6 +281,11 @@ drag = 1.0                     # shape factor on the wind pressure
 
 The check takes the factored loads at the **type's points** (horizontal loads × height, vertical loads × their offset from the axis, both directions combined) and the **wind on the pole** (the weather case's wind pressure × the transverse factor × drag × diameter, across the line; the drag the pole's, none given a round pole 1.2 and a polygon the member wind's 2.1 on its width across the corners, said: [The pole's drag](structure-results.md#the-poles-drag)), at 41 heights from the ground line to the top. With `elasticity`, a frame model of the tapered pole gives what its bending under the vertical loads adds to the moment at each height (P-Delta; never less than without it: [theory](../theory/structures-fe.md#pole-check)); the result says how many times the first-order moment that makes where the usage is largest. Usage: the largest moment over (strength factor × capacity) — for a tapered wood pole it may be above the ground line.
 
+![A tapered pole with its ground-line and top diameters, its embedment, the attachment loads at their points, the wind on the shaft and the moment at a height h](../images/theory/pole-check.svg)
+
+*What the pole's check takes: the moment at each height from the loads and
+the wind above it (schematic).*
+
 ### Poles in the structure file (`[pole]`)
 
 A structure may describe its pole itself ([Poles](structure-library.md#poles)): its outline by height (round or polygonal) and the same level 3 fields as a `.ohlp`. The pole check reads it through the **same conversion** as a `.ohlp` file and checks it alike:

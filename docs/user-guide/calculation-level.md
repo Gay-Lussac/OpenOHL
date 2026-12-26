@@ -23,6 +23,11 @@ one); every result made before it is *out of date* (its banner names the
 line). It is written in the line file only when not rigid (line file
 version 21, `solver.structures`).
 
+![The same two spans three times. Rigid: the towers stand straight. Linear stiffness: the middle tower's top has moved to the left, the span on that side hangs lower and the other is pulled up; the shape at Rigid dashed. Full structures: the same with the tower's own members, one of them slack](../images/settings/structures-in-the-solve.svg)
+
+*The three choices on the same two spans, the moves drawn much larger than
+they are.*
+
 ## Its time and its effect, beside each choice
 
 Beside each choice the window says what it costs and changes **on this

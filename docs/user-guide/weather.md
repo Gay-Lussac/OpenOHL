@@ -45,6 +45,11 @@ wind_pressure = "200 Pa"
 | `ambient_temperature` | no | Air temperature, e.g. `"35 °C"`, for ratings; the wires use `temperature`. |
 | `wind_from` | no | Files of earlier versions only: the side is no longer part of the case (desktop app: every case with wind is drawn as it is given — without a direction from the right, 90° — since 2026-12-15, the other side being a case of its own; the checks choose their sides; the command line still reads it, right by default, and `ohl line --wind-from` sets it for a single case). A project's weather case file loses it when the project is opened; a file read directly is not changed (its value is not used by the app). |
 
+![Plan view of an angle structure with a 20° line angle: the line's direction ahead along the bisector, the angles counted clockwise from it — 0° from ahead, 90° from the right, 180° from behind, 270° from the left — and a wind from 45° blowing back and to the left; beside it the rules in words](../images/theory/wind-angles.svg)
+
+*`wind_direction`: where the wind comes from, clockwise from the line's
+direction ahead.*
+
 **One source case as two directed cases.** A case the wind may hit from
 either side is written as two cases with a `wind_direction` each — e.g.
 `"… right"` with `wind_direction = 90` and `"… left"` with
@@ -149,6 +154,11 @@ On a bare wire of diameter *d* and weight *w*:
 - **load *w*ᵢ**: ice weight as given; with the density ρ the ice area is A = wᵢ / (ρ g) and the iced diameter D = √(d² + 4A/π) — light rime of the same weight as dense glaze presents more area to the wind. Without a density the ice is glaze, ρ = 913 kg/m³ (the same default as for a thickness).
 
 The vertical load is w + ice weight, the wind load q·D, and the wire hangs in the plane of their resultant. Clearances are measured to the iced surface, D/2 from the wire's axis ([Clearance](terrain.md#clearance)).
+
+![The conductor of diameter d with radial ice t and the wind q on the iced diameter; the vertical load, the wind load w_h and their resultant at the angle arctan(w_h/w_v)](../images/theory/weather-loads.svg)
+
+*Ice of thickness t on the wire, the wind on the iced diameter, and the
+resultant the wire hangs in.*
 
 **Simplification** (not on the safe side for the wind, the swing and the clearances): an ice load given without a density is glaze ice of that weight, 913 kg/m³ (the program's default ice density, `GLAZE_ICE_DENSITY`). Glaze is the densest ice, so of all ice of that weight it has the **smallest** iced diameter: the least wind on the iced wire, the least blow-out and string swing, and the least clearance lost to the iced surface. Lighter ice of the same weight (rime, wet snow) gives more of each. Example (the physics review, 2026-10-26): 20 N/m on a 28.1 mm wire is 60.3 mm iced as glaze, 77.4 mm at 500 kg/m³ — 28 % more wind, and the surface 8.5 mm further out. Only against the bare diameter is it more (the ice is counted at all). Exact: give the ice's density, or the thickness. The weather case table says so under the table for every case with wind and an ice load but no density, asking for one; the program picks no other density. Ice is a concentric shell of one thickness along the whole span (see [Sag-tension](../theory/sagtension.md#weather-loads)).
 
@@ -306,7 +316,7 @@ line with local conditions in about 50 ms (the line as written: 40 to
 under 1 ms. The switch is kept with the check: in its rule
 file's `[check]` (`local = true`) where it has one, else in its setup
 kept in the project (`"local": true`); the structure loads' for the
-session. The command line does not take it yet.
+session.
 
 A rule preset's groups come with its weather cases into the project's
 file (its cases under the project's names), a group of a name the file

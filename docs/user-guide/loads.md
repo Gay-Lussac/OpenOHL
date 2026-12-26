@@ -2,6 +2,10 @@
 
 A **load case** combines a weather case, the wires' condition and load factors. The **structure loads** are the forces the wires and strings put on the structures at every point where strings hang, in each load case: the starting point of the structure checks.
 
+![Weather case (temperature, wind, ice) to load case (factors) to structure load case, each a box with what it gives the next](../images/glossary/cases.svg)
+
+*From the weather to the forces in a structure's members.*
+
 ## Load case files (`.ohllc`)
 
 ```toml
@@ -35,6 +39,12 @@ tags = ["ULS"]
 | `[[case.spans]]`, `mirror` | no | | Version 8: the spans' own ice, wind and added weight, relative to the structure the loads are for — unbalanced ice and wind ([below](#version-8-ice-and-wind-on-single-spans-casespans)). |
 
 **The factors act on components, not on actions** (**Simplification**): the wires are solved with the unfactored weather, and the factors then multiply each structure load's transverse, longitudinal and vertical components. So the transverse factor also scales the angle component of the wire tension, the longitudinal factor the tension unbalance, the vertical factor the vertical part of the tension on inclined spans. A design code that factors actions (wind, ice, tension) gives other loads — higher or lower depending on its factors (worked example: [Structure analysis](../theory/structures-fe.md#load-factors-on-components-not-on-actions)). Choose the factors with this in mind.
+
+![A structure seen from above with the line through it: x to the right looking ahead, y ahead; at an attachment the load's components V down, T across and L along; the spans behind and ahead, a broken span behind, ice on the spans ahead only; the wind on the body from θ](../images/loads/load-case-parts.svg)
+
+*The components V, T and L in the structure's axes, and what the parts of
+a case described below act on. The numbers are the sections of the
+[form](load-case-library.md).*
 
 ### Wind on the structures apart from the wires (`[case.structure]`)
 

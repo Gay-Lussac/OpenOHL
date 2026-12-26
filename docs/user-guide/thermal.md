@@ -7,6 +7,10 @@ conductor temperature its clearances allow, by **IEEE Std 738-2012**,
 **CIGRE TB 601** or the older **CIGRE TB 207**. The formulas are described
 in the [theory manual](../theory/thermal.md).
 
+![A conductor cut across with Joule heating inside, solar heating, convective cooling by the wind and radiative cooling; the balance equation and, in plan, the wind's angle to the conductor axis](../images/theory/heat-balance.svg)
+
+*What the current and the sun put in, the wind and the radiation take out.*
+
 ## What the conductor needs
 
 The wire type's `[cable.electrical]` data in the wire library
