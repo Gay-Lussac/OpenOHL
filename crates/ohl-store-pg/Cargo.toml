@@ -23,6 +23,8 @@ rustls = { version = "0.23.46", default-features = false, features = ["ring", "s
 rustls-pki-types = { version = "1", features = ["std"] }
 # Phase 13: the backups' manifest (the dump's hash, each model's).
 sha2 = "0.10"
+# What of a dump is restored (`pg_restore --use-list`).
+tempfile.workspace = true
 # Reading what an imported project file keeps beside the session's tables
 # (point clouds, backgrounds), to list it in the report.
 rusqlite = { version = "0.41", features = ["bundled"] }

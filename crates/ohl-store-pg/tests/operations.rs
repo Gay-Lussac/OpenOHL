@@ -31,7 +31,11 @@ fn example() -> ohl_line::Line {
 /// renamed), edited, committed, branched; a network admin.
 fn network(cluster: &Cluster, db: &str) -> String {
     cluster.create_db(db);
-    let url = cluster.url(db);
+    network_in(cluster, db, cluster.url(db))
+}
+
+/// [`network`] in the empty database `db` at `url`.
+fn network_in(cluster: &Cluster, db: &str, url: String) -> String {
     let dir = cluster.scratch();
     let file = dir.join(format!("{db}.ohl"));
     {
@@ -209,6 +213,62 @@ fn backup_and_the_restore_drill() {
         e.contains("restore drill failed") && e.contains("line A"),
         "{e}"
     );
+}
+
+/// As a network is set up for real: its database belongs to a role that is
+/// no superuser, PostGIS made by the superuser. That role backs up and
+/// restores alone, a dump that names PostGIS's own table too (those made
+/// before 2026-12-25).
+#[test]
+fn the_networks_own_role_backs_up_and_restores() {
+    let Some(cluster) = Cluster::start("own_role") else {
+        return;
+    };
+    let url = network_in(&cluster, "net", cluster.create_db_of_a_role("net", true));
+    let dir = cluster.scratch().join("backup");
+    backup::backup(&url, "ana", &dir).unwrap();
+    let copy = cluster.create_db_of_a_role("copy", true);
+    assert_eq!(backup::restore(&copy, "ana", &dir).unwrap().models, 2);
+    assert_eq!(dumps(&copy)[0], dumps(&url)[0]);
+
+    let old = cluster.scratch().join("old");
+    copy_dir(&dir, &old);
+    let done = std::process::Command::new(backup::pg_tool("pg_dump").unwrap())
+        .args(["--format=custom", "--file"])
+        .arg(old.join(backup::DUMP))
+        .arg("--dbname")
+        .arg(&url)
+        .status()
+        .unwrap();
+    assert!(done.success());
+    let bytes = std::fs::read(old.join(backup::DUMP)).unwrap();
+    edit_manifest(&old, |m| {
+        use sha2::Digest;
+        m.sha256 = ohl_core::text::hex(&sha2::Sha256::digest(&bytes));
+        m.bytes = bytes.len() as u64;
+    });
+    let copy = cluster.create_db_of_a_role("copy2", true);
+    // (The backup recorded itself after its snapshot: only the network's
+    // own tables differ from the manifest; every line is there.)
+    let e = backup::restore(&copy, "ana", &old).unwrap_err().to_string();
+    assert!(e.contains("in: the network's own tables ("), "{e}");
+    assert_eq!(dumps(&copy)[0], dumps(&url)[0]);
+
+    // What is missing is said with what to do.
+    let bare = cluster.create_db_of_a_role("bare", false);
+    let say = |url: &str| match Network::connect(url) {
+        Ok(_) => panic!("connected"),
+        Err(e) => e.to_string(),
+    };
+    let e = say(&bare);
+    assert!(e.contains("CREATE EXTENSION postgis;"), "{e}");
+    let e = say(&bare.replace("_bare ", "_none "));
+    assert!(
+        e.contains("does not exist") && e.contains("_none OWNER ohl_no_superuser"),
+        "{e}"
+    );
+    let e = say("host=127.0.0.1 port=1 user=ohl dbname=network");
+    assert!(e.contains("is PostgreSQL started there"), "{e}");
 }
 
 fn copy_dir(from: &Path, to: &PathBuf) {

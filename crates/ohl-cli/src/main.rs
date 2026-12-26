@@ -356,7 +356,8 @@ enum Command {
         /// random key when missing, readable by its owner only; keep it
         /// private, never next to a shared project). Default: with --code,
         /// PROJECT.server-key beside the project; else a random key for
-        /// this run.
+        /// this run. The server's certificate, which every invitation
+        /// names, is kept beside it (FILE.tls).
         #[arg(long, value_name = "FILE")]
         keys: Option<PathBuf>,
         /// Role of users the project does not know: viewer, designer, or
@@ -1667,6 +1668,7 @@ fn serve(
             k.display()
         );
     }
+    let admits = newcomers.is_some();
     let server = ohl_server::server::Server::start(
         project,
         ohl_server::server::Options {
@@ -1683,6 +1685,7 @@ fn serve(
     host(
         &project.display().to_string(),
         server,
+        admits,
         invite,
         seconds,
         |_| {},
@@ -1690,17 +1693,21 @@ fn serve(
 }
 
 /// Prints how to join a server running (`what` it hosts), who joins and
-/// leaves; stops after `seconds` (default: when stopped). `tick` runs
-/// every half second.
+/// leaves; stops after `seconds` (default: when stopped). `newcomers`:
+/// whether somebody it does not know may join, so that the general
+/// invitation is one. `tick` runs every half second.
 pub(crate) fn host(
     what: &str,
     server: ohl_server::server::Server,
+    newcomers: bool,
     invite: &[String],
     seconds: Option<u64>,
     mut tick: impl FnMut(&ohl_server::server::Server),
 ) -> Result<(), String> {
     println!("hosting {what} on {}", server.local_addr);
-    println!("invitation (newcomers): {}", server.invitation);
+    if newcomers {
+        println!("invitation (newcomers): {}", server.invitation);
+    }
     for user in invite {
         println!("invitation for {user}: {}", server.invitation_for(user));
     }
@@ -1715,7 +1722,7 @@ pub(crate) fn host(
             "web client on {addr} (HTTPS, self-signed certificate, SHA-256 {})",
             fp.join(":")
         );
-        if let Some(link) = server.web_link(None) {
+        if newcomers && let Some(link) = server.web_link(None) {
             println!("web link (newcomers): {link}");
         }
         for user in invite {

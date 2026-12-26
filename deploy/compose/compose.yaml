@@ -9,7 +9,7 @@
 #
 #   cp -r secrets.example secrets   # then put real secrets in secrets/
 #   docker compose up -d db
-#   docker compose run --rm server network migrate --user admin
+#   docker compose run --rm server network init --user admin
 #   docker compose run --rm server network rights bootstrap --user admin
 #   docker compose up -d
 #

@@ -206,27 +206,31 @@ pub(crate) fn serve(
             let _ = tx.send(line);
         }
     });
-    let (mut general, mut personal, mut follower) = (None, None, None);
+    let (mut personal, mut follower) = (None, None);
     let mut seconds = 0.0;
     let prefix = format!("invitation for {}: ", b.user);
     let follows = format!("invitation for {FOLLOWER}: ");
-    while general.is_none() || personal.is_none() || follower.is_none() {
+    while personal.is_none() || follower.is_none() {
         let line = rx
             .recv_timeout(Duration::from_secs(600))
             .map_err(|_| "the server did not start in 10 minutes".to_owned())?;
-        if let Some(i) = line.strip_prefix("invitation (newcomers): ") {
-            general = Some(i.parse::<Invitation>()?);
-            seconds = started.elapsed().as_secs_f64();
-        } else if let Some(i) = line.strip_prefix(&prefix) {
+        if let Some(i) = line.strip_prefix(&prefix) {
             personal = Some(i.parse::<Invitation>()?);
+            seconds = started.elapsed().as_secs_f64();
         } else if let Some(i) = line.strip_prefix(&follows) {
             follower = Some(i.parse::<Invitation>()?);
         }
     }
+    let personal = personal.expect("read");
     Ok((
         served,
-        general.expect("read"),
-        personal.expect("read"),
+        // The server's address and certificate, `personal_of` gives it a
+        // user's code: a network prints no general invitation.
+        Invitation {
+            code: "bench-general-code".into(),
+            ..personal.clone()
+        },
+        personal,
         follower.expect("read"),
         seconds,
     ))

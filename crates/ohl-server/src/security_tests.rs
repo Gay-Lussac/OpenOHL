@@ -66,8 +66,10 @@ fn personal_invitations_do_not_follow_from_the_code() {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let mode = std::fs::metadata(&file).unwrap().permissions().mode();
-        assert_eq!(mode & 0o777, 0o600);
+        for f in [&file, &dir.join("p.ohl.server-key.tls")] {
+            let mode = std::fs::metadata(f).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600, "{}", f.display());
+        }
     }
     assert_eq!(server.invitation.code, old_code("tower42", None));
     // Who guessed the code from the general invitation cannot make the
@@ -76,17 +78,29 @@ fn personal_invitations_do_not_follow_from_the_code() {
     forged.code = old_code("tower42", Some("alice"));
     let refused = Client::join(&forged, "alice", &dir).err().unwrap();
     assert!(refused.contains("access code"), "{refused}");
-    let personal = server.invitation_for("alice").code;
+    let mut handed_out = server.invitation_for("alice");
+    let personal = handed_out.code.clone();
     drop(Client::join(&server.invitation_for("alice"), "alice", &dir).unwrap());
     server.stop();
-    // Restarted with the key file: the same personal invitation.
+    // Restarted with the key file: the personal invitation handed out
+    // before still lets her in (the same code, the same certificate).
     let again = Server::start(&path, options()).unwrap();
     assert_eq!(again.invitation_for("alice").code, personal);
+    handed_out.address = again.invitation.address.clone();
+    drop(Client::join(&handed_out, "alice", &dir).unwrap());
     again.stop();
     // Another key: another one; a damaged key file is refused.
     let other = Server::start(&path, local("tower42")).unwrap();
     assert_ne!(other.invitation_for("alice").code, personal);
+    assert_ne!(other.invitation.fingerprint, handed_out.fingerprint);
     other.stop();
+    // A damaged certificate file is refused, never replaced.
+    let tls = dir.join("p.ohl.server-key.tls");
+    let good = std::fs::read(&tls).unwrap();
+    std::fs::write(&tls, "nothing").unwrap();
+    let e = Server::start(&path, options()).err().unwrap();
+    assert!(e.contains("not the server's certificate"), "{e}");
+    std::fs::write(&tls, good).unwrap();
     std::fs::write(&file, "not a key").unwrap();
     assert!(
         Server::start(&path, options())

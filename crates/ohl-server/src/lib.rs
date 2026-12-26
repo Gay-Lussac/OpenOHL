@@ -2367,23 +2367,38 @@ impl Keys {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 let mut key = [0u8; 32];
                 getrandom::fill(&mut key).map_err(|e| e.to_string())?;
-                let mut options = std::fs::OpenOptions::new();
-                options.write(true).create_new(true);
-                #[cfg(unix)]
-                {
-                    use std::os::unix::fs::OpenOptionsExt;
-                    options.mode(0o600);
-                }
-                use std::io::Write;
-                options
-                    .open(path)
-                    .and_then(|mut f| writeln!(f, "{}", hex(&key)))
-                    .map_err(|e| format!("{}: {e}", path.display()))?;
+                new_private_file(path, &format!("{}\n", hex(&key)))?;
                 Ok(key)
             }
             Err(e) => Err(format!("{}: {e}", path.display())),
         }
     }
+}
+
+/// A new file holding `text`, readable and writable by its owner only
+/// (refused when there is one).
+pub(crate) fn new_private_file(path: &std::path::Path, text: &str) -> Result<(), String> {
+    if let Some(folder) = path.parent().filter(|p| !p.as_os_str().is_empty())
+        && !folder.is_dir()
+    {
+        return Err(format!(
+            "{}: the folder {} is not there: make it first, readable by the server's user only",
+            path.display(),
+            folder.display()
+        ));
+    }
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    use std::io::Write;
+    options
+        .open(path)
+        .and_then(|mut f| f.write_all(text.as_bytes()))
+        .map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// Phase 13: why a personal access code is refused.

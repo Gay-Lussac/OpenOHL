@@ -199,16 +199,14 @@ pub fn provider_origin(offer: &crate::sign_in::OidcOffer) -> Option<String> {
 
 /// TLS for the web listener, with the server's certificate.
 pub(crate) fn acceptor(
-    cert: &rcgen::CertifiedKey<rcgen::KeyPair>,
+    cert: &crate::server::ServerCert,
 ) -> Result<tokio_rustls::TlsAcceptor, String> {
-    use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
     let provider = Arc::new(rustls::crypto::ring::default_provider());
-    let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(cert.signing_key.serialize_der()));
     let mut tls = rustls::ServerConfig::builder_with_provider(provider)
         .with_protocol_versions(&[&rustls::version::TLS13])
         .map_err(|e| e.to_string())?
         .with_no_client_auth()
-        .with_single_cert(vec![CertificateDer::from(cert.cert.der().to_vec())], key)
+        .with_single_cert(vec![cert.cert.clone()], cert.key.clone_key())
         .map_err(|e| e.to_string())?;
     tls.alpn_protocols = vec![b"http/1.1".to_vec()];
     Ok(tokio_rustls::TlsAcceptor::from(Arc::new(tls)))

@@ -5018,8 +5018,8 @@ impl NetHost {
         self.line_seen(&rights, model)?;
         if !rights.allows(Permission::ManageRights, &Target::Line(model)) {
             let why = format!(
-                "{by} may not see or change line {model}'s plugin set: its line admins and \
-                 network admins only"
+                "{by} may not see or change line {model}'s plugin set: the route admins of the \
+                 whole line and network admins only"
             );
             self.audit_refused(by, &format!("plugin set of line {model}"), &why);
             return Err(why);

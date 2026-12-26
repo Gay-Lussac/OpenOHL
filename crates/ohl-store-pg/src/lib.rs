@@ -83,7 +83,17 @@ impl std::error::Error for NetError {}
 
 impl From<postgres::Error> for NetError {
     fn from(e: postgres::Error) -> Self {
-        Self::Database(db_message(&e))
+        let mut text = db_message(&e);
+        // What to do, where it is always the same (2026-12-25).
+        if text.contains("extension \"postgis\"") {
+            text.push_str(if text.contains("permission denied") {
+                " — the database's administrator makes it once, in the network's database: CREATE \
+                 EXTENSION postgis;"
+            } else {
+                " — PostGIS 3 is to be installed beside PostgreSQL on the database's computer"
+            });
+        }
+        Self::Database(text)
     }
 }
 
@@ -522,7 +532,7 @@ impl Network {
         if have > 0 {
             return Err(NetError::Refused(format!(
                 "a network is there already (schema {have}): its library kinds are left as they \
-                 are — lock them one by one (ohl network library lock KIND), ohl network library \
+                 are — lock them one by one (ohl network library lock KIND); ohl network library \
                  status lists those a computation reads and left unlocked"
             )));
         }

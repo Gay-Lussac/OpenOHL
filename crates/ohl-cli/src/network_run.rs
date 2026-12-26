@@ -489,8 +489,10 @@ pub enum NetworkCommand {
         #[arg(long)]
         code: Option<String>,
         /// File keeping the key of the personal invitations (made when
-        /// missing, readable by its owner only; default: a random key for
-        /// this run).
+        /// missing, readable by its owner only), and beside it the server's
+        /// certificate, which every invitation names (FILE.tls). Give it to
+        /// a server people are invited to: without it every invitation
+        /// stops working at the next start.
         #[arg(long, value_name = "FILE")]
         keys: Option<PathBuf>,
         /// Role of users the network does not know: none (a network admits
@@ -1062,6 +1064,21 @@ pub fn run(command: NetworkCommand) -> Result<(), String> {
                 "none" => None,
                 r => Some(ohl_session::Role::parse(r).map_err(|e| e.to_string())?),
             };
+            let url = database(db)?;
+            // Never a network made by serving: a name mistyped would make
+            // one, its library kinds not locked.
+            let empty = Network::connect_as_is(&url)
+                .and_then(|n| n.schema_as_is())
+                .map_err(|e| e.to_string())?
+                == 0;
+            if empty {
+                return Err(
+                    "the database holds no network yet: make it with ohl network init \
+                            --user NAME, then its first admin with ohl network rights bootstrap \
+                            --user NAME"
+                        .into(),
+                );
+            }
             let started = Instant::now();
             let server = ohl_server::server::Server::start_network(
                 ohl_server::server::Options {
@@ -1075,7 +1092,7 @@ pub fn run(command: NetworkCommand) -> Result<(), String> {
                     max_per_address,
                 },
                 ohl_server::network::NetOptions {
-                    database: database(db)?,
+                    database: url,
                     readers,
                     packagers,
                     solve_threads,
@@ -1094,7 +1111,17 @@ pub fn run(command: NetworkCommand) -> Result<(), String> {
                 },
             )?;
             println!("network read in {:.2} s", started.elapsed().as_secs_f64());
-            crate::host("the network", server, &invite, seconds, |server| {
+            let invite: Vec<String> = invite
+                .into_iter()
+                .filter(|user| match server.invitation_valid(user, None) {
+                    Ok(_) => true,
+                    Err(e) => {
+                        eprintln!("no invitation for {user}: {e}");
+                        false
+                    }
+                })
+                .collect();
+            crate::host("the network", server, false, &invite, seconds, |server| {
                 if let Some(path) = &stats
                     && let Ok(json) = server.probe(ohl_server::network::Probe::Stats)
                 {
@@ -1346,6 +1373,7 @@ pub fn run(command: NetworkCommand) -> Result<(), String> {
                 ohl_store_pg::schema::SCHEMA,
                 locked.join(", ")
             );
+            println!("next: ohl network rights bootstrap --user {user} (its first admin)");
             Ok(())
         }
         NetworkCommand::Migrate {
@@ -1360,7 +1388,10 @@ pub fn run(command: NetworkCommand) -> Result<(), String> {
             if from == to {
                 println!("network schema {to}: nothing to do");
             } else if from == 0 {
-                println!("network schema {to} made");
+                println!(
+                    "network schema {to} made, its library kinds not locked (on a new network, \
+                     ohl network init makes the schema and locks those a computation reads)"
+                );
             } else {
                 println!("network schema {from} brought to {to}");
             }

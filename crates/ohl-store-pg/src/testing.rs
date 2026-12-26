@@ -436,6 +436,34 @@ impl Cluster {
         self.made.lock().expect("databases made").push(name);
     }
 
+    /// Makes this test's database `db` (empty) as a network's is set up for
+    /// real: it belongs to a role that is no superuser, PostGIS made in it
+    /// by the superuser when `postgis`. Its connection string, as that role.
+    ///
+    /// # Panics
+    ///
+    /// When it cannot be made.
+    pub fn create_db_of_a_role(&self, db: &str, postgis: bool) -> String {
+        let (name, role) = (self.db_name(db), "ohl_no_superuser");
+        self.admin()
+            .batch_execute(&format!(
+                "DO $$ BEGIN CREATE ROLE {role} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
+                 EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL; END $$"
+            ))
+            .expect("CREATE ROLE");
+        self.create_db(db);
+        self.admin()
+            .batch_execute(&format!("ALTER DATABASE \"{name}\" OWNER TO {role}"))
+            .expect("ALTER DATABASE");
+        if postgis {
+            postgres::Client::connect(&self.url(db), postgres::NoTls)
+                .expect("the new database")
+                .batch_execute("CREATE EXTENSION postgis")
+                .expect("CREATE EXTENSION");
+        }
+        self.url(db).replace("user=ohl ", &format!("user={role} "))
+    }
+
     /// A folder for the test's files, deleted at its end.
     ///
     /// # Panics

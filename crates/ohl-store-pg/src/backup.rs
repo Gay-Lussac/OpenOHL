@@ -32,6 +32,11 @@
 //! rights, libraries, blobs, the audit). Table names come from the
 //! catalogue (quoted by PostgreSQL); nothing a user typed goes into SQL.
 //!
+//! **PostGIS's own table** `spatial_ref_sys` belongs to the superuser who
+//! made the extension; the network never writes to it. It is left out of
+//! the dump, and out of a restore of a dump that names it, so that the
+//! network's own role — no superuser — restores (2026-12-25).
+//!
 //! The tools are PostgreSQL's (`pg_dump`, `pg_restore` of the server's
 //! major version or newer): `OHL_PG_BIN`, else Homebrew's
 //! `postgresql@17`, else the `PATH`. The connection's password and TLS
@@ -220,8 +225,31 @@ pub fn pg_tool(name: &str) -> Result<PathBuf, NetError> {
         })
 }
 
-/// A tool run with the connection's environment; its error output kept.
-fn run_tool(mut cmd: Command, target: &Target, what: &str) -> Result<(), NetError> {
+/// PostGIS's table of coordinate systems, its owner's (never the
+/// network's).
+const POSTGIS_TABLE: &str = "spatial_ref_sys";
+
+/// What of a dump is restored (`pg_restore --use-list`): everything named
+/// in its `list` but the rows of [`POSTGIS_TABLE`], which only the
+/// extension's owner may write.
+fn without_postgis_rows(list: &str) -> String {
+    list.lines()
+        .filter(|l| {
+            let words: Vec<&str> = l.split_whitespace().collect();
+            !words
+                .windows(4)
+                .any(|w| w[..2] == ["TABLE", "DATA"] && w[3] == POSTGIS_TABLE)
+        })
+        .fold(String::new(), |mut text, l| {
+            text.push_str(l);
+            text.push('\n');
+            text
+        })
+}
+
+/// A tool run with the connection's environment; its error output kept,
+/// its output given back.
+fn run_tool(mut cmd: Command, target: &Target, what: &str) -> Result<String, NetError> {
     for (k, v) in target.libpq_env()? {
         cmd.env(k, v);
     }
@@ -230,7 +258,7 @@ fn run_tool(mut cmd: Command, target: &Target, what: &str) -> Result<(), NetErro
         .output()
         .map_err(|e| NetError::Refused(format!("{what}: {e}")))?;
     if out.status.success() {
-        Ok(())
+        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
     } else {
         let err = String::from_utf8_lossy(&out.stderr);
         let lines: Vec<&str> = err.lines().take(12).collect();
@@ -494,6 +522,7 @@ pub fn backup(url: &str, user: &str, dir: &Path) -> Result<BackupReport, NetErro
             let t = Instant::now();
             let mut cmd = Command::new(&pg_dump);
             cmd.args(["--format=custom", "--no-password"])
+                .arg(format!("--exclude-table-data={POSTGIS_TABLE}"))
                 .arg(format!("--snapshot={snapshot}"))
                 .arg(format!("--file={}", dump.display()))
                 .arg(format!("--dbname={}", target.libpq_string()));
@@ -697,6 +726,12 @@ pub fn restore(url: &str, user: &str, dir: &Path) -> Result<RestoreReport, NetEr
     }
     let t = Instant::now();
     let mut cmd = Command::new(&pg_restore);
+    cmd.arg("--list").arg(&dump);
+    let list = without_postgis_rows(&run_tool(cmd, &target, "pg_restore --list")?);
+    let list_file = tempfile::NamedTempFile::new()
+        .and_then(|mut f| f.write_all(list.as_bytes()).map(|()| f))
+        .map_err(|e| NetError::Refused(format!("a temporary file: {e}")))?;
+    let mut cmd = Command::new(&pg_restore);
     cmd.args([
         "--exit-on-error",
         "--single-transaction",
@@ -707,6 +742,7 @@ pub fn restore(url: &str, user: &str, dir: &Path) -> Result<RestoreReport, NetEr
         "--no-comments",
         "--no-password",
     ])
+    .arg(format!("--use-list={}", list_file.path().display()))
     .arg(format!("--dbname={}", target.libpq_string()))
     .arg(&dump);
     run_tool(cmd, &target, "pg_restore")?;

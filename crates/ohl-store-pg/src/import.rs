@@ -749,6 +749,20 @@ impl ImportReport {
         if self.twins.len() > 20 {
             let _ = writeln!(out, "    … {} more", self.twins.len() - 20);
         }
+        // (Rights nobody gave in the network: said.)
+        let _ = writeln!(
+            out,
+            "  users of the file, with rights on the line from now on: {}",
+            if self.users.is_empty() {
+                "none".to_owned()
+            } else {
+                self.users
+                    .iter()
+                    .map(|(name, role)| format!("{name} ({role})"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            }
+        );
         if !self.left_in_file.is_empty() {
             let _ = writeln!(out, "  left in the file: {}", self.left_in_file.join(", "));
         }

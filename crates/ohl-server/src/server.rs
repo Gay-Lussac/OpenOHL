@@ -101,10 +101,10 @@ pub struct Options {
     /// random one; give one to keep the general invitation across
     /// restarts). Personal invitations never derive from it.
     pub code: Option<String>,
-    /// The file keeping the key of the personal invitations (made with a
-    /// random key when missing, readable by its owner only; `None`: a
-    /// random key for this run — the personal invitations change at the
-    /// next start).
+    /// The file keeping the key of the personal invitations, and beside it
+    /// (`FILE.tls`) the server's certificate, which every invitation names
+    /// (both made when missing, readable by their owner only; `None`: new
+    /// ones for this run — the invitations change at the next start).
     pub keys: Option<PathBuf>,
     /// Role given to users the project does not know (`None`: they are
     /// refused).
@@ -1792,15 +1792,74 @@ pub fn local_ip() -> String {
         .unwrap_or_else(|_| "127.0.0.1".into())
 }
 
-fn tls_server(cert: &rcgen::CertifiedKey<rcgen::KeyPair>) -> Result<quinn::ServerConfig, String> {
-    use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
+/// The server's certificate and its private key. Clients know the server
+/// by the certificate's fingerprint, which is in every invitation.
+pub(crate) struct ServerCert {
+    pub(crate) cert: rustls::pki_types::CertificateDer<'static>,
+    pub(crate) key: rustls::pki_types::PrivateKeyDer<'static>,
+}
+
+impl ServerCert {
+    /// A new self-signed one for `names`, and its PEM text.
+    fn new(names: Vec<String>) -> Result<(Self, String), String> {
+        let made = rcgen::generate_simple_self_signed(names).map_err(|e| e.to_string())?;
+        let text = format!("{}{}", made.cert.pem(), made.signing_key.serialize_pem());
+        Ok((
+            Self {
+                cert: made.cert.der().clone(),
+                key: rustls::pki_types::PrivatePkcs8KeyDer::from(made.signing_key.serialize_der())
+                    .into(),
+            },
+            text,
+        ))
+    }
+
+    /// The file it is kept in: beside the personal invitations' key file.
+    pub(crate) fn file_beside(keys: &Path) -> PathBuf {
+        let mut name = keys.as_os_str().to_owned();
+        name.push(".tls");
+        name.into()
+    }
+
+    /// The one kept beside the key file `keys` (2026-12-25): made for
+    /// `names` when missing, readable by its owner only. Without it every
+    /// start would have another fingerprint, and every invitation handed
+    /// out would name a server that is not there any more.
+    fn kept(keys: &Path, names: Vec<String>) -> Result<Self, String> {
+        use rustls::pki_types::pem::PemObject;
+        use rustls::pki_types::{CertificateDer, PrivateKeyDer};
+        let file = Self::file_beside(keys);
+        match std::fs::read(&file) {
+            Ok(text) => {
+                let bad = || {
+                    format!(
+                        "{}: not the server's certificate and its key (move it away for a new \
+                         one: every invitation is then to be made again)",
+                        file.display()
+                    )
+                };
+                Ok(Self {
+                    cert: CertificateDer::from_pem_slice(&text).map_err(|_| bad())?,
+                    key: PrivateKeyDer::from_pem_slice(&text).map_err(|_| bad())?,
+                })
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                let (made, text) = Self::new(names)?;
+                crate::new_private_file(&file, &text)?;
+                Ok(made)
+            }
+            Err(e) => Err(format!("{}: {e}", file.display())),
+        }
+    }
+}
+
+fn tls_server(cert: &ServerCert) -> Result<quinn::ServerConfig, String> {
     let provider = Arc::new(rustls::crypto::ring::default_provider());
-    let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(cert.signing_key.serialize_der()));
     let mut tls = rustls::ServerConfig::builder_with_provider(provider)
         .with_protocol_versions(&[&rustls::version::TLS13])
         .map_err(|e| e.to_string())?
         .with_no_client_auth()
-        .with_single_cert(vec![CertificateDer::from(cert.cert.der().to_vec())], key)
+        .with_single_cert(vec![cert.cert.clone()], cert.key.clone_key())
         .map_err(|e| e.to_string())?;
     tls.alpn_protocols = vec![ALPN.to_vec()];
     let crypto =
@@ -1865,8 +1924,11 @@ impl Server {
                 names.push(n.to_owned());
             }
         }
-        let cert = rcgen::generate_simple_self_signed(names).map_err(|e| e.to_string())?;
-        let fp = fingerprint(cert.cert.der());
+        let cert = match &options.keys {
+            Some(file) => ServerCert::kept(file, names)?,
+            None => ServerCert::new(names)?.0,
+        };
+        let fp = fingerprint(&cert.cert);
         let config = tls_server(&cert)?;
         let acceptor = match options.web {
             Some(_) => Some(crate::web::acceptor(&cert)?),

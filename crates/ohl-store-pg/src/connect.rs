@@ -81,6 +81,21 @@ impl SslMode {
     }
 }
 
+/// Whether `url` itself holds a password (as `password=…` or in a URL), or
+/// is not a connection string at all (then it may hold anything).
+pub fn holds_a_secret(url: &str) -> bool {
+    match Target::parse(url) {
+        Ok(_) if url.contains("://") => {
+            // A URL's own: `user:password@`, or among its settings.
+            let rest = url.split_once("://").map_or("", |(_, r)| r);
+            let who = rest.split(['/', '?']).next().unwrap_or("");
+            who.rsplit_once('@').is_some_and(|(u, _)| u.contains(':')) || url.contains("password")
+        }
+        Ok(_) => key_values(url).map_or(true, |l| l.iter().any(|(k, _)| k.contains("pass"))),
+        Err(_) => true,
+    }
+}
+
 /// A connection string taken apart: PostgreSQL's settings, and the TLS
 /// ones read here.
 #[derive(Clone)]
@@ -251,6 +266,11 @@ impl Target {
         Ok(Self { config, mode, root })
     }
 
+    /// The database named (none: PostgreSQL's default, the user's name).
+    pub fn database(&self) -> Option<&str> {
+        self.config.get_dbname()
+    }
+
     /// The hosts named (host names, addresses or socket folders).
     pub fn hosts(&self) -> Vec<String> {
         self.config
@@ -360,14 +380,50 @@ impl Target {
                 warn_plain(&self.hosts().join(", "));
             }
             config.ssl_mode(PgSslMode::Disable);
-            return Ok(config.connect(NoTls)?);
+            return config.connect(NoTls).map_err(|e| self.not_reached(&e));
         }
         config.ssl_mode(PgSslMode::Require);
         let tls = tokio_postgres_rustls::MakeRustlsConnect::new(client_config(
             mode,
             self.root.as_deref(),
         )?);
-        Ok(config.connect(tls)?)
+        config.connect(tls).map_err(|e| self.not_reached(&e))
+    }
+
+    /// Why the database was not reached, and what to do about it
+    /// (2026-12-25: what somebody setting up a network's first database
+    /// meets). Names the database and the role, never the password.
+    fn not_reached(&self, e: &postgres::Error) -> NetError {
+        use postgres::error::SqlState;
+        let text = crate::db_message(e);
+        let db = self.config.get_dbname().unwrap_or("network");
+        let user = self.config.get_user().unwrap_or("ohl");
+        let what = match e.code() {
+            Some(c) if *c == SqlState::INVALID_CATALOG_NAME => Some(format!(
+                "make it once, as the database's administrator: CREATE DATABASE {db} OWNER \
+                 {user}; then in it CREATE EXTENSION postgis;"
+            )),
+            Some(c)
+                if *c == SqlState::INVALID_PASSWORD
+                    || *c == SqlState::INVALID_AUTHORIZATION_SPECIFICATION =>
+            {
+                Some(format!(
+                    "look at the role ({user}) and its password (the password file)"
+                ))
+            }
+            Some(_) => None,
+            None if text.contains("password missing") => Some(format!(
+                "give the password of the role {user} in a password file"
+            )),
+            None if text.to_lowercase().contains("refused") => Some(
+                "is PostgreSQL started there, and the port right (5432 unless changed)?".to_owned(),
+            ),
+            None => None,
+        };
+        NetError::Database(match what {
+            Some(w) => format!("{text} — {w}"),
+            None => text,
+        })
     }
 }
 
@@ -627,6 +683,25 @@ mod tests {
         let kept = "host=127.0.0.1 user=ohl dbname=net password=x";
         assert_eq!(with_password_file(kept, &f).unwrap(), kept);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_string_with_a_password_in_it_is_told_from_one_without() {
+        for clean in [
+            "host=127.0.0.1 user=ohl dbname=network",
+            "postgresql://ohl@db.example:5432/network?application_name=x",
+        ] {
+            assert!(!holds_a_secret(clean), "{clean}");
+        }
+        for not in [
+            "host=127.0.0.1 user=ohl password=x",
+            "host=h user=ohl password = 'x y'",
+            "postgresql://ohl:x@db.example/network",
+            "postgresql://ohl@db.example/network?password=x",
+            "not a string",
+        ] {
+            assert!(holds_a_secret(not), "{not}");
+        }
     }
 
     #[test]

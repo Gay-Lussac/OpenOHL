@@ -405,6 +405,13 @@ impl NetHost {
                     .into(),
             );
         };
+        if !dir.is_dir() {
+            return Err(
+                "the server's backup folder is not there: make it on the server (its own account \
+                 writes in it)"
+                    .into(),
+            );
+        }
         self.take_admin_work()?;
         let name = format!("backup-{}", crate::admin::utc_stamp(unix_now()));
         let folder = dir.join(&name);
