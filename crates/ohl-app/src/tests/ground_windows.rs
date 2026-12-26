@@ -936,9 +936,12 @@ fn ground_windows_rendered_for_review() {
         let image = harness.render().unwrap();
         let ppp = image.width() as f32 / 1400.0;
         let areas: Vec<egui::Rect> = if shot.around.is_empty() {
-            let window = super::tool_shots::window_rect(&harness, shot.title)
-                .filter(|r| r.area() > 20_000.0)
-                .or_else(|| menu_rect(&harness, shot.title));
+            // No title: the whole screen (every label holds the empty text).
+            let window = Some(shot.title).filter(|t| !t.is_empty()).and_then(|t| {
+                super::tool_shots::window_rect(&harness, t)
+                    .filter(|r| r.area() > 20_000.0)
+                    .or_else(|| menu_rect(&harness, t))
+            });
             vec![window.unwrap_or_else(screen)]
         } else {
             shot.around

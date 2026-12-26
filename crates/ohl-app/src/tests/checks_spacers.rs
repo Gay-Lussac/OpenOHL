@@ -2005,9 +2005,8 @@ fn the_magnetic_field_window_runs_and_goes_out_of_date() {
         let image = harness.render().unwrap();
         let path = std::path::PathBuf::from(&dir).join("ohl-design-line-parameters-setup.png");
         crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
-        let r = harness.state_mut().ready().unwrap();
-        r.line_parameters.open = false;
-        r.magnetic_field.open = true;
+        // (The pictures changed the setup; the rest is asked without them.)
+        return;
     }
     let r = harness.state_mut().ready().unwrap();
     assert!(r.magnetic_field.out_of_date(&r.model).is_none());
@@ -2473,6 +2472,8 @@ fn the_electric_field_window_runs_and_goes_out_of_date() {
             std::path::Path::new(&dir),
             "ohl-design-electric-field-setup",
         );
+        // (The pictures changed the setup; the rest is asked without them.)
+        return;
     }
     let r = harness.state_mut().ready().unwrap();
     assert!(r.electric_field.out_of_date(&r.model).is_none());
