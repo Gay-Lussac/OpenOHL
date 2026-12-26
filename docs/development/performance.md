@@ -6398,6 +6398,66 @@ OHL_BENCH_GB=2 cargo test --profile bench-fast -p ohl-app \
   the same to the last digit (test
   `a_check_gives_the_same_numbers_at_any_limit`).
 
+### What a long session holds (2026-12-26)
+
+A piece of the ground is held in three large blocks and a small one: its points
+(24 bytes each), its triangles (12 bytes each, twice as many), and the lists by
+which a place finds its triangles. On the dense ground of the section below
+(379 pieces) the first two take 2.3 MB each on average, a whole piece 7.3 MB.
+
+Before, the ground along what the profile shows was made without a limit and
+kept while it was shown. With every alignment of a country shown that is its
+whole ground: 4 771 pieces on the country of 2026-12-19, some 45 GB at the
+9.5 MB reckoned for each, made one after the other for hours.
+
+Hours of work in short, on an invented network of 1 000 structures and 12
+routes with 506 pieces of ground (test
+`moving_round_a_country_stays_within_the_limit`, with `OHL_SOAK_ROUNDS=500`,
+129 s): the routes worked on, what the profile shows, the weather case and the
+place looked at changed 500 times, every other time before anything was there,
+with room for 90 pieces.
+
+| | Before | Now |
+|---|---|---|
+| Pieces held once nothing runs | 115 in the third round (the test stops there) | never more than 90, none beside the project's ground |
+| Pieces held at the most, while one ground takes the place of another | not measured | 136 |
+| After the project is closed | not measured | none |
+
+While the ground of other routes is made, the one before is still being drawn
+or read for a moment: both together may take up to twice the limit.
+
+### Where a country with a survey's points spends its time and memory (2026-12-26)
+
+An invented network of 12 000 structures, 147 routes and 50 936 sections, with
+1.26 thousand million invented LiDAR points in 81 854 blocks (15 400 a block,
+9.8 GB; 16 points per m², 200 m wide, along 298 km). Five routes worked on:
+2 123 sections, 136 km; five weather cases. `bench-fast` build, 10 cores, load
+9 to 48 from other work: the times are upper bounds.
+
+| What | Time | Memory |
+|---|---|---|
+| Opened: the model there | 5.1 s, the second time 3.8 s | 1.2 GB |
+| first picture; points near the routes drawn | 5.5 s; 6.1 s | |
+| ground of the five routes there (185 pieces) | 19.6 s, from the pieces kept 5.8 s | 3.5 GB at rest, 1.5 of it the ground |
+| Flying at 30, 3, 0.6 km | median 6, 7, 11 ms a frame, worst 38 ms | |
+| Moving the plan | median 2 to 9 ms, worst 46 ms; once 116 ms when the pointer comes over it | |
+| A sixth route ticked | one frame of 0.14 s; its ground there after 0.6 to 1.1 s | |
+| Clearances of the wires to points (213 million of the classes, 7 positions) | 168 s | 10.6 GB at the most |
+| Tree check with falling trees (82 million points) | 17 min | 7.4 GB at the most |
+
+The three largest costs, none of which needs another file format:
+
+1. **The tree check.** 97 % of the time is the ground's profile between a tree
+   and the wire, worked out anew for each tree and direction. While its window is
+   open every frame costs 83 to 120 ms (the voltages of the whole network worked
+   out again), and the frame that takes the result 7 s. The invented trees stand
+   closer to the wires than on a cleared corridor, and make more falls to look at.
+2. **The clearances to points.** Every point is held in 32 bytes, in one list
+   that doubles as it grows, and looked at on one core for each position: some
+   125 of the 176 s of a second run. Solving and listing the wires took 25 s,
+   reading the points 20 s, the ground (on every core) a few seconds.
+3. **The ground's first making** (13.5 s here, on every core), and its memory.
+
 ### A tick in Working on… measured again (2026-12-26)
 
 The invented network above, one route of 145 structures worked on, then

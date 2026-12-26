@@ -16021,6 +16021,16 @@ Built 2026-12-17, in active development (not approved yet):
   the ground of the routes worked on first, refused with the amounts where it
   does not fit; the 3D view says when it shows a coarser share for it
   ([user guide](docs/user-guide/calculation-options.md#the-memory-for-the-ground-and-the-lidar-points)).
+  Since 2026-12-26 the ground along what the profile shows counts within it
+  too: it was made without a limit, a country's whole ground where the
+  profile showed every alignment. Outside the limit still: the solved
+  weather cases of the routes worked on (every one looked at stays, some
+  90 kB a section and case below 2 000 sections), and what a check holds
+  while it runs.
+- **Still to do, by what it costs** on a country with a survey's points
+  ([measured](docs/development/performance.md#where-a-country-with-a-surveys-points-spends-its-time-and-memory-2026-12-26)):
+  the tree check (17 minutes for five routes), the clearances to points (one
+  core, and 7 GB more memory while it runs), the ground's first making.
 - **What does not read is not taken for none** (2026-12-26, in active
   development, not approved yet): withheld points, a class scheme or the
   list of point clouds that cannot be read stop the checks with the reason

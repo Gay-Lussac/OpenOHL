@@ -492,6 +492,20 @@ impl Part {
         }
     }
 
+    /// What it takes in memory, bytes.
+    pub(crate) fn bytes(&self) -> usize {
+        fn of<T>(v: &Vec<T>) -> usize {
+            v.capacity() * std::mem::size_of::<T>()
+        }
+        let g = &self.grid;
+        of(&self.points)
+            + of(&self.triangles)
+            + of(&g.row_first)
+            + of(&g.row_offset)
+            + of(&g.start)
+            + of(&g.items)
+    }
+
     fn corners(&self, k: u32) -> [[f64; 3]; 3] {
         self.triangles[k as usize].map(|v| self.points[v as usize])
     }

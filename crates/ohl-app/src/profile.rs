@@ -49,7 +49,7 @@ pub struct ProfileView {
     /// What of them is in the drawing ([`ProfileView::take_ground`]).
     ground_in: Option<GroundIn>,
     /// Those being made on a thread.
-    ground_job: Option<std::sync::mpsc::Receiver<Vec<Made>>>,
+    ground_job: Option<GroundJob>,
     /// The line width the ground along the alignments was last asked
     /// with, m ([`ProfileView::ground_boxes`]).
     ground_depth: f64,
@@ -85,6 +85,9 @@ pub struct ProfileView {
     /// The ground could not be made, or was refused (its memory): none of
     /// it is asked for here.
     ground_refused: bool,
+    /// Why the ground along what is shown is not there, though that of the
+    /// routes worked on may be.
+    ground_not: Option<NotMade>,
     /// Visible stations.
     range: Option<[f64; 2]>,
     /// At a fixed aspect ratio: the height at the middle of the view.
@@ -369,6 +372,12 @@ impl ProfileView {
         ids
     }
 
+    /// Why the ground along what is shown is not there (tests).
+    #[cfg(test)]
+    pub(crate) fn ground_said(&self) -> Option<&str> {
+        self.ground_not.as_ref().map(|n| n.why.as_str())
+    }
+
     /// What the profile is to show when it is not what it drew (other
     /// routes applied, their drawing to come).
     fn to_show_other(&self) -> Option<&Show> {
@@ -392,21 +401,49 @@ impl ProfileView {
             show.hash(&mut key);
             return (key.finish(), Vec::new());
         }
-        let reach = self.ground_depth.max(1.0);
-        reach.to_bits().hash(&mut key);
-        let mut boxes = Vec::new();
+        self.ground_depth.max(1.0).to_bits().hash(&mut key);
         for p in &self.parts {
             p.id.hash(&mut key);
             (std::sync::Arc::as_ptr(&p.centre) as usize).hash(&mut key);
-            boxes.extend(p.centre.windows(2).map(|w| {
-                (
-                    [0, 1].map(|k| w[0][k].min(w[1][k]) - reach),
-                    [0, 1].map(|k| w[0][k].max(w[1][k]) + reach),
-                )
-            }));
         }
-        (key.finish(), boxes)
+        (key.finish(), self.parts_boxes(self.ground_depth))
     }
+
+    /// The ground of the project now (every frame, shown or not): what is
+    /// made on another stops, as it holds the pieces of that one.
+    pub(crate) fn ground_now(&mut self, ground: Option<&std::sync::Arc<ohl_terrain::Terrain>>) {
+        let now = ground.map_or(std::ptr::null(), std::sync::Arc::as_ptr);
+        if self
+            .ground_job
+            .as_ref()
+            .is_some_and(|j| !std::ptr::eq(j.of.as_ptr(), now))
+        {
+            self.ground_job = None;
+        }
+    }
+
+    /// The boxes along the alignments drawn ([`boxes_along`]).
+    fn parts_boxes(&self, depth: f64) -> Vec<crate::lidar_edit::Box2> {
+        self.parts
+            .iter()
+            .flat_map(|p| boxes_along(&p.centre, depth))
+            .collect()
+    }
+}
+
+/// The box of each piece of `centre`, `depth` (at least a metre) around:
+/// where the ground along it is asked ([`Along::of`]).
+fn boxes_along(centre: &[[f64; 3]], depth: f64) -> Vec<crate::lidar_edit::Box2> {
+    let reach = depth.max(1.0);
+    centre
+        .windows(2)
+        .map(|w| {
+            (
+                [0, 1].map(|k| w[0][k].min(w[1][k]) - reach),
+                [0, 1].map(|k| w[0][k].max(w[1][k]) + reach),
+            )
+        })
+        .collect()
 }
 
 /// An alignment drawn: its id, its centreline and where it begins on the
@@ -419,16 +456,84 @@ struct Part {
 
 /// What the ground along an alignment ([`Along`]) is made from: its
 /// centreline (bits), the line width (bits) and the surface (compared as
-/// the same one; not held, as a large one takes a gigabyte).
+/// the same one; not held, as a large one takes a gigabyte). One made in
+/// pieces by its number: with other pieces of it there, it is the same
+/// ground, and what was made along it stays (2026-12-26: made again at
+/// every letting go of pieces before, each time with its pieces).
 struct GroundKey {
     centre: Vec<u64>,
     depth: u64,
     of: std::sync::Weak<ohl_terrain::Terrain>,
+    number: Option<u64>,
 }
 
 impl PartialEq for GroundKey {
     fn eq(&self, o: &Self) -> bool {
-        self.depth == o.depth && std::sync::Weak::ptr_eq(&self.of, &o.of) && self.centre == o.centre
+        let same = match (self.number, o.number) {
+            (Some(a), Some(b)) => a == b,
+            _ => std::sync::Weak::ptr_eq(&self.of, &o.of),
+        };
+        self.depth == o.depth && same && self.centre == o.centre
+    }
+}
+
+/// The ground along alignments being made on a thread.
+struct GroundJob {
+    /// Each alignment's as it is made, or why it is not (the last then).
+    made: std::sync::mpsc::Receiver<Result<Made, String>>,
+    /// The alignments, and how many are still to come.
+    ids: Vec<String>,
+    left: usize,
+    /// The ground asked: the thread holds its pieces.
+    of: std::sync::Weak<ohl_terrain::Terrain>,
+    /// Stops it when it is dropped (another ground there, another profile
+    /// asked, the project closed).
+    _stop: crate::lidar_edit::StopAtEnd,
+}
+
+/// The ground along what is shown was not made: why, and on which ground,
+/// with which limit and which routes worked on (another of these: tried
+/// again).
+struct NotMade {
+    /// The drawing's serial then.
+    drawing: u64,
+    of: std::sync::Weak<ohl_terrain::Terrain>,
+    room: crate::lidar_edit::Room,
+    routes: std::collections::BTreeSet<String>,
+    why: String,
+}
+
+/// Exit clause of the ground along the alignments shown.
+const GROUND_MOST: std::time::Duration = std::time::Duration::from_secs(600);
+
+/// The ground along the alignments `missing` on `on`, each sent when it is
+/// made: its pieces on every core, then along it.
+fn make_along(
+    missing: Vec<Missing>,
+    depth: f64,
+    on: &ohl_terrain::Terrain,
+    stop: &ohl_core::budget::CancelToken,
+    send: &dyn Fn(Result<Made, String>) -> bool,
+) {
+    let started = std::time::Instant::now();
+    for (id, centre, key) in missing {
+        let made = crate::job::on_ground(|| {
+            let keys = on.keys_near(&boxes_along(&centre, depth));
+            on.prepare(&keys, &|| {
+                !stop.is_cancelled() && started.elapsed() < GROUND_MOST
+            })
+            .map_err(|e| match started.elapsed() < GROUND_MOST {
+                true => e,
+                false => "stopped after 10 minutes".to_owned(),
+            })?;
+            Along::unless(&centre, depth, on, &|| stop.is_cancelled())
+                .map(std::sync::Arc::new)
+                .ok_or_else(|| "stopped".to_owned())
+        });
+        let failed = made.is_err();
+        if !send(made.map(|a| (id, key, a))) || failed {
+            return;
+        }
     }
 }
 
@@ -453,6 +558,21 @@ struct Along {
 
 impl Along {
     fn of(centre: &[[f64; 3]], depth: f64, g: &ohl_terrain::Terrain) -> Self {
+        Self::unless(centre, depth, g, &|| false).expect("not stopped")
+    }
+
+    /// The same, none where `stopped` says so on the way (asked before each
+    /// of its steps).
+    fn unless(
+        centre: &[[f64; 3]],
+        depth: f64,
+        g: &ohl_terrain::Terrain,
+        stopped: &dyn Fn() -> bool,
+    ) -> Option<Self> {
+        let along = |o: f64| (!stopped()).then(|| ohl_drawing::ground_profile(centre, o, g));
+        if stopped() {
+            return None;
+        }
         let mut survey = Vec::new();
         if let Some(c) = Corridor::of(centre, depth) {
             let near: Vec<[f64; 3]> = g
@@ -465,14 +585,14 @@ impl Along {
             survey = on_every_core(&near, |p| c.holds(*p));
             survey.sort_by(|a, b| a[0].total_cmp(&b[0]));
         }
-        Self {
-            ground: ohl_drawing::ground_profile(centre, 0.0, g),
+        Some(Self {
+            ground: along(0.0)?,
             sides: side_offsets(depth)
                 .into_iter()
-                .map(|o| (o, ohl_drawing::ground_profile(centre, o, g)))
-                .collect(),
+                .map(|o| Some((o, along(o)?)))
+                .collect::<Option<_>>()?,
             survey,
-        }
+        })
     }
 }
 
@@ -1490,6 +1610,18 @@ impl ProfileView {
                 ui.visuals().warn_fg_color,
             );
         }
+        if let Some(not) = &self.ground_not {
+            // (On a ground of its own: names of structures lie there.)
+            let words = painter.layout_no_wrap(
+                format!("The ground is not drawn: {}", not.why),
+                egui::FontId::proportional(12.0),
+                ui.visuals().warn_fg_color,
+            );
+            let at = rect.center_top() + egui::vec2(-words.size().x / 2.0, 56.0);
+            let behind = egui::Rect::from_min_size(at, words.size()).expand(4.0);
+            painter.rect_filled(behind, 2.0, ui.visuals().extreme_bg_color);
+            painter.galley(at, words, ui.visuals().warn_fg_color);
+        }
         if self.ground_waits {
             let before = &self.drawing.as_ref().expect("built").1.drawing.ground;
             painter.text(
@@ -1823,23 +1955,58 @@ impl ProfileView {
     fn take_ground(&mut self, ctx: &egui::Context, model: &Model, depth: f64) {
         use std::sync::Arc;
         use std::sync::mpsc::TryRecvError;
-        if let Some(job) = &self.ground_job {
-            match job.try_recv() {
-                Err(TryRecvError::Empty) => {}
-                Err(TryRecvError::Disconnected) => self.ground_job = None,
-                Ok(made) => {
-                    self.ground_job = None;
-                    for m in made {
-                        self.grounds.retain(|g| g.0 != m.0);
-                        self.grounds.push(m);
-                    }
-                }
-            }
-        }
         let of = model
             .ground
             .as_ref()
             .map_or_else(std::sync::Weak::new, Arc::downgrade);
+        let room = crate::lidar_edit::Room::now();
+        let mut failed = None;
+        if let Some(mut job) = self.ground_job.take() {
+            let ended = loop {
+                match job.made.try_recv() {
+                    Ok(Ok(m)) => {
+                        job.left -= 1;
+                        self.grounds.retain(|g| g.0 != m.0);
+                        self.grounds.push(m);
+                    }
+                    Ok(Err(why)) => failed = Some(why),
+                    Err(TryRecvError::Empty) => break false,
+                    Err(TryRecvError::Disconnected) => break true,
+                }
+            };
+            if ended && job.left > 0 && failed.is_none() {
+                failed = Some("the work stopped".to_owned());
+            }
+            // (Of a ground no longer there: stopped, as it holds the pieces
+            // of that one and makes more of them; what is still missing is
+            // made on the one of now.)
+            // The same for alignments no longer shown.
+            let shown = self.parts.iter().any(|p| job.ids.contains(&p.id));
+            if !shown || !std::sync::Weak::ptr_eq(&job.of, &of) {
+                failed = None;
+            } else if !ended && failed.is_none() {
+                self.ground_job = Some(job);
+            }
+        }
+        if let Some(why) = failed {
+            self.ground_not = Some(NotMade {
+                drawing: self.drawing_serial,
+                of: of.clone(),
+                room,
+                routes: model.work_routes.clone(),
+                why,
+            });
+        }
+        // (Tried again where something it depended on is another.)
+        if self.ground_not.as_ref().is_some_and(|n| {
+            !(n.drawing == self.drawing_serial
+                && std::sync::Weak::ptr_eq(&n.of, &of)
+                && n.room == room
+                && n.routes == model.work_routes)
+        }) {
+            self.ground_not = None;
+            self.ground_done = None;
+        }
         let refused = matches!(model.ground_wait, Some(crate::model::GroundWait::Failed(_)));
         // (Refused before and no longer: asked for now.)
         if let Some((serial, done)) = &self.ground_done
@@ -1868,6 +2035,7 @@ impl ProfileView {
                     centre: p.centre.iter().flatten().map(|v| v.to_bits()).collect(),
                     depth: depth.to_bits(),
                     of: of.clone(),
+                    number: g.ground_number(),
                 };
                 if !self
                     .grounds
@@ -1877,39 +2045,66 @@ impl ProfileView {
                     missing.push((p.id.clone(), p.centre.clone(), key));
                 }
             }
-            let on = g.clone();
-            let make = move |missing: Vec<Missing>| -> Vec<Made> {
-                missing
-                    .into_iter()
-                    .map(|(id, centre, key)| {
-                        let along = Arc::new(Along::of(&centre, depth, &on));
-                        (id, key, along)
-                    })
-                    .collect()
-            };
+            let asked: Vec<String> = missing.iter().map(|m| m.0.clone()).collect();
             if !missing.is_empty() && !g.is_part() && g.num_points() <= SMALL_GROUND {
-                for m in make(missing) {
-                    self.grounds.retain(|g| g.0 != m.0);
-                    self.grounds.push(m);
+                for (id, centre, key) in missing {
+                    let along = Arc::new(Along::of(&centre, depth, g));
+                    self.grounds.retain(|g| g.0 != id);
+                    self.grounds.push((id, key, along));
                 }
             } else if !missing.is_empty() && refused {
                 self.ground_refused = true;
-            } else if !missing.is_empty() {
-                self.ground_waits = true;
-                // (One at a time: what changed meanwhile comes after it.)
-                if self.ground_job.is_none() {
+                self.ground_job = None;
+            } else if !missing.is_empty() && self.ground_not.is_none() {
+                // (One at a time: what changed meanwhile comes after it; and
+                // after the pieces near the routes worked on, whose making
+                // first lets go of those no longer needed.)
+                let making = g.is_part()
+                    && matches!(model.ground_wait, Some(crate::model::GroundWait::Making));
+                if self.ground_job.is_some() || making {
+                    self.ground_waits = true;
+                } else if let Some(why) =
+                    crate::lidar_edit::beyond_the_room(model, g, &self.parts_boxes(depth), room)
+                {
+                    self.ground_not = Some(NotMade {
+                        drawing: self.drawing_serial,
+                        of: of.clone(),
+                        room,
+                        routes: model.work_routes.clone(),
+                        why,
+                    });
+                } else {
+                    self.ground_waits = true;
                     let (tx, rx) = std::sync::mpsc::channel();
-                    let ctx = ctx.clone();
+                    let stop = crate::lidar_edit::StopAtEnd::default();
+                    let (ctx, on, token) = (ctx.clone(), g.clone(), stop.0.clone());
+                    self.ground_job = Some(GroundJob {
+                        made: rx,
+                        ids: asked.clone(),
+                        left: missing.len(),
+                        of: of.clone(),
+                        _stop: stop,
+                    });
                     crate::off_thread::spawn("profile ground", None, move || {
-                        let _ = tx.send(make(missing));
+                        make_along(missing, depth, &on, &token, &|made| {
+                            let taken = tx.send(made).is_ok();
+                            ctx.request_repaint();
+                            taken
+                        });
+                        // (The ground let go before the window looks.)
+                        drop((on, tx));
                         ctx.request_repaint();
                     });
-                    self.ground_job = Some(rx);
                     #[cfg(test)]
                     {
                         self.ground_threads += 1;
                     }
                 }
+            }
+            // (Said not to be drawn: nor is the one made before, at another
+            // width or on another ground.)
+            if self.ground_refused || self.ground_not.is_some() {
+                self.grounds.retain(|g| !asked.contains(&g.0));
             }
             let made = |p: &Part| {
                 self.grounds

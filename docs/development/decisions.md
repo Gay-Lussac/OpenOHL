@@ -8,6 +8,23 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-26 (the memory limit holds for the profile's ground too)
+
+Built, in active development (not approved yet).
+[The limit](../user-guide/calculation-options.md#the-memory-for-the-ground-and-the-lidar-points), roadmap O52,
+[measured](performance.md#what-a-long-session-holds-2026-12-26).
+
+- **The ground along what the profile shows counts within the limit**, with that of the routes worked on: not
+  made where both do not fit, and the profile says so with the amounts. Before, it was made piece by piece
+  however much there was, and never let go while shown: a country's whole ground, some 45 GB.
+- **What was made along an alignment stays when far pieces of the ground are let go**: it is the same ground.
+  Before it was made again, with its pieces.
+- **Work on a ground that is replaced stops** where it is only for the profile, and is taken up on the one of now;
+  it would hold the pieces let go.
+- **Contour lines hold no ground**: hidden, they kept the one they were made of, and it was put together a second
+  time as one surface.
+- **No number changes**: the profile's ground is the same to the last bit, or not drawn.
+
 ## 2026-12-26 (LiDAR that does not read is not taken for none)
 
 Built, in active development (not approved yet).

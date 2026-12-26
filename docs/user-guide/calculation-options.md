@@ -155,7 +155,7 @@ The effect, in grey: a 300 m span of a 30 mm wire at 500 Pa — across
 | Control | Unit | Default | Allowed | What it does |
 |---|---|---|---|---|
 | **Memory one calculation may take** | GB | 2 | 0.5 to ¾ of this computer's memory | The electric field on the tiled floor: a floor needing more is refused before the run starts (coarser tiles, a smaller width or reach, or the plane under each point). Larger: finer tiles allowed, but the computer slows down or stops once the memory runs out. **Kept for every project on this computer**, taken at once (not on OK, not undone). Beside it: this computer's memory and the most offered. [Electric field](electric-field.md) |
-| **Memory for the ground and the LiDAR points** | GB | half of this computer's memory | 0.5 to ¾ of this computer's memory | What the ground made from LiDAR points and the points drawn may take together. Lower: the 3D view draws a coarser share of the points, and says so. **Only what is drawn changes, never a result** ([below](#the-memory-for-the-ground-and-the-lidar-points)). Beside it, in grey: what both take now and how many points may be drawn; **Default** takes it back. Also on the [Level of detail page](desktop-app.md#the-level-of-detail-page). **Kept for every project on this computer**, taken at once. |
+| **Memory for the ground and the LiDAR points** | GB | half of this computer's memory | 0.5 to ¾ of this computer's memory | What the ground made from LiDAR points and the points drawn may take together. Lower: the 3D view draws a coarser share of the points, and says so. **Only what is drawn changes, never a result** ([below](#the-memory-for-the-ground-and-the-lidar-points)). Beside it, in grey: what both take now, how many points may be drawn, and what the whole program takes now (macOS and Linux, asked every 10 s while this is open); **Default** takes it back. Also on the [Level of detail page](desktop-app.md#the-level-of-detail-page). **Kept for every project on this computer**, taken at once. |
 | **Jumper cut lengths kept at most** | cut lengths | 1 000 000 | 1 000 to 100 000 000 | A jumper given by its sag is cut once (its length found in still air) and the length kept until something it depends on changes. About twice the jumpers of the largest line solved are kept (at least 20 000), never more than this number; when full, the least recently used are dropped. **Only the time changes, never a result**: a cut dropped is made again, the same length. Lower: less memory; on a model with more jumpers than kept, the cuts dropped are made again in the next weather case — about 2.5–3 ms per jumper (the cores side by side) (measured: the second weather case of the 2 000-pylon synthetic country 4.4 s with its cuts kept, 20.7–20.9 s with every cut made again). Higher: only for models of more than 500 000 jumpers. The memory: 42–50 bytes per cut kept (the default at most about 70 MB; the 12 000-pylon country's 43 041 jumpers 2.2 MB). Beside it, in grey: the cuts kept now, their memory, the limit for the largest line solved and the memory at the most set. **Kept for every project on this computer**, taken at once. On the command line: `--jumper-cuts-kept N` before or after the command. [Jumpers](../theory/jumpers.md#cutting-a-jumper-given-by-its-sag) |
 
 ### The memory for the ground and the LiDAR points
@@ -170,7 +170,11 @@ yet), given out in this order:
    or set more memory; it is then made without opening the project again.
 2. **The ground elsewhere**, made when something asks for it: let go beyond
    1.45 GB, or beyond half of the limit where that is less, and made again
-   when it is asked for, the same to the last digit.
+   when it is asked for, the same to the last digit. The ground along what
+   the **profile** shows is kept with that of the routes worked on; where
+   both do not fit, the profile draws the line without it and says how much
+   it would take (every alignment of a country at once, say): show a
+   route worked on, or set more. No check depends on it.
 3. **The LiDAR points of the 3D view** get the rest, about 68 bytes for each
    point drawn (45 in memory and on the graphics card, half as many again
    kept), always at least 500 000 points. Where fewer fit than the
@@ -180,7 +184,16 @@ yet), given out in this order:
 The checks read their points from the project by place, every one, whatever
 the view shows: the same check gives the same numbers at any limit. An
 imported surface in one part is counted but never refused. What a check
-holds while it runs, the network itself and the backgrounds are not counted.
+holds while it runs, the network itself, its solved weather cases and the
+backgrounds are not counted.
+
+**What the program holds now** stands in grey under the setting: the ground,
+what work that is running holds of it besides, the points, and the whole
+program as the system counts it, with what was moved to the disk. Nothing is
+let go only because the window rests or another tab is shown: what is held
+stays within the limit, and is there when it is looked at again. For a moment
+after other routes are ticked the ground before and the one after are both
+held, at most twice the limit. Closing the project frees all of it.
 
 Measured (2026-12-26) on an invented line whose routes worked on have 88
 pieces of ground, a point budget of 60 million, 6.5 million points in view:

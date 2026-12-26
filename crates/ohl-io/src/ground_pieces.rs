@@ -271,7 +271,10 @@ impl pieces::Make for Maker {
         self.piece(reader.as_mut(), key).map_err(|e| e.to_string())
     }
 
+    /// (The squares read for the circles, up to some 200 MB, are let go:
+    /// read again where one is reached later.)
     fn made(&self) {
+        self.lowest.lock().expect("squares").clear();
         if let Some(folder) = &self.folder {
             ground_file::tidy(folder);
         }

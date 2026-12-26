@@ -15,8 +15,8 @@
 //! pixel or so left out, [`THINNING`]): only the drawing is coarsened,
 //! never a height, and the files hold every point.
 
-use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
+use std::sync::{Arc, Weak};
 
 use eframe::egui;
 use ohl_terrain::Terrain;
@@ -56,9 +56,9 @@ impl Default for Settings {
 /// The contour lines made, with their plan copies.
 #[derive(Debug)]
 pub struct Drawn {
-    /// The surface they are of (the same `Arc`: made again when it is
-    /// another).
-    pub terrain: Arc<Terrain>,
+    /// The surface they are of (made again when it is another; not held:
+    /// the lines hidden, a ground replaced would stay in memory).
+    pub terrain: Weak<Terrain>,
     /// Its name in words (the ground, or a surface's name).
     pub label: String,
     /// The settings they were made with.
@@ -99,16 +99,26 @@ impl Drawn {
         index_every: u32,
     ) -> Result<Self, String> {
         let t0 = std::time::Instant::now();
-        let lines = terrain
+        // The contours take a ground in pieces put together in one, as large
+        // again: made on a surface of its own of the same pieces, let go
+        // with it (the ground drawn would keep it).
+        let own = match terrain.pieces() {
+            p if p.is_empty() => None,
+            p => Terrain::of_pieces(p).ok(),
+        };
+        let lines = own
+            .as_ref()
+            .unwrap_or(&terrain)
             .contours(interval, index_every)
             .map_err(|e| e.to_string())?;
+        drop(own);
         let extents = lines.iter().map(Contour::extent).collect();
         let thinned = THINNING
             .iter()
             .map(|s| lines.iter().map(|l| thin(&l.points, *s)).collect())
             .collect();
         Ok(Self {
-            terrain,
+            terrain: Arc::downgrade(&terrain),
             label,
             interval,
             index_every,
@@ -145,7 +155,7 @@ pub fn surface_of(model: &Model, settings: &Settings) -> Option<(Arc<Terrain>, S
 }
 
 /// Lines being made: for which surface and settings, where they come.
-type Job = (Arc<Terrain>, Settings, Receiver<Result<Drawn, String>>);
+type Job = (Weak<Terrain>, Settings, Receiver<Result<Drawn, String>>);
 
 /// The contour lines of the plan: made in the background, kept.
 #[derive(Default)]
@@ -158,7 +168,7 @@ pub struct Contours {
     pub error: Option<String>,
     /// The surface and settings last asked for (one that failed is not
     /// asked again every frame).
-    last_try: Option<(Arc<Terrain>, Settings)>,
+    last_try: Option<(Weak<Terrain>, Settings)>,
 }
 
 impl std::fmt::Debug for Contours {
@@ -202,10 +212,9 @@ impl Contours {
             }
             return came;
         };
-        let wanted = |t: &Arc<Terrain>, interval: f64, index: u32| {
-            Arc::ptr_eq(t, &terrain)
-                && interval == settings.interval
-                && index == settings.index_every
+        let of = Arc::downgrade(&terrain);
+        let wanted = |t: &Weak<Terrain>, interval: f64, index: u32| {
+            Weak::ptr_eq(t, &of) && interval == settings.interval && index == settings.index_every
         };
         let current = self
             .drawn
@@ -219,10 +228,10 @@ impl Contours {
         let tried = self
             .last_try
             .as_ref()
-            .is_some_and(|(t, s)| Arc::ptr_eq(t, &terrain) && s == settings);
+            .is_some_and(|(t, s)| Weak::ptr_eq(t, &of) && s == settings);
         if !current && !making && !(failed && tried) {
             let (tx, rx) = channel();
-            let (t, s) = (Arc::clone(&terrain), settings.clone());
+            let (t, s) = (terrain, settings.clone());
             let ctx = ctx.clone();
             std::thread::spawn(move || {
                 // (Refused where a piece of the ground could not be made.)
@@ -231,8 +240,8 @@ impl Contours {
                 }));
                 ctx.request_repaint();
             });
-            self.last_try = Some((Arc::clone(&terrain), settings.clone()));
-            self.job = Some((terrain, settings.clone(), rx));
+            self.last_try = Some((of.clone(), settings.clone()));
+            self.job = Some((of, settings.clone(), rx));
         }
         came
     }
@@ -417,7 +426,8 @@ impl ContoursWindow {
                     asked = Some(Asked::Show(show));
                 }
                 let made = contours.drawn.as_deref().filter(|d| {
-                    surface_of(model, settings).is_some_and(|(t, _)| Arc::ptr_eq(&t, &d.terrain))
+                    surface_of(model, settings)
+                        .is_some_and(|(t, _)| std::ptr::eq(Arc::as_ptr(&t), d.terrain.as_ptr()))
                         && d.interval == settings.interval
                         && d.index_every == settings.index_every
                 });

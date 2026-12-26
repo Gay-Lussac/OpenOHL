@@ -238,6 +238,46 @@ pub struct Piece {
     /// The circles that had points asked for elsewhere: a point come or
     /// gone within one of them, and the piece is to be made again.
     far: Vec<Circle>,
+    /// Counted while it is held ([`held`]).
+    counted: Counted,
+}
+
+/// The pieces held by the program now, and their bytes.
+static HELD: (AtomicUsize, AtomicUsize) = (AtomicUsize::new(0), AtomicUsize::new(0));
+
+/// How many pieces of a ground the program holds now, in any ground and by
+/// anything (one let go by its ground and still held by a calculation that
+/// runs on it counts), and their bytes.
+pub fn held() -> (usize, usize) {
+    (
+        HELD.0.load(Ordering::Relaxed),
+        HELD.1.load(Ordering::Relaxed),
+    )
+}
+
+/// The bytes of a piece, in [`HELD`] while it is there.
+#[derive(Debug)]
+struct Counted(usize);
+
+impl Counted {
+    fn new(bytes: usize) -> Self {
+        HELD.0.fetch_add(1, Ordering::Relaxed);
+        HELD.1.fetch_add(bytes, Ordering::Relaxed);
+        Self(bytes)
+    }
+}
+
+impl Clone for Counted {
+    fn clone(&self) -> Self {
+        Self::new(self.0)
+    }
+}
+
+impl Drop for Counted {
+    fn drop(&mut self) {
+        HELD.0.fetch_sub(1, Ordering::Relaxed);
+        HELD.1.fetch_sub(self.0, Ordering::Relaxed);
+    }
 }
 
 impl PartialEq for Piece {
@@ -250,6 +290,34 @@ impl PartialEq for Piece {
 }
 
 impl Piece {
+    /// Of its points (the first `own` lie in it), its triangles and its
+    /// circles; what they were made in beyond their own size let go.
+    fn of(
+        key: Key,
+        mut points: Vec<P>,
+        own: usize,
+        mut triangles: Vec<[u32; 3]>,
+        mut far: Vec<Circle>,
+    ) -> Self {
+        points.shrink_to_fit();
+        triangles.shrink_to_fit();
+        far.shrink_to_fit();
+        let part = Part::new(points, triangles);
+        let counted = Counted::new(part.bytes() + std::mem::size_of_val(far.as_slice()));
+        Self {
+            key,
+            part,
+            own,
+            far,
+            counted,
+        }
+    }
+
+    /// What it takes in memory, bytes.
+    pub fn bytes(&self) -> usize {
+        self.counted.0
+    }
+
     /// A piece kept, from its [`Piece::points`], [`Piece::own`],
     /// [`Piece::triangles`] and [`Piece::far`]; none where they are none of
     /// a piece.
@@ -268,12 +336,7 @@ impl Piece {
                 .as_flattened()
                 .iter()
                 .all(|k| (*k as usize) < points.len());
-        good.then(|| Self {
-            key,
-            part: Part::new(points, triangles),
-            own,
-            far,
-        })
+        good.then(|| Self::of(key, points, own, triangles, far))
     }
 
     /// How far its triangles reach beyond it, m.
@@ -631,12 +694,7 @@ pub fn make(
     points.retain(|p| key_of(p[0], p[1]) == key && crate::is_height(p[2]));
     let own = points.len();
     let (points, triangles) = indexed(points, corners);
-    Ok(Piece {
-        key,
-        part: Part::new(points, triangles),
-        own,
-        far,
-    })
+    Ok(Piece::of(key, points, own, triangles, far))
 }
 
 /// No points elsewhere.
@@ -1038,6 +1096,17 @@ impl Terrain {
         }
     }
 
+    /// The number of a ground in pieces: that of its copies keeping some of
+    /// them ([`Terrain::keeping`]) and of no other; none for a surface made
+    /// otherwise. What was worked out on one of them holds for the others
+    /// ([`Terrain::same_ground`]).
+    pub fn ground_number(&self) -> Option<u64> {
+        match &self.parts {
+            crate::Parts::One(_) => None,
+            crate::Parts::Pieces(s) => Some(s.ground),
+        }
+    }
+
     /// Its pieces that are there, in the order of their places (none for a
     /// surface made otherwise).
     pub fn pieces(&self) -> Vec<Arc<Piece>> {
@@ -1138,6 +1207,27 @@ impl Terrain {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A piece counts its own bytes while anything holds it, and holds none
+    /// beyond them.
+    #[test]
+    fn a_piece_counts_what_it_holds() {
+        let mut n = noise(5);
+        let points: Vec<P> = (0..20_000)
+            .map(|_| [n() * 1500.0, n() * 1500.0, 400.0 + n()])
+            .collect();
+        let pieces = of_points(&points, 50.0).unwrap();
+        for p in &pieces {
+            let part = &p.part;
+            assert_eq!(part.points.capacity(), part.points.len());
+            assert_eq!(part.triangles.capacity(), part.triangles.len());
+            let least = 24 * p.points().len() + 12 * p.triangles().len();
+            assert!(p.bytes() >= least && p.bytes() < 3 * least + 100_000);
+        }
+        // (Other tests hold pieces too.)
+        let of_these: usize = pieces.iter().map(|p| p.bytes()).sum();
+        assert!(held().0 >= pieces.len() && held().1 >= of_these);
+    }
 
     /// Numbers that look random, the same every time.
     fn noise(seed: u64) -> impl FnMut() -> f64 {

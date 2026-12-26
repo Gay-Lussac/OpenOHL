@@ -211,11 +211,25 @@ pub fn views_ui(ui: &mut egui::Ui, model: &Model, drawn: Option<crate::octree::S
             .weak(),
         );
     });
-    let (bytes, pieces) = ground(model);
+    let there = model.ground.as_ref().map(|g| g.pieces());
+    let there = there.unwrap_or_default();
+    let (mut bytes, pieces) = ground(model);
+    // (Counted, not reckoned.)
+    let counted: usize = there.iter().map(|p| p.bytes()).sum();
+    if pieces > 0 {
+        bytes = counted as u64;
+    }
     let kept = drawn.map_or(0, |s| s.cached.1);
     let mut now = format!("Now about {:.2} GB of ground", bytes as f64 / 1e9);
     if pieces > 0 {
         now += &format!(" ({pieces} pieces of 1 km)");
+    }
+    let besides = ohl_terrain::pieces::held().1.saturating_sub(counted);
+    if besides > 5_000_000 {
+        now += &format!(
+            ", {:.2} GB more held by work that is running",
+            besides as f64 / 1e9
+        );
     }
     now += &format!(
         " and {:.2} GB of points ({:.1} million kept); the 3D view may draw up to {:.1} million \
@@ -225,6 +239,92 @@ pub fn views_ui(ui: &mut egui::Ui, model: &Model, drawn: Option<crate::octree::S
         points(model) as f64 / 1e6,
     );
     ui.label(egui::RichText::new(now).small().weak());
+    if let Some(all) = program_now(ui.ctx()) {
+        ui.label(
+            egui::RichText::new(format!(
+                "The whole program now: {:.1} GB, with what the system moved to the disk or \
+                 compressed (asked every 10 s while this is open).",
+                all as f64 / 1e9
+            ))
+            .small()
+            .weak(),
+        );
+    }
+}
+
+/// How often the program's memory is asked while it is shown.
+const ASKED_EVERY: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// What the whole program takes now, bytes, as the system last said: asked
+/// on a thread (0.4 to 0.8 s on macOS, where a program of the system
+/// answers), again [`ASKED_EVERY`]. None: not answered yet, or not known on
+/// this system.
+fn program_now(ctx: &egui::Context) -> Option<u64> {
+    use std::sync::Mutex;
+    use std::time::Instant;
+    /// When it was asked, and the answer.
+    static SAID: Mutex<(Option<Instant>, Option<u64>)> = Mutex::new((None, None));
+    // (The tests' pictures show no number of this computer.)
+    if cfg!(test) {
+        return None;
+    }
+    ctx.request_repaint_after(ASKED_EVERY);
+    let mut said = SAID.lock().unwrap_or_else(|e| e.into_inner());
+    if said.0.is_none_or(|at| at.elapsed() >= ASKED_EVERY) {
+        said.0 = Some(Instant::now());
+        let ctx = ctx.clone();
+        crate::off_thread::spawn("the program's memory asked", None, move || {
+            let now = program_bytes();
+            SAID.lock().unwrap_or_else(|e| e.into_inner()).1 = now;
+            ctx.request_repaint();
+        });
+    }
+    said.1
+}
+
+/// What this program takes, bytes: its own memory, with what of it is on
+/// the disk.
+#[cfg(target_os = "macos")]
+fn program_bytes() -> Option<u64> {
+    let id = std::process::id().to_string();
+    let out = std::process::Command::new("/usr/bin/top")
+        .args(["-l", "1", "-pid", &id, "-stats", "mem"])
+        .output()
+        .ok()?;
+    of_top(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// The memory in the last line of `top -stats mem`: "33G", "1824K+".
+#[cfg(any(target_os = "macos", test))]
+fn of_top(said: &str) -> Option<u64> {
+    let last = said.lines().rfind(|l| !l.trim().is_empty())?.trim();
+    let last = last.trim_end_matches(['+', '-']);
+    let digits = last.trim_end_matches(|c: char| !c.is_ascii_digit());
+    let unit = match &last[digits.len()..] {
+        "B" | "" => 1,
+        "K" => 1 << 10,
+        "M" => 1 << 20,
+        "G" => 1 << 30,
+        _ => return None,
+    };
+    Some(digits.parse::<u64>().ok()? * unit)
+}
+
+/// As above.
+#[cfg(target_os = "linux")]
+fn program_bytes() -> Option<u64> {
+    let said = std::fs::read_to_string("/proc/self/status").ok()?;
+    let of = |name: &str| -> Option<u64> {
+        let line = said.lines().find_map(|l| l.strip_prefix(name))?;
+        line.trim().strip_suffix("kB")?.trim().parse().ok()
+    };
+    Some((of("VmRSS:")? + of("VmSwap:").unwrap_or(0)) * 1024)
+}
+
+/// As above.
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+fn program_bytes() -> Option<u64> {
+    None
 }
 
 /// The effect of the memory for the ground and the points, measured.
@@ -342,4 +442,21 @@ pub fn ui(ui: &mut egui::Ui) {
             .weak(),
         );
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The system's words for a program's memory.
+    #[test]
+    fn the_memory_of_the_program_is_read() {
+        let said = |v: &str| of_top(&format!("Processes: 1 total\n\nMEM  \n{v}\n"));
+        assert_eq!(said("1824K"), Some(1824 << 10));
+        assert_eq!(said("33G+"), Some(33 << 30));
+        assert_eq!(said("712M-"), Some(712 << 20));
+        assert_eq!(said("N/A"), None);
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        assert!(program_bytes().is_some_and(|b| b > 1_000_000));
+    }
 }
