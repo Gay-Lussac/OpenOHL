@@ -26,6 +26,7 @@ use crate::opened::Place;
 mod line;
 mod parts;
 mod steel;
+mod tools;
 
 const PLUGIN: &str = "foundation-check-example";
 const APART: &str = "foundation-check-example/example-apart";
@@ -1704,7 +1705,8 @@ fn the_window_is_kept_between_runs() {
 #[test]
 fn the_guides_have_their_headings() {
     use ohl_foundation_ui::{
-        EDIT_GUIDE, GIVING_GUIDE, GROUND_GUIDE, MEASURED_GUIDE, SAVE_GUIDE, SECTION_GUIDE,
+        EDIT_GUIDE, GIVING_GUIDE, GROUND_GUIDE, HANDLES_GUIDE, MEASURED_GUIDE, SAVE_GUIDE,
+        SECTION_GUIDE,
     };
     for (page, anchor) in [
         crate::app::GUIDE,
@@ -1717,6 +1719,7 @@ fn the_guides_have_their_headings() {
         GIVING_GUIDE,
         SAVE_GUIDE,
         SECTION_GUIDE,
+        HANDLES_GUIDE,
     ] {
         let file = examples().join("../docs").join(format!("{page}.md"));
         let text = std::fs::read_to_string(&file).unwrap();

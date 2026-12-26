@@ -233,6 +233,17 @@ impl Doc {
         }
     }
 
+    /// The changes of `field` going on taken back as if they had not been
+    /// made: a drag given up.
+    pub fn give_up(&mut self, field: &str) {
+        if self.open.as_deref() == Some(field) {
+            self.open = None;
+            if let Some(s) = self.undo.pop() {
+                self.text = s.text;
+            }
+        }
+    }
+
     pub fn undo_name(&self) -> Option<&str> {
         self.undo.last().map(|s| s.what.as_str())
     }

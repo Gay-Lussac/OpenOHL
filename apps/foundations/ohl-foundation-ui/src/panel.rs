@@ -245,6 +245,8 @@ pub struct FoundationPanel {
     pub(crate) carry: Option<crate::carry::Carry>,
     /// The cut shown.
     pub(crate) cut: crate::section::Cut,
+    /// What sizes are dragged at in the drawings.
+    pub(crate) handles: crate::handles::Handles,
     norm: Option<String>,
     /// The files offered, and the checks found, with what went wrong.
     files: [Vec<PathBuf>; 3],
@@ -478,6 +480,7 @@ impl FoundationPanel {
                 self.page = Page::Calculation;
             }
             (self.ask, self.carry) = (None, None);
+            self.handles = Default::default();
             self.chosen = Default::default();
             self.follow_line(host, true);
             self.take_back();
@@ -629,7 +632,8 @@ impl FoundationPanel {
         self.profiles.clone_from(host.profiles);
         let ground = (self.ground.as_ref().and_then(Picked::shown))
             .map(|g| OfLine::on_terrain(host.of_line.as_ref(), g));
-        let found = (p.shown())
+        // (One not whole yet has stand-ins in it, for its steel too.)
+        let found = (p.shown().filter(|_| !p.drawn_early()))
             .and_then(|f| SteelInside::of(f, &host.feet, ground.as_deref(), host.profiles));
         p.found = (found.as_ref()).map_or(Vec::new(), |f| f.said.clone());
         self.found = (of, found);
@@ -1374,7 +1378,7 @@ impl FoundationPanel {
     ) -> Option<(u64, Option<Scene>)> {
         let now = self.refresh(host, ctx);
         // (While a field does not read, as it was before.)
-        let of = self.foundation.as_ref()?.shown()?;
+        let of = self.foundation.as_ref()?.drawn()?;
         let ground = (self.ground.as_ref().and_then(Picked::shown))
             .map(|g| OfLine::on_terrain(host.of_line.as_ref(), g));
         // (The row clicked of a result out of date marks nothing.)

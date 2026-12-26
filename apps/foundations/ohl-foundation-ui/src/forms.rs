@@ -1665,6 +1665,40 @@ pub(crate) fn stand_in(kind: Kind) -> toml::Value {
     }
 }
 
+/// The field at `way` below `parts`.
+pub(crate) fn field(parts: &'static [Part], way: &str) -> Option<&'static Field> {
+    let (key, rest) = match way.split_once('.') {
+        Some((key, rest)) => (key, Some(rest)),
+        None => (way, None),
+    };
+    parts.iter().find_map(|p| match (p, rest) {
+        (Part::One(f), None) => (f.key == key).then_some(f),
+        (Part::Either(e), None) => (e.options.iter()).flat_map(|o| o.1).find(|f| f.key == key),
+        (Part::Sub(s), Some(rest)) if s.key == key => field(s.parts, rest),
+        // (The row's number is left out.)
+        (Part::Rows(r), Some(rest)) if r.key == key => field(r.parts, rest.split_once('.')?.1),
+        _ => None,
+    })
+}
+
+/// `si` as a text in the unit of `before`, what stood there, else in the
+/// usual one of `kind`; `kind` a length or an angle.
+pub(crate) fn typed_as(kind: Kind, si: f64, before: &str) -> Option<String> {
+    let Kind::Quantity(u) = kind else {
+        return None;
+    };
+    let one = |unit: &str| -> Option<f64> {
+        let text = format!("1 {unit}");
+        (text.parse::<Length>().map(Length::si).ok())
+            .or_else(|| text.parse::<Angle>().map(Angle::si).ok())
+    };
+    let there = (before.split_once(char::is_whitespace)).map(|(_, unit)| unit.trim());
+    let (unit, size) = (there.into_iter().chain([u.usual])).find_map(|u| Some((u, one(u)?)))?;
+    // (What the unit makes of a tenth stays a tenth.)
+    let number = (si / size * 1e6).round() / 1e6;
+    Some(format!("{number} {unit}"))
+}
+
 /// A new foundation's text: its shape, with not one measure.
 pub(crate) fn new_foundation(shape: &str, more: &[&str]) -> String {
     // (A pole in the ground itself has neither concrete nor steel in it.)
@@ -1860,6 +1894,27 @@ pub(crate) mod tests {
             "0.7 m, 0 m; 0.7 m, -700 mm"
         );
         assert_eq!(shown(Kind::Quantity(&M), &t["d"]), "2.5 m");
+    }
+
+    /// A size dragged is written in the unit its field had.
+    #[test]
+    fn a_size_keeps_the_unit_that_stands_there() {
+        let m = |si, before| typed_as(Kind::Quantity(&M), si, before);
+        assert_eq!(m(2.45, "2.4 m").as_deref(), Some("2.45 m"));
+        assert_eq!(m(2.45, "2400 mm").as_deref(), Some("2450 mm"));
+        assert_eq!(m(0.3, "").as_deref(), Some("0.3 m"));
+        let lean = typed_as(Kind::Quantity(&DEG), 0.3_f64, "15 deg").unwrap();
+        assert!(
+            lean.starts_with("17.18") && lean.ends_with(" deg"),
+            "{lean}"
+        );
+        let way = "footing.pile.1.casing.wall";
+        assert_eq!(field(FOUNDATION, way).unwrap().label, "Wall");
+        assert_eq!(
+            field(FOUNDATION, "block.diameter").unwrap().label,
+            "Diameter"
+        );
+        assert!(field(FOUNDATION, "block").is_none());
     }
 
     /// Movements in mm, the file in m; what is not typed is 0.

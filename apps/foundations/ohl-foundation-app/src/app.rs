@@ -382,10 +382,15 @@ impl FoundationsApp {
             foundation,
         };
         let mut steel = self.panel.steel_shown();
-        self.view.ui(ui, self.rs.as_ref(), shown, &mut steel);
+        let seen = self.view.ui(ui, self.rs.as_ref(), shown, &mut steel);
         if let Some(on) = steel {
             self.panel.show_steel(on);
         }
+        self.view.taken = seen
+            .and_then(|s| {
+                self.with_host(|panel, host| panel.drag_in_space(ui, host, &s.response, &s.camera))
+            })
+            .unwrap_or(false);
     }
 
     /// Opens the structure in OHL-Structure, at its place in the line.

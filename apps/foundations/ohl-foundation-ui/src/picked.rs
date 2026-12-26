@@ -39,6 +39,10 @@ pub(crate) trait Kept: Clone + serde::de::DeserializeOwned {
     fn library(_folders: &[PathBuf]) -> Vec<PathBuf> {
         Vec::new()
     }
+    /// Whether it can be drawn without the values at `missing`.
+    fn drawn_without(_missing: &[(String, String)]) -> bool {
+        false
+    }
     /// Lays the values of the entries named in `values` into them.
     fn fill(_values: &mut toml::Table, _parts: &Parts) -> Filled {
         Filled::default()
@@ -67,6 +71,29 @@ impl Kept for FoundationType {
 
     fn library(folders: &[PathBuf]) -> Vec<PathBuf> {
         library::files_of(folders, &LISTS)
+    }
+
+    /// Its measures are what a drawing needs: not its id, nor what its
+    /// concrete weighs.
+    fn drawn_without(missing: &[(String, String)]) -> bool {
+        const SIZES: [&str; 10] = [
+            "length",
+            "width",
+            "diameter",
+            "chimney_width",
+            "chimney_diameter",
+            "pad_height",
+            "depth",
+            "height",
+            "underside",
+            "at",
+        ];
+        const SHAPES: [&str; 5] = ["embedded", "block", "footing", "slab", "frame"];
+        !missing.iter().any(|(way, _)| {
+            let mut steps = way.split('.');
+            let shape = steps.next().is_some_and(|s| SHAPES.contains(&s));
+            shape && steps.next_back().is_some_and(|k| SIZES.contains(&k))
+        })
     }
 
     fn fill(values: &mut toml::Table, parts: &Parts) -> Filled {
@@ -169,6 +196,12 @@ pub(crate) struct Picked<T> {
     pub read: Result<T, String>,
     /// The last that read, with its text's values, while its text does not.
     last: Option<(T, toml::Table)>,
+    /// One to be drawn that lacks what a drawing does not need (its id, what
+    /// its concrete weighs): stand-ins are in it, nothing may be calculated
+    /// of it.
+    to_draw: Option<T>,
+    /// What is drawn is what its text says now, not what it said before.
+    pub drawn_now: bool,
     /// Its text's values (none: it is no TOML).
     pub values: Option<toml::Table>,
     pub looked: Looked,
@@ -201,6 +234,8 @@ impl<T: Kept> Picked<T> {
             stamp: 0,
             read: Err(String::new()),
             last: None,
+            to_draw: None,
+            drawn_now: false,
             values: None,
             looked: Looked::default(),
             editing: Editing::default(),
@@ -240,8 +275,20 @@ impl<T: Kept> Picked<T> {
         if let (Ok(t), Some(v)) = (&self.read, &self.values) {
             self.last = Some((t.clone(), v.clone()));
         }
-        self.looked =
-            (self.values.as_ref()).map_or_else(Looked::default, |v| look::<T>(v, &self.parts));
+        let (looked, filled) =
+            (self.values.as_ref()).map_or_else(Default::default, |v| look::<T>(v, &self.parts));
+        self.looked = looked;
+        self.drawn_now = self.read.is_ok();
+        if self.read.is_ok() {
+            self.to_draw = None;
+        } else if !self.looked.missing.is_empty()
+            && self.looked.problems.is_empty()
+            && self.looked.unknown.is_empty()
+            && T::drawn_without(&self.looked.missing)
+        {
+            self.to_draw = filled;
+            self.drawn_now = self.to_draw.is_some();
+        }
     }
 
     /// Its libraries read anew with the next look, whenever they were written.
@@ -293,6 +340,17 @@ impl<T: Kept> Picked<T> {
     /// What it reads as, or did last.
     pub fn shown(&self) -> Option<&T> {
         self.last.as_ref().map(|(t, _)| t)
+    }
+
+    /// What is drawn of it: what it reads as or did last, or the measures of
+    /// one that is not whole yet.
+    pub fn drawn(&self) -> Option<&T> {
+        self.to_draw.as_ref().or_else(|| self.shown())
+    }
+
+    /// Whether what is drawn is one that is not whole yet.
+    pub fn drawn_early(&self) -> bool {
+        self.to_draw.is_some()
     }
 
     /// What it says as a number, with what was typed and does not read.
@@ -458,7 +516,9 @@ impl Walk {
     }
 }
 
-fn look<T: Kept>(values: &toml::Table, parts: &Parts) -> Looked {
+/// What `values` say, and what they read as with stand-ins for what is
+/// missing.
+fn look<T: Kept>(values: &toml::Table, parts: &Parts) -> (Looked, Option<T>) {
     let mut copy = values.clone();
     let of_entries = T::fill(&mut copy, parts);
     let mut walk = Walk {
@@ -472,13 +532,14 @@ fn look<T: Kept>(values: &toml::Table, parts: &Parts) -> Looked {
     walk.table(T::FORM, &mut copy, "");
     let Walk { mut out, filled } = walk;
     out.problems.extend(of_entries.problems);
-    if let Ok(t) = toml::Value::Table(copy).try_into::<T>() {
+    let read = toml::Value::Table(copy).try_into::<T>().ok();
+    if let Some(t) = &read {
         let of_a_stand_in =
             |p: &Problem| filled.contains(&p.at) || p.with.iter().any(|w| filled.contains(w));
         out.problems
             .extend(t.found().into_iter().filter(|p| !of_a_stand_in(p)));
     }
-    out
+    (out, read)
 }
 
 #[cfg(test)]
@@ -512,6 +573,22 @@ mod tests {
             ]
         );
         assert_eq!(l.unknown, ["footing.colour"]);
+    }
+
+    /// A new one is seen as soon as its measures are there, and not before.
+    #[test]
+    fn the_measures_are_enough_to_draw_it() {
+        let pad = "[footing]\npad_height = \"0.5 m\"\nchimney_width = \"0.6 m\"\nlength = 2\n\
+                   width = 2\n[footing.fill]\n[concrete]\n";
+        let p = Picked::<FoundationType>::new(pad.to_owned());
+        assert!(p.drawn().is_none(), "not without its depth");
+        let deep = pad.replace("width = 2", "width = 2\ndepth = 2");
+        let p = Picked::<FoundationType>::new(deep.clone());
+        assert!(p.drawn_early() && p.shown().is_none() && p.read.is_err());
+        assert_eq!(p.drawn().unwrap().depth(), 2.0);
+        // Not one that cannot be.
+        let p = Picked::<FoundationType>::new(deep.replace("0.5 m", "3 m"));
+        assert!(p.drawn().is_none());
     }
 
     #[test]

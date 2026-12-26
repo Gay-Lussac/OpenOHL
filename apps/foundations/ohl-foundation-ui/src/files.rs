@@ -53,12 +53,23 @@ pub struct Settings {
     /// The folders files were picked from, the last one last.
     folders: Vec<PathBuf>,
     pub(crate) times: Times,
+    /// The steps a size is dragged in, cm (none: 5; 0: no steps).
+    steps_cm: Option<f64>,
 }
 
 impl Settings {
     /// How long runs take on this computer.
     pub fn times(&self) -> &Times {
         &self.times
+    }
+
+    /// The steps a size is dragged in, cm (0: none).
+    pub(crate) fn steps_cm(&self) -> f64 {
+        self.steps_cm.unwrap_or(5.0)
+    }
+
+    pub(crate) fn set_steps_cm(&mut self, cm: f64) {
+        self.steps_cm = Some(cm.max(0.0));
     }
 
     /// What was picked for `place`.

@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The structure and its foundation in 3D, to look at: nothing is moved or
-//! picked here. The structure is drawn as OHL-Structure draws it
+//! The structure and its foundation in 3D. What is dragged on it is the
+//! foundation panel's ([`ohl_foundation_ui::FoundationPanel::drag_in_space`]);
+//! all else turns the view. The structure is drawn as OHL-Structure draws it
 //! (`ohl_structure_scene`), the foundation as its panel hands it over.
 
 use eframe::{egui, egui_wgpu};
@@ -48,6 +49,15 @@ pub struct View {
     structure: Option<(u64, [GpuScene; 2])>,
     foundation: Option<(u64, GpuScene)>,
     canvas: Canvas,
+    /// The pointer is on something to be dragged: its button does not move
+    /// the camera.
+    pub taken: bool,
+}
+
+/// What was drawn, for what is dragged on it.
+pub struct Seen {
+    pub response: egui::Response,
+    pub camera: Camera,
 }
 
 fn bounds(points: impl Iterator<Item = [f64; 3]>) -> Option<Bounds> {
@@ -95,10 +105,10 @@ impl View {
         rs: Option<&egui_wgpu::RenderState>,
         shown: Shown<'_>,
         steel: &mut Option<bool>,
-    ) {
+    ) -> Option<Seen> {
         let Some(rs) = rs else {
             ui.centered_and_justified(|ui| ui.label("The 3D view needs a GPU (wgpu)."));
-            return;
+            return None;
         };
         let g = shown.geometry;
         let (rect, response) =
@@ -142,7 +152,8 @@ impl View {
             let at = [p.x - rect.min.x, p.y - rect.min.y].map(f64::from);
             view3d::on_plane(&seen, at, size).unwrap_or(seen.target)
         };
-        if response.dragged() {
+        let taken = self.taken && response.dragged_by(egui::PointerButton::Primary);
+        if response.dragged() && !taken {
             view3d::drag_camera(ui, &response, camera, &mut self.orbit_pivot, under);
         } else {
             self.orbit_pivot = None;
@@ -181,6 +192,7 @@ impl View {
             shown.ahead,
         );
         self.buttons(ui, rect, steel);
+        Some(Seen { response, camera })
     }
 
     /// The buttons over the view's top left.

@@ -9,13 +9,15 @@
 //! glass, its sizes beside it ([`crate::section_steel`]).
 
 use eframe::egui;
-use egui::{Align2, Color32, FontId, Rect, Shape as Paint, Stroke, pos2, vec2};
+use egui::{Align2, Color32, FontId, Pos2, Rect, Shape as Paint, Stroke, Vec2, pos2, vec2};
 use ohl_foundation_model::bodies::{Body, Part as Of, Shape};
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_ui::tool_window;
 
 use crate::ground_drawing::{self, MARKS, Place, VALUES, corners, pattern, spread, step};
+use crate::handles::{Paper, View};
 use crate::lie::Lie;
+use crate::measures::{Measure, Under};
 use crate::of_line::OfLine;
 use crate::panel::{FoundationPanel, Host};
 use crate::picked::Picked;
@@ -188,7 +190,7 @@ impl FoundationPanel {
             }
         });
         self.cut = cut;
-        let foundation = self.foundation.as_ref().and_then(Picked::shown);
+        let foundation = self.foundation.as_ref().and_then(Picked::drawn);
         let ground = (self.ground.as_ref()).and_then(|p| p.shown().zip(p.shown_values()));
         let there = ground.map(|(g, _)| OfLine::on_terrain(host.of_line.as_ref(), g));
         let mut ground = there.as_deref().zip(ground.map(|g| g.1));
@@ -212,7 +214,7 @@ impl FoundationPanel {
             (
                 "foundation",
                 foundation.is_some(),
-                self.foundation.as_ref().is_some_and(|p| p.read.is_err()),
+                (self.foundation.as_ref()).is_some_and(|p| p.read.is_err() && !p.drawn_early()),
             ),
             (
                 "ground",
@@ -247,7 +249,71 @@ impl FoundationPanel {
             flat: &flat(&bodies, feet, cut),
             steel: steel.as_ref(),
         };
-        draw(ui, &drawn, ground, cut, foot, &lie);
+        let held = self.handles.sheet();
+        let (response, sheet) = draw(ui, &drawn, ground, cut, foot, &lie, held);
+        let on = OnSheet {
+            sheet,
+            corner: response.rect.min,
+            along: cut.along,
+        };
+        let all = self.sizes(host, Some(cut));
+        self.drag_sizes(ui, &response, &on, all, View::Section(sheet));
+    }
+}
+
+/// Where the drawing lies in its place.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Sheet {
+    /// The structure's middle at the height `level`, from the corner, px.
+    zero: Vec2,
+    /// px for a metre.
+    scale: f32,
+    level: f64,
+}
+
+impl Sheet {
+    #[allow(clippy::cast_possible_truncation)]
+    fn at(&self, corner: Pos2, [h, z]: [f64; 2]) -> Pos2 {
+        let off = vec2(h as f32, (self.level - z) as f32) * self.scale;
+        corner + self.zero + off
+    }
+}
+
+/// The drawing as something to drag sizes on.
+struct OnSheet {
+    sheet: Sheet,
+    corner: Pos2,
+    along: bool,
+}
+
+impl Paper for OnSheet {
+    fn place(&self, p: [f64; 3]) -> Option<Pos2> {
+        let h = p[usize::from(self.along)];
+        Some(self.sheet.at(self.corner, [h, p[2]]))
+    }
+
+    fn pull(&self, m: &Measure, at: Pos2) -> Option<f64> {
+        /// Of a way that goes more out of the sheet than along it nothing is
+        /// seen.
+        const SEEN: f64 = 0.35;
+        let out = [m.out[usize::from(self.along)], m.out[2]];
+        let long = out[0].hypot(out[1]);
+        let off = (at - self.place(m.at)?) / self.sheet.scale;
+        let by = f64::from(off.x) * out[0] - f64::from(off.y) * out[1];
+        (long > SEEN).then(|| by / (long * long))
+    }
+}
+
+/// Whether `m` is dragged in the cut `cut` through the foot at `foot`.
+pub(crate) fn in_cut(m: &Measure, bodies: &[Body], cut: Cut, foot: [f64; 3]) -> bool {
+    let o = usize::from(!cut.along);
+    match m.under {
+        Under::Foot(k) => k == cut.foot,
+        Under::All => true,
+        Under::Beam(k) => bodies.get(k).is_some_and(|b| match b.shape {
+            Shape::Box { min, max } => min[o] <= foot[o] && foot[o] <= max[o],
+            Shape::Round { .. } => false,
+        }),
     }
 }
 
@@ -257,7 +323,8 @@ struct Drawn<'a> {
     steel: Option<&'a Steel>,
 }
 
-/// Draws `drawn` in the ground as it lies.
+/// Draws `drawn` in the ground as it lies; `held`: where it stays while a size
+/// is dragged (else as large as it goes). What it is drawn on, and where.
 #[allow(clippy::cast_possible_truncation)]
 fn draw(
     ui: &mut egui::Ui,
@@ -266,10 +333,11 @@ fn draw(
     cut: Cut,
     foot: [f64; 3],
     lie: &Lie,
-) {
+    held: Option<Sheet>,
+) -> (egui::Response, Sheet) {
     let flat = drawn.flat;
     let size = ui.available_size().max(vec2(420.0, 240.0));
-    let (r, p) = ui.allocate_painter(size, egui::Sense::hover());
+    let (r, p) = ui.allocate_painter(size, egui::Sense::click_and_drag());
     let area = r.rect.shrink(4.0);
     let dark = ui.visuals().dark_mode;
     let ink = ui.visuals().text_color();
@@ -369,9 +437,21 @@ fn draw(
         inside.right() - sizes - room.x / 2.0 - ((left + right) / 2.0) as f32 * scale,
         inside.top() + over as f32 * scale,
     );
-    let down = |depth: f64| zero.y + depth as f32 * scale;
-    let to = |v: [f64; 2]| pos2(zero.x + v[0] as f32 * scale, down(surface - v[1]));
-    let bottom = down(deep).min(inside.bottom());
+    let fits = Sheet {
+        zero: zero - r.rect.min,
+        scale,
+        level: surface,
+    };
+    // (Drawn larger with every bit dragged it would run away from the
+    // pointer.)
+    let sheet = held.unwrap_or(fits);
+    let scale = sheet.scale;
+    let to = |v: [f64; 2]| sheet.at(r.rect.min, v);
+    let down = |depth: f64| to([0.0, surface - depth]).y;
+    let bottom = match held {
+        Some(_) => inside.bottom(),
+        None => down(deep).min(inside.bottom()),
+    };
 
     let place = Place {
         inside,
@@ -509,6 +589,7 @@ fn draw(
     }
     let words = words.join("; ");
     r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Image, true, &words));
+    (r, sheet)
 }
 
 #[cfg(test)]

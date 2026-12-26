@@ -292,6 +292,9 @@ impl FoundationPanel {
         {
             found::short(f, ui);
         }
+        if which == Which::Foundation {
+            self.steps_row(ui, host);
+        }
         ui.separator();
         let mut csv = None;
         egui::ScrollArea::both()
@@ -929,7 +932,7 @@ fn page<T: Kept>(ui: &mut egui::Ui, p: &mut Picked<T>, others: &[String]) -> Opt
     {
         error_label(ui, e);
     }
-    if p.read.is_err() && p.shown().is_some() {
+    if p.read.is_err() && !p.drawn_early() && p.shown().is_some() {
         ui.weak("The 3D view shows it as it was when it last read.");
     }
     wish

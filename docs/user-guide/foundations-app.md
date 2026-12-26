@@ -355,11 +355,54 @@ says what is taken then (*0 m*, *not given*, *the structure's*).
 | **Add: …**, **Remove** | A part that can be left out: beams between the footings, the hole for a pole, the fill of the pit, a casing, a load test, the concrete. |
 | **Add a row**, **Copy the row**, **Remove the row**, **Up**, **Down** | The rows of micropiles, and the depths of a pole's stiffness. |
 
-The 3D view and the Section follow while you type. **What cannot be is said at
+The 3D view and the Section follow while you type; a new foundation is seen as soon as
+all measures of its shape are there, before its id, weights and origins are. **What cannot be is said at
 its field** as it is typed, in red, and at the top: a pad higher than it lies
 deep, a bond longer than its pile. The 3D view then shows the foundation as it
 was before. What only shows under this structure (beams between four feet under a pole) is
 said too, before Run.
+
+### Drag a size
+
+![A pad under a leg of the tutorial's pylon, its side being dragged in the 3D view: the orange square on its face, its value beside it, the field on the left with the same value](../images/foundations-app-drag.png)
+
+**What it is for.** A size changed where it is seen, in the 3D view or in the Section,
+instead of looked for among the fields.
+
+**How to use it:**
+
+1. Open the page **Measures**. Orange squares stand on the faces that can be moved. (On
+   the other pages there are none: a drag turns the view there and changes nothing.)
+2. Move the pointer over a square: it says which size it is and what it is now.
+3. Drag it. The drawing and the field follow. Let go: that is the value.
+4. Or **click** it: a small field opens there. Type the exact value and press Enter.
+
+| What has a square | Where |
+|---|---|
+| Pad, slab, block: along and across the line, depth, height of the pad | Its sides, its underside, its top |
+| Above ground | At the surface under the foot |
+| Chimney, pole, hole of a pole | Its side. A pole as thick as the structure's has no size of its own here |
+| Beams: width, height, underside | Their faces |
+| Micropiles: length, and the lean where **Leans towards** is given | The toe, and a point on the first pile of the row |
+
+| Key, option | What it does |
+|---|---|
+| **Drag sizes in steps of** | On the page **Measures**: 5 cm to begin with; 0: to the mm. A lean goes in whole degrees. Kept between two starts. |
+| **Alt** held | Without steps: to the mm, a lean to a tenth of a degree |
+| **Escape** | While dragging: the size is what it was. In the small field: nothing is written |
+| **Enter** | In the small field: written |
+
+**Good to know:**
+
+- **All feet stand on one type**: the squares are shown at the foot nearest to the
+  pointer, and the other feet follow, mirrored.
+- **A drag stops where the foundation could no longer be** (a pad higher than it lies
+  deep) and says why. In the small field such a value is not taken, and it says why too.
+- The value is written in the unit that stood there: `2400 mm` becomes `2450 mm`.
+- A size seen end on has no square; turn the view, or use the Section.
+- Its id and name stay as they are: where they say a size, change them too.
+- **Undo** takes back a whole drag, or a value typed there, in one step.
+- Nothing is calculated for it: a result shown before is out of date until **Run**.
 
 ## The steel inside
 
@@ -728,6 +771,7 @@ calculated and names it. [Every field](foundations.md#the-ground-ohlgr).
 
 **Section** opens a cut through the foundation as a tab beside the 3D view,
 drawn to scale from the two files alone; nothing is calculated for it.
+On the page **Measures** its sizes can be dragged here too ([Drag a size](#drag-a-size)).
 
 | Control | What it does |
 |---|---|
@@ -795,6 +839,8 @@ file. The brown line is the surface of the ground, the blue one the groundwater
 where its depth was given. The ground is drawn level even where the file gives
 it a slope. Beams and a slab need four feet on the corners of a rectangle; else
 they are left out here and the run says why it refuses them.
+
+On the page **Measures** its sizes can be dragged here ([Drag a size](#drag-a-size)).
 
 ![An invented pole in the ground: the hole's fill round it, the brown line of the surface, the blue one of the groundwater](../images/foundations-app-pole.png)
 
