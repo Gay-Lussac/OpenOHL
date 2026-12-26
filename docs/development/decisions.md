@@ -8,6 +8,23 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (one memory limit for the ground and the LiDAR points)
+
+Built, in active development (not approved yet).
+[The limit](../user-guide/calculation-options.md#the-memory-for-the-ground-and-the-lidar-points),
+roadmap O52, [measured](performance.md#the-memory-for-the-ground-and-the-lidar-points-2026-12-25).
+
+- **One limit for both**, kept with the application, by default half of the computer's memory: what the
+  ground alone was measured against before.
+- **The ground of the routes worked on is never coarsened, only refused**: the checks take it, and a check
+  must not run on another ground. Refused with the amounts and where the limit is set.
+- **The points get the rest**, at least 500 000: a view with none would seem to say that there are none.
+  The view says it when the limit, not the budget set, makes it coarser.
+- **No number depends on it**: a check reads its points and its ground by place. Tested: the same check at
+  several limits, bit for bit.
+- **A piece of ground is reckoned at 9.5 MB**, as measured on a country (7 MB before, too little); as many
+  pieces far away are kept as before. The ground is therefore refused somewhat earlier than before.
+
 ## 2026-12-25 (a cloud's points per class counted after the opening)
 
 Built, in active development (not approved yet).

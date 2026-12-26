@@ -952,8 +952,10 @@ impl View3d {
             pixels_per_radian,
             render_distance: lod.row(Layer::Points).render_distance,
         };
+        // The points within the memory for the ground and the points.
+        let allowed = crate::memory_limit::points(model);
         let limits = ohl_pointcloud::octree::LodLimits {
-            point_budget: lod.points.budget,
+            point_budget: lod.points.budget.min(allowed),
             max_error: lod.points.max_error,
             share: 1.0 / every as f64,
         };
@@ -963,6 +965,8 @@ impl View3d {
                 gpu: GpuScene::new(device, s),
                 points,
             });
+        let short = allowed < lod.points.budget && p.octree.stats.capped;
+        p.octree.stats.memory = short.then_some(allowed);
         changed
     }
 
@@ -2950,6 +2954,18 @@ impl View3d {
         }
         // The structures as deflected in the reference case, or why not.
         crate::structure_reference::paint_note(&painter, rect, model);
+        // Fewer LiDAR points than set, for the memory they may take.
+        if fr.visible.contains(&Layer::Points)
+            && let Some(n) = self.points.as_ref().and_then(|p| p.octree.stats.memory)
+        {
+            // (At the top, on as many lines as it takes: the bottom has the
+            // tools and their hint.)
+            let colour = egui::Color32::from_rgb(255, 190, 60);
+            let font = egui::FontId::proportional(12.0);
+            let text = crate::memory_limit::coarser(n);
+            let text = painter.layout(text, font, colour, (rect.width() - 16.0).max(80.0));
+            painter.galley(rect.left_top() + egui::vec2(8.0, 26.0), text, colour);
+        }
         // The cuts' slabs (outlined in the main view).
         if !self.cut_outlines.is_empty() {
             let whole = camera.projector(size);

@@ -259,6 +259,8 @@ mod link_tests;
 #[cfg(test)]
 mod member_tests;
 #[cfg(test)]
+mod memory_limit_tests;
+#[cfg(test)]
 mod plan_background_tests;
 #[cfg(test)]
 mod revision_tests;

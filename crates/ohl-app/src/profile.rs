@@ -82,6 +82,9 @@ pub struct ProfileView {
     pub(crate) made_kept: usize,
     /// The ground drawn is not the one of now (being made).
     pub(crate) ground_waits: bool,
+    /// The ground could not be made, or was refused (its memory): none of
+    /// it is asked for here.
+    ground_refused: bool,
     /// Visible stations.
     range: Option<[f64; 2]>,
     /// At a fixed aspect ratio: the height at the middle of the view.
@@ -1478,6 +1481,15 @@ impl ProfileView {
                 ui.visuals().weak_text_color(),
             );
         }
+        if self.ground_refused {
+            painter.text(
+                rect.center_top() + egui::vec2(0.0, 24.0),
+                egui::Align2::CENTER_TOP,
+                "The ground is not drawn: it was not made (the status bar says why)",
+                egui::FontId::proportional(12.0),
+                ui.visuals().warn_fg_color,
+            );
+        }
         if self.ground_waits {
             let before = &self.drawing.as_ref().expect("built").1.drawing.ground;
             painter.text(
@@ -1828,9 +1840,12 @@ impl ProfileView {
             .ground
             .as_ref()
             .map_or_else(std::sync::Weak::new, Arc::downgrade);
+        let refused = matches!(model.ground_wait, Some(crate::model::GroundWait::Failed(_)));
+        // (Refused before and no longer: asked for now.)
         if let Some((serial, done)) = &self.ground_done
             && *serial == self.drawing_serial
             && std::sync::Weak::ptr_eq(done, &of)
+            && self.ground_refused <= refused
         {
             return;
         }
@@ -1843,6 +1858,7 @@ impl ProfileView {
             return;
         }
         self.ground_waits = false;
+        self.ground_refused = false;
         self.ground_depth = depth;
         let mut now: Vec<Option<Arc<Along>>> = Vec::new();
         if let Some(g) = &model.ground {
@@ -1876,6 +1892,8 @@ impl ProfileView {
                     self.grounds.retain(|g| g.0 != m.0);
                     self.grounds.push(m);
                 }
+            } else if !missing.is_empty() && refused {
+                self.ground_refused = true;
             } else if !missing.is_empty() {
                 self.ground_waits = true;
                 // (One at a time: what changed meanwhile comes after it.)

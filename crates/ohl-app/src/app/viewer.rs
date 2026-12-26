@@ -373,6 +373,8 @@ impl TabViewer for Viewer<'_> {
                 {
                     ui.ctx().request_repaint();
                 }
+                ui.separator();
+                crate::memory_limit::views_ui(ui, &r.model, view3d.stream_stats());
                 None
             }
             Tab::Table(kind) => {

@@ -1069,6 +1069,11 @@ pub struct GroundFor {
     /// What the profile drew the ground along then
     /// ([`crate::profile::ProfileView::ground_boxes`]).
     shown: u64,
+    /// The memory its pieces could take then.
+    room: Room,
+    /// How many pieces were there then; how many since, and since when.
+    there: usize,
+    grown: Option<(usize, std::time::Instant)>,
     /// The ground with the pieces far from the routes now worked on let
     /// go, sent before those near them are made ([`ground_there`]).
     first: Option<std::sync::mpsc::Receiver<GroundMade>>,
@@ -1129,14 +1134,53 @@ pub(crate) fn span_boxes_by(
         .collect()
 }
 
-/// About what a piece takes in memory, with what is drawn of it, bytes.
-const PIECE_BYTES: u64 = 7_000_000;
+/// About what a piece takes in memory, with what is drawn of it, bytes
+/// (112 pieces of a country's ground: 961 MB and 95 MB drawn).
+pub(crate) const PIECE_BYTES: u64 = 9_500_000;
 
 /// The pieces there (by [`PIECE_BYTES`]) beyond which those far from the
 /// routes worked on and from what the profile shows are let go, bytes
 /// (decided 2026-12-20: on a country every piece made stayed; 0.96 GB for
 /// one route).
-const PIECES_KEPT_BYTES: u64 = 1 << 30;
+const PIECES_KEPT_BYTES: u64 = 1_450_000_000;
+
+/// The memory the ground's pieces may take (roadmap O52: one rule for the
+/// ground and the points, [`crate::memory_limit::views`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Room {
+    /// All of them, bytes: the ground near the routes worked on is refused
+    /// where it alone would take more.
+    pub most: u64,
+    /// Beyond this, bytes, those far from the routes worked on are let go.
+    pub kept: u64,
+}
+
+impl Room {
+    /// What the limit set gives: at most half of it to what is far.
+    pub fn now() -> Self {
+        Self {
+            most: crate::memory_limit::ground_most(),
+            kept: PIECES_KEPT_BYTES.min(crate::memory_limit::views() / 2),
+        }
+    }
+
+    /// Whether `pieces` fit in it.
+    fn holds(&self, pieces: usize) -> bool {
+        pieces as u64 * PIECE_BYTES <= self.most
+    }
+}
+
+/// Every one of `a` and of `b`, in order.
+fn both(
+    a: &[ohl_terrain::pieces::Key],
+    b: &[ohl_terrain::pieces::Key],
+) -> BTreeSet<ohl_terrain::pieces::Key> {
+    a.iter().chain(b).copied().collect()
+}
+
+/// How long no piece came before those far from the routes worked on are
+/// looked for again.
+const SETTLED: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// `ground` without its pieces far from the routes worked on and from what
 /// the profile shows (those among neither `near` nor `shown`, both in
@@ -1181,11 +1225,12 @@ fn far_pieces(
 }
 
 /// The pieces of `ground` near the spans `boxes` made and what is to be
-/// drawn of them; refused where they would take more than half of this
-/// computer's memory. Those far from them and from where the profile shows
-/// the ground (`shown`) let go beyond `budget` ([`far_pieces_let_go`],
-/// [`PIECES_KEPT_BYTES`]): first, the ground without them sent to `first`
-/// (with what is to be drawn of it) before the others are made
+/// drawn of them; refused, and none of them kept, where they alone would
+/// take more than `room` has. Those far from them and from where the
+/// profile shows the ground (`shown`, where that fits too) let go beyond
+/// what `room` keeps ([`far_pieces_let_go`]): first, the ground without
+/// them sent to `first` (with what is to be drawn of it) before the others
+/// are made
 /// (2026-12-21: on a country both routes' pieces were held at once, 249
 /// of them, some 2 GB); again once they are made (those asked for
 /// meanwhile).
@@ -1197,13 +1242,31 @@ pub(crate) fn ground_there(
     boxes: &[Box2],
     shown: &[Box2],
     routes: BTreeSet<String>,
-    budget: u64,
+    room: Room,
     first: Option<&dyn Fn(GroundMade)>,
     stop: &ohl_core::budget::CancelToken,
 ) -> Result<GroundMade, String> {
     let t = std::time::Instant::now();
-    let keys = ground.keys_near(boxes);
-    let shown = ground.keys_near(shown);
+    let budget = room.kept;
+    let mut keys = ground.keys_near(boxes);
+    let refused = (!room.holds(keys.len())).then(|| {
+        format!(
+            "the ground of the routes worked on ({} pieces of 1 km) would take about {:.1} GB \
+             of memory, more than the {:.1} GB set for the ground and the LiDAR points. Tick \
+             fewer routes in Versions › Working on…, or set more in Project › Criteria › \
+             Calculation options…, Memory",
+            keys.len(),
+            (keys.len() as u64 * PIECE_BYTES) as f64 / 1e9,
+            room.most as f64 / 1e9
+        )
+    });
+    if refused.is_some() {
+        keys.clear();
+    }
+    let mut shown = ground.keys_near(shown);
+    if !room.holds(both(&keys, &shown).len()) {
+        shown.clear();
+    }
     let ground = match first {
         Some(send) if !ground.missing(&keys).is_empty() => {
             let kept = far_pieces_let_go(ground.clone(), &keys, &shown, budget);
@@ -1224,16 +1287,6 @@ pub(crate) fn ground_there(
     };
     let missing = ground.missing(&keys).len();
     let there = ground.pieces().len();
-    let need = (there + missing) as u64 * PIECE_BYTES;
-    let has = ohl_core::memory::system_bytes().unwrap_or(8 << 30);
-    let refused = (missing > 0 && need > has / 2).then(|| {
-        format!(
-            "it would take about {:.0} GB of memory for the routes worked on, more than half of \
-             the {:.0} GB this computer has. Tick fewer routes in Versions › Working on…",
-            need as f64 / 1e9,
-            has as f64 / 1e9
-        )
-    });
     if refused.is_none() {
         ground.prepare(&keys, &|| t.elapsed() < GROUND_MOST && !stop.is_cancelled())?;
         log::info!(
@@ -1262,14 +1315,13 @@ const GROUND_MOST: std::time::Duration = std::time::Duration::from_secs(600);
 fn ground_asked(
     spec: &str,
     classes: &[u8],
-    line: &ohl_line::Line,
-    corridor: f64,
+    corridor: &ohl_lidar::Corridor,
     boxes: &[Box2],
     routes: BTreeSet<String>,
+    room: Room,
     stop: &ohl_core::budget::CancelToken,
 ) -> Result<GroundMade, String> {
     let source = ohl_pointcloud::open_source(spec)?;
-    let corridor = ohl_lidar::Corridor::along_spans(line, corridor);
     let kept = ohl_io::ground_file::in_use();
     let build = crate::surfaces::LidarBuild::default();
     let by = (build.cell, build.max_edge);
@@ -1280,7 +1332,7 @@ fn ground_asked(
         pieces: (0, 0),
     };
     if let Some(m) =
-        ohl_io::ground_pieces::Maker::new(source.as_ref(), &corridor, classes, by, kept)?
+        ohl_io::ground_pieces::Maker::new(source.as_ref(), corridor, classes, by, kept)?
     {
         let Some(ground) = m.asked() else {
             return Ok(none(routes));
@@ -1290,18 +1342,19 @@ fn ground_asked(
             boxes,
             &[],
             routes,
-            PIECES_KEPT_BYTES,
+            room,
             None,
             stop,
         )?;
         // (All of it there, and no triangle: no ground.)
-        let empty = made
-            .tiles
-            .as_ref()
-            .is_some_and(|t| !t.whole.is_part() && t.of.num_triangles() == 0);
+        let empty = made.refused.is_none()
+            && made
+                .tiles
+                .as_ref()
+                .is_some_and(|t| !t.whole.is_part() && t.of.num_triangles() == 0);
         return Ok(if empty { none(made.routes) } else { made });
     }
-    let ground = ground_of(source.as_ref(), classes, &corridor, kept, &mut |m| {
+    let ground = ground_of(source.as_ref(), classes, corridor, kept, &mut |m| {
         log::info!("{m}");
     })?;
     Ok(GroundMade {
@@ -1528,12 +1581,15 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
         // The ground it gives: that of the ground points now.
         r.lidar_ground_rev = r.model.revisions.ground_points;
         let stop = r.lidar_ground_for.stop.0.clone();
+        let room = Room::now();
+        r.lidar_ground_for.room = room;
         r.lidar_ground.start(ctx, move || {
             let on = model.scope_kept();
             let line = model.line.clone();
             drop(model);
             let boxes = span_boxes(&line, on.as_deref().map(|s| &s.sections));
-            ground_asked(&spec, &ground, &line, corridor, &boxes, routes, &stop)
+            let corridor = ohl_lidar::Corridor::along_spans(&line, corridor);
+            ground_asked(&spec, &ground, &corridor, &boxes, routes, room, &stop)
         });
     }
     // A surface became the ground, or the points' ground is there: nothing
@@ -1597,6 +1653,7 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
                     .as_ref()
                     .is_some_and(|g| g.same_ground(&whole));
                 r.lidar_ground_for.of = Some((std::sync::Arc::downgrade(&whole), routes));
+                r.lidar_ground_for.there = there;
                 // (The ground and tiles of before freed off the window's
                 // thread.)
                 crate::off_thread::dropped((
@@ -1651,12 +1708,21 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
 /// Other routes are worked on than the ground's pieces were made for: those
 /// near their spans are made, in the background; what needs the ground
 /// waits for them. And a piece that could not be made when it was asked
-/// for: what needs the ground is refused, with the reason.
+/// for: what needs the ground is refused, with the reason. The same where
+/// the memory for the ground was set anew, or a check made pieces far away
+/// beyond what is kept.
 fn pieces_for_the_routes(ctx: &egui::Context, r: &mut crate::app::Ready) {
     let (failed, why) = ohl_terrain::pieces::failures();
     let new = failed > r.lidar_ground_for.failed;
     r.lidar_ground_for.failed = failed;
-    let Some(ground) = r.model.ground.clone().filter(|g| g.is_part()) else {
+    let room = Room::now();
+    // (Every piece there: looked at only where they are too many.)
+    let Some(ground) = r
+        .model
+        .ground
+        .clone()
+        .filter(|g| g.is_part() || !room.holds(g.pieces().len()))
+    else {
         return;
     };
     if r.lidar_ground.running() || r.lidar_ground_again {
@@ -1668,12 +1734,27 @@ fn pieces_for_the_routes(ctx: &egui::Context, r: &mut crate::app::Ready) {
     }
     let of = std::sync::Arc::downgrade(&ground);
     let (shown_key, shown) = r.profile.ground_boxes();
-    if r.lidar_ground_for.shown == shown_key
+    // Pieces made since (a check that reached far, a height asked for):
+    // looked at once none came for a while.
+    let there = ground.pieces().len();
+    let last = r.lidar_ground_for.grown.map(|g| g.0);
+    if last.unwrap_or(r.lidar_ground_for.there) != there {
+        r.lidar_ground_for.grown = Some((there, std::time::Instant::now()));
+    }
+    let too_many = there as u64 * PIECE_BYTES > room.kept
+        && r.lidar_ground_for.grown.is_some_and(|(_, at)| {
+            let waits = SETTLED.checked_sub(at.elapsed());
+            if let Some(d) = waits {
+                ctx.request_repaint_after(d);
+            }
+            waits.is_none()
+        });
+    let same = r.lidar_ground_for.room == room
         && r.lidar_ground_for
             .of
             .as_ref()
-            .is_some_and(|(g, routes)| g.ptr_eq(&of) && *routes == r.model.work_routes)
-    {
+            .is_some_and(|(g, routes)| g.ptr_eq(&of) && *routes == r.model.work_routes);
+    if same && r.lidar_ground_for.shown == shown_key && !too_many {
         return;
     }
     let _s = crate::perf::span("the LiDAR ground: pieces for the routes");
@@ -1685,10 +1766,30 @@ fn pieces_for_the_routes(ctx: &egui::Context, r: &mut crate::app::Ready) {
         on.as_deref().map(|s| &s.sections),
     );
     let near = ground.keys_near(&boxes);
+    let shown_keys = ground.keys_near(&shown);
+    let all = both(&near, &shown_keys).len();
     r.lidar_ground_for.shown = shown_key;
+    r.lidar_ground_for.room = room;
+    r.lidar_ground_for.there = there;
+    r.lidar_ground_for.grown = None;
+    // Refused already, for these routes and this limit: only the profile
+    // shows something else.
+    if same
+        && !room.holds(near.len())
+        && there as u64 * PIECE_BYTES <= room.kept
+        && matches!(
+            r.model.ground_wait,
+            Some(crate::model::GroundWait::Failed(_))
+        )
+    {
+        return;
+    }
+    // (What the profile shows beyond the limit goes when the routes, the
+    // view or the limit change, not for having been made again.)
     if r.model.ground_wait.is_none()
         && ground.missing(&near).is_empty()
-        && far_pieces(&ground, &near, &ground.keys_near(&shown), PIECES_KEPT_BYTES) == 0
+        && (room.holds(all) || (too_many && room.holds(near.len())))
+        && far_pieces(&ground, &near, &shown_keys, room.kept) == 0
     {
         r.lidar_ground_for.of = Some((of, routes));
         return;
@@ -1703,14 +1804,6 @@ fn pieces_for_the_routes(ctx: &egui::Context, r: &mut crate::app::Ready) {
             let _ = tx.send(made);
             ctx2.request_repaint();
         };
-        ground_there(
-            ground,
-            &boxes,
-            &shown,
-            routes,
-            PIECES_KEPT_BYTES,
-            Some(&send),
-            &stop,
-        )
+        ground_there(ground, &boxes, &shown, routes, room, Some(&send), &stop)
     });
 }

@@ -15793,7 +15793,9 @@ Built 2026-12-17, in active development (not approved yet):
   snap marker is looked for when the view rests, what can be clicked holds
   structures and spans as boxes, a selected structure's legs are kept;
   [measured](docs/development/performance.md#turning-a-countrys-3d-view-2026-12-18).
-  Not reached: the frame of a tick in Versions › Working on… (0.3–1.4 s).
+  The frame of a tick in Versions › Working on… took 0.3–1.4 s then; since
+  2026-12-20 its heavy pieces are made off the window's thread
+  ([measured](docs/development/performance.md#a-tick-in-working-on-measured-again-2026-12-26)).
 
 - **The opening does not grow with the points** (2026-12-25, in active
   development, not approved yet): the points per class of a large cloud, and
@@ -15801,13 +15803,11 @@ Built 2026-12-17, in active development (not approved yet):
   background; what needs them waits and says so, no check runs before
   ([user guide](docs/user-guide/terrain.md#lidar-points-by-place),
   [measured](docs/development/performance.md#a-clouds-points-per-class-counted-after-the-opening-2026-12-25)).
-
-Planned, nothing of it built:
-
-1. **A memory limit** of one's own for points and ground, by default from the
-   computer's memory; the view says when it shows a coarser share for it.
-   (Now: the ground of the routes worked on is refused, with the reason,
-   where it would take more than half of the computer's memory.)
+- **A memory limit for the ground and the points** (2026-12-25, in active
+  development, not approved yet), by default half of the computer's memory:
+  the ground of the routes worked on first, refused with the amounts where it
+  does not fit; the 3D view says when it shows a coarser share for it
+  ([user guide](docs/user-guide/calculation-options.md#the-memory-for-the-ground-and-the-lidar-points)).
 
 A check reads its points by place and never takes those loaded for the
 view: the same check with another camera gives the same numbers.

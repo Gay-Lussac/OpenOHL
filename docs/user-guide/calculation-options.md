@@ -21,7 +21,7 @@ this computer ([Settings explain their effect](calculation-level.md#its-time-and
 
 ![Further down: Sections in the blocks with Over sheaves (default); Local conditions on the spans with The worst of the two (default); Structures in the wire solve with Rigid (default, calculation level 2), Linear stiffness and Full structures, each with its time; Reference state of the structures beginning](../images/settings/calculation-options-2.png)
 
-![The end of the window: the Reference state of the structures with its reference case — none —, Solve and keep and Remove and the time; Wind at an angle on the wires unfolded with Projected area (default) and Cross-flow principle, the friction tick and the effect on a 300 m span; Memory one calculation may take 2.0 GB with this computer's memory; Jumper cut lengths kept at most 1000000, with the cuts kept now, their memory and the memory at the most set](../images/settings/calculation-options-3.png)
+![The end of the window: the end of the Reference state of the structures with Solve and keep and Remove and the time; Wind at an angle on the wires unfolded with Projected area (default) and Cross-flow principle, the friction tick and the effect on a 300 m span; Memory one calculation may take 2.0 GB with this computer's memory; Memory for the ground and the LiDAR points 17.2 GB, half of it, with what they take now and the effect measured; Jumper cut lengths kept at most 1000000, with the cuts kept now, their memory and the memory at the most set](../images/settings/calculation-options-3.png)
 
 *The reference state, the wind at an angle (unfolded for the picture)
 and the memory.*
@@ -155,7 +155,41 @@ The effect, in grey: a 300 m span of a 30 mm wire at 500 Pa — across
 | Control | Unit | Default | Allowed | What it does |
 |---|---|---|---|---|
 | **Memory one calculation may take** | GB | 2 | 0.5 to ¾ of this computer's memory | The electric field on the tiled floor: a floor needing more is refused before the run starts (coarser tiles, a smaller width or reach, or the plane under each point). Larger: finer tiles allowed, but the computer slows down or stops once the memory runs out. **Kept for every project on this computer**, taken at once (not on OK, not undone). Beside it: this computer's memory and the most offered. [Electric field](electric-field.md) |
+| **Memory for the ground and the LiDAR points** | GB | half of this computer's memory | 0.5 to ¾ of this computer's memory | What the ground made from LiDAR points and the points drawn may take together. Lower: the 3D view draws a coarser share of the points, and says so. **Only what is drawn changes, never a result** ([below](#the-memory-for-the-ground-and-the-lidar-points)). Beside it, in grey: what both take now and how many points may be drawn; **Default** takes it back. Also on the [Level of detail page](desktop-app.md#the-level-of-detail-page). **Kept for every project on this computer**, taken at once. |
 | **Jumper cut lengths kept at most** | cut lengths | 1 000 000 | 1 000 to 100 000 000 | A jumper given by its sag is cut once (its length found in still air) and the length kept until something it depends on changes. About twice the jumpers of the largest line solved are kept (at least 20 000), never more than this number; when full, the least recently used are dropped. **Only the time changes, never a result**: a cut dropped is made again, the same length. Lower: less memory; on a model with more jumpers than kept, the cuts dropped are made again in the next weather case — about 2.5–3 ms per jumper (the cores side by side) (measured: the second weather case of the 2 000-pylon synthetic country 4.4 s with its cuts kept, 20.7–20.9 s with every cut made again). Higher: only for models of more than 500 000 jumpers. The memory: 42–50 bytes per cut kept (the default at most about 70 MB; the 12 000-pylon country's 43 041 jumpers 2.2 MB). Beside it, in grey: the cuts kept now, their memory, the limit for the largest line solved and the memory at the most set. **Kept for every project on this computer**, taken at once. On the command line: `--jumper-cuts-kept N` before or after the command. [Jumpers](../theory/jumpers.md#cutting-a-jumper-given-by-its-sag) |
+
+### The memory for the ground and the LiDAR points
+
+One limit for both (built 2026-12-25, in active development, not approved
+yet), given out in this order:
+
+1. **The ground near the routes worked on**, about 9.5 MB for each piece of
+   1 km. It is never coarsened: the checks take it. Where it alone does not
+   fit, it is not made: the status bar and every check say how much it would
+   take, and no check runs. Tick fewer routes in **Versions › Working on…**
+   or set more memory; it is then made without opening the project again.
+2. **The ground elsewhere**, made when something asks for it: let go beyond
+   1.45 GB, or beyond half of the limit where that is less, and made again
+   when it is asked for, the same to the last digit.
+3. **The LiDAR points of the 3D view** get the rest, about 68 bytes for each
+   point drawn (45 in memory and on the graphics card, half as many again
+   kept), always at least 500 000 points. Where fewer fit than the
+   [point budget](desktop-app.md#point-budget) asks for, the view draws the
+   coarser level of the farther places and says so at its top left.
+
+The checks read their points from the project by place, every one, whatever
+the view shows: the same check gives the same numbers at any limit. An
+imported surface in one part is counted but never refused. What a check
+holds while it runs, the network itself and the backgrounds are not counted.
+
+Measured (2026-12-26) on an invented line whose routes worked on have 88
+pieces of ground, a point budget of 60 million, 6.5 million points in view:
+
+| Memory set | Ground | Points drawn | The view says it |
+|---|---|---|---|
+| 0.5 GB | refused (it would take 0.8 GB): no check runs | 6.5 million | no; the status bar says that the ground was refused |
+| 1 GB | all 88 pieces | 2.4 million | yes |
+| 2 GB, 8 GB | all 88 pieces | 6.5 million | – |
 
 ### The jumpers' cut lengths kept between runs
 

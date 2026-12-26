@@ -6367,6 +6367,49 @@ cargo test --profile bench-fast -p ohl-app opening_with_many_lidar_blocks -- --i
   looked for in it: now looked for on its thread; the slowest frame while the
   index is made is then 110–130 ms, the profile's wires painted (at load 32–34).
 
+### The memory for the ground and the LiDAR points (2026-12-25)
+
+One limit for the ground's pieces and the points drawn
+([user guide](../user-guide/calculation-options.md#the-memory-for-the-ground-and-the-lidar-points)).
+Measured on an invented line of 300 pylons, a route worked on with 88 pieces of
+ground (a point for 4 m²), 16 points/m² on 1.5 km by 1.5 km in view, a point
+budget of 60 million, each limit a process of its own (load 9–44, other builds
+running):
+
+```bash
+OHL_BENCH_GB=2 cargo test --profile bench-fast -p ohl-app \
+  the_views_memory_at_several_limits -- --ignored --nocapture
+```
+
+| Limit | Pieces of the ground | Points drawn (kept) | The whole program, before the view → after |
+|---|---|---|---|
+| 0.5 GB | refused: 0.8 GB needed | 6.5 (8.6) million | 1.0 → 2.0 GB |
+| 1 GB | 88 | 2.4 (3.2) million, said in the view | 1.1 → 1.9 GB |
+| 2 GB | 88 | 6.5 (8.6) million | 1.1 → 2.4 GB |
+| 8 GB | 88 | 6.5 (8.6) million | 1.0 → 2.0 GB |
+
+- **A point kept takes 39 to 48 bytes** (the program's memory at 1 GB against
+  that at 2 and 8 GB, by the points kept; one of four pairs gave 102, at load
+  over 30, not explained); 45 are reckoned.
+- **A piece of ground is reckoned at 9.5 MB** as measured on a country's dense
+  ground (112 pieces: 961 MB, and 95 MB drawn); these sparse ones take less, so
+  a sparse ground is refused earlier than it need be.
+- The same check (ground and points) at five limits: every finding and note
+  the same to the last digit (test
+  `a_check_gives_the_same_numbers_at_any_limit`).
+
+### A tick in Working on… measured again (2026-12-26)
+
+The invented network above, one route of 145 structures worked on, then
+another of 90 structures 387 km away (`country_opening_benchmark` with
+`OHL_BENCH_THEN=far`; load 14–24): the slowest frame 42 ms at the first
+opening and 29 ms at the next, none over 100 ms, the ground near the new route
+there after 0.39 and 0.27 s. The 0.3–1.4 s of 2026-12-18 are gone since the
+heavy pieces are made off the window's thread
+([2026-12-20](#a-route-ticked-and-applied-its-heavy-pieces-off-the-windows-thread-on-a-country-2026-12-20));
+on a network with a survey's points 45–106 ms were measured then. Nothing
+further built.
+
 ## Lists of a whole country (2026-12-17)
 
 The lists to choose from, with the routes worked on first and the rest folded

@@ -173,7 +173,8 @@ Under the table:
 | **Member and pole solids up to** | m | 400 | 0–50 000 | Members with a library profile and poles at levels 2 and 3 are drawn as solids in the chunks this close (0: never); see the solids distance above. |
 | **LiDAR point budget**: **points drawn at most** | million points | 5 | 0.1–200 | The budget of a streamed point cloud ([Point budget](#point-budget)); about 20 bytes of GPU memory per point, 1.5 × this kept. |
 | **error on the screen** | px | 1.5 | 0.1–50 | A node is refined while its points lie farther apart on the screen than this: smaller, more points for the same view. |
-| (a line) | | | | What the last frame did: nodes drawn of how many, points drawn and wanted, *budget reached*, nodes and points on the GPU, still loading — or *no point cloud streamed*. |
+| (a line) | | | | What the last frame did: nodes drawn of how many, points drawn and wanted, *budget reached* (or *the memory for the ground and the points reached*), nodes and points on the GPU, still loading — or *no point cloud streamed*. |
+| **Memory for the ground and the LiDAR points** | GB | half of this computer's memory | 0.5 – ¾ of it | What both may take together; the points get what the ground leaves ([Calculation options](calculation-options.md#the-memory-for-the-ground-and-the-lidar-points)). Every project on this computer; **Default** takes it back. |
 | **Defaults** | | | | Every value of the page back to its default. |
 
 ### Point budget

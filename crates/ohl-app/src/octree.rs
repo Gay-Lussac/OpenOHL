@@ -120,6 +120,10 @@ pub struct StreamStats {
     pub cached: (usize, u64),
     /// Whether the budget stopped the refinement.
     pub capped: bool,
+    /// The points allowed, where it was the memory for the ground and the
+    /// points that stopped it, not the budget set
+    /// ([`crate::memory_limit::points`]).
+    pub memory: Option<u64>,
 }
 
 /// A point cloud streamed by node.
@@ -338,6 +342,8 @@ impl PointOctree {
             pending,
             cached: (cache.len(), cache.points()),
             capped: selection.capped,
+            // (Said by the view, which knows the budget set.)
+            memory: None,
         };
         if let Some(s) = &self.settings {
             // Points drawn, at the share shown.

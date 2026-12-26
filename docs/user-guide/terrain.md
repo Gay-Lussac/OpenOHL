@@ -907,9 +907,11 @@ alignments and their points are draped on those pieces, and the 3D view
 turns about the ground drawn under the cursor: where no piece is there yet,
 an alignment is drawn at the heights of its points. A piece
 that cannot be made (the project file moved away, say) refuses what asked
-for it, with the reason. Where the pieces of the routes worked on would take
-more than half of the computer's memory, the ground is refused with the
-amount; ticking fewer routes makes it.
+for it, with the reason. Where the pieces of the routes worked on alone would take
+more than the [memory set for the ground and the LiDAR
+points](calculation-options.md#the-memory-for-the-ground-and-the-lidar-points),
+the ground is refused with the amounts, and the checks with it; ticking fewer
+routes or setting more memory makes it.
 
 ### LiDAR points by place
 
@@ -921,6 +923,10 @@ level of detail that holds them (a quarter, a sixteenth, … of the points),
 spread over the place. The view says which share it shows, and while they
 are read the thinned share is shown, said too. The checks never take the
 points held for the views: they read theirs from the file.
+
+The 3D view draws as many points as its budget asks for ([Point
+budget](desktop-app.md#point-budget)), fewer where the memory set for the
+ground and the points is reached; it says so at its top left.
 
 **The points per class are counted after the opening** (built 2026-12-25, in
 active development, not approved yet). Of a project's cloud of more than

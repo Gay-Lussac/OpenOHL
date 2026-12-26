@@ -601,7 +601,10 @@ fn far_pieces_are_let_go_before_those_near_are_made() {
         &boxes,
         &[],
         Default::default(),
-        0,
+        crate::lidar_edit::Room {
+            most: u64::MAX,
+            kept: 0,
+        },
         Some(&send),
         &Default::default(),
     )
@@ -635,7 +638,10 @@ fn far_pieces_are_let_go_before_those_near_are_made() {
         &boxes,
         &[],
         Default::default(),
-        u64::MAX,
+        crate::lidar_edit::Room {
+            most: u64::MAX,
+            kept: u64::MAX,
+        },
         Some(&send),
         &Default::default(),
     )
@@ -2174,12 +2180,16 @@ fn asked_over(
 /// pieces is the program's ([`crate::job::GroundWatch`]), so every run of
 /// the tests beside it in the same process would be refused as well
 /// (`cargo test`; under nextest each test has its own process anyway).
-fn in_a_process_of_its_own(name: &str) -> bool {
+pub(crate) fn in_a_process_of_its_own(name: &str) -> bool {
     const IN_IT: &str = "OHL_TEST_PROCESS_OF_ITS_OWN";
     if std::env::var_os(IN_IT).is_some() {
         return false;
     }
-    let test = format!("lidar_tests::{name}");
+    let test = if name.contains("::") {
+        name.to_owned()
+    } else {
+        format!("lidar_tests::{name}")
+    };
     let out = std::process::Command::new(std::env::current_exe().unwrap())
         .args([test.as_str(), "--exact", "--nocapture"])
         .env(IN_IT, "1")

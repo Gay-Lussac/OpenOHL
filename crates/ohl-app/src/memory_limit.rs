@@ -12,8 +12,12 @@
 //! but still keep a limit on the list that can be set to avoid
 //! overflows"; [`ohl_line::jumper::set_cuts_most`]).
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use eframe::egui;
 use ohl_electrical::electric;
+
+use crate::model::Model;
 
 /// The key in the application's storage, GB.
 const KEY: &str = "calculation.memory_gb";
@@ -21,6 +25,10 @@ const KEY: &str = "calculation.memory_gb";
 /// The key of the most jumper cut lengths kept, in the application's
 /// storage.
 const CUTS_KEY: &str = "calculation.jumper_cuts_most";
+
+/// The key of the memory for the ground and the LiDAR points, GB (none:
+/// the default, [`default_views`]).
+const VIEWS_KEY: &str = "views.memory_gb";
 
 /// The most that may be set: this share of the computer's memory (the
 /// rest for the system, the application and the other floors solved at
@@ -35,6 +43,12 @@ pub fn load(storage: &dyn eframe::Storage) {
         .and_then(|v| v.parse::<f64>().ok())
         .filter(|v| v.is_finite() && *v > 0.0);
     electric::set_floor_memory(gb.map(|g| g.min(most_gb()) * 1e9));
+    set_views(
+        storage
+            .get_string(VIEWS_KEY)
+            .and_then(|v| v.parse::<f64>().ok())
+            .filter(|v| v.is_finite() && *v > 0.0),
+    );
     let cuts = storage
         .get_string(CUTS_KEY)
         .and_then(|v| v.parse::<usize>().ok())
@@ -46,7 +60,189 @@ pub fn load(storage: &dyn eframe::Storage) {
 pub fn save(storage: &mut dyn eframe::Storage) {
     storage.set_string(KEY, (electric::floor_memory() / 1e9).to_string());
     storage.set_string(CUTS_KEY, ohl_line::jumper::cuts_most().to_string());
+    // (The default is not written: it follows the computer.)
+    let views = match VIEWS.load(Ordering::Relaxed) {
+        0 => String::new(),
+        v => (v as f64 / 1e9).to_string(),
+    };
+    storage.set_string(VIEWS_KEY, views);
 }
+
+/// The memory set for the ground and the LiDAR points of the views, bytes
+/// (0: the default). Roadmap O52.
+static VIEWS: AtomicU64 = AtomicU64::new(0);
+
+#[cfg(test)]
+thread_local! {
+    /// The limit of one test (its window's thread).
+    pub static VIEWS_OF_TEST: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+}
+
+/// The least that may be set, GB.
+const VIEWS_LEAST_GB: f64 = 0.5;
+
+/// The points of the views may always be this many, whatever the ground
+/// takes: a view with none would seem to say that there are none.
+pub const POINTS_LEAST: u64 = 500_000;
+
+/// What a point of the 3D view takes, bytes: 13 in memory, some 20 on the
+/// graphics card (the same memory on many computers), its part of what its
+/// node holds. Measured 39 to 48 (2026-12-26,
+/// docs/development/performance.md).
+const POINT_BYTES: u64 = 45;
+
+/// What the points take for each point drawn, bytes: half as many again
+/// are kept ([`crate::octree`]).
+const POINT_KEPT_BYTES: f64 = POINT_BYTES as f64 * 1.5;
+
+/// A triangle of a ground in one part (an imported surface), with what is
+/// drawn of it, bytes.
+const TRIANGLE_BYTES: u64 = 42;
+
+/// The default: half of this computer's memory (4 GB when it could not be
+/// found out).
+pub fn default_views() -> u64 {
+    ohl_core::memory::system_bytes().unwrap_or(8 << 30) / 2
+}
+
+/// The memory the ground and the LiDAR points of the views may take,
+/// bytes. Read on the window's thread.
+pub fn views() -> u64 {
+    #[cfg(test)]
+    if let Some(v) = VIEWS_OF_TEST.get() {
+        return v;
+    }
+    match VIEWS.load(Ordering::Relaxed) {
+        0 => default_views(),
+        v => v,
+    }
+}
+
+/// Sets it, GB (none: the default).
+fn set_views(gb: Option<f64>) {
+    // (A test's own limit lies below the least: its page would take it into
+    // the range, for every other test.)
+    #[cfg(test)]
+    if VIEWS_OF_TEST.get().is_some() {
+        return;
+    }
+    let most = most_gb().max(VIEWS_LEAST_GB);
+    let bytes = gb.map_or(0, |g| (g.clamp(VIEWS_LEAST_GB, most) * 1e9) as u64);
+    VIEWS.store(bytes, Ordering::Relaxed);
+}
+
+/// What of [`views`] the pieces of the ground may take: all but what is
+/// kept for [`POINTS_LEAST`].
+pub fn ground_most() -> u64 {
+    views().saturating_sub((POINTS_LEAST as f64 * POINT_KEPT_BYTES) as u64)
+}
+
+/// About what the ground of `model` takes, bytes, and its pieces.
+fn ground(model: &Model) -> (u64, usize) {
+    let Some(g) = &model.ground else {
+        return (0, 0);
+    };
+    // (None is made to count them.)
+    match g.pieces().len() {
+        0 if g.is_part() => (0, 0),
+        0 => (g.num_triangles() as u64 * TRIANGLE_BYTES, 0),
+        n => (n as u64 * crate::lidar_edit::PIECE_BYTES, n),
+    }
+}
+
+/// The points the views may draw: what [`views`] leaves beside the ground
+/// and the points held, at least [`POINTS_LEAST`].
+pub fn points(model: &Model) -> u64 {
+    let held = std::mem::size_of_val(model.points.as_slice()) as u64;
+    let left = views().saturating_sub(ground(model).0 + held);
+    ((left as f64 / POINT_KEPT_BYTES) as u64).max(POINTS_LEAST)
+}
+
+/// What the 3D view says where it draws fewer points for the limit
+/// ([`crate::octree::StreamStats::memory`]).
+pub fn coarser(points: u64) -> String {
+    format!(
+        "LiDAR points: a coarser share than set, {:.1} million fit in the {:.1} GB for the \
+         ground and the points (Calculation options, Memory). The checks read every point.",
+        points as f64 / 1e6,
+        views() as f64 / 1e9
+    )
+}
+
+/// The setting of the memory for the ground and the LiDAR points: the
+/// limit, what they take now, what it does.
+pub fn views_ui(ui: &mut egui::Ui, model: &Model, drawn: Option<crate::octree::StreamStats>) {
+    let mut gb = views() as f64 / 1e9;
+    let most = most_gb().max(VIEWS_LEAST_GB);
+    ui.horizontal_wrapped(|ui| {
+        ui.label("Memory for the ground and the LiDAR points");
+        let r = crate::style::field(
+            ui,
+            egui::DragValue::new(&mut gb)
+                .range(VIEWS_LEAST_GB..=most)
+                .speed(0.1)
+                .max_decimals(1)
+                .suffix(" GB"),
+        )
+        .on_hover_text(VIEWS_HELP);
+        if r.changed() {
+            set_views(Some(gb));
+        }
+        if VIEWS.load(Ordering::Relaxed) != 0
+            && ui
+                .small_button("Default")
+                .on_hover_text("Half of this computer's memory")
+                .clicked()
+        {
+            set_views(None);
+        }
+        ui.label(
+            egui::RichText::new(match ohl_core::memory::system_bytes() {
+                Some(b) => format!(
+                    "this computer: {:.0} GB (at most {most:.1} GB offered); default half of it",
+                    b as f64 / 1e9
+                ),
+                None => format!(
+                    "this computer's memory not found out; default {:.1} GB",
+                    default_views() as f64 / 1e9
+                ),
+            })
+            .small()
+            .weak(),
+        );
+    });
+    let (bytes, pieces) = ground(model);
+    let kept = drawn.map_or(0, |s| s.cached.1);
+    let mut now = format!("Now about {:.2} GB of ground", bytes as f64 / 1e9);
+    if pieces > 0 {
+        now += &format!(" ({pieces} pieces of 1 km)");
+    }
+    now += &format!(
+        " and {:.2} GB of points ({:.1} million kept); the 3D view may draw up to {:.1} million \
+         points. {VIEWS_EFFECT}",
+        (kept * POINT_BYTES) as f64 / 1e9,
+        kept as f64 / 1e6,
+        points(model) as f64 / 1e6,
+    );
+    ui.label(egui::RichText::new(now).small().weak());
+}
+
+/// The effect of the memory for the ground and the points, measured.
+const VIEWS_EFFECT: &str = "Changes what is drawn, never a result: the checks read their points \
+    from the project and give the same numbers at any limit. Measured on an invented line \
+    with 88 pieces of ground and 6.5 million points in view: at 2 GB and more all drawn, at \
+    1 GB 2.4 million, at 0.5 GB the ground refused.";
+
+/// What the memory for the ground and the points does (the setting's
+/// help).
+const VIEWS_HELP: &str = "The ground near the routes worked on comes first and is never \
+    coarsened: the checks take it. The pieces of the ground elsewhere are let go beyond the \
+    limit (made again when asked for), and the 3D view's LiDAR points get what is left: fewer \
+    than the point budget of the Level of detail page asks for where that is little, and the \
+    view says so. Where the ground of the routes worked on alone does not fit it is not made, \
+    the checks say why and do not run: tick fewer routes or raise the limit. A surface \
+    imported in one part is counted, never refused. What a check holds while it runs is not \
+    counted. Kept for every project on this computer.";
 
 /// The most jumper cut lengths that may be set.
 const CUTS_RANGE: std::ops::RangeInclusive<usize> = 1_000..=100_000_000;

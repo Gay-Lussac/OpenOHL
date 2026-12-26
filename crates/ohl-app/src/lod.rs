@@ -648,7 +648,11 @@ impl LodSettings {
                     s.nodes,
                     s.points as f64 / 1e6,
                     s.wanted as f64 / 1e6,
-                    if s.capped { ", budget reached" } else { "" },
+                    match (s.memory, s.capped) {
+                        (Some(_), _) => ", the memory for the ground and the points reached",
+                        (None, true) => ", budget reached",
+                        _ => "",
+                    },
                     s.cached.0,
                     s.cached.1 as f64 / 1e6,
                     if s.pending > 0 {
@@ -657,6 +661,9 @@ impl LodSettings {
                         String::new()
                     }
                 ));
+                if let Some(n) = s.memory {
+                    ui.colored_label(ui.visuals().warn_fg_color, crate::memory_limit::coarser(n));
+                }
             }
             None => {
                 ui.label(egui::RichText::new("no point cloud streamed").weak());
