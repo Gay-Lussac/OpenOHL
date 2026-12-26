@@ -8,6 +8,27 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (what a check leaves out, said by every check)
+
+Built, in active development (not approved yet). No computed number changes; what is said does.
+
+- **The fields say what the solve of their wires leaves out** ([magnetic](../theory/magnetic-field.md#what-is-left-out),
+  [electric](../theory/electric-field.md#what-is-left-out); windows and `ohl electrical`), in a field's words and
+  only where it applies: a wire that hangs lower makes the field below it larger, one the wind blows further out
+  makes it larger beside the line. `ohl electrical` also names the wires that have no solution, as the windows do.
+- **The checks of forces say the lowest tension** ([what the wires' solve leaves
+  out](../theory/clearances.md#what-the-wires-solve-leaves-out)): past the knee point the default bimetallic model
+  gives the largest sag but the lowest tension. Wire tensions, string checks, structure loads.
+- **The structures rigid: said once** in a result, with the level the line asks for; internal clearances in their own
+  words.
+- **The points of a run are those of the rules that apply** in a weather case checked, in Wire clearances, Vertical and
+  Radial clearances and Thermal rating alike: how many were checked is said, and the time limit of the thermal
+  clearance grows with them (it was 600 s).
+- **No coded survey point goes silent** ([survey codes](../user-guide/lidar-points.md)): one that no rule applying
+  checks is said, also where it stays ground — a ground rule checks the road, not the vehicle on it.
+- **The pairs of Distance between conductors are dimmed** in the 3D view when their result is out of date, as the marks
+  of the other windows are.
+
 ## 2026-12-25 (vegetation: points read as far as the check looks)
 
 Built, in active development (not approved yet).

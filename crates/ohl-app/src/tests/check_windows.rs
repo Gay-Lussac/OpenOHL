@@ -400,6 +400,19 @@ fn the_clearances_window_docks_and_its_marks_follow_it() {
     h.state_mut().ready().unwrap().clearances.open = true;
     h.run();
     assert_eq!(marks(&mut h).1, n, "back when opened again");
+    // Out of date: dimmed in every view.
+    let dimmed = |h: &mut Harness<'_, App>| {
+        let r = h.state_mut().ready().unwrap();
+        [
+            r.view3d.marks_stale,
+            r.plan.marks_stale,
+            r.profile.marks_stale,
+        ]
+    };
+    assert_eq!(dimmed(&mut h), [false; 3]);
+    h.state_mut().ready().unwrap().clearances.stale = true;
+    h.run();
+    assert_eq!(dimmed(&mut h), [true; 3]);
 }
 
 /// Spot structures (decided 2026-10-27: "keep it standard too"): a check

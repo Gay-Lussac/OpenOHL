@@ -304,7 +304,8 @@ the span — the metres of conductor below z. When pairs are below z,
 in the 3D view while the results are shown — its two wires as the check
 computed them, thin, and the line between the worst station's points in
 red, labelled with d, z and the case where it is long enough on the
-screen to read; unticked, only the pair clicked. Then the table, worst first
+screen to read; unticked, only the pair clicked. Out of date, they are
+dimmed. Then the table, worst first
 (*Only violations* on by default; sortable; grouped by case, span or
 rule):
 

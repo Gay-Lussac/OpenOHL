@@ -789,6 +789,10 @@ fn performed_checks_are_saved_and_run_again() {
         );
     }
     harness.get_by_label_contains("stale").hover();
+    // Its pairs dimmed in the 3D view, until it is run again (2026-12-25).
+    let dimmed = |h: &mut Harness<'_, App>| h.state_mut().ready().unwrap().view3d.measure_stale;
+    harness.run();
+    assert_eq!(dimmed(&mut harness), [true, false]);
     // Run again: compared, then replaced on request.
     {
         let r = harness.state_mut().ready().unwrap();
@@ -806,6 +810,7 @@ fn performed_checks_are_saved_and_run_again() {
             .comparison
             .is_some()
     );
+    assert_eq!(dimmed(&mut harness), [false, false]);
     harness
         .get_by_label_contains("Compared with the saved report")
         .hover();

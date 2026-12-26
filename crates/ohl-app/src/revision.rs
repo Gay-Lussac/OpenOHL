@@ -410,8 +410,9 @@ pub fn dimmed32(c: egui::Color32, stale: bool) -> egui::Color32 {
 
 /// Every frame: the layers drawn from results (vegetation and danger
 /// trees with the isoclearance lines, the clearance violations of a
-/// clearance window or of the Clearances window, the structures by usage)
-/// dimmed or marked while their result is out of date.
+/// clearance window or of the Clearances window, the pairs of the distances
+/// between conductors, the structures by usage) dimmed or marked while their
+/// result is out of date.
 pub fn frame(r: &mut crate::app::Ready) {
     use crate::scene::Layer;
     let veg = r.vegetation.out_of_date(&r.model).is_some();
@@ -448,6 +449,9 @@ pub fn frame(r: &mut crate::app::Ready) {
         r.profile.marks_stale = marks;
         r.view3d.dirty.insert(Layer::Clearances);
     }
+    // (Drawn over the 3D view each frame: nothing to build again.)
+    r.view3d.measure_stale =
+        [&r.phase_distance, &r.unequal_wind].map(|w| w.pairs_out_of_date(&r.model));
     r.model.usage_out_of_date =
         !r.model.usage_marks.is_empty() && r.loads.out_of_date(&r.model).is_some();
 }

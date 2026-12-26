@@ -142,6 +142,11 @@ pub struct View3d {
     ///
     /// [`Kind`]: crate::phase_distance::Kind
     pub measure_all: [std::sync::Arc<Vec<crate::phase_distance::Drawn>>; 2],
+    /// The result of each distance window is out of date: its pairs dimmed
+    /// ([`crate::revision::frame`]).
+    ///
+    /// [`Kind`]: crate::phase_distance::Kind
+    pub measure_stale: [bool; 2],
     /// The camera was fitted to the line's structures or wires (else to
     /// its alignments or the ground: fitted again when the first
     /// structures come).
@@ -2994,17 +2999,16 @@ impl View3d {
         screen: impl Fn([f64; 3]) -> Option<egui::Pos2>,
     ) {
         // A measured line: on top, its label at its middle.
+        let stale = self.measure_stale[self.measure_from as usize];
+        let yellow = crate::revision::dimmed32(egui::Color32::from_rgb(255, 210, 60), stale);
         if let Some((a, b, label)) = &self.measure
             && let (Some(p), Some(q)) = (screen(*a), screen(*b))
         {
-            for (w, c) in [
-                (5.0, egui::Color32::from_black_alpha(180)),
-                (2.5, egui::Color32::from_rgb(255, 210, 60)),
-            ] {
+            for (w, c) in [(5.0, egui::Color32::from_black_alpha(180)), (2.5, yellow)] {
                 painter.line_segment([p, q], egui::Stroke::new(w, c));
             }
             for x in [p, q] {
-                painter.circle_filled(x, 4.5, egui::Color32::from_rgb(255, 210, 60));
+                painter.circle_filled(x, 4.5, yellow);
             }
             let mid = p + (q - p) * 0.5;
             let galley = painter.layout_no_wrap(
@@ -3033,9 +3037,15 @@ impl View3d {
         painter: &egui::Painter,
         screen: impl Fn([f64; 3]) -> Option<egui::Pos2>,
     ) {
-        let colour = egui::Color32::from_rgb(255, 210, 60);
         let view = painter.clip_rect().expand(20.0);
-        for d in self.measure_all.iter().flat_map(|a| a.iter()) {
+        let pairs = self
+            .measure_all
+            .iter()
+            .zip(self.measure_stale)
+            .flat_map(|(a, stale)| a.iter().map(move |d| (d, stale)));
+        for (d, stale) in pairs {
+            let of = |c| crate::revision::dimmed32(c, stale);
+            let colour = of(egui::Color32::from_rgb(255, 210, 60));
             let (a, b, label) = &d.measure;
             // Where it is: its line's ends, each wire's ends and middle.
             let ends = d
@@ -3070,7 +3080,7 @@ impl View3d {
             let (Some(p), Some(q)) = (screen(*a), screen(*b)) else {
                 continue;
             };
-            painter.line_segment([p, q], egui::Stroke::new(2.0, egui::Color32::RED));
+            painter.line_segment([p, q], egui::Stroke::new(2.0, of(egui::Color32::RED)));
             if (q - p).length() >= 30.0 {
                 let mid = p + (q - p) * 0.5;
                 painter.text(
@@ -3092,12 +3102,14 @@ impl View3d {
     ) {
         // Wires measured at their own wind: on top, each labelled at its
         // middle.
+        let stale = self.measure_stale[self.measure_from as usize];
         for (k, (points, label)) in self.measure_wires.iter().enumerate() {
             let colour = if k == 0 {
                 egui::Color32::from_rgb(80, 220, 255)
             } else {
                 egui::Color32::from_rgb(255, 110, 220)
             };
+            let colour = crate::revision::dimmed32(colour, stale);
             let shown: Vec<Option<egui::Pos2>> = points.iter().map(|p| screen(*p)).collect();
             // Each run in view one polyline, its points less than a pixel
             // apart on the screen left out (display only: the points

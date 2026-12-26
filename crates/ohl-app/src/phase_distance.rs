@@ -2195,6 +2195,14 @@ impl PhaseDistanceWindow {
         self.job.out_of_date(model, USES, || self.asked(model))
     }
 
+    /// Whether the pairs drawn are of a result out of date: a run
+    /// ([`Self::out_of_date`]), or a saved report whose project changed since
+    /// it was saved (said beside its name).
+    pub(crate) fn pairs_out_of_date(&self, model: &Model) -> bool {
+        let saved = self.loaded.is_some() && self.comparison.is_none();
+        self.out_of_date(model).is_some() || (saved && self.since.as_ref().is_some_and(|s| !s.2))
+    }
+
     /// The saved report shown (its line's state now), the questions, and
     /// saving the last run.
     fn library_ui(&mut self, ui: &mut egui::Ui, model: &Model, out: &mut Out) {
