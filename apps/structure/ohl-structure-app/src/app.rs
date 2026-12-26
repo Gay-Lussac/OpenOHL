@@ -1115,16 +1115,18 @@ impl StructureApp {
             let badge = egui::RichText::new(format!("Level {level} — {chip}"))
                 .strong()
                 .color(ui.visuals().strong_text_color());
-            egui::Frame::new()
-                .fill(ui.visuals().selection.bg_fill.gamma_multiply(0.5))
-                .corner_radius(4.0)
-                .inner_margin(egui::Margin::symmetric(6, 1))
-                .show(ui, |ui| {
-                    ui.label(badge).on_hover_text(
-                        "1 drawing, 2 outline, 3 full design, 4 with joint details: what is \
+            ohl_ui::in_row::whole(ui, "level", |ui| {
+                egui::Frame::new()
+                    .fill(ui.visuals().selection.bg_fill.gamma_multiply(0.5))
+                    .corner_radius(4.0)
+                    .inner_margin(egui::Margin::symmetric(6, 1))
+                    .show(ui, |ui| {
+                        ui.label(badge).on_hover_text(
+                            "1 drawing, 2 outline, 3 full design, 4 with joint details: what is \
                          missing is in the Design steps",
-                    );
-                });
+                        );
+                    });
+            });
             // Never "ready" (2026-12-21): what is known of the design, and
             // the step to go on with.
             use crate::design_state::Tone;

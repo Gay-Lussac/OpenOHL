@@ -129,6 +129,25 @@ fn the_face_is_chosen_and_a_misfit_said() {
     std::fs::remove_dir_all(dir).ok();
 }
 
+/// At every width of the window the splice menu's button is as high as the
+/// plate's beside it: it goes to the next row whole (2026-12-26: with a few
+/// pixels left in the row its text broke inside the word).
+#[test]
+fn the_splice_button_never_breaks() {
+    let (mut h, dir) = angles("lap-splice-row");
+    for width in (900..=1500).step_by(12) {
+        h.set_size(eframe::egui::vec2(width as f32, 900.0));
+        h.run();
+        let plate = h.get_by_label("+ Plate").rect();
+        let splice = h.get_by_label("+ Splice").rect();
+        assert!(
+            splice.height() < plate.height() + 2.0,
+            "{width}: {splice:?} beside {plate:?}"
+        );
+    }
+    std::fs::remove_dir_all(dir).ok();
+}
+
 /// The splice menu (+ Splice) stays open on a tick, the members in line ticked at
 /// first; Add the splice: covers outer and inner on both legs (8 mm), both
 /// ends onto it, two shear planes worked out — one undo step; a cover's

@@ -41,6 +41,7 @@ use crate::app::StructureApp;
 use crate::detail_tools::Rules;
 use crate::joint_sketch as sketch;
 use ohl_structure_edit::Handle;
+use ohl_ui::in_row;
 
 /// What a click in the panel asks.
 #[derive(Debug, Clone)]
@@ -994,23 +995,20 @@ impl StructureApp {
             let num = |ui: &mut egui::Ui, label: &str, v: &mut f64, tip: &str| {
                 ui.label(label).on_hover_text(tip);
                 // A field in the row (not right-aligned as in a table).
-                ui.scope(|ui| {
-                    crate::style::field_visuals(ui);
-                    ui.add(
-                        egui::DragValue::new(v)
-                            .range(0.0..=2000.0)
-                            .speed(0.5)
-                            .suffix(" mm"),
-                    )
-                });
+                ohl_ui::style::field(
+                    ui,
+                    egui::DragValue::new(v)
+                        .range(0.0..=2000.0)
+                        .speed(0.5)
+                        .suffix(" mm"),
+                );
             };
             // A value that may be left out: "not given" instead of a false
             // 0.0 mm (UI review 2026-11-11); typed 0 or cleared: not given.
             let optional = |ui: &mut egui::Ui, label: &str, v: &mut f64, tip: &str| {
                 ui.label(label).on_hover_text(tip);
-                ui.scope(|ui| {
-                    crate::style::field_visuals(ui);
-                    ui.add(
+                ohl_ui::style::field(
+                    ui,
                         egui::DragValue::new(v)
                             .range(0.0..=2000.0)
                             .speed(0.5)
@@ -1029,9 +1027,8 @@ impl StructureApp {
                                     s.parse().ok()
                                 }
                             }),
-                    )
-                    .on_hover_text(tip)
-                });
+                )
+                .on_hover_text(tip);
             };
             let lib = self.bolt_library();
             ui.horizontal_wrapped(|ui| {
@@ -1079,12 +1076,11 @@ impl StructureApp {
             let typed = e.bolt.is_none();
             ui.horizontal_wrapped(|ui| {
                 ui.label("Bolts");
-                ui.scope(|ui| {
-                    crate::style::field_visuals(ui);
-                    ui.add(egui::DragValue::new(&mut e.count).range(1..=40))
-                });
-                ui.add_enabled_ui(typed, |ui| {
+                ohl_ui::style::field(ui, egui::DragValue::new(&mut e.count).range(1..=40));
+                in_row::whole_enabled(ui, "diameter", typed, |ui| {
                     num(ui, "×  diameter", &mut e.diameter, "The bolt's diameter");
+                });
+                in_row::whole_enabled(ui, "hole", typed, |ui| {
                     optional(
                         ui,
                         "hole",
@@ -1092,6 +1088,8 @@ impl StructureApp {
                         "The hole's diameter. Not given: nothing is written for it at this end \
                          (a library bolt brings its own hole; else the member's design data).",
                     );
+                });
+                in_row::whole_enabled(ui, "grade", typed, |ui| {
                     ui.label("grade");
                     ui.add(egui::TextEdit::singleline(&mut e.grade).desired_width(60.0))
                         .on_hover_text("As the standard names it (8.8, A394 type 0…)");
@@ -2376,7 +2374,7 @@ pub fn welded_to_menu(
         ui.label("—").on_hover_text("No other plate at the joint");
         return acts;
     }
-    ui.push_id(("welded-to", &p.id), |ui| {
+    in_row::whole(ui, ("welded-to", &p.id), |ui| {
         crate::layout::options_menu(ui, &title, |ui| {
             ui.label(
                 egui::RichText::new(
@@ -2527,7 +2525,7 @@ fn add_splice_menu(
         out.dedup();
         out
     });
-    ui.push_id(("add-splice", j.id.as_str()), |ui| {
+    in_row::whole(ui, ("add-splice", j.id.as_str()), |ui| {
         crate::layout::options_menu(ui, "+ Splice", |ui| {
             ui.label(
                 egui::RichText::new(

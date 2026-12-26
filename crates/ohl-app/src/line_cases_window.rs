@@ -1175,7 +1175,7 @@ impl LineCasesWindow {
             let on = n > 0 && !busy && !outdated;
             let picked: Vec<String> = self.picked.iter().cloned().collect();
             let mut kind = None;
-            ui.add_enabled_ui(on, |ui| {
+            ohl_ui::in_row::whole_enabled(ui, "kind-of-picked", on, |ui| {
                 egui::ComboBox::from_id_salt("line-cases-kind-of-picked")
                     .selected_text(format!("Kind of the {n} picked\u{2026}"))
                     .show_ui(ui, |ui| {

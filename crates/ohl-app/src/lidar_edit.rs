@@ -559,7 +559,7 @@ pub fn points_ui(ui: &mut egui::Ui, f: &mut PointsForm, model: &Model) {
             } else {
                 "change the points of class:"
             });
-            ui.add_enabled_ui(editable, |ui| {
+            ohl_ui::in_row::whole_enabled(ui, "all-none", editable, |ui| {
                 if ui
                     .small_button("All")
                     .on_hover_text("tick every class")

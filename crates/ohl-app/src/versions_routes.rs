@@ -1211,7 +1211,7 @@ impl RoutesPage {
             {
                 asked.switch_to = Some(name.to_owned());
             }
-            ui.add_enabled_ui(maker && open, |ui| {
+            ohl_ui::in_row::whole_enabled(ui, "widen", maker && open, |ui| {
                 let combo = ui
                     .scope(|ui| {
                         route_combo(
@@ -1246,6 +1246,8 @@ impl RoutesPage {
                         },
                     ));
                 }
+            });
+            ohl_ui::in_row::whole_enabled(ui, "narrow", maker && open, |ui| {
                 route_combo(
                     ui,
                     "route-branch-narrow",

@@ -560,7 +560,7 @@ impl LineTable {
                     .map_or(format!("{a} (not found)"), |n| n.title.clone()),
             };
             let mut norm = self.asked.norm.clone();
-            ui.add_enabled_ui(free, |ui| {
+            ohl_ui::in_row::whole_enabled(ui, "norm", free, |ui| {
                 egui::ComboBox::from_id_salt("line-norm")
                     .selected_text(name(&norm))
                     .width(260.0)

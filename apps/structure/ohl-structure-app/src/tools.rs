@@ -575,7 +575,7 @@ impl StructureApp {
             match tool {
                 Tool::Move | Tool::AddJoint => {
                     ui.label("snap");
-                    crate::style::field(
+                    ohl_ui::style::field(
                         ui,
                         egui::DragValue::new(&mut self.grid)
                             .range(0.0..=5.0)
@@ -587,7 +587,7 @@ impl StructureApp {
                 }
                 Tool::OneString | Tool::TwoStrings => {
                     ui.label("string length");
-                    crate::style::field(
+                    ohl_ui::style::field(
                         ui,
                         egui::DragValue::new(&mut self.string_length)
                             .range(0.05..=50.0)
@@ -604,7 +604,7 @@ impl StructureApp {
                 }
                 Tool::InsertJoint => {
                     ui.label("at");
-                    crate::style::field(
+                    ohl_ui::style::field(
                         ui,
                         egui::DragValue::new(&mut self.insert_at)
                             .range(0.001..=0.999)

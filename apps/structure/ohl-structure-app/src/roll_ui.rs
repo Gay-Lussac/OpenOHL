@@ -70,8 +70,8 @@ pub fn roll_control(ui: &mut egui::Ui, member: &str, roll: f64, ends: &[FlatEnd]
              each.",
         );
         let mut deg = (roll.to_degrees() * 100.0).round() / 100.0;
-        let r = ui.push_id(("roll", member), |ui| {
-            crate::style::field(
+        let r = ohl_ui::in_row::whole(ui, ("roll", member), |ui| {
+            ohl_ui::style::field(
                 ui,
                 egui::DragValue::new(&mut deg)
                     .speed(0.0)

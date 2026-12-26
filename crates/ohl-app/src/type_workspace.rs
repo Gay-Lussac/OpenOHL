@@ -1857,7 +1857,8 @@ impl Workspace {
                 }
             }
             let mut chosen: Option<String> = None;
-            ui.add_enabled_ui(can && !assemblies.is_empty(), |ui| {
+            let on = can && !assemblies.is_empty();
+            ohl_ui::in_row::whole_enabled(ui, "from-library", on, |ui| {
                 egui::ComboBox::from_id_salt("insulator-from-library")
                     .selected_text("From the library…")
                     .height(300.0)

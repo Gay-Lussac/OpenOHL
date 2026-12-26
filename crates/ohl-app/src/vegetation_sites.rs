@@ -214,7 +214,7 @@ impl SitesView {
             ui.selectable_value(&mut self.shown, Shown::Spans, "by span")
                 .on_hover_text("A row per span: what was found near it");
             let text = count.map_or("by work site".into(), |n| format!("by work site ({n})"));
-            ui.add_enabled_ui(count.is_some(), |ui| {
+            ohl_ui::in_row::whole_enabled(ui, "by-site", count.is_some(), |ui| {
                 ui.selectable_value(&mut self.shown, Shown::Sites, text)
                     .on_hover_text(
                         "The findings grouped into areas for the people who cut: a row each, \

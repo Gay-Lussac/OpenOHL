@@ -272,16 +272,13 @@ fn corner_table(
              the other side of a leg's flange when it sits on the wrong side; the corners in the \
              plane stay where they are",
         );
-        ui.scope(|ui| {
-            crate::style::field_visuals(ui);
-            ui.add(
-                egui::DragValue::new(&mut by)
-                    .speed(0.5)
-                    .range(-500.0..=500.0)
-                    .suffix(" mm"),
-            )
-        })
-        .inner
+        ohl_ui::style::field(
+            ui,
+            egui::DragValue::new(&mut by)
+                .speed(0.5)
+                .range(-500.0..=500.0)
+                .suffix(" mm"),
+        )
         .on_hover_text(
             "How far to move the plate along its normal, mm (positive: along n, the normal whose \
              largest component points along +x, +y or +z)",

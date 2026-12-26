@@ -669,16 +669,14 @@ fn plate_box(
             }
             ui.label("thickness");
             let mut t = p.thickness * 1000.0;
-            let r = ui.scope(|ui| {
-                crate::style::field_visuals(ui);
-                ui.add(
-                    egui::DragValue::new(&mut t)
-                        .range(1.0..=200.0)
-                        .speed(0.5)
-                        .suffix(" mm"),
-                )
-            });
-            if r.inner.changed() && t > 0.0 {
+            let r = ohl_ui::style::field(
+                ui,
+                egui::DragValue::new(&mut t)
+                    .range(1.0..=200.0)
+                    .speed(0.5)
+                    .suffix(" mm"),
+            );
+            if r.changed() && t > 0.0 {
                 acts.push(Act::Plate(id.to_owned(), Some(t / 1000.0), None));
             }
         });
