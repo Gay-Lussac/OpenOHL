@@ -13,7 +13,8 @@ Reads the string literals of the Rust sources git knows in crates/, apps/
 and plugins/, as they are printed. A gap: GAP spaces or more, or the end of a
 source line with its indentation, after WORDS words of the same line.
 Indentation after a line's end written `\\n` is meant, and so are raw strings
-(`r"…"`: files and code) and statements for a database. Other places meant so are in MEANT, with the reason.
+(`r"…"`: files and code) and statements for a database. Other places meant so
+are in MEANT, with the reason.
 """
 
 import re

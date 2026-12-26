@@ -197,6 +197,7 @@ engineering use yet. The most valuable contributions right now are:
    cargo run -p ohl-cli -- validate benchmarks
    cargo deny --offline check licenses
    python3 -I tools/check_doc_links.py
+   python3 -I tools/check_words.py
    python3 -I tools/check_svg_labels.py docs/images
    ```
 
