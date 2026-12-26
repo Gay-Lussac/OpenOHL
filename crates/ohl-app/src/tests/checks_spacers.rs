@@ -1964,10 +1964,31 @@ fn the_magnetic_field_window_runs_and_goes_out_of_date() {
     }
     harness.run();
     assert!(harness.query_by_label_contains("Export CSV").is_some());
-    if let Some(dir) = png {
+    if let Some(dir) = &png {
         let image = harness.render().unwrap();
-        let path = std::path::PathBuf::from(&dir).join("ohl-design-magnetic-field.png");
+        let path = std::path::PathBuf::from(dir).join("ohl-design-magnetic-field.png");
         crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
+    }
+    let r = harness.state_mut().ready().unwrap();
+    assert!(r.magnetic_field.out_of_date(&r.model).is_none());
+    // A setting changed after the run is said (2026-12-24); the page shown
+    // is none: what is asked is that of the page it ran on.
+    let page = r.magnetic_field.common.page;
+    r.magnetic_field.common.page = crate::field_common::FieldPage::Volumes;
+    assert!(r.magnetic_field.out_of_date(&r.model).is_none());
+    r.magnetic_field.common.page = page;
+    r.magnetic_field.common.jumpers ^= true;
+    let said = r.magnetic_field.out_of_date(&r.model).unwrap();
+    assert!(said.contains("the jumpers"), "{said}");
+    r.magnetic_field.common.jumpers ^= true;
+    r.model.line.structures[1].position[2] += 1.0;
+    r.model.line_version += 1;
+    assert!(r.magnetic_field.out_of_date(&r.model).is_some());
+    // The images that need other settings than the run's: after what is
+    // asserted of them, the line as it was.
+    r.model.line.structures[1].position[2] -= 1.0;
+    r.model.line_version -= 1;
+    if let Some(dir) = png {
         // (Every view on: their rows drawn too.)
         harness
             .state_mut()
@@ -2008,21 +2029,6 @@ fn the_magnetic_field_window_runs_and_goes_out_of_date() {
         // (The pictures changed the setup; the rest is asked without them.)
         return;
     }
-    let r = harness.state_mut().ready().unwrap();
-    assert!(r.magnetic_field.out_of_date(&r.model).is_none());
-    // A setting changed after the run is said (2026-12-24); the page shown
-    // is none: what is asked is that of the page it ran on.
-    let page = r.magnetic_field.common.page;
-    r.magnetic_field.common.page = crate::field_common::FieldPage::Volumes;
-    assert!(r.magnetic_field.out_of_date(&r.model).is_none());
-    r.magnetic_field.common.page = page;
-    r.magnetic_field.common.jumpers ^= true;
-    let said = r.magnetic_field.out_of_date(&r.model).unwrap();
-    assert!(said.contains("the jumpers"), "{said}");
-    r.magnetic_field.common.jumpers ^= true;
-    r.model.line.structures[1].position[2] += 1.0;
-    r.model.line_version += 1;
-    assert!(r.magnetic_field.out_of_date(&r.model).is_some());
 }
 
 /// A circuit given by its end points (decided 2026-10-29): the current in
@@ -2450,10 +2456,31 @@ fn the_electric_field_window_runs_and_goes_out_of_date() {
     }
     harness.run();
     assert!(harness.query_by_label_contains("Export CSV").is_some());
-    if let Some(dir) = png {
+    if let Some(dir) = &png {
         let image = harness.render().unwrap();
-        let path = std::path::PathBuf::from(&dir).join("ohl-design-electric-field.png");
+        let path = std::path::PathBuf::from(dir).join("ohl-design-electric-field.png");
         crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
+    }
+    let r = harness.state_mut().ready().unwrap();
+    assert!(r.electric_field.out_of_date(&r.model).is_none());
+    // A setting changed after the run is said (2026-12-24); the page shown
+    // is none: what is asked is that of the page it ran on.
+    let page = r.electric_field.common.page;
+    r.electric_field.common.page = crate::field_common::FieldPage::Volumes;
+    assert!(r.electric_field.out_of_date(&r.model).is_none());
+    r.electric_field.common.page = page;
+    r.electric_field.common.jumpers ^= true;
+    let said = r.electric_field.out_of_date(&r.model).unwrap();
+    assert!(said.contains("the jumpers"), "{said}");
+    r.electric_field.common.jumpers ^= true;
+    r.model.line.structures[1].position[2] += 1.0;
+    r.model.line_version += 1;
+    assert!(r.electric_field.out_of_date(&r.model).is_some());
+    // The images that need other settings than the run's: after what is
+    // asserted of them, the line as it was.
+    r.model.line.structures[1].position[2] -= 1.0;
+    r.model.line_version -= 1;
+    if let Some(dir) = png {
         // (The tiled floor's drawing.)
         harness
             .state_mut()
@@ -2475,21 +2502,6 @@ fn the_electric_field_window_runs_and_goes_out_of_date() {
         // (The pictures changed the setup; the rest is asked without them.)
         return;
     }
-    let r = harness.state_mut().ready().unwrap();
-    assert!(r.electric_field.out_of_date(&r.model).is_none());
-    // A setting changed after the run is said (2026-12-24); the page shown
-    // is none: what is asked is that of the page it ran on.
-    let page = r.electric_field.common.page;
-    r.electric_field.common.page = crate::field_common::FieldPage::Volumes;
-    assert!(r.electric_field.out_of_date(&r.model).is_none());
-    r.electric_field.common.page = page;
-    r.electric_field.common.jumpers ^= true;
-    let said = r.electric_field.out_of_date(&r.model).unwrap();
-    assert!(said.contains("the jumpers"), "{said}");
-    r.electric_field.common.jumpers ^= true;
-    r.model.line.structures[1].position[2] += 1.0;
-    r.model.line_version += 1;
-    assert!(r.electric_field.out_of_date(&r.model).is_some());
 }
 
 /// The structures' steel earthed is made by the run, off the window's
