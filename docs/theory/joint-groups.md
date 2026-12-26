@@ -669,13 +669,19 @@ angle) — each code then takes its conservative case (below), said.
   than the member's that give no strength of their own (2026-12-26; before,
   the member's strength was taken for them), and an end whose bolt is in no
   bolt library stands for the smaller number of bolts and of shear planes,
-  its own or the member's. Where the member check keeps the member's
-  strength as a lower bound for a stronger bolt, the joint checks do not:
-  they take the same values as the minimum distances, and these need the
-  most a bolt can pass, not the least.
+  its own or the member's. The member's
+  strength is kept as a **lower bound** (**on the safe side**, said) as in the
+  member check ([ASCE 10-97](asce10.md#connections), [SIA 263](sia263.md#bolts)):
+  its f_ub for a bolt whose grade has at least that, with the end's own size and
+  factor, also for the plate's bearing; its shear capacity, for the same
+  diameter, where the code gives a bolt of the end's grade at least that. The
+  minimum distances do not take it: they need the most a bolt can pass.
   Bolts of another diameter than the member's, or of a grade below the
   strength taken for them, whose own strength is not given take the member's,
-  said **NOT ON THE SAFE SIDE** (2026-12-26). By SIA 263 the grade that gives
+  said **NOT ON THE SAFE SIDE** (2026-12-26). So is the F_u alone, taken for a
+  library bolt that gives its shear capacity and no F_u: by ASCE 10-97 with
+  every such bolt (4.4), by SIA 263, whose bearing does not take it, where
+  the bolts are pulled. By SIA 263 the grade that gives
   the factor of Table 16 is the one of the strength used: a library bolt's own,
   not another typed beside it.
 - **Bolts in tension**: 4.3.3's F_t = 0.6 F_u (case (b)) for every bolt —

@@ -203,7 +203,9 @@ Built, in active development (not approved yet). [ASCE 10-97](../theory/asce10.m
   smaller number of the two; the grade that gives SIA 263's shear factor is the one that belongs to the strength used,
   the library bolt's and not one typed beside it. Another diameter without a grade, or a weaker grade than the
   strength taken for it, is said NOT ON THE SAFE SIDE; so is a bearing by ASCE 10-97 (4.4) whose bolts give no f_u,
-  before only a note.
+  before only a note. The f_u alone, taken for a library bolt with a shear capacity of its own, is said too where the
+  code's bearing takes it or the bolts are pulled. Which of the two, the code's plugin answers for one bolt; no
+  interface changes.
 
 ## 2026-12-26 (a structure is checked as the version of its type its route holds)
 

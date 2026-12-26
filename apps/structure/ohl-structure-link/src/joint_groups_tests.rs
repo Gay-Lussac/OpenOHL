@@ -179,6 +179,86 @@ fn an_ends_bolts_as_the_member_check_takes_them() {
     assert!(of(&capacity, steel), "{capacity:?}");
 }
 
+/// The strength of D1's own bolts in the joints' checks where its end at N2
+/// gives none (2026-12-26), by both codes: kept as a lower bound for a
+/// stronger grade, with the end's own size and grade (an M12 8.8 and a 5.8 on
+/// 5.6 of 500 MPa), a capacity only where the code's shear of such a bolt
+/// reaches it (8.8 M16: 59.8 kN by ASCE 10-97, 57.9 kN by SIA 263 before
+/// 1.25); the f_u of a library bolt with a shear capacity of its own, but of
+/// another diameter and no grade: not on the safe side where the code's
+/// bearing takes it (ASCE 10-97), else only where these bolts are pulled.
+#[test]
+fn an_ends_bolts_take_the_members_strength_by_their_grade() {
+    let lib = ohl_structures::bolts::BoltLibrary::parse(
+        "format = \"ohl-bolts\"\nversion = 1\n\n[[bolt]]\nid = \"C20\"\n\
+         diameter = \"20 mm\"\nshear_capacity = \"62 kN\"\n",
+    )
+    .unwrap();
+    for (code, capacity) in [
+        ("asce10", ""),
+        ("sia263", "\n[analysis]\ncapacity = \"sia263-2013\"\n"),
+    ] {
+        if !built(code) {
+            return;
+        }
+        let plans = |member: &str, end: &str| {
+            let text = format!("{TOWER}{AT_N2}{capacity}")
+                .replace(
+                    "bolts = { diameter = \"16 mm\", count = 1 }",
+                    &format!("bolts = {{ diameter = \"16 mm\", count = 2, {member} }}"),
+                )
+                .replace("diameter = \"16 mm\", grade = \"8.8\"", end);
+            plate_plans(&text, &library(), &lib).unwrap()
+        };
+        let row = |p: &crate::PlatePlans, square: f64| {
+            let mut ends = crate::EndForces::new();
+            // (The leg's flange that D1 bolts onto lies square to x.)
+            if square > 0.0 {
+                ends.insert("D1".into(), [[0.0; 6], [square, 0.0, 0.0, 0.0, 0.0, 0.0]]);
+            }
+            crate::plate_usage_cases_with(p, &[("one", 1.0, &axial(40e3))], &[&ends])
+                .remove(0)
+                .into_iter()
+                .find(|x| x.part == PlatePart::Bearing)
+                .unwrap()
+        };
+        let says = |x: &PlateUsage, w: &str| {
+            x.governs.contains(w) || x.notes.iter().any(|n| n.contains(w))
+        };
+        let (kept, unchecked) = ("bolts kept as a lower bound", "bolt shear not checked");
+        let fub = "ultimate = \"500 MPa\", grade = \"5.6\"";
+        for (end, grade) in [
+            ("diameter = \"12 mm\", grade = \"8.8\"", "8.8"),
+            ("diameter = \"16 mm\", grade = \"5.8\"", "5.8"),
+        ] {
+            let p = plans(fub, end);
+            assert_eq!(
+                p.groups.bearing_strengths(),
+                vec![(grade.to_owned(), Some(500e6)); 2],
+                "{code} {end}"
+            );
+            let x = row(&p, 0.0);
+            assert!(says(&x, kept) && !says(&x, unchecked), "{code} {x:?}");
+        }
+        let x = row(&plans(fub, "diameter = \"16 mm\", grade = \"4.6\""), 0.0);
+        assert!(!says(&x, kept) && says(&x, unchecked), "{code} {x:?}");
+        for (capacity, below) in [("38 kN", true), ("65 kN", false)] {
+            let member = format!("shear_capacity = \"{capacity}\", grade = \"5.6\"");
+            let x = row(
+                &plans(&member, "diameter = \"16 mm\", grade = \"8.8\""),
+                0.0,
+            );
+            assert_eq!(says(&x, kept), below, "{code} {x:?}");
+            assert_eq!(says(&x, unchecked), !below, "{code} {x:?}");
+        }
+        let p = plans("ultimate = \"800 MPa\", grade = \"8.8\"", "bolt = \"C20\"");
+        let lent = "f_u and grade of D1's 20 mm bolts not given, that of its 16 mm bolts taken";
+        assert_eq!(says(&row(&p, 0.0), lent), code == "asce10");
+        let pulled = row(&p, 30e3);
+        assert!(says(&pulled, lent), "{code} {pulled:?}");
+    }
+}
+
 /// The same by SIA 263 (the bundled `sia263`): bearing (76) with e_1
 /// along each bolt's force in the leg, the bolt shear of Table 16.
 #[test]

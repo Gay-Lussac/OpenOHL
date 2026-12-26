@@ -152,6 +152,9 @@ struct Bolt {
     /// The bolt grades set on the members it carries, in words ("bolt
     /// grade 8.8 set by command: …"; decided 2026-11-19).
     grades: Vec<String>,
+    /// Its f_ub may be another bolt's and only its tension takes it: what is
+    /// said where it is pulled ([`crate::lent_bolts::Lent::pulled`]).
+    lent_pulled: Option<String>,
     /// Where it lies was given — by the user or the joint layout — not
     /// assumed by the joint details ([`placed_given`]; D14, 2026-11-19).
     given: bool,
@@ -460,6 +463,10 @@ fn bolt_of(a: &Arrival, model: &Model, at: V3, bolts: &BoltLibrary) -> Option<Bo
         })
         .map_or((None, None, None), |(b, s, t)| (Some(b), s, t));
     let set_grade = idx.and_then(|k| model.members[k].design.bolt_grade.as_ref());
+    // Their strength where it is the member's (2026-12-26).
+    let lent = (idx.zip(merged.as_ref()))
+        .map(|(k, b)| crate::lent_bolts::of_end(model, k, a.end, b))
+        .unwrap_or_default();
     // The end's own bolts when they are this library bolt (their capacity
     // already dropped for another grade), else the library's.
     let own = idx
@@ -486,9 +493,9 @@ fn bolt_of(a: &Arrival, model: &Model, at: V3, bolts: &BoltLibrary) -> Option<Bo
         // leg's end has none of its own there).
         ultimate: set_grade
             .map(|g| g.ultimate.si())
-            .or(merged.and_then(|b| b.ultimate))
+            .or(lent.ultimate)
             .or_else(|| lib(&set.bolt).and_then(|l| l.ultimate).map(|u| u.si())),
-        shear: merged.and_then(|b| b.shear_capacity),
+        shear: lent.shear,
         shank,
         threads_in: threads,
         tension,
@@ -517,48 +524,12 @@ fn bolt_of(a: &Arrival, model: &Model, at: V3, bolts: &BoltLibrary) -> Option<Bo
         plates: Vec::new(),
         unknown: Vec::new(),
         grades: (set_grade.map(BoltGrade::words).into_iter())
-            .chain(idx.and_then(|k| lent_strength(model, k, a.end)))
+            .chain(lent.kept)
+            .chain(lent.not_safe)
             .collect(),
+        lent_pulled: lent.pulled,
         given: placed_given(a),
     })
-}
-
-/// What is said of a bolt at member `k`'s end `end` whose strength is the
-/// member's and may be another's (2026-12-26; as the member check says it):
-/// of another diameter, its own grade not given either; or of a grade whose
-/// strength is below the member's, which names no grade.
-fn lent_strength(model: &Model, k: usize, end: usize) -> Option<String> {
-    let d = &model.members[k].design;
-    let own = d.ends.get(end)?.as_ref()?.bolts?;
-    let theirs = d.bolts?;
-    let (size, taken) = (own.diameter?, theirs.ultimate?);
-    if own.ultimate.is_some() || own.shear_capacity.is_some() {
-        return None;
-    }
-    let of = &model.members[k].id;
-    let what = match (own.grade, theirs.grade) {
-        (None, _) if (size - theirs.diameter).abs() >= 1e-9 => format!(
-            "strength and grade of {of}'s {:.0} mm bolts not given, the strength of its {:.0} mm \
-             bolts taken",
-            size * 1e3,
-            theirs.diameter * 1e3
-        ),
-        (Some(g), None) => {
-            let g = g.name();
-            let known = ohl_structures::bolts::StandardGrade::sia263(&g);
-            if known.is_some_and(|x| x.ultimate_mpa * 1e6 >= taken) {
-                return None;
-            }
-            format!(
-                "strength of {of}'s {g} bolts not given, that of its own bolts taken, of no grade"
-            )
-        }
-        _ => return None,
-    };
-    Some(format!(
-        "NOT ON THE SAFE SIDE: {what} — a weaker bolt carries less; name a library bolt that \
-         gives its strength"
-    ))
 }
 
 /// The bolt grades set on the members `bolts` carry, and strengths that may
@@ -625,6 +596,7 @@ fn add_bolt(bolts: &mut Vec<Bolt>, b: Bolt, notes: &mut Vec<String>) -> usize {
         for w in b.grades {
             push_once(&mut x.grades, w);
         }
+        x.lent_pulled = x.lent_pulled.take().or(b.lent_pulled);
         return k;
     }
     bolts.push(b);
@@ -3686,6 +3658,14 @@ pub(crate) fn group_rows(
                     unsafe_words.push(w.clone());
                 }
                 let g = &plans.groups[k];
+                for (b, t) in g.bolts.iter().zip(&forces.tension) {
+                    if let (true, None, Some(w)) = (*t > 1e-6, b.tension, &b.lent_pulled) {
+                        push_once(
+                            &mut unsafe_words,
+                            w.trim_start_matches("NOT ON THE SAFE SIDE: ").to_owned(),
+                        );
+                    }
+                }
                 if !packings_sent && let Some(tp) = g.packings.iter().copied().reduce(f64::max) {
                     unsafe_words.push(format!(
                         "a {:.0} mm packing in its bolts' grip not sent (the plugin has no \
@@ -3828,6 +3808,7 @@ mod tests {
             plates: Vec::new(),
             unknown: Vec::new(),
             grades: Vec::new(),
+            lent_pulled: None,
             given: true,
         }
     }

@@ -1141,6 +1141,13 @@ fn bolt_group(
     }
     let idx = model.members.iter().position(|m| m.id == a.member);
     let end_bolts = idx.and_then(|k| plates::end_bolts(model, k, a.end));
+    // Their f_ub where it is the member's, kept as a lower bound (2026-12-26).
+    let lent = (idx.zip(end_bolts.as_ref()))
+        .map(|(k, b)| crate::lent_bolts::of_end(model, k, a.end, b))
+        .unwrap_or_default();
+    if let Some(w) = lent.kept {
+        notes.insert(0, format!("bolts: {w}"));
+    }
     let (along, across) = crate::joints::keep_axes(a);
     let rel = |q: &[f64; 3]| {
         [
@@ -1255,7 +1262,7 @@ fn bolt_group(
         count: a.bolt_points.len() as u32,
         diameter: set.diameter,
         hole: set.hole.or(end_bolts.and_then(|b| b.hole)),
-        bolt_ultimate: end_bolts.and_then(|b| b.ultimate),
+        bolt_ultimate: lent.ultimate,
         lines: lines.len() as u32,
         per_line,
         pitch,

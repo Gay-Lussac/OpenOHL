@@ -917,6 +917,73 @@ pub fn minimum_distances_full(
     given.map_err(none)
 }
 
+/// What the code's plugin of `model` says one bolt passes in one shear plane,
+/// the threads in it (`bolt-distances-full`'s own force; into a part 10 mm
+/// thick of `part`, Pa: without it the shear alone). None: no plugin, or none
+/// for this bolt.
+fn one_bolts_force(
+    model: &Model,
+    diameter: f64,
+    part: Option<f64>,
+    bolts: dist_full::Bolts,
+) -> Option<f64> {
+    let p = model.capacity_plugin.as_ref()?;
+    let input = dist_full::DistanceInput {
+        diameter,
+        thickness: 0.01,
+        ultimate: part,
+        analysis_force: None,
+        bolts: Some(bolts),
+        sheared_edge: true,
+        redundant: false,
+        parameters: (p.parameters.as_ref()).map_or(String::new(), |x| x.1.clone()),
+    };
+    minimum_distances_full(p, &input).ok()??.bolt_force
+}
+
+/// The bolts of one of `one_bolts_force`'s questions.
+fn one_bolt(grade: &str, ultimate: Option<f64>, shear_capacity: Option<f64>) -> dist_full::Bolts {
+    dist_full::Bolts {
+        count: 1,
+        shear_planes: 1,
+        shear_capacity,
+        shear_capacity_shank: None,
+        ultimate,
+        threads_in_shear: None,
+        grade: grade.to_owned(),
+    }
+}
+
+/// The design shear of one bolt in one plane, the threads in it, N, by the
+/// code's plugin of `model` (2026-12-26): of `diameter` (m), its `ultimate`
+/// (Pa) and `grade` ("" not known), or the shear capacity given (N). None:
+/// the plugin does not say.
+pub fn one_bolts_shear(
+    model: &Model,
+    diameter: f64,
+    grade: &str,
+    ultimate: Option<f64>,
+    shear_capacity: Option<f64>,
+) -> Option<f64> {
+    let bolts = one_bolt(grade, ultimate, shear_capacity);
+    one_bolts_force(model, diameter, None, bolts)
+}
+
+/// Whether the bearing by the code of `model` takes the bolts' ultimate
+/// strength (ASCE 10-97 4.4; not SIA 263's Table 16, (76)), as its plugin
+/// answers for a bolt of a high shear capacity, of a low strength and of none
+/// given (2026-12-26). True where a bundled plugin does not show that it does
+/// not: something not on the safe side is then said once too often, not left
+/// out.
+pub fn bearing_takes_bolt_ultimate(model: &Model) -> bool {
+    let Some(p) = model.capacity_plugin.as_ref() else {
+        return true;
+    };
+    let force = |u| one_bolts_force(model, 0.016, Some(400e6), one_bolt("", u, Some(1e9)));
+    let alike = matches!((force(Some(100e6)), force(None)), (Some(a), Some(b)) if a == b);
+    !(crate::is_bundled(&p.plugin) && alike)
+}
+
 /// The minimum distances at member `idx`'s end `end` of `model` (whose
 /// file names a plugin's method) from that plugin, as the bolt tools take
 /// them (arguments as [`ohl_structures_fe::bolt_rules::rules_in`]). Err:
