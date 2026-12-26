@@ -418,6 +418,13 @@ fn danger_trees_from_the_last_run() {
     {
         let r = h.state_mut().ready().unwrap();
         let own = r.vegetation.job.result.as_ref().unwrap().as_ref().unwrap();
+        // The wires of the spans with findings, no others, kept with it.
+        let wires = own.wires.as_ref().expect("a run keeps them");
+        assert_eq!(wires.spans.len(), own.places.len());
+        assert!(
+            (wires.spans.iter())
+                .all(|s| { own.places.contains(&(s.wire.section.clone(), s.wire.span)) })
+        );
         let findings = own.findings();
         let distance = r.vegetation.settings.site_distance;
         let sites = ohl_clearance::work_sites::work_sites(&findings, distance);
@@ -440,6 +447,21 @@ fn danger_trees_from_the_last_run() {
         }
     }
     shot(&mut h, "reports-danger-trees.png");
+    // A saved run holds no wires: solved again, the same drawings.
+    let page = |h: &mut Harness<'_, App>| {
+        let r = h.state_mut().ready().unwrap();
+        let m = r.reports.job.result.as_ref().unwrap().as_ref().unwrap();
+        m.document.html()
+    };
+    let kept = page(&mut h);
+    {
+        let r = h.state_mut().ready().unwrap();
+        let own = r.vegetation.job.result.as_mut().unwrap().as_mut().unwrap();
+        own.wires = None;
+    }
+    h.run();
+    run_report(&mut h);
+    assert_eq!(page(&mut h), kept);
     // Another setting in the check's window: its run is out of date, and
     // so is the report's.
     h.state_mut().ready().unwrap().vegetation.settings.buffer += 1.0;

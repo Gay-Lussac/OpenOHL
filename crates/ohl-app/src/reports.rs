@@ -1385,6 +1385,14 @@ impl ReportsWindow {
             );
         }
         if self.kind == Kind::DangerTrees {
+            // (A saved run holds no wires.)
+            let kept = (checks.vegetation.as_ref())
+                .is_some_and(|(r, _)| r.report.as_ref().is_ok_and(|r| r.wires.is_some()));
+            if kept {
+                return "A cross-section for each work site, on the wires of the check — \
+                        under a second (estimated)"
+                    .into();
+            }
             let what = "The wires solved once more for the cross-sections (no points read)";
             if self.job.estimate(1).is_some() {
                 return check_ui::Plan::new(what.to_owned(), 1).words(&self.job);

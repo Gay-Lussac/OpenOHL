@@ -738,6 +738,10 @@ pub struct Report {
     pub cases: Vec<String>,
     /// The isoclearance lines (a run, when asked for: not saved).
     pub lines: Option<(Vec<Contour>, f64)>,
+    /// The spans something was found near, in every position checked: the
+    /// report draws its cross-sections on them. They go with the result (a
+    /// saved run has none, and the next run lets go of them as it starts).
+    pub wires: Option<Arc<Positions>>,
     /// The saved report it was read from, if any.
     pub saved: Option<String>,
 }
@@ -847,6 +851,7 @@ impl Report {
             settings,
             cases,
             lines: None,
+            wires: None,
             saved: None,
         }
     }
@@ -1379,6 +1384,10 @@ impl VegetationWindow {
             && cases.iter().any(|c| c.wind_pressure.si() > 0.0);
         let cancel = self.job.cancel_token();
         let asked = self.asked(model);
+        // (Never two runs' wires at once.)
+        if let Some(Ok(r)) = &mut self.job.result {
+            r.wires = None;
+        }
         self.job.start_at(ctx, model.revision(), asked, move || {
             let started = std::time::Instant::now();
             // Exit clause: ~1 µs a point and position set; an hour is far
@@ -1390,7 +1399,8 @@ impl VegetationWindow {
                 &line, &library, &cases, options, &budget,
             )?;
             if let Some(keep) = on.checked() {
-                keep_sections(&mut positions, keep);
+                // (The scope of the check: the others' spans left out.)
+                positions.retain_spans(|s| keep.contains(&s.wire.section));
             }
             on.exact_notes(&line, &mut positions.notes);
             let covered = on.along(&line);
@@ -1543,6 +1553,12 @@ impl VegetationWindow {
             report.points = read;
             report.notes = notes;
             report.lines = lines;
+            // (The check has let go of them: nothing is copied.)
+            let mut positions = Arc::unwrap_or_clone(positions);
+            let found: BTreeSet<(&str, usize)> =
+                (report.places.iter()).map(|(s, k)| (s.as_str(), *k)).collect();
+            positions.retain_spans(|s| found.contains(&(s.wire.section.as_str(), s.wire.span)));
+            report.wires = Some(Arc::new(positions));
             local.finish(LOCAL.1, started.elapsed());
             Ok(report)
         });
@@ -2975,33 +2991,6 @@ fn questionable_ui(ui: &mut egui::Ui, report: &Report) -> Option<Selection> {
     go
 }
 
-/// Only the spans of sections `keep` (and their positions), the others
-/// taken out of `p` (the scope of the check).
-fn keep_sections(p: &mut Positions, keep: &BTreeSet<String>) {
-    let mut new_span = vec![None; p.spans.len()];
-    let mut spans = Vec::new();
-    for (k, s) in std::mem::take(&mut p.spans).into_iter().enumerate() {
-        if keep.contains(&s.wire.section) {
-            new_span[k] = Some(spans.len());
-            spans.push(s);
-        }
-    }
-    let mut new_pos = vec![None; p.positions.len()];
-    let mut positions = Vec::new();
-    for (k, mut x) in std::mem::take(&mut p.positions).into_iter().enumerate() {
-        if let Some(s) = new_span[x.span] {
-            x.span = s;
-            new_pos[k] = Some(positions.len());
-            positions.push(x);
-        }
-    }
-    for s in &mut spans {
-        s.positions = s.positions.iter().filter_map(|k| new_pos[*k]).collect();
-    }
-    p.spans = spans;
-    p.positions = positions;
-}
-
 /// What the application does with the panel's [`Out`].
 pub fn handle(r: &mut crate::app::Ready, out: Out) {
     if let Some(target) = out.go {
@@ -3348,6 +3337,7 @@ pub mod saved {
             settings,
             cases,
             lines: None,
+            wires: None,
             saved: Some(r.id.clone()),
         };
         Ok((report, r.parameters.clone()))

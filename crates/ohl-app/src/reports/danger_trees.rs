@@ -3,9 +3,9 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The report of the vegetation and danger trees from the last run of
-//! Checks › Vegetation: its findings as they are, in work sites; the wires'
-//! positions solved once more for the cross-sections (the run does not keep
-//! them).
+//! Checks › Vegetation: its findings as they are, in work sites; the
+//! cross-sections on the wires as the run solved them (a saved run holds no
+//! wires: solved once more).
 
 use std::sync::Arc;
 use std::sync::atomic::AtomicUsize;
@@ -77,7 +77,7 @@ impl<'a> VegetationRun<'a> {
     }
 }
 
-/// The wires' positions the run was made against, solved again: those of
+/// The wires' positions a saved run was made against, solved again: those of
 /// `spans` (the sites' worst points were found against them) also with more
 /// ice on them where the run had it.
 fn positions(
@@ -114,8 +114,8 @@ fn positions(
 impl ReportsWindow {
     /// The report of the last vegetation run, in the background.
     ///
-    /// Expected cost: the run's solves once more (no points are read), then
-    /// a check of one point per work site. Out of date: no solve, no
+    /// Expected cost: a check of one point per work site (no points are
+    /// read); of a saved run its solves first. Out of date: no solve, no
     /// cross-sections (the line is another).
     pub(super) fn start_danger_trees(
         &mut self,
@@ -163,21 +163,25 @@ impl ReportsWindow {
             if stale.is_some() {
                 notes.push("No cross-sections: the run is out of date.".into());
             } else if !sites.sites.is_empty() {
-                let at = positions(
-                    &solved,
-                    &library,
-                    &cases,
-                    &report.settings,
-                    |p| danger_trees::spans_drawn(&findings, &sites, &names, p),
-                    &budget,
-                );
+                let at = match &report.wires {
+                    Some(w) => Ok(Arc::clone(w)),
+                    None => positions(
+                        &solved,
+                        &library,
+                        &cases,
+                        &report.settings,
+                        |p| danger_trees::spans_drawn(&findings, &sites, &names, p),
+                        &budget,
+                    )
+                    .map(Arc::new),
+                };
                 match at {
                     Ok(p) => {
                         drawn = danger_trees::drawn(
                             &findings,
                             &sites,
                             &names,
-                            &Arc::new(p),
+                            &p,
                             &params,
                             ground.as_deref(),
                         );

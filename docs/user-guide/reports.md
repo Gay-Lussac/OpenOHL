@@ -666,9 +666,10 @@ temperature.
 yet.* Made from the last run of **Checks › [Vegetation](vegetation.md)**, or
 the saved run its window shows: the findings, the margins and the
 [work sites](vegetation.md#work-sites) are the check's own (tested), with
-the grouping distance its window has now. The check does not keep the
-wires' positions, so the report solves them once more for the
-cross-sections; no points are read again. A run out of date gets no
+the grouping distance its window has now. The cross-sections are cut on the
+wires as the check solved them: it keeps those of the spans it found
+something near, with its result. A saved run holds no wires, so the report
+solves them once more; no points are read again. A run out of date gets no
 cross-sections, and says so.
 
 1. **What it holds**: how many work sites and vegetation points, how many

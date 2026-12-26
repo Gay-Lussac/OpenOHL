@@ -2005,6 +2005,34 @@ impl Positions {
         }
     }
 
+    /// Only the spans `keep` takes, with their positions.
+    pub fn retain_spans(&mut self, keep: impl Fn(&Span) -> bool) {
+        let mut new_span = vec![None; self.spans.len()];
+        let mut spans = Vec::new();
+        for (k, s) in std::mem::take(&mut self.spans).into_iter().enumerate() {
+            if keep(&s) {
+                new_span[k] = Some(spans.len());
+                spans.push(s);
+            }
+        }
+        let mut new_index = vec![None; self.positions.len()];
+        let mut kept = Vec::new();
+        for (k, mut p) in std::mem::take(&mut self.positions).into_iter().enumerate() {
+            if let Some(s) = new_span[p.span] {
+                p.span = s;
+                new_index[k] = Some(kept.len());
+                kept.push(p);
+            }
+        }
+        for s in &mut spans {
+            s.positions = s.positions.iter().filter_map(|k| new_index[*k]).collect();
+        }
+        // (As small as what is left: a caller may keep it long.)
+        spans.shrink_to_fit();
+        kept.shrink_to_fit();
+        (self.spans, self.positions) = (spans, kept);
+    }
+
     /// One position per wire, the case as it is: the vegetation check of
     /// one solved case (the axis from the wire's ends).
     pub fn of_wires(case: &str, wires: Vec<Wire>) -> Self {
@@ -4502,6 +4530,23 @@ mod tests {
                 }
             }
         }
+
+        // Some spans alone, each with all of its positions as they were.
+        let all = p.clone();
+        p.retain_spans(|s| s.wire.span == 1);
+        assert!(!p.spans.is_empty() && p.spans.len() < all.spans.len());
+        for (k, s) in p.spans.iter().enumerate() {
+            let was = &all.spans[all.span_of(&s.wire.section, 1).unwrap()];
+            assert_eq!(s.wire, was.wire);
+            assert_eq!(s.positions.len(), was.positions.len());
+            for (&a, &b) in s.positions.iter().zip(&was.positions) {
+                assert_eq!(p.positions[a].span, k);
+                assert_eq!(p.describe(a), all.describe(b));
+                assert_eq!(p.positions[a].shape, all.positions[b].shape);
+            }
+        }
+        let n: usize = p.spans.iter().map(|s| s.positions.len()).sum();
+        assert_eq!(p.positions.len(), n);
     }
 
     #[test]
