@@ -213,10 +213,15 @@ fn the_example_line_gives_the_same_results_as_before() {
 /// and T4 by the model (5 % higher in every case: 31.2 to 32.7 % in *wind*)
 /// and of the pole T6 in two cases (10.7 to 10.8 %, 9.0 to 8.8 %): a new
 /// digest (before: 0x0002_92ce_fbbf_12de).
+/// 2026-12-26: the members of the example tower type-02 say that what their
+/// own weight's bending adds is not known (its sections give no modulus);
+/// compared field by field: every number of the four files the same, only
+/// `notes` and `incomplete` of the usage CSV in the 16 rows of T2 and T4: a
+/// new digest (before: 0x3cac_2f2d_1b06_1ac3).
 #[test]
 fn the_typed_example_line_gives_the_same_results_as_before() {
     assert_eq!(
         digest("synthetic-line-typed.ohl.json", "typed"),
-        0x3cac_2f2d_1b06_1ac3
+        0x593a_af29_1ee1_7f3d
     );
 }
