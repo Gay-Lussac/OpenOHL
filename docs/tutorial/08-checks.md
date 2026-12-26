@@ -58,7 +58,9 @@ starter's invented values, not those of any regulation.
 2. Type its **factor of RTS**: **0.5** (each wire may carry half its
    rated tensile strength — invented).
 3. Click **Run**. All spans pass, the highest usage 54 %. Untick **Only
-   violations** to see every span in every weather case.
+   violations** to see every span in every weather case. The orange note
+   says that the starter's strings have no wind area: they are computed
+   as standing out of the wind.
 
    ![The Wire tensions results: every span within its allowed
    tension](../images/tutorial/tutorial-wire-tensions.png)
@@ -69,11 +71,12 @@ starter's invented values, not those of any regulation.
 
 1. Choose **Checks › String checks…** and click **Run**.
 2. Read the banner and open **Notes**: the uplift of the suspension
-   strings passes; the starter's strings have no load or swing limits of
-   their own, so those are not checked.
+   strings passes. The starter's strings have no load or swing limits of
+   their own, so those are not checked: the banner is red and says **NOT
+   ALL CHECKED** until the limits are given.
 
-   ![The String checks results: every string within its
-   limits](../images/tutorial/tutorial-string-checks.png)
+   ![The String checks results: a red banner, not all checked; of what
+   was checked, every string within its limits](../images/tutorial/tutorial-string-checks.png)
 
 3. Close the window.
 
