@@ -13957,6 +13957,25 @@ or three, L four or more. The phases, in order:
         "Unless it's very critical go ahead with recommendations"
         (2026-12-06) — taken as recommended: a small part of its own (not
         built yet).
+        *Proposal (2026-12-26), nothing of it built:* the solvers, the
+        store, the command line and the server's command have routes'
+        pins; missing are the admin messages and the page. Neither the
+        core, a file format, a schema nor the protocol changes. (a) The
+        Libraries page lists under each line its routes with pins of their
+        own (routes pinned alike on one line, "4 routes: cables R3") and
+        opens one route's pins from there or from the Routes page. (b) The
+        window: a release per kind (wires, structure types, insulator
+        assemblies), *the line's* among them; what changes, which entries
+        in use, what else it touches (sections and structures on other
+        routes), then **Update the pins**. (c) Admin messages 8: two
+        messages of their own rather than a new field in those of the
+        line's pins, which an older server would not read and would move
+        the whole line's; the routes' pins in the page's answer, routes
+        the asker may not see left out. (d) Before the button: question
+        32, as a route's own release of a structure type is not yet read
+        by the structure's own strength check. Open: may a route admin
+        move the pins of that route (today: only who may edit the line's
+        library files)?
         32. **A structure's strength check under a route's type version**
         (part 2g). The structures' usage (`ohl_loads::capacity`) reads a
         structure's type by its id from the model's structure library,
