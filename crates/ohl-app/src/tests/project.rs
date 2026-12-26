@@ -1344,6 +1344,14 @@ fn a_jumper_joining_two_circuits_asks_which_stays() {
         harness.get_by_label("Apply").click();
         harness.run();
     };
+    // Its two steps as pictures, when asked for (OHL_SHOTS).
+    let shot = |harness: &mut Harness<'_, App>, name: &str| {
+        if let Ok(dir) = ohl_core::env::var("OHL_SHOTS") {
+            harness.run();
+            let path = format!("{dir}/{name}.png");
+            harness.render().unwrap().save(path).unwrap();
+        }
+    };
     apply(&mut harness);
     {
         let r = harness.state_mut().ready().unwrap();
@@ -1353,6 +1361,7 @@ fn a_jumper_joining_two_circuits_asks_which_stays() {
     }
     harness.run();
     harness.get_by_label("You are trying to connect 2 different conductor paths");
+    shot(&mut harness, "circuit-join-1");
     // Cancel: nothing changes.
     harness.get_by_label("Cancel").click();
     harness.run();
@@ -1363,6 +1372,7 @@ fn a_jumper_joining_two_circuits_asks_which_stays() {
     harness.get_by_label("Continue").click();
     harness.run();
     harness.get_by_label_contains("system's phases");
+    shot(&mut harness, "circuit-join-2");
     // Keep the circuit at the jumper's other end (S2's phase).
     harness
         .state_mut()
@@ -1388,32 +1398,6 @@ fn a_jumper_joining_two_circuits_asks_which_stays() {
     let r = harness.state_mut().ready().unwrap();
     assert_eq!(r.model.line.jumpers.len(), n);
     assert_eq!(r.model.line.sections[0].phase_label, "L1");
-}
-
-#[test]
-#[ignore = "writes images of the circuit join windows to OHL_SHOTS (a look by eye)"]
-fn circuit_join_window_images() {
-    use crate::tools::Tool;
-    let Ok(dir) = ohl_core::env::var("OHL_SHOTS") else {
-        return;
-    };
-    let model = synthetic_project("circuit-join-shots");
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1400.0, 900.0))
-        .build_eframe(|_| App::with_model(model, None));
-    harness.run();
-    use_tool(&mut harness, Tool::AddJumper, string_at("T5", 1), None);
-    use_tool(&mut harness, Tool::AddJumper, string_at("T5", 11), None);
-    let shot = |h: &mut Harness<'_, App>, name: &str| {
-        h.run();
-        h.render()
-            .unwrap()
-            .save(format!("{dir}/{name}.png"))
-            .unwrap();
-    };
-    shot(&mut harness, "circuit-join-1");
-    harness.get_by_label("Continue").click();
-    shot(&mut harness, "circuit-join-2");
 }
 
 /// ⌘S writes the project file through and says so; the hotbar is at the
