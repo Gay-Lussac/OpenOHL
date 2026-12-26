@@ -71,39 +71,7 @@ pub fn estimate(n: usize) -> String {
     }
 }
 
-/// The withheld points per class of the cloud `spec` (a project's; none
-/// for a COPC file or a cloud that does not read).
-pub fn withheld_of(spec: &str) -> Vec<(u8, u64)> {
-    let (file, name) = ohl_lidar::cloud_spec(spec);
-    if ohl_pointcloud::copc::is_copc(file) {
-        return Vec::new();
-    }
-    let Ok(store) = ohl_pointcloud::Store::open(file) else {
-        return Vec::new();
-    };
-    store
-        .cloud(name)
-        .and_then(|c| store.withheld_counts(&c))
-        .unwrap_or_default()
-}
-
-/// What a check that reads the classes `reads` of the cloud says of its
-/// withheld points (O41: never silently gone): how many it left out, why
-/// that is not on the safe side and what makes it safe; none when none of
-/// those classes is withheld.
-pub fn withheld_note(counts: &[(u8, u64)], reads: impl Fn(u8) -> bool) -> Option<String> {
-    let n: u64 = counts.iter().filter(|c| reads(c.0)).map(|c| c.1).sum();
-    if n == 0 {
-        return None;
-    }
-    Some(format!(
-        "NOT ON THE SAFE SIDE: {n} withheld LiDAR point(s) of the classes read are left out \
-         (deleted as withheld: kept in the project) — a withheld point that is real (an \
-         obstacle or the ground nearer the wires than checked, a point of a wire fitted) is \
-         not taken into account; safe when each was a wrong point (noise, a bird, a vehicle, \
-         a duplicate) — Edit › Undo restores them"
-    ))
-}
+pub use ohl_pointcloud::of_spec::{withheld_note, withheld_of};
 
 /// One point in the window: as stored, and as edited.
 #[derive(Debug, Clone, PartialEq)]
@@ -926,8 +894,17 @@ impl Model {
         let Ok((file, name)) = cloud_of(self) else {
             return;
         };
-        let Ok(source) = ohl_pointcloud::CloudSource::open(&file, name.as_deref()) else {
-            return;
+        let source = match ohl_pointcloud::CloudSource::open(&file, name.as_deref()) {
+            Ok(s) => s,
+            // (The points held and their counts are of before the change:
+            // everything on them is out of date, no check runs until they
+            // are read again.)
+            Err(e) => {
+                self.counts_wait = Some(crate::cloud_counts::CountsWait::Failed(e.to_string()));
+                self.revisions.points = crate::revision::fresh();
+                self.revisions.ground_points = crate::revision::fresh();
+                return;
+            }
         };
         let cloud = source.cloud().clone();
         let origin = self.origin;
@@ -1479,6 +1456,37 @@ fn not_built(r: &mut crate::app::Ready, why: String) {
     r.status = Some((format!("ground from LiDAR not built: {why}"), true));
 }
 
+/// The ground built from the LiDAR points is built again, the one there
+/// being of other points (`why`).
+fn make_ground_again(r: &mut crate::app::Ready, why: &str) {
+    r.lidar_ground_again = true;
+    if let Some(g) = &r.model.ground {
+        // (What is there stays until the new one comes.)
+        g.close(why);
+        // A piece still to be made would now fail: what needs the ground
+        // waits for the new one (Run greyed, with the reason), as at the
+        // opening.
+        if g.is_part() {
+            r.model.ground_wait = Some(crate::model::GroundWait::Making);
+        }
+    }
+}
+
+/// Another class scheme is in use; `was`: the classes that were the ground.
+/// Where they are others now, the ground built from the LiDAR points is
+/// built again from them (2026-12-26: it stayed that of the classes before).
+pub fn scheme_changed(r: &mut crate::app::Ready, was: &[u8]) {
+    if r.model.ground_from_lidar
+        && r.model.ground_source.is_empty()
+        && r.model.scheme.codes_with_role("ground") != was
+    {
+        make_ground_again(
+            r,
+            "the ground is of other LiDAR classes now, and is being made again",
+        );
+    }
+}
+
 /// Every frame: after points changed, the 3D view and the profile read
 /// them again, the clearances are checked again (when checked after every
 /// edit), and the ground built from the cloud is built again in the
@@ -1533,17 +1541,10 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
             && r.model.ground_source.is_empty()
             && classes.iter().any(|c| ground.contains(c))
         {
-            r.lidar_ground_again = true;
-            if let Some(g) = &r.model.ground {
-                // (What is there stays until the new one comes.)
-                g.close("the LiDAR points changed, and their ground is being made again");
-                // A piece still to be made would now fail: what needs the
-                // ground waits for the new one (Run greyed, with the
-                // reason), as at the opening.
-                if g.is_part() {
-                    r.model.ground_wait = Some(crate::model::GroundWait::Making);
-                }
-            }
+            make_ground_again(
+                r,
+                "the LiDAR points changed, and their ground is being made again",
+            );
         }
     }
     // No ground at all (the active surface deleted, a class scheme with

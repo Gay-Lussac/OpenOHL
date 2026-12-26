@@ -72,6 +72,7 @@ pub mod copc;
 pub mod dedup;
 pub mod edit;
 pub mod octree;
+pub mod of_spec;
 pub mod overlap;
 mod scan;
 pub mod select;
@@ -2664,8 +2665,14 @@ impl PointSource for CloudSource {
                  project, undo restores them)",
                 self.cloud.name, self.cloud.points
             ),
-            _ => format!(
+            Ok(_) => format!(
                 "point cloud \"{}\" ({} points)",
+                self.cloud.name, self.cloud.points
+            ),
+            Err(e) => format!(
+                "point cloud \"{}\" ({} points; NOT ON THE SAFE SIDE: how many withheld points \
+                 are left out could not be read ({e}) — a real one among them is not taken into \
+                 account; safe once the project file reads again)",
                 self.cloud.name, self.cloud.points
             ),
         }

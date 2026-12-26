@@ -903,9 +903,10 @@ pub(crate) fn project_ground(
     if !project {
         return straight();
     }
-    let Ok(source) = ohl_pointcloud::open_source(&file.display().to_string()) else {
+    let Some(spec) = crate::zones_run::project_cloud(file)? else {
         return straight();
     };
+    let source = ohl_pointcloud::open_source(&spec)?;
     let all: Vec<(String, String)> = ohl_electrical::cross_section::line_spans(line)
         .into_iter()
         .map(|s| (s.from, s.to))
@@ -923,11 +924,7 @@ pub(crate) fn project_ground(
         return straight();
     }
     let corridor = ohl_lidar::Corridor::new(&lines, reach);
-    let scheme = source
-        .class_scheme()
-        .and_then(|t| ohl_lidar::ClassScheme::parse(&t).ok())
-        .unwrap_or_else(ohl_lidar::ClassScheme::asprs);
-    let classes = scheme.codes_with_role("ground");
+    let classes = ohl_pointcloud::of_spec::scheme_of(source.as_ref())?.codes_with_role("ground");
     let mut cells = ohl_lidar::LowestPerCell::new(Some(1.0));
     // Exit clause: decoding is about 1 s per 10⁷ points.
     let budget = ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(600));
@@ -2371,10 +2368,9 @@ fn preset_from_plugin(c: &FieldCommonArgs, s: &Solved) -> Result<Option<PresetRu
     let cloud = match (&a.cloud, wants_cloud) {
         (_, false) => None,
         (Some(spec), true) => Some(ohl_pointcloud::open_source(spec)?),
-        (None, true) if file.extension().is_some_and(|e| e == "ohl") => {
-            ohl_pointcloud::open_source(&file.display().to_string()).ok()
-        }
-        (None, true) => None,
+        (None, true) => crate::zones_run::project_cloud(file)?
+            .map(|spec| ohl_pointcloud::open_source(&spec))
+            .transpose()?,
     };
     let survey = match terrain {
         Some(path) if !table.survey_codes.is_empty() => ohl_terrain::read_points(
@@ -2542,8 +2538,9 @@ fn plan_extras(
     let cloud = match (&c.plugin.cloud, classes.is_empty()) {
         (_, true) => None,
         (Some(spec), false) => Some(ohl_pointcloud::open_source(spec)?),
-        (None, false) if project => ohl_pointcloud::open_source(&file.display().to_string()).ok(),
-        (None, false) => None,
+        (None, false) => crate::zones_run::project_cloud(file)?
+            .map(|spec| ohl_pointcloud::open_source(&spec))
+            .transpose()?,
     };
     let in_project = |what: &str, name: &str| {
         if project {

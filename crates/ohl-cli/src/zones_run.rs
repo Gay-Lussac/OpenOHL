@@ -285,18 +285,24 @@ fn weather_cases(
 }
 
 /// The point cloud: given, else the project's own (if it holds one).
-fn cloud_of(args: &ZonesArgs) -> Option<String> {
+fn cloud_of(args: &ZonesArgs) -> Result<Option<String>, String> {
     if args.no_cloud {
-        return None;
+        return Ok(None);
     }
-    args.cloud.clone().or_else(|| {
-        let is_project = ohl_core::files::is_project_file(&args.file);
-        let has = is_project
-            && ohl_pointcloud::Store::open(&args.file)
-                .and_then(|s| s.clouds())
-                .is_ok_and(|c| !c.is_empty());
-        has.then(|| args.file.display().to_string())
-    })
+    match &args.cloud {
+        Some(c) => Ok(Some(c.clone())),
+        None => project_cloud(&args.file),
+    }
+}
+
+/// The point cloud of `file`, where it is a project that has one. One whose
+/// clouds do not read is an error, not a project without.
+pub(crate) fn project_cloud(file: &Path) -> Result<Option<String>, String> {
+    if !ohl_core::files::is_project_file(file) {
+        return Ok(None);
+    }
+    let clouds = ohl_pointcloud::of_spec::clouds_of(file)?;
+    Ok((!clouds.is_empty()).then(|| file.display().to_string()))
 }
 
 /// A surface stored in the project.
@@ -508,15 +514,12 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
     // The rules, their measure, zone, wind and check.
     let set = RuleSet::load_with(&args.rules, &(&line.defaults).into())?;
     let measure = measure_of(&set, args.measure.as_deref())?;
-    let cloud = cloud_of(args);
-    let scheme = match (
-        &args.lidar_classes,
-        cloud
-            .as_deref()
-            .and_then(|spec| ohl_pointcloud::open_source(spec).ok()?.class_scheme()),
-    ) {
+    let cloud = cloud_of(args)?;
+    let scheme = match (&args.lidar_classes, &cloud) {
         (Some(p), _) => ohl_lidar::ClassScheme::load(p)?,
-        (None, Some(text)) => ohl_lidar::ClassScheme::parse(&text)?,
+        (None, Some(spec)) => {
+            ohl_pointcloud::of_spec::scheme_of(ohl_pointcloud::open_source(spec)?.as_ref())?
+        }
         (None, None) => ohl_lidar::ClassScheme::asprs(),
     };
     let imported = zone::from_rule_set(
@@ -745,6 +748,23 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
         None
     };
     let cloud = cloud.filter(|_| wants_points);
+    // The withheld points of the classes read (O41): of the point rules and
+    // of a ground made from the cloud.
+    let mut read: Vec<(&str, Vec<u8>)> = Vec::new();
+    if let Some(spec) = &cloud {
+        let classes = applying.iter().flat_map(|r| r.classes.iter().copied());
+        read.push((spec, classes.collect()));
+    }
+    if let Some((GroundFrom::Cloud { spec, classes }, _)) = &ground {
+        read.push((spec, classes.clone()));
+    }
+    let of: std::collections::BTreeSet<u8> = read.iter().flat_map(|r| r.1.clone()).collect();
+    if let Some((spec, _)) = read.first() {
+        survey_notes.extend(ohl_pointcloud::of_spec::withheld_note(
+            &ohl_pointcloud::of_spec::withheld_of(spec)?,
+            |c| of.contains(&c),
+        ));
+    }
 
     println!(
         "{} clearances: {} — {} rule row(s){}",

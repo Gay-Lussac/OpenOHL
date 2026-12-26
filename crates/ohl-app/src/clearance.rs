@@ -1701,7 +1701,7 @@ fn run_one(input: &Input) -> Result<Report, String> {
         &input.scheme,
     );
     let withheld = match input.cloud.as_deref().filter(|_| !wanted.is_empty()) {
-        Some(spec) => crate::lidar_edit::withheld_of(spec),
+        Some(spec) => crate::lidar_edit::withheld_of(spec)?,
         None => Vec::new(),
     };
     report.notes.extend(crate::run_points::notes(

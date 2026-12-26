@@ -639,11 +639,16 @@ impl WireFitWindow {
                             .iter()
                             .flat_map(|r| model.scheme.codes_with_role(r))
                             .collect();
-                        if let Some(n) =
-                            crate::lidar_edit::withheld_note(&model.withheld_counts, |c| {
+                        let withheld = match &model.counts_wait {
+                            Some(w) => Some(format!(
+                                "how many points are withheld is not known: {}",
+                                w.words()
+                            )),
+                            None => crate::lidar_edit::withheld_note(&model.withheld_counts, |c| {
                                 wire.contains(&c)
-                            })
-                        {
+                            }),
+                        };
+                        if let Some(n) = withheld {
                             ui.label(egui::RichText::new(n).small());
                         }
                         let fitted = rows.iter().filter(|r| matches!(r.fit, Some(Ok(_)))).count();

@@ -8,6 +8,24 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-26 (LiDAR that does not read is not taken for none)
+
+Built, in active development (not approved yet).
+[Withheld points](../user-guide/lidar-points.md#withholding-points),
+[class colours](../user-guide/lidar-points.md#class-colours), [theory](../theory/terrain.md#withheld-points).
+
+- **Withheld points that cannot be read are an error**, no longer "none withheld": a check that must say how
+  many it leaves out cannot say it, so it does not run (NOT CHECKED, with the reason).
+- **A class scheme that cannot be read stops the checks**, no longer replaced by the standard classes in
+  silence: the views still use a stand-in, so that the project opens and another scheme can be chosen. The
+  safe side: a rule by role would else look at other classes than its own and find nothing.
+- **A list of point clouds that cannot be read is not "no cloud"**: the project does not open, and the `ohl`
+  commands stop, with the reason.
+- **Another scheme makes the ground of the LiDAR points again** where its ground classes differ; before, the
+  ground stayed that of the scheme before.
+- **`ohl zones`, `ohl line` with rules and the cost of a corridor say the withheld points of the classes they
+  read**, as the program's windows do.
+
 ## 2026-12-26 (red notes always in sight)
 
 Built, in active development (not approved yet).

@@ -550,6 +550,19 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
         .flat_map(|(_, classes)| classes.iter().copied())
         .collect();
 
+    // The withheld points of the classes read (O41): the point rules' and
+    // the ground's.
+    if let Some(spec) = o.pointcloud.filter(|_| o.terrain.is_none()) {
+        let mut read = scheme.codes_with_role(o.ground_role);
+        read.extend(&needed);
+        if let Some(n) = ohl_pointcloud::of_spec::withheld_note(
+            &ohl_pointcloud::of_spec::withheld_of(spec)?,
+            |c| read.contains(&c),
+        ) {
+            println!("  note: {n}");
+        }
+    }
+
     let origin = line.structures.first().map_or([0.0; 3], |s| s.position);
     let mut points: Vec<MmPoint> = Vec::new();
     let started = std::time::Instant::now();

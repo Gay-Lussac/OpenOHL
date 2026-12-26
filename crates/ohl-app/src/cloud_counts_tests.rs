@@ -292,6 +292,115 @@ fn points_that_cannot_be_counted_are_said() {
     answer(&mut h);
 }
 
+/// Withheld points that cannot be read are not none (2026-12-26): a small
+/// cloud's, read at the opening, keep every check from running until they
+/// are read; a check that reads them itself ends with the reason.
+#[test]
+fn withheld_points_that_do_not_read_are_said() {
+    let (file, _) = project_with_cloud("withheld-unread", 30);
+    withhold(&file, 7);
+    let spoilt = |yes: bool| {
+        let (from, to) = if yes {
+            ("class", "gone")
+        } else {
+            ("gone", "class")
+        };
+        rusqlite::Connection::open(&file)
+            .unwrap()
+            .execute_batch(&format!(
+                "ALTER TABLE pointcloud_withheld RENAME COLUMN {from} TO {to}"
+            ))
+            .unwrap();
+    };
+    // Read by the check itself, on its own thread.
+    let model = load(&file);
+    assert_eq!(model.withheld_counts, vec![(5, 7)]);
+    let mut h = harness(model, false);
+    h.run_steps(2);
+    spoilt(true);
+    {
+        let ctx = h.ctx.clone();
+        let r = h.state_mut().ready().unwrap();
+        r.vegetation.show(0);
+        r.vegetation.start(&r.model, &ctx);
+    }
+    until(&mut h, "the tree check", &|r| {
+        matches!(r.vegetation.result(), (Some(_), false))
+    });
+    {
+        let r = h.state_mut().ready().unwrap();
+        let e = r.vegetation.result().0.unwrap().as_ref();
+        let e = e.expect_err("not checked");
+        assert!(e.starts_with("NOT CHECKED: the withheld"), "{e}");
+    }
+    drop(h);
+    // Read at the opening: the project opens, no check runs.
+    let mut h = harness(load(&file), false);
+    h.run_steps(2);
+    ask(&mut h);
+    let r = h.state_mut().ready().unwrap();
+    assert!(!r.vertical_clearances.result().1);
+    let why = r.model.checks_wait().unwrap();
+    assert!(
+        why.contains("the withheld LiDAR points could not be read"),
+        "{why}"
+    );
+    spoilt(false);
+    h.get_by_label("Read again").click();
+    until(&mut h, "read", &|r| r.model.counts_wait.is_none());
+    ask(&mut h);
+    let (_, notes) = answer(&mut h);
+    assert!(notes.iter().any(|n| n.contains("7 withheld")), "{notes:?}");
+}
+
+/// A class scheme that does not read (2026-12-26): the project opens with
+/// the standard classes, no check runs by them; with a scheme chosen they
+/// run, and the ground is that of its ground classes.
+#[test]
+fn a_class_scheme_that_does_not_read_keeps_the_checks_waiting() {
+    let (file, _) = project_with_cloud("scheme-unread", 30);
+    rusqlite::Connection::open(&file)
+        .unwrap()
+        .execute("UPDATE pointcloud SET class_scheme = 'no scheme'", [])
+        .unwrap();
+    let mut h = harness(load(&file), false);
+    until(&mut h, "the ground", &|r| {
+        r.model.ground.is_some() && !r.lidar_ground.running()
+    });
+    ask(&mut h);
+    let r = h.state_mut().ready().unwrap();
+    assert!(!r.vertical_clearances.result().1);
+    let why = r.model.checks_wait().unwrap();
+    assert!(why.contains("class scheme is not used"), "{why}");
+    assert!(why.contains("Class colours"), "{why}");
+    // The standard classes chosen, but class 5 the ground instead of 2.
+    let mut scheme = ohl_lidar::ClassScheme::asprs();
+    for c in &mut scheme.classes {
+        c.roles.retain(|r| r != "ground");
+        if c.code == 5 {
+            c.roles.push("ground".into());
+        }
+    }
+    let chosen = file.with_file_name("chosen.ohlc");
+    std::fs::write(&chosen, scheme.to_toml()).unwrap();
+    let was = r.model.scheme.codes_with_role("ground");
+    let before = r.model.ground.clone().unwrap();
+    r.model.use_class_scheme(Some(chosen)).unwrap();
+    crate::lidar_edit::scheme_changed(r, &was);
+    until(&mut h, "the ground of class 5", &|r| {
+        !r.lidar_ground_again
+            && !r.lidar_ground.running()
+            && r.model
+                .ground
+                .as_ref()
+                .is_some_and(|g| !std::sync::Arc::ptr_eq(g, &before))
+    });
+    let r = h.state_mut().ready().unwrap();
+    assert_eq!(r.model.checks_wait(), None);
+    ask(&mut h);
+    answer(&mut h);
+}
+
 /// The 3D view of a cloud being counted says that its points are coming,
 /// and draws them once they are.
 #[test]

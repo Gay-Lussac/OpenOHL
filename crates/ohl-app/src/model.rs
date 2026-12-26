@@ -1111,6 +1111,10 @@ pub struct Model {
     /// empty then, and what needs them waits ([`Model::checks_wait`],
     /// [`crate::cloud_counts`]).
     pub counts_wait: Option<crate::cloud_counts::CountsWait>,
+    /// The class scheme meant (this user's, else the cloud's own) could not
+    /// be read: why. Another stands in for it ([`Model::scheme`]), and no
+    /// check runs by it ([`Model::checks_wait`]).
+    pub scheme_failed: Option<String>,
     /// The points of the whole cloud, as its row in the project says
     /// (known at the opening, before they are counted by class).
     pub cloud_points: u64,
@@ -3138,6 +3142,7 @@ impl Model {
             class_counts: self.class_counts.clone(),
             withheld_counts: self.withheld_counts.clone(),
             counts_wait: self.counts_wait.clone(),
+            scheme_failed: self.scheme_failed.clone(),
             cloud_points: self.cloud_points,
             point_entries: Default::default(),
             points_changed: None,
@@ -3479,27 +3484,25 @@ impl Model {
     /// Uses the class scheme file `path` (`None`: the point cloud's own)
     /// for this project: names, roles and colours of the LiDAR classes.
     pub fn use_class_scheme(&mut self, path: Option<PathBuf>) -> Result<(), String> {
-        self.scheme = match &path {
-            Some(p) => ohl_lidar::ClassScheme::load(p)?,
+        let (scheme, failed) = match &path {
+            Some(p) => (ohl_lidar::ClassScheme::load(p)?, None),
             None => {
-                let own = self
-                    .cloud
-                    .as_ref()
-                    .and_then(|spec| ohl_pointcloud::open_source(spec).ok()?.class_scheme());
+                let own = match &self.cloud {
+                    Some(spec) => ohl_pointcloud::open_source(spec)?.class_scheme(),
+                    None => None,
+                };
                 // One that no longer reads (e.g. an old format kept with
-                // the points): the standard classes, said in the log.
+                // the points): the standard classes for the views, no check
+                // ([`Model::scheme_failed`]).
                 match own.map(|t| ohl_lidar::ClassScheme::parse(&t)) {
-                    Some(Ok(s)) => s,
-                    Some(Err(e)) => {
-                        log::warn!(
-                            "the point cloud's class scheme is not used ({e}): the standard classes"
-                        );
-                        ohl_lidar::ClassScheme::asprs()
-                    }
-                    None => ohl_lidar::ClassScheme::asprs(),
+                    Some(Ok(s)) => (s, None),
+                    Some(Err(e)) => (ohl_lidar::ClassScheme::asprs(), Some(own_failed(&e))),
+                    None => (ohl_lidar::ClassScheme::asprs(), None),
                 }
             }
         };
+        self.scheme = scheme;
+        self.scheme_failed = failed;
         // Remembered: an empty path is "the cloud's own".
         self.sources.class_scheme = Some(path.unwrap_or_default());
         self.apply_survey_codes()?;
@@ -4778,6 +4781,8 @@ pub struct CloudRead {
     /// The class scheme: this user's, else the cloud's own, else the
     /// standard classes.
     pub scheme: ohl_lidar::ClassScheme,
+    /// The one meant could not be read ([`Model::scheme_failed`]).
+    pub scheme_failed: Option<String>,
     /// The ground from the cloud's ground classes along the line
     /// (asked for with `need_ground`, and enough of them).
     pub ground: Option<std::sync::Arc<Terrain>>,
@@ -4901,9 +4906,18 @@ impl Survey {
     }
 }
 
+/// That the point cloud's own class scheme does not read, and why.
+fn own_failed(e: &str) -> String {
+    format!("the point cloud's class scheme is not used ({e})")
+}
+
 /// This user's class scheme, if chosen (an empty path: the cloud's own,
-/// none here); not read: said, none.
-fn user_scheme(sources: &Sources, step: &mut dyn FnMut(String)) -> Option<ohl_lidar::ClassScheme> {
+/// none here); not read: said, none, and why in `failed`.
+fn user_scheme(
+    sources: &Sources,
+    failed: &mut Option<String>,
+    step: &mut dyn FnMut(String),
+) -> Option<ohl_lidar::ClassScheme> {
     let p = sources
         .class_scheme
         .as_ref()
@@ -4911,10 +4925,13 @@ fn user_scheme(sources: &Sources, step: &mut dyn FnMut(String)) -> Option<ohl_li
     match ohl_lidar::ClassScheme::load(p) {
         Ok(s) => {
             step(format!("class scheme {}: {}", s.name, p.display()));
+            *failed = None;
             Some(s)
         }
         Err(e) => {
-            step(format!("class scheme not read: {e}"));
+            let why = format!("class scheme not read: {e}");
+            step(why.clone());
+            *failed = Some(why);
             None
         }
     }
@@ -4936,22 +4953,24 @@ pub fn read_cloud(
 ) -> Result<CloudRead, String> {
     let mut ground: Option<std::sync::Arc<Terrain>> = None;
     let mut ground_later = false;
-    let cloud = sources.pointcloud.clone().or_else(|| {
-        let is_project = ohl_core::files::is_project_file(&sources.file);
-        let has = is_project
-            && ohl_pointcloud::Store::open(&sources.file)
-                .and_then(|s| s.clouds())
-                .is_ok_and(|c| !c.is_empty());
-        has.then(|| sources.file.display().to_string())
-    });
+    let cloud = match &sources.pointcloud {
+        Some(c) => Some(c.clone()),
+        // (Whether it has one is not known: not taken for none.)
+        None if ohl_core::files::is_project_file(&sources.file) => {
+            let has = !ohl_pointcloud::of_spec::clouds_of(&sources.file)?.is_empty();
+            has.then(|| sources.file.display().to_string())
+        }
+        None => None,
+    };
     let mut points = Vec::new();
     let mut class_counts: Vec<(u8, u64)> = Vec::new();
     let mut counts_wait = None;
     let mut cloud_points = 0;
     let mut scheme = ohl_lidar::ClassScheme::asprs();
+    let mut scheme_failed = None;
     // No point cloud: this user's scheme still sorts a survey's codes (O28).
     if cloud.is_none()
-        && let Some(s) = user_scheme(sources, step)
+        && let Some(s) = user_scheme(sources, &mut scheme_failed, step)
     {
         scheme = s;
     }
@@ -5000,15 +5019,18 @@ pub fn read_cloud(
         if let Some(text) = source.class_scheme() {
             match ohl_lidar::ClassScheme::parse(&text) {
                 Ok(s) => scheme = s,
-                Err(e) => step(format!(
-                    "the point cloud's class scheme is not used ({e}): the standard \
-                         classes; choose one in Class colours"
-                )),
+                Err(e) => {
+                    let why = own_failed(&e);
+                    step(format!(
+                        "{why}: the standard classes; choose one in Class colours"
+                    ));
+                    scheme_failed = Some(why);
+                }
             }
         }
         // This user's scheme (names, roles, colours), if chosen (an empty
         // path: the cloud's own).
-        if let Some(s) = user_scheme(sources, step) {
+        if let Some(s) = user_scheme(sources, &mut scheme_failed, step) {
             scheme = s;
         }
         let ground_classes = scheme.codes_with_role("ground");
@@ -5137,11 +5159,15 @@ pub fn read_cloud(
             ground = Some(std::sync::Arc::new(g));
         }
     }
-    let withheld_counts = cloud
-        .as_deref()
-        .filter(|_| counts_wait.is_none())
-        .map(crate::lidar_edit::withheld_of)
-        .unwrap_or_default();
+    let withheld_counts = match cloud.as_deref().filter(|_| counts_wait.is_none()) {
+        Some(spec) => crate::lidar_edit::withheld_of(spec).unwrap_or_else(|e| {
+            // (No check runs until they are read, [`Model::checks_wait`].)
+            step(format!("point cloud: {e}"));
+            counts_wait = Some(crate::cloud_counts::CountsWait::Failed(e));
+            Vec::new()
+        }),
+        None => Vec::new(),
+    };
     Ok(CloudRead {
         cloud,
         points,
@@ -5150,6 +5176,7 @@ pub fn read_cloud(
         counts_wait,
         cloud_points,
         scheme,
+        scheme_failed,
         ground,
         ground_later,
     })
@@ -5479,6 +5506,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         counts_wait,
         cloud_points,
         scheme,
+        scheme_failed,
         ground: lidar_ground,
         ground_later,
     } = read_cloud(
@@ -5699,6 +5727,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         class_counts,
         withheld_counts,
         counts_wait,
+        scheme_failed,
         cloud_points,
         point_entries: Default::default(),
         points_changed: None,

@@ -147,6 +147,9 @@ impl ClassWindow {
                         action = Some(ClassAction::UseForProject(None));
                     }
                 });
+                if let Some(why) = model.scheme_not_read() {
+                    crate::menu::error_label(ui, why);
+                }
                 ui.separator();
                 crate::cloud_counts::said_instead(ui, model);
                 let counts: std::collections::HashMap<u8, u64> =

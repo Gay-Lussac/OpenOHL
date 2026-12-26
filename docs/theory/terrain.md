@@ -649,7 +649,9 @@ classes it left out (the vegetation, wire clearance, clearance window,
 spotting and as-built wire results, the words of a ground built from the
 LiDAR ground classes, the CLI's naming of the cloud), and the results
 computed before are marked out of date when points are withheld or
-restored. Edit › Undo restores them.
+restored. Edit › Undo restores them. Where their number cannot be read, it
+is not taken for none: the check is NOT CHECKED, with the reason. The same
+holds for the class scheme, by whose roles a check chooses its points.
 
 ### Actions on many points
 

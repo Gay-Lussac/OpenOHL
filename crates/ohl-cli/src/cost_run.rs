@@ -417,6 +417,13 @@ pub fn spot(args: &SpotArgs) -> Result<(), String> {
                 &budget,
                 &mut |x, y, z, c| points.push(([x, y, z], c)),
             )?;
+            // Withheld points (O41): said, never gone silently.
+            if let Some(spec) = &args.pointcloud {
+                rp.notes.extend(ohl_pointcloud::of_spec::withheld_note(
+                    &ohl_pointcloud::of_spec::withheld_of(spec)?,
+                    |c| wanted.contains(&c),
+                ));
+            }
         }
         println!(
             "obstacles: {coded} coded survey point(s) and {} LiDAR point(s) of the point rules' \

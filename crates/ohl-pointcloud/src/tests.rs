@@ -1978,3 +1978,47 @@ fn withheld_points_gone_for_readers_and_restored_exactly() {
     drop(store);
     std::fs::remove_dir_all(dir).ok();
 }
+
+/// What a check must know of a cloud beside its points is an error where it
+/// does not read, never "none" (2026-12-26): the clouds of a project, the
+/// withheld points, the class scheme.
+#[test]
+fn what_does_not_read_is_not_taken_for_none() {
+    use crate::of_spec::{clouds_of, scheme_of, withheld_of};
+    let dir = scratch("of-spec");
+    let db = dir.join("p.ohl");
+    std::fs::remove_file(&db).ok();
+    // No project file, and one without a point cloud's tables.
+    assert!(clouds_of(&db).is_err());
+    assert!(!db.exists(), "none made by asking");
+    let raw = Connection::open(&db).unwrap();
+    raw.execute_batch("CREATE TABLE other (x)").unwrap();
+    assert_eq!(clouds_of(&db), Ok(Vec::new()));
+    let mut store = Store::open(&db).unwrap();
+    assert_eq!(clouds_of(&db), Ok(Vec::new()));
+    let points = synthetic(2_600_000.0, 20, 20);
+    let broken = "format = \"no such scheme\"";
+    store
+        .import_points("c", "", Some(broken), 64.0, 0.001, points, &Budget::new())
+        .unwrap();
+    drop(store);
+    assert_eq!(clouds_of(&db), Ok(vec!["c".to_owned()]));
+    let spec = db.display().to_string();
+    assert_eq!(withheld_of(&spec), Ok(Vec::new()));
+    let source = crate::open_source(&spec).unwrap();
+    assert!(!source.describe().contains("NOT ON THE SAFE SIDE"));
+    let e = scheme_of(source.as_ref()).unwrap_err();
+    assert!(e.contains("class scheme does not read"), "{e}");
+    // A table of withheld points that is not one.
+    raw.execute_batch("CREATE TABLE pointcloud_withheld (x)")
+        .unwrap();
+    let e = withheld_of(&spec).unwrap_err();
+    assert!(e.starts_with("NOT CHECKED: "), "{e}");
+    let said = source.describe();
+    assert!(said.contains("NOT ON THE SAFE SIDE"), "{said}");
+    // A list of clouds that does not read.
+    raw.execute_batch("ALTER TABLE pointcloud RENAME COLUMN chunk_size TO gone")
+        .unwrap();
+    let e = clouds_of(&db).unwrap_err();
+    assert!(e.contains("point clouds could not be read"), "{e}");
+}

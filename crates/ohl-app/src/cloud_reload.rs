@@ -81,6 +81,7 @@ pub fn apply(r: &mut Ready, read: CloudRead, log: Vec<String>) {
     m.counts_wait = read.counts_wait;
     m.cloud_points = read.cloud_points;
     m.scheme = read.scheme;
+    m.scheme_failed = read.scheme_failed;
     m.log.extend(log);
     // The points are others: what was computed from them is out of date
     // (a new revision, never the one before).

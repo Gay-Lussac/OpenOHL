@@ -3455,6 +3455,7 @@ impl App {
             let default = self.default_class_scheme.clone();
             let schemes = self.plugins.class_schemes();
             let classes_was = crate::revision::scheme_hash(&ready.model.scheme);
+            let ground_classes_was = ready.model.scheme.codes_with_role("ground");
             let action = w.ui(ctx, &mut open, &mut ready.model, default.as_ref(), &schemes);
             if let Some(a) = action {
                 use crate::class_colors::ClassAction;
@@ -3482,6 +3483,7 @@ impl App {
                     }
                 }
                 ready.view3d.recolor_points();
+                crate::lidar_edit::scheme_changed(ready, &ground_classes_was);
                 // What the classes and codes mean, not their colours: the
                 // rules' targets are others (2026-12-24).
                 if crate::revision::scheme_hash(&ready.model.scheme) != classes_was {

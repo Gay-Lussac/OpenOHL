@@ -185,10 +185,20 @@ choice, remembered on this computer (not in the project)*.
 
 **What it changes.** The colours change the drawing only. Choosing
 another scheme changes the classes' **roles** too, and so which points
-each check reads (the ground classes, the vegetation…): the views and the
-ground are read again. The roles' colours and the format:
+each check reads (the ground classes, the vegetation…): the views are read
+again, and where the ground classes change, the ground made of the LiDAR
+points too. The roles' colours and the format:
 [Class schemes](terrain.md#class-schemes-ohlc); why roles, not
 numbers: [Class schemes](../theory/terrain.md#class-schemes).
+
+**A scheme that does not read** (built 2026-12-26, in active development, not
+approved yet). Where the scheme chosen, or the one stored with the point
+cloud, cannot be read, the views use another one — the cloud's own, else the
+standard classes — so that the project still opens. But which classes a
+clearance rule looks at is then not known, so no check runs: the status bar
+says *class scheme not read* in red, this window says why. **Open a scheme…**
+with the right one, or, if the classes shown are the right ones, keep them
+with **Save as…**; the checks then run.
 
 ### Survey codes
 
@@ -364,7 +374,11 @@ yet. Every check that reads the cloud says how many withheld points of
 its classes it left out, as a NOT ON THE SAFE SIDE note (the vegetation,
 wire clearance, clearance window, spotting and as-built wire results,
 the words of a ground built from the LiDAR ground classes); `ohl
-pointcloud info` lists them per class. A cloud with withheld points is
+pointcloud info` lists them per class. Where the withheld points cannot be
+read (a damaged file), no check takes them for none: in the program no check
+runs, with the reason, and an `ohl` command that would name them stops with
+it (built 2026-12-26, in active development, not approved yet). A cloud with
+withheld points is
 not moved into another coordinate system until they are restored.
 [Withheld points](../theory/terrain.md#withheld-points).
 

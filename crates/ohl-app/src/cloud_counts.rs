@@ -79,10 +79,26 @@ impl Model {
     /// Why no check may run now: the ground of the LiDAR points is not
     /// there ([`Model::ground_waits`]), or the points per class are not
     /// known yet: what a check says of its withheld points, and how long
-    /// it may take, come from them. None: nothing is waited for.
+    /// it may take, come from them. Nor where the class scheme meant does
+    /// not read ([`Model::scheme_failed`]): a rule would look at other
+    /// classes than its own. None: nothing is waited for.
     pub fn checks_wait(&self) -> Option<String> {
         self.ground_waits()
             .or_else(|| self.counts_wait.as_ref().map(CountsWait::words))
+            .or_else(|| self.scheme_not_read())
+    }
+
+    /// That the class scheme of the LiDAR points and of the survey's codes
+    /// does not read, and what to do. None: it does, or there are none.
+    pub fn scheme_not_read(&self) -> Option<String> {
+        let why = self.scheme_failed.as_ref()?;
+        (self.cloud.is_some() || self.survey.is_some()).then(|| {
+            format!(
+                "{why}. Which classes a rule looks at is not known, so no check runs. Open a \
+                 scheme in Project › Terrain › Survey data › Class colours…, or keep the one \
+                 shown there with Save as…"
+            )
+        })
     }
 
     /// Takes the points per class.
@@ -321,6 +337,11 @@ pub fn frame(ctx: &egui::Context, r: &mut Ready) {
 /// The status bar's part: what is being read, or why it could not be, with
 /// *Read again*.
 pub fn status(ui: &mut egui::Ui, model: &mut Model) {
+    if let Some(why) = model.scheme_not_read() {
+        ui.separator();
+        crate::menu::error_label(ui, egui::RichText::new("class scheme not read").small())
+            .on_hover_text(why);
+    }
     let Some(wait) = &model.counts_wait else {
         return;
     };

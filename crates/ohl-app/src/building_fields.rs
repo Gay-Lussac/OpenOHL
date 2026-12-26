@@ -1236,11 +1236,11 @@ fn find(
     let chosen = match (&st.building_classes, &st.ground_classes) {
         (None, None) => None,
         (b, g) => {
+            let scheme = match cloud_ref {
+                Some(c) if b.is_none() || g.is_none() => ohl_pointcloud::of_spec::scheme_of(c)?,
+                _ => ohl_lidar::ClassScheme::asprs(),
+            };
             let role = |r: &[String]| -> Vec<u8> {
-                let scheme = cloud_ref
-                    .and_then(|c| c.class_scheme())
-                    .and_then(|t| ohl_lidar::ClassScheme::parse(&t).ok())
-                    .unwrap_or_else(ohl_lidar::ClassScheme::asprs);
                 r.iter().flat_map(|x| scheme.codes_with_role(x)).collect()
             };
             Some((

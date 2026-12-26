@@ -1417,7 +1417,7 @@ impl VegetationWindow {
             notes.extend(local.with_reference());
             // Withheld points (O41): said, never gone silently.
             notes.extend(crate::lidar_edit::withheld_note(
-                &crate::lidar_edit::withheld_of(&spec),
+                &crate::lidar_edit::withheld_of(&spec)?,
                 |c| classes.contains(&c),
             ));
             notes.extend(ohl_clearance::solve_notes::of(

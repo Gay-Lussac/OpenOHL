@@ -16021,6 +16021,10 @@ Built 2026-12-17, in active development (not approved yet):
   the ground of the routes worked on first, refused with the amounts where it
   does not fit; the 3D view says when it shows a coarser share for it
   ([user guide](docs/user-guide/calculation-options.md#the-memory-for-the-ground-and-the-lidar-points)).
+- **What does not read is not taken for none** (2026-12-26, in active
+  development, not approved yet): withheld points, a class scheme or the
+  list of point clouds that cannot be read stop the checks with the reason
+  ([user guide](docs/user-guide/lidar-points.md#withholding-points)).
 
 A check reads its points by place and never takes those loaded for the
 view: the same check with another camera gives the same numbers.

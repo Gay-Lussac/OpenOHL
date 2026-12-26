@@ -390,7 +390,7 @@ fn points_withheld_from_the_window_and_restored() {
         let total: u64 = r.model.class_counts.iter().map(|c| c.1).sum();
         assert_eq!(total, kept - 30);
         assert_eq!(
-            crate::lidar_edit::withheld_of(r.model.cloud.as_deref().unwrap()),
+            crate::lidar_edit::withheld_of(r.model.cloud.as_deref().unwrap()).unwrap(),
             r.model.withheld_counts
         );
         let note = crate::lidar_edit::withheld_note(&r.model.withheld_counts, |_| true).unwrap();

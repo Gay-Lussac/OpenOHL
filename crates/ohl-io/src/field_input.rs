@@ -92,16 +92,15 @@ pub fn gather_classes(
     };
     match cloud {
         Some(source) if wants_cloud && !corridor.is_empty() => {
-            let scheme = source
-                .class_scheme()
-                .and_then(|t| ClassScheme::parse(&t).ok())
-                .unwrap_or_else(ClassScheme::asprs);
             let (points, ground) = match chosen {
                 Some((p, g)) => (p.to_vec(), g.to_vec()),
-                None => (
-                    classes(&scheme, &table.roles, "roles")?,
-                    classes(&scheme, &table.ground_roles, "ground-roles")?,
-                ),
+                None => {
+                    let scheme = ohl_pointcloud::of_spec::scheme_of(source)?;
+                    (
+                        classes(&scheme, &table.roles, "roles")?,
+                        classes(&scheme, &table.ground_roles, "ground-roles")?,
+                    )
+                }
             };
             let named = |c: &[u8]| -> Vec<String> { c.iter().map(|k| k.to_string()).collect() };
             let (roles, ground_roles) = match chosen {

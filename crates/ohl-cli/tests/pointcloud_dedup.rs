@@ -130,6 +130,67 @@ fn duplicates_reported_then_withheld_as_one_undo_step() {
     assert_eq!(cloud.points, 404);
 }
 
+/// A check of the project says how many withheld points of the classes it
+/// reads it leaves out, not on the safe side (2026-12-26).
+#[test]
+fn the_checks_say_the_withheld_points_left_out() {
+    const RULES: &str = r#"format = "ohl-clearance-rules"
+version = 1
+name = "Withheld"
+
+[[rule]]
+name = "Bare earth"
+target = "points"
+classes = [CLASS]
+vertical = "5 m"
+vertical_band = "2 m"
+"#;
+    let (dir, file) = project("said");
+    let rules = |class: &str| {
+        let path = dir.join(format!("class-{class}.ohlr"));
+        std::fs::write(&path, RULES.replace("CLASS", class)).unwrap();
+        path
+    };
+    let (two, five) = (rules("2"), rules("5"));
+    let spec = file.display().to_string();
+    let weather = example("weather-cases.ohlwc");
+    let run = |rules: &Path| {
+        let of = |args: &[&std::ffi::OsStr]| common::text(&ohl(args));
+        let zones = of(&[
+            "zones".as_ref(),
+            file.as_os_str(),
+            "--rules".as_ref(),
+            rules.as_os_str(),
+            "--weather".as_ref(),
+            weather.as_os_str(),
+        ]);
+        let line = of(&[
+            "line".as_ref(),
+            file.as_os_str(),
+            "--rules".as_ref(),
+            rules.as_os_str(),
+            "--weather".as_ref(),
+            weather.as_os_str(),
+            "--pointcloud".as_ref(),
+            spec.as_ref(),
+        ]);
+        [zones, line]
+    };
+    let said = "NOT ON THE SAFE SIDE: 2 withheld LiDAR point(s)";
+    for out in run(&two) {
+        assert!(!out.contains("withheld LiDAR"), "none yet: {out}");
+    }
+    dedup(&file, &["--user", "tester"]);
+    for out in run(&two) {
+        assert!(out.contains(said), "{out}");
+    }
+    // Withheld points of another class than the rule's: `ohl zones` reads
+    // none of them (`ohl line` makes its ground of class 2).
+    let [zones, line] = run(&five);
+    assert!(!zones.contains("withheld LiDAR"), "{zones}");
+    assert!(line.contains(said), "{line}");
+}
+
 /// O41 C5: the cloud exported and imported into itself again — the
 /// overlap said before; `--overlap skip-duplicates` adds none of its
 /// points, `--overlap replace` withholds the stored ones first.
