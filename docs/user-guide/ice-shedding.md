@@ -194,6 +194,12 @@ From the [theory](../theory/ice-shedding.md):
   in the notes of every result. Where one of them is near, check the
   span's *Jump [m]* against it by hand
   ([theory › The clearance](../theory/ice-shedding.md#the-clearance)).
+- **NOT ON THE SAFE SIDE**: the wires are solved with the structures
+  rigid; said in the notes of every result. A wire that hangs lower where
+  a structure gives can jump higher, but two wires can also stay further
+  apart: which of the two is not known. Keep a margin on the rule's
+  distance ([theory › The
+  structures rigid, by check](../theory/clearances.md#the-structures-rigid-by-check)).
 - **A voltage above the distance table's last row**: those pairs are **not
   checked** and said, with their number (since 2026-12-24; before, the last
   row's distance was taken, a lower voltage's). Give the table a row up to

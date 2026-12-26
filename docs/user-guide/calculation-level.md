@@ -63,7 +63,7 @@ member holds…).
 | The loads sent to [OHL-Structure](structure-app.md) | each case twice, from the rigid and from the level-3 (or level-4) solve, each saying its level |
 | Clearances (vertical, radial, wire clearances, vegetation, safety volumes, LiDAR) | not yet: rigid, said once in their notes with the level the line asks for; with a [reference state](#the-reference-state-of-the-structures) in use: the structures as deflected in its case |
 | Internal clearances | rigid until the structure body is drawn deflected (a moved conductor against an undeflected body would not be consistent), said |
-| Galloping, ice shedding, lightning, distance between conductors | rigid, said |
+| Galloping, ice shedding, lightning, distance between conductors, right of way | rigid, said, each with what it can make unsafe ([by check](../theory/clearances.md#the-structures-rigid-by-check)) |
 | The electric and the magnetic field, the surface gradient | rigid, said (since 2026-12-25) |
 | Views, tables, sagging tables, stringing charts, drawings | rigid (the sagging tables by definition: the structures as drawn are the structures as strung) |
 

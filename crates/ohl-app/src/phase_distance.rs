@@ -1443,7 +1443,9 @@ impl PhaseDistanceWindow {
                 local.line(),
                 Some(&library),
                 [],
-                ohl_clearance::solve_notes::Check::BETWEEN,
+                ohl_clearance::solve_notes::Check::own(
+                    ohl_clearance::solve_notes::Own::ConductorDistance,
+                ),
             ));
             notes.extend(replica_note);
             let mut outside = None;

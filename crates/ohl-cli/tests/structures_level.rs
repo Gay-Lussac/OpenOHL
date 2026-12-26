@@ -167,7 +167,7 @@ fn ohl_line_at_calculation_level_four() {
 }
 
 #[test]
-fn ohl_line_keeps_the_calculation_level_flag_and_others_say_rigid() {
+fn ohl_line_keeps_the_calculation_level_flag() {
     let line = ex().join("synthetic-line-typed.ohl.json");
     for args in [
         &["--calculation-level", "3"][..],
@@ -189,26 +189,77 @@ fn ohl_line_keeps_the_calculation_level_flag_and_others_say_rigid() {
         );
         assert!(text.contains("structures flexible"), "{text}");
     }
-    // A check that does not take the level yet: said, rigid, once.
-    let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
-        .arg("ice-shedding")
-        .arg(&line)
-        .arg("--weather")
-        .arg(ex().join("weather-cases.ohlwc"))
-        .arg("--rules")
-        .arg(ex().join("ice-shedding-rules.ohlr"))
-        .arg("--structures-as")
-        .arg("linear")
-        .output()
-        .unwrap();
-    let text = String::from_utf8_lossy(&out.stdout);
-    assert!(
-        text.contains(
-            "NOT ON THE SAFE SIDE: this check solves the wires with the structures rigid although \
-             the line asks for calculation level 3"
+}
+
+/// The checks that measure no clearance below the wires and do not take the
+/// calculation level yet: the structures rigid said once, with the level
+/// asked for, in the check's own words (which way it is unsafe, or that this
+/// is not known), never as a clearance below the wires.
+#[test]
+fn a_check_says_the_structures_rigid_in_its_own_words() {
+    let of = |name: &str| ex().join(name).display().to_string();
+    let rules = |name: &str| vec!["--rules".to_owned(), of(name)];
+    let lightning = root().join("examples/lightning");
+    let shielded = |name: &str| lightning.join(name).display().to_string();
+    let typed = of("synthetic-line-typed.ohl.json");
+    let cases = of("weather-cases.ohlwc");
+    for (command, line, weather, more, unsafe_for) in [
+        (
+            &["ice-shedding"][..],
+            typed.clone(),
+            cases.clone(),
+            rules("ice-shedding-rules.ohlr"),
+            "can jump higher when its ice drops",
         ),
-        "{text}{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    assert_eq!(text.matches("structures rigid").count(), 1, "{text}");
+        (
+            &["clearance", "galloping"][..],
+            typed.clone(),
+            cases.clone(),
+            vec!["--params".to_owned(), of("galloping-example.ohlg")],
+            "gallops in a larger ellipse",
+        ),
+        (
+            &["clearance", "row"][..],
+            typed,
+            cases,
+            vec!["--half-width".to_owned(), "15".to_owned()],
+            "reach further out than shown",
+        ),
+        (
+            &["lightning"][..],
+            shielded("shielded-line.ohl.json"),
+            shielded("weather-cases.ohlwc"),
+            vec![
+                "--rules".to_owned(),
+                shielded("shielded-line.lightning-rules.ohlr"),
+            ],
+            "shields them less",
+        ),
+    ] {
+        let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
+            .args(command)
+            .arg(line)
+            .args(["--weather", &weather, "--structures-as", "linear"])
+            .args(more)
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        let said: Vec<&str> = text
+            .lines()
+            .filter(|l| l.contains("structures rigid"))
+            .collect();
+        let [note] = said[..] else {
+            panic!(
+                "{command:?}: {said:?}\n{text}{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+        };
+        assert!(
+            note.contains("NOT ON THE SAFE SIDE")
+                && note.contains("(calculation level 3), not taken here yet"),
+            "{command:?}: {note}"
+        );
+        assert!(note.contains(unsafe_for), "{command:?}: {note}");
+        assert!(!note.contains("clearance below"), "{command:?}: {note}");
+    }
 }

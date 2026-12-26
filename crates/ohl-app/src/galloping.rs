@@ -295,7 +295,7 @@ impl GallopingWindow {
                 line,
                 Some(&library),
                 &shapes,
-                ohl_clearance::solve_notes::Check::BETWEEN,
+                ohl_clearance::solve_notes::Check::own(ohl_clearance::solve_notes::Own::Galloping),
             ));
             // Exit clause: well under a second for any line.
             let budget = ohl_core::budget::Budget::new()

@@ -432,6 +432,11 @@ each explained in [theory › Distance between conductors](../theory/distance-be
   is not measured, so a closer approach between two steps can be missed.
   The share of each step is always among the levels, so the largest
   difference of wind is; what makes it safe: a smaller step.
+- **NOT ON THE SAFE SIDE, the structures rigid:** where structures give
+  under the wires' pull, two wires can come nearer together, and a larger
+  sag can ask for a larger z; they can also be further apart, which is not
+  known. Said with every result. What makes it safe: a margin on z ([theory › The
+  structures rigid, by check](../theory/clearances.md#the-structures-rigid-by-check)).
 - **NOT CHECKED:** nearby pairs farther apart than the maximum distance,
   or all of them when *Nearby spans* is off — keep the distance above the
   largest z; a section that could not be solved in a case (said in the

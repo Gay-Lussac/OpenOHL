@@ -341,6 +341,11 @@ Not on the safe side, said here and in the theory:
   checked (in the swung plane with wind). A method that sizes the
   ellipse from another case's sag (e.g. the iced wire without wind, or
   at its largest sag) needs that case or `calculation` chosen.
+- **The structures rigid**: a wire that hangs lower where a structure
+  gives has a larger sag, and a larger ellipse where the method sizes it
+  by the sag; two wires can come nearer together or stay further apart,
+  which is not known. Keep a margin on the distance required ([theory › The
+  structures rigid, by check](../theory/clearances.md#the-structures-rigid-by-check)).
 
 Simplifications, said here and in the theory:
 

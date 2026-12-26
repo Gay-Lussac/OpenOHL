@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-26 (the structures rigid, in the words of each check)
+
+Built, in active development (not approved yet). No computed number changes; what is said does.
+[Theory](../theory/clearances.md#the-structures-rigid-by-check).
+
+- **Ice shedding, distance between conductors, galloping, lightning shielding and the right-of-way check say in their
+  own words what the structures taken as rigid mean for them.** Before, each said that *a clearance below the wires*
+  can be smaller than shown, which they do not measure.
+- **Where it is not known which way it is unsafe, that is said** instead of a direction: between two wires a structure
+  that gives can bring them nearer together or further apart; over the phases a shielding wire that sinks shields
+  less, a phase that sinks is shielded better.
+- **One place for all** (`ohl_clearance::solve_notes::Own`), internal clearances with them (their words as before): a
+  check cannot take another's by leaving its own out.
+
 ## 2026-12-26 (vegetation: a COPC file is read)
 
 Built, in active development (not approved yet).

@@ -6,8 +6,9 @@
 //! it (2026-12-24): one function ([`of`]) for every check, window, report
 //! and command, instead of a list in each, which had drifted apart.
 //!
-//! - the structures taken as rigid ([`crate::rigid_structures`]), where the
-//!   check does not take the line's calculation level;
+//! - the structures taken as rigid ([`crate::rigid_structures`]; of a check
+//!   that measures no clearance below the wires, in its own words: [`Own`]),
+//!   where the check does not take the line's calculation level;
 //! - the model of the bimetallic wires ([`ohl_line::bimetallic_notes`]:
 //!   the sag; [`lowest_tension`]: the tension, of a check of forces);
 //! - a local wind or ice factor below 1 ([`low_factors`]);
@@ -45,6 +46,9 @@ pub struct Check<'a> {
     /// It solves the wires with the structures rigid at every calculation
     /// level (the clearance checks do).
     pub rigid: bool,
+    /// What that means for it, when it is no clearance below the wires
+    /// (none: one below them, [`crate::rigid_structures`]).
+    pub own: Option<Own>,
     /// The calculations it is solved by, when a lower wire is the worse one
     /// (a clearance to the ground, a temperature limit): none otherwise.
     pub lowest: Option<&'a [Calc]>,
@@ -61,6 +65,7 @@ impl<'a> Check<'a> {
     pub fn below(calcs: &'a [Calc]) -> Self {
         Self {
             rigid: true,
+            own: None,
             lowest: Some(calcs),
             every_set: false,
             forces: false,
@@ -70,19 +75,116 @@ impl<'a> Check<'a> {
     /// A distance between the wires, or to their structures.
     pub const BETWEEN: Self = Self {
         rigid: true,
+        own: None,
         lowest: None,
         every_set: false,
         forces: false,
     };
 
+    /// A check of `own`, the structures rigid said in its words.
+    pub const fn own(own: Own) -> Self {
+        Self {
+            own: Some(own),
+            ..Self::BETWEEN
+        }
+    }
+
     /// A check of tensions, strings or loads: it takes the line's
     /// calculation level.
     pub const FORCES: Self = Self {
         rigid: false,
+        own: None,
         lowest: None,
         every_set: false,
         forces: true,
     };
+}
+
+/// A check for which the structures rigid in the wires' solve mean something
+/// else than a wire hanging lower above the ground: what it leaves out,
+/// which way that is unsafe, and what makes it safe are its own
+/// ([`rigid_in`]; 2026-12-26: before, each said that *a clearance below the
+/// wires* can be smaller than shown).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Own {
+    /// The wires, jumpers and strings against the structure's body.
+    StructureBody,
+    /// The jump of a wire that drops its ice, against the other wires.
+    IceShedding,
+    /// The distance between the conductors, alike or in unequal wind.
+    ConductorDistance,
+    /// The ellipses of galloping wires against each other.
+    Galloping,
+    /// The shielding wires over the phases.
+    Lightning,
+    /// How far the wires swing out of the right of way.
+    RightOfWay,
+}
+
+/// The structures rigid in the solve of the wires, in the words of `own`:
+/// once, with the calculation level `line` asks for. Where it is not known
+/// which way it is unsafe, that is said.
+pub fn rigid_in(line: &Line, own: Own) -> String {
+    let words = match own {
+        // (The plan of 2026-11-15, §6.2: a conductor moved by the level
+        // against a body drawn as it stands would not be consistent.)
+        Own::StructureBody => {
+            "arms and structures giving under the wires' pull, which moves the wires, the jumpers \
+             and the strings against the structure's body; a distance can then be smaller than \
+             shown. Safe: a margin on the distance"
+        }
+        Own::IceShedding => {
+            "arms and structures giving under the pull of the iced wires. Unsafe: a wire that \
+             then hangs lower can jump higher when its ice drops, and come nearer to the other \
+             wires than computed. Where the structures give by different amounts the two can also \
+             stay further apart: which of the two is not known without the structures' \
+             flexibility. Safe: a margin on the rule's distance"
+        }
+        Own::ConductorDistance => {
+            "arms and structures giving under the wires' pull. Unsafe: two wires whose points \
+             give by different amounts can come nearer together than computed, and a wire that \
+             then hangs lower has a larger sag, for which a code can ask a larger distance. They \
+             can also be further apart: which of the two is not known without the structures' \
+             flexibility. Safe: a margin on the distance required"
+        }
+        Own::Galloping => {
+            "arms and structures giving under the wires' pull. Unsafe: a wire that then hangs \
+             lower gallops in a larger ellipse where the parameters size it by the sag, and two \
+             wires whose points give by different amounts can come nearer together than computed. \
+             They can also be further apart: which of the two is not known without the \
+             structures' flexibility. Safe: a margin on the distance required"
+        }
+        Own::Lightning => {
+            "arms, peaks and structures giving under the wires' pull. Unsafe: a shielding wire \
+             that then hangs lower, or moves aside from the phases, shields them less: a phase \
+             can need a larger angle, or be exposed at a larger striking distance, than shown. A \
+             phase that hangs lower as well is shielded better: which of the two weighs more is \
+             not known without the structures' flexibility. Safe: a margin on the rule's angle or \
+             striking distance"
+        }
+        Own::RightOfWay => {
+            "arms and structures giving under the wires' pull and the wind. Unsafe: a slacker \
+             wire swings out further, and a structure leaning across the line carries its wires \
+             out with it: they can reach further out than shown. Safe: a margin to the edge of \
+             the right of way"
+        }
+    };
+    let level = if line.solver.structures.is_default() {
+        String::new()
+    } else {
+        format!(
+            "; the line asks for {}, not taken here{}",
+            line.solver.structures.describe(),
+            match own {
+                Own::StructureBody => " until the structure body is drawn deflected",
+                _ => " yet",
+            }
+        )
+    };
+    format!(
+        "NOT ON THE SAFE SIDE: the structures rigid in the wire solve (calculation level \
+         2){level}. Left out: {words}"
+    )
 }
 
 /// What `check`'s results on `line` (as it was solved, with the local
@@ -98,7 +200,10 @@ pub fn of<'a>(
     let shapes: Vec<&SectionShape> = shapes.into_iter().collect();
     let mut out = Vec::new();
     if check.rigid {
-        out.push(crate::rigid_structures(line));
+        out.push(match check.own {
+            Some(own) => rigid_in(line, own),
+            None => crate::rigid_structures(line),
+        });
     }
     if let Some(library) = library {
         out.extend(ohl_line::bimetallic_notes(line, library));
@@ -742,6 +847,46 @@ mod tests {
         end.label = "S2".into();
         line.structures[0].strings.push(end);
         assert!(strings_without_values(&line)[0].contains("T1 S1, T1 S2"));
+    }
+
+    /// The structures rigid in the words of a check that measures no
+    /// clearance below the wires: what is left out, which way it is unsafe
+    /// (or that this is not known), what makes it safe; once, with the level
+    /// the line asks for.
+    #[test]
+    fn the_structures_rigid_in_a_checks_own_words() {
+        let mut line = line();
+        let own = [
+            Own::StructureBody,
+            Own::IceShedding,
+            Own::ConductorDistance,
+            Own::Galloping,
+            Own::Lightning,
+            Own::RightOfWay,
+        ];
+        for level in [
+            ohl_line::StructuresInSolve::Rigid,
+            ohl_line::StructuresInSolve::Linear,
+            ohl_line::StructuresInSolve::Full,
+        ] {
+            line.solver.structures = level;
+            for o in own {
+                let notes = of(&line, Some(&library()), [], Check::own(o));
+                let said: Vec<_> = notes.iter().filter(|n| n.contains("rigid")).collect();
+                let [n] = said[..] else {
+                    panic!("{o:?}: {notes:?}");
+                };
+                assert!(n.starts_with("NOT ON THE SAFE SIDE: the structures rigid"));
+                assert!(n.contains("Left out: ") && n.contains("Safe: "), "{n}");
+                assert!(!n.contains("clearance below"), "{n}");
+                assert_eq!(n.contains("the line asks for"), !level.is_default(), "{n}");
+                assert_eq!(n.contains(level.describe()), !level.is_default(), "{n}");
+                let open = !matches!(o, Own::StructureBody | Own::RightOfWay);
+                assert_eq!(n.contains("not known"), open, "{o:?}: {n}");
+            }
+        }
+        let words: std::collections::BTreeSet<_> = own.map(|o| rigid_in(&line, o)).into();
+        assert_eq!(words.len(), own.len(), "each its own");
     }
 
     /// Before creep is said of a check of the lowest wire, by the section's

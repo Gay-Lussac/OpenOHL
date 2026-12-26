@@ -963,7 +963,7 @@ pub fn check(
         line,
         Some(library),
         solved.iter().flat_map(|(_, _, shapes)| *shapes),
-        crate::solve_notes::Check::BETWEEN,
+        crate::solve_notes::Check::own(crate::solve_notes::Own::IceShedding),
     ));
     // The suspension strings the wire lifts (2026-12-17), one note.
     report.notes.extend(ohl_line::solve::lifted_notes(

@@ -360,6 +360,12 @@ Not on the safe side, and said in the results each time it applies:
   edge the ground is taken level, as without one: *NOT ON THE SAFE SIDE:
   the terrain has no ground at … places*. Load a terrain that reaches as
   far.
+- **The structures rigid**: a shielding wire that hangs lower where a
+  peak or a structure gives, or moves aside, shields less; a phase that
+  hangs lower is shielded better. Which weighs more is not known: *NOT ON
+  THE SAFE SIDE: the structures rigid in the wire solve …* in every
+  result. Keep a margin on the angle or the striking distance ([theory › The
+  structures rigid, by check](../theory/clearances.md#the-structures-rigid-by-check)).
 - **The fixed angle** ignores the ground and the line's height: for
   tall structures it is known to cover less than it appears to (the
   reason the rolling sphere is offered beside it).

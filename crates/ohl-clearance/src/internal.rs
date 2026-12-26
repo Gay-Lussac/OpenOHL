@@ -71,6 +71,7 @@ use ohl_line::solve::SectionShape;
 
 use crate::geometry::{P3, closest_between_segments, closest_segment_triangle, distance as dist};
 use crate::rules::Requirement;
+use crate::solve_notes::Own;
 use crate::volumes::{Convex, StringAt, separation};
 
 /// The reach along a span from its clamp when a rule gives none, m (decided
@@ -1194,27 +1195,6 @@ fn nearest_grounded(wires: &[Vec<P3>], grounded: &[Grounded]) -> Best {
     best
 }
 
-/// The structures rigid in the solve of the wires, in the words of this
-/// check: once, with the calculation level the line asks for and why it is
-/// not taken (the plan of 2026-11-15, §6.2: a conductor moved by it against a
-/// body drawn as it stands would not be consistent).
-fn rigid(line: &Line) -> String {
-    let level = if line.solver.structures.is_default() {
-        String::new()
-    } else {
-        format!(
-            "; the line asks for {}, not taken here until the structure body is drawn deflected",
-            line.solver.structures.describe()
-        )
-    };
-    format!(
-        "NOT ON THE SAFE SIDE: the structures rigid in the wire solve (calculation level \
-         2){level}. Left out: arms and structures giving under the wires' pull, which moves the \
-         wires, the jumpers and the strings against the structure's body; a distance can then be \
-         smaller than shown. Safe: a margin on the distance"
-    )
-}
-
 /// Checks the electrified parts at each structure of `line` with a body in
 /// `bodies` against that body and the grounded shapes on its strings, in
 /// each weather case of `solved` that `rules` apply to and `filter` lets
@@ -1235,18 +1215,12 @@ pub fn check(
     budget: &ohl_core::budget::Budget,
 ) -> Result<InternalReport, String> {
     let mut report = InternalReport {
-        notes: std::iter::once(rigid(line))
-            .chain(crate::solve_notes::of(
-                line,
-                None,
-                solved.iter().flat_map(|c| c.sections),
-                crate::solve_notes::Check {
-                    // Said above, in this check's words.
-                    rigid: false,
-                    ..crate::solve_notes::Check::BETWEEN
-                },
-            ))
-            .collect(),
+        notes: crate::solve_notes::of(
+            line,
+            None,
+            solved.iter().flat_map(|c| c.sections),
+            crate::solve_notes::Check::own(Own::StructureBody),
+        ),
         ..InternalReport::default()
     };
     let potentials = line.potentials().map_err(|e| e.to_string())?;
@@ -2003,9 +1977,14 @@ mod tests {
         };
         assert_eq!((count(&none.notes), count(&r.notes)), (1, 1));
         let mut asks = line.clone();
-        assert!(!super::rigid(&asks).contains("the line asks for"));
+        assert!(
+            !crate::solve_notes::rigid_in(&asks, Own::StructureBody).contains("the line asks for")
+        );
         asks.solver.structures = ohl_line::StructuresInSolve::Linear;
-        assert!(super::rigid(&asks).contains("(calculation level 3)"));
+        assert!(
+            crate::solve_notes::rigid_in(&asks, Own::StructureBody)
+                .contains("(calculation level 3)")
+        );
         // Earthed wires have no system: not parts, not named.
         assert!(line.sections.iter().any(|s| s.system.is_none()));
         assert!(!said.iter().any(|n| n.contains("insulation low")));

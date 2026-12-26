@@ -947,6 +947,10 @@ fn the_checks_menu_opens_the_galloping_window() {
             let rep = rep.as_ref().unwrap();
             // Two phases on T1–T5: four spans, two methods.
             assert_eq!(rep.rows.len(), 8);
+            // The structures rigid: once, in this check's words.
+            let rigid: Vec<_> = rep.notes.iter().filter(|n| n.contains("rigid")).collect();
+            assert_eq!(rigid.len(), 1, "{:?}", rep.notes);
+            assert!(rigid[0].contains("gallops in a larger ellipse"));
             // (What the solve leaves out, only.)
             let of_the_solve = ["rigid", "knee point", "STRINGS WITHOUT A W"];
             assert!(

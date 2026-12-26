@@ -66,7 +66,7 @@ and the server's checks alike:
 
 | Said | When | Where |
 |---|---|---|
-| the structures rigid | always | the clearance checks (above) |
+| the structures rigid | always | every check that does not take the calculation level, each in its own words ([below](#the-structures-rigid-by-check)) |
 | the bimetallic model | a wire type with a core | every check ([Sag-tension](sagtension.md)) |
 | the lowest tension | a section is past the knee point of its wire, computed with outer strands that take compression | the checks of forces: wire tensions, string checks, structure loads. **NOT ON THE SAFE SIDE** (since 2026-12-25; before, not said): that model gives the largest sag but the lowest tension; safe is the check once more with a bird cage, the worse of the two kept |
 | a local wind or ice factor below 1 | a span has one | every check, the spans named |
@@ -79,14 +79,34 @@ and the server's checks alike:
 
 The electric and the magnetic field say the same in their own words, since a
 wire that hangs lower makes them larger ([what is left
-out](magnetic-field.md#what-is-left-out)); internal clearances say the
-structures rigid in theirs.
+out](magnetic-field.md#what-is-left-out)).
 
 *Size, on invented lines:* two spans of 300 m strung at 25 kN and 10 °C,
 a wire whose creep is given as 25 °C: 22.92 m before creep, 22.01 m after;
 the temperature that keeps 21 m falls from 64.4 to 39.4 °C. A string of
 800 N and 4 m² whose assembly is missing, at 500 Pa: the load on its
 crossarm 20 % smaller across and 15 % smaller downwards.
+
+### The structures rigid, by check
+
+What a structure giving under the wires' pull changes is not the same for
+every check. Each says its own (since 2026-12-26; before, five of them said
+that a clearance below the wires can be smaller, which they do not measure).
+Where the direction is not known, that is what is said:
+
+| Check | What can be unsafe | The other way | Safe |
+|---|---|---|---|
+| clearances below the wires, vegetation, safety volumes | the wires hang lower: the clearance is smaller | — | a margin on the distance |
+| internal clearances | the wires, jumpers and strings move against the structure's body: the distance can be smaller | — | a margin on the distance |
+| [ice shedding](ice-shedding.md) | a wire that hangs lower under its ice can jump higher when it drops, nearer to the other wires | where structures give by different amounts the two can stay further apart: **not known** which | a margin on the rule's distance |
+| [distance between conductors](distance-between-conductors.md) | two wires whose points give by different amounts can come nearer together; a larger sag can ask for a larger distance | further apart: **not known** which | a margin on the distance required |
+| [galloping](galloping.md) | a larger sag makes a larger ellipse where the parameters size it by the sag; two wires can come nearer together | further apart: **not known** which | a margin on the distance required |
+| [lightning shielding](lightning-shielding.md) | a shielding wire that hangs lower, or moves aside, shields less | a phase that hangs lower is shielded better: **not known** which weighs more | a margin on the rule's angle or striking distance |
+| [right of way](galloping.md#blowout) | a slacker wire swings out further, a structure leaning across the line carries its wires with it | — | a margin to the edge |
+
+How far a structure gives is known once the wires are solved at calculation
+level 3 or 4 ([Structure flexibility in the line
+solve](structure-flexibility.md)); these checks do not take it yet.
 
 ## The two measures
 

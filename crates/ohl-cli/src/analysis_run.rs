@@ -737,7 +737,7 @@ pub fn clearance(command: ClearanceCommand) -> Result<(), String> {
                 &local,
                 &line,
                 &library,
-                ohl_clearance::solve_notes::Check::BETWEEN,
+                ohl_clearance::solve_notes::Check::own(ohl_clearance::solve_notes::Own::Galloping),
             );
             let params = GallopingParams::load(&params)?;
             println!(
@@ -867,7 +867,7 @@ pub fn clearance(command: ClearanceCommand) -> Result<(), String> {
                 &local,
                 &line,
                 &library,
-                ohl_clearance::solve_notes::Check::BETWEEN,
+                ohl_clearance::solve_notes::Check::own(ohl_clearance::solve_notes::Own::RightOfWay),
             );
             let (left, right) = (left.unwrap_or(half_width), right.unwrap_or(half_width));
             let centres = ohl_clearance::blowout::centrelines(&line);

@@ -689,7 +689,7 @@ pub fn run(
             line,
             Some(library),
             [],
-            ohl_clearance::solve_notes::Check::BETWEEN,
+            ohl_clearance::solve_notes::Check::own(ohl_clearance::solve_notes::Own::Lightning),
         ),
         ..Report::default()
     };

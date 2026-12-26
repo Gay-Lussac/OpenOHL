@@ -275,6 +275,10 @@ fn the_distance_windows_run_with_the_test_plugin() {
                     assert_eq!(x.rule, "invented fixed distance");
                     assert_eq!(x.pressure.is_some(), unequal);
                 }
+                // The structures rigid: once, in this check's words.
+                let rigid: Vec<_> = rep.notes.iter().filter(|n| n.contains("rigid")).collect();
+                assert_eq!(rigid.len(), 1, "{:?}", rep.notes);
+                assert!(rigid[0].contains("a code can ask a larger distance"));
                 break;
             }
             assert!(started.elapsed().as_secs() < 120, "no report in 120 s");
