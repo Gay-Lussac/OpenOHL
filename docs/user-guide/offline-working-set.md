@@ -256,7 +256,7 @@ window's, above). Built, in active development (not approved yet).
 | **as branch** | text | the name of the bundle's branch; when that is the branch you work on, the first free *NAME (imported K)* | The branch the bundle's revisions end on here. **A new name** makes a new branch at the bundle's last revision. **The name of a branch of this project** moves that branch forward to it — only when its last revision is in the bundle's history. |
 | **Import** | | | Imports (greyed while the name is empty). The bundle's contents are checked against their hashes first; then everything is written, or nothing. |
 | **Cancel** | | | Closes the window; nothing changes. |
-| The report (a box that scrolls) | | | *Project line NAME made at REVISION* (or *moved forward to*), *(the bundle of line B)*, how many revisions were new and how many the project had already, how long it took, and that **the line you work on is not changed**. Refused: the reason in red, with **Back** (to try another name) and **Close**. |
+| The report (a box that scrolls) | | | *Branch NAME made at revision REVISION* (or *moved forward to*), *(the bundle of line B)*, how many revisions were new and how many the project had already, how long it took, and that **the line you work on is not changed**. Refused: the reason in red, with **Back** (to try another name) and **Close**. |
 
 **What is kept, and what can be lost — nothing here overwrites work**:
 
