@@ -386,6 +386,11 @@ layers, the shapefiles in the line's coordinates, the KML in WGS 84. KML
 needs the line's coordinate system (EPSG:<code>): refused with the reason
 for invented or local coordinates.
 
+**As a page** (`--report FILE.html`; 2026-12-26): the work sites, a
+cross-section at the worst point of each and the questionable trees, always
+listed; the same page as Plans & sheets › Reports makes of the window's run
+([Vegetation and danger trees](reports.md#vegetation-and-danger-trees)).
+
 ### The vegetation panel
 
 **Checks › Vegetation…** opens the same check in a window: the weather

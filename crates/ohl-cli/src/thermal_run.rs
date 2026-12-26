@@ -13,7 +13,7 @@ use clap::{Args, Subcommand};
 use ohl_clearance::NotChecked;
 use ohl_core::files::shipped_library;
 use ohl_core::text::csv_field;
-use ohl_thermal::limit::{Limit, LimitOptions, Targets};
+use ohl_thermal::limit::{Limit, LimitOptions, SectionLimit, Targets};
 use ohl_thermal::{Ambient, AmbientCases, Conductor, HeatBalance, Method};
 
 use crate::verdict::{self, Verdict};
@@ -100,87 +100,87 @@ pub struct AmpacityArgs {
 #[derive(Args)]
 pub struct TargetArgs {
     /// Line file (.ohl.json) or project file (.ohl).
-    file: PathBuf,
+    pub(crate) file: PathBuf,
     /// Wire library (default: the shipped libraries/cables).
     #[arg(long)]
-    library: Option<PathBuf>,
+    pub(crate) library: Option<PathBuf>,
     /// Structure type directory (default: the `Structures` folder next to
     /// the line).
     #[arg(long)]
-    structures: Option<PathBuf>,
+    pub(crate) structures: Option<PathBuf>,
     /// Insulator library directory (default: libraries/insulators).
     #[arg(long)]
-    insulators: Option<PathBuf>,
+    pub(crate) insulators: Option<PathBuf>,
     /// Weather case file (.ohlwc): the base case (--case) whose temperature
     /// is varied; default still air without ice.
     #[arg(long)]
-    weather: Option<PathBuf>,
+    pub(crate) weather: Option<PathBuf>,
     /// The base weather case, by name.
     #[arg(long, requires = "weather")]
-    case: Option<String>,
+    pub(crate) case: Option<String>,
     /// Ambient cases (.ohlta): the ampacities at the limits
     /// (clearance-limit); the conductor temperature at the current
     /// (clearance-check, required there).
     #[arg(long)]
-    ambient: Option<PathBuf>,
+    pub(crate) ambient: Option<PathBuf>,
     /// Ambient case, by name (repeatable; default: all).
     #[arg(long)]
-    ambient_case: Vec<String>,
+    pub(crate) ambient_case: Vec<String>,
     /// Method: ieee738, cigre601 or cigre207.
     #[arg(long, default_value = "ieee738")]
-    method: String,
+    pub(crate) method: String,
     /// Clearance rules (.ohlr): their ground and point rules are checked.
     #[arg(long)]
-    rules: Option<PathBuf>,
+    pub(crate) rules: Option<PathBuf>,
     /// Required vertical ground clearance, m (adds a ground rule).
     #[arg(long)]
-    clearance: Option<f64>,
+    pub(crate) clearance: Option<f64>,
     /// Survey points (CSV / XYZ) for the terrain surface.
     #[arg(long)]
-    terrain: Option<PathBuf>,
+    pub(crate) terrain: Option<PathBuf>,
     /// LiDAR tiles (LAS/LAZ file or directory).
     #[arg(long, conflicts_with = "terrain")]
-    lidar: Option<PathBuf>,
+    pub(crate) lidar: Option<PathBuf>,
     /// Point cloud stored in a project file (`FILE.ohl` or `FILE.ohl#name`).
     #[arg(long, conflicts_with_all = ["terrain", "lidar"])]
-    pointcloud: Option<String>,
+    pub(crate) pointcloud: Option<String>,
     /// Class scheme (.ohlc) of the LiDAR; default ASPRS LAS 1.4.
     #[arg(long)]
-    lidar_classes: Option<PathBuf>,
+    pub(crate) lidar_classes: Option<PathBuf>,
     /// Role of the classes that make the terrain surface.
     #[arg(long, default_value = "ground")]
-    ground_role: String,
+    pub(crate) ground_role: String,
     /// Half width of the LiDAR corridor around the spans, m.
     #[arg(long, default_value_t = 60.0)]
-    corridor: f64,
+    pub(crate) corridor: f64,
     /// Longest triangle side of the LiDAR terrain surface, m.
     #[arg(long, default_value_t = 50.0)]
-    max_edge: f64,
+    pub(crate) max_edge: f64,
     /// Thin the LiDAR ground points: lowest point per cell of this size, m.
     #[arg(long)]
-    thin: Option<f64>,
+    pub(crate) thin: Option<f64>,
     /// Write one row per section as CSV.
     #[arg(long)]
-    csv: Option<PathBuf>,
+    pub(crate) csv: Option<PathBuf>,
 }
 
 /// Arguments of `ohl thermal clearance-limit`.
 #[derive(Args)]
 pub struct LimitArgs {
     #[command(flatten)]
-    targets: TargetArgs,
+    pub(crate) targets: TargetArgs,
     /// Lowest conductor temperature tried, °C.
     #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
-    min_temp: f64,
+    pub(crate) min_temp: f64,
     /// Highest conductor temperature tried, °C.
     #[arg(long, default_value_t = 150.0)]
-    max_temp: f64,
+    pub(crate) max_temp: f64,
     /// Step of the upward scan, °C.
     #[arg(long, default_value_t = 10.0)]
-    step: f64,
+    pub(crate) step: f64,
     /// Resolution of the limit, °C.
     #[arg(long, default_value_t = 0.5)]
-    tolerance: f64,
+    pub(crate) tolerance: f64,
 }
 
 /// Arguments of `ohl thermal clearance-check`.
@@ -482,7 +482,32 @@ fn read_at(
     prepared.read_for(&read, &base.name, &wires)
 }
 
-fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
+/// The limits of a line ([`search`]) and what they were searched with.
+pub(crate) struct Searched {
+    /// The line, its libraries resolved.
+    pub line: ohl_line::Line,
+    /// Its wires.
+    pub library: ohl_cables::Library,
+    /// The base case.
+    pub base: ohl_weather::WeatherCase,
+    /// The ambient cases of the ampacities.
+    pub ambient: Vec<Ambient>,
+    /// Their method.
+    pub method: Method,
+    /// The range.
+    pub options: LimitOptions,
+    /// The limits, a section each.
+    pub limits: Vec<SectionLimit>,
+    /// Their cross-sections ([`ohl_reports::thermal_limit::drawn`]; empty:
+    /// not asked for).
+    pub drawn: Vec<Option<ohl_reports::thermal_limit::Drawn>>,
+    /// How long the search took.
+    pub took: std::time::Duration,
+}
+
+/// Searches the clearance-limited temperatures `l` asks for, with their
+/// cross-sections where `draw`.
+pub(crate) fn search(l: &LimitArgs, draw: bool) -> Result<Searched, String> {
     let a = &l.targets;
     let method = Method::parse(&a.method)?;
     let options = LimitOptions {
@@ -534,6 +559,47 @@ fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
         &budget,
         &mut |_, _| {},
     )?;
+    let took = started.elapsed();
+    let drawn = if draw {
+        ohl_reports::thermal_limit::drawn(
+            &line,
+            &library,
+            &base,
+            prepared.rules(),
+            &limits,
+            prepared.ground.as_ref(),
+            &surfaces,
+            &ohl_thermal::limit::check_budget(line.sections.len()),
+        )?
+    } else {
+        Vec::new()
+    };
+    Ok(Searched {
+        line,
+        library,
+        base,
+        ambient,
+        method,
+        options,
+        limits,
+        drawn,
+        took,
+    })
+}
+
+fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
+    let a = &l.targets;
+    let Searched {
+        line,
+        library,
+        base,
+        ambient,
+        method,
+        options,
+        limits,
+        took,
+        ..
+    } = search(l, false)?;
     println!(
         "clearance-limited temperature of {} sections ({}–{} °C, ±{} °C; base case \"{}\"; {:.1?}):",
         limits.len(),
@@ -541,7 +607,7 @@ fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
         options.max_temperature,
         options.tolerance,
         base.name,
-        started.elapsed()
+        took
     );
     for n in ohl_thermal::limit::line_notes(&line, &library)
         .into_iter()

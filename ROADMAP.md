@@ -2069,8 +2069,22 @@ structure loads per structure and load case with a drawing of the forces,
 the set or combination of the routes' parameters named
 ([Reports](docs/user-guide/reports.md#structure-loads)), `ohl report
 structure-loads`.
-*Next:* the danger trees, galloping and thermal checks as
-documents with a cross-section each.
+*Part 8 (2026-12-26), in active development, not approved yet:* the
+galloping report, every pair with a cross-section at each closer than
+required ([Reports](docs/user-guide/reports.md#galloping-report)), `ohl
+report galloping`.
+*Part 9 (2026-12-26), in active development, not approved yet:* the
+temperature limited by the clearances per section, with a cross-section
+and the current at the limit
+([Reports](docs/user-guide/reports.md#temperature-limited-by-the-clearances)),
+`ohl report thermal-limit`.
+*Part 10 (2026-12-26), in active development, not approved yet:* the
+vegetation and danger trees in work sites, with a cross-section at the
+worst point of each and the questionable trees always listed
+([Reports](docs/user-guide/reports.md#vegetation-and-danger-trees)), `ohl
+lidar vegetation --report`.
+*Later:* the vegetation run keeps the wire positions its cross-sections
+need, so that the report does not solve them again.
 *Not now:* RTF files (the printable page opens in word processors),
 printing from inside the application (the web browser prints the page),
 the points of a report imported as survey points.

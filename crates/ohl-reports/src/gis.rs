@@ -21,6 +21,12 @@
 //!   and `clearance_marks` (lines: from the wire, straight over the target
 //!   for a vertical rule, to the target), the findings below their rule
 //!   flagged;
+//! - galloping report: `galloping_pairs` (lines: between the two wires at
+//!   rest where their ellipses are nearest), those below the requirement
+//!   flagged;
+//! - temperature limited by the clearances: `clearance_limits` (lines: from
+//!   the wire to the target where a clearance fails just above the limit),
+//!   those failing at the lowest temperature flagged;
 //! - wind and weight spans: `wind_weight` (points: the structures, with
 //!   the largest wind span, the least and the largest weight span);
 //! - departure angles: `departures` (points: the wire points, each side's
@@ -585,6 +591,84 @@ pub fn wire_clearance_layers(rows: &[crate::wire_clearances::Row]) -> Vec<Report
         marks.push(Geometry::Line(vec![r.at, r.target_point]), cells(), below);
     }
     vec![points, marks]
+}
+
+/// The galloping report's pairs: where the two ellipses are nearest, the
+/// line between the two wires at rest (O34 part 8).
+pub fn galloping_layers(rows: &[crate::galloping::Row<'_>]) -> Vec<ReportLayer> {
+    use crate::wire_clearances::wire_name;
+    use Kind::{Number, Text};
+    let mut out = ReportLayer::new(
+        "galloping_pairs",
+        vec![
+            ("drawing", Number),
+            ("case", Text),
+            ("method", Text),
+            ("wire", Text),
+            ("other", Text),
+            ("dist_m", Number),
+            ("req_m", Number),
+            ("margin_m", Number),
+            ("along_pct", Number),
+        ],
+    );
+    for r in rows {
+        let p = r.pair;
+        out.push(
+            Geometry::Line(p.rest.to_vec()),
+            vec![
+                r.drawing.map(|k| k as f64).into(),
+                r.case.into(),
+                p.method.as_str().into(),
+                wire_name(&p.a).as_str().into(),
+                wire_name(&p.b).as_str().into(),
+                p.distance.into(),
+                p.required.into(),
+                p.required.map(|q| p.distance - q).into(),
+                (p.at * 100.0).into(),
+            ],
+            p.short(),
+        );
+    }
+    vec![out]
+}
+
+/// The temperatures limited by the clearances: per section the line from the
+/// wire to the target of the clearance that fails just above its limit (O34
+/// part 9; a section above the range has none).
+pub fn thermal_limit_layers(inp: &crate::thermal_limit::Inputs<'_>) -> Vec<ReportLayer> {
+    use Kind::{Number, Text};
+    let mut out = ReportLayer::new(
+        "clearance_limits",
+        vec![
+            ("section", Text),
+            ("limit_c", Number),
+            ("rule", Text),
+            ("span", Number),
+            ("measure", Text),
+            ("found_m", Number),
+            ("req_m", Number),
+            ("found_at_c", Number),
+        ],
+    );
+    for l in inp.limits {
+        let Some(g) = &l.governing else { continue };
+        out.push(
+            Geometry::Line(vec![g.at, g.target]),
+            vec![
+                l.section.as_str().into(),
+                crate::thermal_limit::temperature(l, inp.options).into(),
+                g.rule.as_str().into(),
+                (g.span + 1).into(),
+                g.measure.into(),
+                g.clearance.into(),
+                g.required.into(),
+                g.temperature.into(),
+            ],
+            l.result == Ok(ohl_thermal::limit::Limit::BelowRange),
+        );
+    }
+    vec![out]
 }
 
 /// The internal clearance report's rows: each part's point found, and the

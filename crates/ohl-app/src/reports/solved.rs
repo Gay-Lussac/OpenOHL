@@ -63,6 +63,20 @@ pub struct LoadsRun<'a> {
     pub notes: &'a [String],
 }
 
+/// The last search of the temperatures limited by the clearances (Checks ›
+/// Thermal rating › Clearance), and what its ampacities are computed with.
+#[derive(Clone, Copy)]
+pub struct LimitsRun<'a> {
+    /// The limits, or why the search did not finish.
+    pub limits: &'a Result<Vec<ohl_thermal::limit::SectionLimit>, String>,
+    /// What it was run with, and its cross-sections.
+    pub run: &'a crate::thermal::LimitRun,
+    /// The window's method.
+    pub method: ohl_thermal::Method,
+    /// The window's ambient cases.
+    pub ambient: &'a [ohl_thermal::Ambient],
+}
+
 /// The last run of a check and what changed since (none: nothing); none:
 /// not run.
 type LastRun<'a, T> = Option<(&'a Result<T, String>, Option<&'a str>)>;
@@ -398,6 +412,92 @@ impl ReportsWindow {
         let title = ohl_reports::title_of(&model.line, "Line");
         let report = ohl_reports::usage::report(&inp, &u, &title, &ohl_drawing::today());
         self.start_made(model, ctx, checks, report);
+    }
+
+    /// The galloping report of the last run, in the background: nothing
+    /// solved.
+    ///
+    /// Expected cost: linear in the pairs; its drawings are cut by the run.
+    pub(super) fn start_galloping(
+        &mut self,
+        model: &Model,
+        ctx: &egui::Context,
+        checks: &Checks<'_>,
+    ) {
+        let Some((Ok(run), stale)) = checks.galloping else {
+            return;
+        };
+        let (run, stale) = (run.clone(), stale.map(str::to_owned));
+        let line = model.line.clone();
+        self.start_drawn(model, ctx, checks, Kind::Galloping, move |title, date| {
+            let inp = ohl_reports::galloping::Inputs {
+                line: &line,
+                cases: std::slice::from_ref(&run),
+                source: crate::galloping::MENU,
+                stale: stale.as_deref(),
+            };
+            ohl_reports::galloping::report(&inp, title, date)
+        });
+    }
+
+    /// The report of the temperatures limited by the clearances of the last
+    /// search, in the background: nothing solved, the ampacities at the
+    /// limits by the window's method in its ambient cases.
+    ///
+    /// Expected cost: linear in the sections; its drawings are cut by the
+    /// run.
+    pub(super) fn start_limits(&mut self, model: &Model, ctx: &egui::Context, checks: &Checks<'_>) {
+        let Some((last, stale)) = checks.limits else {
+            return;
+        };
+        let Ok(limits) = last.limits else { return };
+        let (limits, run) = (limits.clone(), last.run.clone());
+        let (method, ambient) = (last.method, last.ambient.to_vec());
+        let stale = stale.map(str::to_owned);
+        let (line, library) = (model.line.clone(), model.library.clone());
+        self.start_drawn(
+            model,
+            ctx,
+            checks,
+            Kind::ThermalLimit,
+            move |title, date| {
+                let inp = ohl_reports::thermal_limit::Inputs {
+                    line: &line,
+                    library: &library,
+                    limits: &limits,
+                    drawn: &run.drawn,
+                    options: &run.options,
+                    base: &run.base,
+                    method,
+                    ambient: &ambient,
+                    notes: &run.notes,
+                    source: crate::thermal::MENU,
+                    stale: stale.as_deref(),
+                };
+                ohl_reports::thermal_limit::report(&inp, title, date)
+            },
+        );
+    }
+
+    /// A report of `kind` made of a check's last run (`make` with its title
+    /// and date), in the background.
+    fn start_drawn(
+        &mut self,
+        model: &Model,
+        ctx: &egui::Context,
+        checks: &Checks<'_>,
+        kind: Kind,
+        make: impl FnOnce(&str, &str) -> ohl_reports::Report + Send + 'static,
+    ) {
+        self.done = Arc::new(AtomicUsize::new(0));
+        self.total = 1;
+        self.job.run_units = super::drawings(kind, false, checks).max(1);
+        let asked = self.asked(model, kind, checks);
+        let title = ohl_reports::title_of(&model.line, "Line");
+        let crs = model.line.crs.clone();
+        self.job.start_at(ctx, model.revision(), asked, move || {
+            Ok(Made::of(kind, &crs, make(&title, &ohl_drawing::today())))
+        });
     }
 
     /// The structure loads of the last run, in the background (its drawings

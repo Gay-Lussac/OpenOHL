@@ -4830,6 +4830,7 @@ dependencies = [
  "ohl-structures-fe",
  "ohl-synth",
  "ohl-terrain",
+ "ohl-thermal",
  "ohl-weather",
  "serde",
  "serde_json",

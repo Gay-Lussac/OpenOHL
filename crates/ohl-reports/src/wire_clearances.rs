@@ -157,52 +157,60 @@ fn rows_in(inp: &Inputs<'_>) -> Vec<Row> {
                 drawn += 1;
                 drawn
             });
-            let (section, span) = (&f.wire.0, f.wire.1);
-            let (from, to, circuit, phase) = match section.strip_prefix("jumper:") {
-                Some(_) => Default::default(),
-                None => {
-                    let [a, b] = inp.line.span_structures(section, span);
-                    let (c, p) = inp
-                        .line
-                        .section_by_id(section)
-                        .map_or_else(Default::default, |s| {
-                            (s.circuit_name.clone(), s.phase_label.clone())
-                        });
-                    (a, b, c, p)
-                }
-            };
-            let count = f.count.map_or(String::new(), |n| {
-                let unit = match (f.class, n) {
-                    (Some(_), 1) => "point",
-                    (Some(_), _) => "points",
-                    (None, 1) => "piece",
-                    (None, _) => "pieces",
-                };
-                format!("{n} {unit}")
-            });
-            Row {
-                drawing,
-                rule: f.rule.clone(),
-                measure: f.measure.clone(),
-                wire: wire_name(&f.wire),
-                from,
-                to,
-                circuit,
-                phase,
-                target: match &f.other {
-                    Some(o) => wire_name(o),
-                    None => target_name(f.class, inp.classes),
-                },
-                case: f.case.clone(),
-                found: f.distance,
-                required: f.required,
-                count,
-                positions: f.positions,
-                at: f.at,
-                target_point: f.target,
-            }
+            row(inp.line, f, drawing, inp.classes)
         })
         .collect()
+}
+
+/// Finding `f` of `line` as a row, `drawing` the number of its
+/// cross-section.
+pub(crate) fn row(
+    line: &Line,
+    f: &Finding,
+    drawing: Option<usize>,
+    classes: &[(u8, String)],
+) -> Row {
+    let (section, span) = (&f.wire.0, f.wire.1);
+    let (from, to, circuit, phase) = match section.strip_prefix("jumper:") {
+        Some(_) => Default::default(),
+        None => {
+            let [a, b] = line.span_structures(section, span);
+            let (c, p) = (line.section_by_id(section)).map_or_else(Default::default, |s| {
+                (s.circuit_name.clone(), s.phase_label.clone())
+            });
+            (a, b, c, p)
+        }
+    };
+    let count = f.count.map_or(String::new(), |n| {
+        let unit = match (f.class, n) {
+            (Some(_), 1) => "point",
+            (Some(_), _) => "points",
+            (None, 1) => "piece",
+            (None, _) => "pieces",
+        };
+        format!("{n} {unit}")
+    });
+    Row {
+        drawing,
+        rule: f.rule.clone(),
+        measure: f.measure.clone(),
+        wire: wire_name(&f.wire),
+        from,
+        to,
+        circuit,
+        phase,
+        target: match &f.other {
+            Some(o) => wire_name(o),
+            None => target_name(f.class, classes),
+        },
+        case: f.case.clone(),
+        found: f.distance,
+        required: f.required,
+        count,
+        positions: f.positions,
+        at: f.at,
+        target_point: f.target,
+    }
 }
 
 /// The findings' table (every row below its requirement: flagged).
@@ -404,7 +412,7 @@ pub fn document(inp: &Inputs<'_>, title: &str, date: &str) -> Document {
 }
 
 /// The words over a cross-section: where, in which case, to what.
-fn caption(row: &Row, cut: &WireCut) -> String {
+pub(crate) fn caption(row: &Row, cut: &WireCut) -> String {
     let ends = if row.from.is_empty() {
         String::new()
     } else {
@@ -456,6 +464,12 @@ fn legend(cut: &WireCut, f: &Finding, frame: &Frame) -> String {
     } else {
         ""
     };
+    // (Not kept for every finding: [`WireCut::surroundings`].)
+    let crossing = if cut.surroundings {
+        "; dots: the wires crossing here"
+    } else {
+        ""
+    };
     let ground = if cut.ground.is_empty() {
         ""
     } else {
@@ -465,8 +479,8 @@ fn legend(cut: &WireCut, f: &Finding, frame: &Frame) -> String {
         .break_words()
         .map_or(String::new(), |w| format!(" {w}"));
     format!(
-        "Looking along the wire, to scale, ±{} m across. Red dot: the wire point found; dots: \
-         the wires crossing here{other}; ×: the target{ground}; red area: {zone}.{left_out}",
+        "Looking along the wire, to scale, ±{} m across. Red dot: the wire point \
+         found{crossing}{other}; ×: the target{ground}; red area: {zone}.{left_out}",
         fmt(cut.half_width, 0)
     )
 }

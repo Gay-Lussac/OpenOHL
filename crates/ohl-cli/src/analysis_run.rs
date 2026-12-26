@@ -327,6 +327,11 @@ pub struct VegetationArgs {
     /// Write the same as zipped shapefiles in the line's coordinates.
     #[arg(long, value_name = "FILE")]
     pub shapefile: Option<PathBuf>,
+    /// Write the report as a printable page (HTML), as Plans & sheets ›
+    /// Reports… › Vegetation and danger trees: the work sites, a
+    /// cross-section at the worst point of each, the questionable trees.
+    #[arg(long, value_name = "FILE")]
+    pub report: Option<PathBuf>,
     /// Write isoclearance lines over the corridor: .geojson, .dxf or .csv
     /// by the extension (repeatable).
     #[arg(long)]
@@ -715,6 +720,51 @@ fn write(path: &Path, text: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// The weather cases of `chosen` the galloping parameters apply to (an
+/// error: none).
+pub(crate) fn galloping_cases<'a>(
+    params: &GallopingParams,
+    chosen: &'a [WeatherCase],
+) -> Result<Vec<&'a WeatherCase>, String> {
+    let applying: Vec<_> = chosen.iter().filter(|c| params.applies(&c.name)).collect();
+    if applying.is_empty() {
+        let names: Vec<&str> = chosen.iter().map(|c| c.name.as_str()).collect();
+        return Err(format!(
+            "no weather case to run: the parameters' cases ({}) match none of those chosen ({})",
+            params.cases.join(", "),
+            names.join(", ")
+        ));
+    }
+    Ok(applying)
+}
+
+/// The galloping ellipses of `line` checked in `case`, solved by the
+/// parameters' calculation (2026-11-01; none: each section's own); `notes`
+/// and what is said of the case's solve with them; and the sections that
+/// did not solve, with why.
+pub(crate) fn galloping_case(
+    line: &Line,
+    library: &ohl_cables::Library,
+    params: &GallopingParams,
+    case: &WeatherCase,
+    mut notes: Vec<String>,
+) -> Result<(ohl_reports::galloping::Checked, crate::solved::Failed), String> {
+    let by = ohl_clearance::calculation::line_for(line, params.calculation);
+    let (shapes, failed) = crate::solved::sections(&by, library, case);
+    let words: Vec<String> = (failed.iter())
+        .map(|(s, why)| format!("{s}: {why}"))
+        .collect();
+    notes.extend(ohl_clearance::solve_notes::of_states([(
+        case.name.as_str(),
+        &shapes[..],
+    )]));
+    let wires = galloping::galloping_wires(line, &shapes, library);
+    // Exit clause: well under a second for any line; 5 min is far beyond.
+    let budget = Budget::new().time_limit(Duration::from_secs(300));
+    let c = ohl_reports::galloping::checked(params, &wires, &case.name, &words, notes, &budget)?;
+    Ok((c, failed))
+}
+
 /// Runs `ohl clearance …`.
 pub fn clearance(command: ClearanceCommand) -> Result<(), String> {
     match command {
@@ -752,53 +802,34 @@ pub fn clearance(command: ClearanceCommand) -> Result<(), String> {
             let mut rows = String::from(
                 "case,method,section,span,from_structure,to_structure,other_section,other_span,other_from_structure,other_to_structure,distance_m,required_m,overlap,at_fraction,major_m,minor_m,other_major_m,other_minor_m,x,y,z\n",
             );
-            let applying: Vec<_> = chosen.iter().filter(|c| params.applies(&c.name)).collect();
-            if applying.is_empty() {
-                return Err(format!(
-                    "no weather case to run: the parameters' cases ({}) match none of those chosen ({})",
-                    params.cases.join(", "),
-                    chosen
-                        .iter()
-                        .map(|c| c.name.as_str())
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                ));
-            }
-            for case in applying {
+            for case in galloping_cases(&params, &chosen)? {
                 let started = Instant::now();
-                // By the parameters' calculation (2026-11-01; none: each
-                // section's own).
-                let by = ohl_clearance::calculation::line_for(&line, params.calculation);
-                let shapes = solve(&by, &library, case, &mut rows);
-                let wires = galloping::galloping_wires(&line, &shapes, &library);
-                // Exit clause: well under a second for any line; 5 min is
-                // far beyond.
-                let budget = Budget::new().time_limit(Duration::from_secs(300));
-                let mut pairs = galloping::check(&params, &wires, &budget)?;
-                pairs.sort_by(|a, b| {
-                    let short =
-                        |p: &galloping::GallopingPair| p.distance - p.required.unwrap_or(0.0);
-                    short(a).total_cmp(&short(b))
-                });
-                let bad = pairs.iter().filter(|p| p.violates()).count();
-                let overlaps = pairs.iter().filter(|p| p.overlap).count();
+                let (c, failed) = galloping_case(&line, &library, &params, case, Vec::new())?;
+                for (id, e) in &failed {
+                    not_checked_row(
+                        &mut rows,
+                        &format!("\"{}\": section {id} not solved: {e}", case.name),
+                    );
+                }
                 println!(
-                    "case \"{}\": {} wire pairs × methods checked, {overlaps} overlapping, {bad} below the required clearance ({:.1?})",
-                    case.name,
-                    pairs.len(),
+                    "case \"{}\": {} wire pairs × methods checked, {} overlapping, {} below the required clearance ({:.1?})",
+                    c.case,
+                    c.rows.len(),
+                    c.rows.iter().filter(|p| p.distance <= 0.0).count(),
+                    c.below(),
                     started.elapsed()
                 );
-                // The pairs × methods not checked (2026-11-15).
-                for note in galloping::notes(&params, &wires) {
+                // What was not checked (2026-11-15), and what the case's
+                // solve leaves out.
+                for note in c.safety.iter().chain(&c.notes) {
                     println!("  {note}");
                 }
-                for p in pairs.iter().take(20) {
-                    let (a, b) = (&wires[p.a].wire, &wires[p.b].wire);
+                for p in c.rows.iter().take(20) {
                     println!(
                         "  {:<22} {:<16} {:<16} {:>8.2} m{} at {:.0} % (ellipses {:.2} × {:.2}, {:.2} × {:.2} m)",
-                        params.methods[p.method].name,
-                        wire_name(a),
-                        wire_name(b),
+                        p.method,
+                        format!("{} span {}", p.a.0, p.a.1),
+                        format!("{} span {}", p.b.0, p.b.1),
                         p.distance,
                         p.required
                             .map_or(String::new(), |r| format!(" (required {r:.2} m)")),
@@ -809,27 +840,26 @@ pub fn clearance(command: ClearanceCommand) -> Result<(), String> {
                         p.axes[1][1],
                     );
                 }
-                for p in &pairs {
-                    let (a, b) = (&wires[p.a].wire, &wires[p.b].wire);
+                for p in &c.rows {
                     // The spans' structures (2026-12-02).
-                    let [a_from, a_to] = line.span_structures(&a.section, a.span);
-                    let [b_from, b_to] = line.span_structures(&b.section, b.span);
+                    let [a_from, a_to] = line.span_structures(&p.a.0, p.a.1);
+                    let [b_from, b_to] = line.span_structures(&p.b.0, p.b.1);
                     let _ = writeln!(
                         rows,
                         "{},{},{},{},{},{},{},{},{},{},{:.3},{},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3}",
-                        csv_field(&case.name),
-                        csv_field(&params.methods[p.method].name),
-                        csv_field(&a.section),
-                        a.span,
+                        csv_field(&c.case),
+                        csv_field(&p.method),
+                        csv_field(&p.a.0),
+                        p.a.1,
                         csv_field(&a_from),
                         csv_field(&a_to),
-                        csv_field(&b.section),
-                        b.span,
+                        csv_field(&p.b.0),
+                        p.b.1,
                         csv_field(&b_from),
                         csv_field(&b_to),
                         p.distance,
                         p.required.map_or(String::new(), |r| format!("{r:.3}")),
-                        p.overlap,
+                        p.distance <= 0.0,
                         p.at,
                         p.axes[0][0],
                         p.axes[0][1],
@@ -1129,7 +1159,19 @@ impl VegetationArgs {
             || self.site_points.is_some()
             || self.kml.is_some()
             || self.shapefile.is_some()
+            || self.report.is_some()
     }
+}
+
+/// What a report of `ohl lidar vegetation` holds beside its findings.
+struct VegetationRun<'a> {
+    params: &'a VegetationParams,
+    ground: Option<&'a ohl_terrain::Terrain>,
+    questionable: &'a [ohl_clearance::vegetation::Questionable],
+    questionable_points: u64,
+    points: u64,
+    classes: &'a [(u8, String)],
+    notes: &'a [String],
 }
 
 /// The findings of `ohl lidar vegetation` in work sites: listed, and
@@ -1137,9 +1179,10 @@ impl VegetationArgs {
 fn work_sites(
     a: &VegetationArgs,
     line: &Line,
-    positions: &ohl_clearance::positions::Positions,
+    positions: &Arc<ohl_clearance::positions::Positions>,
     results: &[ohl_clearance::vegetation::WireVegetation],
     questionable: &[([f64; 3], u8, String)],
+    run: &VegetationRun<'_>,
 ) -> Result<(), String> {
     use ohl_clearance::work_sites as ws;
     let findings = ws::findings_of(results);
@@ -1178,6 +1221,48 @@ fn work_sites(
     }
     if let Some(path) = &a.site_points {
         write(path, &ws::site_points_csv(&sites, &findings, &names))?;
+    }
+    if let Some(path) = &a.report {
+        use ohl_reports::danger_trees as trees;
+        let drawn = trees::drawn(&findings, &sites, &names, positions, run.params, run.ground);
+        let listed: Vec<trees::Questionable> = (run.questionable.iter())
+            .zip(questionable)
+            .map(|(q, (point, class, why))| {
+                let w = &positions.spans[q.span].wire;
+                trees::Questionable {
+                    point: *point,
+                    class: *class,
+                    near: ws::SpanName {
+                        section: w.section.clone(),
+                        span: w.span,
+                        structures: line.span_structures(&w.section, w.span),
+                    },
+                    distance: q.distance,
+                    why: why.clone(),
+                }
+            })
+            .collect();
+        let inp = trees::Inputs {
+            line,
+            findings: &findings,
+            sites: &sites,
+            names: &names,
+            drawn: &drawn,
+            questionable: &listed,
+            questionable_points: run.questionable_points,
+            params: run.params,
+            has_ground: run.ground.is_some(),
+            points: run.points,
+            cases: &positions.cases,
+            classes: run.classes,
+            notes: run.notes,
+            source: "ohl lidar vegetation",
+            stale: None,
+        };
+        let title = ohl_reports::title_of(line, "line");
+        let made = trees::report(&inp, &title, &ohl_drawing::today());
+        println!("report: {}", made.verdict);
+        write(path, &made.document.html())?;
     }
     if a.kml.is_none() && a.shapefile.is_none() {
         return Ok(());
@@ -1223,16 +1308,12 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
         a.cases.local,
         crate::local::TO_TAKE_FLAG,
     );
-    say(
-        &local,
-        &line,
-        &library,
-        ohl_clearance::solve_notes::Check {
-            // (Said by the check itself.)
-            rigid: false,
-            ..ohl_clearance::solve_notes::Check::below(&[None])
-        },
-    );
+    let solve_check = ohl_clearance::solve_notes::Check {
+        // (Said by the check itself.)
+        rigid: false,
+        ..ohl_clearance::solve_notes::Check::below(&[None])
+    };
+    say(&local, &line, &library, solve_check);
     let (source, scheme) = source(&a.points)?;
     let classes = if a.classes.is_empty() {
         classes_of(&scheme, &a.role, &["vegetation"])?
@@ -1407,7 +1488,8 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
         &scheme.codes_with_role("noise"),
         &reading_budget(),
     )?;
-    if let Some(n) = params.scan_ends_note(&positions, &line, &gaps, &budget)? {
+    let scan_ends = params.scan_ends_note(&positions, &line, &gaps, &budget)?;
+    if let Some(n) = &scan_ends {
         println!("  {n}");
     }
     let count = |k: PositionKind| positions.positions.iter().filter(|p| p.kind == k).count();
@@ -1432,6 +1514,19 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
         count(PositionKind::Ice) + count(PositionKind::IceLeft) + count(PositionKind::IceRight),
         solved
     );
+    // Neither the arc nor the steps: said (safe side).
+    let blowouts_only = (!a.swing_arc
+        && a.wind_step.is_none()
+        && chosen.iter().any(|c| c.wind_pressure.si() > 0.0))
+    .then(|| {
+        "NOT ON THE SAFE SIDE: without --swing-arc or --wind-step only still air and the full \
+         blowouts are checked — a point nearer a wire between them is not found; safe: \
+         --swing-arc"
+            .to_owned()
+    });
+    if let Some(n) = &blowouts_only {
+        println!("  {n}");
+    }
     let positions = Arc::new(positions);
     let t = Instant::now();
     let mut check =
@@ -1449,6 +1544,24 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
     if let Some(n) = check.too_tall_note() {
         println!("  warning: {n}");
     }
+    // What the page of --report says too.
+    let mut said = local;
+    said.extend(ohl_clearance::solve_notes::of(
+        &line,
+        Some(&library),
+        [],
+        solve_check,
+    ));
+    said.extend(blowouts_only);
+    said.extend(scan_ends);
+    said.extend(positions.notes.iter().cloned());
+    said.extend(check.warnings().iter().cloned());
+    said.extend(check.too_tall_note());
+    said.extend(ohl_clearance::vegetation::questionable_note(
+        check.questionable_points,
+        check.questionable().len(),
+        check.fall_reach(),
+    ));
     if params.fall_in && check.without_ground > 0 {
         println!(
             "  {} points without a tree base (no fall-in check): {} with no ground below them, {} with no ground point within {} m",
@@ -1567,6 +1680,18 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
         write(path, &text)?;
     }
     if a.wants_sites() {
+        let names: Vec<(u8, String)> = (scheme.classes.iter())
+            .map(|c| (c.code, c.name.clone()))
+            .collect();
+        let run = VegetationRun {
+            params: &params,
+            ground: terrain.as_ref(),
+            questionable: &questionable,
+            questionable_points,
+            points,
+            classes: &names,
+            notes: &said,
+        };
         let questionable: Vec<_> = questionable
             .iter()
             .map(|q| {
@@ -1577,7 +1702,7 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
                 )
             })
             .collect();
-        work_sites(&a, &line, &positions, &results, &questionable)?;
+        work_sites(&a, &line, &positions, &results, &questionable, &run)?;
     }
     if !a.isoclearance.is_empty() {
         let Some(ground) = terrain.as_ref() else {

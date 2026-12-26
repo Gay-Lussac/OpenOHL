@@ -8,6 +8,27 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-26 (galloping, the temperature limited by the clearances and the danger trees as reports)
+
+Built, in active development (not approved yet). [Galloping report](../user-guide/reports.md#galloping-report),
+[Temperature limited by the clearances](../user-guide/reports.md#temperature-limited-by-the-clearances),
+[Vegetation and danger trees](../user-guide/reports.md#vegetation-and-danger-trees), roadmap O34 parts 8 to 10.
+
+- **Made from the last run, none computed anew**: the report and the window never differ. The cross-sections are cut
+  while the check runs; the search of the temperatures solves each section once more for its own.
+- **A section that did not solve is no pass of the galloping check**: the window, the command and the report say NOT
+  CHECKED. Before, the window's head line could say that every pair kept its requirement and only a folded note named
+  the section.
+- **The report of the temperatures does not follow the page's other mode**: a check *at the current* leaves it current.
+- **Danger trees: one cross-section per work site**, at its worst point, not per tree: a site is what is cut in one go,
+  and every point stands in a table and on the map. The check runs again on that one point, so the drawing's margin is
+  the check's; the wires' positions are solved once more for it, since the check does not keep them.
+- **The questionable trees are always in it**: with their own heading, listed, and with one of them the report never
+  says that everything holds.
+- **The command of the danger trees is an option of the check** (`ohl lidar vegetation --report`), not `ohl report`:
+  its points, classes and distances have many settings, and a second command with the same ones could differ.
+- **A clearance's drawing says that other wires are not in it** where each section is solved on its own.
+
 ## 2026-12-26 (backgrounds added to a joined copy)
 
 Built, in active development (not approved yet).

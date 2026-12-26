@@ -35,12 +35,14 @@ use crate::model::Model;
 use crate::run_on::{Reads, RunOn};
 
 mod columns;
+mod danger_trees;
 mod listed;
 pub mod notes;
 mod several;
 mod solved;
+pub use danger_trees::VegetationRun;
 use solved::LOADS_MENU;
-pub use solved::{LoadsRun, Solves, UsageRuns};
+pub use solved::{LimitsRun, LoadsRun, Solves, UsageRuns};
 
 /// Its page of the user guide.
 pub const GUIDE: &str = "user-guide/reports";
@@ -100,6 +102,12 @@ pub enum Kind {
     Wires,
     /// The internal clearance report.
     Internal,
+    /// The galloping report.
+    Galloping,
+    /// The temperatures limited by the clearances.
+    ThermalLimit,
+    /// The vegetation and danger trees.
+    DangerTrees,
     /// The load cases by a design code at every structure.
     DesignCode,
     /// The wind and weight spans.
@@ -120,13 +128,16 @@ pub enum Kind {
 
 impl Kind {
     /// Every report, in the window's order.
-    pub const ALL: [Kind; 14] = [
+    pub const ALL: [Kind; 17] = [
         Kind::Summary,
         Kind::Criteria,
         Kind::Heights,
         Kind::Clearances,
         Kind::Wires,
         Kind::Internal,
+        Kind::Galloping,
+        Kind::ThermalLimit,
+        Kind::DangerTrees,
         Kind::DesignCode,
         Kind::Spans,
         Kind::Departure,
@@ -144,6 +155,9 @@ impl Kind {
             Kind::Clearances
                 | Kind::Wires
                 | Kind::Internal
+                | Kind::Galloping
+                | Kind::ThermalLimit
+                | Kind::DangerTrees
                 | Kind::DesignCode
                 | Kind::StructureLoads
                 | Kind::Usage
@@ -170,6 +184,9 @@ impl Kind {
             Kind::Clearances => "Clearance report",
             Kind::Wires => "Wire clearance report",
             Kind::Internal => "Internal clearance report",
+            Kind::Galloping => "Galloping report",
+            Kind::ThermalLimit => "Temperature limited by the clearances",
+            Kind::DangerTrees => "Vegetation and danger trees",
             Kind::DesignCode => ohl_structure_link::line_report::REPORT,
             Kind::Spans => "Wind and weight spans",
             Kind::Departure => "Departure angles and blowout",
@@ -190,6 +207,9 @@ impl Kind {
             Kind::Clearances => "clearances",
             Kind::Wires => "wire-clearances",
             Kind::Internal => "internal-clearances",
+            Kind::Galloping => "galloping",
+            Kind::ThermalLimit => "thermal-limit",
+            Kind::DangerTrees => "danger-trees",
             Kind::DesignCode => "design-code-load-cases",
             Kind::Spans => "wind-weight-spans",
             Kind::Departure => "departure-angles",
@@ -233,6 +253,23 @@ impl Kind {
                 "The parts measured by the last internal clearance check (Checks › Internal \
                  clearances) with a view to scale at the worst: the structure's members round \
                  the part, the wires and strings in the row's case, the required distance"
+            }
+            Kind::Galloping => {
+                "Every pair of wires compared by the last run of Checks › Galloping ellipses, by \
+                 every method it was run with, those closer than required first, with a \
+                 cross-section drawn at each: both wires at rest and their ellipses"
+            }
+            Kind::ThermalLimit => {
+                "Per section the highest temperature of its wires that keeps every ground and \
+                 point rule, from the last search of Checks › Thermal rating › Clearance, the \
+                 clearance that fails just above it with a cross-section, and the current that \
+                 heats the wire to it in each ambient case"
+            }
+            Kind::DangerTrees => {
+                "The findings of the last run of Checks › Vegetation in work sites, with a \
+                 cross-section drawn at the worst point of each: the point growing in or the \
+                 tree falling, the wire, the ground; and always the questionable trees, whose \
+                 fall could not be checked"
             }
             Kind::DesignCode => {
                 "The table of Project › Structures › Load cases of every structure by a design \
@@ -292,7 +329,10 @@ const REPORT_HELP: (&str, &str) = (
      clearance report is made from the last run of the Vertical or Radial clearances window \
      (Checks › Ground clearances), the wire clearance report from the last run of Checks › \
      Wire clearances, the internal clearance report from the last run of Checks › Internal \
-     clearances: their findings as they are, and a cross-section or a view at each. The structure \
+     clearances: their findings as they are, and a cross-section or a view at each. The galloping \
+     report is made from the last run of Checks › Galloping ellipses, the temperature limited by \
+     the clearances from the last search of Checks › Thermal rating › Clearance, the vegetation and danger trees from \
+     the last run of Checks › Vegetation. The structure \
      loads are those of the last run of Checks › Structure loads, with a drawing of the forces. The \
      usage report is made from the last runs of Checks › Wire tensions, Strings and Structure \
      loads. The \
@@ -358,6 +398,15 @@ pub struct Checks<'a> {
         &'a Result<crate::internal_clearances::Report, String>,
         Option<&'a str>,
     )>,
+    /// The Galloping ellipses window's last run.
+    pub galloping: Option<(
+        &'a Result<crate::galloping::Report, String>,
+        Option<&'a str>,
+    )>,
+    /// The Thermal rating window's last search of the limits.
+    pub limits: Option<(LimitsRun<'a>, Option<&'a str>)>,
+    /// The Vegetation window's last run.
+    pub vegetation: Option<(VegetationRun<'a>, Option<&'a str>)>,
     /// The table of the load cases by a design code.
     pub design_code: Option<ohl_structure_link::line_report::LineReport<'a>>,
     /// The runs the usage report is made from.
@@ -378,6 +427,12 @@ pub struct Runs {
     pub wires: u64,
     /// The Internal clearances window's.
     pub internal: u64,
+    /// The Galloping ellipses window's.
+    pub galloping: u64,
+    /// The Thermal rating window's searches of the limits.
+    pub limits: u64,
+    /// The Vegetation window's ([`VegetationRun::count`]).
+    pub vegetation: u64,
     /// The table of the load cases by a design code: read, and changed.
     pub design_code: (u64, u64),
     /// The Wire tensions, the Strings and the Structure loads windows'.
@@ -671,6 +726,34 @@ impl ReportsWindow {
                 "Checks › Wire clearances",
             );
         }
+        if self.kind == Kind::Galloping {
+            return last(
+                checks.galloping.map(|(r, _)| r.as_ref().map(|_| ())),
+                "galloping",
+                crate::galloping::MENU,
+            );
+        }
+        if self.kind == Kind::ThermalLimit {
+            return last(
+                checks.limits.map(|(r, _)| r.limits.as_ref().map(|_| ())),
+                "temperature limit",
+                crate::thermal::MENU,
+            );
+        }
+        if self.kind == Kind::DangerTrees {
+            if let Some((VegetationRun { report: Ok(r), .. }, _)) = checks.vegetation
+                && !r.placed
+            {
+                return Some(crate::vegetation_sites::NO_PLACES.into());
+            }
+            return last(
+                checks
+                    .vegetation
+                    .map(|(r, _)| r.report.as_ref().map(|_| ())),
+                "vegetation",
+                danger_trees::MENU,
+            );
+        }
         if self.kind == Kind::Usage {
             return checks.usage.none().then(|| {
                 "none of its checks run yet (Checks › Wire tensions, Strings, Structure loads)"
@@ -763,6 +846,26 @@ impl ReportsWindow {
                 (checks.runs.internal, 0),
                 checks.internal.is_some_and(|c| c.1.is_some()),
             ),
+            Kind::Galloping => check(
+                (checks.runs.galloping, 0),
+                checks.galloping.is_some_and(|c| c.1.is_some()),
+            ),
+            Kind::ThermalLimit => check(
+                (checks.runs.limits, 0),
+                checks.limits.is_some_and(|c| c.1.is_some()),
+            )
+            .the(
+                "the method or the ambient cases of the thermal rating",
+                &checks.limits.map(|(r, _)| (r.method, r.ambient)),
+            ),
+            Kind::DangerTrees => check(
+                (checks.runs.vegetation, 0),
+                checks.vegetation.is_some_and(|c| c.1.is_some()),
+            )
+            .the(
+                "the grouping distance of the work sites",
+                &checks.vegetation.map(|(r, _)| r.distance),
+            ),
             Kind::DesignCode => check(
                 checks.runs.design_code,
                 checks.design_code.is_some_and(|t| t.outdated.is_some()),
@@ -834,6 +937,9 @@ impl ReportsWindow {
             Kind::Clearances => return self.start_clearances(model, ctx, checks),
             Kind::Wires => return self.start_wires(model, ctx, checks),
             Kind::Internal => return self.start_internal(model, ctx, checks),
+            Kind::Galloping => return self.start_galloping(model, ctx, checks),
+            Kind::ThermalLimit => return self.start_limits(model, ctx, checks),
+            Kind::DangerTrees => return self.start_danger_trees(model, ctx, checks),
             Kind::DesignCode => return self.start_design_code(model, ctx, checks),
             Kind::StructureLoads => return self.start_structure_loads(model, ctx, checks),
             Kind::Usage => return self.start_usage(model, ctx, checks),
@@ -993,6 +1099,9 @@ impl ReportsWindow {
                 Kind::Clearances
                 | Kind::Wires
                 | Kind::Internal
+                | Kind::Galloping
+                | Kind::ThermalLimit
+                | Kind::DangerTrees
                 | Kind::DesignCode
                 | Kind::Spans
                 | Kind::Departure
@@ -1282,6 +1391,13 @@ impl ReportsWindow {
                 "{what} — {} (estimated)",
                 check_ui::plan_duration(units as f64 * SECONDS_PER_SECTION_CASE)
             );
+        }
+        if self.kind == Kind::DangerTrees {
+            let what = "The wires solved once more for the cross-sections (no points read)";
+            if self.job.estimate(1).is_some() {
+                return check_ui::Plan::new(what.to_owned(), 1).words(&self.job);
+            }
+            return format!("{what} — less than the check itself took");
         }
         if self.kind.takes_a_check() {
             let n = drawings(self.kind, self.radial, checks);
@@ -1613,6 +1729,36 @@ impl ReportsWindow {
     /// *3 Options*: the summary's parts, the height limit.
     fn options_ui(&mut self, ui: &mut egui::Ui) {
         match self.kind {
+            Kind::Galloping => {
+                ui.label(
+                    egui::RichText::new(
+                        "No options: the check's own settings (its window). Cross-sections: the \
+                         worst 1000 pairs closer than required and the nearest of each method.",
+                    )
+                    .small()
+                    .weak(),
+                );
+            }
+            Kind::ThermalLimit => {
+                ui.label(
+                    egui::RichText::new(
+                        "No options: the search's own settings, the method and the ambient cases \
+                         of its window. Cross-sections: the 1000 lowest limits.",
+                    )
+                    .small()
+                    .weak(),
+                );
+            }
+            Kind::DangerTrees => {
+                ui.label(
+                    egui::RichText::new(
+                        "No options: the check's own settings and the grouping distance of its \
+                         window. Cross-sections: the worst point of each site, at most 1000.",
+                    )
+                    .small()
+                    .weak(),
+                );
+            }
             Kind::Clearances | Kind::Wires => {
                 ui.label(
                     egui::RichText::new(
@@ -2015,6 +2161,13 @@ fn drawings(kind: Kind, radial: bool, checks: &Checks<'_>) -> usize {
             Some((Ok(r), _)) => r.views.len(),
             _ => 0,
         },
+        Kind::Galloping => match checks.galloping {
+            Some((Ok(r), _)) => r.rows.iter().filter(|p| p.cut.is_some()).count(),
+            _ => 0,
+        },
+        Kind::ThermalLimit => checks
+            .limits
+            .map_or(0, |(r, _)| r.run.drawn.iter().flatten().count()),
         Kind::StructureLoads => (checks.usage.structures)
             .map_or(0, |(l, _)| ohl_reports::structure_loads::drawings(l.loads)),
         _ => 0,
@@ -2078,6 +2231,39 @@ fn last_run_words(kind: Kind, checks: &Checks<'_>) -> (String, bool) {
                 })
             }),
             checks.wires.and_then(|(_, s)| s),
+        ),
+        Kind::Galloping => (
+            crate::galloping::MENU,
+            checks.galloping.map(|(r, _)| {
+                r.as_ref().map(|r| {
+                    format!(
+                        "{} closer than required — {} to draw",
+                        check_ui::count(r.below(), "pair"),
+                        check_ui::count(drawings(kind, false, checks), "cross-section")
+                    )
+                })
+            }),
+            checks.galloping.and_then(|(_, s)| s),
+        ),
+        Kind::ThermalLimit => (
+            crate::thermal::MENU,
+            checks.limits.map(|(r, _)| {
+                r.limits.as_ref().map(|l| {
+                    format!(
+                        "{} searched — {} to draw",
+                        check_ui::count(l.len(), "section"),
+                        check_ui::count(drawings(kind, false, checks), "cross-section")
+                    )
+                })
+            }),
+            checks.limits.and_then(|(_, s)| s),
+        ),
+        Kind::DangerTrees => (
+            danger_trees::MENU,
+            checks
+                .vegetation
+                .map(|(r, _)| r.report.as_ref().map(|x| r.words(x))),
+            checks.vegetation.and_then(|(_, s)| s),
         ),
         _ => (
             "Checks › Internal clearances",

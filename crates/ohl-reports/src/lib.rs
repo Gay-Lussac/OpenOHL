@@ -21,6 +21,12 @@
 //! - [`wire_clearances`]: the **wire clearance report** (part 3) — the
 //!   findings of the wire clearance check (between wires, to other
 //!   lines, the ground and points) with a cross-section at each.
+//! - [`galloping`]: the **galloping report** (part 8) — the ellipses of the
+//!   wires of each span and the clearance between them, with a cross-section
+//!   where two are nearest.
+//! - [`thermal_limit`]: the **temperature limited by the clearances**
+//!   (part 9) — per section the highest temperature that keeps them, with
+//!   a cross-section at the clearance that fails just above it.
 //! - [`internal`]: the **internal clearance report** (part 3) — the
 //!   parts at each structure against its body, with a view to scale at
 //!   the worst rows.
@@ -51,8 +57,10 @@
 pub mod alignment_points;
 pub mod clearances;
 pub mod criteria;
+pub mod danger_trees;
 pub mod departure;
 pub mod figure;
+pub mod galloping;
 pub mod gis;
 pub mod heights;
 pub mod internal;
@@ -66,6 +74,7 @@ pub mod summary;
 #[cfg(test)]
 #[path = "../../../tools/test_temp_dirs.rs"]
 mod temp_dirs;
+pub mod thermal_limit;
 pub mod usage;
 pub mod wire_clearances;
 pub mod wire_curves;
@@ -111,6 +120,24 @@ pub struct Report {
     pub not_safe: Vec<String>,
     /// How its values are defined.
     pub notes: Vec<String>,
+}
+
+/// Whether `note` says what is not on the safe side or not checked, at its
+/// start or after what it is about.
+pub(crate) fn warns(note: &str) -> bool {
+    ohl_clearance::not_checked::is_warning(note)
+        || note.contains("NOT ON THE SAFE SIDE")
+        || note.contains("NOT CHECKED")
+}
+
+/// What to say of a report of `what` made from the last run of `source`,
+/// out of date: `changed` changed since.
+pub(crate) fn out_of_date(what: &str, source: &str, changed: &str) -> String {
+    format!(
+        "NOT CHECKED — {what} as the line is now: the last run of {source} is out of date, \
+         {changed} changed since. Left out: what that changes; a clearance can be smaller now. \
+         Safe: run the check again and make the report again."
+    )
 }
 
 /// `v` with `d` decimals.

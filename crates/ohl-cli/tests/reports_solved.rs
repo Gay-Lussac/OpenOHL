@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! `ohl report spans|departure|structure-loads|usage|alignments|material|wire-data` on the
+//! `ohl report galloping|thermal-limit|spans|departure|structure-loads|usage|alignments|material|wire-data` on the
 //! example line: the files written, the sum of the weight span's parts, the usage
 //! equal to `ohl tensions`', the material to `ohl parts`', and what is not
 //! checked said.
@@ -554,4 +554,94 @@ fn the_structure_loads_are_the_lines_own() {
     assert!(one.iter().all(|r| r[1] == "wind"));
     let bad = with(&["--case", "storm"]);
     assert!(text(&bad).contains("no such load case"), "{}", text(&bad));
+}
+
+/// `ohl report galloping`: every pair of `ohl clearance galloping`, with
+/// its numbers, and a cross-section to scale.
+#[test]
+fn the_galloping_report_is_the_checks_own() {
+    let d = dir("galloping");
+    let params = example("galloping-example.ohlg").display().to_string();
+    let (line, weather) = (line(), weather());
+    let own = d.file("own.csv");
+    let with = ["--weather", &weather, "--params", &params, "--csv"];
+    // (The check says pairs below by its exit status.)
+    ohl(&[&["clearance", "galloping", &line][..], &with[..], &[&own]].concat());
+    let (html, csv, zip) = (d.file("g.html"), d.file("g.csv"), d.file("g.zip"));
+    let files = [csv.as_str(), "--html", &html, "--shapefile", &zip];
+    let out = ok(&ohl(&[
+        &["report", "galloping", &line][..],
+        &with[..],
+        &files[..],
+    ]
+    .concat()));
+    assert!(out.contains("galloping: "), "{out}");
+    let every = rows(&d.read("g-every-pair.csv"));
+    let own = rows(&d.read("own.csv"));
+    assert!(!own.is_empty());
+    assert_eq!(every.len(), own.len());
+    assert!(d.read("g.html").contains("<svg "));
+    assert!(!d.read("g.html").contains("http"));
+}
+
+/// `ohl report thermal-limit`: the limits of `ohl thermal clearance-limit`,
+/// a section a row, the ampacities at them too.
+#[test]
+fn the_thermal_limits_are_the_searchs_own() {
+    let d = dir("thermal-limit");
+    let rules = example("clearance-rules.ohlr").display().to_string();
+    let survey = example("synthetic-survey.csv").display().to_string();
+    let ambient = example("thermal-ambient.ohlta").display().to_string();
+    let line = line();
+    let own = d.file("own.csv");
+    let with = [
+        "--rules",
+        &rules,
+        "--terrain",
+        &survey,
+        "--ambient",
+        &ambient,
+        "--csv",
+    ];
+    ohl(&[
+        &["thermal", "clearance-limit", &line][..],
+        &with[..],
+        &[&own],
+    ]
+    .concat());
+    let (html, csv) = (d.file("t.html"), d.file("t.csv"));
+    let out = ok(&ohl(&[
+        &["report", "thermal-limit", &line][..],
+        &with[..],
+        &[&csv, "--html", &html],
+    ]
+    .concat()));
+    assert!(out.contains("thermal-limit: "), "{out}");
+    let (own, mine) = (rows(&d.read("own.csv")), rows(&d.read("t.csv")));
+    assert!(!own.is_empty());
+    assert_eq!(own.len(), mine.len());
+    let near = |a: &str, b: &str, by: f64| {
+        let v = |t: &str| t.trim_start_matches("at least ").parse::<f64>().unwrap();
+        assert!((v(a) - v(b)).abs() <= by, "{a} {b}");
+    };
+    for (o, m) in own.iter().zip(&mine) {
+        assert_eq!(o[0], m[0]);
+        if o[3] == "limited" {
+            near(&o[2], &m[5], 0.051);
+            assert_eq!((&o[4], &o[5]), (&m[6], &m[7]), "the rule and the span");
+            near(&o[9], &m[11], 0.0051);
+            near(&o[11], &m[14], 0.51);
+        }
+    }
+    assert!(d.read("t.html").contains("NOT ON THE SAFE SIDE"));
+    // What the search does not take is refused, not left out unsaid.
+    let no = ohl(&[
+        "report",
+        "thermal-limit",
+        &line,
+        "--rules",
+        &rules,
+        "--local",
+    ]);
+    assert!(!no.status.success());
 }

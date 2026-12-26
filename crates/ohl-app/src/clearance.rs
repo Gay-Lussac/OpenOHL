@@ -2301,7 +2301,7 @@ fn add_surroundings(
         {
             index
                 .entry(k)
-                .or_insert_with(|| ohl_clearance::wire_cut::WireIndex::new(w))
+                .or_insert_with(|| ohl_clearance::wire_cut::WireIndex::new(*w))
                 .add_wires(cut);
         }
         let surface = rules

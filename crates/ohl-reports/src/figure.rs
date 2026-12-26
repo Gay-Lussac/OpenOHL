@@ -358,10 +358,14 @@ fn ticks(a: f64, b: f64, step: f64) -> Vec<f64> {
     out
 }
 
-/// "4.12 m < 5.00 m" (below) or "6.00 m ≥ 5.00 m".
+/// "4.12 m < 5.00 m" (below) or "6.00 m ≥ 5.00 m"; below by less than two
+/// decimals show, with as many as it takes ("3.996 m < 4.000 m").
 pub fn found_words(found: f64, required: f64) -> String {
     if found < required {
-        format!("{} m < {} m", fmt(found, 2), fmt(required, 2))
+        let d = (2..6)
+            .find(|&d| fmt(found, d) != fmt(required, d))
+            .unwrap_or(6);
+        format!("{} m < {} m", fmt(found, d), fmt(required, d))
     } else {
         format!("{} m ≥ {} m", fmt(found, 2), fmt(required, 2))
     }
@@ -582,6 +586,14 @@ fn crosses(l: [[f64; 2]; 2], r: [f64; 4]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Below is never written as equal.
+    #[test]
+    fn the_distance_found_in_words() {
+        assert_eq!(found_words(4.12, 5.0), "4.12 m < 5.00 m");
+        assert_eq!(found_words(5.0, 5.0), "5.00 m ≥ 5.00 m");
+        assert_eq!(found_words(3.9963, 4.0), "3.996 m < 4.000 m");
+    }
 
     /// A long empty height between the wires and the ground is left out:
     /// whole metres, 2 m kept each side; the drawing larger; heights

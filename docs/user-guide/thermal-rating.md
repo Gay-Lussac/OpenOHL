@@ -167,6 +167,9 @@ lower heat capacity heats faster
 | **Current** (at the current) | A | each circuit's operating current | as above | the temperature each section is checked at | [Heat balance](../theory/thermal.md#heat-balance) |
 | **Ambient case** (at the current) | — | the hottest of each section | the hottest of each section, or one case | the ambient case whose temperature the sections are checked at: the hottest of each is on the safe side; a hotter case, more sag and less clearance | — |
 
+The limits as a document with a cross-section at each: [Temperature limited
+by the clearances](reports.md#temperature-limited-by-the-clearances).
+
 **4 Model** (folded; the clearance limit only):
 
 | Control | Unit | Default | Range | What it does — what changes in the result | Theory |

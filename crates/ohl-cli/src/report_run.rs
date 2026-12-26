@@ -49,6 +49,16 @@ pub enum Kind {
     /// check (`ohl internal`, --rules with `[[internal_rule]]`) with a
     /// view to scale at the worst.
     Internal,
+    /// The galloping report: the ellipses of the wires of each span and the
+    /// clearance between them (`ohl clearance galloping`, --params) in the
+    /// weather cases the parameters name, with a cross-section drawn where
+    /// two are nearest.
+    Galloping,
+    /// The temperature limited by the clearances: per section the highest
+    /// temperature that keeps every ground and point rule (`ohl thermal
+    /// clearance-limit`, --rules), the clearance that fails just above it
+    /// with a cross-section, the ampacity at it (--ambient).
+    ThermalLimit,
     /// The wind and weight spans: at each wire point the back, the ahead
     /// and the whole in each weather case (--case) and condition of the
     /// wires (--condition).
@@ -87,6 +97,8 @@ impl Kind {
             Self::Clearances => "clearances",
             Self::Wires => "wires",
             Self::Internal => "internal",
+            Self::Galloping => "galloping",
+            Self::ThermalLimit => "thermal-limit",
             Self::Spans => "spans",
             Self::Departure => "departure",
             Self::StructureLoads => "structure-loads",
@@ -113,8 +125,8 @@ fn parse_condition(text: &str) -> Result<ohl_loads::WireCondition, String> {
 #[derive(Args, Clone)]
 pub struct ReportArgs {
     /// The report: summary, criteria, heights, clearances, wires,
-    /// internal, spans, departure, structure-loads, usage, alignments, material or
-    /// wire-data.
+    /// internal, galloping, thermal-limit, spans, departure, structure-loads,
+    /// usage, alignments, material or wire-data.
     #[arg(value_enum)]
     pub kind: Kind,
     #[command(flatten)]
@@ -126,8 +138,10 @@ pub struct ReportArgs {
     /// Summary: the weather case of the spans' points, by name (default:
     /// the first of --weather). Heights: the case of the wires (default:
     /// the coldest of --weather without wind and ice). Clearances: the
-    /// case checked (`*` `?`; default every case of the rules). Spans,
-    /// departure, usage: the cases taken (`*` `?`; default every case).
+    /// case checked (`*` `?`; default every case of the rules). Galloping,
+    /// spans, departure, usage: the cases taken (`*` `?`; default every case).
+    /// Thermal limit: the case whose temperature is varied (default: still
+    /// air without ice).
     /// Structure loads: the load cases taken, by name (`*` `?`; default
     /// every one).
     #[arg(long)]
@@ -145,12 +159,32 @@ pub struct ReportArgs {
     /// one).
     #[arg(long)]
     pub alignment: Vec<String>,
-    /// clearances, wires, internal, summary, spans, departure, structure-loads, usage: take the structures' local
+    /// clearances, wires, internal, galloping, summary, spans, departure, structure-loads, usage: take the structures' local
     /// conditions, their factors on the wind and the ice of their spans, as
     /// **Use local conditions** in OHL-Design (also taken when the rule
     /// file says `local = true` under `[check]`).
     #[arg(long)]
     pub local: bool,
+    /// Galloping: the galloping parameters (.ohlg; default: the one .ohlg
+    /// file next to the line).
+    #[arg(long)]
+    pub params: Option<PathBuf>,
+    /// Thermal limit: the ambient cases (.ohlta) of the ampacities at the
+    /// limits (none: no ampacities).
+    #[arg(long)]
+    pub ambient: Option<PathBuf>,
+    /// Thermal limit: an ambient case, by name (repeatable; default: all).
+    #[arg(long, requires = "ambient")]
+    pub ambient_case: Vec<String>,
+    /// Thermal limit: ieee738, cigre601 or cigre207.
+    #[arg(long, default_value = "ieee738")]
+    pub method: String,
+    /// Thermal limit: the lowest conductor temperature tried, °C.
+    #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
+    pub min_temp: f64,
+    /// Thermal limit: the highest conductor temperature tried, °C.
+    #[arg(long, default_value_t = 150.0)]
+    pub max_temp: f64,
     /// Material: the parts library, a .ohlparts file or a folder of them
     /// (default: the project's own, else the .ohlparts files next to the
     /// line).
@@ -237,7 +271,7 @@ pub struct ReportArgs {
     #[arg(long, conflicts_with = "notes")]
     pub no_notes: bool,
     /// Write its main table as CSV here (summary: the spans, else the
-    /// sections; heights: the structures). Spans, departure, structure loads, usage, material, wire-data: the
+    /// sections; heights: the structures). Galloping, spans, departure, structure loads, usage, material, wire-data: the
     /// report's other tables beside it, as `F-<table>.csv`.
     #[arg(long)]
     pub csv: Option<PathBuf>,
@@ -408,7 +442,9 @@ fn one(a: &ReportArgs) -> Result<One, String> {
     let started = std::time::Instant::now();
     if matches!(
         a.kind,
-        Kind::Spans
+        Kind::Galloping
+            | Kind::ThermalLimit
+            | Kind::Spans
             | Kind::Departure
             | Kind::StructureLoads
             | Kind::Usage
@@ -437,7 +473,9 @@ fn one(a: &ReportArgs) -> Result<One, String> {
         });
     }
     let (document, layers, csv) = match a.kind {
-        Kind::Spans
+        Kind::Galloping
+        | Kind::ThermalLimit
+        | Kind::Spans
         | Kind::Departure
         | Kind::StructureLoads
         | Kind::Usage
@@ -965,6 +1003,12 @@ fn made(
         let p = ohl_reports::alignment_points::alignment_points(&l.line, ids.as_ref());
         return Ok(ohl_reports::alignment_points::report(&p, title, date));
     }
+    if a.kind == Kind::Galloping {
+        return galloping(a, &l, cases, title, date);
+    }
+    if a.kind == Kind::ThermalLimit {
+        return thermal_limit(a, title, date);
+    }
     if a.kind == Kind::Usage {
         return usage(a, l, title, date);
     }
@@ -1063,6 +1107,118 @@ fn made(
     Ok(ohl_reports::departure::report(
         &whole, &d, &limits, title, date,
     ))
+}
+
+/// The galloping report: the check run here, as `ohl clearance galloping`.
+fn galloping(
+    a: &ReportArgs,
+    l: &crate::analysis_run::Loaded,
+    cases: &[ohl_weather::WeatherCase],
+    title: &str,
+    date: &str,
+) -> Result<ohl_reports::Report, String> {
+    if !a.section.is_empty() || !a.circuit.is_empty() {
+        return Err("galloping: --section and --circuit are not taken (the whole line)".into());
+    }
+    let path = match &a.params {
+        Some(p) => p.clone(),
+        None => match next_to(&a.model.file, "ohlg").as_slice() {
+            [one] => one.clone(),
+            _ => return Err("--params: the galloping parameters (.ohlg)".into()),
+        },
+    };
+    println!("galloping parameters: {}", path.display());
+    let params = ohl_clearance::galloping::GallopingParams::load(&path)?;
+    let chosen = taken(a, cases)?;
+    let (line, notes) = crate::local::conditions(
+        l.line.clone(),
+        ohl_line::local::Purpose::Strength,
+        &chosen,
+        a.local,
+        crate::local::TO_TAKE_FLAG,
+    );
+    let mut said = notes;
+    said.extend(ohl_clearance::solve_notes::of(
+        &line,
+        Some(&l.library),
+        [],
+        ohl_clearance::solve_notes::Check::own(ohl_clearance::solve_notes::Own::Galloping),
+    ));
+    let checked = crate::analysis_run::galloping_cases(&params, &chosen)?
+        .into_iter()
+        .map(|c| {
+            crate::analysis_run::galloping_case(&line, &l.library, &params, c, said.clone())
+                .map(|c| c.0)
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    let inp = ohl_reports::galloping::Inputs {
+        line: &line,
+        cases: &checked,
+        source: "ohl clearance galloping",
+        stale: None,
+    };
+    Ok(ohl_reports::galloping::report(&inp, title, date))
+}
+
+/// The report of the temperatures limited by the clearances: the search of
+/// `ohl thermal clearance-limit` with the same files.
+fn thermal_limit(a: &ReportArgs, title: &str, date: &str) -> Result<ohl_reports::Report, String> {
+    if !a.section.is_empty() || !a.circuit.is_empty() {
+        return Err("thermal-limit: --section and --circuit are not taken (the whole line)".into());
+    }
+    if a.local || a.model.structures_as.is_some() {
+        return Err("thermal-limit: --local and --structures-as are not taken".into());
+    }
+    let [rules] = a.rules.as_slice() else {
+        return Err("thermal-limit: --rules: the one rule file of the clearances".into());
+    };
+    let found = crate::thermal_run::search(
+        &crate::thermal_run::LimitArgs {
+            targets: crate::thermal_run::TargetArgs {
+                file: a.model.file.clone(),
+                library: a.model.library.clone(),
+                structures: a.model.structures.clone(),
+                insulators: a.model.insulators.clone(),
+                weather: a.weather.clone(),
+                case: a.case.clone(),
+                ambient: a.ambient.clone(),
+                ambient_case: a.ambient_case.clone(),
+                method: a.method.clone(),
+                rules: Some(rules.clone()),
+                clearance: None,
+                terrain: a.terrain.clone(),
+                lidar: None,
+                pointcloud: a.cloud.clone().filter(|_| !a.no_cloud),
+                lidar_classes: None,
+                ground_role: "ground".into(),
+                corridor: 60.0,
+                max_edge: 50.0,
+                thin: None,
+                csv: None,
+            },
+            min_temp: a.min_temp,
+            max_temp: a.max_temp,
+            step: 10.0,
+            tolerance: 0.5,
+        },
+        true,
+    )?;
+    println!("limits searched in {:.1?}", found.took);
+    let source = format!("ohl thermal clearance-limit --rules {}", rules.display());
+    let inp = ohl_reports::thermal_limit::Inputs {
+        line: &found.line,
+        library: &found.library,
+        limits: &found.limits,
+        drawn: &found.drawn,
+        options: &found.options,
+        base: &found.base.name,
+        method: found.method,
+        ambient: &found.ambient,
+        notes: &[],
+        source: &source,
+        stale: None,
+    };
+    Ok(ohl_reports::thermal_limit::report(&inp, title, date))
 }
 
 /// The structures holding the sections of --section and --circuit (none:

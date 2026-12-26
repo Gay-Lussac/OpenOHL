@@ -17,6 +17,7 @@ use std::time::SystemTime;
 
 use eframe::egui;
 use ohl_clearance::galloping::{self, GallopingParams};
+use ohl_reports::galloping::axis_words;
 
 use crate::check_help as help;
 use crate::check_ui;
@@ -36,42 +37,11 @@ const LOCAL: (ohl_line::local::Purpose, &str, &str) = (
     "the wires' sag and tension sizing the ellipses",
 );
 
-/// One pair of wires by one method.
-#[derive(Debug, Clone)]
-pub struct Row {
-    /// Method name.
-    pub method: String,
-    /// First wire's span.
-    pub a: (String, usize),
-    /// Second wire's span.
-    pub b: (String, usize),
-    /// Smallest distance between the ellipses, m.
-    pub distance: f64,
-    /// Required, m.
-    pub required: Option<f64>,
-    /// Where, fraction of the span.
-    pub at: f64,
-    /// Both ellipses' axes at their largest (major, minor), m.
-    pub axes: [[f64; 2]; 2],
-}
+/// What a run found, one weather case; its pairs, worst first.
+pub use ohl_reports::galloping::Checked as Report;
 
-/// What a check found.
-#[derive(Debug, Clone, Default)]
-pub struct Report {
-    /// Weather case.
-    pub case: String,
-    /// Notes (the parameters' cases, sections not solved).
-    pub notes: Vec<String>,
-    /// The pairs × methods not checked ([`galloping::notes`]): written
-    /// above the table, never folded.
-    pub safety: Vec<String>,
-    /// How many pairs × methods were not checked
-    /// ([`galloping::unchecked`], 2026-11-15): the verdict is not a pass
-    /// while there are any.
-    pub unchecked: usize,
-    /// Pairs, worst first.
-    pub rows: Vec<Row>,
-}
+/// Where the check is, for the reports made from it.
+pub(crate) const MENU: &str = "Checks › Galloping ellipses";
 
 /// The Galloping window.
 #[derive(Default)]
@@ -253,7 +223,7 @@ impl GallopingWindow {
             let params = params?;
             let mut notes = run.notes();
             notes.extend(local.with_reference());
-            let (mut shapes, failed) = match drawn {
+            let (mut shapes, mut failed) = match drawn {
                 _ if local.applied() && params.calculation.is_none() => {
                     let s = local.solved(&library, weather.clone());
                     let failed = run.failed(&s);
@@ -266,7 +236,6 @@ impl GallopingWindow {
                     (s.shapes, failed)
                 }
             };
-            notes.extend(failed.iter().map(|f| format!("not solved: {f}")));
             if !params.applies(&case) {
                 notes.push(format!(
                     "the parameters name the cases {:?}; checked in \"{case}\"",
@@ -278,7 +247,7 @@ impl GallopingWindow {
             if params.calculation.is_some() {
                 let l = ohl_clearance::calculation::line_for(line, params.calculation);
                 let s = crate::model::Solved::as_shown(&l, &library, weather);
-                notes.extend(run.failed(&s).iter().map(|f| format!("not solved: {f}")));
+                failed = run.failed(&s);
                 shapes = s.shapes;
             }
             run.keep_exact(&mut shapes);
@@ -301,31 +270,16 @@ impl GallopingWindow {
             let budget = ohl_core::budget::Budget::new()
                 .time_limit(std::time::Duration::from_secs(300))
                 .cancel_token(cancel.clone());
-            let mut pairs = galloping::check(&params, &wires, &budget)?;
-            let short = |p: &galloping::GallopingPair| p.distance - p.required.unwrap_or(0.0);
-            pairs.sort_by(|a, b| short(a).total_cmp(&short(b)));
+            // (A jumper is in no pair.)
+            failed.retain(|f| {
+                (line.sections.iter()).any(|s| {
+                    (f.strip_prefix(s.id.as_str())).is_some_and(|rest| rest.starts_with(": "))
+                })
+            });
+            let found =
+                ohl_reports::galloping::checked(&params, &wires, &case, &failed, notes, &budget);
             local.finish(LOCAL.1, started.elapsed());
-            let safety = galloping::notes(&params, &wires);
-            let unchecked = galloping::unchecked(&params, &wires).len();
-            let span = |k: usize| (wires[k].wire.section.clone(), wires[k].wire.span);
-            Ok(Report {
-                case,
-                notes,
-                safety,
-                unchecked,
-                rows: pairs
-                    .iter()
-                    .map(|p| Row {
-                        method: params.methods[p.method].name.clone(),
-                        a: span(p.a),
-                        b: span(p.b),
-                        distance: p.distance,
-                        required: p.required,
-                        at: p.at,
-                        axes: p.axes,
-                    })
-                    .collect(),
-            })
+            found
         });
     }
 
@@ -405,7 +359,7 @@ impl GallopingWindow {
             spans,
         );
         let findings = match &self.job.result {
-            Some(Ok(r)) => Some(r.rows.iter().filter(|r| short(r)).count()),
+            Some(Ok(r)) => Some(r.rows.iter().filter(|r| r.short()).count()),
             _ => None,
         };
         help::window(
@@ -818,7 +772,7 @@ fn table_rows(report: &Report, line: &ohl_line::Line) -> Vec<check_ui::Row> {
                     Cell::text(&r.method),
                     Cell::span(&r.a.0, r.a.1),
                     Cell::span(&r.b.0, r.b.1),
-                    Cell::num(Some(r.distance), 2).bad(short(r)),
+                    Cell::num(Some(r.distance), 2).bad(r.short()),
                     Cell::num(r.required, 2),
                     Cell::num(Some(r.at * 100.0), 0),
                     Cell::sorted(
@@ -830,7 +784,7 @@ fn table_rows(report: &Report, line: &ohl_line::Line) -> Vec<check_ui::Row> {
                         r.axes[1][0],
                     ),
                 ],
-                short(r),
+                r.short(),
             )
             .export(line.span_structures(&r.a.0, r.a.1))
             .export(line.span_structures(&r.b.0, r.b.1))
@@ -842,11 +796,17 @@ fn table_rows(report: &Report, line: &ohl_line::Line) -> Vec<check_ui::Row> {
 /// requirement, every pair at it, or (no requirement in the file) the
 /// smallest distance found.
 fn verdict(report: &Report) -> (bool, String) {
-    let n = report.rows.iter().filter(|r| short(r)).count();
+    let n = report.rows.iter().filter(|r| r.short()).count();
     let s = |k: usize| if k == 1 { "" } else { "s" };
-    // Pairs × methods not checked (2026-11-15): never a pass.
+    // Pairs × methods not checked (2026-11-15), sections not solved
+    // (2026-12-26): never a pass.
     let u = report.unchecked;
-    let not_checked = if u > 0 {
+    let not_checked = if report.not_solved > 0 {
+        format!(
+            ", {} not solved, in no pair (see above the table)",
+            check_ui::count(report.not_solved, "section")
+        )
+    } else if u > 0 {
         format!(
             ", {u} pair{} × method not checked (see above the table)",
             s(u)
@@ -861,6 +821,17 @@ fn verdict(report: &Report) -> (bool, String) {
                 "✖ {n} pair{} × method below the requirement in case \"{}\"{not_checked}",
                 s(n),
                 report.case
+            ),
+        );
+    }
+    if report.not_solved > 0 {
+        return (
+            true,
+            format!(
+                "✖ Not all checked in case \"{}\"{not_checked}; the {} pairs × methods checked \
+                 keep their requirement",
+                report.case,
+                report.rows.len()
             ),
         );
     }
@@ -902,44 +873,6 @@ fn verdict(report: &Report) -> (bool, String) {
     )
 }
 
-/// An axis of a method in words: its terms (`1.2 D + 0.3 m`, `0.4 A`;
-/// none: `0`).
-pub(crate) fn axis_words(a: &galloping::AxisFormula) -> String {
-    let num = |x: f64| format!("{}", (x * 1e6).round() / 1e6);
-    let mut terms = Vec::new();
-    for (k, what) in [
-        (a.sag, "D"),
-        (a.span, "L"),
-        (a.sqrt_sag, "√D"),
-        (a.diameter, "d"),
-        (a.major, "A"),
-    ] {
-        if k != 0.0 {
-            terms.push(format!("{} {what}", num(k)));
-        }
-    }
-    if a.log_factor != 0.0 {
-        terms.push(format!(
-            "{} n d ln({} D / (n² d))",
-            num(a.log_factor),
-            num(a.log_scale)
-        ));
-    }
-    if a.constant != 0.0 {
-        terms.push(format!("{} m", num(a.constant)));
-    }
-    if terms.is_empty() {
-        "0".to_owned()
-    } else {
-        terms.join(" + ")
-    }
-}
-
-/// A pair below its requirement.
-fn short(r: &Row) -> bool {
-    r.required.is_some_and(|q| r.distance < q)
-}
-
 /// The full report: every pair, with both spans' structures in `line`
 /// (2026-12-02).
 fn csv(r: &Report, line: &ohl_line::Line) -> String {
@@ -977,6 +910,7 @@ fn csv(r: &Report, line: &ohl_line::Line) -> String {
 mod tests {
     use super::*;
     use egui_kittest::{Harness, kittest::Queryable};
+    use ohl_clearance::galloping::Ellipse;
 
     /// Every section the window's **user guide ↗** buttons open is a
     /// heading of its own page (mdBook's anchors: lower case, spaces as
@@ -1103,7 +1037,7 @@ mod tests {
     /// diameter) are never a pass (2026-11-15, "make it safe").
     #[test]
     fn pairs_not_checked_fail_the_verdict() {
-        let row = Row {
+        let row = ohl_reports::galloping::Pair {
             method: "m".into(),
             a: ("S1".into(), 0),
             b: ("S2".into(), 0),
@@ -1111,11 +1045,25 @@ mod tests {
             required: Some(0.3),
             at: 0.5,
             axes: [[1.0, 0.4]; 2],
+            rest: [[0.0; 3]; 2],
+            ellipses: [Ellipse {
+                centre: [0.0; 2],
+                semi_major: 0.5,
+                semi_minor: 0.2,
+                tilt: 0.0,
+            }; 2],
+            radii: 0.0,
+            cut: None,
         };
+        let example = crate::tests::root().join("examples/synthetic-line/galloping-example.ohlg");
         let mut report = Report {
             case: "glaze ice".into(),
+            params: GallopingParams::load(&example).unwrap(),
             rows: vec![row],
-            ..Report::default()
+            notes: Vec::new(),
+            safety: Vec::new(),
+            unchecked: 0,
+            not_solved: 0,
         };
         let (failing, text) = verdict(&report);
         assert!(!failing && text.starts_with('✔'), "{text}");
@@ -1123,25 +1071,11 @@ mod tests {
         let (failing, text) = verdict(&report);
         assert!(failing, "{text}");
         assert!(text.contains("2 pairs × method not checked"), "{text}");
+        (report.unchecked, report.not_solved) = (0, 1);
+        let (failing, text) = verdict(&report);
+        assert!(failing && text.contains("1 section not solved"), "{text}");
+        report.unchecked = 2;
         report.rows.clear();
         assert!(verdict(&report).0);
-    }
-
-    #[test]
-    fn axes_in_words() {
-        let a = galloping::AxisFormula {
-            sag: 1.25,
-            constant: 0.3,
-            ..Default::default()
-        };
-        assert_eq!(axis_words(&a), "1.25 D + 0.3 m");
-        assert_eq!(axis_words(&galloping::AxisFormula::default()), "0");
-        let l = galloping::AxisFormula {
-            log_factor: 80.0,
-            log_scale: 8.0,
-            major: 0.4,
-            ..Default::default()
-        };
-        assert_eq!(axis_words(&l), "0.4 A + 80 n d ln(8 D / (n² d))");
     }
 }

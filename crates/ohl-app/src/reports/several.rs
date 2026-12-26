@@ -75,6 +75,24 @@ fn check_state(kind: Kind, radial: bool, checks: &Checks<'_>) -> String {
             runs.internal,
             checks.internal.is_some_and(|c| c.1.is_some())
         ),
+        Kind::Galloping => format!(
+            "{} {}",
+            runs.galloping,
+            checks.galloping.is_some_and(|c| c.1.is_some())
+        ),
+        // (With the method and the ambient cases its ampacities take.)
+        Kind::ThermalLimit => format!(
+            "{} {} {:?}",
+            runs.limits,
+            checks.limits.is_some_and(|c| c.1.is_some()),
+            checks.limits.map(|(r, _)| (r.method, r.ambient))
+        ),
+        Kind::DangerTrees => format!(
+            "{} {} {:?}",
+            runs.vegetation,
+            checks.vegetation.is_some_and(|c| c.1.is_some()),
+            checks.vegetation.map(|(r, _)| r.distance)
+        ),
         Kind::DesignCode => format!(
             "{:?} {}",
             runs.design_code,

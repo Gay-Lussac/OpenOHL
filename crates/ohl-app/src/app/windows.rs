@@ -1103,6 +1103,10 @@ pub(super) fn tool_windows(
         let vertical = r.vertical_clearances.out_of_date(&r.model);
         let radial = r.radial_clearances.out_of_date(&r.model);
         let internal = r.internal_clearances.out_of_date(&r.model);
+        let galloping_stale = r.galloping.out_of_date(&r.model);
+        let limits_stale =
+            (r.thermal).out_of_date_of(&r.model, crate::thermal::ClearanceMode::Limit);
+        let vegetation_stale = r.vegetation.out_of_date(&r.model);
         let cases_stale = r.line_cases.out_of_date(&r.model);
         let usage_stale = [
             r.wire_tensions.out_of_date(&r.model),
@@ -1116,6 +1120,9 @@ pub(super) fn tool_windows(
                 radial: r.radial_clearances.runs(),
                 wires: r.clearances.generation,
                 internal: r.internal_clearances.job.generation,
+                galloping: r.galloping.job.generation,
+                limits: r.thermal.limit_runs(),
+                vegetation: crate::reports::VegetationRun::count(&r.vegetation),
                 design_code: r.line_cases.runs(),
                 usage: [
                     r.wire_tensions.job.generation,
@@ -1132,6 +1139,10 @@ pub(super) fn tool_windows(
             },
             design_code: r.line_cases.report(cases_stale.as_deref()),
             wires: r.clearances.report.as_ref().map(|x| (x, wires_stale)),
+            galloping: (r.galloping.job.result.as_ref()).map(|x| (x, galloping_stale.as_deref())),
+            limits: (r.thermal.limits_run()).map(|x| (x, limits_stale.as_deref())),
+            vegetation: crate::reports::VegetationRun::of(&r.vegetation)
+                .map(|x| (x, vegetation_stale.as_deref())),
             internal: r
                 .internal_clearances
                 .job

@@ -23,6 +23,7 @@ ohl-loads.workspace = true
 ohl-session.workspace = true
 ohl-structures-fe.workspace = true
 ohl-terrain.workspace = true
+ohl-thermal.workspace = true
 ohl-weather.workspace = true
 serde.workspace = true
 serde_json.workspace = true

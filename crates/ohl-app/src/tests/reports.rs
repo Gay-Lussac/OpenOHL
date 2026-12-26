@@ -65,6 +65,16 @@ fn solved_reports(h: &mut Harness<'_, App>) {
             "The last run of Checks › Structure loads: 3 load cases",
             "reports-structure-loads",
         ),
+        (
+            Kind::Galloping,
+            "The last run of Checks › Galloping ellipses: ",
+            "reports-galloping",
+        ),
+        (
+            Kind::ThermalLimit,
+            "The last run of Checks › Thermal rating › Clearance: 3 sections searched",
+            "reports-thermal-limit",
+        ),
     ] {
         {
             let r = h.state_mut().ready().unwrap();
@@ -85,10 +95,33 @@ fn solved_reports(h: &mut Harness<'_, App>) {
                 r.model.sources.load_cases = Some(file);
                 r.loads.start(&r.model, &ctx);
             }
+            if kind == Kind::Galloping {
+                let case = r
+                    .model
+                    .cases
+                    .iter()
+                    .position(|c| c.case.name.contains("ice"));
+                r.galloping.show(&r.model, case.unwrap());
+                r.galloping.open = false;
+                r.galloping.start(&r.model, &ctx);
+            }
+            if kind == Kind::ThermalLimit {
+                r.thermal.show(&r.model);
+                r.thermal.open = false;
+                let rules = ohl_clearance::RuleSet::ground(4.0).rules;
+                // (The page takes the Wire clearances window's rules.)
+                r.clearances.rules = Some(Ok(rules.clone()));
+                r.thermal.start(&r.model, rules, &ctx);
+            }
         }
         run_until(h, |a| {
             let r = a.ready().unwrap();
-            !r.wire_tensions.job.running() && !r.string_checks.job.running() && !r.loads.running()
+            r.thermal.poll();
+            !r.wire_tensions.job.running()
+                && !r.string_checks.job.running()
+                && !r.loads.running()
+                && !r.galloping.job.running()
+                && !r.thermal.running()
         });
         h.get_by_label("Setup").click();
         h.run();
@@ -100,7 +133,15 @@ fn solved_reports(h: &mut Harness<'_, App>) {
             let m = r.reports.job.result.as_ref().unwrap().as_ref().unwrap();
             assert_eq!(m.kind, kind);
             assert!(!m.table.rows.is_empty());
-            assert_eq!(m.others.is_empty(), kind == Kind::Alignments);
+            // Its printable page, for the guide's cross-sections.
+            if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG") {
+                let page = std::path::PathBuf::from(dir).join(format!("{picture}.html"));
+                std::fs::write(page, m.document.html()).unwrap();
+            }
+            assert_eq!(
+                m.others.is_empty(),
+                matches!(kind, Kind::Alignments | Kind::ThermalLimit)
+            );
             if kind == Kind::Usage {
                 assert!(m.not_safe[0].starts_with("NOT CHECKED"));
             }
@@ -110,6 +151,33 @@ fn solved_reports(h: &mut Harness<'_, App>) {
                 let n: usize = own.iter().map(|c| c.loads.len()).sum();
                 assert_eq!(m.table.rows.len(), n);
                 assert!(m.document.html().contains("<svg "));
+            }
+            if kind == Kind::Galloping {
+                // Every pair of the run, each once.
+                let own = r.galloping.job.result.as_ref().unwrap().as_ref().unwrap();
+                assert_eq!(m.others[0].1.rows.len(), own.rows.len());
+                assert!(m.document.html().contains("<svg "));
+            }
+            if kind == Kind::ThermalLimit {
+                // The search's own limits, the lowest drawn first; what
+                // changed in the page's other mode does not touch them.
+                let own = r.thermal.limits.as_ref().unwrap().as_ref().unwrap();
+                assert_eq!(m.table.rows.len(), own.len());
+                for (row, l) in m.table.rows.iter().zip(own) {
+                    if let Ok(ohl_thermal::limit::Limit::At(t)) = l.result {
+                        assert_eq!(row.0[5], format!("{t:.1}"));
+                    }
+                }
+                let drawn = own.iter().filter(|l| l.governing.is_some()).count();
+                assert!(drawn > 0);
+                assert_eq!(m.document.html().matches("<svg ").count(), drawn);
+                r.thermal.mode = crate::thermal::ClearanceMode::AtCurrent;
+                r.thermal.current = Some(900.0);
+                let limit = crate::thermal::ClearanceMode::Limit;
+                assert_eq!(r.thermal.out_of_date_of(&r.model, limit), None);
+                r.thermal.options.max_temperature += 10.0;
+                assert!(r.thermal.out_of_date_of(&r.model, limit).is_some());
+                r.thermal.options.max_temperature -= 10.0;
             }
         }
         shot(h, &format!("{picture}.png"));
@@ -243,6 +311,148 @@ fn reports_window() {
         }
     }
     shot(&mut harness, "reports-wire-clearances.png");
+}
+
+/// The synthetic project with invented trees along its first two spans: a
+/// clump every 80 m, 7 to 15 m beside the wires, one of them under dense
+/// firs without a ground point.
+fn with_trees(name: &str) -> model::Model {
+    let first = synthetic_project(name);
+    let file = first.sources.file.clone();
+    let at: Vec<[f64; 3]> = first.line.structures.iter().map(|s| s.position).collect();
+    drop(first);
+    let mut points = Vec::new();
+    let mut add = |p: [f64; 3], class: u8| {
+        points.push(ohl_lidar::LidarPoint {
+            x: p[0],
+            y: p[1],
+            z: p[2],
+            class,
+            intensity: 0,
+            return_number: 1,
+            number_of_returns: 1,
+        });
+    };
+    for (k, w) in at.windows(2).enumerate().take(2) {
+        let (a, b) = (w[0], w[1]);
+        let length = (b[0] - a[0]).hypot(b[1] - a[1]);
+        let u = [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
+        let place = |s: f64, off: f64, up: f64| {
+            let z = a[2] + s / length * (b[2] - a[2]) + up;
+            [
+                a[0] + s * u[0] - off * u[1],
+                a[1] + s * u[1] + off * u[0],
+                z,
+            ]
+        };
+        let hole = |s: f64, off: f64| k == 1 && (90.0..=170.0).contains(&s) && off.abs() > 2.0;
+        for i in 0..=(length / 4.0) as usize {
+            for j in -10..=10 {
+                let (s, off) = (4.0 * i as f64, 4.0 * f64::from(j));
+                if !hole(s, off) {
+                    add(place(s, off, 0.0), 2);
+                }
+            }
+        }
+        let clumps = ((length - 50.0) / 80.0).max(0.0) as usize;
+        for c in 0..=clumps {
+            let side = if c % 2 == 0 { 1.0 } else { -1.0 };
+            for t in 0..14_u32 {
+                let (i, j) = (f64::from(t * 7 % 11), f64::from(t * 5 % 8));
+                let s = 30.0 + 80.0 * c as f64 + 2.5 * i;
+                let high = 6.0 + f64::from(t * 13 % 19);
+                add(place(s, side * (7.0 + 1.2 * j), high), 5);
+            }
+        }
+    }
+    ohl_pointcloud::Store::open(&file)
+        .unwrap()
+        .import_points(
+            "invented trees",
+            "",
+            None,
+            64.0,
+            0.001,
+            points,
+            &ohl_core::budget::Budget::new(),
+        )
+        .unwrap();
+    crate::lidar_tests::load(&file)
+}
+
+/// The vegetation and danger trees: refused before a run, then its own
+/// findings in its own sites, each drawn, the questionable trees with
+/// them; out of date once the check's settings change.
+#[test]
+fn danger_trees_from_the_last_run() {
+    use crate::reports::Kind;
+    let model = with_trees("reports-danger-trees");
+    let file = model.sources.file.clone();
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1500.0, 950.0))
+        .build_eframe(|_| App::with_model(model, None));
+    h.run();
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.reports.open = true;
+        r.reports.kind = Kind::DangerTrees;
+        r.vegetation.show(0);
+        r.vegetation.settings.clearance = ohl_clearance::rules::Requirement::Fixed(6.0);
+    }
+    h.run();
+    h.get_by_label_contains("no vegetation check run yet (Checks › Vegetation)");
+    let ctx = h.ctx.clone();
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.vegetation.start(&r.model, &ctx);
+    }
+    run_until(&mut h, |a| {
+        let v = &a.ready().unwrap().vegetation;
+        v.job.result.is_some() && !v.job.running()
+    });
+    h.state_mut().ready().unwrap().vegetation.open = false;
+    h.run();
+    h.get_by_label_contains("The last run of Checks › Vegetation: ");
+    shot(&mut h, "reports-danger-trees-setup.png");
+    run_report(&mut h);
+    {
+        let r = h.state_mut().ready().unwrap();
+        let own = r.vegetation.job.result.as_ref().unwrap().as_ref().unwrap();
+        let findings = own.findings();
+        let distance = r.vegetation.settings.site_distance;
+        let sites = ohl_clearance::work_sites::work_sites(&findings, distance);
+        assert!(!sites.sites.is_empty() && own.questionable_points > 0);
+        let m = r.reports.job.result.as_ref().unwrap().as_ref().unwrap();
+        assert_eq!(m.kind, Kind::DangerTrees);
+        assert_eq!(m.table.rows.len(), sites.sites.len());
+        for (row, s) in m.table.rows.iter().zip(&sites.sites) {
+            assert_eq!(row.0[2], s.points.to_string());
+            let worst = format!("{:.2}", s.worst(&findings));
+            assert!(row.0[5] == worst || row.0[6] == worst, "{row:?} {worst}");
+        }
+        assert_eq!(m.others[0].1.rows.len(), findings.len());
+        assert_eq!(m.others[1].1.rows.len(), own.questionable.len());
+        let html = m.document.html();
+        assert_eq!(html.matches("<svg ").count(), sites.sites.len());
+        if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG") {
+            let page = std::path::PathBuf::from(dir).join("danger-trees-report.html");
+            std::fs::write(page, html).unwrap();
+        }
+    }
+    shot(&mut h, "reports-danger-trees.png");
+    // Another setting in the check's window: its run is out of date, and
+    // so is the report's.
+    h.state_mut().ready().unwrap().vegetation.settings.buffer += 1.0;
+    h.run();
+    run_report(&mut h);
+    {
+        let r = h.state_mut().ready().unwrap();
+        let m = r.reports.job.result.as_ref().unwrap().as_ref().unwrap();
+        assert!(m.not_safe[0].starts_with("NOT CHECKED"), "{:?}", m.not_safe);
+        assert!(!m.document.html().contains("<svg "));
+    }
+    drop(h);
+    std::fs::remove_dir_all(file.parent().unwrap()).ok();
 }
 
 /// A rule file with something in every table.

@@ -1,8 +1,9 @@
 # Reports
 
 *Built 2026-12-12, in active development (not approved yet); roadmap
-O34, parts 1 to 3; the seventh report 2026-12-23, seven more 2026-12-25.*
-One window, **Plans & sheets › Reports…**, makes fourteen reports of the
+O34, parts 1 to 3; the seventh report 2026-12-23, seven more 2026-12-25,
+three more 2026-12-26.*
+One window, **Plans & sheets › Reports…**, makes seventeen reports of the
 line as documents:
 
 - **Line summary** — statistics, circuits, structures; for every span
@@ -35,6 +36,19 @@ line as documents:
   to scale at the worst**: the structure's members round the part, the
   wires and strings in the row's case, the required distance
   ([below](#internal-clearance-report)).
+- **Galloping report** — every pair of wires compared by the last run of
+  Checks › Galloping ellipses and **a cross-section at each pair closer
+  than required**: both wires at rest and their ellipses
+  ([below](#galloping-report)).
+- **Temperature limited by the clearances** — per section the highest
+  temperature that keeps every ground and point rule, from the last
+  search of Checks › Thermal rating › Clearance, **a cross-section** at the
+  clearance that fails just above it, and the current that heats the wire
+  to it ([below](#temperature-limited-by-the-clearances)).
+- **Vegetation and danger trees** — the findings of the last run of Checks ›
+  Vegetation in work sites, **a cross-section** at the worst point of each,
+  and always the questionable trees, whose fall could not be checked
+  ([below](#vegetation-and-danger-trees)).
 - **Load cases by a design code** — the table of Project › Structures ›
   [Load cases of every structure by a design code](line-made-cases.md):
   each structure's kind, load cases, usage and what is not checked
@@ -566,6 +580,123 @@ check read changed since it ran, the Setup tab says so in orange and
 the report opens with *NOT ON THE SAFE SIDE — the check is out of date*
 (what changed, why, and to run the check again).
 
+### Galloping report
+
+*Built 2026-12-26 (O34 part 8), in active development, not approved
+yet.* Made from the last run of **Checks › [Galloping
+ellipses](galloping.md)**, by every method it was run with: every pair as
+the window lists it (tested), none computed again.
+
+1. **What it holds**: how many pairs were compared, how many are closer
+   than required, the smallest distance; the **NOT ON THE SAFE SIDE**
+   notes; a section that did not solve is **NOT CHECKED**, and the head
+   line is then never a pass.
+2. **Methods**: the axes of the ellipses and the loops of each method, in
+   words, as its parameter file gives them. The program gives no
+   coefficients of its own.
+3. **Pairs closer than required**, the shortfall largest first, and the
+   nearest pair of each method: both wires, the structures of the span, the
+   distance, the required one and the margin (m), where along the span, the
+   axes of both ellipses.
+4. **Every pair** (its own CSV on the command line), and the
+   **cross-sections** (at most the 1000 worst).
+
+![A cross-section of the galloping report on the synthetic example: two phases at rest with their tilted ellipses, red and blue, the required distance round the first one dashed, and the distance between the ellipses](../images/reports/galloping-cross-section.png)
+
+A cross-section is to scale, square to the span where the two ellipses
+are nearest, looking along it: the first wire at rest and its ellipse
+(red), the other's (blue), the **required distance** with both wires' outer
+radii round the first ellipse (red, dashed), the other wires there (dots).
+
+Its GIS layer: `galloping_pairs`, a line between the two wires at rest,
+with the method, the case, both wires, the distance, the required one and
+the margin.
+
+![The Reports window, Results tab: the galloping report of the synthetic example, its pairs with their distance, the nearest first](../images/reports/reports-galloping.png)
+
+### Temperature limited by the clearances
+
+*Built 2026-12-26 (O34 part 9), in active development, not approved
+yet.* Made from the last search of **Checks › Thermal rating ›
+[Clearance](thermal-rating.md#clearance)** (**Find**: *the clearance limit*): the
+limit, the rule and the clearance of each section as the page lists them
+(tested). The search solves each section once more at the temperature its
+clearance was found at, for the cross-section: one solve beside about
+twenty.
+
+1. **What it holds**: how many sections, the lowest limit, how many are
+   below a clearance at the lowest temperature already (**over**), above
+   the range, or NOT CHECKED; the search's own notes, among them the
+   ground that ends too near and what the wires' solve leaves out.
+2. **Ambient cases**, as the Thermal rating window has them now.
+3. **Sections**, in the line's order: the limit (°C), the rule, span and
+   structures of the clearance that fails just above it, the distance found
+   and required (m) at the temperature tried, and in each ambient case the
+   steady current per phase that heats the wire to the limit, by the
+   window's method. Above the range: *at least* the current for its top.
+4. **Cross-sections**, the lowest limit first (at most 1000).
+
+![A cross-section of the temperature limited by the clearances on the synthetic example: the wire at the temperature tried, the ground below it, the distance found and required](../images/reports/thermal-limit-cross-section.png)
+
+A cross-section is drawn as the [wire clearance
+report's](#wire-clearance-report), with the wire at the temperature the
+clearance fails at. The other wires are not in it: each section is heated
+on its own.
+
+Another method or other ambient cases in the Thermal rating window make
+the report out of date (its currents change), a check *at the current* does
+not.
+
+Its GIS layer: `clearance_limits`, a line from the wire to the target, with
+the section, the limit, the rule, the distance found and required and the
+temperature.
+
+![The Reports window, Results tab: the temperature limited by the clearances of the synthetic example, a row per section with its limit, rule and span](../images/reports/reports-thermal-limit.png)
+
+### Vegetation and danger trees
+
+*Built 2026-12-26 (O34 part 10), in active development, not approved
+yet.* Made from the last run of **Checks › [Vegetation](vegetation.md)**, or
+the saved run its window shows: the findings, the margins and the
+[work sites](vegetation.md#work-sites) are the check's own (tested), with
+the grouping distance its window has now. The check does not keep the
+wires' positions, so the report solves them once more for the
+cross-sections; no points are read again. A run out of date gets no
+cross-sections, and says so.
+
+1. **What it holds**: how many work sites and vegetation points, how many
+   grow in, how many belong to a tree that could fall onto a wire, the worst
+   margin, and how many trees are questionable; what is NOT CHECKED or NOT
+   ON THE SAFE SIDE; how each value is defined, with the distances, the
+   growth and the buffer of the run.
+2. **Work sites**, the worst first: spans, points, how many grow in and
+   fall in, the worst margin of each kind (m, negative: too close by that
+   much), length, width and area, the middle.
+3. **Questionable trees**, always there: the vegetation points near a wire
+   without a tree base on the ground, the nearest to a wire first, each with
+   its span, place and why its fall was not checked. With one of them the
+   report never says that everything holds. The check lists the nearest
+   10 000; the count above the list is that of all.
+4. **Cross-sections**, one per site at its worst point (at most 1000).
+
+![A cross-section of the danger trees on invented trees: the tree as measured, grown and falling towards the wire, the arc of its top and the allowance beyond it, the ground](../images/reports/danger-tree-cross-section.png)
+
+A cross-section stands in the vertical plane through the point and the
+wire point found, to scale. For a tree that falls: its trunk as measured
+(green), its growth and its fall (dashed), the arc its top describes about
+the edge of its root ball, and the allowance and the wire's size beyond it
+(red, dashed). Where the ground stops the trunk before it points at the
+wire, the words under the drawing say so: the margin is then taken from
+where it rests. For a point that grows in: the distance asked for round the
+wire with the growth and the buffer, or the rectangle. The site's other
+points and the other wires are not drawn.
+
+The table *points* beside it holds every finding with its site's number.
+Its GIS layers are those of `ohl lidar vegetation --shapefile`: the findings,
+the sites with their outlines and the questionable trees.
+
+![The Reports window, Results tab: the vegetation and danger trees of invented trees along the synthetic example, a row per work site, the questionable trees counted above](../images/reports/reports-danger-trees.png)
+
 ### Load cases by a design code
 
 1. **The head line** of the table: how many structures are confirmed,
@@ -873,6 +1004,19 @@ makes it safe:
   no load acting together (*each solve* lists them); loads of a line not solved again since it
   changed; combinations of the routes' parameters not computed: each said
   above the tables with what makes it safe.
+- **Galloping report**: the check's own: the ellipses only against each
+  other, not against structures, the ground, jumpers or other lines; the
+  coefficients are the parameter file's. What makes it safe stands with
+  each ([Galloping ellipses](galloping.md#what-is-conservative-and-what-is-not)).
+- **Temperature limited by the clearances**: only the ground and point
+  rules; at a higher temperature a wire also comes nearer to wires below it
+  and to other lines: check those with Checks › Wire clearances at the limit.
+  The steady current holds in its ambient case only
+  ([Thermal rating](thermal-rating.md#what-is-conservative-and-what-is-not)).
+- **Vegetation and danger trees**: the questionable trees, NOT CHECKED; a
+  part of a tree the scan did not see; without the swing arc or the wind
+  steps, the wires between still air and the full blowouts
+  ([Vegetation](vegetation.md#what-is-conservative-and-what-is-not)).
 - **Usage**: each check's own (its notes stand in the report), a check not
   run or out of date (above). A usage below 100 % says nothing about what
   a check does not look at.
@@ -892,6 +1036,11 @@ ohl report clearances LINE --rules R.ohlr [--measure vertical|radial] [--weather
 ohl report wires LINE --rules R.ohlr --weather CASES.ohlwc [--case NAME] [--terrain SURVEY.csv] \
     [--cloud SPEC] [--other-line OTHER.ohl.json …] [--html F.html] [--csv F.csv] [--kml F.kml] [--shapefile F.zip]
 ohl report internal LINE --rules R.ohlr --weather CASES.ohlwc [--case NAME] \
+    [--html F.html] [--csv F.csv] [--kml F.kml] [--shapefile F.zip]
+ohl report galloping LINE --weather CASES.ohlwc [--params P.ohlg] [--case NAME] [--local] \
+    [--html F.html] [--csv F.csv] [--kml F.kml] [--shapefile F.zip]
+ohl report thermal-limit LINE --rules R.ohlr [--weather CASES.ohlwc --case NAME] [--terrain SURVEY.csv] [--cloud SPEC] \
+    [--ambient A.ohlta [--ambient-case NAME …]] [--method ieee738|cigre601|cigre207] [--min-temp C] [--max-temp C] \
     [--html F.html] [--csv F.csv] [--kml F.kml] [--shapefile F.zip]
 ohl report spans LINE --weather CASES.ohlwc [--case NAME] [--condition initial|creep|load|max_sag …] \
     [--section ID …] [--circuit NAME …] [--html F.html] [--csv F.csv] [--kml F.kml] [--shapefile F.zip]
@@ -937,6 +1086,20 @@ that can rest in two shapes without wind is in it in both (*jumper J1,
 other shape*), with a note. The
 internal clearance report runs `ohl internal` with the same rule file
 and cases.
+
+`ohl report galloping` runs `ohl clearance galloping` with the parameters
+of `--params` (else the one `.ohlg` next to the line) in the weather cases
+the file names, or those of `--case`; `--csv` writes the pairs closer than
+required, `F-every-pair.csv` beside it every pair. `ohl report
+thermal-limit` searches as `ohl thermal clearance-limit` does with the same
+files (steps of 10 °C, then to 0.5 °C), the whole line; `--ambient` adds
+the currents at the limits. What the search does not take (`--local`,
+`--section`) is refused.
+
+The vegetation and danger trees are an option of the check's own command:
+`ohl lidar vegetation LINE … --report F.html` writes the page beside its
+other files, from the same run
+([Vegetation and danger trees](analyses.md#vegetation-and-danger-trees)).
 
 The heights' limit is `--height-limit`, else the lowest `[aviation]`
 limit of `--rules` (else of every `.ohlr` next to the line); the wires

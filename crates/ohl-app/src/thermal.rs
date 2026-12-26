@@ -35,6 +35,7 @@ use std::time::{Duration, Instant};
 use eframe::egui;
 use ohl_clearance::{Rule, Target};
 use ohl_core::budget::CancelToken;
+use ohl_reports::thermal_limit::Drawn;
 use ohl_thermal::limit::{Governing, Limit, LimitOptions, SectionCheck, SectionLimit, Targets};
 use ohl_thermal::sections::{Current, SectionHeat};
 use ohl_thermal::{AmbientCases, Conductor, Method};
@@ -138,7 +139,12 @@ pub enum ClearanceMode {
 
 /// A run's answer.
 enum Answer {
-    Limits(Result<Vec<SectionLimit>, String>),
+    /// The limits, and the cross-sections at them (or why there are none:
+    /// the limits stay).
+    Limits(
+        Result<Vec<SectionLimit>, String>,
+        Result<Vec<Option<Drawn>>, String>,
+    ),
     Checks(Result<Vec<SectionCheck>, String>),
 }
 
@@ -206,6 +212,23 @@ impl StepCurve {
     }
 }
 
+/// What a search was run with, and the clearances it found with their
+/// cross-sections: for its report.
+#[derive(Debug, Clone, Default)]
+pub struct LimitRun {
+    /// The weather case heated.
+    pub base: String,
+    /// The range.
+    pub options: LimitOptions,
+    /// Per limit the clearance that fails just above it.
+    pub drawn: Vec<Option<Drawn>>,
+    /// Its ground and what it covered, in words.
+    pub notes: Vec<String>,
+}
+
+/// Where the search is, for the report made from it.
+pub(crate) const MENU: &str = "Checks › Thermal rating › Clearance";
+
 /// An ampacity in words, its heat terms, its value (A per phase).
 type Rating = (String, String, Option<f64>);
 
@@ -257,6 +280,10 @@ pub struct ThermalWindow {
     pub scope: check_ui::Scope,
     /// The last search's results (or why there are none).
     pub limits: Option<Result<Vec<SectionLimit>, String>>,
+    /// What the last search was run with, and its cross-sections.
+    limit_run: LimitRun,
+    /// How many searches arrived.
+    limit_runs: u64,
     /// The last clearance check at the current.
     pub checks: Option<CurrentCheck>,
     /// How many sections the last search took (its time per section
@@ -334,6 +361,8 @@ impl Default for ThermalWindow {
             check_case: None,
             scope: Default::default(),
             limits: None,
+            limit_run: LimitRun::default(),
+            limit_runs: 0,
             checks: None,
             searched: 0,
             took: None,
@@ -438,14 +467,21 @@ impl ThermalWindow {
             Ok(r) => r,
             Err(TryRecvError::Empty) => return,
             Err(TryRecvError::Disconnected) => match job.mode {
-                ClearanceMode::Limit => Answer::Limits(Err("the search stopped".into())),
+                ClearanceMode::Limit => {
+                    Answer::Limits(Err("the search stopped".into()), Ok(Vec::new()))
+                }
                 ClearanceMode::AtCurrent => Answer::Checks(Err("the check stopped".into())),
             },
         };
         let took = job.started.elapsed();
         let sections = job.sections.max(1);
         match r {
-            Answer::Limits(r) => {
+            Answer::Limits(r, drawn) => {
+                match drawn {
+                    Ok(d) => self.limit_run.drawn = d,
+                    Err(e) => (self.limit_run.notes).push(format!("Cross-sections not drawn: {e}")),
+                }
+                self.limit_runs += 1;
                 match &r {
                     Ok(v) => {
                         log::info!(
@@ -489,6 +525,11 @@ impl ThermalWindow {
     /// ([`crate::revision::Asked`]). The other pages are made as they are
     /// shown.
     fn asked(&self, model: &Model) -> crate::revision::Asked {
+        self.asked_of(model, self.mode)
+    }
+
+    /// [`ThermalWindow::asked`] of a run of `mode`.
+    fn asked_of(&self, model: &Model, mode: ClearanceMode) -> crate::revision::Asked {
         let a = crate::revision::Asked::nothing()
             .the("the rules", &self.rules_hash)
             .the("the scope", &self.scope)
@@ -496,7 +537,7 @@ impl ThermalWindow {
                 "the weather case heated",
                 &crate::revision::case_names(model, [self.base_case]),
             );
-        match self.mode {
+        match mode {
             ClearanceMode::Limit => a.the("the search range", &self.options),
             ClearanceMode::AtCurrent => a
                 .the("the current", &self.current)
@@ -516,7 +557,28 @@ impl ThermalWindow {
     /// the line, the LiDAR points, the ground ([`crate::revision`]), or the
     /// page's own inputs.
     pub fn out_of_date(&self, model: &Model) -> Option<String> {
-        let (there, stamp) = match self.mode {
+        self.out_of_date_of(model, self.mode)
+    }
+
+    /// The last search and what it was run with, for its report (none: not
+    /// run).
+    pub fn limits_run(&self) -> Option<crate::reports::LimitsRun<'_>> {
+        Some(crate::reports::LimitsRun {
+            limits: self.limits.as_ref()?,
+            run: &self.limit_run,
+            method: self.method,
+            ambient: self.cases(),
+        })
+    }
+
+    /// How many searches arrived.
+    pub fn limit_runs(&self) -> u64 {
+        self.limit_runs
+    }
+
+    /// [`ThermalWindow::out_of_date`] of the last run of `mode`.
+    pub fn out_of_date_of(&self, model: &Model, mode: ClearanceMode) -> Option<String> {
+        let (there, stamp) = match mode {
             ClearanceMode::Limit => (matches!(self.limits, Some(Ok(_))), &self.stamp),
             ClearanceMode::AtCurrent => (
                 matches!(&self.checks, Some(c) if c.result.is_ok()),
@@ -524,7 +586,7 @@ impl ThermalWindow {
             ),
         };
         there
-            .then(|| stamp.out_of_date(model, USES, || self.asked(model)))
+            .then(|| stamp.out_of_date(model, USES, || self.asked_of(model, mode)))
             .flatten()
     }
 
@@ -649,6 +711,16 @@ impl ThermalWindow {
         // On the scope's sections (each section on its own).
         let on = RunOn::of(model, &self.scope, Reads::Own);
         self.covers = on.notes();
+        if mode == ClearanceMode::Limit {
+            self.limit_run = LimitRun {
+                base: base.name.clone(),
+                options: self.options,
+                drawn: Vec::new(),
+                notes: (self.covers.iter().chain(&self.ground_notes))
+                    .cloned()
+                    .collect(),
+            };
+        }
         let line = on.line(&model.line).clone();
         let library = model.library.clone();
         let ground = model.ground_for_checks();
@@ -687,7 +759,7 @@ impl ThermalWindow {
                     ClearanceMode::Limit => {
                         let budget = ohl_thermal::limit::default_budget(&options, sections)
                             .cancel_token(token.clone());
-                        Answer::Limits(ohl_thermal::limit::clearance_limits_of(
+                        let found = ohl_thermal::limit::clearance_limits_of(
                             &line,
                             &library,
                             &base,
@@ -697,7 +769,24 @@ impl ThermalWindow {
                             only.as_ref(),
                             &budget,
                             &mut progress,
-                        ))
+                        );
+                        // Each clearance found with its cross-section, for
+                        // the report: one more solve of its section.
+                        // (Without them the limits stand.)
+                        let drawn = found.as_ref().map_or(Ok(Vec::new()), |limits| {
+                            ohl_reports::thermal_limit::drawn(
+                                &line,
+                                &library,
+                                &base,
+                                &rules,
+                                limits,
+                                targets.ground,
+                                targets.surfaces,
+                                &ohl_thermal::limit::check_budget(sections)
+                                    .cancel_token(token.clone()),
+                            )
+                        });
+                        Answer::Limits(found, drawn)
                     }
                     ClearanceMode::AtCurrent => {
                         if temps.is_empty() {
@@ -723,7 +812,7 @@ impl ThermalWindow {
                 }
             };
             let fail = |e: String| match mode {
-                ClearanceMode::Limit => Answer::Limits(Err(e)),
+                ClearanceMode::Limit => Answer::Limits(Err(e), Ok(Vec::new())),
                 ClearanceMode::AtCurrent => Answer::Checks(Err(e)),
             };
             // (Refused where a piece of the ground could not be made.)
@@ -793,7 +882,7 @@ impl ThermalWindow {
                     crate::run_points::ground(&rules, &applies),
                 ));
                 match &mut answer {
-                    Answer::Limits(Ok(l)) => {
+                    Answer::Limits(Ok(l), _) => {
                         l.iter_mut().for_each(|l| l.notes.extend(said.clone()));
                     }
                     Answer::Checks(Ok(c)) => {

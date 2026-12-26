@@ -318,9 +318,9 @@ impl<'a> WireIndex<'a> {
     /// The index of `wires` (one box each).
     ///
     /// Expected cost: linear in the wires' points.
-    pub fn new(wires: &'a [Wire]) -> Self {
+    pub fn new(wires: impl IntoIterator<Item = &'a Wire>) -> Self {
         let mut out: Vec<([f64; 4], &'a Wire)> = wires
-            .iter()
+            .into_iter()
             .filter(|w| w.points.len() >= 2)
             .map(|w| {
                 let b = w.points.iter().fold(

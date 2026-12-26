@@ -164,7 +164,9 @@ on:
 A click on a site brings it into the views and lists its points: each
 with its span, class, place and margins; a click on a point goes there.
 **Export CSV…** writes the rows shown, **Full report (CSV)…** every
-finding of every site with its site's number.
+finding of every site with its site's number. As a page to print, with a
+cross-section at each site's worst point and the questionable trees: [Plans &
+sheets › Reports](reports.md#vegetation-and-danger-trees).
 
 The **grouping distance** (10 m) says which findings belong together:
 those no farther apart than this in plan, and those joined by a chain of
@@ -451,5 +453,6 @@ Not on the safe side, and said in the results each time it applies:
 the options in the table above, a table per span on the screen and
 `--csv` for every span's counts and worst points (and the questionable
 trees), each span's `from_structure` and `to_structure` beside it, and
-the work sites and the files for maps (`--sites`, `--kml`, `--shapefile`):
+the work sites, the files for maps and the report with its
+cross-sections (`--sites`, `--kml`, `--shapefile`, `--report`):
 [Vegetation and danger trees](analyses.md#vegetation-and-danger-trees).

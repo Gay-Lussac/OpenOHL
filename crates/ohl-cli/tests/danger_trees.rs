@@ -256,6 +256,7 @@ fn danger_trees_with_swing_arc_ice_and_isoclearance_lines() {
     // The findings in work sites: the two trees 12 m apart, one site each
     // at 10 m, one at 15 m; every finding written once.
     let (sites, site_points) = (dir.join("sites.csv"), dir.join("site-points.csv"));
+    let page = dir.join("trees.html");
     for (distance, n) in [("10", 2), ("15", 1)] {
         let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
             .args(["lidar", "vegetation"])
@@ -268,6 +269,8 @@ fn danger_trees_with_swing_arc_ice_and_isoclearance_lines() {
             .arg(&sites)
             .arg("--site-points")
             .arg(&site_points)
+            .arg("--report")
+            .arg(&page)
             .output()
             .unwrap();
         let stdout = String::from_utf8_lossy(&out.stdout);
@@ -281,6 +284,27 @@ fn danger_trees_with_swing_arc_ice_and_isoclearance_lines() {
         let table = std::fs::read_to_string(&site_points).unwrap();
         let rows: std::collections::BTreeSet<&str> = table.lines().skip(1).collect();
         assert_eq!(rows.len(), table.lines().count() - 1, "none twice");
+        // The same sites as a page, each drawn, the questionable trees
+        // with their own heading, and what the run left out.
+        let html = std::fs::read_to_string(&page).unwrap();
+        assert!(
+            stdout.contains(&format!("report: {n} work site")),
+            "{stdout}"
+        );
+        assert_eq!(html.matches("<svg ").count(), n);
+        assert!(html.contains("Questionable trees"));
+        assert!(!html.contains("http"), "no address outside the page");
+        // What the command says is left out stands on the page too.
+        let left_out: Vec<&str> = (stdout.lines())
+            .filter(|l| !l.starts_with("report:"))
+            .filter_map(|l| l.find("NOT ").map(|k| &l[k..]))
+            .filter(|l| l.starts_with("NOT ON") || l.starts_with("NOT CHECKED"))
+            .collect();
+        assert!(left_out.len() >= 2, "{stdout}");
+        for l in left_out {
+            let plain = l.split(['"', '&', '<', '>', '\'']).next().unwrap();
+            assert!(html.contains(plain), "{plain}");
+        }
     }
     // For maps: the shapefiles in the line's coordinates; the synthetic
     // line's are invented, so the KML is refused, and why.
