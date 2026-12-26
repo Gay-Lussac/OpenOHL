@@ -362,7 +362,7 @@ window for your tower):
 
 ## Two plates on one end
 
-![Lay out joints on an invented tower whose diagonal D1 fails by its bolts' shear (133 %): the note says D1 at N2 is given a second plate G1b between it and its own three bolts, 133 % to 67 %; the close-up before (D1 not yet on a plate) and after (D1 between plates G1 and G1b), no clash](../images/structure-tools/tool-lay-out-joints-two-plates.png)
+![Lay out joints on an invented tower whose diagonal D1 fails by its bolts' shear (133 %; 67 % with the second plate): the result, the joint is whole; the close-up before (D1 not yet on a plate) and after (D1 between plates G1 and G1b), no clash](../images/structure-tools/tool-lay-out-joints-two-plates.png)
 
 Where an end laid onto a plate fails the code's check by its bolts' shear,
 the layout can put a **second plate** on the other face of the end's leg
@@ -388,7 +388,7 @@ end's bolts past its leg's toe. The note says which, and for an end left
 on one plate what was tried and why not. The second plate's own bolts are
 the joint's bolt size.
 
-![Lay out joints on the invented tower with D1's steel stopping 120 mm from the work point: the note says D1 at N2 is given a second plate G1b on the first plate's leg bolts (three bolts, one group through the leg, G1, the packing and G1b), 133 % to 67 %, no clash](../images/structure-tools/tool-lay-out-joints-two-plates-shared.png)
+![Lay out joints on the invented tower with D1's steel stopping 120 mm from the work point: the close-up before (D1 not yet on a plate) and after (the second plate G1b on the first plate's leg bolts, one group of three through the leg, G1, the packing and G1b), no clash](../images/structure-tools/tool-lay-out-joints-two-plates-shared.png)
 
 **One bolt size per joint**: provisional bolts of an end without bolts take
 the joint's size where the joint's other ends have one; the joints whose

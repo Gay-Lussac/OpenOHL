@@ -220,7 +220,7 @@ data, a plate's thickness.
 3. Select where it goes, in this structure or in another window's.
 4. **⌘V** (Ctrl+V), or **Edit › Paste**.
 
-![The Edit menu with joint J10 selected: Copy joint J10's detail, Cut joint J10's detail and Paste, each with its shortcut](../images/structure-tools/edit-copy.png)
+![The Edit menu with joint J10 selected: Copy joint J10's detail, Cut joint J10's detail and Paste, each with its shortcut, then Keep as a detail…, Use a kept detail…, Delete selected… and Clear selection](../images/structure-tools/edit-copy.png)
 
 | Selected when you copy | What is copied | Where you paste it |
 |---|---|---|

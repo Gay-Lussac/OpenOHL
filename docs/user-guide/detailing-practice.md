@@ -1,6 +1,6 @@
 # Detailing practice
 
-![The Detailing practice window: the practice in force (the program's default here: no welded plates, plates at least 6 mm, each said below the fields), six numbered sections — what the shop makes, faces, limits, plates, the picked bolt and member sizing (the last two further down) — each field with its (?), and Save in the structure file](../images/structure-tools/tool-detailing-practice.png)
+![The Detailing practice window: the practice in force (the program's default here: a plate welded in the member's own plane not ticked), six numbered sections — what the shop makes, faces, limits, plates, the picked bolt and member sizing (the last two further down) — each field with its (?), the plate thicknesses' NOT ON THE SAFE SIDE mark, and Save (nothing of its own)](../images/structure-tools/tool-detailing-practice.png)
 
 (2026-11-26, roadmap O44 L29, decision on L24's question 5; built, in
 active development, not approved yet.) **What it is for:** shops and
@@ -80,7 +80,7 @@ numbers under *Measured* below):
 | **Save in the structure file** | writes the file's own `[layout_practice]`, one undo step | | |
 | Cancel, Escape | nothing changes | | |
 
-![The Detailing practice window with a shop's practice: a 20 mm shift, plates at least 8 mm (the list of thicknesses 8, 10, 12 mm further down), welded plates not made as by default, and the plate thicknesses' NOT ON THE SAFE SIDE mark](../images/structure-tools/tool-detailing-practice-after.png)
+![The Detailing practice window with a shop's practice: the name Example shop, a 20 mm shift (its least plate thickness, 8 mm, is further down), welded plates not made as by default, Save in the structure file, and the plate thicknesses' NOT ON THE SAFE SIDE mark](../images/structure-tools/tool-detailing-practice-after.png)
 
 **The defaults changed on 2026-11-29** (O44 L34 step 3, measured on eight
 private towers — the [theory page](../theory/joint-layout.md#plates-that-are-real-step-3)):
