@@ -99,7 +99,9 @@ looked up first in the project's [cross-section library](section-library.md)
 (`.ohlsec`), then in the file's own `[[section]]` tables; a library
 cross-section of the same id as a table replaces it. Its properties are the
 profile's (area, iy, iz, the torsion constant — iy + iz for a `general`
-cross-section without one —, the minor principal second moment for buckling,
+cross-section without one —, the minor principal second moment for buckling
+(a table that gives none of `iy`, `iz`, `i_min`, or not all: a compressed member's buckling there cannot be
+checked, said NOT ON THE SAFE SIDE with the member since 2026-12-26),
 the elastic moduli) and its material's (E, G, density, yield; no
 allowables, so the capacity comes from the yield). A library cross-section's
 material missing, or an id in neither place, is refused, naming it. A

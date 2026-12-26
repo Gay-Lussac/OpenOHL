@@ -8,6 +8,27 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-26 (the lattice codes: nothing undefined looks like a pass)
+
+Built, in active development (not approved yet). [ASCE 10-97](../theory/asce10.md#not-covered-by-the-program),
+[SIA 263](../theory/sia263.md), [plates and welds](../theory/joint-plates.md#fillet-welds-632). The plugins `asce10`
+and `sia263` are 0.2.5. A usage that was a real one is the same.
+
+- **A weld without a length** (its two plates meet in one point) showed 0 % by SIA 263: an infinite force per unit
+  length times a length of 0 is not a number, and that counted as no force. Now it is not checked, NOT ON THE
+  SAFE SIDE, with what to give. The weld's and the plate's checks take the sizes of the forces and moments,
+  whatever their signs.
+- **A compressed member without a second moment** about one of its axes (a section given by its area alone, or by
+  `iy` without `iz`) was taken up to its yield strength, however slender: by ASCE 10-97 without a word, by SIA
+  263 in words that were no mark. Now said NOT ON THE SAFE SIDE with what to give, by both.
+- **Bolts closer than half a hole** had a bearing resistance below 0 by SIA 263, and a frame's share of it was
+  taken off its bending. Now 0: the member fails.
+- **A value that is not a number** is looked for before the checks of a member, a plate, a weld and a bolt; then
+  nothing is checked and it is said (a member: the worst usage). Files with one are refused already; this is a
+  second lock, because a comparison drops such a value without a word.
+- A test of both plugins puts every value of a member, a plate, a weld, a bolt group and a bend to 0 and to not
+  a number in turn: a pass that is not explained fails it.
+
 ## 2026-12-25 (the structure loads as a report)
 
 Built, in active development (not approved yet). [Structure loads](../user-guide/reports.md#structure-loads),

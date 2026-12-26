@@ -9,7 +9,7 @@
 
 use crate::check::usage_order;
 use crate::groups::GroupResult;
-use crate::mm;
+use crate::{mm, undefined};
 
 /// What is said of a plate in compression.
 pub const BUCKLING_NOT_CHECKED: &str = "plate buckling not checked (neither ASCE 10-97 nor SIA \
@@ -63,12 +63,14 @@ impl PlateCheck {
         } else {
             self.resistance * strength
         };
+        // (Without a resistance only no force at all passes: a force that is
+        // not a number did too before 2026-12-26.)
         if r > 0.0 {
             self.demand / r
-        } else if self.demand > 0.0 {
-            f64::INFINITY
-        } else {
+        } else if self.demand == 0.0 && !r.is_nan() {
             0.0
+        } else {
+            f64::INFINITY
         }
     }
 }
@@ -95,6 +97,17 @@ impl Checked {
                 "{what} not checked ({why}) — it can govern, the usage then higher than shown; \
                  {remedy}"
             ),
+        );
+    }
+
+    /// Says not on the safe side that nothing of `what` is checked because
+    /// a value of it is `undefined`: not a number
+    /// ([`crate::undefined`]).
+    pub fn not_a_number(&mut self, what: &str, undefined: &str) {
+        self.left_out(
+            what,
+            &format!("{undefined} is not a number"),
+            "give it as a number",
         );
     }
 
@@ -158,6 +171,19 @@ pub struct Extra {
     pub out_of_plane: f64,
     /// A bolt group: the force square to the plate.
     pub normal: f64,
+}
+
+impl Extra {
+    /// Their sizes: a moment or a shear the other way round loads the part
+    /// as much (2026-12-26; before, a negative one was left out).
+    pub fn sizes(&self) -> Self {
+        Self {
+            shear: self.shear.abs(),
+            in_plane: self.in_plane.abs(),
+            out_of_plane: self.out_of_plane.abs(),
+            normal: self.normal.abs(),
+        }
+    }
 }
 
 /// The effective length factor of a gusset plate taken as a strut in
@@ -299,6 +325,8 @@ pub fn bolted(code: &PlateCode, g: &BoltGroup, s: &PlateSteel, n: f64) -> Checke
 /// and in compression both (the moment puts one edge in each). The force
 /// square to the plate and the moment bending it out of its plane pull on
 /// the bolts: bolts in tension not checked, said not on the safe side.
+///
+/// A value that is not a number: nothing checked, said.
 pub fn bolted_with(
     code: &PlateCode,
     g: &BoltGroup,
@@ -307,6 +335,12 @@ pub fn bolted_with(
     x: &Extra,
     free: Option<f64>,
 ) -> Checked {
+    if let Some(what) = undefined::of_plate(g, s, n, x, free) {
+        let mut out = Checked::default();
+        out.not_a_number("the plate at these bolts", what);
+        return out;
+    }
+    let x = x.sizes();
     let more = x.shear > 0.0 || x.in_plane > 0.0 || x.out_of_plane > 0.0 || x.normal > 0.0;
     if !more || g.count == 0 {
         let mut out = bolted(code, g, s, n);

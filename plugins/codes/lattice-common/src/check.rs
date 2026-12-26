@@ -133,6 +133,32 @@ pub fn euler_load(m: &Member) -> Option<f64> {
     (s.i_min > 0.0).then(|| std::f64::consts::PI.powi(2) * s.e * s.i_min / (kl * kl))
 }
 
+/// What is said of a member that can buckle (compressed by `n`, N, tension
+/// positive; no resistance given on it) without a second moment about one
+/// of its axes: a section given by its area alone, or with one of `iy` and
+/// `iz` (with `i_min` it is taken in their place,
+/// [`crate::model::Section::buckling_moments`]). The codes' curves then have no slenderness about that axis, and
+/// the member was taken up to its yield strength without a word (asce10
+/// until 2026-12-26; sia263 in words only, not marked).
+pub fn no_second_moment(m: &Member, n: f64) -> Option<String> {
+    if n >= 0.0 || m.capacity_compression.is_some() || m.section.i_min > 0.0 {
+        return None;
+    }
+    let s = &m.section;
+    let missing: Vec<&str> = [("iy", s.iy), ("iz", s.iz), ("i_min", s.i_min)]
+        .into_iter()
+        .filter(|(_, i)| *i <= 0.0)
+        .map(|(name, _)| name)
+        .collect();
+    (!missing.is_empty()).then(|| {
+        format!(
+            "its buckling about an axis without a second moment not checked ({} of its section \
+             missing or 0: a slender member carries far less than shown — give the section's)",
+            missing.join(", ")
+        )
+    })
+}
+
 /// Whether a truss (or tension-only) member's forces carry end moments:
 /// the moments of its eccentric ends its solve could not carry, only bars
 /// meeting the joint — OpenOHL puts them in its end forces as a uniform
@@ -158,7 +184,8 @@ pub fn axial_member(m: &Member) -> bool {
 /// member under forces, everything else of the case held (the crossing
 /// partner's force too: whether it holds the member is asked of the
 /// nominal force against that force, 2026-12-24; before, as of the
-/// member's own).
+/// member's own). A value that is not a number: a usage that is not one
+/// (OpenOHL shows it as the worst), nothing checked.
 pub fn member_usage(
     analysis: &Analysis,
     m: &Member,
@@ -166,6 +193,12 @@ pub fn member_usage(
     supported: &Option<Result<Supported, String>>,
     usage_of: impl Fn(&MemberForces) -> MemberUsage,
 ) -> MemberUsage {
+    if let Some(what) = crate::undefined::of_member(m, f, supported) {
+        return MemberUsage {
+            usage: Some(f64::NAN),
+            governs: format!("{what} is not a number: nothing checked"),
+        };
+    }
     let own = usage_of(f);
     match analysis.redundant_force {
         Some(share) => with_redundant_force(m, f, share, supported, own, usage_of),

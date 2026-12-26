@@ -34,7 +34,9 @@ SAFE SIDE** with the part's result, never as a remark: *… not checked (no
 pitch) — it can govern, the usage then higher than shown; give the pitch*.
 So for a strength, a pitch or an edge of the plate that is not known, a
 bolt SIA 263's Table 17 does not have, and the contact (88) of a weld
-between plates without a yield strength.
+between plates without a yield strength. A value that is **not a number**
+in a part's data or forces: nothing of the part is checked, said the same
+way (2026-12-26; OpenOHL refuses one in a file already).
 
 ## What is checked, per case
 
@@ -258,7 +260,11 @@ The resultant \\( F_{Ed} \\) per unit length is checked on two sections
   outlines, **one side only** (**on the safe side** for a weld on both
   sides). With the weld's **sides** ([below](#a-welds-sides-j7b),
   2026-11-25): two fillets each half the length given, or each the
-  seam's length when none is given.
+  seam's length when none is given. **No length** (the two plates meet in
+  one point): the force per unit length is infinite and the resistance 0,
+  so the weld is **not checked**, NOT ON THE SAFE SIDE, with what to give
+  (2026-12-26; before, their product was not a number and the weld showed
+  0 %).
 - **The force per unit length at the weld's most loaded end**
   (2026-11-18; before, the force spread evenly and its moment **not
   taken** — not on the safe side). 6.3.1.7 allows a simplified
@@ -274,8 +280,8 @@ The resultant \\( F_{Ed} \\) per unit length is checked on two sections
 
   \\[ F_{Ed} = \frac{F}{L} + \frac{6M}{L^2} + \frac{6T}{L\,w} \\]
 
-  — the three sizes added (**on the safe side**: their directions at the
-  weld's end may differ, so the resultant is at most their sum; elastic,
+  — the three sizes added, whatever their signs (**on the safe side**: their
+  directions at the weld's end may differ, so the resultant is at most their sum; elastic,
   so no redistribution along the weld is counted). (87) and (88) are
   checked as \\( F_{Ed}\,L \\) against the whole length's resistance.
   Without moments \\( F_{Ed} = F/L \\), as before. A moment \\( T \\) about

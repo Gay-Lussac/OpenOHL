@@ -37,7 +37,7 @@ use ohl_lattice_common::joints::{
     GIVE_OUTLINE, GIVE_ULTIMATE, NO_EDGE, NO_SIDE_EDGE, NO_ULTIMATE, PlateCode, end_of,
     plate_distances,
 };
-use ohl_lattice_common::mm;
+use ohl_lattice_common::{mm, undefined};
 
 /// SIA 263's own part of the plate checks.
 const CODE: PlateCode = PlateCode {
@@ -289,12 +289,35 @@ pub fn line_force(force: f64, x: &Extra, l: f64, width: f64) -> f64 {
     q
 }
 
+/// Why a fillet has no resistance to compare with: without a length its
+/// force per unit length is infinite and its resistance 0 (their product
+/// is not a number, and showed 0 % until 2026-12-26); a value that is not
+/// a number. None: it can be checked.
+fn weld_undefined(w: &WeldInput, force: f64, x: &Extra) -> Option<Checked> {
+    let mut out = Checked::default();
+    if let Some(what) = undefined::of_weld(w, force, x) {
+        out.not_a_number("the weld", what);
+    } else if w.length <= 0.0 {
+        out.left_out(
+            "the weld",
+            "it has no length: its two plates meet in one point",
+            "give its length, or move the plates so that they meet along a line",
+        );
+    } else {
+        return None;
+    }
+    Some(out)
+}
+
 /// The checks of a weld carrying `force` (N: the resultant it carries)
 /// with the moments of that force about it (`x`, 2026-11-18): (87) and
 /// (88) on the force per unit length at its most loaded end
 /// ([`line_force`]), as an equivalent force (that force per unit length
 /// times the weld's length) against the resistance of the whole length.
+/// Their sizes count, whatever their signs (2026-12-26); a weld without a
+/// length, or with a value that is not a number, is not checked, said.
 pub fn weld_with(w: &WeldInput, force: f64, x: &Extra) -> Checked {
+    let (force, x) = (force.abs(), &x.sizes());
     let mut out = Checked::default();
     if w.kind == WeldKind::FullPenetration {
         out.notes.push(
@@ -309,6 +332,9 @@ pub fn weld_with(w: &WeldInput, force: f64, x: &Extra) -> Checked {
             .push("no weld size given: weld not checked".into());
         return out;
     };
+    if let Some(out) = weld_undefined(w, force, x) {
+        return out;
+    }
     if !w.length_given {
         out.notes.push(format!(
             "length {:.0} mm: the seam's, one side (not given)",
@@ -446,6 +472,10 @@ pub fn weld_sides(w: &WeldInput, sides: Option<u32>, force: f64, x: &Extra) -> C
     let (WeldKind::Fillet, Some(a)) = (w.kind, w.size) else {
         return weld_with(w, force, x);
     };
+    let (force, x) = (force.abs(), &x.sizes());
+    if let Some(out) = weld_undefined(w, force, x) {
+        return out;
+    }
     let s = contact_width(a, w.angle);
     let moments = x.in_plane > 0.0 || x.out_of_plane > 0.0;
     let fw = 0.6 * filler_ultimate() / gamma_m2();

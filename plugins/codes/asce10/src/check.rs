@@ -33,8 +33,8 @@ pub use ohl_lattice_common::check::{
 };
 use ohl_lattice_common::check::{
     axial_alone, axial_and_bending, bending_left_out, bending_without_resistance, bent,
-    elastic_compression, marks, moment_resistances, no_yield_compression, not_safe_mark, slack,
-    tension_only_compression,
+    elastic_compression, marks, moment_resistances, no_second_moment, no_yield_compression,
+    not_safe_mark, slack, tension_only_compression,
 };
 
 /// The share of a guy's breaking strength its design tension may reach
@@ -227,6 +227,9 @@ fn usage_of(
         not_safe_notes.extend(bending_without_resistance(f, caps));
     }
     not_safe_notes.extend(no_yield_compression(m, n));
+    if m.kind == MemberKind::Truss || m.kind == MemberKind::Frame || kept_active {
+        not_safe_notes.extend(no_second_moment(m, n));
+    }
     not_safe_notes.extend(guy_note);
     not_safe_notes.extend(uncovered_clauses(analysis, m, f, strength));
     not_safe_notes.extend(beyond_said);

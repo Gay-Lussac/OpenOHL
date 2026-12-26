@@ -483,7 +483,7 @@ impl Stability {
         };
         for u in [section, bending] {
             // (Beyond rounding: formula (50) says more.)
-            if u.0 > worst.0 * (1.0 + 1e-12) {
+            if u.0 > worst.0 * (1.0 + 1e-12) || u.0.is_nan() {
                 worst = u;
             }
         }
@@ -632,7 +632,7 @@ impl Stability {
                     }
                 }
                 let u = sigma / fyd;
-                if u > worst.0 {
+                if u > worst.0 || u.is_nan() {
                     worst = (
                         u,
                         format!(
@@ -1020,7 +1020,11 @@ fn end_check(
                         }
                     }
                 }
-                let one = (0.85 * e / hole * fu * b.diameter * t).min(2.4 * fu * b.diameter * t)
+                // (Bolts closer than half a hole bear nothing: never less than
+                // nothing, which a sum would count for the member. 2026-12-26)
+                let one = (0.85 * e / hole * fu * b.diameter * t)
+                    .min(2.4 * fu * b.diameter * t)
+                    .max(0.0)
                     / gamma_m2();
                 let plies = plies_in_bearing(plies, t, end, &mut notes);
                 bearing = Some(f64::from(b.count) * one * plies);

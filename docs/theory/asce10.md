@@ -889,6 +889,11 @@ by hand]` with the clause, and never shown as passing:
   without a yield strength; 2026-12-25): *its bending about y (…) not
   checked*. The moment is in no usage, however large: give the section's
   modulus, or its allowable moment;
+- a compressed member whose section gives no second moment about one of its
+  axes (`iy`, `iz` or `i_min` missing or 0; 2026-12-26): *its buckling about
+  an axis without a second moment not checked*. There is no \\( KL/r \\) about
+  that axis; before, a truss of a section given by its area alone was taken
+  up to \\( A f_y \\), however slender, and nothing said so;
 - a member checked for its axial force alone (a truss, or an angle modelled
   as a frame) whose bending from the loads along it would add 1 % or more:
   *bending not checked (axial check …): it would add … %*; without a section

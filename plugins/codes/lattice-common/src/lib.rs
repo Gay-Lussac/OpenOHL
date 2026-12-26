@@ -35,6 +35,7 @@
 //! - [`memo`]: what a call works out once and keeps.
 //! - [`pole`]: the records of a pole's check, a hollow shaft's section and
 //!   the governing section of each load case (2026-12-22, from the core).
+//! - [`undefined`]: values that are not numbers, found before the checks.
 
 pub mod bends;
 pub mod bracing;
@@ -48,6 +49,7 @@ pub mod limits;
 pub mod memo;
 pub mod model;
 pub mod pole;
+pub mod undefined;
 
 /// Metres in millimetres (for the words of a result).
 pub fn mm(x: f64) -> f64 {

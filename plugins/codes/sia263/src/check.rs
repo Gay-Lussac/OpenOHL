@@ -33,8 +33,8 @@ pub use ohl_lattice_common::check::{
 };
 use ohl_lattice_common::check::{
     axial_alone, axial_and_bending, bending_left_out, bending_without_resistance, bent,
-    elastic_compression, marks, moment_resistances, no_yield_compression, not_safe_mark, slack,
-    tension_only_compression,
+    elastic_compression, marks, moment_resistances, no_second_moment, no_yield_compression,
+    not_safe_mark, slack, tension_only_compression,
 };
 
 /// The member's usage in one case: its own forces `f`, and — a redundant
@@ -187,6 +187,9 @@ fn usage_of(
     let caps = moment_resistances(s, gamma_m1());
     not_safe_notes.extend(bending_left_out(analysis, m, f, strength, caps));
     not_safe_notes.extend(no_yield_compression(m, n));
+    if m.kind == MemberKind::Truss || m.kind == MemberKind::Frame || kept_active {
+        not_safe_notes.extend(no_second_moment(m, n));
+    }
     // A cable against A·f_y: no rule of the code for it (2026-12-21).
     if m.kind == MemberKind::Cable && n > 0.0 && m.capacity_tension.is_none() && s.tension.is_none()
     {
@@ -220,7 +223,9 @@ fn usage_of(
                 None => st.usage(n, moments, strength),
             };
             let (u, mut words) = match &axial {
-                Some((ua, wa)) if *ua >= u || u.is_nan() && !ua.is_nan() => (*ua, wa.clone()),
+                // (The larger; one that is not a number is the worst, never
+                // the other one in its place: 2026-12-26.)
+                Some((ua, wa)) if *ua >= u || ua.is_nan() => (*ua, wa.clone()),
                 _ => (u, words),
             };
             words.push_str(&suffix);

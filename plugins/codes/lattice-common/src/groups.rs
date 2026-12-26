@@ -10,7 +10,7 @@
 
 use crate::check::usage_order;
 use crate::joints::{Checked, PlateCheck, distance_check, note_once};
-use crate::mm;
+use crate::{mm, undefined};
 
 /// A ply the bolts bear on.
 #[derive(Debug, Clone, PartialEq)]
@@ -190,7 +190,12 @@ pub fn prying(
             ));
             continue;
         }
-        let qi = t * b1 / (2.0 * a1);
+        // (A bolt beyond the flange's edge: no lever to hold it by.)
+        let qi = if a1 > 0.0 {
+            t * b1 / (2.0 * a1)
+        } else {
+            f64::INFINITY
+        };
         if qi > q {
             q = qi;
             by = Some(format!(
@@ -263,7 +268,7 @@ pub fn plate_prying(
             ));
             continue;
         }
-        let qi = t * b1 / a1;
+        let qi = if a1 > 0.0 { t * b1 / a1 } else { f64::INFINITY };
         if qi > q {
             q = qi;
             by = Some(format!(
@@ -444,11 +449,21 @@ pub fn check_group(
             let Some(l) = g.loads.get(n).and_then(|x| x.get(k)) else {
                 continue;
             };
+            let pull = tension.and_then(|gt| {
+                let t = gt.loads.get(n)?.get(k).copied()?;
+                Some((gt.bolts.get(k)?, t))
+            });
+            if let Some(what) = undefined::of_bolt(g, k, l, pull) {
+                let mut c = Checked::default();
+                c.not_a_number(&format!("bolt {} of {}", k + 1, g.bolts.len()), what);
+                for w in c.not_safe {
+                    note_once(&mut out.not_safe, w);
+                }
+                continue;
+            }
             let mut c = bolt(k, b, l);
-            if let Some(gt) = tension
-                && let Some(t) = gt.loads.get(n).and_then(|x| x.get(k)).copied()
+            if let Some((bt, t)) = pull
                 && t > 0.0
-                && let Some(bt) = gt.bolts.get(k)
             {
                 let mut x = pulled(k, b, bt, t, l.force);
                 // What is not worked out matters where the pull is 1 %

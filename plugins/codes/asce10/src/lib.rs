@@ -69,3 +69,7 @@ pub mod poles;
 mod tests;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
+
+#[cfg(test)]
+#[path = "../../lattice-common/plugin/undefined_tests.rs"]
+mod undefined_tests;

@@ -167,6 +167,9 @@ pub fn shafts(pole: &Pole, title: &str) -> Result<(f64, Vec<Shaft>), String> {
     if let Some(n) = pole.sides.filter(|n| *n < 3) {
         return Err(format!("pole {id}: a polygon of {n} sides: 3 or more"));
     }
+    if let Some(r) = pole.bend_radius.filter(|r| r.is_nan() || *r < 0.0) {
+        return Err(format!("pole {id}: a bend radius of {r} m: 0 or more"));
+    }
     let shafts = pole
         .sections
         .iter()
@@ -363,6 +366,9 @@ mod tests {
         assert!(refused(&|p| p.sections[1].wall = None).contains("solid at 1.0 m"));
         assert!(refused(&|p| p.sections[0].wall = Some(0.2)).contains("half the diameter"));
         assert!(refused(&|p| p.sides = Some(2)).contains("2 sides"));
+        // (Taken as the largest one, the flats at their shortest, before
+        // 2026-12-26.)
+        assert!(refused(&|p| p.bend_radius = Some(f64::NAN)).contains("bend radius"));
     }
 
     /// A round tube's area, second moment, enclosed area and yield moment

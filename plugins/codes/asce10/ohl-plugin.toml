@@ -1,6 +1,6 @@
 [plugin]
 name = "asce10"
-version = "0.2.4"
+version = "0.2.5"
 description = "ASCE 10-97 (Design of Latticed Steel Transmission Structures): members, joints and bolt distances of lattice structures, OpenOHL's default code; ASCE/SEI 48-19: steel pole shafts — bundled with OpenOHL"
 sdk = "0.3"
 tier = "wasm"
