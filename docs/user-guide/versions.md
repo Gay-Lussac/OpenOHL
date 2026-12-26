@@ -21,8 +21,8 @@ command; revisions are the named states between them.
 
 ## The working state
 
-Every branch is a **project line** with a **working state** of its own
-(see [Project lines and stages](project-lines.md)): what you edit is the
+Every branch has a **working state** of its own
+(see [Branches and stages](project-lines.md)): what you edit is the
 working state of the line you work on. Commands change it as before (each
 logged, undoable per user and per line). A **commit** records it as a
 revision of that branch. **Check out** chooses the line you work on: nothing
@@ -216,7 +216,7 @@ window.*
 A **branch over routes** is the work on some routes of the line: it names
 the **routes it covers** — where it is edited — and goes back into the
 **mains of those routes**, all at once or a group of routes at a time.
-It is a [project line](project-lines.md) of its own (only what it changes
+It is a [branch](project-lines.md) like any other (only what it changes
 is kept) and a branch over that working set: an edit that would change
 another route's own objects is refused, a tower shared with another route
 may be changed (the other route is then **reached**: its main gets the
@@ -239,8 +239,8 @@ ohl project route-branch example.ohl stage by-pass --user tester    # kept as a 
 ohl project route-branch example.ohl close by-pass --tag by-pass-built --user tester
 ```
 
-Work on the branch as on any project line (`ohl project lines`, the
-desktop app's Project lines window), commit, then:
+Work on the branch as on any other (`ohl project lines`, the
+desktop app's **Versions › Working on…**), commit, then:
 
 - **status** lists, per route, the objects the branch **added, changed
   and deleted** since it started (its committed revisions only), the
@@ -278,7 +278,7 @@ desktop app's Project lines window), commit, then:
   merge of the main line into the branch — and starts the branch's routes
   again from the mains now.
 - **A stage** (`new … --from BRANCH`) starts from another branch's
-  head, brings in from it and merges into it as a project line does
+  head, brings in from it and merges into it as any branch does
   (`ohl project merge` while working on the parent); it goes into the
   mains only once its parent is merged. **Kept as a stage** (`stage`), a
   branch is compared and drawn but never merged (a temporary by-pass for
@@ -290,9 +290,9 @@ desktop app's Project lines window), commit, then:
   that differs is shown without its place.
 
 Only the branch's maker or an admin widens, narrows, keeps, drops or
-closes it. The branches are kept in the project file as notes beside
-their project lines: no format step, and an earlier version opens the
-file with the branches as ordinary project lines.
+closes it. The branches are kept in the project file as any other, the routes they cover in
+notes beside them: no format step, and an earlier version opens the
+file with them as branches of every route.
 
 **The routes a branch does not cover are read live.** When you work on a
 branch (**Work on it**, `ohl project checkout`) and before it brings in,
@@ -543,8 +543,8 @@ stages](project-lines.md#the-versions-menu).
 
 **Branches over routes in the menu** (O17, R6a; built 2026-12-11, in
 active development, not approved yet). Since 2026-12-11 the app's texts
-call every project line a **branch**: *main* (the mains of every route),
-a **branch over routes** (the routes it covers named), or a project line
+call every design of the line a **branch**: *main* (the mains of every route),
+a **branch over routes** (the routes it covers named), or a branch
 made before branches over routes (*every route*). The Versions menu
 reads as the work on branches over routes, one entry per action, each
 opening the one place that does it: **Working on…** (the branch and its
@@ -572,11 +572,11 @@ stages](project-lines.md#the-versions-menu).
 - **Changes**: two revisions (or a revision and the working state) compared
   field by field; **Engineering impact** solves the touched sections in the
   weather case shown, on the surface of the checks.
-- **Merge**: brings the changes of a project line, a tag or a revision
+- **Merge**: brings the changes of a branch, a tag or a revision
   into the line you work on. Name it and press *Preview*: the page shows
   **Bring changes of *name* into *your line*** — what the merge does, the
   objects both changed (the list of conflicts described in
-  [Project lines and stages](project-lines.md#a-stage-step-by-step): *keep
+  [Branches and stages](project-lines.md#a-stage-step-by-step): *keep
   this line's* / *take name's* / *keep both*, the fields in words, *Show*),
   what it changes in your line object by object, and on demand its
   **Engineering impact** (the touched sections solved as they are and as
@@ -597,7 +597,7 @@ stages](project-lines.md#the-versions-menu).
   routes' mains all at once or by merge group, brought in, kept as a
   stage, compared ([below](#the-routes-page)).
 
-Each project line has its own library files (a new line starts with
+Each branch has its own library files (a new line starts with
 those of the line it is made from): a library changed on one line leaves
 the others as they are, and a library change is undone like any other.
 When a merge or a change of line brings other library files, they are read
@@ -632,7 +632,7 @@ writes into the project file is said in its row. It needs a project file
 
 | Control | Default | What it does |
 |---|---|---|
-| **From** (typed, or ▾: the lines and tags with a revision) | empty: the last commit of the line you work on | The older state: a project line, a tag or a revision id. |
+| **From** (typed, or ▾: the lines and tags with a revision) | empty: the last commit of the line you work on | The older state: a branch, a tag or a revision id. |
 | **To** | empty: the working state | The newer state. |
 | **Compare** | | What changed, object by object and field by field (*was → is*), and the library files changed. Nothing is changed. |
 | **Engineering impact** | | Solves the sections touched on both sides in the weather case shown (*in "case"*): their sags, tensions and the clearances on the surface of the checks, before and after ([Engineering impact](#engineering-impact)). |
@@ -642,7 +642,7 @@ writes into the project file is said in its row. It needs a project file
 | Control | What it does, and what is kept |
 |---|---|
 | the note | What a merge does; *… has uncommitted changes: commit them first* in red with **Commit first** while the line you work on has uncommitted work (a merge is refused with it). |
-| **Changes of** (typed, or ▾), **Preview** | A project line, a tag or a revision. **Preview** works out the merge — nothing is changed: its heading **Bring changes of *name* into *your line***, the conflicts to settle (*keep this line's* / *take name's* / *keep both*, **Show** brings the views to the object), what it changes object by object, and **Engineering impact**. Previewing something else drops what you settled. |
+| **Changes of** (typed, or ▾), **Preview** | A branch, a tag or a revision. **Preview** works out the merge — nothing is changed: its heading **Bring changes of *name* into *your line***, the conflicts to settle (*keep this line's* / *take name's* / *keep both*, **Show** brings the views to the object), what it changes object by object, and **Engineering impact**. Previewing something else drops what you settled. |
 | the message field | *message (default: Merge … into …)*: the merge revision's message. |
 | **Merge** | Greyed out until every conflict is settled. Writes as **one unit** — all of it or nothing: the merged line as the working state of the line you work on (one entry in the operation log) and a **merge revision with two parents** (yours and the other's). When your line has no changes of its own since they parted, it is simply **moved forward** to the other's revision (no merge revision). Refused, nothing written, with uncommitted changes, an unsettled conflict, or a merged line that would not be valid (said, your choices kept). The other line is never changed. |
 
@@ -696,16 +696,16 @@ in red.
 | Control | What it does, and what is kept |
 |---|---|
 | **Branches over routes** (*n*: a row each — branch, state, the routes it covers and reaches, by, what the work is) | Click a branch's name to choose it (below). Its state: *open*, *kept as a stage*, *merged* or *dropped*, and *a stage of …* when it was made from another branch. |
-| **New branch** name, the routes to tick, **from** (typed, or ▾: the project lines, tags and branches over routes), *what the work is*, **Make the branch** | Makes a branch over the routes ticked, from *main* (the routes' mains now), a tag or a revision, or another branch over routes (a stage of it: its last commit, which must have no uncommitted change). It is a project line of its own; you keep working on yours. Greyed out until it has a name and a route. |
+| **New branch** name, the routes to tick, **from** (typed, or ▾: the branches and tags), *what the work is*, **Make the branch** | Makes a branch over the routes ticked, from *main* (the routes' mains now), a tag or a revision, or another branch over routes (a stage of it: its last commit, which must have no uncommitted change). It is a branch of its own; you keep working on yours. Greyed out until it has a name and a route. |
 | the branch chosen: its heading, *Covers …; started at revision …*, *Merged already*, *Reaches …* | Who made it, what the work is, where it started (or was last brought in), the routes it changed without covering them (through towers it shares with them). *Changes not committed* in red: only committed work is counted and merged. |
 | the table route, added, changed, deleted, library files | What it changed on each route since it started, and *its main moved on: bring in* where the route's main has changed since. |
 | *Merge group: …*, *Overlaps with …* | Routes sharing an object it changed go together into the mains (the model's own history goes with every route). An overlap with another open branch — the same object changed, an object one deletes that the other's changed objects name, structures added within 1 m — is told, never blocking. |
-| **Work on it** | Your edits go to the branch from now on (edit it as any project line, then commit). |
+| **Work on it** | Your edits go to the branch from now on (edit it as any other, then commit). |
 | route ▾ **Widen**, route ▾ **Narrow** | Its maker or an admin: the branch covers one more route, or one less (refused when it changed that route, and for its last one). |
 | **Merge all at once…**, **Merge *route + route*…** (one per merge group, when there are several) | From the main line (else greyed out, and **Work on main** is offered): shows the merge below — **Into the mains of …**, the conflicts to settle (*keep this line's* / *take branch's*, **Show**), what it changes in main, **Engineering impact**. |
 | the message field, **Merge**, **Cancel** | **Merge** (greyed out until every conflict is settled, main has no uncommitted change and the merged line is valid) writes **one change**: a revision of the main line and a revision of each route it changes, the branch's revision of the route as its second parent. All at once, the branch is *merged*; one group, its routes leave the branch and the others stay open. A refusal is said (*Not applied: …*) and your choices are kept. **Cancel** changes nothing. |
 | **Bring in…**, then **Bring in** | While you work on the branch: the mains' changes since it started (a stage: its parent's) come in, its conflicts settled as above; its routes then start again from there. |
-| **Keep as a stage**, **Open again**, **Drop** | Its maker or an admin. A stage is compared and drawn but never merged (a temporary by-pass for the building time); a dropped branch keeps its project line until it is deleted. A merged branch stays merged. |
+| **Keep as a stage**, **Open again**, **Drop** | Its maker or an admin. A stage is compared and drawn but never merged (a temporary by-pass for the building time); a dropped branch stays in the project until it is deleted. A merged branch stays merged. |
 | tag name (*by-pass built*), **Close the stage** | A stage built: its last revision tagged with that name, the branch dropped. |
 | **Compare with** ▾, **Compare** | Two branches' last revisions compared (alternatives for the same stretch): what differs, and how many objects per route. An object only moved in the line's order is no difference. |
 | **What this branch changes…** | Opens the third part of the page, for this branch (below). |

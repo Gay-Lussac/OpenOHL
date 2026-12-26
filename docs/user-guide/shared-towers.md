@@ -96,12 +96,14 @@ route stays connected. Its results are then **out of date**:
 A change of the line's settings or library files marks every route
 outside your working set out of date.
 
-## Protected project lines
+<a id="protected-project-lines"></a>
 
-On a [protected project line](project-lines.md) (changed by admins or
+## Protected branches
+
+On a [protected branch](project-lines.md) (changed by admins or
 through reviews), a change that would move another route's wires is
 refused even for an admin with a working set: it needs a review by the
-route's owners. Make the change on a project line of your own and submit
+route's owners. Make the change on a branch of your own and submit
 it for review into the protected one ([Versions, branches and
 reviews](versions.md)).
 

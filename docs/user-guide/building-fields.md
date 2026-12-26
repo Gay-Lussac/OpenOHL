@@ -39,7 +39,7 @@ buildings, said).
 
 ## The window, setting by setting
 
-The window's setup is kept in the project for the project line worked
+The window's setup is kept in the project for the branch worked
 on.
 
 ### 1 What it does

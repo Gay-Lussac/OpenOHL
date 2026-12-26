@@ -226,7 +226,7 @@ fn the_parts_window_compares_with_another_project_line() {
         assert!(
             r.parts
                 .compared_note
-                .starts_with("Compared with project line main in "),
+                .starts_with("Compared with branch main in "),
             "{}",
             r.parts.compared_note
         );

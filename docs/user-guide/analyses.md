@@ -195,7 +195,7 @@ wind](distance-between-conductors.md#under-unequal-wind-how-it-is-measured)).
 ## The library of performed checks
 
 **Checks › Performed checks…** lists the check runs saved on the
-project line you work on — name, check, when, by whom, status, what
+branch you work on — name, check, when, by whom, status, what
 changed on the line since, result and note — and opens, exports, imports,
 renames and deletes them. Every control and column:
 [Performed checks](performed-checks.md).

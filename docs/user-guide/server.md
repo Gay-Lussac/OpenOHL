@@ -176,9 +176,9 @@ also when it merely might hold something (no note).
 - **Roles:** viewers read; designers edit; admins also change roles (People) and reverse anyone's edits (Versions › **Operation log…**: **Reverse** one entry, or **Back to here**, the line as it was just after an entry; both are undoable).
 - **People** (View › People) lists who is connected: their role, their selection, what they are editing, and **Go to** to look where they look. Others are also shown in the plan view, as a diamond with their name.
 - **Soft locks:** a structure in someone's Move window is theirs until they close it. Others cannot open it, and the server refuses their edits of it — and their **undo** or **redo** when the edit it takes back touches it. **Admins** pass the locks (their edits, merges and roll-backs go through). A lock is on what you may edit yourself, on the line you follow: it holds there only. On a network it is shown to who follows that line and may see all of it; who sees a part is told when an edit is refused.
-- **Project settings** (the surface of the checks, the drawing settings of a project line): changed by a designer whose edits no edit right limits (on a protected project line, by an admin), sent to everyone, and written in the server's log (who changed which setting). A setting never holds a path of one computer: the server refuses such a value, and the copy of the project a joining user receives keeps only the file name (e.g. of the weather case file used last).
-- **Versions** (Versions › History › By change…): commits, branches, merges, reviews and edit rights go through the server too, and every replica keeps the same history. Every user works on their own project line (Versions › Project lines): edits go to it, and others see them when they work on or show that line. See [Project lines and stages](project-lines.md) and [Versions, branches and reviews](versions.md).
-- Libraries and project lines also go through the server. What each person **displays** is their own: the surface used as the ground and the others shown, the LiDAR classes hidden, the share of points, the layers — remembered on their computer, never sent to the server. Importing terrain surfaces and point clouds is done on the hosting computer, into the project itself: joined, OHL-Design refuses it and says so. **Background images and drawings and the height model** can be added to a joined copy, but stay in it: this computer alone shows them, and the next join replaces the copy, after keeping it [beside it under a dated name](#a-joined-copy-kept-before-it-is-replaced) (the import windows say it).
+- **Project settings** (the surface of the checks, the drawing settings of a branch): changed by a designer whose edits no edit right limits (on a protected branch, by an admin), sent to everyone, and written in the server's log (who changed which setting). A setting never holds a path of one computer: the server refuses such a value, and the copy of the project a joining user receives keeps only the file name (e.g. of the weather case file used last).
+- **Versions** (Versions › History › By change…): commits, branches, merges, reviews and edit rights go through the server too, and every replica keeps the same history. Every user works on their own branch (Versions › Working on…): edits go to it, and others see them when they work on or show that line. See [Branches and stages](project-lines.md) and [Versions, branches and reviews](versions.md).
+- Libraries and branches also go through the server. What each person **displays** is their own: the surface used as the ground and the others shown, the LiDAR classes hidden, the share of points, the layers — remembered on their computer, never sent to the server. Importing terrain surfaces and point clouds is done on the hosting computer, into the project itself: joined, OHL-Design refuses it and says so. **Background images and drawings and the height model** can be added to a joined copy, but stay in it: this computer alone shows them, and the next join replaces the copy, after keeping it [beside it under a dated name](#a-joined-copy-kept-before-it-is-replaced) (the import windows say it).
 - **Mark up to date** on a route whose results are [out of date](shared-towers.md#what-is-allowed-results-out-of-date) marks it in this computer's copy only: the server and the others still say *out of date*, and so does your copy after the next join.
 
 ## The People page
@@ -342,7 +342,7 @@ shows:
   server's log, once when they change.
 - **People:** who is connected, what they selected, **Look** to look where they look; others
   are diamonds in the views.
-- **Operations:** every edit as it arrives (on which project line), with its log entry.
+- **Operations:** every edit as it arrives (on which branch), with its log entry.
 
 **Security.** The page and the WebSocket are served over **HTTPS with the server's self-signed certificate**, so the browser warns the first time ("not private", "not trusted"). Before accepting it, compare the certificate's SHA-256 fingerprint (the browser shows it in the certificate details) with the one `ohl serve` prints, or with the last part of the `ohl://` invitation: if they differ, do not continue. The access code travels in the link's `#` part, which browsers do not send to the server or other sites, but it is in the browser history: hand links out like invitations. The listener serves only the client's own four files and the WebSocket; messages have the same size limits as the application's, and a browser silent for 30 s is disconnected. On a network you do not trust, prefer the application (its certificate is checked against the invitation automatically).
 
@@ -857,11 +857,11 @@ may narrow a designer further (by kind, object or area).
 | Open the project, see the line, its results and checks, switch branches | ✔ | ✔ | ✔ |
 | Edit the line (structures, sections, wires, terrain, library files, settings) and undo or redo | — | ✔ | ✔ |
 | Commit, make branches and tags, revert, delete unprotected branches | — | ✔ | ✔ |
-| Create project lines and bring another project in | — | ✔ | ✔ |
+| Create branches and bring another project in | — | ✔ | ✔ |
 | Submit reviews; approve or reject others' reviews; merge an approved review | — | ✔ | ✔ |
 | Change a protected branch directly; merge into it alone, without another's approval | — | — | ✔ |
 | Protect or unprotect branches; delete tags and protected branches | — | — | ✔ |
-| Roll back anyone's edits; roll a project line back to a revision; reproject | — | — | ✔ |
+| Roll back anyone's edits; roll a branch back to a revision; reproject | — | — | ✔ |
 | Add users, change roles, grant or revoke edit rights by kind, object or area | — | — | ✔ |
 | Pass other users' locks | — | — | ✔ |
 

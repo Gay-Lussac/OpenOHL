@@ -65,7 +65,7 @@ Profile sheets window's weather cases and needs no case solved.
 *The window with one plan of several alignments ("whole line").*
 
 In the window's order. The template, its values, the **Name** and the
-plans of several alignments are kept in the project (per project line,
+plans of several alignments are kept in the project (per branch,
 `app.plan_sheets.phase.<line>` and `app.phase_plans.<line>`); the other
 settings stay for the session. There is no **Scale** (a schematic) and
 nothing **Under it**.

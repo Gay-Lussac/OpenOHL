@@ -173,7 +173,7 @@ clearance after the jump is short, else orange) and the shortest
 distance of each failing pair, while the window is open.
 
 **Save in the library of performed checks as** a name, then **Save in
-Performed checks**: the run kept with the project line
+Performed checks**: the run kept with the branch
 ([Performed checks](performed-checks.md)); a name taken asks a second
 click (*Replace it*).
 

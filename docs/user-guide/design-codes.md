@@ -192,7 +192,7 @@ the solidity ratio of the face in front (and the spacing ratio) — as a
 cross-section library's `[wind]` table ([Section
 library](section-library.md#wind-factors-for-structures-wind)). OpenOHL
 checks it and writes it as `<plugin>-wind.ohlsec` into the **section
-library** (the project line's, else the `Sections` folder next to the
+library** (the branch's, else the `Sections` folder next to the
 line; `ohl code generate`: `--sections DIR`, default `Sections` beside the
 weather case file); the finite-element check's member wind then uses it
 ([Wind on lattice structures](../theory/structure-wind.md)). OpenOHL finds
@@ -249,7 +249,7 @@ ones. The model then uses them: the weather cases are solved, and
 Structure loads uses the load cases. The code's clearance presets go into the project's rule and
 weather case files (for the rule tables' **Preset** (a dropdown), under *This project*;
 its rule presets are read when a check window with rules opens), its wind
-factors for structures into the project line's cross-section library. The
+factors for structures into the branch's cross-section library. The
 code's notes are shown in the window. In OHL-Structure, **Loads ›
 Load cases from a design code…** writes the wind factors into the section
 library the structure reads when the files are written (the tick), and

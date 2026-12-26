@@ -361,16 +361,15 @@ only [OHL-Foundations](foundations-app.md) says.
 
 *Built 2026-12-13, in active development (not approved yet).* The status of
 each structure and part — new, existing, moved, removed — comes from **two
-project lines and their difference**: the line worked on is the line *as
-planned*; **Compared with** names the line *as built* — another project
-line (e.g. the main line, while the new design is a branch of it) or a tag
+branches and their difference**: the line worked on is the line *as
+planned*; **Compared with** names the line *as built* — another branch (e.g. the main line, while the new design is a branch of it) or a tag
 (a revision kept by name, e.g. *as built 2019*). Nothing is stored: the
 status is derived each time from the two lines as they are, so it cannot go
 stale; neither line is solved (milliseconds). Each line takes its own
 structure types, insulators and parts library where it keeps them, else
 the line worked on's (said under the table).
 
-![The window compared with the main line: Compared with: project line main, Show: every status, Statuses CSV…; the table by action — order, dismantle, re-use, keep — with each part's quantity, mass and structures; under it 1 new, 5 existing, 1 moved, 1 type changed, 1 removed, the mass per action and the notes](../images/structures/bom-parts-compared.png)
+![The window compared with the main line: Compared with: branch main, Show: every status, Statuses CSV…; the table by action — order, dismantle, re-use, keep — with each part's quantity, mass and structures; under it 1 new, 5 existing, 1 moved, 1 type changed, 1 removed, the mass per action and the notes](../images/structures/bom-parts-compared.png)
 
 *The example as a project: the main line as built (with an old structure
 T9), the line `planned` worked on — T2 moved 12 m, T4 of type 01 instead of
@@ -381,7 +380,7 @@ line does not have is matched **by place**: with the one structure of the
 other line, also without a partner, standing within the place tolerance
 (horizontally) — and only when each is the other's only one there; a match
 by place is read as the same structure renumbered and said (*T4: matched by
-place with T4-old of project line main (0.20 m apart)*). Two or more within
+place with T4-old of branch main (0.20 m apart)*). Two or more within
 the tolerance is **ambiguous**: not matched, read as new and removed — every
 part ordered and dismantled, the most material, never less — and said.
 
@@ -403,7 +402,7 @@ compared line's marked with its name).
 
 | Control | Default | What it does — and what it changes |
 |---|---|---|
-| **Compared with:** | nothing (this line's bill) | A project line other than the one worked on, or a tag. The table becomes the difference; **Run** reads the line compared with again. Only in a project. |
+| **Compared with:** | nothing (this line's bill) | A branch other than the one worked on, or a tag. The table becomes the difference; **Run** reads the line compared with again. Only in a project. |
 | **Show:** | every status | One status: the bill of the structures of that status (e.g. *removed*: what to dismantle; *new*: what to order for new structures). |
 | **Totals CSV…** | — | Compared: one row per action and part, `action,part,description,unit,quantity,mass_kg,structures,structure_ids,missing` and the key columns, of the statuses shown. |
 | **Statuses CSV…** | — | One row per structure: `structure,compared_structure,status,matched_by,moved_m,turned_deg,before,after,routes`. |
@@ -477,7 +476,7 @@ ohl parts project.ohl --against main --per-structure \
 ohl parts planned.ohl.json --against built.ohl.json --status removed
 ```
 
-`--against` compares the line with another, as built: a project line, tag
+`--against` compares the line with another, as built: a branch, tag
 or revision of the project (`ohl project checkout` chooses the line worked
 on), or a line or project file. The text is then the counts per status and
 the totals per action (with `--per-structure`, each structure's status and

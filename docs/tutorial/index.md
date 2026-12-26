@@ -31,7 +31,7 @@ structure T4](../images/tutorial/tutorial-finished.png)
 | [7. Results in detail](07-results.md) | sags in the profile and the tables |
 | [8. Checks](08-checks.md) | clearances, tensions, strings; a failing check |
 | [9. Loads for the structures](09-ohl-structure.md) | load cases per group; OHL-Structure |
-| [10. Saving and versions](10-saving.md) | saving, project lines, the operation log |
+| [10. Saving and versions](10-saving.md) | saving, branches, the operation log |
 
 ## Part 3: your own structure, in OHL-Structure
 

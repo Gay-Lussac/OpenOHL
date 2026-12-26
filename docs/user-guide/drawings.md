@@ -57,7 +57,7 @@ ohl drawing examples/synthetic-line/synthetic-line.ohl.json \
 | `--sheet-template NAME` | the [sheet template](sheet-templates.md): `default`, a `.ohlsheet` file, the project's or the library folder's by name, or `PLUGIN/PRESET` (with `--plugin DIR`); its page unless `--page` |
 | `--field KEY=VALUE`, `--fields FILE`, `--revision "A;DATE;TEXT;BY;CHECKED"` | the template's values and the revision table |
 | `--orientation` | `landscape` or `portrait` (with `--page optimised`: the only one allowed; default both) |
-| `--version LINE=ROLE[:LABEL]` | another version of the line drawn with it in a role (a project line of a project file, or a line file; repeatable) |
+| `--version LINE=ROLE[:LABEL]` | another version of the line drawn with it in a role (a branch of a project file, or a line file; repeatable) |
 | `--role ROLE` | the role of the line itself (its style) |
 | `--corridor-width M` | the corridor's edges at ± M in the plan and the key map, the ground along them in the profile |
 | `--profile-lines corridor\|distance\|lowest_arm` | where the profile's two side terrain lines run (default: the template's `[corridor] profile_lines`): the corridor's edges, `--profile-distance` either side of the axis, or under the outermost conductors of the lowest arm in still air; other than `corridor`, the plan draws the two lines too — [Where the profile's side lines run](sheet-templates.md#where-the-profiles-side-lines-run) |
@@ -147,7 +147,7 @@ The profile CSV and XML keep every number (they are not cut at the line
 width). In the desktop app the line width is **one setting** for the
 drawings and the Profile page: **Line width** in the export window and
 **line width ±** on the Profile page are the same value (kept with the
-project line, see [In the desktop app](#in-the-desktop-app)); on the
+branch, see [In the desktop app](#in-the-desktop-app)); on the
 Profile page it also decides how far left and right the ground, the
 survey and LiDAR points and the 3D drawings are shown. On the command
 line it is `--plan-width` (or `--line-width`). The line width does not
@@ -364,7 +364,7 @@ close to one another are split as before.
 
 The export settings — formats, scales, sheet format, line width, break
 clearance, the options and the sheet preview on or off — are kept in the
-project in the app (per project line, see [In the desktop
+project in the app (per branch, see [In the desktop
 app](#in-the-desktop-app)); on the command line they are the options
 given.
 
@@ -495,7 +495,7 @@ settings; 2026-10-24), **side profiles**, the plan's own scale across the line,
 below; base offset in mm; rotation), PNG resolution; then the template's
 **values** (required ones marked `*`, per-sheet values), the
 **revisions** (rows added, deleted, or the last version commit), the
-**versions of the line** (other project lines in their roles, the line's
+**versions of the line** (other branches in their roles, the line's
 own role), **more of the template** (corridor, **profile side lines** — where
 the profile's two side terrain lines run: as the template says, the
 corridor's edges, at a distance from the axis (its metres next to it), or
@@ -526,7 +526,7 @@ the weather case shown (solid). The sheet format and scales chosen here
 are for the export only: the Profile page stays one continuous view along
 the route, without sheet breaks.
 
-**The settings are kept in the project**, per project line: formats,
+**The settings are kept in the project**, per branch: formats,
 sheet format, scales, line width, break clearance, station range,
 clearance line, the elevations, PNG resolution, the profile alone, the
 other cases, side profiles, plan scale, logos (their files), the sheet
@@ -538,7 +538,7 @@ which belongs to the computer). They are written as they change (not
 while a value is being dragged or typed) and are there when the project
 is opened again; a project without them (an older one) opens with the
 defaults (A3 at 1:2000 / 1:200, PDF, ±40 m, 2 mm, the preview off).
-Each project line has its own: switching lines takes that line's. Like
+Each branch has its own: switching lines takes that line's. Like
 the project's other settings (the surface of the checks) they are not
 undone with Edit › Undo, a designer changes them, and on a server they
 follow everyone (another user's change is read at once); a viewer's

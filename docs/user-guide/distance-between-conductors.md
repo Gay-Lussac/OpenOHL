@@ -203,7 +203,7 @@ no string (zeros). It returns z, its own numbers and the rule.
 ## The window, setting by setting
 
 Both windows have the same Setup, top to bottom; what differs is said.
-The setup is kept in the project per project line and marks the results
+The setup is kept in the project per branch and marks the results
 *out of date* when changed. Each section and field explains itself in its
 **(?)** or on hover. Always written in the window: what blocks **Run**,
 every warning and error (the plugin not loaded, a value refused), the time
@@ -378,7 +378,7 @@ two.
 
 ## Every setting kept
 
-The window keeps its setup as a project setting per project line,
+The window keeps its setup as a project setting per branch,
 `app.phase_distance.<line>` (in the span) and `app.unequal_wind.<line>`
 (under unequal wind), a JSON object:
 

@@ -104,7 +104,7 @@ a **new project file**; the project you are in is not changed.
 | **Reproject into the new project** | — | Starts it (greyed out without a defined system, without a target, or while one runs). Only an **admin** of the project can reproject it. |
 | **Cancel** | — | Closes the window. |
 
-What is moved: every project line, every terrain surface (the
+What is moved: every branch, every terrain surface (the
 triangles are kept), every point cloud (each point moved and binned
 again, its class, intensity and returns kept; the levels of detail
 rebuilt) and every DXF drawing. Orthophotos are left out (they would

@@ -412,7 +412,7 @@ temperature.
 - **Where it is drawn**: the 3D view, the plan and the profile draw its
   sections from it; the lines on the ground beside the line are measured
   from it as drawn. The jumpers are drawn in the cases shown for the whole
-  line, as in every per-section view. Not drawn for it: the project lines
+  line, as in every per-section view. Not drawn for it: the branches
   shown beside the line (they take the weather cases).
 
 ## Foot movements

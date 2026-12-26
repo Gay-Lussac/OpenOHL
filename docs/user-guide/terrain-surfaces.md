@@ -289,7 +289,7 @@ Good to know:
 
 - **One undo step** per Apply (Edit › Undo, Ctrl+Z), however many points
   it changed; the change is logged with only the points it changes,
-  never a copy of the survey, and every project line sees it (the
+  never a copy of the survey, and every branch sees it (the
   surfaces belong to the project, as the point clouds do).
 - After each change (and its undo) the **ground and the coded targets are
   made again** from the points on, and the clearance results on the
@@ -454,7 +454,7 @@ why not (in red).
 - A surface is part of the project (all users see it); which one is
   active and which are shown is each user's.
 - Not undone: surfaces, like point clouds, belong to the project, not to
-  a project line, and are not in its log.
+  a branch, and are not in its log.
 - The checks' marks on the ground: [Terrain](../theory/terrain.md) —
   the ground between the points and the lowest point of each cell are
   **NOT ON THE SAFE SIDE**, each with what makes it safe.

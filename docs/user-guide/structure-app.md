@@ -213,8 +213,7 @@ ohl-structure Structures/type-02.ohls --structure T2 \
 - **Typed values** are kept for T2, not for the type: **Save** writes
   them as `<name>.T2.loads.csv` (for `type-02.ohls`:
   `type-02.T2.loads.csv`). In a project, the line application keeps that
-  file in the project with T2 (project library kind `loads`, per project
-  line), so it is there the next time T2 is opened. Opened alone, the
+  file in the project with T2 (project library kind `loads`, per branch), so it is there the next time T2 is opened. Opened alone, the
   structure keeps using `<name>.loads.csv`.
 - **They stay T2's**: rename T2 in OHL-Design and its loads go with it;
   delete it and they are deleted too, and Undo brings both back. A new

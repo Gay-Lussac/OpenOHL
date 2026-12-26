@@ -50,7 +50,7 @@ nothing says *No … matches "…"*. **×** clears it.
 types and the wire types list only those the line worked on uses (its
 structures' types, their strings' assemblies, its sections' and jumpers'
 wires; with some routes ticked in **Versions › Working on…**, those on the routes
-worked on). The others — used only by other routes, by a project line
+worked on). The others — used only by other routes, by a branch
 shown beside, or by none — are found by the search only: listed
 **greyed, after** the line's under *— other lines —*, each saying who
 uses it (*used by route B*, *used by line as built*, *used by no line

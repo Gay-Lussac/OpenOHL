@@ -91,7 +91,7 @@ The sheets are written in the formats ticked, one set of files per route
 *The window as it opens (the defaults).*
 
 In the window's order. Only the template, its values and the **Name** are
-kept in the project (per project line, project setting
+kept in the project (per branch, project setting
 `app.plan_sheets.route.<line>`); the other settings stay for the session.
 
 | Setting | Unit, default, range | What it does, what changes in the drawing | Theory |

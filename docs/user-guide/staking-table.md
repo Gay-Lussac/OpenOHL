@@ -268,7 +268,7 @@ first two; Guys: the third) and on the sheets
 - Distances are horizontal.
 - **Not included**: foundation dimensions and excavation, a leg
   extension chosen per leg on its own (a type's extensions only, as
-  written), and the structures of other project lines. In the Feet tab
+  written), and the structures of other branches. In the Feet tab
   a guyed type's anchor is listed as a supported joint; the Guys tab
   finds it on the ground.
 

@@ -43,8 +43,7 @@ branch of the network.
    check, with the neighbours the file holds.
 4. **Join the network again**, then **Versions › Offline copy › Bring
    offline work back…**: choose the file you worked on and press **Bring
-   back** (since 2026-12-25; before, only a bundle). What each of its project
-   lines changed lands on a **new branch over the exported routes** — never on
+   back** (since 2026-12-25; before, only a bundle). What each of its branches changed lands on a **new branch over the exported routes** — never on
    main — and the window lists what changed on the server meanwhile.
 5. **Show on the Routes page**: what the branch changes, then submit, approve
    and merge it ([the Routes page](versions.md#the-routes-page-on-a-network)).
@@ -73,7 +72,7 @@ back**; a click changes the step):
 | 2 | Distance (m), Limit (kV/m) | m, kV/m | 500, empty | 1–2 000; ≥ 0 | Electric field: how far from your line's wires the other lines are taken in, solved together with it (a larger distance puts more wires in each profile's system and takes longer — 0.4–7.2 s per working set of four sections at 500 m on the synthetic country); a limit to compare with (empty: none). Every line at its systems' highest operating voltage, else the nominal (NOT ON THE SAFE SIDE, said). | [Electric field with the lines near](../theory/scoped-checks.md#electric-field) |
 | 2 | Towers | — | empty | ids, commas between | Loads: the shared towers to check (empty: every shared tower of your working set). | [Loads on shared towers](../theory/scoped-checks.md#loads-on-shared-towers) |
 | 3 | Bundle and **Choose…** | path | beside the open file, `.bundle` | a new file | Where the bundle is written. An existing file is never replaced. | |
-| 4 | File and **Choose…** | path | none | the project file worked on, or a bundle of step 3 | What comes back. A project file: everything in it committed, the file closed; one branch per project line changed, named after the file and the line. | |
+| 4 | File and **Choose…** | path | none | the project file worked on, or a bundle of step 3 | What comes back. A project file: everything in it committed, the file closed; one new branch per branch changed, named after the file and the branch. | |
 | 4 | Branch | text | empty: `offline-USER-N-K` | a free branch name | A bundle only: the new branch's name (from your name and the export when empty). | |
 | 4 | **Show on the Routes page** | | | | Opens Versions › Revisions, tags and reviews at the new branch. | |
 | | **Export** / **Check** / **Make the bundle** / **Bring back** | | | | The step's action. Greyed while something is missing or another step is under way; its hover says why. | |
@@ -111,7 +110,7 @@ press the button.
 
 - **3**: the bundle written: its revisions since the export. Uncommitted
   changes refuse it — commit first.
-- **4**, a project file: for each of its project lines the branch made, its
+- **4**, a project file: for each of its branches the new branch made, its
   revisions and objects, and under it what needs a look — objects changed on
   main too (the merge asks), objects given a new id, library files and
   read-only objects left out —, or why the line was not brought back (nothing
@@ -149,7 +148,7 @@ press the button.
   (one per user); the check and the bundle work on the open file alone,
   without the network.
 - Versions › Offline copy's first two entries (Export line as bundle,
-  Import bundle) carry a project line between copies of a **project
+  Import bundle) carry a branch between copies of a **project
   file**; they are not for a network.
 
 ## Checks with the export's neighbours
@@ -244,7 +243,7 @@ window's, above). Built, in active development (not approved yet).
 3. Check the name under **as branch**, then **Import**. The report
    says what was added.
 4. Take its changes into the line you work on: **Versions › This branch › Bring in
-   changes…**, from the imported line ([Project lines](project-lines.md)).
+   changes…**, from the imported line ([Branches](project-lines.md)).
 
 **The window**, top to bottom:
 

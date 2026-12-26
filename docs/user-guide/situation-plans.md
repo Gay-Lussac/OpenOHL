@@ -57,7 +57,7 @@ side of the line ([theory › Scales](../theory/drawings.md#scales-and-what-a-su
 *The window as it opens (the defaults).*
 
 In the window's order. The template, its values and the **Name** are kept
-in the project (per project line, `app.plan_sheets.situation.<line>`);
+in the project (per branch, `app.plan_sheets.situation.<line>`);
 the other settings stay for the session.
 
 | Setting | Unit, default, range | What it does, what changes in the drawing | Theory |

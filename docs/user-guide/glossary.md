@@ -329,13 +329,14 @@ structures beside one, not on it](../images/glossary/route-plan.svg)
 
 **Line** — the overhead line being designed. *German:* Leitung.
 
-**Project line** — one design of the line in a project: the main line, a
-**stage** of the project, or an alternative ([Project lines and
-stages](project-lines.md)). *Replaces:* branch (the command line keeps
-`ohl project branch`). *German:* Leitungsvariante (to confirm).
+**Branch** — one design of the line in a project: the main line
+(**main**), a **stage** of the project, or an alternative ([Branches and
+stages](project-lines.md)). *Replaces:* project line (until 2026-12-11).
+*On the command line:* `ohl project branch`. *German:* Leitungsvariante
+(to confirm).
 
 **Stage** — a part of a project done in turn (*stage 1*, *stage 2*),
-usually one project line each. *Replaces:* phase (of a project).
+usually one branch each. *Replaces:* phase (of a project).
 *German:* Etappe (to confirm).
 
 **Route** — a path of the line made of alignments. *German:* Trasse (to
@@ -597,18 +598,17 @@ spotting](spotting.md)).
 
 **Commit, revision** — a **commit** records the line you work on as a
 **revision** of it, with a message ([Versions, branches and
-reviews](versions.md#the-working-state)). *On the command line:* a
-**branch** is a project line (`ohl project branch`).
+reviews](versions.md#the-working-state)).
 
 **Tag** — a name given to a revision (*IFC rev B*).
 
-**Review** — a project line submitted to be merged into another, approved
+**Review** — a branch submitted to be merged into another, approved
 or rejected by a reviewer ([Reviews](versions.md#reviews),
 [Submit for review](project-lines.md#the-submit-for-review-window)).
 **Merge** takes its changes in; **Revert** undoes a revision by a new one
 ([Merge a review and Revert a revision](versions.md#merge-a-review-and-revert-a-revision)).
 
-**Working tree** — the drawing of the project lines' history
+**Working tree** — the drawing of the branches' history
 ([The working tree](project-lines.md#the-working-tree)).
 
 **Operation log** — every command made on the project, newest first,

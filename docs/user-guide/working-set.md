@@ -199,9 +199,7 @@ active development, not approved yet): `ohl network export-routes`
 writes chosen routes whole, with the routes they meet within the
 perimeter read-only, and records the export with the routes' revisions.
 Work on the file in OHL-Design as on any project — on main or on
-project lines of your own — then `ohl network import-branches` brings
-each project line changed back as a **new branch over those routes**,
-named after the file and the project line (`work-main`,
+branches of your own — then `ohl network import-branches` brings each branch changed back as a **new branch over those routes**, named after the file and the branch (`work-main`,
 `work-phase-2`), from the state you exported; its page shows *What this
 branch changes* against main, and it is submitted, approved and merged
 [on the Routes page](versions.md#the-routes-page-on-a-network). Objects you added under an id the model

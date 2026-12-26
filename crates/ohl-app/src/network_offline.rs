@@ -1413,9 +1413,9 @@ fn bring_back_ui(ui: &mut egui::Ui, r: &Ready, w: &mut OfflineWindow) -> Option<
         ui,
         "Bring the work back",
         "The project file you worked on: the server checks it against the export it recorded and \
-         puts what each of its project lines changed on a new branch over the exported routes, \
+         puts what each of its branches changed on a new branch over the exported routes, \
          made from the export's base — never on main — by your rights as they are now and the \
-         rules of shared towers, then commits it. A project line refused leaves nothing, the \
+         rules of shared towers, then commits it. A branch refused leaves nothing, the \
          others still come. Refused whole: a file not exported from this network, another \
          user's export. Library files and read-only objects you changed are left out and listed. \
          A bundle of step 3 comes back as one branch over your working set instead.",
@@ -1463,7 +1463,7 @@ fn bring_back_ui(ui: &mut egui::Ui, r: &Ready, w: &mut OfflineWindow) -> Option<
                 crate::menu::error_label(
                     ui,
                     egui::RichText::new(format!(
-                        "{n} project line(s) refused or in conflict with main: see below."
+                        "{n} branch(es) refused or in conflict with main: see below."
                     ))
                     .strong(),
                 );

@@ -167,7 +167,7 @@ unchanged for a second) computes and writes them again, and the window
 follows. Values typed over its load table there are saved as
 `<name>.<structure>.loads.csv`; in a project the line application keeps
 them in the project with that structure (library kind `loads`, per
-project line) as soon as they are saved, and the status line says so.
+branch) as soon as they are saved, and the status line says so.
 The project's cross-section library goes along for the members' areas. One
 structure application runs per structure file: Open in OHL-Structure… on another
 structure of the same type while one is open says so.

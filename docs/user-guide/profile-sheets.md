@@ -157,8 +157,7 @@ true colours, fills and images):
 
 *The window as it opens on the example line (the defaults).*
 
-In the window's order. The settings are kept in the project per project
-line (project setting `app.drawings.<line>`), except the route and the
+In the window's order. The settings are kept in the project per branch (project setting `app.drawings.<line>`), except the route and the
 folder ([In the desktop app](drawings.md#in-the-desktop-app)). They are
 for the export only: the Profile page stays one continuous view and no
 computed number changes with them.
@@ -302,9 +301,9 @@ date, message and author; greyed without one).
 
 **Versions of the line, roles** — **This line**: its role (**as it is**,
 or a role of the template's `[roles]` or the usual ones — new, existing,
-to remove …): its pens. Each other project line drawn with it: its role,
+to remove …): its pens. Each other branch drawn with it: its role,
 its label (`{name}`, `{voltage}`) and **×**; **Add a branch…**
-adds one (role *existing*). Without other project lines: *No other
+adds one (role *existing*). Without other branches: *No other
 branch (Versions › Working on…)*.
 
 **More of the template** — the template's own options, over its values:
@@ -603,7 +602,7 @@ placed in the desktop application only.
 - Who: a designer or an admin adds, moves, changes and deletes any
   annotation; a viewer only their own (as the kept measurements and
   notes).
-- They are kept with the project line (each branch its own), apart from
+- They are kept with the branch (each branch its own), apart from
   the line itself: the line's checks and reports do not see them.
 - The time they take: the example line's whole sheet set (six sheets
   in PDF, SVG, DXF and PNG) took 1.09–1.10 s with 15 annotations against
@@ -661,7 +660,7 @@ shared like any edit.
 | **Bill of materials of the sheet's structures** | per structure type (and extension) and per insulator assembly of the structures the sheet holds: the count and which structures; alike rows added up | on **every sheet** of the route, each with its own structures |
 | **Bill of parts of the sheet's structures** (built 2026-12-13, in active development, not approved yet) | per part of the structures the sheet holds, from the project's [parts library](bom-and-cost.md#parts) (their types, extensions and insulator assemblies opened down to parts): the quantity in its unit and which structures; alike rows added up; what the library does not give said under it; no parts library: said instead of the table | on every sheet, each with its own |
 | **Heights of the sheet's structures** | per structure the sheet holds: its type, the ground under it, its top and its height above the ground (as the [Structure heights report](reports.md) computes them; without a ground surface above its base, said in the title) | on every sheet, each with its own |
-| **Check report "name"** — one per report saved on the project line | the report's rows over the whole line, in the columns of the check's own results table ([below](#a-check-reports-columns)); a plugin's check the first eight plain fields (by name) of the longest list in its results, else its result in one line. The title says the check, the report's name, its status, date and author | on the sheet it was placed on, **continued on the next sheets** |
+| **Check report "name"** — one per report saved on the branch | the report's rows over the whole line, in the columns of the check's own results table ([below](#a-check-reports-columns)); a plugin's check the first eight plain fields (by name) of the longest list in its results, else its result in one line. The title says the check, the report's name, its status, date and author | on the sheet it was placed on, **continued on the next sheets** |
 
 A structure on a match line is counted on the sheet it starts (the
 route's last one on the last sheet), so the bills of all the sheets add
@@ -698,7 +697,7 @@ interface, an open question in the [roadmap](https://github.com/Gay-Lussac/OpenO
   fingerprints) against the line now — with what changed (*changed
   since: 1 structure changed*). Run the check again and save it under
   the same name: the table follows at once.
-- **NOT AVAILABLE** (red): a report deleted or renamed, a project line
+- **NOT AVAILABLE** (red): a report deleted or renamed, a branch
   without it, a line file (reports are kept in a project) — with why.
 - **Too many rows**: rows that do not fit a report's table **continue
   in the same place on the next sheet** (*continued on sheet 2*; the
@@ -956,7 +955,7 @@ set's first sheet, in the template's frame and title block:
   hardware, counted only with a cost file, is said as left out), the
   **bill of materials of the structures** and **their heights** (over
   every structure the set's sheets hold) and every **check report** saved
-  on the project line (its window's columns, as on a sheet:
+  on the branch (its window's columns, as on a sheet:
   [Tables on a sheet](#tables-on-a-sheet)).
 
 The plan and profile sheets keep their numbers (1 …); in the title block
@@ -988,8 +987,7 @@ title lines, the standard notes, the text sizes — is the template's
 (`[set_pages]`, [Sheet templates](sheet-templates.md#title-notes-and-appendix-pages)):
 the same for every project drawn with it. The project's own notes, its
 appendix and a title page switched on or off for this project are kept
-with the sheet's values (`[pages]` in a `--fields` file, the project
-line's drawing settings in the app), as the title block's values are.
+with the sheet's values (`[pages]` in a `--fields` file, the branch's drawing settings in the app), as the title block's values are.
 Old templates and projects have none: no extra pages, drawn as before.
 
 **Files.** The PDF holds every page in order (title, notes, sheets,

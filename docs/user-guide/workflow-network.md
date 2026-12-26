@@ -64,7 +64,7 @@ yet).
    [theory](../theory/scoped-checks.md)).
 4. **Propose the change**: a branch over the working set, reviewed and
    merged ([A branch over your working set](working-set.md#a-branch-over-your-working-set),
-   [project lines on a server](project-lines.md#on-a-server)).
+   [branches on a server](project-lines.md#on-a-server)).
 5. **Without the network** for a while: [The Offline working set window](offline-working-set.md#the-offline-working-set-window)
    writes a file with its neighbours to take along; back on the network,
    [The Import bundle window](offline-working-set.md#the-import-bundle-window)

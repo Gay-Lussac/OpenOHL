@@ -8,7 +8,7 @@ typically one per **stage** of the project (*stage 1*, *stage 2*…) or per
 alternative (*route B*). They are often shown next to the main line, for
 example the line *as built* next to the line *as planned*.
 
-Every project line is **edited on its own**: moving a structure on *stage 1*
+Every branch is **edited on its own**: moving a structure on *stage 1*
 changes *stage 1* only.
 
 ## The ideas in short
@@ -59,10 +59,10 @@ a library changed on one line leaves the others as they are.
 ## The Versions menu
 
 Since 2026-12-11 the menu speaks of **branches** (decided with R6a of the
-[versions per route](versions.md#branches-over-routes)): every project line
-is a branch. **main** holds the mains of every route; a **branch over
+[versions per route](versions.md#branches-over-routes)): every design of the
+line is a branch. **main** holds the mains of every route; a **branch over
 routes** covers the routes ticked when it was made (and reaches others
-through the towers it shares with them); a project line made before
+through the towers it shares with them); a branch made before
 branches over routes covers **every route**. What each action does is
 unchanged; each has one entry, and the windows it opens are the same as
 before.
@@ -184,8 +184,8 @@ the main line.
 
 ## The working tree
 
-**Versions › History › By branch…** draws the history of the branches
-(the project lines). The oldest is on the left
+**Versions › History › By branch…** draws the history of the branches.
+The oldest is on the left
 and time runs to the right: one column per revision, with the date under
 the first of each day. **Working tree: user guide ↗** at its top opens
 this section.
@@ -312,8 +312,7 @@ through admins or approved reviews.
 
 Starting a line, bringing in changes and submitting a review record the
 lines' state as **revisions** (Versions › Revisions, tags and reviews shows them): they are the
-common ground the next bring-in or merge compares against. Under the hood, project lines are the
-branches of the project's version history; see
+common ground the next bring-in or merge compares against. See
 [Versions, branches and reviews](versions.md).
 
 ## On a server
@@ -342,7 +341,7 @@ next time.
 
 ## Projects made before
 
-Projects saved by earlier versions kept **frozen** project lines (*Create
+Projects saved by earlier versions kept **frozen** branches (*Create
 line* saved a copy that could not be edited). They are converted when the
 project is opened: each becomes an editable line of the same name and
 creator. Their working state is the one saved. They have no revision in

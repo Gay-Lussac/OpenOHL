@@ -20,7 +20,7 @@ never merged, taken as one tower by the network's checks).
 
 ## The Join routes window
 
-![The Join routes from another project window: the sentence and User guide button; 1 The project file to join, branch.ohl, joined into the project line main; 2 Ids renamed, the prefix branch; 3 Twins, the twin distance 0.5 m; the preview: from branch.ohl, routes branch, the objects counted, the ids renamed (structure T3 to branch-T3, alignment point P2 to branch-P2, system ex220 to branch-ex220), the library entries, and the twin T3 with T3 of the other file, ticked, 0.000 m apart, height, level and turned all zero, one shared tower; then the buttons Join and Cancel](../images/user-guide/join-routes.png)
+![The Join routes from another project window: the sentence and User guide button; 1 The project file to join, branch.ohl, joined into the branch main; 2 Ids renamed, the prefix branch; 3 Twins, the twin distance 0.5 m; the preview: from branch.ohl, routes branch, the objects counted, the ids renamed (structure T3 to branch-T3, alignment point P2 to branch-P2, system ex220 to branch-ex220), the library entries, and the twin T3 with T3 of the other file, ticked, 0.000 m apart, height, level and turned all zero, one shared tower; then the buttons Join and Cancel](../images/user-guide/join-routes.png)
 
 **What it is for**: to make one model of a line kept in several project
 files — the other file's routes, structures, sections and everything they
@@ -30,7 +30,7 @@ yours offered to become one shared tower each.
 **How to use it**:
 
 1. Open the project that is to hold the whole line (File › Open), on the
-   project line the routes are to join (the main line, or a project line
+   branch the routes are to join (the main line, or a branch
    of your own to look at the result first).
 2. **File › Join routes from another project…**.
 3. **1** — **Choose the file…**: the other project file (`.ohl`). It is
@@ -50,8 +50,8 @@ yours offered to become one shared tower each.
 
 | Field | What it does |
 |---|---|
-| 1 The project file to join | The other project file; its **main project line** as it is now (uncommitted changes too) is joined. The open project itself is refused. |
-| Joined into the project line | The project line you work on: the join goes there. |
+| 1 The project file to join | The other project file; its **main** branch as it is now (uncommitted changes too) is joined. The open project itself is refused. |
+| Joined into the branch | The branch you work on: the join goes there. |
 | 2 Prefix | An id of the other file that your project has already — a route, alignment, alignment point, structure, section, jumper, spacer, electrical system, circuit (by id or name) or structure group — is renamed `PREFIX-id` (`PREFIX-id-2` when that is taken too), with everything that refers to it, as the network import renames ids. 1 to 32 letters, digits, `_`, `.` or `-`; default: from the file's name. |
 | 3 Twin distance (m) | Towers of the other file of the **same type** as one of yours, at most this far from it in plan, are listed as twins — **0.5 m** by default, the network import's twin search. |
 | What will be joined | The other file, its line, its revision (or *uncommitted*), its routes (as they will be named) and the objects counted. |
@@ -60,7 +60,7 @@ yours offered to become one shared tower each.
 | use this project's entry for the joined routes | Under a conflict: ticked, your entry is used by the joined routes too (their results may change: said under *To look at*). Not ticked (the default): **Join is refused** — nothing is guessed. |
 | Twins | Each twin: **make one shared tower** (the tick, off by default), your tower, the other file's (and its id if joined apart), how far apart, the **height** difference (the highest point above the tower's ground point), the **level** difference of the ground points, how much it is **turned**, and what becomes of it (hover for the details). |
 | To look at | What changes for the joined routes or your towers: a joined structure whose load cases change by your structure groups and their rules, a line setting of the other file that differs (yours apply to the joined routes), a library entry accepted or left. |
-| Done too / Left in the other file / Refused | What else the join does (a shared tower's routes given on it, own lists joined); what stays in the other file (its history, other project lines, point clouds, backgrounds, surfaces, users, notes); why Join is not possible yet. |
+| Done too / Left in the other file / Refused | What else the join does (a shared tower's routes given on it, own lists joined); what stays in the other file (its history, other branches, point clouds, backgrounds, surfaces, users, notes); why Join is not possible yet. |
 
 **Buttons and keys**: **Join** (greyed while something is refused; its
 hover says what), **Cancel**. **Escape** cancels; **Enter** does not
@@ -102,7 +102,7 @@ its ×.
 - **One change, one revision**: the library files written and the
   merged line are **one change** — **Edit › Undo** takes all of it back,
   exactly — and the revision *joined routes from FILE* is made on the
-  project line you work on (Versions › History). Undo after it takes the
+  branch you work on (Versions › History). Undo after it takes the
   line back; the revision stays in the history, as any revision does.
 - **Refused**: a file holding a part of a line (a working set: join the
   whole line); a file in another coordinate system (reproject one of

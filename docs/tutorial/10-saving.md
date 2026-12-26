@@ -54,7 +54,7 @@ New branch…** starts one over the routes you tick. **Versions › History
 
 Read more: [Saving](../user-guide/desktop-app.md#saving),
 [Project files](../user-guide/project.md),
-[Project lines and stages](../user-guide/project-lines.md),
+[Branches and stages](../user-guide/project-lines.md),
 [Versions, branches and reviews](../user-guide/versions.md).
 
 Back to the [tutorial's contents](index.md).

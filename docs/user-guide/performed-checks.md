@@ -2,7 +2,7 @@
 
 *Built, in active development (not approved yet).* **Checks › Performed
 checks…** in OHL-Design: the library of the check runs saved on the
-project line you work on — what was checked, when, by whom, its status,
+branch you work on — what was checked, when, by whom, its status,
 and whether the line has changed since. This page explains the window
 control by control; its **Performed checks: user guide ↗** opens it.
 
@@ -33,7 +33,7 @@ The window floats first and docks with its 📌. From the top:
 | Control | What it does |
 |---|---|
 | **Performed checks: user guide ↗** | opens this page |
-| the line of explanation | the project line the reports belong to, kept with its branch |
+| the line of explanation | the branch the reports belong to |
 | **filter** (text) | keeps the reports whose name, check, user, result or note hold the text |
 | check menu (**every check**) | keeps one check's reports |
 | status menu (**every status**) | keeps the reports of one status: *draft*, *checked*, *approved* |
@@ -78,8 +78,7 @@ or status; a row clicked selects the report.
 
 ## How reports are kept
 
-Reports are kept with the project line (its branch in
-[Versions](versions.md)): a line made from another takes its reports;
+Reports are kept with the [branch](versions.md): a line made from another takes its reports;
 commits, merges and bundles carry them; each change to a report is an
 edit like any other (undo brings it back). The line's state is a
 fingerprint of every object and project library file when the check ran:

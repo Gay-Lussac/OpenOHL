@@ -121,8 +121,8 @@ Several drawings in one go, each with its own template: [Plan sets](drawings.md#
 ## Where templates come from
 
 - **Built in**: `default`.
-- **The project**: templates kept in the project line (Plans & sheets › Profile sheets… › **Load file…**), their images embedded: the project travels
-  whole. Each project line has its own (they are library files of kind
+- **The project**: templates kept in the branch (Plans & sheets › Profile sheets… › **Load file…**), their images embedded: the project travels
+  whole. Each branch has its own (they are library files of kind
   `sheet-templates`).
 - **The library folder**: `libraries/sheet-templates/*.ohlsheet` (shipped,
   or a company's folder of that name next to the program).
@@ -362,7 +362,7 @@ Texts take placeholders, `{name}` or `{name:format}`, filled in on each sheet.
 
 | Field | What it holds | Example |
 |---|---|---|
-| `project`, `line` | The project, the project line | |
+| `project`, `line` | The project, the branch | |
 | `route`, `route_name` | The route's id and name | `main`, `Main route` |
 | `heading` | The drawing's heading: the route, then what the drawing is | `Route main — Main route: plan and profile`; on a plan `… : route plan` |
 | `title`, `title1`–`title3` | The title lines; `title` all of them | |
@@ -697,8 +697,8 @@ Their words are `elevation_dimension`, `elevation_arm` and `elevation_string` in
 ![Three real plans: wires in phase colours, by kind, and by role with another line
 nearby](../images/sheet-templates/wire-styles.svg)
 
-Several versions of the line can be drawn on one sheet — the project line worked on and
-other **project lines** (or line files on the command line) — each in a **role**:
+Several versions of the line can be drawn on one sheet — the branch worked on and
+other **branches** (or line files on the command line) — each in a **role**:
 `existing`, `project`, `removal`, `decommissioned`, `other`, or any role the template
 defines. Each is solved in the same weather cases; its structures and wires near the
 route (within the line width) are drawn along the route's centreline, in plan, profile

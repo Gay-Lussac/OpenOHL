@@ -105,7 +105,7 @@ to a folder…** writes the files.
 ## The window, setting by setting
 
 The Setup tab, top to bottom. The setup is kept in the project per
-project line (project setting `app.safety_volumes`) and read again when
+branch (project setting `app.safety_volumes`) and read again when
 the project opens. Each section and field explains itself in its **(?)**
 (on hover: a short line, then the longer text); only warnings — *NOT ON
 THE SAFE SIDE* in warning colour —, what blocks **Run** or the export,

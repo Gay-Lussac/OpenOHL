@@ -3,7 +3,7 @@
 A **cross-section library** holds standard profiles — angles, channels, I and
 H cross-sections, tubes, round bars, pole shafts — and their materials. A
 structure at [level 3](structure-library.md#detail-levels) refers to its
-cross-sections there by id, so every structure of a project line shares one
+cross-sections there by id, so every structure of a branch shares one
 set of profiles
 (see [How structures refer to it](#how-structures-refer-to-it)).
 OpenOHL computes each profile's properties from its dimensions; values
@@ -366,7 +366,7 @@ and the results say so.
 **Design › Cross-sections & materials**, tab **Cross-section library**, lists the
 cross-sections of the library the structure reads (`--sections`, else
 `Sections/` beside the structure file; started from the line application,
-the project line's library, which OHL-Design keeps in the project when a
+the branch's library, which OHL-Design keeps in the project when a
 file there changes) with their shape, material, area, file and how many
 members of the structure use them; one line says which wind factors the
 library has.
@@ -473,8 +473,7 @@ strengths are those of the materials: no value is changed.
 
 ## Several files
 
-The applications and `ohl` read one cross-section library: the project
-line's, or the file or folder given. Libraries can be merged in code
+The applications and `ohl` read one cross-section library: the branch's, or the file or folder given. Libraries can be merged in code
 (`SectionLibrary::merge`: a cross-section or material whose id is already
 there is left out, the earlier one wins); a user's own cross-section library
 beside the project's is not read yet. In one file
@@ -504,7 +503,7 @@ check its ids against a library: the structure model does, when it is
 built.
 
 In a project the cross-section library is stored like the other library kinds
-of the project file, per project line (kind `sections`), so every
+of the project file, per branch (kind `sections`), so every
 structure of the line uses the same profiles: when the project opens
 without one, the `.ohlsec` files of the `Sections/` folder next to it
 (else those next to it) are copied in — never the shipped example — and

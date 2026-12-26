@@ -152,7 +152,7 @@ weather case of the run.
 ## The window, setting by setting
 
 The Setup tab, top to bottom. The weather case, the scope and **Use
-local conditions** are kept in the project, per project line
+local conditions** are kept in the project, per branch
 (`app.galloping`); the parameter file is the project's first `.ohlg` (or
 the one next to the line file) until another is chosen. A change of the
 line, its weather cases or its library files marks the results *out of

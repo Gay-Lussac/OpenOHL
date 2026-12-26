@@ -12,7 +12,7 @@
 //! every row, the totals CSV, the exchange file (JSON) an ERP connection
 //! could read.
 //!
-//! *Compared with* another project line or a tag (as built; O31 part 2):
+//! *Compared with* another branch or a tag (as built; O31 part 2):
 //! each structure's status (new, existing, moved, type changed, removed)
 //! and what is done with each part (order, dismantle, re-use, keep),
 //! derived each time from the two lines ([`ohl_bom::parts_status`]),
@@ -42,7 +42,7 @@ assemblies), added up per structure; else one row per part over the structures o
 Compared with another line: one row per structure, its status.";
 
 /// What *Compared with* does, on hover and in the user guide.
-pub const COMPARED_HELP: &str = "Another project line or a tag, as built: each structure's \
+pub const COMPARED_HELP: &str = "Another branch or a tag, as built: each structure's \
 status (new, existing, moved, type changed, removed) and what is done with each part (order, \
 dismantle, re-use, keep), from the two lines as they are — nothing stored, no solve \
 (milliseconds). Structures matched by id, else by place within the tolerance (Options).";
@@ -81,7 +81,7 @@ pub struct PartsWindow {
     pub route: Option<String>,
     /// *Options › Per structure*.
     pub per_structure: bool,
-    /// *Compared with*: a project line or a tag (none: no comparison).
+    /// *Compared with*: a branch or a tag (none: no comparison).
     pub against: Option<String>,
     /// The tolerances the structures are matched by.
     pub tolerance: Tolerance,
@@ -141,18 +141,18 @@ pub struct Compared {
     pub line: ohl_line::Line,
     /// Its own parts library, else the line worked on's.
     pub library: PartsLibrary,
-    /// `project line X` or `tag T (abc1234567)`.
+    /// `branch X` or `tag T (abc1234567)`.
     pub name: String,
     /// What it took from the line worked on, in words.
     pub said: Vec<String>,
 }
 
-/// The project line or tag `target` of the project open: its line as it
-/// is (a project line's working state, a tag's revision), resolved with
+/// The branch or tag `target` of the project open: its line as it
+/// is (a branch's working state, a tag's revision), resolved with
 /// its own structure types and insulators where it keeps them (else the
 /// line worked on's), and its own parts library (else `planned`, said).
 ///
-/// Expected cost: a project line in memory; a tag's revision read (one
+/// Expected cost: a branch in memory; a tag's revision read (one
 /// blob per object, about 10 µs each); resolving the structures.
 pub fn compared_line(
     model: &Model,
@@ -161,7 +161,7 @@ pub fn compared_line(
 ) -> Result<Compared, String> {
     let session = model
         .session()
-        .ok_or("compare with a project line: open a project")?;
+        .ok_or("compare with a branch: open a project")?;
     let mut said = Vec::new();
     let (line, parts, name) = if session.is_line(target) {
         let stored = session.line_named(target).map_err(|e| e.to_string())?;
@@ -173,7 +173,7 @@ pub fn compared_line(
         let parts = session
             .line_library_files(target, ohl_bom::parts::KIND)
             .map_err(|e| e.to_string())?;
-        (line, parts, format!("project line {target}"))
+        (line, parts, format!("branch {target}"))
     } else {
         let id = session
             .resolve_revision(target)
@@ -216,7 +216,7 @@ pub fn compared_line(
     })
 }
 
-/// What *Compared with* offers: the project lines but the one worked on,
+/// What *Compared with* offers: the branches but the one worked on,
 /// then the tags (key, words).
 fn offered(model: &Model) -> Vec<(String, String)> {
     let Some(s) = model.session() else {
@@ -228,7 +228,7 @@ fn offered(model: &Model) -> Vec<(String, String)> {
         .unwrap_or_default()
         .into_iter()
         .filter(|l| l.name != current)
-        .map(|l| (l.name.clone(), format!("project line {}", l.name)))
+        .map(|l| (l.name.clone(), format!("branch {}", l.name)))
         .collect();
     out.extend(
         s.refs()
@@ -461,7 +461,7 @@ impl PartsWindow {
                     })
                     .response
                     .on_hover_text(COMPARED_HELP)
-                    .on_disabled_hover_text("Open a project: its project lines and tags");
+                    .on_disabled_hover_text("Open a project: its branches and tags");
             });
             if self.against != before {
                 self.status = None;

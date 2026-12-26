@@ -228,7 +228,7 @@ the saved run**; a second click replaces it.
 ## The window, setting by setting
 
 The Setup tab, top to bottom. The setup is kept in the project for each
-project line (project setting `app.vegetation.<line>`), read again when
+branch (project setting `app.vegetation.<line>`), read again when
 the project opens; a change after a run marks the results *out of date*
 where it matters. Each section and field explains itself in its **(?)**
 (on hover: a short line, then the longer text) and says on hover what it

@@ -67,7 +67,7 @@ none.
 
 | `op` | Fields | Effect |
 |---|---|---|
-| `put` | `kind`, `id`, `value` | Create or replace an object: `meta` (id `line`: `{name, crs, height_datum, display}` — the coordinate system and the heights' vertical datum, `{"name": "LN02", "epsg": 5728}`, are set this way; other line settings have rows of their own), `route`, `alignment`, `alignment_point`, `structure` (with its attachments), `section` (with stringing and loads), `jumper`, `spacer`, `library` (a library file of the project line, id `kind/name`, with its `text`) — the line's objects with `value` as in the line file. |
+| `put` | `kind`, `id`, `value` | Create or replace an object: `meta` (id `line`: `{name, crs, height_datum, display}` — the coordinate system and the heights' vertical datum, `{"name": "LN02", "epsg": 5728}`, are set this way; other line settings have rows of their own), `route`, `alignment`, `alignment_point`, `structure` (with its attachments), `section` (with stringing and loads), `jumper`, `spacer`, `library` (a library file of the branch, id `kind/name`, with its `text`) — the line's objects with `value` as in the line file. |
 | `delete` | `kind`, `id`, `confirm` | Delete an object; when it takes others with it, `confirm` is needed — see below. |
 | `move_structure` | `id`, `position` | Move a structure; its attachments move with it. |
 | `set_stringing` | `section`, `stringing` | Change a section's stringing. |
@@ -131,8 +131,7 @@ the basis for incremental recalculation.
 
 *Built 2026-11-25, in active development, not approved yet.* The
 command of OHL-Design's
-[File › Join routes from another project…](join-routes.md): the main
-project line of another project file joined into a project — one model
+[File › Join routes from another project…](join-routes.md): the main branch of another project file joined into a project — one model
 for a line and its branches.
 
 ```bash
@@ -330,7 +329,7 @@ written packed (see the data model). The desktop app's box and lasso
 selection changes the class of many points this way ([Editing LiDAR
 points](lidar-points.md#editing-lidar-points)).
 
-The point clouds belong to the project, not to a project line: a change
+The point clouds belong to the project, not to a branch: a change
 is logged (and undone) on the line it was made on, every line sees it, and
 revisions of a line do not hold the points. On a server, every replica
 applies it in the server's order.
@@ -426,8 +425,7 @@ takes 0.3 ms; listing the 53 level-2 tiles with object and point counts 80 ms.
 
 ## Inside the file
 
-The project file is one SQLite database: the objects of every project
-line, the operation log, the users and their edit rights, the revisions,
+The project file is one SQLite database: the objects of every branch, the operation log, the users and their edit rights, the revisions,
 branches, tags and reviews, the spatial index, the terrain surfaces, the
 point clouds, the backgrounds (orthophotos, DXF drawings) and the
 project's settings, each in tables of their own. Every table, its
