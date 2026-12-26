@@ -1732,7 +1732,7 @@ fn the_window_is_kept_between_runs() {
 #[test]
 fn the_guides_have_their_headings() {
     use ohl_foundation_ui::{
-        ADD_GUIDE, COPY_GUIDE, EDIT_GUIDE, GIVING_GUIDE, GROUND_GUIDE, HANDLES_GUIDE,
+        ADD_GUIDE, BARS_GUIDE, COPY_GUIDE, EDIT_GUIDE, GIVING_GUIDE, GROUND_GUIDE, HANDLES_GUIDE,
         MEASURED_GUIDE, PILES_GUIDE, SAVE_GUIDE, SECTION_GUIDE,
     };
     for (page, anchor) in [
@@ -1750,6 +1750,7 @@ fn the_guides_have_their_headings() {
         ADD_GUIDE,
         COPY_GUIDE,
         PILES_GUIDE,
+        BARS_GUIDE,
     ] {
         let file = examples().join("../docs").join(format!("{page}.md"));
         let text = std::fs::read_to_string(&file).unwrap();

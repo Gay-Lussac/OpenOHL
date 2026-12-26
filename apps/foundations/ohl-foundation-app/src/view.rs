@@ -8,7 +8,7 @@
 //! (`ohl_structure_scene`), the foundation as its panel hands it over.
 
 use eframe::{egui, egui_wgpu};
-use ohl_foundation_ui::{ADD_A_FOUNDATION, STEEL_INSIDE};
+use ohl_foundation_ui::{ADD_A_FOUNDATION, SET_BARS, STEEL_INSIDE};
 use ohl_render::{Bounds, Camera, GpuScene, Scene};
 use ohl_structure_edit::{Geometry, compass_radius};
 use ohl_structure_scene::{Members, compass_labels, scene};
@@ -58,6 +58,8 @@ pub struct View {
 pub struct Seen {
     /// Its button Add a foundation was clicked.
     pub add: bool,
+    /// Bars are to be set.
+    pub bars: bool,
     pub response: egui::Response,
     pub camera: Camera,
 }
@@ -198,18 +200,24 @@ impl View {
             shown.foot,
             shown.ahead,
         );
-        let add = self.buttons(ui, rect, steel);
+        let [add, bars] = self.buttons(ui, rect, steel);
         Some(Seen {
             add,
+            bars,
             response,
             camera,
         })
     }
 
     /// The buttons over the view's top left; whether a foundation is to be
-    /// added.
-    fn buttons(&mut self, ui: &mut egui::Ui, rect: egui::Rect, steel: &mut Option<bool>) -> bool {
-        let mut add = false;
+    /// added, and whether bars are to be set.
+    fn buttons(
+        &mut self,
+        ui: &mut egui::Ui,
+        rect: egui::Rect,
+        steel: &mut Option<bool>,
+    ) -> [bool; 2] {
+        let mut asked = [false; 2];
         let bar = egui::Rect::from_min_size(
             rect.min + egui::vec2(6.0, 6.0),
             egui::vec2((rect.width() - 12.0).max(0.0), 28.0),
@@ -251,16 +259,20 @@ impl View {
                 ui.ctx().request_repaint();
             }
             ui.separator();
-            add = ui
+            asked[0] = ui
                 .small_button(format!("{ADD_A_FOUNDATION}\u{2026}"))
                 .on_hover_text(
                     "A new one, its shape picked and its measures set here under the feet",
                 )
                 .clicked();
+            asked[1] = ui
+                .small_button(format!("{SET_BARS}\u{2026}"))
+                .on_hover_text("Click a face of the concrete, then give its cover and its bars")
+                .clicked();
         });
         if self.go.is_some() || self.standard.is_some() {
             ui.ctx().request_repaint();
         }
-        add
+        asked
     }
 }

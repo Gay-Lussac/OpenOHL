@@ -481,6 +481,38 @@ beginning of a new one. It is always a copy: the other file stays as it is.
   values, then use **Values of** for the ring: else each row's casing has to be typed on its own.
 - **Undo** takes back all of them in one step.
 
+### Set bars
+
+![The window Set bars over the 3D view: the pad's upper bars and the chimney's bars drawn in the concrete seen through, the fields for cover, number and diameter](../images/foundations-app-bars.png)
+
+**What it is for.** Reinforcing bars put into the concrete behind a face you click.
+
+**How to use it:**
+
+1. Click **Set bars…** over the 3D view.
+2. Click a face: the chimney, the pad's lower or upper half, the block, a beam. The face under the pointer is orange.
+   Or pick it in the window.
+3. Type the cover, the number or the spacing, and the diameter. The bars are drawn as soon as all of these are there.
+4. Click the next face, if you like.
+5. **Apply**.
+
+| Control | What it does |
+|---|---|
+| **Chimney**, **Pad, below**, … | What the fields are for. Only what the foundation has. |
+| The fields | As on the page Measures ([the steel inside](#the-steel-inside)). |
+| **Across as along**, **Above as below** | Copies one layer of the pad to the other. |
+| **Apply** (Enter) | Writes the bars of all faces set. Greyed until all is there that they need; its hover says what is not. |
+| **Cancel** (Escape) | Nothing changes. |
+
+**Good to know:**
+
+- **Nothing is proposed**, and no least reinforcement of a standard is checked here: that is for a design code's plugin
+  after **Run**.
+- Bars there already are shown in the fields, and changed.
+- Bends, hooks, laps, starter bars and strengths are on the page Measures.
+- Red bars run into something else; [the steel inside](#the-steel-inside) says into what.
+- **Undo** takes back all of them in one step.
+
 ### Drag a size
 
 ![A pad under a leg of the tutorial's pylon, its side being dragged in the 3D view: the orange square on its face, its value beside it, the field on the left with the same value](../images/foundations-app-drag.png)
@@ -960,7 +992,8 @@ it a slope. Beams and a slab need four feet on the corners of a rectangle; else
 they are left out here and the run says why it refuses them.
 
 On the page **Measures** its sizes can be dragged here ([Drag a size](#drag-a-size));
-**Add a foundation…** over the view sets a new one under the feet ([Add a foundation](#add-a-foundation)).
+**Add a foundation…** over the view sets a new one under the feet ([Add a foundation](#add-a-foundation)),
+**Set bars…** puts bars behind a face you click ([Set bars](#set-bars)).
 
 ![An invented pole in the ground: the hole's fill round it, the brown line of the surface, the blue one of the groundwater](../images/foundations-app-pole.png)
 

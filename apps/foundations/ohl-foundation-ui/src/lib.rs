@@ -25,6 +25,7 @@
 //!   is empty, and what is missing says so.
 
 mod adding;
+mod barring;
 mod brief;
 mod carry;
 mod choose;
@@ -61,6 +62,7 @@ mod work;
 pub use ohl_foundation_calc::report::LoadCases;
 
 pub use adding::{ADD_A_FOUNDATION, ADD_GUIDE};
+pub use barring::{BARS_GUIDE, SET_BARS};
 pub use brief::{Brief, Governs, Meant, about_words, in_brief, in_brief_and_full, states_on};
 pub use choose::ChoiceAt;
 pub use copying::{COPY_GUIDE, START_FROM_A_COPY};

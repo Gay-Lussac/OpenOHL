@@ -485,19 +485,25 @@ const LINKS: Part = table(
     ],
 );
 
+const UPRIGHT: Part = number(
+    "number",
+    "Upright bars",
+    "Evenly round it. Round a square 4, 8, 12, \u{2026}: one in each corner and as many on \
+         every side",
+);
+const UPRIGHT_DIAMETER: Part = mm("diameter", "Their diameter", "Of the upright bars");
+
+/// What the tool Set bars asks for.
+pub(crate) const SET_CAGE: &[Part] = &[COVER, UPRIGHT, UPRIGHT_DIAMETER, STEEL_ENTRY, GRADE, LINKS];
+
 const CAGE: &[Part] = &[
     COVER,
     STEEL_ENTRY,
     GRADE,
     YIELD,
     BREAKS,
-    number(
-        "number",
-        "Upright bars",
-        "Evenly round it. Round a square 4, 8, 12, \u{2026}: one in each corner and as many on \
-         every side",
-    ),
-    mm("diameter", "Their diameter", "Of the upright bars"),
+    UPRIGHT,
+    UPRIGHT_DIAMETER,
     Part::One(open(
         "into_pad",
         "Into the pad",
@@ -584,6 +590,77 @@ const MAT: &[Part] = &[
     turn("bent_as"),
 ];
 
+const PAD_COVER: Part = mm(
+    "cover",
+    "Cover",
+    "Concrete over the bars next to the face, below, above and on the sides",
+);
+const BELOW_ALONG: Part = table(
+    "below_along",
+    "Below, along the line",
+    "The lower bars that run along the line",
+    true,
+    MAT,
+);
+const BELOW_ACROSS: Part = table(
+    "below_across",
+    "Below, across the line",
+    "The lower bars that run across the line",
+    true,
+    MAT,
+);
+const ABOVE_ALONG: Part = table(
+    "above_along",
+    "Above, along the line",
+    "The upper bars that run along the line",
+    true,
+    MAT,
+);
+const ABOVE_ACROSS: Part = table(
+    "above_across",
+    "Above, across the line",
+    "The upper bars that run across the line",
+    true,
+    MAT,
+);
+
+/// What the tool Set bars asks for in the pad's lower half.
+pub(crate) const SET_BELOW: &[Part] = &[
+    PAD_COVER,
+    STEEL_ENTRY,
+    GRADE,
+    BELOW_ALONG,
+    BELOW_ACROSS,
+    Part::Same(&[Same {
+        label: "Across as along",
+        help: "The bars across the line like those along it",
+        pairs: &[("below_along", "below_across")],
+    }]),
+];
+/// And in its upper half.
+pub(crate) const SET_ABOVE: &[Part] = &[
+    PAD_COVER,
+    STEEL_ENTRY,
+    GRADE,
+    ABOVE_ALONG,
+    ABOVE_ACROSS,
+    Part::Same(&[
+        Same {
+            label: "Across as along",
+            help: "The bars across the line like those along it",
+            pairs: &[("above_along", "above_across")],
+        },
+        Same {
+            label: "Above as below",
+            help: "The upper bars like the lower ones",
+            pairs: &[
+                ("below_along", "above_along"),
+                ("below_across", "above_across"),
+            ],
+        },
+    ]),
+];
+
 /// The bars of a pad or a slab.
 pub(crate) const PAD_BARS: Part = table(
     "pad_bars",
@@ -592,11 +669,7 @@ pub(crate) const PAD_BARS: Part = table(
      others",
     false,
     &[
-        mm(
-            "cover",
-            "Cover",
-            "Concrete over the bars next to the face, below, above and on the sides",
-        ),
+        PAD_COVER,
         STEEL_ENTRY,
         GRADE,
         YIELD,
@@ -612,34 +685,10 @@ pub(crate) const PAD_BARS: Part = table(
             "Which of two layers has only the cover over it; the other lies inside it",
         )),
         BEND_RADIUS,
-        table(
-            "below_along",
-            "Below, along the line",
-            "The lower bars that run along the line",
-            true,
-            MAT,
-        ),
-        table(
-            "below_across",
-            "Below, across the line",
-            "The lower bars that run across the line",
-            true,
-            MAT,
-        ),
-        table(
-            "above_along",
-            "Above, along the line",
-            "The upper bars that run along the line",
-            true,
-            MAT,
-        ),
-        table(
-            "above_across",
-            "Above, across the line",
-            "The upper bars that run across the line",
-            true,
-            MAT,
-        ),
+        BELOW_ALONG,
+        BELOW_ACROSS,
+        ABOVE_ALONG,
+        ABOVE_ACROSS,
         Part::Same(&[
             Same {
                 label: "Across as along",
@@ -670,6 +719,31 @@ const ROW: &[Part] = &[
     mm("diameter", "Diameter", "Of the bar"),
 ];
 
+const INTO: Part = mm(
+    "into",
+    "Into the footings",
+    "How far the bars go on at each end into the pad or the chimney",
+);
+const UPPER: Part = table("above", "Upper bars", "Along the beam", true, ROW);
+const LOWER: Part = table("below", "Lower bars", "Along the beam", true, ROW);
+const BELOW_AS_ABOVE: Part = Part::Same(&[Same {
+    label: "Below as above",
+    help: "The lower bars like the upper ones",
+    pairs: &[("above", "below")],
+}]);
+
+/// What the tool Set bars asks for in the beams.
+pub(crate) const SET_BEAMS: &[Part] = &[
+    COVER,
+    INTO,
+    STEEL_ENTRY,
+    GRADE,
+    UPPER,
+    LOWER,
+    LINKS,
+    BELOW_AS_ABOVE,
+];
+
 /// The bars of the beams between footings.
 pub(crate) const BEAM_BARS: Part = table(
     "bars",
@@ -682,11 +756,7 @@ pub(crate) const BEAM_BARS: Part = table(
         GRADE,
         YIELD,
         BREAKS,
-        mm(
-            "into",
-            "Into the footings",
-            "How far the bars go on at each end into the pad or the chimney",
-        ),
+        INTO,
         Part::One(open(
             "bent",
             "Bent ends there",
@@ -708,14 +778,10 @@ pub(crate) const BEAM_BARS: Part = table(
             "Where two beams meet, the bars of which lie over those of the other, above and \
              below; with none they run into each other there",
         )),
-        table("above", "Upper bars", "Along the beam", true, ROW),
-        table("below", "Lower bars", "Along the beam", true, ROW),
+        UPPER,
+        LOWER,
         LINKS,
-        Part::Same(&[Same {
-            label: "Below as above",
-            help: "The lower bars like the upper ones",
-            pairs: &[("above", "below")],
-        }]),
+        BELOW_AS_ABOVE,
     ],
 );
 

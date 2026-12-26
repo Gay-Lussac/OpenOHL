@@ -479,3 +479,67 @@ fn micropiles_are_set_on_the_plan() {
     assert!(!h.state().panel.is_piling());
     assert!(!has(&h, "Changes not saved"));
 }
+
+const BARS: &str = "Set bars\u{2026}";
+
+/// Bars set by a click on a face: nothing proposed, several faces in one step,
+/// drawn before they are written, and none of it left after Escape.
+#[test]
+fn bars_are_set_by_a_click_on_a_face() {
+    if ohl_render::headless_device().is_err() {
+        eprintln!("skipping: no GPU");
+        return;
+    }
+    let dir = folder("bars-by-face");
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "pad-footing");
+    edit(&mut h, 0);
+    look_at_the_feet(&mut h, 2.5);
+    let on = handle(&mut h, "Pad across the line", false);
+    let chimney = handle(&mut h, "Side of the chimney", false);
+    click(&mut h, BARS);
+    look_at_the_feet(&mut h, 2.5);
+    assert!(h.state().panel.is_barring() && is_disabled(&h, "Apply"));
+    assert!(has(&h, "Click a face first"));
+    // The upper half of the pad's side.
+    let before = h.state_mut().foundation_drawn();
+    click_at(&mut h, on - vec2(0.0, 6.0));
+    assert!(has(&h, "Next to the face") || has(&h, "Above, along the line"));
+    assert!(has(&h, "Still needed: Cover"));
+    typed(&mut h, "Cover", 0, "50");
+    typed(&mut h, "Diameter", 0, "16");
+    typed(&mut h, "Spacing", 0, "200");
+    click(&mut h, "Across as along");
+    assert!(!is_disabled(&h, "Apply"));
+    // The chimney, in the same go.
+    click_at(&mut h, chimney);
+    typed(&mut h, "Cover", 0, "50");
+    typed(&mut h, "Upright bars", 0, "12");
+    typed(&mut h, "Their diameter", 0, "20");
+    assert!(!is_disabled(&h, "Apply"));
+    assert_ne!(h.state_mut().foundation_drawn(), before, "drawn inside");
+    screen_shot(&mut h, "foundation-bars");
+    let file = dir.join("Foundations/pad-footing.ohlfo");
+    let was = std::fs::read(&file).unwrap();
+    click(&mut h, "Apply");
+    assert!(!h.state().panel.is_barring() && !h.state().panel.running());
+    let to = dir.join("Foundations/barred.ohlfo");
+    h.state_mut().panel.save_page_as(to.clone());
+    h.run_steps(4);
+    let text = std::fs::read_to_string(&to).unwrap();
+    assert!(steel::problems(&text).is_empty(), "{text}");
+    let f = ohl_foundation_model::foundation::FoundationType::parse(&text).unwrap();
+    let f = f.footing.unwrap();
+    let pad = f.pad_bars.unwrap();
+    assert!(pad.above_along.is_some() && pad.above_across == pad.above_along);
+    assert!(pad.below_along.is_none() && f.chimney_bars.is_some());
+    assert_eq!(std::fs::read(&file).unwrap(), was);
+    // Escape: nothing set.
+    click(&mut h, BARS);
+    click(&mut h, "Pad, below");
+    assert!(has(&h, "It has bars already"));
+    key(&mut h, Modifiers::NONE, Key::Escape);
+    assert!(!h.state().panel.is_barring());
+    let now = std::fs::read_to_string(&to).unwrap();
+    assert!(now == text && !has(&h, "Below, along the line, "));
+}

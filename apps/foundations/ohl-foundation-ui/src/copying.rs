@@ -227,7 +227,7 @@ impl FoundationPanel {
         if host.feet.is_empty() {
             return;
         }
-        (self.adding, self.piling) = (None, None);
+        (self.adding, self.piling, self.barring) = (None, None, None);
         let stands = (host.stands)();
         let files = self.settings.offered(host.dir, FOUNDATIONS);
         let mut sources: Vec<Source> = (files.iter())

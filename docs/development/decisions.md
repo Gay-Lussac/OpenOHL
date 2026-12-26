@@ -147,6 +147,18 @@ Built, in active development (not approved yet). No calculation and no format ch
 - **A new foundation is drawn as soon as the measures of its shape are there**, before its id, weights and origins are.
   Before, nothing was seen until the last field was filled in. It still cannot be run without them.
 
+## 2026-12-26 (foundations: bars behind a face)
+
+Built, in active development (not approved yet). No calculation and no format changes. Guide:
+[Set bars](../user-guide/foundations-app.md#set-bars); roadmap: OHL-Foundations point 14.
+
+- **The upper half of the pad's side stands for its upper layers, the lower half for the lower ones.** The underside is
+  seldom seen, and a pad has no other face that tells them apart.
+- **Several faces in one go, one step to undo.** A face clicked and left empty puts nothing into the file.
+- **The same fields as the page Measures**, fewer of them: cover, number or spacing, diameter, links, the steel. None is
+  proposed, no least reinforcement of a standard is named: that belongs to a design code's plugin.
+- **Bars are drawn only once they are whole.** With a stand-in for a missing diameter they would show what nobody gave.
+
 ## 2026-12-26 (foundations: micropiles on the pad's plan)
 
 Built, in active development (not approved yet). No calculation and no format changes. Guide:

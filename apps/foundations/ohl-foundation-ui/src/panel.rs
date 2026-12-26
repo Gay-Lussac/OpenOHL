@@ -28,6 +28,7 @@ use ohl_ui::messages::{error_label, ok_color};
 use ohl_ui::rows::Table;
 use ohl_ui::tool_window;
 
+use crate::barring::Barring;
 use crate::choose::ChoiceAt;
 use crate::copying::START_FROM_A_COPY;
 use crate::edit::Wants;
@@ -257,6 +258,8 @@ pub struct FoundationPanel {
     pub(crate) copying: Option<crate::copying::Copying>,
     /// Micropiles about to be added.
     pub(crate) piling: Option<crate::piling::Piling>,
+    /// Bars about to be set.
+    pub(crate) barring: Option<crate::barring::Barring>,
     norm: Option<String>,
     /// The files offered, and the checks found, with what went wrong.
     files: [Vec<PathBuf>; 3],
@@ -269,7 +272,7 @@ pub struct FoundationPanel {
     /// The files of the check picked, as last looked at.
     norm_files: Option<Written>,
     /// What a run now would be asked, as a number ([`Self::key`]).
-    now: u64,
+    pub(crate) now: u64,
     run: Option<Going>,
     done: Option<Done>,
     /// Said under Run, and on the pages of the files.
@@ -491,7 +494,8 @@ impl FoundationPanel {
             }
             (self.ask, self.carry) = (None, None);
             self.handles = Default::default();
-            (self.adding, self.copying, self.piling) = (None, None, None);
+            (self.adding, self.copying) = (None, None);
+            (self.piling, self.barring) = (None, None);
             self.chosen = Default::default();
             self.follow_line(host, true);
             self.take_back();
@@ -675,6 +679,9 @@ impl FoundationPanel {
 
     /// The steel inside, where it is drawn.
     pub(crate) fn steel(&self) -> Option<&SteelInside> {
+        if let Some((_, tried)) = self.barring.as_ref().and_then(Barring::inside) {
+            return Some(tried);
+        }
         self.found.1.as_ref().filter(|_| !self.hide_steel)
     }
 
@@ -1417,7 +1424,10 @@ impl FoundationPanel {
         let mut h = DefaultHasher::new();
         now.hash(&mut h);
         row.is_some().then_some(self.picked).hash(&mut h);
-        inside.map(|_| self.found.0).hash(&mut h);
+        let tried = self.barring.as_ref().and_then(Barring::inside);
+        inside
+            .map(|_| tried.map_or(self.found.0, |t| t.0))
+            .hash(&mut h);
         (ghost.as_ref()).map(|g| format!("{g:?}")).hash(&mut h);
         let key = h.finish();
         if drawn == Some(key) {

@@ -543,7 +543,7 @@ impl FoundationPanel {
         let Some(p) = &self.foundation else { return };
         match Piling::new(p) {
             Some(t) => {
-                (self.adding, self.copying) = (None, None);
+                (self.adding, self.copying, self.barring) = (None, None, None);
                 self.said = None;
                 self.piling = Some(t);
             }

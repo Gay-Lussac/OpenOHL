@@ -73,6 +73,12 @@ impl Space<'_> {
     fn size(&self) -> [f64; 2] {
         [self.rect.width(), self.rect.height()].map(f64::from)
     }
+
+    /// From the eye through the place `at`: the eye and the way, 1 long.
+    fn ray(&self, at: Pos2) -> Option<([f64; 3], [f64; 3])> {
+        let at = [at.x - self.rect.min.x, at.y - self.rect.min.y].map(f64::from);
+        self.camera.ray(at, self.size())
+    }
 }
 
 impl Paper for Space<'_> {
@@ -86,8 +92,7 @@ impl Paper for Space<'_> {
     fn pull(&self, m: &Measure, at: Pos2) -> Option<f64> {
         /// The way and the look at it less than some 10 degrees apart.
         const TOO_STEEP: f64 = 0.03;
-        let at = [at.x - self.rect.min.x, at.y - self.rect.min.y].map(f64::from);
-        let (eye, look) = self.camera.ray(at, self.size())?;
+        let (eye, look) = self.ray(at)?;
         let dot = |a: [f64; 3], b: [f64; 3]| (0..3).map(|i| a[i] * b[i]).sum::<f64>();
         let off = [0, 1, 2].map(|i| m.at[i] - eye[i]);
         let along = dot(m.out, look);
@@ -278,6 +283,7 @@ impl FoundationPanel {
                     && !self.is_adding()
                     && !self.is_copying()
                     && !self.is_piling()
+                    && !self.is_barring()
             })
             .and_then(Picked::drawn);
         let Some(f) = of else {
@@ -313,6 +319,12 @@ impl FoundationPanel {
         if self.adding.is_some() {
             self.handles.shown[0].clear();
             self.add_in_space(ui, host, r, &paper);
+            return false;
+        }
+        if self.barring.is_some() {
+            self.handles.shown[0].clear();
+            let ray = |at: Pos2| paper.ray(at);
+            self.bars_in_space(ui, host, r, &paper, &ray);
             return false;
         }
         let mut all = placed(self.sizes(host, None), &paper);
