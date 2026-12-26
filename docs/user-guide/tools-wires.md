@@ -66,7 +66,7 @@ section](tools-general.md#edit-on-a-section-a-span). A new section starts:
 
 ## Add jumper
 
-![The New jumper window: its ends, wire type, how it is given and its suspension strings](../images/tools/tool-edit-jumper.png)
+![The window of the jumper at T3, the same as a new one: its ends, wire type, how it is given, its stiffness and its suspension strings](../images/tools/tool-edit-jumper.png)
 
 **What it is for.** Add jumper joins section ends with a **jumper**: all
 the jumpers missing at a structure at once, or one jumper between two
