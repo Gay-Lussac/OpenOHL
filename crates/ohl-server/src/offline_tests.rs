@@ -97,7 +97,7 @@ fn request(
 }
 
 /// Working set `spec` exported through the protocol into `dir/NAME.ohl`.
-fn export_via(
+pub(crate) fn export_via(
     j: &Joined,
     log: &mut Vec<ServerMsg>,
     id: u64,

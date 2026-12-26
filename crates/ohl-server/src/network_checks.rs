@@ -66,8 +66,9 @@ struct SnapModel {
     cables: Option<Arc<ohl_cables::Library>>,
     weather: Vec<(String, String)>,
     loads: Vec<(String, String)>,
-    /// The working set's model of a check of loads: its structure
-    /// libraries' files, for the shared towers' usage (2026-11-25).
+    /// The working set's model of a check of loads, and those with a tower
+    /// where one of its is: its structure libraries' files, the routes' own
+    /// entries with them, for the shared towers' usage (2026-11-25).
     checks: Option<BTreeMap<String, Vec<(String, String)>>>,
 }
 
@@ -379,6 +380,16 @@ impl Neighbourhood for SnapNet {
         let work = self.snap.work.with_file_name("checks-types");
         Some(crate::packager::structure_checks(files, &work, false).map(Arc::new))
     }
+
+    fn type_versions(
+        &mut self,
+        model: &str,
+        _id: &str,
+        types: &[String],
+    ) -> Option<BTreeSet<String>> {
+        let files = self.snap.models.get(model)?.checks.as_ref()?;
+        crate::packager::type_versions(files, types)
+    }
 }
 
 impl NetHost {
@@ -421,6 +432,31 @@ impl NetHost {
                 }
             }
         }
+        // Whose structure types a check of loads reads: the working set's
+        // line's, and those of the lines with a tower where one of its is.
+        let mut with_types: BTreeSet<String> = BTreeSet::new();
+        if let ScopedCheck::StructureLoads { .. } = &check {
+            with_types.insert(ws.model.clone());
+            let place = |m: &str, id: &str| {
+                let s = self.models.get(m)?.session.line().structure(id)?;
+                Some([s.position[0], s.position[1]])
+            };
+            let ours: Vec<[f64; 2]> = (ws.structures.iter())
+                .filter_map(|id| place(&ws.model, id))
+                .collect();
+            for (m, kind, id) in tiles.values().flatten() {
+                if *kind != Kind::Structure || with_types.contains(&**m) {
+                    continue;
+                }
+                let Some(p) = place(m, id) else { continue };
+                let twin = |q: &[f64; 2]| {
+                    (p[0] - q[0]).hypot(p[1] - q[1]) <= ohl_scope::reach::TWIN_TOLERANCE
+                };
+                if ours.iter().any(twin) {
+                    with_types.insert(m.to_string());
+                }
+            }
+        }
         let mut models = HashMap::new();
         for code in codes {
             let cables = self.scoped_library(&code).map(Clone::clone);
@@ -429,13 +465,8 @@ impl NetHost {
             };
             let files = |kind: &str| m.session.library_files(kind).map_err(|e| e.to_string());
             let (weather, loads) = (files("weather")?, files("loadcases")?);
-            let checks = if code == ws.model && matches!(check, ScopedCheck::StructureLoads { .. })
-            {
-                let mut kinds = BTreeMap::new();
-                for (kind, _) in crate::packager::CHECK_LIBRARIES {
-                    kinds.insert(kind.to_owned(), files(kind)?);
-                }
-                Some(kinds)
+            let checks = if with_types.contains(&code) {
+                Some(m.check_files()?)
             } else {
                 None
             };

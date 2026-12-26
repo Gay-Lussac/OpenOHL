@@ -251,6 +251,9 @@ as fulfilled.
 > routes meeting there pinned alike, for (b) the usage in OHL-Design, for
 > (c) the model within the type's file, or under a new name.
 
+A **tower shared with another line** is checked as each line has it: [the usage
+of a shared tower](scoped-checks.md#the-usage-of-a-shared-tower-on-every-lines-loads).
+
 The bill of materials counts a structure under the plain name of its type,
 whichever version it stands as: no strength is read from it, but two
 versions of one type are one line there.

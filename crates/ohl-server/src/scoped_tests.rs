@@ -339,6 +339,225 @@ fn scoped_checks_on_the_server() {
     server.stop();
 }
 
+/// The type `tower` with the points, wire points and strings of `s`, `kn`
+/// allowed at each point.
+fn tower_type(s: &ohl_line::Structure, kn: f64) -> String {
+    use std::fmt::Write as _;
+    let local = |p| ohl_structures::structures::to_local(s.position, s.orientation_deg, p);
+    let at = |p| {
+        let q = local(p);
+        format!("[\"{} m\", \"{} m\", \"{} m\"]", q[0], q[1], q[2])
+    };
+    let mut out = "format = \"ohl-structure\"\nversion = 2\nid = \"tower\"\nname = \"tower\"\n\
+                   kind = \"other\"\n"
+        .to_owned();
+    for p in &s.points {
+        let _ = write!(
+            out,
+            "\n[[point]]\nlabel = {:?}\npoint = {}\n",
+            p.label,
+            at(p.position)
+        );
+    }
+    for w in &s.wires {
+        let _ = write!(
+            out,
+            "\n[[wire]]\nlabel = {:?}\npoint = {}\n",
+            w.label,
+            at(w.position)
+        );
+        if let Some(set) = w.set {
+            let _ = writeln!(out, "set = {set}");
+        }
+    }
+    for x in &s.strings {
+        let _ = write!(
+            out,
+            "\n[[string]]\nlabel = {:?}\ntop = {:?}\nwire = {:?}\nweight = \"{} N\"\nstrain = {}\n",
+            x.label, x.top, x.wire, x.weight, x.strain
+        );
+    }
+    for p in &s.points {
+        let _ = write!(
+            out,
+            "\n[[capacity.attachment]]\npoint = {:?}\nvertical = \"{kn} kN\"\nuplift = \"{kn} kN\"\n\
+             transverse = \"{kn} kN\"\nlongitudinal = \"{kn} kN\"\n",
+            p.label
+        );
+    }
+    out
+}
+
+/// **A shared tower as each line has it** (2026-12-26): the two lines hold a
+/// type of one name. One version in both: every part checked, on the network
+/// and offline, nothing said. The other line's weaker: the network keeps its
+/// usage and names the line — not to a user who may not see it; the offline
+/// file, which holds no other line's types, says that it is not all checked. A
+/// twin whose points stand otherwise is said not to be the same tower.
+#[test]
+fn a_shared_tower_is_checked_as_each_line_has_it() {
+    let Some(t) = test_network("versions", 300) else {
+        return;
+    };
+    let (code, route, other, twin, at) = shared(&t.url, &t.codes);
+    let on_route = Scope {
+        route: Some(route),
+        ..Scope::default()
+    };
+    add_user(
+        &Network::connect(&t.url).unwrap(),
+        "pat",
+        "designer",
+        on_route,
+    );
+    let open = |code: &str| {
+        let net = Network::connect(&t.url).unwrap();
+        ohl_session::Session::open_on(Box::new(net.store(code).unwrap()), code).unwrap()
+    };
+    let own = ohl_store_pg::import::twins(&Network::connect(&t.url).unwrap(), &code, 0.5)
+        .unwrap()
+        .into_iter()
+        .find(|x| x.other_line == other && x.other == twin)
+        .unwrap()
+        .structure;
+    // Each line's tower of the type, made of what stands there.
+    let of_type = |code: &str, id: &str| {
+        let mut s = open(code);
+        let stands = s.line().structure(id).unwrap().clone();
+        let text = tower_type(&stands, 40.0);
+        s.put_library_file("admin", "structures", "tower.ohls", &text)
+            .unwrap();
+        let value = serde_json::json!({
+            "id": id,
+            "position": stands.position,
+            "orientation_deg": stands.orientation_deg,
+            "type": "tower",
+        });
+        s.apply(
+            "admin",
+            ohl_session::Command::Put {
+                kind: ohl_session::Kind::Structure,
+                id: id.to_owned(),
+                value,
+                ord: None,
+            },
+        )
+        .unwrap();
+        text
+    };
+    let same = of_type(&code, &own);
+    {
+        use ohl_structures::LibraryItem;
+        let path = std::path::Path::new("tower.ohls");
+        let mut types = ohl_structures::StructureLibrary::default();
+        let tower = ohl_structures::StructureType::parse(path, &same).expect("a type");
+        types.insert(path, tower).unwrap();
+        let line = open(&code).line().clone();
+        let read = line
+            .resolve_with(&types, &Default::default(), None)
+            .expect("the line of the typed tower");
+        let wires = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libraries/cables");
+        let wires = ohl_cables::Library::load(&wires).unwrap();
+        let case = ohl_weather::WeatherCase::still(
+            "10 °C",
+            ohl_core::units::Temperature::from_celsius(10.0),
+        );
+        for s in &read.sections {
+            if s.points.iter().any(|p| p.structure == own) {
+                ohl_line::solve::solve_one(&read, s, &wires, &case).unwrap();
+            }
+        }
+    }
+    // (The other line's tower as this one's: its own points may differ.)
+    let _ = of_type(&other, &twin);
+    let put = |text: &str| {
+        let mut s = open(&other);
+        s.put_library_file("admin", "structures", "tower.ohls", text)
+            .unwrap();
+    };
+    let spec = WorkingSetSpec {
+        name: String::new(),
+        model: code.clone(),
+        picks: vec![area(at, 400.0)],
+    };
+    let loads = ScopedCheck::StructureLoads {
+        structures: vec![own.clone()],
+    };
+    // Each state asked of a server started on it, as the admin and as pat; and
+    // of an offline file exported there.
+    let ask_all = |name: &str| {
+        let server = Server::start_network(local("abcd2345"), net_options(&t.url)).unwrap();
+        let path = t.dir.join(format!("{name}.ohl"));
+        let mut said = Vec::new();
+        for user in ["admin", "pat"] {
+            let j = join_network(
+                &server.invitation_for(user),
+                user,
+                &NetJoin::default(),
+                &mut |_| {},
+            )
+            .unwrap();
+            let mut log = Vec::new();
+            said.push(ask(&j, &mut log, 1, &spec, loads.clone()).unwrap());
+            if user == "admin" {
+                crate::offline_tests::export_via(&j, &mut log, 2, &spec, &path).unwrap();
+            }
+        }
+        said.push(crate::offline_checks::check_offline(&path, &loads).unwrap());
+        server.stop();
+        said
+    };
+    let weaker = |r: &ScopedReport| {
+        let all = r.not_all_checked.iter().chain(&r.notes);
+        all.filter(|n| n.contains("as that line has it is not checked"))
+            .count()
+    };
+    let named = |r: &ScopedReport| {
+        let text = format!("{:?}", r.findings);
+        text.contains(&format!("line {other}'s version of its type"))
+    };
+    put(&same);
+    for r in ask_all("same") {
+        assert!(!r.findings.is_empty(), "{r:?}");
+        assert!(weaker(&r) == 0 && !named(&r), "{r:?}");
+    }
+    // Half as strong in the other line.
+    let stands = open(&code).line().structure(&own).unwrap().clone();
+    assert!(stands.points.is_empty(), "typed: its points are the type's");
+    let weak = same.replace("\"40 kN\"", "\"20 kN\"");
+    put(&weak);
+    let r = ask_all("weak");
+    assert!(named(&r[0]) && weaker(&r[0]) == 0, "{:?}", r[0]);
+    assert!(
+        !named(&r[1]) && !format!("{:?}", r[1]).contains(&other),
+        "{:?}",
+        r[1]
+    );
+    assert!(format!("{:?}", r[1].findings).contains("a version you may not see"));
+    assert!(!named(&r[2]) && weaker(&r[2]) == 1, "{:?}", r[2]);
+    // A point of the other line's 3 m higher: no one tower.
+    let line = same
+        .lines()
+        .position(|l| l.starts_with("point = ["))
+        .expect("a point");
+    let higher: Vec<String> = (same.lines().enumerate())
+        .map(|(k, l)| match (k == line, l.rsplit_once(", ")) {
+            (true, Some((xy, _))) => format!("{xy}, \"99 m\"]"),
+            _ => l.to_owned(),
+        })
+        .collect();
+    put(&higher.join("\n"));
+    for (k, r) in ask_all("higher").iter().enumerate() {
+        // (Pat is told that it is unsafe, not whose tower.)
+        let told = [
+            "cannot be the same tower",
+            "NOT ON THE SAFE SIDE: something left out about",
+        ];
+        let said = |n: &String| n.contains(told[usize::from(k == 1)]);
+        assert!(r.not_all_checked.iter().any(said), "{r:?}");
+    }
+}
+
 /// A clearance result of an older program (before 2026-12-17: no
 /// `both_still_shapes`) is still read, and never passes for one that
 /// looked at both shapes a jumper can rest in without wind: what it left

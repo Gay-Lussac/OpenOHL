@@ -376,17 +376,18 @@ impl Neighbourhood for HostNet<'_> {
         let Some(m) = self.model(model) else {
             return Some(Err(format!("the network has no line {model}")));
         };
-        let read = || -> Result<_, String> {
-            let mut kinds = std::collections::BTreeMap::new();
-            for (kind, _) in crate::packager::CHECK_LIBRARIES {
-                kinds.insert(
-                    kind.to_owned(),
-                    m.session.library_files(kind).map_err(|e| e.to_string())?,
-                );
-            }
+        Some((m.check_files()).and_then(|kinds| {
             crate::packager::structure_checks(&kinds, &work, false).map(Arc::new)
-        };
-        Some(read())
+        }))
+    }
+
+    fn type_versions(
+        &mut self,
+        model: &str,
+        _id: &str,
+        types: &[String],
+    ) -> Option<BTreeSet<String>> {
+        crate::packager::type_versions(&self.model(model)?.check_files().ok()?, types)
     }
 
     fn max_margin(&mut self) -> f64 {

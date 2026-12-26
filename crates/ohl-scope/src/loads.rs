@@ -38,12 +38,22 @@
 //! Solved rigid (calculation level 2): a line set to level 3 or 4 has
 //! its own loads there larger where the structures' flexibility adds —
 //! NOT ON THE SAFE SIDE, said with the tower.
+//!
+//! **Each line's own version of the type** (2026-12-26): twins are found by the
+//! type's name, and a line, or a route, pinned to a release of its own may hold
+//! another version under it. The tower is then checked as each line has it under
+//! the same loads, the larger usage kept and named; a version without a usage is
+//! said NOT ON THE SAFE SIDE, and one that is not read here (another line's, in
+//! an offline working set) NOT ALL CHECKED. Twins whose points stand otherwise
+//! ([`SAME_POINT`]) cannot be one tower: said.
 
 use std::collections::BTreeMap;
 
 use ohl_core::grid::Bounds;
 use ohl_line::Line;
 use ohl_line::solve::flexible::CalculationLevel;
+use ohl_loads::capacity::StructureUsage;
+use ohl_loads::route_types::{Other, keep_larger};
 use ohl_loads::{AttachmentLoad, CaseLoads};
 use serde::{Deserialize, Serialize};
 
@@ -227,8 +237,9 @@ impl LoadsResult {
     }
 }
 
-/// The working set's line's part at the tower and its wire library.
-type OwnPart = (Line, std::sync::Arc<ohl_cables::Library>);
+/// A line's part at its twin of a tower: the line, the twin, the part and the
+/// line's wire library.
+type TwinPart = (String, String, Line, std::sync::Arc<ohl_cables::Library>);
 
 /// One line's loads in a case, or why the case failed.
 type CaseResult = Result<CaseLoads, String>;
@@ -570,6 +581,33 @@ pub fn tower_usage(
     combined: &[CombinedCase],
     progress: &ohl_loads::capacity::Progress<'_>,
 ) -> Option<TowerUsage> {
+    let usage = usage_of(part, id, checks, library, combined, progress)?;
+    let mut out = TowerUsage::default();
+    for (c, u) in combined.iter().zip(usage) {
+        out.not_all_checked
+            .extend(c.not_all_checked.iter().cloned());
+        match u {
+            Some(s) => out.cases.push((c.line.clone(), c.case.clone(), s)),
+            None => out.not_all_checked.push(format!(
+                "structure {id}, line {}'s case {}: no usage computed on the combined loads",
+                c.line, c.case
+            )),
+        }
+    }
+    out.not_all_checked.dedup();
+    Some(out)
+}
+
+/// The usage of [`tower_usage`], one per case of `combined`: of each version
+/// of its type that the line's own routes hold, the larger. None: stopped.
+fn usage_of(
+    part: &Line,
+    id: &str,
+    checks: &StructureChecks,
+    library: &ohl_cables::Library,
+    combined: &[CombinedCase],
+    progress: &ohl_loads::capacity::Progress<'_>,
+) -> Option<Vec<Option<StructureUsage>>> {
     let mut line = part.clone();
     line.structure_groups.clear();
     // Each case its own weather (two lines may name theirs alike).
@@ -588,8 +626,8 @@ pub fn tower_usage(
             l
         })
         .collect();
-    let usage_as = |line: &Line| {
-        ohl_loads::capacity::usage_with_progress(
+    let usage_as = |line: &Line| -> Option<Vec<Option<StructureUsage>>> {
+        let usage = ohl_loads::capacity::usage_with_progress(
             line,
             &checks.types,
             &checks.sections,
@@ -597,34 +635,89 @@ pub fn tower_usage(
             &weather,
             &results,
             progress,
+        )?;
+        Some(
+            (usage.into_iter())
+                .map(|u| u.structures.into_iter().find(|s| s.structure == id))
+                .collect(),
         )
     };
     let mut usage = usage_as(&line)?;
     // On routes of several versions of its type: every version under the
     // same loads, the larger usage kept.
     for (words, under) in ohl_loads::route_types::other_versions(&line, id) {
+        let type_id = under
+            .structure(id)
+            .and_then(|s| s.structure_type.as_deref());
         for (mine, theirs) in usage.iter_mut().zip(usage_as(&under)?) {
-            let ours = mine.structures.iter_mut().find(|s| s.structure == id);
-            let theirs = theirs.structures.into_iter().find(|s| s.structure == id);
-            if let (Some(ours), Some(theirs)) = (ours, theirs) {
-                ohl_loads::route_types::keep_larger(ours, theirs, &words);
+            // (The same loads: listed under each version or under none.)
+            debug_assert_eq!(mine.is_some(), theirs.is_some());
+            if let Some(ours) = mine {
+                keep_larger(ours, theirs, &Other::of_routes(&words, type_id));
             }
         }
     }
-    let mut out = TowerUsage::default();
-    for (c, u) in combined.iter().zip(usage) {
-        out.not_all_checked
-            .extend(c.not_all_checked.iter().cloned());
-        match u.structures.into_iter().find(|s| s.structure == id) {
-            Some(s) => out.cases.push((c.line.clone(), c.case.clone(), s)),
-            None => out.not_all_checked.push(format!(
-                "structure {id}, line {}'s case {}: no usage computed on the combined loads",
-                c.line, c.case
-            )),
+    Some(usage)
+}
+
+/// Another line's twin of a shared tower, to check the tower as that line has
+/// it: its type is of that line's libraries, and may be another version.
+struct AsTwin<'a> {
+    part: &'a Line,
+    twin: &'a str,
+    checks: &'a StructureChecks,
+    library: &'a ohl_cables::Library,
+    /// Whose version, in words that follow "under".
+    words: String,
+}
+
+/// Into `out`, the usage of structure `own_id` on `combined`, its usage as line
+/// `t` has it, under the same loads: the larger kept, named with the line.
+/// None: stopped.
+fn add_twin(
+    out: &mut TowerUsage,
+    own_id: &str,
+    t: &AsTwin<'_>,
+    combined: &[CombinedCase],
+    progress: &ohl_loads::capacity::Progress<'_>,
+) -> Option<()> {
+    // The loads onto the twin, by the points' labels (one tower's).
+    let moved: Vec<CombinedCase> = (combined.iter().cloned())
+        .map(|mut c| {
+            let broken = c.loads.broken_each.iter_mut().flat_map(|b| &mut b.loads);
+            for a in c.loads.loads.iter_mut().chain(broken) {
+                t.twin.clone_into(&mut a.structure);
+            }
+            for m in &mut c.loads.missing {
+                t.twin.clone_into(&mut m.structure);
+            }
+            c
+        })
+        .collect();
+    let theirs = usage_of(t.part, t.twin, t.checks, t.library, &moved, progress)?;
+    let versions = ohl_loads::route_types::TypeVersions::of(t.part);
+    let type_id = t.part.structure(t.twin).and_then(|s| versions.type_of(s));
+    let other = Other {
+        why: "Shared tower",
+        words: &t.words,
+        type_id,
+        safe: "the lines sharing the tower pinned to one release of the structure types, or that \
+               release with a capacity, a model or a pole",
+    };
+    for (c, theirs) in combined.iter().zip(theirs) {
+        let theirs = theirs.map(|mut s| {
+            own_id.clone_into(&mut s.structure);
+            s
+        });
+        let ours = (out.cases.iter_mut()).find(|(l, k, _)| *l == c.line && *k == c.case);
+        match (ours, theirs) {
+            (Some((_, _, ours)), theirs) => keep_larger(ours, theirs, &other),
+            // (Said as no usage computed: [`tower_usage`].)
+            (None, Some(s)) => out.cases.push((c.line.clone(), c.case.clone(), s)),
+            (None, None) => {}
         }
     }
-    out.not_all_checked.dedup();
-    Some(out)
+    Some(())
 }
 
 /// The worst per point over `cases` (per component the largest by size).
@@ -665,6 +758,8 @@ pub fn shared_tower_loads(
     } else {
         net.structure_checks(&ws.model)
     };
+    // The other lines' structure libraries, read where one is needed.
+    let mut others_checks = OthersChecks::new();
     for s in &ws.structures {
         let Some((pos, kind)) = net.structure(&ws.model, s) else {
             out.not_all_checked
@@ -691,7 +786,8 @@ pub fn shared_tower_loads(
             .filter(|(m, _)| *m != ws.model)
             .map(|(m, t)| Neighbour::new(m, NeighbourKind::Structure, t))
             .collect();
-        let (mut tower, own) = tower_loads(net, &ws.model, s, &group, budget, &mut out)?;
+        let (mut tower, parts) = tower_loads(net, &ws.model, s, &group, budget, &mut out)?;
+        let own = parts.iter().find(|(m, t, ..)| *m == ws.model && t == s);
         for t in &twins {
             out.pulled.read.insert(t.clone());
             out.pulled.used.insert(t.clone());
@@ -709,12 +805,12 @@ pub fn shared_tower_loads(
                 "structure {s}: its usage on every line's loads not checked (its own line's \
                  part not read)"
             )),
-            (Some(Ok(c)), Some((part, library))) => {
+            (Some(Ok(c)), Some((_, _, part, library))) => {
                 match tower_usage(
-                    &part,
+                    part,
                     s,
                     c,
-                    &library,
+                    library,
                     &tower.combined,
                     &ohl_loads::capacity::Progress {
                         threads: 1,
@@ -732,11 +828,135 @@ pub fn shared_tower_loads(
                 }
             }
         }
+        // As each other line has the tower: its own version of the type.
+        if let Some(own) = own {
+            let others = parts.iter().filter(|(m, ..)| *m != ws.model);
+            for t in others {
+                as_the_twin(net, own, t, &mut others_checks, &mut tower, &mut out);
+            }
+        }
         out.towers.push(TowerLoads { twins, ..tower });
     }
     out.not_all_checked.sort();
     out.not_all_checked.dedup();
     Ok(out)
+}
+
+/// The other lines' structure libraries, by line; none: left to the caller.
+type OthersChecks = BTreeMap<String, Option<Result<std::sync::Arc<StructureChecks>, String>>>;
+
+/// The tower of `own` as line `other` has it, its twin. That line's version of
+/// the type (its own libraries') is checked under the same loads where it is
+/// not this line's, the larger usage kept; one that stands otherwise is no twin
+/// but another tower, and said so.
+fn as_the_twin(
+    net: &mut dyn Neighbourhood,
+    own: &TwinPart,
+    other: &TwinPart,
+    checks: &mut OthersChecks,
+    tower: &mut TowerLoads,
+    out: &mut LoadsResult,
+) {
+    let ((own_model, id, own_part, _), (m, twin, part, library)) = (own, other);
+    let (Some(a), Some(b)) = (own_part.structure(id), part.structure(twin)) else {
+        return;
+    };
+    if a.structure_type.is_none() {
+        return; // no type, no version of one
+    }
+    if let Some(what) = stands_otherwise(a, b) {
+        out.not_all_checked.push(format!(
+            "structure {id}: line {m}'s twin {twin} cannot be the same tower: {what}. NOT ON THE \
+             SAFE SIDE: the lines' loads are added at the points of one name, so the loads and the \
+             usage here can be wrong either way. Safe: the same structure type, extension and legs \
+             in both lines, or the two moved apart if they are two towers"
+        ));
+    }
+    let mut versions = |model: &str, part: &Line, id: &str| {
+        let types = ohl_loads::route_types::every_version(part, id);
+        net.type_versions(model, id, &types)
+    };
+    let (ours, theirs) = (versions(own_model, own_part, id), versions(m, part, twin));
+    let placed = |s: &ohl_line::Structure| (s.extension.clone(), s.legs.clone());
+    if let (Some(ours), Some(theirs)) = (&ours, &theirs)
+        && theirs.is_subset(ours)
+        && placed(a) == placed(b)
+    {
+        return; // the same type, checked already
+    }
+    let known = ours.is_some() && theirs.is_some();
+    let what = if known {
+        "stands as another version of the type, or with another extension or legs"
+    } else {
+        "may stand as another version of the type (not known here)"
+    };
+    let mut not = |why: &str| {
+        out.not_all_checked.push(format!(
+            "structure {id}: line {m}'s twin {twin} {what}, and its usage as that line has it is \
+             not checked: {why}. That version may be weaker than this line's. Safe: the check on \
+             the network's server, or both lines pinned to one release of the structure types"
+        ));
+    };
+    let libraries = (checks.entry(m.clone())).or_insert_with(|| net.structure_checks(m));
+    match (libraries, tower.usage.as_mut()) {
+        (None, _) => not("that line's structure types are not read here"),
+        (Some(Err(e)), _) => not(e),
+        // (Why not is said with the structure's own usage.)
+        (Some(Ok(_)), None) => not("this line's own usage is not computed"),
+        (Some(Ok(c)), Some(usage)) => {
+            let as_twin = AsTwin {
+                part,
+                twin,
+                checks: c,
+                library,
+                words: format!("line {m}'s version of its type"),
+            };
+            let progress = ohl_loads::capacity::Progress {
+                threads: 1,
+                ..Default::default()
+            };
+            if add_twin(usage, id, &as_twin, &tower.combined, &progress).is_none() {
+                not("its check stopped");
+            }
+        }
+    }
+}
+
+/// Points of twins of one name standing further apart than this, m, are of two
+/// towers.
+pub const SAME_POINT: f64 = 0.1;
+
+/// How the two twins differ so that they are not one tower, in words: a point
+/// one of them has not, or one standing elsewhere on it, each in its own axes
+/// from its own place. None: they do not.
+pub(crate) fn stands_otherwise(a: &ohl_line::Structure, b: &ohl_line::Structure) -> Option<String> {
+    let points = |s: &ohl_line::Structure| -> BTreeMap<String, [f64; 3]> {
+        let at =
+            |p: [f64; 3]| ohl_structures::structures::to_local(s.position, s.orientation_deg, p);
+        (s.points.iter())
+            .map(|p| (p.label.clone(), at(p.position)))
+            .collect()
+    };
+    let (a, b) = (points(a), points(b));
+    let alone = |x: &BTreeMap<String, [f64; 3]>, y: &BTreeMap<String, [f64; 3]>| {
+        x.keys().find(|k| !y.contains_key(*k)).cloned()
+    };
+    if let Some(label) = alone(&a, &b) {
+        return Some(format!("it has no attachment point {label}"));
+    }
+    if let Some(label) = alone(&b, &a) {
+        return Some(format!(
+            "it has an attachment point {label} that this structure has not"
+        ));
+    }
+    let apart = |(label, p): (&String, &[f64; 3])| {
+        let q = b[label];
+        let d = (0..3).map(|k| (p[k] - q[k]).powi(2)).sum::<f64>().sqrt();
+        (d, label.clone())
+    };
+    let (d, label) = (a.iter().map(apart)).max_by(|x, y| x.0.total_cmp(&y.0))?;
+    (d > SAME_POINT || !d.is_finite())
+        .then(|| format!("its attachment point {label} stands {d:.2} m from this structure's"))
 }
 
 fn tower_loads(
@@ -746,7 +966,7 @@ fn tower_loads(
     group: &[(String, String)],
     budget: &ohl_core::budget::Budget,
     out: &mut LoadsResult,
-) -> Result<(TowerLoads, Option<OwnPart>), String> {
+) -> Result<(TowerLoads, Vec<TwinPart>), String> {
     let mut notes = Vec::new();
     // Each line's part at its twin: its sections there and what solving
     // them reads.
@@ -950,10 +1170,9 @@ fn tower_loads(
     notes.extend(lifted.notes());
     notes.sort();
     notes.dedup();
-    let own = parts
-        .into_iter()
-        .find(|(m, t, ..)| m == own_model && t == own_id)
-        .map(|(_, _, p, l, _)| (p, l));
+    let parts = (parts.into_iter())
+        .map(|(m, t, p, l, _)| (m, t, p, l))
+        .collect();
     Ok((
         TowerLoads {
             structure: own_id.to_owned(),
@@ -964,7 +1183,7 @@ fn tower_loads(
             combined,
             usage: None,
         },
-        own,
+        parts,
     ))
 }
 

@@ -139,6 +139,12 @@ pub struct NeighbourLine {
     /// Its library files by kind and name (wires, weather and load cases).
     #[serde(default)]
     pub libraries: BTreeMap<String, BTreeMap<String, String>>,
+    /// What tells the versions of its structures' types from another line's,
+    /// by structure (`ohl_scope::Neighbourhood::type_versions`): the types'
+    /// files themselves are not in the export. A structure without one: its
+    /// user may not read the type, or an export of before (2026-12-26).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub type_versions: BTreeMap<String, BTreeSet<String>>,
 }
 
 /// What a bundle brought back changes ([`offline_changes`]).

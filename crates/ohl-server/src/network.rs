@@ -459,6 +459,18 @@ struct Model {
 }
 
 impl Model {
+    /// The files a check of its structures reads
+    /// ([`crate::packager::CHECK_LIBRARIES`]), the routes' own entries among
+    /// them.
+    fn check_files(&self) -> Result<BTreeMap<String, Vec<(String, String)>>, String> {
+        (crate::packager::CHECK_LIBRARIES.iter())
+            .map(|(kind, _)| {
+                let files = self.session.engine_library_files(kind);
+                Ok(((*kind).to_owned(), files.map_err(|e| e.to_string())?))
+            })
+            .collect()
+    }
+
     /// Its library files a package needs, at its library revision.
     fn libs(&mut self) -> Arc<LibFiles> {
         match &self.libs {

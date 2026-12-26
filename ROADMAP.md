@@ -14035,9 +14035,15 @@ or three, L four or more. The phases, in order:
         versions as giving way as one of them; OHL-Structure and
         OHL-Foundations are handed the model's file of the type; a model
         or a pole in a file of its own is the line's; the bill of
-        materials counts both versions of a type on one line; twin
-        structures of two project lines are matched by the type's plain
-        id; a line file alone holds no routes' library sets.
+        materials counts both versions of a type on one line (a row per
+        version needs its cost and parts lookups to fall back to the
+        type's plain name); the structure form offers the extensions and
+        feet of the model's type, also where the structure stands as a
+        route's version; a line file alone holds no routes' library sets.
+        *Built 2026-12-26 as well, in active development (not approved
+        yet):* a tower shared by two lines is checked as [each line has
+        it](docs/theory/scoped-checks.md#the-usage-of-a-shared-tower-on-every-lines-loads),
+        the larger usage kept; twins that cannot be one tower are said.
         33. **The sections' thermal ratings under each version of their
         wire** (part 2g). A section on routes whose sets hold different
         versions of its wire is rated with its governing set's version

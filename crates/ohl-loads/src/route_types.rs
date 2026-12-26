@@ -177,33 +177,89 @@ pub fn other_versions(line: &Line, id: &str) -> Vec<(String, Line)> {
     out
 }
 
+/// Every version structure `id` of `line` is to be checked as, by the ids its
+/// library holds them under: its own first ([`TypeVersions`]), then the others
+/// its routes' library sets hold ([`other_versions`]). Empty: it has no type.
+pub fn every_version(line: &Line, id: &str) -> Vec<String> {
+    let Some(s) = line.structure(id) else {
+        return Vec::new();
+    };
+    let own = TypeVersions::of(line);
+    let mut out: Vec<String> = own.type_of(s).map(str::to_owned).into_iter().collect();
+    for (_, under) in other_versions(line, id) {
+        out.extend(under.structure(id).and_then(|s| s.structure_type.clone()));
+    }
+    out
+}
+
+/// The other version of a structure's type a usage is of ([`keep_larger`]).
+#[derive(Debug, Clone, Copy)]
+pub struct Other<'a> {
+    /// Why there is one: what the notes start with.
+    pub why: &'a str,
+    /// Whose it is, in words that follow "under".
+    pub words: &'a str,
+    /// Its type's id.
+    pub type_id: Option<&'a str>,
+    /// What makes it safe where it gives no usage.
+    pub safe: &'a str,
+}
+
+impl<'a> Other<'a> {
+    /// That of another library set of the structure's routes.
+    pub fn of_routes(words: &'a str, type_id: Option<&'a str>) -> Self {
+        Self {
+            why: "Library sets per route",
+            words,
+            type_id,
+            safe: "the routes meeting there pinned alike, or that release with a capacity, a \
+                   model or a pole",
+        }
+    }
+}
+
 /// Into `ours`, the usage of a structure, that of the same structure and case
-/// `theirs` under `words`, another version of its type: the larger kept and
-/// named, what either could not check said of it.
-pub fn keep_larger(ours: &mut StructureUsage, mut theirs: StructureUsage, words: &str) {
+/// as another version of its type, `theirs` (none: it is not listed there): the
+/// larger kept and named, what either could not check said of it.
+pub fn keep_larger(ours: &mut StructureUsage, theirs: Option<StructureUsage>, other: &Other<'_>) {
+    let Some(mut theirs) = theirs else {
+        // (What is not even listed is not checked.)
+        say_not_checked(ours, other.type_id, other.words, other.safe);
+        return;
+    };
     let (a, b) = (used(&theirs), used(ours));
     if a.is_none() && b.is_none() {
         left_out(ours, theirs);
         return;
     }
+    let own = ours.structure_type.clone();
     let (worse, _) = worse_of((a, None), (b, None));
     if worse {
         std::mem::swap(&mut theirs, ours);
+        ours.under = Some(other.words.to_owned());
     }
     // (`theirs` is now the one not kept.)
+    let Other { why, words, .. } = other;
     ours.notes.push(if worse {
         format!(
-            "Library sets per route: under {words} — the larger usage, kept (else {}; the safe \
-             side)",
+            "{why}: under {words} — the larger usage, kept (else {}; the safe side)",
             show(b)
         )
     } else {
         format!(
-            "Library sets per route: also checked under {words} — usage {}, not larger",
+            "{why}: also checked under {words} — usage {}, not larger",
             show(a)
         )
     });
-    not_checked(ours, &theirs);
+    if used(&theirs).is_none() {
+        // The one without a usage: the other's, or the structure's own.
+        let (id, whose) = if worse {
+            (own.as_deref(), "its own route or line")
+        } else {
+            (other.type_id, *words)
+        };
+        say_not_checked(ours, id, whose, other.safe);
+    }
     left_out(ours, theirs);
 }
 
@@ -217,12 +273,23 @@ pub(crate) fn not_checked(ours: &mut StructureUsage, theirs: &StructureUsage) {
     {
         return;
     }
+    let other = Other::of_routes("another of its routes' library sets", None);
+    say_not_checked(
+        ours,
+        theirs.structure_type.as_deref(),
+        other.words,
+        other.safe,
+    );
+}
+
+/// Into `ours`, once: that version `type_id` of its type, held under `whose`,
+/// is not checked.
+fn say_not_checked(ours: &mut StructureUsage, type_id: Option<&str>, whose: &str, safe: &str) {
     let note = format!(
-        "NOT ON THE SAFE SIDE: type {}, which another of its routes' library sets holds, is not \
-         checked (it gives no capacity, model or pole, or none that computes). That version may be \
-         weaker than the one this usage is of. Safe: the routes meeting there pinned alike, or \
-         that release with a capacity, a model or a pole",
-        theirs.structure_type.as_deref().unwrap_or("(none)")
+        "NOT ON THE SAFE SIDE: type {}, as it stands under {whose}, is not checked (it gives no \
+         capacity, model or pole, or none that computes). That version may be weaker than the one \
+         this usage is of. Safe: {safe}",
+        type_id.unwrap_or("(none)")
     );
     debug_assert!(marks(&note));
     // (Once: the usage may be kept against the same version again.)

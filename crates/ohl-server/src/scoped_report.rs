@@ -407,8 +407,14 @@ pub(crate) fn report(
         .map(|t| crate::packager::told(&t))
         .map(|t| {
             if v.names_hidden(&t) {
-                "a neighbour you may not see could not be read or solved: not all checked"
-                    .to_owned()
+                // (One that makes the result unsafe is told as that.)
+                (t.contains("NOT ON THE SAFE SIDE")
+                    .then(|| of_hidden(&t))
+                    .flatten())
+                .unwrap_or_else(|| {
+                    "a neighbour you may not see could not be read or solved: not all checked"
+                        .to_owned()
+                })
             } else {
                 t
             }
@@ -536,15 +542,23 @@ fn usage_finding(
         return (Vec::new(), notes, 0);
     };
     let (against, seen) = line_words(v, line, case);
+    // The route's set or the line's version of the type it is under: what
+    // governs is a part of that type, not named to who may not see it.
+    let (governs, under) = match &s.under {
+        Some(u) if v.names_hidden(u) => {
+            ("a part of it", ", under a version you may not see".into())
+        }
+        Some(u) => (g.governs.as_str(), format!(", under {u}")),
+        None => (g.governs.as_str(), String::new()),
+    };
     let over = usize::from(s.status() == UsageStatus::Over);
     (
         vec![Finding {
             what: "structure usage on every line's loads (governing)".into(),
             on: format!(
-                "structure {} ({}: {})",
+                "structure {} ({}: {governs}{under})",
                 t.structure,
                 g.method.as_str(),
-                g.governs
             ),
             against: Some(against),
             measure: "usage (1 = 100 %)".into(),

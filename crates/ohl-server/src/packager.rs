@@ -654,6 +654,46 @@ pub(crate) fn told(text: &str) -> String {
     said.join(" ")
 }
 
+/// What tells the structure types `types` of a model from another model's
+/// ([`ohl_scope::Neighbourhood::type_versions`]), from its library files
+/// `files` ([`CHECK_LIBRARIES`]): each type's values without its id, and every
+/// file a check of it may read beside it (so that two lines differing in a file
+/// the type does not read are checked twice, never once too little). None: one
+/// of `types` is not in them.
+#[cfg(feature = "offline-checks")]
+pub(crate) fn type_versions(
+    files: &BTreeMap<String, Vec<(String, String)>>,
+    types: &[String],
+) -> Option<std::collections::BTreeSet<String>> {
+    use ohl_session::country::{entries, renamed_entry};
+    let of = |kind: &str| files.get(kind).map(Vec::as_slice).unwrap_or_default();
+    let mut beside = String::new();
+    for (kind, _) in CHECK_LIBRARIES.iter().filter(|(k, _)| *k != "structures") {
+        let mut list: Vec<&(String, String)> = of(kind).iter().collect();
+        list.sort();
+        for (name, text) in list {
+            // (Their lengths: no two lists of files read alike.)
+            beside += &format!("{kind}/{name} {}\n{text}\n", text.len());
+        }
+    }
+    let beside = ohl_session::country::text_hash(&beside);
+    (types.iter())
+        .map(|id| {
+            if of("structures").is_empty() {
+                // The shipped library.
+                return Some(format!("shipped {id} {beside}"));
+            }
+            let (name, text) = of("structures").iter().find(|(name, text)| {
+                text.contains(id.as_str())
+                    && entries(name, text).is_ok_and(|e| e.iter().any(|e| e.id == *id))
+            })?;
+            let plain = renamed_entry(name, text, id, "type").ok()?;
+            let version = entries(name, &plain).ok()?.pop()?.version;
+            Some(format!("{version} {beside}"))
+        })
+        .collect()
+}
+
 /// A model's structure types and member sections for its usage checks
 /// (the shared towers on the combined loads, 2026-11-25), from its
 /// library files `files` (kind → files; a kind without files: the shipped
@@ -730,11 +770,30 @@ pub(crate) fn structure_checks(
 /// A part of a model's line resolved as a package resolves it (its
 /// structures merged with their types; as drawn when they cannot be),
 /// with what could not be done.
+///
+/// A part holds the whole alignments it is measured on, and so points tied to
+/// structures it has not: such a tie is set aside while it is resolved (a line
+/// is refused for one, 2026-12-27; before, no part of a line of types with
+/// tied points was resolved, and its wires were not solved).
 pub(crate) fn resolve_part(line: Line, libs: &Libs) -> (Line, Vec<String>) {
     match &libs.types {
         Some((structures, insulators)) => {
-            match line.resolve_with(structures, insulators, Some(&libs.cache)) {
-                Ok(l) => (l, Vec::new()),
+            let here: HashSet<&str> = line.structures.iter().map(|s| s.id.as_str()).collect();
+            let outside = |p: &ohl_line::AlignmentPoint| {
+                (p.structure.as_deref()).is_some_and(|s| !here.contains(s))
+            };
+            let mut loose = std::borrow::Cow::Borrowed(&line);
+            if line.alignment_points.iter().any(outside) {
+                let points = &mut loose.to_mut().alignment_points;
+                for p in points.iter_mut().filter(|p| outside(p)) {
+                    p.structure = None;
+                }
+            }
+            match loose.resolve_with(structures, insulators, Some(&libs.cache)) {
+                Ok(mut l) => {
+                    l.alignment_points.clone_from(&line.alignment_points);
+                    (l, Vec::new())
+                }
                 Err(e) => (
                     line,
                     vec![format!("structure types: {e} (structures as drawn)")],
@@ -1238,6 +1297,46 @@ pub(crate) fn context_structure(model: &str, s: &Structure) -> ContextStructure 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A type's version is told by its values and the files beside it, not by
+    /// its id or where it is kept: a route's entry of the same type is the same
+    /// version; another value, or another file a check may read, is not.
+    #[cfg(feature = "offline-checks")]
+    #[test]
+    fn a_type_is_known_by_its_values_and_the_files_beside_it() {
+        let one = "format = \"ohl-structure\"\nid = \"tower\"\nheight = \"30 m\"\n";
+        let files = |types: &[(&str, &str)], bolts: &str| {
+            let list = |l: &[(&str, &str)]| -> Vec<(String, String)> {
+                (l.iter())
+                    .map(|(n, t)| ((*n).to_owned(), (*t).to_owned()))
+                    .collect()
+            };
+            BTreeMap::from([
+                ("structures".to_owned(), list(types)),
+                ("bolts".to_owned(), list(&[("own.ohlb", bolts)])),
+            ])
+        };
+        let of = |f: &BTreeMap<_, _>, id: &str| type_versions(f, &[id.to_owned()]);
+        let plain = files(&[("tower.ohls", one)], "a");
+        let known = of(&plain, "tower");
+        assert!(known.is_some());
+        let entry = one.replace("\"tower\"", "\"tower__0123456789ab\"");
+        let more = files(
+            &[
+                ("tower-0123.ohls", &entry),
+                ("old.ohls", &one.replace("30", "28")),
+            ],
+            "a",
+        );
+        assert_eq!(of(&more, "tower__0123456789ab"), known);
+        assert_ne!(of(&more, "tower"), known);
+        assert_ne!(of(&files(&[("tower.ohls", one)], "b"), "tower"), known);
+        assert_eq!(of(&plain, "another"), None);
+        // Several versions: all of them.
+        let both = ["tower".to_owned(), "tower__0123456789ab".to_owned()];
+        let both = type_versions(&more, &both).unwrap();
+        assert!(both.len() == 2 && known.unwrap().is_subset(&both));
+    }
 
     /// The structure libraries of a usage check laid out in a work folder
     /// whose parents do not exist yet (2026-11-25: a server's

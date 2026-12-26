@@ -34,6 +34,9 @@ struct Net {
     asked: usize,
     /// Parts give the whole line instead (the whole network's reference).
     whole: bool,
+    /// Per line, the type every structure of it is of ("tower"): what tells
+    /// its version (none: not known) and its library. Empty: no types.
+    typed: std::collections::BTreeMap<String, (Option<String>, Arc<crate::loads::StructureChecks>)>,
     /// A line whose wire library is empty: its sections never solve (the
     /// slow path forced: a neighbour that does not solve).
     unsolved: Option<String>,
@@ -75,6 +78,7 @@ fn country(pylons: usize, seed: u64, tag: &str) -> (ohl_synth::Country, Net) {
         margin,
         asked: 0,
         whole: false,
+        typed: Default::default(),
         unsolved: None,
     };
     (country, net)
@@ -126,6 +130,28 @@ impl Neighbourhood for Net {
         self.line(model)
             .structure(id)
             .map(|s| (s.position, s.structure_type.clone()))
+            .map(|(p, t)| (p, self.typed.get(model).map(|_| "tower".into()).or(t)))
+    }
+
+    fn structure_checks(
+        &mut self,
+        model: &str,
+    ) -> Option<Result<Arc<crate::loads::StructureChecks>, String>> {
+        let (_, checks) = self.typed.get(model)?;
+        Some(match checks.types.get("tower") {
+            Some(_) => Ok(checks.clone()),
+            None => Err("the types are not read here".into()),
+        })
+    }
+
+    fn type_versions(
+        &mut self,
+        model: &str,
+        _id: &str,
+        types: &[String],
+    ) -> Option<BTreeSet<String>> {
+        assert_eq!(types, ["tower"]);
+        self.typed.get(model)?.0.clone().map(|v| [v].into())
     }
 
     fn sections_at(&mut self, model: &str, id: &str) -> Vec<String> {
@@ -160,11 +186,17 @@ impl Neighbourhood for Net {
             .find(|(c, _)| c == model)
             .map(|(_, s)| s)
             .ok_or("no model")?;
-        Ok(if whole {
+        let mut part = if whole {
             s.line().clone()
         } else {
             s.drawing_part(structures, sections, &[], ohl_session::interest::SOLVE_NEAR)
-        })
+        };
+        if self.typed.contains_key(model) {
+            for s in &mut part.structures {
+                s.structure_type = Some("tower".into());
+            }
+        }
+        Ok(part)
     }
 
     fn potentials(&mut self, model: &str) -> Vec<Option<ohl_line::electrical::Potential>> {
@@ -505,6 +537,7 @@ fn two_shaped(tag: &str) -> Net {
         margin,
         asked: 0,
         whole: false,
+        typed: Default::default(),
         unsolved: None,
     }
 }
@@ -1025,6 +1058,11 @@ fn every_combination_of_the_sets_is_taken_up_to_a_limit() {
 /// A structure type of every point label `labels` with allowable loads
 /// (Method 2): 50 kN each way, uplift 20 kN.
 fn tower_type(labels: &BTreeSet<String>) -> crate::loads::StructureChecks {
+    tower_of(labels, 50.0)
+}
+
+/// [`tower_type`] with `kn` allowed each way and 0.4 `kn` of uplift.
+fn tower_of(labels: &BTreeSet<String>, kn: f64) -> crate::loads::StructureChecks {
     #[derive(serde::Deserialize)]
     struct Doc {
         capacity: ohl_structures::Capacity,
@@ -1035,11 +1073,14 @@ fn tower_type(labels: &BTreeSet<String>) -> crate::loads::StructureChecks {
     let mut text = String::new();
     for l in labels {
         text.push_str(&format!(
-            "[[capacity.attachment]]\npoint = \"{l}\"\ntransverse = \"50 kN\"\n\
-             longitudinal = \"50 kN\"\nvertical = \"50 kN\"\nuplift = \"20 kN\"\n"
+            "[[capacity.attachment]]\npoint = \"{l}\"\ntransverse = \"{kn} kN\"\n\
+             longitudinal = \"{kn} kN\"\nvertical = \"{kn} kN\"\nuplift = \"{} kN\"\n",
+            0.4 * kn
         ));
     }
-    t.capacity = Some(toml::from_str::<Doc>(&text).expect("capacity").capacity);
+    // (No point: a type without a capacity.)
+    t.capacity =
+        (!text.is_empty()).then(|| toml::from_str::<Doc>(&text).expect("capacity").capacity);
     t.id = "tower".into();
     let mut types = ohl_structures::StructureLibrary::default();
     types
@@ -1526,6 +1567,7 @@ fn a_route_of_one_model_reads_the_other_routes_near() {
         margin,
         asked: 0,
         whole: false,
+        typed: Default::default(),
         unsolved: None,
     };
     let line = net.line("CH").clone();
@@ -1680,4 +1722,123 @@ fn one_missing_assembly_does_not_stop_the_network() {
     }
     assert!(same > 0 && same < sets.len(), "{same} of {}", sets.len());
     assert!(!after[k].1.is_empty() && !after[k].0.is_empty());
+}
+
+/// **A shared tower as each line has it** (2026-12-26): two lines name one type
+/// and hold two versions of it. It is checked as both, under the same loads:
+/// the weaker's usage is kept whichever line asks, and named; a version without
+/// a capacity and one not known are said.
+#[test]
+fn a_shared_tower_is_checked_as_each_line_has_it() {
+    let (_country, mut net) = country(150, 1, "versions");
+    let budget = ohl_loads::default_budget();
+    // A tower of two lines, and the points loaded on it.
+    let codes: Vec<String> = net.models.iter().map(|(c, _)| c.clone()).collect();
+    let (ws, other, labels) = codes
+        .iter()
+        .find_map(|code| {
+            let mut ws = working_set(&net, code, 0);
+            ws.structures.truncate(1);
+            let r = crate::loads::shared_tower_loads(&mut net, &ws, &budget).expect("scoped");
+            let t = r.towers.first().filter(|t| t.twins.len() == 1)?;
+            let labels: BTreeSet<String> = (t.combined.iter())
+                .flat_map(|c| c.loads.loads.iter().map(|a| a.point.clone()))
+                .filter(|p| !p.is_empty())
+                .collect();
+            Some((ws, t.twins[0].model.clone(), labels))
+        })
+        .expect("a tower of two lines");
+    let own = ws.model.clone();
+    let strong = Arc::new(tower_of(&labels, 50.0));
+    let weak = Arc::new(tower_of(&labels, 25.0));
+    let bare = Arc::new(tower_of(&BTreeSet::new(), 50.0));
+    let version = |v: &str| Some(v.to_owned());
+    let mut run = |ours: (Option<String>, Arc<_>), theirs: (Option<String>, Arc<_>)| {
+        net.typed = [(own.clone(), ours), (other.clone(), theirs)].into();
+        let mut r = crate::loads::shared_tower_loads(&mut net, &ws, &budget).expect("scoped");
+        (
+            r.towers.remove(0).usage.expect("checked"),
+            r.not_all_checked,
+        )
+    };
+    let usages = |u: &crate::loads::TowerUsage| -> Vec<f64> {
+        (u.cases.iter())
+            .map(|c| c.2.loads.as_ref().map_or(0.0, |l| l.usage))
+            .collect()
+    };
+    // One version in both lines: checked once.
+    let (one, said) = run(
+        (version("a"), strong.clone()),
+        (version("a"), strong.clone()),
+    );
+    assert!(usages(&one).iter().any(|u| *u > 0.0));
+    assert!((one.cases.iter()).all(|c| c.2.under.is_none()));
+    let shared = |c: &crate::loads::TowerUsage, words: &str| {
+        (c.cases.iter()).all(|c| {
+            (c.2.notes.iter()).any(|n| n.starts_with("Shared tower: ") && n.contains(words))
+        })
+    };
+    assert!(!shared(&one, ""));
+    assert!(!said.iter().any(|n| n.contains("weaker")), "{said:?}");
+    // The other line's half as strong: twice the usage, theirs kept.
+    let (theirs, _) = run((version("a"), strong.clone()), (version("b"), weak.clone()));
+    let twice: Vec<f64> = usages(&one).iter().map(|u| 2.0 * u).collect();
+    let near = |a: &[f64], b: &[f64]| {
+        a.len() == b.len()
+            && a.iter()
+                .zip(b)
+                .all(|(a, b)| (a - b).abs() <= 1e-9 * b.max(1.0))
+    };
+    assert!(
+        near(&usages(&theirs), &twice),
+        "{:?} {twice:?}",
+        usages(&theirs)
+    );
+    let whose = format!("line {other}'s version of its type");
+    for (_, _, s) in theirs.cases.iter().filter(|c| c.2.loads.is_some()) {
+        assert_eq!(s.under.as_deref(), Some(whose.as_str()));
+        assert_eq!(s.structure, ws.structures[0]);
+    }
+    // The other way round, the same usage.
+    let (ours, _) = run((version("b"), weak), (version("a"), strong.clone()));
+    assert!(near(&usages(&ours), &twice));
+    assert!(shared(&ours, "not larger"));
+    // A version nobody can check does not pass by the other's usage.
+    let (without, _) = run((version("a"), strong.clone()), (version("c"), bare));
+    assert!(near(&usages(&without), &usages(&one)));
+    let mut used = (without.cases.iter()).filter(|c| c.2.governing().is_some());
+    assert!(used.all(|c| c.2.noted > 0));
+    // One not known: not all checked, unless told the same.
+    let (_, said) = run((version("a"), strong.clone()), (None, strong));
+    assert!(
+        !said.iter().any(|n| n.contains("is not checked")),
+        "{said:?}"
+    );
+}
+
+/// Twins of one type standing otherwise are not one tower.
+#[test]
+fn twins_standing_otherwise_are_told_apart() {
+    let (_country, net) = country(150, 1, "otherwise");
+    let line = net.line(&net.models[0].0);
+    let a = (line.structures.iter())
+        .find(|s| s.points.len() > 1)
+        .expect("a structure with points");
+    let otherwise = |change: &dyn Fn(&mut ohl_line::Structure)| {
+        let mut b = a.clone();
+        change(&mut b);
+        crate::loads::stands_otherwise(a, &b)
+    };
+    // Moved or turned whole: in its own axes the same.
+    assert_eq!(otherwise(&|_| ()), None);
+    let moved = |b: &mut ohl_line::Structure| {
+        b.position[0] += 0.3;
+        b.points.iter_mut().for_each(|p| p.position[0] += 0.3);
+    };
+    assert_eq!(otherwise(&moved), None);
+    assert_eq!(otherwise(&|b| b.points[0].position[2] += 0.05), None);
+    let higher = otherwise(&|b| b.points[0].position[2] += 3.0).expect("told");
+    assert!(higher.contains("3.00 m"), "{higher}");
+    let less = otherwise(&|b| drop(b.points.remove(0))).expect("told");
+    assert!(less.contains(&a.points[0].label), "{less}");
 }

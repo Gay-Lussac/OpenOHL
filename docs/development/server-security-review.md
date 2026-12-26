@@ -336,6 +336,7 @@ branch, else nothing of it is kept) and `schema_11_brought_to_12`
 | Library files forced in | library changes left out of the branch and listed (an addition goes through a library request) | `sort` |
 | An id of the model overwritten by an added object | renamed `BRANCH-id` (what refers to it following) before it is applied; ids of other kinds refuse the line | `renamed_changes` |
 | The same work brought back twice | the export's record keeps each head brought back; a second time refused, naming its branch | `ohl_store_pg::offline` `note_brought_back` |
+| What an exported file tells of another line's structure types | a hash only (`type_versions`), and only where the exporter may read each file it is made of: the type's, the routes' own entries and the files a check reads beside them; else left out, and the check on the file says it does not know | `network_offline.rs` `twins_types` |
 | A plugin's data the network does not allow | the plugin gate as for a bundle | `plugin_gate::bundle_refusal` |
 | An import not traced | every import in the audit (`import branches`), every refused line as `refused` | `import_branches` |
 

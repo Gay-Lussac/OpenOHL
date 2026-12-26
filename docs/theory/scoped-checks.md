@@ -289,7 +289,8 @@ there kept (the check then incomplete, never a pass). That case is
 checked by **the same structure check as the line's own loads**
 (`ohl_loads::capacity`, `ohl_scope::loads::tower_usage`): allowable
 spans, allowable loads, the finite-element model, the pole, the type's
-and member sections' libraries of the working set's line, its structure
+and member sections' libraries of the working set's line (and of another line
+that holds another version of the type, below), its structure
 groups set aside (the cases are those the loads took).
 
 - **The result per member is the larger of the line's own loads and
@@ -316,6 +317,31 @@ groups set aside (the cases are those the loads took).
   a larger weight span, **conservative**. The other lines' own positions
   are not in this line's spans (their wires' spans are their own lines'),
   checked by allowable spans in their lines.
+- **Each line's own version of the type** (built 2026-12-26, in active
+  development, not approved yet): twins are found by the type's name, and a
+  line, or a route pinned to a release of its own, may hold another version
+  under it. Where another line's twin is not known to stand as this line's
+  tower does (the type's values, the files beside it that a check may read, the
+  extension and the legs all the same), the tower is checked **again as that
+  line has it**, under the same loads. **The larger usage is kept**, the other
+  named, as on [routes of several
+  versions](route-parameters.md#library-sets-per-route). One version in every
+  line: nothing is computed again and the results are the same bit for bit.
+- **NOT ON THE SAFE SIDE** where one of the versions gives no usage (no
+  capacity, no model, or one that does not compute): it may be weaker than the
+  one the usage is of. What makes it safe: the lines pinned to one release of
+  the structure types, or that release with a capacity, a model or a pole.
+- **NOT ALL CHECKED** where another line's version is not read: an offline
+  working set's file holds no other line's structure types. The export writes
+  what tells their versions apart, so a tower standing as one version in both
+  lines is not said; a different version, one its user may not read, or an
+  export of before 2026-12-26 is. What makes it safe: the check on the
+  network's server, or one release in both lines.
+- **Not one tower** (NOT ON THE SAFE SIDE, said): twins of which one has an attachment
+  point the other has not, or one standing more than 0.10 m elsewhere in the
+  twin's own axes, cannot be the same tower. The loads are added at the points
+  of one name, so the loads and the usage can be wrong either way. What makes
+  it safe: one type, extension and legs in both lines, or two towers apart.
 - **NOT ALL CHECKED** for twins turned more than 0.5° apart (said, with
   the angle): each line's loads are in its own twin's axes and at its
   points by label, added as if the axes were one; with the twins turned

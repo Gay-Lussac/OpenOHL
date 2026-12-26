@@ -202,6 +202,18 @@ pub trait Neighbourhood {
     ) -> Option<Result<Arc<loads::StructureChecks>, String>> {
         None
     }
+    /// What tells the versions `types` (by their ids in `model`'s library) of
+    /// structure `id`'s type from those of another line: the same text for the
+    /// same type with the same files beside it, whatever its id. `None` (the
+    /// default): not known here.
+    fn type_versions(
+        &mut self,
+        _model: &str,
+        _id: &str,
+        _types: &[String],
+    ) -> Option<BTreeSet<String>> {
+        None
+    }
 }
 
 /// Every potential a section of `line` can have: each phase of each of

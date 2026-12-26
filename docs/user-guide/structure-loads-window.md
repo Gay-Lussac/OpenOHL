@@ -343,6 +343,16 @@ What is said:
   check takes each line's cases as written) — the larger of the two
   usages is kept, so a tower governed by this line's own loads is safe;
   untick it to compare both without them.
+- **Another version of the type in another line** (since 2026-12-26): the
+  network's check looks at the tower as each line has it and keeps the larger
+  usage; the note names the line. This window has only your line's structure
+  types: a tower that stands otherwise in another line, or may do so, is
+  **NOT ALL CHECKED** here. Check it on the server, or pin both lines to one
+  release of the structure types.
+- **Cannot be the same tower** (NOT ON THE SAFE SIDE): the other line's tower has
+  other attachment points, or one more than 0.10 m elsewhere. The loads and
+  the usage can be wrong either way: give both lines the same type, extension
+  and legs, or move them apart if they are two towers.
 - **NOT ALL CHECKED**: twins turned more than 0.5° apart (each line's loads
   are in its own twin's axes and at its points by label: give the twins
   one orientation), a usage not computed (why said), and everything the

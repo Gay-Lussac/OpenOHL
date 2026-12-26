@@ -55,6 +55,7 @@ struct FileNet<'a> {
 struct Other {
     line: Line,
     libraries: BTreeMap<String, BTreeMap<String, String>>,
+    type_versions: BTreeMap<String, BTreeSet<String>>,
 }
 
 /// The cases of a line from its weather and load case files (none: the
@@ -91,6 +92,17 @@ impl FileNet<'_> {
     fn covered(&self, area: &Bounds) -> bool {
         let a = self.meta.area;
         area.min[0] >= a[0] && area.min[1] >= a[1] && area.max[0] <= a[2] && area.max[1] <= a[3]
+    }
+
+    /// The files a check of the own line's structures reads, its routes' own
+    /// entries among them.
+    fn check_files(&self) -> Result<BTreeMap<String, Vec<(String, String)>>, String> {
+        (crate::packager::CHECK_LIBRARIES.iter())
+            .map(|(kind, _)| {
+                let files = self.session.engine_library_files(kind);
+                Ok(((*kind).to_owned(), files.map_err(|e| e.to_string())?))
+            })
+            .collect()
     }
 
     fn line(&self, model: &str) -> Option<&Line> {
@@ -133,7 +145,7 @@ impl FileNet<'_> {
                 files.insert(
                     kind.to_owned(),
                     self.session
-                        .library_files(kind)
+                        .engine_library_files(kind)
                         .map_err(|e| e.to_string())?,
                 );
             }
@@ -265,7 +277,7 @@ impl Neighbourhood for FileNet<'_> {
                 files.insert(
                     kind.to_owned(),
                     self.session
-                        .library_files(kind)
+                        .engine_library_files(kind)
                         .map_err(|e| e.to_string())?,
                 );
             }
@@ -325,18 +337,27 @@ impl Neighbourhood for FileNet<'_> {
                 "line {model}'s structure libraries are not in the offline working set"
             )));
         }
-        let mut kinds = BTreeMap::new();
-        for (kind, _) in crate::packager::CHECK_LIBRARIES {
-            match self.session.library_files(kind) {
-                Ok(f) => {
-                    kinds.insert(kind.to_owned(), f);
-                }
-                Err(e) => return Some(Err(e.to_string())),
-            }
-        }
+        let kinds = match self.check_files() {
+            Ok(k) => k,
+            Err(e) => return Some(Err(e)),
+        };
         // On the user's own computer: its plugins as OHL-Design runs them.
         // In this call's own work folder, removed with its answer.
         Some(crate::packager::structure_checks(&kinds, &self.work, true).map(Arc::new))
+    }
+
+    fn type_versions(
+        &mut self,
+        model: &str,
+        id: &str,
+        types: &[String],
+    ) -> Option<BTreeSet<String>> {
+        if model != self.own {
+            // As the export wrote it (one of before, or a type its user may
+            // not read: not known).
+            return self.others.get(model)?.type_versions.get(id).cloned();
+        }
+        crate::packager::type_versions(&self.check_files().ok()?, types)
     }
 }
 
@@ -518,6 +539,7 @@ fn on_file<T>(
                         Other {
                             line: n.line,
                             libraries: n.libraries,
+                            type_versions: n.type_versions,
                         },
                     )
                 })

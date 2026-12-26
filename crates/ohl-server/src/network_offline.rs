@@ -116,6 +116,8 @@ pub(super) struct NeighbourPlan {
     part: ohl_line::Line,
     libraries: BTreeMap<String, BTreeMap<String, String>>,
     types: Option<(u64, Arc<LibFiles>)>,
+    /// [`NeighbourLine::type_versions`].
+    type_versions: BTreeMap<String, BTreeSet<String>>,
 }
 
 /// What an export's record and report need, decided on the authority.
@@ -262,6 +264,7 @@ pub(super) fn write_export(plan: ExportPlan) -> ExportWritten {
                 model: n.model,
                 line,
                 libraries: n.libraries,
+                type_versions: n.type_versions,
             }
         })
         .collect();
@@ -401,6 +404,77 @@ impl NetHost {
             &[],
             ohl_session::interest::SOLVE_NEAR,
         )
+    }
+
+    /// What tells the types' versions of the structures of `part` (of line
+    /// `model`) standing where one of line `code`'s working set does
+    /// ([`NeighbourLine::type_versions`]); a type whose file `rights` may not
+    /// read is left out.
+    ///
+    /// Expected cost: a look at each pair of structures; the types' files read
+    /// where one stands there.
+    fn twins_types(
+        &mut self,
+        rights: &UserRights,
+        code: &str,
+        extent: &Extent,
+        model: &str,
+        part: &ohl_line::Line,
+    ) -> Result<BTreeMap<String, BTreeSet<String>>, String> {
+        let own = self.models[code].session.line();
+        let ours: Vec<[f64; 3]> = (extent.wanted.iter())
+            .filter(|(k, _)| *k == Kind::Structure)
+            .filter_map(|(_, id)| own.structure(id).map(|s| s.position))
+            .collect();
+        let twin = |s: &&ohl_line::Structure| {
+            let d = |p: &[f64; 3]| (p[0] - s.position[0]).hypot(p[1] - s.position[1]);
+            s.structure_type.is_some()
+                && (ours.iter()).any(|p| d(p) <= ohl_scope::reach::TWIN_TOLERANCE)
+        };
+        let twins: Vec<&ohl_line::Structure> = part.structures.iter().filter(twin).collect();
+        if twins.is_empty() {
+            return Ok(BTreeMap::new());
+        }
+        let m = &self.models[model];
+        let files = m.check_files()?;
+        let entries = m.session.route_library_entries();
+        let file = |kind: &str, name: &String| format!("{kind}/{name}");
+        // Who may read what a version tells of: each file beside the types…
+        let beside: Vec<String> = (files.iter())
+            .filter(|(kind, _)| *kind != "structures")
+            .flat_map(|(kind, list)| list.iter().map(move |(name, _)| file(kind, name)))
+            .collect();
+        if !(beside.iter()).all(|o| self.visible(rights, model, Kind::Library, o)) {
+            return Ok(BTreeMap::new());
+        }
+        let mut out = BTreeMap::new();
+        for s in twins {
+            let types = ohl_loads::route_types::every_version(part, &s.id);
+            // …and the types': the model's files, the routes' own entries.
+            let mut objects: Vec<String> = (entries.iter())
+                .filter(|e| types.contains(&e.qualified()))
+                .map(ohl_session::country::RouteEntry::id)
+                .collect();
+            for (name, text) in files.get("structures").into_iter().flatten() {
+                let holds = types.iter().any(|t| text.contains(t.as_str()))
+                    && ohl_session::country::entries(name, text)
+                        .is_ok_and(|e| e.iter().any(|e| types.contains(&e.id)));
+                let of_route = objects.iter().any(|o| {
+                    (entries.iter().filter(|e| e.id() == *o))
+                        .any(|e| e.engine_file().is_ok_and(|(n, _)| n == *name))
+                });
+                if holds && !of_route {
+                    objects.push(file("structures", name));
+                }
+            }
+            if !(objects.iter()).all(|o| self.visible(rights, model, Kind::Library, o)) {
+                continue;
+            }
+            if let Some(v) = crate::packager::type_versions(&files, &types) {
+                out.insert(s.id.clone(), v);
+            }
+        }
+        Ok(out)
     }
 
     /// Exports working set `spec` of `user` (acting with `rights`) as an
@@ -673,6 +747,7 @@ impl NetHost {
                     }
                 }
             }
+            let type_versions = self.twins_types(rights, &code, &extent, &model, &part)?;
             let m = self.models.get_mut(&model).expect("a model");
             let types = m.session.any_typed().then(|| (m.libs_rev, m.libs()));
             neighbours.push(NeighbourPlan {
@@ -680,6 +755,7 @@ impl NetHost {
                 part,
                 libraries,
                 types,
+                type_versions,
             });
         }
         let number = self.net.next_offline_export().map_err(s)?;

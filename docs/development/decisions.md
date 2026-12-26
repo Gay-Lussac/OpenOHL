@@ -227,6 +227,26 @@ Built, in active development (not approved yet): roadmap O17, question 32 of C3.
 - **Move attachment point and Link to a joint do not change a release's type**: the structure alone, or the type in
   the network's library with a new release.
 
+## 2026-12-26 (a shared tower checked as each line has it)
+
+Built, in active development (not approved yet): roadmap O17, question 32 of C3.
+[Theory](../theory/scoped-checks.md#the-usage-of-a-shared-tower-on-every-lines-loads).
+
+- **Two lines may hold two versions of one type under one name**, by a release each is pinned to. A tower they share is
+  then checked as each has it under the same loads, the larger usage kept and named. One version in both: nothing
+  computed again.
+- **A version counts as the same only when all a check may read is the same**: the type, its companion files, the
+  extension and the legs. A difference in a file the type does not use costs a second check, never a missing one.
+- **Twins that differ in their attachment points are said to be no one tower** (over 0.10 m, or a point missing). They
+  are still listed as twins: which of the two lines is wrong is not for the program to decide.
+- **An offline file says when two versions are the same without holding the other line's types**: a hash of what its
+  user may read. Where it cannot tell, the tower is NOT ALL CHECKED.
+- **The network's checks read the routes' own entries of the libraries** as OHL-Design does; before, a tower on a
+  route pinned to a release of its own was not checked there, and said so.
+- **Lines of structure types are solved in the network's checks also where their alignments' points are tied to
+  towers.** Before, a check took a part of such a line, refused it for the towers left out of the part, and said of
+  its wires that they did not solve.
+
 ## 2026-12-26 (foundations: the first two tools to build them)
 
 Built, in active development (not approved yet). No calculation and no format changes. Guide:
