@@ -880,7 +880,11 @@ pub fn sag_to_limits(
 fn rigid_trials(asked: ohl_line::StructuresInSolve) -> Option<String> {
     (!asked.is_default()).then(|| {
         format!(
-            "NOT ON THE SAFE SIDE: the stringings are found with the structures rigid (calculation              level 2), although the line asks for {}. Left out: structures that give under the              wires' pull, which moves tension from one span to another; in a span it can then be              above what the rules allow. Safe: Checks › Wire tensions with the stringings found,              which takes the line's level",
+            "NOT ON THE SAFE SIDE: the stringings are found with the structures rigid \
+             (calculation level 2), although the line asks for {}. Left out: structures that \
+             give under the wires' pull, which moves tension from one span to another; in a span \
+             it can then be above what the rules allow. Safe: Checks › Wire tensions with the \
+             stringings found, which takes the line's level",
             asked.describe()
         )
     })
@@ -1857,6 +1861,7 @@ mod sag_tests {
         line.solver.structures = ohl_line::StructuresInSolve::Linear;
         let (of_all, _) = run(&line, -20.0);
         assert!(rigid(&of_all), "{of_all:?}");
+        assert!(!of_all.iter().any(|n| n.contains("  ")), "{of_all:?}");
     }
 
     /// The step to whole newtons: a trial not solved steps it down and is
