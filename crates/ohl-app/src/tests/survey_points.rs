@@ -171,6 +171,97 @@ fn survey_points_changed_inside_an_area_are_one_undo_step() {
     assert_eq!(m.ground.as_ref().unwrap().num_points(), 2960);
 }
 
+/// A coded survey point that no applying rule checks is said by the
+/// Clearances, the Vertical clearances and the Thermal rating alike, and
+/// how many are checked (2026-12-25): a rule for the road's vehicles that
+/// applies in no weather case checked checks none of them, though its class
+/// is theirs; the ground rule checks the road, not the vehicles on it.
+#[test]
+fn coded_points_no_applying_rule_checks_are_said() {
+    use crate::clearance_zones::{ZoneWindow, first_rule};
+    use ohl_clearance::rules::Requirement;
+    let mut m = surveyed_project("points-said", &[]);
+    let ctx = egui::Context::default();
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(300);
+    let wait = || {
+        assert!(std::time::Instant::now() < end, "no answer in 300 s");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    };
+    for applies in [true, false] {
+        // (No case: every one; else a case the project does not have.)
+        let cases: Vec<String> = if applies {
+            Vec::new()
+        } else {
+            vec!["nowhere".into()]
+        };
+        let mut rules = ohl_clearance::RuleSet::parse(
+            "[[rule]]\nname = \"Vehicles\"\ntarget = \"points\"\nclasses = [11]\n\
+             radial = \"6.3 m\"\n\n\
+             [[rule]]\nname = \"Ground\"\ntarget = \"ground\"\nvertical = \"1 m\"\n",
+        )
+        .unwrap()
+        .rules;
+        rules[0].cases = cases.clone();
+        let mut said: Vec<(&str, Vec<String>)> = Vec::new();
+
+        let case = m.cases[0].case.clone();
+        let input = crate::clearance::Input {
+            solved: None,
+            sections: m.line.sections.iter().map(|s| s.id.clone()).collect(),
+            ..crate::clearance::Input::one_case(&m, &case, Vec::new(), Vec::new(), rules.clone())
+        };
+        said.push(("clearances", crate::clearance::run(&input).unwrap().notes));
+
+        let mut w = ZoneWindow::new(ohl_clearance::Measure::Vertical);
+        w.rules = vec![
+            ohl_clearance::zone::ZoneRule {
+                distance: Requirement::Fixed(1.0),
+                ..first_rule()
+            },
+            ohl_clearance::zone::ZoneRule {
+                name: "Vehicles".into(),
+                ground: false,
+                classes: vec![11],
+                cases: cases.clone(),
+                distance: Requirement::Fixed(1.0),
+                ..first_rule()
+            },
+        ];
+        w.start(&mut m, &ctx);
+        while w.result().1 {
+            w.poll();
+            wait();
+        }
+        let zone = w.result().0.expect("a result").as_ref().expect("a run");
+        said.push(("vertical clearances", zone.zone.notes.clone()));
+
+        let mut w = crate::thermal::ThermalWindow::default();
+        w.mode = crate::thermal::ClearanceMode::Limit;
+        w.start(&m, rules, &ctx);
+        while w.running() {
+            w.poll();
+            wait();
+        }
+        let limits = w.limits.expect("run").expect("limits");
+        said.push(("thermal rating", limits[0].notes.clone()));
+
+        for (what, notes) in &said {
+            let has = |of: &str| notes.iter().any(|n| n.contains(of));
+            let left = notes.iter().find(|n| n.contains("that stay ground"));
+            assert_eq!(left.is_some(), !applies, "{what}: {notes:?}");
+            assert_eq!(
+                has("80 coded survey point(s) of the rules' classes checked"),
+                applies,
+                "{what}: {notes:?}"
+            );
+            if let Some(n) = left {
+                assert!(n.starts_with("NOT ON THE SAFE SIDE: 80 coded"), "{n}");
+                assert!(n.contains("class 11"), "{n}");
+            }
+        }
+    }
+}
+
 /// Checks › Thermal rating › Clearance takes the survey's coded points as
 /// the other clearance windows and `ohl thermal` do (2026-12-24: it took
 /// the LiDAR points only, so that a surveyed object did not limit the

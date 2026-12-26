@@ -429,6 +429,7 @@ fn prepare(a: &TargetArgs, still: f64) -> Result<Inputs, String> {
             thin: a.thin,
             rules: a.rules.as_deref(),
             clearance: a.clearance,
+            cases: std::slice::from_ref(&base),
             other_lines: &[],
             structures: &structures,
             insulators: &insulators,

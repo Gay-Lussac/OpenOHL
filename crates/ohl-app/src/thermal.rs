@@ -656,6 +656,7 @@ impl ThermalWindow {
         let named =
             crate::model::NamedSurfaces::of(model, rules.iter().filter_map(|r| r.surface.clone()));
         let cloud = model.cloud.clone();
+        let counts = model.class_counts.clone();
         let survey = model.survey.clone();
         let withheld = cloud
             .as_ref()
@@ -732,20 +733,38 @@ impl ThermalWindow {
                     .collect();
                 // The points of the point rules' classes, read once (the
                 // survey's coded points too, as the other checks take them:
-                // 2026-12-24). Exit clause: ~1 s per 10⁷ points decoded.
-                let wanted = crate::run_points::classes(&rules, &classes, |r| {
-                    ohl_clearance::applies(r, &base.name)
+                // 2026-12-24). Exit clause: as the other checks' time limit,
+                // which grows with the points (2026-12-25; before, 600 s
+                // whatever their number).
+                let applies = |r: &Rule| ohl_clearance::applies(r, &base.name);
+                let wanted = crate::run_points::classes(&rules, &classes, applies);
+                let count: u64 = cloud.as_ref().map_or(0, |_| {
+                    let of = counts.iter().filter(|(c, _)| wanted.contains(c));
+                    of.map(|(_, n)| n).sum()
                 });
+                let limit = ohl_clearance::zone::time_limit(count);
+                let started = Instant::now();
                 let points = crate::run_points::RunPoints::read(
                     cloud.as_deref(),
                     survey.as_deref(),
                     &wanted,
                     || ohl_lidar::Corridor::along_spans(&on.along(&line), corridor),
                     &ohl_core::budget::Budget::new()
-                        .time_limit(Duration::from_secs(600))
+                        .time_limit(limit)
                         .cancel_token(token.clone()),
                     None,
-                )?;
+                )
+                .map_err(|e| {
+                    if !token.is_cancelled() && started.elapsed() >= limit {
+                        format!(
+                            "{e} — the time limit of {} was reached: fewer rules, a narrower \
+                             corridor or fewer sections make the run faster",
+                            ohl_clearance::zone::time_limit_text(count)
+                        )
+                    } else {
+                        e
+                    }
+                })?;
                 let mut feed = |classes: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)| {
                     points.feed(classes, visit);
                     Ok(())
@@ -760,7 +779,13 @@ impl ThermalWindow {
                     points: points.any().then_some(&mut feed as _),
                 };
                 let mut answer = run(&mut targets);
-                let said = crate::run_points::notes(&withheld, survey.as_deref(), &wanted);
+                let mut said = points.counted();
+                said.extend(crate::run_points::notes(
+                    &withheld,
+                    survey.as_deref(),
+                    &wanted,
+                    crate::run_points::ground(&rules, applies),
+                ));
                 match &mut answer {
                     Answer::Limits(Ok(l)) => {
                         l.iter_mut().for_each(|l| l.notes.extend(said.clone()));

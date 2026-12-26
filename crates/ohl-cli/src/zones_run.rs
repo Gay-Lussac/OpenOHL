@@ -682,11 +682,20 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
         .collect();
     let mut survey_notes = survey.as_ref().map(SurveySplit::notes).unwrap_or_default();
     if let Some(s) = &survey {
-        let classes: Vec<u8> = rules
+        // The rules that apply in a weather case checked.
+        let applying: Vec<_> = rules
+            .iter()
+            .filter(|r| cases.iter().any(|c| r.applies(&c.name)))
+            .collect();
+        let classes: Vec<u8> = applying
             .iter()
             .flat_map(|r| r.classes.iter().copied())
             .collect();
-        survey_notes.extend(ohl_lidar::survey::unchecked_note(&s.targets, &classes));
+        survey_notes.extend(ohl_lidar::survey::unchecked_notes(
+            &s.targets,
+            &classes,
+            applying.iter().any(|r| r.ground),
+        ));
     }
     let ground = if wants_ground {
         ground_of(

@@ -38,14 +38,31 @@ pub(crate) fn classes(
     wanted
 }
 
-/// The survey file's coded points (O28) of the classes `wanted` (none given:
-/// all): targets of the point rules as the LiDAR points are, one rule set
-/// for both.
-pub(crate) fn coded(survey: Option<&Survey>, wanted: Option<&[u8]>) -> Vec<Point> {
+/// Whether a ground rule of `rules` that `applies` is checked: the coded
+/// points that stay ground are then checked as ground.
+pub(crate) fn ground(rules: &[Rule], applies: impl Fn(&Rule) -> bool) -> bool {
+    rules
+        .iter()
+        .any(|r| matches!(r.target, Target::Ground) && applies(r))
+}
+
+/// How many points a run checked: LiDAR points (none: not read) and coded
+/// points of the survey file.
+pub(crate) fn counted(lidar: Option<u64>, coded: usize) -> Vec<String> {
+    let lidar = lidar.map(|n| format!("{n} LiDAR points of the rules' classes checked"));
+    let coded =
+        (coded > 0).then(|| format!("{coded} coded survey point(s) of the rules' classes checked"));
+    lidar.into_iter().chain(coded).collect()
+}
+
+/// The survey file's coded points (O28) of the classes `wanted`:
+/// targets of the point rules as the LiDAR points are, one rule set for
+/// both.
+pub(crate) fn coded(survey: Option<&Survey>, wanted: &[u8]) -> Vec<Point> {
     survey
         .map_or(&[][..], |s| s.split.targets.as_slice())
         .iter()
-        .filter(|t| wanted.is_none_or(|w| w.contains(&t.class)))
+        .filter(|t| wanted.contains(&t.class))
         .map(|t| (t.xyz, t.class))
         .collect()
 }
@@ -60,16 +77,26 @@ pub(crate) fn feed(points: &[Point], classes: &[u8], visit: &mut dyn FnMut(f64, 
 }
 
 /// What a check says of the points it was not given: LiDAR points
-/// `withheld` (O41), coded survey points that left the terrain and no rule
-/// takes, survey points turned off or filtered out (O37): never gone
-/// silently.
-pub(crate) fn notes(withheld: &[(u8, u64)], survey: Option<&Survey>, wanted: &[u8]) -> Vec<String> {
+/// `withheld` (O41), coded survey points that no rule applying in a weather
+/// case checked takes (`wanted`: the classes they take; `ground`: a ground
+/// rule is among them), survey points turned off or filtered out (O37):
+/// never gone silently.
+pub(crate) fn notes(
+    withheld: &[(u8, u64)],
+    survey: Option<&Survey>,
+    wanted: &[u8],
+    ground: bool,
+) -> Vec<String> {
     let mut notes: Vec<String> =
         crate::lidar_edit::withheld_note(withheld, |c| wanted.contains(&c))
             .into_iter()
             .collect();
     if let Some(s) = survey {
-        notes.extend(ohl_lidar::survey::unchecked_note(&s.split.targets, wanted));
+        notes.extend(ohl_lidar::survey::unchecked_notes(
+            &s.split.targets,
+            wanted,
+            ground,
+        ));
         notes.extend(s.left_out_note());
     }
     notes
@@ -80,9 +107,9 @@ pub(crate) struct RunPoints {
     /// The LiDAR points, then the coded ones.
     points: Vec<Point>,
     /// The LiDAR points read (none: no point cloud, or no class asked for).
-    pub lidar: Option<u64>,
+    lidar: Option<u64>,
     /// How many of them are coded points of the survey file.
-    pub coded: usize,
+    coded: usize,
     /// There is a point cloud.
     cloud: bool,
 }
@@ -111,7 +138,7 @@ impl RunPoints {
             )?;
             lidar = Some(stats.points_visited);
         }
-        let coded = coded(survey, Some(wanted));
+        let coded = coded(survey, wanted);
         let n = coded.len();
         points.extend(coded);
         Ok(Self {
@@ -126,6 +153,11 @@ impl RunPoints {
     /// say so).
     pub fn any(&self) -> bool {
         self.cloud || self.coded > 0
+    }
+
+    /// How many it has, in notes ([`counted`]).
+    pub fn counted(&self) -> Vec<String> {
+        counted(self.lidar, self.coded)
     }
 
     /// Gives `visit` the points of the classes asked for.

@@ -226,11 +226,20 @@ views drawn again (milliseconds for thousands of points).
 coded point is a target of the rules whose classes or roles take its
 class — the Clearances tab, the Vertical and Radial clearances windows,
 `ohl line` and `ohl zones` (the same `--lidar-classes` scheme) — with
-the LiDAR points. A point that left the terrain and that no point rule
-of a check takes is said under the results as **NOT ON THE SAFE SIDE**:
-nothing checks the wires against it (it is not ground either); a point
-rule on its class or role, or a ground class for its code, makes it
-safe. The profile and the plan draw each coded object (a point that left
+the LiDAR points. **No coded point goes silent**: one that no rule checks is
+said under the results as **NOT ON THE SAFE SIDE**, by its code and class. A
+rule counts only where it applies in a weather case that is checked (since
+2026-12-25).
+
+- **A point that left the terrain** and that no point rule takes: nothing
+  checks the wires against it (it is not ground either). A point rule on its
+  class or role, or a ground class for its code, makes it safe.
+- **A point that stays ground** and that no point rule takes (said since
+  2026-12-25): the ground rule checks the ground there, not the object standing
+  on it (the *height* of its code: a vehicle on a road); without a ground rule
+  nothing checks it. A point rule on its class or role makes it safe.
+
+The profile and the plan draw each coded object (a point that left
 the terrain, or one with a height) as a triangle in its class's colour
 with its code beside it where there is room — in the profile with a
 stem down to the surveyed point when it has a height; the plan with the

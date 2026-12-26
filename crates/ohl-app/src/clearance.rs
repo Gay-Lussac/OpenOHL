@@ -1674,9 +1674,9 @@ fn run_one(input: &Input) -> Result<Report, String> {
     // The LiDAR points of the point rules' classes, read once from the
     // point cloud in a corridor around the spans (every position checked
     // against them), and the survey file's coded points.
-    let wanted = crate::run_points::classes(rules, &point_classes, |r| {
-        report.cases.iter().any(|c| ohl_clearance::applies(r, c))
-    });
+    let applies = |r: &Rule| report.cases.iter().any(|c| ohl_clearance::applies(r, c));
+    let wanted = crate::run_points::classes(rules, &point_classes, applies);
+    let ground_checked = crate::run_points::ground(rules, applies);
     // Exit clause: 900 s and 20 s per million points of the rules' classes
     // (decided 2026-10-27: it scales with the work); Stop.
     let points = crate::run_points::RunPoints::read(
@@ -1698,17 +1698,7 @@ fn run_one(input: &Input) -> Result<Report, String> {
             e
         }
     })?;
-    if let Some(n) = points.lidar {
-        report
-            .notes
-            .push(format!("{n} LiDAR points of the rules' classes checked"));
-    }
-    if points.coded > 0 {
-        report.notes.push(format!(
-            "{} coded survey point(s) of the rules' classes checked",
-            points.coded
-        ));
-    }
+    report.notes.extend(points.counted());
     let withheld = match input.cloud.as_deref().filter(|_| !wanted.is_empty()) {
         Some(spec) => crate::lidar_edit::withheld_of(spec),
         None => Vec::new(),
@@ -1717,6 +1707,7 @@ fn run_one(input: &Input) -> Result<Report, String> {
         &withheld,
         input.survey.as_deref(),
         &wanted,
+        ground_checked,
     ));
     let mut feed = |classes: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)| {
         points.feed(classes, visit);

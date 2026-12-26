@@ -19,7 +19,9 @@
 //!   ground where a crossing wire or a roof was surveyed) and is a target
 //!   of the point rules of its class only, at its object height above
 //!   the point. A target whose class no rule checks is said as unchecked
-//!   by the check ([`unchecked_note`], NOT ON THE SAFE SIDE).
+//!   by the check ([`unchecked_note`], NOT ON THE SAFE SIDE), as is a
+//!   coded ground point that neither its class nor the ground is checked
+//!   for ([`unchecked_notes`]).
 //!
 //! A point at a height no ground has ([`ohl_terrain::is_height`]: −9999 and
 //! the like) is no target; of the ground it makes a hole. Both are counted
@@ -218,29 +220,76 @@ pub fn split_owned(
 /// point rules take): NOT ON THE SAFE SIDE, with what is left out, why it
 /// can be unsafe and what makes it safe; none when every one is checked.
 pub fn unchecked_note(targets: &[SurveyTarget], checked: &[u8]) -> Option<String> {
-    let mut left: BTreeMap<(u8, &str), usize> = BTreeMap::new();
-    for t in targets
-        .iter()
-        .filter(|t| t.left_ground && !checked.contains(&t.class))
-    {
-        *left.entry((t.class, &*t.code)).or_default() += 1;
-    }
-    if left.is_empty() {
-        return None;
-    }
-    let n: usize = left.values().sum();
-    let codes: Vec<(String, usize)> = left
-        .into_iter()
-        .map(|((c, code), n)| (format!("{code} → class {c}"), n))
-        .collect();
+    let (n, codes) = by_code(
+        targets
+            .iter()
+            .filter(|t| t.left_ground && !checked.contains(&t.class)),
+    )?;
     Some(format!(
         "NOT ON THE SAFE SIDE: {n} coded survey point(s) left the terrain surface and no point \
-         rule of this check takes their class — {} — so nothing checks the wires against them \
+         rule applying in this check takes their class — {} — so nothing checks the wires against them \
          (they are not ground either): a wire can come closer to these objects than any rule \
          allows without a finding. Safe when a point rule takes their classes (or roles), or \
          when the codes are mapped to a ground class",
         list(&codes)
     ))
+}
+
+/// Every coded survey point no rule of the check checks the wires against,
+/// in notes: [`unchecked_note`], and those that stay ground whose class no
+/// point rule takes (`checked`), where it matters (2026-12-25): the object
+/// standing on the point (a vehicle's height on a road) is checked by no
+/// rule, and without a ground rule (`ground`: one applies) the point itself
+/// is not either.
+pub fn unchecked_notes(targets: &[SurveyTarget], checked: &[u8], ground: bool) -> Vec<String> {
+    let stay =
+        by_code(targets.iter().filter(|t| {
+            !t.left_ground && !checked.contains(&t.class) && (!ground || t.height > 0.0)
+        }))
+        .map(|(n, codes)| {
+            let (what, safe) = if ground {
+                (
+                    "so the wires are checked against the ground there, not against the object \
+                 standing on it (the height of its code, such as a vehicle's on a road)",
+                    "",
+                )
+            } else {
+                (
+                    "nor does a ground rule apply, so nothing checks the wires against them",
+                    ", and a ground rule applies in a weather case checked",
+                )
+            };
+            format!(
+                "NOT ON THE SAFE SIDE: {n} coded survey point(s) that stay ground: no point rule \
+             applying in this check takes their class — {} — {what}: a wire can come closer than \
+             any rule allows without a finding. Safe when a point rule takes their classes (or \
+             roles){safe}",
+                list(&codes)
+            )
+        });
+    unchecked_note(targets, checked)
+        .into_iter()
+        .chain(stay)
+        .collect()
+}
+
+/// How many `targets`, and each code with its class and its points; none:
+/// no target.
+fn by_code<'a>(
+    targets: impl Iterator<Item = &'a SurveyTarget>,
+) -> Option<(usize, Vec<(String, usize)>)> {
+    let mut left: BTreeMap<(u8, &str), usize> = BTreeMap::new();
+    for t in targets {
+        *left.entry((t.class, &*t.code)).or_default() += 1;
+    }
+    (!left.is_empty()).then(|| {
+        (
+            left.values().sum(),
+            left.into_iter()
+                .map(|((c, code), n)| (format!("{code} → class {c}"), n))
+                .collect(),
+        )
+    })
 }
 
 #[cfg(test)]
@@ -345,6 +394,18 @@ mod tests {
         let n = unchecked_note(&s.targets, &[11]).unwrap();
         assert!(n.starts_with("NOT ON THE SAFE SIDE") && n.contains("XW → class 64 (1)"));
         assert!(unchecked_note(&s.targets, &[11, 64]).is_none());
+        // The road point stays ground: the vehicle on it is not checked by
+        // a ground rule, nothing is without one.
+        let of = |checked: &[u8], ground| unchecked_notes(&s.targets, checked, ground);
+        assert!(of(&[11, 64], false).is_empty());
+        let road = of(&[64], true);
+        assert_eq!(road.len(), 1, "{road:?}");
+        assert!(road[0].contains("road-l → class 11 (1)") && road[0].contains("a vehicle's"));
+        let none = of(&[], false);
+        assert_eq!(none.len(), 2, "{none:?}");
+        assert!(none[0].contains("XW → class 64 (1)"));
+        assert!(none[1].contains("nor does a ground rule apply"));
+        assert!(none.iter().all(|n| n.starts_with("NOT ON THE SAFE SIDE")));
         // The ground no longer bumps at the crossing wire: built from the
         // ground points, its height there is the ground's (between 500
         // and 500.4), not the wire's 512 as with every point.

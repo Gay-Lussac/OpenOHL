@@ -491,6 +491,7 @@ fn one(a: &ReportArgs) -> Result<One, String> {
                     thin: None,
                     rules: Some(rules),
                     clearance: None,
+                    cases: &chosen,
                     other_lines: &a.other_line,
                     structures: &libs.structures,
                     insulators: &libs.insulators,

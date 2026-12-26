@@ -206,8 +206,12 @@ clearance result (since 2026-12-24, [What was not
 checked](terrain.md#what-was-not-checked)): a section of which nothing was
 checked says **NOT CHECKED** where its limit would stand, never *above* the
 range. The rules to points take the LiDAR points and the survey's coded
-points (*Survey codes*), as the other clearance windows do; points withheld
-or turned off are said.
+points (*Survey codes*), as the other clearance windows do; how many of each
+were checked is said, as are points withheld or turned off and coded points
+that no rule applying to the weather case heated checks ([Survey
+codes](lidar-points.md)). The time limit for reading the LiDAR points is that
+of the other clearance windows: 900 s and 20 s more per million points of the
+rules' classes (since 2026-12-25; before, 600 s whatever their number).
 
 *The clearance limit* — per section:
 

@@ -41,6 +41,9 @@ pub struct Options<'a> {
     pub thin: Option<f64>,
     pub rules: Option<&'a Path>,
     pub clearance: Option<f64>,
+    /// The weather cases checked: a coded survey point that no rule
+    /// applying in one of them checks is said.
+    pub cases: &'a [WeatherCase],
     pub other_lines: &'a [PathBuf],
     pub structures: &'a Path,
     pub insulators: &'a Path,
@@ -426,7 +429,17 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
             if coded > 0 {
                 println!("survey: {coded} coded point(s) of the point rules' classes");
             }
-            if let Some(n) = ohl_lidar::survey::unchecked_note(&split.targets, &needed) {
+            let applies = |r: &Rule| o.cases.iter().any(|c| ohl_clearance::applies(r, &c.name));
+            let checked: Vec<u8> = rules
+                .iter()
+                .zip(&point_classes)
+                .filter(|(r, _)| applies(r))
+                .flat_map(|(_, classes)| classes.iter().copied())
+                .collect();
+            let on_ground = rules
+                .iter()
+                .any(|r| matches!(r.target, Target::Ground) && applies(r));
+            for n in ohl_lidar::survey::unchecked_notes(&split.targets, &checked, on_ground) {
                 println!("  note: {n}");
             }
             Some(Terrain::from_points(&split.ground, None).map_err(|e| e.to_string())?)

@@ -2563,6 +2563,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 thin: *thin,
                 rules: rules.as_deref(),
                 clearance: *clearance,
+                cases: &cases,
                 other_lines: other_line,
                 structures: structure_dir,
                 insulators: insulator_dir,
