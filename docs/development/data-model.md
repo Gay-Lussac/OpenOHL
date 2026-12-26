@@ -2271,7 +2271,10 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   `ohl lidar vegetation --csv` (`vegetation::DANGER_CSV_HEADER`,
   `danger_csv(…, line)`, `questionable_csv(…, line)`), `ohl lidar
   fit-wires --csv`, `ohl thermal clearance-limit|clearance-check --csv`
-  (the governing span's, after `span`). The app's full reports (Wire
+  (the governing span's, after `span`). Since 2026-12-26 those of
+  `galloping`, `row` and `fit-wires` have a row for each section not
+  solved: `not checked: WHY` in the first column, the others empty.
+  The app's full reports (Wire
   tensions, Ice shedding, Galloping ellipses, Vegetation's *Export points
   CSV…*) write the same; the tables' *Export CSV…* add `From structure`,
   `To structure` (`Other from structure`, `Other to structure`) as

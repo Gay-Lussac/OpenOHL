@@ -131,6 +131,9 @@ case "high wind": 10 wires, 0 beyond the right of way (left 20 m, right 20 m)
   S2 span 2          right   -8.16 m  left   17.43 m  2.57 m inside
 ```
 
+A section that did not solve is printed and has a row *not checked: …* in
+the CSV.
+
 How far each wire swings to the right and to the left of its route's
 centreline (alignment, or the line through the structures) in each case,
 to its outer surface (bundle radius and conductor radius, iced in a case

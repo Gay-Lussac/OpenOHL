@@ -660,24 +660,35 @@ pub(crate) fn not_solved(solves: &[RuleSolve]) -> Vec<String> {
         .collect()
 }
 
-/// Solves every section; failures are printed and left out, the suspension
-/// strings the wire lifts said.
-fn solve(line: &Line, library: &ohl_cables::Library, case: &WeatherCase) -> Vec<SectionShape> {
-    let mut shapes = Vec::new();
-    for (section, r) in line
-        .sections
-        .iter()
-        .zip(ohl_line::solve::solve_line(line, library, case))
-    {
-        match r {
-            Ok(s) => shapes.push(s),
-            Err(e) => println!("  section {} not solved: {e}", section.id),
-        }
+/// Solves every section; failures are printed, left out and added to the
+/// CSV `rows` ([`not_checked_row`]), the suspension strings the wire lifts
+/// said.
+fn solve(
+    line: &Line,
+    library: &ohl_cables::Library,
+    case: &WeatherCase,
+    rows: &mut String,
+) -> Vec<SectionShape> {
+    let (shapes, failed) = crate::solved::sections(line, library, case);
+    for (id, e) in failed {
+        println!("  section {id} not solved: {e}");
+        not_checked_row(
+            rows,
+            &format!("\"{}\": section {id} not solved: {e}", case.name),
+        );
     }
     for n in ohl_clearance::solve_notes::of_states([(case.name.as_str(), &shapes[..])]) {
         println!("  {n}");
     }
     shapes
+}
+
+/// A row of the CSV `rows` (its first line the columns) for what was not
+/// checked: "not checked: `why`" in the first column, the others empty.
+fn not_checked_row(rows: &mut String, why: &str) {
+    let columns = rows.lines().next().map_or(0, |l| l.matches(',').count());
+    let first = csv_field(&format!("not checked: {why}"));
+    let _ = writeln!(rows, "{first}{}", ",".repeat(columns));
 }
 
 /// Prints `notes` (the local conditions') and what the wires' solve leaves
@@ -758,7 +769,7 @@ pub fn clearance(command: ClearanceCommand) -> Result<(), String> {
                 // By the parameters' calculation (2026-11-01; none: each
                 // section's own).
                 let by = ohl_clearance::calculation::line_for(&line, params.calculation);
-                let shapes = solve(&by, &library, case);
+                let shapes = solve(&by, &library, case, &mut rows);
                 let wires = galloping::galloping_wires(&line, &shapes, &library);
                 // Exit clause: well under a second for any line; 5 min is
                 // far beyond.
@@ -864,7 +875,7 @@ pub fn clearance(command: ClearanceCommand) -> Result<(), String> {
                 "case,section,span,from_structure,to_structure,right_m,left_m,encroachment_m,x,y,z\n",
             );
             for case in &chosen {
-                let shapes = solve(&line, &library, case);
+                let shapes = solve(&line, &library, case, &mut rows);
                 let wires = wires_of(&line, &shapes, &[]);
                 let mut results = ohl_clearance::blowout::row_check(&wires, &centres, left, right);
                 results.sort_by(|a, b| b.encroachment.total_cmp(&a.encroachment));
@@ -1651,7 +1662,10 @@ pub fn fit_wires(a: FitArgs) -> Result<(), String> {
         "model",
         ohl_core::units::Temperature::from_celsius(a.temperature),
     );
-    let shapes = solve(&line, &library, &case);
+    let mut rows = String::from(
+        "section,span,from_structure,to_structure,points,dropped,rms_m,catenary_m,sag_m,model_sag_m,sag_difference_m,mid_difference_m,low_x,low_y,low_z,low_difference_m,temperature_c\n",
+    );
+    let shapes = solve(&line, &library, &case, &mut rows);
     let wires = wires_of(&line, &shapes, &[]);
     let params = FitParams {
         lateral: a.lateral,
@@ -1675,9 +1689,6 @@ pub fn fit_wires(a: FitArgs) -> Result<(), String> {
     );
     // Exit clause per span: ~10 iterations usual.
     let fits = collector.fit(&Budget::new().max_iterations(500));
-    let mut rows = String::from(
-        "section,span,from_structure,to_structure,points,dropped,rms_m,catenary_m,sag_m,model_sag_m,sag_difference_m,mid_difference_m,low_x,low_y,low_z,low_difference_m,temperature_c\n",
-    );
     println!(
         "  {:<18} {:>6} {:>7} {:>9} {:>9} {:>9} {:>9} {:>8}",
         "span", "points", "rms m", "sag m", "model m", "Δsag m", "Δmid m", "°C"
@@ -1689,6 +1700,7 @@ pub fn fit_wires(a: FitArgs) -> Result<(), String> {
             Ok(f) => f,
             Err(e) => {
                 println!("  {:<18} {e}", wire_name(w));
+                not_checked_row(&mut rows, &format!("{}: {e}", wire_name(w)));
                 continue;
             }
         };

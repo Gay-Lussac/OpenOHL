@@ -4,8 +4,9 @@
 
 //! A section (and the jumper on it) that does not solve is named with why
 //! in what is made of the line — the heights report, the summary, another
-//! version on the sheets, the fields, the wire clearance report — never
-//! left out in silence.
+//! version on the sheets, the fields, the wire clearance report, the written
+//! results of the galloping, the right of way and the wire fit — never left
+//! out in silence.
 
 use std::path::PathBuf;
 
@@ -135,4 +136,51 @@ fn a_jumper_not_solved_is_named() {
         said.contains(&format!("jumper {JUMPER} not solved")),
         "{said}"
     );
+}
+
+/// The written result of the galloping, the right of way and the wire fit
+/// names the section too: a row "not checked" with as many columns as the
+/// others.
+#[test]
+fn the_written_results_name_the_section_not_solved() {
+    let (dir, line) = bad_line("written");
+    let params = example("galloping-example.ohlg").display().to_string();
+    let cloud = example("synthetic-lidar.las").display().to_string();
+    let cables = root().join("libraries/cables").display().to_string();
+    let weather = example("weather-cases.ohlwc").display().to_string();
+    let runs: [&[&str]; 3] = [
+        &[
+            "clearance",
+            "galloping",
+            "--params",
+            &params,
+            "--weather",
+            &weather,
+        ],
+        &[
+            "clearance",
+            "row",
+            "--half-width",
+            "20",
+            "--weather",
+            &weather,
+        ],
+        &["lidar", "fit-wires", "--lidar", &cloud, "--no-temperature"],
+    ];
+    for args in runs {
+        let csv = dir.join(format!("{}.csv", args[1]));
+        let out = csv.display().to_string();
+        let given = [&line, "--library", &cables, "--csv", &out];
+        let run = ohl(&[&args[..2], &given, &args[2..]].concat());
+        assert!(run.status.success(), "{args:?}: {}", text(&run));
+        let written = std::fs::read_to_string(csv).unwrap();
+        let columns = written.lines().next().unwrap().matches(',').count();
+        let row = written
+            .lines()
+            .find(|l| l.starts_with("\"not checked: "))
+            .unwrap_or_else(|| panic!("{args:?}: {written}"));
+        assert!(row.contains("section S1 not solved: "), "{row}");
+        let (_, rest) = row.rsplit_once('"').unwrap();
+        assert_eq!(rest, ",".repeat(columns), "{row}");
+    }
 }

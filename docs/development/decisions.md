@@ -84,6 +84,14 @@ Built, in active development (not approved yet). No computed number changes.
   leaves out, each note with the line's name, as `ohl line --other-line` does since 2026-12-25.
 - **Jumpers that do not solve** are named by the wire clearance report, `ohl electrical` and the network's magnetic
   field check; **As-built wires** names the sections not compared and the spans without a temperature.
+- **The network's clearance check** says of each line near what its wires' solve leaves out, as the Wire clearances
+  window does; before, only the single parameter set.
+- **A finding's wire that does not solve again for the views** is said beside the finding, with why; before, there was
+  no wire and no word.
+- **The CSV files of `ohl clearance galloping`, `ohl clearance row` and `ohl lidar fit-wires`** have a row *not
+  checked: …* for each section without a solution (and each span without a fit); before, only the console said it.
+- **No gap of several spaces inside a sentence** in the programs' texts: `tools/check_words.py`, part of
+  `tools/check.sh`, finds texts written over several lines that kept the source's indentation. Five were repaired.
 
 ## 2026-12-25 (what a check leaves out, said by every check)
 

@@ -150,5 +150,7 @@ ohl lidar fit-wires LINE.ohl.json (--lidar FILE.las | --pointcloud PROJECT.ohl#N
 ```
 
 The CSV has a row per span: section, span, `from_structure`,
-`to_structure`, then the fit. An example run:
+`to_structure`, then the fit; and a row *not checked: …* for each
+section that did not solve and each span that could not be fitted. An
+example run:
 [Analyses › As-built wires](analyses.md#as-built-wires).
