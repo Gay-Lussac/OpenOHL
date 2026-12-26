@@ -333,13 +333,16 @@ members: 22.0 % in case model (member m2 (compression 38.4 kN of 174.3 kN (KL/r 
   model: NOT ON THE SAFE SIDE
   model: members 22.0 % — member m2 (compression 38.4 kN of 174.3 kN (KL/r 130) [assumed: …] [not on the safe side: …])
 The run: NOT ON THE SAFE SIDE
-  NOT ON THE SAFE SIDE: 178 parts: bending not checked (axial check: a truss member …): what it would add about z is not known (no section modulus or no yield strength: give the section's) …
+  NOT ON THE SAFE SIDE: 145 parts: bending not checked (axial check: a truss member …): what it would add about z is not known (no section modulus or no yield strength: give the section's) …
+  NOT ON THE SAFE SIDE: 127 parts: more than one hole in a section not checked: the number of holes in one section is not given … give the bolts' `holes` or the end's `gauge_lines`, bending not checked …
   not all checked: 4 parts: … (case wind, case ice, unbalanced, case body wind and 1 more)
 ```
 
 The example's sections give an area and a second moment only: what the
 members' own weight adds by bending them is not known, so its cases do not
-pass (since 2026-12-25). A section from the library gives its modulus.
+pass (since 2026-12-25). A section from the library gives its modulus. Its bolts
+do not say how many holes are in one section, which its members in tension say
+too (since 2026-12-26).
 
 **Library profiles alone do not make it pass**, and the example stays as it is
 (measured 2026-12-26 with the [profiles to start with](section-library.md)).

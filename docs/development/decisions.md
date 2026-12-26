@@ -8,6 +8,15 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-26 (the lattice codes: holes and bolts not known at a member's end)
+
+Built, in active development (not approved yet). [ASCE 10-97](../theory/asce10.md#tension),
+[SIA 263](../theory/sia263.md#tension). The plugins `asce10` and `sia263` are 0.2.6.
+
+- **The number of holes in one section not given**: a hole in each leg of an angle, as for a member without bolts,
+  instead of one in all. Usages in tension rise or stay. Still too few for a wide leg with two gauge lines: said NOT
+  ON THE SAFE SIDE with two bolts or more, with what to give. One bolt cannot be on two lines: no mark.
+
 ## 2026-12-26 (a warning about a line that may not be seen)
 
 Built, in active development (not approved yet). [Checks on the server](../user-guide/server.md).

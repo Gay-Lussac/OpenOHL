@@ -109,6 +109,35 @@ pub fn leg_holes(s: &Section) -> Option<(u32, f64)> {
     }
 }
 
+/// The holes in one section of an end with bolts `b`: given, else one in
+/// each leg of an angle section ([`leg_holes`]) and one in another shape
+/// (2026-12-26; before, one in all), said in `notes`. Still too few where
+/// a wide leg has two gauge lines: said not on the safe side, but not of a
+/// single bolt (it cannot be on two lines) or where the section's own
+/// tension resistance is given (no net section is taken then).
+pub fn section_holes(s: &Section, b: &Bolts, notes: &mut Vec<String>) -> u32 {
+    if let Some(n) = b.holes {
+        return n;
+    }
+    let legs = leg_holes(s).map(|l| l.0);
+    notes.push(match legs {
+        Some(n) => format!("a hole in each leg ({n} in one section)"),
+        None => "one hole per section".into(),
+    });
+    if b.count != 1 && s.tension.is_none() {
+        notes.push(format!(
+            "{} not checked: the number of holes in one section is not given, and more of them \
+             lower the tension it carries — give the bolts' `holes` or the end's `gauge_lines`",
+            if legs.is_some() {
+                "two gauge lines in a wide leg"
+            } else {
+                "more than one hole in a section"
+            }
+        ));
+    }
+    legs.unwrap_or(1)
+}
+
 /// The legs of a single angle, m: (long, short); none for another shape.
 pub fn angle_legs(s: &Section) -> Option<(f64, f64)> {
     match s.profile.as_ref()?.shape {

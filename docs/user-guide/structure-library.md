@@ -265,7 +265,9 @@ bolts = { diameter = "16 mm", hole = "17.5 mm", count = 2, shear_planes = 1,
                                    # per end: count (0: the holes only, no bolt check);
                                    # grade: optional, SIA 263's shear factor by it;
                                    # per bolt and shear plane: shear_capacity;
-                                   # holes: holes in one cross-section (net section)
+                                   # holes: holes in one cross-section (net section);
+                                   # not given: one in each leg of an angle, and with two
+                                   # bolts or more said NOT ON THE SAFE SIDE in tension
 edge_distance = "25 mm"
 end_distance = "27 mm"
 spacing = "50 mm"

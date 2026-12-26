@@ -531,7 +531,9 @@ fn holes_in_each_leg_without_bolts() {
     let c = capacity(&b, None);
     let (t, what) = c.tension.clone().unwrap();
     assert!((t - 590.4e-6 * 355e6 * 0.9).abs() < 1e-6, "{c:?}");
-    assert_eq!(what, "net section at a", "{c:?}");
+    // The other end's holes in one section are not given either: two too
+    // (2026-12-26; before, one, and this end was the weaker). Both alike.
+    assert_eq!(what, "net section", "{c:?}");
     // Not an angle: the gross section, as before.
     let mut s = elastic(10e-4, 50e-8);
     s.yield_strength = Some(355e6);
@@ -1605,4 +1607,61 @@ fn what_a_plate_is_not_checked_for_is_said() {
         "net section of the plate not checked (no yield strength)",
     );
     said(&g, &steel, -1e5, "plate buckling not checked");
+}
+
+/// Bolts whose holes in one section are not given (2026-12-26): a hole in
+/// each leg of the angle, by hand: L 60×6 with no root radius, A = 6 (120 −
+/// 6) = 684 mm², two M16 in 17.5 mm holes, punched 19.1 mm, net 684 − 2 ×
+/// 19.1 × 6 = 454.8 mm², one leg bolted × 0.9 × 355 MPa = 145.3086 kN
+/// (before, one hole: 181.92 kN). Two gauge lines in one leg are said not
+/// checked with what to give, in tension only; of one bolt they are not,
+/// nor with the number given.
+#[test]
+fn a_hole_in_each_leg_where_the_number_is_not_given() {
+    let (s, q) = profiled(ohl_sections::Shape::EqualAngle {
+        h: 0.06,
+        t: 0.006,
+        r: 0.0,
+    });
+    assert!((q.area - 684e-6).abs() < 1e-12);
+    let bolts = Bolts {
+        diameter: 0.016,
+        hole: Some(0.0175),
+        count: 2,
+        shear_planes: 1,
+        shear_capacity: Some(1e6),
+        ultimate: None,
+        holes: None,
+        grade: None,
+    };
+    let design = MemberDesign {
+        bolts: Some(bolts),
+        ..MemberDesign::default()
+    };
+    let mut b = member("b", s, 1.0, design, None);
+    let said = |notes: &[String]| {
+        notes.iter().any(|n| {
+            n.starts_with("two gauge lines in a wide leg not checked") && n.contains("`holes`")
+        })
+    };
+    let c = capacity(&b, None);
+    let (t, what) = c.tension.clone().unwrap();
+    assert!((t - 454.8e-6 * 355e6 * 0.9).abs() < 1e-6, "{c:?}");
+    assert_eq!(what, "net section");
+    assert!(said(&c.tension_assumed), "{c:?}");
+    assert!(!said(&c.compression_assumed), "{c:?}");
+    // One bolt: the same holes, but it cannot be on two lines.
+    b.design.bolts.as_mut().unwrap().count = 1;
+    let c = capacity(&b, None);
+    assert!((c.tension.clone().unwrap().0 - t).abs() < 1e-6, "{c:?}");
+    assert!(!said(&c.tension_assumed), "{c:?}");
+    // Given: as given, nothing said.
+    b.design.bolts = Some(Bolts {
+        holes: Some(1),
+        ..bolts
+    });
+    let c = capacity(&b, None);
+    let one = (684e-6 - 0.0191 * 0.006) * 355e6 * 0.9;
+    assert!((c.tension.clone().unwrap().0 - one).abs() < 1e-6, "{c:?}");
+    assert!(!said(&c.tension_assumed), "{c:?}");
 }

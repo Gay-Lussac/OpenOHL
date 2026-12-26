@@ -60,7 +60,7 @@ pub use ohl_lattice_common::ends::DEFAULT_BOLT;
 use ohl_lattice_common::ends::{
     BothEnds, EndCapacity, StandardHole, angle_legs, assumed_hole, assumed_hole_note,
     condition_words, end_bolts, end_words, leg_holes, leg_not_checked, notes_of_both,
-    plies_in_bearing, typical_bolt, unbolted,
+    plies_in_bearing, section_holes, typical_bolt, unbolted,
 };
 
 /// The method's name in files and results.
@@ -828,6 +828,8 @@ struct EndCheck {
     end: EndCapacity,
     /// What the connection assumed or could not check.
     notes: Vec<String>,
+    /// What the tension (net section) assumed besides.
+    tension_notes: Vec<String>,
     /// Conditions of a formula not met.
     limits: Vec<String>,
 }
@@ -847,6 +849,7 @@ fn end_check(
     typical: Option<(f64, Option<f64>)>,
 ) -> EndCheck {
     let mut notes: Vec<String> = Vec::new();
+    let mut tension_notes: Vec<String> = Vec::new();
     let mut limits: Vec<String> = Vec::new();
     let plies = f64::from(d.plies.unwrap_or(1));
     let gross = (fy * a / gamma_m1(), "gross section (38)".to_owned());
@@ -898,6 +901,7 @@ fn end_check(
         return EndCheck {
             end: EndCapacity::new(None, None, tension),
             notes,
+            tension_notes,
             limits,
         };
     };
@@ -1088,10 +1092,7 @@ fn end_check(
     let mut tension = gross;
     match (thickness, s.ultimate) {
         (Some(t), Some(fu)) => {
-            let holes = f64::from(b.holes.unwrap_or_else(|| {
-                notes.push("one hole per section".into());
-                1
-            }));
+            let holes = f64::from(section_holes(s, &b, &mut tension_notes));
             let net = 0.9 * fu * (a - holes * hole * t).max(0.0) / gamma_m2();
             if net < tension.0 {
                 tension = (net, "net section (39)".to_owned());
@@ -1129,6 +1130,7 @@ fn end_check(
     EndCheck {
         end: EndCapacity::new(shear, bearing, tension),
         notes,
+        tension_notes,
         limits,
     }
 }
@@ -1621,6 +1623,14 @@ fn capacity_of(
     out.compression_assumed = assumed;
     out.compression_assumed.extend(notes.iter().cloned());
     out.tension_assumed = notes;
+    for n in notes_of_both(
+        [&checks[0].tension_notes, &checks[1].tension_notes],
+        &m.joints,
+    ) {
+        if !out.tension_assumed.contains(&n) {
+            out.tension_assumed.push(n);
+        }
+    }
     if !limits.is_empty() {
         out.limit = Some(limits.join("; "));
     }

@@ -73,8 +73,9 @@
 //! eccentric, no end restraint, the leg's flat width from the profile
 //! without a root radius when it has none, one leg bolted (an unequal
 //! angle's short leg), a standard hole (the bolt + 1.6 mm), the holes
-//! punched, one hole per section, the bolts' threads in the shear plane
-//! (0.62 f_ub on 0.6 of the gross area) when only their
+//! punched, a hole in each leg of an angle (another section: one), the
+//! bolts' threads in the shear plane (0.62 f_ub on 0.6 of the gross area)
+//! when only their
 //! strength is given (with the threads given out of the plane but no
 //! capacity for it: as with them in). Without bolts, the connection is not checked (said
 //! not on the safe side) and the tension is on the net section with a bolt
@@ -96,7 +97,7 @@ pub use ohl_lattice_common::ends::DEFAULT_BOLT;
 use ohl_lattice_common::ends::{
     BothEnds, EndCapacity, StandardHole, angle_legs, assumed_hole, assumed_hole_note,
     condition_words, end_bolts, end_words, leg_holes, leg_not_checked, notes_of_both,
-    plies_in_bearing, typical_bolt, unbolted,
+    plies_in_bearing, section_holes, typical_bolt, unbolted,
 };
 
 /// The method's name in files and results.
@@ -829,10 +830,7 @@ fn end_check(
                 b.diameter + STANDARD_HOLE
             }) + PUNCHED;
             notes.push("holes punched (+ 1.6 mm)".into());
-            let holes = f64::from(b.holes.unwrap_or_else(|| {
-                notes.push("one hole per section".into());
-                1
-            }));
+            let holes = f64::from(section_holes(s, &b, &mut notes));
             let leg = match connected_leg {
                 Some(c) => c,
                 None => {

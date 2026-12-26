@@ -1125,3 +1125,47 @@ fn what_a_plate_or_weld_is_not_checked_for_is_said() {
         "contact with the plates, (88), not checked",
     );
 }
+
+/// Bolts whose holes in one section are not given (2026-12-26): a hole in
+/// each leg of the angle, by hand: L 60×6 (no root radius), A = 684 mm², six
+/// M16 at 50 mm, holes of Table 17 (18 mm), net 684 − 2 × 18 × 6 = 468 mm²,
+/// 0.9 × 510 MPa × 468 mm² / 1.25 = 171.8496 kN (before, one hole: 211.51
+/// kN; the gross section 231.26 kN, bearing 277 kN). Two gauge lines in one
+/// leg are said not checked with what to give, in tension only; of one bolt
+/// they are not, nor with the number given.
+#[test]
+fn a_hole_in_each_leg_where_the_number_is_not_given() {
+    let (mut m, _) = angle(0.060, 0.006, 355e6, 2.0);
+    m.design.spacing = Some(0.050);
+    let b = m.design.bolts.as_mut().unwrap();
+    b.count = 6;
+    b.holes = None;
+    b.shear_capacity = Some(1e6);
+    let said = |notes: &[String]| {
+        notes.iter().any(|n| {
+            n.starts_with("two gauge lines in a wide leg not checked") && n.contains("`holes`")
+        })
+    };
+    let (c, _) = sia263::capacity(&m, None);
+    let (t, what) = c.tension.clone().unwrap();
+    assert!((t - 0.9 * 510e6 * 468e-6 / GAMMA_M2).abs() < 1e-6, "{c:?}");
+    assert_eq!(what, "net section (39)");
+    assert!(said(&c.tension_assumed), "{c:?}");
+    assert!(!said(&c.compression_assumed), "{c:?}");
+    m.design.bolts.as_mut().unwrap().count = 1;
+    let (c, _) = sia263::capacity(&m, None);
+    assert!(
+        c.tension_assumed
+            .iter()
+            .any(|n| n == "a hole in each leg (2 in one section)"),
+        "{c:?}"
+    );
+    assert!(!said(&c.tension_assumed), "{c:?}");
+    let b = m.design.bolts.as_mut().unwrap();
+    b.count = 6;
+    b.holes = Some(1);
+    let (c, _) = sia263::capacity(&m, None);
+    let one = 0.9 * 510e6 * 576e-6 / GAMMA_M2;
+    assert!((c.tension.clone().unwrap().0 - one).abs() < 1e-6, "{c:?}");
+    assert!(!said(&c.tension_assumed), "{c:?}");
+}

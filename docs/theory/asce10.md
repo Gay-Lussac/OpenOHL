@@ -461,7 +461,11 @@ The tension capacity is the least, at the weaker end, of:
   holes in one cross-section (`holes`, or from the connection's gauge
   lines or bolt points, not more than its bolts; both legs bolted, since
   2026-11-05: the lines or points of each leg, both legs' holes in the
-  same cross-section); \\( t \\) the thickness
+  same cross-section). Not given (2026-12-26; before, 1): **a hole in each
+  leg** of an angle (2; two angles 4, four 8), another section 1. That is
+  still too few where a wide leg has two gauge lines: with two bolts or
+  more **NOT ON THE SAFE SIDE**, said with the member in tension, until
+  `holes` or the end's `gauge_lines` is given; \\( t \\) the thickness
   of the connected leg; \\( A' \\) the gross area, for an unequal angle
   bolted by its short leg less \\( (b_{long} - b_{short})\,t \\) (3.10.2:
   its unconnected leg counted no larger than the connected one).
@@ -829,7 +833,7 @@ said in what governs (`[assumed: …]`):
 | how holes are made | punched: + 1.6 mm in the net section and block shear (3.10.1) |
 | bolt's tensile strength | bearing on the member's \\( f_u \\) |
 | block shear data | not checked, said |
-| holes per section | 1 |
+| holes per section | one in each leg of an angle, another section 1 (2026-12-26); two gauge lines in a wide leg would be more: **not on the safe side**, said, but not of a single bolt |
 | bolt threads | in the shear plane |
 | twisting | free to warp (K_t 1); built-ups' warping left out |
 | bolts | connection not checked — **not on the safe side**: the member is marked `[not on the safe side: no bolts given: connection not checked (…)]` and never shown as passing (2026-11-08); the tension on the net section with a hole in each leg of an angle (the member's typical bolt's, else OpenOHL's default bolt — the largest of the library its leg's usual gauge takes, else the structure's most used bolt, 2026-11-26 —, else a 20 mm bolt's standard hole, the program's default), another section the gross section (2026-11-24) |

@@ -87,12 +87,16 @@ fn ohl_asks_the_structure_side_for_a_structures_results() {
         "{words}"
     );
     // A copy whose sections give a modulus, as the remark asks (invented, so
-    // large that the bending adds less than 1 %): it passes, end code 0.
+    // large that the bending adds less than 1 %) and whose bolts the holes in
+    // one section (2026-12-26): it passes, end code 0.
     let copy_dir = scratch("copies");
-    let given = std::fs::read_to_string(example()).unwrap().replace(
-        "\ni_min = ",
-        "\nwy = \"100 cm3\"\nwz = \"100 cm3\"\ni_min = ",
-    );
+    let given = std::fs::read_to_string(example())
+        .unwrap()
+        .replace(
+            "\ni_min = ",
+            "\nwy = \"100 cm3\"\nwz = \"100 cm3\"\ni_min = ",
+        )
+        .replace("bolts = { ", "bolts = { holes = 1, ");
     let file = copy_dir.join("moduli").join("type-02.ohls");
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
     std::fs::write(&file, &given).unwrap();

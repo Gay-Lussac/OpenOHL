@@ -266,7 +266,11 @@ fn fnv(text: &str) -> u64 {
 /// axes not given): 876 usages of `type-02.ohls` higher, by 6 % to 6.2 times
 /// (m174 in case D, 67 to 415 %), every one a compression that had only its
 /// bolts and its yield strength to compare with; none lower, and the other
-/// 1 380 lines the same to the letter.
+/// 1 380 lines the same to the letter. Recorded again 2026-12-26 (the
+/// holes in one section not given): every usage's bits the same; 1 131
+/// lines of `type-02.ohls`, its members in tension, with the mark that more
+/// than one hole in a section is not checked, and 1 005 in compression
+/// without the words "one hole per section", which say nothing there.
 #[test]
 fn the_examples_give_the_cores_numbers() {
     if !built() {
@@ -281,7 +285,7 @@ fn the_examples_give_the_cores_numbers() {
         lines(&repo().join(f), &sections, "sia263-2013", &mut out);
     }
     assert_eq!(out.lines().count(), 2256);
-    assert_eq!(fnv(&out), 0x00ff_b288_95f8_5122, "{out}");
+    assert_eq!(fnv(&out), 0xa0ed_6fb0_545b_c51e, "{out}");
 }
 
 /// The same examples by ASCE 10-97 (the default), now its bundled plugin
@@ -306,7 +310,9 @@ fn the_examples_give_the_cores_numbers() {
 /// compression by its column; none lower; m53 of `type-02.ohls` in case D
 /// (without its buckling lengths, as here) from 99.8 to 104.8 %. One line in
 /// words only. Recorded again 2026-12-25 (as above): 2 136 lines in new
-/// words; without them the hash before (0x9b67_44c5_ab53_13f0).
+/// words; without them the hash before (0x9b67_44c5_ab53_13f0). Recorded
+/// again 2026-12-26 (as above): every usage's bits the same, the mark on the
+/// 1 131 lines in tension; the others the same to the letter.
 #[test]
 fn the_examples_keep_the_cores_asce10_numbers() {
     if !built() {
@@ -321,7 +327,7 @@ fn the_examples_keep_the_cores_asce10_numbers() {
         lines(&repo().join(f), &sections, "asce10-97", &mut out);
     }
     assert_eq!(out.lines().count(), 2256);
-    assert_eq!(fnv(&out), 0x5f70_27b2_bd5d_bfc6, "{out}");
+    assert_eq!(fnv(&out), 0x40de_9d64_b511_9a38, "{out}");
 }
 
 fn library() -> ohl_sections::SectionLibrary {

@@ -1,7 +1,7 @@
 [package]
 name = "asce10"
 description = "OpenOHL structure-code plugin: ASCE 10-97 member, joint and bolt-distance checks of lattice structures, OpenOHL's default code, and ASCE/SEI 48-19 for steel pole shafts (moved from the core, 2026-11-18 and 2026-12-22)"
-version = "0.2.5"
+version = "0.2.6"
 edition = "2024"
 # The code was OpenOHL's (AGPL-3.0-or-later) before it moved into this
 # plugin, and it uses OpenOHL's section library (ohl-sections): it keeps
