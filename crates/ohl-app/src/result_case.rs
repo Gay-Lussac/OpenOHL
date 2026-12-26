@@ -65,8 +65,10 @@ pub struct ResultCase {
     /// The span's wire at the finding's wind, when the case as drawn does
     /// not show it (empty until solved, or when not needed).
     pub wires: Vec<Wire>,
-    /// That wire being solved.
-    pending: Option<Receiver<Vec<Wire>>>,
+    /// Why there is no wire at the finding's wind: it did not solve again.
+    failed: Option<String>,
+    /// That wire being solved: it, or why not.
+    pending: Option<Receiver<Result<Wire, String>>>,
 }
 
 impl ResultCase {
@@ -81,6 +83,7 @@ impl ResultCase {
             at: self.at,
             colour: self.colour,
             wires: self.wires.clone(),
+            failed: self.failed.clone(),
             pending: None,
         }
     }
@@ -105,6 +108,7 @@ impl ResultCase {
             at,
             colour: [255, 255, 255],
             wires: Vec::new(),
+            failed: None,
             pending: None,
         }
     }
@@ -142,39 +146,52 @@ impl ResultCase {
         let section = section.to_owned();
         std::thread::spawn(move || {
             let solved = crate::model::Solved::new_memo(&part, &library, case);
-            let wire = solved
-                .shapes
-                .iter()
-                .find(|s| s.section == section)
-                .and_then(|s| s.spans.get(span))
-                .map(|s| s.points.clone())
-                .filter(|p| p.len() >= 2);
-            let wires = wire
-                .map(|w| match arc {
-                    Some(a) => vec![turned(&w, a)],
-                    None => vec![w],
-                })
-                .unwrap_or_default();
-            let _ = tx.send(wires);
+            let wire = wire_of(&solved, &section, span).map(|w| match arc {
+                Some(a) => turned(&w, a),
+                None => w,
+            });
+            let _ = tx.send(wire);
         });
+        self.failed = None;
         self.pending = Some(rx);
     }
 
-    /// Takes the wire solved, if it came: true when it did.
+    /// What is said beside the finding: its case, and what its dashed wire
+    /// is or why there is none.
+    pub fn words(&self) -> String {
+        if self.solving() {
+            format!("{} (its wind: solving…)", self.says)
+        } else if let Some(why) = &self.failed {
+            format!(
+                "{} (the wire at that wind is not drawn: it did not solve again: {why})",
+                self.says
+            )
+        } else if self.wires.is_empty() {
+            self.says.clone()
+        } else {
+            format!("{} (dashed: the wire at that wind)", self.says)
+        }
+    }
+
+    /// Takes the wire solved, or why it is not, if it came: true when it did.
     pub fn poll(&mut self) -> bool {
         let Some(rx) = &self.pending else {
             return false;
         };
         match rx.try_recv() {
-            Ok(w) => {
-                self.wires = w;
+            Ok(wire) => {
                 self.pending = None;
+                match wire {
+                    Ok(w) => self.wires = vec![w],
+                    Err(why) => self.failed = Some(why),
+                }
                 true
             }
             Err(std::sync::mpsc::TryRecvError::Empty) => false,
             Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                 self.pending = None;
-                false
+                self.failed = Some("its solve stopped".into());
+                true
             }
         }
     }
@@ -183,6 +200,19 @@ impl ResultCase {
     pub fn solving(&self) -> bool {
         self.pending.is_some()
     }
+}
+
+/// Span `span`'s wire of `section` as `solved`, or why there is none.
+fn wire_of(solved: &crate::model::Solved, section: &str, span: usize) -> Result<Wire, String> {
+    if let Some((_, why)) = solved.unsolved.iter().find(|u| u.0 == section) {
+        return Err(why.clone());
+    }
+    let shape = solved.shapes.iter().find(|s| s.section == section);
+    shape
+        .and_then(|s| s.spans.get(span))
+        .map(|s| s.points.clone())
+        .filter(|p| p.len() >= 2)
+        .ok_or_else(|| format!("section {section} has no span {}", span + 1))
 }
 
 /// `line` with only section `section` and those solved with it (a
@@ -243,6 +273,49 @@ pub fn turned(w: &[[f64; 3]], arc: f64) -> Wire {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A finding's wire that does not solve again says so beside the
+    /// finding, with why; one that does is drawn.
+    #[test]
+    fn a_wire_not_solved_again_is_said() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let file = root.join("examples/synthetic-line/synthetic-line.ohl.json");
+        let mut line = ohl_line::Line::load(&file).unwrap();
+        let library = ohl_cables::Library::load(&root.join("libraries/cables")).unwrap();
+        let section = line.sections[0].id.clone();
+        let solve = |line: &ohl_line::Line| {
+            let selection = Selection::Span {
+                section: section.clone(),
+                span: 0,
+            };
+            let sections = vec![section.clone()];
+            let says = "found in still".to_owned();
+            let mut rc =
+                ResultCase::new(From::Clearances, selection, sections, None, says, [0.0; 3]);
+            let ten = ohl_core::units::Temperature::from_celsius(10.0);
+            let case = ohl_weather::WeatherCase::still("still", ten);
+            rc.solve_wire(line, &library, &section, 0, case, None);
+            assert!(rc.words().contains("solving"));
+            let started = std::time::Instant::now();
+            while !rc.poll() {
+                assert!(started.elapsed().as_secs() < 60, "not solved in 60 s");
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+            rc
+        };
+        let rc = solve(&line);
+        assert_eq!(rc.wires.len(), 1);
+        assert!(rc.words().contains("dashed"), "{}", rc.words());
+        line.sections[0].cable = "no-such-wire".into();
+        let rc = solve(&line);
+        assert!(rc.wires.is_empty());
+        let words = rc.words();
+        assert!(
+            words.starts_with("found in still (the wire at that wind is not drawn")
+                && words.contains("no-such-wire"),
+            "{words}"
+        );
+    }
 
     /// A wire hanging below its ends, turned 30° to the right: its lowest
     /// point 30° from the vertical, on the right looking along it; the

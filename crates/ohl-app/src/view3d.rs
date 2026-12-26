@@ -3260,17 +3260,10 @@ fn paint_result_case(
             }
         }
         if let Some(at) = screen(rc.at) {
-            let text = if rc.solving() {
-                format!("{} (its wind: solving…)", rc.says)
-            } else if rc.wires.is_empty() {
-                rc.says.clone()
-            } else {
-                format!("{} (dashed: the wire at that wind)", rc.says)
-            };
             painter.text(
                 at + egui::vec2(10.0, -10.0),
                 egui::Align2::LEFT_BOTTOM,
-                text,
+                rc.words(),
                 egui::FontId::proportional(14.0),
                 colour,
             );
