@@ -969,13 +969,17 @@ fn apply_does_what_the_window_says() {
         .beside
         .insert("works".into());
     h.key_press(egui::Key::Enter);
-    h.run_steps(4);
+    // (Looked at frame by frame: a weather case solved meanwhile is said in
+    // its place.)
+    let mut said = Vec::new();
+    for _ in 0..4 {
+        h.step();
+        said.extend(h.state_mut().ready().unwrap().status.clone());
+    }
     let r = h.state_mut().ready().unwrap();
     assert!(r.working_on.is_none());
-    assert_eq!(
-        r.status.as_ref().unwrap(),
-        &("Working on branch main: 2 of 2 routes".to_owned(), false)
-    );
+    let done = ("Working on branch main: 2 of 2 routes".to_owned(), false);
+    assert!(said.contains(&done), "{said:?}");
     assert!(r.model.every_route && r.model.hide_other_routes);
     assert!(r.model.stale_routes().is_empty());
     assert_eq!(r.model.other_lines[0].name, "works");

@@ -20,7 +20,7 @@
 //!   ([`one_set_only`]), where the caller does not keep the worst;
 //! - what a solved section says of itself ([`of_shapes`]), with the
 //!   suspension strings the wire lifts in each weather case
-//!   ([`of_states`]; of the cases a rule is checked in, [`lifted_in`]).
+//!   ([`of_states`]; of the cases a rule is checked in, `lifted_in`).
 
 use std::collections::BTreeMap;
 
