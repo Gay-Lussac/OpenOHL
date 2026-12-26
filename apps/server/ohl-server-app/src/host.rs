@@ -8,20 +8,32 @@
 //! app then joins its own server like any admin app, through the protocol.
 //! The database is touched here only as the server program touches it at
 //! its start: its schema looked at (a migration is the server's, refused
-//! without a recent backup), and, when asked, the first network admin
+//! without a recent backup; a new network made on an empty database as
+//! `ohl network init` makes it), and, when asked, the first network admin
 //! (only while the network has none, as `ohl network rights bootstrap`).
+//!
+//! What a server needs to be the same one after a restart — the
+//! invitations' key and its certificate — and its backups are kept in a
+//! folder of the app's own per database unless others are named
+//! ([`HostForm::keep_in`], 2026-12-25).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 
 use ohl_server::network::NetOptions;
 use ohl_server::server::{Options, Server};
+use serde::{Deserialize, Serialize};
 
 use crate::conn::JoinHow;
 
-/// The host mode's settings (nothing of it is saved: a connection string
-/// may hold a password).
-#[derive(Debug, Clone)]
+/// Where the host form is kept with the app's settings.
+const FORM_KEY: &str = "host-form";
+
+/// The host mode's settings. Kept with the app's settings on this computer
+/// ([`HostForm::save`]), but never a password: a connection string that
+/// holds one is not kept.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct HostForm {
     /// The database's connection string (`host=… dbname=…` or
     /// `postgresql://…`).
@@ -39,16 +51,23 @@ pub struct HostForm {
     /// Host name or address in the invitations (empty: this computer's on
     /// the local network).
     pub advertise: String,
-    /// The file keeping the personal invitations' key (empty: a random key
-    /// for this run — invitations change at the next start).
+    /// The file keeping the personal invitations' key, the server's
+    /// certificate beside it (empty: in [`HostForm::keep_in`], else new
+    /// ones for this run — invitations change at the next start).
     pub keys: String,
-    /// The folder of the backups made from the app (empty: none).
+    /// The folder of the backups made from the app (empty: in
+    /// [`HostForm::keep_in`], else none).
     pub backup_dir: String,
     /// The admin who signs in (a network admin of the database).
     pub user: String,
     /// Make `user` the first network admin (only while the network has
     /// none).
+    #[serde(skip)]
     pub bootstrap: bool,
+    /// The app's folder on this computer: a folder per database in it for
+    /// the keys file and the backups not named (none: nothing kept).
+    #[serde(skip)]
+    pub keep_in: Option<PathBuf>,
 }
 
 impl Default for HostForm {
@@ -64,6 +83,7 @@ impl Default for HostForm {
             backup_dir: String::new(),
             user: String::new(),
             bootstrap: false,
+            keep_in: None,
         }
     }
 }
@@ -74,6 +94,84 @@ fn some(s: &str) -> Option<&str> {
 }
 
 impl HostForm {
+    /// The form as kept with the app's settings.
+    pub fn load(&mut self, storage: Option<&dyn eframe::Storage>) {
+        if let Some(form) = storage
+            .and_then(|s| s.get_string(FORM_KEY))
+            .and_then(|t| serde_json::from_str::<HostForm>(&t).ok())
+        {
+            *self = HostForm {
+                bootstrap: self.bootstrap,
+                keep_in: self.keep_in.take(),
+                ..form
+            };
+        }
+    }
+
+    /// Keeps the form with the app's settings, without a connection string
+    /// that holds a password.
+    pub fn save(&self, storage: &mut dyn eframe::Storage) {
+        let mut kept = self.clone();
+        if ohl_store_pg::connect::holds_a_secret(&kept.database) {
+            kept.database = String::new();
+        }
+        if let Ok(t) = serde_json::to_string(&kept) {
+            storage.set_string(FORM_KEY, t);
+        }
+    }
+
+    /// The folder of this database in [`HostForm::keep_in`] (none: no such
+    /// folder, or no database named yet): its name from the database's and
+    /// where it is, so that two networks never share a key.
+    fn own_folder(&self) -> Option<PathBuf> {
+        let base = self.keep_in.as_ref()?;
+        let t = ohl_store_pg::connect::Target::parse(some(&self.database)?).ok()?;
+        let word = |s: &str| -> String {
+            s.chars()
+                .map(|c| {
+                    if c.is_ascii_alphanumeric() || matches!(c, '-' | '_') {
+                        c
+                    } else {
+                        '-'
+                    }
+                })
+                .take(60)
+                .collect()
+        };
+        let host = t.hosts().join("-");
+        let host = if t.is_local() { "" } else { host.as_str() };
+        let port = t.config.get_ports().first().copied().unwrap_or(5432);
+        let mut name = word(t.database().unwrap_or("network"));
+        for part in [
+            word(host),
+            if port == 5432 {
+                String::new()
+            } else {
+                port.to_string()
+            },
+        ] {
+            if !part.is_empty() {
+                name = format!("{name}-{part}");
+            }
+        }
+        Some(base.join(name))
+    }
+
+    /// The keys file used: the one named, else this database's own.
+    pub fn keys_file(&self) -> Option<PathBuf> {
+        some(&self.keys)
+            .map(PathBuf::from)
+            .or_else(|| Some(self.own_folder()?.join("server-key")))
+    }
+
+    /// The folder the backups are written in: the one named, else this
+    /// database's own.
+    pub fn backup_folder(&self) -> Option<PathBuf> {
+        some(&self.backup_dir)
+            .map(PathBuf::from)
+            .or_else(|| Some(self.own_folder()?.join("backups")))
+    }
+
     /// The connection string with its TLS and password (never shown).
     pub fn url(&self) -> Result<String, String> {
         let db = some(&self.database).ok_or("the database's connection string")?;
@@ -102,10 +200,16 @@ pub struct Look {
 }
 
 impl Look {
+    /// Whether the network is known to have no admin (one of an older
+    /// schema is not read before its migration).
+    pub fn no_admin(&self) -> bool {
+        self.admins.is_empty() && (self.schema == 0 || self.schema >= self.program)
+    }
+
     /// In words.
     pub fn describe(&self) -> String {
         let schema = if self.schema == 0 {
-            "an empty database (the network's schema is made at the start)".to_owned()
+            "an empty database: a new network is made in it at the start".to_owned()
         } else if self.schema < self.program {
             format!(
                 "network schema {}, this program's {}: migrations pending — the server migrates \
@@ -116,13 +220,49 @@ impl Look {
         } else {
             format!("network schema {} (this program's)", self.schema)
         };
-        let admins = if self.admins.is_empty() {
-            "no network admin yet: tick \"first network admin\"".to_owned()
+        let admins = if self.no_admin() {
+            "no network admin yet: Admin becomes the first (ticked above)".to_owned()
+        } else if self.admins.is_empty() {
+            "its admins are read once it is migrated".to_owned()
         } else {
             format!("network admins: {}", self.admins.join(", "))
         };
         format!("{schema}; {admins}")
     }
+}
+
+/// Something done on a thread of its own: its answer once.
+pub struct Doing<T> {
+    rx: mpsc::Receiver<Result<T, String>>,
+}
+
+impl<T: Send + 'static> Doing<T> {
+    /// Starts `work`.
+    fn start(name: &str, work: impl FnOnce() -> Result<T, String> + Send + 'static) -> Self {
+        let (tx, rx) = mpsc::channel();
+        std::thread::Builder::new()
+            .name(name.to_owned())
+            .spawn(move || {
+                let _ = tx.send(work());
+            })
+            .expect("a thread");
+        Self { rx }
+    }
+
+    /// Its answer once there, or why not.
+    pub fn poll(&self) -> Option<Result<T, String>> {
+        match self.rx.try_recv() {
+            Ok(r) => Some(r),
+            Err(mpsc::TryRecvError::Empty) => None,
+            Err(mpsc::TryRecvError::Disconnected) => Some(Err("it stopped".into())),
+        }
+    }
+}
+
+/// Looks at the database of `form` on a thread of its own (a database on
+/// another host may not answer for a while).
+pub fn looking(form: HostForm) -> Doing<Look> {
+    Doing::start("ohl-server-app-look", move || look(&form))
 }
 
 /// Looks at the database (its schema, its network admins).
@@ -148,40 +288,57 @@ pub fn look(form: &HostForm) -> Result<Look, String> {
 pub struct Hosted {
     /// The server (stopped when dropped).
     pub server: Server,
+    /// Its address for the others, as its invitations name it (the app
+    /// itself joins on this computer).
+    pub address: String,
 }
 
-/// A server starting (on its thread: every line is read first).
-pub struct Starting {
-    rx: mpsc::Receiver<Result<(Hosted, JoinHow), String>>,
+/// A server starting (every line is read first).
+pub type Starting = Doing<(Hosted, JoinHow)>;
+
+/// Starts the server of `form` on a thread of its own.
+pub fn starting(form: HostForm) -> Starting {
+    Doing::start("ohl-server-app-host", move || start(&form))
 }
 
-impl Starting {
-    /// Starts the server of `form`.
-    pub fn start(form: HostForm) -> Starting {
-        let (tx, rx) = mpsc::channel();
-        std::thread::Builder::new()
-            .name("ohl-server-app-host".into())
-            .spawn(move || {
-                let _ = tx.send(start(&form));
-            })
-            .expect("a thread");
-        Starting { rx }
-    }
+/// The start of what [`start`] says when the network has no admin and none
+/// is to be made.
+pub const NO_ADMIN: &str = "the network has no admin yet";
 
-    /// The server once started, or why not.
-    pub fn poll(&self) -> Option<Result<(Hosted, JoinHow), String>> {
-        match self.rx.try_recv() {
-            Ok(r) => Some(r),
-            Err(mpsc::TryRecvError::Empty) => None,
-            Err(mpsc::TryRecvError::Disconnected) => Some(Err("the start stopped".into())),
-        }
-    }
+/// A folder of the server's own files, readable by its owner only.
+fn private_folder(dir: &Path) -> Result<(), String> {
+    let mut b = std::fs::DirBuilder::new();
+    b.recursive(true);
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut b, 0o700);
+    b.create(dir)
+        .map_err(|e| format!("the folder {}: {e}", dir.display()))
 }
 
-/// Starts the server of `form` and makes the admin's invitation to it.
+/// Starts the server of `form` and makes the admin's invitation to it. On
+/// an empty database a new network is made first, as `ohl network init`
+/// makes it.
 pub fn start(form: &HostForm) -> Result<(Hosted, JoinHow), String> {
-    let user = some(&form.user).ok_or("the admin who signs in")?.to_owned();
+    let user = some(&form.user)
+        .ok_or("Admin: your user name on the network (new or not)")?
+        .to_owned();
     let url = form.url()?;
+    let found = look(form)?;
+    if found.no_admin() && !form.bootstrap {
+        return Err(format!(
+            "{NO_ADMIN}: with \"First network admin\" ticked, {user} becomes the first"
+        ));
+    }
+    let bind = form
+        .bind
+        .trim()
+        .parse()
+        .map_err(|_| format!("\"{}\": an address and port to listen on", form.bind))?;
+    // (Everything the form can get wrong is said before the database is
+    // changed.)
+    if found.schema == 0 {
+        ohl_store_pg::Network::init(&url, &user).map_err(|e| e.to_string())?;
+    }
     if form.bootstrap {
         // As `ohl network rights bootstrap` (the rights' own function:
         // refused once the network has an admin; in the audit).
@@ -192,33 +349,47 @@ pub fn start(form: &HostForm) -> Result<(Hosted, JoinHow), String> {
         )
         .map_err(|e| e.to_string())?;
     }
-    let bind = form
-        .bind
-        .trim()
-        .parse()
-        .map_err(|_| format!("\"{}\": an address and port to listen on", form.bind))?;
+    let keys = form.keys_file();
+    if some(&form.keys).is_none()
+        && let Some(folder) = keys.as_ref().and_then(|f| f.parent())
+    {
+        private_folder(folder)?;
+    }
+    let backups = form.backup_folder();
+    if some(&form.backup_dir).is_none()
+        && let Some(folder) = &backups
+    {
+        private_folder(folder)?;
+    }
     let server = Server::start_network(
         Options {
             bind,
             advertise: some(&form.advertise).map(str::to_owned),
             code: None,
-            keys: some(&form.keys).map(PathBuf::from),
+            keys,
             newcomers: None,
             web: None,
             ..Options::default()
         },
         NetOptions {
             database: url,
-            backup_dir: some(&form.backup_dir).map(PathBuf::from),
+            backup_dir: backups,
             invite_days: Some(ohl_server::network::DEFAULT_INVITE_DAYS),
             ..NetOptions::default()
         },
     )?;
-    let mut invitation = server.invitation_valid(&user, None)?;
+    let mut invitation = server.invitation_valid(&user, None).map_err(|e| {
+        if found.admins.is_empty() {
+            e
+        } else {
+            format!("{e}; network admins: {}", found.admins.join(", "))
+        }
+    })?;
+    let address = invitation.address.clone();
     // The app joins its own server on this computer.
     invitation.address = format!("127.0.0.1:{}", server.local_addr.port());
     Ok((
-        Hosted { server },
+        Hosted { server, address },
         JoinHow {
             invitation,
             user,

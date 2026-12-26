@@ -9,7 +9,7 @@
 //! - connect mode: a network admin sees every page; a change is saved only
 //!   after "what changes" is shown, and Escape cancels it; an invitation
 //!   is made and shown; the Operations tabs answer;
-//! - a line admin has no Operations page, and sees their line only;
+//! - a route admin has no Operations page, and sees their line only;
 //! - host mode: the server starts inside the app, the admin signs in to
 //!   it, and closing asks first, naming who is connected;
 //! - (ignored, run by hand) the 12 000-pylon country: open and frame
@@ -22,7 +22,7 @@ mod common;
 
 use std::time::{Duration, Instant};
 
-use common::{click, harness, network, shot, shown, shown_part, until};
+use common::{click, harness, network, shot, shown, shown_part, until, until_shown};
 use ohl_server::network::NetOptions;
 use ohl_server::server::{Options, Server};
 use ohl_server_app::App;
@@ -289,7 +289,7 @@ fn a_network_admin_uses_every_page_and_saves_after_what_changes() {
 }
 
 #[test]
-fn a_line_admin_has_no_operations_and_sees_their_line() {
+fn a_route_admin_has_no_operations_and_sees_their_line() {
     let Some(t) = network("app-line-admin", 200) else {
         return;
     };
@@ -322,7 +322,7 @@ fn host_mode_starts_the_server_and_closing_asks_first() {
     app.host_form.user = "admin".into();
     let mut h = harness(app);
     click(&mut h, "Look at the database");
-    assert!(shown_part(&h, "network admins: admin"));
+    until_shown(&mut h, "network admins: admin");
     // The picture shows an example string, never the test cluster's.
     h.state_mut().host_form.database = "host=db.example dbname=network user=ohl".into();
     shot(&mut h, "ohl-server-host-form.png");

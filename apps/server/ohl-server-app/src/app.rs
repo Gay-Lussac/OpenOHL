@@ -14,7 +14,7 @@ use ohl_session::rights::RightsCommand;
 use ohl_ui::tool_window as tw;
 
 use crate::conn::{Conn, JoinHow, Joining};
-use crate::host::{HostForm, Hosted, Look, Starting};
+use crate::host::{Doing, HostForm, Hosted, Look, Starting};
 use crate::map::MapView;
 
 /// The window's title.
@@ -242,6 +242,7 @@ pub struct App {
     /// The connect form.
     pub connect_form: ConnectForm,
     pub(crate) look: Option<Result<Look, String>>,
+    pub(crate) looking: Option<Doing<Look>>,
     pub(crate) starting: Option<Starting>,
     pub(crate) joining: Option<Joining>,
     pub(crate) sign_in: Option<SignIn>,
@@ -281,6 +282,7 @@ impl App {
             host_form: HostForm::default(),
             connect_form: ConnectForm::default(),
             look: None,
+            looking: None,
             starting: None,
             joining: None,
             sign_in: None,
@@ -310,7 +312,7 @@ impl App {
     /// Starts hosting with the host form.
     pub fn host(&mut self) {
         self.error = None;
-        self.starting = Some(Starting::start(self.host_form.clone()));
+        self.starting = Some(crate::host::starting(self.host_form.clone()));
     }
 
     /// Asks before closing (host mode: the server stops with the app).
@@ -354,6 +356,15 @@ impl App {
     }
 
     fn poll(&mut self) {
+        if let Some(l) = &self.looking
+            && let Some(r) = l.poll()
+        {
+            self.looking = None;
+            if let Ok(found) = &r {
+                self.host_form.bootstrap = found.no_admin();
+            }
+            self.look = Some(r);
+        }
         if let Some(s) = &self.starting
             && let Some(r) = s.poll()
         {
@@ -363,7 +374,14 @@ impl App {
                     self.hosted = Some(hosted);
                     self.join(how);
                 }
-                Err(e) => self.error = Some(format!("the server did not start: {e}")),
+                Err(e) => {
+                    // The start looked at the database itself: the form
+                    // offers what was missing, Host carries it out.
+                    if e.starts_with(crate::host::NO_ADMIN) {
+                        self.host_form.bootstrap = true;
+                    }
+                    self.error = Some(format!("the server did not start: {e}"));
+                }
             }
         }
         if let Some(j) = &self.joining
@@ -507,7 +525,11 @@ impl App {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.request_close();
         }
-        if self.conn.is_some() || self.joining.is_some() || self.starting.is_some() {
+        if self.conn.is_some()
+            || self.joining.is_some()
+            || self.starting.is_some()
+            || self.looking.is_some()
+        {
             ctx.request_repaint_after(Duration::from_millis(200));
         }
         egui::Panel::top("ohl-server-top").show(ui, |ui| self.top_bar(ui));
@@ -624,7 +646,10 @@ impl App {
     }
 
     fn start_page(&mut self, ui: &mut egui::Ui) {
-        let busy = self.starting.is_some() || self.joining.is_some() || self.sign_in.is_some();
+        let busy = self.starting.is_some()
+            || self.looking.is_some()
+            || self.joining.is_some()
+            || self.sign_in.is_some();
         ui.heading(APP_NAME);
         ui.label(
             "The admin app of a network's server: its state, its operations, a simplified map and \
@@ -640,52 +665,87 @@ impl App {
                  app stops it (you are asked first). For production, run ohl network serve on \
                  the server and connect to it.",
             );
+            let keys = shown_path(self.host_form.keys_file());
+            let backups = shown_path(self.host_form.backup_folder());
             let f = &mut self.host_form;
             egui::Grid::new("host-form").num_columns(2).show(ui, |ui| {
-                let row = |ui: &mut egui::Ui, label: &str, help: &str, v: &mut String| {
-                    tw::label(ui, label, help);
-                    ui.text_edit_singleline(v);
-                    ui.end_row();
-                };
+                let row =
+                    |ui: &mut egui::Ui, label: &str, help: &str, hint: &str, v: &mut String| {
+                        tw::label(ui, label, help);
+                        ui.add(egui::TextEdit::singleline(v).hint_text(hint));
+                        ui.end_row();
+                    };
                 row(
                     ui,
                     "Database",
-                    "The connection string: host=… dbname=… user=… or postgresql://…",
+                    "The connection string of a PostgreSQL database with PostGIS: host=… \
+                     dbname=… user=… or postgresql://… An empty database becomes a new network. \
+                     A string with a password in it is not kept: use the password file.",
+                    "host=127.0.0.1 dbname=network user=ohl",
                     &mut f.database,
                 );
                 row(
                     ui,
                     "Password file",
                     "A file holding the database's password (empty: none, or in the string)",
+                    "none",
                     &mut f.password_file,
                 );
                 row(
                     ui,
-                    "TLS",
-                    "disable, require, verify-ca or verify-full (empty: the string's, else the \
-                     default)",
-                    &mut f.tls,
+                    "Admin",
+                    "Your user name on this network. On a new network you become its first admin.",
+                    "",
+                    &mut f.user,
                 );
-                row(ui, "CA file", "The database's CA (PEM)", &mut f.ca_file);
-                row(ui, "Listen on", "Address and port (UDP, QUIC)", &mut f.bind);
+                row(
+                    ui,
+                    "Listen on",
+                    "Address and port (UDP, QUIC). 0.0.0.0:4433 takes connections from other \
+                     computers, 127.0.0.1:4433 from this one only.",
+                    "0.0.0.0:4433",
+                    &mut f.bind,
+                );
+                row(
+                    ui,
+                    "Address in the invitations",
+                    "The name or address the others reach this computer at, without the port \
+                     (empty: its address on the local network). It is part of every invitation: \
+                     take one that stays the same.",
+                    "this computer's",
+                    &mut f.advertise,
+                );
                 row(
                     ui,
                     "Keys file",
-                    "Keeps the personal invitations' key (empty: invitations change at the next \
-                     start)",
+                    "Keeps the invitations' key and, beside it, the server's certificate, so that \
+                     invitations still work after a restart. Keep it private. Empty: the file \
+                     shown in grey.",
+                    &keys,
                     &mut f.keys,
                 );
                 row(
                     ui,
                     "Backup folder",
-                    "Where Operations › Backups writes (empty: no backups from the app)",
+                    "Where Operations › Backups writes. Copy it to another computer too. Empty: \
+                     the folder shown in grey.",
+                    &backups,
                     &mut f.backup_dir,
                 );
                 row(
                     ui,
-                    "Admin",
-                    "You: a network admin of this database",
-                    &mut f.user,
+                    "TLS",
+                    "The connection to a database on another computer: disable, require, \
+                     verify-ca or verify-full (empty: the string's, else the default)",
+                    "default",
+                    &mut f.tls,
+                );
+                row(
+                    ui,
+                    "CA file",
+                    "The database's CA (PEM), for verify-ca and verify-full",
+                    "none",
+                    &mut f.ca_file,
                 );
             });
             ui.checkbox(
@@ -695,9 +755,11 @@ impl App {
             ui.horizontal(|ui| {
                 if ui
                     .add_enabled(!busy, egui::Button::new("Look at the database"))
+                    .on_hover_text("What it holds and who its admins are; nothing is changed")
                     .clicked()
                 {
-                    self.look = Some(crate::host::look(&self.host_form));
+                    self.look = None;
+                    self.looking = Some(crate::host::looking(self.host_form.clone()));
                 }
                 if ui
                     .add_enabled(
@@ -712,6 +774,10 @@ impl App {
                     ui.spinner();
                     ui.label("reading every line…");
                 }
+                if self.looking.is_some() {
+                    ui.spinner();
+                    ui.label("looking…");
+                }
             });
             match &self.look {
                 Some(Ok(l)) => {
@@ -722,6 +788,26 @@ impl App {
                 }
                 None => {}
             }
+            ui.collapsing("How to make the database", |ui| {
+                ui.label(
+                    "Once, with PostgreSQL and PostGIS installed, as PostgreSQL's administrator \
+                     (psql), with a password of your own:",
+                );
+                let mut sql = NEW_DATABASE;
+                ui.add(
+                    egui::TextEdit::multiline(&mut sql)
+                        .code_editor()
+                        .desired_rows(5),
+                );
+                ui.horizontal(|ui| {
+                    if ui.button("Copy").clicked() {
+                        ui.ctx().copy_text(NEW_DATABASE.to_owned());
+                    }
+                    tw::guide_button(ui, "new-database", || {
+                        crate::help::open_section("user-guide/first-network", "the-database")
+                    });
+                });
+            });
             let ui = &mut cols[1];
             tw::heading(
                 ui,
@@ -853,12 +939,33 @@ impl App {
     /// The app's settings kept on this computer (the region outlines).
     pub fn restore(&mut self, storage: Option<&dyn eframe::Storage>) {
         self.map.load(storage);
+        self.host_form.load(storage);
     }
+}
+
+/// The statements that make an empty database for a network.
+const NEW_DATABASE: &str = "CREATE ROLE ohl LOGIN PASSWORD 'your-password';
+CREATE DATABASE network OWNER ohl;
+\\connect network
+CREATE EXTENSION postgis;";
+
+/// A path as a field's grey text (its end when it is long).
+fn shown_path(path: Option<std::path::PathBuf>) -> String {
+    let Some(path) = path else {
+        return "none".into();
+    };
+    let text = path.display().to_string();
+    let n = text.chars().count();
+    if n <= 34 {
+        return text;
+    }
+    format!("…{}", text.chars().skip(n - 33).collect::<String>())
 }
 
 impl eframe::App for App {
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         self.map.save(storage);
+        self.host_form.save(storage);
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {

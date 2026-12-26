@@ -33,7 +33,7 @@ pub struct TestNet {
 
 /// A network of a synthetic country of `pylons`, one line per route:
 /// `admin` its network admin, `bob` a designer of everything, `lena` the
-/// line admin of the first line, `vic` a viewer. None without
+/// route admin of the whole first line, `vic` a viewer. None without
 /// PostgreSQL's binaries (said on stderr).
 pub fn network(name: &str, pylons: usize) -> Option<TestNet> {
     let cluster = Cluster::start(name)?;
@@ -64,7 +64,7 @@ pub fn network(name: &str, pylons: usize) -> Option<TestNet> {
     .unwrap();
     for (u, role, scope) in [
         ("bob", "designer", Scope::network()),
-        ("lena", "line_admin", Scope::line(&codes[0])),
+        ("lena", "route_admin", Scope::line(&codes[0])),
         ("vic", "viewer", Scope::network()),
     ] {
         net.rights_command(
@@ -203,6 +203,19 @@ pub fn click(h: &mut Harness<'static, App>, label: &str) {
     h.run_steps(3);
 }
 
+/// Runs frames until some text holding `part` is shown (60 s at most).
+pub fn until_shown(h: &mut Harness<'static, App>, part: &str) {
+    let started = Instant::now();
+    while !shown_part(h, part) {
+        assert!(
+            started.elapsed() < Duration::from_secs(60),
+            "waited 60 s for the text: {part}"
+        );
+        h.run_steps(1);
+        std::thread::sleep(Duration::from_millis(15));
+    }
+}
+
 /// Whether something labelled `label` is shown.
 pub fn shown(h: &Harness<'static, App>, label: &str) -> bool {
     h.query_all_by_label(label).next().is_some()
@@ -222,6 +235,7 @@ pub fn shot(h: &mut Harness<'static, App>, name: &str) {
     if ohl_render::headless_device().is_ok()
         && let Some(dir) = std::env::var_os("OHL_RENDER_PNG")
     {
+        h.input_mut().events.push(egui::Event::PointerGone);
         h.run_steps(2);
         let image = h.render().unwrap();
         image.save(Path::new(&dir).join(name)).unwrap();

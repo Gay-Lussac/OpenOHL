@@ -210,34 +210,95 @@ fn picture(h: &mut Harness<'static, App>, name: &str) {
     image.save(format!("{shots}/{name}.png")).unwrap();
 }
 
-#[test]
-fn a_branch_submitted_approved_and_merged_on_a_network() {
-    let Some(cluster) = ohl_store_pg::testing::Cluster::start("app-onbranch") else {
-        return;
-    };
+/// A network of the synthetic country of `pylons` as model `CH`, `admin`
+/// its admin: its connection string and the model's first route.
+fn network_of(cluster: &ohl_store_pg::testing::Cluster, pylons: usize) -> (String, String) {
+    use ohl_store_pg::import::{ImportOptions, import};
     cluster.create_db("net");
     let url = cluster.url("net");
     let country = ohl_synth::country(&ohl_synth::Settings {
-        pylons: 300,
+        pylons,
         ..Default::default()
     })
     .unwrap();
     let file = cluster.scratch().join("country.ohl");
     ohl_synth::project::write_project(&country, &file, "admin").unwrap();
-    let route = {
-        use ohl_store_pg::import::{ImportOptions, import};
-        let net = Network::connect_writer(&url).unwrap();
-        import(&net, &file, &ImportOptions::new("CH", "admin")).unwrap();
-        net.rights_command(
-            "admin",
-            &R::Bootstrap {
-                user: "admin".into(),
-            },
-        )
-        .unwrap();
-        let s = Session::open_on(Box::new(net.store("CH").unwrap()), "CH").unwrap();
-        s.line().routes[0].id.clone()
+    let net = Network::connect_writer(&url).unwrap();
+    import(&net, &file, &ImportOptions::new("CH", "admin")).unwrap();
+    net.rights_command(
+        "admin",
+        &R::Bootstrap {
+            user: "admin".into(),
+        },
+    )
+    .unwrap();
+    let s = Session::open_on(Box::new(net.store("CH").unwrap()), "CH").unwrap();
+    let route = s.line().routes[0].id.clone();
+    (url, route)
+}
+
+fn serve(url: &str) -> Server {
+    Server::start_network(
+        Options {
+            bind: "127.0.0.1:0".parse().unwrap(),
+            code: Some("abcd2345".into()),
+            newcomers: None,
+            ..Options::default()
+        },
+        NetOptions {
+            database: url.to_owned(),
+            idle_solve: false,
+            ..NetOptions::default()
+        },
+    )
+    .unwrap()
+}
+
+fn load(file: PathBuf) -> model::Model {
+    model::load(
+        Sources {
+            file,
+            point_budget: 1000,
+            corridor: 60.0,
+            user: Some("tester".into()),
+            ..Sources::default()
+        },
+        &|_| {},
+    )
+    .unwrap()
+}
+
+/// OHL-Design joined to a network with working set `spec`.
+fn app_on(
+    joined: Joined,
+    invitation: ohl_server::Invitation,
+    spec: WorkingSetSpec,
+    replica: PathBuf,
+) -> Harness<'static, App> {
+    let mut m = load(replica);
+    let mut remote = crate::remote::Remote::new(joined, invitation, false);
+    remote.network = Some(Box::new(crate::network_window::NetState::new(spec)));
+    m.attach(remote);
+    let mut h: Harness<'static, App> = Harness::builder()
+        .with_size(egui::vec2(1500.0, 1000.0))
+        .build_eframe(|_| App::with_model(m, None));
+    h.run_steps(2);
+    h
+}
+
+/// The Routes page, as `show` turns it.
+fn page(h: &mut Harness<'static, App>, show: &dyn Fn(&mut crate::versions_routes::RoutesPage)) {
+    let r = h.state_mut().ready().unwrap();
+    r.versions.show_page(Page::Routes);
+    show(&mut r.versions.routes);
+}
+
+#[test]
+fn a_branch_submitted_approved_and_merged_on_a_network() {
+    let Some(cluster) = ohl_store_pg::testing::Cluster::start("app-onbranch") else {
+        return;
     };
+    let (url, route) = network_of(&cluster, 300);
     let command = |c: R| {
         Network::connect(&url)
             .unwrap()
@@ -276,20 +337,7 @@ fn a_branch_submitted_approved_and_merged_on_a_network() {
         protected: Some(true),
     });
     cluster.wait_for_locks_gone("net");
-    let server = Server::start_network(
-        Options {
-            bind: "127.0.0.1:0".parse().unwrap(),
-            code: Some("abcd2345".into()),
-            newcomers: None,
-            ..Options::default()
-        },
-        NetOptions {
-            database: url.clone(),
-            idle_solve: false,
-            ..NetOptions::default()
-        },
-    )
-    .unwrap();
+    let server = serve(&url);
     let spec = WorkingSetSpec {
         name: String::new(),
         model: "CH".into(),
@@ -302,19 +350,6 @@ fn a_branch_submitted_approved_and_merged_on_a_network() {
         working_set: Some(spec.clone()),
         file: Some(replica.clone()),
         ..NetJoin::default()
-    };
-    let load = |file: PathBuf| {
-        model::load(
-            Sources {
-                file,
-                point_budget: 1000,
-                corridor: 60.0,
-                user: Some("tester".into()),
-                ..Sources::default()
-            },
-            &|_| {},
-        )
-        .unwrap()
     };
     // Two branches over the route: the tester's, and one of the planner's
     // submitted to the tester (a checker of it).
@@ -366,22 +401,8 @@ fn a_branch_submitted_approved_and_merged_on_a_network() {
     assign("checker", "checker", Some("new road"));
 
     let joined = join(&server, "tester", &how);
-    let mut m = load(replica);
-    let mut remote = crate::remote::Remote::new(joined, server.invitation_for("tester"), false);
-    remote.network = Some(Box::new(crate::network_window::NetState::new(spec)));
-    m.attach(remote);
-    let mut h: Harness<'static, App> = Harness::builder()
-        .with_size(egui::vec2(1500.0, 1000.0))
-        .build_eframe(|_| App::with_model(m, None));
-    h.run_steps(2);
-
+    let mut h = app_on(joined, server.invitation_for("tester"), spec, replica);
     // The branches, told by the server; the histories are OHL-Server's.
-    let page = |h: &mut Harness<'static, App>,
-                show: &dyn Fn(&mut crate::versions_routes::RoutesPage)| {
-        let r = h.state_mut().ready().unwrap();
-        r.versions.show_page(Page::Routes);
-        show(&mut r.versions.routes);
-    };
     page(&mut h, &|p| p.show_route("none"));
     until(&mut h, "the branches", |h| {
         shows(h, "Branches over routes (2)")
@@ -518,5 +539,191 @@ fn a_branch_submitted_approved_and_merged_on_a_network() {
     h.get_by_label("Merge all at once…");
     drop((planner, checker));
     drop(h);
+    server.stop();
+}
+
+/// A designer's first work on a network, all of it in OHL-Design's
+/// windows (2026-12-25): the working set exported, worked on as a project
+/// file, the file itself brought back as a branch over its routes, shown
+/// on the Routes page, submitted, approved by a checker and merged. What
+/// cannot come back is said: uncommitted changes, a file of no network, a
+/// project line brought back already.
+#[test]
+fn a_file_worked_on_comes_back_as_a_branch_and_is_merged() {
+    use crate::network_offline::{OfflineWindow, Step};
+    let Some(cluster) = ohl_store_pg::testing::Cluster::start("app-firstwork") else {
+        return;
+    };
+    let (url, route) = network_of(&cluster, 60);
+    for (who, role) in [("tester", "designer"), ("checker", "checker")] {
+        let net = Network::connect(&url).unwrap();
+        for c in [
+            R::AddUser {
+                name: who.into(),
+                display: None,
+            },
+            R::Assign {
+                subject: Subject::User(who.into()),
+                role: Some(role.into()),
+                deny: false,
+                scope: Scope::line("CH"),
+                note: String::new(),
+            },
+        ] {
+            net.rights_command("admin", &c).unwrap();
+        }
+    }
+    Network::connect(&url)
+        .unwrap()
+        .rights_command(
+            "admin",
+            &R::SetRoute {
+                route: route.clone(),
+                owner_group: None,
+                built: None,
+                protected: Some(true),
+            },
+        )
+        .unwrap();
+    cluster.wait_for_locks_gone("net");
+    let server = serve(&url);
+    let spec = WorkingSetSpec {
+        name: String::new(),
+        model: "CH".into(),
+        picks: vec![Pick::Route {
+            route: route.clone(),
+        }],
+    };
+    let replica = cluster.scratch().join("replica.ohl");
+    let how = NetJoin {
+        working_set: Some(spec.clone()),
+        file: Some(replica.clone()),
+        ..NetJoin::default()
+    };
+    let joined = join(&server, "tester", &how);
+    let mut h = app_on(joined, server.invitation_for("tester"), spec, replica);
+    fn window<'a>(h: &'a mut Harness<'static, App>) -> &'a mut OfflineWindow {
+        let r = h.state_mut().ready().unwrap();
+        r.network_offline.as_mut().expect("the window")
+    }
+
+    // Exported, then worked on as any project file.
+    crate::network_offline::open(h.state_mut().ready().unwrap(), Step::Export);
+    let file = cluster.scratch().join("work.ohl");
+    window(&mut h).export_file = file.display().to_string();
+    h.run_steps(2);
+    h.get_by_label("Export").click();
+    until(&mut h, "the export", |h| {
+        let w = window(h);
+        assert_eq!(w.error, None);
+        !w.exported.is_empty()
+    });
+    let (id, p) = {
+        let r = h.state_mut().ready().unwrap();
+        let s = &r.model.line.structures[0];
+        (s.id.clone(), s.position)
+    };
+    let mut s = Session::open(&file).unwrap();
+    let to = [p[0] + 1.5, p[1], p[2]];
+    s.apply(
+        "tester",
+        ohl_session::Command::MoveStructure {
+            id: id.clone(),
+            position: to,
+        },
+    )
+    .unwrap();
+    drop(s);
+
+    // Not committed yet, and a project of no network: said, nothing sent.
+    let back = |h: &mut Harness<'static, App>, from: &Path| {
+        crate::network_offline::open(h.state_mut().ready().unwrap(), Step::BringBack);
+        window(h).bundle_in = from.display().to_string();
+        h.run_steps(2);
+        h.get_by_label("Bring back").click();
+        let mut said = None;
+        until(h, "what became of the file", |h| {
+            let w = window(h);
+            said = match (&w.error, &w.branches) {
+                (Some(e), _) => Some(Err(e.clone())),
+                (None, Some(b)) => Some(b.clone()),
+                (None, None) => None,
+            };
+            said.is_some()
+        });
+        said.unwrap()
+    };
+    let e = back(&mut h, &file).unwrap_err();
+    assert!(e.contains("uncommitted changes on"), "{e}");
+    let e = back(&mut h, &cluster.scratch().join("country.ohl")).unwrap_err();
+    assert!(e.contains("not exported from a network"), "{e}");
+
+    // Committed: one new branch over the route, main as it was.
+    let mut s = Session::open(&file).unwrap();
+    s.commit("tester", "moved for the new road").unwrap();
+    drop(s);
+    let b = back(&mut h, &file).unwrap();
+    assert_eq!(b.routes, std::slice::from_ref(&route));
+    let made: Vec<_> = b.lines.iter().filter_map(|l| l.branch.clone()).collect();
+    let [name] = made.as_slice() else {
+        panic!("{b:?}")
+    };
+    assert!(shows(&h, &format!("branch {name}, 1 revision(s)")));
+    if let Ok(shots) = ohl_core::env::var("OHL_SHOTS") {
+        assert_eq!(crate::files::user(), "tester", "made with USER=tester");
+        window(&mut h).bundle_in = "work.ohl".into();
+        h.input_mut().events.push(egui::Event::PointerGone);
+        h.run_steps(4);
+        let image = h.render().unwrap();
+        let ppp = image.width() as f32 / 1500.0;
+        let rect = super::tool_shots::window_rect(&h, "Offline working set").unwrap();
+        super::tool_shots::crop(&image, rect, ppp)
+            .save(format!("{shots}/offline-working-set-branches.png"))
+            .unwrap();
+    }
+
+    // On the Routes page: submitted, approved by the checker, merged.
+    h.get_by_label("Show on the Routes page").click();
+    until(&mut h, "the branch on the page", |h| {
+        enabled(h, "Merge all at once…")
+    });
+    page(&mut h, &|p| p.show_rights(name));
+    until(&mut h, "where it stands", |h| {
+        enabled(h, "Submit for review")
+    });
+    done(&mut h, "Submit for review", "Done: ");
+    let mut checker = join(&server, "checker", &NetJoin::default());
+    let seen = standing(&mut checker, name).seen;
+    on_branch(
+        &mut checker,
+        BranchAsk::Decide {
+            over: Vec::new(),
+            branch: name.clone(),
+            seen,
+            route: route.clone(),
+            approve: true,
+            comment: "clearances fine".into(),
+        },
+    )
+    .unwrap();
+    page(&mut h, &|p| p.show_branch(name, false));
+    h.run_steps(1);
+    h.get_by_label("Ask again").click();
+    until(&mut h, "asked again", |h| enabled(h, "Merge all at once…"));
+    h.get_by_label("Merge all at once…").click();
+    until(&mut h, "what the merge changes", |h| {
+        h.query_all_by_label("Merge").count() > 1 && enabled(h, "Merge")
+    });
+    done(&mut h, "Merge", "Done: ");
+    until(&mut h, "main's change", |h| {
+        let r = h.state_mut().ready().unwrap();
+        (r.model.line.structure(&id).unwrap().position[0] - to[0]).abs() < 1e-9
+    });
+
+    // The same project line again: refused, the branch it made named.
+    let b = back(&mut h, &file).unwrap();
+    let why = b.lines.iter().find_map(|l| l.refused.clone()).unwrap();
+    assert!(why.contains(name.as_str()), "{why}");
+    drop((checker, h));
     server.stop();
 }

@@ -370,9 +370,7 @@ impl RoutesPage {
         self.route = Some(route.to_owned());
     }
 
-    /// Branch `name` chosen, its merge all at once previewed when `merge`
-    /// (tests).
-    #[cfg(test)]
+    /// Branch `name` chosen, its merge all at once previewed when `merge`.
     pub(crate) fn show_branch(&mut self, name: &str, merge: bool) {
         self.part = Part::Branches;
         self.branch = Some(name.to_owned());

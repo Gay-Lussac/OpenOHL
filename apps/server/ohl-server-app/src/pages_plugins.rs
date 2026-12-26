@@ -5,7 +5,7 @@
 //! The Plugins page (2026-12-08; admin messages 4): a line's plugin set —
 //! the plugins a user needs, at the version and build given, to join the
 //! line — what in the line names each one, who is connected and whether
-//! they match, and the joins refused for plugins. A line admin changes
+//! they match, and the joins refused for plugins. A route admin changes
 //! the set here (or with `ohl network plugins`); the server rechecks
 //! everyone connected to the line: who stops matching is made read-only,
 //! never disconnected. Every change is in the server's audit.
@@ -54,7 +54,7 @@ impl App {
              the server checks everyone connected again: a user who no longer matches is made \
              read-only (never disconnected) until they install the plugins and report them. An \
              edit naming a plugin the set does not require is refused for everyone until it is \
-             added. Line admins join read-only when their plugins do not match; this app's \
+             added. Route admins join read-only when their plugins do not match; this app's \
              sign-in is never refused for plugins.",
             Page::Plugins.name(),
             || crate::help::open_section("user-guide/ohl-server", &tw::anchor("Plugins")),

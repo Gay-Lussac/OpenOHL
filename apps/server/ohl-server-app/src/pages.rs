@@ -272,7 +272,7 @@ impl App {
             Page::Overview,
             "The server at a glance: its program, its network, who is connected, its queue, the \
              last backup, and what needs a look.",
-            "Refreshed every 5 seconds. Line admins and library maintainers see the program and \
+            "Refreshed every 5 seconds. Route admins and library maintainers see the program and \
              the counts of what they manage only.",
         );
         let Some(o) = self.conn.as_ref().and_then(|c| c.data.overview.clone()) else {
@@ -285,6 +285,7 @@ impl App {
             }
             ui.add_space(6.0);
         }
+        self.first_steps(ui, &o);
         egui::Grid::new("overview")
             .num_columns(2)
             .striped(true)
@@ -1280,10 +1281,16 @@ impl App {
                         })
                         .show_ui(ui, |ui| {
                             for role in &r.roles {
-                                ui.selectable_value(&mut p.role, role.name.clone(), &role.name);
+                                ui.selectable_value(&mut p.role, role.name.clone(), &role.name)
+                                    .on_hover_text(role_may(role));
                             }
                         });
                     ui.end_row();
+                    if let Some(role) = r.roles.iter().find(|x| x.name == p.role) {
+                        ui.label("");
+                        ui.add(egui::Label::new(egui::RichText::new(role_may(role)).weak()).wrap());
+                        ui.end_row();
+                    }
                     if r.network_admin {
                         tw::label(
                             ui,
@@ -1759,11 +1766,19 @@ impl App {
         let Some(inv) = c.data.invitation.clone() else {
             return;
         };
-        let text = c.invitation_of(&inv.code).to_string();
+        let mut invitation = c.invitation_of(&inv.code);
+        if let Some(h) = &self.hosted {
+            // (The app joined its own server on this computer: the others
+            // need the address they reach it at.)
+            invitation.address.clone_from(&h.address);
+        }
+        let local = invitation.address.starts_with("127.") || invitation.address.contains("::1");
+        let text = invitation.to_string();
         let mut open = true;
         let mut done = ctx.input(|i| i.key_pressed(egui::Key::Escape));
         egui::Window::new("Invitation")
             .collapsible(false)
+            .default_width(540.0)
             .open(&mut open)
             .show(ctx, |ui| {
                 tw::intro(
@@ -1783,6 +1798,17 @@ impl App {
                     Some(d) => format!("Valid until {d} (UTC)."),
                     None => "Valid until reissued.".into(),
                 });
+                ui.label(format!(
+                    "{} pastes it in OHL-Design under File › Join a network, with the user name \
+                     {}.",
+                    inv.user, inv.user
+                ));
+                if local {
+                    ui.label(
+                        "Its address is this computer's own: it works on this computer only. For \
+                         others, the server is to listen on 0.0.0.0:4433.",
+                    );
+                }
                 ui.horizontal(|ui| {
                     if ui.button("Copy").clicked() {
                         ui.ctx().copy_text(text.clone());
@@ -1806,4 +1832,10 @@ fn user_change(ui: &mut egui::Ui, u: &UserChange) {
     for l in &u.lost {
         ui.colored_label(egui::Color32::from_rgb(200, 50, 50), format!("− {l}"));
     }
+}
+
+/// What a role may do, in words (on the scope it is given on).
+fn role_may(role: &ohl_server::admin::RoleRow) -> String {
+    let words: Vec<&str> = role.permissions.iter().map(|p| p.as_str()).collect();
+    format!("may: {}", words.join(", "))
 }

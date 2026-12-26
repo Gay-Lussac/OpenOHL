@@ -547,7 +547,9 @@ impl Model {
             // Phase 12: offline working sets exported and brought back —
             // the Offline working set window's answers (2026-11-21), kept
             // for it; said if one comes without a working set.
-            msg @ (ServerMsg::WorkingSetExported { .. } | ServerMsg::BundleImported { .. })
+            msg @ (ServerMsg::WorkingSetExported { .. }
+            | ServerMsg::BundleImported { .. }
+            | ServerMsg::BranchesImported { .. })
                 if self.remote.as_ref().is_some_and(|r| r.network.is_some()) =>
             {
                 if let Some(net) = self.remote.as_mut().and_then(|r| r.network.as_mut()) {
@@ -576,7 +578,7 @@ impl Model {
                 None
             }
             // O17's C4: a file brought back as branches (asked by the
-            // Offline working set window of C9; said when it comes).
+            // Offline working set window, 2026-12-25).
             ServerMsg::BranchesImported { result, .. } => {
                 others.push(match result {
                     Ok(b) => format!(

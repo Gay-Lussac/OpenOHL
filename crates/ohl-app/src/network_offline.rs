@@ -19,13 +19,15 @@
 //!    ([`ohl_server::offline_checks::check_offline`], on a thread of its
 //!    own: a whole route's clearances take seconds), NOT ALL CHECKED said
 //!    where the file cannot give the server's answer.
-//! 3. **Make the bundle** (the exported file open): only its revisions
-//!    since the export ([`ohl_session::Session::offline_bundle`]);
+//! 3. **Make the bundle** (the exported file open; not needed when the
+//!    file itself is brought back): only its revisions since the export ([`ohl_session::Session::offline_bundle`]);
 //!    uncommitted changes refuse it.
-//! 4. **Bring the work back** (joined to the network): the server's
-//!    `import_bundle` — a new branch over the working set, never main;
-//!    its conflicts with main and the neighbours changed since listed,
-//!    never settled.
+//! 4. **Bring the work back** (joined to the network), never on main:
+//!    the exported project file itself (2026-12-25) through the server's
+//!    `import_branches` — a new branch over its routes per project line
+//!    changed, submitted and merged on the Routes page — or a bundle
+//!    through its `import_bundle` — a new branch over the working set.
+//!    Conflicts with main and what was left out are listed, never settled.
 //!
 //! The window follows the tool windows' rules
 //! (docs/development/tool-pages.md): a sentence and its (?), User guide ↗,
@@ -38,7 +40,9 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
-use ohl_server::{BroughtBack, ClientMsg, OfflineExported, ScopedCheck, ScopedReport, ServerMsg};
+use ohl_server::{
+    BranchesBack, BroughtBack, ClientMsg, OfflineExported, ScopedCheck, ScopedReport, ServerMsg,
+};
 use ohl_session::offline::OfflineMeta;
 use ohl_session::versions::{Bundle, short};
 use ohl_session::working_set::WorkingSetSpec;
@@ -139,7 +143,12 @@ enum WaitFor {
     Export(PathBuf),
     /// A bundle brought back (from this file).
     BringBack(PathBuf),
+    /// A project file brought back as branches over its routes.
+    Branches(PathBuf),
 }
+
+/// A project file read to be sent: where it is, and its bytes (base64).
+type Read = Result<(PathBuf, String), String>;
 
 /// A request to the server under way.
 struct Waiting {
@@ -183,12 +192,14 @@ pub struct OfflineWindow {
     pub structures: String,
     /// 3: where the bundle goes.
     pub bundle_out: String,
-    /// 4: the bundle brought back.
+    /// 4: the project file or the bundle brought back.
     pub bundle_in: String,
-    /// 4: the branch's name (empty: the server's `offline-USER-N-K`).
+    /// 4: a bundle's branch name (empty: the server's `offline-USER-N-K`).
     pub branch: String,
     waiting: Option<Waiting>,
     checking: Option<Receiver<Result<ScopedReport, String>>>,
+    /// 4: the project file being read, on a thread of its own.
+    reading: Option<Receiver<Read>>,
     /// 1: the exports written in this session (newest last).
     pub exported: Vec<Exported>,
     /// 2: the last check's report.
@@ -197,6 +208,8 @@ pub struct OfflineWindow {
     pub bundled: Option<Result<String, String>>,
     /// 4: what the server did with the bundle.
     pub brought: Option<Result<BroughtBack, String>>,
+    /// 4: what the server did with the project file.
+    pub branches: Option<Result<BranchesBack, String>>,
     /// The last refusal (any step).
     pub error: Option<String>,
 }
@@ -220,13 +233,69 @@ impl Default for OfflineWindow {
             branch: String::new(),
             waiting: None,
             checking: None,
+            reading: None,
             exported: Vec::new(),
             checked: None,
             bundled: None,
             brought: None,
+            branches: None,
             error: None,
         }
     }
+}
+
+/// Whether `file` is a bundle (step 3's), not a project file.
+fn is_bundle(file: &Path) -> bool {
+    file.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case(BUNDLE_EXTENSION))
+}
+
+/// The largest project file sent in one message of the connection, bytes
+/// (base64 makes three bytes four; 64 KiB for the rest of the message).
+const MAX_PROJECT: u64 = (ohl_server::MAX_MESSAGE as u64 - (64 << 10)) / 4 * 3;
+
+/// The project file `path` made ready to be brought back: an export of a
+/// network, everything in it committed, closed. Its bytes in base64.
+fn read_project(path: &Path) -> Result<String, String> {
+    let at = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
+    let size = std::fs::metadata(path).map_err(|e| at(&e))?.len();
+    if size > MAX_PROJECT {
+        return Err(at(&format!(
+            "{:.0} MB, more than the {:.0} MB that come back through the connection. Bring its \
+             bundle back instead (step 3), or have it imported on the server (ohl network \
+             import-branches)",
+            size as f64 / 1e6,
+            MAX_PROJECT as f64 / 1e6
+        )));
+    }
+    let s = ohl_session::Session::open_read_only(path).map_err(|e| at(&e))?;
+    if s.offline_meta().map_err(|e| at(&e))?.is_none() {
+        return Err(at(
+            &"not exported from a network: choose the file step 1 wrote. A project made apart is \
+              imported as a new line in OHL-Server (Lines)",
+        ));
+    }
+    for l in s.lines().map_err(|e| at(&e))? {
+        if s.has_uncommitted(&l.name).map_err(|e| at(&e))? {
+            return Err(at(&format!(
+                "uncommitted changes on {}: open the file, commit them (Versions › Commit…) and \
+                 bring it back then",
+                l.name
+            )));
+        }
+    }
+    drop(s);
+    // (What a program that has it open wrote last is beside the file.)
+    let mut beside = path.as_os_str().to_owned();
+    beside.push("-wal");
+    if std::fs::metadata(&beside).is_ok_and(|m| m.len() > 0) {
+        return Err(at(
+            &"open in a program, or not closed by the last one: open it in OHL-Design, close it, \
+              and bring it back then",
+        ));
+    }
+    let bytes = std::fs::read(path).map_err(|e| at(&e))?;
+    Ok(ohl_server::base64::encode(&bytes))
 }
 
 /// The working set this connection follows, when joined to a network
@@ -262,7 +331,7 @@ fn offline_meta(r: &Ready) -> Result<OfflineMeta, &'static str> {
 
 /// What may stop step `step` now (none: it may run).
 fn blocked(r: &Ready, w: &OfflineWindow, step: Step) -> Option<String> {
-    if w.waiting.is_some() || w.checking.is_some() {
+    if w.waiting.is_some() || w.checking.is_some() || w.reading.is_some() {
         return Some("Wait for the step under way (Cancel stops waiting)".into());
     }
     let path = |s: &str, what: &str| -> Result<PathBuf, String> {
@@ -302,7 +371,7 @@ fn blocked(r: &Ready, w: &OfflineWindow, step: Step) -> Option<String> {
             .and_then(|_| new_file(&w.bundle_out, "where the bundle goes")),
         Step::BringBack => joined_set(r)
             .map_err(str::to_owned)
-            .and_then(|_| path(&w.bundle_in, "the bundle").map(|_| ())),
+            .and_then(|_| path(&w.bundle_in, "the file you worked on").map(|_| ())),
     };
     r.err()
 }
@@ -367,8 +436,9 @@ pub fn stale_text(r: &OfflineExported) -> Option<String> {
 pub fn brought_text(b: &BroughtBack) -> String {
     let mut out = format!(
         "Brought back onto branch {} of line {}: {} offline revision(s), {} object(s) put and {} \
-         deleted, committed; {:.1} s on the server. Merge the branch into main as any branch \
-         over a working set (Versions › Revisions, tags and reviews).",
+         deleted, committed; {:.1} s on the server. No window merges a branch over a \
+         working set yet: the project file itself comes back as a branch that the Routes page \
+         merges.",
         b.branch, b.model, b.revisions, b.puts, b.deletes, b.seconds
     );
     if !b.conflicts.is_empty() {
@@ -385,6 +455,54 @@ pub fn brought_text(b: &BroughtBack) -> String {
              made offline are out of date — check again on the network.",
             b.context_changed
         ));
+    }
+    out
+}
+
+/// What a project file brought back as branches did, in words: a line for
+/// each project line of the file, and under it what needs a look.
+pub fn branches_text(b: &BranchesBack) -> String {
+    let made = b.lines.iter().filter(|l| l.branch.is_some()).count();
+    let mut out = format!(
+        "{made} new branch(es) over {} of line {} (export {}); {:.1} s on the server. Main is as \
+         it was.",
+        b.routes.join(", "),
+        b.model,
+        b.export,
+        b.seconds
+    );
+    for l in &b.lines {
+        if let Some(why) = &l.refused {
+            out.push_str(&format!("\n{}: NOT brought back: {why}", l.line));
+            continue;
+        }
+        let Some(branch) = &l.branch else {
+            out.push_str(&format!(
+                "\n{}: nothing committed since the export, no branch made",
+                l.line
+            ));
+            continue;
+        };
+        out.push_str(&format!(
+            "\n{}: branch {branch}, {} revision(s), {} object(s) put and {} deleted",
+            l.line, l.revisions, l.puts, l.deletes
+        ));
+        for (what, list) in [
+            (
+                "changed on main too since the export (its merge asks)",
+                &l.conflicts,
+            ),
+            ("added under a new id, the old one being taken", &l.renamed),
+            (
+                "library files left out (ask for them as library requests)",
+                &l.libraries_left_out,
+            ),
+            ("read-only objects left out", &l.read_only_ignored),
+        ] {
+            if !list.is_empty() {
+                out.push_str(&format!("\n    {} {what}: {}", list.len(), list.join(", ")));
+            }
+        }
     }
     out
 }
@@ -559,7 +677,7 @@ pub fn menu(ui: &mut egui::Ui, r: &mut Ready) {
         (
             Step::BringBack,
             "Bring offline work back…",
-            "The bundle onto a new branch over your working set (never main); its conflicts \
+            "The file you worked on as a new branch over its routes (never main); its conflicts \
              with main listed",
             joined,
         ),
@@ -588,7 +706,9 @@ fn take_answers(r: &mut Ready) {
     };
     for a in answers {
         let id = match &a {
-            ServerMsg::WorkingSetExported { id, .. } | ServerMsg::BundleImported { id, .. } => *id,
+            ServerMsg::WorkingSetExported { id, .. }
+            | ServerMsg::BundleImported { id, .. }
+            | ServerMsg::BranchesImported { id, .. } => *id,
             _ => continue,
         };
         let w = r.network_offline.as_mut();
@@ -656,6 +776,19 @@ fn take_answers(r: &mut Ready) {
                 }
                 w.brought = Some(result.map(|b| *b));
             }
+            (ServerMsg::BranchesImported { result, .. }, WaitFor::Branches(file)) => {
+                if let Ok(b) = &result {
+                    r.status = Some((
+                        format!(
+                            "{} brought back as {} branch(es)",
+                            file.display(),
+                            b.lines.iter().filter(|l| l.branch.is_some()).count()
+                        ),
+                        b.lines.iter().any(|l| l.refused.is_some()),
+                    ));
+                }
+                w.branches = Some(result.map(|b| *b));
+            }
             _ => {}
         }
     }
@@ -678,6 +811,14 @@ fn late_text(a: &ServerMsg) -> String {
         ),
         ServerMsg::BundleImported { result: Err(e), .. } => {
             format!("the bundle was refused: {e}")
+        }
+        ServerMsg::BranchesImported { result: Ok(b), .. } => format!(
+            "a file was brought back as {} branch(es) of line {}",
+            b.lines.iter().filter(|l| l.branch.is_some()).count(),
+            b.model
+        ),
+        ServerMsg::BranchesImported { result: Err(e), .. } => {
+            format!("the file was not brought back: {e}")
         }
         _ => String::new(),
     }
@@ -745,6 +886,18 @@ fn run(r: &mut Ready, w: &mut OfflineWindow, ctx: &egui::Context) {
         }
         Step::BringBack => {
             let file = PathBuf::from(w.bundle_in.trim());
+            w.brought = None;
+            w.branches = None;
+            if !is_bundle(&file) {
+                let (tx, rx) = channel();
+                let c = ctx.clone();
+                std::thread::spawn(move || {
+                    let _ = tx.send(read_project(&file).map(|text| (file, text)));
+                    c.request_repaint();
+                });
+                w.reading = Some(rx);
+                return;
+            }
             let bundle = match read_bundle(&file) {
                 Ok(b) => b,
                 Err(e) => {
@@ -763,7 +916,6 @@ fn run(r: &mut Ready, w: &mut OfflineWindow, ctx: &egui::Context) {
                 branch,
             }) {
                 Ok(()) => {
-                    w.brought = None;
                     w.waiting = Some(Waiting {
                         id,
                         since: Instant::now(),
@@ -776,8 +928,39 @@ fn run(r: &mut Ready, w: &mut OfflineWindow, ctx: &egui::Context) {
     }
 }
 
-/// The bundle of the open offline working set written to `out` (must
-/// not exist), in words.
+/// Sends the project file read on its thread, once it is there.
+fn send_project(r: &mut Ready, w: &mut OfflineWindow) {
+    let Some(read) = w.reading.as_ref().and_then(|rx| rx.try_recv().ok()) else {
+        return;
+    };
+    w.reading = None;
+    let sent = read.and_then(|(file, text)| {
+        let remote = r
+            .model
+            .remote
+            .as_mut()
+            .ok_or("the connection to the network ended")?;
+        let id = remote.link.next_id();
+        remote.link.send(ClientMsg::ImportBranches {
+            id,
+            name: file
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            file: text,
+        })?;
+        Ok(Waiting {
+            id,
+            since: Instant::now(),
+            what: WaitFor::Branches(file),
+        })
+    });
+    match sent {
+        Ok(waiting) => w.waiting = Some(waiting),
+        Err(e) => w.error = Some(format!("Not brought back: {e}")),
+    }
+}
+
 /// Records with an offline working set which of this program's plugins
 /// its line's plugin set names (2026-12-08: the return is refused when it
 /// was worked on with other plugins). Nothing when the project is not an
@@ -795,6 +978,8 @@ pub(crate) fn record_offline_plugins(s: &ohl_session::Session) -> Result<(), Str
     s.record_offline_plugins(&have).map_err(|e| e.to_string())
 }
 
+/// The bundle of the open offline working set written to `out` (must
+/// not exist), in words.
 fn make_bundle(r: &Ready, out: &Path) -> Result<String, String> {
     let s = r.model.session().ok_or("no project open")?;
     record_offline_plugins(s)?;
@@ -852,9 +1037,11 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
         w.checking = None;
         w.checked = Some(result);
     }
+    send_project(r, &mut w);
     let mut open = true;
     let mut close = false;
     let mut go = false;
+    let mut show = None;
     egui::Window::new("Offline working set")
         .id(egui::Id::new("network-offline-window"))
         .open(&mut open)
@@ -864,15 +1051,16 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
             tool_ui::intro(
                 ui,
                 "Take your network working set where there is no connection and bring the work \
-                 back: export it, work and check offline, make the bundle, bring it back.",
+                 back: export it, work and check offline, bring the file back.",
                 "1 Export (joined to the network): your working set as a project file, editable, \
                  with its context and the neighbours within the reach read-only, so the \
-                 network's checks run offline. 2 and 3 (the file open, offline): the checks, \
-                 then the bundle of only your revisions since the export (commit first). 4 \
-                 (joined again): the server checks the bundle against the export it recorded \
-                 and puts your changes on a new branch over your working set — never on main — \
-                 by your rights as they are then; conflicts with main are listed, never \
-                 settled. Nothing is reserved for you while you are offline.",
+                 network's checks run offline. 2 (the file open, offline): the checks. Commit \
+                 your work. 4 (joined again): the server checks the file against the export it \
+                 recorded and puts your changes on a new branch over its routes — never on main \
+                 — by your rights as they are then; conflicts with main are listed, never \
+                 settled. The branch is submitted, approved and merged on the Routes page. 3 is \
+                 only for a file too large to bring back whole: a bundle of your revisions. \
+                 Nothing is reserved for you while you are offline.",
                 GUIDE,
             );
             ui.horizontal_wrapped(|ui| {
@@ -885,7 +1073,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
                 Step::Export => export_ui(ui, r, &mut w),
                 Step::Check => check_ui(ui, r, &mut w),
                 Step::Bundle => bundle_ui(ui, r, &mut w),
-                Step::BringBack => bring_back_ui(ui, r, &mut w),
+                Step::BringBack => show = bring_back_ui(ui, r, &mut w),
             }
             if let Some(waiting) = &w.waiting {
                 ui.horizontal(|ui| {
@@ -895,6 +1083,13 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
                          others' edits)… Cancel stops waiting.",
                         waiting.since.elapsed().as_secs_f64()
                     ));
+                });
+                ctx.request_repaint_after(Duration::from_millis(200));
+            }
+            if w.reading.is_some() {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label("Reading the file…");
                 });
                 ctx.request_repaint_after(Duration::from_millis(200));
             }
@@ -926,6 +1121,9 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
         });
     if go {
         run(r, &mut w, ctx);
+    }
+    if let Some(branch) = show {
+        r.versions.open_branch(&branch);
     }
     if open && !close {
         r.network_offline = Some(w);
@@ -1208,33 +1406,87 @@ fn bundle_ui(ui: &mut egui::Ui, r: &Ready, w: &mut OfflineWindow) {
     }
 }
 
-fn bring_back_ui(ui: &mut egui::Ui, r: &Ready, w: &mut OfflineWindow) {
+/// Step 4; the branch to show on the Routes page when its button is
+/// pressed.
+fn bring_back_ui(ui: &mut egui::Ui, r: &Ready, w: &mut OfflineWindow) -> Option<String> {
     tool_ui::heading(
         ui,
         "Bring the work back",
-        "The server checks the bundle against the export it recorded and applies your changes \
-         on a new branch over your working set made from the export's base — never on main — \
-         by your rights as they are now and the rules of shared towers, then commits it. \
-         Refused, nothing kept: a bundle changing a read-only neighbour or a library file, \
-         changed by hand, of another user's export, or brought back already.",
+        "The project file you worked on: the server checks it against the export it recorded and \
+         puts what each of its project lines changed on a new branch over the exported routes, \
+         made from the export's base — never on main — by your rights as they are now and the \
+         rules of shared towers, then commits it. A project line refused leaves nothing, the \
+         others still come. Refused whole: a file not exported from this network, another \
+         user's export. Library files and read-only objects you changed are left out and listed. \
+         A bundle of step 3 comes back as one branch over your working set instead.",
     );
     if let Err(e) = joined_set(r) {
         ui.label(egui::RichText::new(e).weak());
     }
-    tool_ui::label(ui, "Bundle", "The bundle step 3 made.");
-    file_field(ui, &mut w.bundle_in, None, ("bundle", BUNDLE_EXTENSION));
+    tool_ui::label(
+        ui,
+        "File",
+        "The project file step 1 wrote and you worked on (.ohl), everything in it committed and \
+         the file closed; or a bundle of step 3 (.bundle).",
+    );
     ui.horizontal(|ui| {
-        tool_ui::label(
-            ui,
-            "Branch",
-            "The new branch's name (empty: offline-USER-N-K, your name and the export's).",
-        );
-        ui.add(
-            egui::TextEdit::singleline(&mut w.branch)
-                .desired_width(200.0)
-                .hint_text("offline-…"),
-        );
+        ui.add(egui::TextEdit::singleline(&mut w.bundle_in).desired_width(380.0));
+        if ui.button("Choose…").clicked()
+            && let Some(p) = rfd::FileDialog::new()
+                .add_filter("offline work", &["ohl", BUNDLE_EXTENSION])
+                .pick_file()
+        {
+            w.bundle_in = p.display().to_string();
+        }
     });
+    if is_bundle(Path::new(w.bundle_in.trim())) {
+        ui.horizontal(|ui| {
+            tool_ui::label(
+                ui,
+                "Branch",
+                "The new branch's name (empty: offline-USER-N-K, your name and the export's).",
+            );
+            ui.add(
+                egui::TextEdit::singleline(&mut w.branch)
+                    .desired_width(200.0)
+                    .hint_text("offline-…"),
+            );
+        });
+    }
+    let mut show = None;
+    match &w.branches {
+        Some(Ok(b)) => {
+            ui.separator();
+            let look = |l: &&ohl_server::LineBack| l.refused.is_some() || !l.conflicts.is_empty();
+            let n = b.lines.iter().filter(look).count();
+            if n > 0 {
+                crate::menu::error_label(
+                    ui,
+                    egui::RichText::new(format!(
+                        "{n} project line(s) refused or in conflict with main: see below."
+                    ))
+                    .strong(),
+                );
+            }
+            crate::menu::message(ui, branches_text(b), None);
+            if let Some(first) = b.lines.iter().find_map(|l| l.branch.clone())
+                && ui
+                    .button("Show on the Routes page")
+                    .on_hover_text(
+                        "Versions › Revisions, tags and reviews, the Routes page: what the \
+                         branch changes against main, and Submit",
+                    )
+                    .clicked()
+            {
+                show = Some(first);
+            }
+        }
+        Some(Err(e)) => {
+            ui.separator();
+            crate::menu::error_label(ui, format!("Not brought back: {e}"));
+        }
+        None => {}
+    }
     match &w.brought {
         Some(Ok(b)) => {
             ui.separator();
@@ -1258,6 +1510,7 @@ fn bring_back_ui(ui: &mut egui::Ui, r: &Ready, w: &mut OfflineWindow) {
         }
         None => {}
     }
+    show
 }
 
 #[cfg(test)]

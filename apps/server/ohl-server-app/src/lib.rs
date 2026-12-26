@@ -20,6 +20,7 @@
 
 pub mod app;
 pub mod conn;
+pub mod first_steps;
 pub mod help;
 pub mod host;
 pub mod map;

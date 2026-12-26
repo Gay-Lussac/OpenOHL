@@ -16,7 +16,7 @@
 //! - Libraries: a refusal with its reason, Update library pins as a
 //!   proposal then carried out;
 //! - Audit: paged, exported to CSV; the identities; "explain"; a setting;
-//! - a line admin sees no Audit page;
+//! - a route admin sees no Audit page;
 //! - (ignored, run by hand) the 12 000-pylon country: page open times, a
 //!   line's export, an audit of 10 000 rows.
 //!
@@ -323,6 +323,10 @@ fn the_pages_of_stages_c_to_f() {
     });
     h.run_steps(3);
     assert!(shown(&h, "Import a line"));
+    // The guide's picture without this test's folder.
+    if let Some(c) = &mut h.state_mut().conn {
+        c.data.said.clear();
+    }
     shot(&mut h, "ohl-server-import-form.png");
     click(&mut h, "Cancel");
     assert!(h.state().window.is_none());
@@ -451,7 +455,7 @@ fn the_pages_of_stages_c_to_f() {
     });
     drop(h);
 
-    // A line admin: no Audit page.
+    // A route admin: no Audit page.
     let mut h = connected(&server, "lena");
     assert!(!shown(&h, "Audit"));
     assert!(shown(&h, "Lines") && shown(&h, "Libraries"));

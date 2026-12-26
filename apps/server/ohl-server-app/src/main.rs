@@ -42,6 +42,7 @@ fn main() -> std::process::ExitCode {
         Box::new(move |cc| {
             let mut app = App::new();
             app.restore(cc.storage);
+            app.host_form.keep_in = eframe::storage_dir(STORAGE_ID).map(|d| d.join("networks"));
             if let Some(u) = &args.user {
                 app.host_form.user.clone_from(u);
                 app.connect_form.user.clone_from(u);

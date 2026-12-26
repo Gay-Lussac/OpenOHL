@@ -361,9 +361,10 @@ impl RoutesPage {
         }
         weak(
             ui,
-            "New branches, widening and bringing in are not made here yet: a file worked on offline \
-             comes back as a branch (Offline working set). Members are given their rights in \
-             OHL-Server.",
+            "A new branch is made by work brought back: Versions › Offline copy exports your \
+             working set, and the file you worked on comes back as a branch here. Branches are \
+             not made, widened or brought in on this page yet. Members are given their rights \
+             in OHL-Server.",
         );
         let Some(name) = self.branch.clone() else {
             return;

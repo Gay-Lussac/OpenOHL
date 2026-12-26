@@ -403,6 +403,15 @@ impl VersionsWindow {
         self.focus_message = true;
     }
 
+    /// The Routes page with branch `name` chosen (asked for again: it may
+    /// be newer than what is shown).
+    pub(crate) fn open_branch(&mut self, name: &str) {
+        self.open = true;
+        self.page = Page::Routes;
+        self.routes.show_branch(name, false);
+        self.routes.ask_again();
+    }
+
     /// Versions › Changes since the last commit: the Changes page, the
     /// line's last revision compared with its working state.
     pub fn open_changes(&mut self) {
