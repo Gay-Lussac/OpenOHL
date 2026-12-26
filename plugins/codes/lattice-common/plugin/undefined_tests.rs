@@ -626,6 +626,53 @@ fn a_compressed_member_without_a_second_moment_says_so() {
     }
 }
 
+/// A section with its least second moment only (`i_min`, no `iy`, no `iz`),
+/// as the example tower's: buckling is worked out with it about every axis,
+/// so the usage is the one of a section with that second moment about y
+/// and z too. By SIA 263 none was until 2026-12-26 (the member was taken up
+/// to its yield strength); by both, a crossing diagonal nothing holds out
+/// of its plane was not checked over its whole length.
+#[test]
+fn the_least_second_moment_counts_for_the_axes_not_given() {
+    let f = MemberForces {
+        axial: -40e3,
+        end_forces: [0.0; 12],
+        slack: false,
+        bowed: false,
+        length: 2.0,
+        span_load: [0.0; 3],
+        lumped_load: [0.0; 3],
+    };
+    let mut m = bar(
+        Shape::EqualAngle {
+            h: 0.100,
+            t: 0.010,
+            r: 0.012,
+        },
+        MemberKind::Truss,
+    );
+    (m.section.profile, m.section.properties) = (None, None);
+    let least = m.section.i_min;
+    for (class, whole) in [
+        (None, None),
+        (Some(crate::model::MemberClass::Crossing), Some(6.0)),
+    ] {
+        m.design.class = class;
+        // (Slender enough to buckle long before its bolts shear.)
+        (m.length, m.lk) = (4.0, whole);
+        let with = |iy: f64, iz: f64| {
+            let mut m = m.clone();
+            (m.section.iy, m.section.iz, m.section.i_min) = (iy, iz, least);
+            member_said(&(m, f.clone(), 1.0)).0.unwrap()
+        };
+        let all = with(least, least);
+        assert!(all > 0.15, "the bolts govern: {all}");
+        assert_eq!(with(0.0, 0.0), all, "{class:?}");
+        assert_eq!(with(least, 0.0), all, "{class:?}");
+        assert_eq!(with(0.0, least), all, "{class:?}");
+    }
+}
+
 /// Bolts closer than half a hole (a pitch of 5 mm for 50): never a lower
 /// usage. By SIA 263 their bearing came out below 0 (p_1 − d_0/2), and a
 /// frame's share of it was taken off its bending until 2026-12-26.

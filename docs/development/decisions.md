@@ -12,14 +12,19 @@ of Parts A, B and C).
 
 Built, in active development (not approved yet). [ASCE 10-97](../theory/asce10.md#not-covered-by-the-program),
 [SIA 263](../theory/sia263.md), [plates and welds](../theory/joint-plates.md#fillet-welds-632). The plugins `asce10`
-and `sia263` are 0.2.5. A usage that was a real one is the same.
+and `sia263` are 0.2.5.
 
+- **A section that gives its least second moment only** (`i_min`, no `iy` and `iz`) was not checked for buckling by
+  SIA 263: the least one counted only where another was given, and the member was taken up to its yield strength
+  without a mark. Now the least one is taken about every axis that has none, on the safe side, by both codes: usages
+  rise, those of the example tower `type-02` by SIA 263 with them. By ASCE 10-97 only a crossing diagonal that nothing
+  holds out of its plane, or a member longer about y or z than about its weak axis, changes.
 - **A weld without a length** (its two plates meet in one point) showed 0 % by SIA 263: an infinite force per unit
   length times a length of 0 is not a number, and that counted as no force. Now it is not checked, NOT ON THE
   SAFE SIDE, with what to give. The weld's and the plate's checks take the sizes of the forces and moments,
   whatever their signs.
-- **A compressed member without a second moment** about one of its axes (a section given by its area alone, or by
-  `iy` without `iz`) was taken up to its yield strength, however slender: by ASCE 10-97 without a word, by SIA
+- **A compressed member without any second moment** about one of its axes (a section given by its area alone, or by
+  `iy` alone) was taken up to its yield strength, however slender: by ASCE 10-97 without a word, by SIA
   263 in words that were no mark. Now said NOT ON THE SAFE SIDE with what to give, by both.
 - **Bolts closer than half a hole** had a bearing resistance below 0 by SIA 263, and a frame's share of it was
   taken off its bending. Now 0: the member fails.

@@ -1294,10 +1294,11 @@ fn capacity_of(
             axes.push(("v", q.iv, lv, weak_curve));
         }
         _ => {
-            let (strong_y, ia, ib) = if s.iy >= s.iz {
-                (true, s.iy, s.iz)
+            let [iy, iz] = s.buckling_moments();
+            let (strong_y, ia, ib) = if iy >= iz {
+                (true, iy, iz)
             } else {
-                (false, s.iz, s.iy)
+                (false, iz, iy)
             };
             let (la, lb) = if strong_y {
                 (ratios[0] * length, ratios[1] * length)
@@ -1319,7 +1320,8 @@ fn capacity_of(
         && partner_in_tension != Some(true)
         && worked.is_none()
     {
-        let geometric = s.iy.min(s.iz);
+        let [iy, iz] = s.buckling_moments();
+        let geometric = iy.min(iz);
         if geometric > 0.0 {
             axes.push((OUT_OF_PLANE, geometric, m.whole_length(), weak_curve));
             assumed.push(if partner_in_tension.is_some() {

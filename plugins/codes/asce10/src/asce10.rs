@@ -399,7 +399,8 @@ fn capacity_of(m: &Member, partner_in_tension: Option<bool>, worked: Option<&Wor
         }
     };
     let r = |i: f64| (i / a).sqrt();
-    let radii = [r(s.iy), r(s.iz), r(s.i_min)];
+    let [iy, iz] = s.buckling_moments();
+    let radii = [r(iy), r(iz), r(s.i_min)];
     // Worked out: each axis's L/r (its L the stretch's, × Figure 3.2's
     // factor) and the curves' ends of its stretch.
     let per_axis: Vec<(f64, usize)> = match worked {

@@ -262,7 +262,11 @@ fn fnv(text: &str) -> u64 {
 /// `type-02.ohls`, whose trusses' sections give no modulus, say that what
 /// their bending would add is not known; with those words taken out the lines
 /// hash to the value before (0x91c2_4e85_6629_0bcb), every usage's bits the
-/// same.
+/// same. Recorded again 2026-12-26 (the least second moment counts about the
+/// axes not given): 876 usages of `type-02.ohls` higher, by 6 % to 6.2 times
+/// (m174 in case D, 67 to 415 %), every one a compression that had only its
+/// bolts and its yield strength to compare with; none lower, and the other
+/// 1 380 lines the same to the letter.
 #[test]
 fn the_examples_give_the_cores_numbers() {
     if !built() {
@@ -277,7 +281,7 @@ fn the_examples_give_the_cores_numbers() {
         lines(&repo().join(f), &sections, "sia263-2013", &mut out);
     }
     assert_eq!(out.lines().count(), 2256);
-    assert_eq!(fnv(&out), 0x85b6_fe6a_de07_2339, "{out}");
+    assert_eq!(fnv(&out), 0x00ff_b288_95f8_5122, "{out}");
 }
 
 /// The same examples by ASCE 10-97 (the default), now its bundled plugin

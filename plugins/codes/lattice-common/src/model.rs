@@ -278,6 +278,17 @@ pub struct Section {
     pub properties: Option<ohl_sections::Properties>,
 }
 
+impl Section {
+    /// The second moments about y and z that buckling is worked out with,
+    /// m⁴: one that is not given (0) as the least one, which it is never
+    /// below — on the safe side (2026-12-26; before, buckling about that
+    /// axis was left out, by SIA 263 the least one with it). Both 0: none
+    /// given ([`crate::check::no_second_moment`] says so).
+    pub fn buckling_moments(&self) -> [f64; 2] {
+        [self.iy, self.iz].map(|i| if i > 0.0 { i } else { self.i_min.max(0.0) })
+    }
+}
+
 /// `truss`, `frame`, `cable` or `tension`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MemberKind {
