@@ -601,6 +601,50 @@ fn jumpers_of_two_still_shapes_are_checked_in_both_on_the_network() {
     assert_eq!((said(&scoped, false), said(&scoped, true)), (0, 2));
 }
 
+/// What the solve of a line near leaves out is said with its name, as the
+/// Wire clearances window says it; and its jumpers that do not solve are
+/// named by the magnetic field, their field left out.
+#[test]
+fn a_line_near_says_what_its_solve_leaves_out() {
+    let mut net = two_shaped("near-notes");
+    let rules = RuleSet::parse(
+        "[[rule]]\nname = \"others\"\ntarget = \"other_lines\"\nradial = \"30 m\"\n",
+    )
+    .expect("rules")
+    .rules;
+    let line = net.line("A");
+    let ws = WorkingSet {
+        model: "A".into(),
+        sections: line.sections.iter().map(|s| s.id.clone()).collect(),
+        jumpers: line.jumpers.iter().map(|j| j.id.clone()).collect(),
+        structures: Vec::new(),
+    };
+    let still = case(&net, "10 °C");
+    let r = clearance::clearances(&mut net, &ws, &rules, &still).expect("scoped");
+    // (The example's strings have no wind area.)
+    let words = format!(
+        "line B: {}",
+        ohl_clearance::solve_notes::NO_WIND_AREA_PREFIX
+    );
+    let said = r.notes.iter().filter(|n| n.starts_with(&words)).count();
+    assert_eq!(said, 1, "{:?}", r.notes);
+
+    let spec = crate::fields::FieldSpec {
+        amps: Some(500.0),
+        ..Default::default()
+    };
+    let jumper = format!("line B: jumper {}: ", ws.jumpers[0]);
+    let named = |r: &crate::fields::FieldResult| {
+        let of = |n: &&String| n.starts_with(&jumper) && n.ends_with("its field left out");
+        r.not_all_checked.iter().filter(of).count()
+    };
+    let r = crate::fields::fields(&mut net, &ws, &still, &spec).expect("fields");
+    assert_eq!(named(&r), 0, "{:?}", r.not_all_checked);
+    net.unsolved = Some("B".into());
+    let r = crate::fields::fields(&mut net, &ws, &still, &spec).expect("fields");
+    assert_eq!(named(&r), 1, "{:?}", r.not_all_checked);
+}
+
 /// A scoped run reads its reach's objects only, never a whole line: on a
 /// working set of a few sections it asks far fewer sections than the
 /// network holds.

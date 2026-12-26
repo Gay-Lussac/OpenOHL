@@ -667,14 +667,19 @@ fn clearances_under(
             };
             let part = taken(part, &m);
             notes.extend(local_note(&m, &part, case));
-            let one_set = ohl_clearance::solve_notes::one_set_only_of(&part, &|s| secs.contains(s));
+            let near = |s: &str| secs.contains(s);
             if m == ws.model {
                 // (This line's own are taken under each set: [`each_under`].)
-                several |= one_set.is_some();
+                several |= ohl_clearance::solve_notes::one_set_only_of(&part, &near).is_some();
             } else {
-                notes.extend(
-                    one_set.map(|n| n.replacen("section(s)", &format!("line {m}'s section(s)"), 1)),
-                );
+                // (Each section solved by its own calculation.)
+                notes.extend(ohl_clearance::solve_notes::of_other_line(
+                    &format!("line {m}"),
+                    &part,
+                    &lib,
+                    &near,
+                    &[None],
+                ));
             }
             let solved = solve_wires(&part, &lib, case, &secs, None);
             for f in solved.failed {
