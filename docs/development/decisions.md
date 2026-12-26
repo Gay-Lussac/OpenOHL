@@ -8,6 +8,17 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-26 (the pictures of the book compared with the windows of today)
+
+No program changes. The windows were rendered by the picture tests and compared with the book's pictures, one by one.
+
+- **Taken again**: every picture in which a title, a control, a text or a number was no longer the program's. A picture
+  whose times, dates, revision ids or mouse pointer alone differ stays.
+- **New drawings**: [the ground of a check](../user-guide/terrain.md), [the structures in the wire
+  solve](../user-guide/calculation-level.md) and [shared towers](../user-guide/shared-towers.md). Pages about commands,
+  file formats and installing stay without a picture: a window shows nothing of them.
+- **The texts beside the pictures** say *branch* where the windows do.
+
 ## 2026-12-26 (a join closed half-way ends)
 
 Built, in active development (not approved yet): [Connecting](../user-guide/connect.md).
