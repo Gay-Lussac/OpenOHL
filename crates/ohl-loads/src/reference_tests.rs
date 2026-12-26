@@ -522,8 +522,11 @@ fn the_reference_bodies_from_the_setups_models_are_those_of_before() {
 /// lengths of its long members (with the file of before, the part of before
 /// came out, checked). Again 2026-12-25: a member gained what it was cut from
 /// (`cut_from`, structure file version 42; with the empty field left out of
-/// the types' text, the part of before came out, checked).
-const PINNED_BEFORE: &str = "b3aa70b3474fd17c015f45b5315ef709";
+/// the types' text, the part of before came out, checked). Again 2026-12-26:
+/// a string gained its ice diameter (`ice_diameter`, structure file version
+/// 43; with the empty field left out of the types' text, the part of before
+/// came out, checked).
+const PINNED_BEFORE: &str = "165ebe8eff319256c863b8ede0b35a8a";
 
 /// A state solved with a wire after creep is out of date when the weather of
 /// the creep case changes, and says so (2026-12-23: before, it stayed in use);

@@ -128,6 +128,8 @@ fn rich_line() -> Line {
         compression: Some(20000.0),
         exit_angle_deg: Some(-15.0),
         exit_direction_deg: Some(90.0),
+        // Line file version 32.
+        ice_diameter: Some(0.1 + 0.12),
         ..Default::default()
     });
     s.strings.push(ohl_line::InsulatorString {

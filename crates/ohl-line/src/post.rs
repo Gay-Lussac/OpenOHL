@@ -45,6 +45,9 @@ pub struct PostLoad {
     /// Jumpers ending at its top or passing through its clamp that did not
     /// solve (their loads and moments are missing), in words.
     pub missing: Vec<String>,
+    /// The case has ice and the post no ice diameter: its own ice is left
+    /// out of `own` ([`crate::insulator_ice::not_counted_note`]).
+    pub ice_left_out: bool,
 }
 
 fn sub(a: Point, b: Point) -> Point {
@@ -133,9 +136,12 @@ impl PostLoad {
 /// A fixed post's own weight and the wind on it in weather case `case`:
 /// (its middle, the force there, N). The wind is the line's, across the
 /// line at its middle (else across the structure's ahead axis), times the
-/// structure's local wind factor — as on the strings; no ice, as on the
-/// strings. None where its points are missing. (Also those of a string
-/// that holds no section's wire, which no solve of a section takes in.)
+/// structure's local wind factor — as on the strings. With the case's ice on
+/// a post that gives its ice diameter (2026-12-26): the ice's weight, and
+/// the wind on the iced area in place of its own
+/// ([`crate::insulator_ice`]); without it, and on a string, no ice. None
+/// where its points are missing. (Also those of a string that holds no
+/// section's wire, which no solve of a section takes in.)
 pub fn own_load(
     line: &Line,
     structure: &Structure,
@@ -145,7 +151,11 @@ pub fn own_load(
     let base = structure.node(&post.top)?.position();
     let top = structure.wire(&post.wire)?.position;
     let middle = [0, 1, 2].map(|k| 0.5 * (base[k] + top[k]));
-    let mut f = [0.0, 0.0, -post.weight];
+    let ice = crate::insulator_ice::on_post(line, structure, post, norm(sub(top, base)), case);
+    let (weight, area) = ice.map_or((post.weight, post.wind_area), |i| {
+        (post.weight + i.weight, i.wind_area)
+    });
+    let mut f = [0.0, 0.0, -weight];
     let ahead = line
         .direction_at([middle[0], middle[1]])
         .unwrap_or_else(|| {
@@ -159,15 +169,14 @@ pub fn own_load(
         .and_then(|_| line.bisected_direction_at([structure.position[0], structure.position[1]]))
         .and_then(|a| case.towards_at(a))
     {
-        let q =
-            case.wind_pressure.si() * line.wind_factor_at_structure(&structure.id) * post.wind_area;
+        let q = case.wind_pressure.si() * line.wind_factor_at_structure(&structure.id) * area;
         f[0] += x * q;
         f[1] += y * q;
         return Some((middle, f));
     }
     let push = case.wind_pressure.si()
         * line.wind_factor_at_structure(&structure.id)
-        * post.wind_area
+        * area
         * case.wind_from.to_left();
     f[0] -= ahead[1] * push;
     f[1] += ahead[0] * push;
@@ -1023,6 +1032,7 @@ fn post_loads_open(
                 own: own_load(line, structure, post, case).map_or([0.0; 3], |(_, f)| f),
                 clamp_moment: [0.0; 3],
                 missing: Vec::new(),
+                ice_left_out: case.has_ice() && post.ice_diameter.is_none(),
             };
             // The sections held at its top: their supports there (labelled
             // with its base, at its top), the jumpers on their clamps in.
@@ -1134,6 +1144,7 @@ mod tests {
             own,
             clamp_moment: [0.0; 3],
             missing: Vec::new(),
+            ice_left_out: false,
         }
     }
 

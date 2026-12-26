@@ -103,6 +103,7 @@
 //! angle = "180 deg"          # upright
 //! post = true
 //! cantilever_load = "8 kN"
+//! ice_diameter = "220 mm"    # version 43: over its sheds, for the ice on it
 //! ```
 //!
 //! Version 1 files give each string as an `[[attachment]]` (set, phase,
@@ -378,8 +379,15 @@ pub const STRUCTURE_FILE_FORMAT: &str = "ohl-structure";
 /// member the one it was cut from at an attachment point (`cut_from`:
 /// [`TypeMember::cut_from`], [`crate::on_members`]) in place of the `lk` a
 /// cut wrote before; a file is written at 42 only when a member is cut
-/// ([`CUT_FROM_VERSION`]).
-pub const STRUCTURE_FILE_VERSION: u32 = 42;
+/// ([`CUT_FROM_VERSION`]). Version 43 (2026-12-26) adds a fixed post's ice
+/// diameter (`ice_diameter`: [`TypeString::ice_diameter`]); a file is written
+/// at 43 only when a string gives one ([`ICE_DIAMETER_VERSION`]).
+pub const STRUCTURE_FILE_VERSION: u32 = 43;
+
+/// The version of a fixed post's `ice_diameter` (2026-12-26): an older
+/// program would leave its ice out without saying so, so it refuses the file
+/// by its version.
+pub const ICE_DIAMETER_VERSION: u32 = 43;
 
 /// The version of a member's `cut_from` (2026-12-25): an older program would
 /// check the pieces over their own lengths, so it refuses the file by its
@@ -1194,6 +1202,11 @@ pub struct TypeString {
     /// failing loads). The line's `ratings`.
     #[serde(default)]
     pub ratings: Option<crate::RatingKind>,
+    /// Version 43 (2026-12-26): a fixed post's **ice diameter**, the diameter
+    /// over its sheds, for the ice on it (default: its library post's; none:
+    /// no ice on it, said). The line's `ice_diameter`.
+    #[serde(default)]
+    pub ice_diameter: Option<ohl_core::units::Length>,
 }
 
 /// The structure file version of a string's post fields (`post`, `hinged`,
@@ -2093,6 +2106,8 @@ pub struct PlacedString {
     /// What its own ratings are ([`TypeString::ratings`]; none: not
     /// stated).
     pub ratings: Option<crate::RatingKind>,
+    /// A fixed post's ice diameter, m ([`TypeString::ice_diameter`]; its own).
+    pub ice_diameter: Option<f64>,
 }
 
 /// The points, strings and wire points of a placed structure (version 2
@@ -2213,6 +2228,8 @@ pub fn post_problem_among(
             Some("an exit angle is for a post insulator's clamp".into())
         } else if st.hinge_friction_nm.is_some() {
             Some("a hinge friction is for a hinged post insulator".into())
+        } else if st.ice_diameter.is_some() {
+            Some("an ice diameter is for a post insulator".into())
         } else {
             None
         };
@@ -2268,7 +2285,10 @@ pub fn post_problem_among(
             return Some("the hinge friction must be ≥ 0 N·m".into());
         }
     }
-    None
+    if st.ice_diameter.is_some() && st.hinged {
+        return Some(crate::insulators::HINGED_ICE_DIAMETER.into());
+    }
+    crate::insulators::check_ice_diameter(st.ice_diameter.map(|d| d.si())).err()
 }
 
 impl StructureType {
@@ -2725,6 +2745,7 @@ impl StructureType {
                         exit_direction_deg: s.exit_deg().1,
                         hinge_friction_nm: s.hinge_friction_nm.filter(|_| s.post && s.hinged),
                         ratings: s.ratings,
+                        ice_diameter: s.ice_diameter.map(|d| d.si()),
                     })
                 })
                 .collect::<Result<_, String>>()?,

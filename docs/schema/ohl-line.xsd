@@ -554,6 +554,9 @@
                   <xs:attribute name="exit_angle_deg" type="xs:double"/>
                   <xs:attribute name="exit_direction_deg" type="xs:double"/>
                   <xs:attribute name="hinge_friction_nm" type="xs:double"/>
+                  <!-- Version 32: a fixed post's diameter over its sheds, m, for the
+                       ice on it; absent: no ice on it. -->
+                  <xs:attribute name="ice_diameter" type="xs:double"/>
                   <!-- Version 27: what its ratings (max_load, compression,
                        cantilever_load) are; absent: not stated, read as failing loads. -->
                   <xs:attribute name="ratings">

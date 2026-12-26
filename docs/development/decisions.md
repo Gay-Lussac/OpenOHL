@@ -8,6 +8,27 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-26 (the ice on a post insulator itself)
+
+**Decision (2026-12-13):** "Approve", for the post's own ice (and its deflection, not built yet). Built, in active
+development (not approved yet). [Theory](../theory/post-insulators.md#the-ice-on-the-post-itself).
+
+- **A fixed post can give its ice diameter**, the diameter over its sheds: in the insulator library (`.ohli` version 8),
+  on a line's string (line file 32) and on a structure type's (`.ohls` 43). Only a file that holds the value has the new
+  version. In OHL-Design: Add post insulator, the strings' form and the Insulator assemblies table; in OHL-Structure:
+  the Strings table.
+- **In a case with ice** the post is a cylinder of that diameter with the case's ice round it, the gaps between the sheds
+  full of ice, and the wind blows on the iced width. Weight and wind go to the post's base (structure loads,
+  OHL-Structure) and into its ratings (string check). Conservative.
+- **A case that gives a load per metre of wire** puts the thickest ice on the post that this load can be on a wire.
+- **No diameter: as before, to the bit**, and now said NOT ON THE SAFE SIDE in the cases with ice, with what to give.
+  Before, only the theory page said it.
+- **No value of a standard**: EN 50341-1:2001 leaves this ice to be derived from the conductors', and the Swiss
+  ordinance's additional load is on the conductors. What was read is on the theory page.
+- **Not yet**: hinged posts (said) and insulator strings.
+- **Results that change:** only the loads and ratings of posts given the diameter, in cases with ice. Clearances: none.
+  A reference state of the structures stored before is solved again once (the structure types have one field more).
+
 ## 2026-12-26 (a jumper passing through a post insulator)
 
 **Decision (2026-12-26):** "Yes go ahead", to the question whether a post can also be just a suspension clamp for a

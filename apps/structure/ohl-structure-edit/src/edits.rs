@@ -926,6 +926,9 @@ pub enum StringChange {
     /// 2026-12-08): failing loads or design values (none: not stated,
     /// read as failing loads).
     Ratings(Option<ohl_structures::RatingKind>),
+    /// A fixed post's ice diameter over its sheds, m (structure file version
+    /// 43, 2026-12-26; none: its library post's, else no ice on it).
+    IceDiameter(Option<f64>),
 }
 
 /// The structure file version that has a string's limits.
@@ -1077,13 +1080,14 @@ pub fn raise_version(doc: &mut DocumentMut, version: i64) {
 
 /// A string's post fields (structure file version 13): all go when it is
 /// no longer a post.
-pub const POST_KEYS: [&str; 6] = [
+pub const POST_KEYS: [&str; 7] = [
     "post",
     "hinged",
     "cantilever_load",
     "exit_angle",
     "exit_direction",
     "hinge_friction_nm",
+    "ice_diameter",
 ];
 
 /// String `s` after `change`, in what decides whether it can be a post (its
@@ -1113,16 +1117,22 @@ fn as_changed(
             x.exit_angle = None;
             x.exit_direction = None;
             x.hinge_friction_nm = None;
+            x.ice_diameter = None;
         }
         StringChange::Post(Some(hinged)) => {
             x.post = true;
             x.hinged = *hinged;
             x.strain = false;
-            if !hinged {
+            if *hinged {
+                x.ice_diameter = None;
+            } else {
                 x.hinge_friction_nm = None;
             }
         }
         StringChange::HingeFriction(v) => x.hinge_friction_nm = *v,
+        StringChange::IceDiameter(v) => {
+            x.ice_diameter = v.map(ohl_core::units::Length::from_meters);
+        }
         StringChange::CantileverLoad(v) => x.cantilever_load = v.map(Force::from_newtons),
         StringChange::ExitAngle(v) => x.exit_angle = v.map(Angle::from_degrees),
         StringChange::ExitDirection(v) => x.exit_direction = v.map(Angle::from_degrees),
@@ -1217,6 +1227,7 @@ pub fn set_string(
     );
     let friction_given = matches!(change, StringChange::HingeFriction(Some(_)));
     let ratings_given = matches!(change, StringChange::Ratings(Some(_)));
+    let ice_given = matches!(change, StringChange::IceDiameter(Some(_)));
     let e = entry(doc, "string", "label", label).ok_or_else(|| format!("no string {label}"))?;
     match change {
         StringChange::Top(top) => {
@@ -1334,6 +1345,8 @@ pub fn set_string(
             e.remove("strain");
             if hinged {
                 e.insert("hinged", toml_edit::value(true));
+                // A hinged post's ice is not counted yet.
+                e.remove("ice_diameter");
             } else {
                 e.remove("hinged");
                 e.remove("hinge_friction_nm");
@@ -1352,6 +1365,14 @@ pub fn set_string(
                 }
             }
         }
+        StringChange::IceDiameter(v) => match v {
+            Some(d) => {
+                e.insert("ice_diameter", toml_edit::value(format!("{d} m")));
+            }
+            None => {
+                e.remove("ice_diameter");
+            }
+        },
         StringChange::Ratings(v) => match v {
             Some(k) => {
                 e.insert("ratings", toml_edit::value(k.as_str()));
@@ -1407,6 +1428,12 @@ pub fn set_string(
     }
     if ratings_given {
         raise_version(doc, i64::from(ohl_structures::structures::RATINGS_VERSION));
+    }
+    if ice_given {
+        raise_version(
+            doc,
+            i64::from(ohl_structures::structures::ICE_DIAMETER_VERSION),
+        );
     }
     if moves {
         // The other insulators to it (a V) without a length (written
@@ -1504,10 +1531,16 @@ pub fn assembly_text(
                 .or(a.and_then(|a| a.compression_load.map(|f| f.si()))),
         ),
     ];
+    // Its ice diameter likewise (2026-12-26).
+    let ice = (x.ice_diameter)
+        .or(a.and_then(|a| a.ice_diameter))
+        .filter(|_| post);
     let mut text = String::new();
     text.push_str(&format!(
         "format = \"ohl-insulator\"\nversion = {}\n",
-        if post {
+        if ice.is_some() {
+            ohl_structures::insulators::ICE_DIAMETER_VERSION
+        } else if post {
             ohl_structures::insulators::POST_VERSION
         } else if limits.is_empty() {
             1
@@ -1547,6 +1580,9 @@ pub fn assembly_text(
                 text.push_str(&format!("{key} = \"{v} N\"\n"));
             }
         }
+    }
+    if let Some(d) = ice {
+        text.push_str(&format!("ice_diameter = \"{} m\"\n", d.si()));
     }
     <InsulatorAssembly as ohl_structures::LibraryItem>::parse(
         std::path::Path::new("new.ohli"),

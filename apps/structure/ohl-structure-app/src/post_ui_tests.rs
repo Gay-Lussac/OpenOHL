@@ -81,6 +81,18 @@ fn a_type_string_is_made_a_post_drawn_and_undone() {
     // The table shows it a fixed post, rated.
     assert!(shows(&h, "fixed"), "fixed");
     assert!(shows(&h, "rating"), "rating");
+    // Its ice diameter (2026-12-26): one more step, version 43, shown; undone.
+    change(&mut h, "S1", StringChange::IceDiameter(Some(0.22))).unwrap();
+    let iced = text(&h);
+    assert!(
+        iced.contains("version = 43") && iced.contains("ice_diameter = \"0.22 m\""),
+        "{iced}"
+    );
+    assert!(shows(&h, "ice Ø"), "ice Ø");
+    shot(&mut h, "structure-post-iced.png");
+    h.state_mut().undo();
+    h.run();
+    assert_eq!(text(&h), fixed);
     // Drawn: from A1 to W1 1.5 m up, thick, its base plate and its exit.
     let (t, insulators) = {
         let f = h.state().file.as_ref().unwrap();

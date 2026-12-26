@@ -411,6 +411,30 @@ fn post_cell(
             );
         }
         if !s.hinged {
+            // A fixed post's own ice (2026-12-26).
+            let mut on = s.ice_diameter.is_some();
+            let mut mm = s.ice_diameter.map_or(200.0, |d| 1000.0 * d.si());
+            let tick = ui
+                .checkbox(&mut on, "ice Ø")
+                .on_hover_text(ICE_DIAMETER_HELP);
+            let d = ui
+                .add_enabled_ui(on, |ui| {
+                    let largest = 1000.0 * ohl_structures::insulators::LARGEST_ICE_DIAMETER;
+                    ui.add(
+                        egui::DragValue::new(&mut mm)
+                            .range(1.0..=largest)
+                            .speed(1.0)
+                            .max_decimals(1)
+                            .suffix(" mm"),
+                    )
+                })
+                .inner;
+            if tick.changed() || (on && d.changed()) {
+                put(
+                    StringChange::IceDiameter(on.then_some(mm / 1000.0)),
+                    d.is_pointer_button_down_on().then(|| "ice diameter".into()),
+                );
+            }
             return;
         }
         // Decided 2026-11-15: frictionless by default, a friction moment
@@ -440,6 +464,16 @@ fn post_cell(
         }
     });
 }
+
+/// What a fixed post's ice diameter does (OHL-Design's string form says the
+/// same).
+const ICE_DIAMETER_HELP: &str = "The diameter over its sheds, from its data sheet, for the ice on \
+     the post itself. Ticked: in a line's weather case with ice the post is a cylinder of this \
+     diameter with the case's ice round it, the gaps between the sheds full of ice; the ice's \
+     weight and the wind on the iced width go to its base. Unticked: its library post's; where \
+     that gives none either, no ice on the post (NOT ON THE SAFE SIDE in the cases with ice: the \
+     post and the pylon can carry more than computed; give the diameter). The loads a line gives \
+     have it; loads entered by hand here do not.";
 
 /// What a hinged post's hinge friction does (the post column's hover; the
 /// line's string form says the same).

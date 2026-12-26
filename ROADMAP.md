@@ -2313,8 +2313,14 @@ Built, in active development, not approved yet
   the post; Add jumper ends a jumper at a post or passes through it.
   Before, an upright post did not hold it and nothing was said.
   [ ] Such a clamp held in one direction (at the exit angle).
+- [x] 4c — the ice on a fixed post itself, from its diameter over the
+  sheds (2026-12-26; built, in active development (not approved yet)): the
+  gaps between the sheds full of ice, the wind on the iced width, at its base
+  and in its ratings; without the diameter said NOT ON THE SAFE SIDE.
+  [ ] The same for hinged posts and insulator strings (the function is made
+  for them).
 - [ ] The post's deflection (a spring at its top from the data sheet's
-  deflection) and its own ice.
+  deflection).
 - [ ] 5 — a rigid conductor (tube or bar) on posts: its own section, wind
   and ice on it, held at its ends and along it by posts (a continuous
   beam, its reactions to the posts), its deflection against an optional

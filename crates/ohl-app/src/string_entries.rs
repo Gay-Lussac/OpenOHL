@@ -240,6 +240,7 @@ impl Values {
             cantilever_load: None,
             compression_load: None,
             ratings: self.ratings,
+            ice_diameter: None,
             volumes: Default::default(),
         }
     }

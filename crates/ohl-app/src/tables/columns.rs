@@ -402,6 +402,12 @@ pub(super) const INSULATORS: &[Column] = &[
         Yes,
         "what its ratings (max load, cantilever, compression) are: failing load (the data sheet's specified mechanical failing load, divided by the rule's strength factor in String checks) or design value (already divided by the material factor, compared as given); empty: not stated, read as failing loads",
     ),
+    (
+        "ice diameter",
+        100.0,
+        Yes,
+        "mm, a post's diameter over its sheds, for the ice on it in the cases with ice; empty: no ice on the post, said NOT ON THE SAFE SIDE there",
+    ),
 ];
 
 pub(super) const STRING_SHAPES: &[Column] = &[

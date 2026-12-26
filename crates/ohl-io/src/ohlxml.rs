@@ -619,6 +619,7 @@ fn write_structure(out: &mut String, s: &Structure) {
             exit_direction_deg,
             hinge_friction_nm,
             ratings,
+            ice_diameter,
         } = x;
         out.push_str("    <string");
         attr(out, "label", label);
@@ -648,6 +649,7 @@ fn write_structure(out: &mut String, s: &Structure) {
             ("exit_angle_deg", exit_angle_deg),
             ("exit_direction_deg", exit_direction_deg),
             ("hinge_friction_nm", hinge_friction_nm),
+            ("ice_diameter", ice_diameter),
         ] {
             if let Some(v) = v {
                 attr(out, name, &num(*v));
@@ -2248,6 +2250,7 @@ fn read_structure(e: &Element) -> Result<Structure, String> {
                     "exit_direction_deg",
                     "hinge_friction_nm",
                     "ratings",
+                    "ice_diameter",
                 ],
                 &["shape"],
             )?;
@@ -2275,6 +2278,7 @@ fn read_structure(e: &Element) -> Result<Structure, String> {
                 exit_angle_deg: optional(x, "exit_angle_deg")?,
                 exit_direction_deg: optional(x, "exit_direction_deg")?,
                 hinge_friction_nm: optional(x, "hinge_friction_nm")?,
+                ice_diameter: optional(x, "ice_diameter")?,
                 ratings: match owned(x, "ratings") {
                     None => None,
                     Some(t) => Some(ohl_structures::RatingKind::parse(&t).ok_or_else(|| {

@@ -785,6 +785,17 @@ pub fn check(
         report
             .notes
             .extend(ohl_line::post::turning_clamp_note(line));
+        // Their own ice where it is left out (2026-12-26), each post once.
+        let bare: std::collections::BTreeSet<(&str, &str)> = posts
+            .iter()
+            .flat_map(|(_, _, p)| p.iter())
+            .filter(|p| p.ice_left_out)
+            .map(|p| (p.structure.as_str(), p.label.as_str()))
+            .collect();
+        let bare: Vec<(&str, &str)> = bare.into_iter().collect();
+        report
+            .notes
+            .extend(ohl_line::insulator_ice::not_counted_note(&bare));
     }
     // A hinged post holding nothing (2026-11-15): free to pivot, not
     // checked.
@@ -1615,6 +1626,45 @@ mod tests {
             "{:?}",
             r.notes
         );
+    }
+
+    /// A post's own ice (2026-12-26): with its ice diameter its weight is in
+    /// the compression checked (by hand: a cylinder 0.26 × 1.64 m of
+    /// 900 kg/m³, 768.500 N); without it left out and said.
+    #[test]
+    fn a_posts_own_ice_is_checked_or_said() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let library = ohl_cables::Library::load(&root.join("libraries/cables")).unwrap();
+        let mut iced = WeatherCase::still("iced", Temperature::from_celsius(0.0));
+        iced.ice_thickness = ohl_core::units::Length::from_millimeters(20.0);
+        iced.ice_density = Some(ohl_core::units::Density::from_kilograms_per_cubic_meter(
+            900.0,
+        ));
+        let bare = on_a_post();
+        let mut given = on_a_post();
+        given.structures[1].strings[0].ice_diameter = Some(0.22);
+        let of = |line: &Line| {
+            let shapes = solved(line, &iced);
+            let posts = ohl_line::post::post_loads(line, &library, &iced, &shapes);
+            let r = check(
+                line,
+                &[("iced", None, &shapes)],
+                &[("iced", None, &posts)],
+                &[StringRule::blank("own")],
+                &Default::default(),
+            );
+            let row = (r.rows.iter())
+                .find(|x| x.string == "P1" && x.measure == Measure::Compression)
+                .unwrap();
+            let said = r.notes.iter().filter(|n| n.contains("ice diameter"));
+            (row.value, said.count())
+        };
+        let ((before, said), (after, silent)) = (of(&bare), of(&given));
+        assert!(
+            (after - before - 768.499_537).abs() < 1e-5,
+            "{before} {after}"
+        );
+        assert_eq!((said, silent), (1, 0));
     }
 
     /// A jumper passing through a post's clamp (2026-12-26) counts for the

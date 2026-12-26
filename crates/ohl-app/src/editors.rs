@@ -312,6 +312,9 @@ pub struct PostRow {
     /// A hinged post's hinge friction, N·m (none: frictionless; decided
     /// 2026-11-15).
     pub hinge_friction_nm: Option<f64>,
+    /// A fixed post's ice diameter, m (none: its library post's; else no
+    /// ice on it; 2026-12-26).
+    pub ice_diameter: Option<f64>,
 }
 
 impl PostRow {
@@ -330,6 +333,7 @@ impl PostRow {
             exit_angle_deg: o.exit_angle_deg,
             exit_direction_deg: o.exit_direction_deg,
             hinge_friction_nm: o.hinge_friction_nm,
+            ice_diameter: o.ice_diameter,
         }
     }
 }

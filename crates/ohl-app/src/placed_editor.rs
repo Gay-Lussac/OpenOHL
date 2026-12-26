@@ -92,7 +92,10 @@ pub fn as_type(s: &Structure) -> DocumentMut {
     // Version 4 only where a string gives limits, 13 where one is a post
     // (an older program reads the rest).
     let limits = s.strings.iter().any(|x| !x.limits().is_empty());
-    let version = if s.strings.iter().any(|x| x.ratings.is_some()) {
+    let version = if s.strings.iter().any(|x| x.ice_diameter.is_some()) {
+        // A fixed post's ice diameter (2026-12-26).
+        i64::from(ohl_structures::structures::ICE_DIAMETER_VERSION)
+    } else if s.strings.iter().any(|x| x.ratings.is_some()) {
         // What the ratings are (2026-12-08).
         i64::from(ohl_structures::structures::RATINGS_VERSION)
     } else if s.strings.iter().any(|x| x.hinge_friction_nm.is_some()) {
@@ -182,6 +185,9 @@ pub fn as_type(s: &Structure) -> DocumentMut {
             }
             if let Some(c) = x.cantilever_load {
                 t.insert("cantilever_load", toml_edit::value(format!("{c} N")));
+            }
+            if let Some(d) = x.ice_diameter {
+                t.insert("ice_diameter", toml_edit::value(format!("{d} m")));
             }
             for (k, a) in [
                 ("exit_angle", x.exit_angle_deg),
@@ -330,6 +336,7 @@ impl PlacedEditor {
                 exit_direction_deg: x.exit_direction_deg,
                 hinge_friction_nm: x.hinge_friction_nm,
                 ratings: x.ratings,
+                ice_diameter: x.ice_diameter,
                 // From its wire point as placed here.
                 ..Default::default()
             })
@@ -668,5 +675,16 @@ mod tests {
         back.structures[0] = s;
         back.place_strings().unwrap();
         back.validate().unwrap();
+
+        // The fixed post's ice diameter (2026-12-26): kept, in a document of
+        // version 43; without it the document stays version 13 (above).
+        let mut iced = line.clone();
+        iced.structures[0].strings[0].ice_diameter = Some(0.22);
+        let p = PlacedEditor::open(&iced, "T1").unwrap();
+        let text = p.doc.to_string();
+        assert!(text.contains("version = 43"), "{text}");
+        let s = p.structure(&iced, &InsulatorLibrary::default()).unwrap();
+        assert_eq!(s.strings[0].ice_diameter, Some(0.22));
+        assert_eq!(s.strings[1].ice_diameter, None);
     }
 }

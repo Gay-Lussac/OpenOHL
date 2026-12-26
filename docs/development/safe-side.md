@@ -131,7 +131,8 @@ theory page. Status: **done** (with the date), **open**.
 | [Checks on a working set](../theory/scoped-checks.md) | A network's field check leaves out the wires beyond the field distance (500 m, decided 2026-11-16); a shared tower's loads are solved rigid where a line asks level 3 or 4; a candidate wire outside its assumed bound (1.5 times its ends' distance) | "NOT ON THE SAFE SIDE: …" in every field result and with the tower; the bound checked on every candidate solved, said when it does not hold; a neighbour not read or solved: NOT ALL CHECKED (2026-11-20, in active development) | said where it applies, 2026-11-20 |
 
 Already said in the results where they apply (kept): members without a
-profile get no ice; wind-band types no ice or snow; a member's centre
+profile get no ice; wind-band types no ice or snow; a fixed post insulator
+without its ice diameter and a hinged one no ice of their own (2026-12-26); a member's centre
 line where it has no profile (internal clearances); an offset's moment
 left out at a joint of trusses only; the simple check is no design code;
 the wire load per unstretched metre (an option). (2026-11-18: an offset's moment where only bars meet is no longer left out for a member's shift — its own check takes it; an attachment point's offset there still is, said.)

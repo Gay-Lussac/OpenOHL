@@ -274,7 +274,9 @@ left out.
   pressure square to it.)
 - **Posts and hinged posts' members, jumper support strings:** the full
   pressure on their one area along \\( \hat w \\): **Conservative** (no
-  reduction for a post's angle to the wind).
+  reduction for a post's angle to the wind). In a case with ice, a fixed post
+  that gives its ice diameter takes the wind on its [iced
+  area](post-insulators.md#the-ice-on-the-post-itself).
 - **Local winds per span** (`wind_factors`), the structures' local
   conditions and wind studies: factors on, or replacements of, the
   **pressure** only; the direction stays the case's (a local direction,

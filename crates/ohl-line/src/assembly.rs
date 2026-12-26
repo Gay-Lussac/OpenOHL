@@ -278,6 +278,13 @@ pub struct InsulatorString {
     /// every rating taken says so).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ratings: Option<ohl_structures::RatingKind>,
+    /// A fixed post's **ice diameter**, m (line file version 32,
+    /// 2026-12-26): the diameter over its sheds, round which a weather
+    /// case's ice lies, the gaps between the sheds full of it
+    /// ([`crate::insulator_ice`]). Its own, else its library post's. None: no
+    /// ice on the post, NOT ON THE SAFE SIDE in the cases with ice, said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ice_diameter: Option<f64>,
 }
 
 impl InsulatorString {
@@ -739,10 +746,18 @@ impl Structure {
                 {
                     return bad("the cantilever load must be > 0");
                 }
+                if s.hinged && s.ice_diameter.is_some() {
+                    return bad(ohl_structures::insulators::HINGED_ICE_DIAMETER);
+                }
+                if let Err(e) = ohl_structures::insulators::check_ice_diameter(s.ice_diameter) {
+                    return bad(&e);
+                }
             } else if s.cantilever_load.is_some() {
                 return bad("a cantilever load is for a post insulator");
             } else if s.hinged {
                 return bad("hinged is for a post insulator");
+            } else if s.ice_diameter.is_some() {
+                return bad("an ice diameter is for a post insulator");
             }
             if let Some(f) = s.hinge_friction_nm {
                 if !(s.post && s.hinged) {

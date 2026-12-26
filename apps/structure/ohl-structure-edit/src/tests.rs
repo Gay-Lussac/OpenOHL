@@ -385,6 +385,20 @@ fn insulators_are_made_posts() {
     ] {
         assert!(change(&mut doc, &s, bad).is_err());
     }
+    // Its ice diameter (2026-12-26): written, the file raised to version 43;
+    // 0 and metres for millimetres refused; taken away, the key goes.
+    let mut iced = doc.clone();
+    change(&mut iced, &s, StringChange::IceDiameter(Some(0.22))).unwrap();
+    let text = iced.to_string();
+    assert!(
+        text.contains("ice_diameter = \"0.22 m\"") && text.contains("version = 43"),
+        "{text}"
+    );
+    for bad in [0.0, 220.0] {
+        assert!(change(&mut iced, &s, StringChange::IceDiameter(Some(bad))).is_err());
+    }
+    change(&mut iced, &s, StringChange::IceDiameter(None)).unwrap();
+    assert!(!iced.to_string().contains("ice_diameter"));
     // A brace to a fixed post's wire point: refused; hinged, then braced.
     let t = read(&doc);
     let (b, _) = new_string(&mut doc, &t, &a2, None, 6.5, None).unwrap();

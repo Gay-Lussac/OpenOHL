@@ -147,7 +147,12 @@ rating across it at its top, N; unticked: its library post's, else not
 checked), **exit** (the angle from the horizontal at which its clamp
 holds a jumper; unticked: level) and **in plan** (that clamp's direction,
 clockwise seen from above as the strings' directions; unticked: towards
-the jumper's other end), and for a hinged post **friction** (its hinge
+the jumper's other end), for a fixed post **ice Ø** (its diameter over the
+sheds, mm, for [the ice on the post
+itself](../theory/post-insulators.md#the-ice-on-the-post-itself); unticked:
+its library post's, else no ice on it, said **NOT ON THE SAFE SIDE** in a
+line's cases with ice; the file is raised to version 43 when it gets one),
+and for a hinged post **friction** (its hinge
 friction, N·m: the moment its hinge holds before the post turns — stick,
 then slip —, the moment going into the structure at the post's base;
 unticked: frictionless; the hover says its effect; the file is raised to

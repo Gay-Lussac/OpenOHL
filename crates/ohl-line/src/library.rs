@@ -282,6 +282,7 @@ impl Line {
                             cantilever_load: None,
                             compression_load: None,
                             ratings: None,
+                            ice_diameter: None,
                             volumes: Default::default(),
                         });
                         known.insert(key, id.clone());
@@ -670,6 +671,7 @@ fn merge_type(
         exit_direction_deg: x.exit_direction_deg,
         hinge_friction_nm: x.hinge_friction_nm,
         ratings: x.ratings,
+        ice_diameter: x.ice_diameter,
         ..Default::default()
     }));
     // Sets replaced by the structure's own wire points, or left out.
@@ -759,6 +761,11 @@ fn library_strings(s: &mut crate::Structure, insulators: &InsulatorLibrary) {
             x.strain = false;
             x.cantilever_load = x.cantilever_load.or(i.cantilever_load.map(|f| f.si()));
             x.compression = x.compression.or(i.compression_load.map(|f| f.si()));
+            // Its ice diameter likewise (2026-12-26; a hinged post takes
+            // none: its ice is not counted yet).
+            if !x.hinged {
+                x.ice_diameter = x.ice_diameter.or(i.ice_diameter.map(|d| d.si()));
+            }
         }
         // Its limits (not checked): its own over the assembly's.
         let l = i.limits();

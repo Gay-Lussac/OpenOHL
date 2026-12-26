@@ -109,6 +109,7 @@ angle = "180 deg"                    # 180 upright, 90 level, between: upswept
 weight = "450 N"
 post = true
 cantilever_load = "8 kN"             # its rating across it at its top (optional)
+ice_diameter = "220 mm"              # over its sheds, for the ice on it (optional)
 exit_angle = "-15 deg"               # its clamp holds a jumper 15° down (optional)
 exit_direction = "90 deg"            # …to the right (optional; in plan, type axes)
 
@@ -136,6 +137,7 @@ length = "2.83 m"
 | `hinged` | A post on a hinged base (a braced line post): it turns about its base and only pushes or pulls; another string to its wire point (its brace) must hold it. No moment goes to the structure. |
 | `cantilever_load` | Its rating across it at its top (a force; default: its library post's; none: not checked). |
 | `ratings` | What its ratings (`max_load`, `compression`, `cantilever_load`) are: `"failing_load"` or `"design_value"` (version 37, 2026-12-08; none: not stated, read as failing loads) — see the limits' table below. |
+| `ice_diameter` | Version 43 (2026-12-26, *built, in active development — not approved yet*), a fixed post's: its diameter over the sheds (a length up to 2 m; default: its library post's), for [the ice on the post itself](../theory/post-insulators.md#the-ice-on-the-post-itself). None: no ice on the post, said **NOT ON THE SAFE SIDE** in the cases with ice. |
 | `exit_angle` | The angle from the horizontal at which its clamp holds a jumper ending at its wire point, −90° to 90° (negative: down; none: level), fixed to the structure. |
 | `exit_direction` | The same clamp's direction in plan, in the type's axes (0 ahead, 90 right; none: towards the jumper's other end). |
 | `hinge_friction_nm` | Version 15, a hinged post's: the moment its hinge holds before the post turns, N·m (a plain number; none: frictionless — [below](#post-insulators-on-a-type)). |
@@ -144,8 +146,8 @@ A post's compression rating is its `compression`, as for a string. The
 type is refused, as a line's strings are, when a post is a strain string,
 stands on a wire point, is fixed and shares its wire point with another
 string (a braced post is a hinged one), or is hinged without a brace; and
-when `hinged`, `cantilever_load` or an exit angle is given on a string
-that is not a post. A file is written at version 13 only when a string
+when `hinged`, `cantilever_load`, `ice_diameter` or an exit angle is given
+on a string that is not a post, or `ice_diameter` on a hinged one. A file is written at version 13 only when a string
 uses one of these fields (OHL-Structure raises it when it writes one); a
 program older than version 13 refuses such a file instead of dropping the
 post. `angle` defaults to 0 (hanging) for a post as for any string: give
@@ -884,6 +886,8 @@ wind_area = "0.6 m²"         # projected area for wind (not given: 0, said with
 # version 6, a post only: its ratings across it at its top and in compression
 # cantilever_load = "8 kN"
 # compression_load = "40 kN"
+# version 8, a post only: its diameter over the sheds, for the ice on it
+# ice_diameter = "220 mm"
 ```
 
 | Kind | Geometry | In the solver |

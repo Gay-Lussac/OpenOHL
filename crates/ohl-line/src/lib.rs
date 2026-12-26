@@ -39,6 +39,7 @@ pub mod finite;
 pub mod groups;
 pub mod incremental;
 pub mod index;
+pub mod insulator_ice;
 pub mod jumper;
 pub mod legacy;
 pub mod library;
@@ -213,8 +214,16 @@ pub const LINE_FILE_FORMAT: &str = "ohl-line";
 /// ground of a placed structure (`foundation`: [`StructureFoundation`];
 /// decided 2026-12-23), written only by a line with a structure that has
 /// one (else 30 or older: an older program refuses the file rather than
-/// drop the link unseen).
-pub const LINE_FILE_VERSION: u32 = 31;
+/// drop the link unseen). 32 adds a fixed post insulator's ice diameter
+/// (`ice_diameter`: [`InsulatorString::ice_diameter`]; 2026-12-26), written
+/// only by a line with a string giving one (else 31 or older: an older
+/// program refuses the file rather than leave the post's ice out unsaid).
+pub const LINE_FILE_VERSION: u32 = 32;
+
+/// The version before a fixed post's ice diameter (`ice_diameter`;
+/// 2026-12-26): what a line without one is written as (when a structure has a
+/// foundation or its ground).
+const BEFORE_ICE_DIAMETER_VERSION: u32 = 31;
 
 /// The longest span worked out, m in the plan (100 km, 2026-12-24; the
 /// longest built are some 5 km): what lies farther apart is a typing error
@@ -4500,7 +4509,8 @@ impl Line {
 
     /// Serialises to pretty JSON at the oldest version that holds the
     /// line, so an older program still reads it (the constants
-    /// `BEFORE_…_VERSION`): 31 with a structure's foundation or ground; of
+    /// `BEFORE_…_VERSION`): 32 with a post's ice diameter, else 31 with a
+    /// structure's foundation or ground; of
     /// the older ones, 18 with a structure group,
     /// else 17 with a post insulator, else 16 with an object's tap
     /// or spacer clamp use or one on each subconductor, else 15 with a system's
@@ -4571,7 +4581,16 @@ impl Line {
             .iter()
             .any(|a| a.start_station != 0.0 || !a.station_equations.is_empty());
         let written = match (sheaves, winds, shapes) {
-            _ if self.structures.iter().any(Structure::has_foundation) => LINE_FILE_VERSION,
+            _ if self
+                .structures
+                .iter()
+                .any(|s| s.strings.iter().any(|x| x.ice_diameter.is_some())) =>
+            {
+                LINE_FILE_VERSION
+            }
+            _ if self.structures.iter().any(Structure::has_foundation) => {
+                BEFORE_ICE_DIAMETER_VERSION
+            }
             _ if (self.reference.as_ref().and_then(|r| r.state.as_ref()))
                 .is_some_and(|s| !s.fingerprint.stretch.is_empty()) =>
             {
@@ -5358,7 +5377,7 @@ mod tests {
         let text = line.to_json();
         assert!(text.contains("\"version\": 26,"));
         assert!(text.contains("\"display_temperature_c\": 26.5"));
-        assert_eq!(LINE_FILE_VERSION, 31);
+        assert_eq!(LINE_FILE_VERSION, 32);
         let again = Line::from_json(&text).unwrap();
         assert_eq!(again.sections[0].display_cases, ["hot", "cold"]);
         assert_eq!(again.sections[1].display_temperature_c, Some(26.5));

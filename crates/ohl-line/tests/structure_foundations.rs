@@ -54,6 +54,9 @@ fn steps() -> Vec<Line> {
     ]
 }
 
+/// The line file version of the links (2026-12-23).
+const LINKS_VERSION: u32 = 31;
+
 /// The version `line` is written at.
 fn written(line: &Line) -> u64 {
     let v: serde_json::Value = serde_json::from_str(&line.to_json()).unwrap();
@@ -65,7 +68,7 @@ fn a_line_without_links_is_written_as_before() {
     let plain = line();
     let text = plain.to_json();
     assert!(!text.contains("\"foundation\""));
-    assert!(written(&plain) < u64::from(LINE_FILE_VERSION));
+    assert!(written(&plain) < u64::from(LINKS_VERSION));
     // A link taken away again, and one that says nothing: the same bytes.
     let linked = with(&plain, 2, Some(link("pad-2.8", "BH-3")));
     assert_eq!(with(&linked, 2, None).to_json(), text);
@@ -76,7 +79,7 @@ fn a_line_without_links_is_written_as_before() {
 #[test]
 fn a_link_is_written_at_its_version_and_read_back() {
     for l in &steps()[..3] {
-        assert_eq!(written(l), u64::from(LINE_FILE_VERSION));
+        assert_eq!(written(l), u64::from(LINKS_VERSION));
         assert_eq!(Line::from_json(&l.to_json()).unwrap(), *l);
     }
     // Each part alone.

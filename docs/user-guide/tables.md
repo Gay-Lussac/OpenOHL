@@ -249,6 +249,7 @@ The same assemblies file by file, with their volumes, are edited in the
 | **Cantilever [N]** | N | not given | above 0; a post only | A post's rated load across it at its top ([its ratings](../theory/post-insulators.md#its-ratings-checked)). |
 | **Compression [N]** | N | not given | above 0; a post only | A post's rated load in compression along it. |
 | **Ratings** | — | not stated (read as failing loads) | failing load, design value | What its Max load, Cantilever and Compression are (2026-12-08): a **failing load** (the data sheet's specified mechanical failing load) is divided by the rule's strength factor in [String checks](string-checks.md#what-is-assumed); a **design value** (already divided by the material factor γM) is compared as given. Its strings take it with its ratings (design values only where theirs say so too). |
+| **Ice diameter [mm]** | mm | not given | above 0, up to 2000; a post only | A post's diameter over its sheds, for [the ice on the post itself](../theory/post-insulators.md#the-ice-on-the-post-itself) (2026-12-26). Not given: no ice on it, said **NOT ON THE SAFE SIDE** in the cases with ice. |
 
 ## The String shapes table
 

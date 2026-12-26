@@ -926,6 +926,10 @@ impl StringForm {
                     .hinge_friction_nm
                     .filter(|_| x.post.post && x.post.hinged),
                 ratings: x.ratings,
+                ice_diameter: x
+                    .post
+                    .ice_diameter
+                    .filter(|_| x.post.post && !x.post.hinged),
                 // From its wire point as placed here.
                 ..Default::default()
             });
@@ -1486,9 +1490,11 @@ fn post_ui(ui: &mut egui::Ui, x: &mut StringRow) {
         p.exit_angle_deg = None;
         p.exit_direction_deg = None;
         p.hinge_friction_nm = None;
+        p.ice_diameter = None;
         return;
     }
     if p.hinged {
+        p.ice_diameter = None;
         // Decided 2026-11-15: frictionless by default, a friction moment
         // when needed.
         ui.horizontal(|ui| {
@@ -1526,6 +1532,9 @@ fn post_ui(ui: &mut egui::Ui, x: &mut StringRow) {
             *c = c.max(1.0);
         }
     });
+    if !p.hinged {
+        ice_diameter_ui(ui, &mut p.ice_diameter);
+    }
     ui.horizontal(|ui| {
         let mut exit = p.exit_angle_deg.is_some();
         if ui
@@ -1559,6 +1568,39 @@ fn post_ui(ui: &mut egui::Ui, x: &mut StringRow) {
         }
     });
 }
+
+/// A fixed post's ice diameter, shown in millimetres (2026-12-26).
+fn ice_diameter_ui(ui: &mut egui::Ui, diameter: &mut Option<f64>) {
+    ui.horizontal(|ui| {
+        let mut given = diameter.is_some();
+        if ui
+            .checkbox(&mut given, "ice diameter")
+            .on_hover_text(ICE_DIAMETER_HELP)
+            .changed()
+        {
+            *diameter = given.then_some(0.2);
+        }
+        if let Some(d) = diameter {
+            let mut mm = *d * 1000.0;
+            if value(ui, &mut mm, 1.0, " mm")
+                .on_hover_text(ICE_DIAMETER_HELP)
+                .changed()
+            {
+                let largest = 1000.0 * ohl_structures::insulators::LARGEST_ICE_DIAMETER;
+                *d = mm.clamp(1.0, largest) / 1000.0;
+            }
+        }
+    });
+}
+
+/// What a fixed post's ice diameter does (the form's hover; OHL-Structure
+/// says the same in its post columns).
+pub const ICE_DIAMETER_HELP: &str = "The diameter over its sheds, from its data sheet, for the ice \
+     on the post itself. Ticked: in a weather case with ice the post is a cylinder of this \
+     diameter with the case's ice round it, the gaps between the sheds full of ice; the ice's \
+     weight and the wind on the iced width go to its base. Unticked: its library post's; where \
+     that gives none either, no ice on the post (NOT ON THE SAFE SIDE in the cases with ice: the \
+     post and the structure can carry more than computed; give the diameter).";
 
 /// What a hinged post's hinge friction does (the form's hover; OHL-Structure
 /// says the same in its post columns).

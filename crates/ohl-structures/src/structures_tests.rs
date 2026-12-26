@@ -362,6 +362,39 @@ fn version_13_post_strings() {
     const { assert!(RATINGS_VERSION <= STRUCTURE_FILE_VERSION) };
 }
 
+/// A fixed post's ice diameter (version 43, 2026-12-26): read with its unit
+/// and carried to the placed string; refused on a string, on a hinged post,
+/// at 0 and in metres where millimetres are meant.
+#[test]
+fn a_posts_ice_diameter() {
+    let parse = |text: &str| StructureType::parse(Path::new("t.ohls"), text);
+    let fixed = "post = true\ncantilever";
+    let iced = |d: &str| {
+        POSTS.replacen(
+            fixed,
+            &format!("post = true\nice_diameter = \"{d}\"\ncantilever"),
+            1,
+        )
+    };
+    let t = parse(&iced("220 mm")).unwrap();
+    let placed = t.place_strings([0.0; 3], 0.0, None, &insulators()).unwrap();
+    assert!((placed.strings[0].ice_diameter.unwrap() - 0.22).abs() < 1e-15);
+    assert_eq!(placed.strings[1].ice_diameter, None);
+    for refused in [
+        iced("0 mm"),
+        iced("220 m"),
+        POSTS.replacen(
+            "post = true\nhinged = true\n",
+            "post = true\nhinged = true\nice_diameter = \"220 mm\"\n",
+            1,
+        ),
+        format!("{POSTS}ice_diameter = \"220 mm\"\n"),
+    ] {
+        assert!(parse(&refused).is_err(), "{refused}");
+    }
+    const { assert!(ICE_DIAMETER_VERSION <= STRUCTURE_FILE_VERSION) };
+}
+
 /// Points at a joint follow it; one written along a member is on a
 /// joint inserted there (the member split).
 #[test]

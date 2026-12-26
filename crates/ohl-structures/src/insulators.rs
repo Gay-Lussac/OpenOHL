@@ -60,6 +60,12 @@
 //! given. One kind for all the assembly's ratings (`max_load`,
 //! `cantilever_load`, `compression_load`). Not given: read as failing
 //! loads, as before, and the string check says so.
+//!
+//! **A post's ice diameter** (version 8, 2026-12-26, optional,
+//! `ice_diameter = "220 mm"`): the diameter over its sheds, for the ice on
+//! it and the wind on that ice (`ohl_line::insulator_ice`). A post
+//! insulator's only, for now. Not given: no ice on the post, said NOT ON THE
+//! SAFE SIDE in the cases with ice.
 
 use crate::string_volumes::{Arrangement, Freedom, StringShape, StringVolumes};
 use ohl_core::units::{Angle, Area, Force, Length};
@@ -69,7 +75,9 @@ use serde::Deserialize;
 pub const INSULATOR_FILE_EXTENSION: &str = "ohli";
 /// Format identifier.
 pub const INSULATOR_FILE_FORMAT: &str = "ohl-insulator";
-/// Newest format version read: 7 adds what the ratings are (`ratings`:
+/// Newest format version read: 8 adds a post's ice diameter (`ice_diameter`;
+/// 2026-12-26), written only by a post that gives it (else 7 or older); 7
+/// adds what the ratings are (`ratings`:
 /// [`RatingKind`]; decided 2026-12-08), written only by an assembly that
 /// states it (else 6 or older); 6 adds the post insulator (`kind =
 /// "post"`, `cantilever_load`, `compression_load`; decided 2026-11-14),
@@ -81,7 +89,7 @@ pub const INSULATOR_FILE_FORMAT: &str = "ohl-insulator";
 /// versions before still read); 2 adds the optional limits (`max_load`,
 /// `max_swing`, `max_swing_across`, `max_swing_along`,
 /// [`InsulatorLimits`]); version 1 files read as before.
-pub const INSULATOR_FILE_VERSION: u32 = 7;
+pub const INSULATOR_FILE_VERSION: u32 = 8;
 
 /// The version that brought `legs` (written only by an assembly of two
 /// strings).
@@ -96,6 +104,27 @@ const TORUS_VERSION: u32 = 5;
 pub const POST_VERSION: u32 = 6;
 /// The version that brought what the ratings are (`ratings`).
 pub const RATINGS_VERSION: u32 = 7;
+/// The version that brought a post's ice diameter (`ice_diameter`).
+pub const ICE_DIAMETER_VERSION: u32 = 8;
+
+/// A post's ice diameter above this is refused, m: no insulator is as wide,
+/// a value in millimetres written as metres is.
+pub const LARGEST_ICE_DIAMETER: f64 = 2.0;
+
+/// Why a hinged post takes no ice diameter of its own.
+pub const HINGED_ICE_DIAMETER: &str = "an ice diameter is for a fixed post insulator: the ice on \
+     a hinged one is not counted yet (its own weight and wind area can hold it, in every case)";
+
+/// Refuses a post's ice diameter `d` (m) that cannot be one (none: not
+/// given): it must be above 0 and at most [`LARGEST_ICE_DIAMETER`].
+pub fn check_ice_diameter(d: Option<f64>) -> Result<(), String> {
+    match d {
+        Some(d) if !(d.is_finite() && d > 0.0 && d <= LARGEST_ICE_DIAMETER) => Err(format!(
+            "the ice diameter {d} m must be > 0 and at most {LARGEST_ICE_DIAMETER} m"
+        )),
+        _ => Ok(()),
+    }
+}
 
 /// What a string's or a post's **ratings** are (decided 2026-12-08: "the
 /// strength given has to say if it needs to include the already divided
@@ -250,6 +279,8 @@ struct AssemblyFile {
     compression_load: Option<Force>,
     #[serde(default)]
     ratings: Option<RatingKind>,
+    #[serde(default)]
+    ice_diameter: Option<Length>,
 }
 
 impl TryFrom<AssemblyFile> for InsulatorAssembly {
@@ -289,6 +320,7 @@ impl TryFrom<AssemblyFile> for InsulatorAssembly {
             cantilever_load: f.cantilever_load,
             compression_load: f.compression_load,
             ratings: f.ratings,
+            ice_diameter: f.ice_diameter,
             volumes: StringVolumes {
                 shapes: f.shape,
                 swing_across: f.swing_across.unwrap_or_default(),
@@ -362,6 +394,11 @@ pub struct InsulatorAssembly {
     /// or design values; none: not stated, read as failing loads.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ratings: Option<RatingKind>,
+    /// A post's **ice diameter** (version 8, 2026-12-26): the diameter over
+    /// its sheds, round which a weather case's ice lies
+    /// (`ohl_line::insulator_ice`). None: no ice on it, said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ice_diameter: Option<Length>,
     /// The volumes on its strings, their freedoms, several strings in one
     /// assembly (version 4; none given: [`StringVolumes::is_empty`]).
     #[serde(skip)]
@@ -492,6 +529,10 @@ impl InsulatorAssembly {
                 return Err(format!("{name} must be > 0"));
             }
         }
+        if self.kind != AssemblyKind::Post && self.ice_diameter.is_some() {
+            return Err("ice_diameter is for a post insulator (kind = \"post\")".into());
+        }
+        check_ice_diameter(self.ice_diameter.map(|d| d.si()))?;
         if self.kind == AssemblyKind::Post
             && (self.max_swing.is_some()
                 || self.max_swing_across.is_some()
@@ -512,7 +553,8 @@ impl InsulatorAssembly {
     }
 
     /// The assembly as an `.ohli` file (what [`Library::load_dir`] reads
-    /// back), values in SI units: version 5 when one of its shapes is a
+    /// back), values in SI units: version 8 with a post's ice diameter, 7 when
+    /// it says what its ratings are, 6 for a post, 5 when one of its shapes is a
     /// torus, else 4 when it gives volumes on the strings, else 3 for two strings to one clamp (`legs = 2`), else 2
     /// when it gives limits, else 1 (the oldest version that holds it, so
     /// an older program still reads it).
@@ -525,7 +567,9 @@ impl InsulatorAssembly {
             AssemblyKind::Strain => "strain",
             AssemblyKind::Post => "post",
         };
-        let version = if self.ratings.is_some() {
+        let version = if self.ice_diameter.is_some() {
+            ICE_DIAMETER_VERSION
+        } else if self.ratings.is_some() {
             RATINGS_VERSION
         } else if self.kind == AssemblyKind::Post {
             POST_VERSION
@@ -572,6 +616,9 @@ impl InsulatorAssembly {
         }
         if let Some(k) = self.ratings {
             out += &format!("ratings = \"{}\"\n", k.as_str());
+        }
+        if let Some(d) = self.ice_diameter {
+            out += &format!("ice_diameter = \"{} m\"\n", d.si());
         }
         out += &self.volumes.to_toml();
         out
@@ -635,6 +682,7 @@ mod tests {
             cantilever_load: None,
             compression_load: None,
             ratings: Some(RatingKind::DesignValue),
+            ice_diameter: None,
             volumes: Default::default(),
         };
         assert!(a.to_toml().contains("version = 7\n"));
@@ -767,7 +815,11 @@ mod tests {
         ] {
             assert!(parse(&format!("{base}{bad}\n")).is_err(), "{bad}");
         }
-        let e = parse(&format!("format = \"ohl-insulator\"\nversion = 8\n{base}")).unwrap_err();
+        let next = INSULATOR_FILE_VERSION + 1;
+        let e = parse(&format!(
+            "format = \"ohl-insulator\"\nversion = {next}\n{base}"
+        ))
+        .unwrap_err();
         assert!(e.to_string().contains("newer"), "{e}");
     }
 
@@ -875,5 +927,32 @@ mod tests {
             (p.kind, p.cantilever_load)
         );
         assert_eq!(back.compression_load, p.compression_load);
+    }
+
+    /// A post's ice diameter (2026-12-26): written at version 8 and read back
+    /// to the bit; a post without one keeps its version and its text; on a
+    /// string, 0, and a value in millimetres written as metres refused.
+    #[test]
+    fn a_posts_ice_diameter_is_read_and_written() {
+        let post = "id = \"P\"\nname = \"P\"\nkind = \"post\"\nlength = \"1.6 m\"\n";
+        let mut p = parse(&format!("{post}ice_diameter = \"220 mm\"")).unwrap();
+        assert!((p.ice_diameter.unwrap().si() - 0.22).abs() < 1e-15);
+        let text = p.to_toml();
+        assert!(text.contains("version = 8\n"), "{text}");
+        assert_eq!(parse(&text).unwrap().ice_diameter, p.ice_diameter);
+        p.ice_diameter = None;
+        let text = p.to_toml();
+        assert!(
+            text.contains("version = 6\n") && !text.contains("ice_diameter"),
+            "{text}"
+        );
+        for bad in ["0 mm", "-1 mm", "220 m"] {
+            assert!(
+                parse(&format!("{post}ice_diameter = \"{bad}\"")).is_err(),
+                "{bad}"
+            );
+        }
+        let string = post.replace("\"post\"", "\"suspension\"");
+        assert!(parse(&format!("{string}ice_diameter = \"220 mm\"")).is_err());
     }
 }

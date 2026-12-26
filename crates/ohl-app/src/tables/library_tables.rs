@@ -72,6 +72,8 @@ pub(super) fn insulator_rows(model: &Model) -> Vec<Row> {
                 a.compression_load.map_or(String::new(), |v| f(v.si(), 0)),
                 a.ratings
                     .map_or(String::new(), |k| k.as_str().replace('_', " ")),
+                a.ice_diameter
+                    .map_or(String::new(), |d| f(d.si() * 1000.0, 1)),
             ],
             defaulted: Vec::new(),
         })
@@ -172,6 +174,14 @@ pub(super) fn insulator_changes(
                 })?,
             ),
         };
+        // As shown, in millimetres (untouched: to the bit).
+        let shown = c.get(col("ice diameter"));
+        if shown.trim()
+            != a.ice_diameter
+                .map_or(String::new(), |d| f(d.si() * 1000.0, 1))
+        {
+            a.ice_diameter = opt_num(&shown, &what("ice diameter"))?.map(Length::from_millimeters);
+        }
         a.validate().map_err(|e| format!("{}: {e}", a.id))
     };
     let mut out = Changes::default();
@@ -258,6 +268,7 @@ pub(super) fn insulator_changes(
             cantilever_load: None,
             compression_load: None,
             ratings: None,
+            ice_diameter: None,
             volumes: Default::default(),
         };
         read(&mut a, &c)?;

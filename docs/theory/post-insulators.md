@@ -67,10 +67,77 @@ force — exactly the couple of forces it is, nothing assumed.
 
 **Its own weight and wind**, at its middle (lever \\( \mathbf r / 2 \\)):
 its weight, and the wind on its wind area — the line's, across the line,
-times the structure's local wind factor, as on the strings. **Ice on the
-post is not counted**, as on the insulator strings: a simplification,
-small next to the wires' ice, not on the safe side. Exact: the ice on
-the post's sheds.
+times the structure's local wind factor, as on the strings. In a case with
+ice, a post that gives its ice diameter has its own ice too (next).
+
+## The ice on the post itself
+
+*2026-12-26, built, in active development (not approved yet).* For a **fixed**
+post that gives its **ice diameter** \\( D \\) (`ice_diameter`: the diameter
+over its sheds, from its data sheet). The post is taken as a cylinder of that
+diameter and its length \\( L \\), with the weather case's ice, thickness
+\\( t \\) and density \\( \rho \\), all round it and on its ends:
+
+\\[ G_i = \rho g \, \frac{\pi}{4} (D + 2t)^2 (L + 2t), \qquad
+    A_i = \max(A_w, D L) \, \frac{(D + 2t)(L + 2t)}{D L}. \\]
+
+The ice's weight \\( G_i \\) is added to the post's own, and the wind blows on
+\\( A_i \\) in place of the bare wind area \\( A_w \\), both at the post's
+middle. They go to the base with the moment of half the post's length and into
+the post's ratings. The wires' ice and their load on the post do not change.
+
+![The ice on a post: a cylinder over the sheds with the case's ice round it, the gaps full; its weight and the wind on it go to the base](../images/theory/post-ice.svg)
+
+**Conservative**, on purpose:
+
+- **The gaps between the sheds are full of ice**, and the post's own body is
+  not taken out of that cylinder. Already with the thinnest ice the whole
+  cylinder counts. Exact: the ice that lies on the sheds and in the gaps.
+- **A case that gives a load per metre of wire** \\( w \\) has another thickness
+  on every wire: the thinner the wire, the thicker the ice. The post takes
+  the thickest it can be, that of a wire of no diameter,
+  \\( t = \sqrt{w / (\pi \rho g)} \\), with the case's density, else glaze
+  ice. For 20 N/m of glaze ice: 26.7 mm, against 15.6 mm on a wire of 30 mm.
+- **The wind meets the whole iced side.** A wind area given larger than
+  \\( D L \\) (a drag factor in it) keeps its excess in the same measure.
+- **The ice there is the largest near the post**: the case's, times the
+  structure's local ice factor (the largest of the spans beside it), times a
+  load case's own ice on a span beside it where that is more than the case's.
+  Less ice on a span takes none off the post.
+
+A post's weight holds it down: against a wire that lifts its top the ice helps,
+so uplift is to be checked in a case without ice.
+
+**NOT ON THE SAFE SIDE without the ice diameter.** *What is left out:* the ice
+on the post and the wind on it. *Why it can be unsafe:* the post and the
+structure at its base carry more weight, and with wind more moment, than
+computed. *What makes it safe:* give the ice diameter, at the post or at its
+insulator assembly. The structure loads say it in every case with ice, and the
+string check too, naming the posts.
+
+**Hinged posts and insulator strings have no ice of their own yet.** For hinged
+posts the structure loads say so: NOT ON THE SAFE SIDE for the post, its braces
+and the structure; safe: a weight and a wind area given with the ice in them,
+which then count in every case. Loads entered by hand in OHL-Structure have no
+ice on a post either: enter it with the weight.
+
+**What the standards ask.** No value of a standard is in the program. EN
+50341-1:2001 leaves the ice on parts other than the conductors to be derived
+from that on the conductors, without a rule of its own (4.2.3.1), and lets the
+wind on iced insulators be treated like that on iced conductors with a drag
+factor that fits (4.2.4.1). The Swiss ordinance on power lines (LeV, SR 734.31,
+state 2025-08-01) counts the insulators' own weight in every load assumption
+(annex 14, 2.2); its additional load is by definition on the conductors, cables
+and the frames of outdoor stations (annex 1, 38), and its wind acts on the line
+without additional load (annex 15, 1.2). So a case after the LeV does not ask
+for the ice on a post: with an ice diameter given, the result is above what it
+asks.
+
+*Worked by hand* (the tests' values): a post 1.6 m long, 220 mm over its sheds,
+450 N, 0.3 m², in 20 mm of ice at 900 kg/m³ and a wind of 300 Pa: a cylinder
+0.26 m wide and 1.64 m long, 768.5 N of ice; the wind on 0.4264 m², 127.9 N in
+place of 90 N; at the base 1218.5 N in place of 450 N from the post itself, and
+102.3 N·m in place of 72 N·m.
 
 ## In OHL-Structure: the moment on the pylon
 
@@ -457,7 +524,7 @@ maximum load ([String checks › Load](string-checks.md#load)).
   carry them. Posts are placed with
   the [Add post insulator](../user-guide/tools-structures.md#add-post-insulator)
   tool (2026-11-14).
-- The post's deflection (a spring at its top) and its own ice.
+- The post's deflection (a spring at its top), and the ice on a hinged post.
 - A jumper **passing through** a post's clamp but held there in one direction
   (at the exit angle): today the clamp turns freely.
 
@@ -466,6 +533,10 @@ lever, the moment, the post's own weight and wind at its middle, the
 clamp fixed; a jumper on the post's top reaching its base, its far end
 on a wire point no section ends at, the clamp's moment in the structure
 loads; a braced post pushing and its brace pulling against statics),
+`ohl-line` `insulator_ice` (the ice on a post by hand: a thickness, a load per
+metre, wind across and at an angle, local ice, a load case's own ice; without the
+diameter to the bit as before), `ohl-loads` `a_posts_own_ice_is_in_its_base_load`,
+`ohl-clearance` `a_posts_own_ice_is_checked_or_said`,
 `ohl-line` `jumper::post_clamp_tests` (a jumper passing through: upright, level
 and hanging posts, one or two, in the middle or not, in still air and in wind
 from either side, against closed-form catenaries in every stretch; the same

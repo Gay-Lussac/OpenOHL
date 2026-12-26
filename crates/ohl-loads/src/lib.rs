@@ -2557,6 +2557,12 @@ pub fn structure_loads_at(
                 local_ice.join(", ")
             ));
         }
+        // The post insulators' own ice where it is left out (2026-12-26).
+        if wires_weather.has_ice() {
+            notes.extend(ohl_line::insulator_ice::not_counted_notes(solving, |id| {
+                sets.takes(id, case.set_name())
+            }));
+        }
         // The broken wires: those of one span, all together; one with
         // "every", once per span of its section.
         let mut fixed: Vec<(String, Vec<Break>)> = Vec::new();
@@ -3654,8 +3660,8 @@ fn loads_of_open(
     }
     // Fixed post insulators (decided 2026-11-14): their own weight and the
     // wind on them (the line's, across it at the structure, its local
-    // factor — as on the strings; no ice, as on the strings), at their
-    // middle: the load of their base point with that lever. (A hinged
+    // factor — as on the strings), with the case's ice on those that give
+    // their ice diameter (2026-12-26), at their middle: the load of their base point with that lever. (A hinged
     // post is a member of its assembly: its weight and wind are the
     // solve's.)
     for structure in &line.structures {

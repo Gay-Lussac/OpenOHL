@@ -1524,6 +1524,7 @@ fn a_post_insulator_is_added_and_kept() {
         assert!(p.post && !p.hinged);
         p.cantilever_load = Some(8000.0);
         p.exit_angle_deg = Some(-10.0);
+        p.ice_diameter = Some(0.22);
         f.set
     };
     harness.get_by_label_contains("Add post insulator to T7");
@@ -1538,6 +1539,7 @@ fn a_post_insulator_is_added_and_kept() {
         assert!(p.post && !p.hinged);
         assert_eq!(p.cantilever_load, Some(8000.0));
         assert_eq!(p.exit_angle_deg, Some(-10.0));
+        assert_eq!(p.ice_diameter, Some(0.22));
     };
     check(&mut harness);
     // Opened again with Edit and applied: still a post with its values.

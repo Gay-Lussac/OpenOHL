@@ -100,6 +100,54 @@ fn a_post_carries_the_wire_to_its_base_with_its_moment() {
     assert!((s.clamps[1][2] - 30.0).abs() < 1e-9, "{:?}", s.clamps[1]);
 }
 
+/// The post's own ice (2026-12-26), by hand: with its ice diameter (220 mm)
+/// 20 mm of ice at 900 kg/m³ add 768.500 N at its middle and the wind blows
+/// on 0.4264 m² in place of 0.3 m²; the wire's load is the same to the bit.
+/// Without the diameter: its bare load, said NOT ON THE SAFE SIDE with what
+/// to give, in the case with ice only.
+#[test]
+fn a_posts_own_ice_is_in_its_base_load() {
+    let w = ohl_weather::WeatherCases::parse(
+        "[[case]]\nname = \"iced\"\ntemperature = \"0 °C\"\nice_thickness = \"20 mm\"\n\
+         ice_density = \"900 kg/m³\"\nwind_pressure = \"300 Pa\"\n\
+         [[case]]\nname = \"bare\"\ntemperature = \"0 °C\"\nwind_pressure = \"300 Pa\"\n",
+    )
+    .unwrap()
+    .cases;
+    let cases = vec![
+        LoadCase::from_weather("iced"),
+        LoadCase::from_weather("bare"),
+    ];
+    let bare = on_a_post();
+    let mut given = on_a_post();
+    given.structures[1].strings[0].ice_diameter = Some(0.22);
+    let of = |line: &Line| {
+        let r = structure_loads(line, &library(), &w, &cases, &default_budget()).unwrap();
+        [0, 1].map(|k| {
+            let at = |up: f64| {
+                (r[k].loads.iter())
+                    .find(|l| l.structure == "T2" && (l.lever[2] - up).abs() < 1e-6)
+                    .unwrap()
+                    .local
+            };
+            let said = (r[k].notes.iter())
+                .any(|n| n.contains("NOT ON THE SAFE SIDE") && n.contains("ice diameter"));
+            (at(1.6), at(0.8), said)
+        })
+    };
+    let ([iced_0, wind_0], [iced, wind]) = (of(&bare), of(&given));
+    // The wire's load does not change; nor anything without ice.
+    assert_eq!(iced_0.0, iced.0);
+    assert_eq!((wind_0.0, wind_0.1), (wind.0, wind.1));
+    assert!((iced_0.1[2] - 450.0).abs() < 1e-9 && (iced_0.1[0].abs() - 90.0).abs() < 1e-9);
+    assert!((iced.1[2] - 1_218.499_537).abs() < 1e-5, "{iced:?}");
+    assert!((iced.1[0].abs() - 127.92).abs() < 1e-9, "{iced:?}");
+    assert_eq!(
+        [iced_0.2, wind_0.2, iced.2, wind.2],
+        [true, false, false, false]
+    );
+}
+
 /// A post holds its wire point alone and is no strain string; its ratings
 /// and exit angles are a post's only.
 #[test]

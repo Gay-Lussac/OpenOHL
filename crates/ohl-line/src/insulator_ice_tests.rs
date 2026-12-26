@@ -1,0 +1,303 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! Tests: the ice on an insulator against values worked by hand, and what a
+//! post does with it. Every value is invented.
+
+use std::f64::consts::PI;
+
+use ohl_core::units::{Density, ForcePerLength, Length, Stress, Temperature};
+use ohl_weather::{WeatherCase, WindDirection, WindSide};
+
+use super::*;
+use crate::post::{PostLoad, own_load, post_loads};
+use crate::{CaseSpan, Point, SpanWind};
+
+/// Three spans going east; at T2 the wire on an upright post 1.6 m tall
+/// (450 N, 0.3 m²; its base at 28.4 m, its top at 30 m).
+fn line() -> Line {
+    Line::from_json(
+        r#"{
+  "format": "ohl-line", "version": 17, "name": "post", "crs": "local",
+  "structures": [
+    {"id": "T1", "position": [0, 0, 0], "orientation_deg": -90,
+     "wires": [{"label": "W1", "position": [0, 0, 30], "set": 1}]},
+    {"id": "T2", "position": [300, 0, 0], "orientation_deg": -90,
+     "points": [{"label": "A1", "position": [300, 0, 28.4]}],
+     "strings": [{"label": "P1", "top": "A1", "wire": "W1", "length": 1.6,
+                  "angle_deg": 180.0, "weight": 450.0, "wind_area": 0.3,
+                  "post": true}],
+     "wires": [{"label": "W1", "position": [300, 0, 30], "set": 1}]},
+    {"id": "T3", "position": [600, 0, 0], "orientation_deg": -90,
+     "wires": [{"label": "W1", "position": [600, 0, 30], "set": 1}]}
+  ],
+  "sections": [{"id": "S", "cable": "acsr-drake-26-7", "bundle": 1,
+    "points": [{"structure": "T1", "set": 1}, {"structure": "T2", "set": 1},
+               {"structure": "T3", "set": 1}],
+    "stringing": {"kind": "tension", "horizontal_tension": 20000.0, "temperature": 15.0}}]
+}"#,
+    )
+    .unwrap()
+}
+
+/// The same with the post's ice diameter, 220 mm.
+fn with_diameter() -> Line {
+    let mut l = line();
+    l.structures[1].strings[0].ice_diameter = Some(0.22);
+    l.validate().unwrap();
+    l
+}
+
+/// Radial ice `t` mm at 900 kg/m³ and a wind of `wind` Pa from the left.
+fn case(t: f64, wind: f64) -> WeatherCase {
+    let mut c = WeatherCase::still("ice", Temperature::from_celsius(0.0));
+    c.ice_thickness = Length::from_millimeters(t);
+    c.ice_density = Some(Density::from_kilograms_per_cubic_meter(900.0));
+    c.wind_pressure = Stress::from_pascals(wind);
+    c.wind_from = WindSide::Left;
+    c
+}
+
+/// A load of `w` N per metre of wire, without a density (glaze ice).
+fn load_case(w: f64) -> WeatherCase {
+    let mut c = WeatherCase::still("load", Temperature::from_celsius(0.0));
+    c.ice_load = Some(ForcePerLength::from_si(w));
+    c
+}
+
+fn close(a: f64, b: f64) {
+    assert!((a - b).abs() <= 1e-9 * b.abs().max(1.0), "{a} {b}");
+}
+
+fn own(line: &Line, case: &WeatherCase) -> Point {
+    let s = &line.structures[1];
+    own_load(line, s, &s.strings[0], case).unwrap().1
+}
+
+/// 20 mm of ice at 900 kg/m³ round an insulator 1.5 m long and 220 mm over
+/// its sheds: a cylinder 0.26 m wide and 1.54 m long, 0.0817631 m³,
+/// 721.640 N; the wind on 0.26 × 1.54 = 0.4004 m². A wind area given larger
+/// than the bare side (0.33 m²) grows in the same measure: 0.5 m² to
+/// 0.606667 m².
+#[test]
+fn a_cylinder_of_ice_by_hand() {
+    let i = iced(1.5, 0.22, 0.2, &case(20.0, 0.0)).unwrap();
+    assert!((i.weight - 721.639_809).abs() < 1e-5, "{i:?}");
+    close(i.wind_area, 0.4004);
+    let i = iced(1.5, 0.22, 0.5, &case(20.0, 0.0)).unwrap();
+    close(i.wind_area, 0.5 * 0.4004 / 0.33);
+    // No ice, no length, no diameter: nothing.
+    assert_eq!(iced(1.5, 0.22, 0.2, &case(0.0, 500.0)), None);
+    assert_eq!(iced(0.0, 0.22, 0.2, &case(20.0, 0.0)), None);
+    assert_eq!(iced(1.5, 0.0, 0.2, &case(20.0, 0.0)), None);
+}
+
+/// A load per metre of wire: as thick as on a wire of no diameter (20 N/m of
+/// glaze ice: 26.665 mm), which no wire's ice exceeds — so the insulator's
+/// ice weighs more than with the thickness on any wire.
+#[test]
+fn a_load_per_metre_lies_as_thick_as_it_can() {
+    let c = load_case(20.0);
+    let t = (20.0 / (PI * 913.0 * ohl_core::units::STANDARD_GRAVITY)).sqrt();
+    assert!((t - 0.026_665).abs() < 1e-6);
+    let i = iced(1.5, 0.22, 0.2, &c).unwrap();
+    assert!((i.weight - 816.057_637).abs() < 1e-5, "{i:?}");
+    close(i.wind_area, (0.22 + 2.0 * t) * (1.5 + 2.0 * t));
+    for wire in [0.005, 0.03, 0.06] {
+        let (on_wire, rho) = c.radial_ice(Length::from_si(wire)).unwrap();
+        let mut as_there = c.clone();
+        as_there.ice_load = None;
+        as_there.ice_thickness = on_wire;
+        as_there.ice_density = Some(rho);
+        let less = iced(1.5, 0.22, 0.2, &as_there).unwrap();
+        assert!(on_wire.si() < t && less.weight < i.weight, "{wire}");
+        assert!(less.wind_area < i.wind_area, "{wire}");
+    }
+}
+
+/// The post's own load with ice, by hand: 768.500 N of ice on its 450 N
+/// (a cylinder 0.26 × 1.64 m), the wind on 0.4264 m² across the line; at
+/// its base the moment of that wind at 0.8 m and the compression of both
+/// weights.
+#[test]
+fn a_posts_own_ice_goes_to_its_base() {
+    let l = with_diameter();
+    let f = own(&l, &case(20.0, 300.0));
+    assert!((f[2] + 450.0 + 768.499_537).abs() < 1e-5, "{f:?}");
+    assert!(f[0].abs() < 1e-9);
+    close(f[1].abs(), 300.0 * 0.4264);
+    // The same side as without ice.
+    let bare = own(&line(), &case(20.0, 300.0));
+    assert!(bare[1] * f[1] > 0.0);
+    let p = PostLoad {
+        structure: "T2".into(),
+        label: "P1".into(),
+        section: None,
+        base: [300.0, 0.0, 28.4],
+        top: [300.0, 0.0, 30.0],
+        top_force: [0.0; 3],
+        own: f,
+        clamp_moment: [0.0; 3],
+        missing: Vec::new(),
+        ice_left_out: false,
+    };
+    close(p.bending(), 0.8 * 300.0 * 0.4264);
+    close(p.compression(), -f[2]);
+}
+
+/// A wind at an angle: the full pressure on the iced area along where it
+/// blows.
+#[test]
+fn an_oblique_wind_takes_the_iced_area() {
+    let mut c = case(20.0, 300.0);
+    c.wind_direction = Some(WindDirection::Angle(45.0));
+    // The angle is to the line's route: one going east through the towers.
+    let mut v: serde_json::Value = serde_json::from_str(&with_diameter().to_json()).unwrap();
+    v["routes"] = serde_json::json!([{"id": "main", "name": "main"}]);
+    v["alignments"] = serde_json::json!([{"id": "main", "route": "main", "points": ["A", "B"]}]);
+    v["alignment_points"] = serde_json::json!([{"id": "A", "position": [0.0, 0.0, 0.0]}, {"id": "B", "position": [600.0, 0.0, 0.0]}]);
+    let f = own(&Line::from_json(&v.to_string()).unwrap(), &c);
+    close(f[0].hypot(f[1]), 300.0 * 0.4264);
+    assert!(f[0].abs() > 1.0 && f[1].abs() > 1.0, "{f:?}");
+}
+
+/// Local ice (1.5 on one of the spans beside it) and a load case's own ice
+/// (2 on the other) both count, the largest at the post; a load case's
+/// lesser ice takes none off it.
+#[test]
+fn the_local_ice_and_a_load_cases_ice_count() {
+    let weight = |l: &Line, t: f64| -own(l, &case(t, 0.0))[2];
+    let plain = with_diameter();
+    let mut local = plain.clone();
+    local.sections[0].ice_factors = vec![SpanWind {
+        span: 1,
+        factor: 1.5,
+    }];
+    close(weight(&local, 20.0), weight(&plain, 30.0));
+    let span = |span: usize, ice: f64| CaseSpan {
+        span,
+        ice,
+        wind: 1.0,
+        weight: 0.0,
+    };
+    let mut more = local.clone();
+    more.sections[0].case_spans = vec![span(0, 2.0)];
+    close(weight(&more, 20.0), weight(&plain, 60.0));
+    let mut less = plain.clone();
+    less.sections[0].case_spans = vec![span(0, 0.0), span(1, 0.5)];
+    close(weight(&less, 20.0), weight(&plain, 20.0));
+}
+
+/// Without the diameter, and in cases without ice with it: as before, to the
+/// bit; and a post without it is said, with what to give.
+#[test]
+fn without_a_diameter_as_before_and_said() {
+    let (bare, given) = (line(), with_diameter());
+    for wind in [0.0, 300.0] {
+        for t in [0.0, 20.0] {
+            let f = own(&bare, &case(t, wind));
+            assert_eq!(f[2].to_bits(), (-450.0f64).to_bits());
+            assert_eq!(f[1].abs().to_bits(), (wind * 0.3).to_bits());
+        }
+        let still = case(0.0, wind);
+        assert_eq!(own(&bare, &still), own(&given, &still));
+    }
+    let library = ohl_cables::Library::default();
+    for (l, t, left_out) in [
+        (&bare, 20.0, true),
+        (&bare, 0.0, false),
+        (&given, 20.0, false),
+    ] {
+        let p = post_loads(l, &library, &case(t, 0.0), &[]);
+        assert_eq!(p[0].ice_left_out, left_out);
+    }
+    let notes = not_counted_notes(&bare, |_| true);
+    assert_eq!(notes.len(), 1);
+    for part in ["NOT ON THE SAFE SIDE", "ice diameter", "P1 on T2"] {
+        assert!(notes[0].contains(part), "{}", notes[0]);
+    }
+    assert!(not_counted_notes(&bare, |s| s != "T2").is_empty());
+    assert!(not_counted_notes(&given, |_| true).is_empty());
+}
+
+/// The value in a line's file: version 32 for a line that holds it, read
+/// back to the bit; the same line without it as before. Refused: 0, a value
+/// in millimetres, on a string, on a hinged post (whose ice is said apart).
+#[test]
+fn the_diameter_in_a_line_file() {
+    let given = with_diameter();
+    let text = given.to_json();
+    assert!(text.contains("\"version\": 32,") && text.contains("\"ice_diameter\": 0.22"));
+    assert_eq!(Line::from_json(&text).unwrap(), given);
+    let text = line().to_json();
+    assert!(text.contains("\"version\": 17,") && !text.contains("ice_diameter"));
+
+    for bad in [0.0, -0.1, 220.0, f64::NAN] {
+        let mut l = given.clone();
+        l.structures[1].strings[0].ice_diameter = Some(bad);
+        assert!(l.validate().is_err(), "{bad}");
+    }
+    let mut string = given.clone();
+    string.structures[1].strings[0].post = false;
+    assert!(string.validate().is_err());
+
+    let mut hinged = line();
+    let t2 = &mut hinged.structures[1];
+    t2.strings[0].hinged = true;
+    t2.points
+        .push(crate::StructurePoint::at("A2", [300.0, 1.0, 28.4]));
+    t2.strings.push(InsulatorString {
+        label: "B1".into(),
+        top: "A2".into(),
+        wire: "W1".into(),
+        ..Default::default()
+    });
+    hinged.validate().unwrap();
+    let notes = not_counted_notes(&hinged, |_| true);
+    assert!(notes.len() == 1 && notes[0].contains("hinged"), "{notes:?}");
+    hinged.structures[1].strings[0].ice_diameter = Some(0.22);
+    let e = hinged.validate().unwrap_err().to_string();
+    assert!(e.contains("fixed post"), "{e}");
+}
+
+/// From the library: a string naming a post assembly takes its ice diameter
+/// where it gives none; its own is kept; a hinged one takes none.
+#[test]
+fn the_diameter_comes_from_the_library() {
+    use ohl_structures::{InsulatorAssembly, LibraryItem};
+    let mut library = ohl_structures::InsulatorLibrary::default();
+    let path = std::path::Path::new("P.ohli");
+    let post = InsulatorAssembly::parse(
+        path,
+        "id = \"P\"\nname = \"P\"\nkind = \"post\"\nlength = \"1.6 m\"\nice_diameter = \"250 mm\"",
+    )
+    .unwrap();
+    library.insert(path, post).unwrap();
+    let resolved = |own: Option<f64>, hinged: bool| {
+        let mut l = line();
+        let t2 = &mut l.structures[1];
+        t2.strings[0].insulator = Some("P".into());
+        t2.strings[0].ice_diameter = own;
+        if hinged {
+            t2.strings[0].hinged = true;
+            t2.points
+                .push(crate::StructurePoint::at("A2", [300.0, 1.0, 28.4]));
+            t2.strings.push(InsulatorString {
+                label: "B1".into(),
+                top: "A2".into(),
+                wire: "W1".into(),
+                ..Default::default()
+            });
+        }
+        l.resolve(&ohl_structures::StructureLibrary::default(), &library)
+            .unwrap()
+            .structures[1]
+            .string("P1")
+            .unwrap()
+            .ice_diameter
+    };
+    close(resolved(None, false).unwrap(), 0.25);
+    assert_eq!(resolved(Some(0.22), false), Some(0.22));
+    assert_eq!(resolved(None, true), None);
+}
