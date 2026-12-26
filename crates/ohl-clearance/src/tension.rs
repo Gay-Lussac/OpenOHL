@@ -760,8 +760,11 @@ pub struct SagToLimits {
     /// Every rule taking the section: its index and largest usage at the
     /// tension found.
     pub usages: Vec<(usize, f64)>,
-    /// Trial tensions solved.
+    /// Trial tensions tried.
     pub trials: usize,
+    /// Those of them the wire did not solve at (not the same as above a
+    /// rule's limit; said in `notes` where one ended the search).
+    pub unsolved: usize,
     /// Whether the search stopped on its time limit (the tension given is
     /// then valid, not the tightest).
     pub stopped: bool,
@@ -917,6 +920,59 @@ fn left_out(
     out
 }
 
+/// The largest usage of `rows`.
+fn worst(rows: &[TensionRow]) -> f64 {
+    rows.iter().map(|r| r.usage).fold(0.0, f64::max)
+}
+
+/// The tension written ([`whole_newtons`]).
+struct Written {
+    /// The tension, N.
+    tension: f64,
+    /// Its rows; or, when no trial kept the rules, what the last one did,
+    /// in words ("did not solve (…)").
+    rows: Result<Vec<TensionRow>, String>,
+    /// The last tension the wire did not solve at, with why.
+    refused: Option<(f64, String)>,
+}
+
+/// The tension found, `lo`, as whole newtons, solved there once more by
+/// `rows_at`; a rule above its limit (a set growing faster than the
+/// tension) or a trial that does not solve steps it down, ten times at
+/// most.
+fn whole_newtons(
+    lo: f64,
+    rows_at: &mut dyn FnMut(f64) -> Result<Vec<TensionRow>, String>,
+) -> Written {
+    let mut out = Written {
+        tension: lo.floor().max(1.0),
+        rows: Err(String::new()),
+        refused: None,
+    };
+    for _ in 0..10 {
+        match rows_at(out.tension) {
+            Ok(rows) if worst(&rows) <= 1.0 + 1e-8 => {
+                out.rows = Ok(rows);
+                break;
+            }
+            Ok(rows) => {
+                out.rows = Err(format!(
+                    "is not solved itself; just above it a rule is at {:.4} % of its limit",
+                    100.0 * worst(&rows)
+                ));
+            }
+            Err(e) => {
+                out.rows = Err(format!(
+                    "is not solved itself; just above it the wire did not solve ({e})"
+                ));
+                out.refused = Some((out.tension, e));
+            }
+        }
+        out.tension = (out.tension * (1.0 - 1e-6)).floor();
+    }
+    out
+}
+
 /// One section of [`sag_to_limits`].
 fn sag_section(
     line: &Line,
@@ -933,6 +989,7 @@ fn sag_section(
         governing: None,
         usages: Vec::new(),
         trials: 0,
+        unsolved: 0,
         stopped: false,
         notes: Vec::new(),
     };
@@ -982,7 +1039,8 @@ fn sag_section(
     // The rows of the section strung at a trial tension.
     let mut trial = section.clone();
     let trials = std::cell::Cell::new(0usize);
-    let mut rows_at = |tension: f64| -> Result<Vec<TensionRow>, String> {
+    let unsolved = std::cell::Cell::new(0usize);
+    let mut solve_at = |tension: f64| -> Result<Vec<TensionRow>, String> {
         trials.set(trials.get() + 1);
         trial.stringing = stringing(tension);
         let mut rows = Vec::new();
@@ -1006,7 +1064,8 @@ fn sag_section(
         }
         Ok(rows)
     };
-    let worst = |rows: &[TensionRow]| rows.iter().map(|r| r.usage).fold(0.0, f64::max);
+    let mut rows_at =
+        |tension: f64| solve_at(tension).inspect_err(|_| unsolved.set(unsolved.get() + 1));
     let run = budget.start();
     // The bracket: within the rules at `lo`, beyond them at `hi`.
     let ceiling = if wire.rts.is_finite() && wire.rts > 0.0 {
@@ -1028,14 +1087,14 @@ fn sag_section(
                 result
                     .notes
                     .push("none of its spans is checked in these cases: not sagged".into());
-                result.trials = trials.get();
+                (result.trials, result.unsolved) = (trials.get(), unsolved.get());
                 return result;
             }
             Ok(rows) if worst(&rows) <= 1.0 => {
                 kept = Some(rows);
                 break;
             }
-            Ok(_) => {}
+            Ok(_) => last_error = None,
             Err(e) => last_error = Some(e),
         }
         lo /= 2.0;
@@ -1048,11 +1107,14 @@ fn sag_section(
                 2.0 * lo / 1000.0
             ),
         });
-        result.trials = trials.get();
+        (result.trials, result.unsolved) = (trials.get(), unsolved.get());
         return result;
     };
     let mut hi = lo;
     let mut bounded = false;
+    // What the high end is: a tension beyond the rules (none), or one the
+    // wire did not solve at, with why.
+    let mut refused: Option<(f64, String)> = None;
     while !bounded && trials.get() < 30 {
         if hi >= ceiling {
             break;
@@ -1062,8 +1124,9 @@ fn sag_section(
             Ok(rows) if worst(&rows) <= 1.0 => {
                 (lo, kept) = (hi, rows);
             }
-            // Beyond the rules, or not solvable there: the high end.
-            Ok(_) | Err(_) => bounded = true,
+            // Beyond the rules, or not solved there: the high end.
+            Ok(_) => (bounded, refused) = (true, None),
+            Err(e) => (bounded, refused) = (true, Some((hi, e))),
         }
     }
     if !bounded {
@@ -1076,7 +1139,7 @@ fn sag_section(
                 ""
             }
         ));
-        result.trials = trials.get();
+        (result.trials, result.unsolved) = (trials.get(), unsolved.get());
         return result;
     }
     while hi - lo > 1e-6 * hi && trials.get() < 60 {
@@ -1091,29 +1154,48 @@ fn sag_section(
         let mid = 0.5 * (lo + hi);
         match rows_at(mid) {
             Ok(rows) if worst(&rows) <= 1.0 => (lo, kept) = (mid, rows),
-            Ok(_) | Err(_) => hi = mid,
+            Ok(_) => (hi, refused) = (mid, None),
+            Err(e) => (hi, refused) = (mid, Some((mid, e))),
         }
     }
-    // Written as whole newtons, solved there once more; a rule above its
-    // limit (a set growing faster than the tension) steps it down.
-    let mut tension = lo.floor().max(1.0);
-    for _ in 0..10 {
-        match rows_at(tension) {
-            Ok(rows) if worst(&rows) <= 1.0 + 1e-8 => {
-                kept = rows;
-                break;
-            }
-            _ => tension = (tension * (1.0 - 1e-6)).floor(),
-        }
+    let written = whole_newtons(lo, &mut rows_at);
+    let tension = written.tension;
+    if let Some(e) = written.refused {
+        refused = Some(e);
+    }
+    match written.rows {
+        Ok(rows) => kept = rows,
+        Err(why) => result.notes.push(format!(
+            "NOT CHECKED, NOT ON THE SAFE SIDE: the tension found, {:.3} kN, {why}. The shares of \
+             the limits are those of the last trial that kept the rules, {:.3} kN. Safe: Checks › \
+             Wire tensions with the stringing found",
+            tension / 1000.0,
+            lo / 1000.0
+        )),
+    }
+    if let Some((at, why)) = &refused
+        && worst(&kept) < 1.0 - 1e-4
+    {
+        result.notes.push(format!(
+            "HANGS LOWER THAN THE RULES ALLOW: only {:.1} % of the limit is reached, because the \
+             wire did not solve at {:.3} kN ({why}); {} of {} trials did not solve. The wire can \
+             perhaps be strung tighter. Safe for the tension. NOT ON THE SAFE SIDE for the height: \
+             so strung, it hangs lower than the rules allow. Check the clearances with the tension \
+             found; to look for a higher one, compute the wire with a linear model (Wires library)",
+            100.0 * worst(&kept),
+            at / 1000.0,
+            unsolved.get(),
+            trials.get()
+        ));
     }
     if worst(&kept) > 1.0 + 1e-8 {
         result
             .notes
             .push("not sagged: no tension just below the limit keeps every rule".into());
-        result.trials = trials.get();
+        (result.trials, result.unsolved) = (trials.get(), unsolved.get());
         return result;
     }
-    result.trials = trials.get();
+    (result.trials, result.unsolved) = (trials.get(), unsolved.get());
     result.stringing = Some(stringing(tension));
     result.governing = kept
         .iter()
@@ -1641,6 +1723,96 @@ mod sag_tests {
         );
         assert_eq!(left.len(), 1, "{left:?}");
         assert!(left[0].contains("\"share\"") && left[0].contains("no rated tensile strength"));
+    }
+
+    /// A trial the wire does not solve at ends the search below the rules'
+    /// limit: said with the tension, the share reached, how often and which
+    /// side is safe; not where a rule ended it (a small ACSR in ice,
+    /// INVENTED line and rule).
+    #[test]
+    fn a_trial_not_solved_is_not_a_rule_reached() {
+        let ends = |of: &dyn Fn(u32) -> String| (0..5).map(of).collect::<Vec<_>>().join(",");
+        let structures = ends(&|k| {
+            let x = 300 * k;
+            format!(
+                r#"{{"id":"T{k}","position":[{x},0,0],"orientation_deg":-90,
+                "wires":[{{"label":"W1","position":[{x},0,60],"set":1}}]}}"#
+            )
+        });
+        let points = ends(&|k| format!(r#"{{"structure":"T{k}","set":1}}"#));
+        let line = Line::from_json(&format!(
+            r#"{{"format":"ohl-line","version":6,"name":"invented","crs":"local",
+            "structures":[{structures}],
+            "sections":[{{"id":"S","cable":"us-acsr-turkey","bundle":1,"points":[{points}],
+            "stringing":{{"kind":"tension","horizontal_tension":1000.0,"temperature":15.0}}}}]}}"#
+        ))
+        .unwrap();
+        let (_, library) = example();
+        let weather = [ohl_weather::WeatherCase {
+            ice_thickness: ohl_core::units::Length::from_si(0.004),
+            wind_pressure: ohl_core::units::Stress::from_si(300.0),
+            ..ohl_weather::WeatherCase::still("ice", Temperature::from_celsius(-5.0))
+        }];
+        let sagged = |factor: f64| {
+            let rule = TensionRule {
+                factor,
+                ..TensionRule::blank("share")
+            };
+            let ids = ["S".to_owned()];
+            let mut out = sag_to_limits(
+                &line,
+                &library,
+                &[rule],
+                &weather,
+                &ids,
+                &Default::default(),
+                &budget(),
+            );
+            out.sections.remove(0)
+        };
+        let said = |s: &SagToLimits| -> Vec<String> {
+            let of = |n: &&String| n.starts_with("HANGS LOWER THAN THE RULES ALLOW");
+            s.notes.iter().filter(of).cloned().collect()
+        };
+        let (low, high) = (sagged(0.5), sagged(0.9));
+        assert!(low.stringing.is_some() && said(&low).is_empty(), "{low:?}");
+        let used = high.governing.as_ref().expect("sagged").usage;
+        assert!(used < 0.99, "{used}: the wire solved up to the limit");
+        let n = said(&high);
+        assert_eq!(n.len(), 1, "{:?}", high.notes);
+        for words in [
+            format!("only {:.1} %", 100.0 * used),
+            "did not settle".into(),
+            format!("{} of {} trials", high.unsolved, high.trials),
+            "Safe for the tension".into(),
+            "NOT ON THE SAFE SIDE for the height".into(),
+        ] {
+            assert!(n[0].contains(&words), "{words}: {}", n[0]);
+        }
+        assert!(high.unsolved > 0 && high.unsolved < high.trials);
+    }
+
+    /// The step to whole newtons: a trial not solved steps it down and is
+    /// kept with its tension and reason; none keeping the rules: said, not
+    /// taken for kept.
+    #[test]
+    fn whole_newtons_keep_a_trial_not_solved() {
+        let mut below = |t: f64| {
+            if t > 4998.5 {
+                Err("no balance".to_owned())
+            } else {
+                Ok(Vec::new())
+            }
+        };
+        let w = whole_newtons(5000.7, &mut below);
+        assert_eq!(w.tension, 4998.0);
+        assert!(w.rows.is_ok());
+        assert_eq!(w.refused, Some((4999.0, "no balance".to_owned())));
+        let w = whole_newtons(5000.7, &mut |_| Err("no balance".to_owned()));
+        assert_eq!(w.tension, 4990.0);
+        assert!(w.rows.unwrap_err().contains("did not solve (no balance)"));
+        let w = whole_newtons(5000.7, &mut |_| Ok(Vec::new()));
+        assert!(w.tension == 5000.0 && w.rows.is_ok() && w.refused.is_none());
     }
 
     /// What is not sagged says why: a clipped section, a section no rule
