@@ -907,7 +907,7 @@ pub(crate) fn check_library_need(
             Ok(())
         } else {
             Err(format!(
-                "project line {from} holds pending library drafts ({}): it is not reviewed or \
+                "branch {from} holds pending library drafts ({}): it is not reviewed or \
                  merged into {main} until they are granted, or taken out of it",
                 pending.join(", ")
             ))

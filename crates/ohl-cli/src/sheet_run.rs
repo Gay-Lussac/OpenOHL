@@ -310,13 +310,13 @@ pub fn version_line(
             let (types, assemblies) = ohl_session::libraries::read(line, structures, insulators)?;
             return line
                 .resolve(&types, &assemblies)
-                .map_err(|e| format!("project line {name}: {e}"));
+                .map_err(|e| format!("branch {name}: {e}"));
         }
     }
     let path = Path::new(name);
     if !path.is_file() {
         return Err(format!(
-            "--version {name}: neither a project line of {} nor a line file",
+            "--version {name}: neither a branch of {} nor a line file",
             project.display()
         ));
     }

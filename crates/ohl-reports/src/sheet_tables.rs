@@ -97,7 +97,7 @@ pub fn tables(
                 None => Err("check reports are kept in a project, not in a line file".into()),
                 Some(s) => match s.report(&name) {
                     None => Err(format!(
-                        "no check report \"{name}\" on the project line \"{}\"",
+                        "no check report \"{name}\" on the branch \"{}\"",
                         s.current_line()
                     )),
                     Some(r) => {

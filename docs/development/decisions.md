@@ -17,10 +17,13 @@ Built, in active development (not approved yet).
   *+ / Spli / ce*. The same place is used by every such row of the three applications. The value fields in these rows
   need no child any more; a member's **Roll** stands beside its label, no longer at the panel's far right.
 - **[Structure loads](../user-guide/structure-loads-window.md) › Results › Shared towers**: the reasons, each tower's
-  usage and the lines sharing it are in one box of fixed height that scrolls, what is not checked and what is over the
-  capacity first. The load case and the table under it are always seen. The run's notes above the views scroll too.
-- **Branch** instead of *project line* in the user guide, the Bill of parts window and *Bring the work back*, as the
-  Versions menu has said since 2026-12-11. File formats, commands and their options keep their names.
+  usage and the lines sharing it are in one box of fixed height that scrolls. The load case and the table under it are
+  always seen. The run's notes above the views scroll too.
+- **No red note is hidden by such a box**: red notes stand first (not all checked, not on the safe side, over the
+  capacity), then those in the warning colour, then the rest. When the red ones do not all fit, a red line above the
+  box says how many there are. The run's notes NOT ON THE SAFE SIDE are red now; they were grey.
+- **Branch** instead of *project line* in the user guide, in OHL-Design's windows, on the sheets, in the server's
+  words and log and in the messages of `ohl`, as the Versions menu has said since 2026-12-11. File formats, commands and their options keep their names.
   [Branches and stages](../user-guide/project-lines.md) and the [glossary](../user-guide/glossary.md) say what the
   word was.
 

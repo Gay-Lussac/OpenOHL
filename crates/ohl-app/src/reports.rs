@@ -371,7 +371,7 @@ const OPTIONS_HELP: (&str, &str) = (
 const NOTES_HELP: (&str, &str) = (
     "A text of your own on the first page of every report of this line: the client, the basis \
      of the design, what a reader has to know.",
-    "Kept in the project, one text per project line, with the right to change its libraries; no \
+    "Kept in the project, one text per branch, with the right to change its libraries; no \
      calculation reads it. An empty line starts a new paragraph, a line starting with \"- \" is an \
      item of a list. Changed on two branches, it is a conflict to settle when they are merged.",
 );

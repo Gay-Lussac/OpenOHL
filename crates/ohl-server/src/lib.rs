@@ -651,20 +651,20 @@ impl Op {
             Op::SetUser { name, role } => format!("{name} made {}", role.as_str()),
             Op::PutLibrary { kind, name, .. } => format!("library {kind}/{name} saved"),
             Op::DeleteLibrary { kind, name } => format!("library {kind}/{name} removed"),
-            Op::CreateLine { name, from } => format!("project line {name} started from {from}"),
+            Op::CreateLine { name, from } => format!("branch {name} started from {from}"),
             Op::CreateWorkingSetBranch {
                 name, from, routes, ..
             } => format!(
                 "branch {name} over routes {} started from {from}",
                 routes.join(", ")
             ),
-            Op::DeleteLine { name } => format!("project line {name} deleted"),
-            Op::RenameLine { from, to } => format!("project line {from} renamed {to}"),
+            Op::DeleteLine { name } => format!("branch {name} deleted"),
+            Op::RenameLine { from, to } => format!("branch {from} renamed {to}"),
             Op::BringIn { from, .. } => format!("changes of {from} brought in"),
-            Op::SetLineDescription { line, .. } => format!("project line {line} described"),
+            Op::SetLineDescription { line, .. } => format!("branch {line} described"),
             Op::RollBackLine { line, revision } => {
                 format!(
-                    "project line {line} rolled back to {}",
+                    "branch {line} rolled back to {}",
                     ohl_session::versions::short(revision)
                 )
             }
@@ -882,7 +882,7 @@ fn run(session: &mut Session, user: &str, op: &Op) -> Result<Option<Applied>, Se
             let of_line = session.is_line(from);
             if !of_line && (from.len() != 64 || session.revision(from).is_err()) {
                 return Err(SessionError::Refused(format!(
-                    "a branch over a working set starts from a project line or a revision, not \"{from}\""
+                    "a branch over a working set starts from a branch or a revision, not \"{from}\""
                 )));
             }
             if routes.is_empty() {

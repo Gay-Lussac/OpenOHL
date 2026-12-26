@@ -1275,7 +1275,7 @@ pub fn run(command: VersionCommand) -> Result<(), String> {
                 } else {
                     let r = s.create_branch(user, &name, at.as_deref()).map_err(err)?;
                     println!(
-                        "project line {name} made at {} (ohl project checkout to work on it)",
+                        "branch {name} made at {} (ohl project checkout to work on it)",
                         r.as_deref().map_or("its source's working state", short)
                     );
                 }
@@ -1309,7 +1309,7 @@ pub fn run(command: VersionCommand) -> Result<(), String> {
         } => {
             let mut s = open(&project)?;
             s.checkout(&user, &target).map_err(err)?;
-            println!("working on project line {target} (the commands act on it; nothing changed)");
+            println!("working on branch {target} (the commands act on it; nothing changed)");
         }
         VersionCommand::Tag {
             project,

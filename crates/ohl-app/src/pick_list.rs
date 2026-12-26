@@ -298,7 +298,7 @@ fn list(
                         ui.label(egui::RichText::new("— other lines —").small().weak())
                             .on_hover_text(format!(
                                 "{} the line worked on does not use (routes not worked on, \
-                                 project lines shown beside, or none): found by the search \
+                                 branches shown beside, or none): found by the search \
                                  only, opened as the others",
                                 words.many
                             ));

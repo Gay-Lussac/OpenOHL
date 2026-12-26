@@ -370,7 +370,7 @@ fn compared_line(
         }
     } else {
         return Err(format!(
-            "--against {target}: no such file (a project line, tag or revision needs a \
+            "--against {target}: no such file (a branch, tag or revision needs a \
              project file)"
         ));
     };
