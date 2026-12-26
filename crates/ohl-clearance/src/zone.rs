@@ -40,6 +40,7 @@ use ohl_core::units::Stress;
 use ohl_line::Line;
 use ohl_line::solve::SectionShape;
 use ohl_terrain::Terrain;
+use ohl_terrain::scan::Gaps;
 use ohl_weather::{WeatherCase, WindSide};
 
 use crate::checks::{
@@ -54,9 +55,9 @@ use crate::rules::{
 pub use crate::zone_arc::{ARC_TOLERANCE, ArcCase, ZoneArc, arc_cases, arc_polylines, zone_arcs};
 use crate::zone_arc::{ArcPointCheck, arc_ground, arcs_of_rule};
 pub use crate::zone_run::{
-    BASE_TIME_LIMIT, GroundReader, PointReader, SECONDS_PER_MILLION_POINTS, ZoneCheckResult,
-    ZoneGround, breakdown, line_voltages, millions, run_zone_check, run_zone_check_reading,
-    time_limit, time_limit_text,
+    BASE_TIME_LIMIT, GapReader, GroundReader, PointReader, SECONDS_PER_MILLION_POINTS,
+    ZoneCheckResult, ZoneGround, breakdown, line_voltages, millions, run_zone_check,
+    run_zone_check_reading, time_limit, time_limit_text,
 };
 use ohl_line::jumper::JumperShape;
 
@@ -1313,6 +1314,9 @@ pub struct ZoneTargets<'a> {
     #[allow(clippy::type_complexity)]
     pub points:
         Option<&'a mut dyn FnMut(&[u8], &mut dyn FnMut(f64, f64, f64, u8)) -> Result<(), String>>,
+    /// Where the point cloud has no points around the wires (none: not
+    /// known, nothing said).
+    pub gaps: Option<&'a Gaps>,
     /// The structure and section overrides (decided 2026-10-25): a span
     /// takes only the cases its section's and its ends' groups give.
     pub filter: &'a ohl_weather::CaseFilter,
@@ -1693,7 +1697,31 @@ pub fn check_zones(
     let started = Instant::now();
     let mut looked: Vec<(&Part, Vec<Wire>, Vec<SpanWithout>)> = Vec::new();
     for p in &parts {
+        // The swing arcs: their band's levels between the blowouts too.
+        let between = || -> Vec<Wire> {
+            if p.arcs.is_empty() {
+                return Vec::new();
+            }
+            (0..states.len())
+                .filter(|&s| states[s].band_only && rules[p.rule].applies(&states[s].name))
+                .flat_map(|s| checked_parts(&p.def, &wires[s]))
+                .collect()
+        };
+        // An arc is wider than the wires in it by at most its band's margin.
+        let margin = p.arcs.iter().map(|&a| arcs[a].arc.margin());
+        let margin = margin.fold(0.0, f64::max);
         if matches!(p.def.target, Target::Points { .. }) {
+            // Where the points end beside them nearer than the rule looks
+            // (2026-12-26).
+            if let Some(gaps) = targets.gaps.filter(|_| have_points) {
+                let between = between();
+                let needed: Vec<(&Wire, f64)> = (p.wires.iter().chain(&between))
+                    .map(|w| (w, crate::reach::points_needed(&p.def, w) + margin))
+                    .collect();
+                let ends = crate::not_checked::scan_ends_beside(&needed, gaps, budget)
+                    .map_err(|e| format!("looking for where the points end {e}"))?;
+                report.not_checked.scan_ends(&rules[p.rule].name, &ends);
+            }
             continue;
         }
         let Some(ground) = ground_of(&p.def.surface, targets.ground, targets.surfaces) else {
@@ -1714,15 +1742,7 @@ pub fn check_zones(
                 report.notes.push(note);
             }
         }
-        // The swing arcs: their band's levels between the blowouts too.
-        let between: Vec<Wire> = if p.arcs.is_empty() {
-            Vec::new()
-        } else {
-            (0..states.len())
-                .filter(|&s| states[s].band_only && rules[p.rule].applies(&states[s].name))
-                .flat_map(|s| checked_parts(&p.def, &wires[s]))
-                .collect()
-        };
+        let between = between();
         // The same wires over the same surface as a rule before: its answer.
         let known = looked
             .iter()
@@ -1741,10 +1761,7 @@ pub fn check_zones(
             .not_checked
             .ground_missing(&rules[p.rule].name, &spans);
         // Where it ends beside them nearer than the rule needs it
-        // (2026-12-26); an arc is wider than the wires in it by at most its
-        // band's margin.
-        let margin = p.arcs.iter().map(|&a| arcs[a].arc.margin());
-        let margin = margin.fold(0.0, f64::max);
+        // (2026-12-26).
         let needed: Vec<(&Wire, Option<f64>)> = p
             .wires
             .iter()
@@ -2391,6 +2408,7 @@ mod tests {
             &solved.jumpers,
             &[],
             ZoneTargets {
+                gaps: None,
                 ground: None,
                 surfaces: &[],
                 points: Some(&mut feed),
@@ -2621,6 +2639,7 @@ mod tests {
                 &solved.jumpers,
                 &arcs,
                 ZoneTargets {
+                    gaps: None,
                     ground: None,
                     surfaces: &[],
                     points: Some(&mut feed),
@@ -3066,6 +3085,7 @@ mod tests {
             &[],
             &[],
             ZoneTargets {
+                gaps: None,
                 ground: None,
                 surfaces: &[],
                 points: None,

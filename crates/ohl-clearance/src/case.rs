@@ -15,6 +15,7 @@ use ohl_core::budget::Budget;
 use ohl_line::Line;
 use ohl_line::electrical::Potential;
 use ohl_terrain::Terrain;
+use ohl_terrain::scan::Gaps;
 
 use crate::checks::{
     Hit, PairMode, PairResult, PointCheck, Wire, WireResult, WireSet, checked_parts, ground_check,
@@ -295,7 +296,10 @@ fn ground_of<'a>(
 /// skipped and why (across cases: left out, checked there), the spans
 /// without ground under them ([`crate::not_checked::without_ground`]) and
 /// those beside which it ends nearer than the rule needs it
-/// ([`crate::not_checked::ground_ends_beside`]).
+/// ([`crate::not_checked::ground_ends_beside`]); of a rule to points the
+/// spans beside which the point cloud has places without any, nearer than
+/// the rule looks (`gaps`; none: not known, nothing said:
+/// [`crate::not_checked::scan_ends_beside`]).
 /// `checks` of `rules` as it gave them, against `ground` and `surfaces`,
 /// for the wires `of` (others in the checks are targets only); stops with
 /// an error when `budget` runs out.
@@ -305,6 +309,7 @@ pub fn not_checked<'a>(
     of: &dyn Fn(&Wire) -> bool,
     ground: Option<&Terrain>,
     surfaces: &[(String, &Terrain)],
+    gaps: Option<&Gaps>,
     budget: &Budget,
 ) -> Result<NotChecked, String> {
     let mut out = NotChecked::default();
@@ -346,6 +351,17 @@ pub fn not_checked<'a>(
                 let ends = crate::not_checked::ground_ends_beside(&needed, &spans, ground, budget)?;
                 out.ground_ends(&rule.name, &ends);
                 looked.push((c, spans));
+            }
+            _ if matches!(rule.target, Target::Points { .. }) => {
+                let Some(gaps) = gaps else { continue };
+                let wires: Vec<_> = c
+                    .wires
+                    .iter()
+                    .filter(|w| of(w))
+                    .map(|w| (w, crate::reach::points_needed(rule, w)))
+                    .collect();
+                let ends = crate::not_checked::scan_ends_beside(&wires, gaps, budget)?;
+                out.scan_ends(&rule.name, &ends);
             }
             _ => {}
         }
@@ -713,7 +729,8 @@ mod tests {
             .rules;
             let checks = check_case(&rules, "still", &wires("still"), targets()).unwrap();
             let none: Vec<bool> = checks.iter().map(RuleCheck::no_wire).collect();
-            let not = not_checked(&rules, &checks, &|_| true, None, &[], &Budget::new()).unwrap();
+            let not =
+                not_checked(&rules, &checks, &|_| true, None, &[], None, &Budget::new()).unwrap();
             (none, not.entries().len())
         };
         assert_eq!(run("0"), (vec![false, false], 2));

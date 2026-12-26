@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 use ohl_core::budget::Budget;
 use ohl_line::Line;
 use ohl_terrain::Terrain;
+use ohl_terrain::scan::Gaps;
 
 use crate::rules::CheckScope;
 use crate::zone::{
@@ -335,6 +336,10 @@ pub fn other_still_called(
 /// (none: no ground there).
 pub type GroundReader<'a> = dyn Fn(f64) -> Result<Option<Terrain>, String> + 'a;
 
+/// Looks where the point cloud has no points within a width, m, of the
+/// chords given (none: no cloud is read).
+pub type GapReader<'a> = dyn Fn(&[Vec<[f64; 2]>], f64) -> Result<Option<Gaps>, String> + 'a;
+
 /// The ground a zone check looks at (of the rules naming no surface).
 #[derive(Clone, Copy)]
 pub enum ZoneGround<'a> {
@@ -372,6 +377,28 @@ fn ground_width(
         most = most.max(a.arc.plan_spread(chords.off(&a.wire.section, a.wire.span)) + a.arc.outer);
     }
     reach + most
+}
+
+/// The chords in plan of the spans and jumpers solved, each once.
+fn chords_solved(solved: &crate::zone::Solved) -> Vec<Vec<[f64; 2]>> {
+    let mut known: BTreeSet<(&str, usize)> = BTreeSet::new();
+    let mut out = Vec::new();
+    let mut add = |id, k, points: &[crate::geometry::P3]| {
+        if let (Some(a), Some(b)) = (points.first(), points.last())
+            && known.insert((id, k))
+        {
+            out.push(vec![[a[0], a[1]], [b[0], b[1]]]);
+        }
+    };
+    for s in solved.shapes.iter().flatten() {
+        for (k, span) in s.spans.iter().enumerate() {
+            add(&s.section, k, &span.points);
+        }
+    }
+    for j in solved.jumpers.iter().flatten() {
+        add(&j.jumper, usize::MAX, &j.points);
+    }
+    out
 }
 
 /// Runs a zone check: the sections the rules need ([`sections_needed`];
@@ -416,6 +443,7 @@ pub fn run_zone_check(
         arc,
         points,
         ZoneGround::Given(ground),
+        None,
         surfaces,
         sections_scope,
         budget,
@@ -425,7 +453,8 @@ pub fn run_zone_check(
 }
 
 /// [`run_zone_check`] with the ground given or read as far as the check
-/// looks ([`ZoneGround`]).
+/// looks ([`ZoneGround`]), and what the points do not cover there said
+/// (`gaps`; none: not known, nothing said).
 #[allow(clippy::too_many_arguments)]
 pub fn run_zone_check_reading(
     line: &Line,
@@ -437,6 +466,7 @@ pub fn run_zone_check_reading(
     arc: Option<crate::positions::BandMargins>,
     points: Option<&PointReader>,
     ground: ZoneGround,
+    gaps: Option<&GapReader>,
     surfaces: &[(String, &Terrain)],
     sections_scope: Option<&BTreeSet<String>>,
     budget: &Budget,
@@ -519,6 +549,8 @@ pub fn run_zone_check_reading(
     let mut merged: Option<Merged> = None;
     // The ground read, with its width.
     let mut held: Option<(f64, Option<Terrain>)> = None;
+    // The places without points, with the width looked at.
+    let mut held_gaps: Option<(f64, Option<Gaps>)> = None;
     for (k, calc) in groups.iter().copied().enumerate() {
         progress.calculation(k);
         let grouped;
@@ -626,6 +658,15 @@ pub fn run_zone_check_reading(
                     held = Some((width, read(width)?));
                 }
             }
+            // The places without points, as far.
+            if let Some(look) = gaps
+                && rules.iter().any(|r| !r.classes.is_empty())
+            {
+                let width = ground_width(line, &solved, &arcs, looks);
+                if held_gaps.as_ref().is_none_or(|(there, _)| width > *there) {
+                    held_gaps = Some((width, look(&chords_solved(&solved), width)?));
+                }
+            }
             let ground = match (ground, &held) {
                 (ZoneGround::Given(t), _) => t,
                 (_, Some((_, t))) => t.as_ref(),
@@ -664,6 +705,7 @@ pub fn run_zone_check_reading(
                     ground,
                     surfaces,
                     points: points.is_some().then_some(&mut feed as _),
+                    gaps: held_gaps.as_ref().and_then(|(_, g)| g.as_ref()),
                     filter,
                     progress: Some(progress),
                 },

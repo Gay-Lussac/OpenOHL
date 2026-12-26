@@ -894,7 +894,12 @@ From a review on 2026-11-10.
    yet):* the command line, the *Wire clearances* and *Thermal rating*
    windows, and in every check the ground that ends beside a wire nearer
    than a rule needs it
-   ([theory](docs/theory/terrain.md#how-far-beside-the-spans-points-and-ground-are-read)).
+   ([theory](docs/theory/terrain.md#how-far-beside-the-spans-points-and-ground-are-read));
+   a point cloud that ends, or has no points, nearer than a rule to
+   points, the thermal limit or the tree check looks
+   ([theory](docs/theory/terrain.md#where-the-scan-ends-or-has-no-points)).
+   Open: open water is said as well, because the check cannot tell it from
+   the end of a scan; a layer of lakes and rivers could.
 > **Decision (2026-11-10):** To work on next.
 
 ### O25. Vegetation and danger trees: questionable trees, work sites

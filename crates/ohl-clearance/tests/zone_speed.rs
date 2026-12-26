@@ -329,6 +329,7 @@ fn speed() {
                     &solved.jumpers,
                     &arcs,
                     ZoneTargets {
+                        gaps: None,
                         ground: Some(&terrain),
                         surfaces: &[],
                         points: Some(&mut feed),

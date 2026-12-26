@@ -153,6 +153,58 @@ with a corridor set much narrower; run it again.
 The ground of a line opened in OHL-Design is not made wider by a check: it
 is said where it ends too near a wire (above).
 
+### Where the scan ends, or has no points
+
+A point cloud read far enough can itself end nearer than a rule looks:
+the corridor flown, or cut out at the import, was narrower. "No tree
+within the distance" is then only "nothing measured there". So the checks
+with rules to points, the thermal limit and the tree check also look at
+where the cloud has **no point of any class** (2026-12-26). A place that
+was scanned has at least its ground, roofs or treetops, whatever the
+rule's own classes are.
+
+- The plan is divided into cells of 2 m; a cell with a point in it was
+  scanned. Noise (the class scheme's role *noise*) and withheld points do
+  not count.
+- A **gap** is a square of 4 × 4 cells (8 m) without a point, at any place
+  on the grid of cells. Wherever a square of 10 m along the grid fits in
+  what was not scanned there is one. The end of a scan is a gap that does
+  not end.
+- What was not scanned begins at most a cell's diagonal, \\( 2\sqrt{2} \\)
+  m, nearer than the gap, so that much is taken off the distance from the
+  wire to the gap: at an edge longer than a gap the distance told is
+  **never more than the true one**, and up to some 5 m less.
+- Each piece of wire is looked at in plan in every position checked
+  (a swing band with its margin), as far as the rule looks from it at its
+  voltage: the distance required and the search margin; for a vertical
+  rule its band. The tree check takes each span's chord, with the swing in
+  all its positions added to the distance at which a tree can count.
+- A gap nearer than that: the span is **not checked, not on the safe
+  side**, with both distances.
+
+**Said too often** (on the safe side): open water returns few or no
+points, so a lake or a wide river under or beside a wire is a gap. The
+check cannot tell it from the end of the scan; a look at the map can. A
+cloud of which only some classes were kept (the trees alone) has gaps
+wherever the others lay: give the whole one.
+
+**Not found** (not on the safe side, a simplification): a hole narrower
+than 10 m, such as the shadow behind a wall or a missed strip between two
+flight lines. In a cloud of about a point per m² or less, single cells
+are empty everywhere, and a smaller gap would be said all along the line.
+A cell with one stray point counts as scanned, and so does one with noise
+that the class scheme does not call noise. Coded survey points have no
+such look: a survey says nothing of what it left out.
+
+The look takes every point of the cloud into account but does not read
+them all: first the coarsest level of detail, and only around the places
+that leaves empty the finer ones, down to every point. The gaps are the
+same as from all points at once (a test compares them). A cloud in a
+project is gone through in squares of 2 km, one held at a time, and a
+hundred thousand points are decoded at a time, so the memory does not grow
+with the network; COPC and LAS tiles hold 128 bytes
+per 64 m square along the line.
+
 ### Heights that are none
 
 A height \\( z < -500 \\) m or \\( z > 9000 \\) m is no ground's: the

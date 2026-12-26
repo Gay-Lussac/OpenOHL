@@ -739,12 +739,14 @@ makes it safe:
 |---|---|---|
 | a **span**, with the share of it | a rule to the ground (or to a surface) has no ground under that part of the wire: the terrain ends before the line does, or has a hole there | give the terrain there |
 | a **span**, with how far beside it the ground goes | the ground ends nearer beside the wire, where it hangs or swings, than the rule's radial distance (or the band of its vertical one): ground farther out can be too near (2026-12-26) | give ground as far as the note says: a survey or terrain surface reaching farther out; from LiDAR, a surface built with **near the line only** off, or a larger `--corridor` |
+| a **span**, with how far beside it the scan goes | the point cloud has a place without any point (8 m by 8 m or more) nearer to the wire, where it hangs or swings, than a rule to points looks: the scan ends or has a hole there, or it is water; what stands there was not measured (2026-12-26) | give a point cloud reaching as far as the note says: one scanned, or cut out of the whole scan, farther out from the line; over open water look at the map |
 | a **rule** | none of the weather cases it names was run; no ground, no such surface, no LiDAR points given; the class scheme has none of its classes | give what is missing, or correct the name in the rule |
 | a **weather case** a rule names | the project has none of that name (renamed or deleted elsewhere, or mistyped); the rule is checked in its other cases | give the case that name in the weather case library, or correct the name in the rule |
 
 ```text
 NOT CHECKED, NOT ON THE SAFE SIDE: rule "Ground": no ground under 2 spans: S2 span 1 (100 % of it), S2 span 2 (100 % of it); the wire can be nearer to the ground there than required: give the terrain there
 NOT CHECKED, NOT ON THE SAFE SIDE: rule "Ground": the ground ends nearer to 1 span than the 18.1 m it has to be looked at: S1 span 1 (5.0 m beside it); ground farther out can be nearer to the wire than required: give ground as far as 18.1 m beside the wires, where they swing too (a survey or terrain surface reaching farther out; from LiDAR, a surface built without "near the line only" or a larger --corridor)
+NOT CHECKED, NOT ON THE SAFE SIDE: rule "Trees": the point cloud has places without any point nearer to 1 span than the 15.1 m they have to be looked at: S1 span 1 (7.6 m beside it); the scan ends or has a hole there, or it is water; what stands there was not measured and can be nearer to the wire than required: give a point cloud that reaches 15.1 m beside the wires, where they swing too (one scanned, or cut out of the whole scan, farther out); over open water look at the map
 ```
 
 While anything is on that list no check says that every span is clear:
@@ -766,6 +768,11 @@ within `--corridor` (60 m) alone, also where the wires swing farther than
 that. They now read it as far as the rules look from the wires where they
 swing, and say so
 ([how far, and which earlier results are concerned](../theory/terrain.md#how-far-beside-the-spans-points-and-ground-are-read)).
+And a point cloud that itself ended nearer than a rule looks was passed as
+"nothing there"; it is now said
+([how that is found, and what is not](../theory/terrain.md#where-the-scan-ends-or-has-no-points)).
+A span on the list for the end of the scan keeps its findings: what was
+measured is checked as before.
 
 ## Survey files
 

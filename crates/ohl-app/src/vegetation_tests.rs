@@ -472,7 +472,9 @@ fn trees_without_a_base_are_listed_as_questionable() {
     };
     assert_eq!(plain.questionable_points, 0);
     assert!(plain.questionable.is_empty());
-    assert!(!plain.notes.iter().any(|t| t.starts_with("NOT CHECKED")));
+    // (That the invented cloud ends beside the spans is said.)
+    let not_checked = |t: &&String| t.starts_with("NOT CHECKED") && !t.contains("the point cloud");
+    assert_eq!(plain.notes.iter().find(not_checked), None);
     let results = crate::vegetation::saved::results(&plain).unwrap();
     assert_eq!(results["version"], 1);
     assert!(results.get("questionable").is_none());
@@ -1249,11 +1251,51 @@ fn points_are_read_as_far_as_the_distance_by_voltage() {
     std::fs::remove_dir_all(file.parent().unwrap()).ok();
 }
 
+/// A tree farther out than the point cloud goes is in no result: the spans
+/// beside which it ends nearer than a tree can count are said (2026-12-26;
+/// before, not a word). Trees and ground were scanned within 40 m of the
+/// first spans only: a distance that covers says nothing of these.
+#[test]
+fn spans_beyond_the_scan_are_said() {
+    use ohl_clearance::rules::Requirement;
+    let file = forest("veg-scan");
+    let mut h = harness(load(&file), false);
+    h.run_steps(3);
+    let mut note = |clearance: f64| {
+        let r = h.state_mut().ready().unwrap();
+        r.vegetation.show(0);
+        r.vegetation.settings.fall_in = false;
+        r.vegetation.settings.clearance = Requirement::Fixed(clearance);
+        h.run_steps(3);
+        run(&mut h);
+        let r = h.state_mut().ready().unwrap();
+        let report = r.vegetation.result().0.unwrap().as_ref().unwrap();
+        (report.notes.iter())
+            .find(|n| n.contains("without any point nearer to"))
+            .cloned()
+    };
+    let spans = |note: &str| -> usize {
+        let n = note.split("nearer to ").nth(1).unwrap();
+        n.split(' ').next().unwrap().parse().unwrap()
+    };
+    let near = note(2.0).expect("spans the scan does not reach");
+    assert!(
+        near.starts_with("NOT CHECKED, NOT ON THE SAFE SIDE"),
+        "{near}"
+    );
+    // 60 m: beside the scanned spans too.
+    let far = note(60.0).unwrap();
+    assert!(spans(&far) > spans(&near), "{near}\n{far}");
+    std::fs::remove_dir_all(file.parent().unwrap()).ok();
+}
+
 /// *Wire clearances* and *Thermal rating* read the points as far as their
 /// rules look from the wires where they swing (2026-12-26): invented trees
 /// 7 to 15 m beside the spans, 14 m required. With a corridor of 1 m the
 /// same is found as with 200 m, and how far was read is said; before, only
-/// the points within 1 m of the spans were looked at, without a word.
+/// the points within 1 m of the spans were looked at, without a word. The
+/// spans beyond the trees' scan are said as not checked, whatever the
+/// corridor.
 #[test]
 fn points_are_read_as_far_as_the_rules_look() {
     use crate::thermal::{ClearanceMode, ThermalWindow};
@@ -1302,8 +1344,19 @@ fn points_are_read_as_far_as_the_rules_look() {
                 (l.result.clone(), g.map(|g| format!("{:.3}", g.clearance)))
             })
             .collect();
+        let unscanned = |not: &ohl_clearance::NotChecked| {
+            let of = |e: &ohl_clearance::not_checked::Entry| {
+                let mut names: Vec<String> = e.spans.iter().map(|s| s.name()).collect();
+                names.sort();
+                (e.note(), names)
+            };
+            (not.entries().iter())
+                .find(|e| e.why == ohl_clearance::not_checked::Why::ScanEnds)
+                .map(of)
+        };
+        let of_limits: Vec<_> = limits.iter().map(|l| unscanned(&l.not_checked)).collect();
         (
-            (found, results),
+            (found, results, unscanned(&report.not_checked), of_limits),
             [said(&report.notes), said(&limits[0].notes)],
         )
     };
@@ -1312,6 +1365,13 @@ fn points_are_read_as_far_as_the_rules_look() {
     assert!(!far.0.is_empty(), "no tree too near");
     assert!(far.1.iter().any(|r| r.1.is_some()), "{:?}", far.1);
     assert_eq!(near, far);
+    let (note, spans) = far.2.expect("spans beyond the scan");
+    assert!(
+        note.contains("rule \"Trees\": the point cloud has places without any point nearer to"),
+        "{note}"
+    );
+    assert!(spans.len() > 3, "{spans:?}");
+    assert!(far.3.iter().any(Option::is_some));
     assert_eq!(far_said, [None, None]);
     for n in near_said {
         let n = n.expect("how far was read");

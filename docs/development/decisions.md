@@ -8,6 +8,25 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-26 (clearances: where the scan ends is said)
+
+Built, in active development (not approved yet). No computed number changes.
+[Theory](../theory/terrain.md#where-the-scan-ends-or-has-no-points), roadmap O24.
+
+- **A span beside which the point cloud has no points nearer than a rule to points looks is *not checked, not on the
+  safe side***, with both distances and what to do: in the vertical and radial clearances, `ohl line`, `ohl zones`,
+  the thermal limit (status 3) and the tree check (a note). Before, a scan that ended at 20 m passed a rule looking
+  30 m far as "nothing there".
+- **What counts as not scanned: a square of 8 m on a grid of 2 m without a point of any class** but noise. Smaller
+  holes are in every cloud (roofs, shadows, few points per m²) and would be said all along a line; a hole narrower
+  than 10 m is therefore not found, and the theory page says so.
+- **Water is said too.** It returns no points, and a cloud does not tell a lake from the end of the scan: too often is
+  on the safe side.
+- **Found from the points, not from the extents or blocks of the cloud**: a block of 64 m scanned in one corner looks
+  full. Few points are read first and all of them only around the places those leave empty; the result is that of all
+  points.
+- **Kept nowhere**: no format changes; the look is made with each check.
+
 ## 2026-12-26 (one button that connects)
 
 **Decision (2026-12-26):** "just one button "connect to" or similar that just detects after what it is". Built, in

@@ -635,6 +635,107 @@ fn points_and_ground_are_read_as_far_as_the_wires_swing() {
     assert!(text.contains("read within"), "{text}");
 }
 
+/// A point cloud that ends 8 m beside a line in still air, 12 m required to
+/// trees: what stands farther out was not scanned, and "nothing within
+/// reach" with status 0. With points as far as the rule looks: all checked;
+/// a pond of 14 m there is said too (no points either).
+#[test]
+fn points_that_end_beside_the_wires_are_said() {
+    let d = Dir::new("scan");
+    d.write("l.ohl.json", &line(&[&[0.0, 300.0]], &[0.0]));
+    d.write("w.ohlwc", CASES);
+    d.write(
+        "r.ohlr",
+        &rules(
+            "[[rule]]\nname = \"Trees\"\ntarget = \"points\"\nclasses = [5]\n\
+             radial = \"12 m\"\n",
+        ),
+    );
+    // A point every 3 m, a tree far below the wires; a single noise point.
+    let scan = |there: &dyn Fn(f64, f64) -> bool| {
+        let mut cloud = vec![point(150.0, 0.0, 1.0, 5), point(150.0, -11.0, 1.0, 7)];
+        for i in -20..=120 {
+            for j in -25..=25 {
+                let (x, y) = (3.0 * f64::from(i), 3.0 * f64::from(j));
+                if there(x, y) {
+                    cloud.push(point(x, y, 0.0, 2));
+                }
+            }
+        }
+        let budget = ohl_core::budget::Budget::new();
+        ohl_lidar::classify::write_las(&d.0.join("c.las"), &cloud, &budget).unwrap();
+        let _ = std::fs::remove_file(d.0.join("c.ohl"));
+        let import = ["pointcloud", "import", "c.las", "--into", "c.ohl"];
+        let (code, text) = run_bare(&d.0, &import);
+        assert_eq!(code, 0, "{text}");
+        let copc = ["pointcloud", "export", "c.ohl", "--out", "c.copc.laz"];
+        let (code, text) = run_bare(&d.0, &copc);
+        assert_eq!(code, 0, "{text}");
+        let rules = ["--rules", "r.ohlr", "--weather", "w.ohlwc"];
+        let zones = ["zones", "l.ohl.json", "--measure", "radial", "--cloud"];
+        let limit = [
+            "thermal",
+            "clearance-limit",
+            "l.ohl.json",
+            "--case",
+            "still",
+        ];
+        let run = |args: &[&str]| d.run(&[args, &rules].concat());
+        [
+            run(&["line", "l.ohl.json", "--lidar", "c.las"]),
+            run(&["line", "l.ohl.json", "--pointcloud", "c.ohl"]),
+            run(&["line", "l.ohl.json", "--pointcloud", "c.copc.laz"]),
+            run(&[&zones[..], &["c.ohl"]].concat()),
+            run(&[&limit[..], &["--max-temp", "20", "--lidar", "c.las"]].concat()),
+        ]
+    };
+    for (code, text) in scan(&|_, _| true) {
+        assert_eq!(code, 0, "{text}");
+        assert!(!text.contains("without any point"), "{text}");
+    }
+    let pond = |x: f64, y: f64| (x - 100.0).abs() < 7.0 && (y - 16.0).abs() < 7.0;
+    for (code, text) in scan(&|x, y| !pond(x, y)) {
+        assert_eq!(code, 3, "{text}");
+        assert!(
+            text.contains("without any point nearer to 1 span"),
+            "{text}"
+        );
+    }
+    for (code, text) in scan(&|_, y| y > -8.0) {
+        assert_eq!(code, 3, "{text}");
+        assert!(
+            text.contains(
+                "NOT CHECKED, NOT ON THE SAFE SIDE: rule \"Trees\": the point cloud has places \
+                 without any point nearer to 1 span than the 12."
+            ),
+            "{text}"
+        );
+        // The last points lie 6 m beside the wire: at most that, and at
+        // most a cell less.
+        let there = text.split("S1 span 1 (").nth(1).unwrap();
+        let there: f64 = there.split(" m beside it").next().unwrap().parse().unwrap();
+        assert!(there <= 9.0 && there > 3.0, "{there} {text}");
+    }
+    // The tree check.
+    let (_, text) = d.run(&[
+        "lidar",
+        "vegetation",
+        "l.ohl.json",
+        "--pointcloud",
+        "c.ohl",
+        "--weather",
+        "w.ohlwc",
+        "--case",
+        "still",
+        "--clearance",
+        "5",
+    ]);
+    assert!(
+        text.contains("without any point nearer to 1 span than the 5."),
+        "{text}"
+    );
+}
+
 /// A rule for the vehicles on a road (80 coded points) of a voltage that no
 /// wire has checks none of them: said as unchecked, and that the rule does
 /// not apply; one of the wires' 220 kV checks them.

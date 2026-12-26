@@ -12,12 +12,14 @@
 //! the search for the smallest distance passes over what lies far away and
 //! cannot tell "far" from "no ground there"; its results stay as they are.
 //! So is the look for where the ground ends beside a wire, nearer than a
-//! rule needs it ([`ground_ends_beside`], 2026-12-26).
+//! rule needs it ([`ground_ends_beside`], 2026-12-26), and for where a
+//! point cloud has no points at all there ([`scan_ends_beside`]).
 
 use std::collections::HashMap;
 
 use ohl_core::budget::Budget;
 use ohl_terrain::Terrain;
+use ohl_terrain::scan::Gaps;
 
 use crate::checks::Wire;
 use crate::geometry::P3;
@@ -56,6 +58,9 @@ pub enum Why {
     /// The ground ends beside the spans listed nearer than the rule needs
     /// it ([`SpanWithout::beside`]).
     GroundEnds,
+    /// The point cloud has no points of any class beside the spans listed
+    /// nearer than the rule looks at them ([`SpanWithout::beside`]).
+    ScanEnds,
     /// None of the rule's weather cases is among those run (the names it
     /// gives).
     NoCase(Vec<String>),
@@ -85,7 +90,7 @@ impl Why {
     }
 }
 
-/// How far beside a wire the ground goes, m.
+/// How far beside a wire the ground or the points go, m.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Beside {
     /// How far the rule needs it.
@@ -110,8 +115,8 @@ pub struct SpanWithout {
     /// A point of the wire there: the middle of the longest piece; where
     /// the ground ends beside it, the nearest to its end.
     pub at: P3,
-    /// Ground under all of it, but not as far beside it as needed (length
-    /// and share are then 0).
+    /// Ground under all of it, but not as far beside it as needed, or
+    /// points not that far (length and share are then 0).
     pub beside: Option<Beside>,
 }
 
@@ -153,6 +158,25 @@ pub struct Entry {
 }
 
 impl Entry {
+    /// The largest distance needed beside its spans, and the spans with
+    /// the least there, in words.
+    fn beside(&self) -> (String, String) {
+        let beside = |s: &SpanWithout| s.beside.map_or((0.0, 0.0), |b| (b.needed, b.there));
+        let needed = self.spans.iter().map(|s| beside(s).0).fold(0.0, f64::max);
+        let mut worst: Vec<&SpanWithout> = self.spans.iter().collect();
+        worst.sort_by(|a, b| beside(a).1.total_cmp(&beside(b).1));
+        let mut names: Vec<String> = worst
+            .iter()
+            .take(NAMED)
+            .map(|s| format!("{} ({} beside it)", s.name(), down(beside(s).1)))
+            .collect();
+        let more = self.spans.len().saturating_sub(NAMED);
+        if more > 0 {
+            names.push(format!("and {more} more"));
+        }
+        (up(needed), names.join(", "))
+    }
+
     /// The entry in one note: what is left out, why it can be unsafe, what
     /// makes it safe.
     pub fn note(&self) -> String {
@@ -185,29 +209,26 @@ impl Entry {
                 )
             }
             Why::GroundEnds => {
-                let beside =
-                    |s: &&SpanWithout| s.beside.map_or((0.0, 0.0), |b| (b.needed, b.there));
-                let needed = self.spans.iter().map(|s| beside(&s).0).fold(0.0, f64::max);
-                let mut worst: Vec<&SpanWithout> = self.spans.iter().collect();
-                worst.sort_by(|a, b| beside(a).1.total_cmp(&beside(b).1));
-                let mut names: Vec<String> = worst
-                    .iter()
-                    .take(NAMED)
-                    .map(|s| format!("{} ({} beside it)", s.name(), down(beside(s).1)))
-                    .collect();
-                let more = self.spans.len().saturating_sub(NAMED);
-                if more > 0 {
-                    names.push(format!("and {more} more"));
-                }
-                let needed = up(needed);
+                let (needed, names) = self.beside();
                 return format!(
                     "{MARK}: {rule}the ground ends nearer to {} than the {needed} it has to be \
-                     looked at: {}; ground farther out can be nearer to the wire than required: \
-                     give ground as far as {needed} beside the wires, where they swing too (a \
-                     survey or terrain surface reaching farther out; from LiDAR, a surface built \
-                     without \"near the line only\" or a larger --corridor)",
+                     looked at: {names}; ground farther out can be nearer to the wire than \
+                     required: give ground as far as {needed} beside the wires, where they swing \
+                     too (a survey or terrain surface reaching farther out; from LiDAR, a surface \
+                     built without \"near the line only\" or a larger --corridor)",
                     count(self.spans.len(), "span"),
-                    names.join(", ")
+                );
+            }
+            Why::ScanEnds => {
+                let (needed, names) = self.beside();
+                return format!(
+                    "{MARK}: {rule}the point cloud has places without any point nearer to {} \
+                     than the {needed} they have to be looked at: {names}; the scan ends or \
+                     has a hole there, or it is water; what stands there was not measured and can \
+                     be nearer to the wire than required: give a point cloud that reaches {needed} \
+                     beside the wires, where they swing too (one scanned, or cut out of the whole \
+                     scan, farther out); over open water look at the map",
+                    count(self.spans.len(), "span"),
                 );
             }
             Why::NoGround => (
@@ -338,13 +359,18 @@ impl Row<'_> {
                     beside: Some(b), ..
                 }),
             ) => format!(
-                "ground ends {} beside it, {} needed",
+                "{} {} beside it, {} needed",
+                match self.entry.why {
+                    Why::ScanEnds => "no points from",
+                    _ => "ground ends",
+                },
                 down(b.there),
                 up(b.needed)
             ),
             (_, Some(s)) => format!("no ground under {} of it", s.percent()),
             (Why::GroundMissing, None) => "no ground under it".into(),
             (Why::GroundEnds, None) => "ground ends beside it".into(),
+            (Why::ScanEnds, None) => "no points beside it".into(),
             (Why::NoGround, _) => "no ground given".into(),
             (Why::NoSurface(n), _) => format!("no surface \"{n}\""),
             (Why::NoCase(_), _) => "none of its weather cases run".into(),
@@ -450,6 +476,14 @@ impl NotChecked {
     pub fn ground_ends(&mut self, rule: &str, spans: &[SpanWithout]) {
         if !spans.is_empty() {
             self.spans(rule, Why::GroundEnds, spans.to_vec());
+        }
+    }
+
+    /// The spans beside which the points end nearer than rule `rule` looks
+    /// (none: nothing said).
+    pub fn scan_ends(&mut self, rule: &str, spans: &[SpanWithout]) {
+        if !spans.is_empty() {
+            self.spans(rule, Why::ScanEnds, spans.to_vec());
         }
     }
 
@@ -566,18 +600,55 @@ pub fn ground_ends_beside(
         .iter()
         .map(|s| (s.section.as_str(), s.span))
         .collect();
-    let look = |(wire, needed): (&Wire, Option<f64>)| -> Option<SpanWithout> {
-        let needed = needed?;
-        if said.contains(&(wire.section.as_str(), wire.span)) {
-            return None;
-        }
+    let wires: Vec<(&Wire, f64)> = wires
+        .iter()
+        .filter(|(w, _)| !said.contains(&(w.section.as_str(), w.span)))
+        .filter_map(|&(w, needed)| Some((w, needed?)))
+        .collect();
+    let mut list = NotChecked::default();
+    let found = ends_beside(&wires, budget, |a, b, r| terrain.rim_distance(a, b, r))?;
+    list.ground_ends("", &found);
+    Ok(list.entries.pop().map_or(Vec::new(), |e| e.spans))
+}
+
+/// The spans of `wires` beside which the point cloud has a place without
+/// points (`gaps`, [`ohl_terrain::scan`]: the scan ends, or water) nearer
+/// than looked at: each wire with how far beside its centre line in plan
+/// the points are looked at, m; by its own points, each span once with
+/// where it is shortest.
+///
+/// Cost: a look at the gaps near each piece of wire; stops with an error
+/// when `budget` runs out.
+pub fn scan_ends_beside(
+    wires: &[(&Wire, f64)],
+    gaps: &Gaps,
+    budget: &Budget,
+) -> Result<Vec<SpanWithout>, String> {
+    if gaps.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut list = NotChecked::default();
+    let found = ends_beside(wires, budget, |a, b, r| gaps.distance(a, b, r))?;
+    list.scan_ends("", &found);
+    Ok(list.entries.pop().map_or(Vec::new(), |e| e.spans))
+}
+
+/// The wires of `wires` with an end of what is looked at nearer beside them
+/// than needed (each with that distance, m): `nearest` gives that of a
+/// piece of wire within a radius, and where along it.
+fn ends_beside(
+    wires: &[(&Wire, f64)],
+    budget: &Budget,
+    nearest: impl Fn([f64; 2], [f64; 2], f64) -> Option<(f64, f64)> + Sync,
+) -> Result<Vec<SpanWithout>, String> {
+    let look = |(wire, needed): (&Wire, f64)| -> Option<SpanWithout> {
         let mut best: Option<(f64, P3)> = None;
         for s in wire.points.windows(2) {
             let (a, b) = (s[0], s[1]);
             // (Nearer than the nearest so far.)
             let within = best.map_or(needed, |b| b.0);
-            if let Some((d, t)) = terrain.rim_distance([a[0], a[1]], [b[0], b[1]], within)
-                && d < within
+            if let Some((d, t)) = nearest([a[0], a[1]], [b[0], b[1]], within)
+                && (d < within || (d == 0.0 && best.is_none()))
             {
                 best = Some((d, [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t)));
             }
@@ -592,9 +663,7 @@ pub fn ground_ends_beside(
         })
     };
     let found = crate::positions::parallel(wires.len(), budget, |k| Ok(look(wires[k])))?;
-    let mut list = NotChecked::default();
-    list.ground_ends("", &found.into_iter().flatten().collect::<Vec<_>>());
-    Ok(list.entries.pop().map_or(Vec::new(), |e| e.spans))
+    Ok(found.into_iter().flatten().collect())
 }
 
 /// The part of `wire` with no ground under it (none: at most [`LEAST`]).

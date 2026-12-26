@@ -773,6 +773,7 @@ impl ZoneWindow {
         let reading = read.clone();
         let of_run = applying(model, &rules, &self.check);
         let classes = classes_of(&of_run);
+        let noise = model.scheme.codes_with_role("noise");
         let points = cloud.as_ref().map_or(0, |_| {
             crate::run_points::count(&model.class_counts, &classes)
         });
@@ -812,6 +813,7 @@ impl ZoneWindow {
                 cloud,
                 &survey,
                 &classes,
+                &noise,
                 ground,
                 &surfaces,
                 scope,
@@ -1983,6 +1985,8 @@ fn run(
     // The classes of the rules that apply in a case checked: no others are
     // read.
     wanted: &[u8],
+    // The classes of noise: no sign that a place was scanned.
+    noise: &[u8],
     ground: Option<Arc<ohl_terrain::Terrain>>,
     surfaces: &[(String, Arc<ohl_terrain::Terrain>)],
     scope: Option<std::collections::BTreeSet<String>>,
@@ -2033,7 +2037,17 @@ fn run(
         )
         .map(|_| ())
     };
-    let result = zone::run_zone_check(
+    // Where the cloud has no points around the wires, as far as the rules
+    // look (2026-12-26).
+    let look_for_gaps = |chords: &[Vec<[f64; 2]>], width: f64| {
+        let Some(spec) = cloud.as_deref().filter(|_| !wanted.is_empty()) else {
+            return Ok(None);
+        };
+        ohl_pointcloud::open_source(spec)?
+            .gaps(&ohl_lidar::Corridor::new(chords, width), noise, &budget)
+            .map(Some)
+    };
+    let result = zone::run_zone_check_reading(
         line,
         library,
         zone,
@@ -2042,7 +2056,8 @@ fn run(
         states,
         arc,
         (cloud.is_some() || !survey.is_empty()).then_some(&read as _),
-        ground.as_deref(),
+        zone::ZoneGround::Given(ground.as_deref()),
+        Some(&look_for_gaps),
         &surfaces,
         scope.as_ref(),
         &budget,

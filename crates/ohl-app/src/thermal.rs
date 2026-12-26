@@ -748,6 +748,7 @@ impl ThermalWindow {
                     survey.as_deref(),
                     &wanted,
                     corridor,
+                    &scheme,
                 );
                 if points.reads_cloud() {
                     let read = line.reading_wires();
@@ -781,6 +782,7 @@ impl ThermalWindow {
                     surfaces: &surfaces,
                     point_classes: &classes,
                     points: points.any().then_some(&mut feed as _),
+                    gaps: points.gaps(),
                 };
                 let mut answer = run(&mut targets);
                 let mut said = points.said();

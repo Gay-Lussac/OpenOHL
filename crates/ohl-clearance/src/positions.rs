@@ -2113,17 +2113,23 @@ impl Positions {
     /// widest angle between each two stations.
     pub fn plan_spread(&self, line: &Line) -> f64 {
         let chords = crate::reach::Chords::of(line);
+        (0..self.spans.len())
+            .map(|k| self.spread_of(k, &chords))
+            .fold(0.0, f64::max)
+    }
+
+    /// [`Positions::plan_spread`] of span `k` alone.
+    pub(crate) fn spread_of(&self, k: usize, chords: &crate::reach::Chords) -> f64 {
+        let s = &self.spans[k];
+        let off = chords.off(&s.wire.section, s.wire.span);
         let mut most = 0.0f64;
-        for s in &self.spans {
-            let off = chords.off(&s.wire.section, s.wire.span);
-            for &k in &s.positions {
-                let shape = &self.positions[k].shape;
-                let spread = match shape {
-                    Shape::Wire(w) => w.wire.points.iter().map(|p| off(*p)).fold(0.0, f64::max),
-                    Shape::Arc(arc) => arc.plan_spread(&off),
-                };
-                most = most.max(spread + shape.outer());
-            }
+        for &k in &s.positions {
+            let shape = &self.positions[k].shape;
+            let spread = match shape {
+                Shape::Wire(w) => w.wire.points.iter().map(|p| off(*p)).fold(0.0, f64::max),
+                Shape::Arc(arc) => arc.plan_spread(&off),
+            };
+            most = most.max(spread + shape.outer());
         }
         most
     }

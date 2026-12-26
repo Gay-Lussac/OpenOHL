@@ -1362,6 +1362,7 @@ impl VegetationWindow {
         };
         let corridor_width = settings.search;
         let iso = settings.iso.0.then_some(settings.iso.1);
+        let noise = model.scheme.codes_with_role("noise");
         let origin = model.origin;
         let names: Vec<String> = cases.iter().map(|c| c.name.clone()).collect();
         // The wires in scope (decided 2026-10-27): solved with everything
@@ -1460,6 +1461,18 @@ impl VegetationWindow {
                     points = read(wider)?;
                 }
             }
+            // Where the cloud has no points as far as the check looks
+            // (2026-12-26).
+            let gaps = ohl_pointcloud::PointSource::gaps(
+                &source,
+                &ohl_lidar::Corridor::along_spans(
+                    &covered,
+                    params.read_width(&positions, &covered),
+                ),
+                &noise,
+                &budget,
+            )?;
+            notes.extend(params.scan_ends_note(&positions, &covered, &gaps, &budget)?);
             let positions = Arc::new(positions);
             let mut check =
                 VegetationCheck::with_positions(Arc::clone(&positions), &classes, params.clone());

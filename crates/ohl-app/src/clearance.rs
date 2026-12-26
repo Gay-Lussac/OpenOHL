@@ -1698,6 +1698,7 @@ fn run_one(input: &Input) -> Result<Report, String> {
         input.survey.as_deref(),
         &wanted,
         input.corridor,
+        &input.scheme,
     );
     let withheld = match input.cloud.as_deref().filter(|_| !wanted.is_empty()) {
         Some(spec) => crate::lidar_edit::withheld_of(spec),
@@ -2025,6 +2026,7 @@ fn run_one(input: &Input) -> Result<Report, String> {
                     &checked,
                     input.ground.as_deref(),
                     &surfaces,
+                    points.gaps(),
                     &budget(),
                 )?);
             }

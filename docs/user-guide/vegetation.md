@@ -434,6 +434,13 @@ Not on the safe side, and said in the results each time it applies:
   checked …*. Tick the swing arc (three solves per windy case).
 - **The points the scan holds**: a part of a tree the scan did not see is
   not measured, the nearest point seen is.
+- **The end of the scan** (since 2026-12-26): where the point cloud has a
+  place without any point (8 m by 8 m or more) nearer to a span than a
+  tree can count, the results say *NOT CHECKED, NOT ON THE SAFE SIDE: the
+  point cloud has places without any point nearer to N spans …*, with both
+  distances for each span. The scan ends or has a hole there, or it is water: give a
+  point cloud reaching that far, or look at the map
+  ([how it is found, and what is not](../theory/terrain.md#where-the-scan-ends-or-has-no-points)).
 - The swing arc is a rigid swing about the attachments (a simplification
   covered by the band and its margin on the example lines:
   [theory](../theory/lidar-analysis.md#arc-or-steps-speed-and-quality)).

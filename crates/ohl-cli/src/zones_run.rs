@@ -849,6 +849,14 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
         }
         _ => Ok(None),
     };
+    // Where the cloud has no points around the wires, as far.
+    let noise = scheme.codes_with_role("noise");
+    let look_for_gaps = |chords: &[Vec<[f64; 2]>], width: f64| match cloud.as_deref() {
+        Some(spec) => ohl_pointcloud::open_source(spec)?
+            .gaps(&ohl_lidar::Corridor::new(chords, width), &noise, &budget)
+            .map(Some),
+        None => Ok(None),
+    };
     let done = ohl_clearance::zone_progress::ZoneProgress::new();
     // How far it has got, on the standard error every 30 s (a large
     // project's run takes many minutes): the step, its share, the
@@ -870,6 +878,7 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
                 Some((GroundFrom::Surface(t), _)) => ZoneGround::Given(Some(t)),
                 None => ZoneGround::Given(None),
             },
+            Some(&look_for_gaps),
             &surfaces,
             None,
             &budget,

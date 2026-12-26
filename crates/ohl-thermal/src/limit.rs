@@ -49,6 +49,7 @@ use ohl_core::budget::{Budget, Run};
 use ohl_core::units::Temperature;
 use ohl_line::Line;
 use ohl_terrain::Terrain;
+use ohl_terrain::scan::Gaps;
 use ohl_weather::WeatherCase;
 
 /// Temperature range and resolution of the search.
@@ -226,6 +227,9 @@ pub struct Targets<'a> {
     #[allow(clippy::type_complexity)]
     pub points:
         Option<&'a mut dyn FnMut(&[u8], &mut dyn FnMut(f64, f64, f64, u8)) -> Result<(), String>>,
+    /// Where the point cloud has no points along the line (none: not
+    /// known, nothing said).
+    pub gaps: Option<&'a Gaps>,
 }
 
 /// The rules checked (ground and points, applying to `case`), with their
@@ -357,6 +361,7 @@ impl Search<'_, '_> {
                 &|_| true,
                 self.targets.ground,
                 self.targets.surfaces,
+                self.targets.gaps,
                 &Budget::new(),
             )?;
             let nothing = nothing_checked(&self.rules, &checks, &not);
@@ -774,6 +779,7 @@ mod tests {
         let base = WeatherCase::still("hot", Temperature::from_celsius(15.0));
         let rules = RuleSet::ground(required).rules;
         let mut targets = Targets {
+            gaps: None,
             ground: Some(&terrain),
             surfaces: &[],
             point_classes: &[],
@@ -846,6 +852,7 @@ mod tests {
         };
         rules.push(phases);
         let mut targets = Targets {
+            gaps: None,
             ground: Some(&terrain),
             surfaces: &[],
             point_classes: &[],
@@ -950,6 +957,7 @@ mod tests {
         let (line, library, _) = example();
         let base = WeatherCase::still("hot", Temperature::from_celsius(15.0));
         let mut targets = Targets {
+            gaps: None,
             ground: None,
             surfaces: &[],
             point_classes: &[],
@@ -1016,6 +1024,7 @@ mod tests {
         let budget = default_budget(&options, line.sections.len());
         let run = |ground: &Terrain| {
             let mut targets = Targets {
+                gaps: None,
                 ground: Some(ground),
                 surfaces: &[],
                 point_classes: &[],
@@ -1086,6 +1095,7 @@ mod tests {
         let base = WeatherCase::still("hot", Temperature::from_celsius(15.0));
         let rules = RuleSet::ground(5.0).rules;
         let mut targets = Targets {
+            gaps: None,
             ground: Some(&terrain),
             surfaces: &[],
             point_classes: &[],
@@ -1155,6 +1165,7 @@ mod tests {
             let mut rules = RuleSet::ground(5.0).rules;
             rules[0].surface = surface.map(str::to_owned);
             let mut targets = Targets {
+                gaps: None,
                 ground: Some(&terrain),
                 surfaces: &named,
                 point_classes: &[],

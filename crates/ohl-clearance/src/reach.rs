@@ -5,7 +5,7 @@
 //! How far a check looks (2026-12-26): how far beside the spans' chords
 //! points and ground have to be read for a check to see all it looks at
 //! ([`read_width`]), and how far beside a wire a rule needs the ground
-//! ([`ground_needed`]). A width chosen beforehand (60 m by default) is
+//! ([`ground_needed`]) or the points ([`points_needed`]). A width chosen beforehand (60 m by default) is
 //! enough only while the wires' swing and the distance required stay
 //! within it; what lay beyond was not looked at and not said.
 
@@ -133,6 +133,12 @@ pub fn ground_needed(rule: &Rule, wire: &Wire) -> Option<f64> {
     let radial = required.radial.map_or(0.0, |r| r + wire.outer_radius());
     let band = required.band.unwrap_or(rule.vertical_band);
     Some(radial.max(band)).filter(|r| *r > 0.0)
+}
+
+/// How far beside the centre line of `wire`, in plan, `rule` to points
+/// needs the points, m ([`ground_needed`]; 0: under the wire alone).
+pub fn points_needed(rule: &Rule, wire: &Wire) -> f64 {
+    ground_needed(rule, wire).unwrap_or(0.0)
 }
 
 /// Points are read again farther out to the next this many metres, so that

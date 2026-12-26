@@ -520,6 +520,7 @@ fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
         surfaces: &surfaces,
         point_classes: prepared.point_classes(),
         points: prepared.has_points.then_some(&mut feed as _),
+        gaps: prepared.gaps.as_ref(),
     };
     let started = std::time::Instant::now();
     let budget = ohl_thermal::limit::default_budget(&options, line.sections.len());
@@ -744,6 +745,7 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
         surfaces: &surfaces,
         point_classes: prepared.point_classes(),
         points: prepared.has_points.then_some(&mut feed as _),
+        gaps: prepared.gaps.as_ref(),
     };
     let started = std::time::Instant::now();
     let checks = ohl_thermal::limit::clearance_at(

@@ -28,6 +28,7 @@ use ohl_line::electrical::{Potential, SystemKind};
 use ohl_line::export::ViewerExtras;
 use ohl_line::jumper::JumperShape;
 use ohl_line::solve::SectionShape;
+use ohl_pointcloud::Gaps;
 use ohl_terrain::Terrain;
 use ohl_weather::WeatherCase;
 
@@ -69,6 +70,8 @@ struct Cloud {
     /// The classes of the ground, and of the point rules that apply.
     ground: Vec<u8>,
     needed: Vec<u8>,
+    /// The classes of noise: no sign that a place was scanned.
+    noise: Vec<u8>,
     /// Half width of the corridor asked for, m, and in words.
     corridor: f64,
     asked: String,
@@ -81,14 +84,14 @@ struct Cloud {
 impl Cloud {
     /// The ground and the points of the classes needed, as far beside the
     /// spans of `line` as [`Cloud::read`] says; the points in millimetres
-    /// from `origin`. What was read is printed (`scheme`: the class
-    /// scheme's name).
+    /// from `origin`; for point rules the places without points there. What
+    /// was read is printed (`scheme`: the class scheme's name).
     fn take(
         &self,
         line: &Line,
         origin: [f64; 3],
         scheme: &str,
-    ) -> Result<(Terrain, Vec<MmPoint>), String> {
+    ) -> Result<(Terrain, Vec<MmPoint>, Option<Gaps>), String> {
         let started = std::time::Instant::now();
         let (mut is_ground, mut is_needed) = ([false; 256], [false; 256]);
         for &c in &self.ground {
@@ -109,19 +112,28 @@ impl Cloud {
         let mut ground_points = ohl_lidar::LowestPerCell::new(self.thin);
         let mm = |v: f64, k: usize| ((v - origin[k]) * 1000.0).round() as i32;
         let mut points: Vec<MmPoint> = Vec::new();
-        let stats = self.source.visit(
-            Some(&corridor),
-            Some(&wanted),
-            &budget,
-            &mut |x, y, z, c| {
-                if is_ground[c as usize] {
-                    ground_points.add(x, y, z);
-                }
-                if is_needed[c as usize] {
-                    points.push(([mm(x, 0), mm(y, 1), mm(z, 2)], c));
-                }
-            },
-        )?;
+        let mut take = |x: f64, y: f64, z: f64, c: u8| {
+            if is_ground[c as usize] {
+                ground_points.add(x, y, z);
+            }
+            if is_needed[c as usize] {
+                points.push(([mm(x, 0), mm(y, 1), mm(z, 2)], c));
+            }
+        };
+        let (stats, gaps) = if self.needed.is_empty() {
+            let stats = (self.source).visit(Some(&corridor), Some(&wanted), &budget, &mut take)?;
+            (stats, None)
+        } else {
+            let (stats, gaps) = self.source.visit_and_gaps(
+                &corridor,
+                &wanted,
+                &self.noise,
+                &budget,
+                None,
+                &mut take,
+            )?;
+            (stats, Some(gaps))
+        };
         let ground_classes = &self.ground;
         println!(
             "points: {} — {} read, {} skipped (other classes or outside the ±{} m corridor); {} decoded, {} used; classes: {}; ground {ground_classes:?}: {} points; for point rules: {} points",
@@ -151,7 +163,7 @@ impl Cloud {
         if let Some(c) = self.thin {
             println!("  note: {}", ohl_lidar::lowest_per_cell_note(c));
         }
-        Ok((ground, points))
+        Ok((ground, points, gaps))
     }
 }
 
@@ -169,6 +181,8 @@ pub struct Prepared {
     /// classes: none of it near is "nothing there", without it a point
     /// rule is not checked.
     pub has_points: bool,
+    /// Where the cloud has no points along the line, for the point rules.
+    pub gaps: Option<Gaps>,
     /// The cloud `ground` and `points` are read from, if any.
     cloud: Option<Cloud>,
     origin: [f64; 3],
@@ -229,9 +243,10 @@ impl Prepared {
             return Ok(());
         };
         cloud.read = farther;
-        let (ground, points) = cloud.take(line, self.origin, &self.scheme.name)?;
+        let (ground, points, gaps) = cloud.take(line, self.origin, &self.scheme.name)?;
         self.ground = Some(ground);
         self.points = points;
+        self.gaps = gaps;
         Ok(())
     }
 
@@ -544,6 +559,7 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
     let mut coded = 0;
     let has_cloud = source.is_some();
     let mut cloud = None;
+    let mut gaps = None;
     let ground = match (o.terrain, source) {
         (Some(path), _) => {
             // Its points sorted by the scheme's survey codes (O28): those
@@ -597,6 +613,7 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
                 source,
                 ground,
                 needed,
+                noise: scheme.codes_with_role("noise"),
                 corridor: o.corridor,
                 asked: match o.corridor_option {
                     Some(option) => format!("{option} {} m", o.corridor),
@@ -606,8 +623,9 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
                 max_edge: o.max_edge,
                 thin: o.thin,
             };
-            let (ground, near) = from.take(line, origin, &scheme.name)?;
+            let (ground, near, without) = from.take(line, origin, &scheme.name)?;
             points = near;
+            gaps = without;
             cloud = Some(from);
             Some(ground)
         }
@@ -699,6 +717,7 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
         surfaces,
         has_points: has_cloud || coded > 0,
         points,
+        gaps,
         cloud,
         origin,
         point_classes,
@@ -1062,6 +1081,7 @@ pub fn check(
         &takes,
         p.ground.as_ref(),
         &surfaces,
+        p.gaps.as_ref(),
         &ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(1800)),
     )?;
 

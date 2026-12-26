@@ -1126,8 +1126,10 @@ clearance_m, required_m, margin_m`). Since 2026-12-24 `SectionLimit` and
 in memory, in no file): `NotChecked` {`entries`: [`Entry` {`rule` (empty:
 not of one rule), `why`, `spans`: [`SpanWithout` {`section` (or
 `jumper:<id>`), `span` (from 0), `length` (m, in plan, without ground),
-`share` (0–1 of the wire), `at` (a point there)}]}]}; `why` is `Why`:
-`GroundMissing` (the `spans`), `NoGround`, `NoSurface(name)`,
+`share` (0–1 of the wire), `at` (a point there), `beside` (`Beside`
+{`needed`, `there`}, m, 2026-12-26)}]}]}; `why` is `Why`:
+`GroundMissing` (the `spans`), `GroundEnds` and `ScanEnds` (2026-12-26:
+the ground, or the point cloud, ends `beside` the `spans`), `NoGround`, `NoSurface(name)`,
 `NoCase([names])`, `NoCasePair(a, b)`, `NoPoints`, `NoClass`,
 `NoOtherLine`, `Other(words)`. `notes()` one per rule and reason,
 beginning with `MARK` ("NOT CHECKED, NOT ON THE SAFE SIDE"), `rows()` one
@@ -1139,7 +1141,10 @@ lightning) begin such a note with the same mark, and
 `not_checked::left_out(notes)` counts them. The span's exported CSV rows
 of `ohl zones` have the status `not checked`. The commands' exit status:
 `ohl-cli`'s `verdict::Verdict` (0 kept, 1 broken, 3 not all checked; 2 an
-error).
+error). Where a cloud has no points: `ohl_terrain::scan` (`Scanned`, cells
+of 2 m with points; `Gaps`, those in squares of 8 m without any, 128 bytes
+per tile of 64 m with one), from `PointSource::gaps(area, noise, budget)`
+and `visit_and_gaps` (with the points, LAS tiles read once).
 
 <a id="field-results-json"></a>**Field results JSON** (2026-10-31;
 derived, written by `ohl electrical magnetic|electric|fields --json` and

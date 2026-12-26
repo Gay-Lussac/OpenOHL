@@ -15,7 +15,7 @@ use std::time::Instant;
 use ohl_clearance::{Rule, Target, WiresChecked};
 use ohl_core::budget::{Budget, CancelToken};
 use ohl_lidar::Corridor;
-use ohl_pointcloud::ReadProgress;
+use ohl_pointcloud::{Gaps, ReadProgress};
 
 use crate::model::Survey;
 
@@ -132,6 +132,11 @@ pub(crate) struct RunPoints<'a> {
     /// How far beside the spans' chords the cloud is read, m (none: not
     /// yet).
     read: Option<f64>,
+    /// The classes of noise: no sign that a place was scanned.
+    noise: Vec<u8>,
+    /// Where the cloud has no points along the spans, and how far beside
+    /// their chords that was looked for, m.
+    gaps: Option<(f64, Gaps)>,
     /// The LiDAR points, and how many were read.
     points: Vec<Point>,
     lidar: Option<u64>,
@@ -149,18 +154,22 @@ pub(crate) struct ReadLimit<'a> {
 
 impl<'a> RunPoints<'a> {
     /// The points of the classes `wanted`: the survey file's all, the point
-    /// cloud's when read, within `corridor` m of the spans' chords at least.
+    /// cloud's when read, within `corridor` m of the spans' chords at least;
+    /// `scheme`: the points' classes.
     pub fn new(
         cloud: Option<&'a str>,
         survey: Option<&Survey>,
         wanted: &'a [u8],
         corridor: f64,
+        scheme: &ohl_lidar::ClassScheme,
     ) -> Self {
         Self {
             cloud,
             wanted,
             corridor,
             read: None,
+            noise: scheme.codes_with_role("noise"),
+            gaps: None,
             points: Vec::new(),
             lidar: None,
             coded: coded(survey, wanted),
@@ -175,18 +184,28 @@ impl<'a> RunPoints<'a> {
     /// Reads the point cloud within `width` m of the spans' chords (how far
     /// the rules look, [`ohl_clearance::reach::read_width`]), the model's
     /// corridor at least: `along` the corridor of a width. Nothing where it
-    /// was read as far.
+    /// was read as far. Where it has no points within `width` is looked for
+    /// too ([`RunPoints::gaps`]).
     ///
-    /// Expected cost: about a second per 10⁷ points decoded, seldom twice.
+    /// Expected cost: about a second per 10⁷ points decoded, seldom twice;
+    /// the look for places without points about a tenth of it.
     pub fn read_to(
         &mut self,
         width: f64,
-        along: impl FnOnce(f64) -> Corridor,
+        along: impl Fn(f64) -> Corridor,
         stop: &ReadLimit,
     ) -> Result<(), String> {
         let Some(spec) = self.cloud.filter(|_| self.reads_cloud()) else {
             return Ok(());
         };
+        if self.gaps.as_ref().is_none_or(|(looked, _)| width > *looked) {
+            let budget = Budget::new()
+                .time_limit(ohl_clearance::zone::time_limit(stop.count))
+                .cancel_token(stop.cancel.clone());
+            let found =
+                ohl_pointcloud::open_source(spec)?.gaps(&along(width), &self.noise, &budget)?;
+            self.gaps = Some((width, found));
+        }
         let farther = ohl_clearance::reach::read_again(width, self.read.unwrap_or(self.corridor));
         let Some(width) = farther.or(self.read.is_none().then_some(self.corridor)) else {
             return Ok(());
@@ -226,6 +245,12 @@ impl<'a> RunPoints<'a> {
         self.lidar = Some(stats.points_visited);
         self.read = Some(width);
         Ok(())
+    }
+
+    /// Where the point cloud has no points as far as the rules look (none:
+    /// not read).
+    pub fn gaps(&self) -> Option<&Gaps> {
+        self.gaps.as_ref().map(|(_, g)| g)
     }
 
     /// Whether the point rules have points to check against (none: they

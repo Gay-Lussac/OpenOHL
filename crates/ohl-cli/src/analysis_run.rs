@@ -1400,6 +1400,16 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
     for n in &positions.notes {
         println!("  {n}");
     }
+    // Where the cloud has no points as far as the check looks (2026-12-26).
+    let looked = params.read_width(&positions, &line);
+    let gaps = source.gaps(
+        &ohl_lidar::Corridor::along_spans(&line, looked),
+        &scheme.codes_with_role("noise"),
+        &reading_budget(),
+    )?;
+    if let Some(n) = params.scan_ends_note(&positions, &line, &gaps, &budget)? {
+        println!("  {n}");
+    }
     let count = |k: PositionKind| positions.positions.iter().filter(|p| p.kind == k).count();
     println!(
         "positions: {} spans, {} cases — {} as the case, {} left, {} right, {} swing arcs{}, {} wind steps, {} with unbalanced ice ({:.1?})",

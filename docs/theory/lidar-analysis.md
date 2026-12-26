@@ -137,6 +137,10 @@ search distance alone: a point beyond was **not looked at and not said** —
 not on the safe side where a distance by voltage is much larger than its
 base, a wire swings far, or the search distance is set small.
 
+Where the cloud itself has no points nearer to a span than a tree can
+count, that is said, not on the safe side
+([Where the scan ends](terrain.md#where-the-scan-ends-or-has-no-points)).
+
 ### Wire positions checked
 
 For each weather case chosen (up to a few hundred), each span of each

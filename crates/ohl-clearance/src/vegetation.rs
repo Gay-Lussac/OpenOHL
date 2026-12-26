@@ -244,6 +244,56 @@ impl VegetationParams {
         }
     }
 
+    /// How far beside a wire of `kv`, in plan, a tree can count, m: what
+    /// [`VegetationParams::reach`] looks at without its search margin (a
+    /// rectangle: its distance across).
+    fn needed(&self, kv: f64) -> f64 {
+        let near = match &self.rectangle {
+            Some(r) => r.across.largest(&[kv]) + self.growth() + self.buffer + OUTER_ROOM,
+            None => self.near_reach(&[kv]) - SEARCH_MARGIN,
+        };
+        if self.fall_in {
+            near.max(self.fall_reach(&[kv]))
+        } else {
+            near
+        }
+    }
+
+    /// The note of the spans of `positions` beside which the point cloud
+    /// has places without points (`gaps`) nearer than a tree can count
+    /// (none: scanned as far as needed): each from its chord, the swing of
+    /// its wire in every position added to what is needed.
+    ///
+    /// Cost: a look at the gaps near each span; stops with an error when
+    /// `budget` runs out.
+    pub fn scan_ends_note(
+        &self,
+        positions: &Positions,
+        line: &ohl_line::Line,
+        gaps: &ohl_terrain::scan::Gaps,
+        budget: &Budget,
+    ) -> Result<Option<String>, String> {
+        let chords = crate::reach::Chords::of(line);
+        let spans: Vec<(crate::checks::Wire, f64)> = positions
+            .spans
+            .iter()
+            .enumerate()
+            .map(|(k, s)| {
+                let kv = s.wire.kv().unwrap_or(0.0);
+                let chord = crate::checks::Wire {
+                    points: vec![s.axis.a1, s.axis.a2],
+                    ..s.wire.clone()
+                };
+                (chord, self.needed(kv) + positions.spread_of(k, &chords))
+            })
+            .collect();
+        let wires: Vec<_> = spans.iter().map(|(w, needed)| (w, *needed)).collect();
+        let ends = crate::not_checked::scan_ends_beside(&wires, gaps, budget)?;
+        let mut not = crate::NotChecked::default();
+        not.scan_ends("", &ends);
+        Ok(not.notes().pop())
+    }
+
     /// How far from the chords of `line`'s spans, in plan, points have to
     /// be read for the check of `positions` to see all it looks at, m: its
     /// reach, and how far the wires hang or swing from their chords

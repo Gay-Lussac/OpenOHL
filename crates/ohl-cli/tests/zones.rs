@@ -415,7 +415,9 @@ fn exit_codes() {
         example("synthetic-line.ohl.json"),
         example("weather-cases.ohlwc"),
     );
-    // Trees only, 1 m: kept.
+    // Trees only, 1 m: kept; but the cloud is one tree and no scan along
+    // the line, said as not checked (2026-12-26; every span scanned: 0,
+    // tests/not_all_checked.rs).
     let kept = s.dir.join("kept.ohlr");
     std::fs::write(
         &kept,
@@ -440,11 +442,14 @@ fn exit_codes() {
         &text(&csv),
     ]);
     let stdout = String::from_utf8_lossy(&out.stdout);
-    assert_eq!(out.status.code(), Some(0), "{stdout}");
-    assert!(stdout.contains("0 spans below a rule"), "{stdout}");
+    assert_eq!(out.status.code(), Some(3), "{stdout}");
+    assert!(
+        stdout.contains("0 spans below a rule; 11 spans not all checked"),
+        "{stdout}"
+    );
     let rows = std::fs::read_to_string(&csv).unwrap();
     assert!(
-        rows.lines().nth(1).unwrap().starts_with("ok,Trees,S1,1,"),
+        rows.lines().any(|l| l.starts_with("ok,Trees,S1,1,")),
         "{rows}"
     );
 
