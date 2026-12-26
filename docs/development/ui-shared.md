@@ -20,6 +20,7 @@ OHL-Design (`crates/ohl-app`) and OHL-Structure
 | `messages` | `message`, `error_label`, `ok_color`: long texts scroll in a box of fixed height | |
 | `notices` | Notices that fade, errors that stay | How often the window is drawn while one fades in its tests; OHL-Design the short sentences it makes of an edit's message (`plain`) |
 | `rows` | Long tables, only the rows in view | |
+| `notes` | The notes of a result in a box whose height the user drags (2026-12-26): `toned` puts the red ones first, then the warnings, then the rest, each group in its order; `notes` counts the red ones above the box when they do not all fit; `list`, `list_rows` for other lists | Which notes are red (`Tone`): no words are decided in `ohl-ui` |
 | `in_row` | Controls kept together in a row that wraps (2026-12-26): `whole`, `whole_enabled` — they go to the next row as one. A `push_id`, `scope` or `add_enabled_ui` in a wrapped row gets only the rest of the row, and its text breaks inside a word | |
 | `icons` | SVG files rasterised and kept as textures, the OpenOHL mark | Its own tools or actions and its application icon |
 | `graphics` | Which graphics interfaces the window is opened with (2026-12-17): on Windows DirectX 12, then OpenGL, Vulkan only by `WGPU_BACKEND` (`ohl_render::backends`) | |

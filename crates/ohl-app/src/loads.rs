@@ -1012,29 +1012,20 @@ pub struct LoadsPage {
     pub runs_started: u64,
 }
 
-/// The run's notes as the box above the views shows them: red (not
+/// The run's notes, or a load case's, as their box shows them: red (not
 /// checked, not on the safe side, a stale export) first, then what may be
 /// stale, then the rest, each in its own order.
 fn toned(notes: &[String]) -> Vec<(help::Tone, String)> {
-    let mut out: Vec<(help::Tone, String)> = notes
-        .iter()
-        .flat_map(|n| n.split('\n'))
-        .map(|n| {
-            let tone = if n.starts_with("NOT ALL CHECKED")
-                || n.contains("STALE")
-                || ohl_loads::capacity::marks(n)
-            {
-                help::Tone::Red
-            } else if n.starts_with("They may be stale") {
-                help::Tone::Warning
-            } else {
-                help::Tone::Weak
-            };
-            (tone, n.to_owned())
-        })
-        .collect();
-    out.sort_by_key(|(tone, _)| *tone);
-    out
+    help::toned(notes.iter().flat_map(|n| n.split('\n')), |n| {
+        if n.starts_with("NOT ALL CHECKED") || n.contains("STALE") || ohl_loads::capacity::marks(n)
+        {
+            help::Tone::Red
+        } else if n.starts_with("They may be stale") {
+            help::Tone::Warning
+        } else {
+            help::Tone::Weak
+        }
+    })
 }
 
 /// What the Structure loads window says on an offline working set's file
@@ -2122,6 +2113,7 @@ impl LoadsPage {
             check_ui::count(plan.solve.len(), "load case"),
             plan.pairs()
         ));
+        // (True: a structure is not checked in a case it should be.)
         let mut lines: Vec<(bool, String)> = Vec::new();
         if !unknown.is_empty() {
             lines.push((
@@ -2164,23 +2156,15 @@ impl LoadsPage {
             ));
         }
         if !lines.is_empty() {
-            help::list(
-                ui,
-                "loads-before-run",
-                120.0,
-                egui::ScrollArea::vertical()
-                    .id_salt("loads-before-run")
-                    .auto_shrink([false, true]),
-                |ui| {
-                    for (bad, l) in lines {
-                        if bad {
-                            ui.colored_label(ui.visuals().warn_fg_color, l);
-                        } else {
-                            ui.label(egui::RichText::new(l).small());
-                        }
-                    }
-                },
-            );
+            let mut list: Vec<(help::Tone, String)> = lines
+                .into_iter()
+                .map(|(bad, l)| match bad {
+                    true => (help::Tone::Red, l),
+                    false => (help::Tone::Plain, l),
+                })
+                .collect();
+            list.sort_by_key(|(tone, _)| *tone);
+            help::notes(ui, "loads-before-run", 120.0, &list);
         }
         self.guide = guide;
     }
@@ -2193,41 +2177,25 @@ impl LoadsPage {
         if self.failed.is_empty() && skipped.is_empty() {
             return;
         }
-        help::list(
-            ui,
-            "loads-not-computed",
-            110.0,
-            egui::ScrollArea::vertical()
-                .id_salt("loads-not-computed")
-                .auto_shrink([false, true]),
-            |ui| {
-                for f in &self.failed {
-                    crate::menu::error_label(
-                        ui,
-                        format!(
-                            "not computed: {} — {}{}",
-                            f.case,
-                            f.why,
-                            if f.structures.is_empty() {
-                                String::new()
-                            } else {
-                                format!(" — not checked in it: {}", f.structures.join(", "))
-                            }
-                        ),
-                    );
-                }
-                let mut by: std::collections::BTreeMap<&str, Vec<&str>> = Default::default();
-                for (id, why) in skipped {
-                    by.entry(why.as_str()).or_default().push(id);
-                }
-                for (why, ids) in by {
-                    ui.colored_label(
-                        INCOMPLETE,
-                        format!("not computed ({why}): {}", ids.join(", ")),
-                    );
-                }
-            },
-        );
+        let mut list: Vec<(help::Tone, String)> = (self.failed.iter())
+            .map(|f| {
+                let left_out = match f.structures.is_empty() {
+                    true => String::new(),
+                    false => format!(" — not checked in it: {}", f.structures.join(", ")),
+                };
+                let words = format!("not computed: {} — {}{left_out}", f.case, f.why);
+                (help::Tone::Red, words)
+            })
+            .collect();
+        let mut by: std::collections::BTreeMap<&str, Vec<&str>> = Default::default();
+        for (id, why) in skipped {
+            by.entry(why.as_str()).or_default().push(id);
+        }
+        list.extend(by.into_iter().map(|(why, ids)| {
+            let words = format!("not computed ({why}): {}", ids.join(", "));
+            (help::Tone::Plain, words)
+        }));
+        help::notes(ui, "loads-not-computed", 110.0, &list);
     }
 
     /// The Results tab.
@@ -2482,51 +2450,32 @@ impl LoadsPage {
         // broken wires, ice and snow on the structures), in a box of its
         // own height.
         if !r.notes.is_empty() {
-            help::list(
-                ui,
-                "loads-case-notes",
-                90.0,
-                egui::ScrollArea::vertical()
-                    .id_salt("loads-case-notes")
-                    .auto_shrink([false, true]),
-                |ui| {
-                    for n in &r.notes {
-                        ui.label(egui::RichText::new(format!("• {n}")).small());
-                    }
-                },
-            );
+            let mut list = toned(&r.notes);
+            for (tone, n) in &mut list {
+                *tone = (*tone).min(help::Tone::Plain);
+                n.insert_str(0, "• ");
+            }
+            help::notes(ui, "loads-case-notes", 90.0, &list);
         }
         if !r.failed.is_empty() {
             // In a box of its own height, scrolled: a long list stays small.
-            help::list(
-                ui,
-                "loads-list-1",
-                130.0,
-                egui::ScrollArea::vertical()
-                    .id_salt("loads-not-solved")
-                    .auto_shrink([false, true]),
-                |ui| {
-                    for f in &r.failed {
-                        crate::menu::error_label(ui, format!("not solved: {f}"));
-                    }
-                    // The structures whose loads lack them.
-                    let mut by: std::collections::BTreeMap<&str, Vec<String>> =
-                        std::collections::BTreeMap::new();
-                    for m in &r.missing {
-                        by.entry(m.structure.as_str()).or_default().push(m.short());
-                    }
-                    for (s, wires) in by {
-                        ui.colored_label(
-                            INCOMPLETE,
-                            format!(
-                                "{s}: incomplete — not checked: {} in {}",
-                                wires.join(", "),
-                                r.case.name
-                            ),
-                        );
-                    }
-                },
-            );
+            let mut list: Vec<(help::Tone, String)> = (r.failed.iter())
+                .map(|f| (help::Tone::Red, format!("not solved: {f}")))
+                .collect();
+            // The structures whose loads lack them.
+            let mut by: std::collections::BTreeMap<&str, Vec<String>> = Default::default();
+            for m in &r.missing {
+                by.entry(m.structure.as_str()).or_default().push(m.short());
+            }
+            list.extend(by.into_iter().map(|(s, wires)| {
+                let words = format!(
+                    "{s}: incomplete — not checked: {} in {}",
+                    wires.join(", "),
+                    r.case.name
+                );
+                (help::Tone::Red, words)
+            }));
+            help::notes(ui, "loads-not-solved", 130.0, &list);
         }
         // The shared results table (decided 2026-10-28): sortable, units in
         // the headers, searched, grouped by structure, CSV; a row clicked
@@ -3077,7 +3026,7 @@ mod tests {
         );
         let mut h = Harness::new_ui(move |ui| help::notes(ui, "notes-test", 80.0, &list));
         h.run();
-        let edge = h.get_by_label(help::LIST_HANDLE).rect().top();
+        let edge = h.get_by_label(ohl_ui::notes::LIST_HANDLE).rect().top();
         assert!(h.get_by_label("The export is STALE").rect().bottom() <= edge);
         assert!(h.get_by_label("note 19").rect().top() > edge);
         assert!(h.query_by_label_contains("in red, scroll").is_none());

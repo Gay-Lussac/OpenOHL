@@ -1411,13 +1411,14 @@ impl App {
                         "{} — what was read, left out or assumed:",
                         file.display()
                     ));
-                    egui::ScrollArea::vertical()
-                        .max_height(400.0)
-                        .show(ui, |ui| {
-                            for n in notes {
-                                ui.label(format!("• {n}"));
-                            }
-                        });
+                    use crate::check_help as help;
+                    // (The faults an import went past: "warning: …".)
+                    let tone = |n: &str| match n.starts_with("• warning:") {
+                        true => help::Tone::Warning,
+                        false => help::tone(n),
+                    };
+                    let list = help::toned(notes.iter().map(|n| format!("• {n}")), tone);
+                    help::notes(ui, "import-notes", 400.0, &list);
                 });
             if !open {
                 self.import_notes = None;

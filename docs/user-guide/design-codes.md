@@ -300,7 +300,7 @@ picked (invented values).*
 | **Files** | name | the plugin's name | a file name | The names of the weather case (`.ohlwc`) and load case (`.ohllc`) files written — in the project's libraries, or next to a line file. **A file of that name is replaced.** |
 | **Generate** | | | greyed without a code and a parameter file | Runs the code on the parameter file: the weather cases (matched to yours by weather first: one with the same weather is yours, the others added), the load cases, the clearance presets, the wind factors for structures. The model then uses them (the weather cases solved, Structure loads taking the load cases). A spinner while it runs; the window then says what was written and how many cases were already yours. |
 | **Load cases of every structure…** | button | — | greyed without a code | Opens [the table of every structure](line-made-cases.md) with this code: confirm what each is, create its load cases, run them. |
-| **Notes of the code** | | | | What the plugin computed, assumed or left out — read them: a case it leaves out is not checked. |
+| **Notes of the code** | | | | What the plugin computed, assumed or left out — read them: a case it leaves out is not checked. What it says is NOT ON THE SAFE SIDE or NOT CHECKED stands first, in red. |
 
 **What changes in the results:** the project's weather and load cases
 (and so every check that takes them), the rule presets offered in the

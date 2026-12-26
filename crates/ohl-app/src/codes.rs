@@ -625,13 +625,9 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugins::Plug
             }
             if !w.notes.is_empty() {
                 ui.label(egui::RichText::new("Notes of the code").strong());
-                egui::ScrollArea::vertical()
-                    .max_height(200.0)
-                    .show(ui, |ui| {
-                        for n in &w.notes {
-                            ui.label(format!("• {n}"));
-                        }
-                    });
+                use crate::check_help as help;
+                let list = help::toned(w.notes.iter().map(|n| format!("• {n}")), help::tone);
+                help::notes(ui, "design-code-notes", 200.0, &list);
             }
         });
     if every {

@@ -201,7 +201,8 @@ section.
 When it is made, the project opens with the window **Project created**
 (**Project created: user guide ↗**, this section): the file read and the
 reader's notes — what was read, left out or assumed — one per line, in a
-box that scrolls. Read them before working on: the safe mode below takes
+box that scrolls: those not on the safe side first, in red, then the
+faults it went past (*warning:*), then the rest. Read them before working on: the safe mode below takes
 faults in without refusing the file.
 
 **Library files the export lacks** (2026-10-27): **Add library files…**

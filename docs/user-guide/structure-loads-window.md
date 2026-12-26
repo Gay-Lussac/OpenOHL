@@ -124,7 +124,8 @@ structure checks (structure × case); then what is left out, with why —
 the cases not computable, the structures in a group run and one not run,
 the structures not computed (their groups not run, unticked, not on an
 alignment, on another route than the one worked on, no case ticked for
-them) and those taking no load case. The footer repeats the counts and
+them) and those taking no load case. What leaves a structure not checked in
+a case stands first and in red. The footer repeats the counts and
 the time estimated from the last run.
 
 **A run** has two stages, shown by the bar in the footer with the time
@@ -175,6 +176,11 @@ time and effect are kept for the Calculation options window.
 
 ## Results
 
+In every box of notes here — the run's, a load case's, what was not computed
+or not solved — the red ones stand first, and a red line above the box
+counts them when they do not all fit
+([always in sight](desktop-app.md#red-notes-are-always-in-sight)).
+
 **Loads** (one load case at a time, factored or unfactored, a filter by
 structure, CSV export of the case or of every case) and **Usage** (per
 structure, the governing case or one case; colour the structures by
@@ -224,7 +230,7 @@ its creep case since 2026-12-07, so its ice case after creep solves).*
 
 Above them, in a box of its own height, what the run did not compute:
 each load case not computed with why and the structures not checked in
-it, and the structures left out with why. A structure that was to be
+it, in red, and the structures left out with why. A structure that was to be
 computed in a case that could not be computed is **not checked** in the
 governing usage (grey), never a pass.
 

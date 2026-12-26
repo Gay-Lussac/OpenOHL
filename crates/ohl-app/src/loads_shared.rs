@@ -867,7 +867,7 @@ mod tests {
         let over = reds[2].to_owned();
         let mut h = Harness::new_ui(move |ui| help::notes(ui, "shared-test", 110.0, &notes));
         h.run();
-        let edge = h.get_by_label(help::LIST_HANDLE).rect().top();
+        let edge = h.get_by_label(ohl_ui::notes::LIST_HANDLE).rect().top();
         assert!(h.get_by_label(&over).rect().bottom() <= edge);
     }
 }

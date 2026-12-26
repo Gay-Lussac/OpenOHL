@@ -177,7 +177,7 @@ fn a_check_list_is_made_taller() {
     };
     assert_eq!(height(&h), crate::check_help::LIST_HEIGHT);
     let handle = h
-        .query_all_by_label(crate::check_help::LIST_HANDLE)
+        .query_all_by_label(ohl_ui::notes::LIST_HANDLE)
         .next()
         .expect("a handle under the rules")
         .rect();
@@ -454,7 +454,7 @@ fn a_settings_list_is_made_taller() {
         |h: &Harness<'_, App>| crate::check_help::list_height(&h.ctx, "default-values", 0.0);
     assert_eq!(height(&h), 0.0, "not dragged yet");
     let handle = h
-        .query_all_by_label(crate::check_help::LIST_HANDLE)
+        .query_all_by_label(ohl_ui::notes::LIST_HANDLE)
         .next()
         .expect("a handle under the default values")
         .rect();

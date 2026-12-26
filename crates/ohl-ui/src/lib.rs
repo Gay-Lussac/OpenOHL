@@ -23,6 +23,7 @@ pub mod menus;
 pub mod messages;
 pub mod name_taken;
 pub mod navigation;
+pub mod notes;
 pub mod notices;
 pub mod programs;
 pub mod rows;
