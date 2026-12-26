@@ -610,7 +610,11 @@ pub(crate) fn strength_of(
         _ => return,
     };
     ui.label(
-        egui::RichText::new(format!("{why}: the check takes the member's own bolts'.")).weak(),
+        egui::RichText::new(format!(
+            "{why}: the check takes the member's own bolts' — not where the grades differ: \
+             the shear of these bolts is then not checked."
+        ))
+        .weak(),
     );
 }
 

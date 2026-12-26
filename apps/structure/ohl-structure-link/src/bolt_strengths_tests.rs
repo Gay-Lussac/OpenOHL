@@ -71,7 +71,9 @@ fn a_strength_that_is_not_its_grades_is_said() {
 }
 
 /// Bolts at a member's end without a strength of their own take the
-/// member's: said where their grade is another.
+/// member's, but not where their grade is another (2026-12-26): their shear
+/// not checked, said. Taken where the member's bolts name no grade: said
+/// where such a bolt holds less.
 #[test]
 fn an_end_taking_the_strength_of_another_grade_is_said() {
     let mut lib = BoltLibrary::parse(
@@ -94,6 +96,17 @@ fn an_end_taking_the_strength_of_another_grade_is_said() {
         "count = 2, diameter = \"20 mm\", grade = \"5.6\"",
     ] {
         let s = said(&text(bolts), &lib);
+        assert_eq!(s.len(), 1, "{s:?}");
+        assert!(s[0].starts_with(
+            "NOT ON THE SAFE SIDE: bolts of grade 5.6 at 1 member end(s) (BD at B) without a \
+             strength of their own, on members whose bolts are 8.8: that strength is not theirs, \
+             and their shear is not checked."
+        ));
+        let ungraded = text(bolts).replace(
+            "ultimate = \"800 MPa\", grade = \"8.8\"",
+            "ultimate = \"800 MPa\"",
+        );
+        let s = said(&ungraded, &lib);
         assert_eq!(s.len(), 1, "{s:?}");
         assert!(s[0].starts_with(
             "NOT ON THE SAFE SIDE: bolts of grade 5.6 at 1 member end(s) (BD at B) without a \

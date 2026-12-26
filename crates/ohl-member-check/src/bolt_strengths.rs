@@ -22,6 +22,7 @@ use std::collections::BTreeMap;
 use ohl_structures::StructureType;
 use ohl_structures::bolts::{BoltLibrary, SIA263_GRADES_SOURCE, StandardGrade};
 use ohl_structures_fe::Model;
+use ohl_structures_fe::design::Grade;
 
 /// How far a strength may be from its grade's before it is said (a
 /// strength typed rounded, or in another unit).
@@ -58,24 +59,29 @@ fn listed(ids: &[String]) -> String {
 /// The bolts of structure `t` (its model `model`, its bolts `lib`) whose
 /// ultimate strength is not their grade's: a member's own bolts, and the
 /// bolts at a member's end whose library gives no strength, for which the
-/// check takes the member's own bolts'. One line per grade and strength;
-/// the lines of a strength above the grade's NOT ON THE SAFE SIDE.
+/// check takes the member's own bolts' — or none, their shear not checked,
+/// where the member's are of another grade (2026-12-26). One line per grade
+/// and strength; the lines of a strength above the grade's, and of a shear
+/// not checked, NOT ON THE SAFE SIDE.
 pub fn notes(t: &StructureType, model: &Model, lib: &BoltLibrary) -> Vec<String> {
     // (Grade, strength as written) → its strength by the grade, whether
     // above, the members.
     let mut own: BTreeMap<(String, String), (f64, bool, Vec<String>)> = BTreeMap::new();
     // (Grade at the end, the member's strength) → above or not known.
     let mut ends: BTreeMap<(String, String), (bool, Vec<String>)> = BTreeMap::new();
+    // (Grade at the end, the member's grade) → the ends not checked.
+    let mut other: BTreeMap<(String, String), Vec<String>> = BTreeMap::new();
     for m in &model.members {
         let (Some(b), None) = (m.design.bolts, &m.design.bolt_grade) else {
             continue;
         };
-        let Some(u) = b.ultimate else {
+        if b.ultimate.is_none() && b.shear_capacity.is_none() {
             continue;
-        };
+        }
         let grade = b.grade.map(|g| g.name());
         if b.count > 0
             && let Some(g) = &grade
+            && let Some(u) = b.ultimate
             && let Some((by, order)) = against(g, u)
         {
             (own.entry((g.clone(), mpa(u))))
@@ -91,11 +97,22 @@ pub fn notes(t: &StructureType, model: &Model, lib: &BoltLibrary) -> Vec<String>
             if l.is_some_and(|l| l.ultimate.is_some() || l.shear_capacity.is_some()) {
                 continue;
             }
-            let Some(g) = (cb.grade.as_deref())
-                .or(l.and_then(|l| l.grade.as_deref()))
+            // (The library's grade first, as the check takes it.)
+            let Some(g) = (l.and_then(|l| l.grade.as_deref()))
+                .or(cb.grade.as_deref())
                 .map(str::trim)
                 .filter(|g| !g.is_empty())
             else {
+                continue;
+            };
+            let at = format!("{} at {}", m.id, c.joint);
+            if let (Some(end), Some(own)) = (Grade::parse(g), b.grade)
+                && end != own
+            {
+                other.entry((end.name(), own.name())).or_default().push(at);
+                continue;
+            }
+            let Some(u) = b.ultimate else {
                 continue;
             };
             let above = match against(g, u) {
@@ -109,7 +126,7 @@ pub fn notes(t: &StructureType, model: &Model, lib: &BoltLibrary) -> Vec<String>
             (ends.entry((g.to_owned(), mpa(u))))
                 .or_insert_with(|| (above, Vec::new()))
                 .1
-                .push(format!("{} at {}", m.id, c.joint));
+                .push(at);
         }
     }
     let mut out = Vec::new();
@@ -127,6 +144,16 @@ pub fn notes(t: &StructureType, model: &Model, lib: &BoltLibrary) -> Vec<String>
             } else {
                 ", less than such a bolt holds (on the safe side)"
             },
+        ));
+    }
+    for ((g, own), ids) in other {
+        out.push(format!(
+            "NOT ON THE SAFE SIDE: bolts of grade {g} at {} member end(s) ({}) without a strength \
+             of their own, on members whose bolts are {own}: that strength is not theirs, and their \
+             shear is not checked. Choose a bolt of the library that gives its strength at these \
+             ends, or set the grade of these members' bolts (OHL-Structure, Design › Bolt grade…)",
+            ids.len(),
+            listed(&ids),
         ));
     }
     for ((g, u), (above, ids)) in ends {
