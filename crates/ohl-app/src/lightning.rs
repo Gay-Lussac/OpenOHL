@@ -1204,10 +1204,7 @@ pub fn handle(r: &mut crate::app::Ready, out: Out) {
     // The window's own page of the user guide (2026-11-15).
     if let Some(anchor) = out.guide {
         let (page, anchor) = guide(anchor);
-        r.status = Some(match crate::help::open_section(page, anchor) {
-            Ok(m) => (format!("user guide opened: {m}"), false),
-            Err(e) => (e, true),
-        });
+        r.status = Some(crate::help::section_opened(page, anchor));
     }
     if let Some(target) = out.go {
         r.go_to(target.clone());

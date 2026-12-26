@@ -2802,6 +2802,22 @@ impl Kept {
     }
 }
 
+/// What a run found, for its results tab; that there is none yet, or why it
+/// failed, said there instead (`None`).
+pub fn found<'a, T>(ui: &mut egui::Ui, result: &'a Option<Result<T, String>>) -> Option<&'a T> {
+    match result {
+        None => {
+            ui.label(egui::RichText::new("No run yet: Run at the bottom.").weak());
+            None
+        }
+        Some(Err(e)) => {
+            crate::menu::error_label(ui, e);
+            None
+        }
+        Some(Ok(r)) => Some(r),
+    }
+}
+
 /// A window's setup read from the project when not read yet for the line
 /// worked on, and written into it when it changed, each frame: `kept` is
 /// where the window remembers it, `setting` the project setting and what an
@@ -2841,6 +2857,23 @@ pub fn names_of_cases<'a>(
         .into_iter()
         .filter_map(|&k| model.cases.get(k).map(|c| c.case.name.clone()))
         .collect()
+}
+
+/// The weather cases ticked (places in the model's list).
+pub fn ticked_cases(model: &Model, cases: &[usize]) -> Vec<ohl_weather::WeatherCase> {
+    cases
+        .iter()
+        .filter_map(|&k| model.cases.get(k).map(|c| c.case.clone()))
+        .collect()
+}
+
+/// The largest wind pressure of the weather cases ticked, Pa (0: no wind).
+pub fn largest_wind(model: &Model, cases: &[usize]) -> f64 {
+    cases
+        .iter()
+        .filter_map(|&k| model.cases.get(k))
+        .map(|c| c.case.wind_pressure.si())
+        .fold(0.0, f64::max)
 }
 
 /// The places in the model's list of the weather cases a setup kept by name

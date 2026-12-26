@@ -239,10 +239,7 @@ pub fn window(ctx: &egui::Context, r: &mut crate::app::Ready) {
     r.structure_groups.open = open;
     if let Some(anchor) = out.guide {
         let (page, anchor) = guide(anchor);
-        r.status = Some(match crate::help::open_section(page, anchor) {
-            Ok(m) => (format!("user guide opened: {m}"), false),
-            Err(e) => (e, true),
-        });
+        r.status = Some(crate::help::section_opened(page, anchor));
     }
     if let Some((what, command)) = out.command {
         r.structure_groups.error = None;

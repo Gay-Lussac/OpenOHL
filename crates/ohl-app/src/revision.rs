@@ -139,7 +139,7 @@ impl Revision {
 }
 
 /// "a", "a and b", "a, b and c"; none of nothing.
-fn in_words(what: Vec<String>) -> Option<String> {
+pub(crate) fn in_words(what: Vec<String>) -> Option<String> {
     match what.as_slice() {
         [] => None,
         [one] => Some(one.clone()),

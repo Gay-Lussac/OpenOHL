@@ -30,11 +30,12 @@ use ohl_clearance::safety_volume::{
 };
 use ohl_io::safety_volume::{Description, Format};
 use ohl_session::packing::{Reader, Writer};
-use ohl_session::reports::{self, CheckReport, ReportStatus};
+use ohl_session::reports::CheckReport;
 use serde_json::{Value, json};
 
 use crate::check_help as help;
 use crate::check_ui;
+use crate::field_saved::{self, Saving};
 use crate::job::Job;
 use crate::model::Model;
 use crate::object_list::{self, Division, Entry, Rows};
@@ -753,12 +754,8 @@ pub struct SafetyVolumeWindow {
     rows: crate::check_ui::CachedRows<(u64, u64, usize)>,
     /// What the views draw now: shown, report.
     drawn: Option<(bool, u64)>,
-    /// A saved run shown: what changed since it was saved.
-    saved_stale: Option<String>,
-    /// The name to save the run as, and what the last save did.
-    save_name: String,
-    save_message: Option<(String, bool)>,
-    overwrite: Option<String>,
+    /// The Save row; a saved run shown: what changed since it was saved.
+    saving: Saving,
     /// The preset and rule chosen to fill the distance.
     preset: Option<(usize, usize)>,
     rule: usize,
@@ -782,10 +779,7 @@ impl Default for SafetyVolumeWindow {
             generation: 0,
             rows: Default::default(),
             drawn: None,
-            saved_stale: None,
-            save_name: "safety volumes".into(),
-            save_message: None,
-            overwrite: None,
+            saving: Saving::named("safety volumes"),
             preset: None,
             rule: 0,
             formats: vec![Format::Dxf, Format::Ifc, Format::Kmz],
@@ -821,17 +815,13 @@ impl SafetyVolumeWindow {
     /// Sets the name a run is saved as (tests).
     #[cfg(test)]
     pub fn set_save_name(&mut self, name: &str) {
-        self.save_name = name.to_owned();
+        self.saving.name = name.to_owned();
     }
 
     /// What the views should draw, when it changed since the last call.
     pub fn overlay_change(&mut self) -> Option<Overlay> {
         let shown = self.open && self.report().is_some_and(|r| r.meshes);
-        let key = (shown, self.generation);
-        if self.drawn == Some(key) {
-            return None;
-        }
-        self.drawn = Some(key);
+        check_ui::drawn_anew(&mut self.drawn, (shown, self.generation))?;
         Some(match (shown, self.report()) {
             (true, Some(r)) => Overlay::of(r),
             _ => Overlay::default(),
@@ -869,7 +859,7 @@ impl SafetyVolumeWindow {
     /// nothing, or no report).
     pub fn out_of_date(&self, model: &Model) -> Option<String> {
         self.report()?;
-        match &self.saved_stale {
+        match &self.saving.stale {
             Some(s) => Some(s.clone()),
             None => self.job.out_of_date(model, USES, || self.asked(model)),
         }
@@ -880,11 +870,7 @@ impl SafetyVolumeWindow {
         if self.job.must_wait(model) {
             return;
         }
-        let cases: Vec<ohl_weather::WeatherCase> = self
-            .cases
-            .iter()
-            .filter_map(|&k| model.cases.get(k).map(|c| c.case.clone()))
-            .collect();
+        let cases = check_ui::ticked_cases(model, &self.cases);
         if cases.is_empty() {
             self.job.result = Some(Err("tick a weather case".into()));
             return;
@@ -898,7 +884,7 @@ impl SafetyVolumeWindow {
             self.job.result = Some(Err(p));
             return;
         }
-        self.saved_stale = None;
+        self.saving.stale = None;
         // The line with the local conditions when ticked (the wind for
         // clearances), by the calculation chosen (2026-11-01; none: each
         // section's own).
@@ -983,38 +969,22 @@ impl SafetyVolumeWindow {
         let mut volumes = saved::read(&r.results)?;
         volumes.cases = cases.clone();
         let meshes = volumes.volumes.iter().any(|v| !v.mesh.triangles.is_empty());
-        self.saved_stale = None;
-        if let Some(s) = model.session()
-            && let Ok(now) = s.check_state()
-            && !reports::changed_since(&r.state, &now).is_empty()
-        {
-            self.saved_stale = Some("the line".into());
-        }
-        // The ice and wind per stretched or unstretched metre (2026-10-21).
-        if let Some(o) = crate::revision::saved_loads_per_changed(&r.parameters, model) {
-            self.saved_stale = Some(match self.saved_stale.take() {
-                Some(l) => format!("{l} and {o}"),
-                None => o,
-            });
-        }
+        self.saving.stale = field_saved::changed_since(r, model);
         self.settings = settings.clone();
-        self.cases = cases
-            .iter()
-            .filter_map(|n| model.cases.iter().position(|c| &c.case.name == n))
-            .collect();
+        self.cases = check_ui::cases_by_name(model, &cases);
         // The ticks it was run with (saved since 2026-12-24; before, the
         // panel's stay: its notes say what it covers).
-        if let Some(l) = crate::field_saved::part(&r.parameters, "local") {
+        if let Some(l) = field_saved::part(&r.parameters, "local") {
             self.local = l;
         }
-        if let Some(w) = crate::field_saved::part(&r.parameters, "whole_line") {
+        if let Some(w) = field_saved::part(&r.parameters, "whole_line") {
             self.whole_line = w;
         }
         let asked = self.asked(model);
         self.job
             .stamp
             .set(crate::revision::saved_revision(&r.parameters, model), asked);
-        self.save_name = r.id.clone();
+        self.saving.name = r.id.clone();
         let colors = colors(model, &volumes);
         self.job.result = Some(Ok(Report {
             volumes: Arc::new(volumes),
@@ -1032,11 +1002,6 @@ impl SafetyVolumeWindow {
     fn to_check_report(&self, model: &Model, name: &str) -> Result<CheckReport, String> {
         let report = self.report().ok_or("run it first")?;
         crate::revision::refuse_to_save(self.out_of_date(model))?;
-        let editing = model
-            .editing
-            .as_ref()
-            .map_err(|e| format!("read-only: {e}"))?;
-        let s = &editing.session;
         let mut parameters = report.settings.to_json(&report.volumes.cases);
         parameters["version"] = json!(SAVED_VERSION);
         // (The panel's are the run's: refused above otherwise.)
@@ -1050,29 +1015,21 @@ impl SafetyVolumeWindow {
             .iter()
             .map(|v| v.mesh.triangles.len())
             .sum();
-        Ok(CheckReport {
-            format: reports::REPORT_FILE_FORMAT.into(),
-            version: reports::REPORT_FILE_VERSION,
-            id: name.to_owned(),
-            check: CHECK_ID.into(),
-            title: CHECK_TITLE.into(),
-            time: s.now().map_err(|e| e.to_string())?,
-            user: editing.user.clone(),
-            app: format!("OHL-Design {}", env!("CARGO_PKG_VERSION")),
-            plugin: None,
-            status: ReportStatus::Draft,
-            note: s.report(name).map(|o| o.note).unwrap_or_default(),
-            state: s.check_state().map_err(|e| e.to_string())?,
-            summary: format!(
-                "{} volumes, {} from the conductors, {}; {} triangles",
-                report.volumes.volumes.len(),
-                report.settings.distance_text(),
-                report.settings.wind_text(),
-                triangles
-            ) + &crate::run_on::after_summary(&report.volumes.notes),
+        let summary = format!(
+            "{} volumes, {} from the conductors, {}; {} triangles",
+            report.volumes.volumes.len(),
+            report.settings.distance_text(),
+            report.settings.wind_text(),
+            triangles
+        ) + &crate::run_on::after_summary(&report.volumes.notes);
+        field_saved::report(
+            model,
+            (CHECK_ID, CHECK_TITLE),
+            name,
+            summary,
             parameters,
-            results: saved::results(&report.volumes, triangles <= MAX_SAVED_TRIANGLES)?,
-        })
+            saved::results(&report.volumes, triangles <= MAX_SAVED_TRIANGLES)?,
+        )
     }
 
     /// Writes the volumes shown in the formats ticked into `dir`.
@@ -1403,11 +1360,7 @@ impl SafetyVolumeWindow {
                 ui.vertical(|ui| {
                     // The wind choice shared with the danger-tree check (the
                     // full blowouts from both sides; the sides for the steps).
-                    let full = cases
-                        .iter()
-                        .filter_map(|&k| model.cases.get(k))
-                        .map(|c| c.case.wind_pressure.si())
-                        .fold(0.0, f64::max);
+                    let full = check_ui::largest_wind(model, cases);
                     let mut wind = WindSteps {
                         arc: s.wind.arc(),
                         stepped: s.wind.stepped(),
@@ -1436,11 +1389,7 @@ impl SafetyVolumeWindow {
                     };
                 });
                 let n = if s.wind.stepped() {
-                    let full = cases
-                        .iter()
-                        .filter_map(|&k| model.cases.get(k))
-                        .map(|c| c.case.wind_pressure.si())
-                        .fold(0.0, f64::max);
+                    let full = check_ui::largest_wind(model, cases);
                     (full / s.steps.step.max(1.0)).ceil() as usize
                 } else {
                     0
@@ -1450,11 +1399,7 @@ impl SafetyVolumeWindow {
             // Not on the safe side, under the wind at the window's full
             // width: said where it is chosen, and in the results
             // (`safe_side_notes`).
-            let full = cases
-                .iter()
-                .filter_map(|&k| model.cases.get(k))
-                .map(|c| c.case.wind_pressure.si())
-                .fold(0.0, f64::max);
+            let full = check_ui::largest_wind(model, cases);
             let warn = |ui: &mut egui::Ui, text: &str| {
                 // Wrapped within what is seen (the body may scroll
                 // sideways).
@@ -1809,54 +1754,17 @@ impl SafetyVolumeWindow {
     }
 
     fn save_ui(&mut self, ui: &mut egui::Ui, model: &Model, out: &mut Out) {
-        ui.horizontal(|ui| {
-            ui.label("Save in the library of performed checks as");
-            ui.add(egui::TextEdit::singleline(&mut self.save_name).desired_width(160.0));
-            let exists = model
-                .session()
-                .is_some_and(|s| s.report(self.save_name.trim()).is_some());
-            let asked = self.overwrite.as_deref() == Some(self.save_name.trim());
-            let label = if exists && asked {
-                "Replace it"
-            } else {
-                "Save in Performed checks"
-            };
-            if ui
-                .button(label)
-                .on_hover_text("Kept with the branch; reopened from Checks › Performed checks")
-                .clicked()
-            {
-                let name = self.save_name.trim().to_owned();
-                if name.is_empty() {
-                    self.save_message = Some(("give it a name".into(), true));
-                } else if exists && !asked {
-                    self.overwrite = Some(name.clone());
-                    self.save_message = Some((
-                        format!("\"{name}\" exists: click again to replace it"),
-                        true,
-                    ));
-                } else {
-                    self.overwrite = None;
-                    match self.to_check_report(model, &name) {
-                        Ok(report) => {
-                            out.apply =
-                                Some((format!("saved the safety volumes {name}"), report.put()));
-                            self.save_message = Some((format!("saved as \"{name}\""), false));
-                            if let Some(Ok(rep)) = &mut self.job.result {
-                                rep.saved = Some(name);
-                            }
-                        }
-                        Err(e) => self.save_message = Some((e, true)),
-                    }
-                }
-            }
+        let Some(name) = self.saving.ui(ui, model) else {
+            return;
+        };
+        let r = self.to_check_report(model, &name).map(|report| {
+            out.apply = Some((format!("saved the safety volumes {name}"), report.put()));
         });
-        if let Some((m, error)) = &self.save_message {
-            crate::menu::message(
-                ui,
-                egui::RichText::new(m).small(),
-                error.then_some(ui.visuals().warn_fg_color),
-            );
+        self.saving.outcome(&name, &r);
+        if r.is_ok()
+            && let Some(Ok(rep)) = &mut self.job.result
+        {
+            rep.saved = Some(name);
         }
     }
 
@@ -1970,10 +1878,7 @@ pub fn handle(r: &mut crate::app::Ready, out: Out) {
         r.status = Some(s);
     }
     if let Some(anchor) = out.guide {
-        r.status = Some(match crate::help::open_section(GUIDE, anchor) {
-            Ok(m) => (format!("user guide opened: {m}"), false),
-            Err(e) => (e, true),
-        });
+        r.status = Some(crate::help::section_opened(GUIDE, anchor));
     }
     if let Some(s) = out.select {
         r.select(s);

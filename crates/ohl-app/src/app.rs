@@ -3111,10 +3111,7 @@ impl App {
         // Its user guide ↗: the window's own page, at its section.
         if let Some(anchor) = ready.galloping.guide.take() {
             let (page, anchor) = crate::galloping::guide(anchor);
-            ready.status = Some(match crate::help::open_section(page, anchor) {
-                Ok(m) => (format!("user guide opened: {m}"), false),
-                Err(e) => (e, true),
-            });
+            ready.status = Some(crate::help::section_opened(page, anchor));
         }
         let wirefit = ready.wirefit.ui(ctx, &ready.model);
         ready.wirefit.take_scan_times(&mut ready.model);
@@ -3258,10 +3255,7 @@ impl App {
             ),
         ] {
             if let Some(anchor) = anchor {
-                ready.status = Some(match crate::help::open_section(page, anchor) {
-                    Ok(m) => (format!("user guide opened: {m}"), false),
-                    Err(e) => (e, true),
-                });
+                ready.status = Some(crate::help::section_opened(page, anchor));
             }
         }
         ready

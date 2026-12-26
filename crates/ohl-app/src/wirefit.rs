@@ -619,18 +619,9 @@ impl WireFitWindow {
                         self.scan_ui(ui, model, ctx);
                     }),
                     check_ui::Tab::Results => check_ui::results_area(ui, WINDOW, |ui| {
-                        let Fitted { rows, notes } = match &self.job.result {
-                            None => {
-                                ui.label(
-                                    egui::RichText::new("No run yet: Run at the bottom.").weak(),
-                                );
-                                return;
-                            }
-                            Some(Err(e)) => {
-                                crate::menu::error_label(ui, e);
-                                return;
-                            }
-                            Some(Ok(r)) => r,
+                        let Some(Fitted { rows, notes }) = check_ui::found(ui, &self.job.result)
+                        else {
+                            return;
                         };
                         crate::run_on::line_over_results(ui, &self.covers);
                         for n in notes {

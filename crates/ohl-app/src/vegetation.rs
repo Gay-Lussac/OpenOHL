@@ -48,11 +48,12 @@ use ohl_clearance::vegetation::{
 use ohl_clearance::work_sites::{Finding, SpanName};
 use ohl_io::codes::RulePresetChecked;
 use ohl_session::packing::{Reader, Writer};
-use ohl_session::reports::{self, CheckReport, ReportStatus};
+use ohl_session::reports::CheckReport;
 use serde_json::{Value, json};
 
 use crate::check_help as help;
 use crate::check_ui;
+use crate::field_saved::{self, SaveWords, Saving};
 use crate::job::{Job, save_csv};
 use crate::model::Model;
 use crate::run_on::{Reads, RunOn};
@@ -1200,14 +1201,9 @@ pub struct VegetationWindow {
     pub(crate) sites: SitesView,
     /// What the views draw now: shown, report, colours.
     drawn: Option<(bool, u64, [[u8; 3]; 2])>,
-    /// A saved run shown: what changed since it was saved, when it was
-    /// read (none: unchanged then, tracked live since).
-    saved_stale: Option<String>,
-    /// The name to save the run as, and what the last save did.
-    save_name: String,
-    save_message: Option<(String, bool)>,
-    /// A save asked for under a name in use (asked once more).
-    overwrite: Option<String>,
+    /// The Save row; a saved run shown: what changed since it was saved,
+    /// when it was read (none: unchanged then, tracked live since).
+    saving: Saving,
     /// The preset chosen (plugin, preset).
     pub preset: Option<(usize, usize)>,
     /// The colour tool open: which layer (0 grow-in, 1 fall-in).
@@ -1219,6 +1215,16 @@ pub struct VegetationWindow {
     /// The setup kept in the project ([`SETTING`]).
     kept: check_ui::Kept,
 }
+
+/// The Save row's words.
+const SAVE_WORDS: SaveWords = SaveWords {
+    label: "save as",
+    hover: "Keep this run (its settings, cases, results and every point found) in Checks › \
+            Performed checks; reopened from there",
+    greyed: "Run the check first (in a project you may edit)",
+    replace: "Replace the saved run",
+    nameless: "give the run a name",
+};
 
 /// The ground the checks use, in words (a saved run says whether it
 /// changed since).
@@ -1242,7 +1248,7 @@ impl VegetationWindow {
     /// Sets the name a run is saved as (tests).
     #[cfg(test)]
     pub fn set_save_name(&mut self, name: &str) {
-        self.save_name = name.to_owned();
+        self.saving.name = name.to_owned();
     }
 
     /// The last run's answer, and whether one runs.
@@ -1278,10 +1284,7 @@ impl VegetationWindow {
     pub fn overlay_change(&mut self, model: &Model) -> Option<Overlay> {
         let shown = self.open && self.report().is_some();
         let key = (shown, self.generation, model.vegetation_colors);
-        if self.drawn == Some(key) {
-            return None;
-        }
-        self.drawn = Some(key);
+        check_ui::drawn_anew(&mut self.drawn, key)?;
         Some(match (shown, self.report()) {
             (true, Some(r)) => Overlay::of(r, model.vegetation_colors),
             _ => Overlay::default(),
@@ -1304,11 +1307,7 @@ impl VegetationWindow {
             )));
             return;
         }
-        let cases: Vec<ohl_weather::WeatherCase> = self
-            .cases
-            .iter()
-            .filter_map(|&k| model.cases.get(k).map(|c| c.case.clone()))
-            .collect();
+        let cases = check_ui::ticked_cases(model, &self.cases);
         if cases.is_empty() {
             self.job.result = Some(Err("tick a weather case".into()));
             return;
@@ -1332,7 +1331,7 @@ impl VegetationWindow {
                 return;
             }
         }
-        self.saved_stale = None;
+        self.saving.stale = None;
         // The line with the local conditions when ticked (the wind for
         // clearances), by the calculation chosen (2026-11-01; none: each
         // section's own).
@@ -1585,7 +1584,7 @@ impl VegetationWindow {
     /// ([`crate::revision`]); a saved run: since it was saved.
     pub fn out_of_date(&self, model: &Model) -> Option<String> {
         self.report()?;
-        match &self.saved_stale {
+        match &self.saving.stale {
             Some(s) => Some(s.clone()),
             None => self.job.out_of_date(model, USES, || self.asked(model)),
         }
@@ -1597,39 +1596,27 @@ impl VegetationWindow {
         let (report, params) = saved::read(r)?;
         // What changed since: the line by its fingerprints, the points by
         // their state, the ground by its source.
-        let mut what: Vec<String> = Vec::new();
-        if let Some(s) = model.session() {
-            if let Ok(now) = s.check_state()
-                && !reports::changed_since(&r.state, &now).is_empty()
-            {
-                what.push("the line".into());
-            }
-            if params.get("points_state").and_then(Value::as_str) != Some(&s.points_state()) {
-                what.push("the LiDAR points".into());
-            }
-        }
-        if params.get("ground").and_then(Value::as_str) != Some(&ground_key(model)) {
-            what.push("the ground".into());
-        }
-        // The ice and wind per stretched or unstretched metre (2026-10-21).
-        what.extend(crate::revision::saved_loads_per_changed(&params, model));
-        self.saved_stale = match what.as_slice() {
-            [] => None,
-            [one] => Some(one.clone()),
-            [first @ .., last] => Some(format!("{} and {last}", first.join(", "))),
-        };
+        let kept = |key: &str| params.get(key).and_then(Value::as_str);
+        let points = model
+            .session()
+            .is_some_and(|s| kept("points_state") != Some(&s.points_state()));
+        let ground = kept("ground") != Some(&ground_key(model));
+        self.saving.stale = field_saved::changed_since_with(
+            r,
+            model,
+            points
+                .then_some("the LiDAR points")
+                .into_iter()
+                .chain(ground.then_some("the ground")),
+        );
         self.settings = report.settings.clone();
-        self.cases = report
-            .cases
-            .iter()
-            .filter_map(|n| model.cases.iter().position(|c| &c.case.name == n))
-            .collect();
+        self.cases = check_ui::cases_by_name(model, &report.cases);
         // The scope and the tick it was run with (saved since 2026-12-24;
         // before, the panel's stay: its notes say what it covers).
-        if let Some(s) = crate::field_saved::part(&params, "scope") {
+        if let Some(s) = field_saved::part(&params, "scope") {
             self.scope = s;
         }
-        if let Some(l) = crate::field_saved::part(&params, "local") {
+        if let Some(l) = field_saved::part(&params, "local") {
             self.local = l;
         }
         // Unchanged: tracked from now on, as a run.
@@ -1637,7 +1624,7 @@ impl VegetationWindow {
         self.job
             .stamp
             .set(crate::revision::saved_revision(&params, model), asked);
-        self.save_name = r.id.clone();
+        self.saving.name = r.id.clone();
         self.job.result = Some(Ok(report));
         self.generation += 1;
         self.open = true;
@@ -1648,13 +1635,8 @@ impl VegetationWindow {
     fn to_check_report(&self, model: &Model, name: &str) -> Result<CheckReport, String> {
         let report = self.report().ok_or("run the check first")?;
         crate::revision::refuse_to_save(self.out_of_date(model))?;
-        let editing = model
-            .editing
-            .as_ref()
-            .map_err(|e| format!("read-only: {e}"))?;
-        let s = &editing.session;
         let mut parameters = report.settings.to_json(&report.cases);
-        parameters["points_state"] = json!(s.points_state());
+        parameters["points_state"] = json!(model.session().map(|s| s.points_state()));
         parameters["ground"] = json!(ground_key(model));
         // (The panel's are the run's: refused above otherwise.)
         parameters["scope"] = json!(self.scope);
@@ -1668,28 +1650,20 @@ impl VegetationWindow {
             .spans
             .iter()
             .fold((0, 0), |(e, f), r| (e + r.encroaching, f + r.fall_in));
-        Ok(CheckReport {
-            format: reports::REPORT_FILE_FORMAT.into(),
-            version: reports::REPORT_FILE_VERSION,
-            id: name.to_owned(),
-            check: CHECK_ID.into(),
-            title: CHECK_TITLE.into(),
-            time: s.now().map_err(|e| e.to_string())?,
-            user: editing.user.clone(),
-            app: format!("OHL-Design {}", env!("CARGO_PKG_VERSION")),
-            plugin: None,
-            status: ReportStatus::Draft,
-            note: s.report(name).map(|o| o.note).unwrap_or_default(),
-            state: s.check_state().map_err(|e| e.to_string())?,
-            summary: format!(
-                "{} vegetation points; grow-in {enc}, fall-in {fall} ({} and {} points listed)",
-                report.points,
-                report.grow.len(),
-                report.fall.len()
-            ) + &crate::run_on::after_summary(&report.notes),
+        let summary = format!(
+            "{} vegetation points; grow-in {enc}, fall-in {fall} ({} and {} points listed)",
+            report.points,
+            report.grow.len(),
+            report.fall.len()
+        ) + &crate::run_on::after_summary(&report.notes);
+        field_saved::report(
+            model,
+            (CHECK_ID, CHECK_TITLE),
+            name,
+            summary,
             parameters,
-            results: saved::results(report)?,
-        })
+            saved::results(report)?,
+        )
     }
 
     /// The panel (a window, or a dock panel); what it asks of the app.
@@ -1706,10 +1680,7 @@ impl VegetationWindow {
             self.generation += 1;
         }
         if let Some(names) = self.pending_cases.take() {
-            let found: Vec<usize> = names
-                .iter()
-                .filter_map(|n| model.cases.iter().position(|c| &c.case.name == n))
-                .collect();
+            let found: Vec<usize> = check_ui::cases_by_name(model, &names);
             if found.len() == names.len() {
                 self.cases = found;
             } else {
@@ -1854,37 +1825,25 @@ impl VegetationWindow {
                         self.colors_ui(ui, model);
                     }),
                     check_ui::Tab::Results => check_ui::results_area(ui, PANEL, |ui| {
-                        match &self.job.result {
-                            None => {
-                                ui.label(
-                                    egui::RichText::new("No run yet: Run at the bottom.").weak(),
-                                );
-                            }
-                            Some(Err(e)) => {
-                                crate::menu::error_label(ui, e);
-                            }
-                            Some(Ok(report)) => {
-                                // The table's rows: built once per answer
-                                // (a run's, or a saved run's shown).
-                                let key =
-                                    (self.job.generation, self.generation, report.spans.len());
-                                let line = &model.line;
-                                let rows = self.rows.get_or_build(key, || table_rows(report, line));
-                                let mut sites = SitesUi {
-                                    view: &mut self.sites,
-                                    answer: (self.job.generation, self.generation),
-                                    distance: &mut self.settings.site_distance,
-                                    stale: stale.as_deref(),
-                                };
-                                if let Some(go) = report_ui(ui, report, line, rows, &mut sites) {
-                                    out.go = Some(go);
-                                }
-                                out.frame = self.sites.go.take();
-                            }
+                        let Some(report) = check_ui::found(ui, &self.job.result) else {
+                            return;
+                        };
+                        // The table's rows: built once per answer (a run's,
+                        // or a saved run's shown).
+                        let key = (self.job.generation, self.generation, report.spans.len());
+                        let line = &model.line;
+                        let rows = self.rows.get_or_build(key, || table_rows(report, line));
+                        let mut sites = SitesUi {
+                            view: &mut self.sites,
+                            answer: (self.job.generation, self.generation),
+                            distance: &mut self.settings.site_distance,
+                            stale: stale.as_deref(),
+                        };
+                        if let Some(go) = report_ui(ui, report, line, rows, &mut sites) {
+                            out.go = Some(go);
                         }
-                        if self.report().is_some() {
-                            self.save_ui(ui, model, &mut out);
-                        }
+                        out.frame = self.sites.go.take();
+                        self.save_ui(ui, model, &mut out);
                     }),
                 }
                 again |= help::footer(ui, PANEL, |ui| {
@@ -1954,11 +1913,7 @@ impl VegetationWindow {
     /// The setup as kept in the project: the settings, the cases (by
     /// name), the scope, Use local conditions (JSON).
     fn stored(&self, model: &Model) -> String {
-        let cases: Vec<String> = self
-            .cases
-            .iter()
-            .filter_map(|&k| model.cases.get(k).map(|c| c.case.name.clone()))
-            .collect();
+        let cases = check_ui::names_of_cases(model, &self.cases);
         serde_json::json!({
             "settings": self.settings.to_json(&cases),
             "scope": self.scope,
@@ -1977,10 +1932,7 @@ impl VegetationWindow {
             && let Ok((settings, cases)) = Settings::from_json(s)
         {
             self.settings = settings;
-            let found: Vec<usize> = cases
-                .iter()
-                .filter_map(|n| model.cases.iter().position(|c| &c.case.name == n))
-                .collect();
+            let found: Vec<usize> = check_ui::cases_by_name(model, &cases);
             if !found.is_empty() {
                 self.cases = found;
             }
@@ -1999,15 +1951,15 @@ impl VegetationWindow {
     /// 2026-10-27: kept in the project as the magnetic field's, project
     /// setting [`SETTING`] per project line).
     pub fn keep(&mut self, model: &mut Model, ctx: &egui::Context) {
-        let json = self.stored(model);
-        let mut kept = std::mem::take(&mut self.kept);
-        if let check_ui::Step::Load(text) =
-            kept.step(model, ctx, SETTING, "vegetation check settings", &json)
-        {
-            self.take_stored(model, text.as_deref());
-            kept.loaded(self.stored(model));
-        }
-        self.kept = kept;
+        check_ui::keep(
+            self,
+            |w| &mut w.kept,
+            (SETTING, "vegetation check settings"),
+            model,
+            ctx,
+            Self::stored,
+            Self::take_stored,
+        );
     }
 
     /// The preset dropdown, its preview and Apply.
@@ -2199,11 +2151,7 @@ impl VegetationWindow {
                 });
                 // The wind choice shared with the clearance windows (the
                 // arc kept apart, as saved).
-                let full = cases
-                    .iter()
-                    .filter_map(|&k| model.cases.get(k))
-                    .map(|c| c.case.wind_pressure.si())
-                    .fold(0.0, f64::max);
+                let full = check_ui::largest_wind(model, cases);
                 let mut wind = WindSteps {
                     arc: s.arc,
                     ..s.steps
@@ -2267,11 +2215,7 @@ impl VegetationWindow {
             });
             ui.vertical(|ui| {
                 let n = if s.steps.stepped {
-                    let full = cases
-                        .iter()
-                        .filter_map(|&k| model.cases.get(k))
-                        .map(|c| c.case.wind_pressure.si())
-                        .fold(0.0, f64::max);
+                    let full = check_ui::largest_wind(model, cases);
                     (full / s.steps.step.max(1.0)).ceil() as usize
                 } else {
                     0
@@ -2648,55 +2592,18 @@ impl VegetationWindow {
 
     /// Saving the run shown in Performed checks.
     fn save_ui(&mut self, ui: &mut egui::Ui, model: &Model, out: &mut Out) {
-        ui.horizontal(|ui| {
-            ui.label("save as");
-            ui.add(egui::TextEdit::singleline(&mut self.save_name).desired_width(160.0));
-            let ready = self.report().is_some() && model.editing.is_ok();
-            let label = if self.overwrite.as_deref() == Some(self.save_name.trim()) {
-                "Replace the saved run"
-            } else {
-                "Save in Performed checks"
-            };
-            if ui
-                .add_enabled(ready, egui::Button::new(label))
-                .on_hover_text(
-                    "Keep this run (its settings, cases, results and every point found) in \
-                     Checks › Performed checks; reopened from there",
-                )
-                .on_disabled_hover_text("Run the check first (in a project you may edit)")
-                .clicked()
-            {
-                let name = self.save_name.trim().to_owned();
-                let exists = model.session().is_some_and(|s| s.report(&name).is_some());
-                if name.is_empty() {
-                    self.save_message = Some(("give the run a name".into(), true));
-                } else if exists && self.overwrite.as_deref() != Some(name.as_str()) {
-                    self.overwrite = Some(name.clone());
-                    self.save_message = Some((
-                        format!("\"{name}\" exists: click again to replace it"),
-                        true,
-                    ));
-                } else {
-                    match self.to_check_report(model, &name) {
-                        Ok(r) => {
-                            out.apply = Some((format!("saved the vegetation run {name}"), r.put()));
-                            self.overwrite = None;
-                            self.save_message = Some((format!("saved as \"{name}\""), false));
-                            if let Some(Ok(rep)) = &mut self.job.result {
-                                rep.saved = Some(name);
-                            }
-                        }
-                        Err(e) => self.save_message = Some((e, true)),
-                    }
-                }
-            }
+        let ready = self.report().is_some() && model.editing.is_ok();
+        let Some(name) = self.saving.ui_with(ui, model, &SAVE_WORDS, ready) else {
+            return;
+        };
+        let r = self.to_check_report(model, &name).map(|report| {
+            out.apply = Some((format!("saved the vegetation run {name}"), report.put()));
         });
-        if let Some((m, error)) = &self.save_message {
-            crate::menu::message(
-                ui,
-                egui::RichText::new(m).small(),
-                error.then_some(ui.visuals().warn_fg_color),
-            );
+        self.saving.outcome(&name, &r);
+        if r.is_ok()
+            && let Some(Ok(rep)) = &mut self.job.result
+        {
+            rep.saved = Some(name);
         }
     }
 }
@@ -3099,10 +3006,7 @@ pub fn handle(r: &mut crate::app::Ready, out: Out) {
         r.perform(crate::edit::Action::Command { what, command });
     }
     if let Some(anchor) = out.guide {
-        r.status = Some(match crate::help::open_section(GUIDE, anchor) {
-            Ok(m) => (format!("user guide opened: {m}"), false),
-            Err(e) => (e, true),
-        });
+        r.status = Some(crate::help::section_opened(GUIDE, anchor));
     }
     if let Some((plugin, p)) = out.preset {
         let mut text = format!("preset {plugin} {} applied to the vegetation check", p.name);

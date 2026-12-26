@@ -32,7 +32,9 @@ not approved yet.
   written, presets, Import and Export, **Use local conditions**, what the views
   draw) and gives only its rule type (`check_ui::WindowRule`) and its results;
   a window whose setup is a project setting keeps it by `check_ui::keep`; the
-  field windows run by `FieldShared::prepare` (`field_common`). What a solve
+  Save row, the report kept and what changed since are `field_saved`'s
+  (`Saving`, `report`, `changed_since_with`), *No run yet* and a run's error
+  `check_ui::found`'s; the field windows run by `FieldShared::prepare` (`field_common`). What a solve
   leaves out comes from `ohl_clearance::solve_notes` (`of_field` for a field: a
   note says in which direction it is unsafe **there**, never copied from another
   check), a run's LiDAR and survey points from `run_points`.

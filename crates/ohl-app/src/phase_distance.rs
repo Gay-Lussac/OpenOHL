@@ -3016,16 +3016,8 @@ impl PhaseDistanceWindow {
     }
 
     fn results_ui(&mut self, ui: &mut egui::Ui, out: &mut Out) {
-        let report = match &self.job.result {
-            None => {
-                ui.label(egui::RichText::new("No run yet: Run at the bottom.").weak());
-                return;
-            }
-            Some(Err(e)) => {
-                crate::menu::error_label(ui, e);
-                return;
-            }
-            Some(Ok(r)) => r,
+        let Some(report) = check_ui::found(ui, &self.job.result) else {
+            return;
         };
         let (below, length) = report.below();
         // Never "-0 m of conductor".

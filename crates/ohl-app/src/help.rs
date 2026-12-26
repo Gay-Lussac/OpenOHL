@@ -122,6 +122,15 @@ pub fn ask_name_taken(
     question.window(ctx, || open_section(page, anchor).map(|_| ()))
 }
 
+/// [`open_section`], what came of it in words for the status line; whether
+/// it is an error.
+pub fn section_opened(page: &str, anchor: &str) -> (String, bool) {
+    match open_section(page, anchor) {
+        Ok(m) => (format!("user guide opened: {m}"), false),
+        Err(e) => (e, true),
+    }
+}
+
 /// Opens the manual's page `page` (e.g. `user-guide/analyses`, without
 /// extension) at section `anchor`: the built book's page, else its
 /// Markdown source (the section's heading then to look for). What was

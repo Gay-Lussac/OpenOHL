@@ -501,18 +501,8 @@ impl GallopingWindow {
                     }),
                     check_ui::Tab::Results => check_ui::results_area(ui, WINDOW, |ui| {
                         guide = guide.or(help::heading(ui, "Results", anchors::RESULTS));
-                        let report = match &self.job.result {
-                            None => {
-                                ui.label(
-                                    egui::RichText::new("No run yet: Run at the bottom.").weak(),
-                                );
-                                return;
-                            }
-                            Some(Err(e)) => {
-                                crate::menu::error_label(ui, e);
-                                return;
-                            }
-                            Some(Ok(r)) => r,
+                        let Some(report) = check_ui::found(ui, &self.job.result) else {
+                            return;
                         };
                         let (failing, text) = verdict(report);
                         check_ui::verdict(ui, failing, &text, false);

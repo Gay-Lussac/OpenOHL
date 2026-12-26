@@ -8,8 +8,10 @@
 //! the field (profiles, grids, points, cuts, the volumes' statistics) and,
 //! up to [`MAX_SAVED_TRIANGLES`], the volumes' surfaces packed as the
 //! safety volumes' are. Opened again from the library, the run is shown
-//! with what changed on the line since. Shared by the Magnetic and the
-//! Electric field windows.
+//! with what changed on the line since. The Magnetic and the Electric field
+//! windows share it whole; the Save row ([`Saving`]), the report
+//! ([`report`]) and what changed since ([`changed_since`]) are every check
+//! window's (the safety volumes' and the vegetation's since 2026-12-26).
 
 use std::sync::Arc;
 
@@ -33,6 +35,29 @@ pub const SAVED_VERSION: u32 = 1;
 /// (run again to see them).
 pub use crate::safety_volume::MAX_SAVED_TRIANGLES;
 
+/// The Save row's words, where a window has its own.
+pub struct SaveWords {
+    /// Before the name.
+    pub label: &'static str,
+    /// On the button.
+    pub hover: &'static str,
+    /// On the button greyed.
+    pub greyed: &'static str,
+    /// On the button once a name in use was asked for.
+    pub replace: &'static str,
+    /// Asked to save without a name.
+    pub nameless: &'static str,
+}
+
+/// The words of a window without its own.
+const SAVE_WORDS: SaveWords = SaveWords {
+    label: "Save in the library of performed checks as",
+    hover: "Kept with the branch; reopened from Checks › Performed checks",
+    greyed: "",
+    replace: "Replace it",
+    nameless: "give it a name",
+};
+
 /// The Save row's state.
 #[derive(Debug, Clone, Default)]
 pub struct Saving {
@@ -47,28 +72,48 @@ pub struct Saving {
 }
 
 impl Saving {
+    /// The Save row with `name` typed.
+    pub fn named(name: &str) -> Self {
+        Self {
+            name: name.to_owned(),
+            ..Self::default()
+        }
+    }
+
     /// The Save row; the name to save under when Save was clicked (and a
     /// second time for a report of that name).
     pub fn ui(&mut self, ui: &mut egui::Ui, model: &Model) -> Option<String> {
+        self.ui_with(ui, model, &SAVE_WORDS, true)
+    }
+
+    /// [`Saving::ui`] in a window's own `words`, greyed unless `ready`.
+    pub fn ui_with(
+        &mut self,
+        ui: &mut egui::Ui,
+        model: &Model,
+        words: &SaveWords,
+        ready: bool,
+    ) -> Option<String> {
         let mut out = None;
         ui.horizontal(|ui| {
-            ui.label("Save in the library of performed checks as");
+            ui.label(words.label);
             ui.add(egui::TextEdit::singleline(&mut self.name).desired_width(160.0));
             let name = self.name.trim().to_owned();
             let exists = model.session().is_some_and(|s| s.report(&name).is_some());
             let asked = self.overwrite.as_deref() == Some(name.as_str());
             let label = if exists && asked {
-                "Replace it"
+                words.replace
             } else {
                 "Save in Performed checks"
             };
             if ui
-                .button(label)
-                .on_hover_text("Kept with the branch; reopened from Checks › Performed checks")
+                .add_enabled(ready, egui::Button::new(label))
+                .on_hover_text(words.hover)
+                .on_disabled_hover_text(words.greyed)
                 .clicked()
             {
                 if name.is_empty() {
-                    self.message = Some(("give it a name".into(), true));
+                    self.message = Some((words.nameless.into(), true));
                 } else if exists && !asked {
                     self.message = Some((
                         format!("\"{name}\" exists: click again to replace it"),
@@ -215,20 +260,30 @@ pub fn report(
 /// What changed since saved report `r` was made, in words (`None`:
 /// nothing): the line, the calculation options.
 pub fn changed_since(r: &CheckReport, model: &Model) -> Option<String> {
-    let mut line = None;
+    changed_since_with(r, model, [])
+}
+
+/// [`changed_since`] of a check that keeps what else it was computed from:
+/// `others`, what of it changed ("the ground").
+pub fn changed_since_with(
+    r: &CheckReport,
+    model: &Model,
+    others: impl IntoIterator<Item = &'static str>,
+) -> Option<String> {
+    let mut what: Vec<String> = Vec::new();
     if let Some(s) = model.session()
         && let Ok(now) = s.check_state()
         && !reports::changed_since(&r.state, &now).is_empty()
     {
-        line = Some("the line".to_owned());
+        what.push("the line".into());
     }
-    match (
-        line,
-        crate::revision::saved_loads_per_changed(&r.parameters, model),
-    ) {
-        (Some(a), Some(b)) => Some(format!("{a} and {b}")),
-        (a, b) => a.or(b),
-    }
+    what.extend(others.into_iter().map(str::to_owned));
+    // The ice and wind per stretched or unstretched metre (2026-10-21).
+    what.extend(crate::revision::saved_loads_per_changed(
+        &r.parameters,
+        model,
+    ));
+    crate::revision::in_words(what)
 }
 
 #[cfg(test)]
