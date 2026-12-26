@@ -346,7 +346,7 @@ fn compared_line(
                 parts: own(ohl_bom::parts::KIND)?,
             };
             let line = s.line_named(target).map_err(|e| e.to_string())?.clone();
-            (line, Some(files), format!("project line {target}"))
+            (line, Some(files), format!("branch {target}"))
         } else {
             let id = s
                 .resolve_revision(target)

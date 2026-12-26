@@ -706,7 +706,7 @@ impl StructureApp {
                 .on_hover_text(
                     "The library the structure's members take their cross-sections from \
                      (--sections, else Sections/ beside the file; started from the line \
-                     application, the project line's library). Changes are written at once \
+                     application, the branch's library). Changes are written at once \
                      and undone with Edit › Undo.",
                 );
         });

@@ -425,7 +425,7 @@ impl Panel {
                 (
                     Sheet::Library,
                     "Cross-section library",
-                    "The cross-section library's cross-sections (the project line's): new, edit, \
+                    "The cross-section library's cross-sections (the branch's): new, edit, \
                      duplicate, delete, their properties computed as typed",
                 ),
             ],

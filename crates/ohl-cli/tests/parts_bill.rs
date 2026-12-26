@@ -138,7 +138,7 @@ fn ohl_parts_from_the_library_next_to_the_line_and_in_a_project() {
     );
     assert!(text.contains("EX-BODY-03"), "{text}");
 
-    // Compared with a project line (its own parts library: the same) and
+    // Compared with a branch (its own parts library: the same) and
     // with a revision: nothing changed, every structure existing.
     let (ok, text) = ohl(&[
         "project".as_ref(),
@@ -156,10 +156,7 @@ fn ohl_parts_from_the_library_next_to_the_line_and_in_a_project() {
         "as-built".as_ref(),
     ]);
     assert!(ok, "{text}");
-    assert!(
-        text.contains("compared with project line as-built in "),
-        "{text}"
-    );
+    assert!(text.contains("compared with branch as-built in "), "{text}");
     assert!(
         text.contains("0 new, 7 existing, 0 moved, 0 type changed, 0 removed"),
         "{text}"
@@ -169,7 +166,7 @@ fn ohl_parts_from_the_library_next_to_the_line_and_in_a_project() {
     assert!(!text.contains("keeps no parts library"), "{text}");
     assert!(
         text.contains(
-            "project line as-built: keeps no structure types of its own: the planned line's used"
+            "branch as-built: keeps no structure types of its own: the planned line's used"
         ),
         "{text}"
     );

@@ -330,9 +330,7 @@ fn import_and_export_round_trip() {
     assert_eq!(a.objects["structure"], example().structures.len());
     assert!(a.revision.is_some());
     assert!(
-        a.left_in_file
-            .iter()
-            .any(|l| l.contains("other project lines")),
+        a.left_in_file.iter().any(|l| l.contains("other branches")),
         "{:?}",
         a.left_in_file
     );

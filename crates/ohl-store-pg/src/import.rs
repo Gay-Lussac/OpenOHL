@@ -352,7 +352,7 @@ pub fn import(
                 refs.iter()
                     .filter(|r| r.kind == "branch" && r.name != main)
                     .count(),
-                "other project lines",
+                "other branches",
             ),
             (refs.iter().filter(|r| r.kind == "tag").count(), "tags"),
             (count_rows(path, "pointcloud"), "point clouds"),
@@ -458,7 +458,7 @@ pub fn import(
             store.put_surface_row(s, &data)?;
         }
         let note = format!(
-            "imported from {file} ({} of its main project line, {} objects{})",
+            "imported from {file} ({} of its main branch, {} objects{})",
             source_revision
                 .as_deref()
                 .map_or("the uncommitted state".to_owned(), |r| format!(
@@ -893,7 +893,7 @@ impl ImportReport {
         let _ = writeln!(
             out,
             "</ul><p>The file is kept as the archive of its history (the network keeps the \
-             current state of its main project line).</p></body></html>"
+             current state of its main branch).</p></body></html>"
         );
         out
     }
