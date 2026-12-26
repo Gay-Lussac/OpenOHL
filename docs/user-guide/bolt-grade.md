@@ -81,9 +81,10 @@ footnote).
   table above and another `ultimate` (more than 1 % off), and bolts at a
   member's end without a strength of their own, of another grade than the
   member's bolts: since 2026-12-26 the member's strength is not taken for
-  them, their shear is not checked, NOT ON THE SAFE SIDE, unless by the code one of them carries at least as
-  much as one of the member's (then the member's strength is kept, less than theirs, and that is said); so is a grade typed for a library bolt that
-  gives another strength and no grade. The run's notes, and `ohl structure` on the
+  them, their shear is not checked, NOT ON THE SAFE SIDE, unless their grade
+  is at least as strong (then the member's strength is kept with their own size,
+  less than they carry, and that is said); so is a grade typed for a library
+  bolt that gives another strength and no grade. The run's notes, and `ohl structure` on the
   command line, name the members, NOT ON THE SAFE SIDE where the strength is above the grade's;
   setting the grade here puts it right. A grade not in the table is not compared.
 - Every run says it: the run's notes ("bolt grade 8.8 set by command:

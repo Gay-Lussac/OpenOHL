@@ -1002,15 +1002,12 @@ fn another_grade_does_not_take_the_members_strength() {
 }
 
 /// The member's strength kept as a lower bound for an end's bolts of
-/// another grade without a strength of their own (2026-12-26), where by the
-/// code one of them carries at least as much as one of the member's: by
-/// diameter, grade and factor, not by the grades' names. By hand the shear
-/// of one bolt, 0.62 or `k` f_ub A_s; the strength kept is the member's
-/// f_ub with the end's own diameter and factor, or its capacity at the same
-/// diameter. SIA 263: 5.8 on 5.6 has the same f_ub and 0.5 for 0.6, so it
-/// carries less; 6.8 on 5.6 just as much (0.5 x 600 = 0.6 x 500). A
-/// smaller bolt of a higher grade can carry less, a larger one of a lower
-/// grade too.
+/// another grade without a strength of their own (2026-12-26): the member's
+/// f_ub, where by their grade theirs is at least that, with the end's own
+/// diameter and factor; or its capacity at the same diameter, where by the
+/// code one of them carries at least that. By hand the shear of one bolt,
+/// 0.62 or `k` f_ub A_s. So a smaller bolt of a higher grade, and by SIA 263
+/// 5.8 on 5.6 (the same f_ub, 0.5 for 0.6), get their own smaller shear.
 #[test]
 fn a_stronger_bolt_keeps_the_members_strength_as_a_lower_bound() {
     let fub = |g: &str, u: u32| format!("ultimate = \"{u} MPa\", grade = \"{g}\"");
@@ -1050,6 +1047,23 @@ fn a_stronger_bolt_keeps_the_members_strength_as_a_lower_bound() {
                 "6.8",
                 one(0.016, 500e6, 0.5),
             ),
+            // A smaller bolt of a higher grade: its own area.
+            (
+                code,
+                fub("5.6", 500),
+                "12 mm",
+                "8.8",
+                one(0.012, 500e6, 0.6),
+            ),
+            // The member's capacity more than the code gives an 8.8 M16
+            // (below), its f_ub a lower bound all the same.
+            (
+                code,
+                format!("{}, ultimate = \"500 MPa\"", cap("5.6", 65)),
+                "16 mm",
+                "8.8",
+                one(0.016, 500e6, 0.6),
+            ),
             (code, fub("5.6", 500), "16 mm", "4.6", None),
             (code, fub("8.8", 800), "20 mm", "5.6", None),
             // The first number the same, the strength written with the
@@ -1077,7 +1091,13 @@ fn a_stronger_bolt_keeps_the_members_strength_as_a_lower_bound() {
         "5.8",
         Some(one_bolt(ASCE, 0.016, 500e6, 0.0)),
     ));
-    cases.push((SIA, fub("5.6", 500), "16 mm", "5.8", None));
+    cases.push((
+        SIA,
+        fub("5.6", 500),
+        "16 mm",
+        "5.8",
+        Some(one_bolt(SIA, 0.016, 500e6, 0.5)),
+    ));
     for (code, member, d, grade, by_hand) in cases {
         let at_n2 = format!("count = 1, diameter = \"{d}\", grade = \"{grade}\"");
         let (_, c) = graded(code, &member, &at_n2, &BoltLibrary::default());
@@ -1106,19 +1126,6 @@ fn a_stronger_bolt_keeps_the_members_strength_as_a_lower_bound() {
             ),
         }
     }
-    // A smaller bolt of a higher grade: M12 8.8 on M16 5.6, 800 x 144 below
-    // 500 x 256.
-    let (_, c) = graded(
-        ASCE,
-        &fub("5.6", 500),
-        "count = 1, diameter = \"12 mm\", grade = \"8.8\"",
-        &BoltLibrary::default(),
-    );
-    assert!(
-        (c.tension_assumed.iter()).any(|n| n.starts_with("bolt shear not checked: the end's 8.8")),
-        "{:?}",
-        c.tension_assumed
-    );
     // A library's own shear capacity and no f_ub: the capacity is the
     // bolt's, the f_ub for the bearing the member's.
     let (_, c) = graded(
@@ -1195,6 +1202,32 @@ fn a_bolts_f_u_not_given_beside_its_capacity_is_said() {
                 "{code} {size} {grade} {:?}",
                 c.tension_assumed
             );
+        }
+    }
+}
+
+/// The same with the member's shear capacity alone, no f_ub and no grade
+/// (2026-12-26): taken as before for a library's 5.6 of the same diameter,
+/// now said as not checked (before, not a word); for an 8.8, which by the
+/// code carries more than 38 kN, as a lower bound.
+#[test]
+fn a_capacity_without_a_grade_taken_for_a_graded_bolt_is_said() {
+    for code in [ASCE, SIA] {
+        for (grade, below) in [("8.8", true), ("5.6", false)] {
+            let (_, c) = graded(
+                code,
+                "shear_capacity = \"38 kN\"",
+                "count = 1, bolt = \"L16\"",
+                &library_bolt(grade, ""),
+            );
+            let shear = if code == ASCE { 38e3 } else { 38e3 / 1.25 };
+            assert!((c.tension.clone().unwrap().0 - shear).abs() < 1.0);
+            let said: Vec<_> = (c.tension_assumed.iter())
+                .filter(|n| n.starts_with(&format!("strength of the end's {grade} bolts")))
+                .collect();
+            assert_eq!(said.len(), 1, "{:?}", c.tension_assumed);
+            assert_eq!(said[0].contains("lower bound"), below, "{}", said[0]);
+            assert_eq!(said[0].contains("not checked"), !below, "{}", said[0]);
         }
     }
 }

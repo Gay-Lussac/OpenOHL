@@ -600,21 +600,23 @@ THE SAFE SIDE**, said with both grades and the joint, until a library bolt
 gives the strength or the member's bolts have the end's grade
 ([Design › Bolt grade…](../user-guide/bolt-grade.md)).
 
-**The member's strength is kept as a lower bound** where a bolt of the end is
-shown to carry at least as much as one of the member's (2026-12-26; built, in
-active development, not approved yet; **on the safe side**, said). The strength of
-the end's bolt is then its grade's, \\( f_{ub} \\) = 100 N/mm² times the first
-number for the classes 4.6 to 10.9 (SIA 263:2013, Table 2; ASCE 10-97 has no
-grades). Compared are both ways of failing on the bolt's side: its shear by
-4.3.2, with diameter and area, the threads in the plane, against what the
-member's bolt gives (its capacity, else its \\( f_{ub} \\)); and its \\( f_{ub} \\),
-which limits the bearing (4.4), against the member's. The check then takes the
-member's \\( f_{ub} \\) with the end's own diameter, or the member's capacity
-for the same diameter: never more than the end's bolt carries. An 8.8 bolt on
-a member with 5.6 ones of 500 N/mm² is so checked with 500.
-Where this cannot be shown (a grade that is in no table, a smaller bolt that
-carries less) nothing is checked, as above. The grade is the
-library bolt's, else the one typed at the end; both given and different: the
+**The member's strength is kept as a lower bound** where the end's grade shows
+that its bolts have at least that (2026-12-26; built, in active development, not
+approved yet; **on the safe side**, said). The strength of the end's bolt is then
+its grade's, \\( f_{ub} \\) = 100 N/mm² times the first number for the classes
+4.6 to 10.9 (SIA 263:2013, Table 2; ASCE 10-97 has no grades):
+
+- the member's \\( f_{ub} \\), where the end's by its grade is not smaller, in
+  the shear (4.3.2) with the end's own diameter and area and in the bearing
+  (4.4): never more than the end's bolt carries, whatever its size. An 8.8 bolt
+  on a member with 5.6 ones of 500 N/mm² is so checked with 500; an M12 8.8 on a
+  member with M16 5.6 with 500 and the M12's area;
+- the member's shear capacity for the same diameter, only where 4.3.2 gives a
+  bolt of the end's grade at least that; else its \\( f_{ub} \\) as above.
+
+Where this cannot be shown (a weaker grade, one that is in no table, the member's
+\\( f_{ub} \\) not given and another diameter) nothing is checked, as above. The grade is
+the library bolt's, else the one typed at the end; both given and different: the
 library's is kept, and said. A typed grade is not used where the strength is
 the member's and the member's bolts name no grade (said): whose strength it
 is is then not known. Bolts of another diameter without a grade take the
@@ -866,7 +868,7 @@ said in what governs (`[assumed: …]`):
 | how holes are made | punched: + 1.6 mm in the net section and block shear (3.10.1) |
 | bolt's tensile strength | bearing on the member's \\( f_u \\) |
 | block shear data | not checked, said |
-| an end's bolts of another grade than the member's, without a strength of their own | the member's strength is not theirs: bolt shear not checked, bearing by the member's steel alone: **not on the safe side**, said with both grades; kept as a lower bound where one of them is shown to carry at least as much (2026-12-26) |
+| an end's bolts of another grade than the member's, without a strength of their own | the member's strength is not theirs: bolt shear not checked, bearing by the member's steel alone: **not on the safe side**, said with both grades; kept as a lower bound where the end's grade has at least the member's \\( f_{ub} \\) (2026-12-26) |
 | an end's bolts of another diameter, no strength and no grade | the member's \\( f_{ub} \\); a weaker bolt carries less: **not on the safe side**, said (2026-12-26) |
 | the same with a shear capacity of their own, or of a grade below the \\( f_{ub} \\) taken where the member's bolts name none | that \\( f_{ub} \\) for the bearing: **not on the safe side**, said (2026-12-26) |
 | an end's bolt in no bolt library | the member's bolts, with the smaller number of the two and with the member's own, the weaker counts; its own size and strength not checked: **not on the safe side**, said with the bolt and the joint (2026-12-26) |

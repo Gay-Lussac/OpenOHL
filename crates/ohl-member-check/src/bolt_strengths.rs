@@ -20,7 +20,7 @@
 use std::collections::BTreeMap;
 
 use ohl_structures::StructureType;
-use ohl_structures::bolts::{BoltLibrary, SIA263_GRADES_SOURCE, StandardGrade};
+use ohl_structures::bolts::{BoltLibrary, BoltType, SIA263_GRADES_SOURCE, StandardGrade};
 use ohl_structures_fe::Model;
 use ohl_structures_fe::design::Grade;
 
@@ -56,6 +56,18 @@ fn listed(ids: &[String]) -> String {
     }
 }
 
+/// What the check does with the member's strength for an end's bolts of
+/// another grade that give none (2026-12-26).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Taken {
+    /// Keeps its f_ub as a lower bound.
+    Kept,
+    /// Keeps its shear capacity where the code shows it to be one.
+    ByTheCode,
+    /// Not taken: their shear not checked.
+    Not,
+}
+
 /// A library bolt with a strength and no grade, at ends with a grade typed
 /// whose strength is another.
 struct TypedFor {
@@ -73,9 +85,10 @@ struct TypedFor {
 /// ultimate strength is not their grade's: a member's own bolts, and the
 /// bolts at a member's end whose library gives no strength, for which the
 /// check takes the member's own bolts' — or none, their shear not checked,
-/// where the member's are of another grade (2026-12-26), unless the code
-/// shows that they carry at least as much (each code's own: said here that
-/// it depends on it, at the member which it is). One line per grade
+/// where the member's are of another grade (2026-12-26), unless the member's
+/// f_ub is a lower bound by their grade, or its shear capacity is one by the
+/// code (each code's own: said here that it depends on it, at the member
+/// which it is). One line per grade
 /// and strength; the lines of a strength above the grade's, and of a shear
 /// not checked, NOT ON THE SAFE SIDE.
 pub fn notes(t: &StructureType, model: &Model, lib: &BoltLibrary) -> Vec<String> {
@@ -86,9 +99,9 @@ pub fn notes(t: &StructureType, model: &Model, lib: &BoltLibrary) -> Vec<String>
     let mut ends: BTreeMap<(String, String), (bool, Vec<String>)> = BTreeMap::new();
     // (Grade typed, library bolt) → what is said of them.
     let mut typed_for: BTreeMap<(String, String), TypedFor> = BTreeMap::new();
-    // (Grade at the end, the member's grade, the end's f_ub not the
-    // smaller) → the ends not checked, or by the code perhaps.
-    let mut other: BTreeMap<(String, String, bool), Vec<String>> = BTreeMap::new();
+    // (Grade at the end, the member's grade, what the check does) → the
+    // ends.
+    let mut other: BTreeMap<(String, String, Taken), Vec<String>> = BTreeMap::new();
     for m in &model.members {
         let (Some(b), None) = (m.design.bolts, &m.design.bolt_grade) else {
             continue;
@@ -142,10 +155,15 @@ pub fn notes(t: &StructureType, model: &Model, lib: &BoltLibrary) -> Vec<String>
                 && (b.ultimate.is_some() || b.shear_capacity.is_some())
             {
                 let of = |g: Grade| StandardGrade::sia263(&g.name()).map(|g| g.ultimate_mpa * 1e6);
-                let theirs = b.ultimate.or(of(own));
-                let maybe =
-                    matches!((of(end), theirs), (Some(a), Some(b)) if a >= b * (1.0 - SAME));
-                (other.entry((end.name(), own.name(), maybe)))
+                // (The same comparison as the codes' plugins make.)
+                let covers = |u: f64| of(end).is_some_and(|x| x >= u * (1.0 - 1e-9));
+                let size = |id: &BoltType| (id.diameter.si() - b.diameter).abs() < 1e-9;
+                let taken = match b.ultimate {
+                    Some(u) if covers(u) => Taken::Kept,
+                    None if of(own).is_none_or(covers) && l.is_none_or(size) => Taken::ByTheCode,
+                    _ => Taken::Not,
+                };
+                (other.entry((end.name(), own.name(), taken)))
                     .or_default()
                     .push(at);
                 continue;
@@ -197,21 +215,30 @@ pub fn notes(t: &StructureType, model: &Model, lib: &BoltLibrary) -> Vec<String>
             },
         ));
     }
-    for ((g, own, maybe), ids) in other {
+    for ((g, own, taken), ids) in other {
         out.push(format!(
             "{}bolts of grade {g} at {} member end(s) ({}) without a strength \
              of their own, on members whose bolts are {own}: {}. Choose a bolt of the library that \
              gives its strength at these \
              ends, or set the grade of these members' bolts (OHL-Structure, Design › Bolt grade…)",
-            if maybe { "" } else { "NOT ON THE SAFE SIDE: " },
+            if taken == Taken::Not {
+                "NOT ON THE SAFE SIDE: "
+            } else {
+                ""
+            },
             ids.len(),
             listed(&ids),
-            if maybe {
-                "the check keeps that strength, less than such a bolt holds, where by its code one \
-                 of them carries at least as much as one of the member's; where not, their shear is \
-                 not checked. Which, the member's own notes say"
-            } else {
-                "that strength is not theirs, and their shear is not checked"
+            match taken {
+                Taken::Kept => {
+                    "the check keeps the f_ub of these as a lower bound, with the end's own size \
+                     and factor: by their grade the end's bolts have at least that"
+                }
+                Taken::ByTheCode => {
+                    "the check keeps their shear capacity where by its code one of the end's \
+                     bolts carries at least as much; where not, their shear is not checked. \
+                     Which, the member's own notes say"
+                }
+                Taken::Not => "that strength is not theirs, and their shear is not checked",
             },
         ));
     }

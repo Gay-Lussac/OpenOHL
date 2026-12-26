@@ -193,8 +193,8 @@ out. Each change is one undo step.
   says that the check takes that of the member's own bolts. Not where its grade
   is another than theirs (2026-12-26; built, in active development, not
   approved yet): the shear of these bolts is then not checked, NOT ON THE SAFE
-  SIDE, unless they are shown to carry at least as much by the code (the
-  member's strength then stands for theirs, said), until you choose a library
+  SIDE, unless their grade is at least as strong (the member's strength then
+  stands for theirs, with their own size, said), until you choose a library
   bolt that gives its strength or set the members'
   [bolt grade](bolt-grade.md). Bolts of another diameter whose grade is not
   given either are checked with the member's strength, NOT ON THE SAFE SIDE:

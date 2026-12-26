@@ -22,16 +22,34 @@ pub fn other_grade(own: &EndBolts, member: Option<&Bolts>) -> Option<(Grade, Gra
 /// How the words begin that say an end's bolts are not checked in shear.
 pub const NO_SHEAR: &str = "bolt shear not checked";
 
-/// Whether the `member`'s strength is a lower bound for the end's bolts
-/// `own` of `diameter`, of another grade than theirs, or theirs not known,
-/// and without a strength of their own (2026-12-26): one of them is shown to carry at least as much as one
-/// of the member's by the code (`one`: what it gives one bolt in one plane
-/// from its diameter, grade and strengths, the threads in the plane), its
-/// f_ub by its grade ([`Grade::ultimate`]), and that f_ub is not smaller
-/// either (the bearing takes the bolt's by some codes). Not by the grades'
-/// names: 5.8 has the f_ub of 5.6 and by SIA 263 the smaller factor, and a
-/// smaller bolt of a higher grade can carry less.
-fn at_least_the_members(
+/// (Equal but for the rounding: 6.8 for 5.6 by SIA 263.)
+fn reaches(have: f64, need: f64) -> bool {
+    have >= need * (1.0 - 1e-9)
+}
+
+/// The `member`'s f_ub as a lower bound of that of the end's bolts `own`,
+/// Pa (2026-12-26): these name a grade that is not the member's, and give no
+/// f_ub; by their grade ([`Grade::ultimate`]) it is at least the member's.
+/// With it each code works out what the end's bolts carry, with their own
+/// diameter, area and factor: a smaller bolt of a higher grade, and one of
+/// the same f_ub with a smaller factor (SIA 263: 5.8 on 5.6), get less than
+/// one of the member's.
+fn lower_ultimate(own: &EndBolts, member: Option<&Bolts>) -> Option<f64> {
+    let (grade, theirs) = (own.grade?, member?);
+    if own.ultimate.is_some() || theirs.grade == Some(grade) {
+        return None;
+    }
+    let taken = theirs.ultimate?;
+    reaches(grade.ultimate()?, taken).then_some(taken)
+}
+
+/// Whether the `member`'s shear capacity is a lower bound for the end's
+/// bolts `own` of its `diameter`, of another grade than theirs, or theirs
+/// not known, and without a strength of their own (2026-12-26): by the code
+/// one of them carries at least that (`one`: what the code gives one bolt in
+/// one plane from its diameter, grade and strengths, the threads in the
+/// plane; its f_ub by its grade), and its f_ub is not smaller either.
+fn lower_capacity(
     own: &EndBolts,
     diameter: f64,
     member: Option<&Bolts>,
@@ -58,8 +76,6 @@ fn at_least_the_members(
         shear_planes: 1,
         ..*m
     };
-    // (Equal but for the rounding: 6.8 for 5.6 by SIA 263.)
-    let reaches = |have: f64, need: f64| have >= need * (1.0 - 1e-9);
     m.ultimate.is_none_or(|u| reaches(ultimate, u))
         && matches!((one(&ends), one(&members)), (Some(have), Some(need)) if reaches(have, need))
 }
@@ -71,19 +87,22 @@ fn at_least_the_members(
 fn strength_note(own: &EndBolts, member: Option<&Bolts>, b: &Bolts, kept: bool) -> Option<String> {
     let m = member?;
     let shank = own.shear_capacity_shank.is_some() && own.threads_in_shear == Some(false);
+    if let (true, Some(g)) = (kept, own.grade) {
+        let what = if shank || own.shear_capacity.is_some() {
+            "f_u"
+        } else {
+            "strength"
+        };
+        let theirs = m.grade.map_or(String::new(), |g| format!("{} ", g.name()));
+        return Some(format!(
+            "{what} of the end's {} bolts not given: that of the member's {theirs}bolts kept as a \
+             lower bound (by their grade the end's have at least that, taken with their own size \
+             and factor)",
+            g.name()
+        ));
+    }
     if let Some((end, theirs)) = other_grade(own, member) {
         let (end, theirs) = (end.name(), theirs.name());
-        if kept && (b.ultimate.is_some() || b.shear_capacity != own.shear_capacity) {
-            let what = if shank || own.shear_capacity.is_some() {
-                "f_u"
-            } else {
-                "strength"
-            };
-            return Some(format!(
-                "{what} of the end's {end} bolts not given: that of the member's {theirs} bolts \
-                 kept as a lower bound (one of the end's carries at least as much by the code)"
-            ));
-        }
         if (m.ultimate.is_some() || m.shear_capacity.is_some())
             && !shank
             && b.shear_capacity.is_none()
@@ -101,7 +120,11 @@ fn strength_note(own: &EndBolts, member: Option<&Bolts>, b: &Bolts, kept: bool) 
             )
         });
     }
-    if own.ultimate.is_some() || own.shear_capacity.is_some() || shank || b.ultimate.is_none() {
+    if own.ultimate.is_some()
+        || own.shear_capacity.is_some()
+        || shank
+        || (b.ultimate.is_none() && b.shear_capacity.is_none())
+    {
         return None;
     }
     let size = (b.diameter - m.diameter).abs() >= 1e-9;
@@ -111,11 +134,6 @@ fn strength_note(own: &EndBolts, member: Option<&Bolts>, b: &Bolts, kept: bool) 
             "strength and grade of the end's {end:.0} mm bolts not given: the strength of the \
              member's {theirs:.0} mm bolts taken, not checked that these have it — a weaker bolt \
              carries less; name a library bolt that gives its strength, or give the end's `grade`"
-        )),
-        (Some(g), None) if kept => Some(format!(
-            "strength of the end's {} bolts not given: that of the member's bolts kept as a lower \
-             bound (one of the end's carries at least as much by the code)",
-            g.name()
         )),
         (Some(g), None) => Some(format!(
             "strength of the end's {} bolts not given: the member's taken, whose grade is not \
@@ -130,8 +148,8 @@ fn strength_note(own: &EndBolts, member: Option<&Bolts>, b: &Bolts, kept: bool) 
 /// The bolts at one end: what the end's connection gives over the
 /// member's (a hole, shear capacity of the member's only for bolts of the
 /// same diameter; its strengths not where both grades are known and
-/// differ, but where they are a lower bound: [`at_least_the_members`],
-/// 2026-12-26); with the library's shear capacity with the threads
+/// differ, but where they are a lower bound: [`lower_ultimate`],
+/// [`lower_capacity`], 2026-12-26); with the library's shear capacity with the threads
 /// out of the shear plane and whether the threads are in it. `one`: what
 /// the code gives one bolt in shear, one plane, N.
 pub fn end_bolts(
@@ -175,13 +193,19 @@ pub fn end_bolts(
         notes.extend(strength_note(&own, d.bolts.as_ref(), &b, false));
         return Some((b, None, None));
     };
-    // The member's strengths, but not for bolts of another grade which
-    // may carry less.
-    let kept = own.grade != d.bolts.and_then(|b| b.grade)
-        && at_least_the_members(&own, diameter, d.bolts.as_ref(), one);
-    let lent = d
-        .bolts
-        .filter(|_| kept || other_grade(&own, d.bolts.as_ref()).is_none());
+    // The member's strengths, but not for bolts of another grade which may
+    // carry less: its f_ub as a lower bound by their grade, its capacity as
+    // one by the code.
+    let member = d.bolts;
+    let lent = member.filter(|_| other_grade(&own, member.as_ref()).is_none());
+    let lower = lower_ultimate(&own, member.as_ref());
+    let capacity = member
+        .filter(|b| (b.diameter - diameter).abs() < 1e-9)
+        .and_then(|b| b.shear_capacity);
+    let graded = own.grade.is_some() && own.grade != member.and_then(|b| b.grade);
+    let covered =
+        graded && capacity.is_some() && lower_capacity(&own, diameter, member.as_ref(), one);
+    let kept = lower.is_some() || covered && own.shear_capacity.is_none();
     let same = d.bolts.filter(|b| (b.diameter - diameter).abs() < 1e-9);
     let b = Bolts {
         diameter,
@@ -216,10 +240,12 @@ pub fn end_bolts(
                 .or(worked.map(|w| w.0))
                 .unwrap_or(1)
         },
-        shear_capacity: own.shear_capacity.or(lent
-            .filter(|b| (b.diameter - diameter).abs() < 1e-9)
-            .and_then(|b| b.shear_capacity)),
-        ultimate: own.ultimate.or(lent.and_then(|b| b.ultimate)),
+        // (A capacity not shown to be a lower bound: the f_ub that is one
+        // before it.)
+        shear_capacity: own
+            .shear_capacity
+            .or(capacity.filter(|_| covered || lent.is_some() && lower.is_none())),
+        ultimate: own.ultimate.or(lower).or(lent.and_then(|b| b.ultimate)),
         holes: layout.or(d.bolts.and_then(|b| b.holes)),
         grade: own.grade.or(same.and_then(|b| b.grade)),
     };

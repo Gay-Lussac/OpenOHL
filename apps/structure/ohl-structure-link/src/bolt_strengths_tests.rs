@@ -113,8 +113,8 @@ fn an_end_taking_the_strength_of_another_grade_is_said() {
              strength of their own: the check takes that of the member's own bolts, 800 MPa"
         ));
     }
-    // A grade whose strength is not below the member's: by the code it may
-    // keep the member's, so not said as not checked here.
+    // A grade whose strength is not below the member's: the member's kept as
+    // a lower bound, by both codes, so not said as not checked.
     let s = said(
         &text("count = 2, diameter = \"20 mm\", grade = \"10.9\""),
         &lib,
@@ -122,7 +122,15 @@ fn an_end_taking_the_strength_of_another_grade_is_said() {
     assert!(
         s.len() == 1
             && s[0].starts_with("bolts of grade 10.9 at 1 member end(s) (BD at B)")
-            && s[0].contains("the check keeps that strength"),
+            && s[0].contains("the check keeps the f_ub of these as a lower bound"),
+        "{s:?}"
+    );
+    // The member's shear capacity alone: whether it is one, the code says.
+    let capacity = text("count = 2, diameter = \"20 mm\", grade = \"10.9\"")
+        .replace("ultimate = \"800 MPa\"", "shear_capacity = \"60 kN\"");
+    let s = said(&capacity, &lib);
+    assert!(
+        s.len() == 1 && s[0].contains("where by its code one of the end's bolts carries"),
         "{s:?}"
     );
     for right in [
