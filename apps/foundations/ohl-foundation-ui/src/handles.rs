@@ -277,6 +277,7 @@ impl FoundationPanel {
                     && p.drawn_now
                     && !self.is_adding()
                     && !self.is_copying()
+                    && !self.is_piling()
             })
             .and_then(Picked::drawn);
         let Some(f) = of else {

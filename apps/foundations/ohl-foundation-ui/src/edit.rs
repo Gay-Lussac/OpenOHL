@@ -21,6 +21,7 @@ use crate::forms::{
 };
 use crate::inside_forms::USUAL_DENSITY;
 use crate::picked::{Kept, Picked, bare, below, option_of};
+use crate::piling::ADD_MICROPILES;
 use crate::tree::{self, Move};
 
 /// Widths of the columns: names, values, origins, documents.
@@ -74,6 +75,8 @@ pub(crate) enum Wants {
     Library(Option<String>),
     /// The values of the table at the way made an entry of the list.
     TakeIn(String, List),
+    /// The tool that sets micropiles.
+    Piles,
 }
 
 impl Editing {
@@ -530,7 +533,8 @@ impl<T: Kept> Form<'_, T> {
                 if r.on_hover_text(tip).clicked() {
                     self.state.wants = Some(Wants::Library(now.cloned()));
                 }
-                if !typed {
+                // (What a tool is about to add is in no file yet.)
+                if !typed || !self.state.of.is_empty() {
                     return;
                 }
                 let r = ui.small_button("Make an entry\u{2026}");
@@ -1015,6 +1019,14 @@ impl<T: Kept> Form<'_, T> {
                 });
             }
             asked = row_buttons(ui, r, rows.len(), now);
+            if here == "footing.pile"
+                && ui
+                    .button(format!("{ADD_MICROPILES}\u{2026}"))
+                    .on_hover_text("By clicks on the pad's plan: one by one, in a row or in a ring")
+                    .clicked()
+            {
+                self.state.wants = Some(Wants::Piles);
+            }
             if let Some(toml::Value::Table(row)) = rows.get(now) {
                 ui.add_space(4.0);
                 let row_way = format!("{here}.{now}");

@@ -766,53 +766,68 @@ const PILE_HOLE: Field = needed(
     "The drilled hole's",
 );
 
+const PILE_NAME: Part = Part::One(open(
+    "name",
+    "Name",
+    Kind::Text,
+    NOT_GIVEN,
+    "Results name the row so",
+));
+const PILE_BOND: Part = Part::One(needed(
+    "bond_length",
+    "Bond length",
+    Kind::Quantity(&M),
+    "Its lowest part, that holds in the ground",
+));
+const PILE_ENTRY: Part = inside::entry(
+    "A micropile of the library of foundation parts, by its id: its hole, bar, casing and \
+         grout count here where nothing is typed below. How far down its casing goes is typed here",
+);
+const PILE_BAR: Part = Part::Either(Either {
+    label: "Bar",
+    help: "By its diameter, or by its area where its thread or a hole in it counts",
+    options: &[
+        (
+            "by its diameter",
+            &[needed(
+                "bar_diameter",
+                "Diameter of the bar",
+                Kind::Quantity(&MM),
+                "Less what rusts away",
+            )],
+        ),
+        (
+            "by its area",
+            &[needed(
+                "bar_area",
+                "Area of the bar",
+                Kind::Quantity(&MM2),
+                "Less what rusts away",
+            )],
+        ),
+    ],
+});
+
+/// What piles set together have in common to begin with.
+pub(crate) const PILE_ALIKE: &[Part] = &[
+    PILE_NAME,
+    PILE_ENTRY,
+    Part::One(PILE_LENGTH),
+    PILE_BOND,
+    Part::One(PILE_HOLE),
+    PILE_BAR,
+];
+
 const PILE: &[Part] = &[
-    Part::One(open(
-        "name",
-        "Name",
-        Kind::Text,
-        NOT_GIVEN,
-        "Results name the row so",
-    )),
+    PILE_NAME,
     Part::One(PILE_HEADS),
     Part::One(PILE_RAKE),
     Part::One(PILE_TOWARDS),
     Part::One(PILE_LENGTH),
-    Part::One(needed(
-        "bond_length",
-        "Bond length",
-        Kind::Quantity(&M),
-        "Its lowest part, that holds in the ground",
-    )),
-    inside::entry(
-        "A micropile of the library of foundation parts, by its id: its hole, bar, casing and \
-         grout count here where nothing is typed below. How far down its casing goes is typed here",
-    ),
+    PILE_BOND,
+    PILE_ENTRY,
     Part::One(PILE_HOLE),
-    Part::Either(Either {
-        label: "Bar",
-        help: "By its diameter, or by its area where its thread or a hole in it counts",
-        options: &[
-            (
-                "by its diameter",
-                &[needed(
-                    "bar_diameter",
-                    "Diameter of the bar",
-                    Kind::Quantity(&MM),
-                    "Less what rusts away",
-                )],
-            ),
-            (
-                "by its area",
-                &[needed(
-                    "bar_area",
-                    "Area of the bar",
-                    Kind::Quantity(&MM2),
-                    "Less what rusts away",
-                )],
-            ),
-        ],
-    }),
+    PILE_BAR,
     Part::One(open(
         "bar_yield",
         "Yield strength of the bar",

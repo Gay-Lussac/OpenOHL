@@ -374,7 +374,8 @@ said too, before Run.
 1. Click **Add a foundation…** over the 3D view. The view goes to the feet, and the window opens.
 2. Pick the shape. One that cannot stand under this structure is greyed; its hover says why.
 3. Move the pointer in the 3D view: the first measure goes with it. Click to set it; the next one follows.
-   Or type any of them in the window. The heads of micropiles and the diameter of their holes are typed.
+   Or type any of them in the window. The heads of micropiles and the diameter of their holes are typed; or start with **Pad under each leg** and use
+   [Add micropiles](#add-micropiles) after.
 4. **Add**. The page **Measures** opens and lists what is still needed: its id, what its concrete
    weighs, the fill of the pit.
 
@@ -436,6 +437,49 @@ beginning of a new one. It is always a copy: the other file stays as it is.
   ([A foundation goes to another library](#a-foundation-goes-to-another-library)).
 - It is not calculated for this structure by that: **Run** says whether it holds here.
 - **Undo** on the page **Measures** takes the new id back: the copy never has the other one's.
+
+### Add micropiles
+
+![The window Add micropiles: the pad seen from above with its chimney, a row of three piles there are, in grey, and six new ones in a ring, in blue, each with an arrow the way it leans; the fields below, and the piles in blue under the pylon's feet](../images/foundations-app-piles.png)
+
+**What it is for.** Micropiles under the pad, their heads set on its plan: one by one, in a row, or in a ring.
+
+**How to use it:**
+
+1. On the page **Measures**, under **Micropiles**, click **Add micropiles…**. The foundation needs its pad's measures first.
+2. Pick **One by one**, **In a row** or **In a ring**.
+3. Click on the plan: every head; or the first and the last head of the row; or one place on the ring, which
+   gives its radius and where it begins. What you click is written into the fields; type there instead if you
+   prefer.
+4. Type how many, how they lean, how long they are and their hole.
+5. **Add**.
+
+| Control | What it does |
+|---|---|
+| The plan | The pad from above, up is ahead along the line. Grey: the piles there are. Blue: the new ones, with an arrow the way they lean. Red: they cannot be so; the line below says why. |
+| **Heads** | *One by one.* From the pad's middle: across the line, then along it. A click on a head takes it out. |
+| **Number** | *In a row, in a ring.* *needed* |
+| **First head**, **Last head** | *In a row.* A third click on the plan begins anew. |
+| **Spacing** | *In a row.* From middle to middle. Not given: spread evenly between the two heads. Given: from the first head towards the last. |
+| **Radius**, **Begins at** | *In a ring.* Round the pad's middle; the first head clockwise from ahead. |
+| **Leans by** | Off the upright. Not given: upright. |
+| **each away from the pad's middle** | Each leans straight outwards. Else **Leans towards**, one way for all. |
+| **Values of** | The length, hole, bar, casing and all else as in a row there is. Only where there is one. |
+| **Name** to **Bar** | What all the new piles have; as on the page Measures ([micropiles](#make-or-edit-a-foundation)). |
+| **Add** (Enter) | Writes them. Greyed until the heads, the length and the hole are there; its hover says what is not. |
+| **Cancel** (Escape) | Nothing changes. |
+
+**Keys:** **Alt** held: clicks without steps. The steps are those of [Drag a size](#drag-a-size).
+
+**Good to know:**
+
+- **Nothing is proposed**: no number, spacing, lean, length or bar. What the piles need besides (the bond length, the
+  bar) is listed in the window, and stays *needed* on the page Measures.
+- The plan is the pad of the leg ahead on the right. The other legs get the same piles, mirrored: what leans outwards
+  there leans outwards under every leg.
+- Piles that lean each another way are rows of their own in the file. Set the first ones with a casing and all their
+  values, then use **Values of** for the ring: else each row's casing has to be typed on its own.
+- **Undo** takes back all of them in one step.
 
 ### Drag a size
 

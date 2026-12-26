@@ -398,3 +398,84 @@ fn a_foundation_begins_as_a_copy() {
     edit(&mut h, 0);
     assert_eq!(says(&h, "Id", 0), "S12-pad");
 }
+
+const PILES: &str = "Add micropiles\u{2026}";
+
+/// Micropiles in a row and in a ring by clicks on the pad's plan: seen before
+/// they are there, none of their values proposed, one step to undo.
+#[test]
+fn micropiles_are_set_on_the_plan() {
+    let dir = folder("piles");
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "pad-footing");
+    edit(&mut h, 0);
+    h.get_by_label(PILES).scroll_to_me();
+    h.run_steps(3);
+    click(&mut h, PILES);
+    assert!(h.state().panel.is_piling() && is_disabled(&h, "Add"));
+    let on = |h: &Harness<'static, FoundationsApp>, at| h.state().panel.plan_at(at).unwrap();
+    // The pointer has the next head; only a click sets it.
+    let p = on(&h, [1.0, 1.0]);
+    go(&mut h, p);
+    assert_eq!(says(&h, "First head", 0), "");
+    click_at(&mut h, p);
+    assert_eq!(says(&h, "First head", 0), "1 m, 1 m");
+    let p = on(&h, [1.0, -1.0]);
+    click_at(&mut h, p);
+    assert_eq!(says(&h, "Last head", 0), "1 m, -1 m");
+    assert!(has(&h, "Still needed: Number"));
+    typed(&mut h, "Number", 0, "3");
+    typed(&mut h, "Leans by", 0, "10");
+    typed(&mut h, "Leans towards", 0, "90 deg");
+    assert!(has(&h, "3 piles under each pad, 1 m from middle to middle"));
+    assert!(has(&h, "Still needed: Length") && is_disabled(&h, "Add"));
+    typed(&mut h, "Length", 0, "8 m");
+    typed(&mut h, "Diameter of the hole", 0, "150 mm");
+    assert!(!is_disabled(&h, "Add"));
+    assert!(has(
+        &h,
+        "Asked for on the page Measures: Bond length, Diameter of the bar"
+    ));
+    if ohl_render::headless_device().is_ok() {
+        assert!(h.state_mut().foundation_drawn().is_some(), "a ghost");
+    }
+    let file = dir.join("Foundations/pad-footing.ohlfo");
+    let before = std::fs::read(&file).unwrap();
+    click(&mut h, "Add");
+    assert!(!h.state().panel.is_piling() && !h.state().panel.running());
+    assert_eq!(says(&h, "Leans towards", 0), "90 deg");
+    assert_eq!(says(&h, "Heads", 0), "1 m, 1 m; 1 m, 0 m; 1 m, -1 m");
+    assert_eq!(says(&h, "Bond length", 0), "", "still needed");
+    typed(&mut h, "Bond length", 0, "5 m");
+    typed(&mut h, "Diameter of the bar", 0, "40 mm");
+    // A ring round the chimney, each leaning outwards, the rest as the row.
+    click(&mut h, PILES);
+    click(&mut h, "In a ring");
+    let p = on(&h, [0.0, 0.7]);
+    click_at(&mut h, p);
+    assert_eq!(says(&h, "Radius", 0), "0.7 m");
+    typed(&mut h, "Number", 0, "6");
+    // (The first is that of the row there is, on the page.)
+    typed(&mut h, "Leans by", 1, "15");
+    click(&mut h, "each away from the pad's middle");
+    choose(&mut h, "Values of", "row 1");
+    assert!(!is_disabled(&h, "Add"));
+    assert!(has(&h, "6 rows: one for each way they lean"));
+    look_at_the_feet(&mut h, 2.5);
+    screen_shot(&mut h, "foundation-piles");
+    key(&mut h, Modifiers::NONE, Key::Enter);
+    assert!(!h.state().panel.is_piling());
+    let to = dir.join("Foundations/piled.ohlfo");
+    h.state_mut().panel.save_page_as(to.clone());
+    h.run_steps(4);
+    let text = std::fs::read_to_string(&to).unwrap();
+    let f = ohl_foundation_model::foundation::FoundationType::parse(&text).unwrap();
+    assert_eq!(f.footing.unwrap().piles.len(), 7);
+    assert_eq!(std::fs::read(&file).unwrap(), before);
+    // Escape: nothing added.
+    click(&mut h, PILES);
+    typed(&mut h, "Number", 0, "4");
+    key(&mut h, Modifiers::NONE, Key::Escape);
+    assert!(!h.state().panel.is_piling());
+    assert!(!has(&h, "Changes not saved"));
+}

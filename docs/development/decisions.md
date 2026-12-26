@@ -147,6 +147,19 @@ Built, in active development (not approved yet). No calculation and no format ch
 - **A new foundation is drawn as soon as the measures of its shape are there**, before its id, weights and origins are.
   Before, nothing was seen until the last field was filled in. It still cannot be run without them.
 
+## 2026-12-26 (foundations: micropiles on the pad's plan)
+
+Built, in active development (not approved yet). No calculation and no format changes. Guide:
+[Add micropiles](../user-guide/foundations-app.md#add-micropiles); roadmap: OHL-Foundations point 14.
+
+- **A plan in the window, not clicks in the 3D view**: heads under a pad are hidden by it, and a plan has the steps and
+  the edges in true shape.
+- **A click writes into the fields.** What was clicked can be read, changed and typed; there is one place where it stands.
+- **Piles that lean each another way are rows of their own**, since a row of the file has one lean and one way. The
+  window says how many rows it makes.
+- **Length and hole are asked for here**, because without them nothing can be drawn; what else a pile needs stays
+  *needed* on the page Measures and is listed in the window.
+
 ## 2026-12-26 (foundations: start from a copy)
 
 Built, in active development (not approved yet). No calculation and no format changes. Guide:

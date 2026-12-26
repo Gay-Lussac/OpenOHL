@@ -36,6 +36,8 @@ fn bars_are_defined_copied_and_taken_away() {
     let before = std::fs::read_to_string(dir.join(PAD)).unwrap();
     assert!(before.contains("version = 1"));
     assert!(!has(&h, "Steel inside"), "nothing of it is there");
+    h.get_by_label("Add: Bars of the pad").scroll_to_me();
+    h.run_steps(4);
     click(&mut h, "Add: Bars of the pad");
     assert!(has(&h, "Steel inside: not enough given"));
     typed(&mut h, "Cover", 0, "50");

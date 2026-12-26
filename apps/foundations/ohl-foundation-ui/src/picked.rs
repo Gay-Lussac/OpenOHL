@@ -235,6 +235,18 @@ impl<T: Kept> Picked<T> {
         p
     }
 
+    /// Another one with the same text, for what is only tried: in no file,
+    /// with the same entries at hand.
+    pub fn beside(&self) -> Self {
+        let mut p = Self::new(self.doc.plain().to_owned());
+        p.near.clone_from(&self.near);
+        p.copy_of = (self.doc.path().map(Path::to_path_buf)).or_else(|| self.copy_of.clone());
+        p.libraries.clone_from(&self.libraries);
+        p.parts.clone_from(&self.parts);
+        p.follow();
+        p
+    }
+
     fn of(doc: Doc) -> Self {
         let mut p = Self {
             doc,

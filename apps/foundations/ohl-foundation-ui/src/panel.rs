@@ -255,6 +255,8 @@ pub struct FoundationPanel {
     pub(crate) adding: Option<crate::adding::Adding>,
     /// The foundation about to be copied.
     pub(crate) copying: Option<crate::copying::Copying>,
+    /// Micropiles about to be added.
+    pub(crate) piling: Option<crate::piling::Piling>,
     norm: Option<String>,
     /// The files offered, and the checks found, with what went wrong.
     files: [Vec<PathBuf>; 3],
@@ -489,7 +491,7 @@ impl FoundationPanel {
             }
             (self.ask, self.carry) = (None, None);
             self.handles = Default::default();
-            (self.adding, self.copying) = (None, None);
+            (self.adding, self.copying, self.piling) = (None, None, None);
             self.chosen = Default::default();
             self.follow_line(host, true);
             self.take_back();
@@ -720,6 +722,7 @@ impl FoundationPanel {
             Page::Feet => self.file_page(ui, host, Which::Feet),
         }
         self.copying_ui(ui.ctx(), host, ui.max_rect());
+        self.piling_ui(ui.ctx(), host, ui.max_rect());
         self.question(ui.ctx(), host);
         self.carry_ui(ui.ctx(), host);
         asked
@@ -739,6 +742,7 @@ impl FoundationPanel {
             Some(Wants::TakeIn(way, list)) => {
                 self.take_in = Some(crate::take_in::TakeIn::of(way, list));
             }
+            Some(Wants::Piles) => self.add_micropiles(),
             None => {}
         }
     }

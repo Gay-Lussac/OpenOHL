@@ -12,6 +12,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | About / Delete / Unsaved changes | OHL-Structure | Help › About; Delete; closing | [structure-app#about-ohl-structure](structure-app.md#about-ohl-structure) |
 | About / Unsaved changes / Project created | OHL-Design | Help › About; closing; after New | [project-windows#about-ohl-design](project-windows.md#about-ohl-design) |
 | Add a foundation | OHL-Foundations | Add a foundation… over the 3D view | [foundations-app#add-a-foundation](foundations-app.md#add-a-foundation) |
+| Add micropiles | OHL-Foundations | Measures, Add micropiles… under Micropiles | [foundations-app#add-micropiles](foundations-app.md#add-micropiles) |
 | Alignment points table | OHL-Design | Tables menu / quick bar | [tables#the-alignment-points-table](tables.md#the-alignment-points-table) |
 | Alignments table | OHL-Design | Tables menu / quick bar | [tables#the-alignments-table](tables.md#the-alignments-table) |
 | Angles around structures | OHL-Design | Project › Structures › Angles around structures… | [angles-around-structures](angles-around-structures.md#angles-around-structures) |

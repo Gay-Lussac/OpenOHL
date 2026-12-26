@@ -361,9 +361,10 @@ impl FoundationsApp {
     }
 
     fn foundation_ui(&mut self, ui: &mut egui::Ui) {
-        let before = self.panel.is_copying();
+        let tool = |p: &FoundationPanel| p.is_copying() || p.is_piling();
+        let before = tool(&self.panel);
         let asked = self.with_host(|panel, host| panel.ui(ui, host)).flatten();
-        if self.panel.is_copying() && !before {
+        if tool(&self.panel) && !before {
             self.view.look_at_foundation();
         }
         match asked {

@@ -214,7 +214,7 @@ impl FoundationPanel {
         if self.adding.is_some() || host.feet.is_empty() {
             return;
         }
-        self.copying = None;
+        (self.copying, self.piling) = (None, None);
         let first = (0..NEW.len()).find(|k| unfit(*k, &host.feet).is_none());
         self.adding = first.map(Adding::new);
     }
@@ -224,10 +224,13 @@ impl FoundationPanel {
         self.adding.is_some()
     }
 
-    /// The foundation being added or copied, for the drawings.
+    /// The foundation a tool is about to make, for the drawings.
     pub(crate) fn ghost(&self) -> Option<FoundationType> {
         if let Some(c) = &self.copying {
             return c.ghost();
+        }
+        if self.is_piling() {
+            return self.piled();
         }
         let a = self.adding.as_ref()?;
         a.ghost(a.pointed.as_ref())
