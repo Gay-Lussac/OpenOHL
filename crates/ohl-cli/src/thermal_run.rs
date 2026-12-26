@@ -425,11 +425,14 @@ fn prepare(a: &TargetArgs, still: f64) -> Result<Inputs, String> {
             lidar_classes: a.lidar_classes.as_deref(),
             ground_role: &a.ground_role,
             corridor: a.corridor,
+            corridor_option: Some("--corridor"),
             max_edge: a.max_edge,
             thin: a.thin,
             rules: a.rules.as_deref(),
             clearance: a.clearance,
             cases: std::slice::from_ref(&base),
+            // (Its wires are the spans': the jumpers are not checked.)
+            wires: &ohl_clearance::WiresChecked::of(&line, &Default::default(), None).spans_only(),
             other_lines: &[],
             structures: &structures,
             insulators: &insulators,
@@ -459,6 +462,26 @@ fn governing_words(g: &ohl_thermal::limit::Governing) -> String {
     )
 }
 
+/// The point cloud read as far as the rules look from the sections'
+/// wires at `temperatures` (section id, °C) in weather case `base`
+/// ([`ohl_thermal::limit::wires_at`],
+/// [`crate::clearance_run::Prepared::read_for`]).
+fn read_at(
+    prepared: &mut crate::clearance_run::Prepared,
+    line: &ohl_line::Line,
+    library: &ohl_cables::Library,
+    base: &ohl_weather::WeatherCase,
+    temperatures: &[(String, f64)],
+) -> Result<(), String> {
+    if !prepared.reads_cloud() {
+        return Ok(());
+    }
+    let read = line.reading_wires();
+    let budget = ohl_thermal::limit::check_budget(temperatures.len());
+    let wires = ohl_thermal::limit::wires_at(&read, library, base, temperatures, &budget)?;
+    prepared.read_for(&read, &base.name, &wires)
+}
+
 fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
     let a = &l.targets;
     let method = Method::parse(&a.method)?;
@@ -474,8 +497,15 @@ fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
         library,
         base,
         ambient,
-        prepared,
+        mut prepared,
     } = prepare(a, l.min_temp)?;
+    read_at(
+        &mut prepared,
+        &line,
+        &library,
+        &base,
+        &options.ends(&line, None),
+    )?;
     let surfaces: Vec<(String, &ohl_terrain::Terrain)> = prepared
         .surfaces
         .iter()
@@ -680,7 +710,7 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
         library,
         base,
         ambient,
-        prepared,
+        mut prepared,
     } = prepare(a, 15.0)?;
     let heats = ohl_thermal::sections::section_temperatures(
         &line, &library, method, &ambient, current, None,
@@ -699,6 +729,7 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
             "no section has a temperature at the current ({why}): give --current A or the systems' operating currents in the line file"
         ));
     }
+    read_at(&mut prepared, &line, &library, &base, &temps)?;
     let surfaces: Vec<(String, &ohl_terrain::Terrain)> = prepared
         .surfaces
         .iter()

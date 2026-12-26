@@ -20,7 +20,7 @@ use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use ohl_clearance::zone::{self, Measure, Zone, ZoneCheckResult, ZoneFinding};
+use ohl_clearance::zone::{self, Measure, Zone, ZoneCheckResult, ZoneFinding, ZoneGround};
 use ohl_clearance::{RuleSet, Target, WindSteps};
 use ohl_core::budget::Budget;
 use ohl_core::text::csv_field;
@@ -371,27 +371,29 @@ pub(crate) fn coded_without_height(s: &SurveySplit) -> Option<String> {
 }
 
 /// The ground: survey points given, a surface named, the project's surface
-/// of the checks, its active surface, else built from the ground classes
-/// of the point cloud along the spans (as the desktop application does);
-/// with where it comes from.
+/// of the checks, its active surface; else, to be built from the ground
+/// classes of the point cloud along the spans ([`cloud_ground`], as the
+/// desktop application does) once the wires are solved; with where it
+/// comes from.
 fn ground_of(
     args: &ZonesArgs,
     session: Option<&ohl_session::Session>,
-    line: &ohl_line::Line,
     cloud: Option<&str>,
     (scheme, survey): (&ohl_lidar::ClassScheme, Option<&SurveySplit>),
-    budget: &Budget,
-) -> Result<Option<(Terrain, String)>, String> {
+) -> Result<Option<(GroundFrom, String)>, String> {
     if let (Some(p), Some(survey)) = (&args.terrain, survey) {
         // The points that stay ground by their codes (O28).
         let t = Terrain::from_points(&survey.ground, None)
             .map_err(|e| format!("{}: {e}", p.display()))?;
-        return Ok(Some((t, format!("survey file {}", p.display()))));
+        return Ok(Some((
+            GroundFrom::Surface(t),
+            format!("survey file {}", p.display()),
+        )));
     }
     if let Some(s) = session
-        && let Some(g) = stored_ground(s, args.surface.as_deref())?
+        && let Some((t, from)) = stored_ground(s, args.surface.as_deref())?
     {
-        return Ok(Some(g));
+        return Ok(Some((GroundFrom::Surface(t), from)));
     }
     if args.surface.is_some() {
         return Err("--surface: a project file holds the surfaces".into());
@@ -399,30 +401,64 @@ fn ground_of(
     let Some(spec) = cloud else {
         return Ok(None);
     };
-    // The ground classes in a corridor along the spans: the lowest point
-    // per square metre, triangles of up to 50 m (the desktop
-    // application's LiDAR ground).
     let classes = scheme.codes_with_role("ground");
     if classes.is_empty() {
         return Ok(None);
     }
+    let from = format!("LiDAR ground: lowest point per 1 m cell (classes {classes:?} of {spec})");
+    Ok(Some((
+        GroundFrom::Cloud {
+            spec: spec.to_owned(),
+            classes,
+        },
+        from,
+    )))
+}
+
+/// Where [`ground_of`] has the ground from.
+enum GroundFrom {
+    /// A surface there is.
+    Surface(Terrain),
+    /// The ground classes of a point cloud, read by [`cloud_ground`].
+    Cloud { spec: String, classes: Vec<u8> },
+}
+
+/// How far beside the spans' chords the ground of a point cloud is read at
+/// least, m (the desktop application's `--corridor`).
+const GROUND_CORRIDOR: f64 = 60.0;
+
+/// The ground from the points of `classes` of the cloud `spec` within
+/// `width` of the spans' chords (at least [`GROUND_CORRIDOR`]): the lowest
+/// point per square metre, triangles of up to 50 m (the desktop
+/// application's LiDAR ground). None: too few points.
+fn cloud_ground(
+    line: &ohl_line::Line,
+    spec: &str,
+    classes: &[u8],
+    width: f64,
+    budget: &Budget,
+) -> Result<Option<Terrain>, String> {
     let source = ohl_pointcloud::open_source(spec)?;
-    let corridor = ohl_lidar::Corridor::along_spans(line, 60.0);
+    let corridor = ohl_lidar::Corridor::along_spans(line, width.max(GROUND_CORRIDOR));
     let mut lowest = ohl_lidar::LowestPerCell::new(Some(1.0));
-    source.visit(
-        Some(&corridor),
-        Some(&classes),
-        budget,
-        &mut |x, y, z, _| lowest.add(x, y, z),
-    )?;
+    source.visit(Some(&corridor), Some(classes), budget, &mut |x, y, z, _| {
+        lowest.add(x, y, z)
+    })?;
     if lowest.points().len() < 3 {
+        println!("ground: none (no points of its classes along the spans)");
         return Ok(None);
     }
-    let t = lowest.terrain(Some(50.0)).map_err(|e| e.to_string())?;
-    Ok(Some((
-        t,
-        format!("LiDAR ground: lowest point per 1 m cell (classes {classes:?} of {spec})"),
-    )))
+    if let Some(n) = ohl_clearance::reach::read_within(
+        width,
+        GROUND_CORRIDOR,
+        &format!("{GROUND_CORRIDOR} m otherwise"),
+    ) {
+        println!("ground: {n}");
+    }
+    lowest
+        .terrain(Some(50.0))
+        .map(Some)
+        .map_err(|e| e.to_string())
 }
 
 /// Runs the check and prints its report (and writes the CSV).
@@ -635,6 +671,12 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
             }
         }
     }
+    // The rules that apply: in a weather case checked, to a wire checked.
+    let checked = ohl_clearance::WiresChecked::of(&line, &check, None);
+    let applying: Vec<_> = rules
+        .iter()
+        .filter(|r| checked.any(&r.voltages, r.wires) && cases.iter().any(|c| r.applies(&c.name)))
+        .collect();
     let wants_ground = rules.iter().any(|r| r.ground && r.surface.is_none());
     let wants_points = rules.iter().any(|r| !r.classes.is_empty());
     // The time limit: given, else scaled with the LiDAR points of the
@@ -645,7 +687,7 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
             .and_then(|s| s.class_counts())
             .unwrap_or_default()
             .iter()
-            .filter(|(c, _)| rules.iter().any(|r| r.classes.contains(c)))
+            .filter(|(c, _)| applying.iter().any(|r| r.classes.contains(c)))
             .map(|(_, n)| n)
             .sum(),
         None => 0,
@@ -682,11 +724,6 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
         .collect();
     let mut survey_notes = survey.as_ref().map(SurveySplit::notes).unwrap_or_default();
     if let Some(s) = &survey {
-        // The rules that apply in a weather case checked.
-        let applying: Vec<_> = rules
-            .iter()
-            .filter(|r| cases.iter().any(|c| r.applies(&c.name)))
-            .collect();
         let classes: Vec<u8> = applying
             .iter()
             .flat_map(|r| r.classes.iter().copied())
@@ -701,12 +738,9 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
         ground_of(
             args,
             session.as_ref(),
-            &line,
             cloud.as_deref(),
             (&scheme, survey.as_ref()),
-            &budget,
-        )
-        .map_err(stopped)?
+        )?
     } else {
         None
     };
@@ -807,6 +841,14 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
         )
         .map(|_| ())
     };
+    // A cloud's ground, read once the wires are solved: as far beside them
+    // as the check looks.
+    let read_ground = |width: f64| match &ground {
+        Some((GroundFrom::Cloud { spec, classes }, _)) => {
+            cloud_ground(&line, spec, classes, width, &budget)
+        }
+        _ => Ok(None),
+    };
     let done = ohl_clearance::zone_progress::ZoneProgress::new();
     // How far it has got, on the standard error every 30 s (a large
     // project's run takes many minutes): the step, its share, the
@@ -814,7 +856,7 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
     let finished = AtomicBool::new(false);
     let mut result = std::thread::scope(|s| {
         s.spawn(|| progress_lines(&done, &read_progress, &finished));
-        let result = zone::run_zone_check(
+        let result = zone::run_zone_check_reading(
             &line,
             &library,
             z,
@@ -823,7 +865,11 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
             states,
             wind.arc.then_some(wind.margins()),
             (cloud.is_some() || !survey_targets.is_empty()).then_some(&read as _),
-            ground.as_ref().map(|(t, _)| t),
+            match &ground {
+                Some((GroundFrom::Cloud { .. }, _)) => ZoneGround::Read(&read_ground),
+                Some((GroundFrom::Surface(t), _)) => ZoneGround::Given(Some(t)),
+                None => ZoneGround::Given(None),
+            },
             &surfaces,
             None,
             &budget,

@@ -475,3 +475,242 @@ fn a_field_s_choices_not_on_the_safe_side_are_said() {
     let text = field("electric", &["--plane", "--no-jumpers"]);
     assert!(text.contains(jumpers), "{text}");
 }
+
+/// A bank beside the line (z = y for y > 0) 16.1 m from a wire 22.8 m up
+/// at mid-span (22.8 / √2), 18 m required; the survey ends 5 m beside the
+/// wire, where the ground is still 18.5 m away: "18.48 m", status 0. The
+/// ground is not known as far out as the rule needs it.
+#[test]
+fn ground_that_ends_beside_the_wires_is_said() {
+    let d = Dir::new("beside");
+    d.write("l.ohl.json", &line(&[&[0.0, 300.0]], &[0.0]));
+    d.write("w.ohlwc", CASES);
+    d.write(
+        "r.ohlr",
+        &rules("[[rule]]\nname = \"Ground\"\ntarget = \"ground\"\nradial = \"18 m\"\n"),
+    );
+    let bank = |ys: &[i32]| {
+        let mut out = String::from("x,y,z\n");
+        for x in (-40..=340).step_by(20) {
+            for &y in ys {
+                out.push_str(&format!("{x},{y},{}\n", y.max(0)));
+            }
+        }
+        out
+    };
+    let weather = ["--weather", "w.ohlwc", "--rules", "r.ohlr"];
+    let runs = |ground: &str| {
+        d.write("g.csv", ground);
+        [
+            &["line", "l.ohl.json"][..],
+            &["zones", "l.ohl.json", "--measure", "radial"],
+            &[
+                "thermal",
+                "clearance-limit",
+                "l.ohl.json",
+                "--max-temp",
+                "20",
+            ],
+        ]
+        .map(|a| {
+            let mut args = a.to_vec();
+            args.extend(&weather);
+            args.extend(["--terrain", "g.csv"]);
+            if a[0] == "thermal" {
+                args.extend(["--case", "still"]);
+            }
+            d.run(&args)
+        })
+    };
+    // The whole bank: below the rule.
+    for (code, text) in runs(&bank(&[-40, -20, 0, 5, 20, 40])) {
+        assert!(
+            code == 1 && (text.contains("16.11") || text.contains("below")),
+            "{text}"
+        );
+        assert!(!text.contains("ground ends"), "{text}");
+    }
+    for (code, text) in runs(&bank(&[-40, -20, 0, 5])) {
+        assert_eq!(code, 3, "{text}");
+        assert!(
+            text.contains(
+                "NOT CHECKED, NOT ON THE SAFE SIDE: rule \"Ground\": the ground ends nearer to 1 \
+                 span than the 18."
+            ) && text.contains("S1 span 1 (5.0 m beside it)"),
+            "{text}"
+        );
+    }
+    // Ground as far as needed, no bank: all checked.
+    for (code, text) in runs(&survey((-40, 340), (-60, 60), |_, _| 0.0)) {
+        assert_eq!(code, 0, "{text}");
+    }
+}
+
+/// A span of 900 m in a storm swings 60.8 m from its chord: a tree 7.1 m
+/// beside the wire there and a bank 8.1 m from it, 12.6 m required (5 m and
+/// 0.02 m/kV at 380 kV), lie beyond the 60 m of the point cloud that were
+/// read: "0 wires below", status 0, for the tree. Now read as far as the
+/// rules look from the wires where they swing.
+#[test]
+fn points_and_ground_are_read_as_far_as_the_wires_swing() {
+    let d = Dir::new("swing");
+    d.write("l.ohl.json", &line(&[&[0.0, 900.0]], &[0.0]));
+    d.write(
+        "w.ohlwc",
+        &format!(
+            "{CASES}[[case]]\nname = \"storm\"\ntemperature = \"10 °C\"\n\
+             wind_pressure = \"1200 Pa\"\n"
+        ),
+    );
+    let rule = |name: &str, target: &str| {
+        rules(&format!(
+            "[[rule]]\nname = \"{name}\"\ntarget = \"{target}\"\n\
+             radial = {{ base = \"5 m\", per_kv = 0.02 }}\n"
+        ))
+    };
+    d.write("trees.ohlr", &(rule("Trees", "points") + "classes = [5]\n"));
+    d.write("ground.ohlr", &rule("Ground", "ground"));
+    let mut cloud = vec![point(450.0, 68.0, 1.3, 5)];
+    for i in -2..=92 {
+        for j in -50..=50 {
+            let y = 2.0 * f64::from(j);
+            let z = if y >= 66.0 { -5.0 } else { -90.0 };
+            cloud.push(point(10.0 * f64::from(i), y, z, 2));
+        }
+    }
+    let las = d.0.join("c.las");
+    ohl_lidar::classify::write_las(&las, &cloud, &ohl_core::budget::Budget::new()).unwrap();
+    let (code, text) = run_bare(&d.0, &["pointcloud", "import", "c.las", "--into", "c.ohl"]);
+    assert_eq!(code, 0, "{text}");
+    let check = |args: &[&str], case: &str| {
+        let mut all = args.to_vec();
+        all.extend(["--weather", "w.ohlwc", "--case", case]);
+        d.run(&all)
+    };
+    let of_line =
+        |rules: &'static str| ["line", "l.ohl.json", "--rules", rules, "--lidar", "c.las"];
+    let (code, text) = check(&of_line("trees.ohlr"), "storm");
+    assert_eq!(code, 1, "{text}");
+    assert!(text.contains("radial 7.13 m (1 below)"), "{text}");
+    assert!(
+        text.contains(
+            "read within 80.0 m of the spans' chords, as far as the check looks (--corridor 60 m)"
+        ),
+        "{text}"
+    );
+    let (code, text) = check(&of_line("ground.ohlr"), "storm");
+    assert_eq!(code, 1, "{text}");
+    assert!(text.contains("radial 8.10 m"), "{text}");
+    // In still air the 60 m do: read once.
+    let (_, text) = check(&of_line("ground.ohlr"), "still");
+    assert!(!text.contains("read within"), "{text}");
+    assert_eq!(text.matches("\npoints: ").count(), 1, "{text}");
+    // `ohl zones`, the ground from the project's cloud.
+    let zones = |rules: &'static str| {
+        [
+            "zones",
+            "l.ohl.json",
+            "--measure",
+            "radial",
+            "--rules",
+            rules,
+            "--cloud",
+            "c.ohl",
+        ]
+    };
+    let (code, text) = check(&zones("ground.ohlr"), "storm");
+    assert_eq!(code, 1, "{text}");
+    assert!(
+        text.contains("8.10") && text.contains("ground: read within"),
+        "{text}"
+    );
+    let (code, text) = check(&zones("trees.ohlr"), "storm");
+    assert_eq!(code, 1, "{text}");
+    // The thermal limit, whose base case has the wind.
+    let mut args = vec!["thermal", "clearance-limit"];
+    args.extend(&of_line("ground.ohlr")[1..]);
+    args.extend(["--max-temp", "20"]);
+    let (code, text) = check(&args, "storm");
+    assert_eq!(code, 1, "{text}");
+    assert!(text.contains("read within"), "{text}");
+}
+
+/// A rule for the vehicles on a road (80 coded points) of a voltage that no
+/// wire has checks none of them: said as unchecked, and that the rule does
+/// not apply; one of the wires' 220 kV checks them.
+#[test]
+fn a_rule_of_a_voltage_no_wire_has_does_not_apply() {
+    let d = Dir::new("voltage");
+    let ex = |name: &str| common::example(name).to_str().unwrap().to_owned();
+    let (model, survey, codes, weather) = (
+        ex("synthetic-line.ohl.json"),
+        ex("synthetic-survey.csv"),
+        ex("survey-codes.ohlc"),
+        ex("weather-cases.ohlwc"),
+    );
+    let runs = |kv: u32| {
+        d.write(
+            "r.ohlr",
+            &rules(&format!(
+                "[[rule]]\nname = \"Vehicles\"\ntarget = \"points\"\nclasses = [11]\n\
+                 radial = \"1 m\"\nvoltages = [{kv}]\n\
+                 [[rule]]\nname = \"Ground\"\ntarget = \"ground\"\nradial = \"1 m\"\n"
+            )),
+        );
+        [
+            &["line", &model, "--weather", &weather, "--lidar-classes"][..],
+            &["thermal", "clearance-limit", &model, "--lidar-classes"],
+            &[
+                "zones",
+                &model,
+                "--measure",
+                "radial",
+                "--weather",
+                &weather,
+                "--lidar-classes",
+            ],
+        ]
+        .map(|a| {
+            let mut args = a.to_vec();
+            args.extend([&codes, "--rules", "r.ohlr", "--terrain", &survey]);
+            d.run(&args).1
+        })
+    };
+    let left = "NOT ON THE SAFE SIDE: 80 coded survey point(s) that stay ground";
+    let [line, thermal, zones] = runs(110);
+    for text in [&line, &thermal, &zones] {
+        assert!(text.contains(left), "{text}");
+        assert!(!text.contains("of the point rules' classes"), "{text}");
+        assert!(!text.contains("NOT CHECKED: no points"), "{text}");
+    }
+    assert!(
+        line.contains("does not apply: \"Vehicles\": no wire of 110 kV"),
+        "{line}"
+    );
+    assert!(
+        zones.contains("no wire of 110 kV: 1 rule row not used"),
+        "{zones}"
+    );
+    for text in runs(220) {
+        assert!(!text.contains(left), "{text}");
+        assert!(!text.contains("no wire of"), "{text}");
+    }
+}
+
+/// `ohl` run in `dir`: its exit status and everything it says.
+fn run_bare(dir: &Path, args: &[&str]) -> (i32, String) {
+    let out = ohl_in(dir, args);
+    (out.status.code().unwrap(), common::text(&out))
+}
+
+fn point(x: f64, y: f64, z: f64, class: u8) -> ohl_lidar::LidarPoint {
+    ohl_lidar::LidarPoint {
+        x,
+        y,
+        z,
+        class,
+        intensity: 0,
+        return_number: 1,
+        number_of_returns: 1,
+    }
+}

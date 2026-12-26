@@ -1342,12 +1342,12 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
             ground.points().len(),
             started.elapsed()
         );
-        if width > a.corridor {
-            println!(
-                "  read within {width:.1} m of the spans' chords, as far as the check looks \
-                 (--corridor {} m)",
-                a.corridor
-            );
+        if let Some(n) = ohl_clearance::reach::read_within(
+            width,
+            a.corridor,
+            &format!("--corridor {} m", a.corridor),
+        ) {
+            println!("  {n}");
         }
         Ok((veg, terrain))
     };

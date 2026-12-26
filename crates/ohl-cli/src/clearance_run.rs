@@ -9,7 +9,10 @@
 //! LiDAR tiles or a project's point cloud), the points of the classes the
 //! rules need inside a corridor around the line's spans (kept in memory as
 //! whole millimetres, exact for LiDAR), and the other lines. [`check`] then
-//! runs per weather case: wires of this case against all of that.
+//! runs per weather case: wires of this case against all of that. Where
+//! they look farther from the spans' chords than the corridor was read
+//! (their swing and the distance required), it is read again as far
+//! ([`Prepared::read_for`], 2026-12-26).
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -36,7 +39,10 @@ pub struct Options<'a> {
     pub pointcloud: Option<&'a str>,
     pub lidar_classes: Option<&'a Path>,
     pub ground_role: &'a str,
+    /// How far beside the spans' chords the cloud is read at least, m, and
+    /// the option that says so (none: not to be chosen).
     pub corridor: f64,
+    pub corridor_option: Option<&'static str>,
     pub max_edge: f64,
     pub thin: Option<f64>,
     pub rules: Option<&'a Path>,
@@ -44,12 +50,109 @@ pub struct Options<'a> {
     /// The weather cases checked: a coded survey point that no rule
     /// applying in one of them checks is said.
     pub cases: &'a [WeatherCase],
+    /// The wires checked: a rule that takes none of them does not apply.
+    pub wires: &'a ohl_clearance::WiresChecked<'a>,
     pub other_lines: &'a [PathBuf],
     pub structures: &'a Path,
     pub insulators: &'a Path,
     /// The project file the line is read from (its terrain surfaces, for
     /// the ground rules naming one); none: a line file.
     pub project: Option<&'a Path>,
+}
+
+/// A point in whole millimetres from the line's origin, and its class.
+type MmPoint = ([i32; 3], u8);
+
+/// The point cloud the ground and the points are read from.
+struct Cloud {
+    source: Box<dyn ohl_pointcloud::PointSource>,
+    /// The classes of the ground, and of the point rules that apply.
+    ground: Vec<u8>,
+    needed: Vec<u8>,
+    /// Half width of the corridor asked for, m, and in words.
+    corridor: f64,
+    asked: String,
+    /// How far beside the spans' chords it is read, m.
+    read: f64,
+    max_edge: f64,
+    thin: Option<f64>,
+}
+
+impl Cloud {
+    /// The ground and the points of the classes needed, as far beside the
+    /// spans of `line` as [`Cloud::read`] says; the points in millimetres
+    /// from `origin`. What was read is printed (`scheme`: the class
+    /// scheme's name).
+    fn take(
+        &self,
+        line: &Line,
+        origin: [f64; 3],
+        scheme: &str,
+    ) -> Result<(Terrain, Vec<MmPoint>), String> {
+        let started = std::time::Instant::now();
+        let (mut is_ground, mut is_needed) = ([false; 256], [false; 256]);
+        for &c in &self.ground {
+            is_ground[c as usize] = true;
+        }
+        for &c in &self.needed {
+            is_needed[c as usize] = true;
+        }
+        let wanted: Vec<u8> = (0..=255u8)
+            .filter(|&c| is_ground[c as usize] || is_needed[c as usize])
+            .collect();
+        // Corridor around the spans' chords (attachment to attachment):
+        // the same for every weather case.
+        let corridor = ohl_lidar::Corridor::along_spans(line, self.read);
+        // Exit clause: ~1 min per 10⁸ points from LAZ; 30 min is far beyond.
+        let budget =
+            ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(1800));
+        let mut ground_points = ohl_lidar::LowestPerCell::new(self.thin);
+        let mm = |v: f64, k: usize| ((v - origin[k]) * 1000.0).round() as i32;
+        let mut points: Vec<MmPoint> = Vec::new();
+        let stats = self.source.visit(
+            Some(&corridor),
+            Some(&wanted),
+            &budget,
+            &mut |x, y, z, c| {
+                if is_ground[c as usize] {
+                    ground_points.add(x, y, z);
+                }
+                if is_needed[c as usize] {
+                    points.push(([mm(x, 0), mm(y, 1), mm(z, 2)], c));
+                }
+            },
+        )?;
+        let ground_classes = &self.ground;
+        println!(
+            "points: {} — {} read, {} skipped (other classes or outside the ±{} m corridor); {} decoded, {} used; classes: {}; ground {ground_classes:?}: {} points; for point rules: {} points",
+            self.source.describe(),
+            stats.read,
+            stats.skipped,
+            self.read,
+            stats.points_read,
+            stats.points_visited,
+            scheme,
+            ground_points.points().len(),
+            points.len()
+        );
+        if let Some(n) = ohl_clearance::reach::read_within(self.read, self.corridor, &self.asked) {
+            println!("  {n}");
+        }
+        let words = match self.thin {
+            Some(c) => {
+                format!("LiDAR ground: lowest point per {c} m cell (classes {ground_classes:?})")
+            }
+            None => format!("LiDAR ground: every point of classes {ground_classes:?}"),
+        };
+        let ground = ground_points
+            .terrain(Some(self.max_edge))
+            .map_err(|e| e.to_string())?;
+        say_ground(&words, &ground, started);
+        if let Some(c) = self.thin {
+            println!("  note: {}", ohl_lidar::lowest_per_cell_note(c));
+        }
+        Ok((ground, points))
+    }
 }
 
 /// What every weather case is checked against.
@@ -61,11 +164,13 @@ pub struct Prepared {
     /// The terrain surfaces the ground rules name, read from the project.
     pub surfaces: Vec<(String, Terrain)>,
     /// Points of the point rules' classes: millimetres from `origin`, class.
-    points: Vec<([i32; 3], u8)>,
+    points: Vec<MmPoint>,
     /// There is a point cloud, or a survey with coded points of the rules'
     /// classes: none of it near is "nothing there", without it a point
     /// rule is not checked.
     pub has_points: bool,
+    /// The cloud `ground` and `points` are read from, if any.
+    cloud: Option<Cloud>,
     origin: [f64; 3],
     /// Classes of each rule (empty but for point rules).
     point_classes: Vec<Vec<u8>>,
@@ -101,6 +206,33 @@ impl Prepared {
             &self.rules,
             project.iter().map(|c| c.name.as_str()),
         );
+    }
+
+    /// Whether the ground and the points are read from a point cloud.
+    pub fn reads_cloud(&self) -> bool {
+        self.cloud.is_some()
+    }
+
+    /// Reads the cloud again where the rules applying to `case` look
+    /// farther beside the spans of `line` than it was read, from `wires`
+    /// ([`ohl_clearance::reach::read_width`]).
+    ///
+    /// Expected cost: a look at every wire point; seldom the reading again
+    /// (some seconds per 10⁷ points).
+    pub fn read_for(&mut self, line: &Line, case: &str, wires: &[Wire]) -> Result<(), String> {
+        let Some(cloud) = &mut self.cloud else {
+            return Ok(());
+        };
+        let rules = (self.rules.iter()).filter(|r| ohl_clearance::applies(r, case));
+        let width = ohl_clearance::reach::read_width(line, rules, wires);
+        let Some(farther) = ohl_clearance::reach::read_again(width, cloud.read) else {
+            return Ok(());
+        };
+        cloud.read = farther;
+        let (ground, points) = cloud.take(line, self.origin, &self.scheme.name)?;
+        self.ground = Some(ground);
+        self.points = points;
+        Ok(())
     }
 
     /// In plan: a screen's band, not its 1000 m (2026-10-27); at height
@@ -392,22 +524,28 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
         );
     }
 
+    // The rules that apply: in a weather case checked, to a wire checked.
+    // The classes of the others are not read.
+    let applies =
+        |r: &Rule| o.wires.takes(r) && o.cases.iter().any(|c| ohl_clearance::applies(r, &c.name));
+    let needed: Vec<u8> = rules
+        .iter()
+        .zip(&point_classes)
+        .filter(|(r, _)| applies(r))
+        .flat_map(|(_, classes)| classes.iter().copied())
+        .collect();
+
     let origin = line.structures.first().map_or([0.0; 3], |s| s.position);
-    let mut points: Vec<([i32; 3], u8)> = Vec::new();
+    let mut points: Vec<MmPoint> = Vec::new();
     let started = std::time::Instant::now();
-    // The ground in words, said with every result (help review 2026-12-06,
-    // Q12), and what a LiDAR ground of the lowest point per cell leaves out.
-    let mut ground_words = String::new();
+    // What a LiDAR ground of the lowest point per cell leaves out.
     let mut without_height = None;
     // Coded survey points of the point rules' classes.
     let mut coded = 0;
-    let ground = match (o.terrain, &source) {
+    let has_cloud = source.is_some();
+    let mut cloud = None;
+    let ground = match (o.terrain, source) {
         (Some(path), _) => {
-            ground_words = format!(
-                "survey file {}",
-                path.file_name()
-                    .map_or(String::new(), |n| n.to_string_lossy().into_owned())
-            );
             // Its points sorted by the scheme's survey codes (O28): those
             // of a class without the ground role leave the terrain, the
             // coded ones are targets of the point rules of their class.
@@ -420,7 +558,6 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
                 println!("  note: {n}");
             }
             without_height = crate::zones_run::coded_without_height(&split);
-            let needed: Vec<u8> = point_classes.iter().flatten().copied().collect();
             let mm = |v: f64, k: usize| ((v - origin[k]) * 1000.0).round() as i32;
             for t in split.targets.iter().filter(|t| needed.contains(&t.class)) {
                 points.push(([mm(t.xyz[0], 0), mm(t.xyz[1], 1), mm(t.xyz[2], 2)], t.class));
@@ -429,98 +566,53 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
             if coded > 0 {
                 println!("survey: {coded} coded point(s) of the point rules' classes");
             }
-            let applies = |r: &Rule| o.cases.iter().any(|c| ohl_clearance::applies(r, &c.name));
-            let checked: Vec<u8> = rules
-                .iter()
-                .zip(&point_classes)
-                .filter(|(r, _)| applies(r))
-                .flat_map(|(_, classes)| classes.iter().copied())
-                .collect();
             let on_ground = rules
                 .iter()
                 .any(|r| matches!(r.target, Target::Ground) && applies(r));
-            for n in ohl_lidar::survey::unchecked_notes(&split.targets, &checked, on_ground) {
+            for n in ohl_lidar::survey::unchecked_notes(&split.targets, &needed, on_ground) {
                 println!("  note: {n}");
             }
-            Some(Terrain::from_points(&split.ground, None).map_err(|e| e.to_string())?)
+            let ground = Terrain::from_points(&split.ground, None).map_err(|e| e.to_string())?;
+            // Said with every result (help review 2026-12-06, Q12).
+            say_ground(
+                &format!(
+                    "survey file {}",
+                    path.file_name()
+                        .map_or(String::new(), |n| n.to_string_lossy().into_owned())
+                ),
+                &ground,
+                started,
+            );
+            Some(ground)
         }
         (None, Some(source)) => {
-            let ground_classes = scheme.codes_with_role(o.ground_role);
-            if ground_classes.is_empty() {
+            let ground = scheme.codes_with_role(o.ground_role);
+            if ground.is_empty() {
                 return Err(format!(
                     "no class of \"{}\" has the role \"{}\"",
                     scheme.name, o.ground_role
                 ));
             }
-            let (mut is_ground, mut is_needed) = ([false; 256], [false; 256]);
-            for &c in &ground_classes {
-                is_ground[c as usize] = true;
-            }
-            for &c in point_classes.iter().flatten() {
-                is_needed[c as usize] = true;
-            }
-            let mut wanted: Vec<u8> = (0..=255u8)
-                .filter(|&c| is_ground[c as usize] || is_needed[c as usize])
-                .collect();
-            wanted.dedup();
-            // Corridor around the spans' chords (attachment to attachment):
-            // the same for every weather case.
-            let corridor = ohl_lidar::Corridor::along_spans(line, o.corridor);
-            // Exit clause: ~1 min per 10⁸ points from LAZ; 30 min is far beyond.
-            let budget =
-                ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(1800));
-            let mut ground_points = ohl_lidar::LowestPerCell::new(o.thin);
-            let mm = |v: f64, k: usize| ((v - origin[k]) * 1000.0).round() as i32;
-            let stats = source.visit(
-                Some(&corridor),
-                Some(&wanted),
-                &budget,
-                &mut |x, y, z, c| {
-                    if is_ground[c as usize] {
-                        ground_points.add(x, y, z);
-                    }
-                    if is_needed[c as usize] {
-                        points.push(([mm(x, 0), mm(y, 1), mm(z, 2)], c));
-                    }
+            let from = Cloud {
+                source,
+                ground,
+                needed,
+                corridor: o.corridor,
+                asked: match o.corridor_option {
+                    Some(option) => format!("{option} {} m", o.corridor),
+                    None => format!("{} m otherwise", o.corridor),
                 },
-            )?;
-            println!(
-                "points: {} — {} read, {} skipped (other classes or outside the ±{} m corridor); {} decoded, {} used; classes: {}; ground {ground_classes:?}: {} points; for point rules: {} points",
-                source.describe(),
-                stats.read,
-                stats.skipped,
-                o.corridor,
-                stats.points_read,
-                stats.points_visited,
-                scheme.name,
-                ground_points.points().len(),
-                points.len()
-            );
-            ground_words = match o.thin {
-                Some(c) => format!(
-                    "LiDAR ground: lowest point per {c} m cell (classes {ground_classes:?})"
-                ),
-                None => format!("LiDAR ground: every point of classes {ground_classes:?}"),
+                read: o.corridor,
+                max_edge: o.max_edge,
+                thin: o.thin,
             };
-            Some(
-                ground_points
-                    .terrain(Some(o.max_edge))
-                    .map_err(|e| e.to_string())?,
-            )
+            let (ground, near) = from.take(line, origin, &scheme.name)?;
+            points = near;
+            cloud = Some(from);
+            Some(ground)
         }
         (None, None) => None,
     };
-    if let Some(g) = &ground {
-        println!(
-            "ground: {ground_words}: {} points, {} triangles ({:.1?})",
-            g.num_points(),
-            g.num_triangles(),
-            started.elapsed()
-        );
-        if let (None, Some(_), Some(c)) = (o.terrain, &source, o.thin) {
-            println!("  note: {}", ohl_lidar::lowest_per_cell_note(c));
-        }
-    }
     let mut other_lines = Vec::new();
     for path in o.other_lines {
         let other = crate::project::load_line(path)?;
@@ -605,8 +697,9 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
         scheme,
         ground,
         surfaces,
-        has_points: source.is_some() || coded > 0,
+        has_points: has_cloud || coded > 0,
         points,
+        cloud,
         origin,
         point_classes,
         other_lines,
@@ -618,6 +711,16 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
         scope: None,
         again: None,
     })
+}
+
+/// "ground: survey file g.csv: 1200 points, 2300 triangles (3.1 ms)".
+fn say_ground(words: &str, g: &Terrain, started: std::time::Instant) {
+    println!(
+        "ground: {words}: {} points, {} triangles ({:.1?})",
+        g.num_points(),
+        g.num_triangles(),
+        started.elapsed()
+    );
 }
 
 /// The CSV header of the clearance rows ([`check`], [`cross_cases`],
@@ -716,21 +819,25 @@ pub fn report_not_checked(line: &Line, not: &NotChecked, csv: &mut String) {
     }
 }
 
-/// How many of the spans without ground are listed.
+/// How many of the spans without (enough) ground are listed.
 const LISTED: usize = 20;
 
 /// Prints the spans of `not` without ground under them, the most of a span
-/// first (at most [`LISTED`]).
+/// first, then those beside which it ends too near (at most [`LISTED`]).
 pub(crate) fn print_spans(not: &NotChecked) {
     let rows = not.rows();
     let spans: Vec<_> = rows.iter().filter_map(|r| Some((r, r.span?))).collect();
     for (r, s) in spans.iter().take(LISTED) {
         println!(
-            "    {:<24} {}: {} ({:.0} m at {:.1}, {:.1})",
+            "    {:<24} {}: {} ({}at {:.1}, {:.1})",
             s.name(),
             r.entry.rule,
             r.why(),
-            s.length,
+            if s.beside.is_none() {
+                format!("{:.0} m ", s.length)
+            } else {
+                String::new()
+            },
             s.at[0],
             s.at[1]
         );
@@ -835,7 +942,7 @@ pub fn check(
     case: &WeatherCase,
     shapes: &[SectionShape],
     jumpers: &[JumperShape],
-    p: &Prepared,
+    p: &mut Prepared,
     csv: &mut String,
     extras: &mut ViewerExtras,
     env: &mut ohl_clearance::Envelope,
@@ -844,9 +951,7 @@ pub fn check(
     // library set reads it ([`ohl_line::Line::reading_wires`]).
     let read = line.reading_wires();
     let line = &*read;
-    let rules = &p.rules;
     let label = (p.again.as_ref()).map_or_else(|| case.name.clone(), |a| a.case(&case.name));
-    let takes = |w: &Wire| p.again.as_ref().is_none_or(|a| a.takes(&w.section));
     let mut wires = wires_both_shapes(line, shapes, jumpers);
     // The routes and alignments chosen only (decided 2026-10-27).
     if let Some((sections, jumpers)) = &p.scope {
@@ -855,6 +960,11 @@ pub fn check(
             None => sections.contains(&w.section),
         });
     }
+    // The points and the ground as far as the rules look from these wires.
+    p.read_for(line, &case.name, &wires)?;
+    let p = &*p;
+    let rules = &p.rules;
+    let takes = |w: &Wire| p.again.as_ref().is_none_or(|a| a.takes(&w.section));
     if rules.is_empty() {
         return Ok(CaseWires {
             case: case.name.clone(),
@@ -962,6 +1072,17 @@ pub fn check(
             continue; // across cases, after all cases are solved
         }
         println!("{}", rule_header(rule, p));
+        if c.no_wire() {
+            // (Any wire's voltage: every span is one it excludes.)
+            let any = rule.voltages.is_empty() && rule.wires == ohl_clearance::Wires::Both;
+            let why = if any {
+                format!("\"{}\": every span excluded", rule.name)
+            } else {
+                ohl_clearance::no_wire(&rule.name, rule.wires, &rule.voltages)
+            };
+            println!("  does not apply: {why}");
+            continue;
+        }
         match &c.outcome {
             Outcome::Skipped(why) => println!(
                 "  {}",

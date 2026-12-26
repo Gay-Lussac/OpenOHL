@@ -2551,6 +2551,11 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
         if *stations {
             print_stations(&line)?;
         }
+        let on = ohl_clearance::CheckScope {
+            routes: routes.clone(),
+            alignments: alignments.clone(),
+            ..Default::default()
+        };
         let mut prepared = clearance_run::prepare(
             &line,
             &clearance_run::Options {
@@ -2560,11 +2565,13 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 lidar_classes: lidar_classes.as_deref(),
                 ground_role,
                 corridor: *corridor,
+                corridor_option: Some("--corridor"),
                 max_edge: *max_edge,
                 thin: *thin,
                 rules: rules.as_deref(),
                 clearance: *clearance,
                 cases: &cases,
+                wires: &ohl_clearance::WiresChecked::of(&line, &on, None),
                 other_lines: other_line,
                 structures: structure_dir,
                 insulators: insulator_dir,
@@ -2733,7 +2740,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                     case,
                     gs,
                     gj,
-                    &prepared,
+                    &mut prepared,
                     &mut clearance_rows,
                     &mut extras,
                     &mut envelope,
