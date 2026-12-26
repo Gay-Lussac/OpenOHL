@@ -54,6 +54,15 @@ pub const USED: Grid = Grid {
     moved: 6,
 };
 
+/// The grid for a first look along a strip: which of many are worth more.
+pub const GLANCE: Grid = Grid {
+    ends: 8,
+    deep: 4,
+    apart: 1,
+    until: 0.05,
+    moved: 1,
+};
+
 /// A round body: shares from 0 to 1.
 pub type Place = [f64; 3];
 

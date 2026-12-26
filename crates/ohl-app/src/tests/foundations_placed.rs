@@ -772,16 +772,80 @@ fn the_terrain_round_a_structure_looks_its_way() {
     // North of the terrain's end.
     assert_eq!(at(&net, 40, 60), None);
     // Triangles with sides of 2 m: 2.8 m is their longest.
-    assert!((net.apart - 8f64.sqrt()).abs() < 1e-6 && net.widest <= 4.0 + 1e-6);
+    assert!((net.apart - 8f64.sqrt()).abs() < 1e-6 && net.bridged.as_ref().unwrap().is_empty());
     // Drawn straight across the pond: how wide and where is known.
     let across = round(&bridged, &s).unwrap();
     assert!(at(&across, -36, -2).is_some());
-    assert!(across.widest > 9.0, "{}", across.widest);
-    let [r, a] = across.widest_at;
-    assert!((r + 36.0).hypot(a + 2.3) < 9.0, "{r} {a}");
+    let over = |right: i32, ahead: i32| {
+        let [row, i] = [ahead + 80, right + 80].map(|k| u32::try_from(k).unwrap());
+        (across.bridged.as_ref().unwrap().iter())
+            .find(|b| b[0] == row && b[1] <= i && i <= b[2])
+            .map(|b| f64::from(b[3]) / 10.0)
+    };
+    // (12 m from edge to edge, 17 m from corner to corner.)
+    assert!(over(-36, -2).is_some_and(|m| (11.9..17.1).contains(&m)));
+    assert_eq!([over(0, 0), over(-36, 10), over(-26, -2)], [None; 3]);
+    // The triangles beside it stay counted once: half of the ground as before.
+    assert!((across.apart - net.apart).abs() < 1e-6);
     // Off the terrain there is none, and neither a slope.
     s.position[1] += 90.0;
     let mut f = crate::stands_on::placed_one(&s, None);
     see_terrain(&mut f, &open, &s);
     assert!(f.terrain.is_none() && f.surface.is_none());
+}
+
+/// A structure open in OHL-Structure or OHL-Foundations gets the terrain round
+/// it again once the ground is another one, the line the same; and nothing is
+/// written while both stay as they are.
+#[test]
+fn another_ground_is_handed_over_again() {
+    use crate::structure_app::{Placed, StructureApps};
+    use ohl_line::solve::flexible::CalculationLevel;
+    let mut m = project("foundations-another-ground");
+    falls_ahead(&mut m);
+    m.sources.load_cases = Some(root().join("examples/synthetic-line/load-cases.ohllc"));
+    let line = m.line_version;
+    let path = m
+        .types
+        .as_ref()
+        .unwrap()
+        .0
+        .path("type-02")
+        .unwrap()
+        .to_owned();
+    let placed = Placed::new(&path, "T2", "main", "type-02");
+    let mut apps = StructureApps::default();
+    apps.watch(&path, "type-02", None, Some(placed.clone()));
+    // (A second for a line that settles, the rest for the solve.)
+    let mut written = |m: &model::Model, done: &dyn Fn(f64) -> bool| {
+        let until = std::time::Instant::now() + Duration::from_secs(60);
+        loop {
+            let level = CalculationLevel::Rigid;
+            assert_eq!(apps.refresh_values(m, false, level), Vec::<String>::new());
+            let read = ohl_structure_loads::PlacedValues::load(&placed.values);
+            let net = read.ok().and_then(|v| v.foundation?.terrain);
+            // (A net of 161 rows; 20 m to the right, east there.)
+            let east = net.and_then(|t| t.heights[80 * 161 + 100]);
+            if let Some(cm) = east.map(f64::from).filter(|cm| done(*cm)) {
+                return cm;
+            }
+            assert!(std::time::Instant::now() < until, "not written");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    };
+    let first = written(&m, &|_| true);
+    // T2 looks some way; the slope of 1 in 10 is what the net has there.
+    let s = m.line.structure("T2").unwrap();
+    let east = 20.0 * s.orientation_deg.to_radians().cos();
+    assert!((first + 10.0 * east).abs() <= 1.0, "{first} {east}");
+    // Another surface, 3 m lower, as a page that makes one leaves it.
+    let [x, y, z] = s.position;
+    let corners = [(-90.0, -90.0), (90.0, -90.0), (90.0, 90.0), (-90.0, 90.0)]
+        .map(|(a, b)| [x + a, y + b, z - 3.0]);
+    m.ground = Some(Arc::new(
+        ohl_terrain::Terrain::from_xyz(&corners, None).unwrap(),
+    ));
+    m.revisions.ground = crate::revision::fresh();
+    assert_eq!(written(&m, &|cm| (cm - first).abs() > 50.0), -300.0);
+    assert_eq!(m.line_version, line);
 }

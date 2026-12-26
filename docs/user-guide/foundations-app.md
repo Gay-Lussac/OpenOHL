@@ -279,9 +279,10 @@ puts no limit on F: a design code's plugin does, or you.
 | *not finished … the lowest F found so far* | The time was over, or you stopped it. **NOT ON THE SAFE SIDE**: a lower one can follow. No result; run again: the limit now follows how slow this search was. With a limit of your own, raise the minutes. |
 | *load cases that put the same loads on every foot were searched once* | Their results are the same to the last digit, so one search stands for them. All are listed. |
 | *open at foot …* | No answer can be given for the worst body, or the line's terrain ends too near to the foot. The words after it say which. Have it shown another way, or give the ground a `surface`. |
-| *the surface is the line's terrain …* | How far it goes, how far apart its points lie, and [what it does not show](../theory/foundations.md#the-slope-on-the-lines-terrain). Look at the site for walls, cuts and water. |
-| *the terrain has a hole or ends … from foot …* | Nothing is put there. **NOT ON THE SAFE SIDE**: a body that would reach it is not looked at. Give a `surface` that goes on. |
-| *the ground falls by … towards …, and the strips looked at met …* | A steep place lies between the directions looked at. Give `points` through it. |
+| *the surface is the line's terrain …* | How far it goes. How far apart its points lie and [what it does not show](../theory/foundations.md#the-slope-on-the-lines-terrain) hold at every structure: they stand under *by the methods themselves*. Look at the site for walls, cuts and water. |
+| *… from the middle of foot …, nothing was measured over …* | A building, water, thick growth or a hole in the survey, near enough to matter. **NOT ON THE SAFE SIDE**: an edge there is not in the terrain. Give `points` measured there. |
+| *the terrain has a hole or ends … from foot …* | It does so in the ground the foot needs, and nothing is put there. **NOT ON THE SAFE SIDE**: a body that would reach it is not looked at. Give a `surface` that goes on. |
+| *… 18.0 m to the right of its middle* | The body slides beside the foot, not in line with it: so far to the side, looking the way it slides. It takes ground the foot needs, so it counts. |
 
 A slope that slides, a search not finished and an open body keep the outcome from being a pass. That the foundation makes the slope
 worse is only said.

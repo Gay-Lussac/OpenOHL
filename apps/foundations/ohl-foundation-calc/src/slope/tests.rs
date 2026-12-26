@@ -675,7 +675,14 @@ fn bodies_without_an_answer_are_counted_and_never_hidden() {
         .iter()
         .find(|t| matches!(t.under, Under::Case(_)))
         .unwrap();
-    let found = strips.search(&task, &loads, &COARSE, &mut Room::default(), &|| true);
+    let found = strips.search(
+        &strips.all[task.strip],
+        &task,
+        &loads.cases,
+        &COARSE,
+        &mut Room::default(),
+        &|| true,
+    );
     assert!(found.tally.bodies > 100 && found.tally.bodies >= found.tally.open());
     let of = |f: &Found| strips.outcome(std::iter::once((&task, f)), &input);
     let own = of(&found);

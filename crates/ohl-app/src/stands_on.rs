@@ -287,43 +287,60 @@ pub fn round(terrain: &ohl_terrain::Terrain, s: &Structure) -> Option<PlacedTerr
     let [x, y, z] = s.position;
     terrain.height(x, y)?;
     let (step, half) = NET;
+    let side = 2 * half + 1;
     #[allow(clippy::cast_precision_loss)]
-    let far = step * half as f64;
-    // The longest side of each triangle, the ground it has and its middle.
-    let mut sides: Vec<([f64; 2], [f64; 2])> = Vec::new();
-    terrain.triangles_near(x, y, far, |c| {
-        let long = |a: [f64; 3], b: [f64; 3]| (a[0] - b[0]).hypot(a[1] - b[1]);
-        let side = long(c[0], c[1]).max(long(c[1], c[2])).max(long(c[2], c[0]));
-        let twice =
-            (c[1][0] - c[0][0]) * (c[2][1] - c[0][1]) - (c[2][0] - c[0][0]) * (c[1][1] - c[0][1]);
-        let middle = [0, 1].map(|k| (c[0][k] + c[1][k] + c[2][k]) / 3.0 - s.position[k]);
-        sides.push(([side, twice.abs()], middle));
-    });
-    sides.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
-    let all: f64 = sides.iter().map(|s| s.0[1]).sum();
-    let mut sum = 0.0;
-    let apart = (sides.iter()).find(|s| {
-        sum += s.0[1];
-        sum >= 0.5 * all
-    });
-    let apart = apart.map_or(0.0, |s| s.0[0]);
+    let reach = half as f64;
+    // For each point of the net the longest side of the triangle it lies in.
+    // (A triangle can come more than once, the long ones most often.)
+    let mut apart = vec![0.0_f64; side * side];
+    let mut seen = std::collections::HashSet::new();
     let (sin, cos) = s.orientation_deg.to_radians().sin_cos();
-    let widest = sides
-        .last()
-        .map_or((0.0, [0.0; 2]), |&([long, _], [x, y])| {
-            (long, [x * cos + y * sin, y * cos - x * sin])
+    let far = step * reach * std::f64::consts::SQRT_2;
+    terrain.triangles_near_indexed(x, y, far, |k, c| {
+        if !seen.insert(k) {
+            return;
+        }
+        let long = |a: [f64; 3], b: [f64; 3]| (a[0] - b[0]).hypot(a[1] - b[1]);
+        let longest = long(c[0], c[1]).max(long(c[1], c[2])).max(long(c[2], c[0]));
+        // In steps from the net's corner, right and ahead.
+        let c = c.map(|p| {
+            let [e, n] = [p[0] - x, p[1] - y];
+            [e * cos + n * sin, n * cos - e * sin].map(|v| v / step + reach)
         });
-    Some(PlacedTerrain::new(
-        step,
-        half,
-        apart,
-        widest,
-        |[right, ahead]| {
-            let [a, b, _] =
-                ohl_line::links::from_structure_axes(s.orientation_deg, [right, ahead, 0.0]);
-            Some(terrain.height(x + a, y + b)? - z)
-        },
-    ))
+        for [i, j] in points_in(c, side) {
+            let a = &mut apart[j * side + i];
+            *a = a.max(longest);
+        }
+    });
+    Some(PlacedTerrain::new(step, half, &apart, |[right, ahead]| {
+        let [a, b, _] =
+            ohl_line::links::from_structure_axes(s.orientation_deg, [right, ahead, 0.0]);
+        Some(terrain.height(x + a, y + b)? - z)
+    }))
+}
+
+/// The whole points from 0 to below `side` each way in the triangle `c`, those
+/// on its edges too.
+fn points_in(c: [[f64; 2]; 3], side: usize) -> impl Iterator<Item = [usize; 2]> {
+    let range = move |k: usize| {
+        let of = c.map(|p| p[k]);
+        let low = of.into_iter().fold(f64::MAX, f64::min) - 1e-9;
+        let high = of.into_iter().fold(f64::MIN, f64::max) + 1e-9;
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let whole = low.ceil().max(0.0) as usize..(high.floor() + 1.0).max(0.0) as usize;
+        whole.start..whole.end.min(side)
+    };
+    let cross = |a: [f64; 2], b: [f64; 2], p: [f64; 2]| {
+        (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+    };
+    let turn = cross(c[0], c[1], c[2]).signum();
+    range(1)
+        .flat_map(move |j| range(0).map(move |i| [i, j]))
+        .filter(move |[i, j]| {
+            #[allow(clippy::cast_precision_loss)]
+            let p = [*i as f64, *j as f64];
+            (0..3).all(|k| turn * cross(c[k], c[(k + 1) % 3], p) >= -1e-9)
+        })
 }
 
 /// What `s` stands on, as OHL-Foundations and OHL-Structure are told.

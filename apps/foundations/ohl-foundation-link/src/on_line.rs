@@ -34,9 +34,13 @@ pub fn on_terrain<'g>(
         false => Cow::Owned(there.at_site(site)),
     };
     let relief = terrain.and_then(|t| {
-        let mut r = Relief::new(t.step, t.half, [t.apart, t.widest], t.heights.clone())?;
-        r.widest_at = Some(t.widest_at);
-        Some(r)
+        Relief::new(
+            t.step,
+            t.half,
+            t.apart,
+            t.heights.clone(),
+            t.bridged.clone(),
+        )
     });
     match (relief, site) {
         (Some(r), Some(site)) => Cow::Owned(there.on_relief(r, site)),

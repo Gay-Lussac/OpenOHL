@@ -11,6 +11,7 @@ use ohl_foundation_model::boreholes::Site;
 use ohl_foundation_model::relief::Relief;
 
 use super::*;
+use crate::result::Side;
 
 /// 60 m to each side, a point every metre, with this height right of the
 /// structure's middle and ahead of it.
@@ -18,7 +19,7 @@ fn relief(height: impl Fn(f64, f64) -> Option<f64>) -> Relief {
     let at = (-60..=60).flat_map(|y| (-60..=60).map(move |x| (f64::from(x), f64::from(y))));
     #[allow(clippy::cast_possible_truncation)]
     let cm = at.map(|(x, y)| height(x, y).map(|z| (100.0 * z).round() as i32));
-    Relief::new(1.0, 60, [1.0, 2.0], Arc::new(cm.collect())).unwrap()
+    Relief::new(1.0, 60, 1.0, Arc::new(cm.collect()), Some(Arc::default())).unwrap()
 }
 
 /// [`ground`] on this terrain, as a line hands it over.
@@ -46,6 +47,16 @@ fn typed() -> String {
 
 fn said(s: &Slope, what: &str) -> bool {
     s.notes.iter().any(|n| n.contains(what))
+}
+
+/// Whether what holds for any terrain says `what`: apart from what applies at
+/// this place, which comes first.
+fn always(s: &Slope, what: &str) -> bool {
+    let of = |a: &&Assumption| a.side == Side::NotSafe && !a.here;
+    s.assumptions
+        .iter()
+        .filter(of)
+        .any(|a| a.text.contains(what))
 }
 
 /// The bank typed as points along its fall, and the same as a terrain: the
@@ -81,7 +92,7 @@ fn a_bank_in_the_terrain_is_the_one_typed() {
         let off = (body.way.to_degrees() - way + 540.0).rem_euclid(360.0) - 180.0;
         assert!(off.abs() < 40.0, "{off}");
         assert!(said(&out, "the surface is the line's terrain"));
-        assert!(said(&out, "The ways") || said(&out, "all round"));
+        assert!(always(&out, "every 15° all round"));
         // Every direction was looked at beside each foot.
         assert_eq!(out.feet[0].beside.open, None);
     }
@@ -130,7 +141,7 @@ fn a_hole_in_the_terrain_is_never_filled() {
         })
     };
     let whole = run(&on(&bare, |x, _| Some(even(x))), &loads);
-    assert!(whole.open().next().is_none() && !said(&whole, "has a hole"));
+    assert!(whole.open().next().is_none() && !always(&whole, "a hole in it"));
     let near = run(&hole(12.0), &loads);
     let (foot, _, why) = near.open().next().unwrap();
     // (The last height known 11 m from the middle; 75° from the line ahead the
@@ -145,11 +156,9 @@ fn a_hole_in_the_terrain_is_never_filled() {
     );
     let far = run(&hole(40.0), &loads);
     assert!(far.open().next().is_none());
-    assert!(
-        (far.notes.iter()).any(|n| n.starts_with("NOT ON THE SAFE SIDE: the terrain has a hole")),
-        "{:?}",
-        far.notes
-    );
+    // (Farther than the ground the foot needs: said with what holds always.)
+    assert!(always(&far, "a hole in it, the nearest 3") && !said(&far, "has a hole"));
+    assert!(said(&near, "NOT ON THE SAFE SIDE: the terrain has a hole"));
     // None under the foundation, though under the structure's middle.
     let out = run_with(&hole(1.0), &loads, &Budget::new());
     assert!(
@@ -157,6 +166,42 @@ fn a_hole_in_the_terrain_is_never_filled() {
         "{:?}",
         out.missing
     );
+}
+
+/// Known in the middle only, with a hole all round: right beside the
+/// foundation it is open, whatever is found on what little there is; in the one
+/// place alone there is no result.
+#[test]
+fn a_terrain_known_in_the_middle_only() {
+    let bare = ground("slope = \"8 deg\"\nslope_direction = \"90 deg\"", 17.0);
+    let loads = loads(&[&[[10.0, 0.0, -80.0]]]);
+    let known = |far: f64| {
+        on(&bare, move |x, y| {
+            (x.abs().max(y.abs()) <= far).then_some(-0.14 * x)
+        })
+    };
+    let near = run(&known(3.0), &loads);
+    // (The pad reaches 1.4 m along the line, the heights 3 m.)
+    let (foot, _, why) = near.open().next().unwrap();
+    assert!(foot == "A" && why.contains("has a hole 1 m from"), "{why}");
+    let c = &near.method(0, &loads).cases[0];
+    assert!(c.ratio.is_none() && c.open.is_some());
+    assert!(
+        near.beside_the_verdict()
+            .unwrap()
+            .contains("NOT ON THE SAFE SIDE")
+    );
+    for (far, of) in [
+        (0.0, "the structure's middle"),
+        (1.0, "the foundation of foot A"),
+    ] {
+        let out = run_with(&known(far), &loads, &Budget::new());
+        assert!(
+            out.missing[0].contains(&format!("has a hole under {of}")),
+            "{:?}",
+            out.missing
+        );
+    }
 }
 
 /// A surface typed counts, to the last digit as without a terrain, and which
@@ -178,30 +223,114 @@ fn a_surface_typed_wins() {
     assert!(said(&beside, "not the line's terrain") && !said(&alone, "terrain"));
 }
 
-/// What the strips miss is said: a short cut beside the foot, whose sides run
-/// towards it, and what the terrain cannot show.
+/// A short cut beside the foot whose sides run towards it, so that no way
+/// through the foot goes down them: found down its own fall, and where is said.
 #[test]
-fn a_cut_between_the_strips_is_said() {
+fn a_cut_between_the_ways_through_the_foot_is_found() {
     let bare = ground("slope = \"0 deg\"", 17.0);
     let loads = loads(&[&[[10.0, 0.0, -80.0]]]);
-    // 8 m deep between 14 m and 26 m to the right; its sides fall along the
-    // line, across every way that meets them.
+    // From 5 m to the right on ever deeper, 6 m from 15 m on: its bed falls
+    // away from the foot 1 in 1.7, its sides 1.5 in 1 along the line.
     let cut = |x: f64, y: f64| {
-        let in_it = (14.0..=26.0).contains(&x);
-        Some(if in_it {
-            -(4.0 - (y - 3.0).abs()).max(0.0) * 1.5
-        } else {
-            0.0
-        })
+        let deep = 0.6 * (x - 5.0).clamp(0.0, 10.0);
+        Some(-(deep - 1.5 * y.abs()).max(0.0))
     };
-    let out = run_with(&on(&bare, cut), &loads, &Budget::new());
+    let there = on(&bare, cut);
+    let out = run_with(&there, &loads, &Budget::new());
+    let body = out.feet[0].beside.body.as_ref().unwrap();
+    let near = body.near.as_ref().unwrap();
     assert!(
-        said(&out, "right and") && said(&out, "what slides there is missed"),
-        "{:?}",
-        out.notes
+        near.foot == "A" && (8.0..=30.0).contains(&near.aside.abs()),
+        "{near:?}"
     );
-    assert!(said(&out, "short one, or one that runs towards the foot"));
-    assert!(said(&out, "the terrain is known about every 1.4 m"));
+    // It comes as near as the ground goes that the foot needs, not only along.
+    let input = Input {
+        foundation: &FoundationType::parse(PAD).unwrap(),
+        ground: &there,
+        loads: &loads,
+        rotation_limit: None,
+        software: "test",
+    };
+    let of = strips(&input).unwrap();
+    let across = of.beside_the_feet().unwrap();
+    let far: Vec<f64> = (across.iter())
+        .map(|s| {
+            let along = s.near(&of).unwrap()[1] - s.on[0].to;
+            along.hypot((s.aside.unwrap().abs() - s.width).max(0.0))
+        })
+        .collect();
+    assert!(
+        far.len() > 20 && far.iter().all(|f| (f - far[0]).abs() < 1e-6),
+        "{far:?}"
+    );
+    let side = if near.aside > 0.0 { "right" } else { "left" };
+    assert!(
+        body.place()
+            .ends_with(&format!("m to the {side} of its middle")),
+        "{}",
+        body.place()
+    );
+    // It slides ahead or back, the cut to its right or its left then.
+    let ahead = body.way.cos();
+    assert!(
+        ahead.abs() > 0.9 && (ahead > 0.0) == (near.aside > 0.0),
+        "{}",
+        body.way
+    );
+    // As low as the same side typed along its fall, where it goes on for ever.
+    let points = "slope = \"0 deg\"\nslope_direction = \"0 deg\"\nsurface = { points = \
+                  [[\"-60 m\", \"0 m\"], [\"-4 m\", \"0 m\"], [\"0 m\", \"-6 m\"], [\"4 m\", \"0 m\"], [\"60 m\", \"0 m\"]] }";
+    let typed = run(&ground(points, 17.0), &loads);
+    let want = typed.lowest().unwrap().2.factor;
+    assert!(
+        (body.factor / want - 1.0).abs() < 0.05,
+        "{} {want}",
+        body.factor
+    );
+    assert!(always(
+        &out,
+        "beside the feet down the fall of the ground every 3 m"
+    ));
+    assert!(always(&out, "terrain is known about every 1.4 m"));
+}
+
+/// Where nothing was measured in the ground the foot needs, the place is said;
+/// farther away, as at the edge of every survey, it is not.
+#[test]
+fn what_was_never_measured_is_said_where_it_matters() {
+    let bare = ground("slope = \"8 deg\"\nslope_direction = \"90 deg\"", 17.0);
+    let loads = loads(&[&[[10.0, 0.0, -80.0]]]);
+    let with = |bridged: Option<Vec<[u32; 4]>>| {
+        let of = relief(|x, _| Some(-0.14 * x));
+        let cm = (-60..=60).flat_map(|_| (-60..=60).map(|x| Some(-14 * x)));
+        let r = Relief::new(
+            1.0,
+            60,
+            of.apart,
+            Arc::new(cm.collect()),
+            bridged.map(Arc::new),
+        );
+        run(&bare.on_relief(r.unwrap(), &Site::default()), &loads)
+    };
+    // 9 m to 13 m to the right of the middle, 8 m between the points there; at
+    // the edge 40 m.
+    let near = with(Some(vec![[60, 69, 73, 80], [0, 0, 120, 400]]));
+    assert!(
+        said(
+            &near,
+            "9 m from the middle of foot A, 90° from the line ahead, nothing was measured over 8 m"
+        ) && said(&near, "that is so on 5 m²"),
+        "{:?}",
+        near.notes
+    );
+    let far = with(Some(vec![[0, 0, 120, 400]]));
+    assert!(!said(&far, "nothing was measured"), "{:?}", far.notes);
+    assert_eq!(near.feet, far.feet);
+    // Of a file that does not know it: said.
+    assert!(said(
+        &with(None),
+        "where nothing was measured in the line's terrain is not known"
+    ));
 }
 
 /// The time estimated for a terrain is near what is searched.
@@ -228,7 +357,9 @@ fn the_time_on_a_terrain() {
         .map(|t| strips.all[t.strip].banks.len())
         .sum();
     let done = tasks.len() + banks;
-    let share = size_of(&input) / there.layers.len() as f64 / done as f64;
+    // (Beside the feet: a few more for each, told after a first look at all.)
+    let done = done as f64 + strips::across(4) * (24 + banks / 5) as f64 / 24.0;
+    let share = size_of(&input) / there.layers.len() as f64 / done;
     assert!((0.8..1.25).contains(&share), "{share}: {done}");
 }
 

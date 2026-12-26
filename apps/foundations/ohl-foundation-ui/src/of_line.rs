@@ -455,7 +455,7 @@ mod tests {
         let typed =
             "slope_direction = \"0 deg\"\nsurface = { downhill = \"9 m\", uphill = \"9 m\" }";
         let typed = GroundProfile::parse(&text(typed)).unwrap();
-        let round = PlacedTerrain::new(1.0, 80, 2.8, (30.0, [4.0, 5.0]), |[x, _]| Some(-0.5 * x));
+        let round = PlacedTerrain::new(1.0, 80, &[2.8; 161 * 161], |[x, _]| Some(-0.5 * x));
         let line = OfLine {
             at: [10.0, 20.0, 400.0],
             terrain: Some(round),
@@ -464,7 +464,7 @@ mod tests {
         let there = OfLine::on_terrain(Some(&line), &bare);
         let r = there.relief.as_ref().unwrap();
         assert!((r.at([8.0, 3.0]).unwrap() + 4.0).abs() < 1e-9);
-        assert_eq!((r.reach(), r.widest_at), (80.0, Some([4.0, 5.0])));
+        assert_eq!((r.reach(), r.apart), (80.0, 2.8));
         // The slope the other methods take stays the file's.
         assert_eq!(there.slope, bare.slope);
         let on = |l: Option<&OfLine>, g| OfLine::slope_on(l, g).unwrap_or_default();

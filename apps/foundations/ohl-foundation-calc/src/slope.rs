@@ -39,7 +39,7 @@ use std::time::Duration;
 use ohl_core::budget::{Budget, Stop};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
-use ohl_foundation_model::loads::{FootLoad, SupportLoads};
+use ohl_foundation_model::loads::{CaseLoads, FootLoad, SupportLoads};
 use ohl_foundation_model::relief::Relief;
 use serde::Serialize;
 
@@ -49,7 +49,7 @@ pub use self::slices::Unsolved;
 use self::slices::{Pull, Solved};
 use self::strips::{Strip, Strips};
 pub use self::worst::Tally;
-use self::worst::{Found, Grid, Look, Room, USED};
+use self::worst::{Found, GLANCE, Grid, Look, Room, USED};
 use crate::methods::{neutral, not_safe, not_safe_here, safe};
 use crate::result::{Assumption, CaseResult, Kind, MethodResult};
 use crate::{Input, column, framed, sites, slipped, strength_left, value};
@@ -124,6 +124,9 @@ pub struct Near {
     pub foot: String,
     /// The edges of its foundation, along as in [`Body::base`], m.
     pub edges: [f64; 2],
+    /// How far to the right of its middle the body lies, looking the way it
+    /// slides, m.
+    pub aside: f64,
 }
 
 /// The ground round a body, cut upright along the way it slides. Heights and
@@ -352,7 +355,9 @@ pub fn size(foundation: &FoundationType, ground: &GroundProfile, feet: usize, ca
     if let Some(r) = strips::relief(ground) {
         let (ways, banks) = strips::banks_round(r);
         let searches = (1 + feet) * (ways + banks) + feet * ways * (1 + cases);
-        return (searches * kinds * layers) as f64;
+        // (Beside the feet: once more round each bank there too.)
+        let across = strips::across(feet) * (ways + banks) as f64 / ways as f64;
+        return (searches as f64 + across) * (kinds * layers) as f64;
     }
     let line = (ground.surface.as_ref())
         .map(|s| s.line((ground.slope.as_ref()).map_or(0.0, |s| s.value.si())))
@@ -425,7 +430,7 @@ fn calculate_on(input: &Input, run: Run, grid: &Grid) -> Slope {
         worked: 0.0,
     };
     let mut out =
-        taken(input, |input| Ok(search(input, &strips(input)?, run, grid))).unwrap_or_else(of_none);
+        taken(input, |input| search(input, strips(input)?, run, grid)).unwrap_or_else(of_none);
     if input.ground.taken_times.is_none() && input.ground.strength_left.is_some() {
         out.notes.insert(0, strength_left(input.ground));
     }
@@ -435,67 +440,92 @@ fn calculate_on(input: &Input, run: Run, grid: &Grid) -> Slope {
 /// The least share of a search that says how long the whole takes.
 const ENOUGH: f64 = 0.1;
 
-fn search(input: &Input, strips: &Strips, run: Run, grid: &Grid) -> Slope {
+fn search(input: &Input, mut strips: Strips, run: Run, grid: &Grid) -> Result<Slope, String> {
     let once = Once::of(input.loads);
-    let tasks = strips.tasks(input.loads, &once);
     let size = size_of(input);
     let budget = match run.slower {
         Some(slower) => (run.budget.clone()).time_limit(allowed(slower * seconds(size))),
         None => run.budget.clone(),
     };
-    let [next, done, whole] = [const { AtomicUsize::new(0) }; 3];
     let (off, why) = (AtomicBool::new(false), Mutex::new(None));
     let threads = std::thread::available_parallelism().map_or(1, usize::from);
-    let work = || {
-        let mut room = Room::default();
-        let mut mine = Vec::new();
-        let clock = budget.start();
-        let go = || {
-            if off.load(Ordering::Relaxed) {
-                return false;
-            }
-            let Err(stop) = clock.check() else {
-                return true;
-            };
-            off.store(true, Ordering::Relaxed);
-            if let Ok(mut why) = why.lock() {
-                why.get_or_insert(match stop {
-                    Stop::Cancelled { .. } => "stopped".to_owned(),
-                    Stop::TimeLimit { limit, .. } => {
-                        format!("its time limit of {:.0} s is over", limit.as_secs_f64())
-                    }
-                    other @ Stop::IterationLimit { .. } => other.to_string(),
-                });
-            }
-            false
-        };
-        while go() {
-            let k = next.fetch_add(1, Ordering::Relaxed);
-            let Some(task) = tasks.get(k) else { break };
-            let found = strips.search(task, input.loads, grid, &mut room, &go);
-            // (Not cut short.)
-            if !off.load(Ordering::Relaxed) {
-                whole.fetch_add(1, Ordering::Relaxed);
-            }
-            mine.push((k, found));
-            (run.progress)(done.fetch_add(1, Ordering::Relaxed) + 1, tasks.len());
+    let clock = budget.start();
+    let go = || {
+        if off.load(Ordering::Relaxed) {
+            return false;
         }
-        mine
+        let Err(stop) = clock.check() else {
+            return true;
+        };
+        off.store(true, Ordering::Relaxed);
+        if let Ok(mut why) = why.lock() {
+            why.get_or_insert(match stop {
+                Stop::Cancelled { .. } => "stopped".to_owned(),
+                Stop::TimeLimit { limit, .. } => {
+                    format!("its time limit of {:.0} s is over", limit.as_secs_f64())
+                }
+                other @ Stop::IterationLimit { .. } => other.to_string(),
+            });
+        }
+        false
     };
+    // Each of `many` on the cores there are, in order; those not begun when it
+    // stops are missing.
+    let each = |many: usize, look: &(dyn Fn(usize, &mut Room) -> Found + Sync)| {
+        let next = AtomicUsize::new(0);
+        let work = || {
+            let (mut room, mut mine) = (Room::default(), Vec::new());
+            while go() {
+                let k = next.fetch_add(1, Ordering::Relaxed);
+                if k >= many {
+                    break;
+                }
+                mine.push((k, look(k, &mut room)));
+            }
+            mine
+        };
+        let mut found: Vec<(usize, Found)> = std::thread::scope(|s| {
+            let all: Vec<_> = (0..threads.min(many)).map(|_| s.spawn(work)).collect();
+            (all.into_iter())
+                .flat_map(|t| t.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+                .collect()
+        });
+        found.sort_by_key(|f| f.0);
+        found
+    };
+    // Coarsely across the ways through the feet, then the lowest like these.
+    let mut tally = Tally::default();
+    let across = strips.beside_the_feet()?;
+    if !across.is_empty() {
+        let found = each(across.len(), &|k, room| {
+            strips.free(&across[k], &GLANCE, room, &go)
+        });
+        let mut lowest = Vec::new();
+        for (k, f) in &found {
+            tally.and(&f.tally);
+            lowest.extend(f.factor().map(|f| (f, &across[*k])));
+        }
+        lowest.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let lowest: Vec<&Strip> = lowest.into_iter().map(|l| l.1).collect();
+        strips.through(&lowest)?;
+    }
+    let tasks = strips.tasks(input.loads, &once);
+    let [done, whole] = [const { AtomicUsize::new(0) }; 2];
     (run.progress)(0, tasks.len());
-    let mut found: Vec<(usize, Found)> = std::thread::scope(|s| {
-        let all: Vec<_> = (0..threads.min(tasks.len()).max(1))
-            .map(|_| s.spawn(work))
-            .collect();
-        (all.into_iter())
-            .flat_map(|t| t.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
-            .collect()
+    let found = each(tasks.len(), &|k, room| {
+        let task = &tasks[k];
+        let strip = &strips.all[task.strip];
+        let found = strips.search(strip, task, &input.loads.cases, grid, room, &go);
+        // (Not cut short.)
+        if !off.load(Ordering::Relaxed) {
+            whole.fetch_add(1, Ordering::Relaxed);
+        }
+        (run.progress)(done.fetch_add(1, Ordering::Relaxed) + 1, tasks.len());
+        found
     });
-    found.sort_by_key(|f| f.0);
     let whole = whole.into_inner();
     let stopped = (why.into_inner().ok().flatten()).filter(|_| whole < tasks.len());
     let share = whole as f64 / tasks.len().max(1) as f64;
-    let mut tally = Tally::default();
     for (k, f) in &found {
         // (For each of the load cases it stands for, as if each were searched.)
         let times = match tasks[*k].under {
@@ -543,7 +573,7 @@ fn search(input: &Input, strips: &Strips, run: Run, grid: &Grid) -> Slope {
         feet,
         tally,
         same_loads: once.named(input.loads),
-        assumptions: assumptions(input),
+        assumptions: assumptions(input, &strips),
         notes: strips.notes.clone(),
         worked: if share < ENOUGH { 0.0 } else { share * size },
     };
@@ -552,20 +582,20 @@ fn search(input: &Input, strips: &Strips, run: Run, grid: &Grid) -> Slope {
     let same = once::said(&out.same_loads).into_iter().collect();
     let more = [out.bodies_said(), same, farther];
     out.notes.extend(more.into_iter().flatten());
-    out
+    Ok(out)
 }
 
 impl Strips<'_> {
-    /// The worst body in the strip of `task` under its loads.
+    /// The worst body in `strip`, the one of `task`, under its loads.
     fn search(
         &self,
+        strip: &Strip,
         task: &Task,
-        loads: &SupportLoads,
+        loads: &[CaseLoads],
         grid: &Grid,
         room: &mut Room,
         go: &dyn Fn() -> bool,
     ) -> Found {
-        let strip = &self.all[task.strip];
         let stands = strip.stands(self, task.under, loads);
         // (With nothing on it: it comes near enough to the foot.)
         let free = task.under == Under::Nothing;
@@ -624,6 +654,20 @@ impl Strips<'_> {
                     }
                 }
             }
+        }
+        out
+    }
+
+    /// The worst body with nothing on `strip`, by all strengths.
+    fn free(&self, strip: &Strip, grid: &Grid, room: &mut Room, go: &dyn Fn() -> bool) -> Found {
+        let mut out = Found::default();
+        for undrained in self.kinds() {
+            let task = Task {
+                strip: 0,
+                undrained: *undrained,
+                under: Under::Nothing,
+            };
+            out.take(self.search(strip, &task, &[], grid, room, go));
         }
         out
     }
@@ -688,7 +732,7 @@ impl Strips<'_> {
             .or(worst.map(|w| &w.base))
             .cloned()
             .unwrap_or_default();
-        let stands = strip.stands(self, task.under, input.loads);
+        let stands = strip.stands(self, task.under, &input.loads.cases);
         let section = &strip.sections[usize::from(task.undrained)];
         let (mut cuts, mut slices) = (Vec::new(), Vec::new());
         section.cut(&base, worst::FINE as f64, &stands, &mut cuts, &mut slices);
@@ -741,6 +785,7 @@ impl Strips<'_> {
         Some(Near {
             foot: input.loads.feet[own.foot].id.clone(),
             edges: [own.from, own.to],
+            aside: strip.aside.unwrap_or(0.0),
         })
     }
 
@@ -771,7 +816,12 @@ impl Strips<'_> {
             let mut body = body.moved(by);
             if strip.ends.is_some() {
                 // (It stays where it is: the terrain is another one here.)
-                body.near = self.near(strip, input);
+                let (sin, cos) = strip.way.sin_cos();
+                let [x, y] = [0, 1].map(|k| body.drawn.from[k] - strip.from[k]);
+                body.near = self.near(strip, input).map(|n| Near {
+                    aside: x * cos - y * sin,
+                    ..n
+                });
                 beside.body = Some(body);
                 return;
             }
@@ -827,6 +877,13 @@ fn on(base: &[[f64; 2]], s: f64) -> f64 {
 }
 
 impl Found {
+    /// The lowest F, by Bishop's formula where that is lower.
+    fn factor(&self) -> Option<f64> {
+        let worst = self.worst.as_ref().map(|w| w.solved.factor);
+        let doubt = self.doubt.as_ref().map(|d| d.factor);
+        worst.into_iter().chain(doubt).reduce(f64::min)
+    }
+
     /// `o` beside it: the lower of each counts.
     fn take(&mut self, o: Self) {
         self.tally.and(&o.tally);
@@ -895,7 +952,7 @@ fn as_deep_everywhere(ground: &GroundProfile, relief: &Relief) -> Option<Assumpt
 }
 
 /// What it assumes.
-fn assumptions(input: &Input) -> Vec<Assumption> {
+fn assumptions(input: &Input, strips: &Strips) -> Vec<Assumption> {
     let mut out = vec![
         safe(
             "each strip is as wide as one foot's foundation and slides by itself: the ground at \
@@ -942,6 +999,7 @@ fn assumptions(input: &Input) -> Vec<Assumption> {
         ));
     }
     if let Some(r) = strips::relief(ground) {
+        out.extend(strips.with_any_terrain().iter().map(|t| not_safe(t)));
         out.extend(as_deep_everywhere(ground, r));
     } else if ground.surface.is_none() {
         out.push(not_safe_here(
@@ -1323,7 +1381,7 @@ impl Body {
 
     /// Which feet stand on it, or where it lies beside one, in words.
     pub fn place(&self) -> String {
-        let Some(Near { foot, edges }) = &self.near else {
+        let Some(Near { foot, edges, aside }) = &self.near else {
             return match &self.feet[..] {
                 [] => "with no foot on it".to_owned(),
                 [f] => format!("with foot {f} on it"),
@@ -1331,12 +1389,22 @@ impl Body {
             };
         };
         let [first, last] = self.ends();
+        let side = match (aside.abs() >= 1.0, *aside > 0.0) {
+            (false, _) => String::new(),
+            (_, right) => format!(
+                ", {:.1} m to the {} of its middle",
+                aside.abs(),
+                if right { "right" } else { "left" }
+            ),
+        };
         if first >= edges[1] {
             let gap = first - edges[1];
-            format!("beside foot {foot}, from {gap:.1} m in front of it on")
+            format!("beside foot {foot}, from {gap:.1} m in front of it on{side}")
         } else if last <= edges[0] {
             let gap = edges[0] - last;
-            format!("beside foot {foot}, down to {gap:.1} m behind it")
+            format!("beside foot {foot}, down to {gap:.1} m behind it{side}")
+        } else if aside.abs() > 0.5 * (edges[1] - edges[0]) {
+            format!("beside foot {foot}{side}")
         } else {
             format!("where foot {foot} stands, as if it were not there")
         }

@@ -580,7 +580,7 @@ giving feet and in a design code's situations it is of the load cases really sea
 A limit typed by the user counts as typed.
 
 **On the line's terrain.** OHL-Design hands over a net of heights round each structure (`stands_on::round`, line values
-[version 18](data-model.md)); `ohl_foundation_link::on_terrain` puts it into the ground as `relief` (`ohl_foundation_model::relief`), which is in no
+[version 18, since 2026-12-26 19](data-model.md)); `ohl_foundation_link::on_terrain` puts it into the ground as `relief` (`ohl_foundation_model::relief`), which is in no
 file. A net and not the triangles: it is of one size, needs no terrain code in the calculator, and its own step is no coarser than the points of a
 flown survey. `Strips::new` then gives each strip its own surface and looks all round. Two things that hold for a surface that is typed do not hold here:
 
@@ -589,8 +589,15 @@ flown survey. `Strips::new` then gives each strip its own surface and looks all 
 
 The heights are thinned to the bends that matter (0.2 m), else a flown survey's noise would be a thousand small banks.
 
-Measured on an invented bank with four feet and 4 load cases, on ten cores busy with other work: 21 s from a terrain, 11 s with the surface typed, 15.7 and 11.4 million bodies. The estimate
-takes 0.6 ms, as it follows 24 ways through the net; the panel makes it a few times for each picture.
+**Beside the feet.** `Strips::beside_the_feet` makes a strip at each place, `slope::search` looks along them with `worst::GLANCE`, and `Strips::through` cuts the lowest again for each foot
+(`Strip::aside`). They hold no foundation and are searched for `Under::Nothing` only. Measured before it was chosen (2026-12-26, [the numbers](../theory/foundations.md#the-slope-on-the-lines-terrain)):
+one strip through the steepest place costs 1 % and finds the largest miss, but not where a flatter and higher bank is worse; ways finer than 15° through the feet, eight times as many, found F lower by 6 % at most.
+
+**What was not measured** goes over as `PlacedTerrain::bridged`: the points of the net in triangles with a side longer than 5 m. The triangles are counted once each
+(`Terrain::triangles_near_indexed` can visit one several times, the long ones most often), and how far the points lie apart is a median over the net.
+
+Measured on an invented bank with four feet and 4 load cases, on ten cores busy with other work: 49 s from a terrain, 29 s with the surface typed, 19.9 and 11.4 million bodies. At ten
+places of flown terrain the ground beside the feet took a quarter more processor time. The estimate takes half a millisecond, as it follows 24 ways through the net; the panel makes it a few times for each picture.
 
 Open: earthquakes; bodies that cut a pole; a hand calculation is still
 the only check of loads on the slope, as no published example with two agreeing sources was found.

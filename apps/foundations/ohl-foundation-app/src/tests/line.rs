@@ -1020,7 +1020,7 @@ fn every_part_of_a_result_is_compared() {
 fn another_terrain_is_another_result_of_the_slope() {
     let mut l = line("terrain");
     let falls = |more: f64| {
-        PlacedTerrain::new(2.0, 40, 2.8, (4.0, [0.0; 2]), move |[right, _]| {
+        PlacedTerrain::new(2.0, 40, &[2.8; 81 * 81], move |[right, _]| {
             Some(-0.1 * right - more * (right - 20.0).clamp(0.0, 5.0))
         })
     };

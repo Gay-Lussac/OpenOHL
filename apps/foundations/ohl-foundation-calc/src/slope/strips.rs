@@ -17,7 +17,7 @@ use std::f64::consts::PI;
 
 use ohl_core::units::{Angle, Stress};
 use ohl_foundation_model::ground::{GroundProfile, Plane, height_on};
-use ohl_foundation_model::loads::{FootLoad, SupportLoads};
+use ohl_foundation_model::loads::{CaseLoads, FootLoad, SupportLoads};
 use ohl_foundation_model::relief::{Ends, Relief};
 
 use super::once::Once;
@@ -71,6 +71,11 @@ pub(super) struct Strip {
     pub way: f64,
     /// Its number of [`STEP`]s from the fall.
     turned: i32,
+    /// It passes beside its foot: how far to the right of it, looking the way
+    /// bodies slide, m. Only what slides by itself is looked for in it.
+    pub aside: Option<f64>,
+    /// The place it was put through, then.
+    through: Option<[f64; 2]>,
     /// Where places along it are counted from, right and ahead, m.
     pub from: [f64; 2],
     /// m.
@@ -129,6 +134,12 @@ pub(super) fn banks_round(r: &Relief) -> (usize, usize) {
         .map(|w| banks_in(&w.line))
         .sum();
     (ROUND.unsigned_abs() as usize, banks)
+}
+
+/// What is looked along beside so many `feet` on a terrain, in searches along
+/// one way: the first look at all of it, and those taken.
+pub(super) fn across(feet: usize) -> f64 {
+    terrain::GLANCES + (feet * terrain::MOST) as f64
 }
 
 /// The banks in the surface with this `height`, whose bends lie at `kinks`;
@@ -351,13 +362,19 @@ impl<'a> Strips<'a> {
             .collect()
     }
 
+    /// With the drained strengths, with the undrained ones too where a layer
+    /// has both.
+    pub fn kinds(&self) -> &'static [bool] {
+        if self.both { &[false, true] } else { &[false] }
+    }
+
     /// All searches, those first that tell most: along the fall with the
     /// largest pull up and the largest push downhill of each foot, then
     /// without loads, then all others. Load cases with the same loads: once.
     pub fn tasks(&self, loads: &SupportLoads, once: &Once) -> Vec<Task> {
         let turned = self.turned(loads);
         let mut out = Vec::new();
-        let kinds: &[bool] = if self.both { &[false, true] } else { &[false] };
+        let kinds = self.kinds();
         for (strip, s) in self.all.iter().enumerate() {
             let mut of = |under: Under| {
                 out.extend(kinds.iter().map(|undrained| Task {
@@ -366,6 +383,10 @@ impl<'a> Strips<'a> {
                     under,
                 }));
             };
+            if s.aside.is_some() {
+                of(Under::Nothing);
+                continue;
+            }
             // (Level ground does not slide by itself.)
             if self.fall.is_some() && self.round().contains(&s.turned) {
                 of(Under::Nothing);
@@ -416,20 +437,33 @@ impl<'a> Strips<'a> {
     /// it) turned so many [`STEP`]s from the fall.
     fn strip(&self, foot: Option<usize>, turned: i32) -> Result<Strip, String> {
         let way = self.fall.unwrap_or(0.0) + f64::from(turned) * STEP;
+        self.cut(foot, way, turned, None)
+    }
+
+    /// The strip of `foot` that goes the `way`: under it, or `through` a place
+    /// beside it.
+    fn cut(
+        &self,
+        foot: Option<usize>,
+        way: f64,
+        turned: i32,
+        through: Option<[f64; 2]>,
+    ) -> Result<Strip, String> {
         // (Right and ahead.)
         let d: [f64; 2] = way.sin_cos().into();
         let across = |p: [f64; 2]| p[0] * d[1] - p[1] * d[0];
         let of = foot.map(|k| &self.feet[k]);
-        let middle = of.map_or(0.0, |f| across(f.at));
+        let place = through.or(of.map(|f| f.at)).unwrap_or_default();
+        let middle = across(place);
         let from = [middle * d[1], -middle * d[0]];
         let width = of.map_or(1.0, |f| f.wide([d[1], -d[0]]));
         let at = |s: f64| [from[0] + s * d[0], from[1] + s * d[1]];
 
         let long = self.feet.iter().map(|f| f.wide(d)).fold(0.0, f64::max);
         let deep = self.feet.iter().map(|f| f.depth).fold(0.0, f64::max);
-        let own = of.map_or(0.0, |f| f.at[0] * d[0] + f.at[1] * d[1]);
+        let own = place[0] * d[0] + place[1] * d[1];
         let along = match self.relief {
-            Some(r) => Some(self.along(r, foot, from, d, own)?),
+            Some(r) => Some(self.along(r, foot.filter(|_| through.is_none()), from, d, own)?),
             None => None,
         };
         let kinks = match &along {
@@ -466,12 +500,13 @@ impl<'a> Strips<'a> {
             return Err("no section".into());
         };
         let on = (self.feet.iter().enumerate())
-            .filter(|_| foot.is_some())
+            .filter(|(k, _)| foot.is_some() && (through.is_none() || foot == Some(*k)))
             .filter_map(|(k, f)| {
                 let own = f.wide([d[1], -d[0]]);
                 let off = (across(f.at) - middle).abs();
                 let share = ((0.5 * (own + width) - off) / own).min(1.0);
-                if share < 1e-6 {
+                let share = if through.is_some() { 0.0 } else { share };
+                if share < 1e-6 && through.is_none() {
                     return None;
                 }
                 let s = f.at[0] * d[0] + f.at[1] * d[1];
@@ -496,6 +531,8 @@ impl<'a> Strips<'a> {
             foot,
             way,
             turned,
+            through,
+            aside: through.and(of).map(|f| middle - across(f.at)),
             from,
             width,
             reach,
@@ -888,10 +925,13 @@ impl Strip {
         self.on.iter().position(|o| Some(o.foot) == self.foot)
     }
 
-    /// From where to where the ground goes that its foot needs, m.
+    /// From where to where the ground goes that its foot needs, m: beside the
+    /// foot less far, as it is measured from the foundation.
     pub fn near(&self, of: &Strips) -> Option<[f64; 2]> {
         let own = &self.on[self.holds()?];
         let needs = of.feet[own.foot].needs;
+        let gap = self.aside.map_or(0.0, |a| (a.abs() - self.width).max(0.0));
+        let needs = (needs * needs - gap * gap).max(0.0).sqrt();
         Some([own.from - needs, own.to + needs])
     }
 
@@ -899,16 +939,17 @@ impl Strip {
     /// underside.
     pub fn feet(&self) -> Vec<(usize, [f64; 3])> {
         (self.on.iter())
+            .filter(|_| self.aside.is_none())
             .map(|o| (o.foot, [o.from, o.to, o.base]))
             .collect()
     }
 
     /// What presses on it, per metre of its width.
-    pub fn stands(&self, of: &Strips, under: Under, loads: &SupportLoads) -> Vec<Stands> {
+    pub fn stands(&self, of: &Strips, under: Under, loads: &[CaseLoads]) -> Vec<Stands> {
         let loads = match under {
             Under::Nothing => return Vec::new(),
             Under::Foundation => None,
-            Under::Case(c) => Some(&loads.cases[c].feet[..]),
+            Under::Case(c) => Some(&loads[c].feet[..]),
         };
         let (sin, cos) = self.way.sin_cos();
         (self.on.iter())

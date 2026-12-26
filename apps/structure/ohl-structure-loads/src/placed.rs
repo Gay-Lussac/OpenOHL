@@ -112,7 +112,8 @@
 //! how the line's terrain falls there; `right_deg` and the surface's `up`
 //! (version 16): the way the structure looks and how high the terrain lies in
 //! its middle, for boreholes with coordinates. Its `terrain`
-//! ([`PlacedTerrain`], version 18): the heights of the line's terrain round
+//! ([`PlacedTerrain`], version 18, since 19 with where nothing was
+//! measured): the heights of the line's terrain round
 //! the structure, for the slope as a whole.
 //!
 //! Since 2026-11-15 (decided: Line › Criteria › Loads for structures is
@@ -145,10 +146,11 @@ pub const LINE_VALUES_FILE_FORMAT: &str = "ohl-structure-line-values";
 /// structure stands on, 2026-12-23; 15: how the terrain falls there,
 /// 2026-12-23; 16: the way it looks, 2026-12-23; 17: the structures
 /// whose files were named alike, 2026-12-24; 18: the terrain round the
-/// structure, 2026-12-25; older files are read too).
+/// structure, 2026-12-25; 19: where nothing was
+/// measured in it, 2026-12-26; older files are read too).
 /// The newest version read; a file is written at the lowest its values
 /// need ([`PlacedValues::needed_version`]).
-pub const LINE_VALUES_FILE_VERSION: u32 = 18;
+pub const LINE_VALUES_FILE_VERSION: u32 = 19;
 /// The version before the terrain round the placed structure (what a file
 /// without it is written as at most).
 pub const LINE_VALUES_FILE_VERSION_WITHOUT_TERRAIN: u32 = 17;

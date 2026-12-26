@@ -8,6 +8,22 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-26 (the slope on the line's terrain, after a trial on real ground)
+
+Built, in active development (not approved yet). [The slope on the line's
+terrain](../theory/foundations.md#the-slope-on-the-lines-terrain). The terrain was flown, from open data; foundations and layers were invented.
+
+- **Beside the feet it is looked down the fall too.** The ways through the feet, every 15°, gave an F up to 1.7 times too high beside short banks. Now a
+  place every 3 m is looked at coarsely and the 4 lowest for each foot finely: up to 7 % was left at five places, and it is said.
+- **What applies at this place comes first.** Eight lines **NOT ON THE SAFE SIDE** were the same at every structure and hid the one to three that were not. They stand with what holds
+  for every method now; none is dropped.
+- **Ground where nothing was measured is said where it matters**: near a foot, with its nearest place. Before, only the longest gap of all was named, and that was always at the cut
+  edge of the survey, never the building beside the foot.
+- **How far apart the terrain's points lie** was too long at some structures, as long triangles counted several times.
+- **A steeper fall right below a foot** is taken from the terrain itself, not from its evened surface, and said from 0.1 m on.
+- **Line values version 19 has `bridged`** in place of `widest` and `widest_at`. A file of version 18 is still read; that it does not know where nothing was measured is said.
+- **A height that no ground has is refused** when a file is read, and one known height alone is no surface.
+
 ## 2026-12-25 (one memory limit for the ground and the LiDAR points)
 
 Built, in active development (not approved yet).

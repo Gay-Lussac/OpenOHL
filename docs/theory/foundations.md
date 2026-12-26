@@ -379,7 +379,7 @@ method where a program has it. Bishop's formula, which leaves out the shear betw
 | Taken | How | Side |
 |---|---|---|
 | Strips | upright, as wide as one foot's foundation; the ground at the sides does not hold them | conservative |
-| Directions | with a surface given: the fall and every 15° up to 75° beside it, and on to the way each load case pushes. On the line's terrain: every 15° all round | neutral; [what falls between two](#the-slope-on-the-lines-terrain) is not on the safe side |
+| Directions | with a surface given: the fall and every 15° up to 75° beside it, and on to the way each load case pushes. On the line's terrain: every 15° all round, and [down the fall beside the feet](#the-slope-on-the-lines-terrain) | neutral; [what falls between two](#the-slope-on-the-lines-terrain) is not on the safe side |
 | Loads | force, moment and the foundation's own weight at its underside; also without the structure's loads, the lower F counts | conservative |
 | Beside the foundation | bodies with nothing on them, as if no foundation stood there; they count as far as the ground goes that the foot needs, [taken long](#ground-that-slides-beside-the-foundation) | conservative |
 | Water | at its highest, its pressure by the full depth below it. Water that flows along the slope presses with cos² θ of that | conservative |
@@ -435,22 +435,31 @@ structure's own directions. A surface that is typed always counts before it, and
 terrain has there. It is taken straight between a few of its points, at most 0.2 m beside it.
 
 **Which way.** The way a body slides is not known beforehand, and the slope at the foot does not say it: a bank can lie behind a structure on level ground. So every
-direction is looked at, every 15° all round, through each foot and through the structure's middle, for every load case. What that can miss:
+direction is looked at, every 15° all round, through each foot and through the structure's middle, for every load case. A long bank between two of these ways lies at worst 7.5° off its fall and is met
+less than 1 % flatter than it is. But a *short* bank, or a cut that runs towards the foot, lies across them. So the ground beside the feet is searched too:
 
-- A *long* bank lies between two of these ways at worst 7.5° off its fall. Along such a way it is flatter by the cosine, less than 1 %.
-- A *short* bank, or a cut that runs towards the foot, can lie between them: at a distance a they are 0.26 a apart, 10 m at 40 m.
-  **NOT ON THE SAFE SIDE**, and said. Safe with the `points` of a `surface` through it.
-- The ground that each foot needs is searched for its steepest place, over 4 m. Where that is more than 5° steeper than every strip met, the result says where it is and which way it falls:
-  **NOT ON THE SAFE SIDE**, safe with `points` through that place.
+1. At a place every 3 m in the ground the feet need, a strip goes down the fall there, taken over 8 m. Places flatter than 6° are left out.
+2. All of these are looked along coarsely, for what slides without a foundation.
+3. For each foot the 4 lowest that lie 5 m apart are searched as finely as the ways through it. A body found there counts for the foot, as all ground does that [it needs](#ground-that-slides-beside-the-foundation).
+   The result says how far to the side it lies.
+
+**How good that is** was measured on flown terrain from open data, with invented foundations and layers, beside short banks at five structures. There every place, 3 m apart, was searched finely, up to 570 million bodies:
+
+- The ways through the feet alone gave an F 1.1 to 1.7 times as high as the lowest found so.
+- With the ground beside the feet, as it is now, F was at most 7 % higher for one foot, and at most 6 % for the lowest of a structure. Five places are no bound: it can be more elsewhere. **NOT ON THE SAFE SIDE**, and said. Safe with the `points` of a `surface` where a bank is.
 
 **What a terrain does not show.** All of it is said with the result as **NOT ON THE SAFE SIDE**, because each can hide a bank that is steeper or higher, and F is then too high:
 
 | Left out | Why it can be unsafe | What makes it safe |
 |---|---|---|
-| Banks and walls shorter than the terrain's points lie apart. The result says how far that is for half of the ground, and at its widest | between two points it is drawn straight: a bank 1 m long in points 2 m apart is half as steep | `points` measured there |
-| Places where nothing was measured and the terrain is drawn straight across: a building, water, a hole in the survey. Said with the place where the points lie more than 5 m and three times as far apart as elsewhere | an edge or a bed below the water is not in it | `points` measured there |
+| Banks and walls shorter than the terrain's points lie apart. The result says how far that is for half of the ground | between two points it is drawn straight: a bank 1 m long in points 2 m apart is half as steep | `points` measured there |
+| Places where nothing was measured and the terrain is drawn straight across: a building, water, thick growth, a hole in the survey. Said with the place nearest to a foot, where that is in the ground a foot needs and the points lie more than 5 m and three times as far apart as elsewhere | an edge or a bed below the water is not in it | `points` measured there |
 | Holes, and where the terrain ends | nothing is put in its place. No body that would reach there is looked at | a `surface` that goes on |
 | Ground farther than the 80 m | a bank there can work its way back | a `surface` that goes as far |
+
+What applies **at this place** comes first: ground near a foot where nothing was measured, a steeper fall right below a foot, a hole that leaves a foot open. What holds for **every
+terrain** follows with [what the methods leave out themselves](../user-guide/foundations-app.md#the-answer), and nothing of it is dropped: how far apart the points lie, how the ways are looked for, and how far the terrain goes. A flown
+survey is often cut off some 60 m beside the line, and at its cut edge the terrain is drawn over long gaps: farther than the ground a foot needs, so neither is said as if it applied here.
 
 - **The edges of every bank are rounded** by the heights a metre apart and the 0.2 m. An invented bank 5 m high at 30° had F = 1.388 from the terrain and 1.375 with its exact points: 0.9 % too high.
   **NOT ON THE SAFE SIDE** by about that, and said; safe with the `points` of the bank.
@@ -467,7 +476,7 @@ direction is looked at, every 15° all round, through each foot and through the 
 - *The ground was taken at another height* than the structure's: its layers are still taken by their depth. By more than 0.5 m that is said, **NOT ON THE SAFE SIDE**; safe with a borehole at the structure.
 - *The file's heights are not the terrain's* at the same place, by more than 0.5 m: two systems of heights, or ground filled or dug since. Said, **NOT ON THE SAFE SIDE**; safe once the two agree.
 
-The other methods go on with the slope of the plane [within 5 m](#the-loads-and-the-ground), or the file's. Where the terrain falls steeper right below a foot, that is said.
+The other methods go on with the slope of the plane [within 5 m](#the-loads-and-the-ground), or the file's. Where the terrain falls steeper right below a foot, that is said: by more than 0.1 m over that length, what two heights of a flown survey are off against each other.
 
 ### How the lowest is searched
 

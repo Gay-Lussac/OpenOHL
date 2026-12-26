@@ -37,13 +37,26 @@ pub struct Relief {
     /// That in the middle, cm.
     middle: i32,
     /// How far apart the points of the terrain itself lie, half of the ground
-    /// having less, and the farthest, m.
-    pub apart: [f64; 2],
-    /// Where they lie the farthest apart, right of the structure's middle and
-    /// ahead, m (none: not said).
-    pub widest_at: Option<[f64; 2]>,
+    /// having less, m.
+    pub apart: f64,
+    /// Where they lie so far apart that nothing was measured between: a row of
+    /// the net, its first and its last such point, and how far apart, dm; none: not
+    /// known.
+    bridged: Option<Arc<Vec<[u32; 4]>>>,
     /// What applies to it here: how it goes with the ground's own heights.
     pub notes: Vec<String>,
+}
+
+/// Ground where nothing was measured, drawn straight across.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Bridged {
+    /// The nearest of it to one of the places asked for: which, how far, m, and
+    /// the way there, rad clockwise from the line ahead.
+    pub near: (usize, f64, f64),
+    /// How far apart the points measured lie there, m, and at the most.
+    pub wide: [f64; 2],
+    /// How much ground that is, m².
+    pub area: f64,
 }
 
 /// Why a way ends.
@@ -71,8 +84,9 @@ impl Relief {
     pub fn new(
         step: f64,
         half: usize,
-        apart: [f64; 2],
+        apart: f64,
         heights: Arc<Vec<Option<i32>>>,
+        bridged: Option<Arc<Vec<[u32; 4]>>>,
     ) -> Option<Self> {
         let whole = heights.len() == (2 * half + 1).pow(2) && half > 0 && step > 0.0;
         let middle = (*heights.get(heights.len() / 2).filter(|_| whole)?)?;
@@ -82,7 +96,7 @@ impl Relief {
             heights,
             middle,
             apart,
-            widest_at: None,
+            bridged,
             notes: Vec::new(),
         })
     }
@@ -94,10 +108,56 @@ impl Relief {
         half * self.step
     }
 
+    /// Between two of its points, m.
+    pub fn step(&self) -> f64 {
+        self.step
+    }
+
     /// How far apart the places known lie, m: those of the terrain, or of the
-    /// net where that is coarser; the farthest too.
-    pub fn known_every(&self) -> [f64; 2] {
-        self.apart.map(|a| a.max(self.step * 2.0_f64.sqrt()))
+    /// net where that is coarser.
+    pub fn known_every(&self) -> f64 {
+        self.apart.max(self.step * 2.0_f64.sqrt())
+    }
+
+    /// Whether it is known where nothing was measured.
+    pub fn knows_bridged(&self) -> bool {
+        self.bridged.is_some()
+    }
+
+    /// The ground within `far` m of one of `places` where nothing was measured
+    /// over more than `over` m; none: there is none.
+    pub fn bridged(&self, places: &[[f64; 2]], far: f64, over: f64) -> Option<Bridged> {
+        let mut out: Option<Bridged> = None;
+        #[allow(clippy::cast_precision_loss)]
+        let of = |k: u32| (f64::from(k) - self.half as f64) * self.step;
+        for &[row, first, last, dm] in self.bridged.iter().flat_map(|b| b.iter()) {
+            let wide = f64::from(dm) / 10.0;
+            if wide <= over {
+                continue;
+            }
+            for i in first..=last {
+                let near = (places.iter().enumerate())
+                    .map(|(k, p)| {
+                        let [x, y] = [of(i) - p[0], of(row) - p[1]];
+                        (k, x.hypot(y), x.atan2(y))
+                    })
+                    .min_by(|a, b| a.1.total_cmp(&b.1));
+                let Some(near) = near.filter(|n| n.1 <= far) else {
+                    continue;
+                };
+                let o = out.get_or_insert(Bridged {
+                    near,
+                    wide: [wide; 2],
+                    area: 0.0,
+                });
+                if near.1 < o.near.1 {
+                    (o.near, o.wide[0]) = (near, wide);
+                }
+                o.wide[1] = o.wide[1].max(wide);
+                o.area += self.step * self.step;
+            }
+        }
+        out
     }
 
     /// Whether it is level all over, to [`EVEN`].
@@ -177,16 +237,22 @@ impl Relief {
         })
     }
 
-    /// Where the ground is steepest over 4 m within `far` m of one of
-    /// `places`: how steep, rad, the place, and the way it falls to, clockwise
-    /// from the line ahead.
-    pub fn steepest(&self, places: &[[f64; 2]], far: f64) -> Option<(f64, [f64; 2], f64)> {
-        const OVER: f64 = 2.0;
-        let mut out: Option<(f64, [f64; 2], f64)> = None;
+    /// How the ground falls at each `every`th point of the net within `far` m of one of
+    /// `places`, over `over` m to each side: how steep, rad, the place, and the
+    /// way it falls to, clockwise from the line ahead. Not where a height is
+    /// missing for it.
+    pub fn falls(
+        &self,
+        places: &[[f64; 2]],
+        far: f64,
+        over: f64,
+        every: usize,
+    ) -> Vec<(f64, [f64; 2], f64)> {
+        let mut out = Vec::new();
         #[allow(clippy::cast_precision_loss)]
         let of = |k: usize| (k as f64 - self.half as f64) * self.step;
-        for j in 0..=2 * self.half {
-            for i in 0..=2 * self.half {
+        for j in (0..=2 * self.half).step_by(every) {
+            for i in (0..=2 * self.half).step_by(every) {
                 let at = [of(i), of(j)];
                 let near = |p: &[f64; 2]| (p[0] - at[0]).hypot(p[1] - at[1]) <= far;
                 if !places.iter().any(near) {
@@ -194,14 +260,11 @@ impl Relief {
                 }
                 let rise = |d: [f64; 2]| {
                     let there = |s: f64| self.at([at[0] + s * d[0], at[1] + s * d[1]]);
-                    Some((there(OVER)? - there(-OVER)?) / (2.0 * OVER))
+                    Some((there(over)? - there(-over)?) / (2.0 * over))
                 };
-                let (Some(right), Some(ahead)) = (rise([1.0, 0.0]), rise([0.0, 1.0])) else {
-                    continue;
-                };
-                let steep = right.hypot(ahead).atan();
-                if out.is_none_or(|o| steep > o.0) {
-                    out = Some((steep, at, (-right).atan2(-ahead)));
+                if let (Some(right), Some(ahead)) = (rise([1.0, 0.0]), rise([0.0, 1.0])) {
+                    let steep = right.hypot(ahead).atan();
+                    out.push((steep, at, (-right).atan2(-ahead)));
                 }
             }
         }
@@ -314,7 +377,36 @@ mod tests {
         let heights = (-40..=40).flat_map(|y| (-40..=40).map(move |x| (x, y)));
         #[allow(clippy::cast_possible_truncation)]
         let cm = heights.map(|(x, y)| of(f64::from(x), f64::from(y)).map(|z| (z * 100.0) as i32));
-        Relief::new(1.0, 40, [2.0, 3.0], Arc::new(cm.collect()))
+        Relief::new(1.0, 40, 2.0, Arc::new(cm.collect()), Some(Arc::default()))
+    }
+
+    /// Of what was not measured the nearest is found, and how much lies within
+    /// the ground asked for.
+    #[test]
+    fn what_was_not_measured() {
+        // 10 m to 14 m right in the row of the middle, 6 m wide; 20 m to 21 m
+        // ahead of it, 9 m wide; at the net's corner, 45 m.
+        let bridged = vec![
+            [40, 50, 54, 60],
+            [60, 40, 40, 90],
+            [61, 40, 40, 90],
+            [80, 80, 80, 450],
+        ];
+        let r = Relief {
+            bridged: Some(Arc::new(bridged)),
+            ..relief(|_, _| Some(0.0)).unwrap()
+        };
+        let feet = [[-3.0, 0.0], [3.0, 0.0]];
+        let b = r.bridged(&feet, 30.0, 5.0).unwrap();
+        assert_eq!(
+            (b.near.0, b.near.1, b.wide, b.area),
+            (1, 7.0, [6.0, 9.0], 7.0)
+        );
+        assert!((b.near.2.to_degrees() - 90.0).abs() < 1e-9);
+        // The narrow one passed over: the other, straight ahead of the middle.
+        let b = r.bridged(&feet, 30.0, 8.0).unwrap();
+        assert_eq!((b.wide, b.area), ([9.0; 2], 2.0));
+        assert_eq!(r.bridged(&feet, 6.0, 5.0), None);
     }
 
     /// Level up to 10 m ahead, then a bank 5 m high and 5 m long, level below:
@@ -338,10 +430,20 @@ mod tests {
             assert!((there - z).abs() <= EVEN + 0.06, "{s}: {there}");
         }
         // The steepest place is the bank, and it falls ahead.
-        let (steep, at, falls) = r.steepest(&[[0.0; 2]], 30.0).unwrap();
+        let falls = |from: [f64; 2], far: f64, every: usize| {
+            let all = r.falls(&[from], far, 2.0, every);
+            (
+                all.len(),
+                all.into_iter()
+                    .reduce(|a, b| if b.0 > a.0 { b } else { a })
+                    .unwrap(),
+            )
+        };
+        let (all, (steep, at, way)) = falls([0.0; 2], 30.0, 1);
+        assert!(all > 9 * falls([0.0; 2], 30.0, 3).0 - 200);
         assert!((steep.to_degrees() - 45.0).abs() < 0.1, "{steep}");
-        assert!((at[1] - 12.5).abs() < 1.0 && falls.abs() < 1e-6);
-        assert!(r.steepest(&[[0.0, -20.0]], 25.0).unwrap().0 < 1e-6);
+        assert!((at[1] - 12.5).abs() < 1.0 && way.abs() < 1e-6);
+        assert!(falls([0.0, -20.0], 25.0, 1).1.0 < 1e-6);
     }
 
     /// It ends at a hole and says so; with none in the middle there is no

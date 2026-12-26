@@ -8,28 +8,32 @@
 
 use ohl_foundation_model::relief::{EVEN, Ends, Relief, Way};
 
-use super::{STEP, Strip, Strips};
+use super::{Strip, Strips};
 
-/// Over so many metres the steepness of the ground is compared, half of it to
-/// each side ([`Relief::steepest`]).
-const HALF_OVER: f64 = 2.0;
-/// Ground steeper by more than that than any strip met is said, rad.
-const STEEPER: f64 = 0.087;
+/// Two heights of a flown survey are off against each other by up to that, m.
+const SURVEYED: f64 = 0.1;
 
-/// Points of the terrain farther apart than that, m, and three times as far as
-/// the rest, leave a hole that is drawn straight across: said with its place.
-const BRIDGED: f64 = 5.0;
+/// Points of the terrain so many times farther apart than half of them leave
+/// ground where nothing was measured, drawn straight across: said with its
+/// place.
+const BRIDGED: f64 = 3.0;
 
-/// "3.0 m right and 12.0 m behind".
-fn place([right, ahead]: [f64; 2]) -> String {
-    let side = |v: f64, [on, back]: [&str; 2]| {
-        format!("{:.0} m {}", v.abs(), if v < 0.0 { back } else { on })
-    };
-    format!(
-        "{} and {} of the structure's middle",
-        side(right, ["right", "left"]),
-        side(ahead, ["ahead", "behind"])
-    )
+/// Beside the feet a way is looked along down the fall at a place every so many
+/// points of the net, the fall taken over so many m to each side, where it is
+/// steeper than that, rad.
+const EVERY: usize = 3;
+const FALLS_OVER: f64 = 4.0;
+const LEVEL: f64 = 0.1;
+/// For each foot so many of these, the lowest that lie so far apart, m, are
+/// then searched like the ways through it.
+pub(super) const MOST: usize = 4;
+const APART: f64 = 5.0;
+/// The first look at all of them takes as long as so many full searches along
+/// one way. (Measured, 2026-12-26.)
+pub(super) const GLANCES: f64 = 20.0;
+
+fn apart(a: [f64; 2], b: [f64; 2]) -> f64 {
+    (a[0] - b[0]).hypot(a[1] - b[1])
 }
 
 impl Strips<'_> {
@@ -44,8 +48,11 @@ impl Strips<'_> {
         own: f64,
     ) -> Result<Way, String> {
         let half = foot.map_or(0.0, |k| 0.5 * self.feet[k].wide(d));
-        let under =
-            |w: &Way| w.line[0][0] <= own - half && w.line[w.line.len() - 1][0] >= own + half;
+        // (One height alone is no surface.)
+        let under = |w: &Way| {
+            let [first, last] = [w.line[0][0], w.line[w.line.len() - 1][0]];
+            first < last && first <= own - half && last >= own + half
+        };
         relief.along(from, d, own).filter(under).ok_or_else(|| {
             let which = foot.map_or("the structure's middle".to_owned(), |k| {
                 format!("the foundation of foot {}", self.feet[k].id)
@@ -73,11 +80,14 @@ impl Strips<'_> {
 
     /// The strips of `foot` with [`Self::goes_on`], the nearest end.
     fn nearest_end(&self, foot: usize, of: impl Fn(Ends) -> bool) -> Option<(f64, f64)> {
-        (self.all.iter().filter(|s| s.foot == Some(foot)))
-            .filter_map(Self::goes_on)
-            .filter(|e| of(e.1))
-            .map(|(far, _, way)| (far, way.to_degrees().rem_euclid(360.0)))
-            .min_by(|a, b| a.0.total_cmp(&b.0))
+        (self
+            .all
+            .iter()
+            .filter(|s| s.foot == Some(foot) && s.aside.is_none()))
+        .filter_map(Self::goes_on)
+        .filter(|e| of(e.1))
+        .map(|(far, _, way)| (far, way.to_degrees().rem_euclid(360.0)))
+        .min_by(|a, b| a.0.total_cmp(&b.0))
     }
 
     /// Why what slides beside `foot` is not known: the terrain ends nearer to
@@ -104,45 +114,18 @@ impl Strips<'_> {
                 })
                 .collect();
         };
-        let [apart, widest] = r.known_every();
-        let needs = self.feet.iter().map(|f| f.needs).fold(0.0, f64::max);
-        let mut out = vec![
-            format!(
-                "the surface is the line's terrain, {:.0} m to each side of the structure: the \
+        let mut out = vec![format!(
+            "the surface is the line's terrain, {:.0} m to each side of the structure: the \
                  ground's file gives no `surface`. It is taken straight between its bends, at most \
                  {EVEN} m beside the terrain",
-                r.reach()
-            ),
-            format!(
-                "NOT ON THE SAFE SIDE: the terrain is known about every {apart:.1} m, at its \
-                 widest every {widest:.1} m. A bank, a wall or a cut shorter than that is flatter \
-                 in it than it is, or not in it at all, and so is ground under water, and the \
-                 edges of every bank are rounded a little; F is then too high. Safe with the `points` of a `surface` measured there"
-            ),
-            format!(
-                "NOT ON THE SAFE SIDE: the way a body slides is not known beforehand, so it is \
-                 looked for every 15° all round, through each foot and the structure's middle. A \
-                 long bank between two of these ways is met less than 1 % flatter than it is. A \
-                 short one, or one that runs towards the foot, can be missed: {needs:.0} m from a \
-                 foot the ways lie {:.0} m apart. Safe with the `points` of a `surface` through it",
-                needs * STEP
-            ),
-        ];
-        if let Some(at) = r
-            .widest_at
-            .filter(|_| widest > BRIDGED && widest > 3.0 * apart)
-        {
-            out.push(format!(
-                "NOT ON THE SAFE SIDE: round {}, nothing was measured over {widest:.0} m, and the \
-                 terrain is drawn straight across: a building, water or a hole in the survey. A \
-                 bank there is not in it. Safe with the `points` of a `surface` measured there",
-                place(at)
-            ));
-        }
-        out.extend(self.steeper_missed(r));
-        out.extend(self.steeper_below());
+            r.reach()
+        )];
+        out.extend(self.bridged(r));
+        out.extend(self.steeper_below(r));
         for (k, f) in self.feet.iter().enumerate() {
-            if let Some((far, way)) = self.nearest_end(k, |e| e == Ends::Gap) {
+            // (Farther than the ground it needs: with what holds always.)
+            let near = self.nearest_end(k, |e| e == Ends::Gap);
+            if let Some((far, way)) = near.filter(|n| n.0 < f.needs) {
                 out.push(format!(
                     "NOT ON THE SAFE SIDE: the terrain has a hole or ends {far:.0} m from foot {}, \
                      {way:.0}° from the line ahead. Nothing is taken in its place, and no body \
@@ -152,69 +135,160 @@ impl Strips<'_> {
                 ));
             }
         }
-        out.push(
-            "NOT ON THE SAFE SIDE: what lies farther than the terrain taken is not known, and a \
-             bank there can work its way back. Safe with a `surface` that goes as far"
-                .to_owned(),
-        );
         out.extend(r.notes.iter().cloned());
         out
     }
 
-    /// Said where the ground a foot needs is steeper somewhere than any strip
-    /// met it.
-    fn steeper_missed(&self, r: &Relief) -> Option<String> {
-        let places: Vec<[f64; 2]> = self.feet.iter().map(|f| f.at).collect();
-        let far = (self.feet.iter())
-            .map(|f| f.needs + 0.5 * f.plan[0].max(f.plan[1]))
-            .fold(0.0, f64::max);
-        let (steep, at, falls) = r.steepest(&places, far)?;
-        let met = (self.all.iter())
-            .filter_map(|s| {
-                let foot = &self.feet[s.foot?];
-                let d: [f64; 2] = s.way.sin_cos().into();
-                let own = foot.at[0] * d[0] + foot.at[1] * d[1];
-                let height = |a: f64| r.at([s.from[0] + a * d[0], s.from[1] + a * d[1]]);
-                let mut most = 0.0_f64;
-                let mut a = own - far;
-                while a <= own + far {
-                    if let (Some(up), Some(low)) = (height(a - HALF_OVER), height(a + HALF_OVER)) {
-                        most = most.max((up - low) / (2.0 * HALF_OVER));
-                    }
-                    a += 0.5;
-                }
-                Some(most.atan())
-            })
-            .fold(0.0, f64::max);
-        (steep > met + STEEPER).then(|| {
+    /// What is not on the safe side with every terrain, wherever the structure
+    /// stands: nothing of it asks to look at one place.
+    pub fn with_any_terrain(&self) -> Vec<String> {
+        let Some(r) = self.relief else {
+            return Vec::new();
+        };
+        let ends = (self.feet.iter().enumerate())
+            .filter_map(|(k, f)| Some((self.nearest_end(k, |e| e == Ends::Gap)?, f)))
+            .min_by(|a, b| a.0.0.total_cmp(&b.0.0));
+        let ends = ends.map_or(String::new(), |((far, way), f)| {
             format!(
-                "NOT ON THE SAFE SIDE: {}, the ground falls by {:.0}° towards {:.0}° from the line \
-                 ahead, and the strips looked at met {:.0}° at most: what slides there is missed. \
-                 Safe with the `points` of a `surface` through that place",
-                place(at),
-                steep.to_degrees(),
-                falls.to_degrees().rem_euclid(360.0),
-                met.to_degrees()
+                ", nor past its end or a hole in it, the nearest {far:.0} m from foot {}, \
+                 {way:.0}° from the line ahead",
+                f.id
             )
-        })
+        });
+        vec![
+            format!(
+                "the line's terrain is known about every {:.1} m. A bank, a wall or a cut shorter \
+                 than that is flatter in it than it is, or not in it at all, and so is ground \
+                 under water, and the edges of every bank are rounded a little; F is then too \
+                 high. Safe with the `points` of a `surface` measured there",
+                r.known_every()
+            ),
+            format!(
+                "the way a body slides on the line's terrain is not known beforehand. It is looked \
+                 for every 15° all round, through each foot and the structure's middle, and beside \
+                 the feet down the fall of the ground every {:.0} m: there coarsely, and the {MOST} \
+                 lowest for each foot as finely as the others. At five places on real ground a \
+                 search of all of them as finely found an F lower by up to 7 %; elsewhere it can be \
+                 more. Safe with the `points` of a `surface` where a bank is",
+                r.step() * EVERY as f64
+            ),
+            format!(
+                "nothing is known farther than the {:.0} m of the line's terrain that are \
+                 taken{ends}. Nothing is put there, no body that would reach it is looked at, and \
+                 a bank there can work its way back. Safe with a `surface` that goes as far",
+                r.reach()
+            ),
+        ]
+    }
+
+    /// Said where nothing was measured in the ground a foot needs.
+    fn bridged(&self, r: &Relief) -> Option<String> {
+        if !r.knows_bridged() {
+            return Some(
+                "NOT ON THE SAFE SIDE: where nothing was measured in the line's terrain is not \
+                 known: the line's values were written by a program of before 2026-12-26. A \
+                 building or water near a foot can hide a bank. Safe once the structure is opened \
+                 from the line again"
+                    .into(),
+            );
+        }
+        let places: Vec<[f64; 2]> = self.feet.iter().map(|f| f.at).collect();
+        let b = r.bridged(&places, self.far(), BRIDGED * r.known_every())?;
+        let (foot, away, way) = b.near;
+        let [here, most] = b.wide;
+        let most = match most > here + 0.5 {
+            true => format!(", at most over {most:.0} m,"),
+            false => String::new(),
+        };
+        Some(format!(
+            "NOT ON THE SAFE SIDE: {away:.0} m from the middle of foot {}, {:.0}° from the line \
+             ahead, nothing was measured over {here:.0} m, and the terrain is drawn straight \
+             across: a building, water, thick growth or a hole in the survey. In the ground the feet need that \
+             is so{most} on {:.0} m². A bank there is not in it. Safe with the `points` of a \
+             `surface` measured there",
+            self.feet[foot].id,
+            way.to_degrees().rem_euclid(360.0),
+            b.area
+        ))
+    }
+
+    /// How far from the middle of a foot the ground goes that the feet need, m.
+    fn far(&self) -> f64 {
+        (self.feet.iter())
+            .map(|f| f.needs + 0.5 * f.plan[0].max(f.plan[1]))
+            .fold(0.0, f64::max)
+    }
+
+    /// A strip through each place beside the feet, in the ground they need,
+    /// down the fall there: what slides across the ways through the feet. To be
+    /// looked along coarsely; [`Self::through`] takes the lowest.
+    pub fn beside_the_feet(&self) -> Result<Vec<Strip>, String> {
+        let Some(r) = self.relief else {
+            return Ok(Vec::new());
+        };
+        let feet: Vec<[f64; 2]> = self.feet.iter().map(|f| f.at).collect();
+        let nearest = |at: [f64; 2]| {
+            let far = |k: &usize| apart(feet[*k], at);
+            (0..feet.len()).min_by(|a, b| far(a).total_cmp(&far(b)))
+        };
+        // (One height alone is no surface.)
+        let known = |at: [f64; 2], way: f64| {
+            let (sin, cos) = way.sin_cos();
+            [-0.5, 0.5]
+                .iter()
+                .any(|s| r.at([at[0] + s * sin, at[1] + s * cos]).is_some())
+        };
+        r.falls(&feet, self.far(), FALLS_OVER, EVERY)
+            .into_iter()
+            .filter(|(steep, at, way)| *steep > LEVEL && known(*at, *way))
+            .map(|(_, at, way)| self.cut(nearest(at), way, 0, Some(at)))
+            .collect()
+    }
+
+    /// Takes for each foot the ways of `found`, the lowest first, that come
+    /// through ground it needs.
+    pub fn through(&mut self, found: &[&Strip]) -> Result<(), String> {
+        for k in 0..self.feet.len() {
+            let f = &self.feet[k];
+            let (from, far) = (f.at, f.needs + 0.5 * f.plan[0].max(f.plan[1]));
+            let mut taken: Vec<[f64; 2]> = Vec::new();
+            for s in found {
+                let Some(at) = s.through.filter(|at| apart(*at, from) <= far) else {
+                    continue;
+                };
+                if taken.len() == MOST {
+                    break;
+                }
+                if taken.iter().all(|t| apart(*t, at) >= APART) {
+                    self.all.push(self.cut(Some(k), s.way, 0, Some(at))?);
+                    taken.push(at);
+                }
+            }
+        }
+        Ok(())
     }
 
     /// Said where the terrain falls steeper right below a foot than the slope
-    /// the other methods take.
-    fn steeper_below(&self) -> Option<String> {
+    /// the other methods take, by more than a survey is off by.
+    fn steeper_below(&self, r: &Relief) -> Option<String> {
         let slope = self.ground.slope.as_ref()?.value.si();
-        let steepest = (self.all.iter())
+        let (steepest, over) = (self.all.iter().filter(|s| s.aside.is_none()))
             .filter_map(|s| {
                 let own = &s.on[s.holds()?];
                 let foot = &self.feet[own.foot];
                 let middle = 0.5 * (own.from + own.to);
                 let end = own.to + foot.depth;
-                let height = |a: f64| s.sections[0].surface(a);
-                Some((height(middle) - height(end)) / (end - middle))
+                // (Not of the section: its surface is evened by up to [`EVEN`].)
+                let (sin, cos) = s.way.sin_cos();
+                let height = |a: f64| r.at([s.from[0] + a * sin, s.from[1] + a * cos]);
+                Some((
+                    (height(middle)? - height(end)?) / (end - middle),
+                    end - middle,
+                ))
             })
-            .fold(0.0, f64::max)
-            .atan();
-        (steepest > slope + 0.01).then(|| {
+            .max_by(|a, b| a.0.total_cmp(&b.0))?;
+        let steepest = steepest.atan();
+        (steepest > slope + (SURVEYED / over).atan()).then(|| {
             format!(
                 "NOT ON THE SAFE SIDE: right below a foot the line's terrain falls by {:.0}°, and \
                  the other methods take a slope of {:.0}°; safe with the steeper one as the \
