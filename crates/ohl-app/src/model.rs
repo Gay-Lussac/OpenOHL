@@ -1394,12 +1394,16 @@ fn drop_beside(types: ohl_structures::StructureLibrary) {
 pub(crate) fn leg_keys(
     line: &ohl_line::Line,
 ) -> std::collections::BTreeSet<ohl_structures_fe::drawn::LegKey> {
+    if line.structures.iter().all(|s| s.legs.is_empty()) {
+        return Default::default();
+    }
+    let versions = ohl_loads::route_types::TypeVersions::of(line);
     line.structures
         .iter()
         .filter(|s| !s.legs.is_empty())
         .filter_map(|s| {
             Some((
-                s.structure_type.clone()?,
+                versions.type_of(s)?.to_owned(),
                 s.extension.clone(),
                 s.legs.clone(),
             ))
@@ -1424,6 +1428,17 @@ impl Model {
             .map(|(t, i)| std::sync::Arc::new(crate::type_index::TypeIndex::of(t, i)))
             .unwrap_or_default();
         self.types = types.map(light_types);
+    }
+
+    /// Which version of its type each structure is looked up by, where a
+    /// route's library set holds one of its own
+    /// ([`ohl_loads::route_types::TypeVersions`]): kept, asked per structure
+    /// drawn.
+    pub fn type_versions(&self) -> std::sync::Arc<ohl_loads::route_types::TypeVersions> {
+        let key = (self.line_version, self.revisions.libraries);
+        (self.kept.type_versions).get(key, || {
+            std::sync::Arc::new(ohl_loads::route_types::TypeVersions::of(&self.line))
+        })
     }
 
     /// Whether the 3D view draws foundations: some structure has one, and they
@@ -2169,6 +2184,10 @@ pub struct ModelKept {
     /// The project's foundations and grounds as read, by their texts
     /// ([`Model::foundations_read`]).
     foundations_read: crate::kept::Kept<u64, std::sync::Arc<crate::stands_on::Library>>,
+    /// The versions of their types the structures read, by the line's
+    /// version and the libraries' revision ([`Model::type_versions`]).
+    type_versions:
+        crate::kept::Kept<(u64, u64), std::sync::Arc<ohl_loads::route_types::TypeVersions>>,
     /// The rigid links drawn, by the line's version and the libraries'
     /// revision ([`crate::link_tool::drawn_links`]).
     pub rigid_links: crate::kept::Kept<(u64, u64), std::sync::Arc<[crate::link_tool::DrawnLink]>>,

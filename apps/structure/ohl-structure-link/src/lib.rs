@@ -723,6 +723,10 @@ pub struct StructureCaseLoads {
     /// (`ohl_loads::each_set`), each a case named with them (2026-12-25;
     /// before, every section under its first route's, unsaid).
     pub under_sets: Vec<(String, CaseLoads)>,
+    /// The structures standing as another version of their type than the
+    /// model's file, which is the one opened
+    /// ([`ohl_loads::route_types::not_the_models`]).
+    pub other_versions: std::collections::BTreeSet<String>,
 }
 
 /// The structure loads of the line's load case library
@@ -805,6 +809,7 @@ pub fn structure_case_loads(
         library_failed,
         library_names,
         under_sets,
+        other_versions: ohl_loads::route_types::not_the_models(line),
     })
 }
 
@@ -909,6 +914,9 @@ fn values_with(
         .filter(|(name, _)| sets.takes(structure, name))
         .map(|(name, why)| format!("{NOT_SENT}: library case \"{name}\" does not compute ({why})"))
         .collect();
+    said.extend(ohl_loads::route_types::models_file_note(
+        sent.other_versions.get(structure),
+    ));
     if sent.local {
         said.push(format!(
             "{WITH_LOCAL} (Checks › Structure loads › Use local conditions in the line): every \

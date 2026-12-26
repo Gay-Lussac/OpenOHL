@@ -139,6 +139,8 @@ pub fn run(a: &StakingArgs) -> Result<(), String> {
     }
     let ground = |x: f64, y: f64| terrain.as_ref().and_then(|t| t.height(x, y));
     let typed = line.structures.iter().any(|s| s.structure_type.is_some());
+    // (Each structure's feet its route's version of the type.)
+    let line = ohl_loads::route_types::reading_types(&line);
     let table = ohl_line::staking::staking(&line, typed.then_some(&types), &ground);
     print!("{}", table.text());
     for (path, text) in [(&a.csv, table.csv()), (&a.feet_csv, table.feet_csv())] {

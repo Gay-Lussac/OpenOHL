@@ -8,6 +8,23 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-26 (a structure is checked as the version of its type its route holds)
+
+Built, in active development (not approved yet): roadmap O17, question 32 of C3.
+[Theory](../theory/route-parameters.md#library-sets-per-route).
+
+- **Whatever looks a structure type up by its id reads the version the structure stands as**, not the model's: the
+  usage in every form, plugins' checks included, the structure's own wind and weight, its stiffness at levels 3 and 4,
+  its reference state, staking, foundations' bill, internal clearances, the electric field's steel and every view.
+  Results of structures on routes pinned to a release of their own of the structure types change; all others stay the
+  same bit for bit.
+- **On routes of several versions the larger usage is kept**, named with its routes. A version that gives no usage is
+  said NOT ON THE SAFE SIDE rather than covered by the other's.
+- **OHL-Structure and OHL-Foundations are handed the model's file, and say so.** A route's version is a released
+  file: opened there, it could be saved over, and the change would land beside the release it is said to be.
+- **Move attachment point and Link to a joint do not change a release's type**: the structure alone, or the type in
+  the network's library with a new release.
+
 ## 2026-12-26 (foundations: the first two tools to build them)
 
 Built, in active development (not approved yet). No calculation and no format changes. Guide:

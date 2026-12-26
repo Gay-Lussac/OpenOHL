@@ -76,7 +76,7 @@ fn a_reference_case_solved_drawn_undone_and_stale() {
     );
     assert_eq!(r.model.bodies.placed_count(), 3);
     let t2 = r.model.line.structure("T2").unwrap().clone();
-    let deflected = crate::scene::drawn_body(&r.model.bodies, &t2)
+    let deflected = crate::scene::drawn_body(&r.model.bodies, &r.model.type_versions(), &t2)
         .unwrap()
         .made();
     let straight = r

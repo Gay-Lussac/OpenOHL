@@ -17,6 +17,7 @@ use ohl_foundation_model::bodies::Body;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_line::Structure;
+use ohl_loads::route_types::TypeVersions;
 use ohl_structure_edit::geometry::{feet_of, geometry_placed};
 use ohl_structures::structures::to_global;
 use ohl_structures::{InsulatorLibrary, LegChoice, PoleRef, StructureLibrary};
@@ -33,10 +34,11 @@ const SIDES: usize = 12;
 /// legs chosen one by one.
 pub type Standing = (String, Option<String>, LegChoice);
 
-/// The structure type `s` stands as (none: it has no type).
-pub fn standing(s: &Structure) -> Option<Standing> {
+/// The structure type `s` stands as, its route's version of it (none: it has
+/// no type).
+pub fn standing(s: &Structure, versions: &TypeVersions) -> Option<Standing> {
     Some((
-        s.structure_type.clone()?,
+        versions.type_of(s)?.to_owned(),
         s.extension.clone(),
         s.legs.clone(),
     ))
@@ -153,11 +155,12 @@ impl Drawn {
     pub fn of(model: &Model, line: &ohl_line::Line, wanted: impl Fn(&Structure) -> bool) -> Self {
         let mut out = Self::default();
         let mut alike: HashMap<(Standing, String), Option<Arc<Alike>>> = HashMap::new();
+        let versions = crate::scene::versions_of(model, line);
         for (k, s) in line.structures.iter().enumerate() {
             let Some(f) = s.foundation.as_deref() else {
                 continue;
             };
-            let (Some(id), Some(stands)) = (&f.foundation_type, standing(s)) else {
+            let (Some(id), Some(stands)) = (&f.foundation_type, standing(s, &versions)) else {
                 continue;
             };
             if !wanted(s) {

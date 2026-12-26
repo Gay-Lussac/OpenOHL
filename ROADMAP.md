@@ -13991,8 +13991,7 @@ or three, L four or more. The phases, in order:
         line's pins, which an older server would not read and would move
         the whole line's; the routes' pins in the page's answer, routes
         the asker may not see left out. (d) Before the button: question
-        32, as a route's own release of a structure type is not yet read
-        by the structure's own strength check. Open: may a route admin
+        32 (built 2026-12-26, below). Open: may a route admin
         move the pins of that route (today: only who may edit the line's
         library files)?
         32. **A structure's strength check under a route's type version**
@@ -14007,6 +14006,20 @@ or three, L four or more. The phases, in order:
         loads' variants (the larger usage kept), with the plugins' checks
         given the same type (no plugin interface change: the type passed
         as today).
+        *Built 2026-12-26, in active development (not approved yet)*, as
+        recommended and for every other reader of a type by its id
+        ([theory](docs/theory/route-parameters.md#library-sets-per-route)):
+        the usage, the body's wind and weight, levels 3 and 4, the
+        reference state, load scopes, staking, foundations' bill, internal
+        clearances, the electric field's steel, the drawings and views;
+        `ohl` as OHL-Design. Still open, each said where it matters: a
+        check of the wires at levels 3 and 4 takes a structure of several
+        versions as giving way as one of them; OHL-Structure and
+        OHL-Foundations are handed the model's file of the type; a model
+        or a pole in a file of its own is the line's; the bill of
+        materials counts both versions of a type on one line; twin
+        structures of two project lines are matched by the type's plain
+        id; a line file alone holds no routes' library sets.
         33. **The sections' thermal ratings under each version of their
         wire** (part 2g). A section on routes whose sets hold different
         versions of its wire is rated with its governing set's version

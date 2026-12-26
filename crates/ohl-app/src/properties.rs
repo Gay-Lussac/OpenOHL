@@ -207,18 +207,19 @@ fn structure_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, id: String) {
             }
         }
     }
+    let versions = model.type_versions();
     grid(
         ui,
         "structure",
         &[
             (
                 "type",
-                s.structure_type.clone().unwrap_or_else(|| "—".into()),
+                (versions.type_of(s)).map_or_else(|| "—".into(), str::to_owned),
             ),
             (
                 "detail",
-                s.structure_type
-                    .as_deref()
+                versions
+                    .type_of(s)
                     .and_then(|t| model.types.as_ref()?.0.get(t))
                     .map_or("—".into(), |t| match t.level_note() {
                         // Provisional bolts hold a tower at level 3
@@ -472,10 +473,7 @@ fn legs_ui(
     editable: bool,
 ) -> Option<crate::edit::Action> {
     use ohl_construction::legs::{Fit, foot_choices, foot_name};
-    let t = s
-        .structure_type
-        .as_deref()
-        .and_then(|id| model.types.as_ref()?.0.get(id))?;
+    let t = (model.type_versions().type_of(s)).and_then(|id| model.types.as_ref()?.0.get(id))?;
     if t.leg_extensions.is_empty() && s.legs.is_empty() {
         return None;
     }

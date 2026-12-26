@@ -236,7 +236,7 @@ pub fn check(a: &InternalArgs) -> Result<Checked, String> {
             jumpers: j,
         })
         .collect();
-    let placed = internal::structure_bodies(&line, &bodies);
+    let placed = internal::structure_bodies(&ohl_loads::route_types::reading_types(&line), &bodies);
     let fits = internal::string_fits(&line, &insulators);
     let budget = ohl_core::budget::Budget::new()
         .time_limit(std::time::Duration::from_secs(a.time_limit.max(1)));

@@ -426,20 +426,24 @@ pub fn group_study_note(groups: &[ohl_weather::CaseGroup]) -> Option<String> {
 /// same as `ohl internal`; the tests' whole line).
 #[cfg(test)]
 pub fn structure_bodies(model: &Model) -> Vec<StructureBody> {
-    ohl_clearance::internal::structure_bodies(&model.line, &model.bodies)
+    ohl_clearance::internal::structure_bodies(
+        &ohl_loads::route_types::reading_types(&model.line),
+        &model.bodies,
+    )
 }
 
 /// How many of the line's structures have a body (detail level 2 or 3:
 /// their type drawn with members or a pole), of how many: the same test
 /// as `ohl_clearance::internal::structure_bodies`, without placing them.
 pub fn bodies_count(model: &Model) -> (usize, usize) {
+    let versions = model.type_versions();
     let with = model
         .line
         .structures
         .iter()
         .filter(|st| {
-            st.structure_type
-                .as_deref()
+            versions
+                .type_of(st)
                 .and_then(|t| {
                     // (Without making a lean body's solids.)
                     model
@@ -540,8 +544,11 @@ impl InternalClearancesWindow {
         let local = crate::local_solve::prepare(&drawn, self.local, LOCAL.0);
         let library = model.library.clone();
         let rules = self.rules.clone();
-        let mut bodies =
-            ohl_clearance::internal::structure_bodies(on.line(&model.line), &model.bodies);
+        // (Each structure's body its route's version of the type.)
+        let mut bodies = ohl_clearance::internal::structure_bodies(
+            &ohl_loads::route_types::reading_types(on.line(&model.line)),
+            &model.bodies,
+        );
         if on.reads_targets() {
             bodies.retain(|b| on.checks_at(&b.structure));
         }

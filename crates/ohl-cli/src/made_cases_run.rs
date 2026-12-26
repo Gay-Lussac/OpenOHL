@@ -271,8 +271,19 @@ fn work(args: &MadeCasesArgs) -> Result<ExitCode, String> {
     let line = if in_project {
         std::fs::create_dir_all(&handed.0).map_err(|e| format!("{}: {e}", handed.0.display()))?;
         let at = handed.0.join("line.ohl.json");
-        std::fs::write(&at, project::load_line(&args.file)?.to_json())
-            .map_err(|e| format!("{}: {e}", at.display()))?;
+        let line = project::load_line(&args.file)?;
+        // (The file handed over holds no routes' library sets.)
+        if !line.route_libraries.is_empty() {
+            eprintln!(
+                "NOT ON THE SAFE SIDE: routes of this line are pinned to releases of their own of \
+                 wires, structure types or insulator assemblies, and these load cases read the \
+                 model's for every route. A route's own may be heavier or weaker. Safe: OHL-Design \
+                 (Structures \u{203a} Load cases of every structure by a design code), whose \
+                 loads are the releases', and the structure's usage there; or the routes pinned \
+                 to the model's releases"
+            );
+        }
+        std::fs::write(&at, line.to_json()).map_err(|e| format!("{}: {e}", at.display()))?;
         at
     } else {
         args.file.clone()

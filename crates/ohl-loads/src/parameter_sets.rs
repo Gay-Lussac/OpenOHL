@@ -251,6 +251,7 @@ pub fn keep_worst(
                     ours.noted += 1;
                 }
             }
+            crate::route_types::not_checked(ours, &theirs);
             left_out(ours, theirs);
         }
     }

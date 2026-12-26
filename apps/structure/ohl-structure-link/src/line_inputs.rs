@@ -244,11 +244,13 @@ pub fn placed_links(
     types: &StructureLibrary,
 ) -> HashMap<String, Vec<PlacedLink>> {
     let mut out = HashMap::new();
+    let versions = ohl_loads::route_types::TypeVersions::of(line);
     for s in stored.structures.iter().filter(|s| !s.points.is_empty()) {
-        let Some(t) = s.structure_type.as_deref().and_then(|t| types.get(t)) else {
+        // (As its type's version there, which the points are resolved with.)
+        let resolved = line.structure(&s.id);
+        let Some(t) = (versions.type_of(resolved.unwrap_or(s))).and_then(|t| types.get(t)) else {
             continue;
         };
-        let resolved = line.structure(&s.id);
         let mut links = Vec::new();
         for own in &s.points {
             if !t.points.iter().any(|p| p.label == own.label) {

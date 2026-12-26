@@ -966,7 +966,7 @@ impl PickRun {
 fn structure_segments(model: &Model, s: &ohl_line::Structure, out: &mut Vec<Seg>) {
     out.push((s.position, s.position));
     // (As `structure_lines` places them, without a list per member.)
-    if let Some(b) = crate::scene::drawn_body(&model.bodies, s)
+    if let Some(b) = crate::scene::drawn_body(&model.bodies, &model.type_versions(), s)
         .filter(|b| b.members() > 0)
         .map(|b| b.made())
     {
@@ -980,7 +980,7 @@ fn structure_segments(model: &Model, s: &ohl_line::Structure, out: &mut Vec<Seg>
         return;
     }
     use crate::scene::Part;
-    for (part, pts) in crate::scene::structure_lines(&model.bodies, s) {
+    for (part, pts) in crate::scene::structure_lines(&model.bodies, &model.type_versions(), s) {
         if part == Part::Insulator {
             continue;
         }
@@ -997,10 +997,15 @@ pub type BodyBoxes = std::collections::HashMap<usize, Option<([f64; 3], [f64; 3]
 /// A box holding every segment of [`structure_segments`] of `s`, without
 /// making them: the members' box in the structure's axes (kept by body in
 /// `bodies`) turned and moved as they are, a millimetre wider (rounding).
-fn structure_box(model: &Model, s: &ohl_line::Structure, bodies: &mut BodyBoxes) -> Seg {
+fn structure_box(
+    model: &Model,
+    versions: &ohl_loads::route_types::TypeVersions,
+    s: &ohl_line::Structure,
+    bodies: &mut BodyBoxes,
+) -> Seg {
     let (mut lo, mut hi) = (s.position, s.position);
     let mut add = |p: [f64; 3]| widen(&mut lo, &mut hi, p, p);
-    match crate::scene::drawn_body(&model.bodies, s).filter(|b| b.members() > 0) {
+    match crate::scene::drawn_body(&model.bodies, versions, s).filter(|b| b.members() > 0) {
         Some(b) => {
             // (Known without the body: a lean body is not made for it.)
             let local = *bodies.entry(b.id()).or_insert_with(|| b.members_box());
@@ -1188,7 +1193,7 @@ pub fn picked_member(
     project: impl Fn([f64; 3]) -> Option<[f64; 2]>,
 ) -> Option<String> {
     let st = model.line.structure(id)?;
-    crate::scene::placed_members(&model.bodies, st)
+    crate::scene::placed_members(&model.bodies, &model.type_versions(), st)
         .into_iter()
         .filter_map(|(m, pts)| {
             let m = m?;
@@ -1583,7 +1588,7 @@ fn pole_among(
             return None;
         }
         let s = &model.line.structures[*n];
-        let rings = crate::scene::placed_pole(&model.bodies, s);
+        let rings = crate::scene::placed_pole(&model.bodies, &model.type_versions(), s);
         rings
             .windows(2)
             .any(|w| {
@@ -1950,8 +1955,9 @@ fn widen(lo: &mut [f64; 3], hi: &mut [f64; 3], a: [f64; 3], b: [f64; 3]) {
 /// The structures drawn as a pole, with the box of its outlines.
 fn poles(model: &Model) -> Vec<(usize, [f64; 3], [f64; 3])> {
     let mut out = Vec::new();
+    let versions = model.type_versions();
     for (n, s) in model.line.structures.iter().enumerate() {
-        let rings = crate::scene::placed_pole(&model.bodies, s);
+        let rings = crate::scene::placed_pole(&model.bodies, &versions, s);
         let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
         let mut any = false;
         for p in rings.iter().flatten() {
@@ -2088,6 +2094,7 @@ impl PickSet {
         let mut bodies = bodies
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let versions = model.type_versions();
         let mut segs: Vec<(Candidate, usize)> = Vec::new();
         let mut list = list.into_iter().peekable();
         while list.peek().is_some() {
@@ -2157,7 +2164,7 @@ impl PickSet {
                 if holds.is_some_and(|h| !h(&lazy.selection(model, &self.faded))) {
                     continue;
                 }
-                let (lo, hi) = structure_box(model, st, &mut bodies);
+                let (lo, hi) = structure_box(model, &versions, st, &mut bodies);
                 let k = self.segs.len();
                 out.push(PickRun {
                     sel: Selection::None,

@@ -373,7 +373,8 @@ impl StructuresPart {
         types: &ohl_structures::StructureLibrary,
         sections: &ohl_sections::SectionLibrary,
     ) -> String {
-        let used = used_types(line);
+        let read = crate::route_types::reading_types(line);
+        let used = used_types(&read);
         // The files as they are before anything is read: a file changed
         // while the part is made has another stamp at the next check.
         let files = files_read(&used, types);
@@ -1374,6 +1375,8 @@ fn types_moved(
     state: &ReferenceState,
 ) -> ohl_structures::StructureLibrary {
     let mut needed = ohl_structures::StructureLibrary::default();
+    let read = crate::route_types::reading_types(line);
+    let line = &*read;
     for p in &state.points {
         if let Some(id) = line
             .structure(&p.structure)
@@ -1400,6 +1403,8 @@ fn bodies_of(
     for p in &state.points {
         by_structure.entry(&p.structure).or_default().push(p);
     }
+    let read = crate::route_types::reading_types(line);
+    let line = &*read;
     let budget = ohl_structures_fe::default_budget();
     let one = match w {
         Bodies::One(w) => Some((w, LoadCase::from_weather(&w.name))),
@@ -1527,7 +1532,9 @@ pub fn solve_feet(
     // The models of the types of the structures with foot movements only
     // (a real library's others are not read).
     let mut needed = ohl_structures::StructureLibrary::default();
-    for s in &line.structures {
+    let read = crate::route_types::reading_types(line);
+    let typed = &*read;
+    for s in &typed.structures {
         if s.foot_movements
             .as_ref()
             .is_none_or(ohl_line::feet::FootMovements::is_empty)
@@ -1547,7 +1554,7 @@ pub fn solve_feet(
     let mut rigid = Vec::new();
     let mut notes = Vec::new();
     let mut seen: Vec<&str> = Vec::new();
-    for s in &line.structures {
+    for s in &typed.structures {
         if seen.contains(&s.id.as_str())
             || s.foot_movements
                 .as_ref()
@@ -1582,7 +1589,7 @@ pub fn solve_feet(
         feet: feet_fingerprint(line),
         ..ReferenceFingerprint::default()
     };
-    fingerprint.structures = fingerprint_structures(&used_types(line), types, sections);
+    fingerprint.structures = fingerprint_structures(&used_types(typed), types, sections);
     ReferenceState {
         case: String::new(),
         sections: BTreeMap::new(),

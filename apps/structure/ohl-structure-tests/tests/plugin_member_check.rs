@@ -597,3 +597,86 @@ fn the_lines_structure_check_runs_the_plugin_once_per_structure() {
         }
     }
 }
+
+/// A route's own version of a structure type names the plugin, the model's
+/// does not (2026-12-26): the structure on that route is checked by it, once,
+/// with the version's members; the one on the model's release is not.
+#[test]
+fn a_routes_own_version_is_what_the_plugin_gets() {
+    use ohl_line::route_libraries::{RouteLibraries, RouteLibrary};
+    const OWN: &str = "type-02__route1";
+    let _guard = one_at_a_time();
+    let ex = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/synthetic-line");
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-plugin-check-route-{}", std::process::id())),
+    );
+    std::fs::remove_dir_all(&dir).ok();
+    std::fs::create_dir_all(&dir).unwrap();
+    for f in std::fs::read_dir(ex.join("Structures")).unwrap() {
+        let f = f.unwrap().path();
+        if f.is_file() {
+            std::fs::copy(&f, dir.join(f.file_name().unwrap())).unwrap();
+        }
+    }
+    let text = std::fs::read_to_string(dir.join("type-02.ohls")).unwrap();
+    std::fs::write(
+        dir.join(format!("{OWN}.ohls")),
+        text.replace("version = 8", "version = 12")
+            .replace("id = \"type-02\"", &format!("id = \"{OWN}\""))
+            .replace(
+                "[analysis]\n",
+                "[analysis]\ncapacity = \"plugin:member-check-example/example-yield-euler\"\n",
+            ),
+    )
+    .unwrap();
+    if !install(&dir) {
+        return;
+    }
+    let types = ohl_structures::StructureLibrary::load_dir(&dir).unwrap();
+    let mut line = ohl_line::Line::load(&ex.join("synthetic-line-typed.ohl.json")).unwrap();
+    for (id, route) in [("T2", "main"), ("T4", "branch")] {
+        let s = line.structures.iter_mut().find(|s| s.id == id).unwrap();
+        s.routes = vec![route.into()];
+    }
+    line.route_libraries = std::sync::Arc::new(RouteLibraries {
+        sets: vec![RouteLibrary {
+            routes: vec!["branch".into()],
+            entries: [("structures".into(), [("type-02".into(), OWN.into())].into())].into(),
+            words: String::new(),
+        }],
+        ..RouteLibraries::default()
+    });
+    let mut line = line
+        .resolve(&types, &ohl_structures::InsulatorLibrary::default())
+        .unwrap();
+    line.creep_stretch.creep_case = Some("everyday".into());
+    let library = ohl_cables::Library::load(&ex.join("../../libraries/cables")).unwrap();
+    let weather = (ohl_weather::WeatherCases::load(&ex.join("weather-cases.ohlwc")).unwrap()).cases;
+    let cases = (ohl_loads::LoadCases::load(&ex.join("load-cases.ohllc")).unwrap()).cases;
+    let loads = ohl_loads::structure_loads(
+        &line,
+        &library,
+        &weather,
+        &cases,
+        &ohl_wirefe::default_fe_budget(),
+    )
+    .unwrap();
+    // (T2's version may name a plugin of a design code, built or not: T4's
+    // calls are counted by themselves.)
+    let mut t4 = loads.clone();
+    for c in &mut t4 {
+        c.loads.retain(|l| l.structure == "T4");
+    }
+    let before = plugin_check::calls();
+    ohl_loads::capacity::usage(&line, &types, &library, &weather, &t4);
+    assert_eq!(plugin_check::calls() - before, 1, "T4, once");
+    let usage = ohl_loads::capacity::usage(&line, &types, &library, &weather, &loads);
+    let by_plugin = |id: &str| -> Vec<bool> {
+        (usage.iter())
+            .flat_map(|c| c.structures.iter().filter(|s| s.structure == id))
+            .map(|s| (s.fe.as_ref().unwrap().governs).contains("(example)"))
+            .collect()
+    };
+    assert!(by_plugin("T4").iter().all(|b| *b), "{usage:?}");
+    assert!(by_plugin("T2").iter().all(|b| !*b));
+}

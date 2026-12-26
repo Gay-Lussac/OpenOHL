@@ -4,6 +4,7 @@
 
 //! The 3D layers of a model, as renderer scenes.
 
+use ohl_loads::route_types::TypeVersions;
 use ohl_render::Scene;
 
 use crate::model::Model;
@@ -295,27 +296,35 @@ pub fn type_origin(st: &ohl_line::Structure) -> [f64; 3] {
 /// [`BodyRef::made`]: ohl_structures_fe::drawn::BodyRef::made
 pub fn drawn_body<'a>(
     bodies: &'a ohl_structures_fe::drawn::Bodies,
+    versions: &TypeVersions,
     st: &ohl_line::Structure,
 ) -> Option<ohl_structures_fe::drawn::BodyRef<'a>> {
     // Its own when drawn deflected (the line's reference state in use).
     if let Some(b) = bodies.placed_ref(&st.id) {
         return Some(b);
     }
-    bodies.get_placed_ref(
-        st.structure_type.as_deref()?,
-        st.extension.as_deref(),
-        &st.legs,
-    )
+    bodies.get_placed_ref(versions.type_of(st)?, st.extension.as_deref(), &st.legs)
+}
+
+/// The versions of their types the structures of `line` read: the model's
+/// line's kept, another project line's its own.
+pub fn versions_of(model: &Model, line: &ohl_line::Line) -> std::sync::Arc<TypeVersions> {
+    if std::ptr::eq(line, &*model.line) {
+        model.type_versions()
+    } else {
+        std::sync::Arc::new(TypeVersions::of(line))
+    }
 }
 
 /// The members of a structure as placed (levels 2 and 3), each with its
 /// id (none: a body polyline); empty at level 1.
 pub fn placed_members(
     bodies: &ohl_structures_fe::drawn::Bodies,
+    versions: &TypeVersions,
     st: &ohl_line::Structure,
 ) -> Vec<(Option<String>, Vec<[f64; 3]>)> {
     // (A body without members not made for none.)
-    let Some(b) = drawn_body(bodies, st)
+    let Some(b) = drawn_body(bodies, versions, st)
         .filter(|b| b.members() > 0)
         .map(|b| b.made())
     else {
@@ -343,16 +352,17 @@ pub fn set_drawn_members(
         .iter()
         .filter_map(|m| Some((m.id.clone(), line.structure(&m.id)?)))
         .collect();
+    let versions = &TypeVersions::of(line);
     d.set_members(|id| {
         let st = *by_id.get(id)?;
-        drawn_body(bodies, st)
+        drawn_body(bodies, versions, st)
             .filter(|b| b.members() > 0)
             .map(|b| b.made().placed_lines(type_origin(st), st.orientation_deg))
             .filter(|l| !l.is_empty())
     });
     d.set_poles(|id| {
         let st = *by_id.get(id)?;
-        drawn_body(bodies, st)
+        drawn_body(bodies, versions, st)
             .map(|b| {
                 b.outline()
                     .placed_pole_rings(type_origin(st), st.orientation_deg)
@@ -600,9 +610,10 @@ pub(crate) fn placed_by_parts(
 /// at each height (closed), bottom to top; empty without one.
 pub fn placed_pole(
     bodies: &ohl_structures_fe::drawn::Bodies,
+    versions: &TypeVersions,
     st: &ohl_line::Structure,
 ) -> Vec<Vec<[f64; 3]>> {
-    drawn_body(bodies, st).map_or_else(Vec::new, |b| {
+    drawn_body(bodies, versions, st).map_or_else(Vec::new, |b| {
         b.outline()
             .placed_pole_rings(type_origin(st), st.orientation_deg)
     })
@@ -614,10 +625,11 @@ pub fn placed_pole(
 /// (from their tops to their wire points).
 pub fn structure_lines(
     bodies: &ohl_structures_fe::drawn::Bodies,
+    versions: &TypeVersions,
     st: &ohl_line::Structure,
 ) -> Vec<(Part, Vec<[f64; 3]>)> {
     let mut out = Vec::new();
-    let members = placed_members(bodies, st);
+    let members = placed_members(bodies, versions, st);
     if !members.is_empty() {
         for (_, m) in members {
             out.push((Part::Member, m));
@@ -1005,6 +1017,7 @@ impl Structures {
             scope: scope.clone(),
             of: &out,
             known_only: false,
+            versions: versions_of(model, line),
         };
         // How far a type's body reaches: once each, kept while the bodies
         // drawn are the same.
@@ -1066,7 +1079,7 @@ impl Structures {
             {
                 continue;
             }
-            let body = drawn_body(&model.bodies, st);
+            let body = drawn_body(&model.bodies, &maker.versions, st);
             let mut bounds = match &given {
                 Some(given) => Some(given[k as usize]),
                 None => {
@@ -1194,6 +1207,8 @@ pub struct StructureMaker<'a> {
     /// For their bounds only ([`structures_bounds`]): a body not made yet
     /// stood in for by its outline at its heights.
     known_only: bool,
+    /// The versions of their types the line's structures are drawn as.
+    versions: std::sync::Arc<TypeVersions>,
 }
 
 impl<'a> StructureMaker<'a> {
@@ -1213,6 +1228,7 @@ impl<'a> StructureMaker<'a> {
             scope: model.scope_kept(),
             of,
             known_only: false,
+            versions: versions_of(model, line),
         }
     }
 
@@ -1332,7 +1348,7 @@ impl<'a> StructureMaker<'a> {
             pick(by_usage.unwrap_or_else(|| tint.map_or([215, 215, 220, 255], |c| rgba(c, 230))));
         let blue = pick(tint.map_or([120, 180, 255, 255], |c| rgba(c, 230)));
         let at = st.position;
-        let body = drawn_body(&model.bodies, st);
+        let body = drawn_body(&model.bodies, &self.versions, st);
         let lattice = !st.members.is_empty() || body.is_some_and(|b| b.members() > 0);
         // Members with a profile (level 3) and poles at levels 2 and 3:
         // their solids within the solids distance (`near`), over the lines
@@ -1366,7 +1382,7 @@ impl<'a> StructureMaker<'a> {
         if detail.at(0, if lattice { 0 } else { 2 }) {
             let lines = match outline.filter(|b| b.members() > 0) {
                 Some(b) => vec![(Part::Member, Self::outline_placed(st, b.members_outline()))],
-                None => structure_lines(&model.bodies, st),
+                None => structure_lines(&model.bodies, &self.versions, st),
             };
             for (part, pts) in lines {
                 let prim = match part {

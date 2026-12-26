@@ -588,15 +588,29 @@ pub fn tower_usage(
             l
         })
         .collect();
-    let usage = ohl_loads::capacity::usage_with_progress(
-        &line,
-        &checks.types,
-        &checks.sections,
-        library,
-        &weather,
-        &results,
-        progress,
-    )?;
+    let usage_as = |line: &Line| {
+        ohl_loads::capacity::usage_with_progress(
+            line,
+            &checks.types,
+            &checks.sections,
+            library,
+            &weather,
+            &results,
+            progress,
+        )
+    };
+    let mut usage = usage_as(&line)?;
+    // On routes of several versions of its type: every version under the
+    // same loads, the larger usage kept.
+    for (words, under) in ohl_loads::route_types::other_versions(&line, id) {
+        for (mine, theirs) in usage.iter_mut().zip(usage_as(&under)?) {
+            let ours = mine.structures.iter_mut().find(|s| s.structure == id);
+            let theirs = theirs.structures.into_iter().find(|s| s.structure == id);
+            if let (Some(ours), Some(theirs)) = (ours, theirs) {
+                ohl_loads::route_types::keep_larger(ours, theirs, &words);
+            }
+        }
+    }
     let mut out = TowerUsage::default();
     for (c, u) in combined.iter().zip(usage) {
         out.not_all_checked

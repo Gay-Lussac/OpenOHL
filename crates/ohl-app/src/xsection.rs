@@ -407,6 +407,7 @@ pub fn contents(model: &Model, case: usize, plane: &Plane, depth: f64, width: f6
     let near = |p: [f64; 3], margin: f64| {
         plane.along(p).abs() <= depth + margin && plane.offset(p).abs() <= width + margin
     };
+    let versions = model.type_versions();
     for st in &line.structures {
         if !near(st.position, STRUCTURE_REACH) {
             continue;
@@ -416,7 +417,7 @@ pub fn contents(model: &Model, case: usize, plane: &Plane, depth: f64, width: f6
             ..StructureCut::default()
         };
         let solved = strings.get(st.id.as_str());
-        for (part, pts) in crate::scene::structure_lines(&model.bodies, st) {
+        for (part, pts) in crate::scene::structure_lines(&model.bodies, &versions, st) {
             if part == crate::scene::Part::Insulator {
                 // Given strings only where none is solved.
                 if solved.is_none() {
@@ -426,7 +427,7 @@ pub fn contents(model: &Model, case: usize, plane: &Plane, depth: f64, width: f6
                 cut.lines.extend(clip(plane, &pts, depth, width));
             }
         }
-        for mut ring in crate::scene::placed_pole(&model.bodies, st) {
+        for mut ring in crate::scene::placed_pole(&model.bodies, &versions, st) {
             if let Some(first) = ring.first().copied() {
                 ring.push(first);
             }
@@ -441,7 +442,7 @@ pub fn contents(model: &Model, case: usize, plane: &Plane, depth: f64, width: f6
                     .push((p.label.clone(), [plane.offset(p.position), p.position[2]]));
             }
         }
-        for (_, m) in crate::scene::placed_members(&model.bodies, st) {
+        for (_, m) in crate::scene::placed_members(&model.bodies, &versions, st) {
             for e in [m.first(), m.last()].into_iter().flatten() {
                 if near(*e, 0.0) {
                     cut.joints.push([plane.offset(*e), e[2]]);

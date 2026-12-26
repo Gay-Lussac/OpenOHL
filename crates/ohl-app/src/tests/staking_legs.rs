@@ -81,7 +81,7 @@ fn legs_project_with(name: &str, edit: impl FnOnce(&mut ohl_line::Line)) -> mode
 
 /// The lowest point of the members structure `id` is drawn with.
 fn lowest_drawn(m: &model::Model, id: &str) -> f64 {
-    crate::scene::placed_members(&m.bodies, m.line.structure(id).unwrap())
+    crate::scene::placed_members(&m.bodies, &m.type_versions(), m.line.structure(id).unwrap())
         .iter()
         .flat_map(|(_, p)| p.iter().map(|q| q[2]))
         .fold(f64::INFINITY, f64::min)

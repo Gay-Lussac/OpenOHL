@@ -117,13 +117,14 @@ pub(crate) fn steel_of_these(
     const DEFAULT_RADIUS: f64 = 0.05;
     let mut steel = Vec::new();
     let mut left_out = Vec::new();
+    let versions = model.type_versions();
     for st in model.line.structures.iter().filter(|st| these(st)) {
         let member = |points: Vec<[f64; 3]>, radius: f64| electric::SteelMember {
             structure: st.id.clone(),
             points,
             radius,
         };
-        if let Some(b) = crate::scene::drawn_body(&model.bodies, st).map(|b| b.made()) {
+        if let Some(b) = crate::scene::drawn_body(&model.bodies, &versions, st).map(|b| b.made()) {
             let at = crate::scene::type_origin(st);
             for (points, radius) in b.placed_steel(at, st.orientation_deg, DEFAULT_RADIUS) {
                 steel.push(member(points, radius));

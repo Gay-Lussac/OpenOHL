@@ -168,9 +168,9 @@ fn typed<'a>(
         .line
         .structure(id)
         .ok_or_else(|| format!("no structure {id}"))?;
-    let t = s
-        .structure_type
-        .as_deref()
+    let versions = model.type_versions();
+    let t = versions
+        .type_of(s)
         .ok_or_else(|| format!("{id} has no type: its attachment points are their own joints"))?;
     let t = model
         .types
@@ -469,7 +469,16 @@ pub fn type_edit(
     open_there: bool,
 ) -> Result<(std::path::PathBuf, String, String), String> {
     model.can_edit()?;
-    let (_, t) = typed(model, id)?;
+    let (s, t) = typed(model, id)?;
+    // (Its file is a release's: not one to write to, and the model's is
+    // another version than this structure's.)
+    if let Some(own) = s.structure_type.as_ref().filter(|own| **own != t.id) {
+        return Err(format!(
+            "{id} is on a route pinned to a release of its own of type {own}: that version is not \
+             changed here. Move the point of this structure alone, or change the type in the \
+             network's library, release it and update the route's pins"
+        ));
+    }
     if open_there {
         return Err(format!(
             "type {} is open in OHL-Structure: move the point there (its Move attachment point \

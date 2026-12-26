@@ -298,9 +298,9 @@ pub fn spots(model: &Model, id: &str) -> Vec<Spot> {
         return Vec::new();
     };
     let local = |p: [f64; 3]| to_local(s.position, s.orientation_deg, p);
-    let typed = s
-        .structure_type
-        .as_deref()
+    let versions = model.type_versions();
+    let typed = versions
+        .type_of(s)
         .and_then(|t| Some((model.types.as_ref()?.0.get(t)?, model.types.as_ref()?)));
     // Every attachment point is dragged: its offset from its joint
     // changes (or it is relinked to the joint it is released on).

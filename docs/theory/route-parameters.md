@@ -212,15 +212,48 @@ structure loads compute such a structure again under each set's version
 (the larger usage kept). A line not resolved reads it under one set and
 says so NOT ON THE SAFE SIDE.
 
-> **NOT ON THE SAFE SIDE** (said where it happens, `Line::route_library_notes`)
-> — *what is left out:* a structure's own strength check reads its
-> structure type by its id from the model's library, also where a route's
-> set holds a version of its own (its strings, attachment points and the
-> pulls on it are the set's); *why it can be unsafe:* the route's version
-> of the type's members and capacity may be weaker; *what makes it
-> safe:* the routes pinned to the model's release of the structure types,
-> or those structures checked with the route's release (open question 32
-> of C3).
+**What reads a structure type by its id beside the solve** (C3's question
+32; built 2026-12-26, in active development, not approved yet) reads the
+version the structure stands as: the one of the set of the first of its
+routes that differs from the model (`ohl_loads::route_types`). These
+are the usage in every form (allowable loads, members, a detailed
+model, a pole, a plugin's check: the plugin is handed the version and its
+interface is unchanged), the wind and weight on the structure's own body,
+the stiffness at calculation levels 3 and 4, the structures' reference
+state, the usage of load scopes, the feet and leg extensions of the
+staking, the foundations' bill, the internal clearances, the steel in the
+electric field, and what is drawn, clicked and dragged. A line whose
+routes hold no structure type of their own is looked at as before, itself,
+and every result is the same bit for bit; one release on every route gives
+bit for bit what the line gives alone with that release (both tested,
+levels 2, 3 and 4).
+
+A structure on routes of **several versions** is checked as each: the
+structure loads compute it under each set with that set's version, the
+usage of a load scope is worked out again for each, and the larger usage is
+kept, named with the routes it is of. A version that gives no usage (no
+capacity, no model, or one that does not compute) does not pass by the
+other's: it is said, NOT ON THE SAFE SIDE, and the structure is not listed
+as fulfilled.
+
+> **NOT ON THE SAFE SIDE** (each said where it happens) — *what is left
+> out:*
+> (a) a check of the **wires** at calculation level 3 or 4 takes a
+> structure on routes of several versions as giving way as **one** of them;
+> (b) **OHL-Structure and OHL-Foundations** opened from the line get the
+> model's file of the type, with the loads of the structure as it stands;
+> (c) a detailed model or a pole kept in a **file of its own** that a
+> route's version names is the line's file of that name: routes are pinned to
+> wires, structure types and insulator assemblies, not to those files.
+> *Why it can be unsafe:* the version left out may give way more (its wires
+> hang lower or closer), or be weaker. *What makes it safe:* the routes
+> pinned to the model's release of the structure types, or for (a) the
+> routes meeting there pinned alike, for (b) the usage in OHL-Design, for
+> (c) the model within the type's file, or under a new name.
+
+The bill of materials counts a structure under the plain name of its type,
+whichever version it stands as: no strength is read from it, but two
+versions of one type are one line there.
 
 **Conservative assumption:** the entries a route's release lacks but the
 model's files hold stay readable for the route; Update library pins of a

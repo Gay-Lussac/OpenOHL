@@ -9,7 +9,8 @@
 //! every route reads as the line alone with the route's release, bit for
 //! bit; a route on a heavier wire reads that wire on its own sections and
 //! the model's on the others. Also question 26: a structure on routes of
-//! different type versions resolved under each.
+//! different type versions resolved under each; question 32: a structure
+//! read as its route's version of its type.
 
 use super::*;
 use ohl_line::route_libraries::{RouteLibraries, RouteLibrary};
@@ -353,5 +354,67 @@ fn a_structure_on_routes_of_two_versions_takes_each_sets_own() {
         variants
             .iter()
             .any(|(_, v, at)| at.contains(&t.id) && v.structure(&t.id).unwrap() == &longer)
+    );
+}
+
+/// Question 32 (2026-12-26): what looks a structure's type up by its id reads
+/// the version its route holds. T4, on a route pinned to a release of type-02
+/// with one member less, is drawn as that version, T2 as the model's; the
+/// release's file is not changed from the line, and what is handed the
+/// model's file says so. Without such a set the line reads its own types.
+#[test]
+fn a_structure_is_drawn_as_its_routes_version_of_its_type() {
+    const OWN: &str = "type-02__route1";
+    let mut m = typed_project_with("route-type", |dir| {
+        let text = std::fs::read_to_string(dir.join("type-02.ohls")).unwrap();
+        let mut doc: toml_edit::DocumentMut = text.parse().unwrap();
+        doc["id"] = toml_edit::value(OWN);
+        let members = doc["member"].as_array_of_tables_mut().unwrap();
+        members.remove(members.len() - 1);
+        std::fs::write(dir.join(format!("{OWN}.ohls")), doc.to_string()).unwrap();
+    });
+    let drawn = |m: &model::Model, id: &str| {
+        let st = m.line.structure(id).unwrap();
+        crate::scene::placed_members(&m.bodies, &m.type_versions(), st).len()
+    };
+    let (t2, t4) = (drawn(&m, "T2"), drawn(&m, "T4"));
+    assert_eq!(t2, t4);
+    assert!(m.type_versions().is_empty());
+    assert!(crate::structure_app::models_file_note(&m).is_none());
+    let mut line = m.line.clone();
+    for (id, route) in [("T2", "main"), ("T4", "branch")] {
+        let s = line.structures.iter_mut().find(|s| s.id == id).unwrap();
+        s.routes = vec![route.into()];
+    }
+    line.route_libraries = std::sync::Arc::new(RouteLibraries {
+        sets: vec![RouteLibrary {
+            routes: vec!["branch".into()],
+            entries: [(
+                "structures".to_owned(),
+                [("type-02".to_owned(), OWN.to_owned())].into(),
+            )]
+            .into(),
+            words: String::new(),
+        }],
+        ..RouteLibraries::default()
+    });
+    m.line = line;
+    m.line_version += 1;
+    assert_eq!((drawn(&m, "T2"), drawn(&m, "T4")), (t2, t4 - 1));
+    let steel = |id: &str| {
+        let of = |s: &ohl_line::Structure| s.id == id;
+        crate::electric_field::steel_of_these(&m, &of).0.len()
+    };
+    assert_eq!(steel("T4") + 1, steel("T2"));
+    let note = crate::structure_app::models_file_note(&m).unwrap();
+    assert!(note.starts_with("NOT ON THE SAFE SIDE") && note.contains("T4"));
+    assert!(!note.contains("T2"), "{note}");
+    // The release's type is not changed from the line.
+    let label = m.line.structure("T4").unwrap().points[0].label.clone();
+    let how = ohl_structure_edit::links::LinkHow::Onto;
+    let why = crate::link_tool::type_edit(&m, "T4", &label, "none", how, false).unwrap_err();
+    assert!(
+        why.contains("a release of its own of type type-02"),
+        "{why}"
     );
 }

@@ -982,6 +982,8 @@ pub fn usage_with_progress(
     // C3's question 24: the wires' weight and ice as their routes' library
     // sets read them.
     let read = line.reading_wires();
+    // Question 32: each structure's type as its route's library set holds it.
+    let read = crate::route_types::reading_types(&read);
     let line = &*read;
     let mut analyses = crate::analysis::Analyses::load_for(types, sections, line);
     // Members checked by a plugin (a structure file's `[analysis]

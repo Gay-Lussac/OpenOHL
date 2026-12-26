@@ -163,6 +163,8 @@ impl StakingWindow {
                 let _ = g.prepare(&g.keys_near(&at), &|| t0.elapsed().as_secs() < 600);
             }
             let height = |x: f64, y: f64| ground.as_ref().and_then(|g| g.height(x, y));
+            // (Each structure's feet its route's version of the type.)
+            let line = ohl_loads::route_types::reading_types(&line);
             let mut table = ohl_line::staking::staking(&line, types.as_ref(), &height);
             if ground.is_none() {
                 table.notes.insert(

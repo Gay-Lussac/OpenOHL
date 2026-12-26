@@ -298,6 +298,7 @@ impl Inputs {
             ));
             SectionLibrary::default()
         });
+        let versions = ohl_loads::route_types::TypeVersions::of(&self.line);
         let mut stands: HashMap<Standing, Result<(Feet, Profiles), String>> = HashMap::new();
         // (The same foundation under the same feet, each as high above its
         // surface: counted once.)
@@ -314,7 +315,7 @@ impl Inputs {
             };
             let mut counted = || -> Result<Counted, String> {
                 let f = self.library.foundation(id)?;
-                let of = standing(s).ok_or("it has no structure type")?;
+                let of = standing(s, &versions).ok_or("it has no structure type")?;
                 let there = (stands.entry(of.clone()))
                     .or_insert_with_key(|of| self.standing(of, &sections))
                     .as_ref();

@@ -655,6 +655,9 @@ fn setup_with(
 ) -> (FlexibleSetup, Vec<Vec<Vec<ohl_line::Point>>>) {
     let started = Instant::now();
     let reference = reference_forces(line, library, budget);
+    let read = crate::route_types::reading_types(line);
+    let one_version = crate::route_types::stiffness_note(line);
+    let line = &*read;
     let mut points: BTreeMap<&str, Vec<(String, ohl_line::Point)>> = BTreeMap::new();
     for ((structure, label), f) in &reference.forces {
         points
@@ -805,6 +808,7 @@ fn setup_with(
         cancel,
     );
     let mut structures = Structures::default();
+    structures.notes.extend(one_version);
     let mut body = Vec::new();
     for (s, a) in placed.iter().zip(answers) {
         match a {
@@ -1045,7 +1049,7 @@ pub(crate) fn prepare_strung_with(
     );
     let full = (level == CalculationLevel::Full).then(|| {
         crate::full::prepare_full(
-            strung,
+            &crate::route_types::reading_types(strung),
             types,
             analyses,
             &setup.structures.flexible,

@@ -1429,13 +1429,14 @@ pub fn bodies_with_legs(
     types: &ohl_structures::StructureLibrary,
     sections: &ohl_sections::SectionLibrary,
 ) -> ohl_structures_fe::drawn::Bodies {
+    let versions = ohl_loads::route_types::TypeVersions::of(line);
     let wanted: std::collections::BTreeSet<ohl_structures_fe::drawn::LegKey> = line
         .structures
         .iter()
         .filter(|s| !s.legs.is_empty())
         .filter_map(|s| {
             Some((
-                s.structure_type.clone()?,
+                versions.type_of(s)?.to_owned(),
                 s.extension.clone(),
                 s.legs.clone(),
             ))

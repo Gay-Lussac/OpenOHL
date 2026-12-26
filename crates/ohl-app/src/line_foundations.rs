@@ -270,6 +270,7 @@ impl LineFoundations {
             sections: Some(model.sections_folder()),
             ahead_deg: model.line.display.ahead_deg,
             notes: (model.line.reference_note().into_iter())
+                .chain(crate::structure_app::models_file_note(model))
                 .chain([solved_words(of.level, of.local)])
                 .collect(),
             ..LineHead::default()

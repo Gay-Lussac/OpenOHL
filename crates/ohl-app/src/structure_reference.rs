@@ -496,12 +496,13 @@ pub fn frame(r: &mut crate::app::Ready, ctx: &egui::Context) {
             match have {
                 Some((_, made)) => {
                     if r.model.reference_drawn.as_deref() != Some(&k) || !drawn {
+                        let versions = r.model.type_versions();
                         let mut placed = BTreeMap::new();
                         for (id, d) in &made.0 {
                             let Some(st) = r.model.line.structure(id) else {
                                 continue;
                             };
-                            let Some(b) = st.structure_type.as_deref().and_then(|t| {
+                            let Some(b) = versions.type_of(st).and_then(|t| {
                                 r.model
                                     .bodies
                                     .get_placed(t, st.extension.as_deref(), &st.legs)

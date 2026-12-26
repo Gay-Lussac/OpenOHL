@@ -440,6 +440,7 @@ impl LineCasesWindow {
             structures,
             chosen: self.chosen.clone(),
             notes: (model.line.reference_note().into_iter())
+                .chain(crate::structure_app::models_file_note(model))
                 .chain([solved_words(asked.level, asked.local)])
                 .collect(),
         };

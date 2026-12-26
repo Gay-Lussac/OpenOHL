@@ -1076,7 +1076,7 @@ pub fn measure_with(
                         .line
                         .structure(structure)
                         .map(|st| {
-                            crate::scene::structure_lines(&model.bodies, st)
+                            crate::scene::structure_lines(&model.bodies, &model.type_versions(), st)
                                 .into_iter()
                                 .map(|(_, l)| l)
                                 .collect()

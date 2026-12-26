@@ -192,6 +192,13 @@ pub fn arguments(
 
 pub use ohl_structure_link::line_inputs::LineInputs;
 
+/// What OHL-Structure and OHL-Foundations are told of a line whose routes hold
+/// structure types of their own releases: they open the model's files.
+pub fn models_file_note(model: &Model) -> Option<String> {
+    use ohl_loads::route_types;
+    route_types::models_file_note(&route_types::not_the_models(&model.line))
+}
+
 /// The line's load cases (its `.ohllc` file; none when there is none or
 /// it does not read: the Load cases library says why).
 pub fn line_load_cases(model: &Model) -> Vec<ohl_loads::LoadCase> {

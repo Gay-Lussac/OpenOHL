@@ -987,15 +987,15 @@ fn steel(
     };
     let mut steel = Vec::new();
     let mut left_out = Vec::new();
+    let versions = ohl_loads::route_types::TypeVersions::of(line);
     for st in &line.structures {
         let member = |points: Vec<[f64; 3]>, radius: f64| ohl_electrical::electric::SteelMember {
             structure: st.id.clone(),
             points,
             radius,
         };
-        let body = st
-            .structure_type
-            .as_deref()
+        let body = versions
+            .type_of(st)
             .and_then(|t| bodies.get_placed(t, st.extension.as_deref(), &st.legs));
         if let Some(b) = body {
             let at = ohl_line::links::feet(st);

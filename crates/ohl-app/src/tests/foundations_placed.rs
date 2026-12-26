@@ -186,7 +186,9 @@ fn both_programs_count_the_same() {
     let b = bill(&m);
     let s = m.line.structure("T4").unwrap();
     let types = &m.types.as_ref().unwrap().0;
-    let feet = Feet::of(Some(types), &standing(s).unwrap()).unwrap().at;
+    let feet = Feet::of(Some(types), &standing(s, &Default::default()).unwrap())
+        .unwrap()
+        .at;
     assert_eq!(feet.len(), 4);
     assert!(feet.iter().all(|f| f[0].abs() == 2.5 && f[1].abs() == 2.5));
     let library = m.foundations_read();

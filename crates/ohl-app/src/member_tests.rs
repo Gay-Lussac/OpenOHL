@@ -283,7 +283,7 @@ fn a_click_on_a_member_selects_the_structure_and_the_member() {
     // An oblique view, metres to pixels ×100: the arm m171 picked at its
     // middle.
     let project = |p: [f64; 3]| Some([100.0 * (p[0] + 0.37 * p[1]), 100.0 * (p[2] + 0.21 * p[1])]);
-    let members = scene::placed_members(&m.bodies, &t2);
+    let members = scene::placed_members(&m.bodies, &m.type_versions(), &t2);
     let (_, arm) = members
         .iter()
         .find(|(id, _)| id.as_deref() == Some("m171"))

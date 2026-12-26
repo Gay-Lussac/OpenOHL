@@ -300,7 +300,8 @@ impl Analyses {
         line: &ohl_line::Line,
     ) -> Self {
         let mut out = Self::load_models(types, sections);
-        for s in line.structures.iter().filter(|s| !s.legs.is_empty()) {
+        let read = crate::route_types::reading_types(line);
+        for s in read.structures.iter().filter(|s| !s.legs.is_empty()) {
             let Some(t) = s.structure_type.as_deref().and_then(|id| types.get(id)) else {
                 continue;
             };

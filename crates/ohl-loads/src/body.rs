@@ -46,6 +46,8 @@ pub fn add_structure_loads(
     sections: &ohl_sections::SectionLibrary,
     weather: &[WeatherCase],
 ) {
+    let read = crate::route_types::reading_types(line);
+    let line = &*read;
     crate::add_structure_wind(results, line, types, weather);
     let weather_of = |r: &CaseLoads| weather.iter().find(|w| w.name == r.case.weather);
     if !results

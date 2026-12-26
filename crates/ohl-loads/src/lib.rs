@@ -136,6 +136,7 @@ pub mod pole;
 mod pole_torsion;
 // The reference state of the structures (plan of 2026-11-15, phase 5b).
 pub mod reference;
+pub mod route_types;
 pub mod spans;
 mod write;
 pub use spans::{SpanRule, SpanSide, WireSelect, WireSide};
@@ -4366,6 +4367,8 @@ pub fn add_structure_wind(
     types: &ohl_structures::StructureLibrary,
     weather: &[WeatherCase],
 ) {
+    let read = route_types::reading_types(line);
+    let line = &*read;
     let sets = line.case_sets();
     for r in results {
         let Some(w) = weather.iter().find(|w| w.name == r.case.weather) else {
@@ -4543,6 +4546,8 @@ mod legs_tests;
 mod reference_each_tests;
 #[cfg(test)]
 mod reference_tests;
+#[cfg(test)]
+mod route_types_tests;
 #[cfg(test)]
 mod span_tests;
 #[cfg(test)]

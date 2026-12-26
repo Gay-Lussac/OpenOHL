@@ -112,11 +112,12 @@ pub fn rigid_from_files(
 ) -> Vec<String> {
     let mut out = Vec::new();
     let mut seen: std::collections::HashSet<&str> = Default::default();
+    let versions = ohl_loads::route_types::TypeVersions::of(line);
     for s in &line.structures {
         if !seen.insert(&s.id) {
             continue;
         }
-        let why = match &s.structure_type {
+        let why = match versions.type_of(s) {
             None => Some("no structure type".to_owned()),
             Some(t) => match types.get(t) {
                 None => Some(format!("its type {t} is not in the structure library")),

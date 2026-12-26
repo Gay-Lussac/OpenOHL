@@ -183,9 +183,18 @@ the thermal rating window takes its governing route's version and says so
 **NOT ON THE SAFE SIDE** in its notes. A structure on routes whose sets
 hold different versions of its type or of one of its insulator assemblies
 is resolved under each: each route's sections hang from their own
-version, and the structure loads take each (its notes say so). Its own
-strength check still reads the model's version of its type, named
-**NOT ON THE SAFE SIDE** in the structure loads' notes.
+version, and the structure loads take each (its notes say so).
+
+A structure is checked, drawn and staked as the version of its type its
+route holds, named `TYPE__VERSION` where a window shows which type was
+read. On routes of several versions, the usage is worked out for each and
+the larger is kept, with the routes it is of in the notes; a version that
+gives no usage is said there **NOT ON THE SAFE SIDE**. Two places still
+read the model's file and say so: **OHL-Structure** and
+**OHL-Foundations** opened from the line. A type's file of a route's
+release is not edited from the line either: *Move attachment point* and
+*Link to a joint…* change that structure alone, not its type
+([theory](../theory/route-parameters.md#library-sets-per-route)).
 
 ![The wire library page with two routes pinned to a newer release](../images/library-route-sets.png)
 
