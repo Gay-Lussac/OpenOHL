@@ -2627,7 +2627,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
         let mut extras = ohl_line::export::ViewerExtras::default();
         let mut failed: solved::Failed = Vec::new();
         // What of the line is not drawn for it, case by case.
-        let mut own_not_drawn: Vec<(String, String)> = Vec::new();
+        let mut own_not_drawn = NotDrawn::new();
         // What the wires' solve leaves out, said once (the sections' own
         // flags with each case).
         let mut out = ohl_clearance::solve_notes::of(
@@ -4090,6 +4090,10 @@ fn sheet_page(
     Ok((optimise, page))
 }
 
+/// What is not drawn because it did not solve
+/// ([`ohl_drawing::not_drawn`]): for the sheet and for the messages.
+type NotDrawn = Vec<(String, String)>;
+
 /// The other versions of the line (--version), each solved in the
 /// weather cases solved; and what of them did not solve and is not drawn, in
 /// words for the sheet and for the messages.
@@ -4099,7 +4103,7 @@ fn other_versions(
     insulator_dir: &std::path::Path,
     library: &ohl_cables::Library,
     solved_cases: &[SolvedCase],
-) -> Result<(Vec<OtherVersion>, Vec<(String, String)>), String> {
+) -> Result<(Vec<OtherVersion>, NotDrawn), String> {
     use ohl_weather::WeatherCase;
     let LineArgs { file, versions, .. } = args;
     // Other versions of the line: solved in the same weather cases.

@@ -552,6 +552,9 @@ fn one(a: &ReportArgs) -> Result<One, String> {
                 ohl_reports::wire_clearances::verdict(&inp),
                 c.cutting
             );
+            for n in c.not_checked.notes() {
+                println!("  {n}");
+            }
             (
                 ohl_reports::wire_clearances::document(&inp, &title, &date),
                 Some(gis::wire_clearance_layers(&rows)),
