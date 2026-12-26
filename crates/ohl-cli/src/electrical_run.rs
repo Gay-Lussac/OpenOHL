@@ -1315,14 +1315,10 @@ fn solve(
             case.name
         );
     }
-    let mut jumpers = Vec::new();
-    for (j, r) in line.jumpers.iter().zip(ohl_line::jumper::solve_jumpers(
-        &line, &library, &case, &shapes,
-    )) {
-        match r {
-            Ok(shape) => jumpers.push(shape),
-            Err(e) => failed.push(format!("{}: {e}", j.id)),
-        }
+    let (jumpers, not) = crate::solved::jumpers(&line, &library, &case, &shapes);
+    for (id, e) in not {
+        println!("  jumper {id} not solved in {}: {e}", case.name);
+        failed.push(format!("{id}: {e}"));
     }
     Solved {
         line,

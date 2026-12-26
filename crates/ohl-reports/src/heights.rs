@@ -15,6 +15,7 @@ use ohl_document::{Column, Document, Flag, Judgement, Table};
 use ohl_line::solve::SectionShape;
 use ohl_line::{Line, Point, Structure};
 
+use crate::summary::CaseShapes;
 use crate::{Ground, fmt, opt};
 
 /// A structure's height.
@@ -64,6 +65,9 @@ pub struct Heights {
     pub wire_case: Option<String>,
     /// Spans whose wire has no ground under it (left out, counted).
     pub wires_without_ground: usize,
+    /// Sections whose wires are not in it because they did not solve in
+    /// that case: id, why.
+    pub wires_not_solved: Vec<(String, String)>,
 }
 
 /// A span's wire at its highest above the ground under it.
@@ -154,8 +158,9 @@ pub fn aviation_limit(files: &[(String, ohl_clearance::rules::Aviation)]) -> Opt
 }
 
 /// Adds to `h` each span's wire at its highest above the ground (of the
-/// sections in `sections`; none: every one), from `shapes` solved in the
-/// weather case `case`, flagged above `h`'s limit.
+/// sections in `sections`; none: every one), as `solved` in a weather case,
+/// flagged above `h`'s limit; a section without a shape there is named with
+/// why ([`Heights::wires_not_solved`]).
 ///
 /// Sampled as the ground clearances are: along every piece of the wire's
 /// polyline at each crossing of the ground's triangles
@@ -171,22 +176,21 @@ pub fn aviation_limit(files: &[(String, ohl_clearance::rules::Aviation)]) -> Opt
 pub fn add_wires(
     h: &mut Heights,
     line: &Line,
-    shapes: &[SectionShape],
-    case: &str,
+    solved: CaseShapes<'_>,
     sections: Option<&[String]>,
     ground: Ground<'_>,
     threads: usize,
 ) {
     let wanted: Option<std::collections::HashSet<&str>> =
         sections.map(|v| v.iter().map(String::as_str).collect());
-    let taken: Vec<&SectionShape> = shapes
+    let wanted = |id: &str| wanted.as_ref().is_none_or(|w| w.contains(id));
+    let taken: Vec<&SectionShape> = solved
+        .shapes
         .iter()
-        .filter(|s| {
-            wanted
-                .as_ref()
-                .is_none_or(|w| w.contains(s.section.as_str()))
-        })
+        .filter(|s| wanted(&s.section))
         .collect();
+    let asked = line.sections.iter().map(|s| s.id.as_str());
+    h.wires_not_solved = solved.not_solved(asked.filter(|id| wanted(id)));
     let limit = h.limit;
     let made = ohl_construction::parallel(
         &taken,
@@ -202,7 +206,7 @@ pub fn add_wires(
         without += n;
     }
     h.wires = rows;
-    h.wire_case = Some(case.to_owned());
+    h.wire_case = Some(solved.case.name.clone());
     h.wires_without_ground = without;
 }
 
@@ -312,6 +316,7 @@ pub fn heights(
         wires: Vec::new(),
         wire_case: None,
         wires_without_ground: 0,
+        wires_not_solved: Vec::new(),
     }
 }
 
@@ -406,6 +411,11 @@ pub fn not_safe(h: &Heights) -> Vec<String> {
         )
     });
     let mut out: Vec<String> = not_read.into_iter().collect();
+    out.extend(crate::summary::not_solved_words(
+        &h.wires_not_solved,
+        h.wire_case.as_deref().unwrap_or_default(),
+        "a wire higher than every one listed, or above the limit, can be among them",
+    ));
     out.extend([
         wires,
         "NOT ON THE SAFE SIDE — what is not modelled. Left out: fittings, lightning rods, \
@@ -458,19 +468,27 @@ pub fn verdict(h: &Heights) -> String {
         0 => String::new(),
         n => format!(" NOT CHECKED: the limits of {n} rule file(s) that do not read."),
     };
+    let not_solved = match h.wires_not_solved.len() {
+        0 => String::new(),
+        n => format!(" NOT CHECKED: the wires of {n} section(s) that did not solve."),
+    };
     match h.limit {
         Some(l) => format!(
-            "{} of {} structures{} above {} m.{not_read}",
+            "{} of {} structures{} above {} m.{not_read}{not_solved}",
             h.above(),
             h.rows.len(),
             wires(Some(l)),
             fmt(l, 2)
         ),
         None if !not_read.is_empty() => {
-            format!("{} structures{}.{not_read}", h.rows.len(), wires(None))
+            format!(
+                "{} structures{}.{not_read}{not_solved}",
+                h.rows.len(),
+                wires(None)
+            )
         }
         None => format!(
-            "{} structures{}; no limit given: not checked.",
+            "{} structures{}; no limit given: not checked.{not_solved}",
             h.rows.len(),
             wires(None)
         ),
@@ -484,7 +502,8 @@ pub fn judged(h: &Heights) -> Judgement {
         && h.limits_not_read.is_empty()
         && h.rows.iter().all(|r| r.above.is_some())
         && h.wire_case.is_some()
-        && h.wires_without_ground == 0;
+        && h.wires_without_ground == 0
+        && h.wires_not_solved.is_empty();
     match (h.above() + h.wires_above() > 0, all) {
         (true, _) => Judgement::Over,
         (false, true) => Judgement::Holds,
@@ -659,6 +678,50 @@ mod tests {
         }
     }
 
+    /// A section not solved is not in the wires' table: named with why,
+    /// never "nothing above the limit".
+    #[test]
+    fn a_section_not_solved_is_never_below_the_limit() {
+        let (line, library, cases) = example();
+        let terrain = survey();
+        let ground = Ground {
+            terrain: &terrain,
+            words: "survey",
+        };
+        let case = &cases[highest_wire_case(&cases).unwrap()];
+        let mut shapes: Vec<_> = ohl_line::solve::solve_line(&line, &library, case)
+            .into_iter()
+            .map(Result::unwrap)
+            .collect();
+        shapes.retain(|s| s.section != "S1");
+        let failed = [("S1".to_owned(), "no balance".to_owned())];
+        let solved = CaseShapes {
+            case,
+            shapes: &shapes,
+            failed: &failed,
+        };
+        let made = |only: Option<&[String]>| {
+            let mut h = heights(&line, None, Some(ground), Some(1000.0), "given");
+            add_wires(&mut h, &line, solved, only, ground, 2);
+            h.wires_without_ground = 0;
+            h
+        };
+        let h = made(None);
+        assert_eq!(h.above() + h.wires_above(), 0);
+        assert_eq!(judged(&h), Judgement::NotAllChecked);
+        assert!(verdict(&h).contains("NOT CHECKED: the wires of 1 section(s)"));
+        let words = &not_safe(&h)[0];
+        assert!(
+            words.starts_with("NOT CHECKED, NOT ON THE SAFE SIDE")
+                && words.contains("S1: no balance"),
+            "{words}"
+        );
+        // Not asked for: not missed.
+        let other = made(Some(&["S2".to_owned()]));
+        assert!(other.wires_not_solved.is_empty());
+        assert_eq!(judged(&other), Judgement::Holds);
+    }
+
     /// The wires' highest above the ground (part 2, question c): every
     /// span with ground under it, each at least the height of the wire's
     /// low point above the ground there and of every polyline point above
@@ -685,7 +748,13 @@ mod tests {
             .map(Result::unwrap)
             .collect();
         let mut h = heights(&line, None, Some(ground), Some(20.0), "given");
-        add_wires(&mut h, &line, &shapes, &cases[k].name, None, ground, 2);
+        let solved = |shapes| CaseShapes {
+            case: &cases[k],
+            shapes,
+            failed: &[],
+        };
+        add_wires(&mut h, &line, solved(&shapes), None, ground, 2);
+        assert!(h.wires_not_solved.is_empty());
         let spans: usize = shapes.iter().map(|s| s.spans.len()).sum();
         assert_eq!(h.wires.len() + h.wires_without_ground, spans);
         assert!(!h.wires.is_empty());

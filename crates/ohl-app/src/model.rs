@@ -484,6 +484,16 @@ impl Solved {
         Self::from_live(line, case, live)
     }
 
+    /// What did not solve in it ([`Solved::failed`]): the section's or
+    /// jumper's id, and why.
+    pub fn not_solved(&self) -> Vec<(String, String)> {
+        let apart = |f: &String| match f.split_once(": ") {
+            Some((id, why)) => (id.to_owned(), why.to_owned()),
+            None => (f.clone(), String::new()),
+        };
+        self.failed.iter().map(apart).collect()
+    }
+
     /// [`Solved::new`], the solve taken from the memo of whole solves when
     /// solved so before (the checks running their cases again; the same
     /// solution bit for bit; never the model's cases updated edit by edit).

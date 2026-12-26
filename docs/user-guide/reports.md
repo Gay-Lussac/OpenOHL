@@ -280,6 +280,11 @@ the page of `--html`, all with the same options.
    wire type and role (conductor, earth wire). No stringing allowance:
    the bill of materials adds it.
 
+A section that did not solve in the weather case has no spans in the
+summary: it is named with the reason at the top and under *Spans*, the
+summary is marked **NOT CHECKED**, and the least height and the largest
+sag do not hold for it (since 2026-12-26).
+
 Its GIS layers: `structures`, `attachments`, `mid_points`, `low_points`
 (with `ground_m` and `above_m`) and `spans` (the wire as solved, a line
 per span), each with the section, span, structures, circuit, phase,
@@ -317,7 +322,10 @@ crossing of the ground's triangles along every piece of the wire's
 solved polyline, where the ground and the piece are both straight; the
 polyline lies on or above the wire (its points on the catenary, the
 wire sagging between them), so the height is never less than the
-wire's. Spans with no ground under them are counted and said. The
+wire's. Spans with no ground under them are counted and said. A
+section that did not solve has no height: it is named with the reason,
+the verdict counts it as **NOT CHECKED** and never reads as below the
+limit (since 2026-12-26). The
 page's **Wires** table and the GIS layer `wire_heights` hold them; the
 window's table lists the structures, its verdict counts both.
 

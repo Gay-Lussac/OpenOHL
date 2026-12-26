@@ -52,6 +52,58 @@ pub struct CaseShapes<'a> {
     pub case: &'a WeatherCase,
     /// Its solved sections (those not solved left out).
     pub shapes: &'a [SectionShape],
+    /// Why the others did not solve: section, why.
+    pub failed: &'a [(String, String)],
+}
+
+impl CaseShapes<'_> {
+    /// The sections of `asked` that have no shape in the case, each with
+    /// why.
+    pub fn not_solved<'s>(&self, asked: impl Iterator<Item = &'s str>) -> Vec<(String, String)> {
+        let there: std::collections::HashSet<&str> =
+            self.shapes.iter().map(|s| s.section.as_str()).collect();
+        asked
+            .filter(|id| !there.contains(id))
+            .map(|id| {
+                let why = self.failed.iter().find(|f| f.0 == id);
+                let why = why.map_or("no solution in this case", |f| f.1.as_str());
+                (id.to_owned(), why.to_owned())
+            })
+            .collect()
+    }
+}
+
+/// How many sections not solved are named before "and n more".
+const NAMED: usize = 20;
+
+/// What a report says of the sections `failed` (id, why) whose wires are not
+/// in it because they did not solve in `case`; `unsafe_because`: what can be
+/// missed so. None: nothing.
+pub fn not_solved_words(
+    failed: &[(String, String)],
+    case: &str,
+    unsafe_because: &str,
+) -> Option<String> {
+    let more = failed.len().saturating_sub(NAMED);
+    let named: Vec<String> = failed
+        .iter()
+        .take(NAMED)
+        .map(|(id, why)| format!("{id}: {why}"))
+        .collect();
+    (!failed.is_empty()).then(|| {
+        format!(
+            "NOT CHECKED, NOT ON THE SAFE SIDE — {} section(s) not solved in {case}. Left out: \
+             their wires ({}{}). Why it can be unsafe: {unsafe_because}. What makes it safe: \
+             correct what the reason names and make the report again.",
+            failed.len(),
+            named.join("; "),
+            if more > 0 {
+                format!("; and {more} more")
+            } else {
+                String::new()
+            }
+        )
+    })
 }
 
 /// What the summary is made from.
@@ -347,7 +399,7 @@ pub fn summary(inputs: &Inputs<'_>, options: SummaryOptions, run: &Run<'_>) -> L
 
     // The spans in the case of the points.
     let mut spans = Vec::new();
-    let mut not_solved = Vec::new();
+    let mut not_solved: Vec<(String, String)> = Vec::new();
     let mut lifted = ohl_line::solve::LiftedStrings::default();
     for c in inputs.case.iter() {
         for s in c.shapes {
@@ -358,11 +410,11 @@ pub fn summary(inputs: &Inputs<'_>, options: SummaryOptions, run: &Run<'_>) -> L
     }
     let lifted = lifted.notes();
     if let Some(c) = inputs.case {
+        not_solved = c.not_solved(sections.iter().map(|s| s.id.as_str()));
         let shapes: std::collections::HashMap<&str, &SectionShape> =
             c.shapes.iter().map(|x| (x.section.as_str(), x)).collect();
         for s in &sections {
             let Some(shape) = shapes.get(s.id.as_str()) else {
-                not_solved.push((s.id.clone(), format!("not solved in {}", c.case.name)));
                 continue;
             };
             for (k, sp) in shape.spans.iter().enumerate() {
@@ -729,8 +781,13 @@ pub fn definitions(s: &LineSummary) -> Vec<String> {
 /// What is not on the safe side in the summary: what is left out, why it
 /// can be unsafe, what makes it safe.
 pub fn not_safe(s: &LineSummary) -> Vec<String> {
-    let mut out = Vec::new();
-    if s.case.is_some() {
+    let mut out: Vec<String> = Vec::new();
+    if let Some((case, _)) = &s.case {
+        out.extend(not_solved_words(
+            &s.not_solved,
+            case,
+            "the largest sag or the lowest wire of the summary can be theirs",
+        ));
         out.push(
             "NOT ON THE SAFE SIDE — one weather case. Left out: the other weather cases; the \
              points are those of the case named. Why it can be unsafe: in a hotter or iced case \
@@ -864,7 +921,7 @@ pub fn document(s: &LineSummary, title: &str, date: &str) -> Document {
     if let Some((name, _)) = &s.case {
         d.h2(format!("Spans in {name}: attachment, mid and low points"));
         for (id, why) in &s.not_solved {
-            d.para(format!("{id}: {why}."));
+            d.para(format!("{id}: NOT SOLVED in {name}: {why}."));
         }
         d.table(spans_table(s));
     }
@@ -1034,6 +1091,52 @@ mod tests {
     use super::*;
     use crate::tests::{example, survey};
 
+    /// A section not solved is named with why, and the summary is not all
+    /// there.
+    #[test]
+    fn a_section_not_solved_is_named_with_why() {
+        let (line, library, cases) = example();
+        let ids: Vec<String> = line.sections.iter().map(|s| s.id.clone()).collect();
+        let failed = [("S1".to_owned(), "no balance".to_owned())];
+        let s = summary(
+            &Inputs {
+                line: &line,
+                library: &library,
+                sections: &ids[..1],
+                case: Some(CaseShapes {
+                    case: &cases[0],
+                    shapes: &[],
+                    failed: &failed,
+                }),
+                ground: None,
+            },
+            SummaryOptions {
+                sagging: false,
+                wire_lengths: false,
+            },
+            &Run {
+                threads: 1,
+                ..Run::default()
+            },
+        );
+        assert_eq!(s.not_solved, failed);
+        assert_eq!(judged(&s), Judgement::NotAllChecked);
+        let words = &not_safe(&s)[0];
+        assert!(
+            words.starts_with("NOT CHECKED, NOT ON THE SAFE SIDE")
+                && words.contains("S1: no balance"),
+            "{words}"
+        );
+        let html = document(&s, "Example", "2026-12-26").html();
+        assert!(html.contains("S1: NOT SOLVED in"), "{html}");
+        // Many: the first named, the rest counted.
+        let many: Vec<_> = (0..25)
+            .map(|k| (format!("X{k}"), "why".to_owned()))
+            .collect();
+        let words = not_solved_words(&many, "hot", "").unwrap();
+        assert!(words.contains("X19: why; and 5 more") && !words.contains("X20"));
+    }
+
     /// The summary on the example: its spans are the solve's as `ohl
     /// line --spans-csv` writes them, its sagging data the Sagging
     /// panel's, its wire lengths the bill of materials'.
@@ -1055,6 +1158,7 @@ mod tests {
                 case: Some(CaseShapes {
                     case,
                     shapes: &shapes,
+                    failed: &[],
                 }),
                 ground: Some(Ground {
                     terrain: &terrain,

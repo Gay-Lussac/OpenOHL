@@ -88,6 +88,7 @@ fn reports_on_the_country() {
                 case: Some(CaseShapes {
                     case,
                     shapes: &shapes,
+                    failed: &[],
                 }),
                 ground: None,
             },
@@ -161,7 +162,18 @@ fn reports_on_the_country() {
     let mut h = ohl_reports::heights::heights(&line, None, Some(ground), Some(50.0), "bench");
     let structures = t.elapsed();
     let t = Instant::now();
-    ohl_reports::heights::add_wires(&mut h, &line, &shapes, &case.name, None, ground, threads);
+    ohl_reports::heights::add_wires(
+        &mut h,
+        &line,
+        CaseShapes {
+            case,
+            shapes: &shapes,
+            failed: &[],
+        },
+        None,
+        ground,
+        threads,
+    );
     let wires = t.elapsed();
     let t = Instant::now();
     let html = ohl_reports::heights::document(&h, "country", "2026-12-12").html();

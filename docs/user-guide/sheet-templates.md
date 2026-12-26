@@ -707,6 +707,11 @@ in the legend. The line's own role (`--role`, the window's **This line**) styles
 line itself (e.g. new thick, existing thin). Other lines nearby or crossing (a line file
 given with `--version FILE=other`) are drawn the same way.
 
+Wires that did not solve in a weather case drawn are not on the sheet. The title then says
+so — *NOT ALL DRAWN: (version), wires not solved in (case): (sections, jumpers)* — for the
+line itself and for each version, and the export's messages give the reason of each (since
+2026-12-26).
+
 **`[line_styles]`** draws wires by **kind** instead of their phase colour:
 
 | Key | Values | Default | What it does |

@@ -246,6 +246,17 @@ pub struct ReportArgs {
     pub threads: Option<usize>,
 }
 
+/// Prints the sections `failed` whose wires are not in the report because
+/// they did not solve in `case`, each with why.
+fn say_not_solved(failed: &[(String, String)], case: &str) {
+    for (id, why) in failed {
+        println!(
+            "{}: section {id} not solved in {case}, its wires are not in the report: {why}",
+            ohl_clearance::not_checked::MARK
+        );
+    }
+}
+
 /// Writes `bytes` to `path`, said.
 fn write(path: &Option<PathBuf>, bytes: &[u8]) -> Result<(), String> {
     if let Some(p) = path {
@@ -661,15 +672,15 @@ fn one(a: &ReportArgs) -> Result<One, String> {
             match (wire_case, g) {
                 (Some(c), Some(g)) => {
                     let t = std::time::Instant::now();
-                    let shapes: Vec<_> = ohl_line::solve::solve_line(line, library, c)
-                        .into_iter()
-                        .filter_map(Result::ok)
-                        .collect();
+                    let (shapes, failed) = crate::solved::sections(line, library, c);
                     ohl_reports::heights::add_wires(
                         &mut h,
                         line,
-                        &shapes,
-                        &c.name,
+                        CaseShapes {
+                            case: c,
+                            shapes: &shapes,
+                            failed: &failed,
+                        },
                         None,
                         g,
                         a.threads.unwrap_or_else(ohl_construction::default_threads),
@@ -680,6 +691,7 @@ fn one(a: &ReportArgs) -> Result<One, String> {
                         h.wires.len(),
                         t.elapsed()
                     );
+                    say_not_solved(&h.wires_not_solved, &c.name);
                 }
                 _ => println!(
                     "the wires' heights need --weather (a case without wind and ice) and the \
@@ -728,13 +740,10 @@ fn one(a: &ReportArgs) -> Result<One, String> {
                 crate::local::TO_TAKE_FLAG,
             );
             let line = &taken;
-            let shapes: Vec<ohl_line::solve::SectionShape> = match case {
+            let (shapes, failed) = match case {
                 Some(c) => {
                     let t = std::time::Instant::now();
-                    let s: Vec<_> = ohl_line::solve::solve_line(line, library, c)
-                        .into_iter()
-                        .filter_map(Result::ok)
-                        .collect();
+                    let (s, failed) = crate::solved::sections(line, library, c);
                     println!(
                         "solved {} of {} sections in {} in {:.1?}",
                         s.len(),
@@ -742,11 +751,11 @@ fn one(a: &ReportArgs) -> Result<One, String> {
                         c.name,
                         t.elapsed()
                     );
-                    s
+                    (s, failed)
                 }
                 None => {
                     println!("no --weather: the spans' points are not in the summary");
-                    Vec::new()
+                    Default::default()
                 }
             };
             let threads = a
@@ -761,6 +770,7 @@ fn one(a: &ReportArgs) -> Result<One, String> {
                     case: case.map(|c| CaseShapes {
                         case: c,
                         shapes: &shapes,
+                        failed: &failed,
                     }),
                     ground: g.as_ref().map(|(t, w)| Ground {
                         terrain: t,
@@ -776,6 +786,9 @@ fn one(a: &ReportArgs) -> Result<One, String> {
                     ..Run::default()
                 },
             );
+            if let Some(c) = case {
+                say_not_solved(&s.not_solved, &c.name);
+            }
             for n in &local {
                 println!("note: {n}");
             }

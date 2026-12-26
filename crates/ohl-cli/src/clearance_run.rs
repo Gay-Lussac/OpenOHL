@@ -1301,17 +1301,14 @@ fn solve(
     case: &WeatherCase,
     mut failed: impl FnMut(String),
 ) -> (Vec<SectionShape>, Vec<JumperShape>) {
-    let mut shapes = Vec::new();
-    for (s, r) in (line.sections.iter()).zip(ohl_line::solve::solve_line(line, library, case)) {
-        match r {
-            Ok(x) => shapes.push(x),
-            Err(e) => failed(format!("section {} not solved: {e}", s.id)),
-        }
+    let (shapes, sections) = crate::solved::sections(line, library, case);
+    for (id, e) in sections {
+        failed(format!("section {id} not solved: {e}"));
     }
-    let jumpers = ohl_line::jumper::solve_jumpers(line, library, case, &shapes)
-        .into_iter()
-        .filter_map(Result::ok)
-        .collect();
+    let (jumpers, not) = crate::solved::jumpers(line, library, case, &shapes);
+    for (id, e) in not {
+        failed(format!("jumper {id} not solved: {e}"));
+    }
     (shapes, jumpers)
 }
 

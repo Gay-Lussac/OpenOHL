@@ -524,6 +524,21 @@ fn a_section_not_solved_is_drawn_dashed_where_it_was() {
         .filter(|p| p.color[..3] == UNSOLVED_COLOR)
         .collect();
     assert!(red.len() > before.spans.len() * 2, "{}", red.len());
+    // The sheets name it too (before, its wires were missing in silence).
+    let w = crate::drawings::DrawingsWindow {
+        route: Some(0),
+        out: Some(std::env::temp_dir()),
+        ..Default::default()
+    };
+    let input = crate::drawings::Input::new(&m, 0, &w).unwrap();
+    let words = "NOT ALL DRAWN: ";
+    let titled = input.options.title.iter().find(|t| t.starts_with(words));
+    assert!(titled.unwrap().contains("S1"), "{:?}", input.options.title);
+    assert!(
+        input.not_drawn[0].contains("Creep-Stretch"),
+        "{:?}",
+        input.not_drawn
+    );
     // Solved ones are not.
     assert!(m.unsolved_drawn("S2", 0).is_none());
     // A click on the dashed copy (seen from above) picks its span.

@@ -52,6 +52,7 @@ mod report_run;
 mod safety_run;
 mod sagtension_job;
 mod sheet_run;
+mod solved;
 mod staking_run;
 mod stringing_run;
 mod strings_run;
@@ -2624,7 +2625,9 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
         // Sections not solved by a rule's own calculation.
         let mut rules_not_solved: Vec<String> = Vec::new();
         let mut extras = ohl_line::export::ViewerExtras::default();
-        let mut failed = 0;
+        let mut failed: solved::Failed = Vec::new();
+        // What of the line is not drawn for it, case by case.
+        let mut own_not_drawn: Vec<(String, String)> = Vec::new();
         // What the wires' solve leaves out, said once (the sections' own
         // flags with each case).
         let mut out = ohl_clearance::solve_notes::of(
@@ -2686,6 +2689,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 "  {:<12} {:<22} {:>5} {:>12} {:>10} {:>6}",
                 "section", "circuit / phase", "spans", "max T (kN)", "max sag", "iter"
             );
+            let before = failed.len();
             let shapes = print_sections(&line, results, &mut failed);
             println!(
                 "solved {} of {} sections in {elapsed:.1?}",
@@ -2693,6 +2697,11 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 line.sections.len()
             );
             let jumpers = solve_jumpers_report(&line, &library, case, &shapes, &mut failed);
+            own_not_drawn.extend(ohl_drawing::not_drawn(
+                &line.name,
+                &case.name,
+                &failed[before..],
+            ));
             // The rules by calculation (decided 2026-11-01): each group on
             // the wires solved by its own (none: the sections' own, as
             // printed above).
@@ -2705,28 +2714,15 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 let (gs, gj) = match calc {
                     None if !own_wires => (&shapes, &jumpers),
                     _ => {
-                        let mut ss = Vec::new();
-                        for (section, r) in l
-                            .sections
-                            .iter()
-                            .zip(ohl_line::solve::solve_line(&l, &library, case))
-                        {
-                            match r {
-                                Ok(x) => ss.push(x),
-                                Err(e) => {
-                                    let by = calc.map_or("local conditions".into(), |c| c.label());
-                                    println!("  {} by {by}: not solved: {e}", section.id);
-                                    rules_not_solved.push(format!(
-                                        "\"{}\": {} by {by}: not solved: {e}",
-                                        case.name, section.id
-                                    ));
-                                }
-                            }
+                        let (ss, mut failed) = solved::sections(&l, &library, case);
+                        let (js, jumpers) = solved::jumpers(&l, &library, case, &ss);
+                        failed.extend(jumpers);
+                        for (id, e) in failed {
+                            let by = calc.map_or("local conditions".into(), |c| c.label());
+                            println!("  {id} by {by}: not solved: {e}");
+                            rules_not_solved
+                                .push(format!("\"{}\": {id} by {by}: not solved: {e}", case.name));
                         }
-                        let js: Vec<_> = ohl_line::jumper::solve_jumpers(&l, &library, case, &ss)
-                            .into_iter()
-                            .filter_map(Result::ok)
-                            .collect();
                         (own_shapes, own_jumpers) = (ss, js);
                         (&own_shapes, &own_jumpers)
                     }
@@ -3083,8 +3079,12 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                     .as_deref()
                     .or_else(|| project::is_project(file).then_some(file.as_path())),
             )?;
-            let other_versions =
+            let (other_versions, not_drawn) =
                 other_versions(args, structure_dir, insulator_dir, &library, &solved_cases)?;
+            // (Said on the sheets too, and the line's own.)
+            let not_drawn = [own_not_drawn.clone(), not_drawn].concat();
+            let mut options = options;
+            options.title.extend(not_drawn.iter().map(|n| n.0.clone()));
             let mut target = ohl_drawing::export::Export {
                 page: page.clone(),
                 optimise: optimise.clone(),
@@ -3201,6 +3201,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                     );
                 }
                 plan_backgrounds.apply(&mut d, &options);
+                d.not_drawn = not_drawn.iter().map(|n| n.1.clone()).collect();
                 for (name, role, label, vline, solved) in &other_versions {
                     for (k, (case, shapes, jumpers)) in solved.iter().enumerate() {
                         d.add_version(
@@ -3415,8 +3416,8 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
             model.tables = extra_tables;
             io_run::export(&model, export, &export_options, registry)?;
         }
-        if failed > 0 {
-            return Err(format!("{failed} sections or jumpers failed"));
+        if !failed.is_empty() {
+            return Err(format!("{} sections or jumpers failed", failed.len()));
         }
         Ok(verdict)
     };
@@ -3913,12 +3914,12 @@ fn print_stations(line: &ohl_line::Line) -> Result<(), String> {
 }
 
 /// A weather case's sections as solved, printed (a row each, the slack
-/// strings and the flags); the shapes of those solved, the others counted
+/// strings and the flags); the shapes of those solved, the others with why
 /// in `failed`.
 fn print_sections(
     line: &ohl_line::Line,
     results: Vec<Result<ohl_line::solve::SectionShape, ohl_line::LineError>>,
-    failed: &mut i32,
+    failed: &mut solved::Failed,
 ) -> Vec<ohl_line::solve::SectionShape> {
     let mut shapes = Vec::new();
     for (section, result) in line.sections.iter().zip(results) {
@@ -3957,8 +3958,8 @@ fn print_sections(
                 shapes.push(shape);
             }
             Err(error) => {
-                *failed += 1;
                 println!("  {:<12} error: {error}", section.id);
+                failed.push((section.id.clone(), error.to_string()));
             }
         }
     }
@@ -3966,13 +3967,13 @@ fn print_sections(
 }
 
 /// A weather case's jumpers solved and printed; the shapes of those
-/// solved, the others counted in `failed`.
+/// solved, the others with why in `failed`.
 fn solve_jumpers_report(
     line: &ohl_line::Line,
     library: &ohl_cables::Library,
     case: &ohl_weather::WeatherCase,
     shapes: &[ohl_line::solve::SectionShape],
-    failed: &mut i32,
+    failed: &mut solved::Failed,
 ) -> Vec<ohl_line::jumper::JumperShape> {
     let mut jumpers = Vec::new();
     if !line.jumpers.is_empty() {
@@ -4013,8 +4014,8 @@ fn solve_jumpers_report(
                     jumpers.push(shape);
                 }
                 Err(error) => {
-                    *failed += 1;
                     println!("  {:<16} error: {error}", jumper.id);
+                    failed.push((jumper.id.clone(), error.to_string()));
                 }
             }
         }
@@ -4090,18 +4091,20 @@ fn sheet_page(
 }
 
 /// The other versions of the line (--version), each solved in the
-/// weather cases solved.
+/// weather cases solved; and what of them did not solve and is not drawn, in
+/// words for the sheet and for the messages.
 fn other_versions(
     args: &LineArgs,
     structure_dir: &std::path::Path,
     insulator_dir: &std::path::Path,
     library: &ohl_cables::Library,
     solved_cases: &[SolvedCase],
-) -> Result<Vec<OtherVersion>, String> {
+) -> Result<(Vec<OtherVersion>, Vec<(String, String)>), String> {
     use ohl_weather::WeatherCase;
     let LineArgs { file, versions, .. } = args;
     // Other versions of the line: solved in the same weather cases.
     let mut other_versions = Vec::new();
+    let mut not_drawn = Vec::new();
     for v in versions {
         let (given, role, label) = sheet_run::parse_version(v)?;
         let mut vline = sheet_run::version_line(file, &given, structure_dir, insulator_dir)?;
@@ -4116,16 +4119,10 @@ fn other_versions(
         let solved: Vec<_> = solved_cases
             .iter()
             .map(|(case, _, _)| {
-                let shapes: Vec<ohl_line::solve::SectionShape> =
-                    ohl_line::solve::solve_line(&vline, library, case)
-                        .into_iter()
-                        .filter_map(Result::ok)
-                        .collect();
-                let jumpers: Vec<ohl_line::jumper::JumperShape> =
-                    ohl_line::jumper::solve_jumpers(&vline, library, case, &shapes)
-                        .into_iter()
-                        .filter_map(Result::ok)
-                        .collect();
+                let (shapes, mut failed) = solved::sections(&vline, library, case);
+                let (jumpers, more) = solved::jumpers(&vline, library, case, &shapes);
+                failed.extend(more);
+                not_drawn.extend(ohl_drawing::not_drawn(&name, &case.name, &failed));
                 (case.name.clone(), shapes, jumpers)
             })
             .collect();
@@ -4137,7 +4134,7 @@ fn other_versions(
         );
         other_versions.push((name, role, label, vline, solved));
     }
-    Ok(other_versions)
+    Ok((other_versions, not_drawn))
 }
 
 /// A drawing's isoclearance lines (none asked for: none): each one's

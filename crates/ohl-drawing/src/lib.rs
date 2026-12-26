@@ -993,6 +993,9 @@ pub struct RouteDrawing {
     /// What to say on the sheets about [`Self::profile_lines`] (no
     /// still-air case solved, no conductor counted).
     pub profile_line_notes: Vec<String>,
+    /// The wires that are not drawn because they did not solve, in words
+    /// with why ([`not_drawn`]): warned about with the sheets.
+    pub not_drawn: Vec<String>,
     /// LiDAR points within the corridor ([`RouteDrawing::set_lidar`]):
     /// (station, offset, z), class; by station.
     pub lidar: Vec<([f64; 3], u8)>,
@@ -2114,6 +2117,34 @@ impl Logo {
 /// and profile SVG (units mm at the given scales).
 pub fn svg(d: &RouteDrawing, o: &Options) -> String {
     drawing(d, o).svg()
+}
+
+/// The wires of `who` (another version of the line, or the line itself)
+/// that are not drawn because they did not solve in `case`; `failed`: the
+/// sections and jumpers, id and why. In words for the sheet's title (the
+/// first ten named) and for the messages (each with why); none: every one
+/// solved.
+pub fn not_drawn(who: &str, case: &str, failed: &[(String, String)]) -> Option<(String, String)> {
+    const NAMED: usize = 10;
+    let ids: Vec<&str> = failed.iter().take(NAMED).map(|f| f.0.as_str()).collect();
+    let more = failed.len().saturating_sub(NAMED);
+    let sheet = format!(
+        "NOT ALL DRAWN: {who}, wires not solved in {case}: {}{}",
+        ids.join(", "),
+        if more > 0 {
+            format!(" and {more} more")
+        } else {
+            String::new()
+        }
+    );
+    let why: Vec<String> = failed
+        .iter()
+        .map(|(id, why)| format!("{id}: {why}"))
+        .collect();
+    (!failed.is_empty()).then(|| {
+        let said = format!("{sheet} — {}", why.join("; "));
+        (sheet, said)
+    })
 }
 
 /// The whole route (or the options' station range) as one continuous

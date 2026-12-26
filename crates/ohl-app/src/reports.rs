@@ -817,8 +817,9 @@ impl ReportsWindow {
         let on = RunOn::of(model, &self.scope, Reads::Own);
         let whole = on.checked().is_none();
         // The whole line's shapes, or the routes' worked on as drawn.
-        let solved = |c: &'_ crate::model::Solved| -> Option<Vec<ohl_line::solve::SectionShape>> {
-            (c.ready || on.solved(c).is_some()).then(|| c.shapes.clone())
+        // (With the sections that did not solve and why.)
+        let solved = |c: &'_ crate::model::Solved| {
+            (c.ready || on.solved(c).is_some()).then(|| (c.shapes.clone(), c.unsolved.clone()))
         };
         let line = model.line.clone();
         let library = model.library.clone();
@@ -923,20 +924,23 @@ impl ReportsWindow {
                         &limit_source,
                     );
                     h.limits_not_read = limits_not_read;
-                    if let (Some((c, shapes)), Some(g)) = (wire_case, g) {
-                        let shapes = shapes.unwrap_or_else(|| {
-                            on.exact_only(crate::model::Solved::new_memo(
+                    if let (Some((c, solved)), Some(g)) = (wire_case, g) {
+                        let (shapes, failed) = solved.unwrap_or_else(|| {
+                            let s = on.exact_only(crate::model::Solved::new_memo(
                                 on.line(&line),
                                 &library,
                                 c.clone(),
-                            ))
-                            .shapes
+                            ));
+                            (s.shapes, s.unsolved)
                         });
                         ohl_reports::heights::add_wires(
                             &mut h,
                             &line,
-                            &shapes,
-                            &c.name,
+                            CaseShapes {
+                                case: &c,
+                                shapes: &shapes,
+                                failed: &failed,
+                            },
                             (!whole).then_some(ids.as_slice()),
                             g,
                             ohl_construction::default_threads(),
@@ -965,16 +969,16 @@ impl ReportsWindow {
                 | Kind::Material
                 | Kind::WireData => Err("made by its own start".into()),
                 Kind::Summary => {
-                    let solved = case.map(|(c, shapes)| {
-                        let shapes = shapes.unwrap_or_else(|| {
-                            on.exact_only(crate::model::Solved::new_memo(
+                    let solved = case.map(|(c, solved)| {
+                        let (shapes, failed) = solved.unwrap_or_else(|| {
+                            let s = on.exact_only(crate::model::Solved::new_memo(
                                 on.line(&line),
                                 &library,
                                 c.clone(),
-                            ))
-                            .shapes
+                            ));
+                            (s.shapes, s.unsolved)
                         });
-                        (c, shapes)
+                        (c, shapes, failed)
                     });
                     let progress = |n: usize| done.store(n, Ordering::Relaxed);
                     let s = ohl_reports::summary::summary(
@@ -982,9 +986,11 @@ impl ReportsWindow {
                             line: &line,
                             library: &library,
                             sections: &ids,
-                            case: solved
-                                .as_ref()
-                                .map(|(c, shapes)| CaseShapes { case: c, shapes }),
+                            case: solved.as_ref().map(|(case, shapes, failed)| CaseShapes {
+                                case,
+                                shapes,
+                                failed,
+                            }),
                             ground: g,
                         },
                         options,
@@ -995,7 +1001,11 @@ impl ReportsWindow {
                         },
                     );
                     let mut notes = ohl_reports::summary::definitions(&s);
-                    notes.extend(s.not_solved.iter().map(|(id, why)| format!("{id}: {why}")));
+                    notes.extend(
+                        s.not_solved
+                            .iter()
+                            .map(|(id, why)| format!("{id}: not solved: {why}")),
+                    );
                     for r in &s.sections {
                         if let Some(Err(e)) = &r.sagging {
                             notes.push(format!("{}: sagging data not made: {e}", r.id));

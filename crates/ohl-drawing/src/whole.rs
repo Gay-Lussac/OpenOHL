@@ -436,6 +436,7 @@ impl<'a> Whole<'a> {
             corridor_ground,
             profile_lines,
             profile_line_notes: Vec::new(),
+            not_drawn: Vec::new(),
             lidar: Vec::new(),
             stringing: Vec::new(),
             sags: Vec::new(),

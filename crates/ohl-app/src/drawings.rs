@@ -1121,6 +1121,34 @@ fn still_shapes(
     }
 }
 
+/// The sections and jumpers of the model's line that are not among those
+/// drawn (`drawn`: the case's name, the sections, the jumpers) because they
+/// did not solve, with why: in that case, else in the one they are drawn in.
+fn not_solved_in(
+    model: &Model,
+    drawn: &(String, Vec<SectionShape>, Vec<JumperShape>),
+) -> Vec<(String, String)> {
+    let (name, shapes, jumpers) = drawn;
+    let there: std::collections::HashSet<&str> = shapes
+        .iter()
+        .map(|s| s.section.as_str())
+        .chain(jumpers.iter().map(|j| j.jumper.as_str()))
+        .collect();
+    let of = |own: bool| {
+        model
+            .cases
+            .iter()
+            .filter(move |c| (&c.case.name == name) == own)
+    };
+    let mut out: Vec<(String, String)> = Vec::new();
+    for (id, why) in of(true).chain(of(false)).flat_map(|c| c.not_solved()) {
+        if !there.contains(id.as_str()) && !out.iter().any(|o| o.0 == id) {
+            out.push((id, why));
+        }
+    }
+    out
+}
+
 /// What an export needs, taken from the model (sent to the background).
 pub struct Input {
     /// The line.
@@ -1151,6 +1179,9 @@ pub struct Input {
     pub markers: Arc<Vec<([f64; 3], String)>>,
     /// Other versions of the line drawn with it.
     pub versions: Vec<Version>,
+    /// The wires of the line and its versions that are not drawn because
+    /// they did not solve, with why ([`ohl_drawing::not_drawn`]).
+    pub not_drawn: Vec<String>,
     /// LiDAR points loaded of the classes drawn: (x, y, z), class (none
     /// unless the template draws them).
     pub lidar: Arc<Vec<([f64; 3], u8)>>,
@@ -1434,6 +1465,15 @@ impl Input {
                 Some((solved.case.name.clone(), shapes, jumpers))
             })
             .collect();
+        // Their wires that did not solve: named on the sheets, with why in
+        // the messages.
+        let mut not_drawn: Vec<(String, String)> = cases
+            .iter()
+            .filter_map(|c| {
+                let failed = not_solved_in(model, c);
+                ohl_drawing::not_drawn(&model.line.name, &c.0, &failed)
+            })
+            .collect();
         let first = cases.first().ok_or("no solved weather case")?;
         let names: Vec<String> = cases
             .iter()
@@ -1500,7 +1540,12 @@ impl Input {
                         let c = o.cases.get(k)?;
                         // As the main line and the views draw it: as it is
                         // given (2026-12-15).
-                        let sides = |s: &crate::model::Solved| {
+                        let mut sides = |s: &crate::model::Solved| {
+                            not_drawn.extend(ohl_drawing::not_drawn(
+                                &v.line,
+                                name,
+                                &s.not_solved(),
+                            ));
                             (name.clone(), s.shapes.clone(), s.jumpers.clone())
                         };
                         if c.solved_as_shown() {
@@ -1533,6 +1578,11 @@ impl Input {
                             let c = model.cases.iter().find(|c| &c.case.name == name)?;
                             let solved =
                                 crate::model::Solved::new(&line, &model.library, c.case.clone());
+                            not_drawn.extend(ohl_drawing::not_drawn(
+                                &v.line,
+                                name,
+                                &solved.not_solved(),
+                            ));
                             Some((name.clone(), solved.shapes, solved.jumpers))
                         })
                         .collect()
@@ -1557,6 +1607,7 @@ impl Input {
                 solved,
             });
         }
+        title.extend(not_drawn.iter().map(|n| n.0.clone()));
         // The annotations drawn by hand and the tables they place, made
         // from the line as saved and the reports kept with it.
         let annotations = crate::sheet_annotate::of_model(model);
@@ -1750,6 +1801,7 @@ impl Input {
             isoclearance: w.isoclearance.clone(),
             lidar,
             stringing,
+            not_drawn: not_drawn.into_iter().map(|n| n.1).collect(),
             plan_drawings,
             key_drawings,
             map_drawings: Vec::new(),
@@ -1852,6 +1904,7 @@ impl Input {
                 d.wires.push(w);
             }
         }
+        d.not_drawn.clone_from(&self.not_drawn);
         for v in &self.versions {
             for (k, (case, shapes, jumpers)) in v.solved.iter().enumerate() {
                 d.add_version(

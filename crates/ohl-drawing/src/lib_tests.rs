@@ -42,6 +42,35 @@ pub(crate) fn main_route(options: &Options) -> RouteDrawing {
     .unwrap()
 }
 
+/// The wires not solved: named for the sheet, each with why for the
+/// messages, and warned about on the first sheet and the continuous drawing.
+#[test]
+fn the_wires_not_drawn_are_warned_about() {
+    let failed = |n: usize| -> Vec<(String, String)> {
+        (0..n)
+            .map(|k| (format!("S{k}"), "no balance".to_owned()))
+            .collect()
+    };
+    assert_eq!(not_drawn("before", "hot", &[]), None);
+    let (sheet, said) = not_drawn("before", "hot", &failed(2)).unwrap();
+    assert_eq!(
+        sheet,
+        "NOT ALL DRAWN: before, wires not solved in hot: S0, S1"
+    );
+    assert!(
+        said.starts_with(&sheet) && said.contains("S1: no balance"),
+        "{said}"
+    );
+    let (many, _) = not_drawn("before", "hot", &failed(12)).unwrap();
+    assert!(many.ends_with("S9 and 2 more"), "{many}");
+    let o = Options::default();
+    let mut d = main_route(&o);
+    d.not_drawn = vec![said.clone()];
+    assert!(warnings_of(&d, &o).contains(&said));
+    let first = &sheets(&d, &o, &page_format("A1").unwrap())[0];
+    assert!(first.warnings.contains(&said), "{:?}", first.warnings);
+}
+
 /// An existing line drawn with the project: what the project keeps
 /// stays existing, what it does not (a structure moved, the wires on
 /// it) goes to the template's `removed` role; without `removed`

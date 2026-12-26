@@ -2983,6 +2983,7 @@ pub(crate) fn continuous(d: &RouteDrawing, o: &Options) -> (Drawing, Frame, Vec<
     warnings.extend(draw_elevations(items, d, o, &f));
     warnings.extend(true_plan_warnings(d, o, &f));
     warnings.extend(d.profile_line_notes.iter().cloned());
+    warnings.extend(d.not_drawn.iter().cloned());
     (drawing, f, warnings)
 }
 
@@ -3654,6 +3655,7 @@ pub(crate) fn layout_planned(
             sl.number = k + 1;
             if k == 0 {
                 sl.warnings.extend(d.profile_line_notes.iter().cloned());
+                sl.warnings.extend(d.not_drawn.iter().cloned());
                 sl.warnings.extend(curves.iter().cloned());
             }
             sl
