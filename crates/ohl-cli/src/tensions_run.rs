@@ -283,12 +283,6 @@ pub fn run(a: &TensionsArgs) -> Result<Verdict, String> {
         println!("note: {n}");
     }
     if a.sag_to_limits {
-        if !l.line.solver.structures.is_default() {
-            println!(
-                "note: --sag-to-limits finds the stringings on the rigid solve (calculation \
-                 level 2); the check after it takes the line's level"
-            );
-        }
         l.line = sag_to_limits(a, &l.line, &l.library, &set.tension_rules, &chosen)?;
     }
     let (report, level) = checked(&l, &set, &chosen, &a.cases)?;

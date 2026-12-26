@@ -853,6 +853,7 @@ pub fn sag_to_limits(
             ));
         }
     }
+    out.notes.extend(rigid_trials(line.solver.structures));
     for section in &line.sections {
         if !sections.is_empty() && !sections.contains(&section.id) {
             continue;
@@ -872,6 +873,17 @@ pub fn sag_to_limits(
         }
     }
     out
+}
+
+/// The note where the line asks for the structures' flexibility (calculation
+/// level 3 or 4), which the trial solves do not take.
+fn rigid_trials(asked: ohl_line::StructuresInSolve) -> Option<String> {
+    (!asked.is_default()).then(|| {
+        format!(
+            "NOT ON THE SAFE SIDE: the stringings are found with the structures rigid (calculation              level 2), although the line asks for {}. Left out: structures that give under the              wires' pull, which moves tension from one span to another; in a span it can then be              above what the rules allow. Safe: Checks › Wire tensions with the stringings found,              which takes the line's level",
+            asked.describe()
+        )
+    })
 }
 
 /// What the rules taking `section` ask that sagging it to the limits cannot
@@ -1040,9 +1052,12 @@ fn sag_section(
     let mut trial = section.clone();
     let trials = std::cell::Cell::new(0usize);
     let unsolved = std::cell::Cell::new(0usize);
+    // The last trial that solved: the weather case's place, the section.
+    let last = std::cell::RefCell::new(Vec::<(usize, SectionShape)>::new());
     let mut solve_at = |tension: f64| -> Result<Vec<TensionRow>, String> {
         trials.set(trials.get() + 1);
         trial.stringing = stringing(tension);
+        let mut solved = Vec::with_capacity(solves.len());
         let mut rows = Vec::new();
         for &(k, calc) in &solves {
             trial.calculation = calc.unwrap_or(section.calculation);
@@ -1061,7 +1076,9 @@ fn sag_section(
                     );
                 }
             }
+            solved.push((k, shape));
         }
+        last.replace(solved);
         Ok(rows)
     };
     let mut rows_at =
@@ -1196,6 +1213,15 @@ fn sag_section(
         return result;
     }
     (result.trials, result.unsolved) = (trials.get(), unsolved.get());
+    // What the solves at the tension found say of themselves.
+    let last = last.take();
+    result.notes.extend(crate::solve_notes::lowest_tension(
+        last.iter().map(|(_, shape)| shape),
+    ));
+    result.notes.extend(crate::solve_notes::of_states(
+        last.iter()
+            .map(|(k, shape)| (names[*k], std::slice::from_ref(shape))),
+    ));
     result.stringing = Some(stringing(tension));
     result.governing = kept
         .iter()
@@ -1790,6 +1816,47 @@ mod sag_tests {
             assert!(n[0].contains(&words), "{words}: {}", n[0]);
         }
         assert!(high.unsolved > 0 && high.unsolved < high.trials);
+    }
+
+    /// A rule's hot case past the knee point of the wire: said with the
+    /// section, since the tension there is the lowest of the models; not in
+    /// the cold. The structures taken rigid: said where the line asks for
+    /// more.
+    #[test]
+    fn what_the_trial_solves_leave_out_is_said() {
+        let (mut line, library) = example();
+        let rules = [TensionRule {
+            factor: 0.05,
+            ..TensionRule::blank("invented")
+        }];
+        let ids = [line.sections[0].id.clone()];
+        let run = |line: &Line, celsius: f64| {
+            let case = ohl_weather::WeatherCase::still("case", Temperature::from_celsius(celsius));
+            let out = sag_to_limits(
+                line,
+                &library,
+                &rules,
+                &[case],
+                &ids,
+                &Default::default(),
+                &budget(),
+            );
+            assert!(out.sections[0].stringing.is_some(), "{:?}", out.sections);
+            (out.notes, out.sections[0].notes.clone())
+        };
+        let knee = |notes: &[String]| {
+            let of = |n: &&String| n.contains("past the knee point") && n.contains("pull harder");
+            notes.iter().filter(of).count()
+        };
+        let rigid = |notes: &[String]| notes.iter().any(|n| n.contains("structures rigid"));
+        let (of_all, of_section) = run(&line, -20.0);
+        assert_eq!(knee(&of_section), 0, "{of_section:?}");
+        assert!(!rigid(&of_all), "{of_all:?}");
+        let (_, of_section) = run(&line, 150.0);
+        assert_eq!(knee(&of_section), 1, "{of_section:?}");
+        line.solver.structures = ohl_line::StructuresInSolve::Linear;
+        let (of_all, _) = run(&line, -20.0);
+        assert!(rigid(&of_all), "{of_all:?}");
     }
 
     /// The step to whole newtons: a trial not solved steps it down and is

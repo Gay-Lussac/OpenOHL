@@ -18,6 +18,9 @@ Built, in active development (not approved yet). No computed number changes.
   not solve and why, how many trials did not. Safe for the tension; **NOT ON THE SAFE SIDE for the height**. The
   same where the step down to a whole newton meets one, and where no whole newton was solved itself
   ([theory](../theory/sagtension.md#sag-to-limits-on-the-line)).
+- **Sag to the limits says when its tension can be too high**: in a rule's case past the knee point of the wire, where
+  the default bimetallic model gives the lowest tension, and, in the window as in the command, where the line asks for
+  calculation level 3 or 4 and the trials take the structures as rigid.
 - **The structure heights, the line summary and the sheets name the sections without a solution, with why.** Their
   wires were missing without a word: a height not computed read as one below the limit. The heights' verdict is no
   longer "holds" then; a sheet says *NOT ALL DRAWN* in its title, for the line and for each other version.
