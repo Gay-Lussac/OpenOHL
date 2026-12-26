@@ -1161,6 +1161,44 @@ fn a_strength_without_a_grade_taken_for_a_graded_bolt_is_said() {
     }
 }
 
+/// An end's library bolt with a shear capacity, but no f_ub (2026-12-26):
+/// ASCE 10-97's bearing (4.4) takes the member's bolts'. Of another diameter
+/// without a grade, or of a grade below it on a member whose bolts name none,
+/// that is not on the safe side, said; SIA 263's bearing takes no f_ub.
+#[test]
+fn a_bolts_f_u_not_given_beside_its_capacity_is_said() {
+    let member = "ultimate = \"800 MPa\"";
+    for code in [ASCE, SIA] {
+        for (size, grade, weaker) in [
+            (20, "", true),
+            (16, "", false),
+            (16, "5.6", true),
+            (16, "10.9", false),
+        ] {
+            let grade = match grade {
+                "" => String::new(),
+                g => format!("grade = \"{g}\"\n"),
+            };
+            let library = BoltLibrary::parse(&format!(
+                "format = \"ohl-bolts\"\nversion = 1\n[[bolt]]\nid = \"L\"\n\
+                 diameter = \"{size} mm\"\n{grade}\
+                 shear_capacity = \"62 kN\"\n"
+            ))
+            .unwrap();
+            let (_, c) = graded(code, member, "count = 1, bolt = \"L\"", &library);
+            let said = (c.tension_assumed.iter())
+                .filter(|n| n.starts_with("bearing by the bolts' own f_u not checked"))
+                .count();
+            assert_eq!(
+                said,
+                usize::from(weaker && code == ASCE),
+                "{code} {size} {grade} {:?}",
+                c.tension_assumed
+            );
+        }
+    }
+}
+
 /// The same grade, or none of the end's own (2026-12-26): the member's
 /// strength as before. Of the same diameter nothing is said; another
 /// diameter without a grade says whose strength it is, as not checked, so

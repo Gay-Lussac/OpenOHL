@@ -111,6 +111,38 @@ pub const TITLE: &str = "ASCE 10-97 (Design of Latticed Steel Transmission Struc
 /// 1/16 in.), m — the hole when not given.
 pub const STANDARD_HOLE: f64 = 0.0016;
 
+/// What is said where an end's bolts of `diameter` give a shear capacity but
+/// no f_u, and that of the member's bolts (`taken`) limits their bearing
+/// (4.4) though they may be weaker (2026-12-26): of another diameter without
+/// a grade, or of a grade not shown to reach it on a member whose bolts name
+/// none. (Without a capacity either, [`end_bolts`] says it of both.)
+fn lent_ultimate(
+    d: &MemberDesign,
+    end: Option<&EndDesign>,
+    diameter: f64,
+    taken: f64,
+) -> Option<String> {
+    let own = end?.bolts?;
+    let theirs = d.bolts?;
+    let capacity = own.shear_capacity.or(own.shear_capacity_shank);
+    if own.ultimate.is_some() || own.diameter.is_none() || capacity.is_none() {
+        return None;
+    }
+    let which = match (own.grade, theirs.grade) {
+        (None, _) if (diameter - theirs.diameter).abs() >= 1e-9 => {
+            format!("{:.0} mm bolts, nor their grade,", diameter * 1e3)
+        }
+        (Some(g), None) if g.ultimate().is_none_or(|u| u < taken * (1.0 - 1e-9)) => {
+            format!("{} bolts", g.name())
+        }
+        _ => return None,
+    };
+    Some(format!(
+        "bearing by the bolts' own f_u not checked (that of the end's {which} not given): that of \
+         the member's bolts taken, a bolt of a lower f_u bears less"
+    ))
+}
+
 /// A punched hole is taken this much larger than its nominal diameter in
 /// the net section and block shear (3.10.1, 3.10.2: 1/16 in.), m; holes
 /// are taken as punched (drilled holes are not told apart).
@@ -793,7 +825,10 @@ fn end_check(
             // Bearing (4.4): 1.5 f_u of the connected part or of the bolt,
             // the lower.
             let fu = match (s.ultimate, b.ultimate) {
-                (Some(m), Some(bolt)) => Some(m.min(bolt)),
+                (Some(m), Some(bolt)) => {
+                    conn.extend(lent_ultimate(d, end, b.diameter, bolt));
+                    Some(m.min(bolt))
+                }
                 (Some(m), None) => {
                     let other = end
                         .and_then(|e| e.bolts)

@@ -868,6 +868,7 @@ said in what governs (`[assumed: …]`):
 | block shear data | not checked, said |
 | an end's bolts of another grade than the member's, without a strength of their own | the member's strength is not theirs: bolt shear not checked, bearing by the member's steel alone: **not on the safe side**, said with both grades; kept as a lower bound where one of them is shown to carry at least as much (2026-12-26) |
 | an end's bolts of another diameter, no strength and no grade | the member's \\( f_{ub} \\); a weaker bolt carries less: **not on the safe side**, said (2026-12-26) |
+| the same with a shear capacity of their own, or of a grade below the \\( f_{ub} \\) taken where the member's bolts name none | that \\( f_{ub} \\) for the bearing: **not on the safe side**, said (2026-12-26) |
 | an end's bolt in no bolt library | the member's bolts, with the smaller number of the two and with the member's own, the weaker counts; its own size and strength not checked: **not on the safe side**, said with the bolt and the joint (2026-12-26) |
 | holes per section | one in each leg of an angle, another section 1 (2026-12-26); two gauge lines in a wide leg would be more: **not on the safe side**, said, but not of a single bolt |
 | bolt threads | in the shear plane |

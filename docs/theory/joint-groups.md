@@ -673,6 +673,11 @@ angle) — each code then takes its conservative case (below), said.
   strength as a lower bound for a stronger bolt, the joint checks do not:
   they take the same values as the minimum distances, and these need the
   most a bolt can pass, not the least.
+  Bolts of another diameter than the member's, or of a grade below the
+  strength taken for them, whose own strength is not given take the member's,
+  said **NOT ON THE SAFE SIDE** (2026-12-26). By SIA 263 the grade that gives
+  the factor of Table 16 is the one of the strength used: a library bolt's own,
+  not another typed beside it.
 - **Bolts in tension**: 4.3.3's F_t = 0.6 F_u (case (b)) for every bolt —
   C4.3.3 calls it "a conservative estimate" for bolts without a proof
   load; for bolts with one (case (a)) **on the safe side**. The stress area
