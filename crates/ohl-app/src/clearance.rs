@@ -834,12 +834,20 @@ fn neighbours_near<'a>(
                 .join(", ")
         )
     });
-    // Theirs are solved under their first route's set only.
-    let one_set = near.iter().filter_map(|(l, sections)| {
-        ohl_clearance::solve_notes::one_set_only_of(&l.line, &|s| sections.iter().any(|x| x == s))
-            .map(|n| n.replacen("section(s)", &format!("line {}'s section(s)", l.model), 1))
-    });
-    report.notes.extend(one_set);
+    // What their wires' solve leaves out (one parameter set only among it).
+    let rules: Vec<Rule> = to_others.iter().map(|r| (*r).clone()).collect();
+    let calcs = ohl_clearance::calculation::of_rules(&rules);
+    for (l, sections) in &near {
+        report
+            .notes
+            .extend(ohl_clearance::solve_notes::of_other_line(
+                &format!("line {}", l.model),
+                &l.line,
+                &l.library,
+                &|s| sections.iter().any(|x| x == s),
+                &calcs,
+            ));
+    }
     report.neighbours.push(n.stale_words());
     report.not_all_checked.extend(n.gaps());
     if reach > n.meta.reach_m || !n.covers(&checked.grown(reach)) {

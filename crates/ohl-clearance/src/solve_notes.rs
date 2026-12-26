@@ -119,6 +119,35 @@ pub fn of<'a>(
     out
 }
 
+/// [`of`] for the sections `on` of another line called `name`, whose wires a
+/// check reads as targets, solved by `calcs`: each note with that line's
+/// name before it. (That structures are taken as rigid is said once, with
+/// the line checked.)
+pub fn of_other_line(
+    name: &str,
+    line: &Line,
+    library: &ohl_cables::Library,
+    on: &dyn Fn(&str) -> bool,
+    calcs: &[Calc],
+) -> Vec<String> {
+    let mut part = line.clone();
+    part.sections.retain(|s| on(&s.id));
+    let at: std::collections::HashSet<&str> = part
+        .sections
+        .iter()
+        .flat_map(|s| s.points.iter().map(|p| p.structure.as_str()))
+        .collect();
+    part.structures.retain(|s| at.contains(s.id.as_str()));
+    let check = Check {
+        rigid: false,
+        ..Check::below(calcs)
+    };
+    of(&part, Some(library), [], check)
+        .into_iter()
+        .map(|n| format!("{name}: {n}"))
+        .collect()
+}
+
 /// Adds to `notes` those of `more` it does not hold yet.
 pub fn add(notes: &mut Vec<String>, more: impl IntoIterator<Item = String>) {
     for n in more {

@@ -626,6 +626,17 @@ fn wire_clearances_check_all_four_pairs_of_two_still_shapes() {
     };
     let rep = run(jumpers.clone());
     assert!(rep.not_all_checked.is_empty(), "{:?}", rep.not_all_checked);
+    // What the other line's solve leaves out: said with its name (its
+    // strings have no wind area).
+    let named = format!(
+        "line B: {}",
+        ohl_clearance::solve_notes::NO_WIND_AREA_PREFIX
+    );
+    assert!(
+        rep.notes.iter().any(|n| n.starts_with(&named)),
+        "{:?}",
+        rep.notes
+    );
     // The network's check on the same wires.
     let read = m.line.reading_wires();
     let ids = |model: &str, w: Vec<ohl_clearance::Wire>| -> Vec<_> {
@@ -1824,7 +1835,9 @@ fn vegetation_and_as_built_wires_from_a_point_cloud() {
         if let ((Some(fit), false), (Some(veg), false)) =
             (r.wirefit.result(), r.vegetation.result())
         {
-            let rows = fit.as_ref().unwrap();
+            let fit = fit.as_ref().unwrap();
+            assert!(fit.notes.is_empty(), "{:?}", fit.notes);
+            let rows = &fit.rows;
             assert_eq!(rows.len(), 10);
             for row in rows {
                 let t = row.temperature.expect("estimated");

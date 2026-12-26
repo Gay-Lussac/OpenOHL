@@ -161,7 +161,8 @@ checks. Each window says so, never silently.
    wrote it), which lines it read, and that they may be stale.
 4. **Run** the check. The results say again what was read — for the
    Wire clearances window, how many sections of each line lie within the
-   rules' reach — and whether anything is NOT ALL CHECKED.
+   rules' reach, and what their wires' solve leaves out (*line B: a
+   string without a weight…*) — and whether anything is NOT ALL CHECKED.
 
    ![The Wire clearances window's Results after Run: the red verdict with the violations, the lines naming the export and the sections of each line within the rules' reach, the orange line saying they may be stale, and the table whose Other wire column names the other lines' wires as LINE:SECTION span N](../images/user-guide/offline-neighbours-clearances.png)
 

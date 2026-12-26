@@ -8,6 +8,24 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-26 (what did not solve is named, in every output)
+
+Built, in active development (not approved yet). No computed number changes.
+
+- **Sag to the limits: a trial tension the wire did not solve at is not a rule reached.** The search takes both as
+  "not higher", and only the second was meant. Where a trial not solved ended the search below the limit, the
+  section's notes now say **HANGS LOWER THAN THE RULES ALLOW**: the share of the limit reached, the tension that did
+  not solve and why, how many trials did not. Safe for the tension; **NOT ON THE SAFE SIDE for the height**. The
+  same where the step down to a whole newton meets one, and where no whole newton was solved itself
+  ([theory](../theory/sagtension.md#sag-to-limits-on-the-line)).
+- **The structure heights, the line summary and the sheets name the sections without a solution, with why.** Their
+  wires were missing without a word: a height not computed read as one below the limit. The heights' verdict is no
+  longer "holds" then; a sheet says *NOT ALL DRAWN* in its title, for the line and for each other version.
+- **The lines near in an offline working set's file** say in the Wire clearances window what their wires' solve
+  leaves out, each note with the line's name, as `ohl line --other-line` does since 2026-12-25.
+- **Jumpers that do not solve** are named by the wire clearance report, `ohl electrical` and the network's magnetic
+  field check; **As-built wires** names the sections not compared and the spans without a temperature.
+
 ## 2026-12-25 (what a check leaves out, said by every check)
 
 Built, in active development (not approved yet). No computed number changes; what is said does.
@@ -60,6 +78,7 @@ terrain](../theory/foundations.md#the-slope-on-the-lines-terrain).
   again. Before, only a change of the line did that.
 - **With boreholes that have heights, a typed `surface` with points counts for their layers too**: before, the readings between the
   boreholes followed the even slope, also down a bank.
+
 
 ## 2026-12-25 (a rounded-up mass and the swing; string notes in every check)
 
