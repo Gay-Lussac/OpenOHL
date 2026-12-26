@@ -9046,7 +9046,7 @@ built by this entry.
     other. 40: "a network's server" in the user guide ("country server"
     stays in the design documents and the glossary's pointer). 41: the
     wire clearances' window is titled **Wire clearances** (before
-    *Clearances*; its pictures still show the old title). 42: kept.
+    *Clearances*; its pictures show it since 2026-12-26). 42: kept.
   - **The Strings table's ratings** (the eighth round's question 5).
     *Built 2026-12-09:* OHL-Design's Strings table has a **Ratings**
     column — failing load or design value, empty not stated (read as

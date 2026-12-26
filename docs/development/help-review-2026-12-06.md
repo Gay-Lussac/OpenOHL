@@ -1138,7 +1138,7 @@ glossary; the glossary names both for now.
     **Answered:** Decision (2026-12-09), as recommended (the standing direction, "Unless it's very critical go ahead with recommendations") —
     built 2026-12-09: the window (and its dock tab) is titled **Wire
     clearances**; the pages say *the Wire clearances window*. Its
-    pictures still show the old title until they are taken again.
+    pictures were taken again on 2026-12-26 and show the title.
 42. **Branch and the three levels.** The command line keeps
     `ohl project branch` where the windows say *project line*. Three
     levels: a structure's *detail level* (1 to 4, how much its file
