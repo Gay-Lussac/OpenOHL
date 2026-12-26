@@ -341,6 +341,18 @@ The example's sections give an area and a second moment only: what the
 members' own weight adds by bending them is not known, so its cases do not
 pass (since 2026-12-25). A section from the library gives its modulus.
 
+**Library profiles alone do not make it pass**, and the example stays as it is
+(measured 2026-12-26 with the [profiles to start with](section-library.md)).
+Its members are bars 1.6 m to 6.6 m long checked for their axial force alone, and
+their own weight uses more than 1 % of their bending resistance: with profiles
+near its areas (L 80×10, L 60×5, L 70×7) 168 of 178 members say so, up to 25 %,
+and 77 are more slender than ASCE 10-97 allows, because a real angle's least
+second moment is less than half of the round values typed here. With about two
+to three times the steel (L 120×12, L 100×10) none is too slender or over
+100 %, and still 144 members say 1 % or more. Some of its cases also take
+forces from the line, which the file alone does not have. In a real design such
+members are frames, or are held in shorter lengths.
+
 Its **end code** (2026-12-21) is 0 only when the run **passes** — every
 part checked, none over 100 %, none marked; 2 when it went through but a
 part fails, is not on the safe side or is not checked; 1 when it did not
