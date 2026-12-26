@@ -1388,6 +1388,35 @@ fn row_name(r: &Rows, row: &toml::Value) -> String {
         .unwrap_or_else(|| r.one.to_owned())
 }
 
+/// A row of a tool's window: its name with a hover, and a box to type in;
+/// `empty`: said while nothing is typed. Whether it was typed in.
+pub(crate) fn text_field(
+    ui: &mut egui::Ui,
+    name: &str,
+    help: &str,
+    text: &mut String,
+    empty: &str,
+    width: f32,
+) -> bool {
+    tool_window::label(ui, name, help);
+    let r = ui
+        .scope(|ui| {
+            if empty == "needed" {
+                let v = ui.visuals_mut();
+                v.weak_text_color = Some(v.warn_fg_color);
+            }
+            let edit = egui::TextEdit::singleline(text);
+            ui.add(edit.hint_text(empty).desired_width(width))
+        })
+        .inner;
+    r.widget_info(|| {
+        let mut i = egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, name);
+        i.current_text_value = Some(text.clone());
+        i
+    });
+    r.changed()
+}
+
 /// The buttons under the rows.
 fn row_buttons(ui: &mut egui::Ui, r: &Rows, rows: usize, now: usize) -> Option<Move> {
     let mut out = None;

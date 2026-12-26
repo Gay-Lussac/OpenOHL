@@ -14,6 +14,7 @@ use ohl_foundation_model::foundation::FoundationType;
 use ohl_ui::messages::error_label;
 use ohl_ui::tool_window::{self, Keys, Pressed};
 
+use crate::copying::START_FROM_A_COPY;
 use crate::edit::form_at;
 use crate::forms::{self, NEW, Part, new_foundation, sizes};
 use crate::handles::{Paper, stepped, words_beside, write, wrong};
@@ -178,13 +179,19 @@ fn ways(shape: usize) -> Vec<(String, bool)> {
 /// Why the shape cannot stand under `feet`.
 fn unfit(shape: usize, feet: &[[f64; 3]]) -> Option<String> {
     let (_, table, more) = NEW[shape];
+    unfit_table(table, more.contains(&"[frame]"), feet)
+}
+
+/// Why a foundation whose measures are in `table`, tied by beams where
+/// `frame`, cannot stand under `feet`.
+pub(crate) fn unfit_table(table: &str, frame: bool, feet: &[[f64; 3]]) -> Option<String> {
     match table {
         "embedded" | "block" if feet.len() != 1 => Some(format!(
             "It carries a structure with one foot; this one has {}",
             feet.len()
         )),
         "slab" => (!ties(feet)).then(|| NO_RECTANGLE.to_owned()),
-        _ if more.contains(&"[frame]") => (!ties(feet)).then(|| NO_RECTANGLE.to_owned()),
+        _ if frame => (!ties(feet)).then(|| NO_RECTANGLE.to_owned()),
         _ => None,
     }
 }
@@ -207,6 +214,7 @@ impl FoundationPanel {
         if self.adding.is_some() || host.feet.is_empty() {
             return;
         }
+        self.copying = None;
         let first = (0..NEW.len()).find(|k| unfit(*k, &host.feet).is_none());
         self.adding = first.map(Adding::new);
     }
@@ -216,8 +224,11 @@ impl FoundationPanel {
         self.adding.is_some()
     }
 
-    /// The foundation being added, for the drawings.
+    /// The foundation being added or copied, for the drawings.
     pub(crate) fn ghost(&self) -> Option<FoundationType> {
+        if let Some(c) = &self.copying {
+            return c.ghost();
+        }
         let a = self.adding.as_ref()?;
         a.ghost(a.pointed.as_ref())
     }
@@ -319,6 +330,7 @@ impl FoundationPanel {
         let Some(a) = &mut self.adding else { return };
         let mut pressed = None;
         let mut shape = a.shape;
+        let mut copy = false;
         egui::Window::new(ADD_A_FOUNDATION)
             .id(egui::Id::new("foundation-adding"))
             .collapsible(false)
@@ -340,6 +352,10 @@ impl FoundationPanel {
                         shape = k;
                     }
                 }
+                copy = ui
+                    .button(format!("{START_FROM_A_COPY}\u{2026}"))
+                    .on_hover_text("Another structure's foundation, or one of your own files")
+                    .clicked();
                 ui.separator();
                 for (table, title, parts) in sizes(a.shape) {
                     if let Some(t) = title {
@@ -378,6 +394,11 @@ impl FoundationPanel {
             });
         if shape != a.shape {
             a.take_shape(shape);
+        }
+        if copy {
+            self.start_from_a_copy(host);
+            ctx.request_repaint();
+            return;
         }
         match pressed {
             Some(Pressed::Action) => self.leave(Which::Foundation, Then::Add),

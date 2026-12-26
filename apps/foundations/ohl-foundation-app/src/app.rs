@@ -341,6 +341,17 @@ impl FoundationsApp {
             loads_warning,
             of_line: o.of_line(),
             choice: Some(o.choice()),
+            stands: Box::new(|| {
+                let line = self.table.as_ref().and_then(LineTable::line);
+                let all = line.iter().flat_map(|l| &l.places);
+                let own = o.place.placed.as_deref();
+                all.filter(|p| Some(p.structure.as_str()) != own)
+                    .filter_map(|p| {
+                        let id = p.foundation.as_ref()?.foundation_type.clone()?;
+                        Some((p.structure.clone(), id))
+                    })
+                    .collect()
+            }),
             not_ready: o.not_ready(),
             take: Box::new(|| o.taken().expect("read above")),
             guide: &crate::help::open_section,
@@ -350,7 +361,11 @@ impl FoundationsApp {
     }
 
     fn foundation_ui(&mut self, ui: &mut egui::Ui) {
+        let before = self.panel.is_copying();
         let asked = self.with_host(|panel, host| panel.ui(ui, host)).flatten();
+        if self.panel.is_copying() && !before {
+            self.view.look_at_foundation();
+        }
         match asked {
             // (Once the panels are drawn.)
             Some(Asked::Section) => self.focus = Some(Panel::Section),

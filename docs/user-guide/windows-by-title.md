@@ -177,6 +177,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Spot structures | OHL-Design | Project › Structures › Spot structures… | [spotting#in-the-application](spotting.md#in-the-application) |
 | Staking table | OHL-Design | Project › Structures › Staking table… | [staking-table#staking-table](staking-table.md#staking-table) |
 | Start (host or connect) | OHL-Server | start of the app | [ohl-server#ohl-server-the-admin-app](ohl-server.md#ohl-server-the-admin-app); Stop the server: [#the-stop-the-server-window](ohl-server.md#the-stop-the-server-window) |
+| Start from a copy | OHL-Foundations | Foundation › New…, Start from a copy… in Add a foundation | [foundations-app#start-from-a-copy](foundations-app.md#start-from-a-copy) |
 | Start page | OHL-Design | no project open | [project-windows#the-start-page](project-windows.md#the-start-page) |
 | Stop hosting | OHL-Design | File › Open, Close, New project, quitting while hosting | [server#the-stop-hosting-window](server.md#the-stop-hosting-window) |
 | Store in the structure file | OHL-Structure | Loads › Store the line's cases… | [structure-loads#store-in-the-structure-file](structure-loads.md#store-in-the-structure-file) |

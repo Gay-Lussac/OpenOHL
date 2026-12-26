@@ -242,7 +242,14 @@ impl FoundationPanel {
             ));
         }
         if ghost.is_some() {
-            notes.push("The foundation is the one being added, not in place yet.".to_owned());
+            let what = if self.is_copying() {
+                "to be copied"
+            } else {
+                "being added"
+            };
+            notes.push(format!(
+                "The foundation is the one {what}, not in place yet."
+            ));
         }
         for n in &notes {
             ui.colored_label(ui.visuals().warn_fg_color, n);

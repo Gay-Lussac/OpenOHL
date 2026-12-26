@@ -19,7 +19,7 @@ fn written(h: &mut Harness<'static, FoundationsApp>, dir: &Path) -> String {
     std::fs::read_to_string(to).unwrap()
 }
 
-fn problems(text: &str) -> Vec<String> {
+pub(super) fn problems(text: &str) -> Vec<String> {
     let f = ohl_foundation_model::foundation::FoundationType::parse(text).unwrap();
     f.problems().into_iter().map(|p| p.text).collect()
 }

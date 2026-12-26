@@ -29,6 +29,7 @@ use ohl_ui::rows::Table;
 use ohl_ui::tool_window;
 
 use crate::choose::ChoiceAt;
+use crate::copying::START_FROM_A_COPY;
 use crate::edit::Wants;
 use crate::files::{Chosen, FOUNDATIONS, GROUNDS, MOVEMENTS, Settings, name, written};
 use crate::forms::NEW;
@@ -153,6 +154,9 @@ pub struct Host<'a> {
     pub of_line: Option<OfLine>,
     /// Where what is chosen for it goes (none: nothing can be chosen here).
     pub choice: Option<ChoiceAt>,
+    /// The structures of its line and the ids of the foundations they stand
+    /// on, without itself (empty: not known here).
+    pub stands: Box<dyn Fn() -> Vec<(String, String)> + 'a>,
     /// Why it cannot be run (none: it can).
     pub not_ready: Option<String>,
     /// The structure as it is now, for a run.
@@ -249,6 +253,8 @@ pub struct FoundationPanel {
     pub(crate) handles: crate::handles::Handles,
     /// The foundation being added, not in place yet.
     pub(crate) adding: Option<crate::adding::Adding>,
+    /// The foundation about to be copied.
+    pub(crate) copying: Option<crate::copying::Copying>,
     norm: Option<String>,
     /// The files offered, and the checks found, with what went wrong.
     files: [Vec<PathBuf>; 3],
@@ -483,7 +489,7 @@ impl FoundationPanel {
             }
             (self.ask, self.carry) = (None, None);
             self.handles = Default::default();
-            self.adding = None;
+            (self.adding, self.copying) = (None, None);
             self.chosen = Default::default();
             self.follow_line(host, true);
             self.take_back();
@@ -713,6 +719,7 @@ impl FoundationPanel {
             Page::Ground => self.file_page(ui, host, Which::Ground),
             Page::Feet => self.file_page(ui, host, Which::Feet),
         }
+        self.copying_ui(ui.ctx(), host, ui.max_rect());
         self.question(ui.ctx(), host);
         self.carry_ui(ui.ctx(), host);
         asked
@@ -770,8 +777,14 @@ impl FoundationPanel {
                                 self.leave(Which::Foundation, Then::New(k));
                             }
                         }
+                        ui.separator();
+                        if ui.button(format!("{START_FROM_A_COPY}\u{2026}")).clicked() {
+                            self.start_from_a_copy(host);
+                        }
                     });
-                    (new.response).on_hover_text("A foundation of this shape, without a measure");
+                    (new.response).on_hover_text(
+                        "A foundation of this shape, without a measure, or a copy of another one",
+                    );
                     self.edit_button(ui, Which::Foundation);
                 });
                 ui.end_row();

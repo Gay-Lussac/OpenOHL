@@ -395,6 +395,48 @@ said too, before Run.
 - **Undo** on the page **Measures** takes back the whole of it in one step: a foundation of that shape without a measure.
 - Nothing is calculated before **Run**, and nothing is written into a file before **Save**.
 
+### Start from a copy
+
+![The window Start from a copy: the foundations found with a search field, the one picked, the id its copy gets, and the foundation picked in blue under the pylon's feet in the 3D view](../images/foundations-app-copy.png)
+
+**What it is for.** Another structure's foundation, or one you keep as a template, taken as the
+beginning of a new one. It is always a copy: the other file stays as it is.
+
+**How to use it:**
+
+1. Beside **Foundation** click **New…**, then **Start from a copy…**. The same button stands in the
+   window [Add a foundation](#add-a-foundation).
+2. Pick the foundation. The 3D view and the Section draw it in blue under this structure's feet.
+3. Type the id the copy gets.
+4. **Copy**. The page **Measures** opens: change what is different here, by typing or with
+   [Drag a size](#drag-a-size), and **Save**.
+
+| Control | What it does |
+|---|---|
+| **Find** | Shortens the list: by file, id, name, or a structure that stands on it (`T12`). |
+| The list | The foundations beside this structure, in `Foundations` there, and where the last ones were picked; those under other structures first. *under T3, T7*: as the line says, else as picked on this computer. One that cannot stand under this structure is greyed; its hover says why. |
+| **Other file…** | A foundation from anywhere, a folder of templates for example. |
+| **Id of the copy** | *needed*. Not the id of another one in the list. |
+| **Copy** (Enter) | Puts the copy in place of the foundation picked. Where that one has changes not saved, asks first. |
+| **Cancel** (Escape) | Nothing changes. |
+
+**What is different in the copy:**
+
+- Its **id**.
+- **Drawing or record** says *copy of pad-2.8*, with the drawing named there.
+- **Values that were tested, reported or recorded are marked as still to be confirmed.** They
+  were looked at where the other foundation stands, not here: the fill and load tests on
+  piles become *map or another place*, the concrete of beams *assumed*. The document stays named. The
+  line over the fields says how many there were.
+
+**Good to know:**
+
+- All else is taken over: measures, bars, notes in the file, the entries it names. Where the
+  library beside the new place lacks one of these, saving asks
+  ([A foundation goes to another library](#a-foundation-goes-to-another-library)).
+- It is not calculated for this structure by that: **Run** says whether it holds here.
+- **Undo** on the page **Measures** takes the new id back: the copy never has the other one's.
+
 ### Drag a size
 
 ![A pad under a leg of the tutorial's pylon, its side being dragged in the 3D view: the orange square on its face, its value beside it, the field on the left with the same value](../images/foundations-app-drag.png)

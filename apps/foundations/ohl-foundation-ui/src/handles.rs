@@ -272,7 +272,12 @@ impl FoundationPanel {
     /// goes through.
     pub(crate) fn sizes(&self, host: &Host, cut: Option<Cut>) -> Vec<Measure> {
         let of = (self.foundation.as_ref())
-            .filter(|p| self.page == Page::Foundation && p.drawn_now && self.adding.is_none())
+            .filter(|p| {
+                self.page == Page::Foundation
+                    && p.drawn_now
+                    && !self.is_adding()
+                    && !self.is_copying()
+            })
             .and_then(Picked::drawn);
         let Some(f) = of else {
             return Vec::new();

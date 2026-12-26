@@ -147,6 +147,20 @@ Built, in active development (not approved yet). No calculation and no format ch
 - **A new foundation is drawn as soon as the measures of its shape are there**, before its id, weights and origins are.
   Before, nothing was seen until the last field was filled in. It still cannot be run without them.
 
+## 2026-12-26 (foundations: start from a copy)
+
+Built, in active development (not approved yet). No calculation and no format changes. Guide:
+[Start from a copy](../user-guide/foundations-app.md#start-from-a-copy); roadmap: OHL-Foundations point 14.
+
+- **Always a copy, never the same file**, in no file until it is saved, with an id of its own that has to be typed: two
+  foundations with one id in a folder leave open which of them a structure of the line stands on. **Undo** never brings
+  the other one's id back.
+- **What was looked at elsewhere is not looked at here.** A value from a test, a report or records of the other place is
+  marked *map or another place* in the copy, the concrete of beams *assumed*: both count as still to be confirmed. The
+  document stays named, and the panel says how many there were.
+- **The entries of the library are looked for where the original is** until the copy is saved. Then the question about
+  entries that the library there lacks comes as before.
+
 ## 2026-12-26 (rows that wrap, the shared towers' notes, the word branch)
 
 Built, in active development (not approved yet).

@@ -185,6 +185,9 @@ pub(crate) struct Picked<T> {
     pub doc: Doc,
     /// The structure's folder, where one in no file looks for its libraries.
     near: Option<PathBuf>,
+    /// The file it is a copy of: until it is saved, the entries it names are
+    /// those of the libraries there.
+    copy_of: Option<PathBuf>,
     /// The library files looked in, as they were then.
     libraries: Vec<(PathBuf, Option<SystemTime>)>,
     /// Their entries.
@@ -224,10 +227,19 @@ impl<T: Kept> Picked<T> {
         Self::of(Doc::new(text))
     }
 
+    /// A copy of what is in the file `of`, with `text`, in no file.
+    pub fn copy(text: String, of: PathBuf) -> Self {
+        let mut p = Self::new(text);
+        p.copy_of = Some(of);
+        p.follow();
+        p
+    }
+
     fn of(doc: Doc) -> Self {
         let mut p = Self {
             doc,
             near: None,
+            copy_of: None,
             libraries: Vec::new(),
             parts: Parts::default(),
             named: 0,
@@ -299,7 +311,7 @@ impl<T: Kept> Picked<T> {
 
     /// The library files it can name entries of, and when each was written.
     fn libraries_now(&self) -> Vec<(PathBuf, Option<SystemTime>)> {
-        let folders = match (self.doc.path(), &self.near) {
+        let folders = match (self.doc.path().or(self.copy_of.as_deref()), &self.near) {
             (Some(f), _) => library::folders_of(f),
             (None, Some(d)) => library::folders_from(d),
             (None, None) => return Vec::new(),

@@ -335,3 +335,66 @@ fn a_pole_is_set_in_the_ground() {
     assert!(has(&h, "Still needed: Id"));
     assert!(h.state_mut().foundation_drawn().is_some());
 }
+
+const COPY: &str = "Start from a copy\u{2026}";
+
+/// Another foundation taken as the beginning of a new one: seen before, under
+/// an id nobody has, in no file, one step to undo; the other one's file is not
+/// touched.
+#[test]
+fn a_foundation_begins_as_a_copy() {
+    let dir = folder("copy");
+    let from = dir.join("Foundations/pad-with-stub.ohlfo");
+    let before = std::fs::read(&from).unwrap();
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    new(&mut h, 0);
+    click(&mut h, COPY);
+    assert!(h.state().panel.is_copying());
+    // What cannot stand under four feet is not offered; the rest is found by
+    // what it is called.
+    assert!(is_disabled(&h, "block") && !is_disabled(&h, "pad-footing"));
+    typed(&mut h, "Find", 0, "cleats and bars");
+    assert!(h.query_all_by_label("pad-footing").next().is_none());
+    assert!(is_disabled(&h, "Copy"));
+    assert!(h.state_mut().foundation_drawn().is_none());
+    click(&mut h, "pad-with-stub");
+    if ohl_render::headless_device().is_ok() {
+        assert!(h.state_mut().foundation_drawn().is_some(), "a ghost");
+    }
+    typed(&mut h, "Id of the copy", 0, "pad-2.8");
+    assert!(is_disabled(&h, "Copy"));
+    assert!(has(&h, "pad-2.8 is the id of pad-footing already"));
+    typed(&mut h, "Find", 0, "");
+    typed(&mut h, "Id of the copy", 0, "S12-pad");
+    assert!(!is_disabled(&h, "Copy"));
+    look_at_the_feet(&mut h, 2.5);
+    screen_shot(&mut h, "foundation-copy");
+    click(&mut h, "Copy");
+    assert!(!h.state().panel.is_copying() && !h.state().panel.running());
+    assert!(has(&h, "A copy of pad-with-stub, in no file yet"));
+    assert_eq!(says(&h, "Id", 0), "S12-pad");
+    assert_eq!(says(&h, "Drawing or record", 0), "copy of pad-2.8-stub");
+    assert_eq!(says(&h, "Pad across the line", 0), "2.8 m");
+    typed(&mut h, "Pad across the line", 0, "3");
+    let to = dir.join("Foundations/S12-pad.ohlfo");
+    h.state_mut().panel.save_page_as(to.clone());
+    h.run_steps(4);
+    let text = std::fs::read_to_string(&to).unwrap();
+    assert!(steel::problems(&text).is_empty(), "{text}");
+    assert_eq!(std::fs::read(&from).unwrap(), before);
+    // Escape: nothing taken. Changes not saved are asked about first.
+    typed(&mut h, "Pad across the line", 0, "3.1");
+    click(&mut h, "Calculation");
+    new(&mut h, 0);
+    click(&mut h, COPY);
+    click(&mut h, "pad-footing");
+    typed(&mut h, "Id of the copy", 0, "another");
+    key(&mut h, Modifiers::NONE, Key::Enter);
+    assert!(has(&h, "Changes not saved"));
+    click(&mut h, "Cancel");
+    assert!(h.state().panel.is_copying());
+    key(&mut h, Modifiers::NONE, Key::Escape);
+    assert!(!h.state().panel.is_copying());
+    edit(&mut h, 0);
+    assert_eq!(says(&h, "Id", 0), "S12-pad");
+}

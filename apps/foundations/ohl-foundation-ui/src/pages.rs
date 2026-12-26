@@ -98,6 +98,8 @@ pub(crate) enum Then {
     New(usize),
     /// The one of the tool Add a foundation.
     Add,
+    /// The one of the tool Start from a copy.
+    Copy,
 }
 
 /// A question.
@@ -384,7 +386,11 @@ impl FoundationPanel {
                     self.keep();
                 }
             }
-            (_, Then::Add) => {}
+            (Which::Foundation, Then::Copy) => {
+                self.take_copy();
+                return;
+            }
+            (_, Then::Add | Then::Copy) => {}
             (Which::Ground, Then::New(_)) => {
                 self.ground = Some(Picked::new(NEW_GROUND.to_owned()));
                 self.page = Page::Ground;

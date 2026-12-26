@@ -620,6 +620,11 @@ fn a_structure_is_opened_from_the_table_and_back() {
     let of = o.of_line().unwrap();
     assert_eq!(of.foundation.as_deref(), Some("pad-2.8"));
     assert!(o.choice().why_not.unwrap().contains("OHL-Design"));
+    // What the others of the line stand on is offered for a copy, with them.
+    new(&mut h, 0);
+    click(&mut h, "Start from a copy\u{2026}");
+    assert!(has(&h, "under T3, T7, T11"));
+    click(&mut h, "Cancel");
     // OHL-Structure cannot take its loads from the table: said.
     h.state_mut().open_structure();
     let (said, error) = h.state().message.clone().unwrap();
