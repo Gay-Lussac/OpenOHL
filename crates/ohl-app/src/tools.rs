@@ -281,7 +281,7 @@ impl Tool {
                 "click a point of an alignment, then the new points (existing points are shared), then another point of it: the points between are replaced (they stay). From its first or last point, Enter adds them there; from a point in its middle, Enter offers a new alignment (Backspace: undo a point, Escape: cancel)"
             }
             Tool::AddJumper => {
-                "click a structure: the jumpers missing there (section ends of the same circuit and phase); or two strings: a jumper between them"
+                "click a structure: the jumpers missing there (section ends of the same circuit and phase); or two strings or posts: a jumper between them, through the suspension strings and posts without a set clicked in between"
             }
             Tool::OnSpan => {
                 "click a span or a jumper: a point there, bare or with its object (a body or a clamp, from a template), or on a span a spread"

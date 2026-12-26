@@ -364,7 +364,7 @@ also holds its suspension strings.
 | **EI factor** | — | 0.2 (the project's) | 0.01 – 1 | The estimated EI as this share of the wire's solid-bar stiffness ([default](default-values.md#jumper)). |
 | **Angle from [°]**, **Angle to [°]** | ° | 30 (the project's) | any (0 – 45 usual; 0: along the string) | The angle it leaves each clamp at, from the strain string's line, turned towards the load (drawing above): larger, steeper out of the clamps, a deeper loop, other clearances to the structure. |
 | **Rigid** | — | no | yes, no | Yes: a tube or bar, straight between its clamps, no length or sag ([theory](../theory/jumpers.md#rigid-jumpers)). |
-| **Helping strings** | — | — | derived | The suspension strings holding it: structure, wire point, where along, clamp length (edited in its window; [theory](../theory/jumpers.md#support-clamps-a-rod-with-rigid-pieces)). |
+| **Helping strings** | — | — | derived | The suspension strings and posts holding it: structure, wire point, where along, clamp length (edited in its window; [theory](../theory/jumpers.md#support-clamps-a-rod-with-rigid-pieces)). |
 | **Description** | — | none | free text | |
 
 ## The Span points and loads table

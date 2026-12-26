@@ -414,6 +414,14 @@ impl Ready {
         use crate::editors::{Form, StringForm};
         use crate::tools::Tool;
         let model = &self.model;
+        // Add jumper on a post itself, its wire point with a set: as on its
+        // top, where a jumper ends.
+        let target = match &target {
+            Selection::String { structure, label } if tool == Tool::AddJumper => {
+                post_end(&model.line, structure, label).unwrap_or(target)
+            }
+            _ => target,
+        };
         match (tool, &target) {
             // Its pylon: the type in the pylon workspace, a structure
             // without a type in the structure editor (as Strings and points… in
@@ -466,8 +474,8 @@ impl Ready {
                 self.select(target);
             }
             (Tool::AddJumper, Selection::Structure(_)) => self.add_missing_jumpers(&target),
-            // A suspension string of the structure (to a wire point without
-            // a set: not one holding a wire), after the first end: the
+            // A suspension string or a post of the structure (to a wire
+            // point without a set: not one holding a wire), after the first end: the
             // jumper passes through a clamp on it, in click order.
             (Tool::AddJumper, Selection::String { .. }) if self.jumper_from.is_some() => {
                 self.jumper_through_string(&target)
@@ -545,8 +553,8 @@ impl Ready {
         }
     }
 
-    /// Add jumper on a suspension string, after the first end: the jumper
-    /// passes through a clamp on it.
+    /// Add jumper on a suspension string or a post, after the first end: the
+    /// jumper passes through a clamp on it.
     fn jumper_through_string(&mut self, target: &Selection) {
         let model = &self.model;
         let Selection::String { structure, label } = target else {
@@ -584,7 +592,7 @@ impl Ready {
                 let from = self.jumper_from.clone().expect("checked");
                 self.status = Some((
                     format!(
-                        "Add jumper from {} set {} through {}: click more suspension strings, then the other end",
+                        "Add jumper from {} set {} through {}: click more suspension strings or posts, then the other end",
                         from.structure,
                         from.set,
                         via.join(", ")
@@ -595,7 +603,7 @@ impl Ready {
             _ => {
                 self.status = Some((
                     format!(
-                        "Add jumper: {structure} {label} holds a wire (its wire point has a set): click a suspension string to a wire point without a set, or the other end"
+                        "Add jumper: {structure} {label} holds a wire (its wire point has a set): click a suspension string or a post to a wire point without a set, or the other end"
                     ),
                     true,
                 ));
@@ -704,28 +712,37 @@ impl Ready {
             return;
         };
         let p = ohl_line::SectionPoint::new(structure.clone(), *set);
-        // A jumper ends where a section's wire is clamped: a wire
-        // point whose set no section uses is refused (a string the
-        // jumper should pass through, its set given by mistake —
-        // else one jumper would be laid as several).
-        if !model.line.sections.iter().any(|s| s.points.contains(&p)) {
-            let wire = model
-                .line
-                .wire_point(&p)
-                .map_or(String::new(), |w| format!(" (wire point {})", w.label));
+        // A jumper ends where a section's wire is clamped, or at a post
+        // insulator (2026-12-26). A wire point on a string whose set no
+        // section uses is refused (a string the jumper should pass through,
+        // its set given by mistake — else one jumper would be laid as
+        // several).
+        let wire = model.line.wire_point(&p).map(|w| w.label.clone());
+        let post = wire.as_ref().is_some_and(|w| {
+            let st = model.line.structure(structure);
+            st.is_some_and(|s| s.any_post_at(w).is_some())
+        });
+        if !post && !model.line.sections.iter().any(|s| s.points.contains(&p)) {
+            let wire = wire.map_or(String::new(), |w| format!(" (wire point {w})"));
             self.status = Some((
                 format!(
-                    "Add jumper: set {set} on {structure}{wire} holds no section, so no jumper ends there. To pass the jumper through this string, untick its wire point's set in the string window (Edit on the string); then click it between the jumper's ends"
+                    "Add jumper: set {set} on {structure}{wire} holds no section and is no post insulator, so no jumper ends there. To pass the jumper through this string, untick its wire point's set in the string window (Edit on the string); then click it between the jumper's ends"
                 ),
                 true,
             ));
             return;
         }
+        // At a post both are possible: said how the other goes.
+        let through = if post {
+            ". It ends at this post; to pass it through the post instead, untick its wire point's set (Edit on the post) and click it between the jumper's ends"
+        } else {
+            ""
+        };
         match self.jumper_from.take() {
             None => {
                 self.status = Some((
                     format!(
-                        "Add jumper from {structure} set {set}: click the suspension strings it passes through in order (if any), then the other end (the same one again or Escape: cancel)"
+                        "Add jumper from {structure} set {set}: click the suspension strings and posts it passes through in order (if any), then the other end (the same one again or Escape: cancel){through}"
                     ),
                     false,
                 ));
@@ -741,7 +758,7 @@ impl Ready {
                 match crate::editors::new_jumper_through(model, &from, &p, &via) {
                     Ok(j) => {
                         let what = format!(
-                            "added jumper {} through {} suspension strings",
+                            "added jumper {} through {} strings or posts",
                             j.id,
                             via.len()
                         );
@@ -758,7 +775,7 @@ impl Ready {
                 Ok(j) => {
                     self.status = Some((
                         format!(
-                            "Add jumper {}: choose how it is given (length, sag or rigid) in its window, then Apply",
+                            "Add jumper {}: choose how it is given (length, sag or rigid) in its window, then Apply{through}",
                             j.id
                         ),
                         false,
@@ -1212,4 +1229,16 @@ impl Ready {
     pub(super) fn hint(&mut self, tool: crate::tools::Tool) {
         self.status = Some((format!("{}: {}", tool.name(), tool.help()), true));
     }
+}
+
+/// The wire point post insulator `label` of `structure` holds, where a
+/// jumper can end: it has a set. None: not a post, or without a set (a
+/// jumper passes through its clamp).
+fn post_end(line: &ohl_line::Line, structure: &str, label: &str) -> Option<Selection> {
+    let st = line.structure(structure)?;
+    let post = st.string(label).filter(|x| x.post)?;
+    Some(Selection::Attachment {
+        structure: structure.to_owned(),
+        set: st.wire(&post.wire)?.set?,
+    })
 }

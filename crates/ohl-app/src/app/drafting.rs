@@ -26,7 +26,7 @@ impl Ready {
 
     /// Add jumper, drawn as String wire's points (decided 2026-12-11): what
     /// was clicked in yellow — its first end (a string's wire point, or a
-    /// tap's clamp where it is solved), the suspension strings it passes
+    /// tap's clamp where it is solved), the suspension strings and posts it passes
     /// through (their wire points), in click order — with a straight line
     /// from each to the next; while the window of a new jumper between two
     /// ends is open, its two ends. Nothing while no jumper is laid out.
@@ -103,7 +103,7 @@ impl Ready {
         changed
     }
 
-    /// Add jumper, Backspace: the last suspension string clicked taken
+    /// Add jumper, Backspace: the last suspension string or post clicked taken
     /// back, else its first end (the jumper given up).
     pub(super) fn jumper_back(&mut self) {
         if let Some((s, w)) = self.jumper_via.pop() {
@@ -112,7 +112,7 @@ impl Ready {
             });
             self.status = Some((
                 format!(
-                    "Add jumper{from}: {s} {w} taken back — click the suspension strings it passes through, then the other end"
+                    "Add jumper{from}: {s} {w} taken back — click the suspension strings and posts it passes through, then the other end"
                 ),
                 false,
             ));

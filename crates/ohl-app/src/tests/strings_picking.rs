@@ -1226,6 +1226,131 @@ fn a_jumper_is_laid_through_suspension_strings() {
     assert_eq!(jumper_pieces(&k), vec![3.0, 5.0]);
 }
 
+/// Add jumper at post insulators (2026-12-26): a post whose wire point has
+/// no set is passed through as a suspension string is, its clamp held at the
+/// post's top; one whose wire point has a set ends the jumper, though no
+/// section uses the set, clicked at its top or on the post itself.
+#[test]
+fn a_jumper_passes_through_a_post_or_ends_at_it() {
+    use crate::editors::Form;
+    use crate::tools::Tool;
+    let mut top = [0.0; 3];
+    let model = synthetic_project_with("jumper-post", |l| {
+        let j = l.jumpers.remove(0);
+        let (a, b) = (
+            l.wire_point(j.from.point().unwrap()).unwrap().position,
+            l.wire_point(j.to.point().unwrap()).unwrap().position,
+        );
+        top = [0, 1, 2].map(|k| 0.5 * (a[k] + b[k]));
+        top[2] -= 1.0;
+        let st = l
+            .structures
+            .iter_mut()
+            .find(|s| Some(s.id.as_str()) == j.from.structure())
+            .unwrap();
+        for (label, set, out) in [("JP", None, 0.0), ("JE", Some(98), 0.4)] {
+            let at = [top[0], top[1], top[2] + out];
+            st.points.push(ohl_line::StructurePoint {
+                label: format!("A-{label}"),
+                position: [at[0], at[1], at[2] - 1.5],
+                ..Default::default()
+            });
+            st.wires.push(ohl_line::WirePoint {
+                label: label.into(),
+                position: at,
+                set,
+                ..Default::default()
+            });
+            st.strings.push(ohl_line::InsulatorString {
+                label: format!("P-{label}"),
+                top: format!("A-{label}"),
+                wire: label.into(),
+                weight: 300.0,
+                post: true,
+                ..Default::default()
+            });
+        }
+        l.jumpers.insert(0, j);
+    });
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 1000.0))
+        .build_eframe(|_| App::with_model(model, None));
+    harness.run();
+    let (from, to, n) = {
+        let r = harness.state_mut().ready().unwrap();
+        let j = r.model.line.jumpers[0].clone();
+        (
+            j.from.point().unwrap().clone(),
+            j.to.point().unwrap().clone(),
+            r.model.line.jumpers.len(),
+        )
+    };
+    let post = |label: &str| Selection::String {
+        structure: from.structure.clone(),
+        label: label.into(),
+    };
+    // Through the post without a set.
+    use_tool(
+        &mut harness,
+        Tool::AddJumper,
+        string_at(&from.structure, from.set),
+        None,
+    );
+    use_tool(&mut harness, Tool::AddJumper, post("P-JP"), None);
+    use_tool(
+        &mut harness,
+        Tool::AddJumper,
+        string_at(&to.structure, to.set),
+        None,
+    );
+    {
+        let r = harness.state_mut().ready().unwrap();
+        assert_eq!(r.model.line.jumpers.len(), n + 1, "{:?}", r.status);
+        let j = r.model.line.jumpers.last().unwrap().clone();
+        assert_eq!(j.supports()[0].wire, "JP");
+        let case = r.case;
+        r.model.ensure_solved(case);
+        let solved = &r.model.cases[case];
+        let shape = solved.jumpers.iter().find(|x| x.jumper == j.id);
+        let held = &shape
+            .unwrap_or_else(|| panic!("{:?}", solved.failed))
+            .supports[0];
+        assert!((0..3).all(|k| (held.clamp[k] - top[k]).abs() < 1e-6));
+        assert!(
+            held.strings[0].on_post.is_some() && held.strings[0].force < 0.0,
+            "the jumper lies on it: {held:?}"
+        );
+        r.editor = None;
+    }
+    // Ending at the post with a set: at its top, then on the post itself,
+    // which gives it up again (the same end twice).
+    let end = string_at(&from.structure, 98);
+    use_tool(&mut harness, Tool::AddJumper, end.clone(), None);
+    {
+        let r = harness.state_mut().ready().unwrap();
+        let (text, _) = r.status.clone().unwrap();
+        assert_eq!(r.jumper_from.as_ref().map(|p| p.set), Some(98), "{text}");
+        assert!(
+            text.contains("ends at this post") && text.contains("untick its wire point's set"),
+            "{text}"
+        );
+    }
+    use_tool(&mut harness, Tool::AddJumper, post("P-JE"), None);
+    assert!(harness.state_mut().ready().unwrap().jumper_from.is_none());
+    use_tool(
+        &mut harness,
+        Tool::AddJumper,
+        string_at(&from.structure, from.set),
+        None,
+    );
+    use_tool(&mut harness, Tool::AddJumper, post("P-JE"), None);
+    let r = harness.state_mut().ready().unwrap();
+    let Some(Form::Jumper(f)) = &r.editor else {
+        panic!("{:?}", r.status);
+    };
+    assert_eq!(f.jumper.to.point().unwrap().set, 98);
+}
+
 /// Several weather cases drawn: a span is picked on any of its copies,
 /// the case of the copy clicked reported (`None`: the case shown); the
 /// app keeps it (highlight, properties) until something is selected

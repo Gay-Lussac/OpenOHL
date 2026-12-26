@@ -119,7 +119,7 @@ length — before stringing; once strung it hangs where the solve puts it.*
 | **length** (one of two strings to one wire point) | m | its length | 0.01 – 50 | Its length: the other leg keeps its own, the point where they meet moves (and what hangs below it). Its angles are shown beside it. |
 | **down/up**, **direction**, **length** (a string making its wire point alone) | °, °, m | where its wire point is (a new string: 0°, 3 m) | 0 – 180; 0 – 360; 0.01 – 50 | Where its wire point is from its top (drawing above): the angle from straight down (0° down, 90° level, 180° up), the direction in plan clockwise seen from above with ahead at the project's angle ([Angles around structures](angles-around-structures.md)), and the length. This is where it is **before stringing**; once strung it is drawn where the solve puts it — so it sets the wire point's height in still air, hence the sags and clearances. |
 | **wire point** | — | `W…` (a free name) | unique on the structure (shown red while empty or taken) | The wire point's name; its strings follow a rename. |
-| **set** and its number | — | ticked, the window's set | 1 – 9999 | Ticked: a wire is clamped here, and sections and jumpers end on this set number. Unticked: other strings may hang from it (a jumper's suspension string has no set). |
+| **set** and its number | — | ticked, the window's set | 1 – 9999 | Ticked: a wire is clamped here, and sections and jumpers end on this set number. Unticked: other strings may hang from it (a suspension string or post a jumper passes through has no set). |
 | **clamp** | — | suspension (a tension assembly: strain) | suspension, strain | **Suspension**: the wire runs through, its strings hang and swing. **Strain**: a dead end, its strings are tension strings lined up with their conductor ([theory](../theory/wirefe.md#sections-sagging-and-clamping)). |
 | **counterweight** | N | 0 | 0 or more | A weight hanging at the clamp: it holds a suspension string more upright in the wind (less swing) and loads the structure. |
 | **wire point description** | — | empty | free text | |
@@ -184,7 +184,7 @@ for what the stringing values mean.
 
 ### Edit on a jumper
 
-![The jumper window: its ends, wire type, how it is given, its stiffness and the suspension strings holding it](../images/tools/tool-edit-jumper.png)
+![The jumper window: its ends, wire type, how it is given, its stiffness and the strings and posts holding it](../images/tools/tool-edit-jumper.png)
 
 Edit on a jumper opens **Jumper *id***. A new jumper's window ([Add
 jumper](tools-wires.md#add-jumper)) has the same fields.
@@ -205,13 +205,13 @@ jumper](tools-wires.md#add-jumper)) has the same fields.
 | **stiffness EI** (length or sag): **given** and its value, else **factor** | N·m², — | unticked: factor, the project's (0.2) | EI 0 or more (0: hinged ends, [one catenary element](../theory/jumpers.md#hinged-jumper-one-catenary-element)); factor 0.01 – 1 | Its bending stiffness, given, or as a share of the wire's solid-bar stiffness (the result beside it; 0.2–0.35 usual). Stiffer: a rounder loop that sags less between its clamps ([theory](../theory/jumpers.md#clamped-jumper-an-elastic-rod); [default](default-values.md#jumper)). |
 | **leaves from at**, **leaves to at** (length or sag) | ° from its tension string | the project's (30) | any | The angle it leaves each clamp at, turned towards the load (drawing above). Larger: steeper out of the clamps — a deeper loop, other clearances to the structure. |
 | **bundle**: **its own**, subconductors, **spacing** | —, m | unticked: as the section at its first end (0.4 m when first given) | 1 – 8 | Its own bundle, else its section's: more subconductors weigh more and take more wind. |
-| **Suspension strings holding it** (?), each **clamp n**: the **structure**, the **wire point**, **at**, **long**, **Remove…** (Remove / Keep) | —, —, share, m | its first end's structure and its first free wire point; the first clamp at 0.5, a later one halfway from the last to the end; the project's clamp length (0.1 m) | a structure at one of its ends; a wire point without a set on one string or two; at 0.01 – 0.99; long 0.01 – 1 | A clamp on a string of the structure that swings and turns freely, holding the jumper there; the jumper is straight through the clamp ([theory](../theory/jumpers.md#support-clamps-a-rod-with-rigid-pieces)). **Remove…** asks first; its strings stay on the structure. |
+| **Strings and posts holding it** (?), each **clamp n**: the **structure**, the **wire point**, **at**, **long**, **Remove…** (Remove / Keep) | —, —, share, m | its first end's structure and its first free wire point; the first clamp at 0.5, a later one halfway from the last to the end; the project's clamp length (0.1 m) | a structure at one of its ends; a wire point without a set on one string, two or a post; at 0.01 – 0.99; long 0.01 – 1 | A clamp on a string of the structure swings and turns freely, holding the jumper there; on a fixed post insulator it stays at the post's top and turns freely ([theory](../theory/jumpers.md#a-clamp-on-a-post-insulator)). The jumper is straight through the clamp ([theory](../theory/jumpers.md#support-clamps-a-rod-with-rigid-pieces)). **Remove…** asks first; its strings or post stay on the structure. |
 | **Lengths between the clamps**, **total** | m | the pieces of its length | each 0.05 or more | The cut lengths of the pieces: their sum is the jumper's length, and they place the clamps. |
-| **Add a clamp on a suspension string** | — | — | a jumper given by its length, without a support string (the hover says why not) | Adds a clamp. |
+| **Add a clamp on a string or post** | — | — | a jumper given by its length, without a support string (the hover says why not) | Adds a clamp. |
 | **Apply** (Enter) / **Cancel** (Escape) | — | — | — | One step; Cancel changes nothing. |
 
-A riser has no suspension strings, no stiffness and no exit angles; a
-rigid jumper has no suspension strings either. A jumper with a support
+A riser has no strings or posts holding it, no stiffness and no exit
+angles; a rigid jumper has no strings or posts holding it either. A jumper with a support
 string keeps it (Jumpers table); the window says so.
 
 ### Edit on an alignment point

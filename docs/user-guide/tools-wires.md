@@ -66,12 +66,12 @@ section](tools-general.md#edit-on-a-section-a-span). A new section starts:
 
 ## Add jumper
 
-![The window of the jumper at T3, the same as a new one: its ends, wire type, how it is given, its stiffness and its suspension strings](../images/tools/tool-edit-jumper.png)
+![The window of the jumper at T3, the same as a new one: its ends, wire type, how it is given, its stiffness and the strings and posts holding it](../images/tools/tool-edit-jumper.png)
 
 **What it is for.** Add jumper joins section ends with a **jumper**: all
 the jumpers missing at a structure at once, or one jumper between two
-strings you click, through suspension strings if you wish, or from a
-**tap** (a clamp on a span or on another jumper).
+strings or posts you click, through suspension strings and posts if you
+wish, or from a **tap** (a clamp on a span or on another jumper).
 
 **How to use it — the jumpers missing at a structure**
 
@@ -83,20 +83,35 @@ strings you click, through suspension strings if you wish, or from a
    between its ends (0.3 to 3 m) at 20 °C. Ends that cannot be paired are
    named in the status bar.
 
-**How to use it — one jumper between two strings**
+**How to use it — one jumper between two strings or posts**
 
 1. Click the string at its first end: one holding a section's wire (its
-   wire point's set is used by a section).
-2. If the jumper passes through **suspension strings** of the structure,
-   click them in order (strings to a wire point **without** a set).
-3. Click the string at its other end.
-   - Without suspension strings: the **New jumper** window opens.
+   wire point's set is used by a section), or a **post insulator** whose
+   wire point has a set.
+2. If the jumper passes through **suspension strings** or **post
+   insulators** of the structure, click them in order (those to a wire
+   point **without** a set).
+3. Click the string or post at its other end.
+   - With nothing in between: the **New jumper** window opens.
      Nothing is added before **Apply**; it offers a **length**, the least
      it can have (the straight distance between its ends, rounded up to
      the cm) — choose **length**, **sag**, **tension** or **rigid** there.
-   - Through suspension strings: the jumper is added with a clamp on each
+   - Through strings or posts: the jumper is added with a clamp on each
      of them, given by the **lengths between its clamps** (each first 3 %
      over the straight distance), and its window opens to type them.
+
+**A post insulator: an end, or passed through?** Its wire point's **set**
+decides ([Edit on a string](tools-general.md#edit-on-a-string)):
+
+- **with a set** (as Add post insulator makes it) the jumper **ends** at the
+  post's top, held at the post's exit angle. A second jumper can go on from
+  there.
+- **without a set** (untick it) the jumper **passes through** a clamp on the
+  post's top, which turns freely.
+
+Either way the post carries the jumper: its load and moment are in the
+structure loads, its ratings in the string check
+([theory](../theory/post-insulators.md#a-jumper-passing-through-its-clamp)).
 
 **How to use it — from a tap**
 
@@ -113,8 +128,8 @@ jumper](tools-general.md#edit-on-a-jumper).
 **What you see while laying it out.** As with [String wire](#string-wire),
 what you clicked is drawn in yellow in the 3D view (and the cross-section
 panels): its first end (the string's wire point, or the tap's clamp where
-the wire is solved), then each suspension string it passes through (its
-wire point), with a straight yellow line from each to the next in click
+the wire is solved), then each suspension string or post it passes
+through (its wire point), with a straight yellow line from each to the next in click
 order. While the **New jumper** window is open, its two ends and the line
 between them stay drawn; once it is added, or given up, the yellow goes.
 The line is only the order of the clicks: the jumper's shape is solved
@@ -122,8 +137,8 @@ when it is added.
 
 ![A jumper's two ends at a structure picked: each end yellow, a yellow line between them, the New jumper window beside](../images/tools/add-jumper-drawn.png)
 
-**Keys.** **Backspace** takes the last click back: the last suspension
-string, then the first end. **Escape**, or the first end clicked again,
+**Keys.** **Backspace** takes the last click back: the last string or
+post, then the first end. **Escape**, or the first end clicked again,
 cancels a jumper being laid out.
 
 **Good to know**

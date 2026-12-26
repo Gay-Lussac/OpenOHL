@@ -783,7 +783,7 @@ pub(super) const JUMPERS: &[Column] = &[
         "helping strings",
         200.0,
         Derived,
-        "helping strings holding it, in order: structure, wire point, where along (share of the length), clamp length (edit them in the jumper's Edit form)",
+        "the suspension strings and posts holding it, in order: structure, wire point, where along (share of the length), clamp length (edit them in the jumper's Edit form)",
     ),
     (
         "description",

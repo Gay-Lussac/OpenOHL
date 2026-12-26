@@ -1178,7 +1178,11 @@ fn string_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, structure: String, label
         for j in &solved.jumpers {
             for s in j.supports.iter().filter(|s| s.structure == structure) {
                 for y in s.strings.iter().filter(|y| y.label == label) {
-                    rows.push(("force", format!("{:.0} N (jumper {})", y.force, j.jumper)));
+                    // A post's: along it and across it.
+                    let force = y
+                        .post_text(s.clamp)
+                        .unwrap_or_else(|| format!("{:.0} N", y.force));
+                    rows.push(("force", format!("{force} (jumper {})", j.jumper)));
                 }
             }
         }
@@ -1350,7 +1354,7 @@ fn jumper_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, id: String) {
         }
     });
     // The wire points it passes through (clamps on suspension
-    // strings), in order, with the lengths between its clamps.
+    // strings or posts), in order, with the lengths between its clamps.
     if !j.supports().is_empty() {
         let through: Vec<String> = j
             .supports()
@@ -1452,7 +1456,7 @@ fn jumper_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, id: String) {
                 }),
             ),
             (
-                "helping strings",
+                "strings and posts holding it",
                 if j.supports().is_empty() {
                     "none".into()
                 } else {
@@ -1551,12 +1555,12 @@ fn jumper_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, id: String) {
         .filter(|js| !js.supports.is_empty())
     {
         ui.separator();
-        ui.label(egui::RichText::new("Support strings (case shown)").strong());
+        ui.label(egui::RichText::new("Strings and posts holding it (case shown)").strong());
         cases_box(ui, "jumper-supports-scroll", |ui| {
             egui::Grid::new("jumper-supports")
                 .striped(true)
                 .show(ui, |ui| {
-                    for h in ["clamp", "string", "force (N)", "clamp z (m)"] {
+                    for h in ["clamp", "string or post", "force (N)", "clamp z (m)"] {
                         ui.label(egui::RichText::new(h).small());
                     }
                     ui.end_row();
@@ -1569,7 +1573,9 @@ fn jumper_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, id: String) {
                         for x in &s.strings {
                             ui.label(&clamp);
                             ui.label(if x.label.is_empty() { "—" } else { &x.label });
-                            ui.label(if x.force > 0.0 {
+                            ui.label(if let Some(on) = x.post_text(s.clamp) {
+                                on
+                            } else if x.force > 0.0 {
                                 format!("{:.0}", x.force)
                             } else {
                                 "slack".into()

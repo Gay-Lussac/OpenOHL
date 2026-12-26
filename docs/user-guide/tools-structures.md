@@ -587,8 +587,8 @@ by finite elements (not the ruling span).
   one. On a structure with a type, a new point is put on one of its
   type's attach joints.
 - A new string's wire point gets a set, so a section or jumper can end
-  there. For a suspension string that should hold a jumper, untick its
-  wire point's **set**.
+  there. For a suspension string that a jumper should pass through, untick
+  its wire point's **set**.
 - On a structure with a type, the strings added are the structure's own,
   over its type's.
 - **Undo**: Apply is one step.
@@ -650,6 +650,10 @@ string](tools-general.md#edit-on-a-string)) with the post's own fields:
 
 - A fixed post holds its wire point alone: another string ending at the
   same wire point is refused (a braced post is a hinged one).
+- **A post for a jumper** (2026-12-26): with its wire point's **set**
+  ticked, a jumper **ends** at its top, at the exit angle; with the set
+  unticked, a jumper **passes through** a clamp there that turns freely
+  ([Add jumper](tools-wires.md#add-jumper)).
 - **The braced shape pivots** (decided 2026-11-15): its one brace from
   straight above its base leaves it free to turn about the vertical
   through its base, so its top swings along the line until the spans'

@@ -277,7 +277,7 @@ pub(super) fn jumper_ui(ui: &mut egui::Ui, f: &mut JumperForm, model: &Model) {
         ui.label(
             egui::RichText::new(
                 "A riser: taut between its two wire points; the jumpers at its top and bottom tap \
-                 onto its points. No helping strings (post insulators along it: later).",
+                 onto its points. No strings or posts along it (posts: later).",
             )
             .small(),
         );
@@ -286,8 +286,8 @@ pub(super) fn jumper_ui(ui: &mut egui::Ui, f: &mut JumperForm, model: &Model) {
     }
 }
 
-/// Wire points of structure `id` a support clamp may hang on: without a
-/// set, on one string or a V from structure points.
+/// Wire points of structure `id` a support clamp may be on: without a
+/// set, on one string or a V from structure points, or on a post.
 pub(super) fn clamp_wires(model: &Model, id: &str) -> Vec<String> {
     model.line.structure(id).map_or(Vec::new(), |st| {
         st.wires
@@ -309,11 +309,12 @@ pub(super) fn clamps_ui(
     ui.separator();
     crate::tool_ui::label(
         ui,
-        "Suspension strings holding it",
-        "Strings of the structure holding the jumper between its tension clamps, \
-         like suspension strings on the line: one or two to a wire point without a set. \
-         Each holds the jumper in a clamp that swings and turns freely; the jumper runs \
-         straight through the clamp. The strings take their weight and wind area.",
+        "Strings and posts holding it",
+        "Suspension strings or fixed post insulators of the structure holding the jumper \
+         between its ends: one string, two (a V) or a post to a wire point without a set. \
+         The jumper runs straight through the clamp, which turns freely. On strings the \
+         clamp swings with them, and they take their weight and wind area; on a post it \
+         stays at the post's top, and the post takes the jumper's force in every direction.",
     );
     let ends: Vec<String> = {
         let mut v: Vec<String> = j.points().map(|p| p.structure.clone()).collect();
@@ -345,14 +346,14 @@ pub(super) fn clamps_ui(
                     .selected_text(&c.wire)
                     .show_ui(ui, |ui| {
                         if wires.is_empty() {
-                            ui.label("no wire point without a set on strings");
+                            ui.label("no wire point without a set on strings or a post");
                         }
                         for w in &wires {
                             ui.selectable_value(&mut c.wire, w.clone(), w);
                         }
                     })
                     .response
-                    .on_hover_text("A wire point without a set, on one string or two");
+                    .on_hover_text("A wire point without a set, on one string, two or a post");
                 ui.horizontal(|ui| {
                     ui.label("at");
                     crate::style::field(
@@ -388,8 +389,8 @@ pub(super) fn clamps_ui(
         } else {
             ui.horizontal(|ui| {
                 ui.label(format!(
-                    "Remove clamp {} (on {} of {})? Nothing else goes with it; its strings stay \
-                     on the structure. Applied as one change.",
+                    "Remove clamp {} (on {} of {})? Nothing else goes with it; its strings or post \
+                     stay on the structure. Applied as one change.",
                     k + 1,
                     supports[k].wire,
                     supports[k].structure_id(j)
@@ -440,20 +441,20 @@ pub(super) fn clamps_ui(
     }
     let why_not = if j.support().is_some() {
         Some(
-            "It has a support string: clamps on suspension strings replace it (remove it in the Jumpers table)",
+            "It has a support string: clamps on strings or posts replace it (remove it in the Jumpers table)",
         )
     } else if j.length.is_none() {
-        Some("A jumper held by suspension strings is given by its length")
+        Some("A jumper held by suspension strings or posts is given by its length")
     } else {
         None
     };
     let add = ui
         .add_enabled(
             why_not.is_none(),
-            egui::Button::new("Add a clamp on a suspension string"),
+            egui::Button::new("Add a clamp on a string or post"),
         )
         .on_hover_text(
-            "Held by the strings to a wire point without a set of its first end's structure",
+            "Held by the strings or the post to a wire point without a set of its first end's structure",
         );
     let add = match why_not {
         Some(why) => add.on_disabled_hover_text(why),
@@ -516,7 +517,7 @@ pub fn set_jumper_pieces(j: &mut ohl_line::Jumper, pieces: &[f64]) {
     j.sag = None;
 }
 
-/// A new jumper from `from` to `to` through clamps on suspension strings
+/// A new jumper from `from` to `to` through clamps on suspension strings or posts
 /// `via` (structure, wire point without a set), in that order: given by its
 /// length, each piece between consecutive clamps 3 % longer than the
 /// straight distance between them (to be typed in its window).

@@ -528,7 +528,7 @@ impl Form {
             Form::String(f) if f.new => format!("Add strings to {}", f.structure),
             Form::String(f) if f.set == 0 => {
                 format!(
-                    "Strings of {} (no wire ends there: a suspension string holding a jumper)",
+                    "Strings of {} (no wire ends there: a suspension string or post holding a jumper)",
                     f.structure
                 )
             }
