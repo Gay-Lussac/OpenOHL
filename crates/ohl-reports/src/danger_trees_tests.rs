@@ -162,6 +162,8 @@ fn each_site_is_drawn_at_the_checks_own_margin() {
         }
         assert_eq!(html.matches("<svg ").count(), n);
         assert!(html.contains("Questionable trees"), "always there");
+        let words = "Not drawn: other wires, other vegetation points.";
+        assert_eq!(html.matches(words).count(), n);
         assert!(!html.contains("http"), "no external resources");
     }
 }

@@ -607,6 +607,9 @@ A cross-section is to scale, square to the span where the two ellipses
 are nearest, looking along it: the first wire at rest and its ellipse
 (red), the other's (blue), the **required distance** with both wires' outer
 radii round the first ellipse (red, dashed), the other wires there (dots).
+Its legend says what is not drawn: the jumpers, the wires of sections not
+solved and, when only some routes or circuits were checked, the wires of the
+others.
 
 Its GIS layer: `galloping_pairs`, a line between the two wires at rest,
 with the method, the case, both wires, the distance, the required one and

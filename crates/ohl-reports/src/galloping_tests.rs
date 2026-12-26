@@ -98,6 +98,14 @@ fn what_is_left_out_is_never_a_pass() {
     assert_eq!(made.table.rows.len(), methods);
     assert_eq!(made.others[0].1.rows.len(), found.len());
     assert_eq!(made.document.html().matches("<svg ").count(), methods);
+    // What a drawing leaves out stands under it; of a part of the line more.
+    assert!(made.document.html().contains("Not drawn: jumpers."));
+    let mut part = cases.clone();
+    part[0].part = true;
+    assert!(
+        (of(&line, &part, None).document.html())
+            .contains("Not drawn: jumpers, wires of the routes and circuits not checked.")
+    );
     let stale = of(&line, &cases, Some("the line"));
     assert_eq!(stale.document.judgement(), Judgement::NotAllChecked);
     assert!(stale.not_safe[0].contains("out of date, the line changed since"));
@@ -109,6 +117,7 @@ fn what_is_left_out_is_never_a_pass() {
     assert!(open.incomplete());
     let cases = [open];
     let made = of(&line, &cases, None);
+    assert!((made.document.html()).contains("Not drawn: jumpers, wires of sections not solved."));
     assert_eq!(made.document.judgement(), Judgement::NotAllChecked);
     assert!(made.not_safe[0].starts_with("NOT CHECKED: section S9: no solution"));
 

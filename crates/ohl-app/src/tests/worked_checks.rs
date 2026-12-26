@@ -28,6 +28,10 @@ struct Gave {
     /// The check.
     check: &'static str,
     rows: Vec<Row>,
+    /// The drawings beside the rows. They depend on the run: which rows
+    /// are drawn, and the other wires there to show; the same run gives
+    /// the same.
+    drawn: Vec<String>,
     notes: Vec<String>,
 }
 
@@ -73,10 +77,14 @@ fn checks(m: &mut Model, on: &[&str], scope: &Scope) -> Vec<Gave> {
     let r = w.job.result.take().unwrap().unwrap();
     out.push(Gave {
         check: "galloping",
+        drawn: r.rows.iter().map(|x| format!("{:?}", x.cut)).collect(),
         rows: r
             .rows
-            .iter()
-            .map(|x| (vec![x.a.0.clone(), x.b.0.clone()], format!("{x:?}")))
+            .into_iter()
+            .map(|mut x| {
+                x.cut = None;
+                (vec![x.a.0.clone(), x.b.0.clone()], format!("{x:?}"))
+            })
             .collect(),
         notes: r.notes,
     });
@@ -95,6 +103,7 @@ fn checks(m: &mut Model, on: &[&str], scope: &Scope) -> Vec<Gave> {
     let r = w.job.result.take().unwrap().unwrap();
     out.push(Gave {
         check: "ice shedding",
+        drawn: Vec::new(),
         rows: r
             .report
             .rows
@@ -122,6 +131,7 @@ fn checks(m: &mut Model, on: &[&str], scope: &Scope) -> Vec<Gave> {
     let r = w.job.result.take().unwrap().unwrap();
     out.push(Gave {
         check: "wire tensions",
+        drawn: Vec::new(),
         rows: r
             .report
             .rows
@@ -143,6 +153,7 @@ fn checks(m: &mut Model, on: &[&str], scope: &Scope) -> Vec<Gave> {
     let r = w.job.result.take().unwrap().unwrap();
     out.push(Gave {
         check: "strings",
+        drawn: Vec::new(),
         rows: r
             .report
             .rows
@@ -164,6 +175,7 @@ fn checks(m: &mut Model, on: &[&str], scope: &Scope) -> Vec<Gave> {
     let r = w.job.result.take().unwrap().unwrap();
     out.push(Gave {
         check: "internal clearances",
+        drawn: Vec::new(),
         rows: r
             .report
             .rows
@@ -195,6 +207,7 @@ fn checks(m: &mut Model, on: &[&str], scope: &Scope) -> Vec<Gave> {
             let r = w.job.result.take().unwrap().unwrap();
             out.push(Gave {
                 check,
+                drawn: Vec::new(),
                 rows: r
                     .rows
                     .iter()
@@ -216,6 +229,7 @@ fn checks(m: &mut Model, on: &[&str], scope: &Scope) -> Vec<Gave> {
     let r = w.job.result.take().unwrap().unwrap();
     out.push(Gave {
         check: "stringing charts",
+        drawn: Vec::new(),
         rows: r
             .sections
             .iter()
@@ -269,6 +283,7 @@ fn a_route_gives_its_rows_of_the_whole_line() {
             g.check
         );
     }
+    assert!(whole[0].drawn.iter().any(|d| d != "None"), "nothing drawn");
     let mut compared = 0;
     for route in ["main", "twin", "branch"] {
         let part = checks(&mut m, &[route], &Scope::default());

@@ -757,7 +757,10 @@ fn legend(c: &TreeCut, frame: &Frame) -> String {
         "; brown: the ground"
     };
     let left_out = (frame.break_words()).map_or(String::new(), |w| format!(" {w}"));
-    format!("From the side, to scale. Red dot: the wire; {held}{ground}.{left_out}")
+    format!(
+        "From the side, to scale. Red dot: the wire; {held}{ground}. Not drawn: other wires, \
+         other vegetation points.{left_out}"
+    )
 }
 
 /// The angles of the arc of a falling tree drawn, from upright down to a

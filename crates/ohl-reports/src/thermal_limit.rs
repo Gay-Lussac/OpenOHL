@@ -478,7 +478,7 @@ fn made(inp: &Inputs<'_>, title: &str, date: &str) -> Report {
         let row = row(inp.line, x);
         d.para(wire_clearances::caption(&row, cut));
         let (drawing, words) = wire_clearances::figure(cut, f, &row);
-        d.figure(drawing, words);
+        d.figure(drawing, format!("{words} Not drawn: other wires."));
     }
     Report {
         document: d,

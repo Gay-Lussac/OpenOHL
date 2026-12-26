@@ -140,6 +140,7 @@ fn the_report_holds_the_searchs_limits_as_they_are() {
         assert!(!x.to_point);
     }
     let html = made.document.html();
+    assert!(html.contains("Not drawn: other wires."));
     assert_eq!(html.matches("<svg ").count(), failing.len());
     assert!(!html.contains("http"), "no external resources");
     assert!(html.contains("NOT ON THE SAFE SIDE"));

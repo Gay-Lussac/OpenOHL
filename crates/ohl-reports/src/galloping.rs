@@ -91,12 +91,28 @@ pub struct Checked {
     pub unchecked: usize,
     /// How many sections did not solve: their wires are paired with none.
     pub not_solved: usize,
+    /// Only some routes or circuits were checked: other wires of the line
+    /// can cross a cross-section without being in it (set by who chose
+    /// them; [`checked`] knows only the wires it is given).
+    pub part: bool,
 }
 
 impl Checked {
     /// Something was left out: it is never a pass.
     pub fn incomplete(&self) -> bool {
         self.unchecked > 0 || self.not_solved > 0
+    }
+
+    /// What its cross-sections leave out, in a sentence.
+    fn not_drawn(&self) -> String {
+        let mut what = vec!["jumpers"];
+        if self.part {
+            what.push("wires of the routes and circuits not checked");
+        }
+        if self.not_solved > 0 {
+            what.push("wires of sections not solved");
+        }
+        format!("Not drawn: {}.", what.join(", "))
     }
 
     /// How many pairs × methods are below the requirement.
@@ -171,6 +187,7 @@ pub fn checked(
         safety,
         unchecked: galloping::unchecked(params, wires).len(),
         not_solved: failed.len(),
+        part: false,
     })
 }
 
@@ -294,6 +311,8 @@ pub struct Row<'a> {
     pub drawing: Option<usize>,
     /// The weather case.
     pub case: &'a str,
+    /// What was found in it.
+    pub of: &'a Checked,
     /// The pair.
     pub pair: &'a Pair,
 }
@@ -306,6 +325,7 @@ pub fn rows<'a>(inp: &Inputs<'a>) -> Vec<Row<'a>> {
             c.rows.iter().map(|pair| Row {
                 drawing: None,
                 case: &c.case,
+                of: c,
                 pair,
             })
         })
@@ -606,7 +626,7 @@ pub fn report(inp: &Inputs<'_>, title: &str, date: &str) -> Report {
         ));
         d.para(caption(inp.line, r));
         let frame = frame(cut, p);
-        d.figure(svg(cut, p, &frame), legend(cut, p, &frame));
+        d.figure(svg(cut, p, &frame), legend(cut, r, &frame));
     }
     Report {
         document: d,
@@ -661,7 +681,8 @@ fn caption(line: &Line, r: &Row<'_>) -> String {
 }
 
 /// The words under a cross-section.
-fn legend(cut: &WireCut, p: &Pair, frame: &Frame) -> String {
+fn legend(cut: &WireCut, r: &Row<'_>, frame: &Frame) -> String {
+    let p = r.pair;
     let zone = if p.required.is_some() {
         "; dashed: the required distance and both wires' outer radii round it"
     } else {
@@ -670,10 +691,11 @@ fn legend(cut: &WireCut, p: &Pair, frame: &Frame) -> String {
     let left_out = (frame.break_words()).map_or(String::new(), |w| format!(" {w}"));
     format!(
         "Looking along the span, to scale, ±{} m across. Red: {} at rest and its ellipse{zone}; \
-         blue: {} at rest and its ellipse; dots: the other wires at rest.{left_out}",
+         blue: {} at rest and its ellipse; dots: the other wires at rest. {}{left_out}",
         fmt(cut.half_width, 0),
         wire_name(&p.a),
-        wire_name(&p.b)
+        wire_name(&p.b),
+        r.of.not_drawn()
     )
 }
 

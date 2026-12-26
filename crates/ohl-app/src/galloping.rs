@@ -276,10 +276,11 @@ impl GallopingWindow {
                     (f.strip_prefix(s.id.as_str())).is_some_and(|rest| rest.starts_with(": "))
                 })
             });
-            let found =
-                ohl_reports::galloping::checked(&params, &wires, &case, &failed, notes, &budget);
+            let mut found =
+                ohl_reports::galloping::checked(&params, &wires, &case, &failed, notes, &budget)?;
+            found.part = run.checked().is_some();
             local.finish(LOCAL.1, started.elapsed());
-            found
+            Ok(found)
         });
     }
 
@@ -1064,6 +1065,7 @@ mod tests {
             safety: Vec::new(),
             unchecked: 0,
             not_solved: 0,
+            part: false,
         };
         let (failing, text) = verdict(&report);
         assert!(!failing && text.starts_with('✔'), "{text}");
