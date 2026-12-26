@@ -1321,6 +1321,64 @@ fn points_are_read_as_far_as_the_rules_look() {
     std::fs::remove_dir_all(file.parent().unwrap()).ok();
 }
 
+/// A COPC file as the point cloud (`--pointcloud survey.copc.laz`): checked
+/// as the same points stored in the project are (2026-12-26: before, the
+/// check refused it, though the clearance checks read it).
+#[test]
+fn a_copc_file_is_checked_as_a_stored_cloud_is() {
+    let file = forest("veg-copc");
+    let budget = ohl_core::budget::Budget::new();
+    let copc = file.with_file_name("survey.copc.laz");
+    {
+        let store = ohl_pointcloud::Store::open(&file).unwrap();
+        let cloud = store.cloud(None).unwrap();
+        store
+            .export_copc(&cloud, &copc, None, None, &budget)
+            .unwrap();
+    }
+    let found = [None, Some(copc.display().to_string())].map(|pointcloud| {
+        let ex = crate::tests::root().join("examples/synthetic-line");
+        let model = crate::model::load(
+            crate::model::Sources {
+                file: file.clone(),
+                library: Some(crate::tests::root().join("libraries/cables")),
+                weather: Some(ex.join("weather-cases.ohlwc")),
+                pointcloud,
+                point_budget: 1_000_000,
+                corridor: 60.0,
+                user: Some("tester".into()),
+                ..Default::default()
+            },
+            &|_| {},
+        )
+        .unwrap();
+        let mut h = harness(model, false);
+        h.run_steps(3);
+        let r = h.state_mut().ready().unwrap();
+        r.vegetation.show(0);
+        r.vegetation.settings.clearance = ohl_clearance::rules::Requirement::Fixed(6.0);
+        h.run_steps(3);
+        run(&mut h);
+        let r = h.state_mut().ready().unwrap();
+        let report = r.vegetation.result().0.unwrap().as_ref().unwrap();
+        let spans: Vec<_> = report
+            .spans
+            .iter()
+            .map(|s| (s.section.clone(), s.span, s.encroaching, s.fall_in))
+            .collect();
+        (
+            report.points,
+            report.grow.len(),
+            report.fall.len(),
+            report.questionable_points,
+            spans,
+        )
+    });
+    assert!(found[0].1 > 0 && found[0].2 > 0, "{found:?}");
+    assert_eq!(found[0], found[1]);
+    std::fs::remove_dir_all(file.parent().unwrap()).ok();
+}
+
 /// The synthetic project with invented trees beside its first spans: a
 /// ground point every 4 m, clumps of trees of 6 to 24 m now left, now
 /// right of the wires, and in the second span no ground point near them

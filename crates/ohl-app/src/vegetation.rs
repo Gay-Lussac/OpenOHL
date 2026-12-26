@@ -1394,9 +1394,7 @@ impl VegetationWindow {
             on.exact_notes(&line, &mut positions.notes);
             let covered = on.along(&line);
             // The points, as whole millimetres from the model's origin.
-            let (file, name) = ohl_lidar::cloud_spec(&spec);
-            let source =
-                ohl_pointcloud::CloudSource::open(file, name).map_err(|e| e.to_string())?;
+            let source = ohl_pointcloud::open_source(&spec)?;
             // As far as the check looks from any wire in any position, by
             // the largest distances required at the wires' voltages.
             let width = corridor_width.max(params.read_width(&positions, &covered));
@@ -1404,8 +1402,7 @@ impl VegetationWindow {
             let read = |width: f64| -> Result<Vec<([i32; 3], u8)>, String> {
                 let corridor = ohl_lidar::Corridor::along_spans(&covered, width);
                 let mut points = Vec::new();
-                ohl_pointcloud::PointSource::visit(
-                    &source,
+                source.visit(
                     Some(&corridor),
                     Some(&classes),
                     &budget,

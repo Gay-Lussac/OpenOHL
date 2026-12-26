@@ -8,6 +8,14 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-26 (vegetation: a COPC file is read)
+
+Built, in active development (not approved yet).
+
+- **The vegetation window reads a COPC file** given as the point cloud (`--pointcloud survey.copc.laz`), as the
+  clearance checks do. Before, it opened the cloud its own way, as one stored in a project, and answered with an
+  error. What it finds in a stored cloud is as before.
+
 ## 2026-12-25 (the first use of a network)
 
 Built, in active development (not approved yet). A network was set up from an empty database to a first
