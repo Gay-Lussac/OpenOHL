@@ -100,16 +100,26 @@ pub(crate) fn conditions(
     (line, notes)
 }
 
-/// [`conditions`] of a command that never takes them: what to say, with the
-/// spans' own factors below 1 ([`ohl_clearance::solve_notes::low_factors`]:
-/// the checks say them themselves).
+/// [`conditions`] of a command that never takes them: what to say.
+pub(crate) fn not_taken(
+    line: &Line,
+    purpose: Purpose,
+    cases: &[WeatherCase],
+    to_take: &str,
+) -> Vec<String> {
+    conditions(line.clone(), purpose, cases, false, to_take).1
+}
+
+/// [`not_taken`] of a command whose results do not say them, with the
+/// spans' own factors below 1 ([`ohl_clearance::solve_notes::low_factors`],
+/// 2026-12-25: the fields and the checks say them themselves).
 pub(crate) fn ignored(
     line: &Line,
     purpose: Purpose,
     cases: &[WeatherCase],
     to_take: &str,
 ) -> Vec<String> {
-    let mut notes = conditions(line.clone(), purpose, cases, false, to_take).1;
+    let mut notes = not_taken(line, purpose, cases, to_take);
     notes.extend(ohl_clearance::solve_notes::low_factors(line));
     notes
 }

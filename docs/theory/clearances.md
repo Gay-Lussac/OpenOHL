@@ -68,6 +68,7 @@ and the server's checks alike:
 |---|---|---|
 | the structures rigid | always | the clearance checks (above) |
 | the bimetallic model | a wire type with a core | every check ([Sag-tension](sagtension.md)) |
+| the lowest tension | a section is past the knee point of its wire, computed with outer strands that take compression | the checks of forces: wire tensions, string checks, structure loads. **NOT ON THE SAFE SIDE** (since 2026-12-25; before, not said): that model gives the largest sag but the lowest tension; safe is the check once more with a bird cage, the worse of the two kept |
 | a local wind or ice factor below 1 | a span has one | every check, the spans named |
 | an insulator assembly not in the library | a string names one and has no weight or wind area of its own | every check: **NOT CHECKED, NOT ON THE SAFE SIDE**; the sections and jumpers it holds are refused (since 2026-12-24; before, solved without its weight and wind) |
 | a string without a weight, or without a wind area | neither the string nor its assembly gives one: computed with zero | every check, the strings named, **NOT ON THE SAFE SIDE** (since 2026-12-25; before, not said): what is left out, which side it is unsafe for and what makes it safe ([a string without a weight or a wind area](../user-guide/structure-library.md#a-string-without-a-weight-or-a-wind-area)). Not for a weight the solve estimates (a lone string at a dead end) |
@@ -75,6 +76,11 @@ and the server's checks alike:
 | no creep data | the calculation is *Creep* or *Max Sag* and the wire type gives none | the same: the result is that before creep |
 | one parameter set only | a section is on routes of different parameters | every check that does not keep the worst over them (OHL-Design's wire clearances and structure loads do) |
 | what the solve says itself | creep at high temperature without a law, point loads left out, a wire strained beyond its curves | every check, the sections named |
+
+The electric and the magnetic field say the same in their own words, since a
+wire that hangs lower makes them larger ([what is left
+out](magnetic-field.md#what-is-left-out)); internal clearances say the
+structures rigid in theirs.
 
 *Size, on invented lines:* two spans of 300 m strung at 25 kN and 10 °C,
 a wire whose creep is given as 25 °C: 22.92 m before creep, 22.01 m after;

@@ -59,6 +59,7 @@ pub mod matrices;
 pub mod parameters;
 pub mod report;
 pub mod surface_gradient;
+pub mod unsolved;
 
 use ohl_line::Line;
 use ohl_line::solve::SectionShape;

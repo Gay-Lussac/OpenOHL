@@ -85,6 +85,43 @@ fn parameters_of_the_example() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// What every field says of the structures in the solve (2026-12-25).
+const RIGID: &str = "NOT ON THE SAFE SIDE: the structures rigid in the wire solve";
+
+/// `ohl electrical electric`, `fields` and `gradient` say what the solve of
+/// the wires leaves out: each field once, in its own words.
+#[test]
+fn every_field_says_what_the_solve_leaves_out() {
+    let ex = root().join("examples/electrical");
+    let run = |command: &str, extra: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
+            .args(["electrical", command])
+            .arg(ex.join("double-circuit.ohl.json"))
+            .arg("--library")
+            .arg(ex.join("wires.ohlw"))
+            .args(extra)
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&out.stdout).into_owned();
+        assert!(
+            out.status.code().is_some_and(|c| c <= 1),
+            "{text}{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        text
+    };
+    let said = run("electric", &["--two-d"]);
+    assert_eq!(said.matches(RIGID).count(), 1, "{said}");
+    let said = run("fields", &["--two-d", "--current", "*=1000"]);
+    assert_eq!(said.matches(RIGID).count(), 2, "{said}");
+    let said = run("gradient", &[]);
+    assert_eq!(said.matches(RIGID).count(), 1, "{said}");
+    assert!(
+        said.contains("the gradient at the wires can be a little larger than shown"),
+        "{said}"
+    );
+}
+
 fn magnetic(extra: &[&str]) -> std::process::Output {
     let ex = root().join("examples/electrical");
     Command::new(env!("CARGO_BIN_EXE_ohl"))
@@ -187,6 +224,12 @@ fn magnetic_field_of_the_example() {
         String::from_utf8_lossy(&out.stderr)
     );
     assert!(text.contains("against the line"), "{text}");
+    // What the solve of the wires leaves out, in a field's words, once.
+    assert_eq!(text.matches(RIGID).count(), 1, "{text}");
+    assert!(
+        text.contains("below the wires can be larger than shown"),
+        "{text}"
+    );
     assert!(text.contains("T1–T2") && text.contains("T2–T3"), "{text}");
     assert!(text.contains("house"), "{text}");
     let table = std::fs::read_to_string(&csv).unwrap();

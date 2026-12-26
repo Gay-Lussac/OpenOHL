@@ -8,7 +8,8 @@
 //!
 //! - the structures taken as rigid ([`crate::rigid_structures`]), where the
 //!   check does not take the line's calculation level;
-//! - the model of the bimetallic wires ([`ohl_line::bimetallic_notes`]);
+//! - the model of the bimetallic wires ([`ohl_line::bimetallic_notes`]:
+//!   the sag; [`lowest_tension`]: the tension, of a check of forces);
 //! - a local wind or ice factor below 1 ([`low_factors`]);
 //! - a string whose insulator assembly is not in the library
 //!   ([`missing_insulators`]);
@@ -21,12 +22,17 @@
 //! - what a solved section says of itself ([`of_shapes`]), with the
 //!   suspension strings the wire lifts in each weather case
 //!   ([`of_states`]; of the cases a rule is checked in, `lifted_in`).
+//!
+//! What is unsafe depends on the check: a lower wire for a clearance below
+//! it, a higher tension for a string. The electric and the magnetic field
+//! have their own words ([`of_field`]): the field below a wire that hangs
+//! lower is larger.
 
 use std::collections::BTreeMap;
 
-use ohl_line::Line;
 use ohl_line::condition::Condition;
 use ohl_line::solve::SectionShape;
+use ohl_line::{Line, Section};
 
 use crate::calculation::Calc;
 
@@ -45,6 +51,9 @@ pub struct Check<'a> {
     /// It keeps the worst over the parameter sets of the routes a section is
     /// on.
     pub every_set: bool,
+    /// It checks tensions, strings or loads: a higher tension is the worse
+    /// one ([`lowest_tension`]).
+    pub forces: bool,
 }
 
 impl<'a> Check<'a> {
@@ -54,6 +63,7 @@ impl<'a> Check<'a> {
             rigid: true,
             lowest: Some(calcs),
             every_set: false,
+            forces: false,
         }
     }
 
@@ -62,6 +72,7 @@ impl<'a> Check<'a> {
         rigid: true,
         lowest: None,
         every_set: false,
+        forces: false,
     };
 
     /// A check of tensions, strings or loads: it takes the line's
@@ -70,25 +81,30 @@ impl<'a> Check<'a> {
         rigid: false,
         lowest: None,
         every_set: false,
+        forces: true,
     };
 }
 
 /// What `check`'s results on `line` (as it was solved, with the local
 /// conditions taken) leave out, each once: see the module. `library`: the
-/// wire types (none: the caller says the bimetallic model). `shapes`: its
-/// solved sections, of every weather case.
+/// wire types (none: the caller says the bimetallic model's sag, where it
+/// matters). `shapes`: its solved sections, of every weather case.
 pub fn of<'a>(
     line: &Line,
     library: Option<&ohl_cables::Library>,
     shapes: impl IntoIterator<Item = &'a SectionShape>,
     check: Check<'_>,
 ) -> Vec<String> {
+    let shapes: Vec<&SectionShape> = shapes.into_iter().collect();
     let mut out = Vec::new();
     if check.rigid {
         out.push(crate::rigid_structures(line));
     }
     if let Some(library) = library {
         out.extend(ohl_line::bimetallic_notes(line, library));
+    }
+    if check.forces {
+        out.extend(lowest_tension(shapes.iter().copied()));
     }
     out.extend(low_factors(line));
     out.extend(missing_insulators(line));
@@ -130,17 +146,14 @@ pub(crate) fn named<S: AsRef<str>>(of: &[S]) -> String {
 /// them must say too: every flag marked NOT ON THE SAFE SIDE, and a wire
 /// beyond its stress-strain curves; each once with its sections. (Not the
 /// spans past the knee point: the bimetallic note says it for the wire
-/// type; nor the lifted strings: [`ohl_line::solve::lifted_notes`] says them
-/// with their weather cases.)
+/// type, [`lowest_tension`] for a check of forces; nor the lifted strings:
+/// [`ohl_line::solve::lifted_notes`] says them with their weather cases.)
 pub fn of_shapes<'a>(shapes: impl IntoIterator<Item = &'a SectionShape>) -> Vec<String> {
     let mut by_words: BTreeMap<String, Vec<&str>> = BTreeMap::new();
     for s in shapes {
         for f in &s.flags {
             // (The number of the span is not kept: its section is named.)
-            let words = match f.strip_prefix("span ").and_then(|r| r.split_once(": ")) {
-                Some((n, rest)) if n.parse::<usize>().is_ok() => rest,
-                _ => f.as_str(),
-            };
+            let words = words_of(f);
             if words.starts_with(ohl_line::bimetallic::PAST_KNEE)
                 || s.lifted.iter().any(|l| l.flag() == *f)
             {
@@ -161,6 +174,54 @@ pub fn of_shapes<'a>(shapes: impl IntoIterator<Item = &'a SectionShape>) -> Vec<
         .into_iter()
         .map(|(words, sections)| format!("{words} (section(s) {})", named(&sections)))
         .collect()
+}
+
+/// The words of flag `f` of a solved section, without the number of its span.
+fn words_of(f: &str) -> &str {
+    match f.strip_prefix("span ").and_then(|r| r.split_once(": ")) {
+        Some((n, rest)) if n.parse::<usize>().is_ok() => rest,
+        _ => f,
+    }
+}
+
+/// The sections of `shapes` with a span past the knee point of its
+/// bimetallic wire ([`ohl_line::bimetallic::past_knee_flag`]) for which
+/// `not_safe_for` ("the tension", "the sag") is not on the safe side.
+fn past_knee<'a>(
+    shapes: impl IntoIterator<Item = &'a SectionShape>,
+    not_safe_for: &str,
+) -> Vec<&'a str> {
+    let mut out: Vec<&str> = Vec::new();
+    for s in shapes {
+        let is = s.flags.iter().map(|f| words_of(f)).any(|f| {
+            f.starts_with(ohl_line::bimetallic::PAST_KNEE)
+                && f.contains(&format!("for {not_safe_for}"))
+        });
+        if is && !out.contains(&s.section.as_str()) {
+            out.push(&s.section);
+        }
+    }
+    out
+}
+
+/// The note of a check of tensions, strings or loads whose solved sections
+/// `shapes` are past the knee point of their bimetallic wire with outer
+/// strands that take compression: the tension is then the lowest of the
+/// models, and the real one can be higher (2026-12-25; before, the string
+/// checks said nothing, the wire tensions only that the sag is the largest).
+pub fn lowest_tension<'a>(shapes: impl IntoIterator<Item = &'a SectionShape>) -> Option<String> {
+    let sections = past_knee(shapes, "the tension");
+    (!sections.is_empty()).then(|| {
+        format!(
+            "NOT ON THE SAFE SIDE: section(s) {} past the knee point of their bimetallic wire in \
+             a weather case, computed with outer strands that take compression. Left out: outer \
+             strands gone slack (a bird cage), which leave the pull to the core. Unsafe: the \
+             wires can then pull harder than computed, and load the strings and the structures \
+             more. Safe: this check once more with the model Bird cage (Criteria › Bimetallic \
+             conductor model, or the wire type's own), the worse of the two kept",
+            named(&sections)
+        )
+    })
 }
 
 /// What the solved sections of several states (each its weather case and
@@ -212,7 +273,7 @@ pub fn low_wind_spans(line: &Line, most: usize) -> Option<String> {
 /// [`low_wind_spans`] of the factors `of` gives of a section.
 fn low_spans(
     line: &Line,
-    of: impl Fn(&ohl_line::Section) -> &[ohl_line::SpanWind],
+    of: impl Fn(&Section) -> &[ohl_line::SpanWind],
     most: usize,
 ) -> Option<String> {
     let num = |f: f64| {
@@ -342,35 +403,9 @@ pub fn missing_insulators(line: &Line) -> Option<String> {
 ///
 /// Expected cost: linear in the strings and the sections (no solve).
 pub fn strings_without_values(line: &Line) -> Vec<String> {
-    // The dead ends of the sections, found once ([`Line::is_dead_end`]
-    // reads every section).
-    let mut ends: std::collections::HashSet<(&str, u32)> = std::collections::HashSet::new();
-    for s in &line.sections {
-        for p in s.points.first().into_iter().chain(s.points.last()) {
-            ends.insert((p.structure.as_str(), p.set));
-        }
-    }
-    let (mut weight, mut wind) = (Vec::new(), Vec::new());
-    for s in &line.structures {
-        for x in &s.strings {
-            let named = x.insulator.as_deref().is_some_and(|i| !i.is_empty());
-            if named && x.stiffness.is_none() {
-                continue;
-            }
-            let estimated = || {
-                let end = s.wire(&x.wire).and_then(|w| w.set);
-                !x.strain
-                    && s.strings_to(&x.wire).count() == 1
-                    && end.is_some_and(|set| ends.contains(&(s.id.as_str(), set)))
-            };
-            if x.weight == 0.0 && !estimated() {
-                weight.push(format!("{} {}", s.id, x.label));
-            }
-            if x.wind_area == 0.0 {
-                wind.push(format!("{} {}", s.id, x.label));
-            }
-        }
-    }
+    let all = Valueless::of(line);
+    let weight: Vec<&str> = all.weight.iter().map(|s| s.name.as_str()).collect();
+    let wind: Vec<&str> = all.wind.iter().map(|s| s.name.as_str()).collect();
     let weight = (!weight.is_empty()).then(|| {
         format!(
             "{NO_WEIGHT_PREFIX}: the string(s) {} have no weight and are computed as weighing \
@@ -395,6 +430,65 @@ pub fn strings_without_values(line: &Line) -> Vec<String> {
     weight.into_iter().chain(wind).collect()
 }
 
+/// The strings of a line computed without a value of their own
+/// ([`strings_without_values`]).
+struct Valueless {
+    /// Without a weight.
+    weight: Vec<StringNamed>,
+    /// Without a wind area.
+    wind: Vec<StringNamed>,
+}
+
+/// A string by name.
+struct StringNamed {
+    /// Its structure and its label.
+    name: String,
+    /// Its structure.
+    structure: String,
+    /// A tension string (called so, or at a dead end).
+    tension: bool,
+}
+
+impl Valueless {
+    fn of(line: &Line) -> Self {
+        // The dead ends of the sections, found once ([`Line::is_dead_end`]
+        // reads every section).
+        let mut ends: std::collections::HashSet<(&str, u32)> = std::collections::HashSet::new();
+        for s in &line.sections {
+            for p in s.points.first().into_iter().chain(s.points.last()) {
+                ends.insert((p.structure.as_str(), p.set));
+            }
+        }
+        let (mut weight, mut wind) = (Vec::new(), Vec::new());
+        for s in &line.structures {
+            for x in &s.strings {
+                let named = x.insulator.as_deref().is_some_and(|i| !i.is_empty());
+                if named && x.stiffness.is_none() {
+                    continue;
+                }
+                if x.weight != 0.0 && x.wind_area != 0.0 {
+                    continue;
+                }
+                let set = s.wire(&x.wire).and_then(|w| w.set);
+                let end = set.is_some_and(|set| ends.contains(&(s.id.as_str(), set)));
+                let estimated = !x.strain && end && s.strings_to(&x.wire).count() == 1;
+                let of = || StringNamed {
+                    name: format!("{} {}", s.id, x.label),
+                    structure: s.id.clone(),
+                    tension: x.strain || end,
+                };
+                if x.weight == 0.0 && !estimated {
+                    weight.push(of());
+                }
+                if x.wind_area == 0.0 {
+                    wind.push(of());
+                }
+            }
+        }
+        Self { weight, wind }
+    }
+}
+
 /// How [`strings_without_values`] starts on the weight.
 pub const NO_WEIGHT_PREFIX: &str = "STRINGS WITHOUT A WEIGHT, NOT ON THE SAFE SIDE";
 
@@ -416,23 +510,16 @@ pub fn creeps(cable: &ohl_cables::Cable) -> bool {
 /// calculation, or none: the sections'), on wires before creep, and on
 /// wires after creep whose type has no creep data (the same as before it).
 pub fn before_creep(line: &Line, library: &ohl_cables::Library, calcs: &[Calc]) -> Vec<String> {
-    let (mut initial, mut none) = (Vec::new(), Vec::new());
-    let mut types: Vec<&str> = Vec::new();
-    for s in &line.sections {
-        let asked = |c: &Calc| c.unwrap_or(s.calculation).condition;
-        if calcs.iter().any(|c| asked(c) == Condition::Initial) {
-            initial.push(s.id.as_str());
-        }
-        let creep = calcs
+    let Creepless {
+        initial,
+        none,
+        types,
+    } = Creepless::of(line, library, |s| {
+        calcs
             .iter()
-            .any(|c| matches!(asked(c), Condition::Creep | Condition::MaxSag));
-        if creep && library.get(&s.cable).is_some_and(|c| !creeps(c)) {
-            none.push(s.id.as_str());
-            if !types.contains(&s.cable.as_str()) {
-                types.push(&s.cable);
-            }
-        }
-    }
+            .map(|c| c.unwrap_or(s.calculation).condition)
+            .collect()
+    });
     let mut out = Vec::new();
     if !initial.is_empty() {
         out.push(format!(
@@ -454,24 +541,70 @@ pub fn before_creep(line: &Line, library: &ohl_cables::Library, calcs: &[Calc]) 
     out
 }
 
+/// The sections of a line whose wires do not have their creep.
+struct Creepless<'a> {
+    /// Computed before creep.
+    initial: Vec<&'a str>,
+    /// After creep, of a wire type without creep data.
+    none: Vec<&'a str>,
+    /// Those wire types.
+    types: Vec<&'a str>,
+}
+
+impl<'a> Creepless<'a> {
+    /// Each section computed in the conditions `asked` gives.
+    fn of(
+        line: &'a Line,
+        library: &ohl_cables::Library,
+        asked: impl Fn(&Section) -> Vec<Condition>,
+    ) -> Self {
+        let mut out = Self {
+            initial: Vec::new(),
+            none: Vec::new(),
+            types: Vec::new(),
+        };
+        for s in &line.sections {
+            let asked = asked(s);
+            if asked.contains(&Condition::Initial) {
+                out.initial.push(&s.id);
+            }
+            let creep = asked
+                .iter()
+                .any(|c| matches!(c, Condition::Creep | Condition::MaxSag));
+            if creep && library.get(&s.cable).is_some_and(|c| !creeps(c)) {
+                out.none.push(&s.id);
+                if !out.types.contains(&s.cable.as_str()) {
+                    out.types.push(&s.cable);
+                }
+            }
+        }
+        out
+    }
+}
+
 /// The note of the sections on routes of different parameters, solved under
 /// one set only.
 pub fn one_set_only(line: &Line) -> Option<String> {
     one_set_only_of(line, &|_| true)
 }
 
-/// [`one_set_only`] of the sections `on` says (by id).
-pub fn one_set_only_of(line: &Line, on: &dyn Fn(&str) -> bool) -> Option<String> {
+/// The sections `on` says (by id) that are on routes of different
+/// parameters.
+fn on_several_sets<'a>(line: &'a Line, on: &dyn Fn(&str) -> bool) -> Vec<&'a str> {
     if !line.has_route_parameters() {
-        return None;
+        return Vec::new();
     }
-    let sets = line.parameter_sets();
-    let several: Vec<&str> = sets
+    line.parameter_sets()
         .several()
         .into_iter()
         .map(|k| line.sections[k].id.as_str())
         .filter(|id| on(id))
-        .collect();
+        .collect()
+}
+
+/// [`one_set_only`] of the sections `on` says (by id).
+pub fn one_set_only_of(line: &Line, on: &dyn Fn(&str) -> bool) -> Option<String> {
+    let several = on_several_sets(line, on);
     (!several.is_empty()).then(|| {
         format!(
             "NOT ON THE SAFE SIDE: section(s) {} are on routes of different parameters (Criteria › \
@@ -483,12 +616,15 @@ pub fn one_set_only_of(line: &Line, on: &dyn Fn(&str) -> bool) -> Option<String>
     })
 }
 
+mod field;
+pub use field::{FieldAt, of_field};
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use ohl_line::condition::Calculation;
 
-    fn library() -> ohl_cables::Library {
+    pub(crate) fn library() -> ohl_cables::Library {
         ohl_cables::Library::load(
             &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libraries/cables"),
         )
@@ -497,7 +633,7 @@ mod tests {
 
     /// Two level spans of 300 m on fixed wire points, the middle one on a
     /// string of assembly "gone" (INVENTED).
-    fn line() -> Line {
+    pub(crate) fn line() -> Line {
         Line::from_json(
             r#"{
   "format": "ohl-line", "version": 6, "name": "notes", "crs": "local",
@@ -599,6 +735,41 @@ mod tests {
             of(&line, Some(&library), [], Check::FORCES).first(),
             between.first()
         );
+    }
+
+    /// Past the knee point with outer strands that take compression, a check
+    /// of forces says that the tension can be higher; a check of a distance
+    /// does not, nor one computed as a bird cage.
+    #[test]
+    fn a_check_of_forces_says_the_lowest_tension() {
+        use ohl_cables::mechanics::OuterState;
+        let (mut line, library) = (line(), library());
+        line.structures[1].strings[0].stiffness = Some(5e7);
+        let case = ohl_weather::WeatherCase::still(
+            "invented",
+            ohl_core::units::Temperature::from_celsius(40.0),
+        );
+        let mut shape = ohl_line::solve::solve_line(&line, &library, &case)
+            .remove(0)
+            .unwrap();
+        let mut said = |state, check| {
+            shape.flags = ohl_line::bimetallic::past_knee_flag(1, state)
+                .into_iter()
+                .collect();
+            of(&line, None, [&shape], check)
+                .into_iter()
+                .filter(|n| n.contains("past the knee point"))
+                .collect::<Vec<_>>()
+        };
+        for state in [OuterState::Compression(1e6), OuterState::AtLimit(1e6)] {
+            let n = said(state, Check::FORCES);
+            assert_eq!(n.len(), 1, "{state:?}: {n:?}");
+            assert!(n[0].starts_with("NOT ON THE SAFE SIDE: section(s) S "));
+            assert!(n[0].contains("Left out:") && n[0].contains("Safe:"));
+            assert!(said(state, Check::BETWEEN).is_empty());
+        }
+        assert!(said(OuterState::Slack, Check::FORCES).is_empty());
+        assert!(said(OuterState::Tension, Check::FORCES).is_empty());
     }
 
     /// A local factor below 1 on the ice is said as the wind's is.

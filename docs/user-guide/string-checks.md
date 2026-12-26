@@ -169,6 +169,11 @@ results are marked *out of date* when the line changes
   design-code plugin's preset that sets it; until then every result
   says so above the table, as a description — see
   [theory › Load](../theory/string-checks.md#load).
+- **NOT ON THE SAFE SIDE — wires past their knee point** (said since
+  2026-12-25). In a hot case the default bimetallic model gives the largest sag
+  but the lowest tension: the wires can pull the strings and the structures
+  harder than shown. Check once more with the model *Bird cage* (Criteria ›
+  Bimetallic conductor model) and keep the worse of the two.
 - The swing at calculation level 3 is measured from the moved top in the
   structure's axes as drawn, the structure's tilt left out (said in the
   notes).

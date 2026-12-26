@@ -15,6 +15,7 @@
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
+use ohl_clearance::solve_notes::{self, FieldAt};
 use ohl_electrical::Sources;
 use ohl_electrical::contour::Mesh;
 use ohl_electrical::electric::{self, Charges3d, ElectricField};
@@ -400,6 +401,19 @@ impl Prepared {
         // A section or jumper without a solution: said first, below.
         let places =
             field_unsolved::places(&line, field.spans().into_iter(), field.places().into_iter());
+        // What the solve of the wires leaves out, in a field's words; under
+        // the routes' other parameters what it says besides.
+        let of_solve = |line: &Line, shapes: &[SectionShape]| -> Vec<String> {
+            let solved = |s: &ohl_line::Section| {
+                let key = s.system.as_deref().unwrap_or(crate::field_systems::EARTHED);
+                match plan.iter().find(|p| p.0 == key) {
+                    Some((_, case, calc)) => (case, *calc),
+                    None => (&case, None),
+                }
+            };
+            solve_notes::of_field(line, &library, shapes, &solved, FieldAt::Around, true)
+        };
+        let mut of_the_solve = of_solve(&line, &shapes);
         let mut missing: Vec<String> = field_unsolved::note(&Taken {
             line: &line,
             shapes: &shapes,
@@ -424,6 +438,7 @@ impl Prepared {
                 let mut failed = s.failed;
                 let (shapes, _) =
                     crate::field_systems::compose(li, &library, s.shapes, &plan, &mut failed);
+                solve_notes::add(&mut of_the_solve, of_solve(li, &shapes));
                 let src = Sources {
                     line: li,
                     shapes: &shapes,
@@ -455,6 +470,9 @@ impl Prepared {
         let work = progress.total.load(Ordering::Relaxed) as f64
             * pieces.as_ref().map_or(0, K::count) as f64;
         add_run_notes(field.notes(), per_notes, ground_note, g.is_some());
+        // (The engines say the lifted strings in the same words.)
+        field.notes().retain(|n| !of_the_solve.contains(n));
+        say_first(field.notes(), of_the_solve);
         say_first(field.notes(), said);
         let words = others(&line, &case, &mut field);
         progress.set_stage(String::new());

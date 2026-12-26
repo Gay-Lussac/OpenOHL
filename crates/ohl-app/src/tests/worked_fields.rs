@@ -192,6 +192,36 @@ fn a_span_has_the_same_field_whatever_is_worked_on() {
     }
 }
 
+/// Both windows say what the solve of the wires leaves out, in a field's
+/// words and once (2026-12-25): the structures rigid, with the calculation
+/// level the line asks for, and the tension strings without a weight.
+#[test]
+fn a_field_says_what_the_solve_of_its_wires_leaves_out() {
+    let mut line = three_routes();
+    let string = (line.structures.iter_mut())
+        .find_map(|s| s.strings.first_mut())
+        .expect("a string");
+    (string.insulator, string.weight, string.strain) = (None, 0.0, true);
+    line.solver.structures = ohl_line::StructuresInSolve::Linear;
+    let mut m = opened("field-notes", &line);
+    for (what, (_, notes)) in
+        ["magnetic", "electric"]
+            .into_iter()
+            .zip(fields(&mut m, &[], Ask::OneSpan))
+    {
+        for said in ["the structures rigid", "STRINGS WITHOUT A WEIGHT"] {
+            let of: Vec<_> = notes.iter().filter(|n| n.contains(said)).collect();
+            assert_eq!(of.len(), 1, "{what}, {said}: {notes:?}");
+            assert!(of[0].contains("NOT ON THE SAFE SIDE"), "{what}: {of:?}");
+            assert!(of[0].contains("can be larger than shown"), "{what}: {of:?}");
+        }
+        assert!(
+            notes.iter().any(|n| n.contains("calculation level 3")),
+            "{what}: {notes:?}"
+        );
+    }
+}
+
 /// A section of the route beside with a wire that is not in the library has
 /// no solution: its wires are missing from both fields, whichever route is
 /// worked on. The result says so first — NOT ON THE SAFE SIDE, the section,

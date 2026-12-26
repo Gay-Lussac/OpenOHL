@@ -33,8 +33,9 @@ not approved yet.
   draw) and gives only its rule type (`check_ui::WindowRule`) and its results;
   a window whose setup is a project setting keeps it by `check_ui::keep`; the
   field windows run by `FieldShared::prepare` (`field_common`). What a solve
-  leaves out comes from `ohl_clearance::solve_notes`, a run's LiDAR and survey
-  points from `run_points`.
+  leaves out comes from `ohl_clearance::solve_notes` (`of_field` for a field: a
+  note says in which direction it is unsafe **there**, never copied from another
+  check), a run's LiDAR and survey points from `run_points`.
 
 ## 2. Choosing quickly
 

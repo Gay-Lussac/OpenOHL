@@ -189,7 +189,7 @@ fn ohl_line_keeps_the_calculation_level_flag_and_others_say_rigid() {
         );
         assert!(text.contains("structures flexible"), "{text}");
     }
-    // A check that does not take the level yet: said, rigid.
+    // A check that does not take the level yet: said, rigid, once.
     let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
         .arg("ice-shedding")
         .arg(&line)
@@ -204,9 +204,11 @@ fn ohl_line_keeps_the_calculation_level_flag_and_others_say_rigid() {
     let text = String::from_utf8_lossy(&out.stdout);
     assert!(
         text.contains(
-            "calculation level 2 (structures rigid): this check does not take the line's level yet"
+            "NOT ON THE SAFE SIDE: this check solves the wires with the structures rigid although \
+             the line asks for calculation level 3"
         ),
         "{text}{}",
         String::from_utf8_lossy(&out.stderr)
     );
+    assert_eq!(text.matches("structures rigid").count(), 1, "{text}");
 }

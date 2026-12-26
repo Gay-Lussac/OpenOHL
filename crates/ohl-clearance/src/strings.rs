@@ -1226,6 +1226,28 @@ mod tests {
         Line::load(&root.join("examples/synthetic-line/synthetic-line.ohl.json")).unwrap()
     }
 
+    /// Strings hung on wires past their knee point (2026-12-25): the check
+    /// says that the wires can pull harder; not in a cooler case.
+    #[test]
+    fn the_lowest_tension_is_said() {
+        let line = example();
+        let rules = [StringRule::blank("invented")];
+        let said = |celsius: f64| {
+            let case = WeatherCase::still("still", Temperature::from_celsius(celsius));
+            let shapes = solved(&line, &case);
+            let r = check(
+                &line,
+                &[("still", None, &shapes)],
+                &[],
+                &rules,
+                &Default::default(),
+            );
+            let of = |n: &&String| n.contains("load the strings and the structures more");
+            r.notes.iter().filter(of).count()
+        };
+        assert_eq!((said(15.0), said(150.0)), (0, 1));
+    }
+
     /// The example line with INVENTED limits (not from any code): every
     /// string given its own maximum load far above its force, one of them
     /// 1 N (it fails); a rule's limit across the line between the largest

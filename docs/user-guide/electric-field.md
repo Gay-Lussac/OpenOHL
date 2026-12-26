@@ -487,6 +487,16 @@ unsafe and what makes it safe:
   result says **NOT ON THE SAFE SIDE** with what is left out ([Parameters
   per route](route-parameters.md#which-parameters-a-section-takes)).
 
+- **What the solve of the wires leaves out** (since 2026-12-25; before, not
+  said): below the wires the field is the larger the lower they hang, and
+  beside the line the further the wind blows them out. Each that applies to
+  the weather case is said once, **NOT ON THE SAFE SIDE**, with what is left
+  out, why the field can be larger than shown and what makes it safe: the
+  structures rigid (always), a bimetallic model whose hot sag is not the
+  largest, a local wind or ice factor below 1, a string without a weight or a
+  wind area where it lets the wires hang lower or swing further, wires computed
+  before their creep. The gradient at the
+  wires says the same but for the wind, which does not matter to it ([theory](../theory/electric-field.md#what-is-left-out)).
 - **The nominal voltage** (when neither a voltage for the run nor the
   system's highest operating voltage is given): **NOT ON THE SAFE SIDE**,
   said in the window and in the result with the circuits concerned — the

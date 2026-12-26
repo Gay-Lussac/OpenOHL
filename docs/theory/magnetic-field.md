@@ -880,6 +880,23 @@ How the computation is made fast, with its measured times: [Performance](../deve
   values can be far too low; what makes it safe is a solution for it. Every
   other wire of the line is taken, on whatever route: the run solves the
   whole line in its case first.
+- **What the solve of the wires leaves out**, each said once where it applies
+  (`ohl_clearance::solve_notes::of_field`; `ohl electrical` says the same as the
+  windows). Below the wires the field is the larger the lower they hang; beside
+  the line, on the side the wind blows to, the further it blows them out.
+  **NOT ON THE SAFE SIDE** are:
+
+  | Left out | Why the field can be larger | Safe |
+  |---|---|---|
+  | a structure giving under the wires' pull (rigid at every calculation level) | the wires of that span hang lower | a margin on the limit |
+  | outer strands that go on taking compression, with a compression limit, a bird cage or a gap type past its knee point | the default model hangs lower | the default model, compression without limit |
+  | the case's full ice (a local ice factor below 1) or, beside the line, its full wind (a local wind factor below 1); said only in a case that has it | lower, or blown further out | a study of the site that gives the factor |
+  | the weight of a string that has none: a tension string, and in a case with wind a suspension string | a tension string droops, a suspension string swings less in the wind: the wires hang lower | the weight of the data sheet |
+  | the wind on a suspension string that has no wind area; said only in a case with wind | the string swings further | the wind area of the string |
+  | creep (the initial condition, or a wire type without creep data) | with the years the wires hang lower | *Max Sag* or *Creep*, with the maker's creep data |
+
+  On the command line a line whose routes have different parameters is computed
+  under the first route's only, and says so; the windows keep the largest.
 - **The earth's currents** (eddy currents, the return of a net current):
   [estimated above](#the-grounds-return-currents--left-out), small.
 - **The steel's magnetic permeability** (structures, earth wire cores):

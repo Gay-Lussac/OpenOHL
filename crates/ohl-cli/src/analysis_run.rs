@@ -421,15 +421,23 @@ pub struct FitArgs {
 /// project's own libraries unless given, as `ohl line` reads them
 /// ([`crate::project::Libraries`]).
 ///
-/// For a check that does not take the line's calculation level: when the
-/// line (or `--structures-as`) asks for another than rigid, it is said
-/// that this check stays rigid ([`ohl_line::rigid_check_note`]).
+/// For a check that does not take the line's calculation level: its report
+/// says that the structures are rigid in it
+/// ([`ohl_clearance::solve_notes`]), or the command does
+/// ([`say_rigid`]).
 pub(crate) fn load(m: &ModelArgs) -> Result<(Line, ohl_cables::Library), String> {
     let l = load_with_structures(m)?;
-    if let Some(n) = ohl_line::rigid_check_note(&l.line) {
+    Ok((l.line, l.library))
+}
+
+/// Of a command whose results say nothing of the structures in the solve:
+/// when the line (or `--structures-as`) asks for another calculation level
+/// than rigid, that the command stays rigid
+/// ([`ohl_line::rigid_check_note`]).
+pub(crate) fn say_rigid(line: &Line) {
+    if let Some(n) = ohl_line::rigid_check_note(line) {
         println!("note: {n}");
     }
-    Ok((l.line, l.library))
 }
 
 /// A line read for a check that takes its calculation level: its wires,
@@ -1626,6 +1634,7 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
 /// Runs `ohl lidar fit-wires`.
 pub fn fit_wires(a: FitArgs) -> Result<(), String> {
     let (mut line, library) = load(&a.model)?;
+    say_rigid(&line);
     match &a.weather {
         Some(w) => {
             let all = WeatherCases::load(w)?.cases;

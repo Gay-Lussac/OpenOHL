@@ -12,6 +12,7 @@
 use std::path::PathBuf;
 
 use clap::{Args, Subcommand};
+use ohl_clearance::solve_notes::FieldAt;
 use ohl_core::units::Temperature;
 use ohl_line::electrical::{EarthReturn, MeanHeight};
 
@@ -555,7 +556,7 @@ fn gradient(a: &GradientArgs) -> Result<(), String> {
             ohl_weather::WeatherCase::still("still air", Temperature::from_celsius(a.temperature))
         }
     };
-    for n in crate::local::ignored(
+    for n in crate::local::not_taken(
         &line,
         ohl_line::local::Purpose::Clearance,
         std::slice::from_ref(&case),
@@ -588,7 +589,7 @@ fn gradient(a: &GradientArgs) -> Result<(), String> {
         charges: a.charges.max(1),
         ..Default::default()
     };
-    let s = solve(line, library, case, &Vec::new());
+    let s = solve(line, library, case, Vec::new());
     let terrain = match (&a.terrain, &a.surface) {
         (Some(path), _) => Some(ohl_terrain::Terrain::load(path).map_err(|e| e.to_string())?),
         (None, Some(name)) => {
@@ -610,7 +611,8 @@ fn gradient(a: &GradientArgs) -> Result<(), String> {
         ground,
         jumpers: &[],
     };
-    let g = surface_gradient::run(&src, &settings)?;
+    let mut g = surface_gradient::run(&src, &settings)?;
+    s.say(&mut g.notes, FieldAt::Wires, false);
     println!(
         "Conductor surface gradient of {} in \"{}\" ({:.1} °C): 2D, {} line charges per subconductor, kV/cm rms",
         s.line.name,
@@ -671,6 +673,7 @@ fn gradient(a: &GradientArgs) -> Result<(), String> {
 
 fn parameters(a: &ParametersArgs) -> Result<(), String> {
     let (mut line, library) = load(&a.model)?;
+    crate::analysis_run::say_rigid(&line);
     if let Some(h) = &a.height {
         line.electrical.mean_height = MeanHeight::parse(h)
             .ok_or_else(|| format!("--height {h}: solved or mean (two_thirds_sag)"))?;
@@ -1053,6 +1056,48 @@ struct Solved {
     case: ohl_weather::WeatherCase,
     shapes: Vec<ohl_line::solve::SectionShape>,
     jumpers: Vec<ohl_line::jumper::JumperShape>,
+    /// The sections and jumpers without a solution, `id: why` each.
+    failed: Vec<String>,
+    /// The systems in a weather case of their own.
+    per: PerSystem,
+}
+
+impl Solved {
+    /// Puts what the solve of the wires leaves out before `notes`: the
+    /// wires missing from the result (`jumpers`: it takes them), then what
+    /// makes it larger than shown ([`solve_notes::of_field`]), as the field
+    /// windows of OHL-Design say it.
+    ///
+    /// [`solve_notes::of_field`]: ohl_clearance::solve_notes::of_field
+    fn say(&self, notes: &mut Vec<String>, at: FieldAt, jumpers: bool) {
+        use ohl_electrical::unsolved;
+        let missing = unsolved::note(&unsolved::Taken {
+            line: &self.line,
+            shapes: &self.shapes,
+            jumpers: jumpers.then_some(&self.jumpers),
+            failed: &self.failed,
+            routes: &Default::default(),
+            places: &[],
+            case: &self.case.name,
+        });
+        let case_of = |section: &ohl_line::Section| {
+            let key = section.system.as_deref().unwrap_or(EARTHED);
+            let own = self.per.iter().find(|p| p.0 == key);
+            (own.map_or(&self.case, |p| &p.1), None)
+        };
+        let solve = ohl_clearance::solve_notes::of_field(
+            &self.line,
+            &self.library,
+            &self.shapes,
+            &case_of,
+            at,
+            false,
+        );
+        // (The engines' words of a section not solved, one per
+        // cross-section, and of the lifted strings: said here once.)
+        notes.retain(|n| !solve.contains(n) && !n.ends_with(": not solved, left out"));
+        notes.splice(0..0, missing.into_iter().chain(solve));
+    }
 }
 
 /// A field plan template read, with its JSON for a plugin (its logos
@@ -1202,7 +1247,7 @@ fn load_case(
     let all: Vec<_> = std::iter::once(case.clone())
         .chain(per.iter().map(|p| p.1.clone()))
         .collect();
-    for n in crate::local::ignored(
+    for n in crate::local::not_taken(
         &line,
         ohl_line::local::Purpose::Clearance,
         &all,
@@ -1220,7 +1265,7 @@ fn solve(
     line: ohl_line::Line,
     library: ohl_cables::Library,
     case: ohl_weather::WeatherCase,
-    per: &PerSystem,
+    per: PerSystem,
 ) -> Solved {
     let mut solved: Vec<(String, Vec<Result<ohl_line::solve::SectionShape, String>>)> = Vec::new();
     for c in std::iter::once(&case).chain(per.iter().map(|p| &p.1)) {
@@ -1232,7 +1277,7 @@ fn solve(
             solved.push((c.name.clone(), r));
         }
     }
-    let mut shapes = Vec::new();
+    let (mut shapes, mut failed) = (Vec::new(), Vec::new());
     for (k, section) in line.sections.iter().enumerate() {
         let key = section.system.clone().unwrap_or_default();
         let name = per
@@ -1245,7 +1290,10 @@ fn solve(
             .and_then(|s| s.1.get(k));
         match r {
             Some(Ok(s)) => shapes.push(s.clone()),
-            Some(Err(e)) => println!("  section {} not solved in {name}: {e}", section.id),
+            Some(Err(e)) => {
+                println!("  section {} not solved in {name}: {e}", section.id);
+                failed.push(format!("{}: {e}", section.id));
+            }
             None => {}
         }
     }
@@ -1267,16 +1315,23 @@ fn solve(
             case.name
         );
     }
-    let jumpers: Vec<_> = ohl_line::jumper::solve_jumpers(&line, &library, &case, &shapes)
-        .into_iter()
-        .filter_map(Result::ok)
-        .collect();
+    let mut jumpers = Vec::new();
+    for (j, r) in line.jumpers.iter().zip(ohl_line::jumper::solve_jumpers(
+        &line, &library, &case, &shapes,
+    )) {
+        match r {
+            Ok(shape) => jumpers.push(shape),
+            Err(e) => failed.push(format!("{}: {e}", j.id)),
+        }
+    }
     Solved {
         line,
         library,
         case,
         shapes,
         jumpers,
+        failed,
+        per,
     }
 }
 
@@ -1672,7 +1727,7 @@ fn magnetic(a: &MagneticArgs) -> Result<Verdict, String> {
     }
     let mut settings =
         magnetic_settings(&a.common, &a.magnetic, &p, currents, ends, levels, limit)?;
-    let s = solve(line, library, case, &per);
+    let s = solve(line, library, case, per);
     let terrain = terrain(&a.common, &s.line, p.width + 20.0, false)?;
     let height = ground_of(&terrain);
     let ground: Option<&(dyn Fn(f64, f64) -> Option<f64> + Sync)> = terrain
@@ -1696,7 +1751,8 @@ fn magnetic(a: &MagneticArgs) -> Result<Verdict, String> {
         ground,
         jumpers: &s.jumpers,
     };
-    let m = magnetic::run(&src, &settings, None)?;
+    let mut m = magnetic::run(&src, &settings, None)?;
+    s.say(&mut m.notes, FieldAt::Around, settings.jumpers);
     print_magnetic(&s, &m, &settings, &sources, a.common.all_points);
     if let Some(path) = &a.csv {
         std::fs::write(path, magnetic::csv(&m)).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -1731,7 +1787,7 @@ fn electric(a: &ElectricArgs) -> Result<Verdict, String> {
         limit = limit.or(plan.plan.electric.limit());
     }
     let mut settings = electric_settings(&a.common, &a.electric, &p, &line, levels, limit)?;
-    let s = solve(line, library, case, &per);
+    let s = solve(line, library, case, per);
     let terrain = terrain(
         &a.common,
         &s.line,
@@ -1760,7 +1816,8 @@ fn electric(a: &ElectricArgs) -> Result<Verdict, String> {
         ground,
         jumpers: &s.jumpers,
     };
-    let e = electric::run(&src, &settings, None)?;
+    let mut e = electric::run(&src, &settings, None)?;
+    s.say(&mut e.notes, FieldAt::Around, settings.jumpers);
     print_electric(&s, &e, &settings, a.common.all_points);
     if let Some(path) = &a.csv {
         std::fs::write(path, electric::csv(&e)).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -1812,7 +1869,7 @@ fn fields(a: &FieldsArgs) -> Result<Verdict, String> {
         limit_ut,
     )?;
     let mut es = electric_settings(&a.common, &a.electric, &pe, &line, levels_kv_m, limit_kv_m)?;
-    let s = solve(line, library, case, &per);
+    let s = solve(line, library, case, per);
     // The ground reaches as far as either field needs.
     let terrain = terrain(
         &a.common,
@@ -1844,9 +1901,11 @@ fn fields(a: &FieldsArgs) -> Result<Verdict, String> {
         ground,
         jumpers: &s.jumpers,
     };
-    let m = magnetic::run(&src, &ms, None)?;
+    let mut m = magnetic::run(&src, &ms, None)?;
+    s.say(&mut m.notes, FieldAt::Around, ms.jumpers);
     print_magnetic(&s, &m, &ms, &sources, a.common.all_points);
-    let e = electric::run(&src, &es, None)?;
+    let mut e = electric::run(&src, &es, None)?;
+    s.say(&mut e.notes, FieldAt::Around, es.jumpers);
     print_electric(&s, &e, &es, a.common.all_points);
     if let Some(path) = &a.csv_magnetic {
         std::fs::write(path, magnetic::csv(&m)).map_err(|e| format!("{}: {e}", path.display()))?;
