@@ -1665,3 +1665,73 @@ fn a_hole_in_each_leg_where_the_number_is_not_given() {
     assert!((c.tension.clone().unwrap().0 - one).abs() < 1e-6, "{c:?}");
     assert!(!said(&c.tension_assumed), "{c:?}");
 }
+
+/// An end whose bolt is in no library (2026-12-26): the member's three M16
+/// (60 kN a plane) with the smaller number of the two, the one the end
+/// gives, and the smaller number of shear planes: 1 × 1 × 60 kN (before,
+/// the end's own numbers left out: 3 × 2 × 60 kN, more than the net
+/// section). Said not on the safe side with the bolt and its joint, in
+/// compression too; without bolts in the member's data, that its connection
+/// is not checked.
+#[test]
+fn an_end_whose_bolt_is_in_no_library() {
+    let (s, _) = profiled(ohl_sections::Shape::EqualAngle {
+        h: 0.06,
+        t: 0.006,
+        r: 0.0,
+    });
+    let end = |count: u32| crate::model::EndDesign {
+        bolt: Some("M99".into()),
+        bolts: Some(crate::model::EndBolts {
+            count,
+            shear_planes: Some(1),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let bolts = Bolts {
+        diameter: 0.016,
+        hole: Some(0.0175),
+        count: 3,
+        shear_planes: 2,
+        shear_capacity: Some(60e3),
+        ultimate: Some(800e6),
+        holes: Some(1),
+        grade: None,
+    };
+    let design = MemberDesign {
+        bolts: Some(bolts),
+        ends: [None, Some(end(1))],
+        ..MemberDesign::default()
+    };
+    let mut b = member("b", s, 0.5, design, None);
+    let c = capacity(&b, None);
+    let (t, what) = c.tension.clone().unwrap();
+    assert!((t - 60e3).abs() < 1e-6, "{c:?}");
+    assert_eq!(what, "bolt shear at b");
+    for notes in [&c.tension_assumed, &c.compression_assumed] {
+        assert_eq!(
+            notes
+                .iter()
+                .filter(|n| n.starts_with("bolt M99 at b is in no bolt library")
+                    && n.contains("not checked")
+                    && n.contains("(1 at this end, 3 in the member's data)")
+                    && n.ends_with("`diameter`"))
+                .count(),
+            1,
+            "{c:?}"
+        );
+    }
+    // The end's number the larger: the member's own.
+    b.design.ends[1] = Some(end(5));
+    let (t, _) = capacity(&b, None).tension.unwrap();
+    assert!((t - 180e3).abs() < 1e-6, "{t}");
+    // No bolts in the member's data: not checked, said.
+    b.design.bolts = None;
+    let c = capacity(&b, None);
+    assert!(
+        c.tension_assumed.iter().any(|n| n.contains("bolt M99 at b")
+            && n.contains("the member's data gives no bolts: this connection not checked")),
+        "{c:?}"
+    );
+}

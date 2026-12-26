@@ -366,11 +366,22 @@ fn a_library_bolt_gives_its_strength() {
     let (t, what) = capacity(&m, D1).tension.unwrap();
     assert!((t - threads.min(bearing)).abs() < 1e-6, "{t}");
     assert_eq!(what, "bolt shear at N2");
-    // Not in the library: said; the member's bolts at that end.
+    // Not in the library: said, as not on the safe side; the member's bolts
+    // at that end with the end's own number, one of 60 kN (since 2026-12-26;
+    // the member's two, 120 kN, before).
     let m = model(&conn(""), &BoltLibrary::default());
     let c = capacity(&m, D1);
     assert!(c.joints.iter().any(|j| j.contains("in no bolt library")));
-    assert_eq!(c.tension.unwrap().1, "bolt shear");
+    let (t, what) = c.tension.unwrap();
+    assert!((t - 60e3).abs() < 1e-6, "{t} {what}");
+    assert_eq!(what, "bolt shear at N2");
+    assert!(
+        c.tension_assumed.iter().any(|n| n
+            .contains("bolt X17-example at N2 is in no bolt library")
+            && n.contains("not checked")),
+        "{:?}",
+        c.tension_assumed
+    );
 }
 
 /// A tower without connections is checked exactly as before: a connection

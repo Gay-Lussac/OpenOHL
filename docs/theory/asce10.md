@@ -833,6 +833,7 @@ said in what governs (`[assumed: …]`):
 | how holes are made | punched: + 1.6 mm in the net section and block shear (3.10.1) |
 | bolt's tensile strength | bearing on the member's \\( f_u \\) |
 | block shear data | not checked, said |
+| an end's bolt in no bolt library | the member's bolts, with the smaller number of the two and with the member's own, the weaker counts; its own size and strength not checked: **not on the safe side**, said with the bolt and the joint (2026-12-26) |
 | holes per section | one in each leg of an angle, another section 1 (2026-12-26); two gauge lines in a wide leg would be more: **not on the safe side**, said, but not of a single bolt |
 | bolt threads | in the shear plane |
 | twisting | free to warp (K_t 1); built-ups' warping left out |

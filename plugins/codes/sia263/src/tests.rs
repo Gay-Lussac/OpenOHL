@@ -1169,3 +1169,61 @@ fn a_hole_in_each_leg_where_the_number_is_not_given() {
     assert!((c.tension.clone().unwrap().0 - one).abs() < 1e-6, "{c:?}");
     assert!(!said(&c.tension_assumed), "{c:?}");
 }
+
+/// An end whose bolt is in no library (2026-12-26): the member's three M16
+/// with the smaller number of the two, the one the end gives: 1 × 60 kN /
+/// γ_M2 = 48 kN (before, the end's own number left out: 144 kN); said not on
+/// the safe side with the bolt and its joint. Where fewer bolts carry more
+/// the member's own number counts: one bolt (84) 0.9 f_u (2 e_2 − d_0) t,
+/// three closer than a hole (83) 0.9 f_u (e_2 − d_0/2) t + f_y/√3 A_v; and
+/// the bearing of three at 10 mm, 3 × 0.85 (10 − 9)/18, is below one's.
+#[test]
+fn an_end_whose_bolt_is_in_no_library() {
+    let (mut m, _) = angle(0.060, 0.006, 355e6, 0.5);
+    let end = |count: u32| crate::model::EndDesign {
+        bolt: Some("M99".into()),
+        bolts: Some(crate::model::EndBolts {
+            count,
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let b = m.design.bolts.as_mut().unwrap();
+    b.count = 3;
+    b.shear_capacity = Some(60e3);
+    m.design.spacing = Some(0.050);
+    m.design.ends[1] = Some(end(1));
+    let one = 0.85 * 0.025 / 0.018 * 510e6 * 0.016 * 0.006 / GAMMA_M2;
+    let (c, _) = sia263::capacity(&m, None);
+    let (t, what) = c.tension.clone().unwrap();
+    assert!((t - one.min(60e3 / GAMMA_M2)).abs() < 1e-6, "{c:?}");
+    assert!(what.ends_with(" at b"), "{what}");
+    for notes in [&c.tension_assumed, &c.compression_assumed] {
+        assert_eq!(
+            notes
+                .iter()
+                .filter(|n| n.starts_with("bolt M99 at b is in no bolt library")
+                    && n.contains("not checked")
+                    && n.contains("(1 at this end, 3 in the member's data)"))
+                .count(),
+            1,
+            "{c:?}"
+        );
+    }
+    // Three at 10 mm bear less than one: the member's number counts.
+    m.design.spacing = Some(0.010);
+    let three = 3.0 * 0.85 * 0.001 / 0.018 * 510e6 * 0.016 * 0.006 / GAMMA_M2;
+    let (c, _) = sia263::capacity(&m, None);
+    let (t, what) = c.tension.clone().unwrap();
+    assert!(three < one);
+    assert!((t - three).abs() < 1e-6, "{t} {three} {c:?}");
+    assert!(what.starts_with("bearing"), "{what}");
+    // No bolts in the member's data: not checked, said.
+    m.design.bolts = None;
+    let (c, _) = sia263::capacity(&m, None);
+    assert!(
+        c.tension_assumed.iter().any(|n| n.contains("bolt M99 at b")
+            && n.contains("the member's data gives no bolts: this connection not checked")),
+        "{c:?}"
+    );
+}

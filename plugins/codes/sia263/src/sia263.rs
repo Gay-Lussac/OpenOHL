@@ -58,9 +58,9 @@ use crate::shared::Capacity;
 use ohl_lattice_common::check::moments_along;
 pub use ohl_lattice_common::ends::DEFAULT_BOLT;
 use ohl_lattice_common::ends::{
-    BothEnds, EndCapacity, StandardHole, angle_legs, assumed_hole, assumed_hole_note,
-    condition_words, end_bolts, end_words, leg_holes, leg_not_checked, notes_of_both,
-    plies_in_bearing, section_holes, typical_bolt, unbolted,
+    BothEnds, EndCapacity, StandardHole, add_notes, angle_legs, assumed_hole, assumed_hole_note,
+    condition_words, end_bolts, end_words, fewer_bolts, leg_holes, leg_not_checked, missing_bolts,
+    notes_of_both, plies_in_bearing, section_holes, typical_bolt, unbolted,
 };
 
 /// The method's name in files and results.
@@ -834,6 +834,17 @@ struct EndCheck {
     limits: Vec<String>,
 }
 
+impl EndCheck {
+    /// The weaker of two ways to take the same end, with what both say.
+    fn weaker(mut self, other: Self) -> Self {
+        self.end = self.end.weaker(other.end);
+        add_notes(&mut self.notes, other.notes);
+        add_notes(&mut self.tension_notes, other.tension_notes);
+        add_notes(&mut self.limits, other.limits);
+        self
+    }
+}
+
 /// The connection's capacities at one end. `typical`: the member's typical
 /// bolt (diameter, hole, m) for an end whose data gives no bolts or holes.
 #[allow(clippy::too_many_arguments)]
@@ -1414,25 +1425,32 @@ fn capacity_of(
     let thickness = d.thickness.or(leg_holes(s).map(|l| l.1));
     let typical = typical_bolt(d);
     let checks = [0, 1].map(|end| {
-        let onto = &m.onto[end];
-        end_check(
-            d,
-            d.ends[end].as_ref(),
-            s,
-            thickness,
-            fy,
-            a,
-            angle,
-            onto.as_ref(),
-            typical,
-        )
+        let own = d.ends[end].as_ref();
+        let check = |d: &MemberDesign| {
+            end_check(
+                d,
+                own,
+                s,
+                thickness,
+                fy,
+                a,
+                angle,
+                m.onto[end].as_ref(),
+                typical,
+            )
+        };
+        match fewer_bolts(d, own) {
+            Some(fewer) => check(d).weaker(check(&fewer)),
+            None => check(d),
+        }
     });
     let both = BothEnds {
         ends: [&checks[0].end, &checks[1].end],
         joints: &m.joints,
     };
     let comp = both.compression((n_k, governs));
-    let notes = notes_of_both([&checks[0].notes, &checks[1].notes], &m.joints);
+    let mut notes = notes_of_both([&checks[0].notes, &checks[1].notes], &m.joints);
+    notes.extend(missing_bolts(d, &m.joints));
     limits.extend(notes_of_both(
         [&checks[0].limits, &checks[1].limits],
         &m.joints,

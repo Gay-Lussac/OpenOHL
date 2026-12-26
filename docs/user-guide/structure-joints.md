@@ -570,8 +570,10 @@ results**, what governs a member with connections says per end where
 each condition comes from (`[joints: N2 eccentric (worked out: one leg
 bolted), restrained (worked out: 2 bolts onto L2); N4 …]`) and names
 the end that governs (`bolt shear at N2`); the end's bolt and what is
-said of its data follow (`bolt M17: in no bolt library`). The run takes the bolts of
-the bolt libraries beside the structure (`Bolts/`).
+said of its data follow (`bolt M17: in no bolt library`; the member's
+bolts are taken there, with the smaller number of the two, and the member
+is NOT ON THE SAFE SIDE until the bolt is in a library or its `diameter`
+is given). The run takes the bolts of the bolt libraries beside the structure (`Bolts/`).
 
 ## Member details
 

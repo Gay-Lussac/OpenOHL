@@ -16,6 +16,11 @@ Built, in active development (not approved yet). [ASCE 10-97](../theory/asce10.m
 - **The number of holes in one section not given**: a hole in each leg of an angle, as for a member without bolts,
   instead of one in all. Usages in tension rise or stay. Still too few for a wide leg with two gauge lines: said NOT
   ON THE SAFE SIDE with two bolts or more, with what to give. One bolt cannot be on two lines: no mark.
+- **A bolt that is in no bolt library** at a member's end: the member's bolts are taken there, as before, but the end's
+  own number of bolts and of shear planes was left out. Now the end is checked with the smaller numbers and with the
+  member's own, and the weaker counts (a longer row can carry less in bearing or by its length). Said NOT ON THE SAFE
+  SIDE with the bolt and the joint: before, only an assumption in words, and without bolts in the member's data the
+  connection was not checked and that was not said.
 
 ## 2026-12-26 (a warning about a line that may not be seen)
 

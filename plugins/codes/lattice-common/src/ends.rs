@@ -8,7 +8,7 @@
 //! the net section and the plies resist is each code's own.
 
 use crate::capacity::proved_planes;
-use crate::model::{Bolts, Condition, EndDesign, MemberDesign, Onto, OntoLeg, Section};
+use crate::model::{Bolts, Condition, EndBolts, EndDesign, MemberDesign, Onto, OntoLeg, Section};
 
 /// The bolts at one end: what the end's connection gives over the
 /// member's (a diameter, hole, shear capacity of the member's only for
@@ -42,8 +42,9 @@ pub fn end_bolts(
         }
         return member;
     };
+    // A bolt in no library: the member's; said by [`missing_bolts`], its
+    // number by [`fewer_bolts`].
     let Some(diameter) = own.diameter else {
-        notes.push("bolt diameter unknown: the member's bolts".into());
         return member;
     };
     let same = d.bolts.filter(|b| (b.diameter - diameter).abs() < 1e-9);
@@ -86,6 +87,72 @@ pub fn end_bolts(
         grade: own.grade.or(same.and_then(|b| b.grade)),
     };
     Some((b, own.shear_capacity_shank, own.threads_in_shear))
+}
+
+/// The bolts of an end that gives bolts without a diameter (a bolt in no
+/// library), where the end is checked as bolted.
+fn bolts_without_size(end: Option<&EndDesign>) -> Option<(&EndDesign, EndBolts)> {
+    let e = end.filter(|e| !e.continuous)?;
+    let own = e.bolts.filter(|b| b.diameter.is_none())?;
+    Some((e, own))
+}
+
+/// The member's data with the smaller number of bolts, and of shear
+/// planes, of the two given for an end whose bolt has no diameter: the
+/// member's bolts are taken there ([`end_bolts`]), but the end gives its
+/// own number (2026-12-26; before, it was left out). The end is checked
+/// with it and with the member's own, the weaker counts
+/// ([`EndCapacity::weaker`]): fewer bolts can carry more where the pattern
+/// is shorter. None: the member's own number is the smaller, or nothing is
+/// missing.
+pub fn fewer_bolts(d: &MemberDesign, end: Option<&EndDesign>) -> Option<MemberDesign> {
+    let (_, own) = bolts_without_size(end)?;
+    let mut bolts = d.bolts?;
+    if own.count > 0 {
+        bolts.count = bolts.count.min(own.count);
+    }
+    if let Some(planes) = own.shear_planes {
+        bolts.shear_planes = bolts.shear_planes.min(planes);
+    }
+    (Some(bolts) != d.bolts).then(|| MemberDesign {
+        bolts: Some(bolts),
+        ..d.clone()
+    })
+}
+
+/// What is said, not on the safe side, of each end whose bolt has no
+/// diameter (in no library): the bolt, the end's joint, what is taken.
+pub fn missing_bolts(d: &MemberDesign, joints: &[String; 2]) -> Vec<String> {
+    (0..2)
+        .filter_map(|end| missing_bolt(d, d.ends[end].as_ref(), &joints[end]))
+        .collect()
+}
+
+fn missing_bolt(d: &MemberDesign, end: Option<&EndDesign>, joint: &str) -> Option<String> {
+    let (e, own) = bolts_without_size(end)?;
+    let which = match &e.bolt {
+        Some(b) => format!("bolt {b} at {joint} is in no bolt library"),
+        None => format!("the bolts at {joint} have no diameter"),
+    };
+    let give = "add it to a bolt library, or give the end's `diameter`";
+    Some(match d.bolts {
+        Some(b) => format!(
+            "{which}: its size and strength not checked, the member's {:.0} mm bolts taken for \
+             it{} — a smaller or weaker bolt carries less; {give}",
+            b.diameter * 1e3,
+            if own.count > 0 && own.count != b.count {
+                format!(
+                    " with the smaller number of the two ({} at this end, {} in the member's data)",
+                    own.count, b.count
+                )
+            } else {
+                String::new()
+            }
+        ),
+        None => format!(
+            "{which} and the member's data gives no bolts: this connection not checked; {give}"
+        ),
+    })
 }
 
 /// The bolt taken for the holes of a member end whose data gives no bolts
@@ -288,6 +355,32 @@ impl EndCapacity {
             shear,
             bearing,
             tension,
+        }
+    }
+
+    /// The weaker of two ways to take the same end, each part by itself.
+    pub fn weaker(self, other: Self) -> Self {
+        let least = |a: Option<f64>, b: Option<f64>| match (a, b) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        };
+        Self {
+            shear: least(self.shear, other.shear),
+            bearing: least(self.bearing, other.bearing),
+            tension: if other.tension.0 < self.tension.0 {
+                other.tension
+            } else {
+                self.tension
+            },
+        }
+    }
+}
+
+/// The notes of `more` that `notes` does not have yet, added to it.
+pub fn add_notes(notes: &mut Vec<String>, more: Vec<String>) {
+    for n in more {
+        if !notes.contains(&n) {
+            notes.push(n);
         }
     }
 }

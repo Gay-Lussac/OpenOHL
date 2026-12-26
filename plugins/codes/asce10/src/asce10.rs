@@ -95,9 +95,9 @@ pub use ohl_lattice_common::capacity::{
 };
 pub use ohl_lattice_common::ends::DEFAULT_BOLT;
 use ohl_lattice_common::ends::{
-    BothEnds, EndCapacity, StandardHole, angle_legs, assumed_hole, assumed_hole_note,
-    condition_words, end_bolts, end_words, leg_holes, leg_not_checked, notes_of_both,
-    plies_in_bearing, section_holes, typical_bolt, unbolted,
+    BothEnds, EndCapacity, StandardHole, add_notes, angle_legs, assumed_hole, assumed_hole_note,
+    condition_words, end_bolts, end_words, fewer_bolts, leg_holes, leg_not_checked, missing_bolts,
+    notes_of_both, plies_in_bearing, section_holes, typical_bolt, unbolted,
 };
 
 /// The method's name in files and results.
@@ -623,23 +623,22 @@ fn capacity_of(m: &Member, partner_in_tension: Option<bool>, worked: Option<&Wor
         .or(leg_holes(s).map(|l| l.1));
     let typical = typical_bolt(d);
     let checks = [0, 1].map(|end| {
-        end_check(
-            d,
-            d.ends[end].as_ref(),
-            s,
-            thickness,
-            fy,
-            a,
-            m.onto[end].as_ref(),
-            typical,
-        )
+        let own = d.ends[end].as_ref();
+        let check = |d: &MemberDesign| {
+            end_check(d, own, s, thickness, fy, a, m.onto[end].as_ref(), typical)
+        };
+        match fewer_bolts(d, own) {
+            Some(fewer) => check(d).weaker(check(&fewer)),
+            None => check(d),
+        }
     });
     let both = BothEnds {
         ends: [&checks[0].end, &checks[1].end],
         joints: &m.joints,
     };
     comp = both.compression(comp);
-    let conn = notes_of_both([&checks[0].conn, &checks[1].conn], &m.joints);
+    let mut conn = notes_of_both([&checks[0].conn, &checks[1].conn], &m.joints);
+    conn.extend(missing_bolts(d, &m.joints));
     out.compression = Some(comp);
     out.compression_assumed = assumed;
     out.compression_assumed.extend(conn.iter().cloned());
@@ -677,6 +676,16 @@ struct EndCheck {
     conn: Vec<String>,
     /// What the tension (net section) assumed besides.
     tension_notes: Vec<String>,
+}
+
+impl EndCheck {
+    /// The weaker of two ways to take the same end, with what both say.
+    fn weaker(mut self, other: Self) -> Self {
+        self.end = self.end.weaker(other.end);
+        add_notes(&mut self.conn, other.conn);
+        add_notes(&mut self.tension_notes, other.tension_notes);
+        self
+    }
 }
 
 /// The connection's capacities at one end (`end`: its connection, none:
