@@ -269,8 +269,14 @@ pub fn table(rows: &[Row]) -> Table {
     t
 }
 
-/// The report's verdict in one line.
+/// The report's verdict in one line, with how many notes below are not on
+/// the safe side.
 pub fn verdict(inp: &Inputs<'_>) -> String {
+    crate::head_line(&in_words(inp), &not_safe(inp))
+}
+
+/// The verdict without its notes.
+fn in_words(inp: &Inputs<'_>) -> String {
     let n = inp.findings.len();
     let drawn = inp.findings.iter().filter(|f| f.cut.is_some()).count();
     let incomplete = if inp.not_all_checked.is_empty() {
@@ -341,12 +347,7 @@ pub fn definitions(inp: &Inputs<'_>) -> Vec<String> {
 /// marked, the structures rigid in the wire solve.
 pub fn not_safe(inp: &Inputs<'_>) -> Vec<String> {
     let mut out: Vec<String> = inp.not_all_checked.to_vec();
-    out.extend(
-        inp.notes
-            .iter()
-            .filter(|n| ohl_clearance::not_checked::is_warning(n))
-            .cloned(),
-    );
+    out.extend(inp.notes.iter().filter(|n| crate::warns(n)).cloned());
     let rigid = ohl_clearance::rigid_structures(inp.line);
     if !out.contains(&rigid) {
         out.push(rigid);
@@ -358,7 +359,7 @@ pub fn not_safe(inp: &Inputs<'_>) -> Vec<String> {
 pub fn notes(inp: &Inputs<'_>) -> Vec<String> {
     inp.notes
         .iter()
-        .filter(|n| !ohl_clearance::not_checked::is_warning(n))
+        .filter(|n| !crate::warns(n))
         .cloned()
         .collect()
 }
@@ -377,9 +378,8 @@ pub fn document(inp: &Inputs<'_>, title: &str, date: &str) -> Document {
     let rows = rows(inp);
     let mut d = Document::new("Wire clearance report", title, date);
     d.h2("What it holds");
-    d.verdict(judged(inp), verdict(inp));
+    crate::head(&mut d, judged(inp), verdict(inp), &not_safe(inp));
     d.list(definitions(inp));
-    d.list(not_safe(inp));
     d.h2("Rules");
     d.table(rules_table(inp));
     d.h2("Findings");

@@ -332,11 +332,9 @@ pub fn structures_table(m: &Material) -> Table {
 /// The report of `m`, made from `inp`.
 pub fn report(inp: &Inputs<'_>, m: &Material, title: &str, date: &str) -> Report {
     let mut d = Document::new("Material per structure", title, date);
-    if !m.not_counted.is_empty() {
-        d.h2("NOT COUNTED");
-        d.list(m.not_counted.clone());
-    }
-    d.verdict(judged(m), verdict(m));
+    let not_safe = not_safe(m);
+    let words = crate::head_line(&verdict(m), &not_safe);
+    crate::head(&mut d, judged(m), words.clone(), &not_safe);
     d.h2("What it holds");
     d.list(definitions(inp));
     d.h2("All structures");
@@ -379,14 +377,6 @@ pub fn report(inp: &Inputs<'_>, m: &Material, title: &str, date: &str) -> Report
         }
         d.table(t);
     }
-    let mut not_safe = m.not_counted.clone();
-    // (Named at each structure in the page and in the table.)
-    not_safe.extend(
-        m.structures
-            .iter()
-            .flat_map(|s| s.not_counted.iter().cloned())
-            .take(SAID),
-    );
     Report {
         document: d,
         table: table(m),
@@ -395,15 +385,29 @@ pub fn report(inp: &Inputs<'_>, m: &Material, title: &str, date: &str) -> Report
             ("totals", totals_table(m)),
         ],
         layers: Some(gis::material_layers(m)),
-        verdict: verdict(m),
+        verdict: words,
         not_safe,
         notes: definitions(inp),
     }
 }
 
-/// The most structures whose notes stand above the table in the window
-/// (every one stands in the page and in the table of the structures).
+/// The most notes of single structures that stand under the head line (every
+/// one stands at its structure in the page and in the table of the
+/// structures); one not on the safe side or not checked always does.
 const SAID: usize = 20;
+
+/// What is not counted, and what the bill says is not on the safe side.
+fn not_safe(m: &Material) -> Vec<String> {
+    let each = || m.structures.iter().flat_map(|s| &s.not_counted);
+    let (mut out, mut said) = (m.not_counted.clone(), 0);
+    for n in each() {
+        said += 1;
+        if said <= SAID || crate::warns(n) {
+            out.push(n.clone());
+        }
+    }
+    out
+}
 
 #[cfg(test)]
 mod tests {

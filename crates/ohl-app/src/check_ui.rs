@@ -1525,14 +1525,18 @@ fn boxed(ui: &mut egui::Ui, color: egui::Color32, text: &str, clickable: bool) -
 }
 
 /// [`verdict`] of a check that left `left_out` things unchecked, each said
-/// in its notes (2026-12-24): never "met" while there is one.
+/// in its notes (2026-12-24): never "met" while there is one. How many of
+/// its `notes` say NOT ON THE SAFE SIDE is counted in it, as in the head
+/// line of its report ([`ohl_clearance::not_checked::head_line`]).
 pub fn verdict_all(
     ui: &mut egui::Ui,
     failing: bool,
     text: &str,
     clickable: bool,
     left_out: usize,
+    notes: &[String],
 ) -> bool {
+    let text = &ohl_clearance::not_checked::head_line(text, notes);
     if left_out == 0 {
         return verdict(ui, failing, text, clickable);
     }

@@ -306,7 +306,9 @@ fn every_structure_is_confirmed_created_and_run() {
     let t2 = csv.lines().find(|l| l.starts_with("T2,")).unwrap();
     assert!(t2.contains("Suspension") && t2.contains(",yes,"), "{t2}");
     let page = m.document.html();
-    assert!(page.contains("Not checked, or not on the safe side"));
+    // (What is not checked directly under the head line, before any table.)
+    let open = page.find("class=\"notsafe\">").unwrap();
+    assert!(open < page.find("<h2>Results").unwrap());
     if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG") {
         let to = PathBuf::from(dir).join("design-code-load-cases.html");
         std::fs::write(to, page).unwrap();

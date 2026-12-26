@@ -805,7 +805,7 @@ pub fn not_safe(inp: &Inputs<'_>, w: &WireData) -> Vec<String> {
         out.extend(
             s.notes
                 .iter()
-                .filter(|n| n.starts_with("NOT "))
+                .filter(|n| crate::warns(n))
                 .map(|n| format!("{} ({})", n, s.id)),
         );
     }
@@ -814,7 +814,7 @@ pub fn not_safe(inp: &Inputs<'_>, w: &WireData) -> Vec<String> {
         ohl_line::bimetallic_notes(inp.line, inp.library)
             .into_iter()
             .filter(|n| {
-                n.starts_with("NOT ON THE SAFE SIDE")
+                crate::warns(n)
                     && used.iter().any(|id| {
                         n.contains(&format!("wire type {id} "))
                             || n.contains(&format!("wire {id} "))
@@ -904,10 +904,9 @@ fn fields_table(fields: &[Field]) -> Table {
 pub fn report(inp: &Inputs<'_>, w: &WireData, title: &str, date: &str) -> Report {
     let not_safe = not_safe(inp, w);
     let mut d = Document::new("Wire data", title, date);
-    d.verdict(Judgement::of(false, false, &not_safe), verdict(w));
-    if !not_safe.is_empty() {
-        d.list(not_safe.clone());
-    }
+    let words = crate::head_line(&verdict(w), &not_safe);
+    let judged = Judgement::of(false, false, &not_safe);
+    crate::head(&mut d, judged, words.clone(), &not_safe);
     d.h2("What it holds");
     d.list(definitions());
     for (k, s) in w.wires.iter().enumerate() {
@@ -978,7 +977,7 @@ pub fn report(inp: &Inputs<'_>, w: &WireData, title: &str, date: &str) -> Report
         table: table(w),
         others: vec![("curves", curves_table(w))],
         layers: None,
-        verdict: verdict(w),
+        verdict: words,
         not_safe,
         notes: definitions(),
     }

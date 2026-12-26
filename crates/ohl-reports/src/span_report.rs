@@ -416,17 +416,18 @@ pub fn not_safe(w: &WindWeight) -> Vec<String> {
          load cases (Checks › Structure loads), which use the least and the largest of each."
             .to_owned(),
     );
-    out.extend(w.notes.iter().filter(|n| marked(n)).cloned());
+    out.extend(w.notes.iter().filter(|n| crate::warns(n)).cloned());
     out
 }
 
-/// Whether a note belongs to what is not on the safe side.
-pub(crate) fn marked(note: &str) -> bool {
-    note.contains("NOT ON THE SAFE SIDE") || note.contains("NOT CHECKED")
+/// What it holds, in one line, with how many notes below are not on the
+/// safe side.
+pub fn verdict(w: &WindWeight) -> String {
+    crate::head_line(&in_words(w), &not_safe(w))
 }
 
-/// What it holds, in one line.
-pub fn verdict(w: &WindWeight) -> String {
+/// What it holds, without its notes.
+fn in_words(w: &WindWeight) -> String {
     let up = w
         .structures
         .iter()
@@ -565,11 +566,10 @@ pub fn report(w: &WindWeight, title: &str, date: &str) -> Report {
     let mut d = Document::new("Wind and weight spans", title, date);
     let not_safe = not_safe(w);
     let mut notes = definitions(w);
-    notes.extend(w.notes.iter().filter(|n| !marked(n)).cloned());
+    notes.extend(w.notes.iter().filter(|n| !crate::warns(n)).cloned());
     d.h2("What it holds");
+    crate::head(&mut d, judged(w), verdict(w), &not_safe);
     d.list(notes.clone());
-    d.list(not_safe.clone());
-    d.verdict(judged(w), verdict(w));
     d.h2("Structures: the largest and the least");
     let structures = structures_table(w);
     d.table(structures.clone());

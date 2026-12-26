@@ -1969,6 +1969,10 @@ fn result_banner<'a>(ui: &mut egui::Ui, report: &'a Report) -> Option<&'a ZoneFi
         (Some(s), Some(met)) => format!("NOT ALL CHECKED: {s}. Of what was checked: {met}"),
         (Some(s), None) => format!("{text}. NOT ALL CHECKED: {s}"),
     };
+    // (What was not checked stands under it too, and counts.)
+    let mut said = report.zone.not_checked.notes();
+    said.extend(report.zone.notes.iter().cloned());
+    let text = ohl_clearance::not_checked::head_line(&text, &said);
     if check_ui::verdict(ui, failing || incomplete.is_some(), &text, worst.is_some()) {
         return worst;
     }

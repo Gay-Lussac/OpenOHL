@@ -1218,15 +1218,7 @@ impl ReportsWindow {
             let rows = ohl_reports::clearances::rows(&inp);
             let mut not_safe = ohl_reports::clearances::not_safe(&inp);
             let mut document = ohl_reports::clearances::document(&inp, &title, &date);
-            if let Some(what) = &stale {
-                let words = stale_words(what);
-                not_safe.insert(0, words.clone());
-                // Said first in the page too.
-                document.not_all_checked();
-                document
-                    .blocks
-                    .insert(0, ohl_document::Block::List(vec![words]));
-            }
+            said_stale(&mut not_safe, &mut document, stale.as_deref(), "Ground");
             let mut notes = ohl_reports::clearances::definitions(&inp);
             notes.extend(ohl_reports::clearances::notes(&inp));
             Ok(Made {
@@ -2075,37 +2067,32 @@ fn check_window_title(radial: bool) -> &'static str {
     }
 }
 
-/// The note of a check older than the model or its window's settings.
-fn stale_words(what: &str) -> String {
-    format!(
-        "NOT ON THE SAFE SIDE — the check is out of date. Left out: what changed since it ran \
-         ({what}). Why it can be unsafe: the findings and drawings are those of the line and \
-         rules as they were; a change can bring a wire closer. What makes it safe: run the \
-         check again (Checks › Ground clearances) and make the report again."
-    )
-}
-
-/// A check out of date said first: in the not-on-the-safe-side notes and
-/// at the top of the page; `window` the check's menu entry (`Wire`,
-/// `Internal`).
+/// The check of `window` out of date (`stale`: what changed since) said
+/// first among what is not checked, in the window and on the page directly
+/// under the head line, which no longer holds.
 fn said_stale(
     not_safe: &mut Vec<String>,
     document: &mut Document,
     stale: Option<&str>,
     window: &str,
 ) {
-    if let Some(what) = stale {
-        let words = format!(
-            "NOT ON THE SAFE SIDE — the check is out of date. Left out: what changed since it \
-             ran ({what}). Why it can be unsafe: the findings and drawings are those of the \
-             line and rules as they were; a change can bring a wire closer. What makes it safe: \
-             run the check again (Checks › {window} clearances) and make the report again."
-        );
-        not_safe.insert(0, words.clone());
-        document.not_all_checked();
-        document
-            .blocks
-            .insert(0, ohl_document::Block::List(vec![words]));
+    use ohl_document::Block;
+    let Some(changed) = stale else { return };
+    let words = ohl_reports::out_of_date(
+        "the clearances",
+        &format!("Checks › {window} clearances"),
+        changed,
+    );
+    not_safe.insert(0, words.clone());
+    document.not_all_checked();
+    let blocks = &mut document.blocks;
+    let under = 1
+        + (blocks.iter())
+            .position(|b| matches!(b, Block::Verdict(..)))
+            .unwrap_or(0);
+    match blocks.get_mut(under) {
+        Some(Block::List(l)) => l.insert(0, words),
+        _ => blocks.insert(under.min(blocks.len()), Block::List(vec![words])),
     }
 }
 
@@ -2425,7 +2412,7 @@ mod tests {
     /// The clearance report from the Vertical clearances window's last
     /// run: its findings as they are (the same spans, distances and
     /// required values), a cross-section at each, its files; an out of
-    /// date check said NOT ON THE SAFE SIDE.
+    /// date check said NOT CHECKED.
     #[test]
     fn the_clearance_report_takes_the_checks_last_run() {
         use ohl_clearance::rules::Requirement;
@@ -2470,11 +2457,10 @@ mod tests {
             let html = String::from_utf8(html).unwrap();
             assert_eq!(html.matches("<svg ").count(), result.cuts.len());
             assert_eq!(
-                m.not_safe
-                    .iter()
-                    .any(|n| n.contains("the check is out of date")),
+                m.not_safe.iter().any(|n| n.contains("is out of date")),
                 stale.is_some()
             );
+            assert_eq!(m.not_safe[0].contains("is out of date"), stale.is_some());
             assert!(export_bytes(m, Export::Shapefiles, &Page::default()).is_ok());
         }
         // The radial check not run: said.

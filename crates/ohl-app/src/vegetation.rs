@@ -2741,6 +2741,7 @@ fn report_ui(
         t
     };
     let failing = !found.is_empty() || questionable > 0;
+    let text = ohl_clearance::not_checked::head_line(&text, &report.notes);
     if check_ui::verdict(ui, failing, &text, !found.is_empty())
         && let Some(r) = found.first()
     {

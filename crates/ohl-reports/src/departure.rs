@@ -39,7 +39,7 @@ use ohl_line::{Line, Point};
 use ohl_weather::{WeatherCase, WindSide};
 
 use crate::sides::Sides;
-use crate::span_report::marked;
+use crate::warns;
 use crate::{Report, Run, fmt, gis, opt};
 
 mod against;
@@ -733,7 +733,7 @@ pub fn not_safe(d: &Departure, a: &Against) -> Vec<String> {
             (d.polyline_error * 1000.0).ceil()
         ));
     }
-    out.extend(d.notes.iter().filter(|n| marked(n)).cloned());
+    out.extend(d.notes.iter().filter(|n| warns(n)).cloned());
     out
 }
 
@@ -782,10 +782,7 @@ fn report_in(line: &Line, d: &Departure, limits: &Limits, title: &str, date: &st
     let a = against(line, d, limits);
     let not_safe = not_safe(d, &a);
     let mut notes = definitions(d);
-    notes.extend(d.notes.iter().filter(|n| !marked(n)).cloned());
-    doc.h2("What it holds");
-    doc.list(notes.clone());
-    doc.list(not_safe.clone());
+    notes.extend(d.notes.iter().filter(|n| !warns(n)).cloned());
     let mut verdict = verdict(line, d);
     if limits.given.is_empty() {
         verdict.push_str(" No limit of the angles given: NOT CHECKED against one.");
@@ -801,8 +798,11 @@ fn report_in(line: &Line, d: &Departure, limits: &Limits, title: &str, date: &st
             }
         ));
     }
-    let said = not_safe.iter().chain([&verdict]);
-    doc.verdict(Judgement::of(a.over() > 0, true, said), verdict.clone());
+    let verdict = crate::head_line(&verdict, &not_safe);
+    let judged = Judgement::of(a.over() > 0, true, not_safe.iter().chain([&verdict]));
+    doc.h2("What it holds");
+    crate::head(&mut doc, judged, verdict.clone(), &not_safe);
+    doc.list(notes.clone());
     let (table, blowout, cases) = (table(line, d), blowout_table(line, d), cases_table(line, d));
     let limited = limits_table(line, limits, &a);
     if !limits.given.is_empty() {

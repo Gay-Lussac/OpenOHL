@@ -574,6 +574,7 @@ impl LightningWindow {
             &text,
             !exposed.is_empty(),
             ohl_clearance::not_checked::left_out(&report.report.notes),
+            &report.report.notes,
         ) && let Some(r) = worst
         {
             self.picked = Some(0);

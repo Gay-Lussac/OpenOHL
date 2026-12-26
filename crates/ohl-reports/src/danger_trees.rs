@@ -604,7 +604,8 @@ pub fn definitions(inp: &Inputs<'_>) -> Vec<String> {
 ///
 /// Expected cost: linear in the findings; at most [`MAX_CUTS`] drawings.
 pub fn report(inp: &Inputs<'_>, title: &str, date: &str) -> Report {
-    let (words, not_safe, notes) = (verdict(inp), not_safe(inp), definitions(inp));
+    let (not_safe, notes) = (not_safe(inp), definitions(inp));
+    let words = crate::head_line(&verdict(inp), &not_safe);
     let judged = Judgement::of(
         !inp.sites.sites.is_empty(),
         true,
@@ -614,8 +615,7 @@ pub fn report(inp: &Inputs<'_>, title: &str, date: &str) -> Report {
     let questionable = questionable_table(inp);
     let mut d = Document::new("Vegetation and danger trees", title, date);
     d.h2("What it holds");
-    d.verdict(judged, words.clone());
-    d.list(not_safe.clone());
+    crate::head(&mut d, judged, words.clone(), &not_safe);
     d.list(notes.clone());
     d.h2("Work sites");
     if main.rows.is_empty() {

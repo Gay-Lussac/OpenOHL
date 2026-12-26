@@ -315,8 +315,14 @@ pub fn not_checked_table(inp: &Inputs<'_>) -> Option<Table> {
     Some(t)
 }
 
-/// The report's verdict in one line.
+/// The report's verdict in one line, with how many notes below are not on
+/// the safe side.
 pub fn verdict(inp: &Inputs<'_>) -> String {
+    crate::head_line(&said_of(inp), &not_safe(inp))
+}
+
+/// The verdict without its notes.
+fn said_of(inp: &Inputs<'_>) -> String {
     let said = verdict_checked(inp);
     match inp.result.zone.not_checked.summary() {
         None => said,
@@ -414,7 +420,7 @@ pub fn not_safe(inp: &Inputs<'_>) -> Vec<String> {
         .zone
         .notes
         .iter()
-        .filter(|n| ohl_clearance::not_checked::is_warning(n))
+        .filter(|n| crate::warns(n))
         .cloned()
         .collect();
     let rigid = ohl_clearance::rigid_structures(inp.line);
@@ -431,7 +437,7 @@ pub fn notes(inp: &Inputs<'_>) -> Vec<String> {
         .zone
         .notes
         .iter()
-        .filter(|n| !ohl_clearance::not_checked::is_warning(n))
+        .filter(|n| !crate::warns(n))
         .cloned()
         .collect()
 }
@@ -446,9 +452,8 @@ pub fn document(inp: &Inputs<'_>, title: &str, date: &str) -> Document {
     };
     let mut d = Document::new(&format!("{what} report"), title, date);
     d.h2("What it holds");
-    d.verdict(judged(inp), verdict(inp));
+    crate::head(&mut d, judged(inp), verdict(inp), &not_safe(inp));
     d.list(definitions(inp));
-    d.list(not_safe(inp));
     d.h2("Rules");
     d.table(rules_table(inp));
     if let Some(t) = not_checked_table(inp) {

@@ -19,8 +19,8 @@ use ohl_loads::capacity::{CaseUsage, StructureUsage, lever_moment};
 use ohl_loads::{AttachmentLoad, CaseLoads};
 
 use crate::figure::{Frame, Labels, Style, around};
-use crate::span_report::marked;
 use crate::usage::Last;
+use crate::warns;
 use crate::{Report, fmt, gis};
 
 /// The most drawings (a structure in a load case) of a report.
@@ -109,11 +109,6 @@ fn of_sets(note: &str) -> bool {
     ]
     .iter()
     .any(|w| note.contains(w))
-}
-
-/// Whether a note says something is not on the safe side or not checked.
-fn open_note(note: &str) -> bool {
-    marked(note) || note.contains("NOT ALL CHECKED")
 }
 
 /// The loads of `inp` by structure, in the line's order, and by load case,
@@ -317,10 +312,7 @@ fn lacks_body_wind(c: &InCase<'_>) -> bool {
 /// What is not on the safe side: what the run says, and the load cases whose
 /// loads are an envelope.
 pub fn not_safe(inp: &Inputs<'_>, found: &[OfStructure<'_>]) -> Vec<String> {
-    let mut out: Vec<String> = said(inp, found)
-        .into_iter()
-        .filter(|n| open_note(n))
-        .collect();
+    let mut out: Vec<String> = said(inp, found).into_iter().filter(|n| warns(n)).collect();
     let Some(run) = inp.run() else {
         return out;
     };
@@ -333,18 +325,13 @@ pub fn not_safe(inp: &Inputs<'_>, found: &[OfStructure<'_>]) -> Vec<String> {
         }
     }
     for c in run.cases {
-        for n in c
-            .notes
-            .iter()
-            .flat_map(|n| n.lines())
-            .filter(|n| open_note(n))
-        {
+        for n in c.notes.iter().flat_map(|n| n.lines()).filter(|n| warns(n)) {
             add(&mut of, n, c.case.name.clone());
         }
     }
     for s in found {
         for c in &s.cases {
-            for n in c.sets.iter().filter(|n| open_note(n)) {
+            for n in c.sets.iter().filter(|n| warns(n)) {
                 add(
                     &mut of,
                     n,
@@ -352,7 +339,7 @@ pub fn not_safe(inp: &Inputs<'_>, found: &[OfStructure<'_>]) -> Vec<String> {
                 );
             }
             // (A load whose own words say it.)
-            for l in c.loads.iter().filter(|l| open_note(&l.label)) {
+            for l in c.loads.iter().filter(|l| warns(&l.label)) {
                 add(
                     &mut of,
                     &l.label,
@@ -1151,14 +1138,12 @@ fn made(inp: &Inputs<'_>, title: &str, date: &str, most: usize) -> Report {
     let open = not_checked(inp, &found);
     let unsafe_ = not_safe(inp, &found);
     let not_all = !open.is_empty();
-    let words = verdict(inp, &found, not_all);
-    let judged = Judgement::of(
-        false,
-        false,
-        std::iter::once(words.as_str()).chain(open.iter().chain(&unsafe_).map(String::as_str)),
-    );
+    let mut not_safe = open;
+    not_safe.extend(unsafe_);
+    let words = crate::head_line(&verdict(inp, &found, not_all), &not_safe);
+    let judged = Judgement::of(false, false, std::iter::once(&words).chain(&not_safe));
     let mut notes = definitions(inp);
-    notes.extend(said(inp, &found).into_iter().filter(|n| !open_note(n)));
+    notes.extend(said(inp, &found).into_iter().filter(|n| !warns(n)));
     let drawn = drawn(&found, most);
     let cases: usize = (found.iter().flat_map(|s| &s.cases))
         .filter(|c| !c.loads.is_empty())
@@ -1172,12 +1157,7 @@ fn made(inp: &Inputs<'_>, title: &str, date: &str, most: usize) -> Report {
     }
 
     let mut d = Document::new("Structure loads", title, date);
-    if not_all {
-        d.h2("NOT CHECKED");
-        d.list(open.clone());
-    }
-    d.verdict(judged, words.clone());
-    d.list(unsafe_.clone());
+    crate::head(&mut d, judged, words.clone(), &not_safe);
     d.h2("What it holds");
     d.list(notes.clone());
     let main = table(inp, &found);
@@ -1286,8 +1266,6 @@ fn made(inp: &Inputs<'_>, title: &str, date: &str, most: usize) -> Report {
         d.table(each);
     }
     let layers = gis::structure_load_layers(&found);
-    let mut not_safe = open;
-    not_safe.extend(unsafe_);
     Report {
         document: d,
         table: main,

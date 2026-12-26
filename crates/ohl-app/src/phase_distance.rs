@@ -3044,6 +3044,7 @@ impl PhaseDistanceWindow {
             _ => format!("✔ Every pair at z or more ({} pairs)", report.pairs),
         };
         let mut clicked = None;
+        let text = ohl_clearance::not_checked::head_line(&text, &report.notes);
         if check_ui::verdict(ui, below > 0, &text, below > 0)
             && let Some(k) = worst.and_then(|w| report.rows.iter().position(|r| std::ptr::eq(r, w)))
         {

@@ -76,6 +76,8 @@ pub mod summary;
 mod temp_dirs;
 pub mod thermal_limit;
 pub mod usage;
+#[cfg(test)]
+mod warnings_tests;
 pub mod wire_clearances;
 pub mod wire_curves;
 pub mod wire_data;
@@ -122,17 +124,24 @@ pub struct Report {
     pub notes: Vec<String>,
 }
 
-/// Whether `note` says what is not on the safe side or not checked, at its
-/// start or after what it is about.
-pub(crate) fn warns(note: &str) -> bool {
-    ohl_clearance::not_checked::is_warning(note)
-        || note.contains("NOT ON THE SAFE SIDE")
-        || note.contains("NOT CHECKED")
+/// A head line with its notes NOT ON THE SAFE SIDE counted.
+pub(crate) use ohl_clearance::not_checked::head_line;
+/// Whether a note belongs to what is not on the safe side or not checked:
+/// the one question every report asks of the notes it is given.
+pub(crate) use ohl_clearance::not_checked::is_warning as warns;
+
+/// The head line `words` of a page, judged `j`, and directly under it what
+/// is not on the safe side or not checked.
+pub(crate) fn head(d: &mut Document, j: Judgement, words: impl Into<String>, not_safe: &[String]) {
+    d.verdict(j, words);
+    if !not_safe.is_empty() {
+        d.list(not_safe.to_vec());
+    }
 }
 
 /// What to say of a report of `what` made from the last run of `source`,
 /// out of date: `changed` changed since.
-pub(crate) fn out_of_date(what: &str, source: &str, changed: &str) -> String {
+pub fn out_of_date(what: &str, source: &str, changed: &str) -> String {
     format!(
         "NOT CHECKED — {what} as the line is now: the last run of {source} is out of date, \
          {changed} changed since. Left out: what that changes; a clearance can be smaller now. \

@@ -582,7 +582,7 @@ pub fn definitions(inp: &Inputs<'_>) -> Vec<String> {
 pub fn report(inp: &Inputs<'_>, title: &str, date: &str) -> Report {
     let rows = rows(inp);
     let not_safe = not_safe(inp);
-    let words = verdict(inp);
+    let words = crate::head_line(&verdict(inp), &not_safe);
     let notes = definitions(inp);
     let below = rows.iter().any(|r| r.pair.short());
     let judged = Judgement::of(
@@ -594,8 +594,7 @@ pub fn report(inp: &Inputs<'_>, title: &str, date: &str) -> Report {
     let methods = methods_table(inp);
     let mut d = Document::new("Galloping report", title, date);
     d.h2("What it holds");
-    d.verdict(judged, words.clone());
-    d.list(not_safe.clone());
+    crate::head(&mut d, judged, words.clone(), &not_safe);
     d.list(notes.clone());
     d.h2("Methods");
     d.table(methods.clone());

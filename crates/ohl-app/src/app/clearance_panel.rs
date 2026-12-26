@@ -1578,6 +1578,8 @@ fn clearance_results(ui: &mut egui::Ui, r: &mut Ready) {
                 ),
                 None => format!("✔ Every rule met in {}", rep.cases_words()),
             };
+            let said: Vec<&String> = rep.not_all_checked.iter().chain(&rep.notes).collect();
+            let text = ohl_clearance::not_checked::head_line(&text, &said);
             if crate::check_ui::verdict(ui, n > 0 || incomplete, &text, n > 0) {
                 go = rep.findings.first().cloned();
             }

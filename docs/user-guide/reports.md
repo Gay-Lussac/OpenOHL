@@ -206,9 +206,14 @@ as `result:`, on the command line:
 | **Every value compared is within its limit** (green) | Every value was compared with a limit, and holds |
 | **Beyond a limit** (red) | A value is over its limit, or a check failed |
 
-Under it, always written, what is **NOT ON THE SAFE SIDE**;
-then **Notes**: how each value is defined, which state and weather case
-it is in, and the sections not made with why.
+Directly under it, always written, everything that is **NOT CHECKED** or
+**NOT ON THE SAFE SIDE**. The line in the box counts the second kind in its
+own words (*Every pair keeps its requirement; 3 notes NOT ON THE SAFE SIDE
+below*), so that it cannot be read or quoted without them; the box of a
+check's own window says the same. Such a note alone does not take the green
+away: the values were compared and hold, and the note says what the
+calculation leaves out. Then **Notes**: how each value is defined, which
+state and weather case it is in, and the sections not made with why.
 
 | Button | What it does |
 |---|---|
@@ -468,9 +473,8 @@ required and margin; those below their rule red in KML.
 
 **An out-of-date check**: when the line, the LiDAR points, the ground or
 the window's rules or settings changed since the check ran, the Setup
-tab says what in orange, and the report opens with *NOT ON THE SAFE SIDE
-— the check is out of date* (what changed, why that can bring a wire
-closer, and to run the check again).
+tab says what in orange, and the report says **NOT CHECKED** first: what
+changed, and to run the check again.
 
 **The report shown** gets out of date itself (**Run again**): when the line
 changed; for the summary and the heights also the ground, the scope, the
@@ -577,8 +581,8 @@ and margin.
 
 **An out-of-date check** (both reports): when the model or what the
 check read changed since it ran, the Setup tab says so in orange and
-the report opens with *NOT ON THE SAFE SIDE — the check is out of date*
-(what changed, why, and to run the check again).
+the report says **NOT CHECKED** first: what changed, and to run the check
+again.
 
 ### Galloping report
 
@@ -704,8 +708,8 @@ the sites with their outlines and the questionable trees.
 
 1. **The head line** of the table: how many structures are confirmed,
    checked and over, and the largest usage with how many it covers.
-2. **Not checked, or not on the safe side**: each reason once, with its
-   structures; **NOT ON THE SAFE SIDE** first.
+2. Directly under it, what is not checked or not on the safe side: each
+   reason once, with its structures; **NOT ON THE SAFE SIDE** first.
 3. **Results**: per structure its kind, the number of load cases, the
    result, the usage and the load case, clause and part governing.
    Structures over 100 % and failed runs red.

@@ -2507,6 +2507,13 @@ fn check_table(ui: &mut egui::Ui, w: &ThermalWindow, line: &ohl_line::Line) -> O
     let failing = checks.iter().filter(|c| c.passes() == Some(false)).count();
     let passing = checks.iter().filter(|c| c.passes() == Some(true)).count();
     let not = not_checked_notes(checks.iter().map(|c| &c.not_checked));
+    let left_out = not.len();
+    let mut said = not;
+    for n in checks.iter().flat_map(|c| &c.notes) {
+        if !said.contains(n) {
+            said.push(n.clone());
+        }
+    }
     check_ui::verdict_all(
         ui,
         failing > 0,
@@ -2515,14 +2522,9 @@ fn check_table(ui: &mut egui::Ui, w: &ThermalWindow, line: &ohl_line::Line) -> O
             check_ui::count(failing, "section")
         ),
         false,
-        not.len(),
+        left_out,
+        &said,
     );
-    let mut said = not;
-    for n in checks.iter().flat_map(|c| &c.notes) {
-        if !said.contains(n) {
-            said.push(n.clone());
-        }
-    }
     for n in said {
         ui.colored_label(ui.visuals().error_fg_color, egui::RichText::new(n).small());
     }

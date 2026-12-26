@@ -436,14 +436,14 @@ pub fn report(inp: &Inputs<'_>, title: &str, date: &str) -> Report {
 
 fn made(inp: &Inputs<'_>, title: &str, date: &str) -> Report {
     let numbers = numbers(inp);
-    let (not_safe, words, notes) = (not_safe(inp), verdict(inp), definitions(inp));
+    let (not_safe, notes) = (not_safe(inp), definitions(inp));
+    let words = crate::head_line(&verdict(inp), &not_safe);
     let below = (inp.limits.iter()).any(|l| matches!(l.result, Ok(Limit::BelowRange)));
     let judged = Judgement::of(below, false, std::iter::once(&words).chain(&not_safe));
     let main = table(inp, &numbers);
     let mut d = Document::new("Temperature limited by the clearances", title, date);
     d.h2("What it holds");
-    d.verdict(judged, words.clone());
-    d.list(not_safe.clone());
+    crate::head(&mut d, judged, words.clone(), &not_safe);
     d.list(notes.clone());
     if !inp.ambient.is_empty() {
         d.h2("Ambient cases");

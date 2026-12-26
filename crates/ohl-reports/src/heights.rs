@@ -441,9 +441,8 @@ pub fn not_safe(h: &Heights) -> Vec<String> {
 pub fn document(h: &Heights, title: &str, date: &str) -> Document {
     let mut d = Document::new("Structure heights", title, date);
     d.h2("What it holds");
+    crate::head(&mut d, judged(h), verdict(h), &not_safe(h));
     d.list(definitions(h));
-    d.list(not_safe(h));
-    d.verdict(judged(h), verdict(h));
     d.h2("Structures");
     d.table(table(h));
     if h.wire_case.is_some() {
@@ -453,8 +452,14 @@ pub fn document(h: &Heights, title: &str, date: &str) -> Document {
     d
 }
 
-/// What the report found, in one line.
+/// What it holds, in one line, with how many notes below are not on the
+/// safe side.
 pub fn verdict(h: &Heights) -> String {
+    crate::head_line(&in_words(h), &not_safe(h))
+}
+
+/// What it holds, without its notes.
+fn in_words(h: &Heights) -> String {
     let wires = |l: Option<f64>| {
         if h.wire_case.is_none() {
             return String::new();

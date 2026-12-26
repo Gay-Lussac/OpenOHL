@@ -18,7 +18,7 @@ use ohl_line::Line;
 use ohl_loads::capacity::{self, CaseUsage, UsageStatus};
 use ohl_structures_fe::check::usage_order;
 
-use crate::span_report::marked;
+use crate::warns;
 use crate::{Report, fmt};
 
 /// The last run of a check.
@@ -183,6 +183,39 @@ fn usage_in(inp: &Inputs<'_>) -> Usage {
     if let Some(s) = taken(&inp.structures, 2, inp.sources[2], &mut out) {
         structures(inp.line, s, &mut out);
         say(s.notes, "Structures", &mut out);
+        out.not_safe.extend(of_structures(s.usage));
+    }
+    out
+}
+
+/// What the structures' own checks say is not on the safe side or not
+/// checked, over every load case, each once with the structures it is said
+/// of: a row says only what its structure's worst case does.
+fn of_structures(usage: &[capacity::CaseUsage]) -> Vec<String> {
+    const MOST: usize = 20;
+    let mut of: Vec<(&str, BTreeSet<&str>)> = Vec::new();
+    let mut at: std::collections::HashMap<&str, usize> = Default::default();
+    for u in usage.iter().flat_map(|c| &c.structures) {
+        for n in u.notes.iter().filter(|n| warns(n)) {
+            let k = *at.entry(n).or_insert_with(|| {
+                of.push((n, BTreeSet::new()));
+                of.len() - 1
+            });
+            of[k].1.insert(&u.structure);
+        }
+    }
+    let more = of.len().saturating_sub(MOST);
+    let mut out: Vec<String> = (of.into_iter().take(MOST))
+        .map(|(n, ids)| {
+            let ids: Vec<String> = ids.into_iter().map(str::to_owned).collect();
+            format!("Structures: {n} ({})", named(&ids))
+        })
+        .collect();
+    if more > 0 {
+        out.push(format!(
+            "Structures: NOT ON THE SAFE SIDE or NOT CHECKED — {more} more such notes of their \
+             checks. Safe: read them at each structure (Checks › Structure loads)."
+        ));
     }
     out
 }
@@ -190,7 +223,7 @@ fn usage_in(inp: &Inputs<'_>) -> Usage {
 /// A check's notes, each named after it.
 fn say(notes: &[String], what: &str, out: &mut Usage) {
     for n in notes {
-        let to = if marked(n) {
+        let to = if warns(n) {
             &mut out.not_safe
         } else {
             &mut out.notes
@@ -662,11 +695,10 @@ pub fn table(u: &Usage, kind: Option<&str>) -> Table {
 /// The report of `u`, made from `inp`.
 pub fn report(inp: &Inputs<'_>, u: &Usage, title: &str, date: &str) -> Report {
     let mut d = Document::new("Usage", title, date);
-    if !u.not_checked.is_empty() {
-        d.h2("NOT CHECKED");
-        d.list(u.not_checked.clone());
-    }
-    d.verdict(judged(u), verdict(u));
+    let mut not_safe = u.not_checked.clone();
+    not_safe.extend(u.not_safe.iter().cloned());
+    let words = crate::head_line(&verdict(u), &not_safe);
+    crate::head(&mut d, judged(u), words.clone(), &not_safe);
     let mut others = Vec::new();
     for (kind, name) in ["wire", "string", "structure"].into_iter().zip(NAMES) {
         let t = table(u, Some(kind));
@@ -686,15 +718,12 @@ pub fn report(inp: &Inputs<'_>, u: &Usage, title: &str, date: &str) -> Report {
     notes.extend(u.notes.iter().cloned());
     d.h2("What it holds");
     d.list(notes.clone());
-    d.list(u.not_safe.clone());
-    let mut not_safe = u.not_checked.clone();
-    not_safe.extend(u.not_safe.iter().cloned());
     Report {
         document: d,
         table: table(u, None),
         others,
         layers: None,
-        verdict: verdict(u),
+        verdict: words,
         not_safe,
         notes,
     }
@@ -744,7 +773,7 @@ mod tests {
         assert!(u.not_checked.iter().all(|n| n.starts_with("NOT CHECKED")));
         let r = report(&inp, &u, "Example", "2026-12-25");
         let html = r.document.html();
-        assert!(html.find("<h2>NOT CHECKED</h2>").unwrap() < html.find("<table").unwrap());
+        assert!(html.find("class=\"notsafe\">NOT CHECKED").unwrap() < html.find("<table").unwrap());
         assert_eq!(r.document.judgement(), Judgement::NotAllChecked);
         assert!(r.verdict.contains("wires not checked"));
         assert!(r.verdict.contains("NOT ALL CHECKED"));

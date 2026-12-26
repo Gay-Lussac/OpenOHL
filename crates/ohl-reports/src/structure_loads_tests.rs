@@ -373,7 +373,7 @@ fn what_was_not_computed_is_said_first() {
     }
     assert_eq!(r.document.judgement(), Judgement::NotAllChecked);
     let html = r.document.html();
-    assert!(html.find("<h2>NOT CHECKED</h2>").unwrap() < html.find("<table").unwrap());
+    assert!(html.find("class=\"notsafe\">NOT CHECKED").unwrap() < html.find("<table").unwrap());
     let flagged: Vec<&Vec<String>> = (r.table.rows.iter())
         .filter(|r| r.1 == Flag::NotChecked)
         .map(|r| &r.0)

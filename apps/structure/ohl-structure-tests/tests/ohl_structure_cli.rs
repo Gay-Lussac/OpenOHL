@@ -455,7 +455,8 @@ fn made_cases_of_a_line_are_proposed_confirmed_and_run() {
     assert!(table.starts_with("Structure,Structure type,Kind,Kind proposed,Why,Confirmed,"));
     assert_eq!(table.lines().count(), 8, "{table}");
     let page = std::fs::read_to_string(&html).unwrap();
-    assert!(page.contains("Not checked, or not on the safe side") && page.contains("not run"));
+    let open = page.find("class=\"notsafe\">").unwrap();
+    assert!(open < page.find("<h2>Results").unwrap() && page.contains("not run"));
     // Read again without a word: what was confirmed still is, and the
     // table says the same.
     let (_, _, err) = run(&line, &["--run", "--csv", csv.to_str().unwrap()]);

@@ -556,6 +556,7 @@ impl StringChecksWindow {
             &text,
             failed > 0,
             left_out,
+            &report.report.notes,
         ) && let Some(r) = worst
         {
             out.go = Some(Selection::Structure(r.structure.clone()));

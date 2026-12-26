@@ -827,8 +827,14 @@ fn not_made(s: &LineSummary) -> usize {
     failed + s.not_solved.len()
 }
 
-/// What it holds, in one line.
+/// What it holds, in one line, with how many notes below are not on the
+/// safe side.
 pub fn verdict(s: &LineSummary) -> String {
+    crate::head_line(&in_words(s), &not_safe(s))
+}
+
+/// What it holds, without its notes.
+fn in_words(s: &LineSummary) -> String {
     format!(
         "{} structures, {} sections, {} spans{}{}{}",
         s.structures.len(),
@@ -860,9 +866,8 @@ pub fn judged(s: &LineSummary) -> Judgement {
 pub fn document(s: &LineSummary, title: &str, date: &str) -> Document {
     let mut d = Document::new("Line summary", title, date);
     d.h2("What it holds");
+    crate::head(&mut d, judged(s), verdict(s), &not_safe(s));
     d.list(definitions(s));
-    d.list(not_safe(s));
-    d.verdict(judged(s), verdict(s));
     if s.stopped {
         d.para("Stopped: only the sections made are in it.");
     }

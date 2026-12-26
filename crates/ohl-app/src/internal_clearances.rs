@@ -1237,6 +1237,7 @@ impl InternalClearancesWindow {
             &text,
             failed > 0,
             left_out,
+            &report.report.notes,
         ) && let Some(r) = worst
         {
             out.go = Some(Selection::Structure(r.structure.clone()));
@@ -1835,9 +1836,7 @@ mod app_tests {
             let html = m.document.html();
             assert_eq!(html.matches("<svg ").count(), views.len());
             assert_eq!(
-                m.not_safe
-                    .iter()
-                    .any(|n| n.contains("the check is out of date")),
+                m.not_safe.iter().any(|n| n.contains("is out of date")),
                 stale.is_some()
             );
         }

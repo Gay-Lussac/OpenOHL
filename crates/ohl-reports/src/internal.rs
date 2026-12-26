@@ -126,8 +126,14 @@ pub fn table(inp: &Inputs<'_>, drawings: &[Option<(usize, &InternalView)>]) -> T
     t
 }
 
-/// The report's verdict in one line.
+/// The report's verdict in one line, with how many notes below are not on
+/// the safe side.
 pub fn verdict(inp: &Inputs<'_>) -> String {
+    crate::head_line(&in_words(inp), &not_safe(inp))
+}
+
+/// The verdict without its notes.
+fn in_words(inp: &Inputs<'_>) -> String {
     let below = inp.report.failures().count();
     let structures = {
         let mut s: Vec<&str> = inp
@@ -207,7 +213,7 @@ pub fn not_safe(inp: &Inputs<'_>) -> Vec<String> {
     let mut out: Vec<String> = r
         .notes
         .iter()
-        .filter(|n| ohl_clearance::not_checked::is_warning(n))
+        .filter(|n| crate::warns(n))
         .cloned()
         .collect();
     let centre = r.rows.iter().filter(|x| !x.to_surface).count();
@@ -245,7 +251,7 @@ pub fn notes(inp: &Inputs<'_>) -> Vec<String> {
     inp.report
         .notes
         .iter()
-        .filter(|n| !ohl_clearance::not_checked::is_warning(n))
+        .filter(|n| !crate::warns(n))
         .cloned()
         .collect()
 }
@@ -288,9 +294,8 @@ pub fn document(inp: &Inputs<'_>, title: &str, date: &str) -> Document {
     let drawings = drawings(inp);
     let mut d = Document::new("Internal clearance report", title, date);
     d.h2("What it holds");
-    d.verdict(judged(inp), verdict(inp));
+    crate::head(&mut d, judged(inp), verdict(inp), &not_safe(inp));
     d.list(definitions(inp));
-    d.list(not_safe(inp));
     d.h2("Rules");
     d.table(rules_table(inp.rules));
     d.h2("Parts measured");

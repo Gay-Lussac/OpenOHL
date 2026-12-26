@@ -8,6 +8,7 @@
 //! window and from the command line. What is not checked comes first; a
 //! table that is out of date gives no usage.
 
+use ohl_clearance::not_checked::is_warning;
 use ohl_document::{Column, Document, Flag, Judgement, Table};
 
 use crate::line_cases::{LineRow, LineSummary, Ran};
@@ -34,15 +35,17 @@ pub struct LineReport<'a> {
 const NAMED: usize = 12;
 
 impl LineReport<'_> {
-    /// The table in one line.
+    /// The table in one line, with how many notes below are not on the safe
+    /// side.
     pub fn verdict(&self) -> String {
-        match self.outdated {
+        let words = match self.outdated {
             Some(what) => format!(
                 "OUT OF DATE: {what} changed since the table was read, so no usage is given. {}",
                 self.summary().words()
             ),
             None => self.summary().words(),
-        }
+        };
+        ohl_clearance::not_checked::head_line(&words, &self.open())
     }
 
     fn summary(&self) -> LineSummary {
@@ -186,12 +189,16 @@ impl LineReport<'_> {
                     }
                 )
             })
+            .chain(self.notes.iter().filter(|n| is_warning(n)).cloned())
             .collect()
     }
 
     /// How its values are defined.
     pub fn definitions(&self) -> Vec<String> {
-        let mut out = self.notes.to_vec();
+        let mut out: Vec<String> = (self.notes.iter())
+            .filter(|n| !is_warning(n))
+            .cloned()
+            .collect();
         out.push(format!(
             "The load cases are those {} ({}) makes for each structure from the wires there. Its \
              kind decides which ones; the user confirms it, never the program.",
@@ -211,15 +218,14 @@ impl LineReport<'_> {
     pub fn document(&self, title: &str, date: &str) -> Document {
         let mut d = Document::new(REPORT, title, date);
         d.verdict(self.judged(), self.verdict());
+        let open = self.open();
+        if !open.is_empty() {
+            d.list(open);
+        }
         if self.outdated.is_none()
             && let Some(l) = self.summary().largest_words()
         {
             d.para(l);
-        }
-        let open = self.open();
-        if !open.is_empty() {
-            d.h2("Not checked, or not on the safe side");
-            d.list(open);
         }
         d.h2("Results");
         let mut t = Table::new(vec![

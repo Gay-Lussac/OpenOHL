@@ -492,14 +492,31 @@ fn the_table_counts_what_is_not_checked() {
     );
     // The report: a row each, the failed one flagged, what is not on the
     // safe side first; no pass.
+    let notes = [
+        "S1: a part left out, NOT ON THE SAFE SIDE".to_owned(),
+        "A definition.".to_owned(),
+    ];
     let report = LineReport {
         rows: &rows,
         offer: &t.offer,
         outdated: None,
-        notes: &[],
+        notes: &notes,
     };
     assert!(!report.passes());
-    assert!(report.open()[0].starts_with("NOT ON THE SAFE SIDE"));
+    let open = report.open();
+    assert!(open[0].starts_with("NOT ON THE SAFE SIDE"));
+    // A note not on the safe side stands with them and is counted in the
+    // head line; the others among the definitions.
+    assert!(open.contains(&notes[0]) && !open.contains(&notes[1]));
+    let definitions = report.definitions();
+    assert!(definitions.contains(&notes[1]) && !definitions.contains(&notes[0]));
+    let unsafe_notes = open.iter().filter(|n| n.contains("NOT ON THE SAFE SIDE"));
+    let n = unsafe_notes.count();
+    let head = report.verdict();
+    assert!(
+        head.contains(&format!("{n} notes NOT ON THE SAFE SIDE below")),
+        "{head}"
+    );
     let table = report.table();
     assert_eq!(table.rows.len(), 5);
     let csv = table.csv();
