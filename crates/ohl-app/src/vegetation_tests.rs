@@ -945,6 +945,8 @@ fn only_the_blowouts_is_said_not_on_the_safe_side() {
             .any(|n| n == crate::vegetation::BLOWOUTS_ONLY)
     );
     r.vegetation.settings.arc = true;
+    // (The run is out of date now: the line saying so moves the tabs.)
+    h.run_steps(2);
     h.get_by_label("Setup").click();
     h.run_steps(3);
     assert!(h.query_by_label(crate::vegetation::BLOWOUTS_ONLY).is_none());

@@ -1716,15 +1716,9 @@ impl SafetyVolumeWindow {
                 "Saved without its meshes (too large): run it again to see and export them.",
             );
         }
-        // Not on the safe side: written, in warning colour (decided
-        // 2026-11-12: always visible); the other notes folded.
-        let (unsafe_notes, notes): (Vec<String>, Vec<String>) =
-            v.notes.iter().cloned().partition(|n| n.starts_with("NOT "));
-        for n in &unsafe_notes {
-            ui.colored_label(ui.visuals().warn_fg_color, egui::RichText::new(n).small());
-        }
-        // What was assumed and left out, folded above the table.
-        crate::check_ui::notes_fold(ui, "safety-volume-rows", &notes);
+        // Not on the safe side: written, in red (decided 2026-11-12: always
+        // visible); what was assumed and left out folded, above the table.
+        crate::check_ui::notes_fold(ui, "safety-volume-rows", &v.notes);
         // The shared results table (decided 2026-10-28): sortable, units in
         // the headers, CSV (the colour of each volume: in the views).
         use crate::check_ui::Col;

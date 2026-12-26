@@ -146,7 +146,8 @@ The **verdict** first — red with the number of pairs below their distance
 and the worst one, green with the smallest margin, red too when nothing
 was checked (no span of the rules' wires with another wire in it); a
 click on it selects the worst span, drawn in its iced case. **Notes**
-(what was assumed, what was left out) are folded above the table. The
+(what was assumed, what was left out) are folded above the table, but those
+**NOT ON THE SAFE SIDE** or **NOT CHECKED**: they stand there in red. The
 table (the shared one: [The results table everywhere](desktop-app.md#the-results-table-everywhere)),
 one row per span × other wire × rule × case, the smallest margin first:
 

@@ -193,8 +193,9 @@ green, *✔ Every rule met in …*; a click on a red verdict goes to the worst.
 A rule file with rules to the ground names the ground under it, with the
 NOT ON THE SAFE SIDE note of a ground built from LiDAR
 ([The ground in the results](terrain-surfaces.md#the-ground-in-the-results)).
-Below it, the notes (folded): each rule's lowest clearance, what was
-skipped and why, what is not on the safe side. With routes ticked in
+Below it, in red, what else is not on the safe side
+([always in sight](desktop-app.md#red-notes-are-always-in-sight)), then the
+notes (folded): each rule's lowest clearance, what was skipped and why. With routes ticked in
 **Versions › Working on…** (since 2026-12-10), a line first says which routes
 were checked and which other routes' sections were read as targets
 within the rules' reach ("Working on route main: 2 section(s) and 0

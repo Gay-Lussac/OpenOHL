@@ -3049,6 +3049,8 @@ impl PhaseDistanceWindow {
         {
             clicked = Some((k, 0));
         }
+        let id = format!("{}-rows", self.kind.page());
+        check_ui::notes_in_sight(ui, &id, &report.notes);
         if below > 0 {
             ui.checkbox(&mut self.show_all, "Show all not met")
                 .on_hover_text(SHOW_ALL_HELP);
@@ -3162,7 +3164,6 @@ impl PhaseDistanceWindow {
         let rows = self
             .table
             .get_or_build(key, || Self::table_rows(kind, comparison, report));
-        let id = format!("{}-rows", self.kind.page());
         let csv_name = if unequal {
             "unequal-wind-table.csv"
         } else {
@@ -3188,7 +3189,7 @@ impl PhaseDistanceWindow {
         {
             clicked = Some((k, 0));
         }
-        check_ui::notes_fold(ui, &id, &report.notes);
+        check_ui::rest_fold(ui, &id, &report.notes);
         if let Some((i, k)) = clicked {
             let r = &report.rows[i];
             self.picked = Some(i);

@@ -112,7 +112,9 @@ state the ratings as design values, or give the rule its strength
 factor ([theory › Load](../theory/string-checks.md#load)). Ratings
 stated as **design values** are compared as given and raise no such
 line.
-The **notes**, folded: a rule's strength factor where it gives one, the strings without a maximum load or swing limits,
+What is **NOT CHECKED** or not on the safe side, in red
+([always in sight](desktop-app.md#red-notes-are-always-in-sight)). The other
+**notes**, folded: a rule's strength factor where it gives one, the strings without a maximum load or swing limits,
 the posts without ratings, a rule none of whose cases is solved, and at
 calculation level 3 the level, the structures taken rigid and the largest
 change against rigid

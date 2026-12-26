@@ -94,7 +94,10 @@ not approved yet.
 - **Every row leads to what it is about**: a click selects and frames the
   object; **Open cut**, **Show in 3D**, **Show plot** where it applies, and a **3D** tick per drawn output. What the
   screenshots of a report need is two clicks away from the results.
-- **Notes** (what was assumed, what was left out) above the table; an
+- **Notes** (what was assumed, what was left out) above the table, folded
+  but for the red ones (`check_ui::notes_fold`: NOT ON THE SAFE SIDE, NOT
+  CHECKED), which are in sight and never below the edge of their box
+  uncounted; an
   **out-of-date banner** when the line changed since the run; **Export
   CSV** of what is shown. A row about a span also writes, only in the
   file, the span's first and last structure in the line's direction

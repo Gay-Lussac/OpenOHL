@@ -203,9 +203,10 @@ ground under any of their wires, two under a fifth of them only.*
 span, drawn in its weather case and wind position. Each finding is drawn
 in **red** in the 3D view, the cross-section, the profile and the plan
 while the window is open: vertical, from the target straight up to the
-wire. **Notes** (folded) give each rule's lowest clearance, what was not
-checked or is **not on the safe side**; **Where the time went** (folded)
-the measured times of the run.
+wire. What was not checked or is **NOT ON THE SAFE SIDE** stands in red
+above the table ([always in sight](desktop-app.md#red-notes-are-always-in-sight)).
+Under it, folded: **Notes**, with each rule's lowest clearance and what was
+assumed, and **Where the time went**, the measured times of the run.
 
 ## The window, setting by setting
 

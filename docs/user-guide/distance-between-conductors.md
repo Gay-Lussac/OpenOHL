@@ -362,8 +362,9 @@ plugin with z set to 12 m on the synthetic line).* **Export CSV…**
 writes the rows shown, **Full report (CSV)…** every pair kept with every
 value (the spans' structures, the sags, the plugin's numbers — C before
 and after the height correction, with the mean height —, the winds, the
-points' coordinates). The notes (sections not solved, local conditions) are
-folded below.
+points' coordinates). What is not checked or not on the safe side stands in
+red above the table; the other notes (sections not solved, local
+conditions) are folded below it.
 
 **Save in the library of performed checks** keeps the run under a name
 ([Performed checks](analyses.md#the-library-of-performed-checks)): its

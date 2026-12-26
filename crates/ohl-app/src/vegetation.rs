@@ -2749,6 +2749,7 @@ fn report_ui(
             span: r.span,
         });
     }
+    check_ui::notes_in_sight(ui, "vegetation", &report.notes);
     ui.horizontal_wrapped(|ui| {
         if let Some(s) = &report.saved {
             ui.label(
@@ -2802,7 +2803,7 @@ fn report_ui(
             .view
             .table(ui, report, line, sites.answer, *sites.distance, below);
     }
-    check_ui::notes_fold(ui, "vegetation", &report.notes);
+    check_ui::rest_fold(ui, "vegetation", &report.notes);
     if let Some(s) = questionable_ui(ui, report) {
         go = Some(s);
     }

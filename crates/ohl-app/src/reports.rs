@@ -1876,7 +1876,11 @@ impl ReportsWindow {
                     .color(ui.visuals().warn_fg_color),
             );
         }
-        check_ui::notes_fold(ui, WINDOW, &m.notes);
+        let others: Vec<String> = (m.notes.iter())
+            .filter(|n| !m.not_safe.contains(n))
+            .cloned()
+            .collect();
+        check_ui::notes_fold(ui, WINDOW, &others);
         ui.horizontal(|ui| {
             if ui
                 .button("Printable page (HTML)…")

@@ -267,8 +267,9 @@ The fields of the rule file are in the [table below](#every-field-of-a-rule).
 
 *The Results tab after a run on the shielded example line with the example rules.*
 
-The verdict, the notes (folded; every *NOT ON THE SAFE SIDE* note among
-them), then the table: **Span**, **Phase**, **Rule**, **Case**,
+The verdict, every *NOT ON THE SAFE SIDE* note in red
+([always in sight](desktop-app.md#red-notes-are-always-in-sight)), the other
+notes (folded), then the table: **Span**, **Phase**, **Rule**, **Case**,
 **Exposed [m]**, **Span [m]**, **Worst at [m]** (along the span from its
 first structure), **Margin** (the angle needed in °, or r_max in m with
 its stroke current) and **Verdict** (*covered* or *exposed*, red).

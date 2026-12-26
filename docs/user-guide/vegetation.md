@@ -181,8 +181,9 @@ to be run again to see them.
 
 *The work sites of the same run, invented trees: 16 at a grouping distance of 10 m.*
 
-Below the table: the **notes** (what was not checked or is *not on the
-safe side*, the scope, the unbalanced ice's solves), the **Questionable
+Above the table, in red: what was **NOT CHECKED** or is **NOT ON THE SAFE
+SIDE** ([always in sight](desktop-app.md#red-notes-are-always-in-sight)).
+Below it: the other **notes** (the scope, the unbalanced ice's solves), the **Questionable
 trees** (open, in warning colour, when there are any: the span each is
 near, its class, its coordinates, its distance in plan, why it has no
 base) and the **Worst points** (folded: the worst of each span). Every

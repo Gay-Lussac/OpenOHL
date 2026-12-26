@@ -1607,8 +1607,15 @@ fn clearance_results(ui: &mut egui::Ui, r: &mut Ready) {
                 .chain(std::iter::once(SURFACE_NOTE.to_owned()))
                 .collect();
             // What was assumed and each rule's lowest, folded above the
-            // table.
-            crate::check_ui::notes_fold(ui, "clearances-findings", &notes);
+            // table; the red ones not said above in sight.
+            let id = "clearances-findings";
+            let others: Vec<String> = (notes.iter())
+                .filter(|n| !crate::check_ground::is_ground_line(n))
+                .filter(|n| !rep.not_all_checked.contains(n))
+                .cloned()
+                .collect();
+            crate::check_ui::notes_in_sight(ui, id, &others);
+            crate::check_ui::rest_fold(ui, id, &notes);
             let clicked = crate::check_ui::ResultTable::new(
                 "clearances-findings",
                 vec![

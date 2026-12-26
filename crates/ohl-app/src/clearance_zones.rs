@@ -1735,6 +1735,13 @@ impl ZoneWindow {
         ui.label(egui::RichText::new(head).small().weak());
         // The ground measured to (2026-12-07), not folded.
         crate::check_ground::show(ui, &report.zone.notes);
+        // The red ones above the table (the ground's stand there already).
+        let id = format!("{}-results", self.title());
+        let others: Vec<String> = (report.zone.notes.iter())
+            .filter(|n| !crate::check_ground::is_ground_line(n))
+            .cloned()
+            .collect();
+        check_ui::notes_in_sight(ui, &id, &others);
         // Every finding, only those in view drawn (2026-10-26); sorted,
         // filtered and grouped by the user (2026-10-27).
         let findings = &report.zone.findings;
@@ -1753,7 +1760,6 @@ impl ZoneWindow {
         }
         notes.extend(report.zone.notes.iter().cloned());
         notes.push(crate::app::SURFACE_NOTE.to_owned());
-        let id = format!("{}-results", self.title());
         let csv = format!("{}.csv", self.title().to_lowercase().replace(' ', "-"));
         // The rows built once per report, and again when the classes'
         // names (said in the Target column) change.
@@ -1789,7 +1795,7 @@ impl ZoneWindow {
                 *without = Some((check_ui::selection_of(s), s.at));
             }
         }
-        check_ui::notes_fold(ui, &id, &notes);
+        check_ui::rest_fold(ui, &id, &notes);
         // Where the time went, measured (decided 2026-10-27).
         egui::CollapsingHeader::new(
             egui::RichText::new(format!(

@@ -180,10 +180,11 @@ span. What can be on the list, and what to do about it:
 **Export CSV…** act on the table. A click on a row brings the views to the
 span, drawn in its weather case and wind position. Each finding is drawn
 in **red** in the 3D view, the cross-section, the profile and the plan
-while the window is open: from the wire to the target. **Notes** (folded)
-give each rule's lowest clearance, what was not checked or is **not on
-the safe side**; **Where the time went** (folded) the measured times of
-the run.
+while the window is open: from the wire to the target. What was not
+checked or is **NOT ON THE SAFE SIDE** stands in red above the table
+([always in sight](desktop-app.md#red-notes-are-always-in-sight)). Under
+it, folded: **Notes**, with each rule's lowest clearance and what was
+assumed, and **Where the time went**, the measured times of the run.
 
 ## The window, setting by setting
 

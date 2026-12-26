@@ -2427,19 +2427,43 @@ fn num<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
 /// they need closed, px (for [`ResultTable::below`]).
 pub const FOLDS_BELOW: f32 = 64.0;
 
-/// *Notes (n)* folded, the notes in a box of fixed height.
+/// The notes of a result above its table: what is never folded
+/// ([`notes_in_sight`]), the rest under *Notes (n)* ([`rest_fold`]).
 pub fn notes_fold(ui: &mut egui::Ui, id: &str, notes: &[String]) {
-    // What the run covers is never folded.
+    notes_in_sight(ui, id, notes);
+    rest_fold(ui, id, notes);
+}
+
+/// What of `notes` is never folded: what the run covers, and the red ones
+/// (not on the safe side, not checked) in a box of their own, one that does
+/// not fit counted above it (2026-12-26; before, folded with the others).
+pub fn notes_in_sight(ui: &mut egui::Ui, id: &str, notes: &[String]) {
+    use crate::check_help::{Tone, tone};
     crate::run_on::line_over_results(ui, notes);
-    if notes.is_empty() {
+    let red: Vec<(Tone, String)> = (notes.iter())
+        .filter(|n| tone(n) == Tone::Red)
+        .map(|n| (Tone::Red, n.clone()))
+        .collect();
+    if !red.is_empty() {
+        crate::check_help::notes(ui, (id, "red-notes"), 90.0, &red);
+    }
+}
+
+/// The others of `notes`, folded as *Notes (n)*, in a box of fixed height.
+pub fn rest_fold(ui: &mut egui::Ui, id: &str, notes: &[String]) {
+    use crate::check_help::{Tone, tone};
+    let rest: Vec<&str> = (notes.iter().map(String::as_str))
+        .filter(|n| tone(n) != Tone::Red)
+        .collect();
+    if rest.is_empty() {
         return;
     }
-    egui::CollapsingHeader::new(format!("Notes ({})", notes.len()))
+    egui::CollapsingHeader::new(format!("Notes ({})", rest.len()))
         .id_salt((id, "notes"))
         .show(ui, |ui| {
             crate::menu::message(
                 ui,
-                egui::RichText::new(notes.join("\n")).small().weak(),
+                egui::RichText::new(rest.join("\n")).small().weak(),
                 None,
             );
         });
@@ -2890,6 +2914,47 @@ mod tests {
     use super::*;
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable;
+
+    /// A red note is never folded away with the others: it stands above
+    /// the fold, which counts and holds the rest only; many of them are
+    /// counted above their box.
+    #[test]
+    fn the_red_notes_stand_above_the_folded_ones() {
+        let shown = |reds: usize| {
+            let mut notes = vec!["the ground: a surface".to_owned()];
+            for k in 0..reds {
+                notes.push(match k % 2 {
+                    0 => format!("NOT ON THE SAFE SIDE: reason {k}"),
+                    _ => format!("NOT CHECKED: span {k}"),
+                });
+            }
+            notes.push("the wires: as solved".into());
+            let mut h = Harness::new_ui(move |ui| notes_fold(ui, "test", &notes));
+            h.run();
+            h
+        };
+        let mut h = shown(2);
+        assert!(
+            h.get_by_label("NOT ON THE SAFE SIDE: reason 0")
+                .rect()
+                .height()
+                > 0.0
+        );
+        let red = h.get_by_label("NOT CHECKED: span 1").rect().bottom();
+        assert!(h.query_by_label_contains("in red, scroll").is_none());
+        assert!(h.query_by_label_contains("as solved").is_none());
+        assert!(h.get_by_label("Notes (2)").rect().top() > red);
+        h.get_by_label("Notes (2)").click();
+        h.run();
+        let folded = h.get_by_label_contains("as solved");
+        assert!(!format!("{folded:?}").contains("NOT "));
+        assert!(
+            shown(20)
+                .query_by_label("20 notes in red, scroll")
+                .is_some()
+        );
+        assert!(shown(0).query_by_label("Notes (2)").is_some());
+    }
 
     fn rows() -> Vec<Row> {
         vec![
