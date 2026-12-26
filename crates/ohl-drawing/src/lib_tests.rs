@@ -893,7 +893,10 @@ fn the_stringing_table_lists_the_sections_on_the_sheet() {
             ""
         };
         t.stringing_table = toml::from_str(&format!(
-            "place = \"{place}\"\nrows = {n}\ncolumns = [{{ title = \"From\", width =                  \"20 mm\", value = \"{{st.from}}\" }}, {{ title = \"To\", width = \"20 mm\",                  value = \"{{st.to}}\" }}, {{ title = \"Tension\", width = \"30 mm\", value =                  \"{{st.tension}} kN at {{st.case}}\" }}{extra}]"
+            "place = \"{place}\"\nrows = {n}\ncolumns = [{{ title = \"From\", width = \"20 mm\", \
+             value = \"{{st.from}}\" }}, {{ title = \"To\", width = \"20 mm\", value = \
+             \"{{st.to}}\" }}, {{ title = \"Tension\", width = \"30 mm\", value = \"{{st.tension}} \
+             kN at {{st.case}}\" }}{extra}]"
         ))
         .unwrap();
         let o = Options {

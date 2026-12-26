@@ -521,7 +521,9 @@ impl Network {
         let have = net.schema_as_is()?;
         if have > 0 {
             return Err(NetError::Refused(format!(
-                "a network is there already (schema {have}): its library kinds are left as they                  are — lock them one by one (ohl network library lock KIND),                  ohl network library status lists those a computation reads and left unlocked"
+                "a network is there already (schema {have}): its library kinds are left as they \
+                 are — lock them one by one (ohl network library lock KIND), ohl network library \
+                 status lists those a computation reads and left unlocked"
             )));
         }
         net.migrate(Guard::Override(user.to_owned()))?;

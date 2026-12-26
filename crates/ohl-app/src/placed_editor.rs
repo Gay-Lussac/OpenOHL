@@ -445,7 +445,8 @@ impl PlacedEditor {
         self.then_edit = true;
         self.message = Some((
             format!(
-                "structure {} has no structure file: give the new structure type an id, then                  Save, use and edit",
+                "structure {} has no structure file: give the new structure type an id, then Save, \
+                 use and edit",
                 self.id
             ),
             false,

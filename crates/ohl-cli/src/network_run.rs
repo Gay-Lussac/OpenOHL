@@ -761,7 +761,8 @@ pub fn run(command: NetworkCommand) -> Result<(), String> {
                     String::new()
                 } else {
                     format!(
-                        "; left out (you may not see them): {} of other lines, {} of this line                          — checks offline say NOT ALL CHECKED",
+                        "; left out (you may not see them): {} of other lines, {} of this line — \
+                         checks offline say NOT ALL CHECKED",
                         r.left_out.other_lines, r.left_out.this_line
                     )
                 }

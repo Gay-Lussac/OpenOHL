@@ -9,7 +9,8 @@
 # clippy on every plugin crate with its tests,
 # every test (plugin and GPU tests required, not skipped), rustdoc, the
 # book, the documentation links, the book's table of contents (every page
-# once, the manual's parts in order), the validation benchmarks, every plugin
+# once, the manual's parts in order), the words of the programs' texts, the
+# validation benchmarks, every plugin
 # checked (`ohl plugin check`) and a plugin of every kind built from its
 # template. Prints one
 # line per step (`fmt-ok`, `clippy1-ok`, …, `218 cases: 218 passed, 0
@@ -251,6 +252,13 @@ python3 -I tools/check_doc_links.py > /dev/null && ok links-ok || { echo links-F
 python3 -I tools/check_summary.py > /dev/null && ok summary-ok || {
     python3 -I tools/check_summary.py | head -30
     echo summary-FAILED
+    exit 1
+}
+# No text of the programs with a gap of several spaces inside a sentence
+# (2026-12-26).
+python3 -I tools/check_words.py > /dev/null && ok words-ok || {
+    python3 -I tools/check_words.py | head -30
+    echo words-FAILED
     exit 1
 }
 # The programs go online only where docs/development/internet-access.md

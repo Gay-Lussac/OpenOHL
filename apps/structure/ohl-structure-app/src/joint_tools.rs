@@ -598,7 +598,8 @@ impl StructureApp {
                 });
                 Some((
                     format!(
-                        "splice {id} at {joint} joining {}: covers {:.0} mm outer and inner on                          {} (two shear planes); each member end bolts onto it with its own bolts",
+                        "splice {id} at {joint} joining {}: covers {:.0} mm outer and inner on {} \
+                         (two shear planes); each member end bolts onto it with its own bolts",
                         members.join(", "),
                         COVER_THICKNESS * 1000.0,
                         if angles { "both legs" } else { "its flat part" }
