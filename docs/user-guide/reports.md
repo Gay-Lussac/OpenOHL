@@ -1100,8 +1100,14 @@ the file names, or those of `--case`; `--csv` writes the pairs closer than
 required, `F-every-pair.csv` beside it every pair. `ohl report
 thermal-limit` searches as `ohl thermal clearance-limit` does with the same
 files (steps of 10 °C, then to 0.5 °C), the whole line; `--ambient` adds
-the currents at the limits. What the search does not take (`--local`,
-`--section`) is refused.
+the currents at the limits.
+
+**An option that the report asked does not take is refused**, with the
+reports that take it (*wires: --surface is not taken (the reports that take
+it: summary, heights, clearances)*). With `--also`, an option that only some
+of the reports take is said for the others in a line. The clearances, the
+wires, the internal clearances and the thermal limit check **one** rule file:
+several `--rules` are refused.
 
 The vegetation and danger trees are an option of the check's own command:
 `ohl lidar vegetation LINE … --report F.html` writes the page beside its

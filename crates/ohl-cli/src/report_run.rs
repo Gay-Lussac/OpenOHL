@@ -176,15 +176,17 @@ pub struct ReportArgs {
     /// Thermal limit: an ambient case, by name (repeatable; default: all).
     #[arg(long, requires = "ambient")]
     pub ambient_case: Vec<String>,
-    /// Thermal limit: ieee738, cigre601 or cigre207.
-    #[arg(long, default_value = "ieee738")]
-    pub method: String,
-    /// Thermal limit: the lowest conductor temperature tried, °C.
-    #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
-    pub min_temp: f64,
-    /// Thermal limit: the highest conductor temperature tried, °C.
-    #[arg(long, default_value_t = 150.0)]
-    pub max_temp: f64,
+    /// Thermal limit: ieee738 (default), cigre601 or cigre207.
+    #[arg(long)]
+    pub method: Option<String>,
+    /// Thermal limit: the lowest conductor temperature tried, °C (default
+    /// 0).
+    #[arg(long, allow_hyphen_values = true)]
+    pub min_temp: Option<f64>,
+    /// Thermal limit: the highest conductor temperature tried, °C (default
+    /// 150).
+    #[arg(long)]
+    pub max_temp: Option<f64>,
     /// Material: the parts library, a .ohlparts file or a folder of them
     /// (default: the project's own, else the .ohlparts files next to the
     /// line).
@@ -199,10 +201,11 @@ pub struct ReportArgs {
     #[arg(long)]
     pub measure: Option<String>,
     /// Clearances: the point cloud (as `ohl zones --cloud`; default: the
-    /// project's own).
+    /// project's own). Wires, thermal limit: the same (default: none).
     #[arg(long)]
     pub cloud: Option<String>,
-    /// Clearances: read no point cloud (the ground only).
+    /// Clearances, wires, thermal limit: read no point cloud (the ground
+    /// only).
     #[arg(long, conflicts_with = "cloud")]
     pub no_cloud: bool,
     /// A section of the summary, the spans, the departure angles, the
@@ -213,12 +216,15 @@ pub struct ReportArgs {
     /// The sections of a circuit, by name (repeatable).
     #[arg(long)]
     pub circuit: Vec<String>,
-    /// Survey points (CSV / XYZ) for the ground (default for a project:
-    /// its surface of the checks, else its active surface; none: no
-    /// ground).
+    /// Survey points (CSV / XYZ) for the ground of the summary, the
+    /// heights and the clearances (default for a project: its surface of
+    /// the checks, else its active surface; none: no ground), of the wires
+    /// and the thermal limit (default: the ground of --cloud, else none).
     #[arg(long)]
     pub terrain: Option<PathBuf>,
-    /// A terrain surface stored in the project, by name, as the ground.
+    /// Summary, heights, clearances: a terrain surface stored in the
+    /// project, by name, as the ground. Refused by the wires and the
+    /// thermal limit, whose ground is that of --terrain or --cloud.
     #[arg(long, conflicts_with = "terrain")]
     pub surface: Option<String>,
     /// Summary: leave out the sagging data (one Sagging panel table per
@@ -265,7 +271,7 @@ pub struct ReportArgs {
     pub html: Option<PathBuf>,
     /// The notes on its first page: a file (.ohlnotes; default: the
     /// project's own, for a line file the one beside it, `LINE.ohlnotes`).
-    #[arg(long)]
+    #[arg(long, requires = "html")]
     pub notes: Option<PathBuf>,
     /// The page without the project's notes.
     #[arg(long, conflicts_with = "notes")]
@@ -344,8 +350,209 @@ fn ground(a: &ReportArgs) -> Result<Option<(ohl_terrain::Terrain, String)>, Stri
     crate::zones_run::stored_ground(&session, a.surface.as_deref())
 }
 
+/// The options that only some reports take: whether each is given, and the
+/// reports that take it.
+fn taken_by(a: &ReportArgs) -> Vec<(&'static str, bool, &'static [Kind])> {
+    use Kind::{
+        Alignments, Clearances, Criteria, Departure, Galloping, Heights, Internal, Material, Spans,
+        StructureLoads, Summary, ThermalLimit, Usage, WireData, Wires,
+    };
+    // (Those that solve wires.)
+    const SOLVED: &[Kind] = &[
+        Summary,
+        Heights,
+        Clearances,
+        Wires,
+        Internal,
+        Galloping,
+        ThermalLimit,
+        Spans,
+        Departure,
+        StructureLoads,
+        Usage,
+    ];
+    const THERMAL: &[Kind] = &[ThermalLimit];
+    let sections: &[Kind] = &[
+        Summary,
+        Spans,
+        Departure,
+        StructureLoads,
+        Material,
+        WireData,
+    ];
+    vec![
+        (
+            "--weather",
+            a.weather.is_some(),
+            &[
+                Summary,
+                Criteria,
+                Heights,
+                Clearances,
+                Wires,
+                Internal,
+                Galloping,
+                ThermalLimit,
+                Spans,
+                Departure,
+                StructureLoads,
+                Usage,
+            ],
+        ),
+        ("--case", a.case.is_some(), SOLVED),
+        (
+            "--structures-as",
+            a.model.structures_as.is_some(),
+            &[
+                Summary,
+                Criteria,
+                Heights,
+                Wires,
+                Internal,
+                Galloping,
+                Spans,
+                Departure,
+                StructureLoads,
+                Usage,
+            ],
+        ),
+        (
+            "--structure-reference ignore",
+            !a.model.structure_reference,
+            SOLVED,
+        ),
+        ("--other-line", !a.other_line.is_empty(), &[Wires]),
+        ("--condition", !a.condition.is_empty(), &[Spans, Departure]),
+        ("--alignment", !a.alignment.is_empty(), &[Alignments]),
+        (
+            "--local",
+            a.local,
+            &[
+                Summary,
+                Clearances,
+                Wires,
+                Internal,
+                Galloping,
+                Spans,
+                Departure,
+                StructureLoads,
+                Usage,
+            ],
+        ),
+        ("--params", a.params.is_some(), &[Galloping]),
+        ("--ambient", a.ambient.is_some(), THERMAL),
+        ("--method", a.method.is_some(), THERMAL),
+        ("--min-temp", a.min_temp.is_some(), THERMAL),
+        ("--max-temp", a.max_temp.is_some(), THERMAL),
+        ("--parts", a.parts.is_some(), &[Material]),
+        ("--page-each", a.page_each, &[StructureLoads, Material]),
+        ("--measure", a.measure.is_some(), &[Clearances]),
+        (
+            "--cloud",
+            a.cloud.is_some(),
+            &[Clearances, Wires, ThermalLimit],
+        ),
+        ("--no-cloud", a.no_cloud, &[Clearances, Wires, ThermalLimit]),
+        ("--section", !a.section.is_empty(), sections),
+        (
+            "--circuit",
+            !a.circuit.is_empty(),
+            &[
+                Summary,
+                Clearances,
+                Spans,
+                Departure,
+                StructureLoads,
+                Material,
+                WireData,
+            ],
+        ),
+        (
+            "--terrain",
+            a.terrain.is_some(),
+            &[Summary, Heights, Clearances, Wires, ThermalLimit],
+        ),
+        (
+            "--surface",
+            a.surface.is_some(),
+            &[Summary, Heights, Clearances],
+        ),
+        ("--no-sagging", a.no_sagging, &[Summary]),
+        ("--no-wire-lengths", a.no_wire_lengths, &[Summary]),
+        ("--height-limit", a.height_limit.is_some(), &[Heights]),
+        (
+            "--rules",
+            !a.rules.is_empty(),
+            &[
+                Criteria,
+                Heights,
+                Clearances,
+                Wires,
+                Internal,
+                ThermalLimit,
+                Departure,
+                Usage,
+            ],
+        ),
+        (
+            "--load-cases",
+            a.load_cases.is_some(),
+            &[Criteria, StructureLoads, Usage],
+        ),
+        (
+            "--threads",
+            a.threads.is_some(),
+            &[Summary, Heights, Spans, Departure],
+        ),
+    ]
+}
+
+/// Refuses an option given that none of the reports asked takes (until
+/// 2026-12-26 it was left out unsaid); one that only some of them take is
+/// said for the others.
+fn refuse_unused(a: &ReportArgs) -> Result<(), String> {
+    let mut asked = vec![a.kind];
+    for k in &a.also {
+        if !asked.contains(k) {
+            asked.push(*k);
+        }
+    }
+    let names = |of: &[Kind]| of.iter().map(|k| k.name()).collect::<Vec<_>>().join(", ");
+    for (option, given, by) in taken_by(a) {
+        if !given {
+            continue;
+        }
+        let without: Vec<Kind> = (asked.iter().copied())
+            .filter(|k| !by.contains(k))
+            .collect();
+        if without.len() == asked.len() {
+            return Err(format!(
+                "{}: {option} is not taken (the reports that take it: {})",
+                names(&asked),
+                names(by)
+            ));
+        }
+        if !without.is_empty() {
+            println!("note: {option} is not taken by: {}", names(&without));
+        }
+    }
+    Ok(())
+}
+
+/// The one rule file of a report that checks one.
+fn one_rule_file(a: &ReportArgs) -> Result<&PathBuf, String> {
+    match a.rules.as_slice() {
+        [one] => Ok(one),
+        _ => Err(format!(
+            "{}: --rules: the one rule file checked",
+            a.kind.name()
+        )),
+    }
+}
+
 /// `ohl report`.
 pub fn run(a: &ReportArgs) -> Result<(), String> {
+    refuse_unused(a)?;
     let mut all = vec![one(a)?];
     for &kind in &a.also {
         let mut b = a.clone();
@@ -513,10 +720,7 @@ fn one(a: &ReportArgs) -> Result<One, String> {
             )
         }
         Kind::Wires => {
-            let rules = a
-                .rules
-                .first()
-                .ok_or("--rules: the rule file of the wire clearances")?;
+            let rules = one_rule_file(a)?;
             let chosen: Vec<ohl_weather::WeatherCase> = match &a.case {
                 Some(name) => cases
                     .iter()
@@ -612,10 +816,7 @@ fn one(a: &ReportArgs) -> Result<One, String> {
             )
         }
         Kind::Internal => {
-            let rules = a
-                .rules
-                .first()
-                .ok_or("--rules: the rule file with [[internal_rule]] tables")?;
+            let rules = one_rule_file(a)?;
             let weather = a
                 .weather
                 .clone()
@@ -1169,9 +1370,7 @@ fn thermal_limit(a: &ReportArgs, title: &str, date: &str) -> Result<ohl_reports:
     if a.local || a.model.structures_as.is_some() {
         return Err("thermal-limit: --local and --structures-as are not taken".into());
     }
-    let [rules] = a.rules.as_slice() else {
-        return Err("thermal-limit: --rules: the one rule file of the clearances".into());
-    };
+    let rules = one_rule_file(a)?;
     let found = crate::thermal_run::search(
         &crate::thermal_run::LimitArgs {
             targets: crate::thermal_run::TargetArgs {
@@ -1183,7 +1382,7 @@ fn thermal_limit(a: &ReportArgs, title: &str, date: &str) -> Result<ohl_reports:
                 case: a.case.clone(),
                 ambient: a.ambient.clone(),
                 ambient_case: a.ambient_case.clone(),
-                method: a.method.clone(),
+                method: a.method.clone().unwrap_or_else(|| "ieee738".into()),
                 rules: Some(rules.clone()),
                 clearance: None,
                 terrain: a.terrain.clone(),
@@ -1196,8 +1395,8 @@ fn thermal_limit(a: &ReportArgs, title: &str, date: &str) -> Result<ohl_reports:
                 thin: None,
                 csv: None,
             },
-            min_temp: a.min_temp,
-            max_temp: a.max_temp,
+            min_temp: a.min_temp.unwrap_or(0.0),
+            max_temp: a.max_temp.unwrap_or(150.0),
             step: 10.0,
             tolerance: 0.5,
         },

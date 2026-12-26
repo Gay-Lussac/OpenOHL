@@ -645,3 +645,55 @@ fn the_thermal_limits_are_the_searchs_own() {
     ]);
     assert!(!no.status.success());
 }
+
+/// An option no report asked takes is refused, with who takes it; one that
+/// only another report of the same page takes is said; the wires' report
+/// checks one rule file, never the first of several unsaid.
+#[test]
+fn options_a_report_does_not_take_are_refused() {
+    let d = dir("options");
+    let (line, weather) = (line(), weather());
+    let rules = example("clearance-rules.ohlr").display().to_string();
+    let refused = |args: &[&str], words: &str| {
+        let out = ohl(&[&["report"][..], args].concat());
+        assert!(!out.status.success(), "{args:?}: {}", text(&out));
+        assert!(text(&out).contains(words), "{args:?}: {}", text(&out));
+    };
+    let wires = ["wires", &line, "--rules", &rules, "--weather", &weather];
+    refused(
+        &[&wires[..], &["--surface", "ground"]].concat(),
+        "wires: --surface is not taken (the reports that take it: summary, heights, clearances)",
+    );
+    refused(
+        &[&wires[..], &["--rules", &rules]].concat(),
+        "wires: --rules: the one rule file checked",
+    );
+    for (kind, option) in [
+        ("alignments", &["--section", "S1"][..]),
+        ("wire-data", &["--weather", &weather]),
+        ("spans", &["--terrain", "none.csv"]),
+        ("spans", &["--min-temp", "20"]),
+        ("material", &["--local"]),
+        ("clearances", &["--structures-as", "linear"]),
+        ("criteria", &["--threads", "2"]),
+    ] {
+        let words = format!("{kind}: {} is not taken", option[0]);
+        refused(&[&[kind, &line][..], option].concat(), &words);
+    }
+    let html = d.file("both.html");
+    let out = ok(&ohl(&[
+        "report",
+        "alignments",
+        &line,
+        "--also",
+        "wire-data",
+        "--section",
+        "S1",
+        "--html",
+        &html,
+    ]));
+    assert!(
+        out.contains("note: --section is not taken by: alignments"),
+        "{out}"
+    );
+}
