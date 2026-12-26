@@ -471,7 +471,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &mut crate::plugins::
                     });
             }
             // What is not on the safe side: in sight, not folded away.
-            for n in (plan.notes.iter()).filter(|n| n.starts_with("NOT ON THE SAFE SIDE")) {
+            for n in (plan.notes.iter()).filter(|n| ohl_document::is_warning(n)) {
                 crate::field_common::note_label(ui, n);
             }
             if !plan.renamed.is_empty() || !plan.notes.is_empty() {

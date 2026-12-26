@@ -99,21 +99,34 @@ fn head_with(h: &mut String, title: &str, what: &str, date: &str, extra: &str) {
     let _ = writeln!(h, "<p class=\"warn\">{}</p>", esc(WARNING));
 }
 
-/// A list of `items`, those saying NOT ON THE SAFE SIDE, NOT CHECKED, NOT
-/// ALL CHECKED or NOT COUNTED marked (at their start or after what they are
-/// about).
+/// What a note says of what is left out on the unsafe side.
+pub const NOT_SAFE: &str = "NOT ON THE SAFE SIDE";
+
+/// What a note says of what was not checked.
+pub const NOT_CHECKED: &str = "NOT CHECKED";
+
+/// What a note says of a result of which a part was not checked.
+pub const NOT_ALL_CHECKED: &str = "NOT ALL CHECKED";
+
+/// Whether `note` says that something was not checked, at its start or
+/// after what it is about: with one, nothing passes plainly.
+pub fn is_open(note: &str) -> bool {
+    note.contains(NOT_CHECKED) || note.contains(NOT_ALL_CHECKED)
+}
+
+/// Whether `note` says what is not on the safe side or not checked: marked
+/// in every report, red and first in every box of notes of the
+/// applications. The one place these words are decided (2026-12-26).
+pub fn is_warning(note: &str) -> bool {
+    note.contains(NOT_SAFE) || is_open(note)
+}
+
+/// A list of `items`, those that warn ([`is_warning`]) marked, and those
+/// saying NOT COUNTED (a bill's, which no check counts).
 pub fn list(h: &mut String, items: &[String]) {
     h.push_str("<ul>\n");
     for i in items {
-        if [
-            "NOT ON THE SAFE SIDE",
-            "NOT CHECKED",
-            "NOT ALL CHECKED",
-            "NOT COUNTED",
-        ]
-        .iter()
-        .any(|w| i.contains(w))
-        {
+        if is_warning(i) || i.contains("NOT COUNTED") {
             let _ = writeln!(h, "<li class=\"notsafe\">{}</li>", esc(i));
         } else {
             let _ = writeln!(h, "<li>{}</li>", esc(i));
@@ -149,12 +162,7 @@ impl Judgement {
         compared: bool,
         said: impl IntoIterator<Item = S>,
     ) -> Self {
-        let open = || {
-            said.into_iter().any(|s| {
-                let s = s.as_ref();
-                s.contains("NOT CHECKED") || s.contains("NOT ALL CHECKED")
-            })
-        };
+        let open = || said.into_iter().any(|s| is_open(s.as_ref()));
         if over {
             Self::Over
         } else if open() {
@@ -838,6 +846,28 @@ fn table_html(h: &mut String, t: &Table) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The words are found wherever they stand; NOT COUNTED is marked in a
+    /// page's list only.
+    #[test]
+    fn the_words_that_warn() {
+        for (note, warning, open) in [
+            ("NOT ON THE SAFE SIDE: a part left out", true, false),
+            ("S1: a part left out, NOT ON THE SAFE SIDE", true, false),
+            ("S2: NOT CHECKED", true, true),
+            ("NOT ALL CHECKED: 3 cases", true, true),
+            ("NOT COUNTED: a bolt", false, false),
+            ("Checked, on the safe side", false, false),
+        ] {
+            assert_eq!((is_warning(note), is_open(note)), (warning, open), "{note}");
+        }
+        let mut h = String::new();
+        list(
+            &mut h,
+            &["NOT COUNTED: a bolt".into(), "A definition".into()],
+        );
+        assert_eq!(h.matches("notsafe").count(), 1);
+    }
 
     #[test]
     fn a_document_is_one_page_without_external_resources() {

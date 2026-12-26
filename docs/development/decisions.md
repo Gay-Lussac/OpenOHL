@@ -25,6 +25,9 @@ Built, in active development (not approved yet).
   Create the members; in Weight & quantities the red ones stand above the bill, before under it; the red notes of a
   joint's plate checks stand above the list of every check. They are red now; some were in the warning colour.
 - **OHL-Foundations** counts what the structure on giving feet has to say beside the other counts above the results.
+- **The words that make a note red are decided once** (`ohl_document::is_warning`): NOT ON THE SAFE SIDE, NOT CHECKED,
+  NOT ALL CHECKED, at the start of a note or after what it is about. The reports' lists, the checks' notes and the boxes
+  of the three applications ask it. NOT COUNTED is marked in a report's list only.
 - **The word branch** also in the messages of `ohl parts --against` and `ohl network import` and in two texts of
   OHL-Structure.
 

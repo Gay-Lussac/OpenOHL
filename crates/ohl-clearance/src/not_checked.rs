@@ -26,7 +26,7 @@ use crate::geometry::P3;
 
 /// How every note of something not checked begins, one that is on the safe
 /// side too.
-const NOT: &str = "NOT CHECKED";
+const NOT: &str = ohl_document::NOT_CHECKED;
 
 /// How a note of something not checked begins here.
 pub const MARK: &str = "NOT CHECKED, NOT ON THE SAFE SIDE";
@@ -302,27 +302,23 @@ pub fn note(rule: &str, why: Why) -> String {
 /// The notes of a check that say something was not checked ("NOT CHECKED:
 /// …", [`MARK`]), at their start or after what they are about.
 pub fn left_out(notes: &[String]) -> usize {
-    let open = |n: &&String| n.contains(NOT) || n.contains("NOT ALL CHECKED");
-    notes.iter().filter(open).count()
+    notes.iter().filter(|n| ohl_document::is_open(n)).count()
 }
-
-/// What a note says of what is left out on the unsafe side.
-const UNSAFE: &str = "NOT ON THE SAFE SIDE";
 
 /// Whether `note` says what is not on the safe side or not checked, at its
 /// start or after what it is about (`S1: … NOT ON THE SAFE SIDE …`; only at
-/// its start before 2026-12-26).
+/// its start before 2026-12-26): [`ohl_document::is_warning`], where the
+/// words are decided.
 pub fn is_warning(note: &str) -> bool {
-    [UNSAFE, NOT, "NOT ALL CHECKED"]
-        .iter()
-        .any(|w| note.contains(w))
+    ohl_document::is_warning(note)
 }
 
 /// The head line `text` of a result with how many of `notes`, which stand
 /// below it, say NOT ON THE SAFE SIDE ("…; 3 notes NOT ON THE SAFE SIDE
 /// below"; none: as it is): nobody reads or quotes the line without it.
 pub fn head_line<S: AsRef<str>>(text: &str, notes: &[S]) -> String {
-    let n = notes.iter().filter(|n| n.as_ref().contains(UNSAFE)).count();
+    let unsafe_side = |n: &&S| n.as_ref().contains(ohl_document::NOT_SAFE);
+    let n = notes.iter().filter(unsafe_side).count();
     if n == 0 {
         return text.to_owned();
     }
@@ -331,7 +327,7 @@ pub fn head_line<S: AsRef<str>>(text: &str, notes: &[S]) -> String {
         None => (text, ""),
     };
     let s = if n == 1 { "" } else { "s" };
-    format!("{text}; {n} note{s} {UNSAFE} below{end}")
+    format!("{text}; {n} note{s} {} below{end}", ohl_document::NOT_SAFE)
 }
 
 /// Whether `note` is a rule's [`Why::NoCase`].

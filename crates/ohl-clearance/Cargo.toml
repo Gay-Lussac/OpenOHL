@@ -10,6 +10,7 @@ authors.workspace = true
 
 [dependencies]
 ohl-core.workspace = true
+ohl-document.workspace = true
 ohl-files.workspace = true
 serde.workspace = true
 toml.workspace = true

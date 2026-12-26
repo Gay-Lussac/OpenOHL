@@ -2073,7 +2073,7 @@ fn layout_notes(ui: &mut egui::Ui, p: &Preview) {
         .notes
         .iter()
         .filter(|n| !n.starts_with(ohl_structure_link::earlier_layout::KEPT_NOTE))
-        .partition(|n| n.contains("NOT ON THE SAFE SIDE"));
+        .partition(|n| ohl_structure_link::state::is_warning(n));
     for n in unsafe_side {
         ui.label(
             egui::RichText::new(n.as_str())

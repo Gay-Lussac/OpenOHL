@@ -35,10 +35,10 @@ use ohl_clearance::rules::{WindSides, WindSteps};
 pub use ohl_ui::notes::{LIST_HEIGHT, Tone, list, list_height, list_rows, notes, toned};
 
 /// How a note is written: red where it says that something is not on the
-/// safe side or not checked ([`ohl_clearance::not_checked::is_warning`], the
-/// words of the checks and their reports), else plain.
+/// safe side or not checked ([`ohl_document::is_warning`], the words of
+/// the checks and their reports), else plain.
 pub fn tone(note: &str) -> Tone {
-    match ohl_clearance::not_checked::is_warning(note.trim_start_matches(['\u{2022}', ' '])) {
+    match ohl_document::is_warning(note) {
         true => Tone::Red,
         false => Tone::Plain,
     }

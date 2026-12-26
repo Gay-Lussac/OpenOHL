@@ -4413,6 +4413,7 @@ version = "0.0.4"
 dependencies = [
  "ohl-cables",
  "ohl-core",
+ "ohl-document",
  "ohl-files",
  "ohl-line",
  "ohl-sections",

@@ -1017,8 +1017,7 @@ pub struct LoadsPage {
 /// stale, then the rest, each in its own order.
 fn toned(notes: &[String]) -> Vec<(help::Tone, String)> {
     help::toned(notes.iter().flat_map(|n| n.split('\n')), |n| {
-        if n.starts_with("NOT ALL CHECKED") || n.contains("STALE") || ohl_loads::capacity::marks(n)
-        {
+        if ohl_document::is_warning(n) || n.contains("STALE") {
             help::Tone::Red
         } else if n.starts_with("They may be stale") {
             help::Tone::Warning

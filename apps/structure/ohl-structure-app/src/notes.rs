@@ -7,13 +7,12 @@
 //! fit counted above the box (2026-12-26).
 
 use eframe::egui;
-use ohl_structure_link::state::{NOT_ALL_CHECKED_NOTE, NOT_SAFE_NOTE};
 use ohl_ui::notes::{Tone, toned};
 
-/// How a note is written: red with the words that keep a result from
-/// passing ([`ohl_structure_link::state`]), else plain.
+/// How a note is written: red with the words that warn in every report
+/// ([`ohl_structure_link::state::is_warning`]), else plain.
 pub(crate) fn tone(note: &str) -> Tone {
-    match note.contains(NOT_SAFE_NOTE) || note.contains(NOT_ALL_CHECKED_NOTE) {
+    match ohl_structure_link::state::is_warning(note) {
         true => Tone::Red,
         false => Tone::Plain,
     }

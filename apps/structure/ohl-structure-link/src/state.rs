@@ -44,11 +44,13 @@ use crate::{CaseResult, UsageClass, classify};
 
 /// What a note of a case or a run says when what it left out can make a
 /// usage too low.
-pub const NOT_SAFE_NOTE: &str = "NOT ON THE SAFE SIDE";
+pub const NOT_SAFE_NOTE: &str = ohl_document::NOT_SAFE;
 
 /// What a note says first when a load or a check was left out for want of
 /// something the file does not give.
-pub const NOT_ALL_CHECKED_NOTE: &str = "NOT ALL CHECKED";
+pub const NOT_ALL_CHECKED_NOTE: &str = ohl_document::NOT_ALL_CHECKED;
+
+pub use ohl_document::is_warning;
 
 /// Why a result older than the file is never a pass ([`State::outdated`]).
 pub const OUTDATED: &str = "the file, the load table or what is run changed since: run again";
