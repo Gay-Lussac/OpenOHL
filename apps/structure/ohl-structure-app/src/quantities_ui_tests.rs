@@ -127,7 +127,11 @@ fn the_panel_counts_says_and_keeps_the_factor() {
     ));
     assert!(shows(&h, "Bill of materials ("));
     assert!(shows(&h, "plate 10 mm"));
-    assert!(shows(&h, "NOT ON THE SAFE SIDE"));
+    // What makes the mass too low stands above the bill, not after it.
+    let red = h.query_all_by_label_contains("NOT ON THE SAFE SIDE");
+    let first = red.map(|n| n.rect().top()).fold(f32::INFINITY, f32::min);
+    let bill = h.get_by_label_contains(" lines)").rect().top();
+    assert!(first < bill, "{first} {bill}");
     if ohl_render::headless_device().is_ok()
         && let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
     {

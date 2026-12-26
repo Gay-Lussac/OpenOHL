@@ -118,6 +118,7 @@ structure to be open from there.
 | **NOT ON THE SAFE SIDE here: n** | What makes the answer too favourable because of this foundation, its ground, its loads or the check, and what makes it safe. |
 | **by the methods themselves: n** | What the methods leave out whatever they calculate: NOT ON THE SAFE SIDE too, and the same for every foundation. |
 | **Typical, assumed or not given, to be confirmed on site: n** | The values of the ground and the fill the site has still to confirm, and those nobody gave. |
+| **on giving feet: n** | On [giving feet](#the-structure-on-giving-feet): the load cases that fail and the results missing, NOT ON THE SAFE SIDE. |
 | **Its parameters** | The parameter file the plugin read (`Plugins/<plugin>.toml`). |
 
 These stand above the table and never scroll away. A click on a count opens its list, which stands
@@ -204,7 +205,7 @@ has slipped instead of 1.2 s.
 
 ![The answer on giving feet: what governs each foot, two bars that are pulled on feet that do not move and pressed on giving ones, the ten members changed most with the load case and the feet that are soft, then the largest changes](../images/foundations-app-giving.png)
 
-**The structure on giving feet**, below the table, says what came of it, the first first: the load cases
+<a id="the-structure-on-giving-feet"></a>**The structure on giving feet**, below the table, says what came of it, the first first: the load cases
 that fail and the feet at their resistance, the bars pulled on feet that do not move and pressed on giving
 ones, the ten members changed most, then the largest changes and how far each foot sinks, rises, shifts
 and tilts in each load case. The same stands in the report.

@@ -579,6 +579,9 @@ fn a_pole_the_ground_does_not_hold() {
     ] {
         assert!(has(&h, words), "{words}");
     }
+    // Counted beside the other counts, which never scroll away.
+    let count = format!("on giving feet: {}", on.outcome().len());
+    assert!(has(&h, &count), "{count}");
     screen_shot(&mut h, "foundation-pole-falls");
 }
 

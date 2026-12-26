@@ -113,7 +113,9 @@ nothing of the wires here.
 - The wires' pulls are the line's, solved case by case: a share of a pull
   is the code's assumption, not a new solve.
   [How the forces are worked out](../theory/structure-loads.md#load-cases-a-design-code-makes-for-each-structure).
-- A plugin's own limits are in its notes, in the window and in the results.
+- A plugin's own limits are in its notes, in the window and in the results:
+  in the window those not on the safe side in red and first, with how many
+  cases have them.
 
 See also: [Structure load cases](structure-load-cases.md) (the parts a case
 is made of), [Plugins](../development/plugins.md#load-cases-of-a-structure)

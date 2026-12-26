@@ -716,6 +716,22 @@ impl StructureApp {
                 }
             });
         if let Some(r) = shown {
+            // The red notes in sight, each once with the parts it is of.
+            let mut red: Vec<(&str, Vec<String>)> = Vec::new();
+            for p in here.iter().filter_map(|&k| r.plates.get(k)) {
+                let part = format!("{} {}", p.plate, p.part.words());
+                for n in &p.notes {
+                    if crate::notes::tone(n) != ohl_ui::notes::Tone::Red {
+                        continue;
+                    }
+                    match red.iter_mut().find(|(m, _)| m == n) {
+                        Some((_, of)) => of.push(part.clone()),
+                        None => red.push((n, vec![part.clone()])),
+                    }
+                }
+            }
+            let red = (red.iter()).map(|(n, of)| format!("{}: {n}", of.join(", ")));
+            crate::notes::show(ui, "joint-plate-red", 90.0, red);
             egui::CollapsingHeader::new(format!("Each check in case {shown_name}"))
                 .id_salt("joint-plate-checks-each")
                 .show(ui, |ui| {

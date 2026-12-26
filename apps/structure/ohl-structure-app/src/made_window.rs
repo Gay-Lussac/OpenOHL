@@ -1107,28 +1107,19 @@ fn cases_list(ui: &mut egui::Ui, m: &MadeCases) {
         });
 }
 
-/// What the plugin says of all of them: not on the safe side first.
+/// What the plugin says of all of them, and the red notes of single ones
+/// with how many cases have them: the red ones first.
 fn notes(ui: &mut egui::Ui, m: &MadeCases) {
-    let not_safe = |n: &&String| n.starts_with("NOT ON THE SAFE SIDE");
-    for n in m.notes.iter().filter(not_safe) {
-        ui.colored_label(ui.visuals().warn_fg_color, n);
-    }
     let mut of_cases: BTreeMap<&str, usize> = BTreeMap::new();
-    for n in m.cases.iter().flat_map(|c| &c.notes).filter(not_safe) {
-        *of_cases.entry(n).or_default() += 1;
+    for n in m.cases.iter().flat_map(|c| &c.notes) {
+        if crate::notes::tone(n) == ohl_ui::notes::Tone::Red {
+            *of_cases.entry(n).or_default() += 1;
+        }
     }
-    for (n, k) in of_cases {
-        ui.colored_label(ui.visuals().warn_fg_color, format!("{n} ({k} cases)"));
-    }
-    let rest: Vec<&String> = m.notes.iter().filter(|n| !not_safe(n)).collect();
-    if !rest.is_empty() {
-        egui::ScrollArea::vertical()
-            .id_salt("made-notes")
-            .max_height(80.0)
-            .show(ui, |ui| {
-                for n in rest {
-                    ui.label(egui::RichText::new(n).small());
-                }
-            });
-    }
+    let of_cases = (of_cases.into_iter()).map(|(n, k)| match k {
+        1 => format!("{n} (1 case)"),
+        _ => format!("{n} ({k} cases)"),
+    });
+    let all = m.notes.iter().cloned().chain(of_cases);
+    crate::notes::show(ui, "made-notes", 120.0, all);
 }

@@ -240,6 +240,10 @@ impl StructureApp {
             .and_then(|a| a.get("dead_load_factor"))
             .and_then(|v| v.as_float().or_else(|| v.as_integer().map(|i| i as f64)));
         totals_ui(ui, b, factor);
+        // What makes the mass too low stands above the bill, which is long.
+        let red = |n: &&String| crate::notes::tone(n) == ohl_ui::notes::Tone::Red;
+        crate::notes::show(ui, "quantities-red", 90.0, b.notes.iter().filter(red));
+        let others: Vec<&String> = b.notes.iter().filter(|n| !red(n)).collect();
         egui::ScrollArea::vertical()
             .id_salt("quantities-body")
             .auto_shrink([false, true])
@@ -265,16 +269,12 @@ impl StructureApp {
                             });
                     });
                 }
-                egui::CollapsingHeader::new(format!("Notes ({})", b.notes.len()))
+                egui::CollapsingHeader::new(format!("Notes ({})", others.len()))
                     .id_salt("quantities-notes")
                     .default_open(true)
                     .show(ui, |ui| {
-                        for n in &b.notes {
-                            if n.contains("NOT ON THE SAFE SIDE") {
-                                error_label(ui, n.as_str());
-                            } else {
-                                ui.label(n.as_str());
-                            }
+                        for n in &others {
+                            ui.label(n.as_str());
                         }
                     });
             });

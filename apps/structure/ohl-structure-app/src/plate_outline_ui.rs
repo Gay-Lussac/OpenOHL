@@ -324,15 +324,8 @@ fn edges_and_checks(ui: &mut egui::Ui, p: &PlateDetail, usage: &[UsageRow]) {
             );
         }
     } else {
-        egui::ScrollArea::vertical()
-            .id_salt(("plate-notes", p.id.as_str()))
-            .max_height(110.0)
-            .auto_shrink([false, true])
-            .show(ui, |ui| {
-                for n in &p.notes {
-                    ui.colored_label(ui.visuals().error_fg_color, egui::RichText::new(n).small());
-                }
-            });
+        let red = ohl_ui::notes::toned(&p.notes, |_| ohl_ui::notes::Tone::Red);
+        ohl_ui::notes::notes(ui, ("plate-notes", p.id.as_str()), 110.0, &red);
     }
     if !usage.is_empty() {
         ui.label(egui::RichText::new("Its checks, the last run (largest over the cases)").small());

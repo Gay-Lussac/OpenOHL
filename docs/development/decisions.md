@@ -8,6 +8,26 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-26 (red notes always in sight)
+
+Built, in active development (not approved yet).
+[Red notes are always in sight](../user-guide/desktop-app.md#red-notes-are-always-in-sight).
+
+- **A red note never lies hidden below the edge of a box or in a fold.** One box does it in the three applications
+  (`ohl_ui::notes`): the red notes first, then those in the warning colour, then the rest, each group in the order it
+  came in (a plugin's too). When the red ones do not all fit, a red line above the box says how many there are. The
+  lower edge of every such box is dragged.
+- **The check windows of OHL-Design folded what is NOT ON THE SAFE SIDE or NOT CHECKED with the other notes**; it
+  stands above the table now. *Notes (n)* counts the others only.
+- **Structure loads**: a load case's own notes, what Before Run leaves out, what was not computed and what was not
+  solved. **Design codes** and **Project created**: the plugin's notes.
+- **OHL-Structure**: the notes of Load cases by a design code, Load cases from a design code, Choose the members and
+  Create the members; in Weight & quantities the red ones stand above the bill, before under it; the red notes of a
+  joint's plate checks stand above the list of every check. They are red now; some were in the warning colour.
+- **OHL-Foundations** counts what the structure on giving feet has to say beside the other counts above the results.
+- **The word branch** also in the messages of `ohl parts --against` and `ohl network import` and in two texts of
+  OHL-Structure.
+
 ## 2026-12-26 (the ice on a post insulator itself)
 
 **Decision (2026-12-13):** "Approve", for the post's own ice (and its deflection, not built yet). Built, in active

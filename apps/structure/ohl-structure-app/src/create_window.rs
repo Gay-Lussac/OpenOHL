@@ -1111,31 +1111,10 @@ fn proposal(ui: &mut egui::Ui, c: &Creation, accepted: &mut BTreeSet<String>) {
             ui.label(egui::RichText::new(x).color(warn));
         }
     }
-    // The notes: NOT ON THE SAFE SIDE in a box of their own (always
-    // shown first), the rest in another; both of a fixed height (long
-    // reports scroll, the window stays closable).
-    let all: Vec<&String> = c.notes.iter().chain(&s.notes).collect();
-    let (safe, other): (Vec<&String>, Vec<&String>) = all
-        .into_iter()
-        .partition(|n| n.starts_with("NOT ON THE SAFE SIDE"));
-    if !safe.is_empty() {
-        egui::ScrollArea::vertical()
-            .id_salt("create-safe")
-            .max_height(70.0)
-            .show(ui, |ui| {
-                for n in safe {
-                    ui.label(egui::RichText::new(n).color(warn));
-                }
-            });
-    }
-    egui::ScrollArea::vertical()
-        .id_salt("create-notes")
-        .max_height(60.0)
-        .show(ui, |ui| {
-            for n in other {
-                ui.label(egui::RichText::new(n).small());
-            }
-        });
+    // The notes in one box, NOT ON THE SAFE SIDE first (long reports
+    // scroll, the window stays closable).
+    let all = c.notes.iter().chain(&s.notes);
+    crate::notes::show(ui, "create-notes", 130.0, all);
     if !s.over_target.is_empty() {
         ui.label(
             egui::RichText::new(format!(

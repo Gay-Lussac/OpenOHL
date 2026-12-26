@@ -1014,16 +1014,7 @@ impl StructureApp {
                             r.names.len(),
                             r.names.join(", ")
                         ));
-                        if !r.notes.is_empty() {
-                            egui::ScrollArea::vertical()
-                                .id_salt("code-notes")
-                                .max_height(120.0)
-                                .show(ui, |ui| {
-                                    for n in &r.notes {
-                                        ui.label(egui::RichText::new(n).small());
-                                    }
-                                });
-                        }
+                        crate::notes::show(ui, "code-notes", 120.0, &r.notes);
                         if ui
                             .button("Take them as recipes")
                             .on_hover_text("One recipe per load case (one undo step)")

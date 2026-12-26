@@ -22,6 +22,7 @@ use std::sync::{Arc, Mutex};
 use eframe::egui;
 use ohl_core::budget::{Budget, CancelToken};
 use ohl_structure_link::sizing::{self, Settings, Sizing, SizingInput};
+use ohl_ui::notes::Tone;
 
 use crate::app::StructureApp;
 
@@ -548,31 +549,18 @@ fn proposal(ui: &mut egui::Ui, s: &Sizing, accepted: &mut BTreeSet<String>) {
             ui.label(egui::RichText::new(x).color(warn));
         }
     }
-    // The notes: NOT ON THE SAFE SIDE first, always shown; the rest in a
-    // box of a fixed height (long reports scroll, the window stays
-    // closable).
-    let (safe, other): (Vec<&String>, Vec<&String>) = s
-        .notes
-        .iter()
-        .partition(|n| n.starts_with("NOT ON THE SAFE SIDE"));
-    for n in safe {
-        ui.label(egui::RichText::new(n).color(warn));
+    // The notes in one box, NOT ON THE SAFE SIDE first, then what was not
+    // done (long reports scroll, the window stays closable).
+    let list = ohl_ui::notes::toned(&s.notes, |n| {
+        let not_done = n.contains("off:") || n.contains("cannot") || n.contains("by hand");
+        match crate::notes::tone(n) {
+            Tone::Plain if not_done => Tone::Warning,
+            tone => tone,
+        }
+    });
+    if !list.is_empty() {
+        ohl_ui::notes::notes(ui, "sizing-notes", 130.0, &list);
     }
-    egui::ScrollArea::vertical()
-        .id_salt("sizing-notes")
-        .max_height(90.0)
-        .show(ui, |ui| {
-            for n in other {
-                let text = egui::RichText::new(n);
-                ui.label(
-                    if n.contains("off:") || n.contains("cannot") || n.contains("by hand") {
-                        text.color(warn)
-                    } else {
-                        text.small()
-                    },
-                );
-            }
-        });
     if !s.over_target.is_empty() {
         ui.label(
             egui::RichText::new(format!(

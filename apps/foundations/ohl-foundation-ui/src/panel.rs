@@ -1271,7 +1271,12 @@ impl FoundationPanel {
             // opening its list below.
             ui.horizontal_wrapped(|ui| {
                 let counts = lists.iter().map(|(t, short, all)| (*t, *short, all.len()));
-                for (title, short, n) in counts.chain([(CONFIRM, CONFIRM, s.confirm.len())]) {
+                let giving = s.answer.giving.as_ref().map_or(0, |g| g.outcome().len());
+                let others = [
+                    (CONFIRM, CONFIRM, s.confirm.len()),
+                    (GIVING, "on giving feet", giving),
+                ];
+                for (title, short, n) in counts.chain(others) {
                     if n == 0 {
                         continue;
                     }
@@ -1339,7 +1344,7 @@ impl FoundationPanel {
                     }
                     ui.add_space(6.0);
                     if let Some(g) = &s.answer.giving {
-                        on_giving(ui, wide, g);
+                        on_giving(ui, wide, g, jump);
                     }
                     egui::CollapsingHeader::new("The calculation in short")
                         .default_open(s.came_to.is_none() && s.answer.giving.is_none())
@@ -1427,6 +1432,9 @@ const OUT_OF_DATE: &str = "Out of date: something changed since. It says nothing
 
 /// Over the values a site has still to confirm, and those nobody gave.
 const CONFIRM: &str = "Typical, assumed or not given, to be confirmed on site";
+
+/// Over what the foundation's giving does to the structure.
+const GIVING: &str = "The structure on giving feet";
 
 /// A pick's name, marked where it has changes not saved.
 fn shown_name<T: crate::picked::Kept>(p: &Picked<T>) -> String {
@@ -1682,9 +1690,11 @@ enum Of {
 }
 
 /// What came of the structure on giving feet.
-fn on_giving(ui: &mut egui::Ui, wide: f32, g: &OnGiving) {
-    egui::CollapsingHeader::new("The structure on giving feet")
+fn on_giving(ui: &mut egui::Ui, wide: f32, g: &OnGiving, jump: Option<&str>) {
+    let here = jump == Some(GIVING);
+    let list = egui::CollapsingHeader::new(GIVING)
         .default_open(true)
+        .open(here.then_some(true))
         .show(ui, |ui| {
             let colour = ui.visuals().warn_fg_color;
             for l in g.outcome().into_iter().chain(g.bars()) {
@@ -1762,6 +1772,9 @@ fn on_giving(ui: &mut egui::Ui, wide: f32, g: &OnGiving) {
                 cells.cell(|ui| ui.label(format!("{:.3}\u{b0}", r.tilt.to_degrees())));
             });
         });
+    if here {
+        list.header_response.scroll_to_me(Some(egui::Align::TOP));
+    }
 }
 
 /// The table; the row clicked.

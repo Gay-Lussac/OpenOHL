@@ -84,6 +84,7 @@ mod member_panel;
 mod menus;
 mod misfits;
 mod new_structure;
+mod notes;
 mod notices;
 mod orient_window;
 mod paste_window;

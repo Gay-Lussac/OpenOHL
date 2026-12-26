@@ -305,7 +305,8 @@ second on a real tower of 1 000 joints).
 2. **The totals**: per kind (members, plates, covers, bolts, welds) the
    pieces (**count**), the mass (**mass [kg]**) and the **light count
    [kg]**, the **total**, and the counted mass against the members × the
-   dead-load factor (as a factor and in per cent).
+   dead-load factor (as a factor and in per cent). Under them, in red, what
+   is **NOT ON THE SAFE SIDE**: what makes the mass too low.
 3. **Bill of materials (n lines)** (folded): one line per **kind** and
    **item** — a member's cross-section, `plate 10 mm S355`, `cover 8 mm`, a
    bolt by its library id or `M16 8.8` and its grip, `fillet a 6 mm` —
@@ -317,8 +318,7 @@ second on a real tower of 1 000 joints).
 4. **Joints not defined (n), their parts not counted**: each with why
    (members without a connection, left for a hand detail, a bolted end
    without bolts, a plate without an outline).
-5. **Notes (n)**: how each part was weighed and what was not counted; what
-   is **NOT ON THE SAFE SIDE** in red.
+5. **Notes (n)**: how each part was weighed and what else to know.
 6. **Bill of materials (xlsx)…** writes the bill, every part, the joints
    not defined and the notes as a workbook (also File › Export).
 
