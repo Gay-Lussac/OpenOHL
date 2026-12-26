@@ -3971,7 +3971,9 @@ combinations of them (`states`), keeps the worst (`keep_worst`) and empties them
 usage_order}` (a usage that is not a number: over, ranked above every
 other), re-exported by `ohl-structure-link`. The usage
 (`ohl_loads::capacity`, `CaseUsage` → `StructureUsage`) carries the
-same per structure (`StructureUsage::missing`), marks each `Check` from
+same per structure (`StructureUsage::missing`), names the parameter set
+or the combination of sets kept for it (`StructureUsage::under`,
+2026-12-26: read by the report *Structure loads*), marks each `Check` from
 such loads `incomplete: true`, and `StructureUsage::status()` gives
 `UsageStatus::{NotChecked, Incomplete, Approximate, Pass, Over}` —
 `Incomplete` whenever a wire is missing, whatever the usage;
@@ -7030,10 +7032,14 @@ asks about themselves — no admin question, no audit row.
 **The note beside a joined copy** (2026-12-08, V1-3; OHL-Design's own,
 no project format change): `NAME.ohl.joined` beside each copy in the
 folder of joined projects (`remote::joined_file`,
-`network_window::replica_file`), JSON `{"seq", "revisions", "refs"}` —
+`network_window::replica_file`), JSON `{"seq", "revisions", "refs", "backgrounds"}` —
 the copy's last log entry and its numbers of revisions and of branches
-and tags when the server last gave it (`joined_copy::Held`), written
-after a join and when the copy is closed while joined. Before a join
+and tags when the server last gave it (`joined_copy::Held`), and since
+2026-12-26 the background images, drawings and height model it gave,
+each as `[what, "name, size, date"]` (`ohl_background::held`;
+missing or `null`: not known, a note of an earlier version), written
+after a join and when the copy is closed while joined (the backgrounds
+then as they were at the join). Before a join
 replaces the copy, one that differs from its note, has none or cannot be
 read is copied beside it as `NAME-kept-YYYY-MM-DD-HHMMSS.ohl` (UTC;
 `-2` … when taken; `joined_copy::keep_before_join`); OpenOHL never

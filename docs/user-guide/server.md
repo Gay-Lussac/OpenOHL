@@ -139,14 +139,16 @@ follows everyone's edits. View › **People** says *joined ADDRESS as YOU
 Beside each joined copy OHL-Design keeps a small note
 (`NAME.ohl.joined`) of what the copy held when the server last gave it:
 its last operation log entry, its number of revisions, of branches and
-tags. It is written when a join is done and again when the copy is closed
-while joined (every change of a joined copy then came from the server).
+tags, and its background images, drawings and height model. It is written when a join is done and again when the copy is closed
+while joined (every change of a joined copy then came from the server,
+but for the backgrounds: the note keeps naming those the server gave).
 Before the next join to the same server (or, for a network, of the same
 line) replaces the copy:
 
 - the copy holds **just what its note says**: replaced, as before;
 - it holds **more** — an edit, a revision, a branch or tag made in it
-  offline — or it **has no note** (joined by an older version of
+  offline, or a background image, a drawing or a height model added to it
+  or imported again, also while joined — or it **has no note** (joined by an older version of
   OHL-Design, or the program ended before it wrote one), or it cannot be
   read: it is first **copied beside it** as
   `NAME-kept-YYYY-MM-DD-HHMMSS.ohl` (UTC; `-2`, `-3` … when taken), then
@@ -154,7 +156,9 @@ line) replaces the copy:
   program's log say *The copy of your last join holds … : kept as PATH*.
   OpenOHL never deletes a kept copy: open it with File › Open, bring its
   work back with a bundle ([Offline work](versions.md#offline-work)), and
-  delete it yourself when done.
+  delete it yourself when done. A bundle takes no background images,
+  drawings or height model: import them again, for everyone on the hosting
+  computer. With them a kept copy can be large.
 - The new copy is received beside the old one (`NAME.ohl.part-…`) and takes
   its place **only when it is whole**: a join that fails or is closed
   half-way leaves the old copy as it was. (A network's working set: its
@@ -174,7 +178,7 @@ also when it merely might hold something (no note).
 - **Soft locks:** a structure in someone's Move window is theirs until they close it. Others cannot open it, and the server refuses their edits of it — and their **undo** or **redo** when the edit it takes back touches it. **Admins** pass the locks (their edits, merges and roll-backs go through). A lock is on what you may edit yourself, on the line you follow: it holds there only. On a network it is shown to who follows that line and may see all of it; who sees a part is told when an edit is refused.
 - **Project settings** (the surface of the checks, the drawing settings of a project line): changed by a designer whose edits no edit right limits (on a protected project line, by an admin), sent to everyone, and written in the server's log (who changed which setting). A setting never holds a path of one computer: the server refuses such a value, and the copy of the project a joining user receives keeps only the file name (e.g. of the weather case file used last).
 - **Versions** (Versions › History › By change…): commits, branches, merges, reviews and edit rights go through the server too, and every replica keeps the same history. Every user works on their own project line (Versions › Project lines): edits go to it, and others see them when they work on or show that line. See [Project lines and stages](project-lines.md) and [Versions, branches and reviews](versions.md).
-- Libraries and project lines also go through the server. What each person **displays** is their own: the surface used as the ground and the others shown, the LiDAR classes hidden, the share of points, the layers — remembered on their computer, never sent to the server. Importing terrain surfaces and point clouds is done on the hosting computer, into the project itself: joined, OHL-Design refuses it and says so. **Background images and drawings and the height model** can be added to a joined copy, but stay in it: this computer alone shows them, and the next join replaces the copy (the import windows say it).
+- Libraries and project lines also go through the server. What each person **displays** is their own: the surface used as the ground and the others shown, the LiDAR classes hidden, the share of points, the layers — remembered on their computer, never sent to the server. Importing terrain surfaces and point clouds is done on the hosting computer, into the project itself: joined, OHL-Design refuses it and says so. **Background images and drawings and the height model** can be added to a joined copy, but stay in it: this computer alone shows them, and the next join replaces the copy, after keeping it [beside it under a dated name](#a-joined-copy-kept-before-it-is-replaced) (the import windows say it).
 - **Mark up to date** on a route whose results are [out of date](shared-towers.md#what-is-allowed-results-out-of-date) marks it in this computer's copy only: the server and the others still say *out of date*, and so does your copy after the next join.
 
 ## The People page

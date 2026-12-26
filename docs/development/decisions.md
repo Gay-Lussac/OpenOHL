@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-26 (backgrounds added to a joined copy)
+
+Built, in active development (not approved yet).
+[A joined copy kept before it is replaced](../user-guide/server.md#a-joined-copy-kept-before-it-is-replaced).
+
+- **Background images, drawings and a height model added to a joined copy are not lost at the next join.** The note
+  beside the copy names those the server gave; a copy holding another one, or one imported again, is kept beside
+  under a dated name and said, as offline edits are. A note of an earlier version does not say: a copy with
+  backgrounds is then kept once, on the safe side.
+- **A bundle takes no backgrounds**: the message says to import them again, for everyone on the hosting computer.
+- ***Mark up to date* through the server** comes with the next change of the protocol, not alone (roadmap O17).
+
 ## 2026-12-26 (the pictures of the book compared with the windows of today)
 
 No program changes. The windows were rendered by the picture tests and compared with the book's pictures, one by one.

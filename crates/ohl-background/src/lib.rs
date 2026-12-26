@@ -219,6 +219,46 @@ const SCHEMA: &str = "PRAGMA journal_mode = WAL;
         items INTEGER NOT NULL, bounds TEXT NOT NULL, data BLOB NOT NULL,
         created TEXT NOT NULL DEFAULT (datetime('now')));";
 
+/// The backgrounds project file `path` holds, one by one: what each is
+/// (`background image`, `drawing`, `height model`) and what tells it from
+/// another (its name, its size, when it was imported). Read only: a file
+/// without the tables of one kind holds none of it.
+pub fn held(path: &Path) -> Result<Vec<(&'static str, String)>, BackgroundError> {
+    let conn = ohl_project_file::open_read_only(path).map_err(err)?;
+    let mut out = Vec::new();
+    for (kind, table, tells) in [
+        (
+            "background image",
+            "background_image",
+            "layer || ' / ' || name || ', ' || width || ' x ' || height || ', ' || created",
+        ),
+        (
+            "drawing",
+            "background_drawing",
+            "name || ', ' || items || ', ' || created",
+        ),
+        (
+            "height model",
+            "height_model",
+            "source || ', ' || cols || ' x ' || rows || ', ' || created",
+        ),
+    ] {
+        let has: i64 = conn.query_row(
+            "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
+            params![table],
+            |r| r.get(0),
+        )?;
+        if has == 0 {
+            continue;
+        }
+        let mut stmt = conn.prepare(&format!("SELECT {tells} FROM {table} ORDER BY 1"))?;
+        for tells in stmt.query_map([], |r| r.get::<_, String>(0))? {
+            out.push((kind, tells?));
+        }
+    }
+    Ok(out)
+}
+
 /// What an image layer is (2026-10-25, roadmap O16): an orthophoto (an
 /// aerial or satellite image) or a map (a map loaded into the project).
 /// The route and situation plans and the sheets' key map take the maps
@@ -758,6 +798,26 @@ mod tests {
                 image::Rgb([(x % 256) as u8, (y % 256) as u8, 128])
             }
         })
+    }
+
+    /// What a file holds as backgrounds, one by one; a file without any
+    /// holds none, and nothing is written into it.
+    #[test]
+    fn the_backgrounds_held_are_told_one_by_one() {
+        let path = scratch("held").join("p.ohl");
+        drop(ohl_project_file::open(&path).unwrap());
+        assert_eq!(held(&path).unwrap(), []);
+        let store = Store::open(&path).unwrap();
+        assert_eq!(held(&path).unwrap(), []);
+        store
+            .put_drawing("site", "site.dxf", "", &Drawing::default())
+            .unwrap();
+        let of = held(&path).unwrap();
+        assert_eq!(of.len(), 1);
+        assert_eq!(of[0].0, "drawing");
+        assert!(of[0].1.starts_with("site, 0, "), "{of:?}");
+        store.delete_drawing("site").unwrap();
+        assert_eq!(held(&path).unwrap(), []);
     }
 
     #[test]

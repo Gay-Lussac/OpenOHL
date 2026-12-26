@@ -2612,13 +2612,14 @@ impl Ready {
 }
 
 /// A joined copy closed or let go: what it holds noted beside it — all
-/// of it came from the server ([`crate::joined_copy`], V1-3).
+/// of it came from the server ([`crate::joined_copy`], V1-3), but for
+/// backgrounds added to it.
 fn note_joined(r: &Ready) {
     if r.model.remote.is_some()
         && let Ok(e) = &r.model.editing
     {
         match crate::joined_copy::Held::of(&e.session) {
-            Ok(h) => crate::joined_copy::note(&r.model.sources.file, h),
+            Ok(h) => crate::joined_copy::note_closed(&r.model.sources.file, h),
             Err(err) => log::warn!("noting the joined copy: {err}"),
         }
     }

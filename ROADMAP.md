@@ -12684,6 +12684,11 @@ or three, L four or more. The phases, in order:
   > with the own (the union), rather than one surface of the larger
   > field? → yes for now: the own run's floors are not kept after it; the
   > union is the larger field's level set, the same region.
+- [ ] **Mark up to date through the server** (2026-12-26): with the next
+  change of the protocol, not alone. Today the mark on a route whose results
+  are out of date goes into the joined copy only, and the guide says so. It
+  needs an operation of its own (protocol 4 → 5) and its rule in the rights,
+  on the network and in the web client.
 - [ ] **One model per line: the network's design** (decided 2026-11-25:
   "a line with an y connection that's 2 routes should be made into one
   model … Only separated "lines" should be put in the country server
