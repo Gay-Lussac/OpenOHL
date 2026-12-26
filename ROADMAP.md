@@ -2083,8 +2083,12 @@ vegetation and danger trees in work sites, with a cross-section at the
 worst point of each and the questionable trees always listed
 ([Reports](docs/user-guide/reports.md#vegetation-and-danger-trees)), `ohl
 lidar vegetation --report`.
-*Later:* the vegetation run keeps the wire positions its cross-sections
-need, so that the report does not solve them again.
+*Part 11 (2026-12-26), in active development, not approved yet:* every note
+NOT ON THE SAFE SIDE directly under the head line and counted in it, in the
+reports and the check windows; options a report does not take refused by
+`ohl report`; the vegetation run keeps the wire positions its cross-sections
+need; a distance just below its requirement with as many decimals as it
+takes.
 *Not now:* RTF files (the printable page opens in word processors),
 printing from inside the application (the web browser prints the page),
 the points of a report imported as survey points.

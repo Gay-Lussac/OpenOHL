@@ -8,6 +8,29 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-26 (no head line without its notes, no option left out unsaid)
+
+Built, in active development (not approved yet). [Reports](../user-guide/reports.md#the-report), roadmap O34 part 11.
+
+- **The head line counts the notes NOT ON THE SAFE SIDE**, in every report and in the box of the check windows, and they
+  stand directly under it. A note was only found when it began with the words; one with the words after its section
+  (*S1: … NOT ON THE SAFE SIDE*) stood among the definitions. One function finds them now, wherever the words stand,
+  and a test gives such a note to every report.
+- **The colours stay as decided on 2026-12-25**: only NOT CHECKED or NOT ALL CHECKED takes the green away. A box that
+  can never be green would say nothing.
+- **A check out of date is NOT CHECKED** in its report, as in the other reports: before, the clearance reports called it
+  NOT ON THE SAFE SIDE.
+- **`ohl report` refuses an option its report does not take**, with those that do, from one table. Before, `ohl report
+  wires --surface` was made without that ground and did not say so; of several `--rules` the wires and the internal
+  clearances checked the first alone.
+- **The vegetation run keeps the wires of the spans it found something near**, with its result and not saved: the
+  report cuts its cross-sections on them. The next run lets go of them when it starts.
+- **A cross-section says what it leaves out**: a run on some routes does not solve every wire of the line, so the legend
+  of the clearance and the wire clearance reports says that wires the check did not solve are not drawn. The words come
+  from one function for every report.
+- **A distance just below its requirement is written with as many decimals as it takes**: one function for the reports,
+  the windows' tables and the commands.
+
 ## 2026-12-26 (the memory limit holds for the profile's ground too)
 
 Built, in active development (not approved yet).
