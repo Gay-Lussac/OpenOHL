@@ -330,6 +330,17 @@ impl PlatePlans {
             _ => None,
         })
     }
+
+    /// The width, m, the sections of the plate `member` bolts onto are
+    /// checked with (tests).
+    pub(crate) fn width_of(&self, member: &str) -> Option<f64> {
+        self.parts.iter().find_map(|p| match &p.plan {
+            Plan::Bolted {
+                member: m, group, ..
+            } if m == member => Some(group.width),
+            _ => None,
+        })
+    }
 }
 
 impl PlatePlans {
@@ -1088,6 +1099,28 @@ fn plate_steel(
 /// question 41 (a)).
 pub const NOTCH_WIDTH: &str = "the plate's notched section";
 
+/// The code's minimum edge distance, m, of the bolts of member `k`'s end
+/// `end` in a plate of `steel`, that every plate keeps whatever its bolts
+/// carry: asked for a force of 1 N, as good as none (2026-12-26). ASCE 10-97's (4.5.3) grows with
+/// the force, and without an analysis the code takes the most a bolt can
+/// pass: safe for the distance, but a plate assumed that wide has more net
+/// section the stronger its bolts are, and the most where their strength is
+/// not known. SIA 263's (Table 17) takes no force. None: no bolts of known
+/// diameter.
+fn edge_without_force(model: &Model, k: usize, end: usize, steel: PlateSteel) -> Option<f64> {
+    use ohl_structures_fe::bolt_rules::Force;
+    let part = Some((steel.thickness, steel.fu));
+    // (A force of 0 is refused by the plugins' runner; 1 N moves no distance:
+    // ASCE 10-97's 1.2 P/(f_u t) is then far below 1.3 d.)
+    let r = crate::member_view::rules_in(model, k, end, Some(1.0), part)?;
+    Some(match r.force {
+        // No bolts counted at the end: a force taken all the same. Nothing
+        // beside the bolts is counted then.
+        Force::Capacity(_) => 0.0,
+        Force::Analysis(_) | Force::Unknown => r.edge,
+    })
+}
+
 /// A member's bolt group in plate `p`, from its bolts where they are.
 fn bolt_group(
     a: &Arrival,
@@ -1167,11 +1200,7 @@ fn bolt_group(
     // code's minimum edge distance each side (on the safe side: the
     // standards give a gusset plate no width), or the plate's own width
     // through the bolts when narrower.
-    let edge_min = idx
-        .and_then(|k| {
-            crate::member_view::rules_in(model, k, a.end, None, Some((steel.thickness, steel.fu)))
-        })
-        .map(|r| r.edge);
+    let edge_min = idx.and_then(|k| edge_without_force(model, k, a.end, steel));
     let own = a
         .bolt_points
         .iter()
@@ -1185,7 +1214,7 @@ fn bolt_group(
         (Some(e), _) => (
             span + 2.0 * e,
             format!(
-                "the bolts' {:.0} mm + 2 × the minimum edge distance {:.0} mm",
+                "the bolts' {:.0} mm + 2 × the minimum edge distance {:.0} mm (for no force)",
                 span * 1000.0,
                 e * 1000.0
             ),

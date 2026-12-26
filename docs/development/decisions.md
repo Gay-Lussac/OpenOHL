@@ -26,6 +26,11 @@ Built, in active development (not approved yet). [ASCE 10-97](../theory/asce10.m
 - **A bolt in no bolt library, in the core as in the plugins**: the joints' own checks take the smaller number of bolts
   and shear planes, the end's or the member's; the minimum distances the larger number of planes, because a bolt that
   passes more needs more room.
+- **The width a plate's sections are checked with no longer grows with the strength of its bolts**
+  ([Joint plates](../theory/joint-plates.md)). Beside the bolts it takes the code's minimum edge distance for no force. By ASCE 10-97
+  that distance grows with the force on a bolt; without an analysis the most a bolt can pass was taken, so that strong
+  bolts, and most of all bolts of unknown strength, made the plate look wider. Usages of such plates rise by ASCE
+  10-97, also where the bolts' strength is known; by SIA 263, whose distances take no force, nothing changes.
 
 ## 2026-12-26 (a structure is checked as the version of its type its route holds)
 

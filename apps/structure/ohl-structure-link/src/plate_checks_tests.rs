@@ -205,6 +205,45 @@ fn the_force_basis_is_the_plugins_own() {
     std::fs::remove_dir_all(&dir).ok();
 }
 
+/// The width a plate's sections are assumed to have is not the wider for
+/// stronger bolts, or for bolts whose strength is not known
+/// (2026-12-26): the code's minimum edge distance for no force. By hand,
+/// ASCE 10-97, M16 in the 10 mm plate, sheared edge: end distance the
+/// larger of 1.3 x 16 = 20.8 mm and 10 + 16/2 = 18 mm, edge 0.85 x 20.8 +
+/// 1.5875 = 19.27 mm, the width of the one line's section 38.5 mm for every
+/// bolt; before, 26 mm on each side without a strength.
+#[test]
+fn a_plates_assumed_width_does_not_grow_with_the_bolts_strength() {
+    if !sia263_built() || !asce10_built() {
+        return;
+    }
+    let width = |code: &str, strength: &str| {
+        let text = welded().replace(
+            "bolts = { diameter = \"16 mm\", count = 1 }",
+            &format!("bolts = {{ diameter = \"16 mm\", count = 2{strength} }}"),
+        );
+        let text = format!("{text}\n[analysis]\ncapacity = \"{code}\"\n");
+        let plans = plate_plans(&text, &library(), &Default::default()).unwrap();
+        plans.width_of("D1").unwrap()
+    };
+    let e = 0.85 * 1.3 * 0.016 + 0.0625 * 0.0254;
+    for strength in [
+        "",
+        ", ultimate = \"400 MPa\"",
+        ", ultimate = \"1000 MPa\"",
+        ", shear_capacity = \"20 kN\"",
+        ", shear_capacity = \"200 kN\"",
+    ] {
+        let w = width("asce10-97", strength);
+        assert!((w - 2.0 * e).abs() < 1e-9, "{strength}: {w}");
+        assert_eq!(
+            width("sia263-2013", strength),
+            width("sia263-2013", ""),
+            "{strength}"
+        );
+    }
+}
+
 /// Under SIA 263 — the bundled plugin `sia263`'s joint check since
 /// 2026-11-18, one call with every part and case — each member's bolts are
 /// checked in its plate (bearing, block shear, sections, distances) and

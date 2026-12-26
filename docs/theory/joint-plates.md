@@ -121,7 +121,16 @@ or bolt points, in the plate's plane):
   Table 17 \\( e_2 \\)), or the plate's own width through the bolts when
   narrower (**on the safe side**: the plate is at least that wide where it
   keeps the code's edges, and no spreading of the force into the plate —
-  a Whitmore section — is counted; neither standard gives one);
+  a Whitmore section — is counted; neither standard gives one). The edge
+  distance is the one **for no force** (2026-12-26; built, in active
+  development, not approved yet): ASCE 10-97's
+  \\( 0.85\,\max(1.3\,d,\ t + d/2) + 1/16 \\) in. (Eqs. 4.5-2, 4.5-3, 4.5-7),
+  without the part that grows with the force on the bolt (Eq. 4.5-1).
+  Before, the largest force a bolt can pass was taken where no analysis gave
+  one, and the plate was assumed the wider, and so the stronger, the more
+  its bolts can carry — the widest where their strength is not known (M16
+  in 10 mm: 26 mm on each side instead of 19 mm). SIA 263's Table 17 takes
+  no force: nothing changes;
 - the hole \\( d_0 \\): the connection's, else the standard hole of each
   code; the plate's steel: its material in the section library, else the
   weakest steel of the members bolted onto it (**assumed**, said; not
@@ -484,7 +493,7 @@ result names it so.
   \\( b_W = \text{span} + 2\,(n - 1)\,p\,\tan 30^\circ \\) (span between the
   outer gauge lines, \\( n \\) bolts a line, pitch \\( p \\)), taken **at most
   the width the plate's sections are checked with** (the bolts' span plus
-  the code's minimum edge distance each side, or the plate's own width:
+  the code's minimum edge distance for no force each side, or the plate's own width:
   **on the safe side**, the narrower). One row of one gauge line (one
   bolt) has no Whitmore width: **not checked**, said NOT ON THE SAFE SIDE
   (its buckling would not be found; never a pass — more bolts in line give
