@@ -1044,6 +1044,9 @@ fn check_in(
              overload there would not be found (each member's line says what is missing)"
         ));
     }
+    if let Some(said) = bolt_strengths::bearing_by_steel_note(model, &usage) {
+        note.push_str(&format!("; {said}"));
+    }
     let notes = usage
         .iter()
         .map(|u| match &method_note {

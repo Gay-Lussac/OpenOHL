@@ -47,7 +47,11 @@ const LIBRARY: &str = "[[material]]\nid = \"steel\"\nelasticity = \"210 GPa\"\n\
     [[section]]\nid = \"L100\"\nshape = \"equal_angle\"\nmaterial = \"steel\"\n\
     h = \"200 mm\"\nt = \"20 mm\"\n\
     [[section]]\nid = \"T200\"\nshape = \"circular_hollow\"\nmaterial = \"steel\"\n\
-    d = \"200 mm\"\nt = \"8 mm\"\n";
+    d = \"200 mm\"\nt = \"8 mm\"\n\
+    [[material]]\nid = \"s355u\"\nelasticity = \"210 GPa\"\nyield = \"355 MPa\"\n\
+    ultimate = \"510 MPa\"\n\
+    [[section]]\nid = \"L100u\"\nshape = \"equal_angle\"\nmaterial = \"s355u\"\n\
+    h = \"100 mm\"\nt = \"10 mm\"\n";
 
 /// A frame portal of `section` (two columns and a beam, fixed feet),
 /// loaded at a top corner; `extra`: more of `[analysis]`.
@@ -69,6 +73,12 @@ fn portal(section: &str, extra: &str) -> String {
 /// its members checked by its code's plugin (found as a run finds it,
 /// `dir` the structure's folder).
 fn run(text: &str, weight: f64, dir: Option<&Path>) -> (Model, Vec<MemberUsage>) {
+    let (m, mut c) = checked(text, weight, dir);
+    (m, c.usage.remove(0))
+}
+
+/// The whole of [`run`]'s check, with its notes.
+fn checked(text: &str, weight: f64, dir: Option<&Path>) -> (Model, ohl_member_check::Checked) {
     let lib = ohl_sections::SectionLibrary::parse(LIBRARY).unwrap();
     let m = Model::parse_with(text, &lib).unwrap();
     let m = ohl_member_check::find(m, dir).unwrap();
@@ -91,7 +101,67 @@ fn run(text: &str, weight: f64, dir: Option<&Path>) -> (Model, Vec<MemberUsage>)
     )
     .expect("a plugin")
     .expect("checked");
-    (m, c.usage.into_iter().next().unwrap())
+    (m, c)
+}
+
+/// Bolts without an f_u (2026-12-26): their bearing by the member's steel
+/// alone is not on the safe side by ASCE 10-97 (4.4), said once for the
+/// check, in each case's notes too, with the number of members and the first
+/// eight names; before, only an assumption in each member's own words, which
+/// stay. Not where the f_u is given, nor by SIA 263, whose bearing does not
+/// take it.
+#[test]
+fn a_bearing_by_the_steel_alone_is_said_once() {
+    if !built() {
+        return;
+    }
+    let sia = repo().join("plugins/codes/sia263/target/wasm32-wasip2/release/sia263.wasm");
+    // `n` pairs of bars standing on their own.
+    let text = |code: &str, n: usize, bolts: &str| {
+        let mut t =
+            format!("[analysis]\nnonlinear = false\nself_weight = false\ncapacity = \"{code}\"\n");
+        for k in 0..n {
+            t.push_str(&format!(
+                "[[node]]\nid = \"A{k}\"\npoint = [0, {k}, 0]\nsupport = \"pinned\"\n\
+                 [[node]]\nid = \"B{k}\"\npoint = [4, {k}, 0]\nsupport = \"pinned\"\n\
+                 [[node]]\nid = \"C{k}\"\npoint = [2, {k}, 1]\nsupport = [\"y\"]\n\
+                 [[load]]\nnode = \"C{k}\"\nforce = [0, 0, \"-10 kN\"]\n"
+            ));
+            for (id, foot) in [("a", "A"), ("b", "B")] {
+                t.push_str(&format!(
+                    "[[member]]\nid = \"{id}{k}\"\nnodes = [\"{foot}{k}\", \"C{k}\"]\n\
+                     section = \"L100u\"\n\
+                     design = {{ bolts = {{ diameter = \"16 mm\", count = 2, {bolts} }} }}\n"
+                ));
+            }
+        }
+        t
+    };
+    let capacity = "shear_capacity = \"60 kN\"";
+    let said = "NOT ON THE SAFE SIDE: bearing by the bolts' own f_u not checked at ";
+    let (m, c) = checked(&text("asce10-97", 5, capacity), 0.0, None);
+    for note in [&c.note, &c.notes[0]] {
+        assert_eq!(note.matches(said).count(), 1, "{note}");
+        assert!(
+            note.contains(&format!(
+                "{said}10 member(s) (a0, b0, a1, b1, a2, b2, a3, b3 and 2 more)"
+            )),
+            "{note}"
+        );
+        assert!(note.contains("Bolt grade…"), "{note}");
+    }
+    let g = governs(&m, &c.usage[0], "a4");
+    assert!(
+        g.contains("[assumed:") && g.contains("(the bolt's not given)"),
+        "{g}"
+    );
+    let given = format!("{capacity}, ultimate = \"800 MPa\"");
+    let (_, c) = checked(&text("asce10-97", 1, &given), 0.0, None);
+    assert!(!c.note.contains(said), "{}", c.note);
+    if sia.is_file() {
+        let (_, c) = checked(&text("sia263-2013", 1, capacity), 0.0, None);
+        assert!(!c.note.contains(said), "{}", c.note);
+    }
 }
 
 fn governs(m: &Model, u: &[MemberUsage], id: &str) -> String {

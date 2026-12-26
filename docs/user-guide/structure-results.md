@@ -73,7 +73,9 @@ What makes a usage too low is not here but marked on the result itself.
 
 **The run's notes**, under *Solved …* in the warning colour: what holds
 for every case (the form the member ends were taken in, the bolt grades,
-the self-weight counted, the foot movements, …) and what concerns one
+the self-weight counted, the foot movements, …; by ASCE 10-97 also how many
+members have bolts without an ultimate strength, NOT ON THE SAFE SIDE, with
+the first names and what to give, since 2026-12-26) and what concerns one
 case by name — e.g. an ice density below 100 kg/m³ (*case "…", ice 1:
 NOT ON THE SAFE SIDE: ice density 1 kg/m³, …*; [A low ice
 density](structure-loads.md#a-low-ice-density)).

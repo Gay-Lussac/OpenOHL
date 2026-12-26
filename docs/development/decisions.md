@@ -206,6 +206,9 @@ Built, in active development (not approved yet). [ASCE 10-97](../theory/asce10.m
   before only a note. The f_u alone, taken for a library bolt with a shear capacity of its own, is said too where the
   code's bearing takes it or the bolts are pulled. Which of the two, the code's plugin answers for one bolt; no
   interface changes.
+- **Bolts without an f_u in the member check by ASCE 10-97** (4.4): the bearing by the steel alone is said NOT ON THE
+  SAFE SIDE once for the whole check, with the number of members and the first eight names, and what to give. Before,
+  only an assumption at each member. A line in red at every member of an ordinary structure would hide the others.
 
 ## 2026-12-26 (a structure is checked as the version of its type its route holds)
 

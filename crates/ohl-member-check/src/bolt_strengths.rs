@@ -56,6 +56,35 @@ fn listed(ids: &[String]) -> String {
     }
 }
 
+/// What a code's plugin says in a member's result where the bearing by its
+/// code takes the bolts' ultimate strength and none is given (ASCE 10-97
+/// 4.4, the plugin `asce10`; SIA 263's bearing does not take it).
+const BEARING_BY_STEEL: &str = "bearing on the member's f_u (the bolt's not given)";
+
+/// Said once for a check, with the members whose bearing was taken by the
+/// steel alone (2026-12-26; before, only an assumption in the words of each
+/// member): in the `usage` of any of the cases. None: no member.
+pub(crate) fn bearing_by_steel_note(
+    model: &Model,
+    usage: &[Vec<ohl_structures_fe::MemberUsage>],
+) -> Option<String> {
+    let said: std::collections::BTreeSet<usize> = (usage.iter().flatten())
+        .filter(|u| u.governs.contains(BEARING_BY_STEEL))
+        .map(|u| u.member)
+        .collect();
+    let ids: Vec<String> = said.iter().map(|k| model.members[*k].id.clone()).collect();
+    (!ids.is_empty()).then(|| {
+        format!(
+            "NOT ON THE SAFE SIDE: bearing by the bolts' own f_u not checked at {} member(s) \
+             ({}), their bolts giving none: taken by the steel alone, a bolt of a lower f_u than \
+             the steel's bears less; set their bolts' grade (OHL-Structure, Design › Bolt \
+             grade…), or give `ultimate` in the bolt library or in their design data",
+            ids.len(),
+            listed(&ids)
+        )
+    })
+}
+
 /// What the check does with the member's strength for an end's bolts of
 /// another grade that give none (2026-12-26).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

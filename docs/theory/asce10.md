@@ -639,7 +639,9 @@ their grade shows that they carry at least as much.
   \\( n \cdot 1.5\,\min(f_u, f_{ub})\,d\,t \cdot n_p \\), \\( n_p \\) the plies
   (profiles side by side). Without the bolt's \\( f_{ub} \\) the member's
   \\( f_u \\) alone, said ("bearing on the member's f_u (the bolt's not
-  given)"). **A built-up member's plies** (2026-11-24, the decision
+  given)"): **NOT ON THE SAFE SIDE**, for a bolt of a lower strength than the
+  steel's bears less; said once for the whole check with the number of members
+  and the first names, not at each member (2026-12-26). **A built-up member's plies** (2026-11-24, the decision
   of 2026-11-23, O19 stage 5; built, in active development): its bolts
   pass through the plate between its angles too, which carries the whole
   force in bearing; at member level all \\( n_p \\) plies count only where
@@ -866,7 +868,7 @@ said in what governs (`[assumed: …]`):
 | connected leg | one leg (× 0.9); an unequal angle's short leg |
 | hole | a standard hole, bolt + 1.6 mm (4.1) |
 | how holes are made | punched: + 1.6 mm in the net section and block shear (3.10.1) |
-| bolt's tensile strength | bearing on the member's \\( f_u \\) |
+| bolt's tensile strength | bearing on the member's \\( f_u \\): **not on the safe side**, said once with the members (2026-12-26) |
 | block shear data | not checked, said |
 | an end's bolts of another grade than the member's, without a strength of their own | the member's strength is not theirs: bolt shear not checked, bearing by the member's steel alone: **not on the safe side**, said with both grades; kept as a lower bound where the end's grade has at least the member's \\( f_{ub} \\) (2026-12-26) |
 | an end's bolts of another diameter, no strength and no grade | the member's \\( f_{ub} \\); a weaker bolt carries less: **not on the safe side**, said (2026-12-26) |
