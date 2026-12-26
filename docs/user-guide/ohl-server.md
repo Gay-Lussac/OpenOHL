@@ -16,8 +16,8 @@ change to the network's append-only audit
 ([ADR-0013](../adr/0013-country-server.md),
 [security review](../development/server-security-review.md#the-admin-messages-2026-11-28)).
 
-Who may open it (decision 3): **network admins**, **line
-admins** (for their lines) and **library maintainers** (for their
+Who may open it (decision 3): **network admins**, **route
+admins** (for their routes, or a whole line) and **library maintainers** (for their
 libraries). Each sees only the pages and objects their rights allow; a
 user who neither manages rights nor maintains a library is refused (and
 the refusal is audited). A library maintainer (a role that may review and
@@ -39,7 +39,7 @@ made a branch: they see their branches in
 OHL-Design; giving rights on them needs the command line (`ohl network
 rights assign … --branch NAME`).
 
-| Page | Network admin | Line admin, library maintainer |
+| Page | Network admin | Route admin, library maintainer |
 |---|---|---|
 | Overview | everything | the program, the counts of what they manage |
 | Operations | yes | not shown |
@@ -48,7 +48,7 @@ rights assign … --branch NAME`).
 | Branches | every branch, its rights | the branches over routes they may see; rights on the routes they answer for |
 | Users and groups | changes | read-only list |
 | Roles | edits the network's own roles | read-only matrix |
-| Assignments | every scope, denies | their lines' or libraries' scopes only, no deny |
+| Assignments | every scope, denies | their routes', lines' or libraries' scopes only, no deny |
 | See as user | yes, and explain | what both they and the user may see, explain |
 | Shared towers | every tower, who may edit | the towers they may see; who may edit on their lines |
 | Lines | export, import | export the lines they may export whole |
@@ -75,21 +75,24 @@ test. **Closing the app stops the server**; it asks first and names who
 is connected. For a server that keeps running without the app, use `ohl
 network serve` ([deployment](server-deployment.md)) and connect to it.
 
+[A network from nothing to the first merge](first-network.md) goes through
+it from the empty database on.
+
 1. **Database**: the connection string (`host=… dbname=… user=…` or
-   `postgresql://…`), as `ohl network serve` takes it. The **password
-   file**, **TLS** mode and **CA file** are those of the command line
-   (`OHL_DATABASE_PASSWORD_FILE`, `--db-sslmode`, `--db-ca`). Nothing of
-   the form is saved: a connection string may hold a password.
-2. **Listen on**: the address and port (UDP, QUIC; default
-   `0.0.0.0:4433`). **Keys file**: keeps the personal invitations' key,
-   so invitations survive a restart (empty: they change at the next
-   start). **Backup folder**: where Operations › Backups writes.
-3. **Admin**: you, a network admin of that database. On a new network,
-   tick **First network admin** (only while the network has none; as
-   `ohl network rights bootstrap`, audited).
+   `postgresql://…`), as `ohl network serve` takes it, and its **password
+   file**. **How to make the database** below the form has PostgreSQL's
+   statements to copy.
+2. **Admin**: you, a network admin of that database; on a new network you
+   become its first.
+3. **Listen on**, **Address in the invitations**: where the server listens,
+   and the name or address the others reach it at. The invitations' key, the
+   server's certificate and the backups go into a folder of the app's own per
+   database (shown in grey), unless you name others.
 4. **Look at the database** (optional) says its schema and its network
-   admins: an empty database gets its schema at the start; an older one
-   is migrated at the start — refused without a backup younger than the
+   admins, and ticks **First network admin** when there is none (as `ohl
+   network rights bootstrap`, audited). In an empty database a new network is
+   made at the start (as `ohl network init`); an older one is migrated at the
+   start — refused without a backup younger than the
    network's `backup_max_age_hours` (24 h by default), as `ohl network
    serve` refuses.
 5. **Host**: every line is read (seconds on a country), then the app
@@ -98,21 +101,24 @@ network serve` ([deployment](server-deployment.md)) and connect to it.
 ![Host mode: the database looked at before the start](../images/ohl-server/ohl-server-host-form.png)
 
 **The form** (left half of the start page), top to bottom — every field
-text, each with its **(?)**; **nothing of it is saved**:
+text, each with its **(?)**. The form is kept on this computer for the next
+start, except a connection string that holds a password:
 
 | Field | Default | What it is — what changes |
 |---|---|---|
 | **Database** | empty | The connection string (`host=… dbname=… user=…` or `postgresql://…`), as `ohl network serve --database` takes it. Required. |
 | **Password file** | empty | A file holding the database's password (empty: none, or in the string). The password is never shown or kept. |
+| **Admin** | empty | You: a network admin of this database (the app signs in as you). On a new network you become its first. |
 | **TLS** | empty | `disable`, `require`, `verify-ca` or `verify-full` (empty: the string's, else the default). A database on another host is reached with TLS only ([security](server.md#security-sign-in-and-backups-phase-13-in-active-development)). |
 | **CA file** | empty | The database's CA (PEM), for `verify-ca` / `verify-full`. |
-| **Listen on** | `0.0.0.0:4433` | The address and UDP port (QUIC) the server listens on; its invitations name it. |
-| **Keys file** | empty | Keeps the personal invitations' key: with it, invitations survive a restart; empty, every invitation handed out stops working at the next start. |
-| **Backup folder** | empty | Where Operations › Backups writes (empty: no backups from the app). |
-| **Admin** | empty | You: a network admin of this database (the app signs in as you). |
-| **First network admin (only while the network has none)** | off | Makes **Admin** the network's first admin (as `ohl network rights bootstrap`, audited); refused once the network has one. |
-| **Look at the database** | | Reads the database without starting: its schema and its network admins (below the buttons; red when it cannot). |
-| **Host** | | Starts the server (*reading every line…*) and signs in to it. Red under the buttons when it cannot (the database unreachable, a migration refused without a recent backup). |
+| **Listen on** | `0.0.0.0:4433` | The address and UDP port (QUIC) the server listens on. `0.0.0.0` takes connections from other computers, `127.0.0.1` from this one only. |
+| **Address in the invitations** | empty | The name or address the others reach this computer at, without the port (empty: its address on the local network). It is part of every invitation: take one that stays the same. |
+| **Keys file** | empty | Keeps the personal invitations' key and, beside it (`FILE.tls`), the server's certificate, so that invitations still work after a restart. Keep both private. Empty: the file in the app's own folder, shown in grey. |
+| **Backup folder** | empty | Where Operations › Backups writes. Copy it to another computer too. Empty: the folder in the app's own, shown in grey. |
+| **First network admin (only while the network has none)** | off | Makes **Admin** the network's first admin (as `ohl network rights bootstrap`, audited); refused once the network has one. Ticked by itself when a look or a start finds none. |
+| **Look at the database** | | Reads the database without starting: its schema and its network admins (below the buttons; red when it cannot, with what to do). |
+| **Host** | | Starts the server (*reading every line…*) and signs in to it. Red under the buttons when it cannot (the database unreachable, a migration refused without a recent backup, an **Admin** the network does not know). |
+| **How to make the database** | closed | PostgreSQL's statements for an empty database of a network, with **Copy**. |
 
 ### The Stop the server window
 
@@ -190,6 +196,11 @@ job queue (checks, exports and bundles waiting, a check or an export
 running), the last backup and its age. **Warnings** (also counted under
 the page list): no backup recorded, a backup older than 24 h,
 migrations pending, routes with results out of date.
+
+**Getting started** (network admins, until all of it is done): what a new
+network still needs — a project, the people, their rights, the first backup —
+with a button to the page of the next step
+([the steps](first-network.md#getting-started)).
 
 ![The Overview of a synthetic network: no backup yet](../images/ohl-server/ohl-server-overview.png)
 
@@ -432,7 +443,8 @@ model after the other; whole lines are exported and imported on the
 *Built 2026-12-24, in active development, not approved yet.* The
 [branches over routes](versions.md#branches-over-routes) you may see:
 where they stand and who works on them. On a network they come from work
-brought back to it (`ohl network import-branches`).
+brought back to it, in OHL-Design ([offline working
+sets](offline-working-set.md)) or with `ohl network import-branches`.
 
 This page shows branches and gives rights on them. **Submitting,
 approving, rejecting and merging** a branch is done in OHL-Design, joined
@@ -537,6 +549,8 @@ Each change goes through [what changes](#what-changes) first.
 | The sentence, **(?) more**, **User guide ↗** | Whose personal invitation it is; it is **shown once and kept nowhere by this app** — anyone holding it signs in as that user: treat it like a password. **User guide ↗** opens this section. |
 | The invitation | `ohl://…`, to select or copy. |
 | *Valid until DATE (UTC).* / *Valid until reissued.* | When it stops working. |
+| *NAME pastes it in OHL-Design…* | What its user does with it. |
+| *Its address is this computer's own…* | Only when it is so: the server is reached under `127.0.0.1`, which is nobody else's way to it. |
 | **Copy** | Puts it on the clipboard. |
 | **Close** (Escape, or the window's ✕) | Closes the window; the invitation cannot be shown again — reissue one if it was lost (the old one then stops working). |
 
@@ -580,7 +594,7 @@ that no assignment gives. A **deny** is set by network admins only.
    network › line › route › structure (a route's structures are asked
    for when it is opened) — or in the **Libraries** list (kind › file ›
    entry), or from the map (a route, a structure, the view as a region).
-   A line admin sees only their lines, a library maintainer only their
+   A route admin sees only their routes, a library maintainer only their
    libraries.
 3. **Show what changes…**, then **Save**.
 
@@ -626,7 +640,7 @@ admin learns nothing they may not see themselves): per line, whole or
 not, and each kind's objects seen out of all, then the tree of each line
 and the routes they see. **on the map** shows only the routes they see. Each look is in the audit.
 
-![See as user: a line admin sees one line](../images/ohl-server/ohl-server-see-as.png)
+![See as user: a route admin of one line sees that line](../images/ohl-server/ohl-server-see-as.png)
 
 ### Explain
 
@@ -832,7 +846,7 @@ they install or allow the plugins and report them again; they write
 again once they match. Every change is in the [audit](#audit) (action
 `plugin_set`, target `line:CODE`, what changed in words), and so is
 every join refused for plugins (`refused`). This app's own sign-in is
-never refused for plugins, and a line admin whose plugins do not match
+never refused for plugins, and a route admin whose plugins do not match
 joins the line in OHL-Design read-only, so the set can always be
 changed.
 

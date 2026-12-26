@@ -246,7 +246,7 @@ writer): other users wait for it (seconds). A file held for a
 connection lives on the server's disk until fetched, imported, cancelled
 or the connection ends (a server stopped meanwhile leaves its copies
 folder to the IT, as for offline working sets). Who may edit a shared
-tower tells a line admin which users have rights on their own line.
+tower tells a route admin which users have rights on their own line.
 
 ## Rights on branches over routes (O17, R4, 2026-12-11)
 
@@ -487,6 +487,8 @@ this review, with the test that fails when the check is taken out
 | Joining | an address shows first that it is reached; 128 connections at once may be on their way, each for 10 s; one of the server's places is taken after the join | `unfinished_connections_do_not_keep_a_user_out` (`hardening_tests.rs`) |
 | Large messages | 30 s plus 1 s per 256 KiB to arrive, then their share of the budget is free | `a_large_message_has_a_time_to_arrive` (`hardening_tests.rs`) |
 | The identity provider's keys | fetched by one sign-in at a time, at most every 30 s; the others use the keys held | `a_silent_provider_does_not_hold_the_others` (`oidc.rs`) |
+| The server's certificate | kept beside the invitations' key when there is a key file, readable by the server's user only, never replaced: an invitation handed out goes on naming the server it was made for. Whoever reads that file can pass for the server: it is kept as the key is | `personal_invitations_do_not_follow_from_the_code` (`security_tests.rs`) |
+| The admin app's host form | a connection string that holds a password is not kept with the app's settings; the folder it keeps a network's key in is its user's only | `a_string_with_a_password_in_it_is_told_from_one_without` (`ohl-store-pg`), `first_use.rs` (`ohl-server-app`) |
 | The folder of copies | only the server's user may enter it; made again when it is gone, refused when others may enter | `a_structures_files_go_with_it_and_copies_have_a_folder` |
 
 **Accepted.** Ids with a hyphen are looked for whole in a refusal; a

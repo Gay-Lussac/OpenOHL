@@ -231,7 +231,7 @@ each:
   catch-ups, route details and picks filtered; following a line whole
   refused.
 - `grants_denies_and_groups_while_connected` — a deny set before the
-  grant still wins; a line admin may set no deny nor give rights on
+  grant still wins; a route admin may set no deny nor give rights on
   another line; the deny taken away, the member taken out of her group,
   the user disabled — each while she is connected: let go, nothing more
   on the old connection, less seen after; the audit.

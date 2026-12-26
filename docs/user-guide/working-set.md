@@ -190,8 +190,7 @@ in OHL-Design are to come).
 *Phase 12, built 2026-11-20, in active development, not approved yet.*
 You can export your working set as a project file to work on with no
 connection — with its read-only neighbours, so that the network's checks
-can run on it offline — and bring the work back as a bundle onto a
-branch over your working set:
+can run on it offline — and bring the work back onto a branch:
 [Offline working sets](server.md#offline-working-sets-phase-12-in-active-development)
 (in OHL-Design: Versions › Offline copy, [Offline working
 sets in OHL-Design](offline-working-set.md); or on the command line).
@@ -211,8 +210,10 @@ already has are renamed (`BRANCH-id`); library files and read-only
 objects you changed are left out; each is listed. A line brought back
 already is refused (its branch named); commit more and bring it back
 again for a further branch ([on the command
-line](network-commands.md#offline-working-sets-phase-12)). OHL-Design's
-Offline working set window brings such a file back later.
+line](network-commands.md#offline-working-sets-phase-12), or since 2026-12-25
+in OHL-Design's [Offline working set
+window](offline-working-set.md#the-offline-working-set-window), for a working
+set's file as for one of chosen routes).
 
 ## What is not there yet
 

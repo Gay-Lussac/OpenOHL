@@ -3,7 +3,8 @@
 *Built 2026-11-20 (ADR-0013, phase 13), in active development, not
 approved yet.* How a network's server — PostgreSQL with PostGIS, the
 network's server (`ohl network serve`) and its backups — is run for real
-use. Its admins run it from [OHL-Server](ohl-server.md), the admin app,
+use. New to it? [A network from nothing to the first
+merge](first-network.md) goes through it once, on one computer. Its admins run it from [OHL-Server](ohl-server.md), the admin app,
 connected to the server (the server never needs the app to run). **Nothing here is needed for the desktop applications**, nor for a
 project file's own server (File › Host this project).
 
@@ -38,17 +39,24 @@ cd deploy/compose
 cp -r secrets.example secrets          # then put real passwords in secrets/*.txt
 docker compose build
 docker compose up -d db
-docker compose run --rm server network migrate --user admin       # makes the schema
+docker compose run --rm server network init --user admin          # makes the network
 docker compose run --rm server network rights bootstrap --user admin
 docker compose run --rm -v /path/to/lines:/lines server \
     network import /lines/L001.ohl /lines/L002.ohl --user admin
-docker compose up -d
-docker compose logs server                                        # the invitations
 ```
 
 Then edit the server's `command` in `compose.yaml`: `--advertise` with
-the name users reach the server by, `--invite NAME` for the invitations
-to print (`--invite-days N` to make them expire), and the OIDC settings
+the name users reach the server by, `--invite admin` for the first admin's
+invitation to be printed (`--invite-days N`: how long it is valid), and start it:
+
+```sh
+docker compose up -d
+docker compose logs server                                        # the admin's invitation
+```
+
+The admin connects with it in [OHL-Server](ohl-server.md#connect-mode) and
+invites the others there; take `--invite admin` out again then (the log keeps
+what it printed). In the same `command` go the OIDC settings
 if the organisation signs in that way (below). `secrets/` is never
 committed (`.gitignore`).
 
@@ -56,8 +64,11 @@ committed (`.gitignore`).
 (`/run/secrets/…`): PostgreSQL's image reads `POSTGRES_PASSWORD_FILE`,
 `ohl` reads `OHL_DATABASE_PASSWORD_FILE`. Never on a command line (every
 user of the computer sees those) nor in `compose.yaml`. The invitations'
-key (`server-key` in `server-state`) is a secret too: whoever holds it can
-make any user's invitation. The database does not start with the example's
+key and the server's certificate (`server-key` and `server-key.tls` in
+`server-state`) are secrets too: whoever holds the first can make any user's
+invitation, whoever holds the second can pass for the server. Every invitation
+names the certificate: keep both files, with the backups' care — a server
+without them is another server, and everybody is to be invited again. The database does not start with the example's
 passwords (public, as the files are) or an empty one: `docker compose logs
 db` says which file to change. A password is set when the database is
 made; to change it later, change the file and the role in the database:
@@ -117,10 +128,15 @@ so); its users sign in with OHL-Design or join with their invitation.
   **Copy the backups off the host** (another site): a volume on the same
   disk is not a backup.
 - **Restore drill**: restore a backup into a new, empty database now and
-  then — `createdb` it (PostGIS in it), then `ohl network restore DIR
-  --database "…dbname=drill…" --user ADMIN`: it checks every line and the
+  then. PostgreSQL's administrator makes it as the network's own was made
+  (`CREATE DATABASE drill OWNER ohl;`, then in it `CREATE EXTENSION
+  postgis;`), then `ohl network restore DIR --database "…dbname=drill…"
+  --user ADMIN` as the network's own role: it checks every line and the
   network's own tables against the manifest and fails, naming what
-  differs, if anything does. The same command restores for real.
+  differs, if anything does. The same command restores for real. A backup
+  leaves out PostGIS's own list of coordinate systems (`spatial_ref_sys`),
+  which comes with PostGIS; a system you added to that table yourself is
+  to be added again.
 - **Upgrades**: an `ohl` of a newer network schema refuses to start on an
   older database unless a backup newer than `backup_max_age_hours` (24 by
   default; `ohl network setting backup_max_age_hours 48 --user ADMIN`)
@@ -145,11 +161,71 @@ stay the start of a newer server (above).
 
 ## Running it without Docker
 
-The same pieces: a PostgreSQL 17 cluster with PostGIS, a role without
-superuser owning the network's database (as `initdb/20-ohl.sh`), `ohl
-network serve` as a service with the environment of the Compose file
-(`OHL_DATABASE_URL`, `OHL_DATABASE_PASSWORD_FILE`, TLS settings), and a
-timer running `ohl network backup`.
+The same pieces, on a computer with PostgreSQL 17 and PostGIS 3, an account
+`ohl` of the system for the server, and the programs `ohl`, `pg_dump` and
+`pg_restore` (`OHL_PG_BIN` names their folder when it is not in the `PATH`).
+
+1. **The database**, once, as PostgreSQL's administrator: the four lines of
+   [The database](first-network.md#the-database).
+2. **The server's folder**, private to its account, with the password in it:
+
+   ```sh
+   install -d -m 700 -o ohl /var/lib/ohl /var/lib/ohl/backups
+   install -m 600 -o ohl db-password.txt /var/lib/ohl/db-password
+   ```
+
+3. **The network and its first admin**, as the account `ohl`:
+
+   ```sh
+   export OHL_DATABASE_URL="host=127.0.0.1 dbname=network user=ohl"
+   export OHL_DATABASE_PASSWORD_FILE=/var/lib/ohl/db-password
+   ohl network init --user ana
+   ohl network rights bootstrap --user ana
+   ```
+
+   `init` is for a new network: it also locks the library kinds a computation
+   reads. `migrate` brings an existing one forward. `serve` never makes one.
+4. **The server**, first by hand:
+
+   ```sh
+   ohl network serve --bind 0.0.0.0:4433 --advertise ohl.example.org \
+       --keys /var/lib/ohl/server-key --backup-dir /var/lib/ohl/backups \
+       --invite ana
+   ```
+
+   It prints the admin's invitation, to connect with in
+   [OHL-Server](ohl-server.md#connect-mode); the rest is done there
+   ([Getting started](first-network.md#getting-started)). UDP port 4433 must be
+   open to the users' computers.
+5. **As a service**, the same command without `--invite`. With systemd,
+   `/etc/systemd/system/ohl-network.service`:
+
+   ```ini
+   [Unit]
+   Description=OpenOHL network server
+   After=network-online.target postgresql.service
+
+   [Service]
+   User=ohl
+   Environment="OHL_DATABASE_URL=host=127.0.0.1 dbname=network user=ohl"
+   Environment=OHL_DATABASE_PASSWORD_FILE=/var/lib/ohl/db-password
+   ExecStart=/usr/local/bin/ohl network serve --bind 0.0.0.0:4433 \
+       --advertise ohl.example.org --keys /var/lib/ohl/server-key \
+       --backup-dir /var/lib/ohl/backups
+   Restart=on-failure
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+6. **The backups**, every few hours by a timer, each into a new folder:
+   `ohl network backup --out /var/lib/ohl/backups/ohl-$(date -u +%Y%m%d-%H%M%S)
+   --user ana`, with the same two variables. Copy them to another computer, and
+   `/var/lib/ohl/server-key` with its `.tls` file to a safe place.
+
+Steps 1 to 4 and a backup restored by the role `ohl` were gone through on macOS
+on 2026-12-26, from one user's own folder (no account `ohl` of the system); the
+service file and the Compose files were read again, not run.
 
 [The commands](network-commands.md) ·
 [the security review](../development/server-security-review.md) ·

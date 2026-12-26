@@ -104,7 +104,7 @@ A user the project knows can only join with their own personal invitation, so no
 Where the codes come from (since 2026-10-26):
 
 - The **general** access code comes from a secret made when the server starts, or from the one you give (`--code SECRET`, to keep the general invitation across restarts; links made with a code before 2026-10-26 stay valid). Everybody holding the general invitation knows that code, and a short `--code` can be guessed from it: nothing else is made from it.
-- The **personal** access codes (128 bits each) come from a random key that has nothing to do with `--code`. It is made when the server starts, so the personal invitations change at every start, unless it is kept in a key file: `--keys FILE` (made with a fresh key when missing, readable by you only). With `--code` and no `--keys`, `ohl serve` keeps it in `PROJECT.ohl.server-key` beside the project and says so. Keep that file private (never in a shared folder, a repository or a mail with the project): whoever has it can make anybody's personal invitation. Personal invitations made before 2026-10-26 no longer work: hand out new ones.
+- The **personal** access codes (128 bits each) come from a random key that has nothing to do with `--code`. It is made when the server starts, so the personal invitations change at every start, unless it is kept in a key file: `--keys FILE` (made with a fresh key when missing, readable by you only). With `--code` and no `--keys`, `ohl serve` keeps it in `PROJECT.ohl.server-key` beside the project and says so. Beside the key file, `FILE.tls` (since 2026-12-25) keeps the server's certificate, whose fingerprint every invitation names; invitations handed out before it was kept are to be made again once. Keep that file private (never in a shared folder, a repository or a mail with the project): whoever has it can make anybody's personal invitation. Personal invitations made before 2026-10-26 no longer work: hand out new ones.
 
 ## Joining
 
@@ -244,7 +244,7 @@ same project.
 first served on a network) the set is **proposed** from what the project
 names: each plugin named and not yet in the set is added. On the hosting
 computer the host's own plugins give their versions and hashes; on a
-network an entry proposed stays *not set yet* until a line admin sets it
+network an entry proposed stays *not set yet* until a route admin sets it
 — nobody matches an entry that is not set. Only an admin changes it
 afterwards: on the hosting computer at the foot of the People page
 (**Require mine**, **Remove**, **Propose from the project**), on a

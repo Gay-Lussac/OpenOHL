@@ -14,7 +14,7 @@ opening the **Offline working set** window at its step:
 |---|---|---|
 | **Export working set for offline work…** | joined to a network with a working set ([File › Join a network](working-set.md)) | step 1 |
 | **Check the offline working set…** | the exported file open (File › Open) | step 2 |
-| **Make the bundle of offline work…** | the exported file open | step 3 |
+| **Make the bundle of offline work…** | the exported file open | step 3 (only for a file too large to bring back itself) |
 | **Bring offline work back…** | joined to the network again | step 4 |
 
 An entry that cannot be used now is greyed, and its hover says why.
@@ -41,14 +41,19 @@ branch of the network.
 3. **Versions › Offline copy › Check the offline working set…**: choose
    the check and its settings and press **Check**: the network's own
    check, with the neighbours the file holds.
-4. **Versions › Offline copy › Make the bundle of offline work…**: choose
-   where the bundle goes and press **Make the bundle**.
-5. **Join the network again**, then **Versions › Offline copy › Bring
-   offline work back…**: choose the bundle and press **Bring back**. Your
-   work lands on a **new branch over your working set** — never on main
-   — and the window lists what changed on the server meanwhile. Merge the
-   branch as any branch over a working set
-   ([Working sets](working-set.md)).
+4. **Join the network again**, then **Versions › Offline copy › Bring
+   offline work back…**: choose the file you worked on and press **Bring
+   back** (since 2026-12-25; before, only a bundle). What each of its project
+   lines changed lands on a **new branch over the exported routes** — never on
+   main — and the window lists what changed on the server meanwhile.
+5. **Show on the Routes page**: what the branch changes, then submit, approve
+   and merge it ([the Routes page](versions.md#the-routes-page-on-a-network)).
+
+The file itself comes back through the connection up to about 50 MB. For a
+larger one, step 3 (**Make the bundle of offline work…**) writes only your
+revisions into a bundle, brought back in step 4 as one branch over your working
+set; no window merges such a branch yet
+([its merge through the protocol](server.md#branches-over-a-working-set-phase-11-in-active-development)).
 
 **The window** (the steps across the top: **1 Export for offline
 work**, **2 Check offline**, **3 Make the bundle**, **4 Bring the work
@@ -68,8 +73,9 @@ back**; a click changes the step):
 | 2 | Distance (m), Limit (kV/m) | m, kV/m | 500, empty | 1–2 000; ≥ 0 | Electric field: how far from your line's wires the other lines are taken in, solved together with it (a larger distance puts more wires in each profile's system and takes longer — 0.4–7.2 s per working set of four sections at 500 m on the synthetic country); a limit to compare with (empty: none). Every line at its systems' highest operating voltage, else the nominal (NOT ON THE SAFE SIDE, said). | [Electric field with the lines near](../theory/scoped-checks.md#electric-field) |
 | 2 | Towers | — | empty | ids, commas between | Loads: the shared towers to check (empty: every shared tower of your working set). | [Loads on shared towers](../theory/scoped-checks.md#loads-on-shared-towers) |
 | 3 | Bundle and **Choose…** | path | beside the open file, `.bundle` | a new file | Where the bundle is written. An existing file is never replaced. | |
-| 4 | Bundle and **Choose…** | path | none | the file step 3 made | The bundle to bring back. | |
-| 4 | Branch | text | empty: `offline-USER-N-K` | a free branch name | The new branch's name (from your name and the export when empty). | |
+| 4 | File and **Choose…** | path | none | the project file worked on, or a bundle of step 3 | What comes back. A project file: everything in it committed, the file closed; one branch per project line changed, named after the file and the line. | |
+| 4 | Branch | text | empty: `offline-USER-N-K` | a free branch name | A bundle only: the new branch's name (from your name and the export when empty). | |
+| 4 | **Show on the Routes page** | | | | Opens Versions › Revisions, tags and reviews at the new branch. | |
 | | **Export** / **Check** / **Make the bundle** / **Bring back** | | | | The step's action. Greyed while something is missing or another step is under way; its hover says why. | |
 | | **Cancel** (or the window's ✕) | | | | Closes the window (Escape). While the window waits for the server, the answer still comes: the status line says what the server did (an export recorded then writes no file: export again). | |
 
@@ -105,7 +111,15 @@ press the button.
 
 - **3**: the bundle written: its revisions since the export. Uncommitted
   changes refuse it — commit first.
-- **4**: the branch, the revisions and objects it carries, then **what
+- **4**, a project file: for each of its project lines the branch made, its
+  revisions and objects, and under it what needs a look — objects changed on
+  main too (the merge asks), objects given a new id, library files and
+  read-only objects left out —, or why the line was not brought back (nothing
+  committed since the export; brought back already, its branch named).
+
+  ![Step 4 after bringing the file back: one new branch over the route, with Show on the Routes page](../images/user-guide/offline-working-set-branches.png)
+
+- **4**, a bundle: the branch, the revisions and objects it carries, then **what
   changed on the server meanwhile** — in red when there is any: the
   objects you changed that also changed on main (**conflicts**: the merge
   asks you to settle them; nothing is settled for you) and the read-only
@@ -119,6 +133,8 @@ press the button.
 - **Rights**: you need to see everything the export holds, *export* on
   each object of your working set and edit on something of each of its
   routes; bringing back is decided by your rights **as they are then**.
+- **Refused before anything is sent**: a file with uncommitted changes, open in
+  a program, or not exported from a network.
 - **Refused, nothing kept**: a bundle changing a read-only neighbour or a
   library file, a bundle changed by hand, of another user's export, of an
   export the network does not know, or brought back already.

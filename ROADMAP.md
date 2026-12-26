@@ -13920,6 +13920,12 @@ or three, L four or more. The phases, in order:
         set and Offline working set windows (bringing a file back as
         branches); the `ohl network` options; *project lines* renamed
         *branches*; user guide, help pages, data model.
+        Built since 2026-12-25 (in active development, not approved yet): a
+        file brought back as branches in the Offline working set window;
+        *route admin* in OHL-Server; the first use of a network walked through
+        and repaired ([the guide](docs/user-guide/first-network.md)). Open: a
+        branch over a working set (from a bundle) has no window that merges it;
+        OHL-Server is in none of the packages.
       - [ ] C10 Scale validation again (S): C1's measures after; a real
         network's migration measured locally only. Measured again here
         (C1's question 3, decided 2026-12-10): the commands C3 made a

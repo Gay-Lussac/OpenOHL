@@ -8,6 +8,30 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (the first use of a network)
+
+Built, in active development (not approved yet). A network was set up from an empty database to a first
+approved merge with the synthetic country, and what stood in the way repaired
+([the guide](../user-guide/first-network.md)).
+
+- **A backup is restored by the network's own role.** PostGIS's table of coordinate systems belongs to
+  PostgreSQL's administrator: a restore as the guide sets the role up stopped at it. A backup leaves that table's
+  rows out, a restore passes over them in the backups made before; they come with PostGIS. A coordinate system
+  added to that table by hand is to be added again.
+- **Invitations outlive a restart.** Every start made a new certificate, and an invitation names the certificate:
+  each restart ended every invitation handed out, with a key file too. The certificate is kept beside the key
+  (`FILE.tls`). Invitations made before are to be made again once.
+- **A new network is made in one way**, by `ohl network init` or by OHL-Server's host mode, which does the same:
+  the library kinds a computation reads are locked. `serve` refuses an empty database, `migrate` says that it
+  locked nothing.
+- **OHL-Server** keeps the host form (never a password), and each hosted network's key and backups in a folder of
+  its own unless others are named; the Overview names the next step of a new network.
+- **Work comes back in OHL-Design's windows.** Offline working set takes the project file itself and makes one
+  branch per project line over its routes, which the Routes page submits and merges; no new message
+  (`import_branches` of 2026-12-12). A bundle still comes back as before.
+- **Words**: OHL-Server says *route admin*, as the role has been called since 2026-12-10 (question 10 of the
+  country-wide model). *Line* stays where a whole line of the network is meant.
+
 ## 2026-12-26 (the slope on the line's terrain, after a trial on real ground)
 
 Built, in active development (not approved yet). [The slope on the line's
