@@ -66,6 +66,56 @@ fn scratch(tag: &str) -> PathBuf {
     d
 }
 
+/// The small example that is complete in itself passes by both codes, every
+/// case and the climbing load, with the end code 0 (2026-12-26); with one
+/// member's holes not given it does not.
+#[test]
+fn the_small_example_passes() {
+    let (ohl, _) = programs();
+    let run = |file: &Path| {
+        let out = Command::new(&ohl)
+            .args(["structures", "analyse"])
+            .arg(file)
+            .env_remove("OHL_STRUCTURE_REPORT")
+            .output()
+            .unwrap();
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).into_owned(),
+        )
+    };
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/passing-structure");
+    let (code, words) = run(&folder.join("earth-wire-peak.ohls"));
+    assert_eq!(code, Some(0), "{words}");
+    assert!(words.contains("The run: passes"), "{words}");
+    for case in ["wind across", "ice", "broken earth wire"] {
+        assert!(words.contains(&format!("  {case}: passes")), "{words}");
+    }
+    let dir = scratch("peak");
+    std::fs::create_dir_all(dir.join("Sections")).unwrap();
+    let sections = "Sections/peak-sections.ohlsec";
+    std::fs::copy(folder.join(sections), dir.join(sections)).unwrap();
+    let text = std::fs::read_to_string(folder.join("earth-wire-peak.ohls")).unwrap();
+    let file = dir.join("earth-wire-peak.ohls");
+    let analysis = "[analysis]\n";
+    assert!(text.contains(analysis));
+    std::fs::write(
+        &file,
+        text.replace(analysis, "[analysis]\ncapacity = \"sia263-2013\"\n"),
+    )
+    .unwrap();
+    let (code, words) = run(&file);
+    assert_eq!(code, Some(0), "{words}");
+    assert!(words.contains("sia263-2013"), "{words}");
+    std::fs::write(&file, text.replacen("holes = 1, ", "", 1)).unwrap();
+    let (code, words) = run(&file);
+    assert_eq!(code, Some(2), "{words}");
+    assert!(
+        words.contains("two gauge lines in a wide leg not checked"),
+        "{words}"
+    );
+}
+
 #[test]
 fn ohl_asks_the_structure_side_for_a_structures_results() {
     let (ohl, tool) = programs();

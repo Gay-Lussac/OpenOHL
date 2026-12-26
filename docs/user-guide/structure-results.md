@@ -356,7 +356,16 @@ to three times the steel (L 120×12, L 100×10) none is too slender or over
 forces from the line, which the file alone does not have. In a real design such
 members are frames, or are held in shorter lengths.
 
-Its **end code** (2026-12-21) is 0 only when the run **passes** — every
+**A small example that passes** is
+`examples/passing-structure/earth-wire-peak.ohls` (invented; since 2026-12-26):
+the peak of a tower on its own four feet, 1.5 m high, complete in itself. It
+passes by ASCE 10-97 and by SIA 263 because its members are 0.4 m to 1.0 m long,
+so that bending adds less than 1 %; its sections come from a library beside it,
+with their moduli; its bolts are given with their holes and distances; and its
+loads are typed in the file, none left to a line. Take one of these away, a
+member's `holes` for example, and it says what is missing instead of passing.
+
+The command's **end code** (2026-12-21) is 0 only when the run **passes** — every
 part checked, none over 100 %, none marked; 2 when it went through but a
 part fails, is not on the safe side or is not checked; 1 when it did not
 go through. A pole that buckles reads `no limit (over)` and fails; before,

@@ -1,0 +1,318 @@
+# The peak of an invented tower, standing on its own four feet: a small
+# structure that is complete in itself and passes (ohl structures analyse
+# examples/passing-structure/earth-wire-peak.ohls ends with "The run:
+# passes" and the end code 0). Everything here is INVENTED: not a design.
+#
+#            T          z = 1.5 m   the earth wire
+#           / \
+#         M1---M2       z = 0.75 m  a square of 0.4 m, one plan diagonal
+#         /  /  \
+#       B1-------B2     z = 0       a square of 0.8 m, pinned
+#
+# Why it passes, and Structures/type-02.ohls of the synthetic line does not:
+# every member is short (0.4 m to 1.0 m), so its own weight and the wind
+# bend it by less than 1 % of what it can take; the sections come from a
+# library beside it (Sections/), with their moduli; every member gives its
+# bolts, their holes and distances; and no load is left to a line.
+format = "ohl-structure"
+version = 8
+id = "earth-wire-peak"
+name = "Earth-wire peak (invented)"
+kind = "other"
+source = "written by hand"
+
+[analysis]
+dead_load_factor = 1.1    # bolts and galvanising (invented)
+climbing_load = "1100 N"  # a person on each member, alone
+
+[[point]]
+label = "E"
+node = "T"
+
+[[node]]
+id = "B1"
+point = ["-0.4 m", "-0.4 m", "0 m"]
+support = "pinned"
+
+[[node]]
+id = "B2"
+point = ["0.4 m", "-0.4 m", "0 m"]
+support = "pinned"
+
+[[node]]
+id = "B3"
+point = ["0.4 m", "0.4 m", "0 m"]
+support = "pinned"
+
+[[node]]
+id = "B4"
+point = ["-0.4 m", "0.4 m", "0 m"]
+support = "pinned"
+
+[[node]]
+id = "M1"
+point = ["-0.2 m", "-0.2 m", "0.75 m"]
+
+[[node]]
+id = "M2"
+point = ["0.2 m", "-0.2 m", "0.75 m"]
+
+[[node]]
+id = "M3"
+point = ["0.2 m", "0.2 m", "0.75 m"]
+
+[[node]]
+id = "M4"
+point = ["-0.2 m", "0.2 m", "0.75 m"]
+
+[[node]]
+id = "T"
+point = ["0 m", "0 m", "1.5 m"]
+
+[[member]]
+id = "lower1"
+nodes = ["B1", "M1"]
+section = "EA-72x7"
+[member.design]
+class = "leg"
+connected_leg = "long"
+bolts = { diameter = "16 mm", hole = "17.5 mm", count = 2, shear_planes = 1, shear_capacity = "60 kN", ultimate = "800 MPa", holes = 1, grade = "8.8" }
+end_distance = "35 mm"
+edge_distance = "30 mm"
+spacing = "55 mm"
+
+[[member]]
+id = "lower2"
+nodes = ["B2", "M2"]
+section = "EA-72x7"
+[member.design]
+class = "leg"
+connected_leg = "long"
+bolts = { diameter = "16 mm", hole = "17.5 mm", count = 2, shear_planes = 1, shear_capacity = "60 kN", ultimate = "800 MPa", holes = 1, grade = "8.8" }
+end_distance = "35 mm"
+edge_distance = "30 mm"
+spacing = "55 mm"
+
+[[member]]
+id = "lower3"
+nodes = ["B3", "M3"]
+section = "EA-72x7"
+[member.design]
+class = "leg"
+connected_leg = "long"
+bolts = { diameter = "16 mm", hole = "17.5 mm", count = 2, shear_planes = 1, shear_capacity = "60 kN", ultimate = "800 MPa", holes = 1, grade = "8.8" }
+end_distance = "35 mm"
+edge_distance = "30 mm"
+spacing = "55 mm"
+
+[[member]]
+id = "lower4"
+nodes = ["B4", "M4"]
+section = "EA-72x7"
+[member.design]
+class = "leg"
+connected_leg = "long"
+bolts = { diameter = "16 mm", hole = "17.5 mm", count = 2, shear_planes = 1, shear_capacity = "60 kN", ultimate = "800 MPa", holes = 1, grade = "8.8" }
+end_distance = "35 mm"
+edge_distance = "30 mm"
+spacing = "55 mm"
+
+[[member]]
+id = "upper1"
+nodes = ["M1", "T"]
+section = "EA-72x7"
+[member.design]
+class = "leg"
+connected_leg = "long"
+bolts = { diameter = "16 mm", hole = "17.5 mm", count = 2, shear_planes = 1, shear_capacity = "60 kN", ultimate = "800 MPa", holes = 1, grade = "8.8" }
+end_distance = "35 mm"
+edge_distance = "30 mm"
+spacing = "55 mm"
+
+[[member]]
+id = "upper2"
+nodes = ["M2", "T"]
+section = "EA-72x7"
+[member.design]
+class = "leg"
+connected_leg = "long"
+bolts = { diameter = "16 mm", hole = "17.5 mm", count = 2, shear_planes = 1, shear_capacity = "60 kN", ultimate = "800 MPa", holes = 1, grade = "8.8" }
+end_distance = "35 mm"
+edge_distance = "30 mm"
+spacing = "55 mm"
+
+[[member]]
+id = "upper3"
+nodes = ["M3", "T"]
+section = "EA-72x7"
+[member.design]
+class = "leg"
+connected_leg = "long"
+bolts = { diameter = "16 mm", hole = "17.5 mm", count = 2, shear_planes = 1, shear_capacity = "60 kN", ultimate = "800 MPa", holes = 1, grade = "8.8" }
+end_distance = "35 mm"
+edge_distance = "30 mm"
+spacing = "55 mm"
+
+[[member]]
+id = "upper4"
+nodes = ["M4", "T"]
+section = "EA-72x7"
+[member.design]
+class = "leg"
+connected_leg = "long"
+bolts = { diameter = "16 mm", hole = "17.5 mm", count = 2, shear_planes = 1, shear_capacity = "60 kN", ultimate = "800 MPa", holes = 1, grade = "8.8" }
+end_distance = "35 mm"
+edge_distance = "30 mm"
+spacing = "55 mm"
+
+[[member]]
+id = "square1"
+nodes = ["M1", "M2"]
+section = "EA-62x6"
+[member.design]
+class = "bracing"
+connected_leg = "long"
+bolts = { diameter = "16 mm", hole = "17.5 mm", count = 1, shear_planes = 1, shear_capacity = "60 kN", ultimate = "800 MPa", holes = 1, grade = "8.8" }
+end_distance = "35 mm"
+edge_distance = "30 mm"
+
+[[member]]
+id = "square2"
+nodes = ["M2", "M3"]
+section = "EA-62x6"
+[member.design]
+class = "bracing"
+connected_leg = "long"
+bolts = { diameter = "16 mm", hole = "17.5 mm", count = 1, shear_planes = 1, shear_capacity = "60 kN", ultimate = "800 MPa", holes = 1, grade = "8.8" }
+end_distance = "35 mm"
+edge_distance = "30 mm"
+
+[[member]]
+id = "square3"
+nodes = ["M3", "M4"]
+section = "EA-62x6"
+[member.design]
+class = "bracing"
+connected_leg = "long"
+bolts = { diameter = "16 mm", hole = "17.5 mm", count = 1, shear_planes = 1, shear_capacity = "60 kN", ultimate = "800 MPa", holes = 1, grade = "8.8" }
+end_distance = "35 mm"
+edge_distance = "30 mm"
+
+[[member]]
+id = "square4"
+nodes = ["M4", "M1"]
+section = "EA-62x6"
+[member.design]
+class = "bracing"
+connected_leg = "long"
+bolts = { diameter = "16 mm", hole = "17.5 mm", count = 1, shear_planes = 1, shear_capacity = "60 kN", ultimate = "800 MPa", holes = 1, grade = "8.8" }
+end_distance = "35 mm"
+edge_distance = "30 mm"
+
+[[member]]
+id = "plan"
+nodes = ["M1", "M3"]
+section = "EA-62x6"
+[member.design]
+class = "bracing"
+connected_leg = "long"
+bolts = { diameter = "16 mm", hole = "17.5 mm", count = 1, shear_planes = 1, shear_capacity = "60 kN", ultimate = "800 MPa", holes = 1, grade = "8.8" }
+end_distance = "35 mm"
+edge_distance = "30 mm"
+
+[[member]]
+id = "face1"
+nodes = ["B1", "M2"]
+section = "EA-72x7"
+[member.design]
+class = "bracing"
+connected_leg = "long"
+bolts = { diameter = "16 mm", hole = "17.5 mm", count = 1, shear_planes = 1, shear_capacity = "60 kN", ultimate = "800 MPa", holes = 1, grade = "8.8" }
+end_distance = "35 mm"
+edge_distance = "30 mm"
+
+[[member]]
+id = "face2"
+nodes = ["B2", "M3"]
+section = "EA-72x7"
+[member.design]
+class = "bracing"
+connected_leg = "long"
+bolts = { diameter = "16 mm", hole = "17.5 mm", count = 1, shear_planes = 1, shear_capacity = "60 kN", ultimate = "800 MPa", holes = 1, grade = "8.8" }
+end_distance = "35 mm"
+edge_distance = "30 mm"
+
+[[member]]
+id = "face3"
+nodes = ["B3", "M4"]
+section = "EA-72x7"
+[member.design]
+class = "bracing"
+connected_leg = "long"
+bolts = { diameter = "16 mm", hole = "17.5 mm", count = 1, shear_planes = 1, shear_capacity = "60 kN", ultimate = "800 MPa", holes = 1, grade = "8.8" }
+end_distance = "35 mm"
+edge_distance = "30 mm"
+
+[[member]]
+id = "face4"
+nodes = ["B4", "M1"]
+section = "EA-72x7"
+[member.design]
+class = "bracing"
+connected_leg = "long"
+bolts = { diameter = "16 mm", hole = "17.5 mm", count = 1, shear_planes = 1, shear_capacity = "60 kN", ultimate = "800 MPa", holes = 1, grade = "8.8" }
+end_distance = "35 mm"
+edge_distance = "30 mm"
+
+# Three load cases by hand (invented values, no design code's): what the
+# earth wire puts on the tip, the weight of the steel and the wind on it.
+[[load_case]]
+name = "wind across"
+description = "the earth wire's pull across the line and its weight, wind on the members"
+
+[load_case.structure]
+self_weight = 1.2
+
+[[load_case.structure.wind]]
+from = "left"
+pressure = "500 Pa"
+factor = 1.4
+
+[[load_case.structure.point]]
+value = "4 kN"
+direction = "x"
+points = ["E"]
+
+[[load_case.structure.point]]
+value = "3 kN"
+direction = "down"
+points = ["E"]
+
+[[load_case]]
+name = "ice"
+description = "the iced earth wire's weight"
+
+[load_case.structure]
+self_weight = 1.2
+
+[[load_case.structure.point]]
+value = "9 kN"
+direction = "down"
+points = ["E"]
+
+[[load_case]]
+name = "broken earth wire"
+description = "the earth wire pulls from one side only"
+
+[load_case.structure]
+self_weight = 1.2
+
+[[load_case.structure.point]]
+value = "12 kN"
+direction = "y"
+points = ["E"]
+
+[[load_case.structure.point]]
+value = "2 kN"
+direction = "down"
+points = ["E"]

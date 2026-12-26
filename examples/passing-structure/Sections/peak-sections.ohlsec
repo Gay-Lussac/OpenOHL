@@ -1,0 +1,32 @@
+# The two angles and the steel of earth-wire-peak.ohls. INVENTED (odd
+# dimensions on purpose; no maker rolls them): not a supplier's table and no
+# standard's.
+format = "ohl-sections"
+version = 1
+name = "Angles of the example peak (invented)"
+default_material = "steel-peak-example"
+
+[[material]]
+id = "steel-peak-example"
+name = "Example steel of the peak (invented)"
+elasticity = "205 GPa"
+shear_modulus = "79 GPa"
+density = "7850 kg/m3"
+yield = "330 MPa"
+ultimate = "470 MPa"
+
+[[section]]
+id = "EA-72x7"
+name = "Equal angle 72 × 7 (invented)"
+shape = "equal_angle"
+h = "72 mm"
+t = "7 mm"
+r = "8 mm"
+
+[[section]]
+id = "EA-62x6"
+name = "Equal angle 62 × 6 (invented)"
+shape = "equal_angle"
+h = "62 mm"
+t = "6 mm"
+r = "7 mm"

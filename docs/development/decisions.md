@@ -21,6 +21,9 @@ Built, in active development (not approved yet). [ASCE 10-97](../theory/asce10.m
   member's own, and the weaker counts (a longer row can carry less in bearing or by its length). Said NOT ON THE SAFE
   SIDE with the bolt and the joint: before, only an assumption in words, and without bolts in the member's data the
   connection was not checked and that was not said.
+- **A small example that passes** by both codes, complete in itself: `examples/passing-structure/earth-wire-peak.ohls`
+  (invented). `type-02` stays as it is and does not pass: its members are long bars checked for their axial force
+  alone, and part of its loads comes from the line. [Why](../user-guide/structure-results.md#from-ohl).
 
 ## 2026-12-26 (a warning about a line that may not be seen)
 
