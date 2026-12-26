@@ -174,8 +174,9 @@ fn survey_points_changed_inside_an_area_are_one_undo_step() {
 /// A coded survey point that no applying rule checks is said by the
 /// Clearances, the Vertical clearances and the Thermal rating alike, and
 /// how many are checked (2026-12-25): a rule for the road's vehicles that
-/// applies in no weather case checked checks none of them, though its class
-/// is theirs; the ground rule checks the road, not the vehicles on it.
+/// applies in no weather case checked, or to a voltage no wire has
+/// (2026-12-26), checks none of them, though its class is theirs; the ground
+/// rule checks the road, not the vehicles on it.
 #[test]
 fn coded_points_no_applying_rule_checks_are_said() {
     use crate::clearance_zones::{ZoneWindow, first_rule};
@@ -187,13 +188,13 @@ fn coded_points_no_applying_rule_checks_are_said() {
         assert!(std::time::Instant::now() < end, "no answer in 300 s");
         std::thread::sleep(std::time::Duration::from_millis(5));
     };
-    for applies in [true, false] {
+    for (cases, voltages, applies) in [
         // (No case: every one; else a case the project does not have.)
-        let cases: Vec<String> = if applies {
-            Vec::new()
-        } else {
-            vec!["nowhere".into()]
-        };
+        (vec![], vec![], true),
+        (vec![], vec![220.0], true),
+        (vec!["nowhere".to_owned()], vec![], false),
+        (vec![], vec![110.0], false),
+    ] {
         let mut rules = ohl_clearance::RuleSet::parse(
             "[[rule]]\nname = \"Vehicles\"\ntarget = \"points\"\nclasses = [11]\n\
              radial = \"6.3 m\"\n\n\
@@ -202,6 +203,7 @@ fn coded_points_no_applying_rule_checks_are_said() {
         .unwrap()
         .rules;
         rules[0].cases = cases.clone();
+        rules[0].voltages = voltages.clone();
         let mut said: Vec<(&str, Vec<String>)> = Vec::new();
 
         let case = m.cases[0].case.clone();
@@ -223,6 +225,7 @@ fn coded_points_no_applying_rule_checks_are_said() {
                 ground: false,
                 classes: vec![11],
                 cases: cases.clone(),
+                voltages: voltages.clone(),
                 distance: Requirement::Fixed(1.0),
                 ..first_rule()
             },
@@ -254,6 +257,13 @@ fn coded_points_no_applying_rule_checks_are_said() {
                 applies,
                 "{what}: {notes:?}"
             );
+            if !voltages.is_empty() && *what != "thermal rating" {
+                assert_eq!(
+                    has("\"Vehicles\": no wire of 110 kV"),
+                    !applies,
+                    "{what}: {notes:?}"
+                );
+            }
             if let Some(n) = left {
                 assert!(n.starts_with("NOT ON THE SAFE SIDE: 80 coded"), "{n}");
                 assert!(n.contains("class 11"), "{n}");

@@ -26,7 +26,7 @@ On macOS, double-click **Start OHL-Design.command** at the top of the source tre
 | `--terrain` | Survey points for the ground. |
 | `--pointcloud` | Point cloud in a project (`FILE.ohl` or `FILE.ohl#name`) or a COPC file (`FILE.copc.laz`, streamed by node, see [Point budget](#point-budget)); default: the project's own. |
 | `--points` | About how many LiDAR points are shown (default 2 000 000). Points of **every class** of the whole cloud are shown, ground classes and noise included: a class of up to 20 000 points whole, the larger classes thinned alike to the budget. The terrain surface is built from all points of the ground classes (lowest per 1 m cell) in the corridor. |
-| `--corridor` | Half width of the corridor around the spans the terrain surface is built in (default 60 m). |
+| `--corridor` | Half width of the corridor around the spans the terrain surface is built in (default 60 m). The points of the *Wire clearances* and *Thermal rating* are read within it at least, farther out where their rules look farther from the wires ([how far](../theory/terrain.md#how-far-beside-the-spans-points-and-ground-are-read)). |
 | `--user` | The user editing the project (default: the login name), see [Editing](#editing). |
 | `--rules` | Clearance rules (`.ohlr`) for the Wire clearances window; default: the only `.ohlr` of the project (next to a line file). |
 | `--load-cases` | Load cases (`.ohllc`) for the structure loads; default: the project's own, else the first `.ohllc` next to the file. |

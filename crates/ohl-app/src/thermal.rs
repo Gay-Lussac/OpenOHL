@@ -675,6 +675,7 @@ impl ThermalWindow {
         if mode == ClearanceMode::Limit {
             self.searched = sections;
         }
+        let whole = ohl_clearance::CheckScope::default();
         std::thread::spawn(move || {
             // What the rules check against, then the run.
             let run = |targets: &mut Targets| -> Answer {
@@ -731,40 +732,43 @@ impl ThermalWindow {
                     .iter()
                     .map(|r| r.point_classes(|role| scheme.codes_with_role(role)))
                     .collect();
-                // The points of the point rules' classes, read once (the
-                // survey's coded points too, as the other checks take them:
-                // 2026-12-24). Exit clause: as the other checks' time limit,
-                // which grows with the points (2026-12-25; before, 600 s
-                // whatever their number).
-                let applies = |r: &Rule| ohl_clearance::applies(r, &base.name);
-                let wanted = crate::run_points::classes(&rules, &classes, applies);
-                let count: u64 = cloud.as_ref().map_or(0, |_| {
-                    let of = counts.iter().filter(|(c, _)| wanted.contains(c));
-                    of.map(|(_, n)| n).sum()
-                });
-                let limit = ohl_clearance::zone::time_limit(count);
-                let started = Instant::now();
-                let points = crate::run_points::RunPoints::read(
+                // The points of the rules that apply (the survey's coded
+                // points too, as the other checks take them: 2026-12-24),
+                // read as far as they look from the sections' wires at the
+                // temperatures tried (2026-12-26). Exit clause: as the other
+                // checks' time limit, which grows with the points
+                // (2026-12-25; before, 600 s whatever their number).
+                let of_check =
+                    ohl_clearance::WiresChecked::of(&line, &whole, only.as_ref()).spans_only();
+                let cases = [base.name.clone()];
+                let applies = crate::run_points::applies(&cases, &of_check);
+                let wanted = crate::run_points::classes(&rules, &classes, &applies);
+                let mut points = crate::run_points::RunPoints::new(
                     cloud.as_deref(),
                     survey.as_deref(),
                     &wanted,
-                    || ohl_lidar::Corridor::along_spans(&on.along(&line), corridor),
-                    &ohl_core::budget::Budget::new()
-                        .time_limit(limit)
-                        .cancel_token(token.clone()),
-                    None,
-                )
-                .map_err(|e| {
-                    if !token.is_cancelled() && started.elapsed() >= limit {
-                        format!(
-                            "{e} — the time limit of {} was reached: fewer rules, a narrower \
-                             corridor or fewer sections make the run faster",
-                            ohl_clearance::zone::time_limit_text(count)
-                        )
-                    } else {
-                        e
-                    }
-                })?;
+                    corridor,
+                );
+                if points.reads_cloud() {
+                    let read = line.reading_wires();
+                    let at = match mode {
+                        ClearanceMode::Limit => options.ends(&line, only.as_ref()),
+                        ClearanceMode::AtCurrent => temps.clone(),
+                    };
+                    let budget =
+                        ohl_thermal::limit::check_budget(at.len()).cancel_token(token.clone());
+                    let wires = ohl_thermal::limit::wires_at(&read, &library, &base, &at, &budget)?;
+                    let applying = rules.iter().filter(|r| applies(r));
+                    points.read_to(
+                        ohl_clearance::reach::read_width(&read, applying, &wires),
+                        |width| ohl_lidar::Corridor::along_spans(&on.along(&line), width),
+                        &crate::run_points::ReadLimit {
+                            count: crate::run_points::count(&counts, &wanted),
+                            cancel: &token,
+                            progress: None,
+                        },
+                    )?;
+                }
                 let mut feed = |classes: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)| {
                     points.feed(classes, visit);
                     Ok(())
@@ -779,12 +783,12 @@ impl ThermalWindow {
                     points: points.any().then_some(&mut feed as _),
                 };
                 let mut answer = run(&mut targets);
-                let mut said = points.counted();
+                let mut said = points.said();
                 said.extend(crate::run_points::notes(
                     &withheld,
                     survey.as_deref(),
                     &wanted,
-                    crate::run_points::ground(&rules, applies),
+                    crate::run_points::ground(&rules, &applies),
                 ));
                 match &mut answer {
                     Answer::Limits(Ok(l)) => {

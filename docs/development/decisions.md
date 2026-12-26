@@ -8,6 +8,28 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-26 (clearances: points and ground read as far as the rules look)
+
+Built, in active development (not approved yet).
+[Theory](../theory/terrain.md#how-far-beside-the-spans-points-and-ground-are-read), roadmap O24.
+
+- **`ohl line`, `ohl report wires`, the thermal limits and the windows *Wire clearances* and *Thermal rating* read a
+  point cloud as far as the rules look from the wires where they swing**, each wire at its voltage; the model's
+  corridor (`--corridor`) is the least that is read. Before, the corridor alone (60 m), and what lay beyond was not
+  looked at and not said (not on the safe side). `ohl zones` does the same with the ground it builds from a cloud; its
+  points, as those of the *Vertical* and *Radial clearances*, were already read around the wires in each position.
+- **Ground that ends beside a wire nearer than a rule needs it is said**: the span is *not checked, not on the safe
+  side*, with how far the ground goes and how far it is needed, in every check with a ground rule (windows, reports,
+  command line; status 3). Before, only ground missing *under* a wire was said; a radial rule passed over a bank beyond
+  the survey's edge.
+- **Said also where the ground's edge lies far below the wire**: what stands beyond it is not known.
+- **The ground made when a line is opened is not widened**: it would make opening a country heavier. Where it ends too
+  near, the note says what to give.
+- **One measure of how far wires lie from their chords** (`ohl_clearance::reach`), shared with the tree check.
+- **A rule for a voltage that no wire checked has does not apply**, in the windows and the command line alike: its
+  points are not read, coded survey points of its classes are said as unchecked, what it lacks (ground, points) is no
+  longer "not checked", and the result says *no wire of 110 kV*. The same for a rule for jumpers where none is checked.
+
 ## 2026-12-26 (what did not solve is named, in every output)
 
 Built, in active development (not approved yet). No computed number changes.

@@ -888,6 +888,13 @@ From a review on 2026-11-10.
    shapefiles of the findings. The wire-to-wire checks (Wire clearances)
    and the internal clearances: their own reports since O34 part 3
    (2026-12-12; built, in active development, not approved yet).
+4. **Points and ground read as far as the rules look** from the wires
+   where they swing, or said where not.
+   *Status (2026-12-26), built, in active development (not approved
+   yet):* the command line, the *Wire clearances* and *Thermal rating*
+   windows, and in every check the ground that ends beside a wire nearer
+   than a rule needs it
+   ([theory](docs/theory/terrain.md#how-far-beside-the-spans-points-and-ground-are-read)).
 > **Decision (2026-11-10):** To work on next.
 
 ### O25. Vegetation and danger trees: questionable trees, work sites

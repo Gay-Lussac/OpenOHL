@@ -4,8 +4,8 @@
 
 //! The Clearances window's check (wire clearances), on a background thread
 //! with a rule file (`.ohlr`): the wires against the ground, LiDAR points
-//! of the rules' classes (read once from the point cloud, in a corridor
-//! around the spans) and the line's own wires — in **every weather case
+//! of the rules' classes (read from the point cloud as far beside the spans
+//! as the rules look from the wires) and the line's own wires — in **every weather case
 //! of the rules** (decided 2026-10-28: on the ground windows' design, not
 //! only the case shown), at each wind position of the window's wind (the
 //! steps from still air to the case's pressure, from the sides chosen;
@@ -180,7 +180,8 @@ pub struct Input {
     /// project file and names of those to read
     /// ([`crate::model::Model::held_surfaces`]).
     pub surfaces: crate::model::NamedSurfaces,
-    /// Half width of the corridor around the spans for points, m.
+    /// Half width of the corridor around the spans for points, m: the least
+    /// that is read ([`crate::run_points::RunPoints::read_to`]).
     pub corridor: f64,
     /// The circuits, routes, alignments and cases checked (the rule
     /// file's `[check]`, as the clearance windows keep theirs).
@@ -1679,34 +1680,25 @@ fn run_one(input: &Input) -> Result<Report, String> {
         &input.scheme.codes_with_role("ground"),
     );
     let rules = &resolved;
-    // The LiDAR points of the point rules' classes, read once from the
-    // point cloud in a corridor around the spans (every position checked
-    // against them), and the survey file's coded points.
-    let applies = |r: &Rule| report.cases.iter().any(|c| ohl_clearance::applies(r, c));
-    let wanted = crate::run_points::classes(rules, &point_classes, applies);
-    let ground_checked = crate::run_points::ground(rules, applies);
-    // Exit clause: 900 s and 20 s per million points of the rules' classes
-    // (decided 2026-10-27: it scales with the work); Stop.
-    let points = crate::run_points::RunPoints::read(
+    // The points of the rules that apply (in a weather case checked, to a
+    // wire checked): the survey file's coded ones, and the point cloud's,
+    // read once the wires are solved, as far as the rules look from them
+    // (2026-12-26; every position checked against them).
+    let sections: BTreeSet<String> = input.sections.iter().cloned().collect();
+    let of_check = ohl_clearance::WiresChecked::of(
+        line,
+        &input.check,
+        Some(&sections).filter(|s| !s.is_empty()),
+    );
+    let run_cases = report.cases.clone();
+    let applies = crate::run_points::applies(&run_cases, &of_check);
+    let wanted = crate::run_points::classes(rules, &point_classes, &applies);
+    let mut points = crate::run_points::RunPoints::new(
         input.cloud.as_deref(),
         input.survey.as_deref(),
         &wanted,
-        || ohl_lidar::Corridor::along_spans(line, input.corridor),
-        &budget(),
-        Some(&input.progress),
-    )
-    .map_err(|e| {
-        if !input.cancel.is_cancelled() && started.elapsed() >= limit {
-            format!(
-                "{e} — the time limit of {} was reached: fewer rules, a narrower corridor or \
-                 fewer routes make the check faster",
-                ohl_clearance::zone::time_limit_text(input.points)
-            )
-        } else {
-            e
-        }
-    })?;
-    report.notes.extend(points.counted());
+        input.corridor,
+    );
     let withheld = match input.cloud.as_deref().filter(|_| !wanted.is_empty()) {
         Some(spec) => crate::lidar_edit::withheld_of(spec),
         None => Vec::new(),
@@ -1715,12 +1707,15 @@ fn run_one(input: &Input) -> Result<Report, String> {
         &withheld,
         input.survey.as_deref(),
         &wanted,
-        ground_checked,
+        crate::run_points::ground(rules, &applies),
     ));
-    let mut feed = |classes: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)| {
-        points.feed(classes, visit);
-        Ok(())
-    };
+    // A rule that takes none of the wires: said.
+    let in_a_case = |r: &&Rule| run_cases.iter().any(|c| ohl_clearance::applies(r, c));
+    report.notes.extend(
+        (rules.iter().filter(in_a_case))
+            .filter(|r| !of_check.takes(r))
+            .map(|r| ohl_clearance::no_wire(&r.name, r.wires, &r.voltages)),
+    );
     let mut found: BTreeMap<Key, Finding> = BTreeMap::new();
     let mut results: Vec<Vec<WireResult>> = vec![Vec::new(); rules.len()];
     let mut skipped: BTreeSet<(usize, String)> = BTreeSet::new();
@@ -1942,6 +1937,38 @@ fn run_one(input: &Input) -> Result<Report, String> {
                 .iter()
                 .find(|(s, _)| *s == k)
                 .map_or(k + offset, |(_, i)| *i)
+        };
+        // The point cloud, as far as the rules look from the wires checked
+        // in any position.
+        if points.reads_cloud() {
+            let positions = (states.iter().enumerate())
+                .filter(|(_, s)| !s.band_only)
+                .map(|(k, s)| (k, &s.name))
+                .chain(
+                    extra
+                        .iter()
+                        .enumerate()
+                        .map(|(j, e)| (n + j, &e.state.name)),
+                );
+            let mut width: f64 = 0.0;
+            for (k, name) in positions {
+                let applying = rules.iter().filter(|r| ohl_clearance::applies(r, name));
+                let of = wires[k].iter().filter(|w| checked(w));
+                width = width.max(ohl_clearance::reach::read_width(line, applying, of));
+            }
+            points.read_to(
+                width,
+                |width| ohl_lidar::Corridor::along_spans(line, width),
+                &crate::run_points::ReadLimit {
+                    count: input.points,
+                    cancel: &input.cancel,
+                    progress: Some(&input.progress),
+                },
+            )?;
+        }
+        let mut feed = |classes: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)| {
+            points.feed(classes, visit);
+            Ok(())
         };
         for k in 0..n + extra.len() {
             if input.cancel.is_cancelled() {
@@ -2165,6 +2192,7 @@ fn run_one(input: &Input) -> Result<Report, String> {
         );
         report.cutting += t.elapsed();
     }
+    report.notes.extend(points.said());
     for (k, rule) in rules.iter().enumerate() {
         if rule.case_pairs.is_empty() {
             continue;

@@ -738,11 +738,13 @@ makes it safe:
 | Not checked | Why | What to do |
 |---|---|---|
 | a **span**, with the share of it | a rule to the ground (or to a surface) has no ground under that part of the wire: the terrain ends before the line does, or has a hole there | give the terrain there |
+| a **span**, with how far beside it the ground goes | the ground ends nearer beside the wire, where it hangs or swings, than the rule's radial distance (or the band of its vertical one): ground farther out can be too near (2026-12-26) | give ground as far as the note says: a survey or terrain surface reaching farther out; from LiDAR, a surface built with **near the line only** off, or a larger `--corridor` |
 | a **rule** | none of the weather cases it names was run; no ground, no such surface, no LiDAR points given; the class scheme has none of its classes | give what is missing, or correct the name in the rule |
 | a **weather case** a rule names | the project has none of that name (renamed or deleted elsewhere, or mistyped); the rule is checked in its other cases | give the case that name in the weather case library, or correct the name in the rule |
 
 ```text
 NOT CHECKED, NOT ON THE SAFE SIDE: rule "Ground": no ground under 2 spans: S2 span 1 (100 % of it), S2 span 2 (100 % of it); the wire can be nearer to the ground there than required: give the terrain there
+NOT CHECKED, NOT ON THE SAFE SIDE: rule "Ground": the ground ends nearer to 1 span than the 18.1 m it has to be looked at: S1 span 1 (5.0 m beside it); ground farther out can be nearer to the wire than required: give ground as far as 18.1 m beside the wires, where they swing too (a survey or terrain surface reaching farther out; from LiDAR, a surface built without "near the line only" or a larger --corridor)
 ```
 
 While anything is on that list no check says that every span is clear:
@@ -756,7 +758,14 @@ its wire that has no ground under it, so also a span of which one end
 stands beyond the terrain.
 
 Before, a span without any ground under it was passed over in silence,
-and a line whose terrain ended half way was "clear".
+and a line whose terrain ended half way was "clear". Until 2026-12-26 a
+terrain that ended *beside* a wire, nearer than a radial rule looks, was
+not said either; and `ohl line`, `ohl report wires`, the thermal limits
+and the windows *Wire clearances* and *Thermal rating* read a point cloud
+within `--corridor` (60 m) alone, also where the wires swing farther than
+that. They now read it as far as the rules look from the wires where they
+swing, and say so
+([how far, and which earlier results are concerned](../theory/terrain.md#how-far-beside-the-spans-points-and-ground-are-read)).
 
 ## Survey files
 
@@ -830,7 +839,7 @@ cargo run --release -p ohl-cli -- line LINE.ohl.json --lidar TILES_DIR \
 | `--lidar PATH` | LAS / LAZ file or directory of tiles. (`--pointcloud` instead reads a project's point cloud or a COPC file, only the blocks or octree nodes of the corridor: [Point clouds](project.md#point-clouds).) |
 | `--lidar-classes FILE` | Class scheme (below); default: ASPRS LAS 1.4 standard classes. |
 | `--ground-role ROLE` | Classes with this role make the terrain surface (default `ground`). |
-| `--corridor M` | Only points within M of the spans (default 60 m). Every tile is read (the bounds in tile headers are not trusted); points flagged *withheld* are left out. |
+| `--corridor M` | Points within M of the spans' chords are read (default 60 m), farther out where the rules look farther from the wires as they swing (2026-12-26: said, *read within … m of the spans' chords, as far as the check looks*). Every tile is read (the bounds in tile headers are not trusted); points flagged *withheld* are left out. |
 | `--max-edge M` | Longest triangle side (default 50 m): no ground is invented across larger gaps. |
 | `--thin M` | Optional: keep the lowest ground point per M × M cell. |
 

@@ -229,7 +229,9 @@ class — the Clearances tab, the Vertical and Radial clearances windows,
 the LiDAR points. **No coded point goes silent**: one that no rule checks is
 said under the results as **NOT ON THE SAFE SIDE**, by its code and class. A
 rule counts only where it applies in a weather case that is checked (since
-2026-12-25).
+2026-12-25) and takes one of the wires checked: a rule with `voltages =
+[110]` on a line of 220 kV checks nothing (since 2026-12-26; the result
+says *no wire of 110 kV*).
 
 - **A point that left the terrain** and that no point rule takes: nothing
   checks the wires against it (it is not ground either). A point rule on its

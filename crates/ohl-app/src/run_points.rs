@@ -10,8 +10,10 @@
 //! zones read the point cloud around the wires themselves,
 //! [`ohl_pointcloud::visit_around_with`].)
 
-use ohl_clearance::{Rule, Target};
-use ohl_core::budget::Budget;
+use std::time::Instant;
+
+use ohl_clearance::{Rule, Target, WiresChecked};
+use ohl_core::budget::{Budget, CancelToken};
 use ohl_lidar::Corridor;
 use ohl_pointcloud::ReadProgress;
 
@@ -19,6 +21,15 @@ use crate::model::Survey;
 
 /// A point and its class.
 pub(crate) type Point = ([f64; 3], u8);
+
+/// Whether a rule applies in a run: in one of its weather cases `cases`, to
+/// one of the wires it checks.
+pub(crate) fn applies<'a>(
+    cases: &'a [String],
+    wires: &'a WiresChecked<'a>,
+) -> impl Fn(&Rule) -> bool + 'a {
+    |r| wires.takes(r) && cases.iter().any(|c| ohl_clearance::applies(r, c))
+}
 
 /// The classes the point rules of `rules` that `applies` take, each once;
 /// `of_rule`: the classes of each rule, by its place.
@@ -67,6 +78,14 @@ pub(crate) fn coded(survey: Option<&Survey>, wanted: &[u8]) -> Vec<Point> {
         .collect()
 }
 
+/// The points of the classes `wanted` of a cloud's `counts` (by class,
+/// [`crate::model::Model::class_counts`]): what the time limit of a run
+/// grows with.
+pub(crate) fn count(counts: &[(u8, u64)], wanted: &[u8]) -> u64 {
+    let of = counts.iter().filter(|(c, _)| wanted.contains(c));
+    of.map(|(_, n)| n).sum()
+}
+
 /// Gives `visit` the points of `points` of the classes asked for.
 pub(crate) fn feed(points: &[Point], classes: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)) {
     for (p, c) in points {
@@ -102,66 +121,134 @@ pub(crate) fn notes(
     notes
 }
 
-/// The points of a run, read once: every position is checked against them.
-pub(crate) struct RunPoints {
-    /// The LiDAR points, then the coded ones.
+/// The points of a run: every position is checked against them. The point
+/// cloud is read once the wires are solved, as far as the rules look from
+/// them where they swing ([`RunPoints::read_to`]).
+pub(crate) struct RunPoints<'a> {
+    cloud: Option<&'a str>,
+    wanted: &'a [u8],
+    /// The model's corridor, m: the least that is read.
+    corridor: f64,
+    /// How far beside the spans' chords the cloud is read, m (none: not
+    /// yet).
+    read: Option<f64>,
+    /// The LiDAR points, and how many were read.
     points: Vec<Point>,
-    /// The LiDAR points read (none: no point cloud, or no class asked for).
     lidar: Option<u64>,
-    /// How many of them are coded points of the survey file.
-    coded: usize,
-    /// There is a point cloud.
-    cloud: bool,
+    /// The coded points of the survey file.
+    coded: Vec<Point>,
 }
 
-impl RunPoints {
-    /// Reads the points of the classes `wanted`: the point cloud's within
-    /// `corridor`, the survey file's all.
-    pub fn read(
-        cloud: Option<&str>,
+/// What a reading of the points stops at: the time limit of `count` points
+/// ([`ohl_clearance::zone::time_limit`]) or Stop.
+pub(crate) struct ReadLimit<'a> {
+    pub count: u64,
+    pub cancel: &'a CancelToken,
+    pub progress: Option<&'a ReadProgress>,
+}
+
+impl<'a> RunPoints<'a> {
+    /// The points of the classes `wanted`: the survey file's all, the point
+    /// cloud's when read, within `corridor` m of the spans' chords at least.
+    pub fn new(
+        cloud: Option<&'a str>,
         survey: Option<&Survey>,
-        wanted: &[u8],
-        corridor: impl FnOnce() -> Corridor,
-        budget: &Budget,
-        progress: Option<&ReadProgress>,
-    ) -> Result<Self, String> {
-        let mut points: Vec<Point> = Vec::new();
-        let mut lidar = None;
-        if let Some(spec) = cloud.filter(|_| !wanted.is_empty()) {
-            let source = ohl_pointcloud::open_source(spec)?;
-            let stats = source.visit_with(
-                Some(&corridor()),
-                Some(wanted),
-                budget,
-                progress,
-                &mut |x, y, z, c| points.push(([x, y, z], c)),
-            )?;
-            lidar = Some(stats.points_visited);
+        wanted: &'a [u8],
+        corridor: f64,
+    ) -> Self {
+        Self {
+            cloud,
+            wanted,
+            corridor,
+            read: None,
+            points: Vec::new(),
+            lidar: None,
+            coded: coded(survey, wanted),
         }
-        let coded = coded(survey, wanted);
-        let n = coded.len();
-        points.extend(coded);
-        Ok(Self {
-            points,
-            lidar,
-            coded: n,
-            cloud: cloud.is_some(),
-        })
+    }
+
+    /// Whether a point cloud is read for the rules.
+    pub fn reads_cloud(&self) -> bool {
+        self.cloud.is_some() && !self.wanted.is_empty()
+    }
+
+    /// Reads the point cloud within `width` m of the spans' chords (how far
+    /// the rules look, [`ohl_clearance::reach::read_width`]), the model's
+    /// corridor at least: `along` the corridor of a width. Nothing where it
+    /// was read as far.
+    ///
+    /// Expected cost: about a second per 10⁷ points decoded, seldom twice.
+    pub fn read_to(
+        &mut self,
+        width: f64,
+        along: impl FnOnce(f64) -> Corridor,
+        stop: &ReadLimit,
+    ) -> Result<(), String> {
+        let Some(spec) = self.cloud.filter(|_| self.reads_cloud()) else {
+            return Ok(());
+        };
+        let farther = ohl_clearance::reach::read_again(width, self.read.unwrap_or(self.corridor));
+        let Some(width) = farther.or(self.read.is_none().then_some(self.corridor)) else {
+            return Ok(());
+        };
+        let limit = ohl_clearance::zone::time_limit(stop.count);
+        let started = Instant::now();
+        let mut points: Vec<Point> = Vec::new();
+        if let Some(p) = stop.progress {
+            // Each read counts from nothing.
+            for a in [&p.total, &p.done, &p.visited] {
+                a.store(0, std::sync::atomic::Ordering::Relaxed);
+            }
+        }
+        let read = ohl_pointcloud::open_source(spec).and_then(|source| {
+            source.visit_with(
+                Some(&along(width)),
+                Some(self.wanted),
+                &Budget::new()
+                    .time_limit(limit)
+                    .cancel_token(stop.cancel.clone()),
+                stop.progress,
+                &mut |x, y, z, c| points.push(([x, y, z], c)),
+            )
+        });
+        let stats = read.map_err(|e| {
+            if !stop.cancel.is_cancelled() && started.elapsed() >= limit {
+                format!(
+                    "{e} — the time limit of {} was reached: fewer rules, routes or sections \
+                     make the check faster",
+                    ohl_clearance::zone::time_limit_text(stop.count)
+                )
+            } else {
+                e
+            }
+        })?;
+        self.points = points;
+        self.lidar = Some(stats.points_visited);
+        self.read = Some(width);
+        Ok(())
     }
 
     /// Whether the point rules have points to check against (none: they
     /// say so).
     pub fn any(&self) -> bool {
-        self.cloud || self.coded > 0
+        self.cloud.is_some() || !self.coded.is_empty()
     }
 
-    /// How many it has, in notes ([`counted`]).
-    pub fn counted(&self) -> Vec<String> {
-        counted(self.lidar, self.coded)
+    /// How many it has, and how far beside the spans they were read where
+    /// that is farther than the model's corridor, in notes.
+    pub fn said(&self) -> Vec<String> {
+        let mut said = counted(self.lidar, self.coded.len());
+        said.extend(self.read.and_then(|read| {
+            let words = format!("{} m otherwise: the model's corridor", self.corridor);
+            let n = ohl_clearance::reach::read_within(read, self.corridor, &words)?;
+            Some(format!("LiDAR points: {n}"))
+        }));
+        said
     }
 
     /// Gives `visit` the points of the classes asked for.
     pub fn feed(&self, classes: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)) {
         feed(&self.points, classes, visit);
+        feed(&self.coded, classes, visit);
     }
 }

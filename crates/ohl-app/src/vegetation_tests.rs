@@ -1249,6 +1249,78 @@ fn points_are_read_as_far_as_the_distance_by_voltage() {
     std::fs::remove_dir_all(file.parent().unwrap()).ok();
 }
 
+/// *Wire clearances* and *Thermal rating* read the points as far as their
+/// rules look from the wires where they swing (2026-12-26): invented trees
+/// 7 to 15 m beside the spans, 14 m required. With a corridor of 1 m the
+/// same is found as with 200 m, and how far was read is said; before, only
+/// the points within 1 m of the spans were looked at, without a word.
+#[test]
+fn points_are_read_as_far_as_the_rules_look() {
+    use crate::thermal::{ClearanceMode, ThermalWindow};
+    let file = forest("rules-reach");
+    let mut m = load(&file);
+    let rules = ohl_clearance::RuleSet::parse(
+        "[[rule]]\nname = \"Trees\"\ntarget = \"points\"\nclasses = [5]\nradial = \"14 m\"\n",
+    )
+    .unwrap()
+    .rules;
+    let case = (m.cases.iter().map(|c| &c.case))
+        .max_by(|a, b| a.wind_pressure.si().total_cmp(&b.wind_pressure.si()))
+        .unwrap()
+        .clone();
+    assert!(case.wind_pressure.si() > 0.0);
+    let mut run = |corridor: f64| {
+        m.sources.corridor = corridor;
+        let input = crate::clearance::Input {
+            solved: None,
+            sections: m.line.sections.iter().map(|s| s.id.clone()).collect(),
+            ..crate::clearance::Input::one_case(&m, &case, Vec::new(), Vec::new(), rules.clone())
+        };
+        let report = crate::clearance::run(&input).unwrap();
+        let mut found: Vec<_> = (report.findings.iter())
+            .map(|f| (format!("{:?}", f.wire), format!("{:.3}", f.distance)))
+            .collect();
+        found.sort();
+        let mut w = ThermalWindow::default();
+        w.mode = ClearanceMode::Limit;
+        w.start(&m, rules.clone(), &eframe::egui::Context::default());
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(300);
+        while w.running() {
+            assert!(std::time::Instant::now() < end, "no limits in 300 s");
+            w.poll();
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let limits = w.limits.expect("run").expect("limits");
+        let said = |notes: &[String]| {
+            (notes.iter())
+                .find(|n| n.starts_with("LiDAR points: read within"))
+                .cloned()
+        };
+        let results: Vec<_> = (limits.iter())
+            .map(|l| {
+                let g = l.governing.as_ref();
+                (l.result.clone(), g.map(|g| format!("{:.3}", g.clearance)))
+            })
+            .collect();
+        (
+            (found, results),
+            [said(&report.notes), said(&limits[0].notes)],
+        )
+    };
+    let (near, near_said) = run(1.0);
+    let (far, far_said) = run(200.0);
+    assert!(!far.0.is_empty(), "no tree too near");
+    assert!(far.1.iter().any(|r| r.1.is_some()), "{:?}", far.1);
+    assert_eq!(near, far);
+    assert_eq!(far_said, [None, None]);
+    for n in near_said {
+        let n = n.expect("how far was read");
+        assert!(n.contains("(1 m otherwise: the model's corridor)"), "{n}");
+    }
+    drop(m);
+    std::fs::remove_dir_all(file.parent().unwrap()).ok();
+}
+
 /// The synthetic project with invented trees beside its first spans: a
 /// ground point every 4 m, clumps of trees of 6 to 24 m now left, now
 /// right of the wires, and in the second span no ground point near them

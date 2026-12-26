@@ -771,14 +771,15 @@ impl ZoneWindow {
         let (d, c) = (progress.clone(), cancel.clone());
         let read = Arc::new(ohl_pointcloud::ReadProgress::default());
         let reading = read.clone();
-        let points = cloud.as_ref().map_or(0, |_| rule_points(model, &rules));
+        let of_run = applying(model, &rules, &self.check);
+        let classes = classes_of(&of_run);
+        let points = cloud.as_ref().map_or(0, |_| {
+            crate::run_points::count(&model.class_counts, &classes)
+        });
         // The survey file's coded points (O28) of the classes of the rules
         // that apply: read with the LiDAR points, one rule set for both;
         // those no rule checks are said. (The LiDAR points checked: with
         // the time the run took.)
-        let classes: Vec<u8> = applying(model, &rules)
-            .flat_map(|r| r.classes.iter().copied())
-            .collect();
         let survey = crate::run_points::coded(model.survey.as_deref(), &classes);
         let withheld = cloud.as_ref().map_or(&[][..], |_| &model.withheld_counts);
         let mut point_notes = crate::run_points::counted(None, survey.len());
@@ -786,7 +787,7 @@ impl ZoneWindow {
             withheld,
             model.survey.as_deref(),
             &classes,
-            applying(model, &rules).any(|r| r.ground),
+            of_run.iter().any(|r| r.ground),
         ));
         // "Down to the ground" by the terrain's classes, for this run (the
         // window's rows stay as they are): what was taken is said.
@@ -1126,7 +1127,7 @@ impl ZoneWindow {
         self.points = model
             .cloud
             .as_ref()
-            .map_or(0, |_| rule_points(model, &self.rules));
+            .map_or(0, |_| rule_points(model, &self.rules, &self.check));
         let cases: Vec<ohl_weather::WeatherCase> =
             model.cases.iter().map(|c| c.case.clone()).collect();
         let states = zone::wind_states(
@@ -2073,25 +2074,33 @@ struct Progress<'a> {
     points: u64,
 }
 
-/// Those of `rules` that apply in a weather case a run checks.
-fn applying<'a>(model: &'a Model, rules: &'a [ZoneRule]) -> impl Iterator<Item = &'a ZoneRule> {
+/// Those of `rules` that apply in a run: in a weather case checked, to one
+/// of the wires checked (of `check`, and of the routes worked on).
+fn applying<'a>(model: &Model, rules: &'a [ZoneRule], check: &CheckScope) -> Vec<&'a ZoneRule> {
+    let scope = model.scope().map(|s| s.sections);
+    let wires = ohl_clearance::WiresChecked::of(&model.line, check, scope.as_ref());
     rules
         .iter()
         .filter(|r| model.cases.iter().any(|c| r.applies(&c.case.name)))
+        .filter(|r| wires.any(&r.voltages, r.wires))
+        .collect()
 }
 
 /// The LiDAR points of the classes of the rules that apply
 /// ([`applying`]) in the model's point cloud (counted without reading them).
-pub fn rule_points(model: &Model, rules: &[ZoneRule]) -> u64 {
-    let classes: Vec<u8> = applying(model, rules)
-        .flat_map(|r| r.classes.iter().copied())
-        .collect();
-    model
-        .class_counts
+pub fn rule_points(model: &Model, rules: &[ZoneRule], check: &CheckScope) -> u64 {
+    crate::run_points::count(
+        &model.class_counts,
+        &classes_of(&applying(model, rules, check)),
+    )
+}
+
+/// The LiDAR classes of `rules`.
+fn classes_of(rules: &[&ZoneRule]) -> Vec<u8> {
+    rules
         .iter()
-        .filter(|(c, _)| classes.contains(c))
-        .map(|(_, n)| n)
-        .sum()
+        .flat_map(|r| r.classes.iter().copied())
+        .collect()
 }
 
 /// The footer's bar and words for a check under way (decided 2026-11-04:

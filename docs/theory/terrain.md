@@ -91,6 +91,68 @@ and the rolling sphere, which need the ground beside the line too, take
 the ground at the structures' feet, straight between them, where the
 surface has none, and say at how many places and how far out.
 
+Since 2026-12-26 the checks also look at where the ground ends *beside*
+a wire. A rule needs the ground as far in plan as its radial distance
+from the wire's surface (and as the band its vertical distance is taken
+in). The surface ends at its **rim**: the sides of triangles with no
+ground on their other side, at the outer edge and round holes (1 cm
+outside a side is looked at, so that a crack between two triangles of an
+imported mesh is no end). Where a rim comes nearer to the wire in plan
+than the rule needs the ground, in any weather case or wind position (a
+swing band with its margin), the span is **not checked, not on the safe
+side**, with both distances. What lies beyond the rim is not known, so
+this is said also where the ground at the rim is far below the wire.
+
+### How far beside the spans points and ground are read
+
+A point cloud is read within a corridor beside the spans' **chords**
+(straight in plan from wire point to wire point). A check sees all it
+looks at only if the corridor is at least
+
+\\[ w = \max_{\text{wires}} \left( r + s \right) \\]
+
+wide: \\( r \\) how far the rules look from the wire in plan at its
+voltage (the largest distance required and the search margin, 5 m by
+default), \\( s \\) how far the wire's points lie from their own span's
+chord in the weather case, swung out by the wind. The checks solve the
+wires, work out \\( w \\) and read the cloud that far (to the next 10 m,
+so that several windy cases are not each read for), the corridor chosen at
+least: the command line again where `--corridor` was narrower, the windows
+*Wire clearances* and *Thermal rating* of OHL-Design once their wires are
+solved (the thermal limit at the lowest and the highest temperature
+tried). `ohl zones` reads the ground once its wires are solved. The
+points of `ohl zones` and of the windows *Vertical* and *Radial
+clearances* are read around the wires in each position, as before.
+
+Until 2026-12-26 the corridor alone was read, 60 m by default, and what
+lay beyond was **not looked at and not said**. When is 60 m enough? When
+the distance required and the swing together stay below 60 m. The
+longest span for which they do, computed with this program for an
+aluminium-steel conductor of 28.1 mm and 15.97 N/m (the shipped
+`acsr-drake-26-7`) between level fixed ends, strung to a horizontal
+tension \\( H \\) at 10 °C, the wind square to the span at 10 °C:
+
+| Distance required | Swing that is left | \\( H \\) = 18 kN, wind 300 / 600 / 1200 Pa | \\( H \\) = 25 kN | \\( H \\) = 35 kN |
+|---|---|---|---|---|
+| 5 m | 55 m | 1021 / 819 / 730 m | 1205 / 965 / 855 m | 1427 / 1138 / 997 m |
+| 8 m | 52 m | 993 / 797 / 710 m | 1172 / 938 / 830 m | 1388 / 1106 / 968 m |
+| 10 m | 50 m | 974 / 781 / 696 m | 1150 / 920 / 814 m | 1361 / 1084 / 948 m |
+| 12.6 m | 47.4 m | 949 / 761 / 677 m | 1120 / 895 / 792 m | 1326 / 1055 / 922 m |
+| 15 m | 45 m | 925 / 741 / 660 m | 1091 / 872 / 771 m | 1292 / 1028 / 897 m |
+| 20 m | 40 m | 872 / 699 / 621 m | 1029 / 822 / 725 m | 1218 / 968 / 842 m |
+
+The voltage counts through the distance required alone. A suspension
+string swings with the wire: its length times the sine of its angle comes
+off the swing that is left. A hot wire, a lighter or a slacker one swings
+farther, a shorter span less (the swing grows about with the square of
+the span). So a result made before that date by `ohl line`, `ohl report
+wires`, the thermal limits or the two windows is concerned where a span of some 600 m or
+more was checked in a strong wind with the default corridor, or any span
+with a corridor set much narrower; run it again.
+
+The ground of a line opened in OHL-Design is not made wider by a check: it
+is said where it ends too near a wire (above).
+
 ### Heights that are none
 
 A height \\( z < -500 \\) m or \\( z > 9000 \\) m is no ground's: the

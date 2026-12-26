@@ -836,6 +836,7 @@ pub(crate) fn start_clearance_check(ctx: &egui::Context, r: &mut Ready) {
                 ..ohl_clearance::solve_notes::Check::below(&calcs)
             },
         ));
+    let cases: Vec<String> = states.iter().map(|s| s.name.clone()).collect();
     r.clearances.start(ctx, |rules| crate::clearance::Input {
         // The surfaces the ground rules name (read on the check's thread).
         surfaces: crate::model::NamedSurfaces::of(
@@ -847,19 +848,21 @@ pub(crate) fn start_clearance_check(ctx: &egui::Context, r: &mut Ready) {
         gone: crate::check_ui::cases_not_in_project(m, &rules),
         states,
         solved: None,
-        sections,
-        // The LiDAR points of the rules' classes (the time limit).
+        // The LiDAR points of the classes of the rules that apply (the time
+        // limit).
         points: m.cloud.as_ref().map_or(0, |_| {
-            let classes: Vec<u8> = rules
-                .iter()
-                .flat_map(|r| r.point_classes(|role| m.scheme.codes_with_role(role)))
+            let scope: std::collections::BTreeSet<String> = sections.iter().cloned().collect();
+            let wires = ohl_clearance::WiresChecked::of(&m.line, &check, Some(&scope));
+            let of: Vec<Vec<u8>> = (rules.iter())
+                .map(|r| r.point_classes(|role| m.scheme.codes_with_role(role)))
                 .collect();
-            m.class_counts
-                .iter()
-                .filter(|(c, _)| classes.contains(c))
-                .map(|(_, n)| n)
-                .sum()
+            let applies = crate::run_points::applies(&cases, &wires);
+            crate::run_points::count(
+                &m.class_counts,
+                &crate::run_points::classes(&rules, &of, applies),
+            )
         }),
+        sections,
         rules,
         scheme: m.scheme.clone(),
         cloud: m.cloud.clone(),
