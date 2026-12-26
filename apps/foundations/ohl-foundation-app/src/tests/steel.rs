@@ -193,6 +193,9 @@ fn click_row(h: &mut Harness<'static, FoundationsApp>, what: &str) {
 /// report. The outcome stays the one of the ground.
 #[test]
 fn how_the_leg_is_held_is_said_and_marked() {
+    if !with_wind() {
+        return;
+    }
     let dir = folder("hold");
     let mut h = open(&dir.join("tutorial-pylon.ohls"));
     pick(&mut h, PICK, "pad-with-stub");
@@ -221,6 +224,9 @@ fn how_the_leg_is_held_is_said_and_marked() {
 /// in both drawings, its forces along it in the report.
 #[test]
 fn what_the_concrete_and_its_bars_take_is_said_and_marked() {
+    if !with_wind() {
+        return;
+    }
     let dir = folder("sections");
     let mut h = open(&dir.join("tutorial-pylon.ohls"));
     pick(&mut h, PICK, "pad-with-stub");
@@ -257,6 +263,9 @@ fn what_the_concrete_and_its_bars_take_is_said_and_marked() {
 /// foot, and marked where they are pulled most.
 #[test]
 fn the_bars_of_tie_beams_are_said_and_marked() {
+    if !with_wind() {
+        return;
+    }
     let dir = folder("sections-beams");
     let mut h = open(&dir.join("tutorial-pylon.ohls"));
     pick(&mut h, PICK, "tie-beams-with-bars");
@@ -276,6 +285,9 @@ fn the_bars_of_tie_beams_are_said_and_marked() {
 /// answer, with them one.
 #[test]
 fn a_plate_that_opens_asks_for_the_moduli() {
+    if !with_wind() {
+        return;
+    }
     let dir = folder("hold-block");
     let mut h = open(&dir.join("tutorial-pole.ohls"));
     pick(&mut h, PICK, "block-with-anchor-bolts");
@@ -351,7 +363,7 @@ fn the_values_for_the_hold_are_typed() {
 #[test]
 fn a_design_code_judges_what_is_inside() {
     let dir = folder("judged-inside");
-    if !with_plugin(&dir) {
+    if !with_plugin(&dir) || !with_wind() {
         return;
     }
     let mut h = open(&dir.join("tutorial-pylon.ohls"));

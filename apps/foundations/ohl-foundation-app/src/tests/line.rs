@@ -287,7 +287,7 @@ fn a_run_with_the_slope_says_how_far_it_is() {
 #[test]
 fn a_line_is_shown_run_and_found_out_of_date() {
     let l = line("run");
-    let with_plugin = with_plugin(&l.structures());
+    let with_plugin = with_plugin(&l.structures()) && with_wind();
     let mut h = open_line(&l.file);
     let head = table_mut(&mut h).counted();
     assert!(head.starts_with("14 structures: "), "{head}");
@@ -570,7 +570,7 @@ fn the_line_in_a_report() {
 #[test]
 fn the_report_says_who_judged() {
     let l = line("judged");
-    if !with_plugin(&l.structures()) {
+    if !with_plugin(&l.structures()) || !with_wind() {
         return;
     }
     let mut h = open_line(&l.file);

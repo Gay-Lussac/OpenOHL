@@ -81,6 +81,21 @@ fn with_plugin(dir: &Path) -> bool {
     true
 }
 
+/// Whether the wind on a structure has its force coefficients, which the
+/// plugin `sia263` gives: without it the wind is less, and what governs a
+/// foundation is something else. False: not built.
+fn with_wind() -> bool {
+    if let Err(why) = ohl_structure_link::plugin_check::load_values::wind() {
+        assert!(
+            ohl_core::env::var_os("OHL_REQUIRE_PLUGIN_TESTS").is_none(),
+            "no coefficients for the wind: {why}"
+        );
+        eprintln!("skipping: no coefficients for the wind: {why}");
+        return false;
+    }
+    true
+}
+
 fn open(file: &Path) -> Harness<'static, FoundationsApp> {
     open_at(on_its_own(file))
 }
@@ -269,7 +284,7 @@ fn picked_run_and_out_of_date_after_a_change() {
 #[test]
 fn judged_by_a_plugin_as_the_command_line_judges() {
     let dir = folder("judged");
-    if !with_plugin(&dir) {
+    if !with_plugin(&dir) || !with_wind() {
         return;
     }
     let file = dir.join("tutorial-pylon.ohls");
@@ -546,6 +561,9 @@ fn measured_foot_movements_are_said_and_taken() {
 /// and what can be done, before every note.
 #[test]
 fn a_pole_the_ground_does_not_hold() {
+    if !with_wind() {
+        return;
+    }
     let dir = folder("falls");
     let mut h = open(&dir.join("tutorial-pole.ohls"));
     pick(&mut h, PICK, "pole-in-ground");
@@ -568,6 +586,9 @@ fn a_pole_the_ground_does_not_hold() {
 /// for again, with what came of the structure and how far its feet move.
 #[test]
 fn the_feet_give() {
+    if !with_wind() {
+        return;
+    }
     let dir = folder("giving");
     let mut h = open(&dir.join("tutorial-pylon.ohls"));
     pick(&mut h, PICK, "pad-footing");
@@ -1308,6 +1329,9 @@ fn a_hillside() {
 fn the_slope_as_a_whole() {
     const SLOPE: &str = "The slope as a whole";
     const BODY: &str = "The worst body of the slope";
+    if !with_wind() {
+        return;
+    }
     let dir = folder("slope");
     let mut h = open(&dir.join("tutorial-pole.ohls"));
     pick(&mut h, PICK, "block");
