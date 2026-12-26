@@ -105,8 +105,31 @@ the post's ratings. The wires' ice and their load on the post do not change.
   load case's own ice on a span beside it where that is more than the case's.
   Less ice on a span takes none off the post.
 
-A post's weight holds it down: against a wire that lifts its top the ice helps,
-so uplift is to be checked in a case without ice.
+**Where the wire pulls the post up, the ice helps it**, and ice taken too heavy
+is then not on the safe side. So:
+
+- **The ratings** (string check) take the worst of the post with all of that
+  ice, without its weight, without the wind on it, and without both. Nothing
+  in between is worse: the load on the post grows in proportion to each.
+  The check names the posts where less ice governs. This is a level or a leaning
+  post: on an upright or hanging one the pull at its top is the tension or the
+  compression, whatever its ice.
+- **The structure loads** hold one load per point, with all of the ice.
+  **NOT ON THE SAFE SIDE** where the post's base carries more with less of it,
+  and said in that case with the posts and both values. *What is left out:* the
+  same case with less ice on the post. *Why it can be unsafe:* the pull up, the
+  force across or the moment at the base is then larger. *What makes it safe:*
+  the case computed once more without the posts' ice diameter, and the worse
+  taken. At level 3 and 4 and with a broken wire in every span, every solve is
+  looked at.
+- **Uplift elsewhere** (a leg, a foundation) is relieved by every weight on
+  the structure, this ice too, and that is not said: check it in a case without
+  ice as well.
+
+*Worked by hand* (the tests' values): a level post 1.6 m long, 450 N, 768.5 N of
+ice, pulled up with 2000 N at its top. Its moment is 1.6 × 2000 − 0.8 × 450 =
+2840 N·m without the ice and 2225 N·m with it; 2840 N·m is checked, 1775 N
+across its top.
 
 **NOT ON THE SAFE SIDE without the ice diameter.** *What is left out:* the ice
 on the post and the wind on it. *Why it can be unsafe:* the post and the
@@ -535,8 +558,11 @@ on a wire point no section ends at, the clamp's moment in the structure
 loads; a braced post pushing and its brace pulling against statics),
 `ohl-line` `insulator_ice` (the ice on a post by hand: a thickness, a load per
 metre, wind across and at an angle, local ice, a load case's own ice; without the
-diameter to the bit as before), `ohl-loads` `a_posts_own_ice_is_in_its_base_load`,
-`ohl-clearance` `a_posts_own_ice_is_checked_or_said`,
+diameter to the bit as before; a post pulled up with less of its ice),
+`ohl-loads` `a_posts_own_ice_is_in_its_base_load` and
+`a_post_pulled_up_says_what_its_ice_takes_off`,
+`ohl-clearance` `a_posts_own_ice_is_checked_or_said` and
+`a_post_pulled_up_is_checked_without_its_ice`,
 `ohl-line` `jumper::post_clamp_tests` (a jumper passing through: upright, level
 and hanging posts, one or two, in the middle or not, in still air and in wind
 from either side, against closed-form catenaries in every stretch; the same

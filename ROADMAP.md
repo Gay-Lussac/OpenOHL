@@ -2316,7 +2316,9 @@ Built, in active development, not approved yet
 - [x] 4c — the ice on a fixed post itself, from its diameter over the
   sheds (2026-12-26; built, in active development (not approved yet)): the
   gaps between the sheds full of ice, the wind on the iced width, at its base
-  and in its ratings; without the diameter said NOT ON THE SAFE SIDE.
+  and in its ratings; without the diameter said NOT ON THE SAFE SIDE. Where
+  the wire pulls the post up, the ratings also take less of that ice, and the
+  structure loads say what it takes off the base.
   [ ] The same for hinged posts and insulator strings (the function is made
   for them).
 - [ ] The post's deflection (a spring at its top from the data sheet's

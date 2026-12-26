@@ -134,6 +134,7 @@ mod options;
 pub mod parameter_sets;
 pub mod pole;
 mod pole_torsion;
+mod post_ice;
 // The reference state of the structures (plan of 2026-11-15, phase 5b).
 pub mod reference;
 pub mod route_types;
@@ -2625,10 +2626,12 @@ pub fn structure_loads_at(
         let flexible = level.map(|l| l.structures_for(&case.name));
         let mut acc = flexible.as_ref().map(|_| LevelAcc::default());
         let mut lifted = ohl_line::solve::LiftedStrings::default();
+        // The posts whose own ice relieves their bases (2026-12-26).
+        let mut relieved = post_ice::Relieved::default();
         let mut parts: Vec<PartLoads> = Vec::new();
         let (mut loads, failed, mut missing) = match &every {
             None => {
-                let out = case_loads_spans(
+                let mut out = case_loads_spans(
                     solving,
                     library,
                     &wires_weather,
@@ -2640,6 +2643,7 @@ pub fn structure_loads_at(
                     apart,
                 );
                 lifted.merge(&out.lifted);
+                relieved.merge(std::mem::take(&mut out.relieved));
                 let (at, failed, missing, by_source) = larger_of(out, &line, acc.as_mut(), None);
                 parts = by_source;
                 (at.into_values().collect::<Vec<_>>(), failed, missing)
@@ -2654,7 +2658,7 @@ pub fn structure_loads_at(
                     let k = one.span;
                     let mut all = fixed.clone();
                     all.push((section.clone(), vec![one]));
-                    let out = case_loads_spans(
+                    let mut out = case_loads_spans(
                         solving,
                         library,
                         &wires_weather,
@@ -2666,6 +2670,7 @@ pub fn structure_loads_at(
                         apart,
                     );
                     lifted.merge(&out.lifted);
+                    relieved.merge(std::mem::take(&mut out.relieved));
                     let span = (broken.len() > 1).then_some(k + 1);
                     let (at, f, m, by_source) = larger_of(out, &line, acc.as_mut(), span);
                     parts.extend(by_source.into_iter().map(|p| PartLoads { span, ..p }));
@@ -2730,11 +2735,13 @@ pub fn structure_loads_at(
             }
             loads.retain(|l| takes(&l.structure));
             lifted.retain(takes);
+            relieved.retain(takes);
             missing.retain(|m| takes(&m.structure));
             for b in &mut each {
                 b.loads.retain(|l| takes(&l.structure));
             }
         }
+        notes.extend(relieved.note());
         // Structures taking no load case at all: said with every case.
         let none = sets.without_load_cases();
         if !none.is_empty() {
@@ -3124,11 +3131,14 @@ fn case_loads(
         named.map(|k| [k + 1; 3])
     };
     let lifted = std::cell::RefCell::new(ohl_line::solve::LiftedStrings::default());
+    let relieved = std::cell::RefCell::new(post_ice::Relieved::default());
     let loads_of = |results: Vec<Result<ohl_line::solve::SectionShape, _>>| {
         for shape in results.iter().flatten() {
             lifted.borrow_mut().add(&case.name, shape);
         }
-        loads_of(line, library, w, case, results, span_of, broken, apart)
+        let loads = loads_of(line, library, w, case, results, span_of, broken, apart);
+        relieved.borrow_mut().add(line, w, case, loads.0.values());
+        loads
     };
     // Calculation level 3: the line's coupled solve with the structures'
     // stiffness (its pass 0 the rigid solve, bit for bit).
@@ -3178,6 +3188,7 @@ fn case_loads(
                     rigid: loads_of(solved.rigid),
                     flexible: Some(Ok((loads_of(sections), info))),
                     lifted: lifted.take(),
+                    relieved: relieved.take(),
                 };
             }
             Err(f) if !f.rigid.is_empty() => {
@@ -3186,6 +3197,7 @@ fn case_loads(
                     rigid: loads_of(f.rigid),
                     flexible: Some(Err(why)),
                     lifted: lifted.take(),
+                    relieved: relieved.take(),
                 };
             }
             Err(f) => level_failed = Some(f.reason),
@@ -3202,6 +3214,7 @@ fn case_loads(
                     rigid: (BTreeMap::new(), vec![e.to_string()], Vec::new(), Vec::new()),
                     flexible: level_failed.map(Err),
                     lifted: Default::default(),
+                    relieved: Default::default(),
                 };
             }
         }
@@ -3210,6 +3223,7 @@ fn case_loads(
         rigid: loads_of(results),
         flexible: level_failed.map(Err),
         lifted: lifted.take(),
+        relieved: relieved.take(),
     }
 }
 
@@ -3274,9 +3288,12 @@ fn case_loads_spans(
     let mut rigid = Loads::default();
     let mut flex: Option<Result<(Loads, LevelInfo), String>> = None;
     let mut lifted = ohl_line::solve::LiftedStrings::default();
+    let mut relieved = post_ice::Relieved::default();
     for (mut out, own) in outs {
         out.lifted.retain(|s| own.contains(s));
         lifted.merge(&out.lifted);
+        out.relieved.retain(|s| own.contains(s));
+        relieved.merge(out.relieved);
         keep(&mut rigid, out.rigid, own);
         match (out.flexible, &mut flex) {
             (None, _) => {}
@@ -3324,6 +3341,7 @@ fn case_loads_spans(
         rigid,
         flexible: flex,
         lifted,
+        relieved,
     }
 }
 
@@ -3534,6 +3552,8 @@ struct CaseOut {
     rigid: Loads,
     /// The suspension strings the wire lifts, in both solves.
     lifted: ohl_line::solve::LiftedStrings,
+    /// The posts whose own ice relieves their bases, in both solves.
+    relieved: post_ice::Relieved,
     flexible: Option<Result<(Loads, LevelInfo), String>>,
 }
 

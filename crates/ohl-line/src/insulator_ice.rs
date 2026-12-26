@@ -23,6 +23,10 @@
 //! - the wind meets the whole iced side, and a wind area \\( A_w \\) given
 //!   larger than \\( D L \\) (a drag factor in it) keeps its excess.
 //!
+//! That is the heavy side, so not the safe one where the wires pull a post
+//! **up**: the ratings then also take less of that ice, and the structure
+//! loads say it (`PostLoad::own_with_less_ice`, `ohl-loads` `post_ice`).
+//!
 //! No value of a standard is in here: the ice is the weather case's.
 //!
 //! Taken by the **fixed post insulators** ([`crate::post::own_load`]).

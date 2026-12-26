@@ -21,6 +21,9 @@ development (not approved yet). [Theory](../theory/post-insulators.md#the-ice-on
   full of ice, and the wind blows on the iced width. Weight and wind go to the post's base (structure loads,
   OHL-Structure) and into its ratings (string check). Conservative.
 - **A case that gives a load per metre of wire** puts the thickest ice on the post that this load can be on a wire.
+- **Where the wire pulls the post up, that ice helps it**: the string check takes the worst of the post with all of its
+  ice and with less (its weight, the wind on it, both left out); the structure loads keep all of the ice and say NOT ON
+  THE SAFE SIDE, with the posts and both values, where the post's base carries more with less.
 - **No diameter: as before, to the bit**, and now said NOT ON THE SAFE SIDE in the cases with ice, with what to give.
   Before, only the theory page said it.
 - **No value of a standard**: EN 50341-1:2001 leaves this ice to be derived from the conductors', and the Swiss

@@ -132,7 +132,8 @@ theory page. Status: **done** (with the date), **open**.
 
 Already said in the results where they apply (kept): members without a
 profile get no ice; wind-band types no ice or snow; a fixed post insulator
-without its ice diameter and a hinged one no ice of their own (2026-12-26); a member's centre
+without its ice diameter and a hinged one no ice of their own (2026-12-26); a fixed post's own ice, taken as heavy as it can be,
+relieving its base where the wire pulls it up (2026-12-26); a member's centre
 line where it has no profile (internal clearances); an offset's moment
 left out at a joint of trusses only; the simple check is no design code;
 the wire load per unstretched metre (an option). (2026-11-18: an offset's moment where only bars meet is no longer left out for a member's shift — its own check takes it; an attachment point's offset there still is, said.)

@@ -796,6 +796,21 @@ pub fn check(
         report
             .notes
             .extend(ohl_line::insulator_ice::not_counted_note(&bare));
+        // Pulled up by the wire, a post is relieved by its ice: checked
+        // with less of it.
+        let relieved: std::collections::BTreeSet<String> = posts
+            .iter()
+            .flat_map(|(_, _, p)| p.iter())
+            .filter(|p| p.less_ice_governs())
+            .map(|p| format!("{} on {}", p.label, p.structure))
+            .collect();
+        if !relieved.is_empty() {
+            report.notes.push(format!(
+                "post insulators checked with less of their own ice in cases where that is \
+                 worse for one of their ratings (the ice works against the wires' pull there): {}",
+                relieved.into_iter().collect::<Vec<_>>().join(", ")
+            ));
+        }
     }
     // A hinged post holding nothing (2026-11-15): free to pivot, not
     // checked.
@@ -1665,6 +1680,48 @@ mod tests {
             "{before} {after}"
         );
         assert_eq!((said, silent), (1, 0));
+    }
+
+    /// A level post the wire pulls up (its neighbours 70 m higher): its ice
+    /// relieves it, so it is checked without (by hand: 1.6 m × the pull less
+    /// half that × its bare 450 N, over 1.6 m), and that is said.
+    #[test]
+    fn a_post_pulled_up_is_checked_without_its_ice() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let library = ohl_cables::Library::load(&root.join("libraries/cables")).unwrap();
+        let mut iced = WeatherCase::still("iced", Temperature::from_celsius(0.0));
+        iced.ice_thickness = ohl_core::units::Length::from_millimeters(5.0);
+        let mut line = on_a_post();
+        for k in [0, 2] {
+            line.structures[k].wires[0].position[2] = 100.0;
+        }
+        line.structures[1].points[0].position = [300.0, 1.6, 30.0];
+        line.structures[1].strings[0].ice_diameter = Some(0.22);
+        let shapes = solved(&line, &iced);
+        let posts = ohl_line::post::post_loads(&line, &library, &iced, &shapes);
+        let up = posts[0].top_force;
+        assert!(up[2] > 1000.0, "{up:?}");
+        let r = check(
+            &line,
+            &[("iced", None, &shapes)],
+            &[("iced", None, &posts)],
+            &[StringRule::blank("own")],
+            &Default::default(),
+        );
+        let row = (r.rows.iter())
+            .find(|x| x.string == "P1" && x.measure == Measure::Cantilever)
+            .unwrap();
+        let by_hand = up[0].hypot(up[2] - 225.0);
+        assert!(
+            (row.value - by_hand).abs() < 1e-6,
+            "{} {by_hand}",
+            row.value
+        );
+        assert!(
+            (r.notes.iter()).any(|n| n.contains("less of their own ice") && n.contains("P1 on T2")),
+            "{:?}",
+            r.notes
+        );
     }
 
     /// A jumper passing through a post's clamp (2026-12-26) counts for the

@@ -148,6 +148,76 @@ fn a_posts_own_ice_is_in_its_base_load() {
     );
 }
 
+/// A level post the wire pulls up (its neighbours 70 m higher): its own ice
+/// lowers the pull up and the moment at its base, and the case says so with
+/// both values — by hand from the wire's pull: up less 1218.500 N with the
+/// ice (a cylinder of 0.26 × 1.64 m at 900 kg/m³ and 450 N) and less 450 N
+/// without; the moment 1.6 m × the pull less 0.8 m × the same. Not said of a
+/// post pushed down, nor without its ice diameter, nor without ice.
+#[test]
+fn a_post_pulled_up_says_what_its_ice_takes_off() {
+    let w = ohl_weather::WeatherCases::parse(
+        "[[case]]\nname = \"iced\"\ntemperature = \"0 °C\"\nice_thickness = \"20 mm\"\n\
+         ice_density = \"900 kg/m³\"\n\
+         [[case]]\nname = \"bare\"\ntemperature = \"0 °C\"\n",
+    )
+    .unwrap()
+    .cases;
+    let cases = vec![
+        LoadCase::from_weather("iced"),
+        LoadCase::from_weather("bare"),
+    ];
+    let mut up = on_a_post();
+    for k in [0, 2] {
+        up.structures[k].wires[0].position[2] = 100.0;
+    }
+    up.structures[1].points[0].position = [300.0, 1.6, 30.0];
+    up.structures[1].strings[0].ice_diameter = Some(0.22);
+    let mut down = up.clone();
+    for k in [0, 2] {
+        down.structures[k].wires[0].position[2] = 30.0;
+    }
+    let mut without = up.clone();
+    without.structures[1].strings[0].ice_diameter = None;
+    let said = |line: &Line| {
+        let r = structure_loads(line, &library(), &w, &cases, &default_budget()).unwrap();
+        let pull = (r[0].loads.iter())
+            .find(|l| l.structure == "T2" && (size3(l.lever) - 1.6).abs() < 1e-6)
+            .unwrap()
+            .local;
+        let of = [0, 1].map(|k| -> Vec<String> {
+            (r[k].notes.iter())
+                .filter(|n| n.contains("their own ice is taken as heavy"))
+                .cloned()
+                .collect()
+        });
+        (-pull[2], of)
+    };
+    let (pull, [iced, bare]) = said(&up);
+    assert!(pull > 2.0 * 1_218.5, "{pull}");
+    assert_eq!((iced.len(), bare.len()), (1, 0));
+    let moment = |own: f64| 1.6 * pull - 0.8 * own;
+    for words in [
+        "NOT ON THE SAFE SIDE".to_owned(),
+        format!(
+            "P1 on T2 ({:.0} N up, {:.0} N up; {:.0} N·m, {:.0} N·m)",
+            pull - 1_218.499_537,
+            pull - 450.0,
+            moment(1_218.499_537),
+            moment(450.0)
+        ),
+    ] {
+        assert!(iced[0].contains(&words), "{words}\n{}", iced[0]);
+    }
+    let (pull, [iced, bare]) = said(&down);
+    assert!(pull < 0.0 && iced.is_empty() && bare.is_empty(), "{iced:?}");
+    assert!(said(&without).1.iter().all(Vec::is_empty));
+}
+
+fn size3(v: [f64; 3]) -> f64 {
+    v.iter().map(|x| x * x).sum::<f64>().sqrt()
+}
+
 /// A post holds its wire point alone and is no strain string; its ratings
 /// and exit angles are a post's only.
 #[test]

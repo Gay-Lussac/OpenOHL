@@ -37,8 +37,16 @@ pub struct PostLoad {
     pub top: Point,
     /// The force on its top from the wires, N (the whole bundle's).
     pub top_force: Point,
-    /// Its own weight and the wind on it, at its middle, N.
+    /// Its own weight and the wind on it, at its middle, N (with all of its
+    /// own ice, where that is counted).
     pub own: Point,
+    /// The same with less of its own ice (2026-12-26): without its weight,
+    /// without the wind on it, without both. That ice is taken as heavy as
+    /// it can be ([`crate::insulator_ice`]), and where the wires pull the
+    /// post up it relieves it; so each rating's value below is the largest
+    /// of [`Self::own`] and these. (What lies between is never larger: the
+    /// load grows in proportion to each.) Empty: no ice of its own counted.
+    pub own_with_less_ice: Vec<Point>,
     /// The moment on its top's clamp from the jumpers it holds in a fixed
     /// direction, N·m.
     pub clamp_moment: Point,
@@ -86,18 +94,46 @@ impl PostLoad {
     /// The moment about its base, N·m: \\( \mathbf r \times \mathbf F +
     /// \tfrac12 \mathbf r \times \mathbf F_{own} + \mathbf C \\).
     pub fn base_moment(&self) -> Point {
+        self.moment_with(self.own)
+    }
+
+    /// [`Self::base_moment`] with `own` as its own load.
+    fn moment_with(&self, own: Point) -> Point {
         let r = sub(self.top, self.base);
         let half = r.map(|x| 0.5 * x);
-        let (a, b) = (cross(r, self.top_force), cross(half, self.own));
+        let (a, b) = (cross(r, self.top_force), cross(half, own));
         [0, 1, 2].map(|k| a[k] + b[k] + self.clamp_moment[k])
+    }
+
+    /// The largest `value` of its own loads: with its ice, and with less.
+    fn worst(&self, value: impl Fn(Point) -> f64) -> f64 {
+        (self.own_with_less_ice.iter()).fold(value(self.own), |v, own| v.max(value(*own)))
     }
 
     /// The bending moment at its base (the moment across its axis), N·m.
     pub fn bending(&self) -> f64 {
-        let m = self.base_moment();
+        self.worst(|own| self.bending_with(own))
+    }
+
+    fn bending_with(&self, own: Point) -> f64 {
+        let m = self.moment_with(own);
         let a = self.axis();
         let along = dot(m, a);
         norm([0, 1, 2].map(|k| m[k] - along * a[k]))
+    }
+
+    /// Whether less of its own ice than the case gives is worse for one of
+    /// its ratings: the ice relieves it there.
+    pub fn less_ice_governs(&self) -> bool {
+        let with = Self {
+            own_with_less_ice: Vec::new(),
+            ..self.clone()
+        };
+        // (More than the sums' rounding.)
+        let more = |a: f64, b: f64| a > b + 1e-9 * (a.abs() + b.abs());
+        more(self.bending(), with.bending())
+            || more(self.tension(), with.tension())
+            || more(self.compression(), with.compression())
     }
 
     /// The twist about its axis, N·m (not checked: no rating for it).
@@ -113,23 +149,27 @@ impl PostLoad {
 
     /// The force along it, N, positive pulling its top away from its base
     /// (tension): at its top fitting (the wires alone) and at its base
-    /// (with its own weight).
-    fn axial(&self) -> [f64; 2] {
+    /// (with its own load `own`).
+    fn axial(&self, own: Point) -> [f64; 2] {
         let a = self.axis();
         let top = dot(self.top_force, a);
-        [top, top + dot(self.own, a)]
+        [top, top + dot(own, a)]
     }
 
     /// The tension along it, N (the larger of top and base; 0: none).
     pub fn tension(&self) -> f64 {
-        let [t, b] = self.axial();
-        t.max(b).max(0.0)
+        self.worst(|own| {
+            let [t, b] = self.axial(own);
+            t.max(b).max(0.0)
+        })
     }
 
     /// The compression along it, N (the larger of top and base; 0: none).
     pub fn compression(&self) -> f64 {
-        let [t, b] = self.axial();
-        (-t).max(-b).max(0.0)
+        self.worst(|own| {
+            let [t, b] = self.axial(own);
+            (-t).max(-b).max(0.0)
+        })
     }
 }
 
@@ -148,10 +188,41 @@ pub fn own_load(
     post: &InsulatorString,
     case: &WeatherCase,
 ) -> Option<(Point, Point)> {
-    let base = structure.node(&post.top)?.position();
-    let top = structure.wire(&post.wire)?.position;
-    let middle = [0, 1, 2].map(|k| 0.5 * (base[k] + top[k]));
+    let (base, top) = ends(structure, post)?;
     let ice = crate::insulator_ice::on_post(line, structure, post, norm(sub(top, base)), case);
+    own_load_with(line, structure, post, case, ice)
+}
+
+/// [`own_load`]'s force on a post whose own ice counts, as it is without that
+/// ice: its bare weight and the wind on its bare area. None where no ice is
+/// counted on it (it is [`own_load`]'s then).
+pub fn own_load_without_ice(
+    line: &Line,
+    structure: &Structure,
+    post: &InsulatorString,
+    case: &WeatherCase,
+) -> Option<Point> {
+    let (base, top) = ends(structure, post)?;
+    crate::insulator_ice::on_post(line, structure, post, norm(sub(top, base)), case)?;
+    own_load_with(line, structure, post, case, None).map(|(_, f)| f)
+}
+
+/// Where string `post` starts and ends (its base and its top), m.
+fn ends(structure: &Structure, post: &InsulatorString) -> Option<(Point, Point)> {
+    let base = structure.node(&post.top)?.position();
+    Some((base, structure.wire(&post.wire)?.position))
+}
+
+/// [`own_load`] with `ice` on it.
+fn own_load_with(
+    line: &Line,
+    structure: &Structure,
+    post: &InsulatorString,
+    case: &WeatherCase,
+    ice: Option<crate::insulator_ice::Iced>,
+) -> Option<(Point, Point)> {
+    let (base, top) = ends(structure, post)?;
+    let middle = [0, 1, 2].map(|k| 0.5 * (base[k] + top[k]));
     let (weight, area) = ice.map_or((post.weight, post.wind_area), |i| {
         (post.weight + i.weight, i.wind_area)
     });
@@ -1022,6 +1093,15 @@ fn post_loads_open(
                 continue;
             };
             let top = wire.position;
+            let own = own_load(line, structure, post, case).map_or([0.0; 3], |(_, f)| f);
+            // (The wind is level, the weight upright.)
+            let less = own_load_without_ice(line, structure, post, case).map(|bare| {
+                let mut less = vec![[own[0], own[1], bare[2]]];
+                if bare[..2] != own[..2] {
+                    less.extend([[bare[0], bare[1], own[2]], bare]);
+                }
+                less
+            });
             let mut load = PostLoad {
                 structure: structure.id.clone(),
                 label: post.label.clone(),
@@ -1029,7 +1109,8 @@ fn post_loads_open(
                 base: base.position,
                 top,
                 top_force: [0.0; 3],
-                own: own_load(line, structure, post, case).map_or([0.0; 3], |(_, f)| f),
+                own,
+                own_with_less_ice: less.unwrap_or_default(),
                 clamp_moment: [0.0; 3],
                 missing: Vec::new(),
                 ice_left_out: case.has_ice() && post.ice_diameter.is_none(),
@@ -1142,6 +1223,7 @@ mod tests {
             top: [0.0, 0.0, 12.0],
             top_force,
             own,
+            own_with_less_ice: Vec::new(),
             clamp_moment: [0.0; 3],
             missing: Vec::new(),
             ice_left_out: false,

@@ -138,12 +138,82 @@ fn a_posts_own_ice_goes_to_its_base() {
         top: [300.0, 0.0, 30.0],
         top_force: [0.0; 3],
         own: f,
+        own_with_less_ice: Vec::new(),
         clamp_moment: [0.0; 3],
         missing: Vec::new(),
         ice_left_out: false,
     };
     close(p.bending(), 0.8 * 300.0 * 0.4264);
     close(p.compression(), -f[2]);
+}
+
+/// A post the wire pulls up, by hand: level (1.6 m to the north), 2000 N up
+/// at its top. Its own 450 N relieve it, 768.500 N of ice more so: its
+/// moment is 1.6 × 2000 − 0.8 × 450 = 2840 N·m without the ice and
+/// 2225.2 N·m with it. The larger is checked: 1775 N across its top. With a
+/// wind of 300 Pa along the wire (level, across the post), the worst is the
+/// wind on the ice without its weight: 2840 N·m with 0.8 × 127.92 =
+/// 102.336 N·m across it, 2841.843 N·m. Pushed down by the same 2000 N, all
+/// of the ice governs. An upright post pulled up: the pull at its top is the
+/// tension, whatever its ice.
+#[test]
+fn a_post_pulled_up_is_checked_with_less_ice() {
+    const ICE: f64 = 768.499_537;
+    let load = |top: Point, up: f64, wind: [f64; 2]| PostLoad {
+        structure: "T2".into(),
+        label: "P1".into(),
+        section: None,
+        base: [0.0; 3],
+        top,
+        top_force: [0.0, 0.0, up],
+        own: [wind[1], 0.0, -450.0 - ICE],
+        own_with_less_ice: vec![
+            [wind[1], 0.0, -450.0],
+            [wind[0], 0.0, -450.0 - ICE],
+            [wind[0], 0.0, -450.0],
+        ],
+        clamp_moment: [0.0; 3],
+        missing: Vec::new(),
+        ice_left_out: false,
+    };
+    let level = [0.0, 1.6, 0.0];
+    let p = load(level, 2000.0, [0.0, 0.0]);
+    close(norm3(p.base_moment()), 3200.0 - 0.8 * (450.0 + ICE));
+    close(p.bending(), 2840.0);
+    close(p.cantilever(), 1775.0);
+    assert!(p.less_ice_governs());
+    let p = load(level, 2000.0, [90.0, 127.92]);
+    close(p.bending(), 2840.0f64.hypot(102.336));
+    let p = load(level, -2000.0, [90.0, 127.92]);
+    close(p.bending(), (3200.0 + 0.8 * (450.0 + ICE)).hypot(102.336));
+    assert!(!p.less_ice_governs());
+    let p = load([0.0, 0.0, 1.6], 2000.0, [0.0, 0.0]);
+    close(p.tension(), 2000.0);
+    close(p.compression(), 0.0);
+    assert!(!p.less_ice_governs());
+
+    // As the line's posts hold them: bare and iced, each part for itself.
+    let w = case(20.0, 300.0);
+    let with = post_loads(&with_diameter(), &ohl_cables::Library::default(), &w, &[]);
+    let bare = own(&line(), &w);
+    let p = &with[0];
+    let less = [
+        [p.own[0], p.own[1], bare[2]],
+        [bare[0], bare[1], p.own[2]],
+        bare,
+    ];
+    assert_eq!(p.own_with_less_ice, less);
+    assert_ne!(p.own[1], bare[1]);
+    // No wind: the ice's weight alone. No ice counted: nothing.
+    let none = ohl_cables::Library::default();
+    let of = |l: &Line, w: &WeatherCase| post_loads(l, &none, w, &[])[0].own_with_less_ice.len();
+    assert_eq!(of(&with_diameter(), &case(20.0, 0.0)), 1);
+    assert_eq!(of(&with_diameter(), &case(0.0, 300.0)), 0);
+    assert_eq!(of(&line(), &w), 0);
+}
+
+fn norm3(v: Point) -> f64 {
+    v.iter().map(|x| x * x).sum::<f64>().sqrt()
 }
 
 /// A wind at an angle: the full pressure on the iced area along where it
