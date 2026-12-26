@@ -11,6 +11,8 @@
 //! The ground under the wires is a look of its own ([`without_ground`]):
 //! the search for the smallest distance passes over what lies far away and
 //! cannot tell "far" from "no ground there"; its results stay as they are.
+//! So is the look for where the ground ends beside a wire, nearer than a
+//! rule needs it ([`ground_ends_beside`], 2026-12-26).
 
 use std::collections::HashMap;
 
@@ -51,6 +53,9 @@ pub enum Why {
     /// No ground under (a part of) the spans listed: outside the surface or
     /// over a hole in it.
     GroundMissing,
+    /// The ground ends beside the spans listed nearer than the rule needs
+    /// it ([`SpanWithout::beside`]).
+    GroundEnds,
     /// None of the rule's weather cases is among those run (the names it
     /// gives).
     NoCase(Vec<String>),
@@ -80,7 +85,17 @@ impl Why {
     }
 }
 
-/// A span (or jumper) with no ground under a part of it.
+/// How far beside a wire the ground goes, m.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Beside {
+    /// How far the rule needs it.
+    pub needed: f64,
+    /// Where it ends.
+    pub there: f64,
+}
+
+/// A span (or jumper) with no ground under a part of it, or too little
+/// beside it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SpanWithout {
     /// Its section, or `jumper:<id>`.
@@ -92,8 +107,12 @@ pub struct SpanWithout {
     pub length: f64,
     /// That length as a share of the wire's own, 0–1.
     pub share: f64,
-    /// A point of the wire there: the middle of the longest piece.
+    /// A point of the wire there: the middle of the longest piece; where
+    /// the ground ends beside it, the nearest to its end.
     pub at: P3,
+    /// Ground under all of it, but not as far beside it as needed (length
+    /// and share are then 0).
+    pub beside: Option<Beside>,
 }
 
 impl SpanWithout {
@@ -111,6 +130,13 @@ impl SpanWithout {
             p if p >= 1.0 => format!("{p:.0} %"),
             _ => "under 1 %".into(),
         }
+    }
+
+    /// Whether it leaves more unchecked than `other`, of the same span and
+    /// reason.
+    fn worse(&self, other: &Self) -> bool {
+        let short = |s: &Self| s.beside.map_or(s.length, |b| b.needed - b.there);
+        short(self) > short(other)
     }
 }
 
@@ -157,6 +183,32 @@ impl Entry {
                     "the wire can be nearer to the ground there than required",
                     "give the terrain there",
                 )
+            }
+            Why::GroundEnds => {
+                let beside =
+                    |s: &&SpanWithout| s.beside.map_or((0.0, 0.0), |b| (b.needed, b.there));
+                let needed = self.spans.iter().map(|s| beside(&s).0).fold(0.0, f64::max);
+                let mut worst: Vec<&SpanWithout> = self.spans.iter().collect();
+                worst.sort_by(|a, b| beside(a).1.total_cmp(&beside(b).1));
+                let mut names: Vec<String> = worst
+                    .iter()
+                    .take(NAMED)
+                    .map(|s| format!("{} ({} beside it)", s.name(), down(beside(s).1)))
+                    .collect();
+                let more = self.spans.len().saturating_sub(NAMED);
+                if more > 0 {
+                    names.push(format!("and {more} more"));
+                }
+                let needed = up(needed);
+                return format!(
+                    "{MARK}: {rule}the ground ends nearer to {} than the {needed} it has to be \
+                     looked at: {}; ground farther out can be nearer to the wire than required: \
+                     give ground as far as {needed} beside the wires, where they swing too (a \
+                     survey or terrain surface reaching farther out; from LiDAR, a surface built \
+                     without \"near the line only\" or a larger --corridor)",
+                    count(self.spans.len(), "span"),
+                    names.join(", ")
+                );
             }
             Why::NoGround => (
                 "no ground given".to_owned(),
@@ -251,6 +303,16 @@ fn cases_are(cases: &[String]) -> String {
     }
 }
 
+/// A distance needed: "12.7 m", never less than it is.
+fn up(d: f64) -> String {
+    format!("{:.1} m", (d * 10.0 - 1e-6).ceil() / 10.0)
+}
+
+/// A distance there is: "3.2 m", never more than it is.
+fn down(d: f64) -> String {
+    format!("{:.1} m", (d * 10.0 + 1e-6).floor() / 10.0)
+}
+
 /// "1 span", "12 spans".
 fn count(n: usize, what: &str) -> String {
     format!("{n} {what}{}", if n == 1 { "" } else { "s" })
@@ -270,8 +332,19 @@ impl Row<'_> {
     /// Why, short: for a table's column.
     pub fn why(&self) -> String {
         match (&self.entry.why, self.span) {
+            (
+                _,
+                Some(SpanWithout {
+                    beside: Some(b), ..
+                }),
+            ) => format!(
+                "ground ends {} beside it, {} needed",
+                down(b.there),
+                up(b.needed)
+            ),
             (_, Some(s)) => format!("no ground under {} of it", s.percent()),
             (Why::GroundMissing, None) => "no ground under it".into(),
+            (Why::GroundEnds, None) => "ground ends beside it".into(),
             (Why::NoGround, _) => "no ground given".into(),
             (Why::NoSurface(n), _) => format!("no surface \"{n}\""),
             (Why::NoCase(_), _) => "none of its weather cases run".into(),
@@ -326,7 +399,7 @@ impl NotChecked {
     }
 
     /// The spans rule `rule` did not check for `why`; a span found before
-    /// (in another weather case) once, with its longest part.
+    /// (in another weather case) once, with the most of it.
     fn spans(&mut self, rule: &str, why: Why, spans: Vec<SpanWithout>) {
         let k = match self
             .entries
@@ -352,7 +425,7 @@ impl NotChecked {
         for s in spans {
             match at.get(&(s.section.clone(), s.span)) {
                 Some(&k) => {
-                    if s.length > known[k].length {
+                    if s.worse(&known[k]) {
                         known[k] = s;
                     }
                 }
@@ -369,6 +442,14 @@ impl NotChecked {
     pub fn ground_missing(&mut self, rule: &str, spans: &[SpanWithout]) {
         if !spans.is_empty() {
             self.spans(rule, Why::GroundMissing, spans.to_vec());
+        }
+    }
+
+    /// The spans beside which the ground ends nearer than rule `rule` needs
+    /// it (none: nothing said).
+    pub fn ground_ends(&mut self, rule: &str, spans: &[SpanWithout]) {
+        if !spans.is_empty() {
+            self.spans(rule, Why::GroundEnds, spans.to_vec());
         }
     }
 
@@ -466,6 +547,56 @@ pub fn without_ground(
     Ok(list.entries.pop().map_or(Vec::new(), |e| e.spans))
 }
 
+/// The spans of `wires` with ground under them that ends nearer beside them
+/// than needed: each wire with how far beside its centre line in plan the
+/// ground is looked at (m; none: only under it), by its own points, each
+/// span once with where it is shortest. The spans of `without` (no ground
+/// under a part of them, [`without_ground`]) are left out: said there.
+///
+/// Cost: the squares of ground near the wires once for the surface
+/// ([`Terrain::rim_distance`]), then a look at them per piece of wire;
+/// stops with an error when `budget` runs out.
+pub fn ground_ends_beside(
+    wires: &[(&Wire, Option<f64>)],
+    without: &[SpanWithout],
+    terrain: &Terrain,
+    budget: &Budget,
+) -> Result<Vec<SpanWithout>, String> {
+    let said: std::collections::HashSet<(&str, usize)> = without
+        .iter()
+        .map(|s| (s.section.as_str(), s.span))
+        .collect();
+    let look = |(wire, needed): (&Wire, Option<f64>)| -> Option<SpanWithout> {
+        let needed = needed?;
+        if said.contains(&(wire.section.as_str(), wire.span)) {
+            return None;
+        }
+        let mut best: Option<(f64, P3)> = None;
+        for s in wire.points.windows(2) {
+            let (a, b) = (s[0], s[1]);
+            // (Nearer than the nearest so far.)
+            let within = best.map_or(needed, |b| b.0);
+            if let Some((d, t)) = terrain.rim_distance([a[0], a[1]], [b[0], b[1]], within)
+                && d < within
+            {
+                best = Some((d, [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t)));
+            }
+        }
+        best.map(|(there, at)| SpanWithout {
+            section: wire.section.clone(),
+            span: wire.span,
+            length: 0.0,
+            share: 0.0,
+            at,
+            beside: Some(Beside { needed, there }),
+        })
+    };
+    let found = crate::positions::parallel(wires.len(), budget, |k| Ok(look(wires[k])))?;
+    let mut list = NotChecked::default();
+    list.ground_ends("", &found.into_iter().flatten().collect::<Vec<_>>());
+    Ok(list.entries.pop().map_or(Vec::new(), |e| e.spans))
+}
+
 /// The part of `wire` with no ground under it (none: at most [`LEAST`]).
 fn wire_without(wire: &Wire, terrain: &Terrain) -> Option<SpanWithout> {
     let points = &wire.points;
@@ -484,6 +615,7 @@ fn wire_without(wire: &Wire, terrain: &Terrain) -> Option<SpanWithout> {
         length,
         share,
         at,
+        beside: None,
     };
     if total <= LEAST {
         // Upright (a jumper beside its string): one place.
@@ -650,6 +782,107 @@ mod tests {
         );
     }
 
+    /// Ground 20 m wide on each side of the line: enough for 15 m beside
+    /// it, not for 25 m; a wire blown out 12 m at mid-span lies 8 m from the
+    /// edge there; one over the edge is the other look's. By hand.
+    #[test]
+    fn the_ground_ends_beside_a_span() {
+        let ground = strip(-60.0, 660.0);
+        let blown = |out: f64| -> Vec<P3> {
+            (0..=60)
+                .map(|k| {
+                    let x = 5.0 * k as f64;
+                    [x, out / 150.0 * (150.0 - (x - 150.0).abs()), 20.0]
+                })
+                .collect()
+        };
+        let still = wire("S", 0, straight(0.0, 300.0));
+        let (out, over) = (wire("S", 0, blown(12.0)), wire("S", 1, blown(30.0)));
+        let look = |wires: &[(&Wire, Option<f64>)]| {
+            let all: Vec<&Wire> = wires.iter().map(|w| w.0).collect();
+            let without = without_ground(&all, &ground, &Budget::new()).unwrap();
+            ground_ends_beside(wires, &without, &ground, &Budget::new()).unwrap()
+        };
+        assert!(look(&[(&still, Some(15.0)), (&out, None)]).is_empty());
+        let found = look(&[(&still, Some(25.0))]);
+        let beside = found[0].beside.unwrap();
+        assert!((beside.there - 20.0).abs() < 1e-9 && beside.needed == 25.0);
+        // In two positions: the shorter; the one over the edge not here.
+        let found = look(&[
+            (&still, Some(25.0)),
+            (&out, Some(25.0)),
+            (&over, Some(25.0)),
+        ]);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!((found[0].beside.unwrap().there - 8.0).abs() < 1e-9);
+        assert_eq!(found[0].at, [150.0, 12.0, 20.0]);
+        let mut n = NotChecked::default();
+        n.ground_ends("Ground", &found);
+        assert_eq!(
+            n.notes(),
+            [
+                "NOT CHECKED, NOT ON THE SAFE SIDE: rule \"Ground\": the ground ends nearer to 1 \
+                 span than the 25.0 m it has to be looked at: S span 1 (8.0 m beside it); ground \
+                 farther out can be nearer to the wire than required: give ground as far as 25.0 m \
+                 beside the wires, where they swing too (a survey or terrain surface reaching \
+                 farther out; from LiDAR, a surface built without \"near the line only\" or a \
+                 larger --corridor)"
+            ]
+        );
+        assert_eq!(
+            n.rows()[0].why(),
+            "ground ends 8.0 m beside it, 25.0 m needed"
+        );
+        assert_eq!(n.summary().as_deref(), Some("1 span not all checked"));
+    }
+
+    /// How long the looks for the ground take on 10 km of ground of a point
+    /// each metre, 130 m wide (2.6 million triangles): 28 spans of 6 wires
+    /// in 9 positions; run with `--ignored --nocapture`.
+    #[test]
+    #[ignore = "a measurement"]
+    fn how_long_the_looks_for_the_ground_take() {
+        let points: Vec<P3> = (0..=10_000)
+            .flat_map(|x| (-65..=65).map(move |y| [f64::from(x), f64::from(y), 0.0]))
+            .collect();
+        let ground = Terrain::from_xyz(&points, Some(50.0)).unwrap();
+        let mut wires = Vec::new();
+        for span in 0..28 {
+            for of in 0..6 {
+                for swing in -4..=4 {
+                    let x0 = 100.0 + 350.0 * f64::from(span);
+                    let y = 3.0 * f64::from(of) - 7.5;
+                    let points = (0..=60)
+                        .map(|k| {
+                            let t = f64::from(k) / 60.0;
+                            let out = 3.0 * f64::from(swing) * 4.0 * t * (1.0 - t);
+                            [x0 + 350.0 * t, y + out, 20.0]
+                        })
+                        .collect();
+                    wires.push(wire(&format!("S{of}"), span as usize, points));
+                }
+            }
+        }
+        let all: Vec<&Wire> = wires.iter().collect();
+        let needed: Vec<_> = all.iter().map(|w| (*w, Some(12.8))).collect();
+        for round in ["first", "again"] {
+            let t = std::time::Instant::now();
+            assert!(
+                without_ground(&all, &ground, &Budget::new())
+                    .unwrap()
+                    .is_empty()
+            );
+            let under = t.elapsed();
+            let t = std::time::Instant::now();
+            assert!(
+                ground_ends_beside(&needed, &[], &ground, &Budget::new())
+                    .unwrap()
+                    .is_empty()
+            );
+            println!("{round}: under {under:.1?}, beside {:.1?}", t.elapsed());
+        }
+    }
+
     /// A hole in the surface (triangles left out for their long sides) and
     /// a jumper hanging upright beside the surface.
     #[test]
@@ -686,6 +919,7 @@ mod tests {
             length,
             share: length / 100.0,
             at: [0.0; 3],
+            beside: None,
         };
         let mut n = NotChecked::default();
         assert_eq!(n.summary(), None);

@@ -102,6 +102,7 @@ pub mod not_checked;
 pub mod parameter_sets;
 pub mod phase_distance;
 pub mod positions;
+pub mod reach;
 pub mod rules;
 pub mod safety_volume;
 pub mod solve_notes;
@@ -124,8 +125,8 @@ pub mod zone_progress;
 pub mod zone_run;
 
 pub use case::{
-    CasePairCheck, CaseTargets, Outcome, RuleCheck, Skipped, applies, cases_not_run, check_case,
-    check_case_pairs, lowest, voltages_of,
+    CasePairCheck, CaseTargets, Outcome, RuleCheck, Skipped, WiresChecked, applies, cases_not_run,
+    check_case, check_case_pairs, lowest, no_wire, voltages_of,
 };
 pub use checks::{
     Hit, PairMode, PairResult, PointCheck, Wire, WireResult, WireSet, wires_both_shapes, wires_of,

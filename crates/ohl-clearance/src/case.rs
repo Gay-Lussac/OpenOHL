@@ -8,6 +8,9 @@
 //! line's other wires or other lines' wires. Reporting is left to the
 //! caller.
 
+use std::cell::OnceCell;
+use std::collections::BTreeSet;
+
 use ohl_core::budget::Budget;
 use ohl_line::Line;
 use ohl_line::electrical::Potential;
@@ -18,7 +21,7 @@ use crate::checks::{
     wire_pairs,
 };
 use crate::not_checked::{NotChecked, SpanWithout, Why};
-use crate::rules::{Rule, Target};
+use crate::rules::{CheckScope, Rule, Target, Wires};
 
 /// The distinct potentials of a line's sections (earthed: `None`).
 pub fn voltages_of(line: &Line) -> Result<Vec<Option<Potential>>, String> {
@@ -39,6 +42,125 @@ pub fn applies(rule: &Rule, case: &str) -> bool {
             .cases
             .iter()
             .any(|c| ohl_core::pattern::matches(c, case))
+}
+
+/// The wires a check checks, as far as a rule asks (2026-12-26): one of its
+/// `voltages`, a span's or a jumper's. A rule that takes none of them does
+/// not apply: no point is read for it, and those of its classes are not
+/// checked by it.
+pub struct WiresChecked<'a> {
+    line: &'a Line,
+    check: &'a CheckScope,
+    sections: Option<&'a BTreeSet<String>>,
+    jumpers: bool,
+    /// The nominal voltages of the spans' wires and of the jumpers, kV
+    /// (0: earthed), looked for when a rule asks first.
+    known: OnceCell<[Vec<f64>; 2]>,
+}
+
+impl<'a> WiresChecked<'a> {
+    /// Those of `line` in the circuits and on the routes and alignments of
+    /// `check`, of `sections` only when given (the routes worked on). A
+    /// jumper with one of its ends there counts, whether it is solved or
+    /// not: what is said to be checked never depends on fewer wires than
+    /// the check takes.
+    pub fn of(
+        line: &'a Line,
+        check: &'a CheckScope,
+        sections: Option<&'a BTreeSet<String>>,
+    ) -> Self {
+        Self {
+            line,
+            check,
+            sections,
+            jumpers: true,
+            known: OnceCell::new(),
+        }
+    }
+
+    /// Its spans' wires only (a check that leaves the jumpers out).
+    pub fn spans_only(self) -> Self {
+        Self {
+            jumpers: false,
+            ..self
+        }
+    }
+
+    /// Whether a rule of `voltages` (none: any) to `wires` takes one of
+    /// them.
+    ///
+    /// Cost: nothing without a voltage or jumpers asked for; else the first
+    /// time a look at each section and jumper.
+    pub fn any(&self, voltages: &[f64], wires: Wires) -> bool {
+        if voltages.is_empty() && wires != Wires::Jumpers {
+            return true;
+        }
+        let [spans, jumpers] = self.known.get_or_init(|| self.look());
+        let of = |kvs: &[f64]| (kvs.iter()).any(|kv| takes_voltage(voltages, *kv));
+        (wires != Wires::Jumpers && of(spans)) || (wires != Wires::Sections && of(jumpers))
+    }
+
+    /// Whether `rule` takes one of them ([`WiresChecked::any`]).
+    pub fn takes(&self, rule: &Rule) -> bool {
+        self.any(&rule.voltages, rule.wires)
+    }
+
+    fn look(&self) -> [Vec<f64>; 2] {
+        // (An invalid line is checked as earthed: [`crate::wires_of`].)
+        let potentials = self.line.potentials().unwrap_or_default();
+        let on = self.check.wires_on(self.line);
+        let checked = |s: &ohl_line::Section| {
+            self.check.takes_circuit(&s.circuit_name)
+                && on.as_ref().is_none_or(|(on, _)| on.contains(&s.id))
+                && self.sections.is_none_or(|of| of.contains(&s.id))
+        };
+        let kv = |s: &ohl_line::Section| {
+            let p = potentials.get(&s.id).copied().flatten();
+            p.map_or(0.0, |p| p.nominal_kv)
+        };
+        let mut found = [Vec::new(), Vec::new()];
+        let mut add = |k: usize, kv: f64| {
+            if !found[k].contains(&kv) {
+                found[k].push(kv);
+            }
+        };
+        for s in self.line.sections.iter().filter(|s| checked(s)) {
+            add(0, kv(s));
+        }
+        if self.jumpers && !self.line.jumpers.is_empty() {
+            let index = ohl_line::index::LineIndex::of(self.line);
+            for j in &self.line.jumpers {
+                let at = |e| index.end_section(self.line, e, 0);
+                let ends = [at(&j.from), at(&j.to)];
+                // Its voltage as its wire's: the section it takes its
+                // defaults from; of no section known: earthed.
+                let own = ends[0].or(ends[1]);
+                if own.is_none() || ends.iter().flatten().any(|s| checked(s)) {
+                    add(1, own.map_or(0.0, kv));
+                }
+            }
+        }
+        found
+    }
+}
+
+/// Whether a rule of `voltages` (none: any) takes a wire of `kv`.
+fn takes_voltage(voltages: &[f64], kv: f64) -> bool {
+    voltages.is_empty() || voltages.iter().any(|v| (v - kv).abs() < 1e-6)
+}
+
+/// Said of a rule that no wire checked is one of: "\"110\": no wire of
+/// 110 kV".
+pub fn no_wire(rule: &str, wires: Wires, voltages: &[f64]) -> String {
+    format!(
+        "\"{rule}\": no {} of {}",
+        match wires {
+            Wires::Both => "wire",
+            Wires::Sections => "section",
+            Wires::Jumpers => "jumper",
+        },
+        crate::zone::voltages_text(voltages)
+    )
 }
 
 /// The lowest vertical and radial clearances over `results`, in words:
@@ -119,6 +241,15 @@ pub struct RuleCheck {
     pub outcome: Outcome,
 }
 
+impl RuleCheck {
+    /// Whether there are wires and the rule takes none of them (its
+    /// voltages, spans or jumpers, the spans it excludes): it does not
+    /// apply here, whatever it lacks.
+    pub fn no_wire(&self) -> bool {
+        !self.wires.is_empty() && self.wires.iter().all(|w| w.points.is_empty())
+    }
+}
+
 /// What a weather case is checked against.
 pub struct CaseTargets<'a> {
     /// Potentials of the line's sections ([`voltages_of`]).
@@ -161,8 +292,10 @@ fn ground_of<'a>(
 }
 
 /// What [`check_case`] did not check in a weather case: the rules it
-/// skipped and why (across cases: left out, checked there), and the spans
-/// without ground under them ([`crate::not_checked::without_ground`]).
+/// skipped and why (across cases: left out, checked there), the spans
+/// without ground under them ([`crate::not_checked::without_ground`]) and
+/// those beside which it ends nearer than the rule needs it
+/// ([`crate::not_checked::ground_ends_beside`]).
 /// `checks` of `rules` as it gave them, against `ground` and `surfaces`,
 /// for the wires `of` (others in the checks are targets only); stops with
 /// an error when `budget` runs out.
@@ -179,6 +312,7 @@ pub fn not_checked<'a>(
     for c in checks {
         let rule = &rules[c.rule];
         match &c.outcome {
+            Outcome::Skipped(_) if c.no_wire() => {}
             Outcome::Skipped(why) => {
                 let why = match why {
                     Skipped::NoGround => Why::no_ground(&rule.surface),
@@ -199,15 +333,18 @@ pub fn not_checked<'a>(
                     .iter()
                     .find(|(q, _)| rules[q.rule].surface == rule.surface && q.wires == c.wires)
                     .map(|(_, spans)| spans.clone());
+                let wires: Vec<&Wire> = c.wires.iter().filter(|w| of(w)).collect();
                 let spans = match known {
                     Some(s) => s,
-                    None => crate::not_checked::without_ground(
-                        &c.wires.iter().filter(|w| of(w)).collect::<Vec<_>>(),
-                        ground,
-                        budget,
-                    )?,
+                    None => crate::not_checked::without_ground(&wires, ground, budget)?,
                 };
                 out.ground_missing(&rule.name, &spans);
+                let needed: Vec<_> = wires
+                    .into_iter()
+                    .map(|w| (w, crate::reach::ground_needed(rule, w)))
+                    .collect();
+                let ends = crate::not_checked::ground_ends_beside(&needed, &spans, ground, budget)?;
+                out.ground_ends(&rule.name, &ends);
                 looked.push((c, spans));
             }
             _ => {}
@@ -518,6 +655,73 @@ mod tests {
             other_wires: &[],
             min_reach: 0.0,
         }
+    }
+
+    /// The example line has two sections of 220 kV on "Example 1", one on
+    /// "Branch" and a jumper between the two circuits.
+    #[test]
+    fn a_rule_applies_to_the_wires_checked() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut line =
+            Line::load(&root.join("examples/synthetic-line/synthetic-line.ohl.json")).unwrap();
+        let whole = CheckScope::default();
+        let any = |line: &Line, check: &CheckScope, of: Option<&BTreeSet<String>>, kv: &[f64]| {
+            let wires = WiresChecked::of(line, check, of);
+            [Wires::Both, Wires::Sections, Wires::Jumpers].map(|w| wires.any(kv, w))
+        };
+        assert_eq!(any(&line, &whole, None, &[]), [true; 3]);
+        assert_eq!(any(&line, &whole, None, &[110.0, 220.0]), [true; 3]);
+        assert_eq!(any(&line, &whole, None, &[110.0]), [false; 3]);
+        assert_eq!(any(&line, &whole, None, &[0.0]), [false; 3]);
+        let spans = WiresChecked::of(&line, &whole, None).spans_only();
+        assert!(!spans.any(&[], Wires::Jumpers) && spans.any(&[220.0], Wires::Both));
+        // S1, and with it the branch over the jumper, earthed: 220 kV on S2
+        // alone; the jumper counts with either of its ends.
+        line.sections
+            .iter_mut()
+            .find(|s| s.id == "S1")
+            .unwrap()
+            .system = None;
+        let of = |id: &str| BTreeSet::from([id.to_owned()]);
+        assert_eq!(
+            any(&line, &whole, Some(&of("S2")), &[220.0]),
+            [true, true, false]
+        );
+        assert!(!any(&line, &whole, Some(&of("S3")), &[220.0])[1]);
+        assert_eq!(any(&line, &whole, Some(&of("S3")), &[0.0]), [true; 3]);
+        assert_eq!(any(&line, &whole, Some(&of("S1")), &[0.0]), [true; 3]);
+        assert!(!any(&line, &whole, Some(&of("S2")), &[])[2]);
+        let branch = CheckScope {
+            circuits: vec!["Branch".into()],
+            ..Default::default()
+        };
+        assert!(!any(&line, &branch, None, &[220.0])[1]);
+    }
+
+    /// A rule that takes none of the wires lacks nothing: no "not checked"
+    /// for its ground or points.
+    #[test]
+    fn a_rule_without_a_wire_lacks_nothing() {
+        let run = |voltages: &str| {
+            let rules = RuleSet::parse(&format!(
+                "[[rule]]\nname = \"G\"\ntarget = \"ground\"\nvertical = \"8 m\"\n\
+                 voltages = [{voltages}]\n\
+                 [[rule]]\nname = \"P\"\ntarget = \"points\"\nclasses = [5]\n\
+                 radial = \"5 m\"\nvoltages = [{voltages}]\n"
+            ))
+            .unwrap()
+            .rules;
+            let checks = check_case(&rules, "still", &wires("still"), targets()).unwrap();
+            let none: Vec<bool> = checks.iter().map(RuleCheck::no_wire).collect();
+            let not = not_checked(&rules, &checks, &|_| true, None, &[], &Budget::new()).unwrap();
+            (none, not.entries().len())
+        };
+        assert_eq!(run("0"), (vec![false, false], 2));
+        assert_eq!(run("110"), (vec![true, true], 0));
+        assert_eq!(
+            no_wire("P", Wires::Both, &[110.0]),
+            "\"P\": no wire of 110 kV"
+        );
     }
 
     /// Several weather cases: each checked as one case (the same results

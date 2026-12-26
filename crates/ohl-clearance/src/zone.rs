@@ -54,8 +54,9 @@ use crate::rules::{
 pub use crate::zone_arc::{ARC_TOLERANCE, ArcCase, ZoneArc, arc_cases, arc_polylines, zone_arcs};
 use crate::zone_arc::{ArcPointCheck, arc_ground, arcs_of_rule};
 pub use crate::zone_run::{
-    BASE_TIME_LIMIT, PointReader, SECONDS_PER_MILLION_POINTS, ZoneCheckResult, breakdown,
-    line_voltages, millions, run_zone_check, time_limit, time_limit_text,
+    BASE_TIME_LIMIT, GroundReader, PointReader, SECONDS_PER_MILLION_POINTS, ZoneCheckResult,
+    ZoneGround, breakdown, line_voltages, millions, run_zone_check, run_zone_check_reading,
+    time_limit, time_limit_text,
 };
 use ohl_line::jumper::JumperShape;
 
@@ -1433,16 +1434,9 @@ pub fn check_zones(
                 }
             }
             if ws.is_empty() {
-                report.notes.push(format!(
-                    "\"{}\": no {} of {}",
-                    rule.name,
-                    match rule.wires {
-                        Wires::Both => "wire",
-                        Wires::Sections => "section",
-                        Wires::Jumpers => "jumper",
-                    },
-                    voltages_text(&rule.voltages)
-                ));
+                report
+                    .notes
+                    .push(crate::no_wire(&rule.name, rule.wires, &rule.voltages));
                 continue;
             }
             let arc_items: Vec<usize> = arcs_of_rule(&def, arcs, &used)
@@ -1746,6 +1740,25 @@ pub fn check_zones(
         report
             .not_checked
             .ground_missing(&rules[p.rule].name, &spans);
+        // Where it ends beside them nearer than the rule needs it
+        // (2026-12-26); an arc is wider than the wires in it by at most its
+        // band's margin.
+        let margin = p.arcs.iter().map(|&a| arcs[a].arc.margin());
+        let margin = margin.fold(0.0, f64::max);
+        let needed: Vec<(&Wire, Option<f64>)> = p
+            .wires
+            .iter()
+            .chain(&between)
+            .map(|w| {
+                (
+                    w,
+                    crate::reach::ground_needed(&p.def, w).map(|d| d + margin),
+                )
+            })
+            .collect();
+        let ends = crate::not_checked::ground_ends_beside(&needed, &spans, ground, budget)
+            .map_err(|e| format!("looking for the ground {e}"))?;
+        report.not_checked.ground_ends(&rules[p.rule].name, &ends);
         looked.push((p, between, spans));
     }
     drop(looked);

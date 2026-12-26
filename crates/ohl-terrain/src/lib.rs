@@ -30,6 +30,7 @@ pub mod formats;
 mod overlaps;
 pub mod pieces;
 pub mod progress;
+mod rim;
 
 pub use overlaps::Overlaps;
 pub use progress::Progress;
@@ -577,6 +578,8 @@ pub struct Terrain {
     parts: Parts,
     /// All points and triangles in one, made when asked.
     all: Arc<std::sync::OnceLock<Mesh>>,
+    /// Where it ends ([`Terrain::rim_distance`]), found when asked.
+    rims: Arc<rim::Rims>,
     skipped_breaklines: usize,
     no_heights: usize,
     doubled: usize,
@@ -725,6 +728,7 @@ impl Terrain {
         Self {
             parts,
             all: Arc::default(),
+            rims: Arc::default(),
             skipped_breaklines: 0,
             no_heights: 0,
             doubled: 0,

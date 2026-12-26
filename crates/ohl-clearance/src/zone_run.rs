@@ -331,6 +331,49 @@ pub fn other_still_called(
     crate::positions::other_still_notes(&others)
 }
 
+/// Reads the ground around the wires within a width of the spans' chords, m
+/// (none: no ground there).
+pub type GroundReader<'a> = dyn Fn(f64) -> Result<Option<Terrain>, String> + 'a;
+
+/// The ground a zone check looks at (of the rules naming no surface).
+#[derive(Clone, Copy)]
+pub enum ZoneGround<'a> {
+    /// A surface there is; where the check looks farther than it goes, said
+    /// ([`crate::NotChecked::ground_ends`]).
+    Given(Option<&'a Terrain>),
+    /// Read once the wires are solved, as far as the check looks from any
+    /// of them in any position (2026-12-26).
+    Read(&'a GroundReader<'a>),
+}
+
+/// How far from the chords of `line`'s spans the ground is looked at, m:
+/// `reach` from the wires `solved` and the swing `arcs`, in any position
+/// ([`crate::reach::Chords`]).
+fn ground_width(
+    line: &Line,
+    solved: &crate::zone::Solved,
+    arcs: &[crate::zone_arc::ZoneArc],
+    reach: f64,
+) -> f64 {
+    let chords = crate::reach::Chords::of(line);
+    let mut most = 0.0f64;
+    for s in solved.shapes.iter().flatten() {
+        for (k, span) in s.spans.iter().enumerate() {
+            let off = chords.off(&s.section, k);
+            most = span.points.iter().map(|p| off(*p)).fold(most, f64::max);
+        }
+    }
+    for j in solved.jumpers.iter().flatten() {
+        let id = format!("jumper:{}", j.jumper);
+        let off = chords.off(&id, 0);
+        most = j.points.iter().map(|p| off(*p)).fold(most, f64::max);
+    }
+    for a in arcs {
+        most = most.max(a.arc.plan_spread(chords.off(&a.wire.section, a.wire.span)) + a.arc.outer);
+    }
+    reach + most
+}
+
 /// Runs a zone check: the sections the rules need ([`sections_needed`];
 /// of `check`'s circuits only, every one by `check`'s method, and of
 /// `sections_scope` only when given) solved in every state of `states`
@@ -344,7 +387,8 @@ pub fn other_still_called(
 /// [`crate::zone::wind_states`] gives them with the arc on). Stops when
 /// `budget` runs out, with an error. `progress` says each step and how
 /// far it has got ([`ZoneProgress`]; the point reader counts the points'
-/// step).
+/// step). `ground`: a surface there is ([`run_zone_check_reading`] reads
+/// it as far as the check looks).
 #[allow(clippy::too_many_arguments)]
 pub fn run_zone_check(
     line: &Line,
@@ -356,6 +400,43 @@ pub fn run_zone_check(
     arc: Option<crate::positions::BandMargins>,
     points: Option<&PointReader>,
     ground: Option<&Terrain>,
+    surfaces: &[(String, &Terrain)],
+    sections_scope: Option<&BTreeSet<String>>,
+    budget: &Budget,
+    progress: &ZoneProgress,
+    filter: &ohl_weather::CaseFilter,
+) -> Result<ZoneCheckResult, String> {
+    run_zone_check_reading(
+        line,
+        library,
+        zone,
+        check,
+        rules,
+        states,
+        arc,
+        points,
+        ZoneGround::Given(ground),
+        surfaces,
+        sections_scope,
+        budget,
+        progress,
+        filter,
+    )
+}
+
+/// [`run_zone_check`] with the ground given or read as far as the check
+/// looks ([`ZoneGround`]).
+#[allow(clippy::too_many_arguments)]
+pub fn run_zone_check_reading(
+    line: &Line,
+    library: &ohl_cables::Library,
+    zone: Zone,
+    check: &CheckScope,
+    rules: Vec<ZoneRule>,
+    states: Vec<WindState>,
+    arc: Option<crate::positions::BandMargins>,
+    points: Option<&PointReader>,
+    ground: ZoneGround,
     surfaces: &[(String, &Terrain)],
     sections_scope: Option<&BTreeSet<String>>,
     budget: &Budget,
@@ -436,6 +517,8 @@ pub fn run_zone_check(
     let base = states.len();
     let mut all_states = states.clone();
     let mut merged: Option<Merged> = None;
+    // The ground read, with its width.
+    let mut held: Option<(f64, Option<Terrain>)> = None;
     for (k, calc) in groups.iter().copied().enumerate() {
         progress.calculation(k);
         let grouped;
@@ -520,22 +603,33 @@ pub fn run_zone_check(
                 }
             }
             // Points around the wires at every wind position, within reach.
-            let reach = match zone.search {
-                Some(d) => d,
-                None => {
-                    rules
-                        .iter()
-                        .map(|r| r.distance.largest(&line_voltages(line)))
-                        .fold(0.0, f64::max)
-                        + line.defaults.clearance_search_margin
-                        + rules
-                            .iter()
-                            .filter_map(|r| r.width)
-                            .fold(zone.width, f64::max)
-                        + 1.0
-                        // The arcs' polylines are up to 1 m apart.
-                        + if arcs.is_empty() { 0.0 } else { 0.5 }
+            let looks = rules
+                .iter()
+                .map(|r| r.distance.largest(&line_voltages(line)))
+                .fold(0.0, f64::max)
+                + line.defaults.clearance_search_margin
+                + rules
+                    .iter()
+                    .filter_map(|r| r.width)
+                    .fold(zone.width, f64::max)
+                + 1.0
+                // The arcs' polylines are up to 1 m apart.
+                + if arcs.is_empty() { 0.0 } else { 0.5 };
+            let reach = zone.search.unwrap_or(looks);
+            // The ground, read as far as the wires of this calculation need
+            // it (again where they need more than those before).
+            if let ZoneGround::Read(read) = ground
+                && rules.iter().any(|r| r.ground && r.surface.is_none())
+            {
+                let width = ground_width(line, &solved, &arcs, looks);
+                if held.as_ref().is_none_or(|(there, _)| width > *there) {
+                    held = Some((width, read(width)?));
                 }
+            }
+            let ground = match (ground, &held) {
+                (ZoneGround::Given(t), _) => t,
+                (_, Some((_, t))) => t.as_ref(),
+                (_, None) => None,
             };
             let polylines: Vec<Vec<[f64; 2]>> = solved
                 .shapes

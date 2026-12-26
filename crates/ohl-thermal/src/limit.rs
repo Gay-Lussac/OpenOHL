@@ -39,6 +39,7 @@
 //! Wire-to-wire rules (same line, other lines, case pairs) are not
 //! checked: heating every section alike hardly changes their distances.
 
+use std::collections::{BTreeSet, HashMap};
 use std::time::Duration;
 
 use ohl_cables::Library;
@@ -89,6 +90,16 @@ impl LimitOptions {
             );
         }
         Ok(())
+    }
+
+    /// The sections of `line` (of `only` when given) at the lowest and the
+    /// highest temperature tried: the wires hang and swing the farthest at
+    /// one of them ([`wires_at`]).
+    pub fn ends(&self, line: &Line, only: Option<&BTreeSet<String>>) -> Vec<(String, f64)> {
+        let sections = (line.sections.iter()).filter(|s| only.is_none_or(|on| on.contains(&s.id)));
+        sections
+            .flat_map(|s| [self.min_temperature, self.max_temperature].map(|t| (s.id.clone(), t)))
+            .collect()
     }
 
     /// The most solutions one section can take.
@@ -570,6 +581,39 @@ pub fn check_budget(sections: usize) -> Budget {
     Budget::new()
         .max_iterations(sections as u64 + 10)
         .time_limit(Duration::from_secs(1800))
+}
+
+/// The wires of the sections at `temperatures` (section id, conductor
+/// temperature °C) in weather case `base`, for how far beside the line its
+/// rules look ([`ohl_clearance::reach::read_width`]); `line` as its wires
+/// are read ([`Line::reading_wires`]). A section that has no solution is
+/// left out: the check says it.
+///
+/// Expected cost: a solve per section and temperature.
+pub fn wires_at(
+    line: &Line,
+    library: &Library,
+    base: &WeatherCase,
+    temperatures: &[(String, f64)],
+    budget: &Budget,
+) -> Result<Vec<ohl_clearance::Wire>, String> {
+    let sections: HashMap<&str, &ohl_line::Section> = (line.sections.iter().rev())
+        .map(|s| (s.id.as_str(), s))
+        .collect();
+    let mut run = budget.start();
+    let mut case = base.clone();
+    let mut shapes = Vec::new();
+    ohl_line::lookups::indexed(line, Some(library), || {
+        for (id, t) in temperatures {
+            run.step().map_err(|e| e.to_string())?;
+            let Some(section) = sections.get(id.as_str()).filter(|_| t.is_finite()) else {
+                continue;
+            };
+            case.temperature = Temperature::from_celsius(*t);
+            shapes.extend(ohl_line::solve::solve_one(line, section, library, &case).ok());
+        }
+        Ok(ohl_clearance::wires_of(line, &shapes, &[]))
+    })
 }
 
 /// The clearance check of each section of `temperatures` (section id,

@@ -14,7 +14,6 @@
 //! of its pieces, looked for outward from the point's place along the
 //! span ([`WireShape`]); to a swing arc, [`SwingArc::nearest`].
 
-use std::collections::HashMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
@@ -1778,7 +1777,7 @@ impl SwingArc {
     /// radius and the sines of its angles are at most the larger of
     /// theirs; the plane square to a sloping axis leans along it, which
     /// can lead past the chord's end near a structure.
-    fn plan_spread(&self, off: impl Fn(P3) -> f64) -> f64 {
+    pub(crate) fn plan_spread(&self, off: impl Fn(P3) -> f64) -> f64 {
         let lean = self.axis.u[2].abs();
         let at = |s: f64| {
             let p = self.place(s);
@@ -2113,36 +2112,15 @@ impl Positions {
     /// from a wire. An upper bound: a swing arc by its largest radius and
     /// widest angle between each two stations.
     pub fn plan_spread(&self, line: &Line) -> f64 {
-        let mut structures: HashMap<&str, &ohl_line::Structure> = HashMap::new();
-        for s in &line.structures {
-            structures.entry(s.id.as_str()).or_insert(s);
-        }
-        let mut sections: HashMap<&str, &ohl_line::Section> = HashMap::new();
-        for s in &line.sections {
-            sections.entry(s.id.as_str()).or_insert(s);
-        }
-        let chord = |s: &Span| -> Option<[P3; 2]> {
-            let of = sections.get(s.wire.section.as_str())?;
-            let at = |k: usize| {
-                let p = of.points.get(k)?;
-                let w = structures.get(p.structure.as_str())?.wire_at_set(p.set)?;
-                Some([w.position[0], w.position[1], 0.0])
-            };
-            Some([at(s.wire.span)?, at(s.wire.span + 1)?])
-        };
+        let chords = crate::reach::Chords::of(line);
         let mut most = 0.0f64;
         for s in &self.spans {
-            let flat = |p: P3| [p[0], p[1], 0.0];
-            let [a, b] = chord(s).unwrap_or([flat(s.axis.a1), flat(s.axis.a2)]);
-            let off = |p: P3| {
-                let p = flat(p);
-                distance(p, closest_on_segment(p, a, b).0)
-            };
+            let off = chords.off(&s.wire.section, s.wire.span);
             for &k in &s.positions {
                 let shape = &self.positions[k].shape;
                 let spread = match shape {
                     Shape::Wire(w) => w.wire.points.iter().map(|p| off(*p)).fold(0.0, f64::max),
-                    Shape::Arc(arc) => arc.plan_spread(off),
+                    Shape::Arc(arc) => arc.plan_spread(&off),
                 };
                 most = most.max(spread + shape.outer());
             }
