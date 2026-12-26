@@ -587,8 +587,23 @@ net width.
 
 Per end, the bolts the end's `[[connection]]` gives, else the member's
 `bolts` (a hole or shear capacity of the member's only for bolts of the
-same diameter). The standard assumes the bolts of a connection share its
+same diameter; its strengths not for bolts of another grade, below). The standard assumes the bolts of a connection share its
 force equally (4.1).
+
+**The strength of an end's bolts** (2026-12-26). An end that gives bolts
+without a strength takes the member's, for that is what a file without more
+data means. Not where both grades are known and differ: the strength of an
+8.8 bolt (\\( f_{ub} \\) 800 N/mm²) would show a 5.6 one (500 N/mm²) at 63 %
+of its usage. Then neither the member's shear capacity nor its
+\\( f_{ub} \\) is taken, and the shear of these bolts is not checked: **NOT ON
+THE SAFE SIDE**, said with both grades and the joint, until a library bolt
+gives the strength or the member's bolts have the end's grade
+([Design › Bolt grade…](../user-guide/bolt-grade.md)). The grade is the
+library bolt's, else the one typed at the end; both given and different: the
+library's is kept, and said. A typed grade is not used where the strength is
+the member's and the member's bolts name no grade (said): whose strength it
+is is then not known. Bolts of another diameter without a grade take the
+member's \\( f_{ub} \\), said.
 
 - **Bolt shear** (4.3.2): \\( n \cdot n_s \cdot V \\), \\( n \\) bolts,
   \\( n_s \\) shear planes, \\( V \\) per bolt and plane: the tabulated
@@ -833,6 +848,8 @@ said in what governs (`[assumed: …]`):
 | how holes are made | punched: + 1.6 mm in the net section and block shear (3.10.1) |
 | bolt's tensile strength | bearing on the member's \\( f_u \\) |
 | block shear data | not checked, said |
+| an end's bolts of another grade than the member's, without a strength of their own | the member's strength is not theirs: bolt shear not checked, bearing by the member's steel alone: **not on the safe side**, said with both grades (2026-12-26) |
+| an end's bolts of another diameter, no strength and no grade | the member's \\( f_{ub} \\), said (a weaker bolt carries less) |
 | an end's bolt in no bolt library | the member's bolts, with the smaller number of the two and with the member's own, the weaker counts; its own size and strength not checked: **not on the safe side**, said with the bolt and the joint (2026-12-26) |
 | holes per section | one in each leg of an angle, another section 1 (2026-12-26); two gauge lines in a wide leg would be more: **not on the safe side**, said, but not of a single bolt |
 | bolt threads | in the shear plane |

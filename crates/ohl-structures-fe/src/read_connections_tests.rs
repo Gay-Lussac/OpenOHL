@@ -114,6 +114,12 @@ fn generated(g: &mut Gen) -> String {
                 "[connection.bolts]\ncount = {}\ndiameter = \"16 mm\"\n",
                 1 + g.below(4)
             );
+            s += [
+                "",
+                "grade = \"5.6\"\n",
+                "grade = \"8.8\"\n",
+                "grade = \"own\"\n",
+            ][g.below(4)];
         }
     }
     // Mostly the plates the connections name, at their joints, some with
@@ -243,6 +249,69 @@ fn the_index_reads_as_the_lists_do() {
         onto_kinds.iter().all(|&n| n > 20),
         "onto member, paired plate, plate, splice or other: {onto_kinds:?}"
     );
+}
+
+/// The grade typed at an end (2026-12-26; before, never read): read where
+/// the library gives none; the library's kept where both do, said where
+/// they differ; not read, said, where the strength would be the member's
+/// and the member's bolts name no grade.
+#[test]
+fn a_grade_typed_at_an_end_is_read() {
+    let read = |member: &str, bolts: &str, library: &str| {
+        let text = format!(
+            "[[material]]\nid = \"steel\"\nelasticity = \"210 GPa\"\n\
+             [[section]]\nid = \"s\"\nmaterial = \"steel\"\narea = \"10 cm2\"\n\
+             iy = \"50 cm4\"\niz = \"50 cm4\"\n\
+             [[node]]\nid = \"A\"\npoint = [0, 0, 0]\nsupport = \"fixed\"\n\
+             [[node]]\nid = \"B\"\npoint = [0, 0, 2]\n\
+             [[member]]\nid = \"m\"\nnodes = [\"A\", \"B\"]\nsection = \"s\"\n\
+             design = {{ {member} }}\n\
+             [[connection]]\nmember = \"m\"\njoint = \"B\"\nbolts = {{ count = 1, {bolts} }}\n"
+        );
+        let library = if library.is_empty() {
+            BoltLibrary::default()
+        } else {
+            BoltLibrary::parse(&format!(
+                "format = \"ohl-bolts\"\nversion = 1\n[[bolt]]\nid = \"L\"\n\
+                 diameter = \"16 mm\"\n{library}"
+            ))
+            .unwrap()
+        };
+        let m = Model::from_structure_type_with_joint_details(
+            &text,
+            &SectionLibrary::default(),
+            &library,
+            None,
+        )
+        .unwrap();
+        let e = m.members[0].design.ends[1].clone().unwrap();
+        (e.bolts.unwrap().grade.map(|g| g.name()), e.notes)
+    };
+    let graded = "bolts = { diameter = \"16 mm\", count = 2, ultimate = \"800 MPa\", \
+                  grade = \"8.8\" }";
+    let plain = "bolts = { diameter = \"16 mm\", count = 2, ultimate = \"800 MPa\" }";
+    let typed = "diameter = \"20 mm\", grade = \"5.6\"";
+    let some = |g: &str| Some(g.to_owned());
+    assert_eq!(read(graded, typed, ""), (some("5.6"), vec![]));
+    assert_eq!(read("", typed, ""), (some("5.6"), vec![]));
+    // The member's strength without a grade: not read, said.
+    let (g, notes) = read(plain, typed, "");
+    assert_eq!(g, None);
+    assert!(notes[0].ends_with("the typed grade not used"), "{notes:?}");
+    // A library bolt with a strength and no grade: the typed one.
+    let own = "ultimate = \"1000 MPa\"\n";
+    let bolt = "bolt = \"L\", grade = \"10.9\"";
+    assert_eq!(read(plain, bolt, own), (some("10.9"), vec![]));
+    // Both: the library's; said where they differ.
+    let own = "grade = \"10.9\"\nultimate = \"1000 MPa\"\n";
+    assert_eq!(read(plain, bolt, own), (some("10.9"), vec![]));
+    let (g, notes) = read(plain, "bolt = \"L\", grade = \"8.8\"", own);
+    assert_eq!(g, some("10.9"));
+    assert_eq!(notes, ["bolts: grade 8.8 typed, the library's 10.9 kept"]);
+    // No grade of two numbers: said.
+    let (g, notes) = read(graded, "diameter = \"16 mm\", grade = \"A394\"", "");
+    assert_eq!(g, None);
+    assert!(notes[0].contains("not two numbers as 8.8"), "{notes:?}");
 }
 
 #[test]
@@ -392,6 +461,14 @@ fn read_connections_by_scan(
             if let (Some(id), None) = (&b.bolt, lib) {
                 e.notes.push(format!("bolt {id}: in no bolt library"));
             }
+            // The grade as the index's reading takes it (2026-12-26; the
+            // members here have no design data of their own).
+            let typed = b.grade.as_deref().and_then(crate::design::Grade::parse);
+            if let (Some(t), None) = (&b.grade, typed) {
+                e.notes.push(format!(
+                    "bolts: grade {t} typed, not two numbers as 8.8: not used by the checks"
+                ));
+            }
             e.bolt = b.bolt.clone();
             e.bolts = Some(EndBolts {
                 count: b.count,
@@ -404,7 +481,8 @@ fn read_connections_by_scan(
                 threads_in_shear: b.threads_in_shear,
                 grade: lib
                     .and_then(|l| l.grade.as_deref())
-                    .and_then(crate::design::Grade::parse),
+                    .and_then(crate::design::Grade::parse)
+                    .or(typed),
                 tension_capacity: lib.and_then(|l| l.tension_capacity).map(|f| f.si()),
             });
         }

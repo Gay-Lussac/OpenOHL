@@ -190,7 +190,11 @@ out. Each change is one undo step.
   one) and their gauges, pitch,
   end and edge distance, starting from what the row shows. A bolt typed here,
   or one to which the library gives no strength, has none of its own: the form
-  says that the check takes that of the member's own bolts. Shear planes
+  says that the check takes that of the member's own bolts. Not where its grade
+  is another than theirs (2026-12-26; built, in active development, not
+  approved yet): the shear of these bolts is then not checked, NOT ON THE SAFE
+  SIDE, until you choose a library bolt that gives its strength or set the
+  members' [bolt grade](bolt-grade.md). Shear planes
   written in the file by hand stay when another bolt is chosen
   (2026-12-25). It says how
   far the bolts reach along the member and what does not fit the leg (a

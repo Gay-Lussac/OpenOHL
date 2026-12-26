@@ -95,9 +95,10 @@ pub use ohl_lattice_common::capacity::{
 };
 pub use ohl_lattice_common::ends::DEFAULT_BOLT;
 use ohl_lattice_common::ends::{
-    BothEnds, EndCapacity, StandardHole, add_notes, angle_legs, assumed_hole, assumed_hole_note,
-    condition_words, end_bolts, end_words, fewer_bolts, leg_holes, leg_not_checked, missing_bolts,
-    notes_of_both, plies_in_bearing, section_holes, typical_bolt, unbolted,
+    BothEnds, EndCapacity, NO_SHEAR, StandardHole, add_notes, angle_legs, assumed_hole,
+    assumed_hole_note, condition_words, end_bolts, end_words, fewer_bolts, leg_holes,
+    leg_not_checked, missing_bolts, notes_of_both, other_grade, plies_in_bearing, section_holes,
+    typical_bolt, unbolted,
 };
 
 /// The method's name in files and results.
@@ -780,7 +781,10 @@ fn end_check(
                     Some(BOLT_SHEAR * fub * ROOT_AREA * gross)
                 }
                 _ => {
-                    conn.push("bolt shear not checked (no capacity)".into());
+                    // (Its reason said already: the member's for another grade.)
+                    if !conn.iter().any(|n| n.starts_with(NO_SHEAR)) {
+                        conn.push(format!("{NO_SHEAR} (no capacity)"));
+                    }
                     None
                 }
             };
@@ -790,7 +794,22 @@ fn end_check(
             let fu = match (s.ultimate, b.ultimate) {
                 (Some(m), Some(bolt)) => Some(m.min(bolt)),
                 (Some(m), None) => {
-                    conn.push("bearing on the member's f_u (the bolt's not given)".into());
+                    let other = end
+                        .and_then(|e| e.bolts)
+                        .and_then(|own| other_grade(&own, d.bolts.as_ref()));
+                    conn.push(match other {
+                        // The member's was taken before 2026-12-26.
+                        Some((g, theirs)) if d.bolts.is_some_and(|b| b.ultimate.is_some()) => {
+                            format!(
+                                "bearing by the bolts' own f_u not checked (that of the end's {} \
+                                 bolts not given, the member's is for {}): taken by the member's \
+                                 steel, a bolt of a lower f_u bears less",
+                                g.name(),
+                                theirs.name()
+                            )
+                        }
+                        _ => "bearing on the member's f_u (the bolt's not given)".into(),
+                    });
                     Some(m)
                 }
                 (None, _) => None,

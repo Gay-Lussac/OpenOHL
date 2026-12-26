@@ -910,3 +910,332 @@ fn a_built_up_end_astride_a_gusset_thicker_than_its_gap_has_two_planes() {
         ohl_structures_fe::member_ends::bolt_shear_per_bolt(d, Some(end)).unwrap();
     assert!((per_bolt - 60e3).abs() < 1e-6, "{per_bolt}");
 }
+
+/// The tower with four bolts M16 8.8 of 60 kN and 800 MPa in D1's data,
+/// 12 mm thick (so that the bolts' shear governs), and `at_n2` its bolts at
+/// N2, by the code `code`.
+fn graded(code: &str, member: &str, at_n2: &str, lib: &BoltLibrary) -> (Model, Capacity) {
+    let member = if member.is_empty() {
+        "shear_capacity = \"60 kN\", ultimate = \"800 MPa\", grade = \"8.8\""
+    } else {
+        member
+    };
+    let tower = TOWER
+        .replace("thickness = \"6 mm\"", "thickness = \"12 mm\"")
+        .replace(
+            "count = 2, shear_capacity = \"60 kN\"",
+            &format!("count = 4, {member}"),
+        );
+    assert!(tower.contains(member), "the tower's bolts as expected");
+    let m = Model::from_structure_type_with_joint_details(
+        &format!(
+            "[analysis]\ncapacity = \"{code}\"\n{tower}[[connection]]\nmember = \"D1\"\n\
+             joint = \"N2\"\nbolts = {{ {at_n2} }}\n"
+        ),
+        &SectionLibrary::default(),
+        lib,
+        None,
+    )
+    .unwrap();
+    let c = capacity(&m, D1);
+    (m, c)
+}
+
+const ASCE: &str = "asce10-97";
+const SIA: &str = "sia263-2013";
+
+/// One bolt's shear, N, by hand: ASCE 10-97 4.3.2, 0.62 f_ub, SIA 263 Table
+/// 16, `k` f_ub over γ_M2 1.25, both on 0.6 of the gross area.
+fn one_bolt(code: &str, d: f64, fub: f64, k: f64) -> f64 {
+    let area = 0.6 * std::f64::consts::PI * d * d / 4.0;
+    if code == ASCE {
+        0.62 * fub * area
+    } else {
+        k * fub * area / 1.25
+    }
+}
+
+fn library_bolt(grade: &str, more: &str) -> BoltLibrary {
+    let grade = if grade.is_empty() {
+        String::new()
+    } else {
+        format!("grade = \"{grade}\"\n")
+    };
+    BoltLibrary::parse(&format!(
+        "format = \"ohl-bolts\"\nversion = 1\n[[bolt]]\nid = \"L16\"\ndiameter = \"16 mm\"\n\
+         {grade}{more}"
+    ))
+    .unwrap()
+}
+
+/// Bolts of another grade at an end without a strength of their own
+/// (2026-12-26, fault A): the member's is not theirs. A 5.6 bolt at N2 of a
+/// member with 8.8 ones, of the same and of another diameter: its shear is
+/// not checked, said not on the safe side with both grades and what to
+/// give; before, the 8.8's 60 kN (M16) or 800 MPa (M20) counted for it.
+#[test]
+fn another_grade_does_not_take_the_members_strength() {
+    for code in [ASCE, SIA] {
+        for bolts in [
+            "count = 1, diameter = \"16 mm\", grade = \"5.6\"",
+            "count = 1, diameter = \"20 mm\", grade = \"5.6\"",
+        ] {
+            let (_, c) = graded(code, "", bolts, &BoltLibrary::default());
+            let (_, what) = c.tension.clone().unwrap();
+            assert_ne!(what, "bolt shear at N2", "{code} {bolts}");
+            let said: Vec<_> = c
+                .tension_assumed
+                .iter()
+                .filter(|n| n.starts_with("bolt shear not checked"))
+                .collect();
+            assert_eq!(said.len(), 1, "{code}: {:?}", c.tension_assumed);
+            assert!(
+                said[0].contains("the end's 5.6 bolts give no strength")
+                    && said[0].contains("for 8.8 bolts")
+                    && said[0].contains("name a library bolt")
+                    && said[0].contains("N2"),
+                "{}",
+                said[0]
+            );
+        }
+    }
+}
+
+/// The same grade, or none of the end's own (2026-12-26): the member's
+/// strength as before. Of the same diameter nothing is said; another
+/// diameter without a grade says whose strength it is; the same grade typed
+/// with another diameter keeps its factor by SIA 263 (0.6, before 0.5: the
+/// typed grade was not read).
+#[test]
+fn the_same_grade_or_none_takes_the_members_strength() {
+    let given = |code: &str| if code == ASCE { 60e3 } else { 60e3 / 1.25 };
+    for code in [ASCE, SIA] {
+        let taken = |c: &Capacity| {
+            c.tension_assumed
+                .iter()
+                .any(|n| n.starts_with("strength and grade of the end's 20 mm bolts not given"))
+        };
+        let cases = [
+            ("diameter = \"16 mm\"", given(code), false),
+            ("diameter = \"16 mm\", grade = \"8.8\"", given(code), false),
+            (
+                "diameter = \"20 mm\"",
+                one_bolt(code, 0.02, 800e6, 0.5),
+                true,
+            ),
+            (
+                "diameter = \"20 mm\", grade = \"8.8\"",
+                one_bolt(code, 0.02, 800e6, 0.6),
+                false,
+            ),
+        ];
+        for (bolts, shear, said) in cases {
+            let (_, c) = graded(
+                code,
+                "",
+                &format!("count = 1, {bolts}"),
+                &BoltLibrary::default(),
+            );
+            let (t, what) = c.tension.clone().unwrap();
+            assert!(
+                (t - shear).abs() < 1.0,
+                "{code} {bolts}: {t} {what} {shear}"
+            );
+            assert_eq!(what, "bolt shear at N2");
+            assert_eq!(taken(&c), said, "{code} {bolts}: {:?}", c.tension_assumed);
+        }
+    }
+}
+
+/// An end's own strength with its own grade (2026-12-26, fault B): a library
+/// M16 of 1000 MPa without a grade, 10.9 typed, on a member with 8.8 ones:
+/// SIA 263's factor 0.5 (before 0.6, the member's 8.8), and the member's
+/// 60 kN, an 8.8 bolt's, not taken for it (said). A library bolt's own grade
+/// before the typed one, said.
+#[test]
+fn an_ends_own_strength_with_its_own_grade() {
+    let strength = "ultimate = \"1000 MPa\"\n";
+    let bolts = |g: &str| format!("count = 1, bolt = \"L16\", grade = \"{g}\"");
+    let no_capacity = "ultimate = \"800 MPa\", grade = \"8.8\"";
+    for code in [ASCE, SIA] {
+        let shear = one_bolt(code, 0.016, 1000e6, 0.5);
+        for (member, dropped) in [(no_capacity, false), ("", true)] {
+            let (_, c) = graded(code, member, &bolts("10.9"), &library_bolt("", strength));
+            let (t, what) = c.tension.clone().unwrap();
+            assert!((t - shear).abs() < 1.0, "{code}: {t} {what} {shear}");
+            assert_eq!(
+                c.tension_assumed
+                    .iter()
+                    .any(|n| n
+                        .starts_with("the member's shear capacity is for 8.8 bolts: not taken")),
+                dropped,
+                "{:?}",
+                c.tension_assumed
+            );
+        }
+        let lib = library_bolt("10.9", strength);
+        let (_, c) = graded(code, no_capacity, &bolts("8.8"), &lib);
+        let (t, _) = c.tension.clone().unwrap();
+        assert!((t - shear).abs() < 1.0, "{code}: {t} {shear}");
+        assert!(
+            c.joints
+                .iter()
+                .any(|j| j.contains("grade 8.8 typed, the library's 10.9 kept")),
+            "{:?}",
+            c.joints
+        );
+    }
+}
+
+/// A grade typed at an end whose strength is the member's, which names no
+/// grade (2026-12-26): not used, said. SIA 263's 0.6 is for the strength of
+/// a 5.6 or 8.8 bolt, and whose 800 MPa it is is not known: 0.5 as before.
+#[test]
+fn a_typed_grade_without_a_strength_of_a_known_grade_is_not_used() {
+    let (_, c) = graded(
+        SIA,
+        "ultimate = \"800 MPa\"",
+        "count = 1, diameter = \"20 mm\", grade = \"5.6\"",
+        &BoltLibrary::default(),
+    );
+    let (t, _) = c.tension.clone().unwrap();
+    assert!((t - one_bolt(SIA, 0.02, 800e6, 0.5)).abs() < 1.0, "{t}");
+    assert!(
+        c.joints
+            .iter()
+            .any(|j| j.contains("grade 5.6 typed without a strength")),
+        "{:?}",
+        c.joints
+    );
+}
+
+/// ASCE 10-97's bearing takes the lower of the steel's and the bolt's f_u
+/// (4.4): the member's 4.6 bolts' 400 MPa no longer stand for an end's 8.8
+/// ones (2026-12-26). By the member's steel then, said as not checked.
+#[test]
+fn bearing_by_the_bolts_own_strength_not_known() {
+    let (_, c) = graded(
+        ASCE,
+        "ultimate = \"400 MPa\", grade = \"4.6\"",
+        "count = 1, diameter = \"16 mm\", grade = \"8.8\"",
+        &BoltLibrary::default(),
+    );
+    let (t, what) = c.tension.clone().unwrap();
+    // The other end's four 4.6 bolts: 4 x 0.62 x 400 x 0.6 A = 119.7 kN; at
+    // N2 1.5 x 510 MPa x 16 mm x 12 mm = 146.9 kN.
+    assert!(
+        (t - 4.0 * one_bolt(ASCE, 0.016, 400e6, 0.0)).abs() < 1.0,
+        "{t} {what}"
+    );
+    assert!(
+        c.tension_assumed
+            .iter()
+            .any(|n| n.starts_with("bearing by the bolts' own f_u not checked")),
+        "{:?}",
+        c.tension_assumed
+    );
+}
+
+/// The grade set on a member's bolts (Design > Bolt grade...) drops the
+/// strength of a library bolt whose typed grade is another (2026-12-26;
+/// before, the typed grade was not read and the library's 75 kN stayed).
+#[test]
+fn a_set_grade_drops_the_strength_of_another_typed_one() {
+    let lib = library_bolt("", "shear_capacity = \"75 kN\"\n");
+    let tower = TOWER.replace("id = \"D1\"\n", "id = \"D1\"\nbolt_grade = \"8.8\"\n");
+    let m = Model::from_structure_type_with_joint_details(
+        &format!(
+            "{tower}[[bolt_grade]]\ngrade = \"8.8\"\nultimate = \"800 MPa\"\n\
+             source = \"invented\"\n\
+             [[connection]]\nmember = \"D1\"\njoint = \"N2\"\n\
+             bolts = {{ count = 1, bolt = \"L16\", grade = \"10.9\" }}\n"
+        ),
+        &SectionLibrary::default(),
+        &lib,
+        None,
+    )
+    .unwrap();
+    let e = m.members[D1].design.ends[1].as_ref().unwrap();
+    let b = e.bolts.unwrap();
+    assert_eq!((b.shear_capacity, b.ultimate), (None, Some(800e6)));
+    assert!(
+        e.notes
+            .iter()
+            .any(|n| n.contains("given for another grade")),
+        "{:?}",
+        e.notes
+    );
+}
+
+/// The core's own merged bolts (2026-12-26, faults A and C; the joints'
+/// checks and the minimum distances take them): a bolt in no library stands
+/// for no more bolts and shear planes than the end gives, said with the
+/// bolt; its strength not of another grade; without bolts in the member's
+/// data, that the connection is not checked. The minimum distances take the
+/// larger number of planes: a bolt that can pass more needs more room.
+#[test]
+fn the_cores_bolts_of_an_end_in_no_library() {
+    use ohl_structures_fe::member_ends::end_bolts;
+    let two_planes = "shear_planes = 2, shear_capacity = \"60 kN\", ultimate = \"800 MPa\", \
+                      grade = \"8.8\"";
+    let at = |bolts: &str| {
+        let (m, _) = graded(ASCE, two_planes, bolts, &BoltLibrary::default());
+        let d = &m.members[D1].design;
+        let mut notes = Vec::new();
+        let b = end_bolts(d, d.ends[1].as_ref(), &mut notes).unwrap().0;
+        (m, b, notes)
+    };
+    let (m, b, notes) = at("count = 1, bolt = \"M99\", shear_planes = 1");
+    assert_eq!((b.count, b.shear_planes), (1, 1));
+    assert_eq!((b.shear_capacity, b.ultimate), (Some(60e3), Some(800e6)));
+    assert!(
+        notes
+            .iter()
+            .any(|n| n.contains("bolt M99") && n.contains("not checked") && n.contains("add it")),
+        "{notes:?}"
+    );
+    let basis = ohl_structures_fe::bolt_rules::basis(&m, D1, 1, Some(80e3), None).unwrap();
+    assert_eq!(basis.bolts.unwrap().shear_planes, 2);
+    assert!((basis.analysis.unwrap() - 80e3).abs() < 1e-6);
+    // More at the end than in the member's data: the member's.
+    let (_, b, _) = at("count = 6, bolt = \"M99\", shear_planes = 3");
+    assert_eq!((b.count, b.shear_planes), (4, 2));
+    // Another grade typed: no strength.
+    let (_, b, notes) = at("count = 1, bolt = \"M99\", grade = \"5.6\"");
+    assert_eq!((b.shear_capacity, b.ultimate), (None, None));
+    assert!(
+        notes
+            .iter()
+            .any(|n| n.starts_with("bolt shear not checked")),
+        "{notes:?}"
+    );
+    // And with a diameter of its own.
+    let (_, b, _) = at("count = 1, diameter = \"16 mm\", grade = \"5.6\"");
+    assert_eq!((b.shear_capacity, b.ultimate), (None, None));
+    assert_eq!(b.hole, Some(0.0175));
+    // No bolts in the member's data.
+    let bare = TOWER
+        .lines()
+        .filter(|l| !l.starts_with("bolts = "))
+        .collect::<Vec<_>>();
+    let m = Model::from_structure_type_with_joint_details(
+        &format!(
+            "{}\n[[connection]]\nmember = \"D1\"\njoint = \"N2\"\n\
+             bolts = {{ count = 1, bolt = \"M99\" }}\n",
+            bare.join("\n")
+        ),
+        &SectionLibrary::default(),
+        &BoltLibrary::default(),
+        None,
+    )
+    .unwrap();
+    let d = &m.members[D1].design;
+    let mut notes = Vec::new();
+    assert!(end_bolts(d, d.ends[1].as_ref(), &mut notes).is_none());
+    assert!(
+        notes
+            .iter()
+            .any(|n| n.contains("bolt M99") && n.contains("this connection not checked")),
+        "{notes:?}"
+    );
+}

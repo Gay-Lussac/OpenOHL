@@ -58,9 +58,10 @@ use crate::shared::Capacity;
 use ohl_lattice_common::check::moments_along;
 pub use ohl_lattice_common::ends::DEFAULT_BOLT;
 use ohl_lattice_common::ends::{
-    BothEnds, EndCapacity, StandardHole, add_notes, angle_legs, assumed_hole, assumed_hole_note,
-    condition_words, end_bolts, end_words, fewer_bolts, leg_holes, leg_not_checked, missing_bolts,
-    notes_of_both, plies_in_bearing, section_holes, typical_bolt, unbolted,
+    BothEnds, EndCapacity, NO_SHEAR, StandardHole, add_notes, angle_legs, assumed_hole,
+    assumed_hole_note, condition_words, end_bolts, end_words, fewer_bolts, leg_holes,
+    leg_not_checked, missing_bolts, notes_of_both, plies_in_bearing, section_holes, typical_bolt,
+    unbolted,
 };
 
 /// The method's name in files and results.
@@ -955,7 +956,10 @@ fn end_check(
                 Some(k * fub * ROOT_AREA * area / gamma_m2())
             }
             _ => {
-                notes.push("bolt shear not checked (no capacity)".into());
+                // (Its reason said already: the member's for another grade.)
+                if !notes.iter().any(|n| n.starts_with(NO_SHEAR)) {
+                    notes.push(format!("{NO_SHEAR} (no capacity)"));
+                }
                 None
             }
         };

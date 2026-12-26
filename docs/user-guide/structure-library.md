@@ -288,8 +288,9 @@ onto = "L3"               # a member meeting at the joint, a plate's or a splice
 leg = "long"              # the angle's leg bolted: both | long | short | none
 bolts = { count = 2, diameter = "16 mm", hole = "17.5 mm", grade = "8.8",
           shear_planes = 1, threads_in_shear = false }
-# or a bolt of a bolt library (its diameter, hole and grade; what is typed
-# here overrides it): bolts = { count = 2, bolt = "M16-8.8" }
+# or a bolt of a bolt library (its diameter, hole and grade; a diameter or
+# hole typed here overrides it, a grade counts only where the library gives
+# none): bolts = { count = 2, bolt = "M16-8.8" }
 gauge_lines = 1           # 1 to 3 (bolt rows along the leg; wide legs)
 gauges = ["30 mm"]        # from the heel along the leg bolted, one per line
 pitch = "50 mm"           # between bolts along a line

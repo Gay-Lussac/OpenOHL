@@ -8,6 +8,25 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-26 (the strength and grade of the bolts at a member's end)
+
+**Decision (2026-12-26):** "Yes please", for the three points below, the results before and after to be seen first.
+Built, in active development (not approved yet). [ASCE 10-97](../theory/asce10.md#connections),
+[SIA 263](../theory/sia263.md#bolts). The core (`ohl_structures_fe::member_ends`) and the plugins `asce10` and
+`sia263`, 0.2.7, together. Only bolts given at a member's end (`[[connection]]`) are concerned.
+
+- **Bolts of another grade than the member's do not take the member's strength.** An end's 5.6 bolt without a strength
+  of its own was checked with the 8.8's of the member. Now its shear is not checked, NOT ON THE SAFE SIDE, with both
+  grades and what to give. Bolts of another diameter without a grade take it as before, and that is said.
+- **The grade typed at an end is read**; before, never. The library bolt's comes first; where the two differ the
+  library's is kept and that is said. By SIA 263 the grade gives the shear factor (Table 16): usages rise where 10.9 is
+  typed on a member with 8.8 bolts, and fall by up to a sixth where 4.6, 5.6 or 8.8 is typed with another diameter.
+- **A typed grade is not used where nobody knows whose strength it would go with** (the end gives none, the member's
+  has no grade): the lower factor stays, said.
+- **A bolt in no bolt library, in the core as in the plugins**: the joints' own checks take the smaller number of bolts
+  and shear planes, the end's or the member's; the minimum distances the larger number of planes, because a bolt that
+  passes more needs more room.
+
 ## 2026-12-26 (a structure is checked as the version of its type its route holds)
 
 Built, in active development (not approved yet): roadmap O17, question 32 of C3.

@@ -663,7 +663,11 @@ angle) — each code then takes its conservative case (below), said.
   strength.
 - No bolt strength given (neither a shear capacity nor F_u): the bolt's
   shear not checked, said NOT ON THE SAFE SIDE; the bearing then on the
-  ply's F_u alone (said).
+  ply's F_u alone (said). So it is too for an end's bolts of another grade
+  than the member's that give no strength of their own (2026-12-26; before,
+  the member's strength was taken for them), and an end whose bolt is in no
+  bolt library stands for the smaller number of bolts and of shear planes,
+  its own or the member's.
 - **Bolts in tension**: 4.3.3's F_t = 0.6 F_u (case (b)) for every bolt —
   C4.3.3 calls it "a conservative estimate" for bolts without a proof
   load; for bolts with one (case (a)) **on the safe side**. The stress area

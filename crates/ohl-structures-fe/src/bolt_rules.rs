@@ -319,7 +319,16 @@ pub fn basis(
             b.count,
             Some(EndBolts {
                 count: b.count,
-                shear_planes: b.shear_planes,
+                // A bolt in no library: the smaller number of planes is
+                // taken; what one bolt can pass is the most by the larger,
+                // and with it the distances (2026-12-26).
+                shear_planes: match (e.and_then(|e| e.bolts), d.bolts) {
+                    (Some(own), Some(member)) if own.diameter.is_none() => own
+                        .shear_planes
+                        .unwrap_or(b.shear_planes)
+                        .max(member.shear_planes),
+                    _ => b.shear_planes,
+                },
                 shear_capacity: b.shear_capacity,
                 shear_capacity_shank: shank,
                 ultimate: b.ultimate,

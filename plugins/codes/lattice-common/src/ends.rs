@@ -8,12 +8,69 @@
 //! the net section and the plies resist is each code's own.
 
 use crate::capacity::proved_planes;
-use crate::model::{Bolts, Condition, EndBolts, EndDesign, MemberDesign, Onto, OntoLeg, Section};
+use crate::model::{
+    Bolts, Condition, EndBolts, EndDesign, Grade, MemberDesign, Onto, OntoLeg, Section,
+};
+
+/// The grades of the end's bolts and of the member's where both are known
+/// and differ: the member's strengths are not the end's (2026-12-26).
+pub fn other_grade(own: &EndBolts, member: Option<&Bolts>) -> Option<(Grade, Grade)> {
+    let (a, b) = (own.grade?, member?.grade?);
+    (a != b).then_some((a, b))
+}
+
+/// How the words begin that say an end's bolts are not checked in shear.
+pub const NO_SHEAR: &str = "bolt shear not checked";
+
+/// What is said of the strength of the end's bolts `own`, merged with the
+/// `member`'s to `b`: not given and the member's for another grade (not
+/// checked), or the member's taken for a bolt that may be another.
+fn strength_note(own: &EndBolts, member: Option<&Bolts>, b: &Bolts) -> Option<String> {
+    let m = member?;
+    let shank = own.shear_capacity_shank.is_some() && own.threads_in_shear == Some(false);
+    if let Some((end, theirs)) = other_grade(own, member) {
+        let (end, theirs) = (end.name(), theirs.name());
+        if (m.ultimate.is_some() || m.shear_capacity.is_some())
+            && !shank
+            && b.shear_capacity.is_none()
+            && b.ultimate.is_none()
+        {
+            return Some(format!(
+                "bolt shear not checked: the end's {end} bolts give no strength, and the member's \
+                 is for {theirs} bolts — a weaker bolt carries less; name a library bolt that gives \
+                 its strength, or set the member's bolt grade"
+            ));
+        }
+        return (m.shear_capacity.is_some() && own.shear_capacity.is_none() && !shank).then(|| {
+            format!(
+                "the member's shear capacity is for {theirs} bolts: not taken for the end's {end}"
+            )
+        });
+    }
+    if own.ultimate.is_some() || own.shear_capacity.is_some() || shank || b.ultimate.is_none() {
+        return None;
+    }
+    let size = (b.diameter - m.diameter).abs() >= 1e-9;
+    let (end, theirs) = (b.diameter * 1e3, m.diameter * 1e3);
+    match (own.grade, m.grade) {
+        (None, _) if size => Some(format!(
+            "strength and grade of the end's {end:.0} mm bolts not given: the strength of the \
+             member's {theirs:.0} mm bolts taken (a weaker bolt carries less)"
+        )),
+        (Some(g), None) => Some(format!(
+            "strength of the end's {} bolts not given: the member's taken, whose grade is not \
+             given (a weaker bolt carries less)",
+            g.name()
+        )),
+        _ => None,
+    }
+}
 
 /// The bolts at one end: what the end's connection gives over the
-/// member's (a diameter, hole, shear capacity of the member's only for
-/// bolts of the same diameter); with the library's shear capacity with
-/// the threads out of the shear plane and whether the threads are in it.
+/// member's (a hole, shear capacity of the member's only for bolts of the
+/// same diameter; its strengths not where both grades are known and
+/// differ, 2026-12-26); with the library's shear capacity with the threads
+/// out of the shear plane and whether the threads are in it.
 pub fn end_bolts(
     d: &MemberDesign,
     end: Option<&EndDesign>,
@@ -45,8 +102,19 @@ pub fn end_bolts(
     // A bolt in no library: the member's; said by [`missing_bolts`], its
     // number by [`fewer_bolts`].
     let Some(diameter) = own.diameter else {
-        return member;
+        let (mut b, _, _) = member?;
+        if other_grade(&own, d.bolts.as_ref()).is_some() {
+            b.shear_capacity = None;
+            b.ultimate = None;
+            b.grade = own.grade;
+        }
+        notes.extend(strength_note(&own, d.bolts.as_ref(), &b));
+        return Some((b, None, None));
     };
+    // The member's strengths, but not for bolts of another grade.
+    let lent = d
+        .bolts
+        .filter(|_| other_grade(&own, d.bolts.as_ref()).is_none());
     let same = d.bolts.filter(|b| (b.diameter - diameter).abs() < 1e-9);
     let b = Bolts {
         diameter,
@@ -81,11 +149,14 @@ pub fn end_bolts(
                 .or(worked.map(|w| w.0))
                 .unwrap_or(1)
         },
-        shear_capacity: own.shear_capacity.or(same.and_then(|b| b.shear_capacity)),
-        ultimate: own.ultimate.or(d.bolts.and_then(|b| b.ultimate)),
+        shear_capacity: own.shear_capacity.or(lent
+            .filter(|b| (b.diameter - diameter).abs() < 1e-9)
+            .and_then(|b| b.shear_capacity)),
+        ultimate: own.ultimate.or(lent.and_then(|b| b.ultimate)),
         holes: layout.or(d.bolts.and_then(|b| b.holes)),
         grade: own.grade.or(same.and_then(|b| b.grade)),
     };
+    notes.extend(strength_note(&own, d.bolts.as_ref(), &b));
     Some((b, own.shear_capacity_shank, own.threads_in_shear))
 }
 

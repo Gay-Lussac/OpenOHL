@@ -36,7 +36,7 @@ use ohl_structures::connections::{
 };
 
 use crate::design::{
-    Bolts, ConnectedLeg, EndBolts, EndDesign, Ends, MemberClass, MemberDesign, Onto, Paired,
+    Bolts, ConnectedLeg, EndBolts, EndDesign, Ends, Grade, MemberClass, MemberDesign, Onto, Paired,
 };
 use crate::model::{Model, Section};
 
@@ -600,6 +600,12 @@ pub(crate) fn read_connections(
             if let (Some(id), None) = (&b.bolt, lib) {
                 e.notes.push(format!("bolt {id}: in no bolt library"));
             }
+            let (grade, said) = end_grade(
+                b.grade.as_deref(),
+                lib,
+                model.members[idx].design.bolts.as_ref(),
+            );
+            e.notes.extend(said);
             e.bolt = b.bolt.clone();
             e.bolts = Some(EndBolts {
                 count: b.count,
@@ -610,9 +616,7 @@ pub(crate) fn read_connections(
                 shear_capacity_shank: lib.and_then(|l| l.shear_capacity_shank).map(|f| f.si()),
                 ultimate: lib.and_then(|l| l.ultimate).map(|s| s.si()),
                 threads_in_shear: b.threads_in_shear,
-                grade: lib
-                    .and_then(|l| l.grade.as_deref())
-                    .and_then(crate::design::Grade::parse),
+                grade,
                 tension_capacity: lib.and_then(|l| l.tension_capacity).map(|f| f.si()),
             });
         }
@@ -621,6 +625,52 @@ pub(crate) fn read_connections(
     link_continuous(model);
     crate::offsets::from_shifts(model);
     Ok(())
+}
+
+/// The grade of an end's bolts and what is said of it: the library bolt's
+/// (`lib`), else the one typed at the end (2026-12-26; before, a typed one
+/// was never read). Both given and different: the library's kept, said.
+///
+/// A typed grade is not used, and that is said, where the strength would be
+/// the `member`'s and the member's bolts name no grade: a code's factor for
+/// a grade (0.6 or 0.5, SIA 263 Table 16) belongs to that grade's strength.
+fn end_grade(
+    typed: Option<&str>,
+    lib: Option<&ohl_structures::bolts::BoltType>,
+    member: Option<&Bolts>,
+) -> (Option<Grade>, Option<String>) {
+    if let Some(l) = lib.and_then(|l| l.grade.as_deref()) {
+        let said = typed.filter(|t| t.trim() != l.trim()).map(|t| {
+            format!(
+                "bolts: grade {} typed, the library's {} kept",
+                t.trim(),
+                l.trim()
+            )
+        });
+        return (Grade::parse(l), said);
+    }
+    let Some(t) = typed.map(str::trim) else {
+        return (None, None);
+    };
+    let Some(grade) = Grade::parse(t) else {
+        return (
+            None,
+            Some(format!(
+                "bolts: grade {t} typed, not two numbers as 8.8: not used by the checks"
+            )),
+        );
+    };
+    let own = lib.is_some_and(|l| l.ultimate.is_some() || l.shear_capacity.is_some());
+    if !own && member.is_some_and(|b| b.ultimate.is_some() && b.grade.is_none()) {
+        return (
+            None,
+            Some(format!(
+                "bolts: grade {t} typed without a strength, and the member's bolts, whose strength \
+                 is taken, name no grade: the typed grade not used"
+            )),
+        );
+    }
+    (Some(grade), None)
 }
 
 /// The bolt grades of a structure file's tables (`[[bolt_grade]]` and a
@@ -701,8 +751,8 @@ pub fn apply_bolt_grades(model: &mut Model, file: &toml::Table) -> Result<Vec<St
 /// given for another grade was dropped.
 fn set_grade(d: &mut MemberDesign, g: &ohl_structures::bolts::BoltGrade) -> bool {
     let fu = g.ultimate.si();
-    let grade = crate::design::Grade::parse(&g.grade);
-    let other = |u: Option<f64>, gr: Option<crate::design::Grade>| {
+    let grade = Grade::parse(&g.grade);
+    let other = |u: Option<f64>, gr: Option<Grade>| {
         u.is_some_and(|u| (u - fu).abs() > 1e-6 * fu) || gr.is_some_and(|x| Some(x) != grade)
     };
     let mut dropped = false;
@@ -1055,12 +1105,123 @@ pub fn onto_leg(model: &Model, idx: usize, end: usize) -> Option<OntoLeg> {
     })
 }
 
+/// The grades of the end's bolts and of the member's where both are known
+/// and differ: the member's strengths are not the end's (2026-12-26).
+fn other_grade(own: &EndBolts, member: Option<&Bolts>) -> Option<(Grade, Grade)> {
+    let (a, b) = (own.grade?, member?.grade?);
+    (a != b).then_some((a, b))
+}
+
+/// What is said of the strength of the end's bolts `own`, merged with the
+/// `member`'s to `b`: not given and the member's for another grade (not
+/// checked), or the member's taken for a bolt that may be another.
+fn strength_note(own: &EndBolts, member: Option<&Bolts>, b: &Bolts) -> Option<String> {
+    let m = member?;
+    let shank = own.shear_capacity_shank.is_some() && own.threads_in_shear == Some(false);
+    if let Some((end, theirs)) = other_grade(own, member) {
+        let (end, theirs) = (end.name(), theirs.name());
+        if (m.ultimate.is_some() || m.shear_capacity.is_some())
+            && !shank
+            && b.shear_capacity.is_none()
+            && b.ultimate.is_none()
+        {
+            return Some(format!(
+                "bolt shear not checked: the end's {end} bolts give no strength, and the member's \
+                 is for {theirs} bolts — a weaker bolt carries less; name a library bolt that gives \
+                 its strength, or set the member's bolt grade"
+            ));
+        }
+        return (m.shear_capacity.is_some() && own.shear_capacity.is_none() && !shank).then(|| {
+            format!(
+                "the member's shear capacity is for {theirs} bolts: not taken for the end's {end}"
+            )
+        });
+    }
+    if own.ultimate.is_some() || own.shear_capacity.is_some() || shank || b.ultimate.is_none() {
+        return None;
+    }
+    let size = (b.diameter - m.diameter).abs() >= 1e-9;
+    let (end, theirs) = (b.diameter * 1e3, m.diameter * 1e3);
+    match (own.grade, m.grade) {
+        (None, _) if size => Some(format!(
+            "strength and grade of the end's {end:.0} mm bolts not given: the strength of the \
+             member's {theirs:.0} mm bolts taken (a weaker bolt carries less)"
+        )),
+        (Some(g), None) => Some(format!(
+            "strength of the end's {} bolts not given: the member's taken, whose grade is not \
+             given (a weaker bolt carries less)",
+            g.name()
+        )),
+        _ => None,
+    }
+}
+
+/// The end's bolts `own` without a diameter (a bolt in no library): the
+/// `member`'s with the smaller number of bolts and of shear planes of the
+/// two (2026-12-26; before, with the member's numbers), without their
+/// strengths where they are for another grade. A code's plugin checks the
+/// end with the member's own numbers too, the weaker counts (fewer bolts
+/// can carry more where the pattern is shorter); here every use of the
+/// numbers is on the safe side with the smaller, but for a force per bolt
+/// worked out from its shear planes ([`crate::bolt_rules::basis`]).
+fn bolts_without_size(e: &EndDesign, own: &EndBolts, member: Option<Bolts>) -> Option<Bolts> {
+    let mut b = member?;
+    if own.count > 0 {
+        b.count = b.count.min(own.count);
+    }
+    if let Some(planes) = own.shear_planes {
+        b.shear_planes = b.shear_planes.min(planes);
+    }
+    if other_grade(own, member.as_ref()).is_some() {
+        b.shear_capacity = None;
+        b.ultimate = None;
+        b.grade = own.grade;
+    }
+    if e.holes.is_some() {
+        b.holes = e.holes;
+    }
+    Some(b)
+}
+
+/// What is said, not on the safe side, of an end at `joint` whose bolts
+/// have no diameter (a bolt in no library): the bolt, the joint, what is
+/// taken (2026-12-26, the words of the bundled codes' plugins). None: an
+/// end that gives a diameter or no bolts, or is no bolted one.
+pub fn missing_bolt(d: &MemberDesign, end: Option<&EndDesign>, joint: &str) -> Option<String> {
+    let e = end.filter(|e| e.continuous.is_none())?;
+    let own = e.bolts.filter(|b| b.diameter.is_none())?;
+    let which = match &e.bolt {
+        Some(b) => format!("bolt {b} at {joint} is in no bolt library"),
+        None => format!("the bolts at {joint} have no diameter"),
+    };
+    let give = "add it to a bolt library, or give the end's `diameter`";
+    Some(match d.bolts {
+        Some(b) => format!(
+            "{which}: its size and strength not checked, the member's {:.0} mm bolts taken for \
+             it{} — a smaller or weaker bolt carries less; {give}",
+            b.diameter * 1e3,
+            if own.count > 0 && own.count != b.count {
+                format!(
+                    " with the smaller number of the two ({} at this end, {} in the member's data)",
+                    own.count, b.count
+                )
+            } else {
+                String::new()
+            }
+        ),
+        None => format!(
+            "{which} and the member's data gives no bolts: this connection not checked; {give}"
+        ),
+    })
+}
+
 /// The bolts at one end (moved from the core's ASCE 10-97 code,
 /// 2026-11-18: the joints' data merged, read by the plate checks and the
 /// bolt tools whatever the code): what the end's connection gives over the
-/// member's (a diameter, hole, shear capacity of the member's only for
-/// bolts of the same diameter); with the library's shear capacity with
-/// the threads out of the shear plane and whether the threads are in it.
+/// member's (a hole, shear capacity of the member's only for bolts of the
+/// same diameter; its strengths not where both grades are known and
+/// differ, 2026-12-26); with the library's shear capacity with the threads
+/// out of the shear plane and whether the threads are in it.
 pub fn end_bolts(
     d: &MemberDesign,
     end: Option<&EndDesign>,
@@ -1093,9 +1254,16 @@ pub fn end_bolts(
         return member;
     };
     let Some(diameter) = own.diameter else {
-        notes.push("bolt diameter unknown: the member's bolts".into());
-        return member;
+        // The joint is not known here: [`missing_bolt`] names it.
+        notes.extend(missing_bolt(d, end, "this end"));
+        let b = bolts_without_size(e, &own, d.bolts)?;
+        notes.extend(strength_note(&own, d.bolts.as_ref(), &b));
+        return Some((b, None, None));
     };
+    // The member's strengths, but not for bolts of another grade.
+    let lent = d
+        .bolts
+        .filter(|_| other_grade(&own, d.bolts.as_ref()).is_none());
     let same = d.bolts.filter(|b| (b.diameter - diameter).abs() < 1e-9);
     let b = Bolts {
         diameter,
@@ -1130,11 +1298,14 @@ pub fn end_bolts(
                 .or(worked.map(|w| w.0))
                 .unwrap_or(1)
         },
-        shear_capacity: own.shear_capacity.or(same.and_then(|b| b.shear_capacity)),
-        ultimate: own.ultimate.or(d.bolts.and_then(|b| b.ultimate)),
+        shear_capacity: own.shear_capacity.or(lent
+            .filter(|b| (b.diameter - diameter).abs() < 1e-9)
+            .and_then(|b| b.shear_capacity)),
+        ultimate: own.ultimate.or(lent.and_then(|b| b.ultimate)),
         holes: layout.or(d.bolts.and_then(|b| b.holes)),
         grade: own.grade.or(same.and_then(|b| b.grade)),
     };
+    notes.extend(strength_note(&own, d.bolts.as_ref(), &b));
     Some((b, own.shear_capacity_shank, own.threads_in_shear))
 }
 

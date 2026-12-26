@@ -109,6 +109,11 @@ impl Grade {
             minor: b.trim().parse().ok()?,
         })
     }
+
+    /// Its name ("8.8").
+    pub fn name(self) -> String {
+        format!("{}.{}", self.major, self.minor)
+    }
 }
 
 /// A member's end bolts (each end alike), SI units.
