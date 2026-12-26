@@ -112,6 +112,48 @@ impl Computed {
         out
     }
 
+    /// Each tower's usage on every line's loads (its governing case), a
+    /// line each, those over the capacity (`true`) first; those without a
+    /// usage named together in the last.
+    pub fn usage_lines(&self) -> Vec<(String, bool)> {
+        let mut out = Vec::new();
+        let mut without: Vec<&str> = Vec::new();
+        for (s, u) in &self.usage {
+            let Ok(u) = u else {
+                continue; // in the reasons (NOT ALL CHECKED)
+            };
+            let governing = u
+                .governing()
+                .and_then(|(l, k, su)| su.governing().map(|g| (g, l, k)));
+            match governing {
+                None => without.push(s),
+                Some((g, line, case)) => out.push((
+                    format!(
+                        "structure {s}: usage on every line's loads {:.0} % — {} ({}: {})",
+                        g.usage * 100.0,
+                        case_words(line, case),
+                        g.method.as_str(),
+                        g.governs
+                    ),
+                    g.usage > 1.0 || !g.usage.is_finite(),
+                )),
+            }
+        }
+        out.sort_by_key(|(_, over)| !over);
+        if !without.is_empty() {
+            out.push((
+                format!(
+                    "usage on every line's loads not checked for {} structure(s) (no type or no \
+                     capacity: as in the Usage view): {}",
+                    without.len(),
+                    without.join(", ")
+                ),
+                false,
+            ));
+        }
+        out
+    }
+
     /// What is said of the shared towers' usage (none: no usage checked):
     /// NOT ON THE SAFE SIDE with the window's local conditions.
     pub fn usage_notes(&self) -> Vec<String> {
@@ -529,7 +571,10 @@ impl Shared {
                 .collect(),
             Err(_) => Vec::new(),
         };
-        if !not_all.is_empty() || !notes.is_empty() {
+        // In a box that scrolls, a line per tower and more: the load case and
+        // the table under them stay in sight.
+        let usage = c.usage_lines();
+        if !not_all.is_empty() || !notes.is_empty() || !usage.is_empty() {
             help::list(
                 ui,
                 "loads-shared-notes",
@@ -540,6 +585,14 @@ impl Shared {
                 |ui| {
                     for t in &not_all {
                         ui.colored_label(red, egui::RichText::new(t).small());
+                    }
+                    // Over the capacity first.
+                    for (t, over) in &usage {
+                        if *over {
+                            ui.colored_label(red, egui::RichText::new(t).small());
+                        } else {
+                            ui.label(egui::RichText::new(t).small());
+                        }
                     }
                     for n in &notes {
                         if n.contains("NOT ON THE SAFE SIDE") {
@@ -554,35 +607,6 @@ impl Shared {
         let Ok(r) = &c.result else {
             return None;
         };
-        // Each tower's usage on every line's loads (its governing case).
-        for (s, u) in &c.usage {
-            let Ok(u) = u else { continue };
-            let Some((g, line, case)) = u
-                .governing()
-                .and_then(|(l, k, su)| su.governing().map(|g| (g, l, k)))
-            else {
-                ui.label(
-                    egui::RichText::new(format!(
-                        "structure {s}: usage on every line's loads not checked (no type or no \
-                         capacity: as in the Usage view)"
-                    ))
-                    .small(),
-                );
-                continue;
-            };
-            let text = format!(
-                "structure {s}: usage on every line's loads {:.0} % — {} ({}: {})",
-                g.usage * 100.0,
-                case_words(line, case),
-                g.method.as_str(),
-                g.governs
-            );
-            if g.usage > 1.0 || !g.usage.is_finite() {
-                ui.colored_label(red, egui::RichText::new(text).small());
-            } else {
-                ui.label(egui::RichText::new(text).small());
-            }
-        }
         let cases = cases(r);
         ui.horizontal(|ui| {
             ui.label("Load case");

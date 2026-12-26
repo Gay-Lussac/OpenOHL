@@ -2243,16 +2243,35 @@ impl LoadsPage {
             }
             return None;
         }
-        for n in &self.notes {
-            // NOT ALL CHECKED and a stale export in red, "may be stale" in
-            // the warning colour (2026-11-24: they were all grey).
-            if n.starts_with("NOT ALL CHECKED") || n.contains("STALE") {
-                ui.colored_label(ui.visuals().error_fg_color, egui::RichText::new(n).small());
-            } else if n.starts_with("They may be stale") {
-                ui.colored_label(ui.visuals().warn_fg_color, egui::RichText::new(n).small());
-            } else {
-                ui.label(egui::RichText::new(n).small().weak());
-            }
+        // In a box that scrolls: the views and their table stay in sight.
+        if !self.notes.is_empty() {
+            help::list(
+                ui,
+                "loads-notes",
+                80.0,
+                egui::ScrollArea::vertical()
+                    .id_salt("loads-notes")
+                    .auto_shrink([false, true]),
+                |ui| {
+                    for n in &self.notes {
+                        // NOT ALL CHECKED and a stale export in red, "may be stale" in
+                        // the warning colour (2026-11-24: they were all grey).
+                        if n.starts_with("NOT ALL CHECKED") || n.contains("STALE") {
+                            ui.colored_label(
+                                ui.visuals().error_fg_color,
+                                egui::RichText::new(n).small(),
+                            );
+                        } else if n.starts_with("They may be stale") {
+                            ui.colored_label(
+                                ui.visuals().warn_fg_color,
+                                egui::RichText::new(n).small(),
+                            );
+                        } else {
+                            ui.label(egui::RichText::new(n).small().weak());
+                        }
+                    }
+                },
+            );
         }
         // The shared towers' own reasons, once computed (beside the run).
         if let Some(c) = &self.shared.last {

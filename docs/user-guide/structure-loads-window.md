@@ -13,7 +13,7 @@ only when you press **Run**. The results of an earlier run in the session
 stay shown, with an *Out of date* banner when the line, a weather case or
 a library (the load case library among them) changed since that run.
 
-The window's setup is kept with the project, per project line (the
+The window's setup is kept with the project, per branch (the
 project setting `app.structure_loads`): Use local conditions, the groups
 not run, the load cases run for the structures in no group and the
 structures ticked or unticked.
@@ -264,7 +264,10 @@ view, **Shared towers**:
 1. Read the lines first: which export's neighbours were read, that they
    **may be stale** (orange; red when the export was stale already), and
    the verdict — *✔ N shared tower(s) computed with every line's sections
-   on them*, or **NOT ALL CHECKED** in red with each reason below it.
+   on them*, or **NOT ALL CHECKED** in red. In the box below it, which
+   scrolls: each reason in red, each tower's usage on every line's
+   loads (over 100 % in red, first; the towers without one named
+   together), and the lines sharing each tower.
 2. Choose the **Load case**: *the worst of every line's cases* (per point
    and direction the largest factored load by size, the **Governing**
    column naming the line and case for transverse / longitudinal /
@@ -273,7 +276,7 @@ view, **Shared towers**:
 3. Click a row to go to its structure; **Export CSV…** writes the case
    shown.
 
-![The Structure loads window's Results on an offline working set's file, the Shared towers view: the export and its two lines named, the orange line saying they may be stale, the verdict naming the shared towers computed, their notes, the load case "the worst of every line's cases" and the table of points with their factored loads and governing cases](../images/user-guide/offline-neighbours-loads.png)
+![The Structure loads window's Results on an offline working set's file, the Shared towers view: the export and its two lines named, the orange line saying they may be stale, the verdict naming the shared towers computed, the box of their notes that scrolls (the towers without a usage, the lines sharing each), the load case "the worst of every line's cases" and the table of points with their factored loads and governing cases](../images/user-guide/offline-neighbours-loads.png)
 
 At a point holding several lines' sections their loads are added, each
 line's strings there counted again (more load: conservative, said);

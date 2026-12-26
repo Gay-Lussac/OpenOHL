@@ -1238,6 +1238,17 @@ fn offline_files_neighbours_in_the_check_windows(
         h.query_by_label_contains("shared tower(s) computed with every line's sections")
             .is_some()
     );
+    // Its reasons and usages (a line per tower) scroll in their box: the
+    // load case and the table under it are seen whole.
+    let window = super::tool_shots::window_rect(h, "Structure loads").expect("open");
+    let case = h.get_by_label("Load case").rect();
+    let table = h.get_by_label("Governing (transverse / longitudinal / vertical)");
+    assert!(window.contains_rect(case), "{case:?} in {window:?}");
+    assert!(
+        table.rect().top() > case.bottom() && table.rect().bottom() + 60.0 < window.bottom(),
+        "{:?} in {window:?}",
+        table.rect()
+    );
     shot(h, "Structure loads", "offline-neighbours-loads");
     // A shared tower outside the working set: NOT ALL CHECKED, in the
     // view and the Usage view.
