@@ -281,6 +281,9 @@ mod tests {
             }
             Ok(Stats::default())
         }
+        fn gaps(&self, _: &Corridor, _: &[u8], _: &Budget) -> Result<ohl_pointcloud::Gaps, String> {
+            unreachable!("no wire is checked here")
+        }
     }
 
     /// A cut along x through (10, 0), offsets −5 … 5 to +y: the points of

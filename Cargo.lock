@@ -4776,6 +4776,7 @@ dependencies = [
  "ohl-core",
  "ohl-lidar",
  "ohl-project-file",
+ "ohl-terrain",
  "rusqlite",
  "sha2 0.10.9",
  "zstd",

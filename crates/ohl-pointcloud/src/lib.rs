@@ -73,6 +73,7 @@ pub mod dedup;
 pub mod edit;
 pub mod octree;
 pub mod overlap;
+mod scan;
 pub mod select;
 pub mod squares;
 
@@ -83,6 +84,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use ohl_core::budget::Budget;
 use ohl_lidar::{Corridor, LidarPoint};
+pub use ohl_terrain::scan::Gaps;
+use ohl_terrain::scan::Scanned;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::codec::Columns;
@@ -264,6 +267,26 @@ pub trait PointSource {
             }
             visit(x, y, z, c)
         })
+    }
+
+    /// The places in `area` without points of any class but the classes
+    /// `noise` ([`ohl_terrain::scan`]): not scanned, or water.
+    fn gaps(&self, area: &Corridor, noise: &[u8], budget: &Budget) -> Result<Gaps, String>;
+
+    /// [`PointSource::visit_with`] of the `classes` in `area` and
+    /// [`PointSource::gaps`] there, in one reading where the source reads
+    /// every point in any case (LAS/LAZ tiles).
+    fn visit_and_gaps(
+        &self,
+        area: &Corridor,
+        classes: &[u8],
+        noise: &[u8],
+        budget: &Budget,
+        progress: Option<&ReadProgress>,
+        visit: &mut dyn FnMut(f64, f64, f64, u8),
+    ) -> Result<(Stats, Gaps), String> {
+        let stats = self.visit_with(Some(area), Some(classes), budget, progress, visit)?;
+        Ok((stats, self.gaps(area, noise, budget)?))
     }
 
     /// Calls `visit(x, y, z, class)` for the points inside `area`: all of
@@ -2686,6 +2709,10 @@ impl PointSource for CloudSource {
             .map_err(|e| e.to_string())
     }
 
+    fn gaps(&self, area: &Corridor, noise: &[u8], budget: &Budget) -> Result<Gaps, String> {
+        self.store.gaps(&self.cloud, area, noise, budget)
+    }
+
     fn points(&self) -> Option<u64> {
         Some(self.cloud.points)
     }
@@ -2801,12 +2828,59 @@ impl PointSource for TileSource {
             points_visited: visited,
         })
     }
+
+    fn gaps(&self, area: &Corridor, noise: &[u8], budget: &Budget) -> Result<Gaps, String> {
+        self.visit_and_gaps(area, &[], noise, budget, None, &mut |_, _, _, _| {})
+            .map(|(_, gaps)| gaps)
+    }
+
+    /// Every point is decompressed once; 128 bytes held per tile of 64 m
+    /// along the line.
+    fn visit_and_gaps(
+        &self,
+        area: &Corridor,
+        classes: &[u8],
+        noise: &[u8],
+        budget: &Budget,
+        progress: Option<&ReadProgress>,
+        visit: &mut dyn FnMut(f64, f64, f64, u8),
+    ) -> Result<(Stats, Gaps), String> {
+        let look = scan::Look::at(area);
+        let (mut wanted, mut counts) = ([false; 256], [true; 256]);
+        classes.iter().for_each(|&c| wanted[c as usize] = true);
+        noise.iter().for_each(|&c| counts[c as usize] = false);
+        let mut scanned = Scanned::default();
+        let mut visited = 0u64;
+        let (read, skipped, n) =
+            ohl_lidar::for_each_point(&self.tiles, Some(&look.read), budget, |x, y, z, c| {
+                if counts[c as usize] {
+                    scanned.add(x, y);
+                }
+                if wanted[c as usize] && area.contains(x, y) {
+                    visited += 1;
+                    if let Some(p) = progress {
+                        p.visited.fetch_add(1, Ordering::Relaxed);
+                    }
+                    visit(x, y, z, c);
+                }
+            })
+            .map_err(|e| e.to_string())?;
+        let stats = Stats {
+            read,
+            skipped,
+            points_read: n,
+            points_visited: visited,
+        };
+        Ok((stats, look.all(&scanned, &budget.start())?))
+    }
 }
 
 #[cfg(test)]
 mod dedup_tests;
 #[cfg(test)]
 mod overlap_tests;
+#[cfg(test)]
+mod scan_tests;
 #[cfg(test)]
 mod select_tests;
 #[cfg(test)]

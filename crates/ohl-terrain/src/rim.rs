@@ -149,7 +149,7 @@ fn clipped(a: P2, b: P2, lo: P2, hi: P2) -> Option<Piece> {
 }
 
 /// The distance of two segments in plan, and where along the first (0–1).
-fn between([a, b]: Piece, [p, q]: Piece) -> (f64, f64) {
+pub(crate) fn between([a, b]: Piece, [p, q]: Piece) -> (f64, f64) {
     let sub = |a: P2, b: P2| [a[0] - b[0], a[1] - b[1]];
     let cross = |u: P2, v: P2| u[0] * v[1] - u[1] * v[0];
     let (d, e, w) = (sub(b, a), sub(q, p), sub(p, a));

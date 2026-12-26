@@ -31,6 +31,7 @@ mod overlaps;
 pub mod pieces;
 pub mod progress;
 mod rim;
+pub mod scan;
 
 pub use overlaps::Overlaps;
 pub use progress::Progress;

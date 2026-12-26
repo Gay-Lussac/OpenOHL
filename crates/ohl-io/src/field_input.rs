@@ -278,6 +278,9 @@ mod tests {
             }
             Ok(Stats::default())
         }
+        fn gaps(&self, _: &Corridor, _: &[u8], _: &Budget) -> Result<ohl_pointcloud::Gaps, String> {
+            unreachable!("no wire is checked here")
+        }
     }
 
     /// A span 0–300 m along x; buildings (6) near and far, ground (2) in

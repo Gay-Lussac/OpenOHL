@@ -439,7 +439,7 @@ impl CopcFile {
     /// Decodes the nodes `ids` (indices into [`CopcFile::nodes`]) in
     /// parallel batches of about 4 million points; `visit` gets each point
     /// and says whether it took it. Exit clause: `run`, checked per batch.
-    fn decode(
+    pub(crate) fn decode(
         &self,
         ids: &[usize],
         run: &ohl_core::budget::Run<'_>,
@@ -655,6 +655,15 @@ impl PointSource for CopcSource {
         })?;
         stats.points_visited = kept;
         Ok(stats)
+    }
+
+    fn gaps(
+        &self,
+        area: &Corridor,
+        noise: &[u8],
+        budget: &Budget,
+    ) -> Result<ohl_terrain::scan::Gaps, String> {
+        self.gaps_along(area, noise, budget)
     }
 
     fn points(&self) -> Option<u64> {
