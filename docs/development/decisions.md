@@ -8,6 +8,16 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-26 (a warning about a line that may not be seen)
+
+Built, in active development (not approved yet). [Checks on the server](../user-guide/server.md).
+
+- **A note on a line the reader may not see is told as NOT ON THE SAFE SIDE wherever the note says so**, not only when
+  it begins with these words. Before, *STRINGS WITHOUT A WIND AREA, NOT ON THE SAFE SIDE* of such a line came through
+  as *a note about a neighbour*, and nobody could know that the result was affected. The line is still not named.
+- **A note that says the result is on the safe side is left out for them**: it would only tell that there is
+  something there.
+
 ## 2026-12-26 (the structures rigid, in the words of each check)
 
 Built, in active development (not approved yet). No computed number changes; what is said does.

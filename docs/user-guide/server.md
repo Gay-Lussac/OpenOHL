@@ -620,7 +620,9 @@ neighbour you may not see is computed on the server too, so the numbers
 are complete; it is never named or placed — "a hidden object of another
 line is within 3.4 m", "check result limited by an object you may not
 see" — only counted. A neighbour that could not be read or solved makes
-the result **NOT ALL CHECKED**, never a pass. Its notes name the wire types
+the result **NOT ALL CHECKED**, never a pass. Where something left out about
+it can make the result look better than it is, that is said as **NOT ON THE
+SAFE SIDE**, without its name. A result's notes name the wire types
 left out of the wire libraries of your line and of the neighbours' lines
 you see something of in the result, each under its line's code, as on the
 tiles (2026-12-16). The bench `ohl network

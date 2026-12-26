@@ -205,6 +205,15 @@ fn scoped_checks_on_the_server() {
         "{:?}",
         mine.notes
     );
+    // But that something of it makes the result unsafe is told (its strings
+    // have no wind area).
+    assert!(
+        mine.notes
+            .iter()
+            .any(|n| n.starts_with("NOT ON THE SAFE SIDE: something left out about a neighbour")),
+        "{:?}",
+        mine.notes
+    );
     let hidden: Vec<_> = mine.findings.iter().filter(|f| f.hidden).collect();
     assert!(!hidden.is_empty());
     for f in &hidden {

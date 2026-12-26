@@ -62,6 +62,26 @@ pub(crate) trait Viewer {
     fn wires_left_out(&self, model: &str) -> Vec<String>;
 }
 
+/// What is told of a note that names something the reader may not see,
+/// without naming it. One that makes the result unsafe is always told as
+/// that, wherever in its text it says so; one that says the result is on the
+/// safe side is left out: it would only tell that there is something there.
+fn of_hidden(note: &str) -> Option<String> {
+    let words = note.to_lowercase();
+    if words.contains("not on the safe side") || words.contains("not checked") {
+        Some(
+            "NOT ON THE SAFE SIDE: something left out about a neighbour you may not see (not \
+             named) can make this result look better than it is; someone with rights to it \
+             sees why"
+                .into(),
+        )
+    } else if words.contains("on the safe side") {
+        None
+    } else {
+        Some("a note about a neighbour you may not see (not named)".into())
+    }
+}
+
 /// Runs `check` on working set `ws` (its structures may be narrowed: the
 /// loads on its towers with a twin, `has_twin`) with the neighbours `net`
 /// gives.
@@ -397,15 +417,11 @@ pub(crate) fn report(
     let mut notes: Vec<String> = notes
         .into_iter()
         .map(|t| crate::packager::told(&t))
-        .map(|t| {
-            if !v.names_hidden(&t) {
-                t
-            } else if t.starts_with("NOT ON THE SAFE SIDE") {
-                "NOT ON THE SAFE SIDE: something left out about a neighbour you may not see \
-                 (not named) can make this result too low; someone with rights to it sees why"
-                    .into()
+        .filter_map(|t| {
+            if v.names_hidden(&t) {
+                of_hidden(&t)
             } else {
-                "a note about a neighbour you may not see (not named)".into()
+                Some(t)
             }
         })
         .collect();
@@ -612,6 +628,29 @@ mod tests {
         fn wires_left_out(&self, _: &str) -> Vec<String> {
             Vec::new()
         }
+    }
+
+    /// Of a note on a line not seen: unsafe is told as unsafe, also where the
+    /// note says so after its first words (2026-12-26), with no name; one on
+    /// the safe side is not told.
+    #[test]
+    fn a_note_on_a_line_not_seen() {
+        for note in [
+            "NOT ON THE SAFE SIDE: the structures of route B rigid",
+            "route B: STRINGS WITHOUT A WIND AREA, NOT ON THE SAFE SIDE: the string(s) S1",
+            "route B: 2 spans NOT CHECKED",
+        ] {
+            let told = of_hidden(note).expect("told");
+            assert!(told.starts_with("NOT ON THE SAFE SIDE: "), "{told}");
+            assert!(!NotB.names_hidden(&told), "{told}");
+        }
+        let safe = "route B: outer strands take compression: on the safe side for clearances";
+        assert_eq!(of_hidden(safe), None);
+        let told = of_hidden("route B: read as given").expect("told");
+        assert!(
+            !told.contains("SAFE") && !NotB.names_hidden(&told),
+            "{told}"
+        );
     }
 
     /// A case with each section under a set of its own (2026-12-25) names the
