@@ -281,7 +281,10 @@ Cost and exit clauses: with the defaults (0–150 °C) at most 21 solutions and
 checks per section — milliseconds for a short section, about a second for a
 long one with LiDAR points; the budget counts every solution
 (`limit::default_budget`) and stops after 30 minutes; the desktop app can
-cancel. The ampacity at the limit then follows per ambient case.
+cancel. The ampacity at the limit then follows per ambient case. A section
+on routes that hold different versions of its wire is searched as each, the
+lowest limit kept ([Library sets per
+route](route-parameters.md#library-sets-per-route)).
 
 **The clearance at a current** (`limit::clearance_at`) is the
 same solve and check at one temperature per section: the steady

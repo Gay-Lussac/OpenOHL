@@ -67,6 +67,23 @@ The results are the shared table
 ([The results table everywhere](desktop-app.md#the-results-table-everywhere));
 a row clicked selects the section's spans. Nothing in the model changes.
 
+### A wire of several versions
+
+*Built 2026-12-26, in active development, not approved yet.* Routes may be
+[pinned to releases of their own](library-editors.md) of the wire types. A
+section that lies on two such routes can then have two versions of its wire. It
+is rated as each of them, and the worst is kept: the least ampacity, the
+hottest temperature, the lowest clearance limit, the least margin.
+
+- **Wire type** names the version the row is of, with the library set it comes
+  from on hover. The ampacity's cells name it on hover.
+- The note above the results lists these sections with every version.
+- **Step change** draws a curve of each version.
+- A version that cannot be rated leaves the section without a result (*—*, why
+  on hover), so that the other version's result is not taken for both.
+
+`ohl thermal clearance-limit` and `clearance-check` do the same.
+
 ## Ampacity
 
 ![The Thermal rating window on the Ampacity page, Setup tab, on the example line: the four page buttons, 1 What it checks, 2 Scope with the circuits, routes, sections and the ambient case file, 3 What to compute with the method and the maximum temperature](../images/analyses/thermal-ampacity-setup.png)

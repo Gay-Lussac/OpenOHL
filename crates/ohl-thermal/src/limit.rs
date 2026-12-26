@@ -137,7 +137,8 @@ const NO_JUMPERS: &str = "NOT ON THE SAFE SIDE: the jumpers are not checked at t
      near the ground first. Safe: the clearance check with the limit's temperature as a weather \
      case";
 
-/// Exit clauses for `sections` sections: every solution of the search
+/// Exit clauses for `sections` sections ([`crate::sections::ratings`]: once
+/// per version of a wire): every solution of the search
 /// (plus slack), and 30 minutes.
 pub fn default_budget(options: &LimitOptions, sections: usize) -> Budget {
     Budget::new()
@@ -197,8 +198,14 @@ impl Governing {
 pub struct SectionLimit {
     /// Section id.
     pub section: String,
-    /// Its cable.
+    /// Its cable: of several versions, the lowest limit's.
     pub cable: String,
+    /// Every version of its wire it was searched with
+    /// ([`crate::sections::SectionHeat::wires`]). The ampacity at the limit is
+    /// the least of theirs at that one temperature
+    /// ([`crate::sections::conductors_of`]): no version is allowed more than at
+    /// its own, higher limit.
+    pub wires: Vec<String>,
     /// The limit, or why there is none.
     pub result: Result<Limit, String>,
     /// The failing clearance (none above the range).
@@ -462,6 +469,7 @@ impl Search<'_, '_> {
         SectionLimit {
             section: section.id.clone(),
             cable: section.cable.clone(),
+            wires: vec![section.cable.clone()],
             result,
             governing,
             solves,
@@ -517,32 +525,88 @@ pub fn clearance_limits_of(
     progress: &mut dyn FnMut(usize, usize),
 ) -> Result<Vec<SectionLimit>, String> {
     options.validate()?;
-    // C3's question 24: each section's wire as its route's library set
-    // reads it ([`ohl_line::Line::reading_wires`]).
-    let read = line.reading_wires();
-    let line = &*read;
-    let mut search = Search::new(line, library, base, rules, targets)?;
     let mut run = budget.start();
-    let sections: Vec<&ohl_line::Section> = line
-        .sections
-        .iter()
-        .filter(|s| only.is_none_or(|o| o.contains(&s.id)))
-        .collect();
-    let n = sections.len();
-    let mut out = Vec::with_capacity(n);
-    // (The line's lookups made once, not once per solve.)
-    ohl_line::lookups::indexed(line, Some(library), || {
-        for (k, section) in sections.into_iter().enumerate() {
-            progress(k, n);
-            let limit = search.section(section, options, &mut run);
-            if !search.checked_any && limit.result.is_ok() {
-                return Err(NOTHING_CHECKED.into());
+    let n = crate::sections::ratings(line, only);
+    let mut done = 0;
+    let mut out: Vec<SectionLimit> = Vec::with_capacity(n);
+    // Each section's wire as its routes' library sets read it: under each
+    // version of it, the lowest limit kept.
+    for (read, on) in &crate::sections::readings(line) {
+        let mut search = Search::new(read, library, base, rules, targets)?;
+        let mut place = 0;
+        // (The line's lookups made once, not once per solve.)
+        ohl_line::lookups::indexed(read, Some(library), || {
+            let of = |s: &&ohl_line::Section| {
+                let of = |set: Option<&BTreeSet<String>>| set.is_none_or(|o| o.contains(&s.id));
+                of(only) && of(on.as_ref())
+            };
+            for section in read.sections.iter().filter(of) {
+                progress(done, n);
+                done += 1;
+                let limit = search.section(section, options, &mut run);
+                if !search.checked_any && limit.result.is_ok() {
+                    return Err(NOTHING_CHECKED.to_owned());
+                }
+                if on.is_none() {
+                    out.push(limit);
+                    continue;
+                }
+                // (In the line's order, as the first reading's.)
+                while out[place].section != limit.section {
+                    place += 1;
+                }
+                out[place].or_lower(line, limit);
+                place += 1;
             }
-            out.push(limit);
+            Ok(())
+        })?;
+    }
+    progress(n, n);
+    Ok(out)
+}
+
+/// What of two versions of a section's wire holds for the section, the worse
+/// first: none known, below the range, a temperature, above the range.
+fn worse(a: &Result<Limit, String>, b: &Result<Limit, String>) -> std::cmp::Ordering {
+    let key = |r: &Result<Limit, String>| match r {
+        Err(_) => (0, 0.0),
+        Ok(Limit::NotChecked) => (1, 0.0),
+        Ok(Limit::BelowRange) => (2, 0.0),
+        Ok(Limit::At(t)) => (3, *t),
+        Ok(Limit::AboveRange) => (4, 0.0),
+    };
+    let ((a, t), (b, u)) = (key(a), key(b));
+    a.cmp(&b).then(t.total_cmp(&u))
+}
+
+impl SectionLimit {
+    /// This, or `other`, the same section as another version of its wire: the
+    /// lower limit, none where one of them has none; what either left out.
+    fn or_lower(&mut self, line: &Line, other: SectionLimit) {
+        if let Err(e) = &mut self.result
+            && self.wires.len() == 1
+        {
+            *e = format!("{}: {e}", crate::sections::version_words(line, &self.cable));
         }
-        progress(n, n);
-        Ok(out)
-    })
+        if worse(&other.result, &self.result).is_lt() {
+            self.result = other.result.map_err(|e| {
+                format!(
+                    "{}: {e}",
+                    crate::sections::version_words(line, &other.cable)
+                )
+            });
+            self.governing = other.governing;
+            self.cable = other.cable;
+        }
+        self.wires.extend(other.wires);
+        self.solves += other.solves;
+        for n in other.notes {
+            if !self.notes.contains(&n) {
+                self.notes.push(n);
+            }
+        }
+        self.not_checked.merge(other.not_checked);
+    }
 }
 
 /// Why a search or check found nothing to check.
@@ -555,9 +619,10 @@ const NOTHING_CHECKED: &str =
 pub struct SectionCheck {
     /// Section id.
     pub section: String,
-    /// Its cable.
+    /// Its cable: of several versions, the one with the least margin.
     pub cable: String,
-    /// The conductor temperature it was solved at, °C.
+    /// The conductor temperature it was solved at, °C (of several versions
+    /// of its wire the hottest's, for each).
     pub temperature: f64,
     /// The clearance with the least margin over its requirement (met or
     /// not; `None`: no rule checked anything of this section), or why the
@@ -580,7 +645,8 @@ impl SectionCheck {
     }
 }
 
-/// Exit clauses of [`clearance_at`] for `sections` sections: one solution
+/// Exit clauses of [`clearance_at`] for `sections` sections
+/// ([`crate::sections::ratings`]): one solution
 /// each (plus slack), and 30 minutes.
 pub fn check_budget(sections: usize) -> Budget {
     Budget::new()
@@ -590,12 +656,33 @@ pub fn check_budget(sections: usize) -> Budget {
 
 /// The wires of the sections at `temperatures` (section id, conductor
 /// temperature °C) in weather case `base`, for how far beside the line its
-/// rules look ([`ohl_clearance::reach::read_width`]); `line` as its wires
-/// are read ([`Line::reading_wires`]). A section that has no solution is
-/// left out: the check says it.
+/// rules look ([`ohl_clearance::reach::read_width`]): those of every version
+/// of a section's wire. A section that has no solution is left out: the check
+/// says it.
 ///
-/// Expected cost: a solve per section and temperature.
+/// Expected cost: a solve per section, version of its wire and temperature.
 pub fn wires_at(
+    line: &Line,
+    library: &Library,
+    base: &WeatherCase,
+    temperatures: &[(String, f64)],
+    budget: &Budget,
+) -> Result<Vec<ohl_clearance::Wire>, String> {
+    let mut out = Vec::new();
+    for (read, on) in crate::sections::readings(line) {
+        let of: Vec<(String, f64)> = (temperatures.iter())
+            .filter(|(id, _)| on.as_ref().is_none_or(|on| on.contains(id)))
+            .cloned()
+            .collect();
+        out.extend(wires_read_at(&read, library, base, &of, budget)?);
+    }
+    Ok(out)
+}
+
+/// The wires of the sections at `temperatures`, as [`wires_at`], on a `line`
+/// as its wires are read ([`Line::reading_wires`],
+/// [`crate::sections::with_wires`]): one version of each.
+pub fn wires_read_at(
     line: &Line,
     library: &Library,
     base: &WeatherCase,
@@ -627,7 +714,10 @@ pub fn wires_at(
 /// temperature changed, checked by the ground and point `rules` that
 /// apply to `base` — the very solve and check of the
 /// [clearance-limit search](clearance_limits), at one temperature (the
-/// one a current gives, [`crate::sections::section_temperatures`]).
+/// one a current gives, [`crate::sections::section_temperatures`]). A
+/// section on routes of several versions of its wire is checked as each, all at
+/// that temperature (the hottest version's: more sag than the others have,
+/// **conservative**), and the least margin kept.
 /// `progress` hears (sections done, sections). Fails as the search does.
 #[allow(clippy::too_many_arguments)]
 pub fn clearance_at(
@@ -640,41 +730,80 @@ pub fn clearance_at(
     budget: &Budget,
     progress: &mut dyn FnMut(usize, usize),
 ) -> Result<Vec<SectionCheck>, String> {
-    // C3's question 24: as [`clearance_limits_of`].
-    let read = line.reading_wires();
-    let line = &*read;
-    let mut search = Search::new(line, library, base, rules, targets)?;
     let mut run = budget.start();
-    let n = temperatures.len();
-    let mut out = Vec::with_capacity(n);
-    ohl_line::lookups::indexed(line, Some(library), || {
-        for (k, (id, t)) in temperatures.iter().enumerate() {
-            progress(k, n);
-            let Some(section) = line.sections.iter().find(|s| &s.id == id) else {
-                return Err(format!("no section {id}"));
-            };
-            let mut solves = 0;
-            search.looked = None;
-            let result = if t.is_finite() {
-                search.least(section, *t, &mut run, &mut solves)
-            } else {
-                Err(format!("conductor temperature {t} °C"))
-            };
-            if !search.checked_any && result.is_ok() {
-                return Err(NOTHING_CHECKED.into());
+    let readings = crate::sections::readings(line);
+    let of =
+        |on: &Option<BTreeSet<String>>, id: &String| on.as_ref().is_none_or(|on| on.contains(id));
+    let n = (readings.iter())
+        .map(|(_, on)| temperatures.iter().filter(|(id, _)| of(on, id)).count())
+        .sum();
+    let mut done = 0;
+    let mut out: Vec<SectionCheck> = Vec::with_capacity(temperatures.len());
+    // As [`clearance_limits_of`]: under each version, the least margin kept.
+    for (read, on) in &readings {
+        let mut search = Search::new(read, library, base, rules, targets)?;
+        ohl_line::lookups::indexed(read, Some(library), || {
+            for (k, (id, t)) in temperatures.iter().enumerate() {
+                if !of(on, id) {
+                    continue;
+                }
+                progress(done, n);
+                done += 1;
+                let Some(section) = read.sections.iter().find(|s| &s.id == id) else {
+                    return Err(format!("no section {id}"));
+                };
+                let mut solves = 0;
+                search.looked = None;
+                let result = if t.is_finite() {
+                    search.least(section, *t, &mut run, &mut solves)
+                } else {
+                    Err(format!("conductor temperature {t} °C"))
+                };
+                if !search.checked_any && result.is_ok() {
+                    return Err(NOTHING_CHECKED.into());
+                }
+                let check = SectionCheck {
+                    section: id.clone(),
+                    cable: section.cable.clone(),
+                    temperature: *t,
+                    result,
+                    not_checked: search.left_out(),
+                    notes: Vec::new(),
+                };
+                if on.is_none() {
+                    out.push(check);
+                } else {
+                    out[k].or_nearer(line, check);
+                }
             }
-            out.push(SectionCheck {
-                section: id.clone(),
-                cable: section.cable.clone(),
-                temperature: *t,
-                result,
-                not_checked: search.left_out(),
-                notes: Vec::new(),
+            Ok(())
+        })?;
+    }
+    progress(n, n);
+    Ok(out)
+}
+
+impl SectionCheck {
+    /// This, or `other`, the same section as another version of its wire: the
+    /// one with the least margin, none where one of them has none.
+    fn or_nearer(&mut self, line: &Line, other: SectionCheck) {
+        let nearer = match (&self.result, &other.result) {
+            (Err(_), _) => false,
+            (_, Err(_)) | (Ok(None), Ok(Some(_))) => true,
+            (Ok(Some(a)), Ok(Some(b))) => b.margin() < a.margin(),
+            (Ok(_), Ok(None)) => false,
+        };
+        if nearer {
+            self.result = other.result.map_err(|e| {
+                format!(
+                    "{}: {e}",
+                    crate::sections::version_words(line, &other.cable)
+                )
             });
+            self.cable = other.cable;
         }
-        progress(n, n);
-        Ok(out)
-    })
+        self.not_checked.merge(other.not_checked);
+    }
 }
 
 impl<'s, 'a> Search<'s, 'a> {
@@ -885,6 +1014,174 @@ mod tests {
                 s.notes
             );
         }
+    }
+
+    /// **A section on routes of two versions of its wire** (question 33): rated
+    /// as the line alone with either, the hottest temperature, the lowest
+    /// limit, the least margin and the least ampacity kept, named with the
+    /// route; a version that cannot be rated leaves it without a value.
+    #[test]
+    fn a_section_of_several_versions_is_rated_as_each() {
+        use crate::sections::{Current, conductors_of, ratings, section_temperatures};
+        let (mut line, mut library, terrain) = example();
+        let own = line.sections[0].cable.clone();
+        // (A jumper has a wire of its own set, and its weight pulls.)
+        line.jumpers.clear();
+        // The wire of a later release: heavier, and it carries less.
+        let other = format!("{own}__0123456789ab");
+        let of = library.get(&own).unwrap();
+        let text = format!(
+            "format = \"ohl-wire\"\nversion = 1\n[[cable]]\nid = \"{other}\"\nname = \"later\"\n\
+             kind = \"acsr\"\ndiameter = \"{} m\"\nmass_per_length = \"{} kg/m\"\n\
+             rated_tensile_strength = \"31200 lbf\"\n\
+             outer = {{ area = \"0.6245 in²\", modulus = \"55 GPa\", thermal_expansion = 23.0e-6 }}\n\
+             core = {{ area = \"0.1017 in²\", modulus = \"190 GPa\", thermal_expansion = 11.5e-6 }}\n\
+             [cable.electrical]\nac_resistance = [\n\
+             {{ temperature = \"25 °C\", resistance = \"0.09 Ω/km\" }},\n\
+             {{ temperature = \"75 °C\", resistance = \"0.107 Ω/km\" }},\n]\n\
+             emissivity = 0.8\nsolar_absorptivity = 0.8\n",
+            of.diameter.si(),
+            1.15 * of.mass_per_length.si(),
+        );
+        library.add_toml(Path::new("later.ohlw"), &text).unwrap();
+        let both: Vec<String> = line.routes.iter().map(|r| r.id.clone()).collect();
+        assert_eq!(both.len(), 2);
+        for s in &mut line.structures {
+            s.routes.clone_from(&both);
+        }
+        let with = |version: &str| {
+            let mut line = line.clone();
+            let set = ohl_line::route_libraries::RouteLibrary {
+                routes: vec![both[1].clone()],
+                entries: [(
+                    "cables".to_owned(),
+                    [(own.clone(), version.to_owned())].into(),
+                )]
+                .into(),
+                words: String::new(),
+            };
+            line.route_libraries = std::sync::Arc::new(ohl_line::route_libraries::RouteLibraries {
+                sets: vec![set],
+                ..Default::default()
+            });
+            line
+        };
+        let alone = |version: &str| {
+            let mut line = line.clone();
+            for s in line.sections.iter_mut().filter(|s| s.cable == own) {
+                version.clone_into(&mut s.cable);
+            }
+            line
+        };
+        let mixed = with(&other);
+        let of_two = line.sections.iter().filter(|s| s.cable == own).count();
+        assert_eq!(ratings(&mixed, None), line.sections.len() + of_two);
+        assert_eq!(ratings(&line, None), line.sections.len());
+
+        // The temperatures.
+        let ambient = [
+            crate::Ambient::still("still", 35.0),
+            crate::Ambient::still("cold", 0.0),
+        ];
+        let heats = |l: &Line| {
+            let method = crate::Method::default();
+            section_temperatures(l, &library, method, &ambient, Current::Given(600.0), None)
+        };
+        let (a, b, m) = (heats(&line), heats(&alone(&other)), heats(&mixed));
+        let mut differ = 0;
+        for ((a, b), m) in a.iter().zip(&b).zip(&m) {
+            for k in 0..ambient.len() {
+                let hotter = if a.in_case(k) > b.in_case(k) { a } else { b }.in_case(k);
+                assert_eq!(m.in_case(k), hotter, "{}", m.section);
+                differ += usize::from(a.in_case(k) != b.in_case(k));
+            }
+        }
+        assert!(differ > 0, "the versions differ");
+        // The limits, the clearances at a temperature and the ampacities.
+        let base = WeatherCase::still("hot", Temperature::from_celsius(15.0));
+        let rules = RuleSet::ground(5.0).rules;
+        let options = LimitOptions::default();
+        let temps: Vec<(String, f64)> = (line.sections.iter())
+            .map(|s| (s.id.clone(), 80.0))
+            .collect();
+        let run = |l: &Line| {
+            let mut targets = Targets {
+                gaps: None,
+                ground: Some(&terrain),
+                surfaces: &[],
+                point_classes: &[],
+                points: None,
+            };
+            let n = ratings(l, None);
+            let mut seen = Vec::new();
+            let limits = clearance_limits(
+                l,
+                &library,
+                &base,
+                &rules,
+                &mut targets,
+                &options,
+                &default_budget(&options, n),
+                &mut |k, of| seen.push((k, of)),
+            )
+            .unwrap();
+            assert_eq!(seen, (0..=n).map(|k| (k, n)).collect::<Vec<_>>());
+            let checks = clearance_at(
+                l,
+                &library,
+                &base,
+                &rules,
+                &mut targets,
+                &temps,
+                &check_budget(n),
+                &mut |_, _| {},
+            )
+            .unwrap();
+            (limits, checks)
+        };
+        let (a, b, m) = (run(&line), run(&alone(&other)), run(&mixed));
+        for ((a, b), m) in a.0.iter().zip(&b.0).zip(&m.0) {
+            let lower = if worse(&b.result, &a.result).is_lt() {
+                b
+            } else {
+                a
+            };
+            assert_eq!((&m.result, &m.cable), (&lower.result, &lower.cable));
+            assert_eq!(m.governing, lower.governing);
+            assert_eq!(m.wires.len(), if a.cable == own { 2 } else { 1 });
+            let t = 70.0;
+            let least = |wires: &[String]| {
+                let of = conductors_of(&mixed, &library, wires).unwrap();
+                let (b, whose) = of
+                    .ampacity(crate::Method::default(), &ambient[0], t)
+                    .unwrap();
+                (b.current, whose.map(str::to_owned))
+            };
+            let (i, whose) = least(&m.wires);
+            let each = m.wires.iter().map(|w| least(std::slice::from_ref(w)).0);
+            assert_eq!(i, each.fold(f64::INFINITY, f64::min));
+            assert_eq!(whose.is_some(), m.wires.len() > 1);
+        }
+        let margin = |c: &SectionCheck| c.result.as_ref().unwrap().as_ref().unwrap().margin();
+        for ((a, b), m) in a.1.iter().zip(&b.1).zip(&m.1) {
+            assert_eq!(margin(m), margin(a).min(margin(b)));
+        }
+        let notes = crate::sections::not_safe_notes(&mixed, &library);
+        let said = notes.last().unwrap();
+        assert!(
+            said.contains(&format!("{other} (the library set of route {})", both[1])),
+            "{said}"
+        );
+        assert!(!said.contains("NOT ON THE SAFE SIDE"));
+
+        // A version that is not in the library: no value, and why.
+        let lost = with("nowhere");
+        let of = |id: &str| id == line.sections[0].id;
+        let h = heats(&lost).into_iter().find(|h| of(&h.section)).unwrap();
+        assert!(h.hottest().is_none());
+        assert!(h.cases[0].as_ref().unwrap_err().contains("nowhere"));
+        let l = run(&lost).0.into_iter().find(|l| of(&l.section)).unwrap();
+        assert!(l.result.unwrap_err().contains("nowhere"));
     }
 
     /// The example line's phase sections carry current: the uniform

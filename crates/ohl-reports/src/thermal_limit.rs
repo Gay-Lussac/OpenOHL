@@ -75,7 +75,13 @@ pub fn drawn(
             Some((l.section.clone(), l.governing.as_ref()?.temperature))
         })
         .collect();
-    let wires = ohl_thermal::limit::wires_at(&line.reading_wires(), library, base, &at, budget)?;
+    // (Each with the version of its wire the limit is of.)
+    let of_limit = (limits.iter())
+        .map(|l| (l.section.clone(), l.cable.clone()))
+        .collect();
+    let read = line.reading_wires();
+    let read = ohl_thermal::sections::with_wires(&read, &of_limit);
+    let wires = ohl_thermal::limit::wires_read_at(&read, library, base, &at, budget)?;
     let of: std::collections::HashMap<(&str, usize), &ohl_clearance::Wire> = (wires.iter())
         .map(|w| ((w.section.as_str(), w.span), w))
         .collect();
@@ -194,11 +200,10 @@ fn open(l: &SectionLimit) -> bool {
 fn ampacity(inp: &Inputs<'_>, l: &SectionLimit, a: &Ambient) -> Result<(f64, bool), String> {
     let t = temperature(l, inp.options).ok_or("no limit")?;
     let least = matches!(l.result, Ok(Limit::AboveRange));
-    let c = ohl_thermal::sections::conductor_of(inp.line, inp.library, &l.cable)?;
+    let c = ohl_thermal::sections::conductors_of(inp.line, inp.library, &l.wires)?;
     let bundle = (inp.line.section_by_id(&l.section)).map_or(1, |s| s.bundle.max(1));
-    ohl_thermal::ampacity(inp.method, &c, a, t)
-        .map(|b| (b.current * f64::from(bundle), least))
-        .map_err(|e| e.to_string())
+    let (b, _) = c.ampacity(inp.method, a, t)?;
+    Ok((b.current * f64::from(bundle), least))
 }
 
 /// The number of each limit's cross-section, the lowest limit first.

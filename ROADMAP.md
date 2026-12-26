@@ -14051,6 +14051,10 @@ or three, L four or more. The phases, in order:
         already take the least. **Recommended:** rate such a section
         under each version and keep the hottest temperature and the
         lowest rating, named with its route.
+        *Built 2026-12-26, in active development (not approved yet)*, as
+        recommended, for every page of the Thermal rating window, its
+        report and `ohl thermal`
+        ([theory](docs/theory/route-parameters.md#library-sets-per-route)).
       - [x] C4 Working sets, exports of chosen routes and the work coming
         back (M–L; new questions 1–5 first): picks over any routes, the
         perimeter and full section of item 6, each route on its own

@@ -185,17 +185,25 @@ bimetallic notes. A section on routes of several sets is read under each
 where the reader keeps the worst: the structure loads (each other set's
 variant, the larger usage kept, as for the parameters), the wire
 clearances (each set checked), the fields (each set's variant), the
-circuits' thermal currents (the least rating of the versions) and the
-bimetallic notes (every version); the thermal ratings of the sections
-take the governing set's version only:
+circuits' thermal currents (the least rating of the versions), the
+bimetallic notes (every version) and the thermal ratings of the sections.
 
-> **NOT ON THE SAFE SIDE** (said in the thermal rating window,
-> `Line::route_wire_note`) — *what is left out:* the other versions of the
-> wire of a section on routes whose sets hold different versions of it;
-> *why it can be unsafe:* another route's version may be thicker,
-> heavier or of a lower rating; *what makes it safe:* the routes meeting
-> there pinned alike (Update library pins of a route), or the section
-> read under each version.
+**A section's thermal rating** (C3's question 33; built 2026-12-26, in
+active development, not approved yet): a section on routes whose sets hold
+different versions of its wire is rated as **each** of them, and the worst is
+kept: per ambient case the hottest temperature, the lowest temperature limited
+by the clearances, the least margin of the clearance at the current. The row
+names the version it is of, the notes name every version and the library set it
+is from. A version that cannot be rated (not in the library, a value missing)
+leaves the section without a result, with why: the other version's would not
+hold for it. A section of one version is rated once, as before, bit for bit.
+
+- **Conservative:** the ampacity at the limit is the least of the versions' at
+  the section's **lowest** limit. Each version has a limit of its own that is
+  higher or the same, so none is allowed more than its own rating.
+- **Conservative:** the clearance at the current is checked for every version
+  at the **hottest** version's temperature. The others are colder at the same
+  current and sag less than computed.
 
 **Structures** take their type and their strings' insulator assemblies
 from the set of the first of their routes (in the line's order) whose

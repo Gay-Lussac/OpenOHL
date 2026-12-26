@@ -227,6 +227,19 @@ Built, in active development (not approved yet): roadmap O17, question 32 of C3.
 - **Move attachment point and Link to a joint do not change a release's type**: the structure alone, or the type in
   the network's library with a new release.
 
+## 2026-12-26 (a section rated as each version of its wire)
+
+Built, in active development (not approved yet): roadmap O17, question 33 of C3.
+[Theory](../theory/route-parameters.md#library-sets-per-route), [guide](../user-guide/thermal-rating.md#a-wire-of-several-versions).
+
+- **A section on routes that hold different versions of its wire is rated as each**, the worst kept and named with its
+  library set. The mark NOT ON THE SAFE SIDE it had is gone: nothing is left out any more. Its results can only become
+  hotter, lower or smaller; all other sections stay the same bit for bit.
+- **A version that cannot be rated leaves the section without a result**, not with the other version's: a rating that
+  holds for one of its two wires is none for the section.
+- **One temperature for all versions**: the ampacity at the lowest limit, the clearance at the hottest temperature.
+  Both on the safe side, and the numbers in a row belong together.
+
 ## 2026-12-26 (a shared tower checked as each line has it)
 
 Built, in active development (not approved yet): roadmap O17, question 32 of C3.

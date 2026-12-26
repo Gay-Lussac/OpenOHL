@@ -478,7 +478,7 @@ fn read_at(
     }
     let read = line.reading_wires();
     let budget = ohl_thermal::limit::check_budget(temperatures.len());
-    let wires = ohl_thermal::limit::wires_at(&read, library, base, temperatures, &budget)?;
+    let wires = ohl_thermal::limit::wires_at(line, library, base, temperatures, &budget)?;
     prepared.read_for(&read, &base.name, &wires)
 }
 
@@ -548,7 +548,8 @@ pub(crate) fn search(l: &LimitArgs, draw: bool) -> Result<Searched, String> {
         gaps: prepared.gaps.as_ref(),
     };
     let started = std::time::Instant::now();
-    let budget = ohl_thermal::limit::default_budget(&options, line.sections.len());
+    let rated = ohl_thermal::sections::ratings(&line, None);
+    let budget = ohl_thermal::limit::default_budget(&options, rated);
     let limits = ohl_thermal::limit::clearance_limits(
         &line,
         &library,
@@ -690,9 +691,7 @@ fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
             }
             None => row.push_str(",,,,,,"),
         }
-        let conductor = library
-            .get(&s.cable)
-            .map(|c| Conductor::from_cable(c).map(|c| c.with_defaults(&line.defaults)));
+        let conductors = ohl_thermal::sections::conductors_of(&line, &library, &s.wires);
         // Per phase, as OHL-Design gives it (2026-12-24; before, per
         // subconductor).
         let bundle = line
@@ -701,12 +700,10 @@ fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
             .find(|x| x.id == s.section)
             .map_or(1.0, |x| f64::from(x.bundle.max(1)));
         for c in &ambient {
-            let rating = match (limit, &conductor) {
-                (Some(t), Some(Ok(cond))) => ohl_thermal::ampacity(method, cond, c, t)
-                    .map(|b| b.current * bundle)
-                    .map_err(|e| e.to_string()),
-                (_, Some(Err(e))) => Err(e.to_string()),
-                _ => Err("no limit".into()),
+            let rating = match (limit, &conductors) {
+                (Some(t), Ok(of)) => of.ampacity(method, c, t).map(|(b, _)| b.current * bundle),
+                (_, Err(e)) => Err(e.clone()),
+                (None, _) => Err("no limit".into()),
             };
             match &rating {
                 Ok(i) => {
@@ -821,7 +818,7 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
         prepared.rules(),
         &mut targets,
         &temps,
-        &ohl_thermal::limit::check_budget(temps.len()),
+        &ohl_thermal::limit::check_budget(ohl_thermal::sections::ratings(&line, None)),
         &mut |_, _| {},
     )?;
     println!(
