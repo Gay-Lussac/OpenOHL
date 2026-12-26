@@ -56,6 +56,19 @@ fn listed(ids: &[String]) -> String {
     }
 }
 
+/// A library bolt with a strength and no grade, at ends with a grade typed
+/// whose strength is another.
+struct TypedFor {
+    /// The library bolt's strength, Pa.
+    strength: f64,
+    /// The typed grade's, Pa.
+    grades: f64,
+    /// The bolt's is the higher one.
+    above: bool,
+    /// The members' ends ("D1 at N2").
+    ends: Vec<String>,
+}
+
 /// The bolts of structure `t` (its model `model`, its bolts `lib`) whose
 /// ultimate strength is not their grade's: a member's own bolts, and the
 /// bolts at a member's end whose library gives no strength, for which the
@@ -69,15 +82,14 @@ pub fn notes(t: &StructureType, model: &Model, lib: &BoltLibrary) -> Vec<String>
     let mut own: BTreeMap<(String, String), (f64, bool, Vec<String>)> = BTreeMap::new();
     // (Grade at the end, the member's strength) → above or not known.
     let mut ends: BTreeMap<(String, String), (bool, Vec<String>)> = BTreeMap::new();
+    // (Grade typed, library bolt) → what is said of them.
+    let mut typed_for: BTreeMap<(String, String), TypedFor> = BTreeMap::new();
     // (Grade at the end, the member's grade) → the ends not checked.
     let mut other: BTreeMap<(String, String), Vec<String>> = BTreeMap::new();
     for m in &model.members {
         let (Some(b), None) = (m.design.bolts, &m.design.bolt_grade) else {
             continue;
         };
-        if b.ultimate.is_none() && b.shear_capacity.is_none() {
-            continue;
-        }
         let grade = b.grade.map(|g| g.name());
         if b.count > 0
             && let Some(g) = &grade
@@ -94,6 +106,22 @@ pub fn notes(t: &StructureType, model: &Model, lib: &BoltLibrary) -> Vec<String>
                 continue;
             };
             let l = cb.bolt.as_deref().and_then(|id| lib.get(id));
+            // A grade typed for a library bolt that gives a strength and no
+            // grade: the check takes the two together (2026-12-26).
+            if let (Some(l), Some(typed)) = (l, cb.grade.as_deref().map(str::trim))
+                && let (Some(u), None) = (l.ultimate, &l.grade)
+                && let Some((by, order)) = against(typed, u.si())
+            {
+                (typed_for.entry((typed.to_owned(), l.id.clone())))
+                    .or_insert_with(|| TypedFor {
+                        strength: u.si(),
+                        grades: by,
+                        above: order.is_gt(),
+                        ends: Vec::new(),
+                    })
+                    .ends
+                    .push(format!("{} at {}", m.id, c.joint));
+            }
             if l.is_some_and(|l| l.ultimate.is_some() || l.shear_capacity.is_some()) {
                 continue;
             }
@@ -108,6 +136,7 @@ pub fn notes(t: &StructureType, model: &Model, lib: &BoltLibrary) -> Vec<String>
             let at = format!("{} at {}", m.id, c.joint);
             if let (Some(end), Some(own)) = (Grade::parse(g), b.grade)
                 && end != own
+                && (b.ultimate.is_some() || b.shear_capacity.is_some())
             {
                 other.entry((end.name(), own.name())).or_default().push(at);
                 continue;
@@ -130,6 +159,19 @@ pub fn notes(t: &StructureType, model: &Model, lib: &BoltLibrary) -> Vec<String>
         }
     }
     let mut out = Vec::new();
+    for ((g, bolt), x) in typed_for {
+        out.push(format!(
+            "{}grade {g} typed for bolt {bolt} of the library at {} member end(s) ({}): the library \
+             gives it {} and no grade, the grade's strength is {} ({SIA263_GRADES_SOURCE}). The \
+             check takes the library's strength with the grade typed (SIA 263's factor goes by \
+             it). Give the bolt its grade in the library, or correct the one typed",
+            if x.above { "NOT ON THE SAFE SIDE: " } else { "" },
+            x.ends.len(),
+            listed(&x.ends),
+            mpa(x.strength),
+            mpa(x.grades),
+        ));
+    }
     for ((g, u), (by, above, ids)) in own {
         out.push(format!(
             "{}bolts of grade {g} written with an ultimate strength of {u}, the grade's is {} \

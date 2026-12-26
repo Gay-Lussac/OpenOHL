@@ -121,6 +121,17 @@ fn an_end_taking_the_strength_of_another_grade_is_said() {
     }
     lib.bolts[0].ultimate = Some(ohl_core::units::Stress::from_si(500e6));
     assert!(said(&text("count = 2, bolt = \"B\""), &lib).is_empty());
+    // A library bolt of 1000 MPa without a grade, 8.8 typed: said.
+    lib.bolts[0].grade = None;
+    lib.bolts[0].ultimate = Some(ohl_core::units::Stress::from_si(1000e6));
+    let s = said(&text("count = 2, bolt = \"B\", grade = \"8.8\""), &lib);
+    assert_eq!(s.len(), 1, "{s:?}");
+    assert!(
+        s[0].starts_with("NOT ON THE SAFE SIDE: grade 8.8 typed for bolt B of the library")
+            && s[0].contains("gives it 1000 MPa and no grade, the grade's strength is 800 MPa"),
+        "{s:?}"
+    );
+    assert!(said(&text("count = 2, bolt = \"B\", grade = \"10.9\""), &lib).is_empty());
 }
 
 /// A larger bolt written: its own values, the old bolt's removed where it
