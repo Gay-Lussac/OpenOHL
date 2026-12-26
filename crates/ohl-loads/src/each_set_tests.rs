@@ -191,23 +191,33 @@ fn the_worst_of_two_sections_is_each_under_its_own_set() {
         let t2 = (u[0].structures.iter())
             .find(|s| s.structure == "T2")
             .unwrap();
-        (t2.loads.as_ref().unwrap().usage, t2.notes.clone())
+        (t2.loads.as_ref().unwrap().usage, t2.clone())
     };
     let mut worst = usage(&c.own);
-    let before = used(&worst).0;
+    let (before, t2) = used(&worst);
     assert!(before < 0.02, "{before}");
+    assert_eq!(t2.under, None);
     let of_states = usage(&c.states.loads);
     keep_worst(&mut c.own, &mut worst, &c.states, of_states);
-    let (now, notes) = used(&worst);
+    let (now, t2) = used(&worst);
     assert!(
         (now - hand / 10_000.0).abs() < 0.03 * now,
         "{now}, by hand {}",
         hand / 10_000.0
     );
+    // Named, as its note says; nothing else kept another combination.
+    let under = t2.under.clone().unwrap();
+    assert!(under.contains("(S1)") && under.contains("(S2)"), "{under}");
+    let note = format!("under {under} — the larger usage");
     assert!(
-        (notes.iter()).any(|n| n.contains("(S1)") && n.contains("(S2)") && n.contains("kept")),
-        "{notes:?}"
+        (t2.notes.iter()).any(|n| n.contains(&note) && n.contains("kept")),
+        "{:?}",
+        t2.notes
     );
+    for s in &worst[0].structures {
+        let kept = (s.notes.iter()).any(|n| n.contains(" — the larger "));
+        assert_eq!(s.under.is_some(), kept, "{}", s.structure);
+    }
     // The loads shown are those of the usage.
     let kept = at(&c.own[0].loads, "T2", "W1").factored[1].abs();
     assert!((kept - hand).abs() < 0.03 * hand, "{kept}");

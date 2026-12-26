@@ -191,6 +191,12 @@ pub struct StructureUsage {
     /// this case: their forces are missing from its loads, and its checks
     /// are incomplete.
     pub missing: Vec<crate::MissingWire>,
+    /// The parameter set, or the combination of sets, its loads and usage
+    /// here are under, in words, where it is the larger and so kept
+    /// ([`crate::parameter_sets::keep_worst`],
+    /// [`crate::each_set::keep_worst`], 2026-12-26); none: each section
+    /// under its own route's parameters.
+    pub under: Option<String>,
     /// The load cases of its set not in the line's load case library
     /// ([`crate::UnknownCases`], 2026-11-14): it is not checked in them, so
     /// it is never a pass — its usage in the cases it takes is still
@@ -833,7 +839,7 @@ pub fn each_position(
 /// lever (a post's top or middle; zero for the others), with its own
 /// factored moment ([`crate::AttachmentLoad::couple_factored`]: a jumper's
 /// on a post's clamp), structure axes (right, ahead, up), N·m.
-pub(crate) fn lever_moment(l: &crate::AttachmentLoad) -> [f64; 3] {
+pub fn lever_moment(l: &crate::AttachmentLoad) -> [f64; 3] {
     let r = l.lever;
     // The force in the same axes: transverse, longitudinal, up.
     let f = [l.factored[0], l.factored[1], -l.factored[2]];
@@ -1428,6 +1434,7 @@ fn usage_pass(
             noted: notes.iter().filter(|n| marks(n)).count(),
             notes,
             missing,
+            under: None,
             unknown_cases: unknown.map_or_else(Vec::new, |u| u.names.clone()),
         }
     };
@@ -1524,6 +1531,7 @@ fn without_load_case(id: &str, structure_type: Option<String>, angle: f64) -> St
         )],
         noted: 0,
         missing: Vec::new(),
+        under: None,
         unknown_cases: Vec::new(),
     }
 }

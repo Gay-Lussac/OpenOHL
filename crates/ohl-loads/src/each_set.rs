@@ -914,6 +914,7 @@ pub fn keep_worst(
             .flatten();
         if worse {
             std::mem::swap(&mut theirs, ours);
+            ours.under = Some(words.clone());
             taken.entry(case).or_default().push((id, k));
         }
         ours.notes.push(format!("Parameters per route: {what}"));

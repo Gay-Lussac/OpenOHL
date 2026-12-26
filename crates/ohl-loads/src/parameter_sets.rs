@@ -207,6 +207,7 @@ pub fn keep_worst(
             let (worse, by_load) = worse_of((a, their_load), (b, own_load));
             if worse {
                 std::mem::swap(&mut theirs, ours);
+                ours.under = Some(words.to_owned());
                 taken.insert((case.case.clone(), id.clone()));
             }
             // (`theirs` is now the one not kept.)

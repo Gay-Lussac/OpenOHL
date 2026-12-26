@@ -263,6 +263,7 @@ fn a_mark_in_a_case_using_less_counts() {
             noted: 0,
             unknown_cases: Vec::new(),
             missing: Vec::new(),
+            under: None,
         }],
     };
     let cases = [case("wind", 0.8, 0), case("ice", 0.6, 3)];

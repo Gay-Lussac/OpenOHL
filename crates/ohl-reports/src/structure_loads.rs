@@ -15,7 +15,7 @@ use std::fmt::Write as _;
 
 use ohl_document::{Column, Document, Flag, Judgement, Table};
 use ohl_line::{Line, Point, Structure, links::to_structure_axes};
-use ohl_loads::capacity::{CaseUsage, StructureUsage};
+use ohl_loads::capacity::{CaseUsage, StructureUsage, lever_moment};
 use ohl_loads::{AttachmentLoad, CaseLoads};
 
 use crate::figure::{Frame, Labels, Style, around};
@@ -99,18 +99,6 @@ pub struct OfStructure<'a> {
     pub cases: Vec<InCase<'a>>,
 }
 
-/// The parameter set, or the combination of sets, the loads and the usage
-/// of `u` are under, from the note naming it (none: each section under its
-/// own route's parameters, or the line has one set).
-pub fn under(u: &StructureUsage) -> Option<&str> {
-    u.notes.iter().rev().find_map(|n| {
-        let (words, _) = n
-            .strip_prefix("Parameters per route: under ")?
-            .split_once(" — the larger ")?;
-        Some(words)
-    })
-}
-
 /// Whether a structure's note is of the parameter sets its loads are under
 /// (the others are of its checks).
 fn of_sets(note: &str) -> bool {
@@ -156,7 +144,7 @@ pub fn by_structure<'a>(inp: &Inputs<'a>) -> Vec<OfStructure<'a>> {
         for (id, loads) in here {
             of.entry(id).or_default().push(InCase {
                 case: c,
-                under: usage.get(id).and_then(|u| under(u)),
+                under: usage.get(id).and_then(|u| u.under.as_deref()),
                 sets: (usage.get(id).into_iter())
                     .flat_map(|u| u.notes.iter().map(String::as_str))
                     .filter(|n| of_sets(n))
@@ -581,17 +569,6 @@ impl Extra {
         }
         out
     }
-}
-
-/// The factored moment of a load about its point, N·m, in the structure's
-/// axes: of its forces where they act away from it, and its own.
-fn lever_moment(l: &AttachmentLoad) -> [f64; 3] {
-    let factored = AttachmentLoad {
-        local: l.factored,
-        ..l.clone()
-    };
-    let of = factored.moments_by_component();
-    [0, 1, 2].map(|k| of.iter().map(|m| m[k]).sum::<f64>() + l.couple_factored[k])
 }
 
 /// N in kN.

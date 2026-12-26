@@ -1289,6 +1289,7 @@ fn an_approximate_fe_check_is_never_a_plain_pass() {
         noted: 0,
         unknown_cases: Vec::new(),
         missing: Vec::new(),
+        under: None,
     };
     assert_eq!(s.status(), capacity::UsageStatus::Pass);
     // A usage that is not a number governs and never passes (code review
