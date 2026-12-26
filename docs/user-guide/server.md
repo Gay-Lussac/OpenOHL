@@ -71,8 +71,8 @@ The same on the command line: `ohl serve PROJECT.ohl` (above; its
 **What it does**: asks before the server this application hosts stops —
 so that nobody is let go, and no edit lost, without your knowing. It
 opens, while hosting, for File › **Stop hosting**, **Open**, **Close**,
-**New project**, the example, **Quit** (also the window's ✕) and **Join
-a server** / **Join a network**. OHL-Server asks the same before it stops
+**New project**, the example, **Quit** (also the window's ✕) and
+**Connect to…**. OHL-Server asks the same before it stops
 a network's server ([Stop the server](ohl-server.md#the-stop-the-server-window)).
 Built, in active development (not approved yet).
 
@@ -81,10 +81,10 @@ Built, in active development (not approved yet).
 | Control or line | What it shows or does |
 |---|---|
 | **Stop hosting: user guide ↗** | Opens this section. |
-| *WHAT stops the server this application hosts: …* | WHAT is what you asked for (*Opening a file*, *Closing the file*, *Quitting OHL-Design*, *A new project*, *Opening the example*, *Joining another server*, *Joining a network*, *Stopping hosting*): every user connected is let go, and **an edit of theirs the server has not confirmed yet is lost** — they make it again. |
+| *WHAT stops the server this application hosts: …* | WHAT is what you asked for (*Opening a file*, *Closing the file*, *Quitting OHL-Design*, *A new project*, *Opening the example*, *Connecting to another project or to a network*, *Stopping hosting*): every user connected is let go, and **an edit of theirs the server has not confirmed yet is lost** — they make it again. |
 | The grey line | Their copies turn read-only (*disconnected*); they join again once a server runs. Every edit the server confirmed is already in the project file. |
 | *N other user(s) connected:* and a line each, *NAME (role)* | Who is let go (a list that scrolls past eight or so). *Nobody else is connected.* when only you are. |
-| **Stop hosting and …** (*open*, *close*, *quit*, *start a new project*, *open the example*), **Stop hosting**, or **Go on (hosting stops once joined)** | Stops the server and does what you asked. For a join, the Join window opens and the server stops once you are joined (it keeps running if you close that window). Never on Enter: click it. |
+| **Stop hosting and …** (*open*, *close*, *quit*, *start a new project*, *open the example*), **Stop hosting**, or **Go on (hosting stops once connected)** | Stops the server and does what you asked. For **Connect to…**, its window opens and the server stops once you are connected (it keeps running if you close that window). Never on Enter: click it. |
 | **Cancel**, Escape, **✕** | Keeps hosting; nothing changes (the status bar says *Still hosting: nothing changed*). |
 
 Unsaved changes (a library page, a table's changes not applied) are asked
@@ -108,35 +108,12 @@ Where the codes come from (since 2026-10-26):
 
 ## Joining
 
-File › **Join a server…** (also on the start page): the invitation and your user name. The project is copied to this computer (with its point clouds; a progress bar shows the transfer), then opened like any project. From then on it follows everyone's edits.
-
-### The Join a server window
-
-![The Join a server window: its user guide button, the Invitation field holding an example invitation ohl://192.0.2.20:4433/…, the User name tester, the sentence on the copy and on newcomers, and the Join button](../images/user-guide/join-a-server.png)
-
-**What it does**: joins a project someone hosts (a project file's
-server: File › Host this project, or `ohl serve`). For a network's
-server use **File › Join a network…** instead
-([Signing in to a network](sign-in.md)). Built, in active development
-(not approved yet).
-
-**How to use it**:
-
-1. File › **Join a server…** (or **Join a server…** on the start page).
-2. Paste the **invitation** the host gave you and check your **user
-   name**.
-3. **Join**. *connecting…*, then *receiving the project: x of y MB*; the
-   project opens. View › **People** says *joined ADDRESS as YOU (role)*.
-
-**The window**, top to bottom:
-
-| Control | Unit | Default | Range | What it does — what changes |
-|---|---|---|---|---|
-| **Join a server: user guide ↗** | | | | Opens this section. |
-| **✕** (top right) | | | | Closes the window; nothing is joined. |
-| **Invitation (from the person hosting the project)** | text | empty (*ohl://host:port/code/fingerprint* in grey) | an `ohl://` invitation | The server's address, your access code and the fingerprint of the server's certificate ([Invitations](#invitations)): only that server is talked to. A personal invitation joins as the user it is for, the general one as a newcomer. |
-| **User name** | text | your computer's login name | not empty | Your name in the project. With a personal invitation: the name it was made for. With the general invitation: a name the project does not know — you join with the newcomers' role the host chose, and are then a user of the project ([Host this project](#the-host-this-project-window)). |
-| **Join** | | | | Joins. While it runs, a spinner and the bytes received; the button comes back with the reason in red when it fails: *give a user name*, a malformed invitation, *NAME is a user of this project: join with your personal invitation (ask the host)*, *NAME is not a user of this project* (the host refuses newcomers), a wrong access code (the address then waits 1 s, 2 s, 4 s … before the next try), no answer. |
+File › **Connect to…** (also on the start page): the invitation and your
+user name, in [the Connect to… window](connect.md#the-connect-to-window).
+The project is copied to your computer (with its point clouds; the window
+shows the bytes received), then opened like any project. From then on it
+follows everyone's edits. View › **People** says *joined ADDRESS as YOU
+(role)*.
 
 **What is kept, and what can be lost**:
 
@@ -149,7 +126,7 @@ server use **File › Join a network…** instead
   such a copy is **kept beside it under a dated name** and said; to carry
   offline work back, use a bundle ([Offline work](versions.md#offline-work)).
 - **If the connection drops**, the project turns read-only (*disconnected:
-  … (read-only)* on the People page): join again (this window) to go on;
+  … (read-only)* on the People page): connect again to go on;
   the whole project is copied again. An edit you made that the server had
   not confirmed when the connection dropped is not in the new copy: look,
   and make it again.
@@ -204,7 +181,7 @@ also when it merely might hold something (no note).
 role, their selection and what they hold; the invitations to hand out;
 and, for admins, the roles of the others. View › **People** (tick to
 open). Not joined, it says *Not connected to a server. File › Host this
-project, or File › Join a server.* Built, in active development (not
+project, or File › Connect to….* Built, in active development (not
 approved yet).
 
 **The page**, top to bottom:
@@ -254,7 +231,7 @@ network on OHL-Server's [Plugins page](ohl-server.md#plugins) or with
 with the project file (or the line) and in an offline working set
 exported from it.
 
-**When it is checked.** At every join — Join a server, Join a network,
+**When it is checked.** At every join — File › Connect to…,
 the command line, the bring-back of an offline working set — your
 OHL-Design reports the plugins of the set it has installed **and
 allowed** in the [Plugin manager](desktop-app.md#plugins) (never its whole list; a
@@ -411,13 +388,13 @@ edit to the database, in one transaction, before it tells anyone. Every
   when someone's edit touched it. Moving around asks for the tiles
   around the new view (at most 96 at once). The header says "network of
   N lines (tiles)". Still a viewer.
-- **OHL-Design** joins a network with a **working set** (File › Join a
-  network…, phase 6, 2026-11-19): whole routes, a part of a route or an
+- **OHL-Design** joins a network with a **working set** (File ›
+  Connect to…, phase 6, 2026-11-19): whole routes, a part of a route or an
   area, snapped out to whole tension sections, kept on your computer as a
   project file and fed by the server; the rest around the camera drawn as
   read-only context — see [Working sets on a network](working-set.md).
-  File › Join a server… still joins servers of a project file; a
-  network's server refuses it, saying to join with a working set.
+  The same window joins servers of a project file: the server says which
+  of the two it is.
 - The server solves the context's wires ahead while it is idle (every
   tile once after a start, then the tiles edits touched, one at a time;
   `--no-idle-solve` turns it off).
@@ -838,7 +815,7 @@ meanwhile).
   times, and lets the token's subject in as the network user a network
   admin mapped it to (`ohl network rights map-identity`). Personal
   invitations stay the default and keep working. Since 2026-11-20
-  OHL-Design's **Sign in to a network** window (File › Join a network)
+  OHL-Design's **Connect to…** window
   offers it when the server does — the browser's sign-in, no password in
   OHL-Design, the token in memory only — and says when an invitation
   expired or was reissued ([Signing in to a network](sign-in.md)); the
@@ -906,7 +883,7 @@ Good to know:
   object or area; Versions › History › By change…, edit rights),
   which the table does not show.
 
-**On a network** (joined with File › Join a network) the network's rights
+**On a network** (joined with File › Connect to…) the network's rights
 decide, not the project file's three roles: the page says so, hides the
 table and lists **your own assignments**, asked of the server when the
 page opens (a server of version 3 of the admin messages or later; an

@@ -253,7 +253,7 @@ phase 6. Measured on the 12 000-pylon synthetic country:
 
 Built 2026-11-19 (phase 6, in active development; the
 [decision log](../development/decisions.md#2026-11-19-country-server-phase-6)):
-OHL-Design joins a network with a working set (File › Join a network):
+OHL-Design joins a network with a working set (File › Connect to…):
 picked as whole routes (a list or the map), a station range, two
 structures or an area drawn on the map, shown as the server snaps it
 (every section with a span in a pick whole, with its structures), saved

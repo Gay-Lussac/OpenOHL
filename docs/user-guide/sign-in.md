@@ -4,44 +4,32 @@
 ([decisions](../development/decisions.md#2026-11-20-country-server-the-rest-of-the-exports-thread-and-the-sign-in-window),
 [a network's server](server.md#a-networks-server-in-active-development)).
 
-**File › Join a network** opens the **Sign in to a network** window first.
-You join a network with the **invitation** its administrator gave you,
-or — when the network's server offers it — by **signing in with your
-organisation's account** in your browser. Once joined, the **Join a
-network** window opens, where you pick your working set
+You connect to a network with the **invitation** its administrator gave
+you, or — when the network's server offers it — by **signing in with your
+organisation's account** in your browser. Both are done in the
+[Connect to… window](connect.md#the-connect-to-window) (File › **Connect
+to…**, also on the start page); then you pick your working set
 ([Working sets on a network](working-set.md)).
 
-## Sign in to a network
+## Sign in with your organisation
 
-![The Sign in to a network window: the invitation of a local test server with its code, "Personal invitation, valid until 2027-02-18." in green, the user name tester, the heading Sign in with your organisation with "This network also takes your organisation's sign-in (127.0.0.1:65378)." and its button, then the buttons Join with the invitation and Cancel](../images/user-guide/sign-in-to-a-network.png)
+The part of the Connect to… window that shows once the server said that it
+is a network's:
 
-**What it is for**: to join a network's server as yourself, with your
-personal invitation or your organisation's account.
+1. *This network also takes your organisation's sign-in (provider)*: press
+   **Sign in with your organisation ↗**. *This network takes invitations
+   only*: connect with the invitation.
+2. Your browser opens your organisation's sign-in page; sign in there as
+   you always do. The window says *Finish signing in in your browser*;
+   **Cancel** stops it.
+3. The browser says *Back to OHL-Design: you may close this tab*, the
+   window **Signed in as …**.
+4. Check your **user name**: the one your organisation's account is for.
+   Press **Connect with your sign-in**.
 
-**How to use it**:
-
-1. **File › Join a network**.
-2. Paste your **invitation** (`ohl://HOST:PORT/CODE/FINGERPRINT`). The
-   window says at once until when it is valid, or that it has expired.
-3. Check your **user name** (your computer's login name is filled in).
-4. Either press **Join with the invitation** (or Enter), or, when the
-   window says the network also takes your organisation's sign-in, press
-   **Sign in with your organisation ↗**: your browser opens your
-   organisation's sign-in page; sign in there as you always do; the
-   browser then says *Back to OHL-Design: you may close this tab*, and
-   the window says **Signed in as …**. Press **Join with your sign-in**.
-5. The **Join a network** window opens.
-
-**The window**:
-
-| Field | What it does |
-|---|---|
-| The sentence, **(?) more**, **User guide ↗** | What the window is for; **(?)** and *more* say that OHL-Design never sees your password and how long an invitation lasts; **User guide ↗** opens this section. |
-| Invitation | Your invitation from the network's administrator: the server's address, your access code, the server's certificate. Under it: *Personal invitation, valid until …* (green), *Invitation without an end* (valid until reissued), or *This invitation expired on …* (red). To sign in with your organisation, an invitation's address and certificate are enough (its code is not used). |
-| User name | Your user name on the network — the one your invitation, or your organisation's account, is for. |
-| Sign in with your organisation | Asked of the server as soon as the invitation gives its address: *This network also takes your organisation's sign-in (provider)* with its button, or *This network takes invitations only*. While you sign in in the browser: *Finish signing in in your browser*; then *Signed in as …*. |
-| **Join with the invitation** / **Join with your sign-in** | Joins (Enter). Greyed while the invitation or the user name is missing, or while you sign in in the browser; its hover says why. |
-| **Cancel** (or the window's ✕) | Closes the window (Escape); a sign-in in the browser under way is stopped. Nothing changes. |
+The invitation is still needed, for the server's address and certificate;
+its code is not used. A sign-in is forgotten when you give the invitation
+of another server.
 
 **Good to know**:
 
@@ -65,9 +53,8 @@ personal invitation or your organisation's account.
 - **Your organisation's account not on the network yet**: the server
   refuses it until a network admin maps it to your user
   (`ohl network rights map-identity`); the window says so.
-- The sign-in is asked of the server before joining: a server of before
-  2026-11-20 answers nothing, and the window then offers the invitation
-  only.
+- A server of before 2026-11-20 does not say that it offers a sign-in:
+  connect with the invitation.
 - The web viewer offers the organisation's sign-in too (2026-11-21,
   below).
 

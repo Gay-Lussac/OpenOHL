@@ -12,7 +12,7 @@ opening the **Offline working set** window at its step:
 
 | Entry | When | What it does |
 |---|---|---|
-| **Export working set for offline work…** | joined to a network with a working set ([File › Join a network](working-set.md)) | step 1 |
+| **Export working set for offline work…** | joined to a network with a working set ([File › Connect to…](connect.md)) | step 1 |
 | **Check the offline working set…** | the exported file open (File › Open) | step 2 |
 | **Make the bundle of offline work…** | the exported file open | step 3 (only for a file too large to bring back itself) |
 | **Bring offline work back…** | joined to the network again | step 4 |
@@ -29,7 +29,7 @@ branch of the network.
 
 **How to use it**:
 
-1. **Join the network** with your working set (File › Join a network),
+1. **Join the network** with your working set (File › Connect to…),
    then **Versions › Offline copy › Export working set for offline
    work…**. Check the **Reach**, choose the **File** (Choose…) and press
    **Export**. The network's server writes the file; the window waits for

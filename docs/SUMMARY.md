@@ -148,6 +148,7 @@
 # Reference: OHL-Design — on a network (File)
 
 - [Server mode (pre-alpha)](user-guide/server.md)
+  - [Connecting to a project or a network](user-guide/connect.md)
   - [Signing in to a network](user-guide/sign-in.md)
   - [Working sets on a network](user-guide/working-set.md)
   - [Offline working sets in OHL-Design](user-guide/offline-working-set.md)

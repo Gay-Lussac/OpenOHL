@@ -2107,7 +2107,7 @@ window, a structure's station in a load case's own list, the field
 windows' cut rows, the spotting result, `ohl electrical magnetic|electric|fields
 --cut` and `ohl spot --forbid`; a station in a gap refused, saying why.
 Left as distances (said in the guide): a working set's station range in
-File › Join a network, and a group rule's station bounds on *any
+Pick a working set, and a group rule's station bounds on *any
 alignment*. (2) Reversing an alignment with equations stays refused.
 (3) A section's wind side from **the alignment its spans are measured
 on** (`solve::measured_on`): no section of the example lines or of the
@@ -13916,14 +13916,16 @@ or three, L four or more. The phases, in order:
         and 7, proven on the synthetic country (147 lines → one model).
       - [ ] C9 The apps and words (M; the Routes page built 2026-12-24, in
         active development, not approved yet): OHL-Server's Routes, Shared towers
-        and Plugins pages and map; OHL-Design's Join a network, Working
+        and Plugins pages and map; OHL-Design's Pick a working set, Working
         set and Offline working set windows (bringing a file back as
         branches); the `ohl network` options; *project lines* renamed
         *branches*; user guide, help pages, data model.
         Built since 2026-12-25 (in active development, not approved yet): a
         file brought back as branches in the Offline working set window;
         *route admin* in OHL-Server; the first use of a network walked through
-        and repaired ([the guide](docs/user-guide/first-network.md)). Open: a
+        and repaired ([the guide](docs/user-guide/first-network.md)); one
+        **Connect to…** for a shared project and a network, which finds out
+        which it is ([the guide](docs/user-guide/connect.md)). Open: a
         branch over a working set (from a bundle) has no window that merges it;
         OHL-Server is in none of the packages.
       - [ ] C10 Scale validation again (S): C1's measures after; a real

@@ -26,10 +26,8 @@ pub enum FileAction {
     Close,
     /// Quit the application.
     Quit,
-    /// The Join a server window.
-    Join,
-    /// The Join a network window (a working set, phase 6).
-    JoinNetwork,
+    /// The Connect to… window (a project someone shares, or a network).
+    Connect,
     /// The Host this project window.
     Host,
     /// Leave the server (stop hosting).
@@ -107,7 +105,7 @@ pub enum Shared {
     Hosting,
 }
 
-/// The File menu: New project, Open, Open recent, Join a server, (the
+/// The File menu: New project, Open, Open recent, Connect to…, (the
 /// open file's Save and Export, from `extra`), Host this project / Leave,
 /// Close, Quit.
 pub fn file_menu(
@@ -191,22 +189,11 @@ pub fn file_menu(
             ui.close();
         }
         if ui
-            .button("Join a server…")
-            .on_hover_text("Work on a project someone hosts, with their invitation")
+            .button(crate::connect::TITLE)
+            .on_hover_text(crate::connect::TIP)
             .clicked()
         {
-            *action = Some(FileAction::Join);
-            ui.close();
-        }
-        if ui
-            .button("Join a network…")
-            .on_hover_text(
-                "Work on a working set of a network on its server: routes, a part of a \
-                 route or an area, with the rest around it as context",
-            )
-            .clicked()
-        {
-            *action = Some(FileAction::JoinNetwork);
+            *action = Some(FileAction::Connect);
             ui.close();
         }
         if let Some(path) = open {
@@ -335,11 +322,12 @@ pub fn start_page(ui: &mut egui::Ui, recent: &Recent, action: &mut Option<FileAc
         {
             *action = Some(FileAction::Plugins);
         }
-        if ui.button("Join a server…").clicked() {
-            *action = Some(FileAction::Join);
-        }
-        if ui.button("Join a network…").clicked() {
-            *action = Some(FileAction::JoinNetwork);
+        if ui
+            .button(crate::connect::TITLE)
+            .on_hover_text(crate::connect::TIP)
+            .clicked()
+        {
+            *action = Some(FileAction::Connect);
         }
         if !recent.0.is_empty() {
             ui.add_space(20.0);

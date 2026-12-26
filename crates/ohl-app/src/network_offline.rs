@@ -302,7 +302,7 @@ fn read_project(path: &Path) -> Result<String, String> {
 /// (none: not joined, or the connection ended).
 fn joined_set(r: &Ready) -> Result<WorkingSetSpec, &'static str> {
     let remote = r.model.remote.as_ref().ok_or(
-        "Join the network first (File › Join a network): the export and the bundle go \
+        "Join the network first (File › Connect to…): the export and the bundle go \
          through its server",
     )?;
     let net = remote
@@ -310,7 +310,7 @@ fn joined_set(r: &Ready) -> Result<WorkingSetSpec, &'static str> {
         .as_ref()
         .ok_or("This project is hosted by a server, not a network's working set")?;
     if remote.closed.is_some() {
-        return Err("The connection to the network ended: join it again (File › Join a network)");
+        return Err("The connection to the network ended: join it again (File › Connect to…)");
     }
     Ok(net.spec.clone())
 }

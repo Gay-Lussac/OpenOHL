@@ -33,10 +33,8 @@ use ohl_session::{Applied, Role};
 use crate::edit::EditError;
 use crate::model::{Editing, Model};
 
-/// The manual's section of File › Join a server (the help pages'
+/// The manual's section of File › Host this project (the help pages'
 /// guidelines § 1: every window opens its own section).
-pub const JOIN_GUIDE: (&str, &str) = ("user-guide/server", "the-join-a-server-window");
-/// The manual's section of File › Host this project.
 pub const HOST_GUIDE: (&str, &str) = ("user-guide/server", "the-host-this-project-window");
 /// The manual's section of the People page.
 pub const PEOPLE_GUIDE: (&str, &str) = ("user-guide/server", "the-people-page");
@@ -528,8 +526,8 @@ impl Model {
                 None
             }
             // The scene is the web client's; a working set's replica
-            // follows by rows, not by changes caught up; the Join a
-            // network window asks for picks and routes on its own
+            // follows by rows, not by changes caught up; the Pick
+            // a working set window asks for picks and routes on its own
             // connection.
             ServerMsg::Welcome { .. }
             | ServerMsg::Refused { .. }
@@ -942,106 +940,6 @@ pub fn start_join(
     rx
 }
 
-/// File › Join a server: the invitation and the user name.
-#[derive(Default)]
-pub struct JoinWindow {
-    /// The invitation, as given.
-    pub invitation: String,
-    /// User name.
-    pub user: String,
-    /// Why the last attempt failed.
-    pub error: Option<String>,
-    /// Bytes received so far.
-    pub progress: Option<Progress>,
-    /// The join running.
-    pub running: Option<Receiver<JoinEvent>>,
-}
-
-impl JoinWindow {
-    /// The window; `Some` once joined (the project file, the connection).
-    pub fn ui(
-        &mut self,
-        ctx: &egui::Context,
-        open: &mut bool,
-        dir: &Path,
-    ) -> Option<(PathBuf, Box<Remote>)> {
-        let mut joined = None;
-        if let Some(rx) = &self.running {
-            match join_events(rx, &mut self.progress) {
-                Some(Ok(j)) => joined = Some(j),
-                Some(Err(e)) => self.error = Some(e),
-                None => {}
-            }
-            if joined.is_some() || self.error.is_some() {
-                self.running = None;
-            }
-        }
-        egui::Window::new("Join a server")
-            .open(open)
-            .collapsible(false)
-            .resizable(false)
-            .default_width(520.0)
-            .show(ctx, |ui| {
-                crate::help::guide_button(ui, "Join a server", JOIN_GUIDE);
-                ui.label("Invitation (from the person hosting the project)");
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.invitation)
-                        .desired_width(480.0)
-                        .hint_text("ohl://host:port/code/fingerprint"),
-                );
-                ui.horizontal(|ui| {
-                    ui.label("User name");
-                    ui.text_edit_singleline(&mut self.user);
-                });
-                ui.label(
-                    egui::RichText::new(
-                        "The project is copied to this computer, then kept up to date with \
-                         everyone's edits. Users the project does not know join as viewers \
-                         (an admin can make them designers).",
-                    )
-                    .small()
-                    .weak(),
-                );
-                if let Some(e) = &self.error {
-                    crate::menu::error_label(ui, e);
-                }
-                if self.running.is_some() {
-                    ui.horizontal(|ui| {
-                        ui.spinner();
-                        match self.progress {
-                            Some(p) => ui.label(format!(
-                                "receiving the project: {:.1} of {:.1} MB",
-                                p.received as f64 / 1e6,
-                                p.total as f64 / 1e6
-                            )),
-                            None => ui.label("connecting…"),
-                        };
-                    });
-                } else if ui.button("Join").clicked() {
-                    match self.invitation.parse::<Invitation>() {
-                        Ok(inv) if !self.user.trim().is_empty() => {
-                            self.error = None;
-                            self.progress = None;
-                            self.running = Some(start_join(
-                                inv,
-                                self.user.trim().to_owned(),
-                                dir.to_owned(),
-                                false,
-                                ctx.clone(),
-                            ));
-                        }
-                        Ok(_) => self.error = Some("give a user name".into()),
-                        Err(e) => self.error = Some(e),
-                    }
-                }
-            });
-        if self.running.is_some() {
-            ctx.request_repaint_after(Duration::from_millis(100));
-        }
-        joined
-    }
-}
-
 /// File › Host this project: the port and who may join.
 pub struct HostWindow {
     /// Address to listen on (default: every network of this computer).
@@ -1339,7 +1237,7 @@ pub fn people_ui(ui: &mut egui::Ui, model: &mut Model) -> Option<PeopleAction> {
     let mut go = None;
     crate::help::guide_button(ui, "People", PEOPLE_GUIDE);
     let Some(r) = &mut model.remote else {
-        ui.label("Not connected to a server. File › Host this project, or File › Join a server.");
+        ui.label("Not connected to a server. File › Host this project, or File › Connect to….");
         return None;
     };
     let admin = r.role == Role::Admin && r.closed.is_none();

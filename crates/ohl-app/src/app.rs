@@ -862,10 +862,8 @@ pub struct App {
     hosted_file: Option<PathBuf>,
     /// File › Host this project.
     pub host_window: Option<crate::remote::HostWindow>,
-    /// File › Join a server.
-    pub join_window: Option<crate::remote::JoinWindow>,
-    /// File › Join a network (a working set, phase 6).
-    pub join_network_window: Option<crate::network_window::JoinNetworkWindow>,
+    /// File › Connect to….
+    pub connect_window: Option<crate::connect::ConnectWindow>,
     /// File › New project from another program.
     pub import_project: Option<crate::files::ImportProjectWindow>,
     /// What the reader said of the project it created.
@@ -951,8 +949,7 @@ impl App {
             hosting: None,
             hosted_file: None,
             host_window: None,
-            join_window: None,
-            join_network_window: None,
+            connect_window: None,
             import_project: None,
             import_notes: None,
             hosting_join: None,
@@ -1147,7 +1144,7 @@ impl App {
             return;
         }
         // Hosting: asked first, naming who is connected (Escape keeps
-        // hosting). Joining another server stops it once joined.
+        // hosting). Connecting to another stops it once joined.
         let asked = std::mem::take(&mut self.stop_hosting_confirmed);
         if stop_hosting::stops_hosting(&action) && self.hosting.is_some() && !asked {
             self.confirm_stop_hosting = Some((action, confirmed));
@@ -1165,16 +1162,9 @@ impl App {
             self.stop_hosting();
         }
         match action {
-            FileAction::Join => {
-                self.join_window = Some(crate::remote::JoinWindow {
-                    user: crate::files::user(),
-                    ..Default::default()
-                });
-            }
-            FileAction::JoinNetwork => {
-                self.join_network_window = Some(crate::network_window::JoinNetworkWindow::new(
-                    crate::files::user(),
-                ));
+            FileAction::Connect => {
+                self.connect_window =
+                    Some(crate::connect::ConnectWindow::new(crate::files::user()));
             }
             FileAction::Host => self.host_window = Some(Default::default()),
             FileAction::ImportProject => {
@@ -1340,7 +1330,7 @@ impl App {
         }
     }
 
-    /// Joined (from File › Join a server, or hosting): the replica opens,
+    /// Joined (from File › Connect to…, or hosting): the replica opens,
     /// the connection is given to it once loaded.
     fn joined(
         &mut self,
@@ -1435,7 +1425,7 @@ impl App {
         }
     }
 
-    /// The server-mode windows: Host, Join, hosting's own join.
+    /// The server-mode windows: Host, Connect to…, hosting's own join.
     fn share_windows(&mut self, ctx: &egui::Context) {
         if self.host_window.is_some() {
             let mut open = true;
@@ -1449,26 +1439,14 @@ impl App {
                 self.host_window = None;
             }
         }
-        if let Some(w) = &mut self.join_window {
+        if let Some(w) = &mut self.connect_window {
             let mut open = true;
             let done = w.ui(ctx, &mut open, &self.joined_dir.clone());
             if !open {
-                self.join_window = None;
+                self.connect_window = None;
             }
             if let Some((file, remote)) = done {
-                self.join_window = None;
-                self.stop_hosting();
-                self.joined(file, remote, ctx);
-            }
-        }
-        if let Some(w) = &mut self.join_network_window {
-            let mut open = true;
-            let done = w.ui(ctx, &mut open, &self.joined_dir.clone());
-            if !open {
-                self.join_network_window = None;
-            }
-            if let Some((file, remote)) = done {
-                self.join_network_window = None;
+                self.connect_window = None;
                 self.stop_hosting();
                 self.joined(file, remote, ctx);
             }
@@ -1527,8 +1505,7 @@ impl App {
             hosting: None,
             hosted_file: None,
             host_window: None,
-            join_window: None,
-            join_network_window: None,
+            connect_window: None,
             import_project: None,
             import_notes: None,
             hosting_join: None,

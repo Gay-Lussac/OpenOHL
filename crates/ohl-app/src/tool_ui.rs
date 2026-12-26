@@ -61,7 +61,7 @@ mod tests {
             ),
             crate::xsection::DIALOG_HELP,
             crate::xsection::PANEL_HELP,
-            crate::sign_in::GUIDE,
+            crate::connect::GUIDE,
             crate::network_offline::GUIDE,
             crate::join_routes::GUIDE,
             crate::working_on::GUIDE,

@@ -85,14 +85,18 @@ it to.
 ## The sign-in window's side (2026-11-20)
 
 `crates/ohl-server/src/sign_in.rs` (the client's side, used by
-OHL-Design's Sign in to a network window) and the server's answer to
+OHL-Design's Connect to… window) and the server's answer to
 `sign_in_options`:
 
-- **What the server says before a join**: only whether it takes OIDC
-  sign-ins, with its provider's issuer and the client id — both public
-  (they are in the provider's own sign-in page). Nothing about users;
-  the question costs the address its pending slot like a hello, answered
-  once, then the connection goes.
+- **What the server says before a join**: whether it takes OIDC
+  sign-ins, with its provider's issuer and the client id, both public
+  (they are in the provider's own sign-in page); and since 2026-12-26
+  whether it is a project's or a network's server. The kind only: no name
+  of a project, a line or a network, nothing about users. The question
+  costs the address its pending slot like a hello, answered once, then
+  the connection goes. The question itself carries neither the user name
+  nor the access code; OHL-Design asks only the server of the invitation
+  given, once it stands complete.
 - **The authorization code flow with PKCE** (S256, a 64-character
   verifier from the system's random source), a `state` and a `nonce` of
   32 random characters each, checked; the redirect on the loopback

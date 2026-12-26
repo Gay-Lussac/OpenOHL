@@ -1799,7 +1799,7 @@ impl App {
                     None => "Valid until reissued.".into(),
                 });
                 ui.label(format!(
-                    "{} pastes it in OHL-Design under File › Join a network, with the user name \
+                    "{} pastes it in OHL-Design under File › Connect to…, with the user name \
                      {}.",
                     inv.user, inv.user
                 ));

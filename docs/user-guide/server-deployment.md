@@ -99,7 +99,7 @@ An option; personal invitations stay the default and keep working.
 
 The server checks each token's signature (asymmetric keys only), issuer,
 audience and times (issued within the last hour, not expired).
-OHL-Design's **Sign in to a network** window (2026-11-20) and the **web
+OHL-Design's **Connect to…** window (2026-11-20) and the **web
 viewer's** "Sign in with your organisation" (2026-11-21) both sign in
 with the authorization code flow and PKCE, as the same client (the
 audience), in the user's own browser — built, in active development.

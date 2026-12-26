@@ -35,16 +35,14 @@ fn joined(server: &Server, name: &str, user: &str) -> Harness<'static, App> {
     app.joined_dir = crate::temp_dirs::removed_at_end(
         std::env::temp_dir().join(format!("ohl-app-{name}-{user}-{}", std::process::id())),
     );
-    app.join_window = Some(crate::remote::JoinWindow {
-        invitation: server.invitation_for(user).to_string(),
-        user: user.into(),
-        ..Default::default()
-    });
+    app.connect_window = Some(super::connect::window(
+        &server.invitation_for(user).to_string(),
+        user,
+    ));
     let mut h = Harness::builder()
         .with_size(egui::vec2(1500.0, 950.0))
         .build_eframe(|_| app);
-    h.step();
-    h.get_by_label("Join").click();
+    super::connect::press(&mut h);
     run_until(&mut h, |a| {
         a.ready()
             .is_some_and(|r| r.model.remote.is_some() && !r.model.cases.is_empty())

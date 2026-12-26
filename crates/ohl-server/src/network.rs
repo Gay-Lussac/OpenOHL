@@ -361,10 +361,13 @@ impl Server {
                 jobs,
                 authority_thread,
                 token_check,
-                sign_in: net.oidc.as_ref().map(|o| crate::sign_in::OidcOffer {
-                    issuer: o.issuer().to_owned(),
-                    client_id: o.audience().to_owned(),
-                }),
+                sign_in: crate::sign_in::SignInOptions {
+                    oidc: net.oidc.as_ref().map(|o| crate::sign_in::OidcOffer {
+                        issuer: o.issuer().to_owned(),
+                        client_id: o.audience().to_owned(),
+                    }),
+                    kind: Some(crate::sign_in::ServerKind::Network),
+                },
                 network: true,
             },
         )
@@ -1815,7 +1818,7 @@ impl NetHost {
         if o.copy && !o.web && o.model.is_none() && o.working_set.is_none() {
             return Err(format!(
                 "this server holds a network of {} lines: join it with a working set (File › \
-                 Join a network in OHL-Design), or follow one line whole (the command line)",
+                 Connect to… in OHL-Design), or follow one line whole (the command line)",
                 self.models.len()
             ));
         }

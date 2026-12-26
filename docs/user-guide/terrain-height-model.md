@@ -130,6 +130,6 @@ background: while they are, the coarser ones are shown.
   it is not part of the line.
 - **Servers**: a server keeps lines, not backgrounds; the height model
   stays in the project file it was imported into, and a copy made by
-  **File › Join a server** has none (import it there if wanted).
+  **File › Connect to…** has none (import it there if wanted).
   **Join routes from another project** takes the other project's routes,
   never its backgrounds or height model.

@@ -25,7 +25,7 @@ every result must be checked by a qualified engineer.
    [Coordinate system: define](coordinates.md#coordinate-system-define),
    [Reproject project](coordinates.md#reproject-project).
 
-![The start page: New project from the starter template, Open the example (copy), New project, Open, New project from another program, Plugins, Join a server, Join a network, and its user guide button](../images/project/start-page.png)
+![The start page: New project from the starter template, Open the example (copy), New project, Open, New project from another program, Plugins, Connect to, and its user guide button](../images/project/start-page.png)
 
 ## 2. The ground
 

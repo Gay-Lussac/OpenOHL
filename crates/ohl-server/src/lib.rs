@@ -1201,10 +1201,10 @@ pub enum ClientMsg {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         plugins: Option<Vec<PluginHave>>,
     },
-    /// Asked first instead of joining (2026-11-20, the sign-in window):
-    /// how the server takes sign-ins, answered with [`ServerMsg::SignIn`],
-    /// then the connection closes. A server of before closes it
-    /// unanswered (invitations only).
+    /// Asked first instead of joining (2026-11-20): how the server takes
+    /// sign-ins and whether it is a project's or a network's (2026-12-26),
+    /// answered with [`ServerMsg::SignIn`], then the connection closes. A
+    /// server of before closes it unanswered (invitations only).
     SignInOptions {
         /// [`PROTOCOL`].
         protocol: u32,

@@ -12,19 +12,18 @@ kept on your computer as an ordinary `.ohl` file holding a part of a line.
 
 ## Picking a working set
 
-**File › Join a network…**: in the **Sign in to a network** window paste
-the invitation the network's administrator gave you, give your user name
-and join — or sign in with your organisation's account when the network
-offers it ([Signing in to a network](sign-in.md)). The **Join a network**
-window then lists
-your saved working sets (if any) and lets you pick a new one on one line
-(model) of the network:
+**File › Connect to…**: paste the invitation the network's administrator
+gave you, give your user name and connect — or sign in with your
+organisation's account when the network offers it
+([the Connect to… window](connect.md#the-connect-to-window)). The **Pick a
+working set** window then lists your saved working sets (if any) and lets
+you pick a new one on one line (model) of the network:
 
-### The Join a network window
+### The Pick a working set window
 
-![The Join a network window: its user guide button; Your saved working sets with "north part", Open and Delete; A new working set on line L001 by Station range of route L001, 24 structures along 7130 m, from station 2500 m to 4000 m; Show; the answer — 10 structures, 30 sections, 12 jumpers, 0 spacers, 41 objects of context, route L001 stations 1860–4650 m; the Name "middle third" with Save and Open this working set; on the right the map with the route grey and the snapped stretch yellow](../images/user-guide/join-a-network.png)
+![The Pick a working set window: its user guide button; Your saved working sets with "north part", Open and Delete; A new working set on line L001 by Station range of route L001, 24 structures along 7130 m, from station 2500 m to 4000 m; Show; the answer — 10 structures, 30 sections, 12 jumpers, 0 spacers, 41 objects of context, route L001 stations 1860–4650 m; the Name "middle third" with Save and Open this working set; on the right the map with the route grey and the snapped stretch yellow](../images/user-guide/pick-a-working-set.png)
 
-**What it does**: after you signed in, picks what you work on — on one
+**What it does**: after you connected, picks what you work on — on one
 line of the network — shows it as the server snaps it, saves it by name
 and opens it. Built, in active development (not approved yet).
 
@@ -43,7 +42,7 @@ and opens it. Built, in active development (not approved yet).
 
 | Control | Unit | Default | Range | What it does — what changes |
 |---|---|---|---|---|
-| **Join a network: user guide ↗** | | | | Opens this section. |
+| **Pick a working set: user guide ↗** | | | | Opens this section. |
 | **✕** (top right) | | | | Closes the window; nothing is opened or saved. |
 | **Your saved working sets**: a name, **Open**, **Delete** | | | | Only when you saved some. The name's hover says its line, its picks and when it was saved. **Open** opens it (the extent worked out again on the line as it is now). **Delete** removes the saved name and picks from the server **at once, without asking** — nothing of the line goes. |
 | **Line** | — | none | the network's lines you may see: *CODE — NAME (N structures)* | The line (model) the working set is on; a working set is on one line. Choosing another clears what was ticked and the route. |
@@ -146,8 +145,8 @@ connection is lost. Built, in active development (not approved yet).
 | *Line CODE* and a line per pick | What the working set holds, as the server follows it (*route L001*, *stations …*, *area …*). |
 | The grey note | Edits go to the server and come back as rows; the grey context is a drawing, never a result and never used by a check. The check windows here run on what the working set holds (each structure with all its wires) and **do not pull in neighbours beyond it** — other lines' wires within a clearance's reach, other lines' sections on a shared tower, the lines within the field distance: such a result says **NOT ALL CHECKED** and what it left out. The network's own checks, asked of its server, pull them in ([Checks on a working set](#checks-on-a-working-set)). |
 | *context: N tiles kept (x MB)* | How much of the context around the camera is kept in memory. |
-| **Add a route**: *ROUTE (line LINE)*, *, in view*, **Add this route** | The routes of the network not in your working set: those of your line, and those of other lines drawn in the view (*in view*). **Add this route** adds a route of your line: it comes, caught up with everyone's edits, and nothing else of your working set changes. Greyed for another line's route: *A working set is on one line: open that line's own working set (File › Join a network)*. |
-| **Save as** (a name) and **Save** | Saves the working set as it is now under that name on the server, for you (it is then in **Your saved working sets** of the Join a network window). Greyed while the name is empty. |
+| **Add a route**: *ROUTE (line LINE)*, *, in view*, **Add this route** | The routes of the network not in your working set: those of your line, and those of other lines drawn in the view (*in view*). **Add this route** adds a route of your line: it comes, caught up with everyone's edits, and nothing else of your working set changes. Greyed for another line's route: *A working set is on one line: open that line's own working set (File › Connect to…)*. |
+| **Save as** (a name) and **Save** | Saves the working set as it is now under that name on the server, for you (it is then in **Your saved working sets** of the Pick a working set window). Greyed while the name is empty. |
 | A grey or red line | The server's last answer to this window (a refusal in red). |
 
 **What is kept, and what can be lost**:

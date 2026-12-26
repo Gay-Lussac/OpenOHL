@@ -51,6 +51,24 @@ pub struct SignInOptions {
     /// server offers it. Personal invitations are always taken.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub oidc: Option<OidcOffer>,
+    /// What it is a server of (2026-12-26; none: a server of before, which
+    /// does not say). Told before anyone is let in, so the kind only: no
+    /// name of a project, a line or a network.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<ServerKind>,
+}
+
+/// What a server is a server of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ServerKind {
+    /// A project file someone shares: a client has all of it.
+    Project,
+    /// A network: a client picks what to work on.
+    Network,
+    /// Something a later version knows.
+    #[serde(other)]
+    Other,
 }
 
 /// A server's OIDC sign-in: its provider and the client id its tokens are
@@ -77,7 +95,7 @@ impl OidcOffer {
 
 /// What the server of `invitation` takes to join (asked before joining;
 /// 20 s to connect, 10 s for the answer). A server of before 2026-11-20
-/// answers nothing: invitations only.
+/// answers nothing: invitations only, its kind not said.
 pub fn options(invitation: &Invitation) -> Result<SignInOptions, String> {
     match crate::client::ask_once(invitation, &ClientMsg::SignInOptions { protocol: PROTOCOL })? {
         Some(ServerMsg::SignIn(o)) => Ok(o),
@@ -577,6 +595,17 @@ mod tests {
             .host(),
             "id.example.org"
         );
+    }
+
+    /// A server of before says no kind; a later one may say a kind this
+    /// program does not know: neither is taken for another.
+    #[test]
+    fn a_kind_not_said_or_not_known() {
+        let read = |t: &str| serde_json::from_str::<SignInOptions>(t).unwrap().kind;
+        assert_eq!(read("{}"), None);
+        assert_eq!(read(r#"{"kind":"project"}"#), Some(ServerKind::Project));
+        assert_eq!(read(r#"{"kind":"network"}"#), Some(ServerKind::Network));
+        assert_eq!(read(r#"{"kind":"archive"}"#), Some(ServerKind::Other));
     }
 
     #[test]

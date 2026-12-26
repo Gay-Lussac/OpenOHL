@@ -30,7 +30,7 @@ in the windows of the Line and Checks menus.
 
 ## The start page
 
-![The start page: the OpenOHL mark, OHL-Design and its version; New to OpenOHL? with New project from the starter template… and Open the example (copy)…; the tutorial's note; New project…, Open…, New project from another program…, Plugins…, Join a server…, Join a network…; Start page: user guide ↗](../images/project/start-page.png)
+![The start page: the OpenOHL mark, OHL-Design and its version; New to OpenOHL? with New project from the starter template… and Open the example (copy)…; the tutorial's note; New project…, Open…, New project from another program…, Plugins…, Connect to…; Start page: user guide ↗](../images/project/start-page.png)
 
 **What it is**: what OHL-Design shows while no file is open — when it
 starts without a file, and after File › Close. Its buttons, top to
@@ -44,7 +44,7 @@ bottom:
 | **Open…** (⌘O / Ctrl+O) | A project (`.ohl`) or a line file (`.ohl.json`). |
 | **New project from another program…** | Another program's project file read by a project plugin into a new project ([its window](import-export.md#the-new-project-from-another-program-window)). |
 | **Plugins…** | The [Plugin manager](desktop-app.md#the-plugin-manager-window) — install the plugins first, e.g. a project plugin for the previous button. |
-| **Join a server…**, **Join a network…** | Work on a project someone hosts, or on a network's server: [Server mode](server.md#joining), [Signing in to a network](sign-in.md). |
+| **Connect to…** | With an invitation: a project someone shares, or a network. OHL-Design finds out which it is: [the Connect to… window](connect.md#the-connect-to-window). |
 | **Recent** (a list) | The files opened recently, newest first, each with its path under it; a click opens it. Shown once a file has been opened. |
 | **Start page: user guide ↗** | This section. |
 

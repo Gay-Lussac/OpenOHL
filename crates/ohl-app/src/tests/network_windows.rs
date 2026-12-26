@@ -5,8 +5,8 @@
 //! The network windows against their help (the help review's batch V1,
 //! decided 2026-12-06: "Unless it's very critical go ahead with
 //! recommendations"): every window's **Title: user guide ↗** opens its own
-//! page at a section that is a heading of it — Join a server, Host this
-//! project, the People and Roles pages, Join a network, Import bundle here;
+//! page at a section that is a heading of it — Host this project, the
+//! People and Roles pages, Pick a working set, Import bundle here;
 //! the Working set window in `network.rs` (it needs a network's server).
 //! With `OHL_RENDER_PNG` naming a folder (and a GPU) each is rendered as a
 //! user sees it (`<name>.png`, the window or page alone) with the controls
@@ -56,31 +56,19 @@ struct Shot {
 
 const SHOTS: &[Shot] = &[
     Shot {
-        name: "join-a-server",
-        title: "Join a server",
-        guide: crate::remote::JOIN_GUIDE,
-        open: |h| {
-            h.state_mut().join_window = Some(crate::remote::JoinWindow {
-                // A documentation address (TEST-NET-1), an invented code.
-                invitation: "ohl://192.0.2.20:4433/3f2a9c1b07de/80854a1c9e…".into(),
-                user: "tester".into(),
-                ..Default::default()
-            });
-        },
-    },
-    Shot {
         name: "host-this-project",
         title: "Host this project",
         guide: crate::remote::HOST_GUIDE,
         open: |h| h.state_mut().host_window = Some(Default::default()),
     },
     Shot {
-        name: "join-a-network-window",
-        title: "Join a network",
-        guide: crate::network_window::JOIN_GUIDE,
+        name: "pick-a-working-set",
+        title: "Pick a working set",
+        guide: crate::network_window::PICK_GUIDE,
         open: |h| {
-            h.state_mut().join_network_window =
-                Some(crate::network_window::JoinNetworkWindow::sample());
+            let mut w = super::connect::window("", "tester");
+            w.network = crate::network_window::JoinNetworkWindow::sample();
+            h.state_mut().connect_window = Some(w);
         },
     },
     Shot {
@@ -246,16 +234,11 @@ fn network_windows_rendered_for_review() {
     );
     let mut bob = App::empty(Sources::default(), None);
     bob.joined_dir = file.parent().unwrap().join("joined-bob");
-    bob.join_window = Some(crate::remote::JoinWindow {
-        invitation: general.to_string(),
-        user: "bob".into(),
-        ..Default::default()
-    });
+    bob.connect_window = Some(super::connect::window(&general.to_string(), "bob"));
     let mut b = Harness::builder()
         .with_size(egui::vec2(1000.0, 700.0))
         .build_eframe(|_| bob);
-    b.step();
-    b.get_by_label("Join").click();
+    super::connect::press(&mut b);
     run_until(&mut b, |a| {
         a.ready()
             .is_some_and(|r| r.model.remote.is_some() && !r.model.cases.is_empty())
@@ -409,18 +392,13 @@ fn hosting_stops_only_when_asked_and_offline_work_is_kept() {
         } else {
             &personal
         };
-        bob.join_window = Some(crate::remote::JoinWindow {
-            invitation: invitation.to_string(),
-            user: "bob".into(),
-            ..Default::default()
-        });
+        bob.connect_window = Some(super::connect::window(&invitation.to_string(), "bob"));
         let mut b = Harness::builder()
             .with_size(egui::vec2(1000.0, 700.0))
             .build_eframe(|_| bob);
-        b.step();
-        b.get_by_label("Join").click();
+        super::connect::press(&mut b);
         run_until(&mut b, |a| {
-            if let Some(e) = a.join_window.as_ref().and_then(|w| w.error.clone()) {
+            if let Some(e) = a.connect_window.as_ref().and_then(|w| w.error.clone()) {
                 panic!("joining: {e}");
             }
             if let Some(e) = a.failed() {
@@ -605,7 +583,7 @@ fn hosting_stops_only_when_asked_and_offline_work_is_kept() {
 }
 
 /// A join whose thread ends without an answer (it failed on its way) is
-/// said in the Join a server window, never waited for in silence.
+/// said in the Connect to… window, never waited for in silence.
 #[test]
 fn a_join_ending_without_an_answer_says_so() {
     let (tx, rx) = std::sync::mpsc::channel::<crate::remote::JoinEvent>();
@@ -617,19 +595,16 @@ fn a_join_ending_without_an_answer_says_so() {
     let (tx, rx) = std::sync::mpsc::channel::<crate::remote::JoinEvent>();
     drop(tx);
     let mut app = App::empty(Sources::default(), None);
-    app.join_window = Some(crate::remote::JoinWindow {
-        invitation: "ohl://192.0.2.1:4433/x".into(),
-        user: "bob".into(),
-        running: Some(rx),
-        ..Default::default()
-    });
+    let mut w = super::connect::window("ohl://192.0.2.1:4433/x", "bob");
+    w.running = Some(rx);
+    app.connect_window = Some(w);
     let mut h = Harness::builder()
         .with_size(egui::vec2(1000.0, 700.0))
         .build_eframe(|_| app);
     h.run_steps(2);
     let w = h
         .state()
-        .join_window
+        .connect_window
         .as_ref()
         .expect("the window stays open");
     assert_eq!(w.error.as_deref(), Some(crate::remote::JOIN_STOPPED));

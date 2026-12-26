@@ -8,6 +8,22 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-26 (one button that connects)
+
+**Decision (2026-12-26):** "just one button "connect to" or similar that just detects after what it is". Built, in
+active development (not approved yet): [Connecting](../user-guide/connect.md).
+
+- **Connect to…** takes the place of *Join a server…* and *Join a network…*, on the start page and in the File
+  menu. The invitations of both look the same; the server in the invitation says which it is, and the window says
+  in words what comes next.
+- **How it is told**: `sign_in`, the answer a server already gave before a join, carries `kind` (`project` or
+  `network`). Additive, no new protocol number, nothing else told: no name of a project, a line or a network.
+- **Nothing is guessed.** A server of before does not say its kind (nor does one of a later version whose kind this
+  program does not know): the window says so and the user chooses.
+- An answer counts for its own server (address and certificate). Only the server of the invitation given is asked,
+  never one at the start of the program, and without the user name or the access code.
+- The window that follows on a network is called **Pick a working set**, what it does.
+
 ## 2026-12-26 (the lattice codes: holes and bolts not known at a member's end)
 
 Built, in active development (not approved yet). [ASCE 10-97](../theory/asce10.md#tension),

@@ -41,6 +41,7 @@ mod cloud_counts;
 mod cloud_reload;
 mod codes;
 mod color_tool;
+mod connect;
 mod context_tiles;
 mod contours;
 mod controls;

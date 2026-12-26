@@ -37,8 +37,8 @@ cargo run --release -p ohl-app -- examples/synthetic-line/synthetic-line.ohl.jso
 **The start page** ([The start page](project-windows.md#the-start-page)):
 **New project from the starter template…** and **Open the example
 (copy)…** for learning; **New project…**, **Open…**, **New project from
-another program…**, **Plugins…**, **Join a server…**, **Join a
-network…**; the files opened recently.
+another program…**, **Plugins…**, **Connect to…** (a project
+someone shares, or a network: [Connecting](connect.md)); the files opened recently.
 
 **The window** ([Menus, quick bar and pages](desktop-app.md#menus-quick-bar-and-pages)):
 

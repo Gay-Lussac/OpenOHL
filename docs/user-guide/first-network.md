@@ -77,8 +77,10 @@ too.
 
 In OHL-Design:
 
-1. **File › Join a network**: paste the invitation, give the user name, pick
-   the routes to work on ([working sets](working-set.md)).
+1. **File › Connect to…** ([its window](connect.md#the-connect-to-window)):
+   paste the invitation, give the user name; it says that it is a network.
+   Press **Connect**, then pick the routes to work on
+   ([working sets](working-set.md)).
 2. **Versions › Offline copy › Export working set for offline work…**: choose
    a file and press **Export**.
 3. Leave the network, open the file, work on it as on any project, and

@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The copy a join replaces (help review V1-3, 2026-12-08). File › Join a
-//! server writes the project into OHL-Design's folder of joined projects,
-//! one file per server and user, and Join a network one per server, user
-//! and line; the next join replaces it. Work done in that file offline
+//! The copy a join replaces (help review V1-3, 2026-12-08). File › Connect
+//! to… writes a shared project into OHL-Design's folder of joined projects,
+//! one file per server and user, and a network's working set into one per
+//! server, user and line; the next join replaces it. Work done in that file offline
 //! (opened with File › Open) would be lost without a word: before a join
 //! replaces it, a copy that may hold something the server lacks is kept
 //! beside it under a dated name — never deleted by OpenOHL — and said.

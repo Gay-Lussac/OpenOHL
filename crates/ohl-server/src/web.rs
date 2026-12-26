@@ -219,7 +219,7 @@ pub(crate) async fn listen(
     jobs: std_mpsc::Sender<Job>,
     gate: Arc<Gate>,
     token_check: Option<crate::server::TokenCheck>,
-    sign_in: Option<crate::sign_in::OidcOffer>,
+    sign_in: crate::sign_in::SignInOptions,
 ) {
     let scenes = Arc::new(Scenes::new());
     let slots = Arc::new(Semaphore::new(MAX_CONNECTIONS));
@@ -274,8 +274,8 @@ struct Entry {
     pending: Pending,
     /// Phase 13: a network's checker of sign-in tokens.
     token_check: Option<crate::server::TokenCheck>,
-    /// Its sign-in offered (the sign-in page, 2026-11-20).
-    sign_in: Option<crate::sign_in::OidcOffer>,
+    /// What it tells before a join (the sign-in page, 2026-11-20).
+    sign_in: crate::sign_in::SignInOptions,
 }
 
 /// An HTTP request's head.
@@ -454,7 +454,7 @@ async fn connection(
             // token endpoint, so the policy names the provider's origin —
             // taken from the server's configured issuer only, never from
             // the request.
-            if let Some(origin) = entry.sign_in.as_ref().and_then(provider_origin) {
+            if let Some(origin) = entry.sign_in.oidc.as_ref().and_then(provider_origin) {
                 connect.push(' ');
                 connect.push_str(&origin);
             }
@@ -539,9 +539,7 @@ async fn websocket<S: AsyncRead + AsyncWrite + Unpin>(
         // The join page's question: answered, then the WebSocket goes.
         ClientMsg::SignInOptions { protocol } => {
             let msg = if protocol == PROTOCOL {
-                ServerMsg::SignIn(crate::sign_in::SignInOptions {
-                    oidc: entry.sign_in.clone(),
-                })
+                ServerMsg::SignIn(entry.sign_in)
             } else {
                 ServerMsg::Refused {
                     reason: crate::protocol_refusal(protocol),

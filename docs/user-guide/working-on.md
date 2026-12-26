@@ -355,7 +355,7 @@ measured on the synthetic country of 12 000 pylons). See the
 
 ## Not there yet
 
-- On a network, the working set you joined with (File › Join a network)
+- On a network, the working set you joined with (File › Connect to…)
   is what your file holds; **Working on** picks among its routes. The
   network's server already checks a working set of routes with the other
   routes within reach ([Checks on a working set](working-set.md#checks-on-a-working-set)).

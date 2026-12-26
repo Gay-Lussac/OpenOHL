@@ -4,7 +4,7 @@
 
 //! The Stop hosting window (help review V1-1, 2026-12-08): while
 //! OHL-Design hosts a project, Open, Close, New project, the example,
-//! Quit (also the window's ✕), Stop hosting and joining another server
+//! Quit (also the window's ✕), Stop hosting and Connect to…
 //! ask first — naming who is connected, and that an edit of theirs the
 //! server has not confirmed is lost — as OHL-Server's *Stop the server*
 //! does. Escape (or Cancel, or ✕) keeps hosting.
@@ -16,8 +16,8 @@ use crate::files::FileAction;
 /// The manual's section of the Stop hosting window.
 pub const STOP_HOSTING_GUIDE: (&str, &str) = ("user-guide/server", "the-stop-hosting-window");
 
-/// Whether `action` stops the server this application hosts (joining
-/// another server stops it once joined).
+/// Whether `action` stops the server this application hosts (connecting to
+/// another one stops it once joined).
 pub(crate) fn stops_hosting(action: &FileAction) -> bool {
     matches!(
         action,
@@ -28,8 +28,7 @@ pub(crate) fn stops_hosting(action: &FileAction) -> bool {
             | FileAction::NewStarter
             | FileAction::OpenExample
             | FileAction::Leave
-            | FileAction::Join
-            | FileAction::JoinNetwork
+            | FileAction::Connect
     )
 }
 
@@ -43,11 +42,10 @@ pub(crate) fn words(action: &FileAction) -> (&'static str, &'static str) {
             ("A new project", "Stop hosting and start a new project")
         }
         FileAction::OpenExample => ("Opening the example", "Stop hosting and open the example"),
-        FileAction::Join => (
-            "Joining another server",
-            "Go on (hosting stops once joined)",
+        FileAction::Connect => (
+            "Connecting to another project or to a network",
+            "Go on (hosting stops once connected)",
         ),
-        FileAction::JoinNetwork => ("Joining a network", "Go on (hosting stops once joined)"),
         _ => ("Stopping hosting", "Stop hosting"),
     }
 }

@@ -1899,8 +1899,9 @@ pub(crate) struct Listening {
     pub(crate) authority_thread: std::thread::JoinHandle<()>,
     /// Phase 13: a network's checker of sign-in tokens (OIDC), if any.
     pub(crate) token_check: Option<TokenCheck>,
-    /// Its sign-in offered to the clients (the sign-in window, 2026-11-20).
-    pub(crate) sign_in: Option<crate::sign_in::OidcOffer>,
+    /// What it tells before a join: the sign-in it offers (2026-11-20) and
+    /// whether it is a project's or a network's server (2026-12-26).
+    pub(crate) sign_in: crate::sign_in::SignInOptions,
     /// A network's server (its personal invitations made by its
     /// authority: generations, expiry).
     pub(crate) network: bool,
@@ -2006,7 +2007,10 @@ impl Server {
                 jobs,
                 authority_thread,
                 token_check: None,
-                sign_in: None,
+                sign_in: crate::sign_in::SignInOptions {
+                    oidc: None,
+                    kind: Some(crate::sign_in::ServerKind::Project),
+                },
                 network: false,
             },
         )
@@ -2296,7 +2300,7 @@ struct Limits {
     /// The places of joined connections.
     slots: Arc<tokio::sync::Semaphore>,
     token_check: Option<TokenCheck>,
-    sign_in: Option<crate::sign_in::OidcOffer>,
+    sign_in: crate::sign_in::SignInOptions,
 }
 
 /// One client: hello, the copy, then requests in and broadcasts out.
@@ -2326,9 +2330,7 @@ async fn connection(
         // goes (2026-11-20).
         Some(ClientMsg::SignInOptions { protocol }) => {
             let msg = if protocol == PROTOCOL {
-                ServerMsg::SignIn(crate::sign_in::SignInOptions {
-                    oidc: limits.sign_in.clone(),
-                })
+                ServerMsg::SignIn(limits.sign_in)
             } else {
                 ServerMsg::Refused {
                     reason: crate::protocol_refusal(protocol),

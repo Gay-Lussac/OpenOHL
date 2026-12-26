@@ -7,8 +7,8 @@
 //! opened like any project, then fed the server's rows after edits of the
 //! whole model: taken in place (the line kept beside the session checked
 //! against the line made again whole after every edit, as every test's),
-//! and the replica's line the one a replica written again holds. The Join
-//! a network window's picture (`OHL_SHOTS`).
+//! and the replica's line the one a replica written again holds. The
+//! Pick a working set window's picture (`OHL_SHOTS`).
 
 use super::*;
 use ohl_server::{Position, RowsMsg};
@@ -136,7 +136,7 @@ fn a_replica_takes_the_servers_rows_in_place() {
     );
 }
 
-/// The Join a network window as a user sees it after Show (`OHL_SHOTS`:
+/// The Pick a working set window as a user sees it after Show (`OHL_SHOTS`:
 /// the user guide's picture).
 #[test]
 fn join_a_network_window_image() {
@@ -147,23 +147,24 @@ fn join_a_network_window_image() {
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1400.0, 900.0))
         .build_eframe(|_| App::with_model(model, None));
-    harness.state_mut().join_network_window =
-        Some(crate::network_window::JoinNetworkWindow::sample());
+    let mut w = super::connect::window("", "tester");
+    w.network = crate::network_window::JoinNetworkWindow::sample();
+    harness.state_mut().connect_window = Some(w);
     harness.run();
     harness.run();
     harness
         .render()
         .unwrap()
-        .save(format!("{dir}/join-a-network.png"))
+        .save(format!("{dir}/pick-a-working-set.png"))
         .unwrap();
 }
 
-/// The Sign in to a network window against a local network's server
+/// The Connect to… window against a local network's server
 /// (a throwaway PostgreSQL cluster, invented users) with OIDC sign-in from
 /// a fake identity provider on the loopback: the server asked how it takes
-/// sign-ins, the invitation's end said, the organisation's sign-in done in
+/// sign-ins and what it is, the invitation's end said, the organisation's sign-in done in
 /// the "browser" (the provider's page played by the test), joined with it
-/// to the Join a network window; Escape closes the window. With
+/// to the Pick a working set window; Escape closes the window. With
 /// `OHL_SHOTS` (made as `USER=tester`): the user guide's picture.
 #[test]
 fn signing_in_to_a_local_network() {
@@ -222,9 +223,7 @@ fn signing_in_to_a_local_network() {
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1000.0, 700.0))
         .build_eframe(|_| App::with_model(model, None));
-    let mut w = crate::network_window::JoinNetworkWindow::new("tester".into());
-    w.sign_in.invitation = invitation.clone();
-    harness.state_mut().join_network_window = Some(w);
+    harness.state_mut().connect_window = Some(super::connect::window(&invitation, "tester"));
     let wait = |h: &mut Harness<'_, App>, what: &str, done: &dyn Fn(&App) -> bool| {
         let t0 = std::time::Instant::now();
         while !done(h.state()) {
@@ -234,12 +233,16 @@ fn signing_in_to_a_local_network() {
         }
         h.run_steps(2);
     };
-    let sign_in = |a: &App| -> bool {
-        a.join_network_window
+    wait(&mut harness, "the server asked", &|a: &App| {
+        a.connect_window
             .as_ref()
-            .is_some_and(|w| w.sign_in.options_known())
-    };
-    wait(&mut harness, "the server asked", &sign_in);
+            .is_some_and(|w| w.kind() == Some(ohl_server::sign_in::ServerKind::Network))
+    });
+    assert!(
+        harness
+            .query_by_label("A network: you pick what to work on")
+            .is_some()
+    );
     assert!(harness.query_by_label_contains("valid until").is_some());
     assert!(
         harness
@@ -250,12 +253,12 @@ fn signing_in_to_a_local_network() {
         assert_eq!(crate::files::user(), "tester", "made with USER=tester");
         let image = harness.render().unwrap();
         let ppp = image.width() as f32 / 1000.0;
-        let image = match super::tool_shots::window_rect(&harness, "Sign in to a network") {
+        let image = match super::tool_shots::window_rect(&harness, crate::connect::TITLE) {
             Some(rect) => super::tool_shots::crop(&image, rect, ppp),
             None => image,
         };
         image
-            .save(format!("{dir}/sign-in-to-a-network.png"))
+            .save(format!("{dir}/connect-to-a-network.png"))
             .unwrap();
     }
     // Signed in in the "browser".
@@ -286,7 +289,7 @@ fn signing_in_to_a_local_network() {
             .contains("close this tab")
     );
     let signed = |a: &App| -> bool {
-        a.join_network_window
+        a.connect_window
             .as_ref()
             .is_some_and(|w| w.sign_in.signed().is_some())
     };
@@ -296,23 +299,21 @@ fn signing_in_to_a_local_network() {
             .query_by_label_contains("Signed in as 00u-tester")
             .is_some()
     );
-    // Joined with the sign-in: the Join a network window.
-    harness.get_by_label("Join with your sign-in").click();
+    // Joined with the sign-in: the Pick a working set window.
+    harness.get_by_label("Connect with your sign-in").click();
     wait(&mut harness, "joined", &|a: &App| {
-        a.join_network_window
+        a.connect_window
             .as_ref()
-            .is_some_and(|w| w.joined_network())
+            .is_some_and(|w| w.network.picking())
     });
-    // (Its title and its user guide button both say "Join a network".)
+    // (Its title and its user guide button both say "Pick a working set".)
     assert!(
         harness
-            .query_by_label("Join a network: user guide ↗")
+            .query_by_label("Pick a working set: user guide ↗")
             .is_some()
     );
     // Escape closes the sign-in window, nothing changes.
-    let mut w = crate::network_window::JoinNetworkWindow::new("tester".into());
-    w.sign_in.invitation = invitation;
-    harness.state_mut().join_network_window = Some(w);
+    harness.state_mut().connect_window = Some(super::connect::window(&invitation, "tester"));
     harness.run_steps(2);
     for pressed in [true, false] {
         harness.input_mut().events.push(egui::Event::Key {
@@ -324,7 +325,7 @@ fn signing_in_to_a_local_network() {
         });
     }
     harness.run_steps(2);
-    assert!(harness.state().join_network_window.is_none());
+    assert!(harness.state().connect_window.is_none());
     server.stop();
 }
 

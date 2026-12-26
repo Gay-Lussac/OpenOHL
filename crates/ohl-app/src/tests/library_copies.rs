@@ -217,16 +217,14 @@ fn a_cleaned_working_copy_takes_nothing_from_a_servers_project() {
     );
     let mut app = App::empty(Sources::default(), None);
     app.joined_dir = dir;
-    app.join_window = Some(crate::remote::JoinWindow {
-        invitation: server.invitation_for("tester").to_string(),
-        user: "tester".into(),
-        ..Default::default()
-    });
+    app.connect_window = Some(super::connect::window(
+        &server.invitation_for("tester").to_string(),
+        "tester",
+    ));
     let mut h = Harness::builder()
         .with_size(egui::vec2(1500.0, 950.0))
         .build_eframe(|_| app);
-    h.step();
-    h.get_by_label("Join").click();
+    super::connect::press(&mut h);
     run_until(&mut h, |a| {
         a.ready()
             .is_some_and(|r| r.model.remote.is_some() && !r.model.cases.is_empty())

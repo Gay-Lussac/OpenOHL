@@ -463,8 +463,8 @@ fn the_python_console_drives_the_project() {
     harness.get_by_label_contains("Python 3.");
 }
 
-/// Server mode: two applications join a hosted project (File › Join a
-/// server); an edit in one reaches the other; a structure in a Move
+/// Server mode: two applications join a hosted project (File ›
+/// Connect to…); an edit in one reaches the other; a structure in a Move
 /// window is held; an admin makes a viewer a designer; undo is per user.
 #[test]
 fn two_applications_share_a_hosted_project() {
@@ -496,16 +496,14 @@ fn two_applications_share_a_hosted_project() {
     let open = |user: &str| {
         let mut app = App::empty(Sources::default(), None);
         app.joined_dir = dir.join(user);
-        app.join_window = Some(crate::remote::JoinWindow {
-            invitation: server.invitation_for(user).to_string(),
-            user: user.into(),
-            ..Default::default()
-        });
+        app.connect_window = Some(super::connect::window(
+            &server.invitation_for(user).to_string(),
+            user,
+        ));
         let mut h = Harness::builder()
             .with_size(egui::vec2(1500.0, 950.0))
             .build_eframe(|_| app);
-        h.step();
-        h.get_by_label("Join").click();
+        super::connect::press(&mut h);
         run_until(&mut h, |a| {
             a.ready()
                 .is_some_and(|r| r.model.remote.is_some() && !r.model.cases.is_empty())

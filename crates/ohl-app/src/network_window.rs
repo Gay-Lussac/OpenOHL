@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! OHL-Design on a country server's network (ADR-0013, phase 6): File ›
-//! Join a network picks a **working set** — whole routes (ticked in a
+//! Connect to… ([`crate::connect`]), told a network, picks a **working set** — whole routes (ticked in a
 //! list or clicked on the map), a part of a route by station range or from
 //! one structure to another, or an area drawn on the map — shows it as the
 //! server snaps it out to whole tension sections, saves it by name, and
@@ -19,7 +19,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use eframe::egui;
 use ohl_server::client::{Incoming, Joined, NetJoin, Progress, join_network};
@@ -28,9 +28,9 @@ use ohl_session::working_set::{ExtentSummary, Pick, RouteDetail, WorkingSetSpec}
 
 use crate::remote::{JoinEvent, Remote};
 
-/// The manual's section of the Join a network window (the help pages'
+/// The manual's section of the Pick a working set window (the help pages'
 /// guidelines § 1: every window opens its own section).
-pub const JOIN_GUIDE: (&str, &str) = ("user-guide/working-set", "the-join-a-network-window");
+pub const PICK_GUIDE: (&str, &str) = ("user-guide/working-set", "the-pick-a-working-set-window");
 /// The manual's section of File › Working set.
 pub const WORKING_SET_GUIDE: (&str, &str) = ("user-guide/working-set", "the-working-set-window");
 
@@ -119,12 +119,14 @@ struct Map {
     scale: f64,
 }
 
-/// File › Join a network: first the **Sign in to a network** window
-/// ([`crate::sign_in`]), then the working set picked.
+/// How long a server joined as a network has to tell what it holds (a
+/// project's server says it is none, or nothing).
+const TOLD: Duration = Duration::from_secs(10);
+
+/// A network joined from File › Connect to… ([`crate::connect`]): the
+/// **Pick a working set** window.
 #[derive(Default)]
 pub struct JoinNetworkWindow {
-    /// The sign-in (invitation, user name, organisation's sign-in).
-    pub sign_in: crate::sign_in::SignIn,
     /// User name (as signed in).
     pub user: String,
     /// Why the last attempt failed.
@@ -133,6 +135,8 @@ pub struct JoinNetworkWindow {
     signed: Option<ohl_server::sign_in::SignedIn>,
     connecting: Option<Receiver<Result<(Joined, Invitation), String>>>,
     browse: Option<(Joined, Invitation)>,
+    /// Joined since, while the network has not told what it holds.
+    waiting: Option<Instant>,
     info: Option<NetworkInfo>,
     model: Option<String>,
     /// How it is picked.
@@ -158,7 +162,7 @@ pub struct JoinNetworkWindow {
 
 /// Connects to look around (no working set yet), in the background
 /// (with the organisation's sign-in when `token`).
-fn connect(
+fn look_around(
     invitation: Invitation,
     user: String,
     token: Option<String>,
@@ -263,13 +267,33 @@ pub fn start_open(
 }
 
 impl JoinNetworkWindow {
-    /// The window for `user`, not connected.
-    pub fn new(user: String) -> Self {
-        Self {
-            sign_in: crate::sign_in::SignIn::new(user.clone()),
+    /// Joins the network of `invitation` as `user` (with the organisation's
+    /// sign-in when `signed`); [`Self::picking`] once it told what it holds,
+    /// else [`Self::error`].
+    pub fn connect(
+        &mut self,
+        invitation: Invitation,
+        user: String,
+        signed: Option<ohl_server::sign_in::SignedIn>,
+        ctx: &egui::Context,
+    ) {
+        let token = signed.as_ref().map(|s| s.id_token().to_owned());
+        *self = Self {
+            connecting: Some(look_around(invitation, user.clone(), token, ctx.clone())),
             user,
+            signed,
             ..Self::default()
-        }
+        };
+    }
+
+    /// Whether the join is under way.
+    pub fn connecting(&self) -> bool {
+        self.connecting.is_some() || self.waiting.is_some()
+    }
+
+    /// Whether the network told what it holds: its working set is picked.
+    pub fn picking(&self) -> bool {
+        self.info.is_some()
     }
 
     /// The window as it looks after a station range was shown, without a
@@ -405,12 +429,6 @@ impl JoinNetworkWindow {
         }
     }
 
-    /// Whether joined to look around (past the sign-in; tests).
-    #[cfg(test)]
-    pub fn joined_network(&self) -> bool {
-        self.browse.is_some()
-    }
-
     /// The picks of the controls (or why there are none).
     fn picks(&self) -> Result<Vec<Pick>, String> {
         match self.mode {
@@ -451,8 +469,30 @@ impl JoinNetworkWindow {
         }
     }
 
-    /// The messages of the browsing connection.
-    fn poll(&mut self) {
+    /// The answers of the background work: joined, the network's messages.
+    pub fn poll(&mut self) {
+        if let Some(rx) = &self.connecting {
+            match rx.try_recv() {
+                Ok(Ok(b)) => {
+                    self.connecting = None;
+                    self.waiting = Some(Instant::now());
+                    self.browse = Some(b);
+                    self.send(ClientMsg::WorkingSets);
+                }
+                Ok(Err(e)) => {
+                    self.connecting = None;
+                    self.error = Some(e);
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    self.connecting = None;
+                    self.error = Some(crate::remote::JOIN_STOPPED.into());
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => {}
+            }
+        }
+        if self.waiting.is_some_and(|t| t.elapsed() > TOLD) {
+            self.not_a_network();
+        }
         let Some((j, _)) = &self.browse else {
             return;
         };
@@ -478,6 +518,7 @@ impl JoinNetworkWindow {
                         self.map.scale = 340.0 / (b[2] - b[0]).max(b[3] - b[1]).max(1.0);
                     }
                     self.info = Some(*info);
+                    self.waiting = None;
                 }
                 ServerMsg::Extent { id, result, .. } => {
                     if let Some((asked, picks)) = self.asking.take() {
@@ -493,6 +534,13 @@ impl JoinNetworkWindow {
                 }
                 ServerMsg::RouteDetail { result: Err(e), .. } => self.error = Some(e),
                 ServerMsg::WorkingSets { sets } => self.saved = sets,
+                // A project's server says so of a network's question.
+                ServerMsg::Notice { text }
+                    if self.info.is_none() && text.contains("hosts a project file") =>
+                {
+                    self.not_a_network();
+                    return;
+                }
                 ServerMsg::Notice { text } => self.error = Some(text),
                 _ => {}
             }
@@ -500,7 +548,20 @@ impl JoinNetworkWindow {
         if let Some(why) = closed {
             self.error = Some(format!("disconnected: {why}"));
             self.browse = None;
+            self.waiting = None;
         }
+    }
+
+    /// Joined, but it is no network's server: left, and said.
+    fn not_a_network(&mut self) {
+        self.waiting = None;
+        self.browse = None;
+        self.error = Some(
+            "The server let you in but told nothing of a network: it may be a project someone \
+             shares. With its general invitation your user name is now taken there: give \
+             another one, or ask its host for a personal invitation."
+                .into(),
+        );
     }
 
     fn send(&mut self, msg: ClientMsg) {
@@ -511,8 +572,8 @@ impl JoinNetworkWindow {
         }
     }
 
-    /// The window; `Some` once a working set is open (its replica file,
-    /// the connection).
+    /// The window, while [`Self::picking`]; `Some` once a working set is
+    /// open (its replica file, the connection).
     pub fn ui(
         &mut self,
         ctx: &egui::Context,
@@ -520,18 +581,6 @@ impl JoinNetworkWindow {
         dir: &Path,
     ) -> Option<(PathBuf, Box<Remote>)> {
         let mut joined = None;
-        if let Some(rx) = &self.connecting
-            && let Ok(r) = rx.try_recv()
-        {
-            self.connecting = None;
-            match r {
-                Ok(b) => {
-                    self.browse = Some(b);
-                    self.send(ClientMsg::WorkingSets);
-                }
-                Err(e) => self.error = Some(e),
-            }
-        }
         if let Some(rx) = &self.opening {
             match crate::remote::join_events(rx, &mut self.progress) {
                 Some(Ok(j)) => joined = Some(j),
@@ -542,7 +591,6 @@ impl JoinNetworkWindow {
                 self.opening = None;
             }
         }
-        self.poll();
         // The routes of the line chosen: their structures asked once.
         if let (Some(info), Some(model)) = (&self.info, self.model.clone()) {
             let want: Vec<String> = info
@@ -560,56 +608,13 @@ impl JoinNetworkWindow {
             }
         }
         let mut open_spec: Option<WorkingSetSpec> = None;
-        if self.browse.is_none() && self.info.is_none() {
-            // First the sign-in, a window of its own.
-            let mut asked = None;
-            egui::Window::new("Sign in to a network")
-                .open(open)
-                .collapsible(false)
-                .resizable(false)
-                .default_width(520.0)
-                .show(ctx, |ui| {
-                    asked = self.sign_in.ui(ui, self.connecting.is_some());
-                    if let Some(e) = &self.error {
-                        crate::menu::error_label(ui, e);
-                    }
-                    if self.connecting.is_some() {
-                        ui.horizontal(|ui| {
-                            ui.spinner();
-                            ui.label("connecting…");
-                        });
-                    }
-                });
-            match asked {
-                Some(crate::sign_in::SignInAction::Cancel) => *open = false,
-                Some(crate::sign_in::SignInAction::Join {
-                    invitation,
-                    user,
-                    signed,
-                }) => {
-                    self.error = None;
-                    self.user = user.clone();
-                    self.signed = signed.as_deref().cloned();
-                    let token = signed.map(|s| s.id_token().to_owned());
-                    self.connecting = Some(connect(invitation, user, token, ctx.clone()));
-                }
-                None => {}
-            }
-            if !*open {
-                self.sign_in.cancel();
-            }
-            if self.connecting.is_some() {
-                ctx.request_repaint_after(Duration::from_millis(100));
-            }
-            return joined;
-        }
-        egui::Window::new("Join a network")
+        egui::Window::new("Pick a working set")
             .open(open)
             .collapsible(false)
             .resizable(true)
             .default_width(780.0)
             .show(ctx, |ui| {
-                crate::help::guide_button(ui, "Join a network", JOIN_GUIDE);
+                crate::help::guide_button(ui, "Pick a working set", PICK_GUIDE);
                 ui.horizontal_top(|ui| {
                     ui.vertical(|ui| {
                         ui.set_width(390.0);
@@ -647,7 +652,7 @@ impl JoinNetworkWindow {
                 ctx.clone(),
             ));
         }
-        if self.connecting.is_some() || self.opening.is_some() || self.asking.is_some() {
+        if self.opening.is_some() || self.asking.is_some() {
             ctx.request_repaint_after(Duration::from_millis(100));
         }
         joined
@@ -1177,7 +1182,7 @@ pub fn working_set_window(ctx: &egui::Context, remote: &mut Remote) -> Option<(S
                                 .add_enabled(same, egui::Button::new("Add this route"))
                                 .on_disabled_hover_text(
                                     "A working set is on one line: open that line's own \
-                                     working set (File › Join a network)",
+                                     working set (File › Connect to…)",
                                 )
                                 .clicked()
                             {

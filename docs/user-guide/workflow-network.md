@@ -15,8 +15,8 @@ yet).
    — the port, what users the project does not know may do, the web
    client. The window gives the **invitation** to send
    ([Invitations](server.md#invitations)).
-2. **Join it**, on the other computers: File › Join a server…
-   ([The Join a server window](server.md#the-join-a-server-window)), the
+2. **Join it**, on the other computers: File › Connect to…
+   ([The Connect to… window](connect.md#the-connect-to-window)), the
    invitation pasted. The project is copied to the folder of joined
    projects ([A joined copy kept before it is replaced](server.md#a-joined-copy-kept-before-it-is-replaced)).
 3. **Work together** ([Working together](server.md#working-together)):
@@ -50,10 +50,11 @@ yet).
 
 ### For a designer in OHL-Design
 
-1. **Sign in**: File › Join a network… › Sign in ([Sign in to a network](sign-in.md#sign-in-to-a-network)).
+1. **Connect**: File › Connect to… ([The Connect to… window](connect.md#the-connect-to-window)),
+   with the invitation or [your organisation's sign-in](sign-in.md).
 2. **Pick a working set** on one line of the network — whole routes, a
    station range, structure to structure or an area — see what it holds
-   (**Show**) and open it: [The Join a network window](working-set.md#the-join-a-network-window).
+   (**Show**) and open it: [The Pick a working set window](working-set.md#the-pick-a-working-set-window).
 3. **Work in it**: File › Working set… ([The Working set window](working-set.md#the-working-set-window))
    to add a route or save the working set under a name. A check run here
    reads what the file holds and says **NOT ALL CHECKED** for what it
@@ -69,4 +70,4 @@ yet).
    [The Import bundle window](offline-working-set.md#the-import-bundle-window)
    brings the work in.
 
-![The Join a network window: the saved working sets, a new working set by station range of a route, the answer with the structures and sections it holds and their context, its name, and the map with the stretch picked](../images/user-guide/join-a-network.png)
+![The Pick a working set window: the saved working sets, a new working set by station range of a route, the answer with the structures and sections it holds and their context, its name, and the map with the stretch picked](../images/user-guide/pick-a-working-set.png)

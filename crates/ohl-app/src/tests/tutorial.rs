@@ -438,7 +438,7 @@ fn the_tutorial_builds_a_first_line() {
         &[
             "version ",
             "The tutorial goes from the starter template",
-            "Join a server…",
+            "Start page: user guide",
         ],
         30.0,
     );

@@ -121,11 +121,12 @@ fn web_clients_join_and_follow() {
     assert!(link.ends_with(&format!("/#code={general}")), "{link}");
     let personal = server.web_link(Some("bob b")).unwrap();
     assert!(personal.contains("#user=bob%20b&code="), "{personal}");
-    // The sign-in window's question (2026-11-20): a project's server takes
-    // invitations only.
+    // The question before a join (2026-11-20): a project's server takes
+    // invitations only, and says that it is one — nothing of the project.
+    let told = crate::sign_in::options(&server.invitation).unwrap();
     assert_eq!(
-        crate::sign_in::options(&server.invitation).unwrap(),
-        crate::sign_in::SignInOptions::default()
+        serde_json::to_value(&told).unwrap(),
+        serde_json::json!({"kind": "project"})
     );
     let rt = tokio::runtime::Runtime::new().unwrap();
 
@@ -141,7 +142,7 @@ fn web_clients_join_and_follow() {
         )
         .await;
         assert!(
-            matches!(next(&mut w).await, Some(ServerMsg::SignIn(o)) if o.oidc.is_none()),
+            matches!(next(&mut w).await, Some(ServerMsg::SignIn(o)) if o == told),
             "the sign-in options"
         );
         let page = http(addr, fp, "GET / HTTP/1.1\r\nHost: x\r\n\r\n").await;
@@ -610,11 +611,14 @@ fn the_web_page_signs_in_with_the_organisation() {
         send(&mut w, &ClientMsg::SignInOptions { protocol: PROTOCOL }).await;
         match next(&mut w).await {
             Some(ServerMsg::SignIn(o)) => assert_eq!(
-                o.oidc,
-                Some(OidcOffer {
-                    issuer: idp.issuer.clone(),
-                    client_id: "ohl-web".into()
-                })
+                o,
+                crate::sign_in::SignInOptions {
+                    oidc: Some(OidcOffer {
+                        issuer: idp.issuer.clone(),
+                        client_id: "ohl-web".into()
+                    }),
+                    kind: Some(crate::sign_in::ServerKind::Network),
+                }
             ),
             other => panic!("{other:?}"),
         }

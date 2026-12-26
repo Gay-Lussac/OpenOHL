@@ -51,8 +51,8 @@ pub fn steps(o: &Overview, r: &RightsView) -> [Step; 4] {
         },
         Step {
             title: "Invite the people who work on it",
-            how: "Users and groups › Invite a user…: each gets a personal invitation, pasted in \
-                  OHL-Design under File › Join a network.",
+            how: "Users and groups › Invite a user…: each gets a personal invitation and \
+                  pastes it in OHL-Design (File › Connect to…).",
             page: Page::Users,
             done: !others.is_empty(),
         },

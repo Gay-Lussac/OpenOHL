@@ -28,6 +28,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Clipping offsets of a pull | OHL-Design | Project › Sections › Clipping offsets of a pull… | [stringing-charts#clipping-offsets-of-a-pull](stringing-charts.md#clipping-offsets-of-a-pull) |
 | Colour tool | OHL-Design | any colour cell or colour button | [colour-tool](colour-tool.md#colour-tool) |
 | Conductor paths table | OHL-Design | Tables menu / quick bar | [tables#the-conductor-paths-table](tables.md#the-conductor-paths-table) |
+| Connect to… | OHL-Design | File › Connect to… | [connect#the-connect-to-window](connect.md#the-connect-to-window) |
 | Connection | OHL-Server | Connect mode | the top bar's User guide: [ohl-server](ohl-server.md) |
 | Continuous members | OHL-Structure | Design › Continuous members… | [structure-design#continuous-members](structure-design.md#continuous-members) |
 | Contour lines | OHL-Design | Project › Terrain › Contour lines… | [terrain-surfaces#contour-lines](terrain-surfaces.md#contour-lines) |
@@ -82,8 +83,6 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Insulator assemblies table (String library table until 2026-12-09) | OHL-Design | Tables menu / quick bar | [tables#the-insulator-assemblies-table](tables.md#the-insulator-assemblies-table) |
 | Internal clearances | OHL-Design | Checks › Internal clearances… | [internal-clearances](internal-clearances.md) |
 | Inventory — tools | OHL-Design | E; quick bar | [tools#the-inventory](tools.md#the-inventory) |
-| Join a network | OHL-Design | File › Join a network… | [working-set#the-join-a-network-window](working-set.md#the-join-a-network-window) (new) |
-| Join a server | OHL-Design | File › Join a server… | [server#the-join-a-server-window](server.md#the-join-a-server-window) (new) |
 | Join routes from another project | OHL-Design | File › Import › Join routes from another project… | [join-routes#the-join-routes-window](join-routes.md#the-join-routes-window) |
 | Join two conductor paths | OHL-Design | Add jumper between two paths | [join-conductor-paths](join-conductor-paths.md#join-two-conductor-paths) |
 | Joint details | OHL-Structure | Design menu; Detail view | [structure-joints#joint-details](structure-joints.md#joint-details) |
@@ -138,6 +137,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Parameters per route | OHL-Design | Project › Criteria › Parameters per route… | [route-parameters#parameters-per-route](route-parameters.md#parameters-per-route) |
 | People / Roles pages | OHL-Design | View › People, Roles | [server#the-people-page](server.md#the-people-page), [#the-roles-page](server.md#the-roles-page) (new) |
 | Performed checks | OHL-Design | Checks › Performed checks… | [performed-checks](performed-checks.md) |
+| Pick a working set | OHL-Design | File › Connect to…, told a network | [working-set#the-pick-a-working-set-window](working-set.md#the-pick-a-working-set-window) (new) |
 | Plan / Profile / 3D views (the Profile page's bar; View › Pages) | OHL-Design | View › Pages | [views](views.md); the Profile bar: [views#the-profile-view](views.md#the-profile-view) |
 | Plan set | OHL-Design | Plans & sheets › Plan set… | [drawings#plan-sets](drawings.md#plan-sets) |
 | Plugin check windows (generic) | OHL-Design | Checks › (plugin submenu) › (check)… | none |
@@ -169,7 +169,6 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Section | OHL-Foundations | Foundation › Section; View | [foundations-app#the-section](foundations-app.md#the-section) |
 | Sections table | OHL-Design | Tables menu / quick bar | [tables#the-sections-table](tables.md#the-sections-table) |
 | Sheet preview (window; View › Sheet preview menu) | OHL-Design | Profile sheets › Preview sheet; View › Sheet preview | [profile-sheets#the-sheet-preview-window](profile-sheets.md#the-sheet-preview-window); the menu: [drawings#sheet-preview](drawings.md#sheet-preview) |
-| Sign in to a network | OHL-Design | File › Join a network… › Sign in | [sign-in#sign-in-to-a-network](sign-in.md#sign-in-to-a-network) |
 | Situation plans / Phase plan | OHL-Design | Plans & sheets › Situation plans…, Phase plan… | [situation-plans](situation-plans.md), [phase-plan](phase-plan.md) |
 | Solve the clashes | OHL-Structure | Joint details › Solve the clashes | [joint-layout#solve-the-clashes](joint-layout.md#solve-the-clashes) |
 | Spacers table | OHL-Design | Tables menu / quick bar | [tables#the-spacers-table](tables.md#the-spacers-table) |

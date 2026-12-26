@@ -259,8 +259,8 @@ those joining the other's.
   with the alignment is a later item of the roadmap).
 - The line file is written as version 25 only when an alignment has a
   start station or an equation ([Line files](line-file.md)).
-- **Not yet**: the station range of a working set picked in File › Join
-  a network still takes the distance from the alignment's first point
+- **Not yet**: the station range of a working set picked after File ›
+  Connect to… still takes the distance from the alignment's first point
   (it is picked before the line is opened). The station bounds of a
   group rule on *any alignment* are the distances from each alignment's
   first point (each alignment has its own stationing).
