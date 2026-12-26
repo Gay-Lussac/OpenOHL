@@ -86,7 +86,8 @@ pub fn on_post(
     if !case.has_ice() {
         return None;
     }
-    let factor = line.ice_factor_at_structure(&structure.id) * case_factor(line, &structure.id);
+    let factor =
+        line.ice_factor_at_structure(&structure.id) * case_factor(line, &structure.id, |c| c.ice);
     iced(
         length,
         diameter,
@@ -95,14 +96,14 @@ pub fn on_post(
     )
 }
 
-/// The largest factor a load case puts on the ice of a span next to
-/// `structure`, not below 1.
-fn case_factor(line: &Line, structure: &str) -> f64 {
+/// The largest factor a load case puts on the ice or the wind (`of`) of a
+/// span next to `structure`, in every section through it, not below 1.
+pub(crate) fn case_factor(line: &Line, structure: &str, of: fn(&crate::CaseSpan) -> f64) -> f64 {
     let mut factor: f64 = 1.0;
     for s in line.sections_through(structure) {
         for (k, _) in (s.points.iter().enumerate()).filter(|(_, p)| p.structure == structure) {
             for span in [k.checked_sub(1), Some(k)].into_iter().flatten() {
-                factor = factor.max(s.case_span(span).map_or(1.0, |c| c.ice));
+                factor = factor.max(s.case_span(span).map_or(1.0, of));
             }
         }
     }

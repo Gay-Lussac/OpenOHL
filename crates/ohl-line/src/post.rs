@@ -176,7 +176,10 @@ impl PostLoad {
 /// A fixed post's own weight and the wind on it in weather case `case`:
 /// (its middle, the force there, N). The wind is the line's, across the
 /// line at its middle (else across the structure's ahead axis), times the
-/// structure's local wind factor — as on the strings. With the case's ice on
+/// structure's local wind factor — as on the strings — and, on a post, times
+/// the largest wind factor a load case puts on a span next to the structure
+/// ([`crate::Section::case_spans`]; 2026-12-26). Conservative: less wind on a
+/// span takes none off the post. With the case's ice on
 /// a post that gives its ice diameter (2026-12-26): the ice's weight, and
 /// the wind on the iced area in place of its own
 /// ([`crate::insulator_ice`]); without it, and on a string, no ice. None
@@ -233,6 +236,13 @@ fn own_load_with(
             let a = crate::links::from_structure_axes(structure.orientation_deg, [0.0, 1.0, 0.0]);
             [a[0], a[1]]
         });
+    // A load case's own wind on the spans there: on a fixed post only.
+    let of_case = if post.post {
+        crate::insulator_ice::case_factor(line, &structure.id, |c| c.wind)
+    } else {
+        1.0
+    };
+    let factor = line.wind_factor_at_structure(&structure.id) * of_case;
     // A wind at an angle: the full pressure on its one area along where it
     // blows (Conservative: no reduction for the post's angle to it).
     if let Some([x, y]) = case
@@ -240,15 +250,12 @@ fn own_load_with(
         .and_then(|_| line.bisected_direction_at([structure.position[0], structure.position[1]]))
         .and_then(|a| case.towards_at(a))
     {
-        let q = case.wind_pressure.si() * line.wind_factor_at_structure(&structure.id) * area;
+        let q = case.wind_pressure.si() * factor * area;
         f[0] += x * q;
         f[1] += y * q;
         return Some((middle, f));
     }
-    let push = case.wind_pressure.si()
-        * line.wind_factor_at_structure(&structure.id)
-        * area
-        * case.wind_from.to_left();
+    let push = case.wind_pressure.si() * factor * area * case.wind_from.to_left();
     f[0] -= ahead[1] * push;
     f[1] += ahead[0] * push;
     Some((middle, f))

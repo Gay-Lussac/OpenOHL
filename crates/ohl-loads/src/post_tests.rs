@@ -100,6 +100,36 @@ fn a_post_carries_the_wire_to_its_base_with_its_moment() {
     assert!((s.clamps[1][2] - 30.0).abs() < 1e-9, "{:?}", s.clamps[1]);
 }
 
+/// A load case's own wind on the spans ahead (1.5, 2026-12-26) is on the post
+/// there: 500 Pa on 0.3 m² is 150 N, now 225 N, at its middle; a lesser wind
+/// (0.5) takes none off it. The wire's load is the one the span rules give, and
+/// the posts of the same case without rules carry what they did.
+#[test]
+fn a_load_cases_own_wind_is_in_the_posts_base_load() {
+    let line = on_a_post();
+    let own = |wind: Option<f64>| {
+        let mut c = LoadCase::from_weather("wind");
+        c.mirror = false;
+        c.spans = (wind.iter())
+            .map(|w| SpanRule {
+                side: SpanSide::Ahead,
+                wind: *w,
+                ..SpanRule::default()
+            })
+            .collect();
+        let r = structure_loads(&line, &library(), &weather(), &[c], &default_budget()).unwrap();
+        let l = (r[0].loads.iter())
+            .find(|l| l.structure == "T2" && (l.lever[2] - 0.8).abs() < 1e-6)
+            .unwrap();
+        (l.local[0].abs(), l.local[2])
+    };
+    for (wind, across) in [(None, 150.0), (Some(1.5), 225.0), (Some(0.5), 150.0)] {
+        let (x, z) = own(wind);
+        assert!((x - across).abs() < 1e-9, "{wind:?}: {x}");
+        assert!((z - 450.0).abs() < 1e-9, "{wind:?}: {z}");
+    }
+}
+
 /// The post's own ice (2026-12-26), by hand: with its ice diameter (220 mm)
 /// 20 mm of ice at 900 kg/m³ add 768.500 N at its middle and the wind blows
 /// on 0.4264 m² in place of 0.3 m²; the wire's load is the same to the bit.

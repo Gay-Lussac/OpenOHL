@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-26 (a load case's own wind on a span is on a fixed post too)
+
+**Decisions:** (2026-12-26) "Yes go ahead", to repair it; (2026-12-27) "And post are also a good idea", after the comparison. Built, in active development (not approved yet).
+[Theory](../theory/post-insulators.md), [the rules](../theory/wirefe.md#a-load-cases-own-weather-on-single-spans).
+
+- **What was wrong:** a load case can give single spans more wind than its weather case. The wires and the strings took
+  it, the wind on a fixed post itself did not. Not on the safe side with a factor above 1.
+- **Now** the post takes the largest factor of the spans beside its structure, never below 1, over the structure's local
+  wind: as its ice does. Conservative.
+- **Results that change:** only the loads at the base of fixed posts, in load cases with a wind factor above 1.
+- **Not changed, and said:** a string or a hinged post that holds only a jumper's end, no span, has the same gap. The
+  strings and hinged posts that hold a span's wire, and those a jumper passes through, had the factor before.
+
 ## 2026-12-27 (the same red on paper)
 
 Built, in active development (not approved yet). Guide: [the report](../user-guide/reports.md#the-report), roadmap O34

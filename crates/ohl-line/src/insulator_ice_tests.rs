@@ -222,14 +222,19 @@ fn norm3(v: Point) -> f64 {
 fn an_oblique_wind_takes_the_iced_area() {
     let mut c = case(20.0, 300.0);
     c.wind_direction = Some(WindDirection::Angle(45.0));
-    // The angle is to the line's route: one going east through the towers.
-    let mut v: serde_json::Value = serde_json::from_str(&with_diameter().to_json()).unwrap();
+    let f = own(&on_a_route(&with_diameter()), &c);
+    close(f[0].hypot(f[1]), 300.0 * 0.4264);
+    assert!(f[0].abs() > 1.0 && f[1].abs() > 1.0, "{f:?}");
+}
+
+/// `line` with a route going east through the towers: the angle of a wind is
+/// to it.
+fn on_a_route(line: &Line) -> Line {
+    let mut v: serde_json::Value = serde_json::from_str(&line.to_json()).unwrap();
     v["routes"] = serde_json::json!([{"id": "main", "name": "main"}]);
     v["alignments"] = serde_json::json!([{"id": "main", "route": "main", "points": ["A", "B"]}]);
     v["alignment_points"] = serde_json::json!([{"id": "A", "position": [0.0, 0.0, 0.0]}, {"id": "B", "position": [600.0, 0.0, 0.0]}]);
-    let f = own(&Line::from_json(&v.to_string()).unwrap(), &c);
-    close(f[0].hypot(f[1]), 300.0 * 0.4264);
-    assert!(f[0].abs() > 1.0 && f[1].abs() > 1.0, "{f:?}");
+    Line::from_json(&v.to_string()).unwrap()
 }
 
 /// Local ice (1.5 on one of the spans beside it) and a load case's own ice
@@ -257,6 +262,46 @@ fn the_local_ice_and_a_load_cases_ice_count() {
     let mut less = plain.clone();
     less.sections[0].case_spans = vec![span(0, 0.0), span(1, 0.5)];
     close(weight(&less, 20.0), weight(&plain, 20.0));
+}
+
+/// A load case's own wind on a span beside the post is on the post too, over
+/// its structure's local wind, with ice and without: 300 Pa on 0.3 m² is
+/// 90 N; the local 1.2 and the case's 1.5 make 162 N, and on the 0.4264 m² of
+/// the iced post 230.256 N. Its lesser wind takes none off, and the wind on
+/// a string that holds no section's wire stays as it was.
+#[test]
+fn a_load_cases_own_wind_is_on_the_post() {
+    let across = |l: &Line, t: f64| own(l, &case(t, 300.0))[1].abs();
+    let span = |span: usize, wind: f64| CaseSpan {
+        span,
+        ice: 1.0,
+        wind,
+        weight: 0.0,
+    };
+    let mut l = with_diameter();
+    close(across(&l, 0.0), 90.0);
+    l.sections[0].wind_factors = vec![SpanWind {
+        span: 1,
+        factor: 1.2,
+    }];
+    close(across(&l, 0.0), 108.0);
+    l.sections[0].case_spans = vec![span(0, 1.5), span(1, 0.8)];
+    close(across(&l, 0.0), 162.0);
+    close(across(&l, 20.0), 300.0 * 1.8 * 0.4264);
+    // At an angle to the line's route: the same.
+    let mut routed = on_a_route(&with_diameter());
+    routed.sections[0].case_spans = vec![span(0, 1.5)];
+    let mut at_an_angle = case(0.0, 300.0);
+    at_an_angle.wind_direction = Some(WindDirection::Angle(45.0));
+    let f = own(&routed, &at_an_angle);
+    close(f[0].hypot(f[1]), 135.0);
+    assert!(f[0].abs() > 1.0 && f[1].abs() > 1.0, "{f:?}");
+    let mut less = l.clone();
+    less.sections[0].case_spans = vec![span(0, 0.0), span(1, 0.5)];
+    close(across(&less, 0.0), 108.0);
+    let mut string = l;
+    string.structures[1].strings[0].post = false;
+    close(across(&string, 0.0), 108.0);
 }
 
 /// Without the diameter, and in cases without ice with it: as before, to the
