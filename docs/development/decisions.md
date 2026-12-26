@@ -8,6 +8,15 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-26 (underground cables, and tools to build foundations: on the roadmap)
+
+Planned, nothing built. Roadmap O53, and OHL-Foundations point 14.
+
+- **Underground cables are an element of the line and of the substations to come.** **Decision (2026-12-26):** "Could you please also add the underground cables as an element In the roadmap it
+  will be needed for substations and part of the lines. Also create a plan a research the necessary calculations capabilities to have a fully applicable design".
+- **They are built in 3D, not only calculated.** **Decision (2026-12-26):** "We have to be able to build it in 3d too so a set of tools is necessary".
+- **Foundations get tools too.** **Decision (2026-12-26):** "Same for the foundations if not already done it would be nice to have a set of tools to build them in the app from scratch".
+
 ## 2026-12-26 (clearances: where the scan ends is said)
 
 Built, in active development (not approved yet). No computed number changes.

@@ -34,7 +34,7 @@ Guiding principles:
 
 **Contents**
 - [Next, in order](#next-in-order-decided-2026-11-19): the order decided 2026-11-19 across both applications
-- [Part A — OHL-Design (the line)](#part-a--ohl-design-the-line): open O3, O13–O15, O18, O22–O43; U7, U8, U11, U13, U14 (done: O1, O16, U10, U12); Phases 1–5 for the line
+- [Part A — OHL-Design (the line)](#part-a--ohl-design-the-line): open O3, O13–O15, O18, O22–O43, O53; U7, U8, U11, U13, U14 (done: O1, O16, U10, U12); Phases 1–5 for the line
 - [Part B — OHL-Structure (the structures)](#part-b--ohl-structure-the-structures): open O4, O7, O8, O10, O12, O19–O21, O44, O45, O49; U1, U2, U4–U6 (done: O5, O6); structure analysis, structures in their own axes, structure–line interaction
 - [Part C — Shared](#part-c--shared): open O9, O11, O17 (the country server and OHL-Server), O46, O47, O50–O52 (done: O2); Phase 0, the engine, plugins, formats, server and version control, Phase 6, cross-cutting, further ahead
 
@@ -100,6 +100,8 @@ dynamic method, the jumpers' swing band margin (awaiting a decision,
 Phase 4) and the items not built in the record below (`[ ]`). Then, in
 the order decided 2026-11-14: the post insulators' remaining phases (O40),
 the tables' copy, columns and paste, and the equivalence list O27–O39.
+Added 2026-12-26, its place in the order to be decided: underground cables
+([O53](#o53-underground-cables)).
 
 ## Where it stands
 
@@ -2623,6 +2625,139 @@ Still open:
 > of the cases; the margin stays the user's (at 0 still NOT ON THE SAFE
 > SIDE); the jumper paths' speed afterwards. A core change of the solve
 > and the clearance checks: approved; built 2026-12-14 (above).
+
+### O53. Underground cables
+**Decision (2026-12-26):** "Could you please also add the underground cables
+as an element In the roadmap it will be needed for substations and part of
+the lines. Also create a plan a research the necessary calculations
+capabilities to have a fully applicable design"; "We have to be able to build
+it in 3d too so a set of tools is necessary".
+
+**Planned, nothing built.** A line today ends where its wires end: a stretch
+under the ground is a gap in the circuit, in the rating, the line parameters,
+the magnetic field, the bill and the drawings. The aim is a circuit that goes
+from wire to cable and back as one, built in 3D and calculated from what was
+built, nothing typed twice. For high-voltage alternating current, single-core
+cables with plastic insulation: a cable stretch between two transition
+structures, a cable into a substation, one or several circuits, laid flat or in
+a triangle, in the ground, in ducts, a trough, a tunnel or a drilled bore.
+Not in it: direct current, cables under the sea, oil-filled cables, and
+studies of a whole network (what stays out is listed below).
+
+**Two halves of the same weight**, each stage has both:
+
+- **Building it in 3D.** The route with its depth under the real ground and
+  its bends; the trench or duct bank with its cross-section, changing along the
+  route; the cables in it with their arrangement and phase order; joints, joint
+  bays and link boxes; crossings with other services; the way up to a sealing
+  end on a pylon, a portal or in a compound, with arresters and earthing.
+- **Calculating it.** How much current it carries, what its screens do, its
+  part of the line's electrical values and magnetic field, whether it can be
+  pulled in and held, and what the transition structure carries.
+
+**The tools**, a theme of their own (*Underground*) in the inventory, by the
+[tool pages](docs/development/tool-pages.md): a click in the 3D view, a
+preview before anything is written, a window with Apply and Escape, one undo
+step, values dragged later or typed exactly. As with every tool, the plan and
+the profile show and do not edit.
+
+| Tool | What the user does | Stage |
+|---|---|---|
+| Draw cable route | Clicks the points between two ends; each bend is drawn with its radius, the route follows the ground at the depth asked for | 1 |
+| Lay cable circuit | Picks a circuit and a cable type; the cables take their places in the trench section, joined to the wire points at both ends | 1 |
+| Add sealing end | Clicks a structure's point or the ground: the end of a cable, its live top a wire point for a jumper | 1, its loads 5 |
+| Trench section | Edits the cross-section by numbers or by dragging, beside the 3D view; kept as a library entry | 1 |
+| Change section here | Splits the route at a click: another trench section from there on, with how long the change takes | 2 |
+| Place joints | Proposes joints from the drum length, dragged along the route; joint bays; the bonding of the screens and the link boxes | 2 |
+| Add other service | Draws or imports pipes and cables of others with their depth, or as *depth not known* | 3 |
+| Drill a bore | An arc under a road or river, with entry and exit angle and its least radius | 4 |
+| Way up | The cable's path up a pylon or portal, its clamps and guard, arresters, earthing | 5 |
+
+Beside them: copy a stretch, mirror a trench section, repeat link boxes or
+markers along the route. **To see it**: the ground made transparent or cut open,
+a cut along and a cut across the trench, the cover and depth in the profile,
+and coarser drawing far away so that a long route stays fluid.
+**While building**, at the place and without the verdict of a law: least
+bending radius, cover, distance to other services, joint spacing against the
+drum length. **Templates** for trench sections and transition structures make
+the usual case a few clicks.
+
+**What is calculated, and from what**
+
+| Question | Method, with its source | Stage |
+|---|---|---|
+| Current it carries for years | Heat flow from the conductor to the surface of the ground: Neher and McGrath 1957, IEC 60287; circuits beside each other by images of line sources; soil that dries out as a zone of its own | 1 |
+| Which part limits the line | The lowest rating of all stretches, beside the overhead part's [thermal rating](docs/user-guide/thermal-rating.md) | 1 |
+| Charging current | From the cable's capacitance and the operating voltage | 1 |
+| Losses and voltages of the screens | Bonded at both ends, at one end, or crossed over: all conductors and screens as one set of coupled circuits (as Benato and others 2020 did beside measurements) | 2 |
+| Line parameters of a line with cables | The same coupled circuits with the ground as return path (Pollaczek 1926, Wedepohl and Wilcox 1973), added to the overhead part's | 2 |
+| Magnetic field over the trench | The [magnetic field](docs/theory/magnetic-field.md) that exists, with the cables' and screens' currents | 2 |
+| Short circuit, conductor and screen | Heating without loss of heat, on the safe side; IEC 60949 for the rest | 2 |
+| Backfill, ducts, crossings, daily load, emergencies | IEC 60287 and IEC 60853; crossings with the heat that flows along the cable (Brakelmann, Anders and Zajac 2021) | 3 |
+| Pulling in: tension, pressure in bends, room in the duct | Friction along straights and bends (Rifenburg 1953) | 4 |
+| Warm cables that grow: held stiff, or snaking | Force from the held-back expansion; CIGRE brochure 669 | 4 |
+| Trench, cover, traffic, bore, slope | Ground load on ducts (Marston 1930); the slope and the layers from the [foundations' ground](docs/user-guide/foundations.md) | 4 |
+| Transition structure | Loads of sealing ends, arresters and cable; forces of a short circuit; clearances of live parts; a first distance for the arresters | 5 |
+
+Not all of these have been read yet: the standards and most brochures are known
+by title and abstract only. **No value from a standard is typed from memory**;
+each stage says which document it needs, and a method that lacks it waits.
+
+**Stages**
+
+1. [ ] **A buried circuit from end to end, with its current** (L). Drawn in 3D
+   between two sealing ends, one trench section, one or more circuits; its
+   continuous rating by stretch, with circuits side by side and soil that dries
+   out, the weakest part of the whole line, the charging current, lengths and
+   trench volumes. *Needs* the cable sections in the line model, a library of
+   cable types, ground seen from below, a thermal resistivity of the ground.
+   *Already useful:* where to go under the ground, how deep, which cable.
+2. [ ] **Screens and electrical values** (L). Joints, bonding, link boxes,
+   change of section; losses and voltages of the screens, the line parameters
+   of the mixed line, the magnetic field, the short circuit. *Needs* 1.
+3. [ ] **The ground as it is** (L). Other services drawn or imported, ducts,
+   troughs, crossings, special backfill, the daily load, emergencies.
+   *Needs* 1; better after 2, as the losses in the screens change the heat.
+4. [ ] **Getting it into the ground** (L). Pulling, joint bays, expansion,
+   bores, loads on ducts, quantities and drawings of the trench. *Needs* 1, and
+   the joints of 2.
+5. [ ] **The way up** (L). The transition structure on a pylon, a portal or in
+   a compound with its loads, clearances, arresters and earthing. *Needs* 1 and
+   equipment as a permanent load of a structure
+   ([O21](#o21-equipment-on-a-structure-permanent-loads)).
+6. [ ] **Judged and handed over** (M). A design code's plugin gives the verdict
+   on numbers the program measured; report, drawings, cable route in the
+   exports. *Needs* what is judged; can start after 2.
+7. [ ] **Tunnels and free forms** (L). Cables in a ventilated tunnel, and any
+   cross-section by finite elements, where the hand methods end. *Needs* 3.
+
+The order follows what a user can decide with it: whether a cable carries the
+line's current comes first, since it sets the cable, the spacing and the depth
+of everything after. Stage 5 can come before 3 and 4 where the pylon is the
+question. The cables inside a substation follow with
+[OHL-Substations](#further-ahead).
+
+**Not on the safe side unless it is said.** A dry or badly filled trench, a
+heat source nobody knew of, a deep bore, and the crossing or joint that is
+hotter than the rest: each makes the current too high if it is left out. So a
+soil value is never assumed in silence, the deepest and driest stretch counts,
+and what was not looked at is named in the result as **NOT ON THE SAFE SIDE**.
+
+**What stays out, and is said:** switching and lightning surges over time,
+resonance, harmonics, currents that miss their zero when a compensated cable is
+switched, protection and automatic reclosing of a mixed line. They need the
+whole network. The program hands over the cable's values for such a study.
+
+> **Open questions (2026-12-26):** (1) Drawn in OHL-Design with the
+> calculations in crates of their own (recommended), or an app of its own?
+> (2) Single-core cables for alternating current first (recommended)?
+> (3) No rating without a soil value, an assumed one picked by the user and
+> said in the result (recommended)? (4) Soil that dries out calculated from
+> stage 1 on (recommended, it changes the current by about a fifth)?
+> (5) Its place in the order. The changes of the core and of the plugin
+> interface are asked one by one with their stage.
+
+> **Comment:**
 
 ### Done and taken out of this list
 Built, in active development (not approved yet); the details are in the
@@ -15829,7 +15964,7 @@ view: the same check with another camera gives the same numbers.
 
 5. **Towards 1.0** — validation report (O11), stable plugin SDK, plugin
    registry, translations (Phase 6 below).
-6. **Further ahead** — OHL-Foundations, then OHL-Substations (Further ahead, below).
+6. **Further ahead** — OHL-Foundations, then OHL-Substations (Further ahead, below); underground cables ([O53](#o53-underground-cables)) serve both the line and the substations.
 
 > **Comment:**
 
@@ -15938,6 +16073,7 @@ view: the same check with another camera gives the same numbers.
    11. A program of its own ([guide](docs/user-guide/foundations-app.md)). *Decision (2026-12-23):* "I would like to be able to see the foundations in the structure app but all the designs and calculations should be made on a separate app". The loads come by themselves, the choice goes into the line as one edit, OHL-Structure [shows it](docs/user-guide/structure-foundation.md). *Built.* All structures of the line [in one table](docs/user-guide/foundations-of-a-line.md), run together, each result with what it was worked out from; a foundation and a ground [for the ticked](docs/user-guide/foundations-of-a-line.md#choose-for-the-ticked). *Built, in active development (not approved yet).* Drawn in OHL-Design's [3D view](docs/user-guide/foundations-of-a-line.md#in-the-3d-view-and-the-bill-of-ohl-design), and [concrete, formwork and steel](docs/user-guide/bom-and-cost.md#foundations) in its bill of parts. *Built, in active development (not approved yet).* The line's table [in a report](docs/user-guide/foundations-of-a-line.md#the-report), with the full reports of ticked structures. *Built, in active development (not approved yet).* Open: foundations in the comparison and the exchange file of the bill, their prices (once the bill has been used) Open: a plugin in an added folder is not looked for here, so that load cases it made are calculated with the note that nobody can tell whether they are those of now.
    12. The steel inside a foundation ([guide](docs/user-guide/foundations-app.md#the-steel-inside)). *Decision (2026-12-23):* to "Is there as well the internal details ? Like steel bars and parts that are defined on the pylon feet to transmit efforts to the concrete": "CAN you try to improve these things to be able to define them". Stub with cleats, base plate with anchor bolts, bars of chimney, block, pad, slab, beams and round micropile heads: defined, seen in 3D and in the Section, clashes and cover by geometry, quantities. *Built, in active development (not approved yet).* How the leg is held is calculated ([theory](docs/theory/foundations.md#how-the-leg-is-held-in-the-concrete)): cleats, end plate, bond where asked for, anchor bolts, shear key, the concrete's cone, forces and no verdict. *Built, in active development (not approved yet).* What concrete and bars take is calculated ([theory](docs/theory/foundations.md#what-the-concrete-and-its-bars-take)): forces of chimney, pad, block and beams, stresses of the cracked section, links, also with a foot at its resistance. *Built, in active development (not approved yet).* A design code's plugin can judge each part with its factors on the loads ([guide](docs/user-guide/foundations-app.md#judged-by-a-design-code)); an example with invented rules does; every part a code does not judge is named with the outcome. *Built, in active development (not approved yet).* The ends of the bars: bends with their radius, hooks and starter bars defined, drawn and counted; the bond the bars need beyond the section where they are pulled, the shear's pull in it ([theory](docs/theory/foundations.md#how-the-bars-are-held-at-their-ends)). *Built, in active development (not approved yet).* A block's shear along its depth, by two ways the ground can press, and its links ([theory](docs/theory/foundations.md#a-block)). *Built, in active development (not approved yet).* Strengths of bars, stub, cleats and bolts and the largest aggregate as numbers, for a design code's plugin. *Built, in active development (not approved yet).* Open: which standard judges the concrete, and its plugin; the moment of pile heads in the pad; a slab as a plate; the joints of beams with footings; cracks and fatigue; the stub's bending in the concrete; a field for the method in a plugin's verdict; laps along the bars of pads and beams, and how links and rings are bent; bars of different length in one layer; an upper and a lower mat in a block; a bar list by mark
    13. A library of foundation parts: concretes, reinforcing steels, micropiles and anchor bolts, each an entry with its source, named by the foundations ([design](docs/development/foundations-app.md#a-library-of-foundation-parts)). *Decision (2026-12-24):* to "do the foundation have libraries? Like for the micropiles, the reinforced steel for the concrete or the concrete types?" and the proposal of such a library: "Yes please". An own value wins and is said; a changed entry makes the results of its foundations out of date; the classes of a standard come from its plugin, in a file in the plugin's folder. *Decision (2026-12-24):* the classes of SIA 262 go into the Swiss plugin that comes with OpenOHL. *Built, in active development (not approved yet)* ([guide](docs/user-guide/foundations-app.md#the-library-of-parts)). With it: the stress in the thread of an anchor bolt, *Governing load cases only* for the full reports, `~` for the home folder in them. Entries that a foundation brought from elsewhere names are offered to go along. Open: who uses an entry counted on its page by structures, not by foundations
-2. [ ] **OHL-Substations** — substations, where lines end: gantries, busbars and equipment
+   14. [ ] Tools to build a foundation in 3D from nothing: placed under the feet, its measures dragged or typed there, copied to the other feet. *Decision (2026-12-26):* "Same for the foundations if not already done it would be nice to have a set of tools to build them in the app from scratch". Today a foundation and a ground are made from nothing by typing in forms, the 3D view and the Section showing along. *Planned, not built.*
+2. [ ] **OHL-Substations** — substations, where lines end: gantries, busbars and equipment; the cables that come in under the ground are [O53](#o53-underground-cables), those inside follow with the substation
 
 > **Comment:**
