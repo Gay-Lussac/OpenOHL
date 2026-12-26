@@ -618,7 +618,10 @@ library bolt's, else the one typed at the end; both given and different: the
 library's is kept, and said. A typed grade is not used where the strength is
 the member's and the member's bolts name no grade (said): whose strength it
 is is then not known. Bolts of another diameter without a grade take the
-member's \\( f_{ub} \\), said.
+member's \\( f_{ub} \\): **NOT ON THE SAFE SIDE**, said (they may be of a weaker
+grade), until a library bolt or a grade is given at the end; so do a library's
+bolts with a grade and no strength on a member whose bolts name no grade, unless
+their grade shows that they carry at least as much.
 
 - **Bolt shear** (4.3.2): \\( n \cdot n_s \cdot V \\), \\( n \\) bolts,
   \\( n_s \\) shear planes, \\( V \\) per bolt and plane: the tabulated
@@ -864,7 +867,7 @@ said in what governs (`[assumed: …]`):
 | bolt's tensile strength | bearing on the member's \\( f_u \\) |
 | block shear data | not checked, said |
 | an end's bolts of another grade than the member's, without a strength of their own | the member's strength is not theirs: bolt shear not checked, bearing by the member's steel alone: **not on the safe side**, said with both grades; kept as a lower bound where one of them is shown to carry at least as much (2026-12-26) |
-| an end's bolts of another diameter, no strength and no grade | the member's \\( f_{ub} \\), said (a weaker bolt carries less) |
+| an end's bolts of another diameter, no strength and no grade | the member's \\( f_{ub} \\); a weaker bolt carries less: **not on the safe side**, said (2026-12-26) |
 | an end's bolt in no bolt library | the member's bolts, with the smaller number of the two and with the member's own, the weaker counts; its own size and strength not checked: **not on the safe side**, said with the bolt and the joint (2026-12-26) |
 | holes per section | one in each leg of an angle, another section 1 (2026-12-26); two gauge lines in a wide leg would be more: **not on the safe side**, said, but not of a single bolt |
 | bolt threads | in the shear plane |

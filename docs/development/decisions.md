@@ -17,7 +17,8 @@ Built, in active development (not approved yet). [ASCE 10-97](../theory/asce10.m
 
 - **Bolts of another grade than the member's do not take the member's strength.** An end's 5.6 bolt without a strength
   of its own was checked with the 8.8's of the member. Now its shear is not checked, NOT ON THE SAFE SIDE, with both
-  grades and what to give. Bolts of another diameter without a grade take it as before, and that is said.
+  grades and what to give. Bolts of another diameter without a grade take it as before, now said NOT ON THE SAFE SIDE:
+  they may be weaker. No number changes by that.
 - **A stronger bolt keeps the member's strength as a lower bound**, said. Not by the names of the grades: the code's own
   shear of one bolt is compared, with diameter, area, threads and factor, and the bolts' f_ub, which limits the bearing
   by ASCE 10-97. 5.8 on a member with 5.6 bolts carries less by SIA 263 (0.5 instead of 0.6) and stays not checked; so

@@ -1135,9 +1135,36 @@ fn a_stronger_bolt_keeps_the_members_strength_as_a_lower_bound() {
     );
 }
 
+/// Bolts at an end with a library's grade and no strength, on a member whose
+/// bolts give a strength and no grade (2026-12-26): the member's is taken as
+/// before; said as a lower bound where the grade shows that they carry at
+/// least as much, else as not checked, so not on the safe side.
+#[test]
+fn a_strength_without_a_grade_taken_for_a_graded_bolt_is_said() {
+    for code in [ASCE, SIA] {
+        for (grade, k, below) in [("10.9", 0.5, true), ("5.6", 0.6, false)] {
+            let (_, c) = graded(
+                code,
+                "ultimate = \"800 MPa\"",
+                "count = 1, bolt = \"L16\"",
+                &library_bolt(grade, ""),
+            );
+            let (t, _) = c.tension.clone().unwrap();
+            assert!((t - one_bolt(code, 0.016, 800e6, k)).abs() < 1.0, "{t}");
+            let said: Vec<_> = (c.tension_assumed.iter())
+                .filter(|n| n.starts_with(&format!("strength of the end's {grade} bolts")))
+                .collect();
+            assert_eq!(said.len(), 1, "{:?}", c.tension_assumed);
+            assert_eq!(said[0].contains("lower bound"), below, "{}", said[0]);
+            assert_eq!(said[0].contains("not checked"), !below, "{}", said[0]);
+        }
+    }
+}
+
 /// The same grade, or none of the end's own (2026-12-26): the member's
 /// strength as before. Of the same diameter nothing is said; another
-/// diameter without a grade says whose strength it is; the same grade typed
+/// diameter without a grade says whose strength it is, as not checked, so
+/// not on the safe side; the same grade typed
 /// with another diameter keeps its factor by SIA 263 (0.6, before 0.5: the
 /// typed grade was not read).
 #[test]
@@ -1145,9 +1172,11 @@ fn the_same_grade_or_none_takes_the_members_strength() {
     let given = |code: &str| if code == ASCE { 60e3 } else { 60e3 / 1.25 };
     for code in [ASCE, SIA] {
         let taken = |c: &Capacity| {
-            c.tension_assumed
-                .iter()
-                .any(|n| n.starts_with("strength and grade of the end's 20 mm bolts not given"))
+            c.tension_assumed.iter().any(|n| {
+                n.starts_with("strength and grade of the end's 20 mm bolts not given")
+                    && n.contains("not checked")
+                    && n.contains("name a library bolt")
+            })
         };
         let cases = [
             ("diameter = \"16 mm\"", given(code), false),

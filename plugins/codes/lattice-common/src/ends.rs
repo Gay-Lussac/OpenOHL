@@ -23,8 +23,8 @@ pub fn other_grade(own: &EndBolts, member: Option<&Bolts>) -> Option<(Grade, Gra
 pub const NO_SHEAR: &str = "bolt shear not checked";
 
 /// Whether the `member`'s strength is a lower bound for the end's bolts
-/// `own` of `diameter`, of another grade and without a strength of their
-/// own (2026-12-26): one of them is shown to carry at least as much as one
+/// `own` of `diameter`, of another grade than theirs, or theirs not known,
+/// and without a strength of their own (2026-12-26): one of them is shown to carry at least as much as one
 /// of the member's by the code (`one`: what it gives one bolt in one plane
 /// from its diameter, grade and strengths, the threads in the plane), its
 /// f_ub by its grade ([`Grade::ultimate`]), and that f_ub is not smaller
@@ -109,11 +109,18 @@ fn strength_note(own: &EndBolts, member: Option<&Bolts>, b: &Bolts, kept: bool) 
     match (own.grade, m.grade) {
         (None, _) if size => Some(format!(
             "strength and grade of the end's {end:.0} mm bolts not given: the strength of the \
-             member's {theirs:.0} mm bolts taken (a weaker bolt carries less)"
+             member's {theirs:.0} mm bolts taken, not checked that these have it — a weaker bolt \
+             carries less; name a library bolt that gives its strength, or give the end's `grade`"
+        )),
+        (Some(g), None) if kept => Some(format!(
+            "strength of the end's {} bolts not given: that of the member's bolts kept as a lower \
+             bound (one of the end's carries at least as much by the code)",
+            g.name()
         )),
         (Some(g), None) => Some(format!(
             "strength of the end's {} bolts not given: the member's taken, whose grade is not \
-             given (a weaker bolt carries less)",
+             given, not checked that these have it — a weaker bolt carries less; name a library \
+             bolt that gives its strength",
             g.name()
         )),
         _ => None,
@@ -170,7 +177,7 @@ pub fn end_bolts(
     };
     // The member's strengths, but not for bolts of another grade which
     // may carry less.
-    let kept = other_grade(&own, d.bolts.as_ref()).is_some()
+    let kept = own.grade != d.bolts.and_then(|b| b.grade)
         && at_least_the_members(&own, diameter, d.bolts.as_ref(), one);
     let lent = d
         .bolts

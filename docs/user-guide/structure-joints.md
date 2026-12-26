@@ -194,8 +194,11 @@ out. Each change is one undo step.
   is another than theirs (2026-12-26; built, in active development, not
   approved yet): the shear of these bolts is then not checked, NOT ON THE SAFE
   SIDE, unless they are shown to carry at least as much by the code (the
-  member's strength then stands for theirs, said), until you choose a library bolt that gives its strength or set the
-  members' [bolt grade](bolt-grade.md). Shear planes
+  member's strength then stands for theirs, said), until you choose a library
+  bolt that gives its strength or set the members'
+  [bolt grade](bolt-grade.md). Bolts of another diameter whose grade is not
+  given either are checked with the member's strength, NOT ON THE SAFE SIDE:
+  they may be weaker. Shear planes
   written in the file by hand stay when another bolt is chosen
   (2026-12-25). It says how
   far the bolts reach along the member and what does not fit the leg (a
