@@ -99,14 +99,20 @@ fn head_with(h: &mut String, title: &str, what: &str, date: &str, extra: &str) {
     let _ = writeln!(h, "<p class=\"warn\">{}</p>", esc(WARNING));
 }
 
-/// A list of `items`, those starting with NOT ON THE SAFE SIDE, NOT
-/// CHECKED or NOT COUNTED marked.
+/// A list of `items`, those saying NOT ON THE SAFE SIDE, NOT CHECKED, NOT
+/// ALL CHECKED or NOT COUNTED marked (at their start or after what they are
+/// about).
 pub fn list(h: &mut String, items: &[String]) {
     h.push_str("<ul>\n");
     for i in items {
-        if ["NOT ON THE SAFE SIDE", "NOT CHECKED", "NOT COUNTED"]
-            .iter()
-            .any(|w| i.starts_with(w))
+        if [
+            "NOT ON THE SAFE SIDE",
+            "NOT CHECKED",
+            "NOT ALL CHECKED",
+            "NOT COUNTED",
+        ]
+        .iter()
+        .any(|w| i.contains(w))
         {
             let _ = writeln!(h, "<li class=\"notsafe\">{}</li>", esc(i));
         } else {

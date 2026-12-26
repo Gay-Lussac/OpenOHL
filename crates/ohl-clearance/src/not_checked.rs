@@ -300,14 +300,38 @@ pub fn note(rule: &str, why: Why) -> String {
 }
 
 /// The notes of a check that say something was not checked ("NOT CHECKED:
-/// …", [`MARK`]).
+/// …", [`MARK`]), at their start or after what they are about.
 pub fn left_out(notes: &[String]) -> usize {
-    notes.iter().filter(|n| n.starts_with(NOT)).count()
+    let open = |n: &&String| n.contains(NOT) || n.contains("NOT ALL CHECKED");
+    notes.iter().filter(open).count()
 }
 
-/// Whether `note` is one of what is not on the safe side, or not checked.
+/// What a note says of what is left out on the unsafe side.
+const UNSAFE: &str = "NOT ON THE SAFE SIDE";
+
+/// Whether `note` says what is not on the safe side or not checked, at its
+/// start or after what it is about (`S1: … NOT ON THE SAFE SIDE …`; only at
+/// its start before 2026-12-26).
 pub fn is_warning(note: &str) -> bool {
-    note.starts_with("NOT ON THE SAFE SIDE") || note.starts_with(NOT)
+    [UNSAFE, NOT, "NOT ALL CHECKED"]
+        .iter()
+        .any(|w| note.contains(w))
+}
+
+/// The head line `text` of a result with how many of `notes`, which stand
+/// below it, say NOT ON THE SAFE SIDE ("…; 3 notes NOT ON THE SAFE SIDE
+/// below"; none: as it is): nobody reads or quotes the line without it.
+pub fn head_line<S: AsRef<str>>(text: &str, notes: &[S]) -> String {
+    let n = notes.iter().filter(|n| n.as_ref().contains(UNSAFE)).count();
+    if n == 0 {
+        return text.to_owned();
+    }
+    let (text, end) = match text.strip_suffix('.') {
+        Some(t) => (t, "."),
+        None => (text, ""),
+    };
+    let s = if n == 1 { "" } else { "s" };
+    format!("{text}; {n} note{s} {UNSAFE} below{end}")
 }
 
 /// Whether `note` is a rule's [`Why::NoCase`].
@@ -1020,5 +1044,29 @@ mod tests {
         assert_eq!(rows.len(), 7);
         assert_eq!(rows[0].why(), "none of its weather cases run");
         assert_eq!(rows[1].span.unwrap().length, 100.0);
+    }
+
+    /// A note is found wherever its words stand; the head line counts those
+    /// not on the safe side, what was not checked is counted apart.
+    #[test]
+    fn a_head_line_counts_the_notes_not_on_the_safe_side() {
+        let notes = [
+            "S1: a part left out, NOT ON THE SAFE SIDE".to_owned(),
+            "S2: NOT CHECKED".into(),
+            format!("{MARK}: S3"),
+            "A definition.".into(),
+        ];
+        let warnings: Vec<bool> = notes.iter().map(|n| is_warning(n)).collect();
+        assert_eq!(warnings, [true, true, true, false]);
+        assert_eq!(left_out(&notes), 2);
+        assert_eq!(head_line("All met", &notes[1..2]), "All met");
+        assert_eq!(
+            head_line("All met", &notes[..2]),
+            "All met; 1 note NOT ON THE SAFE SIDE below"
+        );
+        assert_eq!(
+            head_line("All met.", &notes),
+            "All met; 2 notes NOT ON THE SAFE SIDE below."
+        );
     }
 }
