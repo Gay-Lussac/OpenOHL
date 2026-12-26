@@ -17,6 +17,7 @@
 
 use std::fmt::Write as _;
 
+use ohl_clearance::written::decimals;
 use ohl_clearance::zone::{Measure, ZoneCheckResult, ZoneFinding};
 use ohl_clearance::zone_cut::{CutWire, MAX_CUTS, ZoneCut};
 use ohl_document::{Column, Document, Flag, Judgement, Table};
@@ -245,6 +246,7 @@ pub fn table(rows: &[Row]) -> Table {
     ])
     .saying();
     for r in rows {
+        let d = decimals(r.found, r.required, 2);
         t.row_flagged(
             vec![
                 r.drawing.map_or(String::new(), |k| k.to_string()),
@@ -257,9 +259,9 @@ pub fn table(rows: &[Row]) -> Table {
                 r.phase.clone(),
                 r.position.clone(),
                 r.target.clone(),
-                fmt(r.found, 2),
-                fmt(r.required, 2),
-                format!("{:+.2}", r.margin()),
+                fmt(r.found, d),
+                fmt(r.required, d),
+                format!("{:+.d$}", r.margin()),
                 r.count.clone(),
                 fmt(r.wire[0], 3),
                 fmt(r.wire[1], 3),
@@ -545,13 +547,14 @@ pub fn rules_table(inp: &Inputs<'_>) -> Table {
 
 /// A cross-section's heading.
 fn heading(row: &Row) -> String {
+    let d = decimals(row.found, row.required, 2);
     format!(
-        "{}. {} — {}: {} m, required {} m ({:+.2} m){}",
+        "{}. {} — {}: {} m, required {} m ({:+.d$} m){}",
         row.drawing.unwrap_or(0),
         row.span,
         row.rule,
-        fmt(row.found, 2),
-        fmt(row.required, 2),
+        fmt(row.found, d),
+        fmt(row.required, d),
         row.margin(),
         if row.below {
             ""
@@ -828,11 +831,7 @@ fn svg(cut: &ZoneCut, measure: Measure, row: &Row, frame: &Frame) -> String {
         &mut labels,
         drawn_w,
         drawn_t,
-        &if row.below {
-            format!("{} m < {} m", fmt(row.found, 2), fmt(row.required, 2))
-        } else {
-            format!("{} m ≥ {} m", fmt(row.found, 2), fmt(row.required, 2))
-        },
+        &found_words(row.found, row.required),
         row.below,
         clear,
     );
@@ -935,6 +934,29 @@ mod tests {
             &Default::default(),
         )
         .unwrap()
+    }
+
+    /// Four millimetres short of 4 m: the table, the heading and the drawing
+    /// say 3.996 against 4.000, never 4.00 against 4.00; the margin too.
+    #[test]
+    fn a_distance_just_below_its_requirement_is_seen() {
+        let (line, _, _) = example();
+        let mut r = check(Measure::Vertical, 30.0, false);
+        let f = &mut r.zone.findings[0];
+        (f.distance, f.required) = (3.9963, 4.0);
+        let inp = Inputs {
+            line: &line,
+            result: &r,
+            measure: Measure::Vertical,
+            classes: &[],
+            source: "test",
+        };
+        let mut rows = rows(&inp);
+        let k = rows.iter().position(|x| x.found == 3.9963).unwrap();
+        rows[k].drawing = Some(1);
+        let cells = &table(&rows).rows[k].0;
+        assert_eq!(cells[10..13], ["3.996", "4.000", "-0.004"]);
+        assert!(heading(&rows[k]).contains(": 3.996 m, required 4.000 m (-0.004 m)"));
     }
 
     /// The report holds the check's findings as they are — the same

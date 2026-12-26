@@ -771,13 +771,16 @@ fn table_rows(report: &Report, line: &ohl_line::Line) -> Vec<check_ui::Row> {
         .rows
         .iter()
         .map(|r| {
+            let d = r
+                .required
+                .map_or(2, |q| ohl_clearance::written::decimals(r.distance, q, 2));
             check_ui::Row::new(
                 vec![
                     Cell::text(&r.method),
                     Cell::span(&r.a.0, r.a.1),
                     Cell::span(&r.b.0, r.b.1),
-                    Cell::num(Some(r.distance), 2).bad(r.short()),
-                    Cell::num(r.required, 2),
+                    Cell::num(Some(r.distance), d).bad(r.short()),
+                    Cell::num(r.required, d),
                     Cell::num(Some(r.at * 100.0), 0),
                     Cell::sorted(
                         format!("{:.2} × {:.2}", r.axes[0][0], r.axes[0][1]),

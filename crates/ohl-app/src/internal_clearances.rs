@@ -1207,18 +1207,21 @@ impl InternalClearancesWindow {
             .iter()
             .min_by(|a, b| (a.distance - a.required).total_cmp(&(b.distance - b.required)));
         let text = match worst {
-            Some(r) if failed > 0 => format!(
-                "✖ {failed} part{} × case too near — worst {} {}: {:.2} m of {:.2} m (margin \
-                 {:+.2} m), rule {}, case {}",
-                if failed == 1 { "" } else { "s" },
-                r.structure,
-                r.part,
-                r.distance,
-                r.required,
-                r.distance - r.required,
-                report.rules[r.rule].label(),
-                r.case
-            ),
+            Some(r) if failed > 0 => {
+                let d = ohl_clearance::written::decimals(r.distance, r.required, 2);
+                format!(
+                    "✖ {failed} part{} × case too near — worst {} {}: {:.d$} m of {:.d$} m \
+                     (margin {:+.d$} m), rule {}, case {}",
+                    if failed == 1 { "" } else { "s" },
+                    r.structure,
+                    r.part,
+                    r.distance,
+                    r.required,
+                    r.distance - r.required,
+                    report.rules[r.rule].label(),
+                    r.case
+                )
+            }
             Some(r) => format!(
                 "✔ Every part at its distance ({} parts × cases; smallest margin {:+.2} m)",
                 report.report.rows.len(),
@@ -1313,6 +1316,7 @@ fn table_rows(report: &Report) -> Vec<check_ui::Row> {
         .iter()
         .map(|r| {
             let against = r.against();
+            let d = ohl_clearance::written::decimals(r.distance, r.required, 2);
             check_ui::Row::new(
                 vec![
                     Cell::text(&r.structure),
@@ -1324,8 +1328,8 @@ fn table_rows(report: &Report) -> Vec<check_ui::Row> {
                     }),
                     Cell::text(report.rules[r.rule].label()),
                     Cell::text(&r.case),
-                    Cell::num(Some(r.distance), 2).bad(!r.pass()),
-                    Cell::num(Some(r.required), 2),
+                    Cell::num(Some(r.distance), d).bad(!r.pass()),
+                    Cell::num(Some(r.required), d),
                     Cell::text(if r.to_surface {
                         "surface"
                     } else {

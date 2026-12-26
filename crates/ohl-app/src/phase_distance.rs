@@ -565,7 +565,8 @@ impl Row {
     /// `with_case`), its two wires as measured labelled with the
     /// conductor and its case or wind.
     pub fn drawn(&self, with_case: bool) -> Drawn {
-        let mut label = format!("d {:.2} m · z {:.2} m", self.distance, self.required);
+        let d = ohl_clearance::written::decimals(self.distance, self.required, 2);
+        let mut label = format!("d {:.d$} m · z {:.d$} m", self.distance, self.required);
         if with_case {
             label.push_str(&format!(" · {}", self.case));
         }
@@ -2955,6 +2956,7 @@ impl PhaseDistanceWindow {
                 } else {
                     format!("{other_from} – {other_to}")
                 };
+                let d = ohl_clearance::written::decimals(r.distance, r.required, 2);
                 let mut cells = vec![
                     Cell::text(&r.case),
                     Cell::span(&r.span[0].0, r.span[0].1),
@@ -2971,9 +2973,9 @@ impl PhaseDistanceWindow {
                         (true, false) => "C₄",
                     }),
                     Cell::sorted(format!("{:.0}", r.kv), r.kv),
-                    Cell::num(Some(r.distance), 2).bad(r.margin() < 0.0),
-                    Cell::num(Some(r.required), 2),
-                    Cell::num(Some(r.margin()), 2).bad(r.margin() < 0.0),
+                    Cell::num(Some(r.distance), d).bad(r.margin() < 0.0),
+                    Cell::num(Some(r.required), d),
+                    Cell::num(Some(r.margin()), d).bad(r.margin() < 0.0),
                 ];
                 if unequal {
                     let [pa, pb] = r.pressure.unwrap_or([f64::NAN; 2]);
@@ -3030,9 +3032,12 @@ impl PhaseDistanceWindow {
             .rows
             .iter()
             .min_by(|a, b| a.margin().total_cmp(&b.margin()));
+        let k = worst.map_or(2, |r| {
+            ohl_clearance::written::decimals(r.distance, r.required, 2)
+        });
         let text = match worst {
             Some(r) if r.margin() < 0.0 => format!(
-                "✖ {below} pair{} below z — worst d − z {:+.2} m: {} span {} – {} span {}, case {}",
+                "✖ {below} pair{} below z — worst d − z {:+.k$} m: {} span {} – {} span {}, case {}",
                 if below == 1 { "" } else { "s" },
                 r.margin(),
                 r.span[0].0,

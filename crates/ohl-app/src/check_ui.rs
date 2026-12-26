@@ -1682,6 +1682,13 @@ impl Cell {
         }
     }
 
+    /// A margin in metres with two decimals; one below 0 with as many as it
+    /// takes to be seen ([`ohl_clearance::written`]).
+    pub fn margin(m: Option<f64>) -> Self {
+        let digits = m.map_or(2, |m| ohl_clearance::written::decimals(m, 0.0, 2));
+        Self::num(m, digits)
+    }
+
     /// A cell shown as `text`, sorted by `v`.
     pub fn sorted(text: impl Into<String>, v: f64) -> Self {
         Self {

@@ -1126,8 +1126,9 @@ fn print_report(r: &ZoneCheckResult, scheme: &ohl_lidar::ClassScheme) {
             ),
             None => (f.distance, f.required, ""),
         };
+        let d = ohl_clearance::written::decimals(distance, required, 2);
         println!(
-            "  {:<9} {:<28} {:<16} {:<44} {:<26} {:>9.2} {:>10.2} {:>8}{note}",
+            "  {:<9} {:<28} {:<16} {:<44} {:<26} {:>9.d$} {:>10.d$} {:>8}{note}",
             status,
             r.rules[f.rule].name,
             span_name(f),

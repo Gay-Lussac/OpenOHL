@@ -21,6 +21,7 @@ use std::fmt::Write as _;
 
 use ohl_clearance::internal::{InternalReport, InternalRow, InternalRule};
 use ohl_clearance::internal_view::InternalView;
+use ohl_clearance::written::decimals;
 use ohl_clearance::zone_cut::MAX_CUTS;
 use ohl_document::{Column, Document, Judgement, Table};
 
@@ -93,6 +94,7 @@ pub fn table(inp: &Inputs<'_>, drawings: &[Option<(usize, &InternalView)>]) -> T
     ])
     .saying();
     for (r, d) in inp.report.rows.iter().zip(drawings) {
+        let k = decimals(r.distance, r.required, 3);
         t.row_flagged(
             vec![
                 d.map_or(String::new(), |(k, _)| k.to_string()),
@@ -104,9 +106,9 @@ pub fn table(inp: &Inputs<'_>, drawings: &[Option<(usize, &InternalView)>]) -> T
                 r.structure.clone(),
                 r.part.to_string(),
                 r.against(),
-                fmt(r.distance, 3),
-                fmt(r.required, 3),
-                format!("{:+.3}", r.distance - r.required),
+                fmt(r.distance, k),
+                fmt(r.required, k),
+                format!("{:+.k$}", r.distance - r.required),
                 if r.to_surface {
                     "surface"
                 } else {
@@ -316,12 +318,13 @@ pub fn document(inp: &Inputs<'_>, title: &str, date: &str) -> Document {
             .rules
             .get(row.rule)
             .map_or(String::new(), InternalRule::label);
+        let k = decimals(row.distance, row.required, 3);
         d.h3(format!(
-            "{n}. {} {} — {rule}: {} m, required {} m ({:+.3} m){}",
+            "{n}. {} {} — {rule}: {} m, required {} m ({:+.k$} m){}",
             row.structure,
             row.part,
-            fmt(row.distance, 3),
-            fmt(row.required, 3),
+            fmt(row.distance, k),
+            fmt(row.required, k),
             row.distance - row.required,
             if view.below {
                 ""

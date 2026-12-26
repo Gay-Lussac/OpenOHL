@@ -1056,10 +1056,14 @@ impl SpotWindow {
                                     );
                                     // The least margin over the obstacles'
                                     // requirements (empty: none in reach).
-                                    ui.label(
-                                        span.and_then(|x| x.obstacle)
-                                            .map_or(String::new(), |h| format!("{:+.2}", h.margin)),
-                                    )
+                                    ui.label(span.and_then(|x| x.obstacle).map_or(
+                                        String::new(),
+                                        |h| {
+                                            let m = h.margin;
+                                            let d = ohl_clearance::written::decimals(m, 0.0, 2);
+                                            format!("{m:+.d$}")
+                                        },
+                                    ))
                                     .on_hover_text(
                                         "How far the wire passes above what the nearest \
                                          obstacle's rule requires, m",

@@ -409,8 +409,9 @@ fn terms(b: &ohl_thermal::HeatBalance) -> String {
 
 /// "Rule: span 2 vertical 4.99 m, 5.00 m required".
 fn governing_words(g: &Governing) -> String {
+    let d = ohl_clearance::written::decimals(g.clearance, g.required, 2);
     format!(
-        "{}: span {} {} {:.2} m, {:.2} m required",
+        "{}: span {} {} {:.d$} m, {:.d$} m required",
         g.rule,
         g.span + 1,
         g.measure,
@@ -2572,9 +2573,10 @@ fn check_table(ui: &mut egui::Ui, w: &ThermalWindow, line: &ohl_line::Line) -> O
                     Some(Ok(Some(g))) => {
                         failing = !g.met();
                         structures = line.span_structures(&h.section, g.span);
-                        cells.push(Cell::num(Some(g.clearance), 2).bad(failing));
-                        cells.push(Cell::num(Some(g.required), 2));
-                        cells.push(Cell::num(Some(g.margin()), 2).bad(failing));
+                        let d = ohl_clearance::written::decimals(g.clearance, g.required, 2);
+                        cells.push(Cell::num(Some(g.clearance), d).bad(failing));
+                        cells.push(Cell::num(Some(g.required), d));
+                        cells.push(Cell::num(Some(g.margin()), d).bad(failing));
                         cells.push(Cell::text(if failing { "fail" } else { "pass" }).bad(failing));
                         cells.push(Cell::text(governing_words(g)));
                     }

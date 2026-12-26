@@ -1474,6 +1474,7 @@ fn clearance_rows(
                 crate::selection::Selection::Span { section, span } => Cell::span(section, *span),
                 _ => Cell::text(f.wire_words()),
             };
+            let d = ohl_clearance::written::decimals(f.distance, f.required, 2);
             let (required, found) = match f.band {
                 Some(b) => (
                     Cell::sorted(format!("b {b:.2} in plan"), b),
@@ -1483,8 +1484,8 @@ fn clearance_rows(
                     ),
                 ),
                 None => (
-                    Cell::num(Some(f.required), 2),
-                    Cell::num(Some(f.distance), 2),
+                    Cell::num(Some(f.required), d),
+                    Cell::num(Some(f.distance), d),
                 ),
             };
             crate::check_ui::Row::new(
@@ -1498,7 +1499,7 @@ fn clearance_rows(
                     // Found less required, as the vertical and
                     // radial windows show it.
                     Cell::sorted(
-                        format!("{:+.2}", f.distance - f.required),
+                        format!("{:+.d$}", f.distance - f.required),
                         f.distance - f.required,
                     )
                     .bad(true),
@@ -1559,18 +1560,21 @@ fn clearance_results(ui: &mut egui::Ui, r: &mut Ready) {
             let n = rep.findings.len();
             let incomplete = !rep.not_all_checked.is_empty();
             let text = match rep.findings.first() {
-                Some(f) => format!(
-                    "✖ {n} violation{} in {} — worst {} {:.2} m of {:.2} m: {} ({}, {}){}",
-                    if n == 1 { "" } else { "s" },
-                    rep.cases_words(),
-                    f.measure,
-                    f.distance,
-                    f.required,
-                    f.wire_words(),
-                    f.rule,
-                    f.case,
-                    if incomplete { ". NOT ALL CHECKED" } else { "" }
-                ),
+                Some(f) => {
+                    let d = ohl_clearance::written::decimals(f.distance, f.required, 2);
+                    format!(
+                        "✖ {n} violation{} in {} — worst {} {:.d$} m of {:.d$} m: {} ({}, {}){}",
+                        if n == 1 { "" } else { "s" },
+                        rep.cases_words(),
+                        f.measure,
+                        f.distance,
+                        f.required,
+                        f.wire_words(),
+                        f.rule,
+                        f.case,
+                        if incomplete { ". NOT ALL CHECKED" } else { "" }
+                    )
+                }
                 // Never passing on what was not checked (2026-11-23).
                 None if incomplete => format!(
                     "NOT ALL CHECKED — no violation among what was checked in {}",

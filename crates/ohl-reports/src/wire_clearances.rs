@@ -21,6 +21,7 @@
 use std::fmt::Write as _;
 
 use ohl_clearance::wire_cut::WireCut;
+use ohl_clearance::written::decimals;
 use ohl_clearance::zone_cut::MAX_CUTS;
 use ohl_document::{Column, Document, Judgement, Table};
 use ohl_line::Line;
@@ -239,6 +240,7 @@ pub fn table(rows: &[Row]) -> Table {
         Column::num("Target Z (m)"),
     ]);
     for r in rows {
+        let d = decimals(r.found, r.required, 2);
         t.row_flagged(
             vec![
                 r.drawing.map_or(String::new(), |k| k.to_string()),
@@ -251,9 +253,9 @@ pub fn table(rows: &[Row]) -> Table {
                 r.phase.clone(),
                 r.target.clone(),
                 r.case.clone(),
-                fmt(r.found, 2),
-                fmt(r.required, 2),
-                format!("{:+.2}", r.margin()),
+                fmt(r.found, d),
+                fmt(r.required, d),
+                format!("{:+.d$}", r.margin()),
                 r.count.clone(),
                 r.positions.to_string(),
                 fmt(r.at[0], 3),
@@ -396,12 +398,13 @@ pub fn document(inp: &Inputs<'_>, title: &str, date: &str) -> Document {
         let (Some(n), Some(cut)) = (row.drawing, f.cut.as_ref()) else {
             continue;
         };
+        let k = decimals(row.found, row.required, 2);
         d.h3(format!(
-            "{n}. {} — {}: {} m, required {} m ({:+.2} m)",
+            "{n}. {} — {}: {} m, required {} m ({:+.k$} m)",
             row.wire,
             row.rule,
-            fmt(row.found, 2),
-            fmt(row.required, 2),
+            fmt(row.found, k),
+            fmt(row.required, k),
             row.margin()
         ));
         d.para(caption(row, cut));

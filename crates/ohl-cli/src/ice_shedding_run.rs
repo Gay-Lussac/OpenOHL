@@ -125,8 +125,9 @@ pub fn run(a: &IceSheddingArgs) -> Result<Verdict, String> {
         "required"
     );
     for r in &report.rows {
+        let d = ohl_clearance::written::decimals(r.after, r.required, 2);
         println!(
-            "{:<24} {:<16} {:<8} {:>4} {:<8} {:>7.2} {:>7.2} {:>8.2} {:>8.2} {:>9.2} {}",
+            "{:<24} {:<16} {:<8} {:>4} {:<8} {:>7.2} {:>7.2} {:>8.2} {:>8.d$} {:>9.d$} {}",
             rules[r.rule].name,
             ohl_clearance::calculation::label(&r.case, r.calculation),
             r.section,

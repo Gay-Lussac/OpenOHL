@@ -15,6 +15,7 @@
 
 use ohl_cables::Library;
 use ohl_clearance::wire_cut;
+use ohl_clearance::written::decimals;
 use ohl_clearance::zone_cut::MAX_CUTS;
 use ohl_clearance::{Rule, Target};
 use ohl_core::budget::Budget;
@@ -249,14 +250,15 @@ fn table(inp: &Inputs<'_>, numbers: &[Option<usize>]) -> Table {
         match &l.governing {
             Some(g) => {
                 let [from, to] = inp.line.span_structures(&l.section, g.span);
+                let d = decimals(g.clearance, g.required, 2);
                 cells.extend([
                     g.rule.clone(),
                     (g.span + 1).to_string(),
                     from,
                     to,
                     g.measure.to_owned(),
-                    fmt(g.clearance, 2),
-                    fmt(g.required, 2),
+                    fmt(g.clearance, d),
+                    fmt(g.required, d),
                     fmt(g.temperature, 1),
                 ]);
             }
@@ -468,12 +470,13 @@ fn made(inp: &Inputs<'_>, title: &str, date: &str) -> Report {
             Ok(Limit::At(t)) => format!("limited to {} °C", fmt(*t, 1)),
             _ => format!("below {} °C", inp.options.min_temperature),
         };
+        let k = decimals(f.distance, f.required, 2);
         d.h3(format!(
             "{n}. {} — {limit} by {}: {} m, required {} m",
             l.section,
             f.rule,
-            fmt(f.distance, 2),
-            fmt(f.required, 2)
+            fmt(f.distance, k),
+            fmt(f.required, k)
         ));
         let row = row(inp.line, x);
         d.para(wire_clearances::caption(&row, cut));

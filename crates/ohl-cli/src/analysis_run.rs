@@ -825,14 +825,17 @@ pub fn clearance(command: ClearanceCommand) -> Result<(), String> {
                     println!("  {note}");
                 }
                 for p in c.rows.iter().take(20) {
+                    let d = p
+                        .required
+                        .map_or(2, |r| ohl_clearance::written::decimals(p.distance, r, 2));
                     println!(
-                        "  {:<22} {:<16} {:<16} {:>8.2} m{} at {:.0} % (ellipses {:.2} × {:.2}, {:.2} × {:.2} m)",
+                        "  {:<22} {:<16} {:<16} {:>8.d$} m{} at {:.0} % (ellipses {:.2} × {:.2}, {:.2} × {:.2} m)",
                         p.method,
                         format!("{} span {}", p.a.0, p.a.1),
                         format!("{} span {}", p.b.0, p.b.1),
                         p.distance,
                         p.required
-                            .map_or(String::new(), |r| format!(" (required {r:.2} m)")),
+                            .map_or(String::new(), |r| format!(" (required {r:.d$} m)")),
                         p.at * 100.0,
                         p.axes[0][0],
                         p.axes[0][1],
@@ -1196,13 +1199,14 @@ fn work_sites(
     );
     const SHOWN: usize = 20;
     for (k, s) in sites.sites.iter().take(SHOWN).enumerate() {
+        let worst = s.worst(&findings);
+        let d = ohl_clearance::written::decimals(worst, 0.0, 2);
         println!(
-            "  site {}: {} points ({} grow in, {} fall in), worst margin {:.2} m, {:.0} × {:.0} m at ({:.1}, {:.1}): {}",
+            "  site {}: {} points ({} grow in, {} fall in), worst margin {worst:.d$} m, {:.0} × {:.0} m at ({:.1}, {:.1}): {}",
             k + 1,
             s.points,
             s.grow_in,
             s.fall_in,
-            s.worst(&findings),
             s.length,
             s.width,
             s.centre[0],

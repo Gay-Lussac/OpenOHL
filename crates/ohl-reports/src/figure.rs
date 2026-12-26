@@ -19,6 +19,7 @@
 
 use std::fmt::Write as _;
 
+use ohl_clearance::written::decimals;
 use ohl_document::esc;
 
 use crate::fmt;
@@ -374,12 +375,11 @@ pub fn not_drawn(what: &[(&str, bool)]) -> String {
 pub const NOT_SOLVED: &str = "wires this check did not solve";
 
 /// "4.12 m < 5.00 m" (below) or "6.00 m ≥ 5.00 m"; below by less than two
-/// decimals show, with as many as it takes ("3.996 m < 4.000 m").
+/// decimals show, with as many as it takes ("3.996 m < 4.000 m";
+/// [`ohl_clearance::written::decimals`]).
 pub fn found_words(found: f64, required: f64) -> String {
     if found < required {
-        let d = (2..6)
-            .find(|&d| fmt(found, d) != fmt(required, d))
-            .unwrap_or(6);
+        let d = decimals(found, required, 2);
         format!("{} m < {} m", fmt(found, d), fmt(required, d))
     } else {
         format!("{} m ≥ {} m", fmt(found, 2), fmt(required, 2))

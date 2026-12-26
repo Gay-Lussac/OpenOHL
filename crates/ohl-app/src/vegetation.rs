@@ -2642,6 +2642,7 @@ fn table_rows(report: &Report, line: &ohl_line::Line) -> Vec<check_ui::Row> {
         .map(|r| {
             let label =
                 |l: Option<(f64, u32)>| l.map_or("-".to_owned(), |v| report.label(v.1).to_owned());
+            let d = (r.nearest).map_or(2, |v| ohl_clearance::written::decimals(v.0, r.required, 2));
             check_ui::Row::new(
                 vec![
                     Cell::span(&r.section, r.span),
@@ -2649,21 +2650,22 @@ fn table_rows(report: &Report, line: &ohl_line::Line) -> Vec<check_ui::Row> {
                         Some(up) => {
                             Cell::sorted(format!("{:.2} × {up:.2}", r.required), r.required)
                         }
-                        None => Cell::num(Some(r.required), 2),
+                        None => Cell::num(Some(r.required), d),
                     },
                     Cell::sorted(r.encroaching.to_string(), r.encroaching as f64)
                         .bad(r.encroaching > 0),
                     Cell::sorted(r.fall_in.to_string(), r.fall_in as f64).bad(r.fall_in > 0),
                     match r.nearest_gap {
                         Some([across, up, margin]) => {
+                            let k = ohl_clearance::written::decimals(margin, 0.0, 2);
                             Cell::sorted(format!("{across:.2} × {up:.2}"), margin).tip(format!(
-                                "{margin:+.2} m to the rectangle with the growth and the buffer"
+                                "{margin:+.k$} m to the rectangle with the growth and the buffer"
                             ))
                         }
-                        None => Cell::num(r.nearest.map(|v| v.0), 2),
+                        None => Cell::num(r.nearest.map(|v| v.0), d),
                     },
                     Cell::text(label(r.nearest)),
-                    Cell::num(r.worst_fall.map(|v| v.0), 2),
+                    Cell::margin(r.worst_fall.map(|v| v.0)),
                     Cell::text(label(r.worst_fall)),
                 ],
                 r.encroaching > 0 || r.fall_in > 0,
@@ -2734,8 +2736,9 @@ fn report_ui(
             if found.len() == 1 { "" } else { "s" }
         );
         if let Some((m, r)) = worst {
+            let d = ohl_clearance::written::decimals(m, 0.0, 2);
             t.push_str(&format!(
-                " — nearest {m:+.2} m to {}: {}",
+                " — nearest {m:+.d$} m to {}: {}",
                 if report.settings.by_rectangle {
                     "the rectangle with growth and buffer"
                 } else {
@@ -2905,7 +2908,7 @@ fn worst_points_ui(ui: &mut egui::Ui, report: &Report) {
                                         "{:.2}, {:.2}, {:.2}",
                                         w.point[0], w.point[1], w.point[2]
                                     ));
-                                    ui.label(format!("{:.2}", w.margin));
+                                    ui.label(check_ui::Cell::margin(Some(w.margin)).text);
                                     ui.label(report.label(w.label));
                                     ui.end_row();
                                 }

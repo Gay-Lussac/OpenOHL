@@ -373,7 +373,7 @@ fn extent(s: &work_sites::WorkSite) -> [[f64; 3]; 2] {
 fn site_rows(list: &[Finding], sites: &WorkSites, names: &[SpanName]) -> Vec<Row> {
     let count = |n: usize| Cell::sorted(n.to_string(), n as f64);
     let margin = |k: Option<usize>, of: fn(&Finding) -> Option<f64>| {
-        Cell::num(k.and_then(|k| of(&list[k])), 2)
+        Cell::margin(k.and_then(|k| of(&list[k])))
     };
     sites
         .sites
@@ -420,8 +420,8 @@ fn point_rows(list: &[Finding], sites: &WorkSites, site: usize, names: &[SpanNam
                     Cell::num(Some(f.point[0]), 2),
                     Cell::num(Some(f.point[1]), 2),
                     Cell::num(Some(f.point[2]), 2),
-                    Cell::num(f.grow, 2),
-                    Cell::num(f.fall, 2),
+                    Cell::margin(f.grow),
+                    Cell::margin(f.fall),
                 ],
                 true,
             )

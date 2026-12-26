@@ -215,6 +215,11 @@ away: the values were compared and hold, and the note says what the
 calculation leaves out. Then **Notes**: how each value is defined, which
 state and weather case it is in, and the sections not made with why.
 
+A distance is written with two decimals (the internal clearances with
+three). One below its requirement by less than that is written with as many
+as it takes to see it, in the reports, the windows' tables and the commands
+alike: *3.996 m* against *4.000 m*, never *4.00 m* against *4.00 m*.
+
 | Button | What it does |
 |---|---|
 | Printable page (HTML)… | Writes the whole report as one page. Open it in a web browser to read it, print it or save it as PDF. |

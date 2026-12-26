@@ -19,6 +19,7 @@ use std::fmt::Write as _;
 
 use ohl_clearance::galloping::{self, AxisFormula, Ellipse, GallopingParams, GallopingWire};
 use ohl_clearance::wire_cut::{WireCut, WireIndex};
+use ohl_clearance::written::decimals;
 use ohl_clearance::zone_cut::{MAX_CUTS, MAX_HALF_WIDTH};
 use ohl_core::budget::Budget;
 use ohl_document::{Column, Document, Judgement, Table};
@@ -380,6 +381,7 @@ fn table<'r, 'a: 'r>(line: &Line, rows: impl Iterator<Item = &'r Row<'a>>) -> Ta
             let [from, to] = line.span_structures(&p.a.0, p.a.1);
             let ((circuit, phase), (other_circuit, other_phase)) = (of(&p.a.0), of(&p.b.0));
             let axes = |x: [f64; 2]| format!("{} × {}", fmt(x[0], 2), fmt(x[1], 2));
+            let d = (p.required).map_or(2, |q| decimals(p.distance, q, 2));
             let mut cells = vec![
                 r.drawing.map_or(String::new(), |k| k.to_string()),
                 r.case.to_owned(),
@@ -392,9 +394,9 @@ fn table<'r, 'a: 'r>(line: &Line, rows: impl Iterator<Item = &'r Row<'a>>) -> Ta
                 wire_name(&p.b),
                 other_circuit,
                 other_phase,
-                fmt(p.distance, 2),
-                crate::opt(p.required, 2),
-                (p.required).map_or(String::new(), |q| format!("{:+.2}", p.distance - q)),
+                fmt(p.distance, d),
+                crate::opt(p.required, d),
+                (p.required).map_or(String::new(), |q| format!("{:+.d$}", p.distance - q)),
                 fmt(p.at * 100.0, 0),
                 axes(p.axes[0]),
                 axes(p.axes[1]),

@@ -1844,14 +1844,15 @@ fn table_rows(
             // A screen: the band b and the distance in plan, said as
             // such (decided 2026-10-27).
             let plan = (f.wire[0] - f.target[0]).hypot(f.wire[1] - f.target[1]);
+            let d = ohl_clearance::written::decimals(f.distance, f.required, 2);
             let (required, found) = match f.band {
                 Some(b) => (
                     check_ui::Cell::sorted(format!("b {b:.2} in plan"), b),
                     check_ui::Cell::sorted(format!("{plan:.2} in plan"), plan),
                 ),
                 None => (
-                    check_ui::Cell::num(Some(f.required), 2),
-                    check_ui::Cell::num(Some(f.distance), 2),
+                    check_ui::Cell::num(Some(f.required), d),
+                    check_ui::Cell::num(Some(f.distance), d),
                 ),
             };
             let target = match f.class {
@@ -1876,7 +1877,7 @@ fn table_rows(
                     required,
                     found.bad(true),
                     check_ui::Cell::sorted(
-                        format!("{:+.2}", f.distance - f.required),
+                        format!("{:+.d$}", f.distance - f.required),
                         f.distance - f.required,
                     )
                     .bad(true),
@@ -1937,6 +1938,7 @@ fn result_banner<'a>(ui: &mut egui::Ui, report: &'a Report) -> Option<&'a ZoneFi
     let text = match worst {
         Some(f) => {
             let margin = f.distance - f.required;
+            let d = ohl_clearance::written::decimals(f.distance, f.required, 2);
             let case = &report.states[f.state].name;
             let lead = if failing {
                 let n = report.zone.findings.len();
@@ -1952,7 +1954,7 @@ fn result_banner<'a>(ui: &mut egui::Ui, report: &'a Report) -> Option<&'a ZoneFi
                     ohl_clearance::zone::screen_text(b, f.wire, f.target)
                 ),
                 None => format!(
-                    "{lead} — worst margin {margin:+.2} m: {}, case {case} ({}, {:.2} m of {:.2} m)",
+                    "{lead} — worst margin {margin:+.d$} m: {}, case {case} ({}, {:.d$} m of {:.d$} m)",
                     finding_span(f).describe(),
                     report.rules[f.rule].name,
                     f.distance,

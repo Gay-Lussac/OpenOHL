@@ -81,8 +81,9 @@ pub fn run(a: &InternalArgs) -> Result<Verdict, String> {
         "rule", "case", "structure", "part", "member or shape", "distance", "required", "to"
     );
     for r in &report.rows {
+        let d = ohl_clearance::written::decimals(r.distance, r.required, 3);
         println!(
-            "{:<20} {:<16} {:<10} {:<28} {:<28} {:>8.3} m {:>8.3} m {:<12} {}",
+            "{:<20} {:<16} {:<10} {:<28} {:<28} {:>8.d$} m {:>8.d$} m {:<12} {}",
             rules[r.rule].label(),
             r.case,
             r.structure,

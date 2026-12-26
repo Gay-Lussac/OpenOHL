@@ -20,6 +20,7 @@ use ohl_clearance::fall::Tree;
 use ohl_clearance::positions::Positions;
 use ohl_clearance::vegetation::{VegPoint, VegetationCheck, VegetationParams};
 use ohl_clearance::work_sites::{self, Finding, SpanName, WorkSite, WorkSites};
+use ohl_clearance::written::decimals;
 use ohl_clearance::zone_cut::MAX_CUTS;
 use ohl_document::{Column, Document, Judgement, Table};
 use ohl_line::{Line, Point};
@@ -376,8 +377,8 @@ fn sites_table(inp: &Inputs<'_>) -> Table {
                 s.points.to_string(),
                 s.grow_in.to_string(),
                 s.fall_in.to_string(),
-                opt(inp.margin(s.worst_grow, |f| f.grow), 2),
-                opt(inp.margin(s.worst_fall, |f| f.fall), 2),
+                margin(inp.margin(s.worst_grow, |f| f.grow)),
+                margin(inp.margin(s.worst_fall, |f| f.fall)),
                 fmt(s.length, 1),
                 fmt(s.width, 1),
                 fmt(s.area, 0),
@@ -416,8 +417,8 @@ fn points_table(inp: &Inputs<'_>) -> Table {
                     fmt(f.point[0], 2),
                     fmt(f.point[1], 2),
                     fmt(f.point[2], 2),
-                    opt(f.grow, 2),
-                    opt(f.fall, 2),
+                    margin(f.grow),
+                    margin(f.fall),
                 ],
                 true,
             );
@@ -456,6 +457,11 @@ fn questionable_table(inp: &Inputs<'_>) -> Table {
     t
 }
 
+/// A margin in metres; one below 0 never as "0.00" (none: empty).
+fn margin(m: Option<f64>) -> String {
+    m.map_or(String::new(), |m| fmt(m, decimals(m, 0.0, 2)))
+}
+
 fn counted(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
@@ -482,7 +488,7 @@ pub fn verdict(inp: &Inputs<'_>) -> String {
             counted(sum(|s| s.points), "vegetation point", "vegetation points"),
             counted(sum(|s| s.grow_in), "grows", "grow"),
             sum(|s| s.fall_in),
-            fmt(sites[0].worst(inp.findings), 2)
+            margin(Some(sites[0].worst(inp.findings)))
         )
     };
     if inp.questionable_points > 0 {
@@ -664,7 +670,7 @@ pub fn report(inp: &Inputs<'_>, title: &str, date: &str) -> Report {
                 "a point grows in"
             },
             (inp.names.get(f.span as usize)).map_or_else(String::new, SpanName::words),
-            fmt(cut.margin, 2)
+            margin(Some(cut.margin))
         ));
         d.para(caption(inp, cut, f.class));
         let frame = frame(cut);
@@ -700,11 +706,14 @@ fn caption(inp: &Inputs<'_>, c: &TreeCut, class: u8) -> String {
         format!(", {} m above the ground", fmt(c.point[2] - b, 2))
     });
     let held = match c.zone {
-        Zone::Radial { found, required } => format!(
-            "{} m to the wire's surface; {} m asked for with the growth and the buffer",
-            fmt(found, 2),
-            fmt(required, 2)
-        ),
+        Zone::Radial { found, required } => {
+            let d = decimals(found, required, 2);
+            format!(
+                "{} m to the wire's surface; {} m asked for with the growth and the buffer",
+                fmt(found, d),
+                fmt(required, d)
+            )
+        }
         Zone::Rectangle { across, up } => format!(
             "asked for with the growth and the buffer: {} m in plan or {} m in height",
             fmt(across, 2),
@@ -819,7 +828,7 @@ fn svg(c: &TreeCut, frame: &Frame) -> String {
         labels.polyline(&p);
     }
     let (point, wire) = ([0.0, c.point[2]], [c.across(), c.wire[2]]);
-    let mut words = format!("margin {} m", fmt(c.margin, 2));
+    let mut words = format!("margin {} m", margin(Some(c.margin)));
     match c.zone {
         Zone::Radial { found, required } => {
             let q = px(wire);

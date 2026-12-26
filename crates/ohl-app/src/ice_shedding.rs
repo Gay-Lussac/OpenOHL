@@ -511,19 +511,22 @@ impl IceSheddingWindow {
         let failed = report.report.failures().count();
         let worst = report.report.rows.first();
         let text = match worst {
-            Some(r) if failed > 0 => format!(
-                "✖ {failed} pair{} × case below the required clearance after the jump — worst {} \
-                 to {} span {}: {:.2} m of {:.2} m (jump {:.2} m, rule {}, case {})",
-                if failed == 1 { "" } else { "s" },
-                Cell::span(&r.section, r.span).text,
-                r.other,
-                r.other_span + 1,
-                r.after,
-                r.required,
-                r.jump,
-                report.rules[r.rule].name,
-                r.case
-            ),
+            Some(r) if failed > 0 => {
+                let d = ohl_clearance::written::decimals(r.after, r.required, 2);
+                format!(
+                    "✖ {failed} pair{} × case below the required clearance after the jump — \
+                     worst {} to {} span {}: {:.d$} m of {:.d$} m (jump {:.2} m, rule {}, case {})",
+                    if failed == 1 { "" } else { "s" },
+                    Cell::span(&r.section, r.span).text,
+                    r.other,
+                    r.other_span + 1,
+                    r.after,
+                    r.required,
+                    r.jump,
+                    report.rules[r.rule].name,
+                    r.case
+                )
+            }
             Some(r) => format!(
                 "✔ Every clearance kept after the jump ({} pairs × cases × rules; smallest \
                  margin {:.2} m)",
@@ -884,6 +887,7 @@ fn table_rows(report: &Report, line: &ohl_line::Line) -> Vec<check_ui::Row> {
         .map(|r| {
             let rule = &report.rules[r.rule];
             let bad = !r.passes();
+            let d = ohl_clearance::written::decimals(r.after, r.required, 2);
             check_ui::Row::new(
                 vec![
                     Cell::span(&r.section, r.span),
@@ -893,8 +897,8 @@ fn table_rows(report: &Report, line: &ohl_line::Line) -> Vec<check_ui::Row> {
                     Cell::num(Some(r.rise), 2),
                     Cell::num(Some(r.jump), 2),
                     Cell::num(Some(r.before), 2),
-                    Cell::num(Some(r.after), 2).bad(bad),
-                    Cell::num(Some(r.required), 2),
+                    Cell::num(Some(r.after), d).bad(bad),
+                    Cell::num(Some(r.required), d),
                     Cell::num(Some(r.at * 100.0), 0),
                     Cell::text(if bad { "fail" } else { "pass" }).bad(bad),
                 ],
