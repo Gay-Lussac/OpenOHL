@@ -746,7 +746,8 @@ pub fn run(command: NetworkCommand) -> Result<(), String> {
             server.stop();
             let r = r?;
             eprintln!(
-                "offline working set {} of line {} written to {} ({:.1} MB, {:.2} s): {} objects                  editable, {} read-only, {} other line(s) with {} section(s) near{}",
+                "offline working set {} of line {} written to {} ({:.1} MB, {:.2} s): {} objects \
+                 editable, {} read-only, {} other line(s) with {} section(s) near{}",
                 r.number,
                 r.model,
                 out.display(),

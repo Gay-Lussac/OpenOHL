@@ -441,7 +441,8 @@ impl Ready {
                 }
                 if p.dirty() {
                     blocked = Some(format!(
-                        "the structure editor of {id} has changes not applied: apply or revert                          them before dragging its points"
+                        "the structure editor of {id} has changes not applied: apply or revert \
+                         them before dragging its points"
                     ));
                 }
                 p.workspace.grid
