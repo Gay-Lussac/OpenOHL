@@ -739,7 +739,7 @@ ids (Sections › Point and spread load types).
 `JumperClamp` (a view of a support point, not stored): `label` (its
 point's), `structure` (optional; default the structure of the jumper's
 `from`), `wire` (label of a wire point **without a set**, held by one
-string or two from structure points), `at` (0–1 of the
+string or two from structure points, or by a post insulator), `at` (0–1 of the
 jumper's length), `clamp_length` (m, default 0.1, at most 1). A support's
 clamp is not a tap; its own weight, ice and wind load the jumper when it
 has some (the strings' weight and wind are theirs).
@@ -753,6 +753,11 @@ A solved jumper (`jumper::JumperShape`, not stored) carries
 `notes` (2026-12-16: what to know of how it was solved, in words — its
 length taken at a change of its number of pieces, within 2 mm of the sag
 asked),
+`supports` (`JumperSupportShape` per support clamp, its `strings`:
+`JumperStringShape`; a **fixed post** has one of them (2026-12-26):
+`on_post` (N, line axes, the whole bundle's; none for a string) the force
+on the post's top, `force` its part along the post (pushed negative),
+`across()` the part across it, no swing),
 `end_forces` (on its two clamps, N, the whole bundle's) and, since
 2026-11-14, `end_moments` (N·m, line axes): the moment its bending
 stiffness puts on a clamp holding it in a direction (`rod::RodShape::
@@ -831,7 +836,7 @@ case, shapes)`, 2026-11-14): per fixed post in a weather case, its
 `structure`, `label`, first `section` held there (and the point's index),
 `base`, `top`, `top_force` (the sections' supports at its top, with the
 jumpers on their clamps, plus the jumpers ending there where no section
-does), `own` (its weight and wind at its middle, `post::own_load`, which
+does and, since 2026-12-26, those passing through its clamp: `on_post`), `own` (its weight and wind at its middle, `post::own_load`, which
 the structure loads use too), `clamp_moment` (the jumpers' `end_moments`
 there) and `missing` (jumpers there that did not solve). Derived:
 `base_moment`, `bending`, `torsion` (not checked), `cantilever`

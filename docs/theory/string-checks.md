@@ -26,7 +26,8 @@ the rules'.
 A rule takes **every string**, the **suspension strings** or the **strain
 strings (dead ends)**. A dead end is what the solve treats as one: a
 string flagged strain, or the string holding the clamp at a section's
-end. A jumper's helping strings are not checked yet.
+end. A jumper's helping strings are not checked yet; a fixed post holding a
+jumper is ([its ratings](post-insulators.md#its-ratings-checked)).
 
 ## Load
 

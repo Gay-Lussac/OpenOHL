@@ -782,6 +782,9 @@ pub fn check(
         report
             .notes
             .extend(ohl_line::post::moment_with_estimate_note(line));
+        report
+            .notes
+            .extend(ohl_line::post::turning_clamp_note(line));
     }
     // A hinged post holding nothing (2026-11-15): free to pivot, not
     // checked.
@@ -1612,6 +1615,71 @@ mod tests {
             "{:?}",
             r.notes
         );
+    }
+
+    /// A jumper passing through a post's clamp (2026-12-26) counts for the
+    /// post's ratings: without it the post here carries nothing but itself.
+    #[test]
+    fn a_post_holding_a_jumper_is_checked_against_its_ratings() {
+        // (The jumper read from the project file's form.)
+        let mut line = Line::from_json(
+            r#"{
+  "format": "ohl-line", "version": 17, "name": "post", "crs": "local",
+  "structures": [
+    {"id": "T1", "position": [0, 0, 0], "orientation_deg": -90,
+     "wires": [{"label": "W1", "position": [0, 0, 30], "set": 1}]},
+    {"id": "T2", "position": [300, 0, 0], "orientation_deg": -90,
+     "points": [{"label": "A4", "position": [300, 2, 27]}],
+     "strings": [{"label": "P4", "top": "A4", "wire": "W4", "length": 1.5,
+                  "angle_deg": 180.0, "weight": 300.0, "post": true,
+                  "cantilever_load": 1.0, "compression": 310.0}],
+     "wires": [{"label": "W1", "position": [300, 0, 30], "set": 1},
+               {"label": "W4", "position": [300, 2, 28.5]},
+               {"label": "W5", "position": [297, 2, 30], "set": 5},
+               {"label": "W6", "position": [303, 2, 30], "set": 6}]}
+  ],
+  "jumpers": [{"id": "J", "cable": "acsr-drake-26-7", "length": 7.2, "temperature": 10.0,
+    "from": {"structure": "T2", "set": 5}, "to": {"structure": "T2", "set": 6}}],
+  "sections": [{"id": "S", "cable": "acsr-drake-26-7", "bundle": 1,
+    "points": [{"structure": "T1", "set": 1}, {"structure": "T2", "set": 1}],
+    "stringing": {"kind": "tension", "horizontal_tension": 20000.0, "temperature": 15.0}}]
+}"#,
+        )
+        .unwrap();
+        let mut bare = line.clone();
+        bare.jumpers.clear();
+        line.jumpers[0].edit_supports(|c| c.push(ohl_line::JumperClamp::new("W4", 0.5)));
+        line.validate().unwrap();
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let library = ohl_cables::Library::load(&root.join("libraries/cables")).unwrap();
+        let mut windy = WeatherCase::still("wind", Temperature::from_celsius(10.0));
+        windy.wind_pressure = Stress::from_pascals(500.0);
+        let rows = |line: &Line| -> Vec<StringRow> {
+            let shapes = solved(line, &windy);
+            let posts = ohl_line::post::post_loads(line, &library, &windy, &shapes);
+            check(
+                line,
+                &[("wind", None, &shapes)],
+                &[("wind", None, &posts)],
+                &[StringRule::blank("own")],
+                &Default::default(),
+            )
+            .rows
+            .into_iter()
+            .filter(|x| x.string == "P4")
+            .collect()
+        };
+        assert!(rows(&bare).iter().all(|x| x.pass), "{:?}", rows(&bare));
+        // Said: the clamp taken free to turn.
+        let note = ohl_line::post::turning_clamp_note(&line).unwrap();
+        assert!(note.ends_with(": J through P4 at T2"), "{note}");
+        assert!(ohl_line::post::turning_clamp_note(&bare).is_none());
+        let held = rows(&line);
+        for measure in [Measure::Cantilever, Measure::Compression] {
+            let row = held.iter().find(|x| x.measure == measure);
+            let row = row.unwrap_or_else(|| panic!("{measure:?}: {held:?}"));
+            assert!(!row.pass, "{row:?}");
+        }
     }
 
     /// The strength factor (decided 2026-12-06), with INVENTED ratings

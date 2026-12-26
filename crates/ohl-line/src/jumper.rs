@@ -787,22 +787,50 @@ pub struct JumperSupportShape {
     pub strings: Vec<JumperStringShape>,
 }
 
-/// A solved string holding a jumper's clamp.
+/// A solved string (or fixed post) holding a jumper's clamp.
 #[derive(Debug, Clone, PartialEq)]
 pub struct JumperStringShape {
     /// The string's label on its structure (empty: a `support` string).
     pub label: String,
-    /// Its top.
+    /// Its top (a post's base: where it stands on the structure).
     pub top: Point,
-    /// Its force on the whole bundle, N (0: slack).
+    /// Its force on the whole bundle, N (0: slack). A fixed post's: along it,
+    /// pushed negative ([`JumperStringShape::on_post`] is all of it).
     pub force: f64,
+    /// A fixed post's: the force the jumper and what hangs on its clamp put on
+    /// the post's top, N (the whole bundle's, line axes; 2026-12-26) — along it
+    /// and across it, which bends the post. None: a string (or a hinged
+    /// post), its force along it alone.
+    pub on_post: Option<Point>,
     /// Its limits (a structure's string: its own, else its insulator's; a
     /// `support` string: none); not checked yet for a jumper's helping
     /// strings (the string check takes the sections' strings).
     pub limits: crate::StringLimits,
     /// Its swing from its top to the clamp ([`crate::swing`]: in its
-    /// structure's axes; a `support` string: x east).
+    /// structure's axes; a `support` string: x east). A fixed post does not
+    /// swing: 0.
     pub swing: crate::Swing,
+}
+
+impl JumperStringShape {
+    /// The force across a fixed post at its top (`clamp`), N; None: a
+    /// string, which takes none.
+    pub fn across(&self, clamp: Point) -> Option<f64> {
+        let f = v(self.on_post?);
+        let axis = (v(clamp) - v(self.top)).try_normalize(1e-9)?;
+        Some((f - axis * f.dot(&axis)).norm())
+    }
+
+    /// A fixed post's force in words: along it and across it at its top
+    /// (`clamp`). None: a string.
+    pub fn post_text(&self, clamp: Point) -> Option<String> {
+        let across = self.across(clamp)?;
+        Some(format!(
+            "{:.0} N {}, {across:.0} N across",
+            self.force.abs(),
+            if self.force < 0.0 { "pushed" } else { "pulled" }
+        ))
+    }
 }
 
 /// Where a jumper end is: the solved clamp of the first section through
@@ -1138,6 +1166,8 @@ struct ClampHold {
     /// The wind on its strings (half of each), N.
     wind: Vector3<f64>,
     strings: Vec<RodString>,
+    /// Its middle held fast at a fixed post's top (then without strings).
+    pin: Option<Vector3<f64>>,
 }
 
 /// Pieces of a rod of `length` around `clamps`: each clamp one piece of
@@ -1395,6 +1425,7 @@ impl Stiff {
                         offset: 0.0,
                         load: Vector3::new(0.0, 0.0, -*weight),
                         strings: vec![*string],
+                        pin: None,
                     }],
                     _ => Vec::new(),
                 };
@@ -1410,6 +1441,7 @@ impl Stiff {
                         offset: 0.5,
                         load: Vector3::new(0.0, 0.0, -c.weight) + c.wind,
                         strings: c.strings.clone(),
+                        pin: c.pin,
                     })
                     .collect();
                 let mut along = vec![0.0];
@@ -1444,6 +1476,7 @@ impl Stiff {
                 offset: ((s - starts[k]) / pieces[k]).clamp(0.0, 1.0),
                 load: *w,
                 strings: Vec::new(),
+                pin: None,
             });
         }
         let start: Vec<Vector3<f64>> = nodes.windows(2).map(|w| w[1] - w[0]).collect();
@@ -1492,6 +1525,8 @@ impl Stiff {
         }
         let first = match rod(self.ei).solve(&start, &budget) {
             Ok(shape) => return Ok(shape),
+            // (A post's top it cannot reach: no other start does.)
+            Err(e) if e.starts_with("too short") => return Err(e),
             Err(e) => e,
         };
         let catenary = start.clone();
@@ -2359,7 +2394,10 @@ fn post_direction(
 /// structure (tops, lengths) and the weight on it per subconductor (half of
 /// each string's, and its wire point's), and the wind on its strings (half
 /// of each: `wind` N per m² of wind area, across the line as on the
-/// line's suspension strings).
+/// line's suspension strings). A clamp on a **fixed post** (2026-12-26): its
+/// middle held fast at the post's top, the clamp free to turn about it, the
+/// weight there its wire point's alone — the post stands on the structure
+/// and carries its own weight and wind itself ([`crate::post::own_load`]).
 fn clamp_holds(
     line: &Line,
     jumper: &Jumper,
@@ -2379,6 +2417,18 @@ fn clamp_holds(
                 .ok_or_else(|| format!("support clamp {n}: unknown structure {id}"))?;
             let (wire, strings) = crate::clamp_strings(structure, &c.wire)
                 .map_err(|m| format!("support clamp {n}: {m}"))?;
+            if let Some(post) = structure.post_at(&c.wire) {
+                post.check_assembly(&structure.id)
+                    .map_err(|m| format!("support clamp {n}: {m}"))?;
+                return Ok(ClampHold {
+                    at: c.at,
+                    length: c.clamp_length,
+                    weight: wire.weight / f64::from(bundle),
+                    wind: Vector3::zeros(),
+                    strings: Vec::new(),
+                    pin: Some(v(wire.position)),
+                });
+            }
             let mut weight = wire.weight;
             let mut push = Vector3::zeros();
             let mut held = Vec::with_capacity(strings.len());
@@ -2407,6 +2457,7 @@ fn clamp_holds(
                 weight: weight / f64::from(bundle),
                 wind: push / f64::from(bundle),
                 strings: held,
+                pin: None,
             })
         })
         .collect()
@@ -2452,6 +2503,7 @@ fn support_shapes(
                     label: String::new(),
                     top: s.point,
                     force: h.forces[0] * scale,
+                    on_post: None,
                     limits: Default::default(),
                     swing: crate::swing(0.0, s.point, p(h.point)),
                 }],
@@ -2468,6 +2520,20 @@ fn support_shapes(
                 .structure(id)
                 .and_then(|st| crate::clamp_strings(st, &c.wire).ok().map(|(_, x)| (st, x)))
                 .map(|(st, strings)| {
+                    if let Some(post) = st.post_at(&c.wire) {
+                        // Fixed: all of its force on the post's top.
+                        let base = st.node(&post.top).map_or([0.0; 3], |b| b.position());
+                        let on = h.on_pin * scale;
+                        let axis = (h.point - v(base)).try_normalize(1e-9).unwrap_or_default();
+                        return vec![JumperStringShape {
+                            label: post.label.clone(),
+                            top: base,
+                            force: on.dot(&axis),
+                            on_post: Some(p(on)),
+                            limits: post.limits(),
+                            swing: Default::default(),
+                        }];
+                    }
                     strings
                         .iter()
                         .zip(&h.forces)
@@ -2477,6 +2543,7 @@ fn support_shapes(
                                 label: x.label.clone(),
                                 top,
                                 force: f * scale,
+                                on_post: None,
                                 limits: x.limits(),
                                 swing: crate::swing(st.orientation_deg, top, p(h.point)),
                             }
@@ -3194,6 +3261,7 @@ fn solve_jumper_cut(
                         top: s.point,
                         // For the whole bundle.
                         force: solution.truss_forces[0] * f64::from(bundle),
+                        on_post: None,
                         limits: Default::default(),
                         swing: crate::swing(0.0, s.point, p(pos[3])),
                     }],
@@ -4107,6 +4175,9 @@ fn design_case(jumper: &Jumper) -> WeatherCase {
         ohl_core::units::Temperature::from_celsius(jumper.temperature),
     )
 }
+
+#[cfg(test)]
+mod post_clamp_tests;
 
 #[cfg(test)]
 mod tests {

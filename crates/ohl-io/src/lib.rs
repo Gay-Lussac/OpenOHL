@@ -143,7 +143,8 @@ pub struct ExportString {
     /// support string); a string shared by sections (a TAK) is listed once,
     /// as the first reported it.
     pub by: String,
-    /// Axial force, N (the whole bundle's; tension positive).
+    /// Axial force, N (the whole bundle's; tension positive). A fixed
+    /// post's holding a jumper: along it alone (pushed negative), its swing 0.
     pub force: f64,
     /// Its swing as solved (degrees, in its structure's axes).
     pub swing: ohl_line::Swing,

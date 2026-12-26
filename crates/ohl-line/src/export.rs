@@ -213,7 +213,8 @@ pub fn viewer_html_with(
                     "[{},{},{}]",
                     fmt(local(&s.top)),
                     fmt(local(&support.clamp)),
-                    u8::from(s.force <= 0.0)
+                    // (Slack; a post never is.)
+                    u8::from(s.force <= 0.0 && s.on_post.is_none())
                 ));
             }
         }

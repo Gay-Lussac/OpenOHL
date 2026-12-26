@@ -4,8 +4,9 @@
 
 //! What a **fixed post insulator** carries in a weather case (decided
 //! 2026-11-14): the force on its top from the wires (the sections held
-//! there, with the jumpers ending on their clamps, and jumpers ending on
-//! its wire point where no section does), the moment of the jumpers held
+//! there, with the jumpers ending on their clamps, jumpers ending on
+//! its wire point where no section does, and jumpers passing through its
+//! clamp), the moment of the jumpers held
 //! in its clamp's fixed direction, and its own weight and wind at its
 //! middle — split into what its ratings are given for ([`PostLoad`]):
 //! bending across it (as the load at its top giving the same moment at its
@@ -41,8 +42,8 @@ pub struct PostLoad {
     /// The moment on its top's clamp from the jumpers it holds in a fixed
     /// direction, N·m.
     pub clamp_moment: Point,
-    /// Jumpers ending at its top that did not solve (their loads and
-    /// moments are missing), in words.
+    /// Jumpers ending at its top or passing through its clamp that did not
+    /// solve (their loads and moments are missing), in words.
     pub missing: Vec<String>,
 }
 
@@ -233,6 +234,35 @@ pub fn moment_with_estimate_note(line: &Line) -> Option<String> {
              — not one state, so the moment can be larger than computed; choose the jumpers' \
              own pull (calculation options) for both: {}",
             ids.join(", ")
+        )
+    })
+}
+
+/// The jumpers passing through a fixed post's clamp (2026-12-26), in words:
+/// the clamp is taken free to turn on the post's top, so it puts no moment
+/// of its own on the post. None: no jumper does.
+pub fn turning_clamp_note(line: &Line) -> Option<String> {
+    let through: Vec<String> = line
+        .jumpers
+        .iter()
+        .flat_map(|j| {
+            j.supports()
+                .into_iter()
+                .filter_map(|c| {
+                    let id = c.structure_id(j);
+                    let post = line.structure(id)?.post_at(&c.wire)?;
+                    Some(format!("{} through {} at {id}", j.id, post.label))
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    (!through.is_empty()).then(|| {
+        format!(
+            "NOT ON THE SAFE SIDE where the clamp on a post cannot turn: a jumper passing \
+             through it is solved with the clamp free to turn, so it bends the post by its force \
+             alone; a clamp held in one direction also passes the jumper's own bending into the \
+             post. On the safe side with a clamp that turns: {}",
+            through.join(", ")
         )
     })
 }
@@ -952,7 +982,8 @@ pub fn hinged_post_loads(
 /// The loads on every fixed post of `line` in weather case `case`, the
 /// sections solved there as `shapes`; jumpers ending at a post's top are
 /// solved for their clamp moments (and, where no section ends there, their
-/// end forces) with `library`'s cables. With the line's lookups open (O17,
+/// end forces) with `library`'s cables, jumpers passing through its clamp for
+/// their force on it (2026-12-26; free to turn there: no moment). With the line's lookups open (O17,
 /// item 14's question 31, 2026-12-11: each jumper's sections and its cut's
 /// key found through them, not searched through the whole line; the same
 /// results).
@@ -1054,6 +1085,29 @@ fn post_loads_open(
                         load.clamp_moment[c] += shape.end_moments[k][c];
                         load.top_force[c] += f;
                     }
+                }
+            }
+            // The jumpers passing through its clamp: their force on it.
+            for j in &line.jumpers {
+                let through = |c: &crate::JumperClamp| {
+                    c.wire == post.wire && c.structure_id(j) == structure.id
+                };
+                if !j.supports().iter().any(through) {
+                    continue;
+                }
+                match crate::jumper::solve_one_jumper(line, library, case, shapes, j) {
+                    Ok(shape) => {
+                        let on = (shape.supports.iter())
+                            .filter(|s| s.structure == structure.id && s.wire == post.wire)
+                            .flat_map(|s| &s.strings)
+                            .filter_map(|x| x.on_post);
+                        for f in on {
+                            for (sum, f) in load.top_force.iter_mut().zip(f) {
+                                *sum += f;
+                            }
+                        }
+                    }
+                    Err(e) => load.missing.push(format!("jumper {}: {e}", j.id)),
                 }
             }
             out.push(load);

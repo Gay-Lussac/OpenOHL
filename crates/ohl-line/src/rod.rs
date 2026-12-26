@@ -21,6 +21,9 @@
 //!   taut string keeps its held point at the string's length from its top.
 //!   A held point is on a piece, a share of its length from its start (a
 //!   node: 0; a clamp's middle: ½), so the strings turn a clamp too.
+//!   A held point on a fixed post ([`RodHold::pin`]) stays at the post's
+//!   top: three constraints, one per coordinate, whatever the force's
+//!   direction; its piece turns freely about it.
 //! - **Strings** (active set): a string is left out while its held point
 //!   is nearer its top than its length, and let go when its force would
 //!   push; one going taut is shortened to its length in steps.
@@ -89,15 +92,18 @@ pub(crate) struct RodString {
     pub push: bool,
 }
 
-/// A point of the rod held by strings: on piece `piece`, `offset` of its
-/// length from the piece's start; `load` acts there (N: the weight
-/// hanging there, the wind on its strings).
+/// A point of the rod held by strings or by a fixed post: on piece `piece`,
+/// `offset` of its length from the piece's start; `load` acts there (N: the
+/// weight hanging there, the wind on its strings).
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct RodHold {
     pub piece: usize,
     pub offset: f64,
     pub load: V,
     pub strings: Vec<RodString>,
+    /// Held fast at this point (a fixed post's top), in every direction, its
+    /// piece free to turn about it; without strings then.
+    pub pin: Option<V>,
 }
 
 /// The rod to solve.
@@ -117,7 +123,7 @@ pub(crate) struct Rod {
     pub start: Option<V>,
     /// Direction the rod arrives at B in, when B is clamped.
     pub end: Option<V>,
-    /// Points held by strings.
+    /// Points held by strings or by fixed posts.
     pub holds: Vec<RodHold>,
     /// The strings as springs of this stiffness, N/m, instead of rigid
     /// (0: rigid; the start [`Rod::solve`] falls back on).
@@ -133,6 +139,9 @@ pub(crate) struct HoldShape {
     pub direction: V,
     /// Its strings' forces, N (0: slack).
     pub forces: Vec<f64>,
+    /// The force the rod and the load there put on what holds it fast
+    /// ([`RodHold::pin`]), N (zero without).
+    pub on_pin: V,
 }
 
 /// The solved rod.
@@ -154,13 +163,24 @@ pub(crate) struct RodShape {
     pub holds: Vec<HoldShape>,
     /// Piece directions (to start the next solve from).
     pub directions: Vec<V>,
-    /// The taut strings, as (hold, string) (to start the next solve from,
+    /// The taut strings, as (hold, string), and the coordinates of the
+    /// points held fast, as (hold, axis) (to start the next solve from,
     /// [`Rod::solve_from`]).
     pub active: Vec<(usize, usize)>,
     /// Its energy, J: the loads' potential (nought with every node at A) and
     /// its bending, the clamps' springs among it. Of two shapes of one rod
     /// under one load the lower one is taken ([`crate::jumper`]).
     pub energy: f64,
+}
+
+/// A post's top `beyond` metres beyond the reach of the rod's point `along`
+/// metres along it, in words.
+fn beyond_reach(beyond: f64, along: f64) -> String {
+    format!(
+        "too short to reach the post insulator it passes through: the post's top is about {:.0} \
+         mm beyond the reach of its point {along:.2} m along it",
+        (beyond * 1e3).max(1.0)
+    )
 }
 
 fn basis(d: V) -> (V, V) {
@@ -227,19 +247,80 @@ impl Rod {
             .collect()
     }
 
+    /// What [`Rod::springs`] stands for: every string, every coordinate held
+    /// fast.
+    fn springy(&self) -> Vec<(usize, usize)> {
+        let mut all = self.strings();
+        all.extend(self.pins());
+        all
+    }
+
     fn string(&self, (h, s): (usize, usize)) -> RodString {
         self.holds[h].strings[s]
+    }
+
+    /// The coordinates of every point held fast ([`RodHold::pin`]), as
+    /// (hold, axis) in order: constraints beside the taut strings, always
+    /// kept (such a hold has no strings, so the two are never mixed up).
+    fn pins(&self) -> Vec<(usize, usize)> {
+        self.holds
+            .iter()
+            .enumerate()
+            .filter(|(_, x)| x.pin.is_some())
+            .flat_map(|(h, _)| (0..3).map(move |k| (h, k)))
+            .collect()
+    }
+
+    fn is_pin(&self, c: (usize, usize)) -> bool {
+        self.holds[c.0].pin.is_some()
+    }
+
+    /// How far constraint `c` is from being kept: a string's
+    /// \\( |r|^2 - ℓ^2 \\) (m²); a coordinate of a point held fast (m).
+    fn off(&self, c: (usize, usize), nodes: &[V], d: &[V]) -> f64 {
+        match self.holds[c.0].pin {
+            Some(pin) => (self.held(&self.holds[c.0], nodes, d) - pin)[c.1],
+            None => {
+                let l = self.string(c).length;
+                self.arm(c, nodes, d).norm_squared() - l * l
+            }
+        }
+    }
+
+    /// Half the gradient of [`Rod::off`]: with the multiplier μ, the force
+    /// on the held point is 2μ times this. A string: from its top to its
+    /// point; a coordinate held fast: half its axis (μ is its force).
+    fn lever(&self, c: (usize, usize), nodes: &[V], d: &[V]) -> V {
+        if self.is_pin(c) {
+            V::ith(c.1, 0.5)
+        } else {
+            self.arm(c, nodes, d)
+        }
+    }
+
+    /// The length ℓ [`Rod::off`] is measured by: off / 2ℓ is metres, 2μℓ
+    /// newtons (a string's length; a coordinate held fast: ½).
+    fn measure(&self, c: (usize, usize)) -> f64 {
+        if self.is_pin(c) {
+            0.5
+        } else {
+            self.string(c).length
+        }
     }
 
     /// A string as a spring ([`Rod::springs`]): the multiplier its force
     /// stands for (as a taut string's, force −2μℓ), from its stretch: for
     /// \( g = |r|^2 - ℓ^2 \) the energy \( k g^2 / 8ℓ^2 \) (\( ≈ k δ^2 / 2 \)),
-    /// μ = −k g / 4ℓ²; none while a tension-only one is slack.
+    /// μ = −k g / 4ℓ²; none while a tension-only one is slack. A point held
+    /// fast: −k times how far off it is, per coordinate.
     fn spring_mu(&self, c: (usize, usize), nodes: &[V], d: &[V]) -> f64 {
-        let s = self.string(c);
         if self.springs <= 0.0 {
             return 0.0;
         }
+        if self.is_pin(c) {
+            return -self.springs * self.off(c, nodes, d);
+        }
+        let s = self.string(c);
         let g = self.arm(c, nodes, d).norm_squared() - s.length * s.length;
         if s.push || g > 0.0 {
             -self.springs * g / (4.0 * s.length * s.length)
@@ -314,9 +395,9 @@ impl Rod {
         for h in &self.holds {
             e -= h.load.dot(&self.held(h, &nodes, d));
         }
-        for c in self.strings() {
+        for c in self.springy() {
             let m = self.spring_mu(c, &nodes, d);
-            let l = self.string(c).length;
+            let l = self.measure(c);
             // k g² / 8ℓ² = 2 μ² ℓ² / k.
             if m != 0.0 {
                 e += 2.0 * m * m * l * l / self.springs;
@@ -331,9 +412,7 @@ impl Rod {
         let nodes = self.nodes(d);
         let mut m = self.energy(d) + rho * (nodes[self.n()] - self.b).norm();
         for &c in active {
-            let s = self.string(c);
-            let r = self.arm(c, &nodes, d).norm_squared() - s.length * s.length;
-            m += rho * r.abs() / (2.0 * s.length);
+            m += rho * self.off(c, &nodes, d).abs() / (2.0 * self.measure(c));
         }
         m
     }
@@ -375,19 +454,19 @@ impl Rod {
         }
         for (&c, m) in active.iter().zip(mu) {
             let h = &self.holds[c.0];
-            let r = self.arm(c, &nodes, d);
+            let r = self.lever(c, &nodes, d);
             for (i, gi) in g.iter_mut().enumerate().take(h.piece + 1) {
                 *gi -= r * (2.0 * m * self.coef(h, i));
             }
         }
         // Springs: as taut strings with the multiplier their stretch gives.
-        for c in self.strings() {
+        for c in self.springy() {
             let m = self.spring_mu(c, &nodes, d);
             if m == 0.0 {
                 continue;
             }
             let h = &self.holds[c.0];
-            let r = self.arm(c, &nodes, d);
+            let r = self.lever(c, &nodes, d);
             for (i, gi) in g.iter_mut().enumerate().take(h.piece + 1) {
                 *gi -= r * (2.0 * m * self.coef(h, i));
             }
@@ -412,8 +491,7 @@ impl Rod {
             r[2 * n + k] = -gap[k];
         }
         for (k, &c) in active.iter().enumerate() {
-            let s = self.string(c);
-            r[2 * n + 3 + k] = -(self.arm(c, &nodes, d).norm_squared() - s.length * s.length);
+            r[2 * n + 3 + k] = -self.off(c, &nodes, d);
         }
         r
     }
@@ -453,7 +531,7 @@ impl Rod {
         let nodes = self.nodes(d);
         for (k, (&c, &m)) in active.iter().zip(mu).enumerate() {
             let h = &self.holds[c.0];
-            let r = self.arm(c, &nodes, d);
+            let r = self.lever(c, &nodes, d);
             let col = 2 * n + 3 + k;
             for i in 0..=h.piece {
                 let ci = self.coef(h, i);
@@ -461,6 +539,10 @@ impl Rod {
                     let v = -2.0 * ci * e(i, a).dot(&r);
                     j[(2 * i + a, col)] += v;
                     j[(col, 2 * i + a)] += v;
+                    if self.is_pin(c) {
+                        // (A coordinate is linear in the directions.)
+                        continue;
+                    }
                     // −μ |r|²: ∂²/∂dᵢ∂dₖ = 2 cᵢ cₖ I.
                     for kk in 0..=h.piece {
                         let ck = self.coef(h, kk);
@@ -474,14 +556,17 @@ impl Rod {
         }
         // Springs: as a taut string with its multiplier, and that
         // multiplier's change with the stretch, (k/ℓ²) cᵢcₖ (r·eᵢ)(r·eₖ).
-        for c in self.strings() {
-            let m = self.spring_mu(c, &nodes, d);
-            if m == 0.0 {
+        // (A point held fast: linear, k cᵢcₖ alone, at its place too.)
+        for c in self.springy() {
+            let mut m = self.spring_mu(c, &nodes, d);
+            if self.is_pin(c) && self.springs > 0.0 {
+                m = 0.0;
+            } else if m == 0.0 {
                 continue;
             }
             let h = &self.holds[c.0];
-            let r = self.arm(c, &nodes, d);
-            let l = self.string(c).length;
+            let r = self.lever(c, &nodes, d);
+            let l = self.measure(c);
             for i in 0..=h.piece {
                 let ci = self.coef(h, i);
                 for a in 0..2 {
@@ -507,7 +592,7 @@ impl Rod {
     /// entries other than zero: a string (taut, or as a spring) turns
     /// every piece up to the one it holds together.
     fn band(&self, active: &[(usize, usize)]) -> lu::Band {
-        let springs = self.strings();
+        let springs = self.springy();
         let held = active
             .iter()
             .chain(springs.iter().filter(|_| self.springs != 0.0))
@@ -563,7 +648,7 @@ impl Rod {
             a += h.load;
         }
         for (&c, m) in active.iter().zip(mu) {
-            a += self.arm(c, &nodes, d) * (2.0 * m);
+            a += self.lever(c, &nodes, d) * (2.0 * m);
         }
         [a, -lambda]
     }
@@ -591,7 +676,7 @@ impl Rod {
             }
             for (&c, m) in active.iter().zip(mu) {
                 let h = &self.holds[c.0];
-                f += self.arm(c, &nodes, d) * (2.0 * m * self.coef(h, i) / l);
+                f += self.lever(c, &nodes, d) * (2.0 * m * self.coef(h, i) / l);
             }
             max = max.max(f.norm());
         }
@@ -694,6 +779,7 @@ impl Rod {
                             ..*s
                         })
                         .collect(),
+                    pin: h.pin.map(|p| p - self.a),
                     ..h.clone()
                 })
                 .collect(),
@@ -760,6 +846,13 @@ impl Rod {
         let nodes = self.nodes(&d);
         let mut worst: Option<(f64, usize)> = None;
         for (h, hold) in self.holds.iter().enumerate() {
+            if let Some(pin) = hold.pin {
+                let short = (self.held(hold, &nodes, &d) - pin).norm();
+                if worst.is_none_or(|(w, _)| short > w) {
+                    worst = Some((short, h));
+                }
+                continue;
+            }
             let mut rows = Vec::new();
             let mut gaps = Vec::new();
             for (k, s) in hold.strings.iter().enumerate() {
@@ -787,6 +880,9 @@ impl Rod {
                 let hold = &self.holds[h];
                 let along = self.pieces[..hold.piece].iter().sum::<f64>()
                     + self.pieces[hold.piece] * hold.offset;
+                if hold.pin.is_some() {
+                    return Err(Fallback::Short(beyond_reach(short, along)));
+                }
                 Err(Fallback::Short(format!(
                     "too short to reach where its strings hold it: they hold the point \
                      {along:.2} m along it about {:.0} mm beyond its reach{}",
@@ -822,6 +918,13 @@ impl Rod {
             // string's length.
             let along: f64 =
                 self.pieces[..h.piece].iter().sum::<f64>() + self.pieces[h.piece] * h.offset;
+            if let Some(pin) = h.pin {
+                let beyond =
+                    ((pin - self.a).norm() - along).max((pin - self.b).norm() - (total - along));
+                if beyond > 0.0 {
+                    return Err(beyond_reach(beyond, along));
+                }
+            }
             for s in &h.strings {
                 if (s.top - self.a).norm() > along + s.length
                     || (s.top - self.b).norm() > total - along + s.length
@@ -877,12 +980,19 @@ impl Rod {
                 ));
             }
             let all = local.strings();
-            let active: Vec<(usize, usize)> = from
+            let mut active: Vec<(usize, usize)> = from
                 .active
                 .iter()
                 .copied()
                 .filter(|c| all.contains(c))
                 .collect();
+            // (Its points held fast: always, also from a shape given by its
+            // points alone.)
+            let pins = local.pins();
+            if !pins.is_empty() {
+                active.extend(pins);
+                active.sort_unstable();
+            }
             let (d, lambda, mu) =
                 local.newton_by(&from.directions, &active, budget, 1.0, false, true, 0.0)?;
             let (d, lambda, mu, active) = local.settle(d, lambda, mu, active, budget)?;
@@ -965,6 +1075,11 @@ impl Rod {
                         })
                     })
                     .collect(),
+                on_pin: active
+                    .iter()
+                    .zip(mu)
+                    .filter(|(c, _)| c.0 == h && x.pin.is_some())
+                    .fold(V::zeros(), |f, (c, m)| f - V::ith(c.1, *m)),
             })
             .collect();
         Ok(RodShape {
@@ -982,7 +1097,9 @@ impl Rod {
     /// The strings settled from the solved shape `d` (`active` taut):
     /// those that would push let go (those that may push stay), those
     /// whose points hang beyond them pulled to their lengths in steps,
-    /// until no string changes ([`Rod::solve_steps`]).
+    /// until no string changes ([`Rod::solve_steps`]). A point held fast and
+    /// not at its place yet is brought straight there in the same steps, and
+    /// stays.
     #[allow(clippy::type_complexity)]
     fn settle(
         &self,
@@ -1002,6 +1119,9 @@ impl Rod {
                 .iter()
                 .zip(&mu)
                 .filter(|(c, m)| {
+                    if self.is_pin(**c) {
+                        return true;
+                    }
                     let s = self.string(**c);
                     s.push || -2.0 * **m * s.length >= -1e-9 * force_scale
                 })
@@ -1018,7 +1138,15 @@ impl Rod {
                     far > s.length * (1.0 + 1e-9) || (s.push && far < s.length * (1.0 - 1e-9))
                 })
                 .collect();
-            if kept.len() == active.len() && newly.is_empty() {
+            // Points held fast, not at their place yet: from where to where.
+            let brought: Vec<(usize, V, V)> = self
+                .holds
+                .iter()
+                .enumerate()
+                .filter(|(h, _)| !active.contains(&(*h, 0)))
+                .filter_map(|(h, x)| Some((h, self.held(x, &nodes, &d), x.pin?)))
+                .collect();
+            if kept.len() == active.len() && newly.is_empty() && brought.is_empty() {
                 break;
             }
             if round == 8 {
@@ -1028,8 +1156,13 @@ impl Rod {
             }
             let mut next = kept;
             next.extend(newly.iter().map(|(c, _)| *c));
+            next.extend(
+                brought
+                    .iter()
+                    .flat_map(|&(h, ..)| (0..3).map(move |k| (h, k))),
+            );
             next.sort_unstable();
-            if newly.is_empty() {
+            if newly.is_empty() && brought.is_empty() {
                 let (dd, l, m) = self.newton_within(&d, &next, budget, 1.0, false)?;
                 (d, lambda, mu) = (dd, l, m);
             } else {
@@ -1042,6 +1175,15 @@ impl Rod {
                         let s = &mut rod.holds[c.0].strings[c.1];
                         s.length = far + (s.length - far) * target;
                     }
+                    for &(h, from, to) in &brought {
+                        // (The last step at the post's top itself.)
+                        let there = if target < 1.0 {
+                            from + (to - from) * target
+                        } else {
+                            to
+                        };
+                        rod.holds[h].pin = Some(there);
+                    }
                     match rod.newton_within(&d, &next, budget, 1.0, false) {
                         Ok(r) => {
                             (d, lambda, m) = r;
@@ -1051,7 +1193,12 @@ impl Rod {
                         Err(e) => {
                             step /= 2.0;
                             if step < 1.0 / 64.0 {
-                                return Err(format!("support string: {e}"));
+                                let what = if newly.is_empty() {
+                                    "post insulator"
+                                } else {
+                                    "support string"
+                                };
+                                return Err(format!("{what}: {e}"));
                             }
                         }
                     }
@@ -1309,7 +1456,7 @@ impl Rod {
                 .map(|(k, v)| (v / if k < 2 * n { moment_tol } else { gap_tol }).powi(2))
                 .sum()
         };
-        let lengths: Vec<f64> = active.iter().map(|&c| self.string(c).length).collect();
+        let lengths: Vec<f64> = active.iter().map(|&c| self.measure(c)).collect();
         let mut rho: f64 = 0.0;
         let band = self.band(active);
         let trace = ohl_core::env::var_os("OHL_ROD_TRACE").is_some();
@@ -1576,6 +1723,7 @@ mod tests {
                     offset: 0.0,
                     load: V::new(0.0, 0.0, -20.0),
                     strings: vec![string(V::new(1.5, 0.0, 1.0), 1.5)],
+                    pin: None,
                 },
                 RodHold {
                     piece: 3,
@@ -1585,6 +1733,7 @@ mod tests {
                         string(V::new(2.0, -1.0, 1.0), 1.8),
                         string(V::new(2.0, 1.0, 1.2), 1.6),
                     ],
+                    pin: None,
                 },
             ],
         };
@@ -1631,6 +1780,115 @@ mod tests {
         }
     }
 
+    /// A clamp held fast at a post's top ([`RodHold::pin`]) beside one on a
+    /// string: the Jacobian, with both kept and with both as springs, and the
+    /// residual the energy's own gradient.
+    #[test]
+    fn a_point_held_fast_has_its_jacobian() {
+        let rod = |springs: f64| Rod {
+            a: V::zeros(),
+            b: V::new(3.0, 0.5, -0.2),
+            pieces: vec![0.7, 0.1, 0.6, 0.1, 0.8, 0.9],
+            q: V::new(0.0, 4.0, -15.0),
+            ei: 30.0,
+            springs,
+            start: Some(V::new(1.0, 0.1, 0.2).normalize()),
+            end: None,
+            holds: vec![
+                RodHold {
+                    piece: 1,
+                    offset: 0.5,
+                    load: V::new(0.0, 0.0, -20.0),
+                    strings: Vec::new(),
+                    pin: Some(V::new(0.8, 0.3, 0.1)),
+                },
+                RodHold {
+                    piece: 3,
+                    offset: 0.5,
+                    load: V::new(0.0, 0.0, -35.0),
+                    strings: vec![string(V::new(1.6, 0.0, 1.0), 1.1)],
+                    pin: None,
+                },
+            ],
+        };
+        for springs in [0.0, 800.0] {
+            let rod = rod(springs);
+            let n = rod.n();
+            let d: Vec<V> = (0..n)
+                .map(|i| V::new(1.0, 0.1 * i as f64, -0.3 + 0.1 * i as f64).normalize())
+                .collect();
+            let (active, mu) = if springs == 0.0 {
+                (
+                    vec![(0, 0), (0, 1), (0, 2), (1, 0)],
+                    vec![7.0, -3.0, 5.0, -4.0],
+                )
+            } else {
+                (Vec::new(), Vec::new())
+            };
+            let lambda = V::new(30.0, -5.0, 10.0);
+            let turned = |i: usize, axis: usize, h: f64| {
+                let mut dd = d.clone();
+                let mut step = vec![0.0; 2 * n];
+                step[2 * i + axis] = h;
+                dd[i] = rotated(&d, &step, 1.0)[i];
+                dd
+            };
+            // The residual is the gradient of the energy less the
+            // constraints' work, by central differences.
+            let nodes_end = |d: &[V]| rod.nodes(d)[n] - rod.b;
+            let lagrangian = |d: &[V]| {
+                let nodes = rod.nodes(d);
+                rod.energy(d)
+                    - lambda.dot(&nodes_end(d))
+                    - active
+                        .iter()
+                        .zip(&mu)
+                        .map(|(&c, m)| m * rod.off(c, &nodes, d))
+                        .sum::<f64>()
+            };
+            let r0 = rod.residual(&d, lambda, &mu, &active);
+            let h = 1e-5;
+            for i in 0..n {
+                for axis in 0..2 {
+                    let fd = (lagrangian(&turned(i, axis, h)) - lagrangian(&turned(i, axis, -h)))
+                        / (2.0 * h);
+                    let r = r0[2 * i + axis];
+                    assert!(
+                        (r - fd).abs() < 1e-5 * (1.0 + r.abs()),
+                        "{springs} {i}: {r} {fd}"
+                    );
+                }
+            }
+            let j = rod.jacobian(&d, lambda, &mu, &active);
+            let h = 1e-6;
+            for col in 0..r0.len() {
+                let (mut dd, mut l, mut m) = (d.clone(), lambda, mu.clone());
+                if col < 2 * n {
+                    dd = turned(col / 2, col % 2, h);
+                } else if col < 2 * n + 3 {
+                    l[col - 2 * n] += h;
+                } else {
+                    m[col - 2 * n - 3] += h;
+                }
+                let r1 = rod.residual(&dd, l, &m, &active);
+                for row in 0..r0.len() {
+                    // (A piece's own rows against its own turn: its basis
+                    // turns with it, off balance; checked at rest by the
+                    // solves' convergence.)
+                    if row < 2 * n && col < 2 * n && row / 2 == col / 2 {
+                        continue;
+                    }
+                    let fd = (r1[row] - r0[row]) / h;
+                    assert!(
+                        (j[(row, col)] - fd).abs() < 1e-3 * (1.0 + fd.abs()),
+                        "{springs}: J[{row},{col}] = {} vs {fd}",
+                        j[(row, col)]
+                    );
+                }
+            }
+        }
+    }
+
     /// The strings as springs: the Jacobian of the residual with them.
     #[test]
     fn spring_jacobian_matches_finite_differences() {
@@ -1649,6 +1907,7 @@ mod tests {
                     offset: 0.0,
                     load: V::new(0.0, 0.0, -20.0),
                     strings: vec![string(V::new(1.5, 0.0, 1.0), 1.5)],
+                    pin: None,
                 },
                 RodHold {
                     piece: 3,
@@ -1658,6 +1917,7 @@ mod tests {
                         string(V::new(2.0, -1.0, 1.0), 1.8),
                         string(V::new(2.0, 1.0, 1.2), 1.6),
                     ],
+                    pin: None,
                 },
             ],
         };
@@ -1726,6 +1986,7 @@ mod tests {
                     offset: 0.0,
                     load: V::new(0.0, 0.0, -20.0),
                     strings: vec![string(V::new(2.0, 0.0, 0.5), 1.0)],
+                    pin: None,
                 }],
                 ..Rod::uniform(
                     V::zeros(),
@@ -1757,6 +2018,7 @@ mod tests {
                 offset: 0.5,
                 load: V::new(0.0, 0.0, -30.0),
                 strings,
+                pin: None,
             }],
             ..Rod::uniform(V::zeros(), V::new(3.0, 0.0, 0.0), 3.9, 39, q, ei)
         };
@@ -1896,6 +2158,7 @@ mod tests {
                     offset: 0.5,
                     load: V::new(0.0, 0.0, -10.0),
                     strings: vec![string(V::new(x, 0.0, 0.8), 1.0)],
+                    pin: None,
                 })
                 .collect(),
         };
@@ -1949,12 +2212,14 @@ mod tests {
                     offset: 0.5,
                     load: V::new(20.0, -30.0, -130.0),
                     strings: vec![string(V::new(4.0, 3.5, 0.6), 3.3)],
+                    pin: None,
                 },
                 RodHold {
                     piece: 25,
                     offset: 0.5,
                     load: V::new(20.0, -30.0, -130.0),
                     strings: vec![string(V::new(7.0, 5.5, 0.6), 3.3)],
+                    pin: None,
                 },
                 RodHold {
                     piece: 34,
@@ -1964,6 +2229,7 @@ mod tests {
                         push(V::new(9.4, 3.0, 0.6), 5.0),
                         push(V::new(9.5, 3.5, -2.1), 3.5),
                     ],
+                    pin: None,
                 },
             ],
         }
@@ -2009,12 +2275,14 @@ mod tests {
                     offset: 0.5,
                     load: V::new(0.0, 0.0, -250.0),
                     strings: v_string(V::new(3.73, 4.08, 0.25), V::new(3.59, 4.03, -3.05)),
+                    pin: None,
                 },
                 RodHold {
                     piece: 33,
                     offset: 0.5,
                     load: V::new(0.0, 0.0, -250.0),
                     strings: v_string(V::new(5.50, 5.67, 0.25), V::new(5.57, 5.80, -3.05)),
+                    pin: None,
                 },
             ],
         }
@@ -2346,6 +2614,7 @@ mod tests {
                         strut(V::new(0.3, 0.8, 0.52)),
                         strut(V::new(0.3, -0.8, 0.52)),
                     ],
+                    pin: None,
                 }],
                 ..Rod::uniform(
                     V::zeros(),

@@ -451,3 +451,105 @@ fn a_typed_post_with_one_brace_pivots_and_sends_forces() {
         );
     }
 }
+
+/// A jumper passing through a post's clamp (2026-12-26): its force on the
+/// post's top reaches the structure as the wire's of a section does — the
+/// post's base point with the moment of its height, from the line's loads.
+#[test]
+fn a_jumper_through_a_post_sends_its_moment() {
+    let types = StructureLibrary::load_dir(&ex().join("Structures")).unwrap();
+    let mut line = Line::load(&ex().join("synthetic-line-typed.ohl.json"))
+        .unwrap()
+        .resolve(&types, &ohl_structures::InsulatorLibrary::default())
+        .unwrap();
+    line.creep_stretch.creep_case = Some("everyday".into());
+    let library = ohl_cables::Library::load(&ex().join("../../libraries/cables")).unwrap();
+    let weather = ohl_weather::WeatherCases::load(&ex().join("weather-cases.ohlwc"))
+        .unwrap()
+        .cases;
+    let cases = LoadCases::load(&ex().join("load-cases.ohllc")).unwrap();
+    // The jumper at T3 cut to its free length, its middle lifted 1 m onto an
+    // upright post on a point of its own.
+    let still =
+        ohl_weather::WeatherCase::still("still", ohl_core::units::Temperature::from_celsius(15.0));
+    let solved: Vec<_> = ohl_line::solve::solve_line(&line, &library, &still)
+        .into_iter()
+        .map(Result::unwrap)
+        .collect();
+    let free =
+        ohl_line::jumper::solve_one_jumper(&line, &library, &still, &solved, &line.jumpers[0])
+            .unwrap();
+    let low = free.points[free.points.len() / 2];
+    let t3 = line.structures.iter_mut().find(|s| s.id == "T3").unwrap();
+    t3.points.push(ohl_line::StructurePoint {
+        label: "AP".into(),
+        position: [low[0], low[1], low[2] - 0.5],
+        ..Default::default()
+    });
+    t3.wires.push(ohl_line::WirePoint {
+        label: "WP".into(),
+        position: [low[0], low[1], low[2] + 1.0],
+        ..Default::default()
+    });
+    t3.strings.push(ohl_line::InsulatorString {
+        label: "PJ".into(),
+        top: "AP".into(),
+        wire: "WP".into(),
+        weight: 300.0,
+        wind_area: 0.2,
+        post: true,
+        ..Default::default()
+    });
+    let j = &mut line.jumpers[0];
+    j.sag = None;
+    j.length = Some(free.unstressed_length);
+    j.edit_supports(|c| c.push(ohl_line::JumperClamp::new("WP", 0.5)));
+    line.validate().unwrap();
+    let loads = ohl_loads::structure_loads(
+        &line,
+        &library,
+        &weather,
+        &cases.cases,
+        &ohl_wirefe::default_fe_budget(),
+    )
+    .unwrap();
+    let values = line_values(&loads, &line, "T3");
+    let wind = loads.iter().find(|c| c.case.name == "wind").unwrap();
+    let at: Vec<&ohl_loads::AttachmentLoad> = wind
+        .loads
+        .iter()
+        .filter(|l| l.structure == "T3" && l.point == "AP")
+        .collect();
+    let top = at
+        .iter()
+        .find(|l| (l.lever[2] - 1.5).abs() < 1e-6)
+        .expect("the jumper's force at the post's top");
+    let down = values
+        .values
+        .iter()
+        .find(|v| {
+            v.case == "wind"
+                && v.point.as_deref() == Some("AP")
+                && v.set.is_none()
+                && v.quantity == LineQuantity::Vertical
+        })
+        .expect("a vertical load at the post's base");
+    assert!(top.local[2] > 20.0, "the jumper lies on it: {top:?}");
+    assert!((down.value - 300.0 - top.local[2]).abs() < 1e-6, "{down:?}");
+    // The moment: the top's horizontal force 1.5 m up, the post's own wind
+    // half as high.
+    let m = values
+        .moments
+        .iter()
+        .find(|m| m.case == "wind" && m.point == "AP")
+        .expect("the post's moment sent");
+    let own = at
+        .iter()
+        .find(|l| (l.lever[2] - 0.75).abs() < 1e-6)
+        .expect("the post's own load");
+    for (k, by) in [(0, m.from_transverse), (1, m.from_longitudinal)] {
+        let size = by.iter().map(|x| x * x).sum::<f64>().sqrt();
+        let by_hand = (1.5 * top.local[k] + 0.75 * own.local[k]).abs();
+        assert!((size - by_hand).abs() < 1e-3, "{k}: {size} {by_hand}");
+    }
+}

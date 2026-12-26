@@ -4004,14 +4004,18 @@ fn solve_jumpers_report(
                         shape
                             .supports
                             .iter()
-                            .flat_map(|s| &s.strings)
-                            .map(|s| {
+                            .flat_map(|s| s.strings.iter().map(|x| (s.clamp, x)))
+                            .map(|(clamp, s)| {
                                 let name = if s.label.is_empty() {
                                     "support string"
                                 } else {
                                     s.label.as_str()
                                 };
-                                format!("   {name} {:.0} N", s.force)
+                                // A post's force along it and across it.
+                                match s.post_text(clamp) {
+                                    Some(on) => format!("   post {name} {on}"),
+                                    None => format!("   {name} {:.0} N", s.force),
+                                }
                             })
                             .collect::<String>()
                     );

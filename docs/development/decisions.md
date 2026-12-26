@@ -8,6 +8,26 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-26 (a jumper passing through a post insulator)
+
+**Decision (2026-12-26):** "Yes go ahead", to the question whether a post can also be just a suspension clamp for a
+jumper to pass through. Built, in active development (not approved yet).
+[Theory](../theory/jumpers.md#a-clamp-on-a-post-insulator),
+[on the post](../theory/post-insulators.md#a-jumper-passing-through-its-clamp).
+
+- **A fixed post holds the clamp of a jumper passing through it** at its top in all three directions; the clamp turns
+  freely and the wire does not slip in it. The constraints are exact, in the same equations as the strings' lengths.
+- **What was wrong:** the post was solved as a string hung from its base. An upright post went slack: the jumper hung
+  as if the post were not there, the post's force was 0, and nothing said so. Not on the safe side. Half the post's
+  own weight and wind were also added a second time to its base's loads.
+- **The jumper's force on the post** goes to the post's base with the moment of its height (structure loads,
+  OHL-Structure) and into its ratings (string check). Shown along the post and across it.
+- **NOT ON THE SAFE SIDE where the clamp cannot turn** is said in the structure loads and the string check: such a clamp
+  also passes the jumper's own bending into the post. Holding it in one direction is an open point.
+- **Add jumper** ends a jumper at a post whose wire point has a set, also when no section uses the set, and passes it
+  through a post whose wire point has none. The window and its texts name posts beside suspension strings.
+- **Results that change:** only those of jumpers with a clamp on a fixed post, and of the structures holding them.
+
 ## 2026-12-26 (the strength and grade of the bolts at a member's end)
 
 **Decision (2026-12-26):** "Yes please", for the three points below, the results before and after to be seen first.

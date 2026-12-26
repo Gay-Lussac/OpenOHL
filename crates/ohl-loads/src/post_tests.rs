@@ -523,3 +523,141 @@ fn a_jumper_holds_a_pivoting_post() {
     assert_eq!(at("A5"), [0.0; 3]);
     assert_eq!(at("A6"), [0.0; 3]);
 }
+
+/// `on_a_post` with a jumper of its own at T2 between two wire points fixed
+/// to it (W5 and W6, 6 m apart along the line at 30 m), 7.2 m long, no
+/// bending stiffness, passing at its middle through the clamp of a second
+/// post: P4, 1.5 m, 300 N, 0.2 m², its top W4 at (300, 2, 28.5) without a
+/// set, standing upright on A4 — or level, out from A4 (`level`).
+fn with_a_jumper_through_a_post(level: bool) -> Line {
+    let t2 = r#""wires": [{"label": "W1", "position": [300, 0, 30], "set": 1}]}"#;
+    let json = POST_LINE
+        .replace(
+            t2,
+            r#""wires": [{"label": "W1", "position": [300, 0, 30], "set": 1},
+                         {"label": "W4", "position": [300, 2, 28.5]},
+                         {"label": "W5", "position": [297, 2, 30], "set": 5},
+                         {"label": "W6", "position": [303, 2, 30], "set": 6}]}"#,
+        )
+        .replace(
+            r#""sections":"#,
+            r#""jumpers": [{"id": "J", "cable": "acsr-drake-26-7", "length": 7.2,
+                    "temperature": 10.0, "bending_stiffness": 0.0,
+                    "from": {"structure": "T2", "set": 5}, "to": {"structure": "T2", "set": 6}}],
+                  "sections":"#,
+        );
+    let mut line = Line::from_json(&json).unwrap();
+    let t2 = &mut line.structures[1];
+    t2.points.push(ohl_line::StructurePoint {
+        label: "A4".into(),
+        position: if level {
+            [300.0, 0.5, 28.5]
+        } else {
+            [300.0, 2.0, 27.0]
+        },
+        ..Default::default()
+    });
+    t2.strings.push(ohl_line::InsulatorString {
+        label: "P4".into(),
+        top: "A4".into(),
+        wire: "W4".into(),
+        weight: 300.0,
+        wind_area: 0.2,
+        post: true,
+        ..Default::default()
+    });
+    line.jumpers[0].edit_supports(|c| c.push(ohl_line::JumperClamp::new("W4", 0.5)));
+    line.validate().unwrap();
+    line
+}
+
+/// A jumper passing through a fixed post's clamp (2026-12-26): its force on
+/// the post's top goes to the post's base with the post's lever; the post's
+/// own weight and wind are at its middle, once. By hand, symmetric about the
+/// post: the two halves' pulls along the line cancel, so nothing is left
+/// along it; across it the wind on half the jumper (the quarter next to the
+/// post of each half); down the weight that hangs on it.
+#[test]
+fn a_jumper_through_a_post_loads_its_base_once() {
+    let lib = library();
+    let cases = |w: &[WeatherCase]| -> Vec<LoadCase> {
+        w.iter().map(|w| LoadCase::from_weather(&w.name)).collect()
+    };
+    let mut w = weather();
+    let mut still = w[0].clone();
+    still.name = "still".into();
+    still.wind_pressure = ohl_core::units::Stress::from_pascals(0.0);
+    w.push(still);
+    for level in [false, true] {
+        let line = with_a_jumper_through_a_post(level);
+        let r = structure_loads(&line, &lib, &w, &cases(&w), &default_budget()).unwrap();
+        assert!(
+            (r[0].notes.iter()).any(|n| n.contains("free to turn") && n.contains("J through P4")),
+            "{:?}",
+            r[0].notes
+        );
+        for (case, r) in w.iter().zip(&r) {
+            let solved: Vec<_> = ohl_line::solve::solve_line(&line, &lib, case)
+                .into_iter()
+                .map(Result::unwrap)
+                .collect();
+            let j =
+                ohl_line::jumper::solve_one_jumper(&line, &lib, case, &solved, &line.jumpers[0])
+                    .unwrap();
+            let on = j.supports[0].strings[0].on_post.unwrap();
+            let at_a4: Vec<&AttachmentLoad> = r
+                .loads
+                .iter()
+                .filter(|l| l.structure == "T2" && l.point == "A4")
+                .collect();
+            assert_eq!(at_a4.len(), 2, "the jumper's and its own: {at_a4:?}");
+            // The jumper's, at the post's top.
+            // (In the structure's axes, right, ahead, up: north is to the
+            // left of a line going east.)
+            let lever = if level {
+                [-1.5, 0.0, 0.0]
+            } else {
+                [0.0, 0.0, 1.5]
+            };
+            let near =
+                |a: [f64; 3], b: [f64; 3], tol: f64| (0..3).all(|k| (a[k] - b[k]).abs() < tol);
+            let top = at_a4.iter().find(|l| near(l.lever, lever, 1e-6)).unwrap();
+            assert!(near(top.force, on, 1e-6), "{:?} {on:?}", top.force);
+            // Its own, once: half as far out.
+            let own = at_a4
+                .iter()
+                .find(|l| near(l.lever, lever.map(|x| 0.5 * x), 1e-6))
+                .unwrap();
+            let p = case.wind_pressure.si();
+            assert!((own.force[2] + 300.0).abs() < 1e-9, "{own:?}");
+            assert!((own.force[1].abs() - 0.2 * p).abs() < 1e-6, "{own:?}");
+            // By hand. q: the weight of a metre as cut (10 °C). The post's top
+            // is lower than the jumper's ends: they carry more than half of
+            // it.
+            let q = lib
+                .get("acsr-drake-26-7")
+                .unwrap()
+                .weight_at(ohl_core::units::Temperature::from_celsius(10.0))
+                .si();
+            assert!(on[0].abs() < 0.01, "nothing along the line: {on:?}");
+            assert!(on[2].abs() < 0.5 * q * 7.2, "{on:?}");
+            // The ends' pulls and the post's together: the whole jumper.
+            let sum = [0, 1, 2].map(|k| on[k] + j.end_forces[0][k] + j.end_forces[1][k]);
+            assert!((sum[2] + q * 7.2).abs() < 0.01, "{sum:?}");
+            if p > 0.0 {
+                assert!(on[1].abs() > 1.0 && on[1] * own.force[1] > 0.0, "{on:?}");
+                assert!(on[1].abs() < 0.75 * sum[1].abs());
+            } else {
+                assert!(on[1].abs() < 0.01, "{on:?}");
+            }
+            // The moment about the base (lever × force), by component.
+            let m = top
+                .moments_by_component()
+                .iter()
+                .fold([0.0; 3], |a, x| [0, 1, 2].map(|k| a[k] + x[k]));
+            let size = m.iter().map(|x| x * x).sum::<f64>().sqrt();
+            let by_hand = 1.5 * if level { on[2].abs() } else { on[1].abs() };
+            assert!((size - by_hand).abs() < 0.02, "{size} {by_hand}");
+        }
+    }
+}

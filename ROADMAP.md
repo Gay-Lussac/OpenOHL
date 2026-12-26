@@ -2307,6 +2307,12 @@ Built, in active development, not approved yet
 - [x] 4 — a post on the ground as a post support, a preset (2026-11-14).
   [ ] The pedestal as a structure type of its own (its weight and wind on
   the foundation: today said NOT ON THE SAFE SIDE).
+- [x] 4b — a jumper passing through a fixed post's clamp (2026-12-26;
+  built, in active development (not approved yet)): held at the post's top
+  in all three directions, free to turn, its load, moment and ratings on
+  the post; Add jumper ends a jumper at a post or passes through it.
+  Before, an upright post did not hold it and nothing was said.
+  [ ] Such a clamp held in one direction (at the exit angle).
 - [ ] The post's deflection (a spring at its top from the data sheet's
   deflection) and its own ice.
 - [ ] 5 — a rigid conductor (tube or bar) on posts: its own section, wind

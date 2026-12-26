@@ -98,16 +98,16 @@ A piece turns by at most 0.3 rad in one step, so far from the solution nearly ev
 
 ## Support clamps: a rod with rigid pieces
 
-A jumper can pass through clamps between its ends (`supports`), each hanging on **suspension strings of the structure** — ordinary strings, nothing of their own ("helping strings" is only a name for what they do): one string or two strings to one wire point (a V). The clamp is free to swing and turn, so no angle is assumed for it. The wire runs straight through it: over the clamp's few centimetres it cannot bend, so the direction it leaves in is the direction it enters in.
+A jumper can pass through clamps between its ends (`supports`), each hanging on **suspension strings of the structure** — ordinary strings, nothing of their own ("helping strings" is only a name for what they do): one string or two strings to one wire point (a V) — or held at the top of a fixed **post insulator** ([below](#a-clamp-on-a-post-insulator)). On strings the clamp is free to swing and turn, so no angle is assumed for it. The wire runs straight through it: over the clamp's few centimetres it cannot bend, so the direction it leaves in is the direction it enters in.
 
 ![Left: a jumper through a support clamp, one straight piece held at its middle by a string. Right: a clamp on two strings in wind, the lee leg slack](../images/theory/jumper-support.svg)
 
 *A support clamp is one straight piece held at its middle; in wind the lee leg of a V may go slack (schematic).*
 
-**Which wire points a jumper passes through.** A clamp hangs on a **wire point without a set**. A wire point with a set is where a wire ends: a section's end, or a jumper's. So:
+**Which wire points a jumper passes through.** A clamp is on a **wire point without a set**, held by strings or a post. A wire point with a set is where a wire ends: a section's end, or a jumper's. So:
 
-- the **Add jumper** tool takes a click on a string to a wire point *without* a set as a clamp the jumper passes through, and a click on a wire point whose set a section uses as the jumper's other end (it is then made at once). A wire point with a set **no section uses** is refused, with the reason: a string meant to hold the jumper was given a set by mistake — accepted, it would split one jumper into several;
-- the **Add string** tool gives a new string's wire point the next free set. To hang a jumper's clamp on such a string, untick its wire point's **set** in the string window first.
+- the **Add jumper** tool takes a click on a string or a post to a wire point *without* a set as a clamp the jumper passes through, and a click on a wire point whose set a section uses, or on a **post** whose wire point has a set (whether a section uses it or not, 2026-12-26), as the jumper's other end. A wire point on a string with a set **no section uses** is refused, with the reason: a string meant to hold the jumper was given a set by mistake — accepted, it would split one jumper into several;
+- the **Add string** and **Add post insulator** tools give a new wire point the next free set. To pass a jumper through a clamp there, untick its wire point's **set** in the string window first.
 
 The wire points a jumper passes through, in order, are shown in its window (with the lengths between its clamps), in its properties ("passes through JH on T5, then …") and in the Jumpers table (clamps). Laid with the tool — its first end, the strings it passes through in order, its other end — a jumper with clamps is given by the **lengths between its clamps** (its sag depends on the clamps, so it cannot be given by a sag): each first 3 % over the straight distance between the clamps, to be typed in its window; its length is their sum, and each clamp's place along it (`at`, a share of the length) follows from them.
 
@@ -120,7 +120,28 @@ A jumper with support clamps is always solved as the rod above, also with \\( EI
 - **Loads on a clamp.** Half of each string's weight, half of the wind on each string (the weather case's pressure × the string's `wind_area`, horizontal across the line from the case's wind side, as on the line's suspension strings), and the wire point's own `weight` (a counterweight), shared by the subconductors. The clamp itself takes no wind (it is small). **Simplification:** the clamp's own wind left out: the jumper swings a little less than it would (unsafe for its clearance to the structure, by little). Exact: the clamp's wind area as a load.
 - **Forces.** A string's tension is \\( T = -2 \mu L \\) from its multiplier \\( \mu \\) (constraint \\( |p - t|^2 = L^2 \\)); 0 when slack. The Jacobian of the system, with the strings' rows and columns, is checked against finite differences in the tests.
 - **A string that may push** holds its point on a sphere about its top; two such strings to one clamp, on a circle about the line through their tops. When the tops are one above the other the two swing like a gate about them, and the circle lies across: which way it swings depends on where the jumper is pulled from (see below).
-- **Limits.** A clamp's strings hang from attachment points: a string below another string does not hold a clamp yet. The strings' pull on the structure goes into the structure loads, at their tops; the jumper's pull on the sections does not (sections are solved first).
+- **On the structure.** A clamp's strings hang from attachment points, or from another string's wire point ([line file](../user-guide/line-file.md#jumpers)). The strings' pull on the structure goes into the structure loads, at their tops, and a post's load at its base with the moment of its height; the jumper's pull on the sections does not (sections are solved first).
+
+### A clamp on a post insulator
+
+*Since 2026-12-26; built, in active development (not approved yet).* A jumper can pass through a clamp on a **fixed post insulator** standing up, lying level or hanging down. The post is rigid ([Post insulators](post-insulators.md#in-the-wires-solve-a-fixed-point)), so the clamp's middle stays at the post's top \\( \mathbf t \\) in all three directions, whichever way the force on it points:
+
+\\[ x_k + \tfrac12 \ell_k d_k = \mathbf t \\]
+
+![Left: a jumper from A to B lying on an upright post insulator, its clamp one straight piece whose middle stays at the post's top. Right: the jumper's force on the top, down and across, and the moment at the base](../images/theory/jumper-post-clamp.svg)
+
+*A jumper on a post: the clamp's middle stays at the top and the clamp turns there; the post carries the force to its base (schematic).*
+
+These are three linear constraints, exact (no stiff spring), in the same system of equations as the strings' lengths. They hold from the first step to the last: a post never goes slack. Their multipliers \\( \boldsymbol\mu \\) are the force of the post on the jumper, so the jumper's force on the post's top is \\( \mathbf F = -\boldsymbol\mu \\), times the subconductors.
+
+- **The clamp turns freely** about the post's top and passes no moment: it points where the wire's pulls on its two sides have none about its middle. The wire does not slip in it: the length on each side is the one given by the clamp's place (`at`).
+- **Weight.** The post stands on the structure and carries its own weight and the wind on it ([its load](post-insulators.md#a-jumper-passing-through-its-clamp)); none of it hangs on the jumper. A counterweight given at the wire point does load the clamp: it is part of \\( \mathbf F \\).
+- **Out of reach.** A post's top farther from the jumper's end, or from the next post's top, than the wire between them is an error naming the distance, never a jumper beside its post.
+- **A hinged post** with its brace holds a clamp as the strings do: two members to one point, the post one that may push.
+
+*(Before 2026-12-26 a fixed post was solved as a string hung from its base: an upright post went slack, the jumper hung past it as if it were not there, its force was shown as nought and nothing was said. **It was not on the safe side**: the jumper lay too low, or elsewhere, and the post's loads and ratings lacked it.)*
+
+**NOT ON THE SAFE SIDE where the clamp cannot turn.** *What is left out:* the moment of a clamp fixed to the post in one direction. *Why it can be unsafe:* the jumper's bending on its two sides then does not cancel, and the difference bends the post besides \\( \mathbf F \\) at its height; the jumper also leaves the clamp in another direction. *What makes it safe:* a clamp that turns on the post, or, for a jumper held in one direction, two jumpers **ending** at the post's top, each held at its [exit angle](post-insulators.md#a-jumper-at-its-top-a-fixed-exit-angle). The structure loads and the string check name the jumpers concerned.
 
 **Default \\( EI \\).** Without a `bending_stiffness`, \\( EI \\) is estimated from the wire between two limits:
 

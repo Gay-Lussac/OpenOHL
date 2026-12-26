@@ -2440,6 +2440,8 @@ pub fn structure_loads_at(
     // A post's clamp: the jumpers' moment the rod's, their forces
     // estimated (2026-11-14).
     set_notes.extend(ohl_line::post::moment_with_estimate_note(&line));
+    // A jumper through a post's clamp: free to turn (2026-12-26).
+    set_notes.extend(ohl_line::post::turning_clamp_note(&line));
     // A hinged post holding nothing: free to pivot, no load path
     // (2026-11-15).
     set_notes.extend(ohl_line::post::free_hinged_notes(&line));
@@ -3685,7 +3687,9 @@ fn loads_of_open(
         }
     }
     // Jumpers' support clamps: their strings pull on their tops (the
-    // string's force towards the clamp, half its weight and wind).
+    // string's force towards the clamp, half its weight and wind). On a
+    // fixed post (2026-12-26): the jumper's force on the post's top, at the
+    // post's base with its lever (its own weight and wind are added above).
     for j in line.jumpers.iter().filter(|j| !j.supports().is_empty()) {
         let shape = match ohl_line::jumper::solve_one_jumper(line, library, w, &solved, j) {
             Ok(shape) => shape,
@@ -3706,6 +3710,17 @@ fn loads_of_open(
                 let Some(string) = structure.string(&x.label) else {
                     continue;
                 };
+                if let Some(on) = x.on_post {
+                    let place = Place {
+                        structure: &support.structure,
+                        label: &string.top,
+                        at: structure
+                            .wire(&support.wire)
+                            .map_or(support.clamp, |w| w.position),
+                    };
+                    sums.add(place, on, &[], &source);
+                    continue;
+                }
                 let towards = [0, 1, 2].map(|k| support.clamp[k] - x.top[k]);
                 let d = towards.iter().map(|v| v * v).sum::<f64>().sqrt();
                 let mut f = towards.map(|v| if d > 0.0 { v / d * x.force } else { 0.0 });

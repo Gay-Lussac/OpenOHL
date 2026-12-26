@@ -154,6 +154,39 @@ stiffness (`bending_stiffness` 0) is hinged: no moment. On a **hinged**
 post's clamp the jumper's moment is not taken (the post's bending from it
 is not checked).
 
+## A jumper passing through its clamp
+
+*2026-12-26; built, in active development (not approved yet).* **Decision
+(2026-12-26):** "Yes go ahead", to a post that is only a suspension clamp for
+a jumper to pass through. The wire point then has **no set**, and the jumper
+names it as a support clamp. The clamp's middle is held at the post's top in
+all three directions, and the clamp turns freely there
+([how it is solved](jumpers.md#a-clamp-on-a-post-insulator)).
+
+The jumper's force \( \mathbf F \) on the top is the solved jumper's own (not
+an estimate). It goes the same way as a wire's: to the base point with
+\( \mathbf M = \mathbf r \times \mathbf F \), into the post's ratings
+([below](#its-ratings-checked)), and with its moment to OHL-Structure. The
+post's own weight and wind come once, at its middle, as for every fixed post
+(before, half of each was added a second time at its base).
+
+By hand, for an upright post of height \( h \), with the jumper's push across
+the line \( F_\perp \), its weight on the post \( F_v \), the post's own weight
+\( W \) and wind \( Q \): the moment at its base is
+\( h\,F_\perp + \tfrac12 h\,Q \), its cantilever load at the top
+\( F_\perp + \tfrac12 Q \), its compression \( F_v + W \).
+
+**NOT ON THE SAFE SIDE where the clamp cannot turn:** the jumper's own bending
+moment on the post is then left out. The results name the jumpers and say what
+makes it safe.
+
+| | The jumper ends at the post | The jumper passes through |
+|---|---|---|
+| Its wire point | with a set | without a set |
+| The jumper there | held at the post's exit angle | free to turn, straight through the clamp |
+| On the post | force, and the moment of the clamp | force only |
+| Its length | each jumper its own | one jumper, the clamp at a share of its length |
+
 ## A braced post: hinged
 
 A **braced line post** stands on a **hinged base** (`hinged`): it turns
@@ -425,12 +458,21 @@ maximum load ([String checks › Load](string-checks.md#load)).
   the [Add post insulator](../user-guide/tools-structures.md#add-post-insulator)
   tool (2026-11-14).
 - The post's deflection (a spring at its top) and its own ice.
+- A jumper **passing through** a post's clamp but held there in one direction
+  (at the exit angle): today the clamp turns freely.
 
 *Validation:* `ohl-loads` `post_tests` (the load at the top with its
 lever, the moment, the post's own weight and wind at its middle, the
 clamp fixed; a jumper on the post's top reaching its base, its far end
 on a wire point no section ends at, the clamp's moment in the structure
 loads; a braced post pushing and its brace pulling against statics),
+`ohl-line` `jumper::post_clamp_tests` (a jumper passing through: upright, level
+and hanging posts, one or two, in the middle or not, in still air and in wind
+from either side, against closed-form catenaries in every stretch; the same
+jumper on a string that settles at the same place; the ratings by hand),
+`ohl-loads` `a_jumper_through_a_post_loads_its_base_once`, `ohl-clearance`
+`a_post_holding_a_jumper_is_checked_against_its_ratings`, `ohl-structure-tests`
+`a_jumper_through_a_post_sends_its_moment`,
 `ohl-line` `a_post_holds_the_jumper_in_a_fixed_direction` and
 `post::tests` (the split into bending, torsion, tension and compression),
 `ohl-clearance` `a_post_is_checked_against_its_ratings`, the insulator
