@@ -279,7 +279,7 @@ impl LightningWindow {
                 report.notes.insert(0, NO_TERRAIN.into());
             }
             report.notes.splice(0..0, gone.notes());
-            report.notes.splice(0..0, local.rigid_notes());
+            report.notes.splice(0..0, local.with_reference());
             local.finish(LOCAL.1, started.elapsed());
             Ok(Arc::new(Report { report, rules }))
         });

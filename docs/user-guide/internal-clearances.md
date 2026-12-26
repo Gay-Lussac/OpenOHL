@@ -297,6 +297,10 @@ On the safe side ([theory](../theory/internal-clearances.md#distances)):
 
 Not on the safe side, and said in the results each time it applies:
 
+- **The structures rigid**: the arms and structures do not give under the
+  wires' pull in the solve, whatever calculation level the line asks for; a
+  wire, a jumper or a string can come nearer to the body. Said once, with the
+  level the line asks for. Keep a margin on the distance.
 - **Members without a known section** are measured to their centre
   line: their size is left out (*NOT ON THE SAFE SIDE: T3: 12 of 340
   members measured to their centre lines, their size not counted, so the

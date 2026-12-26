@@ -191,16 +191,6 @@ impl Local {
         out
     }
 
-    /// [`Local::notes`] of a check that does not take the line's
-    /// calculation level yet: with, when the line asks for another than
-    /// rigid, that it stays rigid ([`ohl_line::rigid_check_note`]; plan of
-    /// 2026-11-15, §6.2).
-    pub fn rigid_notes(&self) -> Vec<String> {
-        let mut out = self.with_reference();
-        out.extend(ohl_line::rigid_check_note(&self.line));
-        out
-    }
-
     /// [`Local::notes`] with what the line's reference state of the
     /// structures does in the check (plan of 2026-11-15, phase 5b: the
     /// structures as deflected in its case, or why as drawn; none without

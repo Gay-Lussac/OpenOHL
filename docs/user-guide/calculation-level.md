@@ -61,9 +61,10 @@ member holds…).
 | String checks | both solves; each string's swing and load the row of the larger usage; the swing measured from the moved top |
 | [Structure loads](structure-loads-window.md) | each load the larger of the two per component; the usage the worse of the two checks; at level 4 a structure that failed there in a case is failing in it |
 | The loads sent to [OHL-Structure](structure-app.md) | each case twice, from the rigid and from the level-3 (or level-4) solve, each saying its level |
-| Clearances (vertical, radial, wire clearances, vegetation, safety volumes, LiDAR) | not yet: rigid, said in their notes where it is cheap to say ("calculation level 2 (structures rigid): this check does not take the line's level yet"); with a [reference state](#the-reference-state-of-the-structures) in use: the structures as deflected in its case |
+| Clearances (vertical, radial, wire clearances, vegetation, safety volumes, LiDAR) | not yet: rigid, said once in their notes with the level the line asks for; with a [reference state](#the-reference-state-of-the-structures) in use: the structures as deflected in its case |
 | Internal clearances | rigid until the structure body is drawn deflected (a moved conductor against an undeflected body would not be consistent), said |
 | Galloping, ice shedding, lightning, distance between conductors | rigid, said |
+| The electric and the magnetic field, the surface gradient | rigid, said (since 2026-12-25) |
 | Views, tables, sagging tables, stringing charts, drawings | rigid (the sagging tables by definition: the structures as drawn are the structures as strung) |
 
 **Never less safe than rigid** (decided 2026-11-15): every check that

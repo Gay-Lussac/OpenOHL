@@ -1427,7 +1427,7 @@ impl PhaseDistanceWindow {
         self.job.start_at(ctx, model.revision(), asked, move || {
             let started = std::time::Instant::now();
             let mut notes = on.notes();
-            notes.extend(local.rigid_notes());
+            notes.extend(local.with_reference());
             notes.extend(ohl_clearance::solve_notes::of(
                 local.line(),
                 Some(&library),

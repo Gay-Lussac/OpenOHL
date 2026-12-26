@@ -548,9 +548,9 @@ check's value against rigid, the cases without a level-3 solve, and
 what is NOT ON THE SAFE SIDE where the level-3 solve governs (the
 deflection present at stringing left out, rigid foundations, the
 linearisation stiffer than the case's state). The checks that do not take
-the level yet say "calculation level 2 (structures rigid): this check does
-not take the line's level yet"; internal clearances stay rigid until the
-structure body is drawn deflected.
+the level yet say so once, with what is left out and why it can be unsafe
+(since 2026-12-25; before, some said it twice); internal clearances stay
+rigid until the structure body is drawn deflected.
 
 **Its time and effect** (decided: every modelling setting shows its effect
 on results and its time): each run of a check that takes the level is

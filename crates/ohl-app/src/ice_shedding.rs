@@ -187,7 +187,7 @@ impl IceSheddingWindow {
             let started = std::time::Instant::now();
             let line = local.line();
             let (plan, mut notes) = engine::solves(&rules, &cases, cases.len());
-            notes.splice(0..0, on.notes().into_iter().chain(local.rigid_notes()));
+            notes.splice(0..0, on.notes().into_iter().chain(local.with_reference()));
             notes.extend(gone.notes());
             let mut shapes = Vec::new();
             for (case, calc) in &plan {

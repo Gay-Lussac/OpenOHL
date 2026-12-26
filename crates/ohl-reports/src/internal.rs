@@ -210,10 +210,6 @@ pub fn not_safe(inp: &Inputs<'_>) -> Vec<String> {
         .filter(|n| ohl_clearance::not_checked::is_warning(n))
         .cloned()
         .collect();
-    let rigid = ohl_clearance::rigid_structures(inp.line);
-    if !out.contains(&rigid) {
-        out.push(rigid);
-    }
     let centre = r.rows.iter().filter(|x| !x.to_surface).count();
     if centre > 0 {
         out.push(format!(

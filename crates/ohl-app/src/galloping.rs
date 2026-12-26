@@ -252,7 +252,7 @@ impl GallopingWindow {
             let line = local.line();
             let params = params?;
             let mut notes = run.notes();
-            notes.extend(local.rigid_notes());
+            notes.extend(local.with_reference());
             let (mut shapes, failed) = match drawn {
                 _ if local.applied() && params.calculation.is_none() => {
                     let s = local.solved(&library, weather.clone());

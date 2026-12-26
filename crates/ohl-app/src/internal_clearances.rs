@@ -603,16 +603,6 @@ impl InternalClearancesWindow {
             notes.extend(gone.notes());
             notes.extend(local.with_reference());
             notes.extend(ohl_line::bimetallic_notes(local.line(), &library));
-            // Rigid at every calculation level until the structure body is
-            // drawn deflected (plan of 2026-11-15, §6.2: a moved conductor
-            // against an undeflected body would not be consistent).
-            if !line.solver.structures.is_default() {
-                notes.push(format!(
-                    "calculation level 2 (structures rigid): internal clearances stay rigid \
-                     until the structure body is drawn deflected — the line asks for {}",
-                    line.solver.structures.describe()
-                ));
-            }
             notes.extend(study.notes.iter().cloned());
             for case in &cases {
                 if cancel.is_cancelled() {
