@@ -1463,8 +1463,7 @@ impl VegetationWindow {
             }
             // Where the cloud has no points as far as the check looks
             // (2026-12-26).
-            let gaps = ohl_pointcloud::PointSource::gaps(
-                &source,
+            let gaps = source.gaps(
                 &ohl_lidar::Corridor::along_spans(
                     &covered,
                     params.read_width(&positions, &covered),
