@@ -110,6 +110,17 @@ impl Grade {
         })
     }
 
+    /// Its nominal tensile strength f_ub, Pa: 100 N/mm² times its first
+    /// number, for the strength classes of SIA 263:2013, 3.4.2, Table 2;
+    /// none for any other name (2026-12-26).
+    pub fn ultimate(self) -> Option<f64> {
+        matches!(
+            (self.major, self.minor),
+            (4, 6) | (4, 8) | (5, 6) | (5, 8) | (6, 8) | (8, 8) | (10, 9)
+        )
+        .then(|| f64::from(self.major) * 100e6)
+    }
+
     /// Its name ("8.8").
     pub fn name(self) -> String {
         format!("{}.{}", self.major, self.minor)

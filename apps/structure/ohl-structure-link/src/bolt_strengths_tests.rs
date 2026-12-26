@@ -113,6 +113,18 @@ fn an_end_taking_the_strength_of_another_grade_is_said() {
              strength of their own: the check takes that of the member's own bolts, 800 MPa"
         ));
     }
+    // A grade whose strength is not below the member's: by the code it may
+    // keep the member's, so not said as not checked here.
+    let s = said(
+        &text("count = 2, diameter = \"20 mm\", grade = \"10.9\""),
+        &lib,
+    );
+    assert!(
+        s.len() == 1
+            && s[0].starts_with("bolts of grade 10.9 at 1 member end(s) (BD at B)")
+            && s[0].contains("the check keeps that strength"),
+        "{s:?}"
+    );
     for right in [
         "count = 2, diameter = \"20 mm\", grade = \"8.8\"",
         "count = 2, diameter = \"20 mm\"",

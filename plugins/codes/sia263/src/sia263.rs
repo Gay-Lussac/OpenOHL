@@ -865,7 +865,19 @@ fn end_check(
     let mut limits: Vec<String> = Vec::new();
     let plies = f64::from(d.plies.unwrap_or(1));
     let gross = (fy * a / gamma_m1(), "gross section (38)".to_owned());
-    let bolts = end_bolts(d, end, &mut notes);
+    let one = |b: &crate::model::Bolts| {
+        bolt_shear(
+            b.diameter,
+            1,
+            b.shear_capacity,
+            None,
+            None,
+            b.ultimate,
+            b.grade,
+        )
+        .map(|x| x.0)
+    };
+    let bolts = end_bolts(d, end, one, &mut notes);
     let Some((b, shank, threads_in)) = bolts else {
         // A bolted end (not continuous, welded or seated) whose data gives
         // no bolts or holes: a bolt hole in each leg of an angle in the net

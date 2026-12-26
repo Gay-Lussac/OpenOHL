@@ -18,6 +18,12 @@ Built, in active development (not approved yet). [ASCE 10-97](../theory/asce10.m
 - **Bolts of another grade than the member's do not take the member's strength.** An end's 5.6 bolt without a strength
   of its own was checked with the 8.8's of the member. Now its shear is not checked, NOT ON THE SAFE SIDE, with both
   grades and what to give. Bolts of another diameter without a grade take it as before, and that is said.
+- **A stronger bolt keeps the member's strength as a lower bound**, said. Not by the names of the grades: the code's own
+  shear of one bolt is compared, with diameter, area, threads and factor, and the bolts' f_ub, which limits the bearing
+  by ASCE 10-97. 5.8 on a member with 5.6 bolts carries less by SIA 263 (0.5 instead of 0.6) and stays not checked; so
+  does a smaller bolt of a higher grade that carries less. In the plugins only. The core's bolts are left without a
+  strength there: they also give the minimum distances, and a strength below the real one would make these too small.
+  So the joints' own checks still say *not checked* for such a bolt.
 - **The grade typed at an end is read**; before, never. The library bolt's comes first; where the two differ the
   library's is kept and that is said. By SIA 263 the grade gives the shear factor (Table 16): usages rise where 10.9 is
   typed on a member with 8.8 bolts, and fall by up to a sixth where 4.6, 5.6 or 8.8 is typed with another diameter.

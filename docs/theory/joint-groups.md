@@ -667,7 +667,10 @@ angle) — each code then takes its conservative case (below), said.
   than the member's that give no strength of their own (2026-12-26; before,
   the member's strength was taken for them), and an end whose bolt is in no
   bolt library stands for the smaller number of bolts and of shear planes,
-  its own or the member's.
+  its own or the member's. Where the member check keeps the member's
+  strength as a lower bound for a stronger bolt, the joint checks do not:
+  they take the same values as the minimum distances, and these need the
+  most a bolt can pass, not the least.
 - **Bolts in tension**: 4.3.3's F_t = 0.6 F_u (case (b)) for every bolt —
   C4.3.3 calls it "a conservative estimate" for bolts without a proof
   load; for bolts with one (case (a)) **on the safe side**. The stress area

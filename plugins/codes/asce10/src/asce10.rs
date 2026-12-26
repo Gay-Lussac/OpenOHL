@@ -708,7 +708,8 @@ fn end_check(
     let mut shear = None;
     let mut bearing = None;
     let mut conn: Vec<String> = Vec::new();
-    let bolts = end_bolts(d, end, &mut conn);
+    let one = |b: &Bolts| bolt_shear(b.diameter, 1, b.shear_capacity, None, None, b.ultimate);
+    let bolts = end_bolts(d, end, one, &mut conn);
     // An end that is bolted (not continuous, welded or seated) whose data
     // gives no bolts or holes: a bolt hole in each leg of an angle in the
     // net section until the bolts are known (O19 stage 5, the

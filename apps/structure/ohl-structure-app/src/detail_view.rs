@@ -611,8 +611,8 @@ pub(crate) fn strength_of(
     };
     ui.label(
         egui::RichText::new(format!(
-            "{why}: the check takes the member's own bolts' — not where the grades differ: \
-             the shear of these bolts is then not checked."
+            "{why}: the check takes the member's own bolts' — where the grades differ only if \
+             these carry at least as much by the code, else their shear is not checked."
         ))
         .weak(),
     );
