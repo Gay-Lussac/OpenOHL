@@ -2026,8 +2026,6 @@ fn the_magnetic_field_window_runs_and_goes_out_of_date() {
         let image = harness.render().unwrap();
         let path = std::path::PathBuf::from(&dir).join("ohl-design-line-parameters-setup.png");
         crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
-        // (The pictures changed the setup; the rest is asked without them.)
-        return;
     }
 }
 
@@ -2499,8 +2497,6 @@ fn the_electric_field_window_runs_and_goes_out_of_date() {
             std::path::Path::new(&dir),
             "ohl-design-electric-field-setup",
         );
-        // (The pictures changed the setup; the rest is asked without them.)
-        return;
     }
 }
 
