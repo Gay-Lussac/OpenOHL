@@ -51,6 +51,19 @@ fn app(w: ConnectWindow, name: &str) -> Harness<'static, App> {
         .build_eframe(|_| app)
 }
 
+/// Escape pressed (in the next frame).
+fn escape(h: &mut Harness<'_, App>) {
+    for pressed in [true, false] {
+        h.input_mut().events.push(egui::Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        });
+    }
+}
+
 fn of(a: &App) -> &ConnectWindow {
     a.connect_window.as_ref().unwrap()
 }
@@ -173,17 +186,145 @@ fn what_cannot_be_connected_to_is_said() {
     shown(&mut h, "not an invitation");
     assert!(!can_connect(&h));
     assert!(h.query_by_label("Ask again").is_none());
-    for pressed in [true, false] {
-        h.input_mut().events.push(egui::Event::Key {
-            key: egui::Key::Escape,
-            physical_key: None,
-            pressed,
-            repeat: false,
-            modifiers: egui::Modifiers::NONE,
-        });
-    }
+    escape(&mut h);
     h.run_steps(2);
     assert!(h.state().connect_window.is_none());
+    server.stop();
+}
+
+/// An answer that comes after the invitation was changed to another valid
+/// one is not the new one's: another address, and the same address with
+/// another certificate; also when it was there, unread, as the invitation
+/// changed.
+#[test]
+fn a_late_answer_does_not_count_for_the_invitation_changed_meanwhile() {
+    // Ports that take everything and answer nothing.
+    let quiet = [(); 2].map(|()| std::net::UdpSocket::bind("127.0.0.1:0").unwrap());
+    let invitation = |k: usize, certificate: u8| {
+        ohl_server::Invitation {
+            address: quiet[k].local_addr().unwrap().to_string(),
+            code: "0123456789ab".into(),
+            fingerprint: [certificate; 32],
+        }
+        .to_string()
+    };
+    let network = || {
+        Ok(SignInOptions {
+            oidc: None,
+            kind: Some(ServerKind::Network),
+        })
+    };
+    let first = invitation(0, 7);
+    for changed in [invitation(1, 7), invitation(0, 8)] {
+        for before in [true, false] {
+            let (tx, rx) = std::sync::mpsc::channel();
+            let mut w = window(&first, "bob");
+            w.asked(rx);
+            let mut h = app(w, "connect-late");
+            h.run_steps(2);
+            assert_eq!(of(h.state()).kind(), None);
+            if before {
+                tx.send(network()).unwrap();
+            }
+            h.state_mut().connect_window.as_mut().unwrap().invitation = changed.clone();
+            if !before {
+                h.run_steps(2);
+                let _ = tx.send(network());
+            }
+            h.run_steps(3);
+            assert_eq!(of(h.state()).kind(), None, "{changed} {before}");
+            assert!(!can_connect(&h));
+            assert!(h.query_by_label_contains("asking the server").is_some());
+            assert!(h.query_by_label(words(ServerKind::Network).0).is_none());
+        }
+    }
+    // For its own invitation it counts.
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut w = window(&first, "bob");
+    w.asked(rx);
+    let mut h = app(w, "connect-late");
+    tx.send(network()).unwrap();
+    h.run_steps(3);
+    assert_eq!(of(h.state()).kind(), Some(ServerKind::Network));
+}
+
+/// The window closed while it joins: the join ends, nothing opens later,
+/// also when the project had just arrived; the server sees the user leave.
+#[test]
+fn closing_the_window_ends_the_join() {
+    let server = shared("connect-closed");
+    let nothing_opens = |h: &mut Harness<'_, App>| {
+        for _ in 0..40 {
+            h.step();
+            std::thread::sleep(std::time::Duration::from_millis(25));
+            assert!(h.state().connect_window.is_none());
+            assert!(h.state_mut().ready().is_none(), "opened unasked");
+        }
+    };
+    // Arrived, not yet taken by a frame, as Escape is pressed.
+    let mut h = app(
+        window(&server.invitation.to_string(), "bob"),
+        "connect-closed",
+    );
+    let dir = h.state().joined_dir.clone();
+    press(&mut h);
+    h.step();
+    assert!(of(h.state()).running.is_some());
+    let arrived = || {
+        std::fs::read_dir(&dir).is_ok_and(|mut d| {
+            d.any(|e| {
+                e.unwrap()
+                    .file_name()
+                    .to_string_lossy()
+                    .ends_with(".joined")
+            })
+        })
+    };
+    let t0 = std::time::Instant::now();
+    while !arrived() {
+        assert!(t0.elapsed() < std::time::Duration::from_secs(60));
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    escape(&mut h);
+    nothing_opens(&mut h);
+
+    // Under way: a server that does not answer.
+    let silent = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    let mut other = server.invitation.clone();
+    other.address = silent.local_addr().unwrap().to_string();
+    let mut w = window(&other.to_string(), "carol");
+    w.answered(SignInOptions {
+        oidc: None,
+        kind: Some(ServerKind::Project),
+    });
+    h.state_mut().connect_window = Some(w);
+    h.run_steps(2);
+    h.get_by_label("Connect").click();
+    h.run_steps(2);
+    let stop = of(h.state()).running.as_ref().unwrap().stop.clone();
+    assert!(!stop.is_stopped());
+    escape(&mut h);
+    nothing_opens(&mut h);
+    assert!(stop.is_stopped());
+
+    // The next one connects as ever.
+    h.state_mut().connect_window = Some(window(&server.invitation.to_string(), "dora"));
+    press(&mut h);
+    run_until(&mut h, opened);
+    let there: Vec<String> = h
+        .state_mut()
+        .ready()
+        .unwrap()
+        .model
+        .remote
+        .as_ref()
+        .unwrap()
+        .peers
+        .iter()
+        .map(|p| p.user.clone())
+        .collect();
+    assert!(!there.contains(&"bob".to_owned()), "{there:?}");
     server.stop();
 }
 

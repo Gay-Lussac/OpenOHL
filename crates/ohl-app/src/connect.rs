@@ -18,6 +18,8 @@
 //! - **An answer counts for its own server only** (the address and the
 //!   certificate): another invitation typed meanwhile is asked anew, and
 //!   what was chosen or signed in for the one before is forgotten.
+//! - **Closed, it connects to nothing**: a join under way ends with the
+//!   window ([`Joining`]), also when it was done in that very moment.
 //! - **Only the server of the invitation given is asked**, once it stands
 //!   for a moment ([`STILL`]: not at every key of an address corrected by
 //!   hand); nothing is asked when the application starts.
@@ -32,7 +34,7 @@ use ohl_server::client::Progress;
 use ohl_server::sign_in::{ServerKind, SignInOptions, today};
 
 use crate::network_window::JoinNetworkWindow;
-use crate::remote::{JoinEvent, Remote};
+use crate::remote::{JoinEvent, Joining, Remote};
 use crate::sign_in::{SignIn, explain, invitation_note};
 use crate::tool_ui;
 
@@ -106,7 +108,7 @@ pub struct ConnectWindow {
     /// The organisation's sign-in (a network's).
     pub sign_in: SignIn,
     /// A project's join under way, and its bytes received.
-    pub running: Option<Receiver<JoinEvent>>,
+    pub running: Option<Joining<JoinEvent>>,
     progress: Option<Progress>,
     /// The network joined, its working set picked.
     pub network: JoinNetworkWindow,
@@ -134,6 +136,16 @@ impl ConnectWindow {
         let i: Invitation = self.invitation.parse().unwrap();
         self.server = Some((i.address, i.fingerprint));
         self.options = Some(Ok(options));
+    }
+
+    /// The server of the invitation is being asked, its answer to come on
+    /// `rx` (tests of an answer that comes late).
+    #[cfg(test)]
+    pub fn asked(&mut self, rx: Receiver<Result<SignInOptions, String>>) {
+        let i: Invitation = self.invitation.parse().unwrap();
+        self.server = Some((i.address, i.fingerprint));
+        self.options = None;
+        self.asking = Some(rx);
     }
 
     /// Whether the server answered without saying what it is.
@@ -206,8 +218,8 @@ impl ConnectWindow {
         dir: &Path,
     ) -> Option<(PathBuf, Box<Remote>)> {
         let mut joined = None;
-        if let Some(rx) = &self.running {
-            match crate::remote::join_events(rx, &mut self.progress) {
+        if let Some(j) = &self.running {
+            match crate::remote::join_events(&j.rx, &mut self.progress) {
                 Some(Ok(j)) => joined = Some(j),
                 Some(Err(e)) => self.error = Some(explain(&e)),
                 None => {}

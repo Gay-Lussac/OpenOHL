@@ -48,7 +48,7 @@ connects you to it.
 | **Ask again** | Only when the server could not be asked: asks once more. |
 | **Sign in with your organisation** | Only for a network ([Signing in to a network](sign-in.md)). |
 | **Connect** / **Connect with your sign-in** | Connects (Enter). Greyed until the server said what it is; its hover says what is missing. |
-| **Cancel** (Escape, the window's ✕) | Closes the window; nothing is joined. |
+| **Cancel** (Escape, the window's ✕) | Closes the window; nothing is joined. Also while it connects or receives: that ends, and nothing opens later. |
 
 **When the server does not say what it is.** A server of an older version
 does not. The window never guesses: it says so and lets you choose, in the
@@ -83,6 +83,11 @@ you typed stays:
   OHL-Design starts.
 - An answer counts for its own server: change the invitation's address or
   certificate and the new one is asked.
+- **Closed while it receives a project**: the server sees you leave, what
+  was received goes, and the copy of your last join stays as it was. With a
+  project's general invitation your user name is known there from the moment
+  you pressed **Connect**: next time give another one, or ask for a personal
+  invitation.
 - **While you host a project**, the [Stop hosting](server.md#the-stop-hosting-window)
   window asks first; hosting stops once you are connected.
 - Nothing is computed here: no theory page.

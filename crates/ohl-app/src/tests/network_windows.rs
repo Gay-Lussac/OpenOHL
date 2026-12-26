@@ -596,7 +596,10 @@ fn a_join_ending_without_an_answer_says_so() {
     drop(tx);
     let mut app = App::empty(Sources::default(), None);
     let mut w = super::connect::window("ohl://192.0.2.1:4433/x", "bob");
-    w.running = Some(rx);
+    w.running = Some(crate::remote::Joining {
+        rx,
+        stop: Default::default(),
+    });
     app.connect_window = Some(w);
     let mut h = Harness::builder()
         .with_size(egui::vec2(1000.0, 700.0))

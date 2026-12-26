@@ -268,6 +268,31 @@ pub fn replica_position(session: &Session) -> Option<Position> {
         .and_then(|t| serde_json::from_str(&t).ok())
 }
 
+/// Ends a join under way (2026-12-26: its window closed): the connection is
+/// closed, the copy received so far removed, and the join answers with an
+/// error. A join done is not touched.
+#[derive(Debug, Clone, Default)]
+pub struct Stop(Arc<std::sync::atomic::AtomicBool>);
+
+impl Stop {
+    /// Ends the join.
+    pub fn stop(&self) {
+        self.0.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// Whether [`Self::stop`] was called.
+    pub fn is_stopped(&self) -> bool {
+        self.0.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// Returns once [`Self::stop`] was called.
+    async fn stopped(&self) {
+        while !self.is_stopped() {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    }
+}
+
 /// How to join a network's server.
 #[derive(Debug, Clone, Default)]
 pub struct NetJoin {
@@ -298,6 +323,8 @@ pub struct NetJoin {
     /// requires are reported ([`plugins_for`]); none: none reported (a
     /// server requiring plugins refuses then).
     pub plugins: Option<Vec<crate::PluginHave>>,
+    /// Ends the join while it is under way.
+    pub stop: Stop,
 }
 
 /// Protocol 4: of the plugins a client has, those the server requires
@@ -359,6 +386,7 @@ pub fn join_network(
         hello,
         how.file.clone(),
         how.plugins.as_deref(),
+        &how.stop,
         progress,
     )
 }
@@ -462,7 +490,7 @@ pub fn join(
     file: &Path,
     progress: &mut dyn FnMut(Progress),
 ) -> Result<Joined, String> {
-    join_reporting(invitation, user, file, None, progress)
+    join_reporting(invitation, user, file, None, &Stop::default(), progress)
 }
 
 /// [`join`], reporting the plugins of `plugins` (this client's: installed
@@ -470,12 +498,13 @@ pub fn join(
 /// none; a server requiring plugins answers with its set
 /// ([`crate::ServerMsg::Plugins`]) and refuses, and the join is tried once
 /// more with the plugins it named. A refusal then is the server's word
-/// (each plugin that does not match, what to do).
+/// (each plugin that does not match, what to do). `stop` ends it.
 pub fn join_reporting(
     invitation: &Invitation,
     user: &str,
     file: &Path,
     plugins: Option<&[crate::PluginHave]>,
+    stop: &Stop,
     progress: &mut dyn FnMut(Progress),
 ) -> Result<Joined, String> {
     let hello = ClientMsg::Hello {
@@ -490,6 +519,7 @@ pub fn join_reporting(
         hello,
         Some(file.to_owned()),
         plugins,
+        stop,
         progress,
     )
 }
@@ -500,9 +530,17 @@ pub(crate) fn join_with(
     hello: ClientMsg,
     file: Option<std::path::PathBuf>,
     plugins: Option<&[crate::PluginHave]>,
+    stop: &Stop,
     progress: &mut dyn FnMut(Progress),
 ) -> Result<Joined, String> {
-    let first = join_once(invitation, user, hello.clone(), file.clone(), progress);
+    let first = join_once(
+        invitation,
+        user,
+        hello.clone(),
+        file.clone(),
+        stop,
+        progress,
+    );
     match (first, plugins) {
         (Err((_, Some(status))), Some(have)) => {
             let report = plugins_for(have, &status.required);
@@ -511,6 +549,7 @@ pub(crate) fn join_with(
                 user,
                 with_plugins(&hello, Some(report)),
                 file,
+                stop,
                 progress,
             )
             .map_err(|(e, _)| e)
@@ -527,6 +566,7 @@ fn join_once(
     user: &str,
     hello: ClientMsg,
     file: Option<std::path::PathBuf>,
+    stop: &Stop,
     progress: &mut dyn FnMut(Progress),
 ) -> Result<Joined, (String, Option<Box<crate::PluginStatus>>)> {
     let (hs_tx, hs_rx) = std_mpsc::channel::<Handshake>();
@@ -534,6 +574,7 @@ fn join_once(
     let (in_tx, inbox) = std_mpsc::channel::<Incoming>();
     let invitation = invitation.clone();
     let address = invitation.address.clone();
+    let stop = stop.clone();
     std::thread::Builder::new()
         .name("ohl-client".into())
         .spawn(move || {
@@ -547,7 +588,7 @@ fn join_once(
                     return;
                 }
             };
-            rt.block_on(run(invitation, hello, file, hs_tx, out_rx, in_tx));
+            rt.block_on(run(invitation, hello, file, stop, hs_tx, out_rx, in_tx));
         })
         .map_err(|e| (e.to_string(), None))?;
     let mut status = None;
@@ -576,15 +617,24 @@ async fn run(
     invitation: Invitation,
     hello: ClientMsg,
     file: Option<std::path::PathBuf>,
+    stop: Stop,
     hs: std_mpsc::Sender<Handshake>,
     mut out_rx: mpsc::UnboundedReceiver<ClientMsg>,
     inbox: std_mpsc::Sender<Incoming>,
 ) {
-    let connected = connect(&invitation, &hello, file.as_deref(), &hs).await;
+    let at = std::cell::OnceCell::new();
+    let connected = tokio::select! {
+        biased;
+        () = stop.stopped() => Err("stopped before it was joined".to_owned()),
+        c = connect(&invitation, &hello, file.as_deref(), &hs, &at) => c,
+    };
     let (endpoint, conn, mut send, mut recv, joined) = match connected {
         Ok(c) => c,
         Err(e) => {
             let _ = hs.send(Handshake::Done(Err(e)));
+            if let Some(endpoint) = at.get() {
+                leave(endpoint).await;
+            }
             return;
         }
     };
@@ -617,9 +667,15 @@ async fn run(
         e = conn.closed() => e.to_string(),
     };
     conn.close(0u32.into(), b"bye");
-    // Let the close reach the server (at most 2 s).
-    let _ = tokio::time::timeout(Duration::from_secs(2), endpoint.wait_idle()).await;
+    leave(&endpoint).await;
     let _ = inbox.send(Incoming::Closed(why));
+}
+
+/// Closes what `endpoint` still holds and lets the close reach the server
+/// (at most 2 s).
+async fn leave(endpoint: &quinn::Endpoint) {
+    endpoint.close(0u32.into(), b"bye");
+    let _ = tokio::time::timeout(Duration::from_secs(2), endpoint.wait_idle()).await;
 }
 
 type Connected = (
@@ -682,6 +738,7 @@ async fn connect(
     hello: &ClientMsg,
     file: Option<&Path>,
     hs: &std_mpsc::Sender<Handshake>,
+    at: &std::cell::OnceCell<quinn::Endpoint>,
 ) -> Result<Connected, String> {
     let addr = tokio::net::lookup_host(&invitation.address)
         .await
@@ -695,6 +752,7 @@ async fn connect(
     };
     let mut endpoint = quinn::Endpoint::client(bind).map_err(|e| e.to_string())?;
     endpoint.set_default_client_config(tls_client(invitation.fingerprint)?);
+    let _ = at.set(endpoint.clone());
     let conn = tokio::time::timeout(
         Duration::from_secs(20),
         endpoint
@@ -763,6 +821,61 @@ async fn connect(
     ))
 }
 
+/// A copy being received, beside the file it is for: the copy of before
+/// stays until this one is whole, and what is left of it when the join
+/// fails or is stopped goes.
+struct Part(std::path::PathBuf);
+
+impl Part {
+    /// Of `file` (a name of its own: two joins at once do not write into
+    /// one another). What a program that ended meanwhile left a day ago or
+    /// longer goes.
+    fn of(file: &Path) -> Self {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let name = file
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let stem = format!("{name}.part-");
+        let left = file.parent().and_then(|d| std::fs::read_dir(d).ok());
+        for e in left.into_iter().flatten().flatten() {
+            let old = e
+                .metadata()
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| t.elapsed().ok())
+                .is_some_and(|t| t > Duration::from_secs(86_400));
+            if old && e.file_name().to_string_lossy().starts_with(&stem) {
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Self(file.with_file_name(format!("{stem}{}-{n}", std::process::id())))
+    }
+
+    /// Whole: it takes the place of `file`, whose logs go. A file that is
+    /// there is written over, not exchanged (it may be open in this
+    /// program until the new one is opened).
+    fn take_place(&self, file: &Path) -> std::io::Result<()> {
+        let ext = file
+            .extension()
+            .map_or(String::new(), |e| e.to_string_lossy().into_owned());
+        for log in ["wal", "shm"] {
+            let _ = std::fs::remove_file(file.with_extension(format!("{ext}-{log}")));
+        }
+        if file.exists() {
+            std::fs::copy(&self.0, file).map(|_| ())
+        } else {
+            std::fs::rename(&self.0, file)
+        }
+    }
+}
+
+impl Drop for Part {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
 async fn receive_file(
     conn: &quinn::Connection,
     file: &Path,
@@ -779,16 +892,10 @@ async fn receive_file(
             .await
             .map_err(|e| e.to_string())?;
     }
-    // The replica's own files (an older copy) go first.
-    let ext = file
-        .extension()
-        .map_or(String::new(), |e| e.to_string_lossy().into_owned());
-    for log in ["wal", "shm"] {
-        let _ = tokio::fs::remove_file(file.with_extension(format!("{ext}-{log}"))).await;
-    }
-    let mut out = tokio::fs::File::create(file)
+    let part = Part::of(file);
+    let mut out = tokio::fs::File::create(&part.0)
         .await
-        .map_err(|e| format!("{}: {e}", file.display()))?;
+        .map_err(|e| format!("{}: {e}", part.0.display()))?;
     let mut received = 0u64;
     let mut buf = vec![0u8; 1 << 20];
     loop {
@@ -808,5 +915,101 @@ async fn receive_file(
     if received != size {
         return Err(format!("project file: {received} of {size} bytes"));
     }
-    Ok(())
+    drop(out);
+    part.take_place(file)
+        .map_err(|e| format!("{}: {e}", file.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("ohl-client-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn names(dir: &Path) -> Vec<String> {
+        let mut n: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        n.sort();
+        n
+    }
+
+    /// The copy of before stays until the new one is whole; what is left
+    /// of one that failed goes.
+    #[test]
+    fn a_copy_is_received_beside_the_one_of_before() {
+        let dir = temp("part");
+        let file = dir.join("a.ohl");
+        std::fs::write(&file, "before").unwrap();
+        std::fs::write(dir.join("a.ohl-wal"), "log").unwrap();
+        let (one, two) = (Part::of(&file), Part::of(&file));
+        assert_ne!(one.0, two.0, "two joins at once");
+        std::fs::write(&one.0, "half").unwrap();
+        std::fs::write(&two.0, "whole").unwrap();
+        drop(one);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "before");
+        two.take_place(&file).unwrap();
+        drop(two);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "whole");
+        assert_eq!(names(&dir), ["a.ohl"]);
+        // Nothing there yet.
+        std::fs::remove_file(&file).unwrap();
+        let p = Part::of(&file);
+        std::fs::write(&p.0, "first").unwrap();
+        p.take_place(&file).unwrap();
+        drop(p);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "first");
+        // What a program left behind long ago goes, not today's.
+        let (old, new) = (dir.join("a.ohl.part-1-0"), dir.join("a.ohl.part-2-0"));
+        for f in [&old, &new] {
+            std::fs::write(f, "x").unwrap();
+        }
+        std::fs::File::options()
+            .write(true)
+            .open(&old)
+            .unwrap()
+            .set_modified(std::time::SystemTime::now() - Duration::from_secs(100_000))
+            .unwrap();
+        let _p = Part::of(&file);
+        assert_eq!(names(&dir), ["a.ohl", "a.ohl.part-2-0"]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A join stopped while its server does not answer ends at once (not
+    /// after the 20 s), the copy of before as it was.
+    #[test]
+    fn a_join_stopped_ends_at_once() {
+        let dir = temp("stop");
+        let file = dir.join("a.ohl");
+        std::fs::write(&file, "before").unwrap();
+        // A port that takes everything and answers nothing.
+        let silent = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        let invitation = Invitation {
+            address: silent.local_addr().unwrap().to_string(),
+            code: "x".into(),
+            fingerprint: [7; 32],
+        };
+        let stop = Stop::default();
+        let ends = stop.clone();
+        let t = std::time::Instant::now();
+        let later = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(300));
+            ends.stop();
+        });
+        let e = join_reporting(&invitation, "bob", &file, None, &stop, &mut |_| {})
+            .err()
+            .unwrap();
+        later.join().unwrap();
+        assert!(e.contains("stopped"), "{e}");
+        assert!(t.elapsed() < Duration::from_secs(10), "{:?}", t.elapsed());
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "before");
+        assert_eq!(names(&dir), ["a.ohl"]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

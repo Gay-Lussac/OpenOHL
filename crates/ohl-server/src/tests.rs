@@ -630,6 +630,7 @@ fn alpha_clients_are_refused() {
         },
         Some(dir.join("old.ohl")),
         None,
+        &Default::default(),
         &mut |_| {},
     )
     .err()

@@ -26,7 +26,7 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
-use ohl_server::client::{Incoming, Joined, Progress};
+use ohl_server::client::{Incoming, Joined, Progress, Stop};
 use ohl_server::{ClientMsg, Invitation, Op, Peer, Presence, ServerMsg};
 use ohl_session::{Applied, Role};
 
@@ -867,6 +867,21 @@ pub enum JoinEvent {
     Done(Result<(PathBuf, Box<Remote>), String>),
 }
 
+/// A join running on its thread. Let go of (its window closed, hosting
+/// stopped) it ends: nothing opens later, the server sees the user leave.
+pub struct Joining<T> {
+    /// What it says.
+    pub rx: Receiver<T>,
+    /// Ends it.
+    pub stop: Stop,
+}
+
+impl<T> Drop for Joining<T> {
+    fn drop(&mut self) {
+        self.stop.stop();
+    }
+}
+
 /// What a join running on its thread said since the last frame: its
 /// progress (into `progress`) and its answer, if it gave one. A thread
 /// that ended without an answer (it failed) answers with an error, so a
@@ -898,8 +913,10 @@ pub fn start_join(
     dir: PathBuf,
     hosting: bool,
     ctx: egui::Context,
-) -> Receiver<JoinEvent> {
+) -> Joining<JoinEvent> {
     let (tx, rx) = channel();
+    let stop = Stop::default();
+    let ends = stop.clone();
     std::thread::spawn(move || {
         let file = joined_file(&dir, &invitation, &user);
         // The copy this join replaces: kept beside it when it may hold
@@ -923,6 +940,7 @@ pub fn start_join(
             &user,
             &file,
             plugins.as_deref(),
+            &ends,
             &mut |g| {
                 let _ = p.send(JoinEvent::Progress(g));
                 c.request_repaint();
@@ -937,7 +955,7 @@ pub fn start_join(
         let _ = tx.send(JoinEvent::Done(done));
         ctx.request_repaint();
     });
-    rx
+    Joining { rx, stop }
 }
 
 /// File › Host this project: the port and who may join.

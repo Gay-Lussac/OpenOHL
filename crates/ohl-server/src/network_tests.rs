@@ -432,6 +432,7 @@ fn a_network_serves_by_interest() {
         },
         Some(t.dir.join("old.ohl")),
         None,
+        &Default::default(),
         &mut |_| {},
     )
     .err()

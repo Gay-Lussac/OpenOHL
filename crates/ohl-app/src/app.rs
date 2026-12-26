@@ -869,7 +869,7 @@ pub struct App {
     /// What the reader said of the project it created.
     pub import_notes: Option<(PathBuf, Vec<String>)>,
     /// Hosting: joining its own server.
-    hosting_join: Option<std::sync::mpsc::Receiver<crate::remote::JoinEvent>>,
+    hosting_join: Option<crate::remote::Joining<crate::remote::JoinEvent>>,
     /// Joined: given to the model once it is loaded.
     pub pending_remote: Option<Box<crate::remote::Remote>>,
     /// Where joined projects are kept.
@@ -1443,16 +1443,16 @@ impl App {
             let mut open = true;
             let done = w.ui(ctx, &mut open, &self.joined_dir.clone());
             if !open {
+                // Closed: what was joined in this moment is let go too.
                 self.connect_window = None;
-            }
-            if let Some((file, remote)) = done {
+            } else if let Some((file, remote)) = done {
                 self.connect_window = None;
                 self.stop_hosting();
                 self.joined(file, remote, ctx);
             }
         }
-        if let Some(rx) = &self.hosting_join {
-            match crate::remote::join_events(rx, &mut None) {
+        if let Some(j) = &self.hosting_join {
+            match crate::remote::join_events(&j.rx, &mut None) {
                 Some(Ok((file, remote))) => {
                     self.hosting_join = None;
                     self.joined(file, remote, ctx);

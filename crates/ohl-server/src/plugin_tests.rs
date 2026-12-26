@@ -75,6 +75,7 @@ fn join_with(
         user,
         &file,
         plugins,
+        &Default::default(),
         &mut |_| {},
     )?;
     let replica = Session::open(&file).unwrap();

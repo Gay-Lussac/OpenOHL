@@ -8,6 +8,17 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-26 (a join closed half-way ends)
+
+Built, in active development (not approved yet): [Connecting](../user-guide/connect.md).
+
+- A join runs beside the window. Closed with Escape, Cancel or its ✕, the window now ends it: the connection
+  closes at once, nothing opens later, also when the project had arrived in that very moment. The same for a
+  working set and for hosting stopped while it starts.
+- A project is received into a file of its own beside the joined copy and takes its place only when it is whole. A
+  join that fails or is closed half-way leaves the copy of before as it was, and two joins one after the other
+  never write into the same file.
+
 ## 2026-12-26 (underground cables, and tools to build foundations: on the roadmap)
 
 Planned, nothing built. Roadmap O53, and OHL-Foundations point 14.

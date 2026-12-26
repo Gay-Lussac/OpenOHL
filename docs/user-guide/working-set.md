@@ -43,7 +43,7 @@ and opens it. Built, in active development (not approved yet).
 | Control | Unit | Default | Range | What it does — what changes |
 |---|---|---|---|---|
 | **Pick a working set: user guide ↗** | | | | Opens this section. |
-| **✕** (top right) | | | | Closes the window; nothing is opened or saved. |
+| **✕** (top right) | | | | Closes the window; nothing is opened or saved. Also while a working set is received: that ends, and nothing opens later. |
 | **Your saved working sets**: a name, **Open**, **Delete** | | | | Only when you saved some. The name's hover says its line, its picks and when it was saved. **Open** opens it (the extent worked out again on the line as it is now). **Delete** removes the saved name and picks from the server **at once, without asking** — nothing of the line goes. |
 | **Line** | — | none | the network's lines you may see: *CODE — NAME (N structures)* | The line (model) the working set is on; a working set is on one line. Choosing another clears what was ticked and the route. |
 | **Whole routes** / **Station range** / **Structure to structure** / **Area** | — | Whole routes | | How you pick (below). |

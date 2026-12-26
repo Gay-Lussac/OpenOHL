@@ -22,11 +22,11 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
-use ohl_server::client::{Incoming, Joined, NetJoin, Progress, join_network};
+use ohl_server::client::{Incoming, Joined, NetJoin, Progress, Stop, join_network};
 use ohl_server::{ClientMsg, Invitation, NetworkInfo, SavedSet, ServerMsg};
 use ohl_session::working_set::{ExtentSummary, Pick, RouteDetail, WorkingSetSpec};
 
-use crate::remote::{JoinEvent, Remote};
+use crate::remote::{JoinEvent, Joining, Remote};
 
 /// The manual's section of the Pick a working set window (the help pages'
 /// guidelines § 1: every window opens its own section).
@@ -133,7 +133,7 @@ pub struct JoinNetworkWindow {
     pub error: Option<String>,
     /// Signed in with the organisation (in memory only).
     signed: Option<ohl_server::sign_in::SignedIn>,
-    connecting: Option<Receiver<Result<(Joined, Invitation), String>>>,
+    connecting: Option<Joining<Result<(Joined, Invitation), String>>>,
     browse: Option<(Joined, Invitation)>,
     /// Joined since, while the network has not told what it holds.
     waiting: Option<Instant>,
@@ -156,7 +156,7 @@ pub struct JoinNetworkWindow {
     saved: Vec<SavedSet>,
     save_name: String,
     map: Map,
-    opening: Option<Receiver<JoinEvent>>,
+    opening: Option<Joining<JoinEvent>>,
     progress: Option<Progress>,
 }
 
@@ -167,11 +167,14 @@ fn look_around(
     user: String,
     token: Option<String>,
     ctx: egui::Context,
-) -> Receiver<Result<(Joined, Invitation), String>> {
+) -> Joining<Result<(Joined, Invitation), String>> {
     let (tx, rx) = channel();
+    let stop = Stop::default();
+    let ends = stop.clone();
     std::thread::spawn(move || {
         let how = NetJoin {
             id_token: token,
+            stop: ends,
             ..NetJoin::default()
         };
         let r = join_network(&invitation, &user, &how, &mut |_| {})
@@ -180,7 +183,7 @@ fn look_around(
         let _ = tx.send(r);
         ctx.request_repaint();
     });
-    rx
+    Joining { rx, stop }
 }
 
 /// Where a working set's replica is kept (one file per server address,
@@ -208,8 +211,10 @@ pub fn start_open(
     dir: PathBuf,
     signed: Option<ohl_server::sign_in::SignedIn>,
     ctx: egui::Context,
-) -> Receiver<JoinEvent> {
+) -> Joining<JoinEvent> {
     let (tx, rx) = channel();
+    let stop = Stop::default();
+    let ends = stop.clone();
     std::thread::spawn(move || {
         let _ = std::fs::create_dir_all(&dir);
         let file = replica_file(&dir, &invitation, &user, &spec.model);
@@ -243,6 +248,7 @@ pub fn start_open(
             id_token: signed.as_ref().map(|s| s.id_token().to_owned()),
             // 2026-12-08: the plugins the line requires, reported.
             plugins: crate::plugins::local_plugins(),
+            stop: ends,
             ..NetJoin::default()
         };
         let result = join_network(&invitation, &user, &how, &mut |g| {
@@ -263,7 +269,7 @@ pub fn start_open(
         let _ = tx.send(JoinEvent::Done(done));
         ctx.request_repaint();
     });
-    rx
+    Joining { rx, stop }
 }
 
 impl JoinNetworkWindow {
@@ -471,8 +477,8 @@ impl JoinNetworkWindow {
 
     /// The answers of the background work: joined, the network's messages.
     pub fn poll(&mut self) {
-        if let Some(rx) = &self.connecting {
-            match rx.try_recv() {
+        if let Some(j) = &self.connecting {
+            match j.rx.try_recv() {
                 Ok(Ok(b)) => {
                     self.connecting = None;
                     self.waiting = Some(Instant::now());
@@ -581,8 +587,8 @@ impl JoinNetworkWindow {
         dir: &Path,
     ) -> Option<(PathBuf, Box<Remote>)> {
         let mut joined = None;
-        if let Some(rx) = &self.opening {
-            match crate::remote::join_events(rx, &mut self.progress) {
+        if let Some(j) = &self.opening {
+            match crate::remote::join_events(&j.rx, &mut self.progress) {
                 Some(Ok(j)) => joined = Some(j),
                 Some(Err(e)) => self.error = Some(e),
                 None => {}

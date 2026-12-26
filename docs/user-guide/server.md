@@ -155,6 +155,10 @@ line) replaces the copy:
   OpenOHL never deletes a kept copy: open it with File › Open, bring its
   work back with a bundle ([Offline work](versions.md#offline-work)), and
   delete it yourself when done.
+- The new copy is received beside the old one (`NAME.ohl.part-…`) and takes
+  its place **only when it is whole**: a join that fails or is closed
+  half-way leaves the old copy as it was. (A network's working set: its
+  replica of before goes first, kept as above when it may hold work.)
 - When the copy cannot be written (the disk full), **nothing is joined**:
   the old copy stays as it was and the join window says why.
 
