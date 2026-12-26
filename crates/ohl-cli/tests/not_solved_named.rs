@@ -182,5 +182,9 @@ fn the_written_results_name_the_section_not_solved() {
         assert!(row.contains("section S1 not solved: "), "{row}");
         let (_, rest) = row.rsplit_once('"').unwrap();
         assert_eq!(rest, ",".repeat(columns), "{row}");
+        if args[1] == "fit-wires" {
+            let said = "NOT ALL CHECKED: 1 section(s) not solved, their spans not counted";
+            assert!(text(&run).contains(said), "{}", text(&run));
+        }
     }
 }

@@ -1769,8 +1769,13 @@ pub fn fit_wires(a: FitArgs) -> Result<(), String> {
         );
     }
     println!(
-        "fitted {fitted} of {} spans{}",
+        "fitted {fitted} of {} spans{}{}",
         fits.len(),
+        // (Their spans are not among them.)
+        match line.sections.len() - shapes.len() {
+            0 => String::new(),
+            n => format!("; NOT ALL CHECKED: {n} section(s) not solved, their spans not counted"),
+        },
         if temps.is_empty() {
             String::new()
         } else {
