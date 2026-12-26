@@ -143,7 +143,8 @@ fn settings(line: &Line, spec: &FieldSpec, stations: Vec<StationSpec>) -> magnet
     }
 }
 
-/// A line's wires as the field's sources: solved in `case`.
+/// A line's wires as the field's sources: solved in `case`; the sections and
+/// jumpers that did not solve, with why.
 pub(crate) fn solved(
     part: &Line,
     library: &ohl_cables::Library,
@@ -164,10 +165,14 @@ pub(crate) fn solved(
             Err(e) => failed.push(format!("section {}: {e}", part.sections[k].id)),
         }
     }
-    let jumpers = ohl_line::jumper::solve_jumpers(part, library, case, &shapes)
-        .into_iter()
-        .filter_map(Result::ok)
-        .collect();
+    let mut jumpers = Vec::new();
+    let results = ohl_line::jumper::solve_jumpers(part, library, case, &shapes);
+    for (j, r) in part.jumpers.iter().zip(results) {
+        match r {
+            Ok(s) => jumpers.push(s),
+            Err(e) => failed.push(format!("jumper {}: {e}", j.id)),
+        }
+    }
     (shapes, jumpers, failed)
 }
 

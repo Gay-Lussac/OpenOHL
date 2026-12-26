@@ -106,7 +106,10 @@ The line saying what a run will do (the spans in the scope), **Run** and
 *The Results tab after a run on the synthetic example line.*
 
 Above the table: what the structures were taken as (reference case or
-as drawn), *fitted n of m spans* and the mean survey temperature. One row
+as drawn), *fitted n of m spans* and the mean survey temperature; in the
+warning colour the sections that did not solve (*NOT ALL COMPARED*: their
+spans are not in the table) and the spans whose temperature could not be
+found, each with the reason. One row
 per span of the scope (the shared table:
 [The results table everywhere](desktop-app.md#the-results-table-everywhere),
 without a filter); a row clicked selects the span.

@@ -64,6 +64,35 @@ pub(crate) fn own_line_cases(
     Some(cases)
 }
 
+/// A run's answer.
+#[derive(Default)]
+pub struct Fitted {
+    /// The spans, fitted or not.
+    pub rows: Vec<Row>,
+    /// The sections and spans left out of it, with why.
+    pub notes: Vec<String>,
+}
+
+/// The shapes of `solved` (a result per section of `line`) of the sections
+/// `on` says, and what of them did not solve, in words.
+fn compared_with(
+    line: &ohl_line::Line,
+    solved: Vec<Result<ohl_line::solve::SectionShape, ohl_line::LineError>>,
+    on: &dyn Fn(&str) -> bool,
+) -> (Vec<ohl_line::solve::SectionShape>, Vec<String>) {
+    let (mut shapes, mut notes) = (Vec::new(), Vec::new());
+    for (s, r) in line.sections.iter().zip(solved).filter(|x| on(&x.0.id)) {
+        match r {
+            Ok(shape) => shapes.push(shape),
+            Err(e) => notes.push(format!(
+                "NOT ALL COMPARED: section {} not solved, its spans are not in the table: {e}",
+                s.id
+            )),
+        }
+    }
+    (shapes, notes)
+}
+
 /// The Wire fit window.
 pub struct WireFitWindow {
     /// Shown.
@@ -86,7 +115,7 @@ pub struct WireFitWindow {
     /// in the project ([`SETTING`]).
     pub scope: check_ui::Scope,
     kept: check_ui::Kept,
-    pub(crate) job: Job<Vec<Row>>,
+    pub(crate) job: Job<Fitted>,
     /// The time of scan per section (decided 2026-12-08): read from the
     /// files the cloud was imported from.
     pub(crate) scan: Job<ScanTimes>,
@@ -199,7 +228,7 @@ fn span_areas(line: &ohl_line::Line, section: &ohl_line::Section, margin: f64) -
 impl WireFitWindow {
     /// The last run's answer, and whether one runs.
     #[cfg(test)]
-    pub fn result(&self) -> (Option<&Result<Vec<Row>, String>>, bool) {
+    pub fn result(&self) -> (Option<&Result<Fitted, String>>, bool) {
         (self.job.result.as_ref(), self.job.running())
     }
 
@@ -399,11 +428,7 @@ impl WireFitWindow {
                 ),
                 None => ohl_line::solve::solve_line(&line, &library, &case),
             };
-            let shapes: Vec<_> = solved
-                .into_iter()
-                .filter_map(Result::ok)
-                .filter(|s| on.checks(&s.section))
-                .collect();
+            let (shapes, mut notes) = compared_with(&line, solved, &|id| on.checks(id));
             let mut c = WireCollector::new(wires_of(&line, &shapes, &[]), &classes, params.clone());
             let (file, name) = ohl_lidar::cloud_spec(&spec);
             let source =
@@ -448,7 +473,11 @@ impl WireFitWindow {
                         &budget,
                     )
                     .unwrap_or_else(|e| {
-                        log::warn!("{} span {}: {e}", w.section, w.span + 1);
+                        notes.push(format!(
+                            "section {} span {}: no temperature at the survey: {e}",
+                            w.section,
+                            w.span + 1
+                        ));
                         None
                     });
                 }
@@ -458,7 +487,7 @@ impl WireFitWindow {
                     temperature,
                 });
             }
-            Ok(rows)
+            Ok(Fitted { rows, notes })
         });
     }
 
@@ -527,7 +556,10 @@ impl WireFitWindow {
             spans,
         );
         let findings = match &self.job.result {
-            Some(Ok(r)) => Some(r.iter().filter(|r| matches!(r.fit, Some(Ok(_)))).count()),
+            Some(Ok(r)) => {
+                let fitted = r.rows.iter().filter(|r| matches!(r.fit, Some(Ok(_))));
+                Some(fitted.count())
+            }
             _ => None,
         };
         help::window(
@@ -583,7 +615,7 @@ impl WireFitWindow {
                         self.scan_ui(ui, model, ctx);
                     }),
                     check_ui::Tab::Results => check_ui::results_area(ui, WINDOW, |ui| {
-                        let rows = match &self.job.result {
+                        let Fitted { rows, notes } = match &self.job.result {
                             None => {
                                 ui.label(
                                     egui::RichText::new("No run yet: Run at the bottom.").weak(),
@@ -597,6 +629,13 @@ impl WireFitWindow {
                             Some(Ok(r)) => r,
                         };
                         crate::run_on::line_over_results(ui, &self.covers);
+                        for n in notes {
+                            crate::menu::message(
+                                ui,
+                                egui::RichText::new(n).small(),
+                                Some(ui.visuals().warn_fg_color),
+                            );
+                        }
                         if let Some(n) = &self.reference_note {
                             ui.label(egui::RichText::new(n).small());
                         }
@@ -895,5 +934,39 @@ mod scan_tests {
                 assert!(q[1] >= a[1] + 5.0 - 1e-9 && q[1] <= a[3] - 5.0 + 1e-9);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A section not solved is not compared, and said; one not asked for is
+    /// neither.
+    #[test]
+    fn a_section_not_solved_is_said() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let file = root.join("examples/synthetic-line/synthetic-line.ohl.json");
+        let line = ohl_line::Line::load(&file).unwrap();
+        let library = ohl_cables::Library::load(&root.join("libraries/cables")).unwrap();
+        let case = ohl_weather::WeatherCase::still(
+            "model",
+            ohl_core::units::Temperature::from_celsius(10.0),
+        );
+        let solved = || {
+            let mut r = ohl_line::solve::solve_line(&line, &library, &case);
+            r[0] = Err(ohl_line::LineError::Invalid("no balance".into()));
+            r
+        };
+        let first = line.sections[0].id.clone();
+        let (shapes, notes) = compared_with(&line, solved(), &|_| true);
+        assert_eq!(shapes.len(), line.sections.len() - 1);
+        assert_eq!(notes.len(), 1);
+        assert!(
+            notes[0].contains(&first) && notes[0].contains("no balance"),
+            "{notes:?}"
+        );
+        let (_, notes) = compared_with(&line, solved(), &|id| id != first);
+        assert!(notes.is_empty());
     }
 }

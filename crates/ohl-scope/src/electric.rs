@@ -236,17 +236,6 @@ pub fn joint_lines(
         for f in failed {
             not_all.push(format!("line {model}: {f}: its field left out"));
         }
-        // A jumper that did not solve: its field missing (2026-11-25).
-        for j in part
-            .jumpers
-            .iter()
-            .filter(|j| !jumpers.iter().any(|s| s.jumper == j.id))
-        {
-            not_all.push(format!(
-                "line {model}: jumper {}: not solved: its field left out",
-                j.id
-            ));
-        }
         let mut by_freq: BTreeMap<u64, usize> = BTreeMap::new();
         for (f, mut w) in joint::line_wires(
             part,

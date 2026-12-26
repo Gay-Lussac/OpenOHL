@@ -553,6 +553,7 @@ fn the_checks_on_points_keep_to_the_route() {
             .take()
             .unwrap()
             .unwrap()
+            .rows
             .iter()
             .map(|x| {
                 (
