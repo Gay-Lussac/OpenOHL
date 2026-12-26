@@ -490,13 +490,13 @@ impl Line {
         if !types.is_empty() {
             out.push(format!(
                 "NOT ON THE SAFE SIDE: routes {} take structure types of their own releases \
-                 (library sets per route): their structures are resolved and solved under them \
-                 (strings, attachment points, the pulls on the structures), but a structure's \
-                 own strength check reads its type by its id from the model's library. What is \
-                 left out: the route's version of the type's members and capacity. Why it can \
-                 be unsafe: the route's version may be weaker. What makes it safe: the routes \
-                 pinned to the model's release of the structure types, or those structures \
-                 checked with the route's release",
+                 (library sets per route): their structures are resolved, solved and checked \
+                 under them. What is left out: a detailed model or a pole that such a type names \
+                 in a file of its own is the line's file of that name, not the release's; \
+                 OHL-Structure and OHL-Foundations opened from the line get the model's file of \
+                 the type. Why it can be unsafe: the release's may be weaker. What makes it \
+                 safe: the model within the type's file, or under a new name; the usage of \
+                 OHL-Design; or the routes pinned to the model's release of the structure types",
                 types.join(", ")
             ));
         }
