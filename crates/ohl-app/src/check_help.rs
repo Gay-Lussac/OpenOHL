@@ -137,6 +137,67 @@ pub fn list<R>(
     out.inner
 }
 
+/// How a note of [`notes`] is written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Tone {
+    /// Something not checked, not on the safe side, over a limit: red.
+    Red,
+    /// To be known before the result is used: the warning colour.
+    Warning,
+    /// A plain line.
+    Plain,
+    /// A greyed line.
+    Weak,
+}
+
+/// `notes` in a [`list`], small, in the order given: put the red ones
+/// first. When a red one lies below the edge of the box, a red line above
+/// it says how many there are (2026-12-26).
+pub fn notes(ui: &mut egui::Ui, id: &'static str, default: f32, notes: &[(Tone, String)]) {
+    let red = ui.visuals().error_fg_color;
+    let hidden = egui::Id::new(("check-notes-red-hidden", id));
+    let below = ui.data(|d| d.get_temp::<bool>(hidden)).unwrap_or(false);
+    let reds = notes.iter().filter(|(t, _)| *t == Tone::Red).count();
+    if below && reds > 0 {
+        ui.colored_label(red, egui::RichText::new(red_words(reds)).small());
+    }
+    let height = list_height(ui.ctx(), id, default);
+    let out = egui::ScrollArea::vertical()
+        .id_salt(id)
+        .auto_shrink([false, true])
+        .max_height(height)
+        .show(ui, |ui| {
+            let top = ui.cursor().top();
+            // How far down the last red note ends, wherever it is scrolled.
+            let mut end = 0.0_f32;
+            for (tone, n) in notes {
+                let text = egui::RichText::new(n).small();
+                let r = match tone {
+                    Tone::Red => ui.colored_label(red, text),
+                    Tone::Warning => ui.colored_label(ui.visuals().warn_fg_color, text),
+                    Tone::Plain => ui.label(text),
+                    Tone::Weak => ui.label(text.weak()),
+                };
+                if *tone == Tone::Red {
+                    end = r.rect.bottom() - top;
+                }
+            }
+            end
+        });
+    list_handle(ui, id, height, out.inner_rect.width());
+    let now = out.inner > out.inner_rect.height() + 1.0;
+    if now != below {
+        ui.data_mut(|d| d.insert_temp(hidden, now));
+        ui.ctx()
+            .request_discard("red notes below the edge of their box");
+    }
+}
+
+/// The line above a [`notes`] box whose red notes do not all fit.
+fn red_words(n: usize) -> String {
+    format!("{n} note{} in red, scroll", if n == 1 { "" } else { "s" })
+}
+
 /// A [`list`] of `rows` rows `row` px high, only those in view laid out
 /// (hundreds stay quick): `add` gets the range in view.
 pub fn list_rows(
@@ -1952,6 +2013,30 @@ mod tests {
     use super::*;
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable;
+
+    /// The line above a box of notes counts the red ones when one of them
+    /// lies below its edge, also once scrolled, and goes when all fit.
+    #[test]
+    fn red_notes_below_the_edge_are_counted() {
+        let shown = |reds: usize| {
+            let list: Vec<(Tone, String)> = (0..reds)
+                .map(|k| (Tone::Red, format!("red {k}")))
+                .chain((0..30).map(|k| (Tone::Plain, format!("plain {k}"))))
+                .collect();
+            let mut h = Harness::new_ui(move |ui| notes(ui, "red-notes", 80.0, &list));
+            h.run();
+            let before = h.query_by_label_contains("in red, scroll").is_some();
+            h.get_by_label("plain 29").scroll_to_me();
+            h.run();
+            let after = h.query_by_label_contains("in red, scroll").is_some();
+            assert_eq!(before, after, "{reds}");
+            before
+        };
+        assert!(!shown(0) && !shown(2));
+        assert!(shown(12));
+        assert_eq!(red_words(12), "12 notes in red, scroll");
+        assert_eq!(red_words(1), "1 note in red, scroll");
+    }
 
     /// Every drawing renders, in the dark and the light theme, at the
     /// values' ends (k = 0 and 0.5, no allowance, no limit, steps off).

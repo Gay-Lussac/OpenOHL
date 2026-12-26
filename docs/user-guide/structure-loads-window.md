@@ -182,11 +182,11 @@ usage in the views). The loads table's **Given by** column says which
 groups gave each structure the case (*no group (every case)*, a group's
 name, or the case's own list).
 
-![The Results, Loads: load case everyday, the Structure filter, unfactored off, Export every case (CSV)…; the case's description; Search, Group by and Export CSV…; a row per structure point with its sets, transverse, longitudinal and vertical load in kN, its sections and given by no group (every case)](../images/loads/structure-loads-results.png)
+![The Results, Loads: the run's notes, the one in red first (strings without a wind area, not on the safe side); load case everyday, the Structure filter, unfactored off, Export every case (CSV)…; the case's description; Search, Group by and Export CSV…; a row per structure point with its sets, transverse, longitudinal and vertical load in kN, its sections and given by no group (every case)](../images/loads/structure-loads-results.png)
 
 *The example line's loads in the everyday case.*
 
-![The Results, Usage, governing over every case: every structure of the example line not checked (grey), its reason in governs (no structure type), with its governing angle, wind span and weight span; the line saying the structure types give no capacity to check against](../images/loads/structure-loads-usage.png)
+![The Results, Usage, governing over every case: the run's notes, the red one first; every structure of the example line not checked (grey), its reason in governs (no structure type), with its governing angle, wind span and weight span; the line saying the structure types give no capacity to check against](../images/loads/structure-loads-usage.png)
 
 *The usage on the example line: its structures have no type with a
 capacity, so none is checked — said, never shown as passing. A case
@@ -265,9 +265,11 @@ view, **Shared towers**:
    **may be stale** (orange; red when the export was stale already), and
    the verdict — *✔ N shared tower(s) computed with every line's sections
    on them*, or **NOT ALL CHECKED** in red. In the box below it, which
-   scrolls: each reason in red, each tower's usage on every line's
-   loads (over 100 % in red, first; the towers without one named
-   together), and the lines sharing each tower.
+   scrolls, in red first: each reason, what is **NOT ON THE SAFE SIDE**,
+   each tower over 100 % on every line's loads. Then the other towers'
+   usage (those without one named together) and the lines sharing each
+   tower. When the red ones do not all fit, a red line above the box says
+   how many there are (*7 notes in red, scroll*).
 2. Choose the **Load case**: *the worst of every line's cases* (per point
    and direction the largest factored load by size, the **Governing**
    column naming the line and case for transverse / longitudinal /
@@ -276,7 +278,7 @@ view, **Shared towers**:
 3. Click a row to go to its structure; **Export CSV…** writes the case
    shown.
 
-![The Structure loads window's Results on an offline working set's file, the Shared towers view: the export and its two lines named, the orange line saying they may be stale, the verdict naming the shared towers computed, the box of their notes that scrolls (the towers without a usage, the lines sharing each), the load case "the worst of every line's cases" and the table of points with their factored loads and governing cases](../images/user-guide/offline-neighbours-loads.png)
+![The Structure loads window's Results on an offline working set's file, the Shared towers view: the run's notes, the red one first (strings without a wind area, not on the safe side), then the orange one saying that the lines read may be stale; the export and its two lines named, the verdict naming the shared towers computed, the box of their notes that scrolls (the towers without a usage, the lines sharing each), the load case "the worst of every line's cases" and the table of points with their factored loads and governing cases](../images/user-guide/offline-neighbours-loads.png)
 
 At a point holding several lines' sections their loads are added, each
 line's strings there counted again (more load: conservative, said);

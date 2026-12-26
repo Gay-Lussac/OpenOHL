@@ -1012,6 +1012,31 @@ pub struct LoadsPage {
     pub runs_started: u64,
 }
 
+/// The run's notes as the box above the views shows them: red (not
+/// checked, not on the safe side, a stale export) first, then what may be
+/// stale, then the rest, each in its own order.
+fn toned(notes: &[String]) -> Vec<(help::Tone, String)> {
+    let mut out: Vec<(help::Tone, String)> = notes
+        .iter()
+        .flat_map(|n| n.split('\n'))
+        .map(|n| {
+            let tone = if n.starts_with("NOT ALL CHECKED")
+                || n.contains("STALE")
+                || ohl_loads::capacity::marks(n)
+            {
+                help::Tone::Red
+            } else if n.starts_with("They may be stale") {
+                help::Tone::Warning
+            } else {
+                help::Tone::Weak
+            };
+            (tone, n.to_owned())
+        })
+        .collect();
+    out.sort_by_key(|(tone, _)| *tone);
+    out
+}
+
 /// What the Structure loads window says on an offline working set's file
 /// for the structures computed (`order`): the towers shared with a line
 /// of the export (twins) named — computed with their other lines'
@@ -2245,33 +2270,7 @@ impl LoadsPage {
         }
         // In a box that scrolls: the views and their table stay in sight.
         if !self.notes.is_empty() {
-            help::list(
-                ui,
-                "loads-notes",
-                80.0,
-                egui::ScrollArea::vertical()
-                    .id_salt("loads-notes")
-                    .auto_shrink([false, true]),
-                |ui| {
-                    for n in &self.notes {
-                        // NOT ALL CHECKED and a stale export in red, "may be stale" in
-                        // the warning colour (2026-11-24: they were all grey).
-                        if n.starts_with("NOT ALL CHECKED") || n.contains("STALE") {
-                            ui.colored_label(
-                                ui.visuals().error_fg_color,
-                                egui::RichText::new(n).small(),
-                            );
-                        } else if n.starts_with("They may be stale") {
-                            ui.colored_label(
-                                ui.visuals().warn_fg_color,
-                                egui::RichText::new(n).small(),
-                            );
-                        } else {
-                            ui.label(egui::RichText::new(n).small().weak());
-                        }
-                    }
-                },
-            );
+            help::notes(ui, "loads-notes", 80.0, &toned(&self.notes));
         }
         // The shared towers' own reasons, once computed (beside the run).
         if let Some(c) = &self.shared.last {
@@ -3047,5 +3046,40 @@ fn structure_ticks(
                 on.as_ref().is_none_or(|on| on.contains(s))
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui_kittest::{Harness, kittest::Queryable as _};
+
+    /// With more notes than the box holds, the red ones come first and are
+    /// seen, whatever order they came in; then what may be stale.
+    #[test]
+    fn the_red_notes_of_a_run_come_first() {
+        let mut notes: Vec<String> = (0..20).map(|k| format!("note {k}")).collect();
+        notes.push("They may be stale: x".into());
+        notes.push("NOT ALL CHECKED: a\nNOT ON THE SAFE SIDE: b".into());
+        notes.push("The export is STALE".into());
+        let list = toned(&notes);
+        let words: Vec<&str> = list.iter().take(6).map(|(_, n)| n.as_str()).collect();
+        assert_eq!(
+            words,
+            [
+                "NOT ALL CHECKED: a",
+                "NOT ON THE SAFE SIDE: b",
+                "The export is STALE",
+                "They may be stale: x",
+                "note 0",
+                "note 1"
+            ]
+        );
+        let mut h = Harness::new_ui(move |ui| help::notes(ui, "notes-test", 80.0, &list));
+        h.run();
+        let edge = h.get_by_label(help::LIST_HANDLE).rect().top();
+        assert!(h.get_by_label("The export is STALE").rect().bottom() <= edge);
+        assert!(h.get_by_label("note 19").rect().top() > edge);
+        assert!(h.query_by_label_contains("in red, scroll").is_none());
     }
 }

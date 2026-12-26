@@ -154,6 +154,39 @@ impl Computed {
         out
     }
 
+    /// Everything said of the shared towers, in the order the view shows
+    /// it: NOT ALL CHECKED, then NOT ON THE SAFE SIDE, then the towers over
+    /// their capacity (these in red), then the other usages and the lines
+    /// sharing each tower with what its loads assumed.
+    pub fn notes(&self) -> Vec<(help::Tone, String)> {
+        use help::Tone;
+        let red = |t: String| (Tone::Red, t);
+        let mut out: Vec<(Tone, String)> = self.not_all_checked().into_iter().map(red).collect();
+        let mut rest = Vec::new();
+        for t in self.result.iter().flat_map(|r| &r.loads.towers) {
+            let lines: BTreeSet<&str> = t.twins.iter().map(|n| n.model.as_str()).collect();
+            rest.push(format!(
+                "• structure {}: shared with line(s) {} ({} case(s) of every line)",
+                t.structure,
+                lines.into_iter().collect::<Vec<_>>().join(", "),
+                t.cases.len()
+            ));
+            for n in &t.notes {
+                if ohl_loads::capacity::marks(n) {
+                    out.push(red(format!("structure {}: {n}", t.structure)));
+                } else {
+                    rest.push(format!("• structure {}: {n}", t.structure));
+                }
+            }
+        }
+        let (over, within): (Vec<_>, Vec<_>) =
+            self.usage_lines().into_iter().partition(|(_, over)| *over);
+        out.extend(over.into_iter().map(|(t, _)| red(t)));
+        out.extend(within.into_iter().map(|(t, _)| (Tone::Plain, t)));
+        out.extend(rest.into_iter().map(|t| (Tone::Plain, t)));
+        out
+    }
+
     /// What is said of the shared towers' usage (none: no usage checked):
     /// NOT ON THE SAFE SIDE with the window's local conditions.
     pub fn usage_notes(&self) -> Vec<String> {
@@ -549,60 +582,11 @@ impl Shared {
         } else {
             ui.colored_label(red, egui::RichText::new(verdict).strong());
         }
-        let notes: Vec<String> = match &c.result {
-            Ok(r) => r
-                .loads
-                .towers
-                .iter()
-                .flat_map(|t| {
-                    let lines: BTreeSet<&str> = t.twins.iter().map(|n| n.model.as_str()).collect();
-                    std::iter::once(format!(
-                        "structure {}: shared with line(s) {} ({} case(s) of every line)",
-                        t.structure,
-                        lines.into_iter().collect::<Vec<_>>().join(", "),
-                        t.cases.len()
-                    ))
-                    .chain(
-                        t.notes
-                            .iter()
-                            .map(move |n| format!("structure {}: {n}", t.structure)),
-                    )
-                })
-                .collect(),
-            Err(_) => Vec::new(),
-        };
         // In a box that scrolls, a line per tower and more: the load case and
         // the table under them stay in sight.
-        let usage = c.usage_lines();
-        if !not_all.is_empty() || !notes.is_empty() || !usage.is_empty() {
-            help::list(
-                ui,
-                "loads-shared-notes",
-                110.0,
-                egui::ScrollArea::vertical()
-                    .id_salt("loads-shared-notes")
-                    .auto_shrink([false, true]),
-                |ui| {
-                    for t in &not_all {
-                        ui.colored_label(red, egui::RichText::new(t).small());
-                    }
-                    // Over the capacity first.
-                    for (t, over) in &usage {
-                        if *over {
-                            ui.colored_label(red, egui::RichText::new(t).small());
-                        } else {
-                            ui.label(egui::RichText::new(t).small());
-                        }
-                    }
-                    for n in &notes {
-                        if n.contains("NOT ON THE SAFE SIDE") {
-                            ui.colored_label(red, egui::RichText::new(n).small());
-                        } else {
-                            ui.label(egui::RichText::new(format!("• {n}")).small());
-                        }
-                    }
-                },
-            );
+        let notes = c.notes();
+        if !notes.is_empty() {
+            help::notes(ui, "loads-shared-notes", 110.0, &notes);
         }
         let Ok(r) = &c.result else {
             return None;
@@ -787,4 +771,103 @@ pub fn rows(
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui_kittest::{Harness, kittest::Queryable as _};
+    use ohl_loads::capacity::{Check, Method, StructureUsage};
+    use ohl_scope::loads::{LoadsResult, TowerLoads};
+
+    /// Twenty shared towers, the last over its capacity, with a note NOT ON
+    /// THE SAFE SIDE, and one outside the working set: these three stand
+    /// first and are seen in a box holding only a few lines.
+    #[test]
+    fn the_red_notes_come_before_every_tower() {
+        let usage = |s: &str, usage: f64| {
+            let u = StructureUsage {
+                structure: s.into(),
+                structure_type: None,
+                line_angle_deg: 0.0,
+                wind_span: 0.0,
+                weight_span: None,
+                spans: None,
+                loads: Some(Check {
+                    method: Method::Loads,
+                    usage,
+                    governs: "point A1".into(),
+                    incomplete: false,
+                    approximate: false,
+                    not_safe: 0,
+                }),
+                fe: None,
+                pole: None,
+                notes: Vec::new(),
+                noted: 0,
+                missing: Vec::new(),
+                under: None,
+                unknown_cases: Vec::new(),
+            };
+            TowerUsage {
+                cases: vec![("L2".into(), "ice".into(), u)],
+                not_all_checked: Vec::new(),
+            }
+        };
+        let names: Vec<String> = (0..20).map(|k| format!("T{k}")).collect();
+        let last = |s: &String| s == "T19";
+        let c = Computed {
+            twins: Vec::new(),
+            outside: vec!["X1".into()],
+            result: Ok(SharedTowerLoads {
+                loads: LoadsResult {
+                    towers: names
+                        .iter()
+                        .map(|s| TowerLoads {
+                            structure: s.clone(),
+                            twins: Vec::new(),
+                            cases: Vec::new(),
+                            worst: Vec::new(),
+                            notes: if last(s) {
+                                vec!["more load".into(), "NOT ON THE SAFE SIDE: rigid".into()]
+                            } else {
+                                Vec::new()
+                            },
+                            combined: Vec::new(),
+                            usage: None,
+                        })
+                        .collect(),
+                    ..LoadsResult::default()
+                },
+                not_all_checked: Vec::new(),
+                seconds: 0.0,
+            }),
+            words: Vec::new(),
+            took: Duration::ZERO,
+            usage: names
+                .iter()
+                .map(|s| (s.clone(), Ok(usage(s, if last(s) { 1.2 } else { 0.5 }))))
+                .collect(),
+            usage_seconds: 0.0,
+            local: false,
+        };
+        let notes = c.notes();
+        let reds: Vec<&str> = notes
+            .iter()
+            .take_while(|(t, _)| *t == help::Tone::Red)
+            .map(|(_, n)| n.as_str())
+            .collect();
+        assert_eq!(reds.len(), 3, "{notes:?}");
+        assert!(reds[0].starts_with("NOT ALL CHECKED: structure(s) X1"));
+        assert_eq!(reds[1], "structure T19: NOT ON THE SAFE SIDE: rigid");
+        assert!(reds[2].starts_with("structure T19: usage on every line's loads 120 %"));
+        assert!(notes[3..].iter().all(|(t, _)| *t != help::Tone::Red));
+        // Nothing lost: 19 usages, 20 towers, one more assumption.
+        assert_eq!(notes.len(), 3 + 19 + 20 + 1);
+        let over = reds[2].to_owned();
+        let mut h = Harness::new_ui(move |ui| help::notes(ui, "shared-test", 110.0, &notes));
+        h.run();
+        let edge = h.get_by_label(help::LIST_HANDLE).rect().top();
+        assert!(h.get_by_label(&over).rect().bottom() <= edge);
+    }
 }
