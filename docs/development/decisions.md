@@ -8,6 +8,22 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (foundations: marks not painted either, and places in the states of the feet)
+
+Built, in active development (not approved yet). Guide: [the state of the
+feet](../user-guide/foundations-app.md#the-structure-on-giving-feet). No number and no file format changes.
+
+- **Marks of Markdown in the windows:** a note on a foundation reads in the window as its report prints it, the field and its
+  page as plain words. Before, the windows kept the marks ([same day](#marks-of-markdown)). They are taken out in one place
+  where the windows get their words, as for a page: what somebody typed stays as typed. The brief kept with a line's table
+  has none either, since only the run knows what was typed.
+- **What keeps them:** the results files, the command line's text and what is said of a file that does not read. There
+  the file with its keys is what the reader has in hand.
+- **Where the feet stand** is said too in the states of giving feet (*soft: L0-2 (ahead, left)*), in the names of the load cases
+  solved in them, and at the two ends of a beam. The results files and the loads have the names alone, as before.
+- **Only OHL-Foundations** so far: the windows of OHL-Design and OHL-Structure keep the marks in notes of their own.
+  OHL-Structure shows a foundation's name, parts and ground, and none of its notes.
+
 ## 2026-12-27 (strings and counterweights without a wire load their structure)
 
 Built, in active development (not approved yet). Theory: [strings and counterweights without a
@@ -122,9 +138,10 @@ Built, in active development (not approved yet). Guide: [out of date, not availa
 long](../user-guide/profile-sheets.md#out-of-date-not-available-too-long--always-said), roadmap O34 part 16. No calculation and
 no format changes.
 
-- **Marks of Markdown:** a field's name between backticks or a control's between asterisks in a note of the programs is
+- <a id="marks-of-markdown"></a>**Marks of Markdown:** a field's name between backticks or a control's between asterisks in a note of the programs is
   printed as plain words. They are taken out in one place where a page is written; the notes, the windows, the CSV and
-  the result files keep them. Pages: the reports of the foundations (one structure, a line, the command line),
+  the result files keep them (the foundations' windows no longer: [the entry
+  above](#2026-12-27-foundations-marks-not-painted-either-and-places-in-the-states-of-the-feet)). Pages: the reports of the foundations (one structure, a line, the command line),
   OHL-Structure's report, the definitions in the vertical, radial and internal clearance reports.
 - **What somebody typed stays as typed:** the page is given the files it was made from, and a mark within a text of
   theirs is left. A mark of the program's that cannot be told from one stays too. Loads read from a file without their

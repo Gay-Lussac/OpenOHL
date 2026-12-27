@@ -24,6 +24,7 @@ use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use ohl_core::budget::Budget;
+use ohl_foundation_calc::feet::short_names;
 use ohl_foundation_calc::giving::{
     self as calc, BEYOND, EVERY_STATE, Law, NOT_EVERY_STATE, ON_GIVING, Sideways, State,
     carried_up_to,
@@ -967,17 +968,6 @@ impl GivingGround for Ground<'_, '_> {
     fn begins(&self) -> Option<Vec<[f64; 6]>> {
         self.begins.clone()
     }
-}
-
-/// The names of the feet for a state in words: without the part before the
-/// first dash where all have the same and are still told apart by two parts.
-fn short_names(feet: &[Foot]) -> Vec<&str> {
-    let cut: Option<Vec<(&str, &str)>> = (feet.iter()).map(|f| f.id.split_once('-')).collect();
-    cut.filter(|c| c.iter().all(|(a, rest)| *a == c[0].0 && rest.contains('-')))
-        .map_or_else(
-            || feet.iter().map(|f| f.id.as_str()).collect(),
-            |c| c.into_iter().map(|(_, rest)| rest).collect(),
-        )
 }
 
 /// A state of the feet in words, the beams apart.

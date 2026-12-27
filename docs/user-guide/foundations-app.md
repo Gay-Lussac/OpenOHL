@@ -221,9 +221,9 @@ that fail and the feet at their resistance, the bars pulled on feet that do not 
 ones, the ten members changed most, then the largest changes and how far each foot sinks, rises, shifts
 and tilts in each load case. The same stands in the report.
 
-**The state of the feet** is short: *soft: L0-2, L0-3* are the feet on the soft end of the ground, the
+**The state of the feet** is short: *soft: L0-2 (ahead, left), L0-3 (ahead, right)* are the feet on the soft end of the ground, the
 others stand on the stiff one; *all soft*, *all stiff*. With tied footings it says for each thing that gives where
-it is soft: *soft to settle L0-2; tilt all; shift none; under the beams L0-2 L0-3*.
+it is soft: *soft to settle L0-2 (ahead, left); tilt all; shift none; under the beams none*.
 
 **Not allowed** in the table: the member's own check does not allow the force there, however small it is.
 That is mostly a long thin bar that is pulled on feet that do not move and pressed on giving ones: a code

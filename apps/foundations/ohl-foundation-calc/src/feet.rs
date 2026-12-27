@@ -30,27 +30,88 @@ pub fn place([x, y, _]: [f64; 3]) -> String {
     }
 }
 
+/// The names of the feet in the words of a state of theirs ("soft: L0-2"):
+/// without the part before the first dash where all have the same and are still
+/// told apart by two parts.
+pub fn short_names(feet: &[Foot]) -> Vec<&str> {
+    let cut: Option<Vec<(&str, &str)>> = (feet.iter()).map(|f| f.id.split_once('-')).collect();
+    cut.filter(|c| c.iter().all(|(a, rest)| *a == c[0].0 && rest.contains('-')))
+        .map_or_else(
+            || feet.iter().map(|f| f.id.as_str()).collect(),
+            |c| c.into_iter().map(|(_, rest)| rest).collect(),
+        )
+}
+
 /// The places of a structure's feet by their ids; none of a single foot, which
 /// is told apart from no other.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct Places(BTreeMap<String, String>);
+pub struct Places {
+    of: BTreeMap<String, String>,
+    /// The same by [`short_names`].
+    short: BTreeMap<String, String>,
+}
+
+/// The words the names of feet stand after.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum After {
+    /// "foot A".
+    One,
+    /// "feet A, B and C".
+    Several,
+    /// "beam A–B": both ends, or it names none.
+    Beam,
+    /// A state of the feet, by their short names: "soft: L0-1, L0-2".
+    Soft,
+    /// The same with the beams of tied footings apart: "tilt L0-1 L0-2".
+    Apart,
+}
+
+const WORDS: [(&str, After); 9] = [
+    ("foot ", After::One),
+    ("feet ", After::Several),
+    ("feet, ", After::Several),
+    ("beam ", After::Beam),
+    ("soft: ", After::Soft),
+    ("soft to settle ", After::Apart),
+    ("; tilt ", After::Apart),
+    ("; shift ", After::Apart),
+    ("; under the beams ", After::Apart),
+];
+
+impl After {
+    /// What can stand between two of them, and how it is written.
+    fn between(self) -> &'static [(&'static str, &'static str)] {
+        match self {
+            Self::One => &[],
+            Self::Several => &[(", ", ", "), (" and ", " and ")],
+            Self::Beam => &[("–", "–")],
+            Self::Soft => &[(", ", ", ")],
+            // (With their places a blank alone tells no two apart.)
+            Self::Apart => &[(" ", ", ")],
+        }
+    }
+}
 
 impl Places {
     /// Those of `feet`.
     pub fn of(feet: &[Foot]) -> Self {
-        match feet {
-            [_] => Self::default(),
-            _ => Self(
-                (feet.iter())
-                    .map(|f| (f.id.clone(), place(f.position)))
-                    .collect(),
-            ),
+        if let [_] = feet {
+            return Self::default();
+        }
+        let by = |names: Vec<&str>| {
+            (names.into_iter().zip(feet))
+                .map(|(n, f)| (n.to_owned(), place(f.position)))
+                .collect()
+        };
+        Self {
+            of: by(feet.iter().map(|f| f.id.as_str()).collect()),
+            short: by(short_names(feet)),
         }
     }
 
     /// Where the foot `id` stands: "ahead, left" (none: a single foot).
     pub fn of_foot(&self, id: &str) -> Option<&str> {
-        self.0.get(id).map(String::as_str)
+        self.of.get(id).map(String::as_str)
     }
 
     /// The foot `id` with where it stands: "body-L0-2 (ahead, left)".
@@ -63,46 +124,59 @@ impl Places {
 
     /// `text` with where it stands after each foot it names: "foot body-L0-2
     /// (ahead, left): pulled up", "feet A (…), B (…) too", "between two feet, A
-    /// (…) and B (…)".
+    /// (…) and B (…)", "beam A (…)–B (…), 2.10 m from A", "soft: L0-2 (…)".
     ///
     /// Expected cost: the length of `text` times the number of feet.
     pub fn said(&self, text: &str) -> String {
-        const WORDS: [&str; 3] = ["foot ", "feet ", "feet, "];
+        if self.of.is_empty() {
+            return text.to_owned();
+        }
+        let low = text.to_ascii_lowercase();
         let mut out = String::with_capacity(text.len());
-        let mut rest = text;
+        // (As far as `text` is in `out`.)
+        let mut at = 0;
         loop {
-            let low = rest.to_ascii_lowercase();
-            let first = WORDS.iter().filter_map(|w| Some((low.find(w)?, *w))).min();
-            let Some((at, of)) = first else {
-                return out + rest;
+            let first = WORDS
+                .iter()
+                .filter_map(|(w, of)| Some((at + low[at..].find(w)?, w.len(), *of)))
+                .min();
+            let Some((k, long, of)) = first else {
+                return out + &text[at..];
             };
-            let several = of != WORDS[0];
-            let (before, after) = rest.split_at(at + of.len());
-            // (Not of "a barefoot …".)
-            let word = !before[..at].ends_with(char::is_alphanumeric);
-            out += before;
-            rest = after;
-            while let Some(id) = self.first(rest).filter(|_| word) {
-                out += &self.named(id);
-                rest = &rest[id.len()..];
+            out += &text[at..k + long];
+            at = k + long;
+            // (Not of "a barefoot …"; a state's go on after a sign.)
+            let inside = text[..k].ends_with(char::is_alphanumeric) && !low[k..].starts_with(';');
+            if inside || (of == After::Beam && !self.both_ends(&text[at..])) {
+                continue;
+            }
+            let mut sep = "";
+            while let Some((id, place)) = self.first(&text[at..], of) {
+                out += &format!("{sep}{id} ({place})");
+                at += id.len();
                 // (The next of several.)
-                let next = [", ", " and "].into_iter().filter(|_| several);
-                let mut next = next.filter_map(|w| Some((w, rest.strip_prefix(w)?)));
-                match next.find(|(_, next)| self.first(next).is_some()) {
-                    Some((between, next)) => {
-                        out += between;
-                        rest = next;
-                    }
-                    None => break,
-                }
+                let next = (of.between().iter()).find(|(b, _)| {
+                    (text[at..].strip_prefix(b)).is_some_and(|t| self.first(t, of).is_some())
+                });
+                let Some((b, written)) = next else {
+                    break;
+                };
+                (at, sep) = (at + b.len(), *written);
             }
         }
+    }
+
+    /// Whether `text` begins with the two feet of a beam.
+    fn both_ends(&self, text: &str) -> bool {
+        (self.first(text, After::Beam))
+            .and_then(|(id, _)| text[id.len()..].strip_prefix('–'))
+            .is_some_and(|t| self.first(t, After::Beam).is_some())
     }
 
     /// The foot in a cell that has its id alone, and the two of a beam between
     /// them ("A–B").
     pub fn cell(&self, text: &str) -> String {
-        match self.0.contains_key(text) {
+        match self.of.contains_key(text) {
             true => self.named(text),
             false => {
                 let ends: Vec<String> = text.split('–').map(|id| self.named(id)).collect();
@@ -111,18 +185,22 @@ impl Places {
         }
     }
 
-    /// The foot whose whole id `text` begins with, its place not said yet: the
-    /// longest, as one id can begin as another does.
-    fn first(&self, text: &str) -> Option<&str> {
-        (self.0.keys())
-            .filter(|id| names(text, id))
-            .max_by_key(|id| id.len())
-            .map(String::as_str)
+    /// The foot whose whole name `text` begins with, its place not said yet, and
+    /// where it stands: the longest, as one can begin as another does.
+    fn first(&self, text: &str, of: After) -> Option<(&str, &str)> {
+        let all = match of {
+            After::Soft | After::Apart => &self.short,
+            _ => &self.of,
+        };
+        (all.iter())
+            .filter(|(id, _)| names(text, id, of))
+            .max_by_key(|(id, _)| id.len())
+            .map(|(id, place)| (id.as_str(), place.as_str()))
     }
 
     /// All of them in one line (none: a single foot).
     pub fn line(&self) -> Option<String> {
-        let all: Vec<String> = self.0.keys().map(|id| self.named(id)).collect();
+        let all: Vec<String> = self.of.keys().map(|id| self.named(id)).collect();
         (!all.is_empty()).then(|| {
             format!(
                 "The feet, seen with the line going ahead: {}.",
@@ -132,16 +210,22 @@ impl Places {
     }
 }
 
-/// Whether `text` begins with the whole id `id`, its place not said yet.
-fn names(text: &str, id: &str) -> bool {
+/// Whether `text` begins with the whole name `id`, its place not said yet.
+fn names(text: &str, id: &str, of: After) -> bool {
     let Some(rest) = text.strip_prefix(id) else {
         return false;
     };
     let mut next = rest.chars();
     match next.next() {
         None => true,
-        // (An id such as "a" is a word of the sentence too.)
-        Some(' ') => !rest.starts_with(" (") && !id.chars().all(char::is_lowercase),
+        Some(' ') if rest.starts_with(" (") => false,
+        // (An id such as "a" is a word of the sentence too, but not in a list
+        // of names alone; "soft: A clay" is of no foot.)
+        Some(' ') => match of {
+            After::Apart => true,
+            After::Soft => false,
+            _ => !id.chars().all(char::is_lowercase),
+        },
         Some('.') => !next.next().is_some_and(char::is_alphanumeric),
         Some(c) => !c.is_alphanumeric() && !matches!(c, '-' | '_' | '/'),
     }
@@ -221,11 +305,26 @@ mod tests {
                 "the line through feet L-1 (behind, left) and B2 (ahead, right)",
             ),
             ("a barefoot B2", "a barefoot B2"),
+            (
+                "axial force (beam L-1–B2, 2.10 m from L-1): beam L-1 alone",
+                "axial force (beam L-1 (behind, left)–B2 (ahead, right), 2.10 m from L-1): beam \
+                 L-1 alone",
+            ),
+            (
+                "wind (on giving feet, soft: a, L-10, bases held sideways)",
+                "wind (on giving feet, soft: a (ahead, left), L-10 (behind, right), bases held \
+                 sideways)",
+            ),
+            (
+                "soft to settle a B2; tilt all; shift none; under the beams L-1, beams cracked",
+                "soft to settle a (ahead, left), B2 (ahead, right); tilt all; shift none; under \
+                 the beams L-1 (behind, left), beams cracked",
+            ),
             ("größe, foot B2", "größe, foot B2 (ahead, right)"),
         ] {
             assert_eq!(p.said(text), with);
+            assert_eq!(p.said(with), with, "said twice");
         }
-        assert_eq!(p.said(&p.said("foot L-1: x")), p.said("foot L-1: x"));
         assert!(p.line().unwrap().contains("L-1 (behind, left); L-10 ("));
         // (A cell of a table.)
         for (cell, with) in [
@@ -235,6 +334,12 @@ mod tests {
         ] {
             assert_eq!(p.cell(cell), with);
         }
+        // A state names them short, and only a state does.
+        let long = feet(&[("body-L0-1", -3.0, -3.0), ("body-L0-2", 3.0, -3.0)]);
+        assert_eq!(
+            long.said("soft: L0-2; foot body-L0-2, foot L0-2"),
+            "soft: L0-2 (behind, right); foot body-L0-2 (behind, right), foot L0-2"
+        );
         // A single foot needs no place.
         let one = feet(&[("pole", 0.0, 0.0)]);
         assert_eq!(one.said("foot pole: down"), "foot pole: down");

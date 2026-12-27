@@ -12,6 +12,8 @@ use ohl_foundation_model::problem::Problem;
 use ohl_foundation_model::steel::mm;
 use ohl_ui::rows;
 
+use crate::notes::Words;
+
 /// How many lines of what is not given are shown before the rest.
 const SOME: usize = 6;
 
@@ -53,7 +55,7 @@ pub(crate) fn show(f: &SteelInside, ui: &mut egui::Ui) -> Option<String> {
         ui.weak("No clash found.");
     }
     for c in &f.clashes {
-        ui.colored_label(warn, clash_words(c, feet));
+        ui.colored_label(warn, Words::default().of(&clash_words(c, feet)));
     }
     for (k, o) in f.inside.open.iter().enumerate() {
         if k == SOME {

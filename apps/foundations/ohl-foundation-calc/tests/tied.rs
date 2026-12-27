@@ -277,6 +277,16 @@ fn what_is_not_given_is_said() {
         let state = State::of(&[true, false, false, false]);
         let m = moved(l, &state, [[0.0, 0.0, -300e3]; 4]).feet;
         assert!(m[1][2].abs() < 0.01 * m[0][2].abs(), "{m:?}");
+        // Pressed beyond what it carries: both reasons, one after the other.
+        let mut pressed = [[0.0, 0.0, -300e3]; 4];
+        pressed[1][2] = -60e6;
+        let why = moved(l, &state, pressed).beyond.unwrap();
+        let both = " (its ground is taken as good as rigid";
+        assert!(
+            why.contains("foot F1: pressed") && why.contains(both),
+            "{why}"
+        );
+        assert!(!why.contains("  ") && !why.contains(")("), "{why}");
     })
     .unwrap();
 }

@@ -7,8 +7,50 @@
 //! check and its report), as in every window of the three applications
 //! (2026-12-27: orange or plain here before). A test reads every frame that
 //! OHL-Foundations' tests draw ([`ohl_ui::painted`]).
+//!
+//! And its words ([`Words`]): a window shows a note as the report prints it,
+//! the field's name without its marks and each foot with where it stands. Such
+//! a test reads that too.
 
 use eframe::egui;
+use ohl_document::{Typed, without_marks};
+use ohl_foundation_calc::feet::Places;
+use ohl_foundation_model::problem::Problem;
+
+/// How the words of an answer are shown: the one place where the windows take
+/// the marks out. (What is kept of it in files has the marks, but for the
+/// brief of a line's table.)
+#[derive(Debug, Default)]
+pub(crate) struct Words {
+    /// What somebody typed: its own marks stay.
+    pub typed: Typed,
+    pub places: Places,
+}
+
+impl Words {
+    /// Of a text that names no foot, or before there are loads.
+    pub fn typed(typed: Typed) -> Self {
+        Self {
+            typed,
+            places: Places::default(),
+        }
+    }
+
+    /// `text` as it is shown.
+    pub fn of(&self, text: &str) -> String {
+        self.places.said(&without_marks(text, &self.typed))
+    }
+
+    /// `all` with their texts so, each at its field.
+    pub fn at_fields(&self, all: &[Problem]) -> Vec<Problem> {
+        (all.iter())
+            .map(|p| Problem {
+                text: self.of(&p.text),
+                ..p.clone()
+            })
+            .collect()
+    }
+}
 
 /// The colour of a line that must be seen: red, else the warning colour.
 pub fn colour(ui: &egui::Ui, note: &str) -> egui::Color32 {

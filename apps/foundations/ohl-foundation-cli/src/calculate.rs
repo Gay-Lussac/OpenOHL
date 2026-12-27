@@ -189,10 +189,10 @@ pub fn run(args: &CalculateArgs) -> Result<(), String> {
         if let Some((_, _, b)) = s.lowest() {
             println!("{}", places.said(&b.words()));
         }
-        s.notes.iter().for_each(|n| println!("{n}"));
+        s.notes.iter().for_each(|n| println!("{}", places.said(n)));
     }
     for line in results.notes.iter().chain(&results.not_calculated) {
-        println!("{line}");
+        println!("{}", places.said(line));
     }
     for line in files::taken(&foundation.taken) {
         println!("{line}");

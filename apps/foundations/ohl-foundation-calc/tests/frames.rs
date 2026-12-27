@@ -315,7 +315,7 @@ fn each_part_says_which_forces_it_is_held_against() {
         "Which loads are used where",
         "Forces in the frame",
         "<polygon",
-        "F0–F1",
+        "F0 (behind, left)–F1 (behind, right)",
         "share of their stiffness left once cracked",
     ] {
         assert!(html.contains(text), "{text}");

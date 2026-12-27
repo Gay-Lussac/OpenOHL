@@ -70,7 +70,8 @@ impl Brief {
                 )
             }),
             governs: governs(s).map(|g| Governs {
-                part: s.open.places.said(&g.part),
+                part: s.words.of(&g.part),
+                case: s.words.of(&g.case),
                 ..g
             }),
             open: s.open.clone(),

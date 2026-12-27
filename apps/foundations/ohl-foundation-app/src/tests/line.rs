@@ -597,7 +597,8 @@ fn the_report_says_who_judged() {
     }
     // That the feet do not move: once, of the methods, though the check says
     // it of its results too.
-    let said = |all: &[Point]| all.iter().filter(|p| p.text == RIGID).count();
+    let rigid = ohl_document::without_marks(RIGID, &ohl_document::Typed::default());
+    let said = |all: &[Point]| all.iter().filter(|p| p.text == rigid).count();
     let open = &table(&h).kept["T2"].open;
     assert_eq!((said(&open.here), said(&open.method)), (0, 1));
     // The notes' marks of Markdown are not printed, in the full reports

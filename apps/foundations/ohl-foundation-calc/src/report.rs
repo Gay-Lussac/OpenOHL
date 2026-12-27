@@ -1627,11 +1627,11 @@ pub fn calculation(
     with_places(&mut doc.blocks[from..], &places);
 }
 
-/// Every foot named in `blocks` with where it stands, in the words and in the
-/// columns of feet: the results have the ids alone.
+/// Every foot named in `blocks` of a report with where it stands, in the words
+/// and in the columns of feet: the results have the ids alone.
 ///
 /// Expected cost: the length of the words times the number of feet.
-fn with_places(blocks: &mut [Block], places: &Places) {
+pub fn with_places(blocks: &mut [Block], places: &Places) {
     let say = |t: &mut String| *t = places.said(t);
     for b in blocks {
         match b {

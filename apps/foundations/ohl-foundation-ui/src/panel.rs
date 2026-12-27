@@ -11,7 +11,6 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant, SystemTime};
 
 use eframe::egui;
-use ohl_foundation_calc::feet::Places;
 use ohl_foundation_calc::report::LoadCases;
 use ohl_foundation_calc::{hold, sections};
 use ohl_foundation_link::FootMovements;
@@ -36,7 +35,7 @@ use crate::edit::Wants;
 use crate::files::{Chosen, FOUNDATIONS, GROUNDS, MOVEMENTS, Settings, name, written};
 use crate::forms::NEW;
 use crate::lie::{Lie, lowest};
-use crate::notes;
+use crate::notes::{self, Words};
 use crate::of_line::{Followed, OfLine};
 use crate::pages::{Aside, Ask, Page, Then, Which};
 use crate::picked::Picked;
@@ -101,12 +100,12 @@ const SLOPE_MORE: &str = "Off: each foot is calculated in its own ground, and th
      foot's foundation, along the fall and every 15 degrees beside it (on the line's terrain all round), and in each strip bodies \
      round and along every layer are looked at on a fixed grid, by Spencer's method; the same input \
      gives the same F. Ground that slides without the foundation counts as far as the ground the \
-     foundation needs goes; what is worse farther away is said. It needs the surface along the fall (*The surface along its fall* on the page Ground layers, or the line's terrain) and weights \
+     foundation needs goes; what is worse farther away is said. It needs the surface along the fall (The surface along its fall on the page Ground layers, or the line's terrain) and weights \
      and strengths of all layers. The lowest F stands beside the outcome, and the Section draws the \
      body. The other results stay as they are.";
 
 const SLOPE_SURFACE: &str = "The surface the bodies are looked for under. One given on the page Ground \
-     layers (*The surface along its fall*) counts; without one the line's terrain is taken, as OHL-Design handed it over, and \
+     layers (The surface along its fall) counts; without one the line's terrain is taken, as OHL-Design handed it over, and \
      every direction is looked at. What a terrain does not show is said with the result: a bank \
      shorter than its points lie apart, ground under water, and where it ends.";
 
@@ -668,7 +667,7 @@ impl FoundationPanel {
         // (One not whole yet has stand-ins in it, for its steel too.)
         let found = (p.shown().filter(|_| !p.drawn_early()))
             .and_then(|f| SteelInside::of(f, &host.feet, ground.as_deref(), host.profiles));
-        p.found = (found.as_ref()).map_or(Vec::new(), |f| f.said.clone());
+        p.found = (found.as_ref()).map_or(Vec::new(), |f| Words::default().at_fields(&f.said));
         self.found = (of, found);
     }
 
@@ -1400,7 +1399,7 @@ impl FoundationPanel {
                     }
                     ui.add_space(6.0);
                     if let Some(g) = &s.answer.giving {
-                        on_giving(ui, wide, g, &open.places, jump);
+                        on_giving(ui, wide, g, &s.words, jump);
                     }
                     egui::CollapsingHeader::new("The calculation in short")
                         .default_open(s.came_to.is_none() && s.answer.giving.is_none())
@@ -1756,7 +1755,7 @@ enum Of {
 }
 
 /// What came of the structure on giving feet.
-fn on_giving(ui: &mut egui::Ui, wide: f32, g: &OnGiving, places: &Places, jump: Option<&str>) {
+fn on_giving(ui: &mut egui::Ui, wide: f32, g: &OnGiving, words: &Words, jump: Option<&str>) {
     let here = jump == Some(GIVING);
     let list = egui::CollapsingHeader::new(GIVING)
         .default_open(true)
@@ -1764,7 +1763,7 @@ fn on_giving(ui: &mut egui::Ui, wide: f32, g: &OnGiving, places: &Places, jump: 
         .show(ui, |ui| {
             let colour = ui.visuals().warn_fg_color;
             for l in g.outcome().into_iter().chain(g.bars()) {
-                coloured(ui, wide, &places.said(&l), colour);
+                coloured(ui, wide, &words.of(&l), colour);
             }
             if !g.members.is_empty() {
                 let columns = [
@@ -1786,8 +1785,8 @@ fn on_giving(ui: &mut egui::Ui, wide: f32, g: &OnGiving, places: &Places, jump: 
                     cells.cell(|ui| ui.label(&m.member));
                     cells.cell(|ui| ui.label(MemberChange::percent(m.rigid)));
                     cells.cell(|ui| ui.label(MemberChange::percent(m.giving)));
-                    cells.cell(|ui| ui.label(&m.case));
-                    cells.cell(|ui| ui.label(short_state(&m.state)));
+                    cells.cell(|ui| ui.label(words.of(&m.case)));
+                    cells.cell(|ui| ui.label(words.of(short_state(&m.state))));
                 });
                 if g.members.len() > MOST_CHANGED {
                     let more = g.members.len() - MOST_CHANGED;
@@ -1803,12 +1802,12 @@ fn on_giving(ui: &mut egui::Ui, wide: f32, g: &OnGiving, places: &Places, jump: 
                 (ui.strong(format!("Feet at their resistance: {}", limits.len())))
                     .on_hover_text(more);
                 for l in g.limits_in_words() {
-                    coloured(ui, wide, &places.said(&l), colour);
+                    coloured(ui, wide, &words.of(&l), colour);
                 }
                 ui.add_space(4.0);
             }
             for l in g.changes() {
-                whole(ui, wide, &places.said(&l));
+                whole(ui, wide, &words.of(&l));
             }
             whole(ui, wide, &g.effort());
             coloured(ui, wide, CREEP, ui.visuals().weak_text_color());
@@ -1830,8 +1829,8 @@ fn on_giving(ui: &mut egui::Ui, wide: f32, g: &OnGiving, places: &Places, jump: 
             t.header(ui, &columns);
             t.rows(ui, reach.len(), None, |cells, k| {
                 let r = &reach[k];
-                cells.cell(|ui| ui.label(r.case));
-                cells.cell(|ui| ui.label(places.named(r.foot)));
+                cells.cell(|ui| ui.label(words.of(r.case)));
+                cells.cell(|ui| ui.label(words.places.named(r.foot)));
                 for v in [r.up[0], r.up[1], r.aside] {
                     cells.cell(|ui| ui.label(format!("{:.1} mm", 1e3 * v)));
                 }
@@ -1943,7 +1942,7 @@ fn table(
         if !is_inside {
             said(cells);
         }
-        cells.cell(|ui| ui.label(&r.case));
+        cells.cell(|ui| ui.label(&r.case_said));
         if let Some(h) = &r.inside {
             cells.cell(|ui| ui.label(h));
         }

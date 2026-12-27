@@ -18,6 +18,7 @@ use ohl_foundation_link::steel;
 use ohl_foundation_model::inside::{Profiles, What};
 use ohl_foundation_model::loads::FootLoad;
 
+use crate::notes::Words;
 use crate::work::Answer;
 
 const UNSAFE: &str = "NOT ON THE SAFE SIDE";
@@ -29,7 +30,10 @@ pub(crate) struct Row {
     pub place: String,
     /// The clause and what it asks; without a norm the method.
     pub what: String,
+    /// The load case, by its name among the loads.
     pub case: String,
+    /// The same as it is shown.
+    pub case_said: String,
     pub usage: String,
     pub verdict: &'static str,
     /// Whether it is kept (outer none: no verdict was asked for).
@@ -57,6 +61,8 @@ fn most(c: &CaseResult) -> Vec<(What, usize)> {
 /// An answer, gathered once.
 pub(crate) struct Shown {
     pub answer: Answer,
+    /// How its words are shown.
+    pub words: Words,
     /// What it came to, in words, and by a norm.
     pub outcome: String,
     pub came_to: Option<Outcome>,
@@ -81,35 +87,43 @@ pub(crate) struct Shown {
 impl Shown {
     pub fn new(answer: Answer) -> Self {
         let (r, loads) = (&answer.results, &answer.loads);
-        let places = Places::of(&loads.feet);
+        let words = Words {
+            typed: answer.typed.clone(),
+            places: Places::of(&loads.feet),
+        };
+        let say = |t: &str| words.of(t);
         let mut rows: Vec<Row> = rows(&answer).into_iter().chain(inside(&answer)).collect();
         for r in &mut rows {
-            r.place = places.said(&r.place);
+            r.case_said = say(&r.case);
+            for t in [&mut r.place, &mut r.what, &mut r.words] {
+                *t = say(t);
+            }
         }
+        let mut open = open(Some(r), loads, answer.checked.as_ref());
+        open.in_words(say);
         Self {
             outcome: match &answer.checked {
-                Some(c) => format!("{} ({})", outcome(c), c.title),
+                Some(c) => say(&format!("{} ({})", outcome(c), c.title)),
                 None => "Calculated, not checked: no design code asked".into(),
             },
             came_to: answer.checked.as_ref().map(|c| c.outcome),
-            slope: (r.slope.as_ref()).map(|s| {
-                let words = places.said(&s.in_short(loads));
-                (words, s.beside_the_verdict().is_some())
-            }),
+            slope: (r.slope.as_ref())
+                .map(|s| (say(&s.in_short(loads)), s.beside_the_verdict().is_some())),
             beside: (answer.checked.as_ref()).is_some_and(|c| !c.beside.is_empty()),
             rows,
             disagree: (r.feet.iter())
-                .filter_map(|f| Some(format!("foot {}: {}", places.named(&f.foot), disagree(f)?)))
+                .filter_map(|f| Some(say(&format!("foot {}: {}", f.foot, disagree(f)?))))
                 .collect(),
-            lines: summary(r).iter().map(|l| places.said(l)).collect(),
+            lines: summary(r).iter().map(|l| say(l)).collect(),
             // (Those not on the safe side have their own list.)
             notes: (r.notes.iter())
                 .chain(r.slope.iter().flat_map(|s| &s.notes))
                 .filter(|n| !n.contains(UNSAFE))
-                .cloned()
+                .map(|n| say(n))
                 .collect(),
-            confirm: r.to_confirm.clone(),
-            open: open(Some(r), loads, answer.checked.as_ref()),
+            confirm: r.to_confirm.iter().map(|t| say(t)).collect(),
+            open,
+            words,
             answer,
         }
     }
@@ -153,7 +167,7 @@ impl Shown {
             return out;
         }
         let loads = self.loads(&row.case);
-        let places = &self.open.places;
+        let places = &self.words.places;
         for k in &row.feet {
             let Some(id) = self.answer.loads.feet.get(*k).map(|f| &f.id) else {
                 continue;
@@ -223,6 +237,7 @@ fn inside(a: &Answer) -> Vec<Row> {
             place: foot.map_or("the frame".into(), |(_, id)| format!("foot {id}")),
             what: m.title.to_owned(),
             case: c.map_or(String::new(), |c| c.title.clone()),
+            case_said: String::new(),
             usage: if m.missing.is_empty() {
                 largest(m)
             } else {
@@ -259,6 +274,7 @@ fn rows(a: &Answer) -> Vec<Row> {
                     place: format!("foot {}", f.foot),
                     what: m.title.to_owned(),
                     case: c.title.clone(),
+                    case_said: String::new(),
                     usage: match open.len() {
                         0 => ratio(c),
                         n => format!("{}, {n} open", ratio(c)),
@@ -309,6 +325,7 @@ fn rows(a: &Answer) -> Vec<Row> {
                 what: format!("{} {}", v.clause, v.title),
                 // (With a foot at its resistance: by its own loads.)
                 case: of.map_or(v.case.clone().unwrap_or_default(), |(_, c)| c.title.clone()),
+                case_said: String::new(),
                 usage: usage(v),
                 verdict: kept(v),
                 kept: Some(v.kept),

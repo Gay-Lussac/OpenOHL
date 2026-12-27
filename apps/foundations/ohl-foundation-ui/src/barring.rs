@@ -24,6 +24,7 @@ use crate::forms::Part;
 use crate::handles::{Paper, words_beside, wrong};
 use crate::inside_forms::{SET_ABOVE, SET_BEAMS, SET_BELOW, SET_CAGE};
 use crate::lie::{Lie, lowest};
+use crate::notes::Words;
 use crate::of_line::OfLine;
 use crate::panel::{FoundationPanel, Host};
 use crate::picked::{Kept, Picked, at, below};
@@ -511,7 +512,8 @@ impl FoundationPanel {
             let whole = b.p.read.as_ref().ok();
             let steel =
                 whole.and_then(|f| SteelInside::of(f, feet, ground.as_deref(), host.profiles));
-            b.p.found = steel.as_ref().map_or(Vec::new(), |s| s.said.clone());
+            b.p.found =
+                (steel.as_ref()).map_or(Vec::new(), |s| Words::default().at_fields(&s.said));
             b.inside = (of, steel);
             ui.ctx().request_repaint();
         }

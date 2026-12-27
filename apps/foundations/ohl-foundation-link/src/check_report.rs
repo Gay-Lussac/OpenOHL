@@ -10,7 +10,10 @@ use std::path::Path;
 
 use ohl_document::{Column, Document, Flag, Table, Typed};
 use ohl_foundation_calc::Input;
-use ohl_foundation_calc::report::{LoadCases, NOT_CHECKED, begin, calculation, shown, summary};
+use ohl_foundation_calc::feet::Places;
+use ohl_foundation_calc::report::{
+    LoadCases, NOT_CHECKED, begin, calculation, shown, summary, with_places,
+};
 use ohl_foundation_calc::result::{Results, Value};
 
 use crate::Structure;
@@ -18,7 +21,6 @@ use crate::check::{Calculated, Checked, Judged, Norm, Outcome, UNSAFE};
 use crate::open::{Open, open};
 use crate::parts::SLOPE;
 use crate::stands::{CREEP, MOST_CHANGED, MemberChange, OnGiving, short_state};
-use ohl_foundation_calc::feet::Places;
 
 /// Said over a calculation with checks beside it.
 const CALCULATOR: &str = "The methods below the checks are the calculator's: their ratios are \
@@ -133,11 +135,11 @@ pub fn lines(c: &Checked) -> Vec<String> {
             (None, None) => String::new(),
             (d, l) => format!(" ({} of {})", amount(d, &v.unit), amount(l, &v.unit)),
         };
-        out.push(format!(
+        out.push(places.said(&format!(
             "  {} {}, {}: {}{}{limit}{}: {}",
             v.clause,
             v.title,
-            places.said(&v.place),
+            v.place,
             kept(v),
             if v.usage.is_some() || v.no_resistance {
                 format!(", {}", usage(v))
@@ -150,11 +152,11 @@ pub fn lines(c: &Checked) -> Vec<String> {
                 format!(", {}", of.join(", "))
             },
             v.words
-        ));
+        )));
     }
     for s in &c.situations {
         for n in s.notes.iter().filter(|n| !n.contains(UNSAFE)) {
-            let n = format!("  {n}");
+            let n = places.said(&format!("  {n}"));
             if !out.contains(&n) {
                 out.push(n);
             }
@@ -187,7 +189,6 @@ fn section(doc: &mut Document, c: &Checked, o: &Open) {
         c.method
     ));
     what_is_open(doc, o);
-    let places = &o.places;
     let mut t = Table::new(vec![
         Column::text("Clause"),
         Column::text("What"),
@@ -210,7 +211,7 @@ fn section(doc: &mut Document, c: &Checked, o: &Open) {
             vec![
                 v.clause.clone(),
                 v.title.clone(),
-                places.said(&v.place),
+                v.place.clone(),
                 v.situation.clone().unwrap_or_default(),
                 v.case.clone().unwrap_or_default(),
                 amount(v.demand, &v.unit),
@@ -260,7 +261,7 @@ fn section(doc: &mut Document, c: &Checked, o: &Open) {
             doc.table(t);
         }
         match (&s.results, &s.not_calculated) {
-            (Some(r), _) => doc.list(summary(r).iter().map(|l| places.said(l)).collect()),
+            (Some(r), _) => doc.list(summary(r)),
             (None, why) => doc.para(format!(
                 "Not calculated: {}.",
                 why.as_deref().unwrap_or("no result")
@@ -270,9 +271,9 @@ fn section(doc: &mut Document, c: &Checked, o: &Open) {
 }
 
 /// How the structure and the ground settled together.
-fn on_giving(doc: &mut Document, g: &OnGiving, places: &Places) {
+fn on_giving(doc: &mut Document, g: &OnGiving) {
     doc.h2("The structure on giving feet");
-    doc.list(g.short().iter().map(|l| places.said(l)).collect());
+    doc.list(g.short());
     doc.para(CREEP);
     if !g.members.is_empty() {
         doc.para(format!(
@@ -314,7 +315,7 @@ fn on_giving(doc: &mut Document, g: &OnGiving, places: &Places) {
     for r in g.reach() {
         t.row(vec![
             r.case.to_owned(),
-            places.named(r.foot),
+            r.foot.to_owned(),
             format!("{:.1}", 1e3 * r.up[0]),
             format!("{:.1}", 1e3 * r.up[1]),
             format!("{:.1}", 1e3 * r.aside),
@@ -424,13 +425,12 @@ pub fn report_headed(
     } else {
         CALCULATOR
     });
-    // (Below its feet are often named by their ids alone.)
     let places = Places::of(&input.loads.feet);
     places.line().into_iter().for_each(|l| doc.para(l));
     // (Before the verdicts: "kept" does not stand alone over a slope that
     // moves.)
     if let Some(s) = &r.slope {
-        doc.para(format!("{}.", places.said(&s.in_short(input.loads))));
+        doc.para(format!("{}.", s.in_short(input.loads)));
     }
     for c in checks {
         let mut o = open(Some(r), input.loads, Some(c));
@@ -443,8 +443,9 @@ pub fn report_headed(
         what_is_open(&mut doc, &o);
     }
     if let Some(g) = giving {
-        on_giving(&mut doc, g, &places);
+        on_giving(&mut doc, g);
     }
+    with_places(&mut doc.blocks, &places);
     // (A verdict names its load case: its loads are there too.)
     let judged: Vec<&str> = (checks.iter())
         .flat_map(|c| &c.verdicts)

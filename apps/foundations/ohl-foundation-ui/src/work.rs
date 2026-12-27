@@ -32,6 +32,8 @@ use ohl_foundation_model::loads::{
     FailedCase, Foot, LOADS_FILE_FORMAT, LOADS_FILE_VERSION, SupportLoads,
 };
 
+use crate::notes::Words;
+
 /// The program's name in files and reports.
 const SOFTWARE: &str = concat!("ohl-foundation-ui ", env!("CARGO_PKG_VERSION"));
 
@@ -168,6 +170,25 @@ pub(crate) struct Answer {
     pub typed: Typed,
 }
 
+impl Question {
+    /// How a refusal of the calculation is shown: before there are loads.
+    fn words(&self) -> Words {
+        let mut typed = Typed::default();
+        typed.add(&self.foundation);
+        typed.add(&self.ground);
+        typed.add_file(&self.structure.text);
+        match &self.structure.loads {
+            Loads::Made { cases, line } => typed.add(&(cases, line)),
+            Loads::Table {
+                table,
+                recipes,
+                line,
+            } => typed.add(&(table, recipes, line)),
+        }
+        Words::typed(typed)
+    }
+}
+
 impl Answer {
     /// The report, the command line's; `first`: what stands at its head;
     /// `not_confirmed`: its ground, where nobody confirmed it.
@@ -240,6 +261,12 @@ pub(crate) fn refused(
     (done.map(|_| ()))
         .and_then(|()| if give { gives() } else { Ok(()) })
         .err()
+        .map(|e| {
+            let mut typed = Typed::default();
+            typed.add(foundation);
+            typed.add(ground);
+            Words::typed(typed).of(&e)
+        })
         .map(|e| match e.strip_prefix(&format!("structure {HERE}: ")) {
             Some(words) => words.to_owned(),
             None => e,
@@ -320,7 +347,10 @@ pub(crate) fn answer(q: Question, cancel: &CancelToken, at: &At) -> Option<Resul
             }),
         };
         let structure = q.structure.solvable(stands, cancel);
-        let (mut loads, giving) = loads_and_giving(&structure.ask, &structure.budget)?;
+        // (What comes before is said of a file, in the file's keys.)
+        let shown = |e: String| q.words().of(&e);
+        let (mut loads, giving) =
+            loads_and_giving(&structure.ask, &structure.budget).map_err(shown)?;
         strength_known(&mut loads, &q.ground);
         if !going() {
             return Err(String::new());
@@ -333,7 +363,7 @@ pub(crate) fn answer(q: Question, cancel: &CancelToken, at: &At) -> Option<Resul
             rotation_limit: None,
             software: SOFTWARE,
         };
-        let mut results = calculate(&input)?;
+        let mut results = calculate(&input).map_err(shown)?;
         let at_limit = giving.as_ref().map_or(&[][..], |g| &g.at_limit);
         within::add(&mut results, &input, &q.profiles, at_limit);
         // (Told from many threads, not always in order.)
@@ -361,7 +391,7 @@ pub(crate) fn answer(q: Question, cancel: &CancelToken, at: &At) -> Option<Resul
         if let Some(run) = run {
             at.go_to(2);
             let start = Instant::now();
-            results.with_slope(slope::calculate(&input, run), &input)?;
+            (results.with_slope(slope::calculate(&input, run), &input)).map_err(shown)?;
             slope_took = start.elapsed();
         }
         at.go_to(2 + usize::from(run.is_some()));
@@ -598,6 +628,59 @@ mod tests {
             assert!(m.cases.is_empty() && m.missing[0].contains("not finished"));
             assert!((shown.open.gaps.iter()).any(|p| p.text.contains("not finished")));
         }
+    }
+
+    /// The notes name fields between marks; none of the words shown has one,
+    /// and the feet of a state are said with where they stand.
+    #[test]
+    fn an_answer_is_shown_without_marks_and_with_places() {
+        let q = |foundation: &str| {
+            let mut q = question(
+                structure("tutorial-structures/tutorial-pylon.ohls", 1),
+                foundation,
+            );
+            q.feet_give = true;
+            q
+        };
+        let (cancel, at) = (CancelToken::new(), At::default());
+        let mut bare = q("pad-with-tie-beams.ohlfo");
+        let frame = bare.foundation.frame.as_mut().unwrap();
+        frame.cracked_share = None;
+        let mut in_files = 0;
+        for q in [bare, q("pad-footing.ohlfo")] {
+            let s = crate::results::Shown::new(answer(q, &cancel, &at).unwrap().unwrap());
+            let r = &s.answer.results;
+            in_files += r.notes.iter().filter(|n| n.contains('`')).count();
+            let g = s.answer.giving.as_ref().unwrap();
+            let states: Vec<String> = (g.members.iter())
+                .map(|m| {
+                    s.words
+                        .of(ohl_foundation_link::stands::short_state(&m.state))
+                })
+                .collect();
+            let mut all = states.clone();
+            all.extend((s.rows.iter()).flat_map(|r| {
+                [&r.place, &r.what, &r.case_said, &r.words]
+                    .map(Clone::clone)
+                    .into_iter()
+            }));
+            all.extend(
+                [&s.notes, &s.confirm, &s.lines, &s.disagree]
+                    .into_iter()
+                    .flatten()
+                    .cloned(),
+            );
+            all.extend(s.open.lists(true).into_iter().flat_map(|l| l.1));
+            all.extend(g.short().iter().map(|t| s.words.of(t)));
+            for t in &all {
+                let shown = ohl_document::without_marks(t, &Typed::default());
+                assert_eq!(shown, t.as_str());
+                assert!(!t.contains('`'), "{t}");
+            }
+            let one = (states.iter()).find(|s| s.starts_with("soft") && s.contains(" ("));
+            assert!(one.is_some(), "{states:?}");
+        }
+        assert!(in_files > 0, "the notes name no field");
     }
 
     /// The parts of a run timed: what [`crate::times`] is made of. Run it on

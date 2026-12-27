@@ -250,7 +250,7 @@ impl Open {
     /// (empty: of the whole). `names`: each load case by its name.
     pub fn at(&self, p: &Point, names: bool) -> String {
         // (A load case's name can have commas in it.)
-        let quoted = |s: &str| format!("\"{s}\"");
+        let quoted = |s: &str| format!("\"{}\"", self.places.said(s));
         let cases = ["load case", "load cases"];
         let cases = some(&p.cases, self.of[1], cases, names, quoted);
         let feet = ["foot", "feet"];
@@ -278,7 +278,8 @@ impl Open {
         }
         out += &self.places.said(&p.text);
         if !p.more.is_empty() {
-            let all: Vec<&str> = p.more.iter().map(String::as_str).collect();
+            let all: Vec<String> = p.more.iter().map(|m| self.places.said(m)).collect();
+            let all: Vec<&str> = all.iter().map(String::as_str).collect();
             out += &match names {
                 true => format!("; {}", few(&all, 5, "; ")),
                 false => format!("; and {} more like it", all.len()),
@@ -352,6 +353,21 @@ impl Open {
     /// Nothing at all.
     pub fn is_empty(&self) -> bool {
         self.gaps.is_empty() && self.not_safe().next().is_none() && self.method.is_empty()
+    }
+
+    /// All that is said in other words: what `say` makes of each text.
+    pub fn in_words(&mut self, say: impl Fn(&str) -> String) {
+        let kinds = [
+            &mut self.gaps,
+            &mut self.here,
+            &mut self.structure,
+            &mut self.method,
+        ];
+        for p in kinds.into_iter().flatten() {
+            p.text = say(&p.text);
+            p.methods.iter_mut().for_each(|m| *m = say(m));
+            p.more = p.more.iter().map(|m| say(m)).collect();
+        }
     }
 
     /// The ground nobody confirmed for the structure: one more thing to

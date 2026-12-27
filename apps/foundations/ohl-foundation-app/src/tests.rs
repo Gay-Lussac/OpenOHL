@@ -132,6 +132,33 @@ fn open_at(place: Place) -> Harness<'static, FoundationsApp> {
 /// CHECKED or NOT ALL CHECKED in another colour than red fails it.
 pub(crate) fn watch_colours(ctx: &egui::Context) {
     ctx.add_plugin(ohl_ui::painted::Watch { is_note });
+    ctx.add_plugin(NoMarks);
+}
+
+/// Nor is any text painted, a hover's too, with the marks the programs' notes
+/// have in files (a field between backticks, a page between asterisks): the
+/// windows take them out (`ohl_foundation_ui`'s notes).
+struct NoMarks;
+
+impl egui::Plugin for NoMarks {
+    fn debug_name(&self) -> &'static str {
+        "NoMarks"
+    }
+
+    fn on_end_pass(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx();
+        // (The background is in no list of areas.)
+        let mut layers: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
+        layers.push(egui::LayerId::background());
+        let all = ctx.graphics(|g| {
+            let lists = layers.iter().filter_map(|l| g.get(*l));
+            ohl_ui::painted::texts(lists.flat_map(|l| l.all_entries().map(|s| &s.shape)))
+        });
+        for (t, _) in &all {
+            let without = ohl_document::without_marks(t, &ohl_document::Typed::default());
+            assert_eq!(without, t.as_str(), "painted with its marks");
+        }
+    }
 }
 
 /// Whether `text` is a note: not the head line over a line's structures, which
