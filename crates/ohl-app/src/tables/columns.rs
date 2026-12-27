@@ -504,13 +504,13 @@ pub(super) const STRINGS: &[Column] = &[
         "library label",
         110.0,
         Yes,
-        "its entry among the insulator assemblies (Project › Structures › Insulator assemblies table: its weight, wind area and stiffness come from there); empty: its own values — a label is given when applied",
+        "its entry among the insulator assemblies (Project › Structures › Insulator assemblies table: its weight, wind area and stiffness come from there); empty: its own values, all its entry gave with them — a label is given when applied",
     ),
     (
         "compression N",
         90.0,
         Yes,
-        "compression it may take (empty: tension only; beyond it: flagged)",
+        "compression it may take (empty: tension only; beyond it: flagged). Shown dimmed: a post's, from its assembly",
     ),
     (
         "clamp",

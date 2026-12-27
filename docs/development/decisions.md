@@ -8,6 +8,21 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (the Strings table: a library cell emptied keeps what the entry gave)
+
+Built, in active development (not approved yet). Guide: [The Strings
+table](../user-guide/tables.md#the-strings-table).
+
+- **A library cell emptied** in the Strings table keeps all the entry
+  gave as the string's own, as in the strings window and when an assembly
+  is deleted; what is typed in the same row stands over it. Blocked
+  shapes: refused, with the same words. A maximum load or compression
+  typed with it is never taken for a design value because its entry's
+  are.
+- **A library post's compression** is shown dimmed there, its entry's:
+  before, any change in its row stored it as the string's own without
+  what the rating is.
+
 ## 2026-12-27 (a string changed or renamed keeps its shapes)
 
 Built, in active development (not approved yet).

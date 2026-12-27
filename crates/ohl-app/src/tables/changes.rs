@@ -306,7 +306,11 @@ impl TableKind {
                         .iter_mut()
                         .find(|x| x.label == label)
                         .ok_or_else(|| format!("no string {id} {label}"))?;
+                    let before = x.clone();
                     string_cells(x, &c, &format!("{id} {label}"))?;
+                    if x.insulator.is_none() && before.insulator.is_some() {
+                        library_cell_emptied(model, id, x, before, &c)?;
+                    }
                 }
                 for cells in &page.added {
                     let c = Cells {
@@ -1209,6 +1213,93 @@ pub(super) fn reach_target(
             (v * 1000.0).round() / 1000.0
         },
     );
+    Ok(())
+}
+
+/// The library label of string `x` (its cells read) of `structure` emptied:
+/// all its entry gave it `before` is its own from now on, but for the cells
+/// typed ([`super::kept_values`]). Still with its entry's length, weight,
+/// wind area and stiffness, it has its entry again: the program would give
+/// it that entry for them, and its shapes would count twice.
+///
+/// # Errors
+///
+/// The entry gave what a string cannot have as its own.
+fn library_cell_emptied(
+    model: &Model,
+    structure: &str,
+    x: &mut ohl_line::InsulatorString,
+    before: ohl_line::InsulatorString,
+    c: &Cells,
+) -> Result<(), String> {
+    let id = before.insulator.as_deref().unwrap_or_default();
+    let Some(a) = model.types.as_ref().and_then(|(_, l)| l.get(id)) else {
+        // Not in the library: it gave nothing.
+        return Ok(());
+    };
+    let s = model.line.structure(structure);
+    let was = s
+        .and_then(|s| s.string(&before.label))
+        .ok_or_else(|| format!("{structure} {}: not in the line as shown", before.label))?;
+    let mut kept = before.clone();
+    super::kept_values::keep(&mut kept, was, a)?;
+    kept.description.clone_from(&x.description);
+    kept.label.clone_from(&x.label);
+    kept.top.clone_from(&x.top);
+    kept.wire.clone_from(&x.wire);
+    let typed = |name: &str| c.changed(TableKind::Strings.column(name));
+    if typed("weight N") {
+        kept.weight = x.weight;
+    }
+    if typed("wind area m²") {
+        kept.wind_area = x.wind_area;
+    }
+    if typed("clamp") {
+        kept.strain = x.strain;
+    }
+    if typed("compression N") {
+        kept.compression = x.compression;
+    }
+    if typed("max load N") {
+        kept.max_load = x.max_load;
+    }
+    if typed("max swing °") {
+        kept.max_swing_deg = x.max_swing_deg;
+    }
+    if typed("max across °") {
+        kept.max_swing_across_deg = x.max_swing_across_deg;
+    }
+    if typed("max along °") {
+        kept.max_swing_along_deg = x.max_swing_along_deg;
+    }
+    if typed("ratings") {
+        kept.ratings = x.ratings;
+    } else if typed("max load N") && x.max_load.is_some()
+        || typed("compression N") && x.compression.is_some()
+    {
+        // A rating typed says itself what it is, or it is not stated: never
+        // taken for a design value because its entry's are.
+        kept.ratings =
+            ohl_structures::RatingKind::combined(before.ratings, true, kept.ratings, true);
+    }
+    // Its length: as it was (another top keeps it), or to the wire point
+    // typed.
+    let to = |p: [f64; 3], q: [f64; 3]| (0..3).map(|k| (q[k] - p[k]).powi(2)).sum::<f64>().sqrt();
+    let now = s.and_then(|s| {
+        let (top, wire) = (s.node(&kept.top)?, s.wire(&kept.wire)?);
+        Some(to(top.position(), wire.position))
+    });
+    let length = s.and_then(|s| s.string_length(was));
+    let entry = crate::editors::LibraryString::of(a);
+    let found = a.kind != ohl_structures::AssemblyKind::VString
+        && [length, now].into_iter().flatten().any(|l| {
+            entry.is_found_by(kept.strain, l, kept.weight, kept.wind_area, kept.stiffness)
+        });
+    if found {
+        x.insulator = before.insulator;
+    } else {
+        *x = kept;
+    }
     Ok(())
 }
 

@@ -4,7 +4,8 @@
 
 //! What a string keeps when its insulator assembly is deleted (the
 //! Insulator assemblies table) or taken off it ("(given here)" in the
-//! strings window): everything the assembly gave it.
+//! strings window, the library cell emptied in the Strings table):
+//! everything the assembly gave it.
 //!
 //! Every field of a string, an assembly and its volumes is named here,
 //! without `..`: a field added to one of them does not build until somebody

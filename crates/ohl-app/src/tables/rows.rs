@@ -482,7 +482,12 @@ impl TableKind {
                             is_dead_end(ends, s, &x.wire)
                         };
                         // Limits its insulator gives (not its own): dimmed.
-                        let own = stored.and_then(|o| o.string(&x.label)).map(|o| o.limits());
+                        let own = stored.and_then(|o| o.string(&x.label));
+                        // A post's compression likewise: written back as its
+                        // own, what the rating is would be left out.
+                        let push_inherited =
+                            x.compression.is_some() && own.is_some_and(|o| o.compression.is_none());
+                        let own = own.map(|o| o.limits());
                         let (l, given) = (x.limits(), own.unwrap_or(x.limits()));
                         let inherited = [
                             l.max_load.is_some() && given.max_load.is_none(),
@@ -506,6 +511,7 @@ impl TableKind {
                                     (c == 9 && !x.strain)
                                         || (11..15).contains(&c) && inherited[c - 11]
                                         || c == 15 && ratings_inherited
+                                        || c == 8 && push_inherited
                                 })
                                 .collect(),
                             key: format!("{}\t{}", s.id, x.label),
