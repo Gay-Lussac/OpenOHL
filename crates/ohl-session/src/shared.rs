@@ -147,6 +147,27 @@ pub struct Stale {
     pub notices: Vec<Notice>,
 }
 
+impl Stale {
+    /// The mark as it is now, for who marks the route up to date.
+    pub fn seen(&self) -> Seen {
+        Seen {
+            since: self.since,
+            count: self.count,
+        }
+    }
+}
+
+/// A route's stale mark as somebody looked at it: taken off only while it
+/// is still that one ([`Session::mark_up_to_date`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Seen {
+    /// [`Stale::since`].
+    pub since: i64,
+    /// [`Stale::count`].
+    pub count: usize,
+}
+
 /// What made a route's results out of date.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1203,6 +1224,46 @@ impl Session {
     /// `user` marks route `route`'s results up to date (after checking
     /// it again). Refused: a user whose working set does not hold it.
     pub fn clear_stale(&self, user: &str, route: &str) -> Result<(), SessionError> {
+        self.may_mark(user, route)?;
+        self.take_mark_off(route)
+    }
+
+    /// [`Session::clear_stale`] for a project several people work on: the
+    /// mark taken off as `seen`. Refused: a user who may not change the
+    /// route on the main line (its working set, grants, protection), a
+    /// route changed again since it was looked at, and one not out of date
+    /// (any more).
+    pub fn mark_up_to_date(
+        &self,
+        user: &str,
+        route: &str,
+        seen: &Seen,
+    ) -> Result<(), SessionError> {
+        self.may_mark(user, route)?;
+        self.require_unrestricted(user)?;
+        self.check_write_on(user, crate::versions::MAIN)?;
+        let stale = self.stale_routes()?;
+        let Some(now) = stale.get(route) else {
+            return Err(refused(format!(
+                "route {route} is not out of date (any more): nothing to mark"
+            )));
+        };
+        if now.seen() != *seen {
+            let last = now
+                .notices
+                .last()
+                .map(|n| format!(" ({} by {})", n.what, n.user))
+                .unwrap_or_default();
+            return Err(refused(format!(
+                "route {route} was changed again since you looked{last}: check it again, then \
+                 mark it"
+            )));
+        }
+        self.take_mark_off(route)
+    }
+
+    /// A designer, and of the routes of their working set.
+    fn may_mark(&self, user: &str, route: &str) -> Result<(), SessionError> {
         self.require(user, crate::Role::Designer)?;
         if let Some(w) = self.working_sets.get(user)
             && !w.contains(route)
@@ -1211,6 +1272,12 @@ impl Session {
                 "route {route} is not in your working set: its users mark it up to date"
             )));
         }
+        Ok(())
+    }
+
+    /// Takes route `route`'s stale mark off, whoever asks (a copy
+    /// following its server).
+    pub fn take_mark_off(&self, route: &str) -> Result<(), SessionError> {
         let mut stale = self.stale_routes()?;
         if stale.remove(route).is_none() {
             return Ok(());

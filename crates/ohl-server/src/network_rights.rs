@@ -317,6 +317,10 @@ pub(crate) enum Need {
     RouteTag(String),
     /// O17, R5: a network snapshot: the network admins.
     Snapshot,
+    /// Protocol 5: route `0`'s results marked up to date: edit on the
+    /// route whole (on a built or protected route its admin:
+    /// [`check_guarded_mark`]).
+    Mark(String),
 }
 
 /// O17, R5: what an act on a branch over routes needs of the one function
@@ -385,6 +389,7 @@ pub(crate) fn need(op: &Op) -> Need {
         Op::ProtectBranch { .. } => Need::Line(&[Permission::Lock]),
         Op::DecideReview { .. } => Need::Line(&[Permission::Review]),
         Op::SetSetting { .. } => Need::Settings,
+        Op::MarkUpToDate { route, .. } => Need::Mark(route.clone()),
         Op::PutLibrary { kind, name, .. } => Need::Library {
             kind: kind.clone(),
             file: name.clone(),
@@ -458,6 +463,8 @@ pub(crate) fn need(op: &Op) -> Need {
 pub(crate) fn line_of<'a>(op: &'a Op, line: &'a str) -> &'a str {
     match op {
         Op::MergeRouteBranch { .. } => ohl_session::versions::MAIN,
+        // The marks are the main line's.
+        Op::MarkUpToDate { .. } => ohl_session::versions::MAIN,
         Op::BringInRouteBranch { name, .. } => name,
         _ => line,
     }
@@ -1373,6 +1380,35 @@ pub(crate) fn check_guarded_settings(
     )
 }
 
+/// Route `route` marked up to date while it is built or protected: by its
+/// route admin only, as its changes on main.
+pub(crate) fn check_guarded_mark(
+    rights: &UserRights,
+    line: &str,
+    route: &str,
+    places: &Places,
+    guarded: &BTreeMap<&str, &RouteSettings>,
+) -> Result<(), String> {
+    let touched = guarded
+        .keys()
+        .copied()
+        .filter(|r| *r == route)
+        .collect::<BTreeSet<&str>>();
+    if touched.is_empty() {
+        return Ok(());
+    }
+    guard(rights, line, touched, places, guarded).map_err(|why| {
+        if why == HIDDEN_REFUSAL {
+            why
+        } else {
+            format!(
+                "route {route} is {}: its route admin marks it up to date",
+                guarded[route].guard_word()
+            )
+        }
+    })
+}
+
 /// Each route of `touched` passed by its route admin only.
 fn guard(
     rights: &UserRights,
@@ -1545,6 +1581,25 @@ pub(crate) fn check_need_with(
                 ))
             } else {
                 Err(HIDDEN_REFUSAL.to_owned())
+            }
+        }
+        Need::Mark(route) => {
+            let place = places.get(Kind::Route, &route);
+            // (A route that is not there: the same words.)
+            if place.is_none() || !sees(rights, line, Kind::Route, &route, place) {
+                return Err(HIDDEN_REFUSAL.to_owned());
+            }
+            let whole = Target::Route {
+                line,
+                route: &route,
+            };
+            if rights.allows(Permission::Edit, &whole) {
+                Ok(())
+            } else {
+                Err(format!(
+                    "{user} may not mark route {route} up to date: who edits the whole route \
+                     does, after checking it again"
+                ))
             }
         }
         Need::Snapshot => {

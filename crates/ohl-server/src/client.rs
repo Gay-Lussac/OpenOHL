@@ -18,7 +18,8 @@ use std::sync::Arc;
 use std::sync::mpsc as std_mpsc;
 use std::time::Duration;
 
-use ohl_session::{Applied, Role, Session};
+use ohl_session::shared::Stale;
+use ohl_session::{Applied, Role, Session, SessionError};
 use tokio::sync::mpsc;
 
 use crate::{
@@ -153,6 +154,45 @@ impl Link {
     }
 }
 
+/// Carries out on a copy what its server did. A route marked up to date:
+/// the server decided it on its own marks, the copy only follows (its
+/// marks may be fewer: a network's copy makes none of its own).
+fn follow(
+    session: &mut Session,
+    user: &str,
+    line: &str,
+    op: &Op,
+) -> Result<Option<Applied>, SessionError> {
+    match op {
+        Op::MarkUpToDate { route, .. } => session.take_mark_off(route).map(|()| None),
+        _ => execute(session, user, line, op),
+    }
+}
+
+/// Where a copy of a working set keeps the marks its server told it
+/// ([`crate::ServerMsg::OutOfDate`]): apart from its own (a check on the
+/// network gone stale: [`take_check_stale`]).
+const OUT_OF_DATE: &str = "network.out_of_date";
+
+/// Takes the routes out of date as the server holds them.
+pub fn take_out_of_date(session: &Session, routes: &BTreeMap<String, Stale>) -> Result<(), String> {
+    let text = serde_json::to_string(routes).map_err(|e| e.to_string())?;
+    session
+        .set_file_meta(OUT_OF_DATE, &text)
+        .map_err(|e| e.to_string())
+}
+
+/// The routes out of date as the server of a working set's copy told them
+/// last (empty: none, or not such a copy).
+pub fn out_of_date(session: &Session) -> BTreeMap<String, Stale> {
+    session
+        .file_meta(OUT_OF_DATE)
+        .ok()
+        .flatten()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
+}
+
 /// Applies a broadcast edit to the replica; its log entry must be the
 /// server's (else the replica is out of sync: join again).
 pub fn replay(
@@ -162,7 +202,7 @@ pub fn replay(
     op: &Op,
     seq: Option<i64>,
 ) -> Result<Option<Applied>, String> {
-    let applied = execute(session, user, line, op).map_err(|e| format!("replica: {e}"))?;
+    let applied = follow(session, user, line, op).map_err(|e| format!("replica: {e}"))?;
     let mine = applied.as_ref().map(|a| a.seq);
     if mine != seq {
         return Err(format!(
@@ -178,7 +218,7 @@ pub fn replay(
 /// sync: join again).
 pub fn replay_change(session: &mut Session, change: &Change) -> Result<Option<Applied>, String> {
     session.set_next_seq(change.first);
-    let applied = execute(session, &change.user, &change.line, &change.op);
+    let applied = follow(session, &change.user, &change.line, &change.op);
     session.set_next_seq(None);
     let applied = applied.map_err(|e| format!("replica: {e}"))?;
     let mine = applied.as_ref().map(|a| a.seq);

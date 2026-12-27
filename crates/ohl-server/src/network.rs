@@ -60,7 +60,7 @@ use std::time::{Duration, Instant};
 
 use ohl_core::grid::{Bounds, Grid};
 use ohl_session::rights::{HIDDEN_REFUSAL, Permission, RightsData, Target, UserRights};
-use ohl_session::shared::User;
+use ohl_session::shared::{Notice, Stale, User};
 use ohl_session::working_set::{Extent, WORKING_SET_KEY, WorkingSetSpec};
 use ohl_session::{Kind, Role, Session};
 use ohl_store_pg::Network;
@@ -134,6 +134,10 @@ pub(crate) use checks::CheckDone;
 pub(crate) use exports::ExportBack;
 #[cfg(test)]
 pub(crate) use exports::ExportGate;
+
+/// The longest text of what made a route's results out of date told to a
+/// working set's copy.
+const NOTICE_MAX: usize = 500;
 
 /// A branch not worked on for so long is let go of: its line is made again
 /// from the main line's when it is next worked on
@@ -483,6 +487,9 @@ struct Model {
     /// its `line_meta`), and the joins refused for it (the newest first).
     plugins: crate::PluginSet,
     plugins_refused: Vec<crate::plugin_gate::RefusedRow>,
+    /// Protocol 5: its routes out of date, as read last (`None`: to be
+    /// read again).
+    stale: Option<Marks>,
 }
 
 impl Model {
@@ -576,7 +583,16 @@ struct Ws {
     /// Its perimeter, m (O17's C4: the network's, or 0 when its user may
     /// not see all that it takes in — left out whole, counted).
     perimeter: f64,
+    /// Protocol 5: its routes out of date as last told
+    /// ([`ServerMsg::OutOfDate`]; `None`: not told yet).
+    out_of_date: Option<BTreeMap<String, Stale>>,
+    /// What that was worked out from: the model's marks and its routes
+    /// (nothing to work out again while both are the same).
+    told_from: Option<(Marks, BTreeSet<String>)>,
 }
+
+/// A model's routes out of date, as read last.
+type Marks = Arc<BTreeMap<String, Stale>>;
 
 impl Ws {
     fn new(
@@ -593,6 +609,8 @@ impl Ws {
             area: false,
             sent: BTreeMap::new(),
             perimeter,
+            out_of_date: None,
+            told_from: None,
         };
         ws.note_routes();
         ws
@@ -1084,6 +1102,7 @@ impl NetHost {
                     uses,
                     plugins,
                     plugins_refused: Vec::new(),
+                    stale: None,
                 },
                 seq,
             ))
@@ -2086,8 +2105,16 @@ impl NetHost {
             ),
             _ => (None, self.position.seq),
         };
+        let holds = ws.as_ref().map(|w| w.spec.model.clone());
         if let Some(c) = self.clients.get_mut(&client) {
             c.ws = ws;
+            // (A copy made now holds no mark: told only if there is one.)
+            if let Some(w) = c.ws.as_mut().filter(|_| copy.is_some()) {
+                w.out_of_date = Some(BTreeMap::new());
+            }
+        }
+        if let Some(code) = holds {
+            self.tell_out_of_date(&code, Some(client));
         }
         if let Some(since) = o.since {
             self.catch_up(client, since, false)?;
@@ -2733,7 +2760,16 @@ impl NetHost {
         };
         let at = self.position;
         let seen = matches!(msg, ServerMsg::Rows(_)).then_some(Update::Seen(at));
+        let rows = seen.is_some();
         self.push(client, seen, None, Some(msg));
+        // Its working set another one, or taken up again.
+        if rows
+            && let Some(code) = (self.clients.get(&client))
+                .and_then(|c| c.ws.as_ref())
+                .map(|w| w.spec.model.clone())
+        {
+            self.tell_out_of_date(&code, Some(client));
+        }
         Ok(())
     }
 
@@ -3253,9 +3289,14 @@ impl NetHost {
             BTreeMap::new()
         };
         guarded.retain(|r, _| !approved.contains(*r));
-        if matches!(op, Op::SetSetting { .. })
-            && let Err(why) = nr::check_guarded_settings(&rights, code, places, &guarded)
-        {
+        let whole_line = match &op {
+            Op::SetSetting { .. } => nr::check_guarded_settings(&rights, code, places, &guarded),
+            Op::MarkUpToDate { route, .. } => {
+                nr::check_guarded_mark(&rights, code, route, places, &guarded)
+            }
+            _ => Ok(()),
+        };
+        if let Err(why) = whole_line {
             let _ = self.net.roll_back_unit();
             self.audit_refused(user, &format!("{code}/{line}: {}", op.describe()), &why);
             return Err(format!("refused: {why}"));
@@ -3351,15 +3392,34 @@ impl NetHost {
         };
         check_us += objects_us;
         keep(&mut self.stats.rights_check_us, check_us);
-        let written = self.written(
-            user,
-            code,
-            line,
-            op,
-            applied.as_ref(),
-            before,
-            pins_in_place,
-        );
+        let written = self
+            .written(
+                user,
+                code,
+                line,
+                op,
+                applied.as_ref(),
+                before,
+                pins_in_place,
+            )
+            .and_then(|w| {
+                // Protocol 5: a mark taken off is written with its line of
+                // the audit, or not at all.
+                if let Op::MarkUpToDate { route, seen } = op {
+                    self.net
+                        .audit(
+                            user,
+                            "mark_up_to_date",
+                            &format!("{code}/{route}"),
+                            &format!(
+                                "results marked up to date: {} change(s) since log entry {}",
+                                seen.count, seen.since
+                            ),
+                        )
+                        .map_err(|e| e.to_string())?;
+                }
+                Ok(w)
+            });
         let (change, touch) = match written.and_then(|w| {
             if std::mem::take(&mut self.stats.fail_next_commit) {
                 return Err("a commit made to fail (a measure or a test)".into());
@@ -3475,6 +3535,14 @@ impl NetHost {
         {
             self.notify_stale(code, user, a.seq);
         }
+        // Protocol 5: the routes out of date, to who works on them (read
+        // again but after an edit that marked none).
+        if applied.as_ref().is_none_or(|a| a.notice.is_some())
+            || !matches!(op, Op::Do { .. } | Op::Undo | Op::Redo)
+        {
+            self.models.get_mut(code).expect("checked").stale = None;
+        }
+        self.tell_out_of_date(code, None);
         let role_changed = matches!(&op, Op::SetUser { .. });
         self.common.send(Event::to(
             answers,
@@ -3554,6 +3622,101 @@ impl NetHost {
                 );
                 self.push(client, None, None, Some(ServerMsg::Notice { text }));
             }
+        }
+    }
+
+    /// Protocol 5: the routes of model `code` whose results are out of
+    /// date, to each client with a working set on it (`only`: this one)
+    /// whose own of them changed since it was told: those of its set it
+    /// may see, each with its last notice in words it may see.
+    fn tell_out_of_date(&mut self, code: &str, only: Option<u64>) {
+        let ids: Vec<u64> = self
+            .clients
+            .iter()
+            .filter(|(id, c)| {
+                only.is_none_or(|o| o == **id)
+                    && c.ws.as_ref().is_some_and(|w| w.spec.model == code)
+            })
+            .map(|(id, _)| *id)
+            .collect();
+        if ids.is_empty() {
+            return;
+        }
+        let Some(m) = self.models.get_mut(code) else {
+            return;
+        };
+        let stale = match &m.stale {
+            Some(s) => s.clone(),
+            None => match m.session.stale_routes() {
+                Ok(s) => {
+                    let s = Arc::new(s);
+                    m.stale = Some(s.clone());
+                    s
+                }
+                Err(e) => {
+                    log(&format!("line {code}: its routes out of date: {e}"));
+                    return;
+                }
+            },
+        };
+        for id in ids {
+            let Some(ws) = self.clients.get_mut(&id).and_then(|c| c.ws.as_mut()) else {
+                continue;
+            };
+            if (ws.told_from.as_ref())
+                .is_some_and(|(s, r)| Arc::ptr_eq(s, &stale) && *r == ws.routes)
+            {
+                continue;
+            }
+            let followed = ws.routes.clone();
+            ws.told_from = Some((stale.clone(), followed.clone()));
+            let Some(rights) = self.client_rights(id) else {
+                continue;
+            };
+            let routes: BTreeMap<String, Stale> = stale
+                .iter()
+                .filter(|(r, _)| {
+                    followed.contains(*r)
+                        && self.models.get(code).is_some_and(|m| {
+                            nr::sees(&rights, code, Kind::Route, r, m.places.get(Kind::Route, r))
+                        })
+                })
+                .map(|(r, s)| {
+                    let last = s.notices.last().map(|n| Notice {
+                        seq: n.seq,
+                        user: n.user.clone(),
+                        what: if self.sanitise(&rights, &n.what) == n.what {
+                            n.what.chars().take(NOTICE_MAX).collect()
+                        } else {
+                            "a change of something you may not see".into()
+                        },
+                    });
+                    (
+                        r.clone(),
+                        Stale {
+                            count: s.count,
+                            since: s.since,
+                            notices: last.into_iter().collect(),
+                        },
+                    )
+                })
+                .collect();
+            let Some(ws) = self.clients.get_mut(&id).and_then(|c| c.ws.as_mut()) else {
+                continue;
+            };
+            if ws.out_of_date.as_ref() == Some(&routes) {
+                continue;
+            }
+            ws.out_of_date = Some(routes.clone());
+            self.push(
+                id,
+                None,
+                None,
+                Some(ServerMsg::OutOfDate {
+                    model: code.to_owned(),
+                    routes,
+                }),
+            );
         }
     }
 
@@ -3806,6 +3969,9 @@ impl NetHost {
         }
         let mut touched: BTreeSet<TileKey> = BTreeSet::new();
         let mut routes: BTreeSet<String> = BTreeSet::new();
+        if let Op::MarkUpToDate { route, .. } = op {
+            routes.insert(route.clone());
+        }
         if whole {
             let interest = interest_of_line(&mut m.session);
             for (_, _, r) in &interest.routes {
@@ -4048,6 +4214,15 @@ impl NetHost {
                     entry: None,
                 },
             ),
+            Op::MarkUpToDate { route, .. } => self.models.get(code).is_some_and(|m| {
+                nr::sees(
+                    rights,
+                    code,
+                    Kind::Route,
+                    route,
+                    m.places.get(Kind::Route, route),
+                )
+            }),
             _ => rights.sees_whole_line(code),
         }
     }

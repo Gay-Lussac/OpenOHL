@@ -99,6 +99,7 @@ use std::fmt;
 
 use ohl_core::text::hex;
 use ohl_session::collab::Grant;
+use ohl_session::shared::{Seen, Stale};
 use ohl_session::versions::Choices;
 use ohl_session::working_set::{ExtentSummary, Pick, RouteDetail, Rows, WorkingSetSpec};
 use ohl_session::{Applied, Command, Kind, Role, Session, SessionError};
@@ -109,8 +110,9 @@ use serde::{Deserialize, Serialize};
 /// heartbeats, catch-up; the messages of 2 unchanged); 4 since 2026-12-08
 /// (the plugin set: a join reports the required plugins it has,
 /// [`ClientMsg::Plugins`], [`ServerMsg::Plugins`]; the messages of 3
-/// unchanged); 5 since 2026-12-27 (pieces of large data: [`fetch`]; the
-/// messages of 4 unchanged).
+/// unchanged); 5 since 2026-12-27 (pieces of large data: [`fetch`]; a route
+/// marked up to date for everybody: [`Op::MarkUpToDate`],
+/// [`ServerMsg::OutOfDate`]; the messages of 4 unchanged).
 pub const PROTOCOL: u32 = 5;
 
 /// The refusal of a client speaking another protocol.
@@ -251,6 +253,16 @@ pub enum Op {
         key: String,
         /// Value (`None`: removed).
         value: Option<String>,
+    },
+    /// Protocol 5: mark route `route`'s results up to date, after checking
+    /// it again: its stale mark goes for everybody. No log entry; it
+    /// changes no object. Asked by who may change the route on the main
+    /// line.
+    MarkUpToDate {
+        /// The route.
+        route: String,
+        /// The mark as its user saw it: changed again since, it stays.
+        seen: Seen,
     },
     /// Record the working state as a revision on the current branch.
     Commit {
@@ -674,6 +686,7 @@ impl Op {
                 )
             }
             Op::SetSetting { key, .. } => format!("setting {key}"),
+            Op::MarkUpToDate { route, .. } => format!("route {route} marked up to date"),
             Op::Commit { message } => format!("commit \"{message}\""),
             Op::CreateBranch { name, .. } => format!("branch {name} made"),
             Op::Tag { name, .. } => format!("tag {name} made"),
@@ -966,6 +979,10 @@ fn run(session: &mut Session, user: &str, op: &Op) -> Result<Option<Applied>, Se
                 )));
             }
             session.set_setting(key, value.as_deref())?;
+            None
+        }
+        Op::MarkUpToDate { route, seen } => {
+            session.mark_up_to_date(user, route, seen)?;
             None
         }
         Op::Commit { message } => {
@@ -2066,6 +2083,17 @@ pub enum ServerMsg {
         /// Why.
         reason: String,
     },
+    /// Protocol 5: the routes of the client's working set whose results are
+    /// out of date, as the server holds them (all of them; none: every
+    /// route up to date). Sent to who joins with a working set and
+    /// whenever they change; each with its last notice, in words the user
+    /// may see.
+    OutOfDate {
+        /// The model.
+        model: String,
+        /// The routes, by id.
+        routes: BTreeMap<String, Stale>,
+    },
     /// Protocol 5: the terrain background's sets changed (in
     /// [`stream::NetworkInfo`] at the join): what was drawn of the ones
     /// before goes.
@@ -2850,6 +2878,8 @@ mod background_tests;
 mod hardening_tests;
 #[cfg(all(test, feature = "network"))]
 mod library_tests;
+#[cfg(test)]
+mod mark_tests;
 #[cfg(all(test, feature = "network"))]
 mod network_tests;
 #[cfg(all(test, feature = "network"))]

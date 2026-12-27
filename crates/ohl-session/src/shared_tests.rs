@@ -19,7 +19,7 @@
 
 use super::*;
 use crate::in_place_tests::Rng;
-use crate::shared::{STALE_KEY, WORKING_SETS_KEY};
+use crate::shared::{STALE_KEY, Seen, WORKING_SETS_KEY};
 use crate::versions::{Choices, Side};
 use ohl_line::SectionPoint;
 use std::path::PathBuf;
@@ -433,9 +433,23 @@ fn moving_a_shared_tower_marks_the_other_route_stale() {
     // Main's own towers: no mark.
     let t2 = structure(&s, "T2");
     assert!(s.apply("ana", moved(&t2, 1.0)).unwrap().notice.is_none());
-    // Marked up to date by its users, not by ana.
+    // Marked up to date by its users, not by ana; for a project shared, as
+    // it was looked at.
     assert!(s.clear_stale("ana", "branch").is_err());
-    s.clear_stale("ben", "branch").unwrap();
+    let now = s.stale_routes().unwrap()["branch"].seen();
+    assert!(s.mark_up_to_date("ana", "branch", &now).is_err());
+    for seen in [
+        Seen { count: 3, ..now },
+        Seen {
+            since: now.since - 1,
+            ..now
+        },
+    ] {
+        let e = s.mark_up_to_date("ben", "branch", &seen).unwrap_err();
+        assert!(e.to_string().contains("changed again since you looked"));
+    }
+    s.mark_up_to_date("ben", "branch", &now).unwrap();
+    assert!(s.mark_up_to_date("ben", "branch", &now).is_err());
     assert!(s.stale_routes().unwrap().is_empty());
     // A setting: every outside route.
     let mut d = s.line().defaults;

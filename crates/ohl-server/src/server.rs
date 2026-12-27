@@ -1246,6 +1246,9 @@ impl Authority {
                 }
             ));
         }
+        if let Op::MarkUpToDate { .. } = &op {
+            log(&format!("{user}: {}", op.describe()));
+        }
         if crate::web::changes_scene(&op, &line) {
             self.revision += 1;
         }

@@ -152,6 +152,7 @@ pub fn changes_scene(op: &Op, line: &str) -> bool {
         | Op::CreateWorkingSetBranch { .. }
         | Op::SetLineDescription { .. }
         | Op::SetSetting { .. }
+        | Op::MarkUpToDate { .. }
         | Op::Commit { .. }
         | Op::CreateBranch { .. }
         | Op::Tag { .. }
