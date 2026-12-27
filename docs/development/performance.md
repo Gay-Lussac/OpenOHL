@@ -4027,6 +4027,21 @@ coarsened.
   comes from the terrain surface once per point; the fall sector's resting
   angle \\( \theta_{\min} \\) is computed only for points that are near
   enough, by stepping along the fall direction at the TIN's resolution.
+  Since 2026-12-27 without the ground's whole profile: only its point seen
+  highest from the hinge counts, and the wires near a tree lie in nearly the
+  same direction from it. The triangles around a tree are gathered once per
+  sector of directions (as wide at its end as a triangle's side), each with
+  the largest angle it can give in any direction of the sector, the largest
+  first; along a direction they are worked out in that order until none left
+  can give more than what is found. Where the highest
+  ground of the cells a direction runs over (kept with the ground's index,
+  4 bytes a cell) stays under the line of sight to the wire point, no triangle
+  is looked at. The crossings are those of the profile, bit for bit, and of
+  two neighbouring triangles the one the profile keeps; where that cannot be
+  told, and at triangles too narrow for it, the profile itself is asked. The
+  results are the same to the last bit (tests
+  `the_highest_is_the_one_of_the_profile`,
+  `the_ground_asked_only_where_it_decides_gives_the_same`).
 - **Unbalanced ice only where trees are.** A span is solved with its own
   ice only if vegetation points lie within its reach (most spans over
   fields have none). Spans are independent: they are solved in parallel.

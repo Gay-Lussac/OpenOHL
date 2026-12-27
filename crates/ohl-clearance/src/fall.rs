@@ -15,7 +15,7 @@
 //! θ₀ = atan2(h', −b_r). It sweeps the sector of radius L about H from θ₀
 //! down to θ_min, where it rests on the ground ([`Tree::theta_min`]).
 
-use ohl_terrain::Terrain;
+use ohl_terrain::{Fan, Seen, Terrain};
 
 use crate::geometry::P3;
 
@@ -96,25 +96,62 @@ impl Tree {
     /// missing do not stop the trunk; with no ground at all along the
     /// direction, −90°.
     pub fn theta_min(&self, ground: &Terrain, dir: [f64; 2]) -> f64 {
+        let down = -std::f64::consts::FRAC_PI_2;
+        let mut around = self.around(ground);
+        self.rests_above(&mut around, dir, down).unwrap_or(down)
+    }
+
+    /// The ground around the tree, for its falls in many directions
+    /// ([`Tree::rests_above`]).
+    pub fn around<'a>(&self, ground: &'a Terrain) -> Fan<'a, Self> {
+        let base = [self.base[0], self.base[1]];
+        Fan::new(ground, base, self.root, self.length, *self)
+    }
+
+    /// The angle at which the trunk falling along `dir` comes to rest
+    /// ([`Tree::theta_min`]) where that is above `angle` (−90° or more);
+    /// None where it falls down to it. `around`: this tree's
+    /// ([`Tree::around`]).
+    ///
+    /// The ground near the tree is gathered once for all wires in about the
+    /// same direction, and only the triangles that can stop the trunk first
+    /// are worked out (2026-12-27: this is asked of every wire point near a
+    /// tree, and most of the check's time went into the ground's whole
+    /// profile, made anew for each).
+    pub fn rests_above(
+        &self,
+        around: &mut Fan<'_, Self>,
+        dir: [f64; 2],
+        angle: f64,
+    ) -> Option<f64> {
+        let (a, b) = self.over(dir);
+        #[cfg(test)]
+        if ASK_THE_PROFILE.get() {
+            let all = around.ground().profile(a, b);
+            let points = all.iter().flatten();
+            let rests = points.fold(angle, |r, g| r.max(self.value(g.t, g.point[2])));
+            return (rests > angle).then_some(rests);
+        }
+        around.highest(dir, (a, b), angle)
+    }
+
+    /// The line on the ground the trunk falls over along `dir`: from the
+    /// hinge, as far as it reaches.
+    fn over(&self, dir: [f64; 2]) -> ([f64; 2], [f64; 2]) {
         let h = self.hinge(dir);
         let end = [h[0] + self.length * dir[0], h[1] + self.length * dir[1]];
-        let mut best = -std::f64::consts::FRAC_PI_2;
-        for run in ground.profile([h[0], h[1]], end) {
-            for g in run {
-                let u = g.t * self.length;
-                if u <= 0.0 {
-                    continue;
-                }
-                let dz = g.point[2] - self.base[2];
-                let a = if dz > 0.0 {
-                    dz.atan2(u + self.root)
-                } else {
-                    dz.atan2(u)
-                };
-                best = best.max(a);
-            }
+        ([h[0], h[1]], end)
+    }
+
+    /// The angle under which ground at height `z`, `u` m from the hinge,
+    /// stops the trunk ([`Tree::theta_min`]).
+    fn seen(&self, u: f64, z: f64) -> f64 {
+        let dz = z - self.base[2];
+        if dz > 0.0 {
+            dz.atan2(u + self.root)
+        } else {
+            dz.atan2(u)
         }
-        best
     }
 
     /// Whether wire point (ρ, ζ) lies within the sector's angles about the
@@ -147,6 +184,48 @@ impl Tree {
         let rest = seg(self.length * theta_min.cos(), self.length * theta_min.sin());
         let standing = seg(-self.root, self.height);
         rest.min(standing)
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Tests: every resting angle from the ground's profile, as until
+    /// 2026-12-27.
+    pub(crate) static ASK_THE_PROFILE: std::cell::Cell<bool> =
+        const { std::cell::Cell::new(false) };
+}
+
+/// The angle about the hinge under which the ground stops the trunk.
+impl Seen for Tree {
+    fn value(&self, t: f64, z: f64) -> f64 {
+        let u = t * self.length;
+        if u <= 0.0 {
+            f64::NEG_INFINITY
+        } else {
+            self.seen(u, z)
+        }
+    }
+
+    /// Ground above the base is seen highest at its near end, ground below
+    /// it at its far end (1e-9 rad: the rounding).
+    fn most(&self, t0: f64, t1: f64, z: f64) -> f64 {
+        let t = if z > self.base[2] { t0 } else { t1 };
+        self.seen(t * self.length, z) + 1.0e-9
+    }
+
+    /// Ground above the base is seen from the base ([`Tree::theta_min`]):
+    /// at a place of the triangle its rise and its distance are at most and
+    /// at least the corners' in the same shares, and their ratio is not
+    /// more than the largest of the corners'. Ground below the base is seen
+    /// below 0, so below that, where a corner stands above it.
+    fn most_on(&self, t: [f64; 3], z: [f64; 3]) -> f64 {
+        let far = t.map(|t| t * self.length + self.root);
+        let rise = z.map(|z| z - self.base[2]);
+        if far.iter().any(|&x| x <= 0.0) || rise.iter().all(|&dz| dz <= 0.0) {
+            return f64::INFINITY;
+        }
+        let of = |k: usize| rise[k].atan2(far[k]);
+        of(0).max(of(1)).max(of(2)) + 1.0e-9
     }
 }
 

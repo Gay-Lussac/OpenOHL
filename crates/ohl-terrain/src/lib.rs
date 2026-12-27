@@ -26,6 +26,7 @@ use std::fmt;
 use std::sync::Arc;
 
 pub mod contours;
+mod fan;
 pub mod formats;
 mod overlaps;
 pub mod pieces;
@@ -33,6 +34,7 @@ pub mod progress;
 mod rim;
 pub mod scan;
 
+pub use fan::{Fan, Seen};
 pub use overlaps::Overlaps;
 pub use progress::Progress;
 
@@ -308,6 +310,9 @@ struct Grid {
     row_offset: Vec<usize>,
     start: Vec<usize>,
     items: Vec<u32>,
+    /// Per cell of `start`: a height no ground of its triangles comes above,
+    /// m ([`fan::top_of`]).
+    top: Vec<f32>,
 }
 
 impl Grid {
@@ -366,6 +371,7 @@ impl Grid {
         grid.row_first = first;
         grid.row_offset = offset;
         grid.start = vec![0; acc + 1];
+        grid.top = vec![f32::NEG_INFINITY; acc];
         // Two passes: count, then fill.
         for pass in 0..2 {
             let mut fill = if pass == 1 {
@@ -381,12 +387,19 @@ impl Grid {
                 Vec::new()
             };
             for (k, t) in triangles.iter().enumerate() {
-                let (i0, i1, j0, j1) = grid.cell_range(t.map(|v| points[v as usize]));
+                let corners = t.map(|v| points[v as usize]);
+                let (i0, i1, j0, j1) = grid.cell_range(corners);
+                let top = if pass == 0 {
+                    fan::top_of(corners)
+                } else {
+                    f32::NEG_INFINITY
+                };
                 for j in j0..=j1 {
                     for i in i0..=i1 {
                         let c = grid.row_offset[j] + i - grid.row_first[j];
                         if pass == 0 {
                             grid.start[c] += 1;
+                            grid.top[c] = grid.top[c].max(top);
                         } else {
                             grid.items[fill[c]] = k as u32;
                             fill[c] += 1;
@@ -414,50 +427,62 @@ impl Grid {
     }
 
     fn cell_items(&self, i: usize, j: usize) -> &[u32] {
+        self.cell_at(i, j)
+            .map_or(&[], |c| &self.items[self.start[c]..self.start[c + 1]])
+    }
+
+    /// The place of cell (i, j) in `start`; none where nothing is stored.
+    fn cell_at(&self, i: usize, j: usize) -> Option<usize> {
         let (first, cells) = (
             self.row_first[j],
             self.row_offset[j + 1] - self.row_offset[j],
         );
-        if i < first || i >= first + cells {
-            return &[];
-        }
-        let c = self.row_offset[j] + i - first;
-        &self.items[self.start[c]..self.start[c + 1]]
+        (i >= first && i < first + cells).then(|| self.row_offset[j] + i - first)
     }
 
-    /// Triangles near the segment a–b (sorted, unique): the cells met when
-    /// stepping along it at a quarter cell, and their neighbours across
-    /// each step.
+    /// How many steps [`Grid::along`] makes along a segment of `length` m.
+    fn steps(&self, length: f64) -> usize {
+        ((length / (0.25 * self.cell)).ceil() as usize).max(1)
+    }
+
+    /// The cell of place `k` of `steps` along the segment a–b.
+    fn stepped(&self, a: [f64; 2], b: [f64; 2], k: usize, steps: usize) -> (usize, usize) {
+        let t = k as f64 / steps as f64;
+        let (x, y) = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t);
+        (self.index(x, 0, self.nx), self.index(y, 1, self.ny))
+    }
+
+    /// Calls `cell` with the cells met when stepping along the segment a–b
+    /// at a quarter cell, and their neighbours across each step.
+    fn cells_along(&self, a: [f64; 2], b: [f64; 2], mut cell: impl FnMut((usize, usize))) {
+        let steps = self.steps((b[0] - a[0]).hypot(b[1] - a[1]));
+        let mut last = self.stepped(a, b, 0, steps);
+        cell(last);
+        for k in 1..=steps {
+            let next = self.stepped(a, b, k, steps);
+            if next == last {
+                continue;
+            }
+            if next.0 != last.0 && next.1 != last.1 {
+                // Diagonal step: the two cells beside the corner too.
+                cell((next.0, last.1));
+                cell((last.0, next.1));
+            }
+            cell(next);
+            last = next;
+        }
+    }
+
+    /// Triangles near the segment a–b (sorted, unique): those of
+    /// [`Grid::cells_along`].
     fn along(&self, a: [f64; 2], b: [f64; 2]) -> Vec<u32> {
         if self.nx == 0 {
             return Vec::new();
         }
-        let length = (b[0] - a[0]).hypot(b[1] - a[1]);
-        let steps = ((length / (0.25 * self.cell)).ceil() as usize).max(1);
-        let mut cells = Vec::new();
-        for k in 0..=steps {
-            let t = k as f64 / steps as f64;
-            let (x, y) = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t);
-            let (i, j) = (self.index(x, 0, self.nx), self.index(y, 1, self.ny));
-            cells.push((i, j));
-        }
-        cells.dedup();
         let mut found: Vec<u32> = Vec::new();
-        for w in cells
-            .windows(2)
-            .chain(std::iter::once(&cells[cells.len() - 1..]))
-        {
-            let (i, j) = w[0];
+        self.cells_along(a, b, |(i, j)| {
             found.extend_from_slice(self.cell_items(i, j));
-            if let Some(&(i2, j2)) = w.get(1)
-                && i2 != i
-                && j2 != j
-            {
-                // Diagonal step: the two cells beside the corner too.
-                found.extend_from_slice(self.cell_items(i2, j));
-                found.extend_from_slice(self.cell_items(i, j2));
-            }
-        }
+        });
         found.sort_unstable();
         found.dedup();
         found
@@ -504,6 +529,7 @@ impl Part {
             + of(&g.row_offset)
             + of(&g.start)
             + of(&g.items)
+            + of(&g.top)
     }
 
     fn corners(&self, k: u32) -> [[f64; 3]; 3] {
@@ -617,9 +643,13 @@ fn area2(p: [f64; 3], q: [f64; 3], r: [f64; 3]) -> f64 {
     (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
 }
 
+/// A part of a segment: where it begins and ends, and the fractions of the
+/// segment there.
+type Near = ([f64; 2], [f64; 2], [f64; 2]);
+
 /// The part of the segment a–b that may lie in the box `extent`, with some
 /// room; none where none does.
-fn within(a: [f64; 2], b: [f64; 2], extent: ([f64; 2], [f64; 2])) -> Option<([f64; 2], [f64; 2])> {
+fn within(a: [f64; 2], b: [f64; 2], extent: ([f64; 2], [f64; 2])) -> Option<Near> {
     let d = [b[0] - a[0], b[1] - a[1]];
     let (mut from, mut to) = (0.0f64, 1.0f64);
     for k in 0..2 {
@@ -639,6 +669,7 @@ fn within(a: [f64; 2], b: [f64; 2], extent: ([f64; 2], [f64; 2])) -> Option<([f6
         (
             if from == 0.0 { a } else { at(from) },
             if to == 1.0 { b } else { at(to) },
+            [from, to],
         )
     })
 }
@@ -1057,14 +1088,27 @@ impl Terrain {
             // (Of a long segment the part near it, so that its length is
             // not stepped along for every piece.)
             let near = match &self.parts {
-                Parts::One(_) => Some((a, b)),
+                Parts::One(_) => Some((a, b, [0.0, 1.0])),
                 Parts::Pieces(_) => within(a, b, p.extent),
             };
-            if let Some((a, b)) = near {
+            if let Some((a, b, _)) = near {
                 out.extend(p.grid.along(a, b).into_iter().map(|k| p.corners(k)));
             }
         }
         out
+    }
+
+    /// The place a + t·d on the plane of a triangle (no inside test: t is on
+    /// its boundary or inside by construction).
+    fn on_plane(a: [f64; 2], d: [f64; 2], t: f64, [p, q, r]: [[f64; 3]; 3]) -> GroundPoint {
+        let (x, y) = (a[0] + d[0] * t, a[1] + d[1] * t);
+        let den = area2(p, q, r);
+        let s = [x, y, 0.0];
+        let z = (area2(s, q, r) * p[2] + area2(p, s, r) * q[2] + area2(p, q, s) * r[2]) / den;
+        GroundPoint {
+            t,
+            point: [x, y, z],
+        }
     }
 
     /// Ground profile under the segment from `a` to `b` (x, y): runs of
@@ -1091,18 +1135,7 @@ impl Terrain {
             .filter_map(|c| Self::clip(c, a, d).map(|(t0, t1)| (t0, t1, c)))
             .collect();
         pieces.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.total_cmp(&y.1)));
-        let at = |t: f64, [p, q, r]: [[f64; 3]; 3]| -> GroundPoint {
-            let (x, y) = (a[0] + d[0] * t, a[1] + d[1] * t);
-            // On the triangle's plane (no inside test: t is on its boundary
-            // or inside by construction).
-            let den = area2(p, q, r);
-            let s = [x, y, 0.0];
-            let z = (area2(s, q, r) * p[2] + area2(p, s, r) * q[2] + area2(p, q, s) * r[2]) / den;
-            GroundPoint {
-                t,
-                point: [x, y, z],
-            }
-        };
+        let at = |t: f64, corners| Self::on_plane(a, d, t, corners);
         const GAP: f64 = 1e-9;
         let mut runs: Vec<Vec<GroundPoint>> = Vec::new();
         let mut reach = f64::NEG_INFINITY;
@@ -1117,7 +1150,7 @@ impl Terrain {
         }
         for run in &mut runs {
             run.sort_by(|x, y| x.t.total_cmp(&y.t));
-            run.dedup_by(|x, y| (x.t - y.t).abs() < 1e-10);
+            run.dedup_by(|x, y| (x.t - y.t).abs() < fan::SAME);
         }
         runs
     }

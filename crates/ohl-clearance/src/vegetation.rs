@@ -48,7 +48,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use ohl_core::budget::Budget;
 use ohl_core::grid::Cells;
-use ohl_terrain::Terrain;
+use ohl_terrain::{Fan, Terrain};
 
 use crate::checks::Wire;
 use crate::fall::{CIRCLE_TOLERANCE, Tree};
@@ -1118,6 +1118,7 @@ impl Fixed<'_> {
         // sheltered position can leave another one the nearest).
         entries.sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut exact: Option<Fall> = None;
+        let mut around = tree.around(ground);
         for (m, k, q, d, found) in entries {
             if exact.is_some_and(|e| m >= e.margin) {
                 break;
@@ -1135,8 +1136,12 @@ impl Fixed<'_> {
             };
             work.sectors += 1;
             let (rho, zeta, dir) = tree.plane(q);
-            let theta = self.resting(tree, ground, dir);
-            let value = if tree.in_sector(rho, zeta, theta) {
+            // (Above the standing trunk: outside, whatever the ground.)
+            let inside = zeta.atan2(rho - tree.root) <= tree.theta0
+                && self
+                    .resting(tree, &mut around, (rho, zeta, dir))
+                    .is_none_or(|theta| tree.in_sector(rho, zeta, theta));
+            let value = if inside {
                 Fall {
                     margin: self.margin_from(tree, h, k, d),
                     position: k,
@@ -1145,13 +1150,38 @@ impl Fixed<'_> {
                 }
             } else {
                 work.sheltered += 1;
-                self.sheltered_fall(ground, tree, k)
+                self.sheltered_fall(&mut around, tree, k)
             };
             if exact.is_none_or(|e| value.margin < e.margin) {
                 exact = Some(value);
             }
         }
         exact
+    }
+
+    /// The angle a falling tree's trunk rests at along `dir`: on the
+    /// ground ([`Tree::theta_min`]), or — the ground ignored
+    /// ([`VegetationParams::fall_through_ground`]) — straight below its
+    /// hinge, as where there is no ground. None where the trunk is certain
+    /// to pass the wire point (ρ, ζ) before it rests
+    /// ([`Tree::rests_above`]): the point is then within the sector's
+    /// angles, and the angle itself is not needed.
+    fn resting(
+        &self,
+        tree: &Tree,
+        around: &mut Fan<'_, Tree>,
+        (rho, zeta, dir): (f64, f64, [f64; 2]),
+    ) -> Option<f64> {
+        if self.params.fall_through_ground {
+            return Some(-std::f64::consts::FRAC_PI_2);
+        }
+        let seen = zeta.atan2(rho - tree.root);
+        if (-std::f64::consts::FRAC_PI_2..=tree.theta0).contains(&seen) {
+            tree.rests_above(around, dir, seen)
+        } else {
+            let down = -std::f64::consts::FRAC_PI_2;
+            Some(tree.rests_above(around, dir, down).unwrap_or(down))
+        }
     }
 
     /// The fall of `tree` onto position `k` whose nearest point lies
@@ -1161,19 +1191,7 @@ impl Fixed<'_> {
     /// within [`CIRCLE_TOLERANCE`] of the best (the bound reported). A
     /// swing arc is taken by its circle value (**Conservative**: the
     /// ground's shelter is not credited on an arc).
-    /// The angle a falling tree's trunk rests at along `dir`: on the
-    /// ground ([`Tree::theta_min`]), or — the ground ignored
-    /// ([`VegetationParams::fall_through_ground`]) — straight below its
-    /// hinge, as where there is no ground.
-    fn resting(&self, tree: &Tree, ground: &Terrain, dir: [f64; 2]) -> f64 {
-        if self.params.fall_through_ground {
-            -std::f64::consts::FRAC_PI_2
-        } else {
-            tree.theta_min(ground, dir)
-        }
-    }
-
-    fn sheltered_fall(&self, ground: &Terrain, tree: &Tree, k: usize) -> Fall {
+    fn sheltered_fall(&self, around: &mut Fan<'_, Tree>, tree: &Tree, k: usize) -> Fall {
         let shape = &self.geo.positions[k].shape;
         let a = self.allowance_of(k);
         let margin = |d: f64| shape.off_surface(d) - a;
@@ -1192,10 +1210,13 @@ impl Fixed<'_> {
                 bound_only: false,
             };
         };
-        let f = |q: P3| {
+        let mut f = |q: P3| {
             let (rho, zeta, dir) = tree.plane(q);
-            let theta = self.resting(tree, ground, dir);
-            tree.fall_distance(rho, zeta, theta)
+            match self.resting(tree, around, (rho, zeta, dir)) {
+                // As [`Tree::fall_distance`] within the sector.
+                None => (rho - tree.root).hypot(zeta) - tree.length,
+                Some(theta) => tree.fall_distance(rho, zeta, theta),
+            }
         };
         let pts = &w.wire.points;
         // Pieces by their bound: base distance less the root and L.
@@ -1506,10 +1527,7 @@ impl VegetationCheck {
         if blocks == 0 {
             return Ok(());
         }
-        let threads = std::thread::available_parallelism()
-            .map_or(1, |n| n.get())
-            .min(blocks)
-            .max(1);
+        let threads = ohl_core::parallel::count().min(blocks).max(1);
         let next = AtomicUsize::new(0);
         let stop = AtomicBool::new(false);
         let clock = budget.start();
@@ -1917,6 +1935,90 @@ mod tests {
             None,
         )
         .unwrap()
+    }
+
+    /// Whether the trunk passes a wire before it rests, found without the
+    /// ground's profile where the ground lies low (2026-12-27): every
+    /// result of an invented line over rough ground — wires sheltered by a
+    /// terrace, trees above and below it, with and without a root ball —
+    /// as with every resting angle worked out, bit for bit, in the same
+    /// order.
+    #[test]
+    fn the_ground_asked_only_where_it_decides_gives_the_same() {
+        let mut seed = 0x2545_f491_4f6c_dd1du64;
+        let mut rnd = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed >> 11) as f64 / (1u64 << 53) as f64
+        };
+        // Ground with a terrace 14 m high beside the line, and waves.
+        let z = |x: f64, y: f64| {
+            let step = 14.0 / (1.0 + (-(y - 12.0) / 1.5).exp());
+            500.0 + step + 1.5 * (x / 11.0).sin() + 0.05 * x
+        };
+        let o = [2_600_000.0, 1_200_000.0];
+        let ground: Vec<[f64; 3]> = (0..30_000)
+            .map(|_| {
+                let (x, y) = (rnd() * 340.0 - 20.0, rnd() * 100.0 - 50.0);
+                [o[0] + x, o[1] + y, z(x, y) + 0.2 * rnd()]
+            })
+            .collect();
+        let ground = Terrain::from_xyz(&ground, Some(20.0)).unwrap();
+        let wires: Vec<Wire> = (0..6)
+            .map(|k| {
+                let mut w = level_wire();
+                let (span, side) = (k % 2, k / 2);
+                w.span = span;
+                w.section = format!("S{side}");
+                w.points = (0..=25)
+                    .map(|i| {
+                        let t = f64::from(i) / 25.0;
+                        let x = 150.0 * (span as f64 + t);
+                        let y = 4.0 * side as f64 - 4.0;
+                        let up = 9.0 + 5.0 * side as f64 - 16.0 * t * (1.0 - t);
+                        [o[0] + x, o[1] + y, z(x, 0.0).max(500.0) + up]
+                    })
+                    .collect();
+                w
+            })
+            .collect();
+        let trees: Vec<[f64; 3]> = (0..12_000)
+            .map(|_| {
+                let (x, y) = (rnd() * 300.0, rnd() * 80.0 - 40.0);
+                [o[0] + x, o[1] + y, z(x, y) + 3.0 + rnd() * 25.0]
+            })
+            .collect();
+        for root_ball in [0.0, 0.1] {
+            let params = VegetationParams {
+                clearance: 3.0,
+                fall_in: true,
+                root_ball,
+                keep_all: true,
+                ..plain()
+            };
+            let run = |old: bool| {
+                crate::fall::ASK_THE_PROFILE.set(old);
+                let mut c = VegetationCheck::new(wires.clone(), &[5], params.clone());
+                for p in &trees {
+                    c.visit(Some(&ground), p[0], p[1], p[2], 5);
+                }
+                crate::fall::ASK_THE_PROFILE.set(false);
+                (c.work, c.points, c.finish())
+            };
+            let (old, new) = (run(true), run(false));
+            assert_eq!(new, old);
+            let (work, _, results) = new;
+            assert!(work.sheltered > 200, "{work:?}");
+            assert!(work.sectors > 2 * work.sheltered, "{work:?}");
+            assert!(results.iter().all(|r| r.fall_in > 0 && !r.all.is_empty()));
+            // On every core: the same.
+            let mut c = VegetationCheck::new(wires.clone(), &[5], params.clone());
+            let point = |p: &[f64; 3]| (p[0], p[1], p[2], 5);
+            c.visit_parallel(Some(&ground), &trees, point, &Budget::new())
+                .unwrap();
+            assert_eq!(c.finish(), old.2);
+        }
     }
 
     #[test]
