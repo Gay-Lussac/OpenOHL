@@ -238,6 +238,95 @@ fn a_wire_clamped_on_the_pole_loads_it() {
     assert!(pulled > 1e4, "the wire pulls: {pulled} N·m");
 }
 
+/// A pole whose type gives wind bands (`[[wind.band]]`): the bands are in
+/// the structure loads, not in the pole check, and in a case with wind
+/// both applications say so in a plain note; no usage and no count of
+/// what is not on the safe side changes (2026-12-27; before, nothing said
+/// so).
+#[test]
+fn the_wind_bands_beside_a_pole_are_said() {
+    let bare = std::fs::read_to_string(structures().join("type-05.ohls")).unwrap();
+    let banded = format!(
+        "{bare}\n[[wind.band]]\nfrom = \"25 m\"\nto = \"27 m\"\narea = \"2 m²\"\ndrag = 1.2\n"
+    );
+    let cables = ohl_cables::Library::load(&root().join("libraries/cables")).unwrap();
+    let of = |f: &str| root().join("examples/synthetic-line").join(f);
+    let weather = ohl_weather::WeatherCases::load(&of("weather-cases.ohlwc"))
+        .unwrap()
+        .cases;
+    let cases = ohl_loads::LoadCases::load(&of("load-cases.ohllc"))
+        .unwrap()
+        .cases;
+    // Of each case: its name, whether a band loads the structure, and in
+    // each application the usage, the notes and the marks.
+    let both = |text: &str| {
+        let mut types = ohl_structures::StructureLibrary::default();
+        for t in ohl_structures::StructureLibrary::load_dir(&structures())
+            .unwrap()
+            .iter()
+            .filter(|t| t.id != "type-05")
+        {
+            types
+                .insert(&structures().join(format!("{}.ohls", t.id)), t.clone())
+                .unwrap();
+        }
+        let path = structures().join("type-05.ohls");
+        types
+            .insert(&path, StructureType::parse(&path, text).unwrap())
+            .unwrap();
+        let line = ohl_line::Line::load(&of("synthetic-line-typed.ohl.json"))
+            .unwrap()
+            .resolve(&types, &ohl_structures::InsulatorLibrary::default())
+            .unwrap();
+        let budget = ohl_wirefe::default_fe_budget();
+        let mut loads =
+            ohl_loads::structure_loads(&line, &cables, &weather, &cases, &budget).unwrap();
+        ohl_loads::add_structure_wind(&mut loads, &line, &types, &weather);
+        let usage = ohl_loads::capacity::usage(&line, &types, &cables, &weather, &loads);
+        let run = run(
+            text,
+            &library_recipes(&loads, &weather, &line, "T6"),
+            &line_values(&loads, &line, "T6"),
+        );
+        cases
+            .iter()
+            .zip(&loads)
+            .map(|(case, l)| {
+                let u = usage.iter().find(|u| u.case == case.name).unwrap();
+                let s = u.structures.iter().find(|s| s.structure == "T6").unwrap();
+                let p = pole(&run, &case.name);
+                (
+                    case.name.clone(),
+                    l.loads
+                        .iter()
+                        .any(|a| a.structure == "T6" && a.point.is_empty()),
+                    (s.pole.as_ref().unwrap().usage, s.notes.clone(), s.noted),
+                    (p.usage, p.notes.clone()),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let says = |notes: &[String]| {
+        let said: Vec<_> = notes
+            .iter()
+            .filter(|n| n.contains("the type's wind bands are not in this check"))
+            .collect();
+        assert!(said.iter().all(|n| !ohl_loads::capacity::marks(n)));
+        said.len()
+    };
+    let (without, with) = (both(&bare), both(&banded));
+    let mut windy = 0;
+    for (a, b) in without.iter().zip(&with) {
+        assert_eq!((says(&a.2.1), says(&a.3.1)), (0, 0), "{}: no band", a.0);
+        assert!(!a.1);
+        let n = usize::from(b.1);
+        assert_eq!((says(&b.2.1), says(&b.3.1)), (n, n), "{}", b.0);
+        assert_eq!((a.2.0, a.2.2, a.3.0), (b.2.0, b.2.2, b.3.0), "{}", b.0);
+        windy += n;
+    }
+    assert!(windy > 0 && windy < with.len(), "{windy} case(s) with wind");
+}
+
 /// An invented pole, 1 kN across and 20 kN down at its top.
 fn invented(pole: &str) -> StructureRun {
     let text = format!(

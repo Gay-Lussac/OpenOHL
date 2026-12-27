@@ -707,6 +707,8 @@ drag = 3.0         # drag (force) coefficient
 
 Each band: bottom and top above the ground, projected area, drag coefficient (from the structure's design or the code used; e.g. about 2.8–3.2 for lattice faces, 0.7–1.2 for round poles). The structure loads add pressure × drag × area per band in every load case with wind ([Structure loads](loads.md#structure-loads)).
 
+The bands are in the list of structure loads only, in no check: not in the allowable loads, the finite-element check or the pole check. A pole takes the wind on its shaft, by the shaft's own diameter and drag; the wind on its arms and equipment is in no pole check, with or without bands ([Pole check](../theory/structures-fe.md#pole-check)). In a case with wind the notes of a pole whose type gives bands say so.
+
 ### Load cases of the structure
 
 `[[load_case]]` tables hold the structure's own load cases: recipes saying how the line's loads act on it, for the structure application ([Structure load cases](structure-load-cases.md)). The line run does not read them.

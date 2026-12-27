@@ -629,9 +629,13 @@ from a CSV without a case, keeps factor 1.
 
 **Without a density** the pole has no weight of its own: its axial force and its P-Delta lack it, **not on the safe side**, said on the result (`[not on the safe side: the pole's own weight left out (no density given): …]`, 2026-12-21, `ohl_loads::pole::pole_marks`); safe with the density given.
 
-Not included in this generic check: foundation (embedment) check, shear, deflection limits, guyed poles (use an `.ohlfe` model with cables), the wind on crossarms and equipment. Shafts checked by a design code take shear and torsion into account.
+Not included in this generic check: the foundation (embedment), shear, torsion, deflection limits, guyed poles (use an `.ohlfe` model with cables). A shaft checked by a design code takes shear and torsion into account. **Not on the safe side**, and said on every generic pole check's result (2026-11-08), never shown as passing: `[not on the safe side: generic check: shear and torsion not checked (no design code)]`. Exact: the checks of the design code. The foundation has its own application ([Foundations](foundations.md)).
 
-**Simplification:** what is not included is not on the safe side: the wind on crossarms and equipment is missing from the moment (unsafe), and torsion, shear and the foundation are not checked. Said on every generic pole check's result (2026-11-08): `[not on the safe side: generic check: shear and torsion not checked (no design code)]`, never shown as passing. Exact: their loads at the attachment points, and the checks of the design code.
+**A pole's crossarms and equipment** are in **no** check of a pole, generic or by a design code: the shaft takes the loads at its points (the wires' and their strings', with their lever), its own weight, and the wind and the ice on itself. The arms' own weight, and the wind, ice and snow on them, are missing from its bending, its axial force and its torsion. **Simplification, not on the safe side:** most of all for a wind along the line, which blows on the whole length of arms across it, and for arms on one side only, whose weight, ice and snow bend the pole. **The mark above does not name them** (corrected 2026-12-27: this page read as if it did):
+
+- **OHL-Structure** lists it with the parts of the design not covered, when a point of the pole stands off its axis: *Arms and their fixing to the shaft*. Closer there: the arms' weight, wind, ice and snow typed as forces at points of the structure, in the load cases of the structure file.
+- **OHL-Design** does not say it, and nothing in a structure type gives these loads to its pole check.
+- **The type's wind bands** (`[[wind.band]]`) are not in the pole check: they can hold the shaft, whose wind would count twice. They are in the list of structure loads only; in a case with wind the notes of both applications say so (2026-12-27).
 
 ## Validation
 

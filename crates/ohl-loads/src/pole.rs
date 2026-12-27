@@ -123,6 +123,20 @@ pub(crate) fn pole_body(
     b
 }
 
+/// Said of the wind on a pole whose type gives wind bands ([`bands_note`]).
+const BANDS_BESIDE: &str = "the wind is on the pole's shaft alone (pressure × drag × diameter): \
+     the type's wind bands are not in this check, only in the list of structure loads, since they \
+     can hold the shaft too; what stands beside the shaft (arms, equipment) has no wind here";
+
+/// What is said of a pole check with the factored `wind` on the shaft where
+/// the type `t` gives wind bands (`[[wind.band]]`; 2026-12-27: before,
+/// nothing, though a model's member wind says it). None: no bands, or no
+/// wind.
+pub fn bands_note(t: &ohl_structures::StructureType, wind: [f64; 2]) -> Option<&'static str> {
+    let bands = t.wind.as_ref().is_some_and(|w| !w.bands.is_empty());
+    (bands && wind != [0.0; 2]).then_some(BANDS_BESIDE)
+}
+
 /// What the check of `pole` leaves out of its usage beside what the core
 /// says itself, each with why it can be unsafe and what makes it safe:
 /// said in what governs, in both applications and on the command line

@@ -1309,6 +1309,9 @@ impl Analyses {
             let [tx, ty] = body.towards_xy();
             [tx * body.factored(), ty * body.factored()]
         });
+        if let Some(n) = crate::pole::bands_note(t, on_pole.wind) {
+            notes.push(format!("pole: {n}"));
+        }
         // A tilted base (the measured foot movements, decided 2026-11-16):
         // the pole and its loads lean; the larger usage of with and
         // without the lean is kept (on the safe side).

@@ -1107,6 +1107,7 @@ fn pole_case(
         }
     }
     on_pole.wind = wind;
+    notes.extend(ohl_loads::pole::bands_note(t, wind).map(str::to_owned));
     // Its base tilted (the line's measured foot movements): the larger
     // usage of leaning and upright.
     let base = match ground {

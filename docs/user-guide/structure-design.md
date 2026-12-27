@@ -213,7 +213,11 @@ the cross-section library's materials, for wood the strength class's 5 %
 modulus (on the safe side); a typed value wins.
 
 The arms of a pole are drawn only: they are neither designed nor checked
-here, and neither is the foundation.
+here, and neither is the foundation. Their weight, and the wind, ice and
+snow on them, are not in the shaft's check either, which is not on the
+safe side ([Pole check](../theory/structures-fe.md#pole-check)); in
+OHL-Structure they can be typed as forces at points in the structure's
+load cases.
 
 Under them: the number of capacity rows by height (`[[pole.capacity]]`,
 edited in the file), then what level 3 still lacks, or *The pole check

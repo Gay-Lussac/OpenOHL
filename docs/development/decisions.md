@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (what a pole check takes of its arms)
+
+Built, in active development (not approved yet).
+
+- **The theory page said more than the program does.** The mark on a generic pole check names shear and torsion, not the
+  crossarms; a shaft checked by a design code has no mark of them. [Pole check](../theory/structures-fe.md#pole-check)
+  now says what the shaft takes (the loads at its points, its own weight, wind and ice), that nothing of the arms
+  themselves reaches it, and that their loads can be typed in OHL-Structure only.
+- **A pole whose type gives wind bands**: in a case with wind the notes of both applications say that the bands are not
+  in the pole check, as those of a model already did. They stay out: a band can hold the shaft, whose wind would count
+  twice. No result changes.
+
 ## 2026-12-27 (one colour for what is not on the safe side)
 
 Built, in active development (not approved yet). Guide: [red notes](../user-guide/desktop-app.md#red-notes-are-always-in-sight),
