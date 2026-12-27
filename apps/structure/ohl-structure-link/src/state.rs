@@ -343,11 +343,14 @@ impl Gather {
 
     fn notes(&mut self, notes: &[String], of: &str) {
         for n in notes {
-            // (The capacity method's own count of the marked members: they
-            // are counted themselves.)
-            if n.contains(NOT_SAFE_NOTE) && !n.starts_with("member capacities:") {
+            // (The capacity method's count of the marked members: they are
+            // counted themselves. What its plugin says of the method counts.)
+            if n.starts_with(ohl_member_check::METHOD_NOTE) && !ohl_member_check::method_warns(n) {
+                continue;
+            }
+            if n.contains(NOT_SAFE_NOTE) {
                 self.add(Standing::NotSafe, of.to_owned(), n);
-            } else if n.contains(NOT_ALL_CHECKED_NOTE) {
+            } else if ohl_document::is_open(n) {
                 self.add(Standing::NotAllChecked, of.to_owned(), n);
             }
         }
@@ -536,6 +539,29 @@ mod tests {
         );
         assert_eq!(
             state("NOT ON THE SAFE SIDE: the measured foot movements not taken").standing(),
+            Standing::NotSafe
+        );
+        // Not checked, whatever words stand before it (2026-12-26; before,
+        // a plain pass).
+        assert_eq!(
+            state("wind 2: NOT CHECKED: no pressure given").standing(),
+            Standing::NotAllChecked
+        );
+        // The method's note counts what its plugin says of the method, not
+        // its count of the members, which are counted themselves.
+        let method = "member capacities: the invented method — method m of the plugin p";
+        assert!(state(method).passes());
+        let counted =
+            format!("{method}; 2 member(s) NOT ON THE SAFE SIDE: part of their check not done (…)");
+        assert!(state(&counted).passes());
+        assert_eq!(
+            state("member capacities: buckling only, tension NOT CHECKED — method m of p")
+                .standing(),
+            Standing::NotAllChecked
+        );
+        assert_eq!(
+            state("member capacities: NOT ON THE SAFE SIDE: no buckling — method m of p")
+                .standing(),
             Standing::NotSafe
         );
         // Older than the file: at best not all checked.

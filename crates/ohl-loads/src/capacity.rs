@@ -352,10 +352,11 @@ pub const APPROXIMATE_FE: &str =
     "approximate: fe (tension-only members kept active, set did not settle)";
 
 /// Whether a note says something was left out that can make a usage too
-/// low: `NOT ON THE SAFE SIDE`, or `NOT CHECKED` (a plugin without a
-/// result).
+/// low, or was not checked: the words that make a note red in every report
+/// and window ([`ohl_document::is_warning`]; before 2026-12-26, not a bare
+/// `NOT CHECKED` or `NOT ALL CHECKED`, which passed plainly).
 pub fn marks(note: &str) -> bool {
-    note.contains("NOT ON THE SAFE SIDE") || note.contains(ohl_member_check::NOT_CHECKED)
+    ohl_document::is_warning(note)
 }
 
 /// What a structure comes to over every load case: the governing case

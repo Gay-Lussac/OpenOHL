@@ -11,6 +11,7 @@ authors.workspace = true
 [dependencies]
 ohl-core.workspace = true
 ohl-cables.workspace = true
+ohl-document.workspace = true
 ohl-line.workspace = true
 ohl-structures.workspace = true
 ohl-sections.workspace = true

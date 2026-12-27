@@ -20,6 +20,11 @@ Built, in active development (not approved yet).
   its members, as does the note of a structure above the height the standard gives snow for. A pole's shaft takes no
   snow, given or not: nothing is said there.
 - The note of ice and snow on a structure without members or pole is written in the same capitals, so it is red.
+- **A note that says only NOT CHECKED or NOT ALL CHECKED is no plain pass either.** A member check's plugin that says of
+  its method that a part is NOT CHECKED had its words in the notes while the structure passed. The state of a structure
+  in the line's checks and in OHL-Structure asks the one place that decides these words (`ohl_document::is_warning`); in
+  OHL-Structure what the plugin says of its method counts too, not the counts of members in the same note, since those
+  members are counted themselves (`ohl_member_check::method_warns`).
 
 ## 2026-12-27 (a string's library label taken off: it keeps all its entry gave)
 

@@ -112,6 +112,31 @@ pub fn host() -> Result<&'static ohl_plugins::WasmHost, String> {
 /// Said for a member the plugin gave nothing for.
 pub const NOT_CHECKED: &str = "NOT CHECKED, NOT ON THE SAFE SIDE";
 
+/// What [`NOT_CHECKED`] members are said to be in the method's note.
+const NOTHING_RETURNED: &str = "the plugin returned nothing for them";
+
+/// How the core's count of the members with part of their check not done
+/// goes on ([`ohl_structures_fe::check::marks_note`]).
+const PART_NOT_DONE: &str = "part of their check not done";
+
+/// How every note begins that says by which method the members' capacities
+/// are ([`Checked::notes`]).
+pub const METHOD_NOTE: &str = "member capacities:";
+
+/// Whether the method's note `note` ([`METHOD_NOTE`]) warns of its own
+/// ([`ohl_document::is_warning`]): in what the plugin says of its method. Not
+/// its counts of members without a result or with part of their check not
+/// done, nor that the plugin did not run: those members are marked each, and
+/// counted themselves.
+pub fn method_warns(note: &str) -> bool {
+    let not_run = ohl_structures_fe::check::PLUGIN_NOT_RUN;
+    let own = note
+        .replace(not_run, "")
+        .replace(&format!("{NOT_CHECKED}: {NOTHING_RETURNED}"), "")
+        .replace(&format!("{}: {PART_NOT_DONE}", ohl_document::NOT_SAFE), "");
+    ohl_document::is_warning(&own)
+}
+
 /// The mark a design code's plugin puts before a limit of the code a
 /// member breaks, in what governs it (`[limit exceeded: KL/r 210 above 200
 /// (bracing, ASCE 10-97 3.4) …]`; 2026-12-21). Such a member fails
@@ -1040,7 +1065,7 @@ fn check_in(
     };
     if bare > 0 {
         note.push_str(&format!(
-            "; {bare} member(s) {NOT_CHECKED}: the plugin returned nothing for them, so an \
+            "; {bare} member(s) {NOT_CHECKED}: {NOTHING_RETURNED}, so an \
              overload there would not be found (each member's line says what is missing)"
         ));
     }

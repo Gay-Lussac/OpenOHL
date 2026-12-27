@@ -119,7 +119,8 @@ impl Verdict {
 
     fn notes(&mut self, notes: &[String]) {
         for n in notes {
-            if n.contains("NOT ON THE SAFE SIDE") || n.contains(NOT_SAFE) {
+            // (Not checked, whatever words stand before it, too; 2026-12-26.)
+            if ohl_structure_link::state::is_warning(n) || n.contains(NOT_SAFE) {
                 self.not_safe_notes.insert(n.clone());
             }
         }
@@ -376,7 +377,7 @@ impl DesignState {
                 }
                 if !v.not_safe_notes.is_empty() {
                     s.push(format!(
-                        "{} note(s) NOT ON THE SAFE SIDE in the results.",
+                        "{} note(s) NOT ON THE SAFE SIDE or not checked in the results.",
                         v.not_safe_notes.len()
                     ));
                 }

@@ -279,3 +279,19 @@ fn a_mark_in_a_case_using_less_counts() {
         UsageStatus::Over
     );
 }
+
+/// A note that says only NOT CHECKED or NOT ALL CHECKED (a plugin's word on
+/// its method) counts as one that says NOT ON THE SAFE SIDE: before
+/// 2026-12-26 it stood in the notes and the structure passed plainly.
+#[test]
+fn a_bare_not_checked_counts() {
+    let method = "model: member capacities: an invented method";
+    assert!(!capacity::marks(method));
+    for own in ["buckling NOT CHECKED", "NOT ALL CHECKED: angles alone"] {
+        assert!(capacity::marks(&format!("{method}, {own}")), "{own}");
+    }
+    assert!(capacity::marks(
+        "model: NOT ON THE SAFE SIDE: a load left out"
+    ));
+    assert!(!capacity::marks("model: not checked by OpenOHL"));
+}

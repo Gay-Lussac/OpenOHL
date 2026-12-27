@@ -4732,6 +4732,7 @@ dependencies = [
  "nalgebra",
  "ohl-cables",
  "ohl-core",
+ "ohl-document",
  "ohl-line",
  "ohl-member-check",
  "ohl-sections",
@@ -4748,6 +4749,7 @@ name = "ohl-member-check"
 version = "0.0.4"
 dependencies = [
  "ohl-core",
+ "ohl-document",
  "ohl-plugins",
  "ohl-sections",
  "ohl-structures",
