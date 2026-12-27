@@ -286,6 +286,7 @@ fn every_structure_is_confirmed_created_and_run() {
     assert!(has(&h, "Largest usage") && has(&h, "of the 3 structures run"));
     h.state_mut().ready().unwrap().go_to_structure("T2");
     h.run_steps(3);
+    crate::tests::note_colours::assert_red(&h, "Load cases by a design code");
     shot(&mut h, "line-made-cases");
 
     // Its report, made at once: every structure, what is not checked first.

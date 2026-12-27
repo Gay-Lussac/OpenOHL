@@ -57,7 +57,7 @@ mod navigation;
 mod network;
 mod network_branches;
 mod network_windows;
-mod note_colours;
+pub(crate) mod note_colours;
 mod objects;
 mod other_line_winds;
 mod parts_window;

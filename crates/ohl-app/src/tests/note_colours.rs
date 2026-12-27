@@ -57,7 +57,7 @@ fn not_red(h: &Harness<'_, App>) -> Vec<String> {
 }
 
 /// Every note painted now is red (`what`: the window, for the message).
-pub(super) fn assert_red(h: &Harness<'_, App>, what: &str) {
+pub(crate) fn assert_red(h: &Harness<'_, App>, what: &str) {
     let other = not_red(h);
     assert!(other.is_empty(), "{what}:\n{}", other.join("\n"));
 }

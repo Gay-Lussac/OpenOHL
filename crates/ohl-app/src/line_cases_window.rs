@@ -1043,7 +1043,7 @@ impl LineCasesWindow {
         } else if summary.all_checked() {
             ui.visuals().text_color()
         } else {
-            ui.visuals().warn_fg_color
+            crate::check_help::note_colour(ui, &words)
         };
         ui.add_space(4.0);
         ui.colored_label(colour, egui::RichText::new(words).strong());
@@ -1428,7 +1428,13 @@ impl LineCasesWindow {
                     let hover = (s.open.iter().take(6).map(String::as_str))
                         .collect::<Vec<_>>()
                         .join("\n\n");
-                    text(c, egui::RichText::new(open).color(warn), hover);
+                    // (Red where any of them says it, the clipped ones too.)
+                    let open = egui::RichText::new(open);
+                    let open = match s.open.iter().any(|o| ohl_document::is_warning(o)) {
+                        true => open.color(bad),
+                        false => open.color(warn),
+                    };
+                    text(c, open, hover);
                     let governing = governing_of(r);
                     text(c, clipped(&governing, 60).into(), governing);
                 });

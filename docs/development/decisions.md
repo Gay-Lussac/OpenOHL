@@ -22,7 +22,8 @@ roadmap O34 part 13. No calculation and no format changes.
   internal clearances fold their other notes, as the others do.
 - **Two texts say it in the same words now:** the settings of the band levels wrote "Not on the safe side".
 - **Kept:** a structure's usage drawn violet where something is not checked: that is a class of result beside green,
-  orange and red, not a note. The head line of a report that is not all checked stays orange.
+  orange and red, not a note. The head line of a report that is not all checked stays orange;
+  that of the load cases by a design code is red now, as in the check windows.
 - **Thermal rating, Clearance page:** the notes stood above the head line, which did not count them all. They stand under
   it now, and it counts them, those of the ground too.
 - **A test reads the colours the windows paint**, not the source: it opens every check and analysis window, goes
