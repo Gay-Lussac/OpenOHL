@@ -1362,8 +1362,10 @@ impl FoundationPanel {
             ui.add_space(4.0);
             let picked = self.picked.filter(|_| current);
             let wide = ui.available_width();
+            // (Where it was read last, for each foundation: another one's answer
+            // begins at its top.)
             egui::ScrollArea::both()
-                .id_salt("foundation-answer")
+                .id_salt(("foundation-answer", &s.answer.results.foundation))
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
                     clicked = first_rows(ui, s, current, picked);
