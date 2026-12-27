@@ -198,15 +198,9 @@ fn another_entry_in_the_window_drops_the_old_ones_values() {
             library.get(POST),
             library.get(TWIN).unwrap(),
         );
-        let but_shown = |x: &InsulatorString| {
-            let mut m = kept(x);
-            // The window writes the entry's numbers it shows.
-            for name in ["wind_area", "stiffness"] {
-                m.remove(name);
-            }
-            (m, x.insulator.clone(), x.shapes.clone())
-        };
-        assert_eq!(but_shown(x), but_shown(&table), "{label}");
+        let all_of =
+            |x: &InsulatorString| (kept(x), x.weight, x.insulator.clone(), x.shapes.clone());
+        assert_eq!(all_of(x), all_of(&table), "{label}");
         assert!(!x.post && x.cantilever_load.is_none() && x.exit_angle_deg.is_none());
         assert!(x.ice_diameter.is_none() && x.max_load.is_none());
         // S11's compression is its own, not the entry's.

@@ -8,6 +8,24 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (the strings window shows what is stored)
+
+Built, in active development (not approved yet). Guide: [the strings
+window](../user-guide/tools-general.md#edit-on-a-string). No format changes.
+
+- **The strings window opened with the library's values filled in,** and
+  Apply made them the string's own: an entry edited later no longer reached
+  it. It opens with what is stored now, what the entry gives dimmed, as the
+  Edit window does. A changed string is given none of its entry's values; the
+  strings beside it, their order, points and wire points stay as stored.
+- **Apply without a change** writes nothing and makes no step to undo. A
+  structure type's strings stay the type's; with a change they become the
+  structure's own, their library labels with them, not the entries' values.
+- **A post entry chosen** for a string that was none ticks *post insulator*
+  at once (before, only once applied). The tick is the entry's: it is written as
+  the string's own only where the string has a post's value of its own (a
+  rating, an exit angle, a hinge, an ice diameter).
+
 ## 2026-12-27 (the checks on a survey's points faster, with the same results)
 
 Built, in active development (not approved yet).

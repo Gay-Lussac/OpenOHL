@@ -375,6 +375,14 @@ pub(super) fn editor_window(
     if outcome.is_some() {
         r.circuit_warned = None;
     }
+    // Strings left as they were: nothing to write, no step to undo.
+    if let (Some(Outcome::Apply), Form::String(f)) = (&outcome, &form)
+        && !f.changed(&r.model)
+    {
+        r.status = Some((format!("{}: nothing changed", f.structure), false));
+        r.editor = None;
+        return;
+    }
     // A new jumper joining two different circuits: the join window first
     // (as [`Ready::add_jumper`]).
     if let (Some(Outcome::Apply), Form::Jumper(f)) = (&outcome, &form)

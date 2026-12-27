@@ -151,7 +151,7 @@ pub(crate) fn replace(
     *strain = new.kind == AssemblyKind::Strain;
     let drop = |own: &mut Option<f64>, entrys: Option<f64>| {
         if let (Some(a), Some(b)) = (*own, entrys)
-            && (a - b).abs() <= 1e-9 * b.abs()
+            && same(a, b)
         {
             *own = None;
         }
@@ -176,6 +176,101 @@ pub(crate) fn replace(
     }
     if max_load.is_none() && compression.is_none() && cantilever_load.is_none() {
         *ratings = None;
+    }
+}
+
+/// The same value, to the digits a file keeps.
+fn same(a: f64, b: f64) -> bool {
+    (a - b).abs() <= 1e-9 * b.abs()
+}
+
+/// What an assembly gives a string that has none of its own, as the program
+/// takes it when the line is read.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Gives {
+    /// The assembly.
+    pub id: String,
+    /// It makes the string a post.
+    pub post: bool,
+    /// Weight, N (a V's: this leg's share).
+    pub weight: f64,
+    /// Wind area, m² (a V's: this leg's share).
+    pub wind_area: f64,
+    /// A post's compression rating, N.
+    pub compression: Option<f64>,
+    /// A post's cantilever rating, N.
+    pub cantilever_load: Option<f64>,
+    /// A post's ice diameter, m.
+    pub ice_diameter: Option<f64>,
+    /// Limits.
+    pub limits: ohl_line::StringLimits,
+}
+
+impl Gives {
+    /// What `a` gives one of `legs` strings to one wire point.
+    pub fn of(a: &InsulatorAssembly, legs: usize) -> Self {
+        let post = a.kind == AssemblyKind::Post;
+        let share = if a.kind == AssemblyKind::VString {
+            1.0 / legs.max(1) as f64
+        } else {
+            1.0
+        };
+        let l = a.limits();
+        Self {
+            id: a.id.clone(),
+            post,
+            weight: a.weight.si() * share,
+            wind_area: a.wind_area.si() * share,
+            compression: a.compression_load.map(|f| f.si()).filter(|_| post),
+            cantilever_load: a.cantilever_load.map(|f| f.si()).filter(|_| post),
+            ice_diameter: a.ice_diameter.map(|d| d.si()).filter(|_| post),
+            limits: ohl_line::StringLimits {
+                max_load: l.max_load,
+                max_swing_deg: l.max_swing_deg,
+                max_swing_across_deg: l.max_swing_across_deg,
+                max_swing_along_deg: l.max_swing_along_deg,
+            },
+        }
+    }
+
+    /// `resolved`, a string that is not stored itself (its structure type's),
+    /// without what the assembly gives it: a value equal to the assembly's is
+    /// the assembly's. Its clamp stays: a string of the structure's own does
+    /// not take that from its assembly.
+    pub fn taken_from(&self, resolved: &InsulatorString) -> InsulatorString {
+        let mut own = resolved.clone();
+        if same(own.weight, self.weight) {
+            own.weight = 0.0;
+        }
+        if same(own.wind_area, self.wind_area) {
+            own.wind_area = 0.0;
+        }
+        // A type gives none.
+        own.stiffness = None;
+        own.post &= !self.post;
+        for (v, entrys) in [
+            (&mut own.compression, self.compression),
+            (&mut own.cantilever_load, self.cantilever_load),
+            (&mut own.ice_diameter, self.ice_diameter),
+            (&mut own.max_load, self.limits.max_load),
+            (&mut own.max_swing_deg, self.limits.max_swing_deg),
+            (
+                &mut own.max_swing_across_deg,
+                self.limits.max_swing_across_deg,
+            ),
+            (
+                &mut own.max_swing_along_deg,
+                self.limits.max_swing_along_deg,
+            ),
+        ] {
+            if v.zip(entrys).is_some_and(|(a, b)| same(a, b)) {
+                *v = None;
+            }
+        }
+        if own.max_load.is_none() && own.compression.is_none() && own.cantilever_load.is_none() {
+            own.ratings = None;
+        }
+        own
     }
 }
 

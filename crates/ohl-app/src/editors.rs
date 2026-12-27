@@ -261,7 +261,8 @@ pub struct LibraryString {
     pub strain: bool,
 }
 
-/// A string in an editor.
+/// A string in an editor: as stored, what its library entry gives it left
+/// out (the window shows that dimmed).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct StringRow {
     /// Label.
@@ -272,13 +273,13 @@ pub struct StringRow {
     pub wire: String,
     /// Insulator assembly from the library.
     pub insulator: Option<String>,
-    /// Weight, N.
+    /// Weight, N (0: its insulator's, if any).
     pub weight: f64,
     /// Compression it may take, N (none: tension only).
     pub compression: Option<f64>,
     /// Area the wind blows on, m² (0: its insulator's, if any).
     pub wind_area: f64,
-    /// Axial stiffness EA, N (kept as it was).
+    /// Axial stiffness EA, N (kept as it was; none: its insulator's).
     pub stiffness: Option<f64>,
     /// A strain string, lined up with its conductor.
     pub strain: bool,
@@ -321,6 +322,8 @@ pub struct GivenHere {
 pub struct PostRow {
     /// A post insulator.
     pub post: bool,
+    /// It is one because its library entry is: not written as its own.
+    pub by_entry: bool,
     /// On a hinged base (a braced post).
     pub hinged: bool,
     /// Its rated load across it at its top, N.
@@ -335,27 +338,6 @@ pub struct PostRow {
     /// A fixed post's ice diameter, m (none: its library post's; else no
     /// ice on it; 2026-12-26).
     pub ice_diameter: Option<f64>,
-}
-
-impl PostRow {
-    /// String `x`'s own post values: the stored line's (a library post's
-    /// `post` flag as resolved).
-    pub fn of(model: &Model, structure: &str, x: &ohl_line::InsulatorString) -> Self {
-        let own = model
-            .stored_line()
-            .and_then(|l| l.structure(structure))
-            .and_then(|s| s.string(&x.label));
-        let o = own.unwrap_or(x);
-        Self {
-            post: x.post,
-            hinged: o.hinged,
-            cantilever_load: o.cantilever_load,
-            exit_angle_deg: o.exit_angle_deg,
-            exit_direction_deg: o.exit_direction_deg,
-            hinge_friction_nm: o.hinge_friction_nm,
-            ice_diameter: o.ice_diameter,
-        }
-    }
 }
 
 /// Shapes of the strings of a new wire point.
@@ -593,6 +575,9 @@ impl Form {
                         "{} has a wire point with set {set} already",
                         f.structure
                     ));
+                }
+                if !reset && !f.changed(model) {
+                    return f.as_stored(stored);
                 }
                 f.command(stored, &model.line, reset)
             }
@@ -862,20 +847,6 @@ pub(crate) const STRING_HELP: &str = "A string is one straight insulating member
      another string's wire point.\n\nApply makes it one change of the project: Edit › Undo \
      (⌘Z) takes it back. Cancel (Escape) changes nothing. Hover a field for what it does.";
 
-/// What string `x`'s own ratings are (as stored; not as resolved with its
-/// insulator's); a type's string: as resolved.
-pub(crate) fn own_ratings(
-    model: &Model,
-    structure: &str,
-    x: &ohl_line::InsulatorString,
-) -> Option<ohl_structures::RatingKind> {
-    model
-        .stored_line()
-        .and_then(|l| l.structure(structure))
-        .and_then(|s| s.string(&x.label))
-        .map_or(x.ratings, |o| o.ratings)
-}
-
 /// What a string's or post's ratings are (decided 2026-12-08): not
 /// stated, failing loads or design values. Whether it changed.
 pub(crate) fn ratings_ui(ui: &mut egui::Ui, v: &mut Option<ohl_structures::RatingKind>) -> bool {
@@ -909,43 +880,21 @@ pub(crate) fn ratings_ui(ui: &mut egui::Ui, v: &mut Option<ohl_structures::Ratin
     changed
 }
 
-/// The compression string `x` may take of its own (a library post's is its
-/// entry's: as its own, with the kind of its ratings left out, a design
-/// value would read as a failing load); a structure type's string: as it
-/// is.
-fn own_compression(model: &Model, structure: &str, x: &ohl_line::InsulatorString) -> Option<f64> {
-    model
-        .stored_line()
-        .and_then(|l| l.structure(structure))
-        .and_then(|s| s.string(&x.label))
-        .map_or(x.compression, |o| o.compression)
-}
-
-/// String `x`'s own limits (as stored; not those its insulator gives,
-/// which the resolved line has too); a type's string: as resolved.
-fn own_limits(
-    model: &Model,
-    structure: &str,
-    x: &ohl_line::InsulatorString,
-) -> ohl_line::StringLimits {
-    model
-        .stored_line()
-        .and_then(|l| l.structure(structure))
-        .and_then(|s| s.string(&x.label))
-        .map_or(x.limits(), |o| o.limits())
-}
-
 /// An optional limit: ticked, given (`default` when ticked first);
 /// unticked, not given. `angle`: degrees from 0 to 180, else a force, N.
+/// `entrys`: its library entry (id) and the value that one gives, shown
+/// dimmed while none is given here, and the first value when ticked.
 /// Whether it changed.
 pub(crate) fn optional_value(
     ui: &mut egui::Ui,
     name: &str,
     v: &mut Option<f64>,
     default: f64,
+    entrys: (&str, Option<f64>),
     angle: bool,
     tip: &str,
 ) -> bool {
+    let default = entrys.1.unwrap_or(default);
     let mut on = v.is_some();
     let mut changed = ui.checkbox(&mut on, name).on_hover_text(tip).changed();
     if changed {
@@ -964,18 +913,34 @@ pub(crate) fn optional_value(
                 .suffix(" N")
         };
         changed |= ui.add(drag.max_decimals(3)).on_hover_text(tip).changed();
+    } else if let (id, Some(e)) = entrys {
+        let unit = if angle { "°" } else { " N" };
+        entrys_label(ui, id, format!("{e}{unit}"));
     }
     changed
+}
+
+/// A value of library entry `id`, dimmed beside its field.
+fn entrys_label(ui: &mut egui::Ui, id: &str, text: String) {
+    ui.label(egui::RichText::new(text).weak())
+        .on_hover_text(format!("From library entry {id}"));
 }
 
 /// A string's limits (kept, shown, checked by Checks › String checks): the tension
 /// it is rated for and the swings it may take, each optional. Whether one
 /// changed.
-pub(crate) fn limits_ui(ui: &mut egui::Ui, l: &mut ohl_line::StringLimits) -> bool {
+pub(crate) fn limits_ui(
+    ui: &mut egui::Ui,
+    l: &mut ohl_line::StringLimits,
+    gives: Option<&crate::tables::kept_values::Gives>,
+) -> bool {
     const NOTE: &str = "Compared with the string as solved by Checks › String checks (and \
                         `ohl strings`) in the weather cases of its rules; a plugin may read \
                         it too. Unticked: not given (its insulator's, if the library entry \
                         gives one)";
+    let entrys = |v: fn(&ohl_line::StringLimits) -> Option<f64>| {
+        gives.map_or(("", None), |g| (g.id.as_str(), v(&g.limits)))
+    };
     let mut changed = false;
     ui.horizontal(|ui| {
         ui.label("limits").on_hover_text(NOTE);
@@ -984,6 +949,7 @@ pub(crate) fn limits_ui(ui: &mut egui::Ui, l: &mut ohl_line::StringLimits) -> bo
             "max load",
             &mut l.max_load,
             100_000.0,
+            entrys(|l| l.max_load),
             false,
             &format!("The tension it is rated for. {NOTE}"),
         );
@@ -992,6 +958,7 @@ pub(crate) fn limits_ui(ui: &mut egui::Ui, l: &mut ohl_line::StringLimits) -> bo
             "max swing",
             &mut l.max_swing_deg,
             60.0,
+            entrys(|l| l.max_swing_deg),
             true,
             &format!("The swing from straight down it may take, any direction. {NOTE}"),
         );
@@ -1003,6 +970,7 @@ pub(crate) fn limits_ui(ui: &mut egui::Ui, l: &mut ohl_line::StringLimits) -> bo
             "across",
             &mut l.max_swing_across_deg,
             60.0,
+            entrys(|l| l.max_swing_across_deg),
             true,
             &format!("The swing across the line it may take, either side. {NOTE}"),
         );
@@ -1011,11 +979,44 @@ pub(crate) fn limits_ui(ui: &mut egui::Ui, l: &mut ohl_line::StringLimits) -> bo
             "along",
             &mut l.max_swing_along_deg,
             30.0,
+            entrys(|l| l.max_swing_along_deg),
             true,
             &format!("The swing along the line it may take, either way. {NOTE}"),
         );
     });
     changed
+}
+
+/// A value field whose 0 is the library entry's: `entrys` (its id, its
+/// value), shown dimmed; a value typed or dragged is the string's own.
+fn value_or_entrys(
+    ui: &mut egui::Ui,
+    v: &mut f64,
+    entrys: Option<(&str, f64)>,
+    speed: f64,
+    suffix: &str,
+    tip: &str,
+) {
+    let Some((id, e)) = entrys.filter(|(_, e)| *v == 0.0 && *e != 0.0) else {
+        let back = entrys.map_or(String::new(), |(id, _)| {
+            format!(". 0: library entry {id}'s")
+        });
+        value(ui, v, speed, suffix).on_hover_text(format!("{tip}{back}"));
+        return;
+    };
+    // (Not in a scope of its own: the field keeps its id while it is typed
+    // in, dimmed or not.)
+    let mut shown = e;
+    let kept = ui.visuals().override_text_color;
+    ui.visuals_mut().override_text_color = Some(ui.visuals().weak_text_color());
+    let r = value(ui, &mut shown, speed, suffix);
+    ui.visuals_mut().override_text_color = kept;
+    if r.changed() {
+        *v = shown;
+    }
+    r.on_hover_text(format!(
+        "{tip}. From library entry {id}: a value given here is the string's own"
+    ));
 }
 
 fn value(ui: &mut egui::Ui, v: &mut f64, speed: f64, suffix: &str) -> egui::Response {

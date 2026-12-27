@@ -6,6 +6,7 @@
 //! the window drawn.
 
 use super::*;
+use crate::tables::kept_values::Gives;
 
 impl StringForm {
     /// A new I-string on structure `id`: the next free set, hanging 3 m
@@ -115,14 +116,16 @@ impl StringForm {
         Some(form)
     }
 
-    /// The strings holding wire point `set` of structure `id` (as resolved).
+    /// The strings holding wire point `set` of structure `id`
+    /// ([`Self::of_wire`]).
     pub fn of(model: &Model, id: &str, set: u32) -> Option<Self> {
         let s = model.line.structure(id)?;
         Self::of_wire(model, id, &s.wire_at_set(set)?.label)
     }
 
     /// The strings holding wire point `wire` of structure `id` and those
-    /// joined to them (as resolved); its set, else one among them, else 0
+    /// joined to them (where they are as resolved, their values as stored:
+    /// what a library entry gives is not a string's own); its set, else one among them, else 0
     /// (a jumper's helping string: no wire ends there).
     pub fn of_wire(model: &Model, id: &str, wire: &str) -> Option<Self> {
         let s = model.line.structure(id)?;
@@ -152,26 +155,7 @@ impl StringForm {
         let strings: Vec<StringRow> = c
             .strings
             .iter()
-            .map(|&i| {
-                let x = &s.strings[i];
-                StringRow {
-                    description: x.description.clone(),
-                    label: x.label.clone(),
-                    top: x.top.clone(),
-                    wire: x.wire.clone(),
-                    insulator: x.insulator.clone(),
-                    weight: x.weight,
-                    compression: own_compression(model, id, x),
-                    wind_area: x.wind_area,
-                    stiffness: x.stiffness,
-                    strain: x.strain,
-                    limits: own_limits(model, id, x),
-                    post: crate::editors::PostRow::of(model, id, x),
-                    ratings: crate::editors::own_ratings(model, id, x),
-                    shapes: x.shapes.clone(),
-                    given: None,
-                }
-            })
+            .map(|&i| string_row(model, s, &s.strings[i]))
             .collect();
         let overrides_type = s.structure_type.is_some()
             && model.stored_line().is_some_and(|l| {
@@ -347,8 +331,9 @@ impl StringForm {
         }
     }
 
-    /// String `k` takes an insulator assembly of the library: its values;
-    /// the wire point it makes moves to the assembly's length (same
+    /// String `k` takes an insulator assembly of the library, a post where
+    /// the assembly is one; its values are the assembly's, not its own; the
+    /// wire point it makes moves to the assembly's length (same
     /// angles), a strain clamp where the assembly is a tension one. What
     /// was only the entry's before goes, as in the Strings table
     /// ([`crate::tables::kept_values::replace`]). `id` not in `library`:
@@ -372,9 +357,13 @@ impl StringForm {
             x.post = crate::editors::PostRow::default();
         }
         x.take(own);
-        // The entry's values, shown.
+        if new.kind == ohl_structures::AssemblyKind::Post {
+            x.post.by_entry = !x.post.post;
+            x.post.post = true;
+            // (A post does not swing: these are not shown.)
+            x.no_swing();
+        }
         let a = &LibraryString::of(new);
-        (x.weight, x.wind_area, x.stiffness) = (a.weight, a.wind_area, Some(a.stiffness));
         let (top, wire) = (x.top.clone(), x.wire.clone());
         let owns = self.strings.iter().position(|y| y.wire == wire) == Some(k);
         let at = self
@@ -590,23 +579,7 @@ impl StringForm {
             if self.strings.iter().any(|y| y.label == x.label) {
                 continue;
             }
-            self.strings.push(StringRow {
-                description: x.description.clone(),
-                label: x.label.clone(),
-                top: x.top.clone(),
-                wire: x.wire.clone(),
-                insulator: x.insulator.clone(),
-                weight: x.weight,
-                compression: own_compression(model, &self.structure, x),
-                wind_area: x.wind_area,
-                stiffness: x.stiffness,
-                strain: x.strain,
-                limits: own_limits(model, &self.structure, x),
-                post: crate::editors::PostRow::of(model, &self.structure, x),
-                ratings: crate::editors::own_ratings(model, &self.structure, x),
-                shapes: x.shapes.clone(),
-                given: None,
-            });
+            self.strings.push(string_row(model, s, x));
             self.opened.0.push(x.label.clone());
         }
     }
@@ -940,8 +913,35 @@ impl StringForm {
     /// for a typed structure, over the type's), its points where new or
     /// moved from `resolved` (the structure as resolved).
     pub fn apply_to(&self, s: &mut Structure, resolved: Option<&Structure>) {
-        let global = |p| to_global(s.position, s.orientation_deg, p);
+        let (position, orientation) = (s.position, s.orientation_deg);
+        let global = |p| to_global(position, orientation, p);
+        // The points and wire points moved, or new. (One not in the form: not
+        // its to move.)
+        let moved: Vec<&str> = {
+            let was = |l: &str| {
+                let of = |s: &Structure| s.node(l).map(|n| n.position());
+                of(s).or_else(|| resolved.and_then(of))
+            };
+            let points = self.points.iter().map(|p| (p.label.as_str(), p.at));
+            let wires = self.wires.iter().map(|w| (w.label.as_str(), w.at));
+            points
+                .chain(wires)
+                .filter(|(l, at)| {
+                    let now = global(*at);
+                    !was(l).is_some_and(|q| (0..3).all(|k| (q[k] - now[k]).abs() < 1e-6))
+                })
+                .map(|(l, _)| l)
+                .collect()
+        };
+        let still = |l: &str| !moved.contains(&l);
         for p in &self.points {
+            // The structure's own, as it was.
+            if still(&p.label)
+                && !self.joints.contains_key(&p.label)
+                && (s.point(&p.label)).is_some_and(|q| q.description == p.description)
+            {
+                continue;
+            }
             let position = global(p.at);
             let same = resolved
                 .and_then(|r| r.point(&p.label))
@@ -983,23 +983,48 @@ impl StringForm {
             });
         }
         let (strings, wires) = &self.opened;
-        s.strings.retain(|x| !strings.contains(&x.label));
-        s.wires.retain(|w| !wires.contains(&w.label));
+        let gone = |opened: &[String], now: &[&str], l: &str| {
+            opened.iter().any(|o| o == l) && !now.contains(&l)
+        };
+        let now: Vec<&str> = self.strings.iter().map(|x| x.label.as_str()).collect();
+        s.strings.retain(|x| !gone(strings, &now, &x.label));
+        let now: Vec<&str> = self.wires.iter().map(|w| w.label.as_str()).collect();
+        s.wires.retain(|w| !gone(wires, &now, &w.label));
         for w in &self.wires {
-            s.wires.retain(|v| v.label != w.label);
-            s.wires.push(WirePoint {
+            let old = s.wires.iter().position(|v| v.label == w.label);
+            let position = match old {
+                Some(k) if still(&w.label) => s.wires[k].position,
+                _ => global(w.at),
+            };
+            let new = WirePoint {
                 description: w.description.clone(),
                 label: w.label.clone(),
-                position: global(w.at),
+                position,
                 set: w.set,
                 weight: w.weight,
-            });
+            };
+            match old {
+                Some(k) => s.wires[k] = new,
+                None => s.wires.push(new),
+            }
         }
         for x in &self.strings {
             let x = &*self.applied(x);
-            let strain = self.is_strain(x);
-            s.strings.retain(|y| y.label != x.label);
-            s.strings.push(own_string(x, strain));
+            let mut new = own_string(x, self.is_strain(x));
+            match s.strings.iter_mut().find(|y| y.label == x.label) {
+                Some(old) => {
+                    // Where it hung: its length and angles to the last digit.
+                    if (&old.top, &old.wire) == (&new.top, &new.wire)
+                        && still(&new.top)
+                        && still(&new.wire)
+                    {
+                        (new.length, new.angle_deg, new.direction_deg) =
+                            (old.length, old.angle_deg, old.direction_deg);
+                    }
+                    *old = new;
+                }
+                None => s.strings.push(new),
+            }
         }
         if s.structure_type.is_some() {
             let now: Vec<&str> = self
@@ -1018,6 +1043,38 @@ impl StringForm {
                 }
             }
         }
+    }
+
+    /// Whether anything in the window is not as it was opened: Apply has
+    /// something to write. (A type's strings left as they are stay the
+    /// type's.)
+    pub fn changed(&self, model: &Model) -> bool {
+        let opened = (self.opened.1.first())
+            .filter(|_| !self.new)
+            .and_then(|w| Self::of_wire(model, &self.structure, w));
+        !opened.is_some_and(|o| {
+            o.opened == self.opened
+                && o.points == self.points
+                && o.wires == self.wires
+                && o.strings.len() == self.strings.len()
+                && (o.strings.iter().zip(&self.strings)).all(|(a, b)| *a == *self.applied(b))
+        })
+    }
+
+    /// The command of a window without a change: the structure as stored.
+    pub(super) fn as_stored(&self, stored: Option<&Line>) -> Result<(String, Command), String> {
+        let s = stored
+            .and_then(|l| l.structure(&self.structure))
+            .ok_or_else(|| format!("no structure {}", self.structure))?;
+        Ok((
+            format!("{}: nothing changed", self.structure),
+            Command::Put {
+                kind: Kind::Structure,
+                id: s.id.clone(),
+                value: serde_json::to_value(s).map_err(|e| e.to_string())?,
+                ord: None,
+            },
+        ))
     }
 
     pub(super) fn command(
@@ -1062,9 +1119,81 @@ impl StringForm {
     }
 }
 
+/// String `x` of structure `s` (both as resolved) as a row: its own values,
+/// the stored line's; a type's string (or a project that cannot be edited):
+/// as resolved, without what its library entry gives it.
+fn string_row(model: &Model, s: &Structure, x: &InsulatorString) -> StringRow {
+    let own = model
+        .stored_line()
+        .and_then(|l| l.structure(&s.id))
+        .and_then(|s| s.string(&x.label))
+        .cloned()
+        .unwrap_or_else(|| {
+            let legs = s.strings_to(&x.wire).count();
+            entry_gives(model, &s.id, x.insulator.as_deref(), legs)
+                .map_or_else(|| x.clone(), |g| g.taken_from(x))
+        });
+    StringRow {
+        label: x.label.clone(),
+        top: x.top.clone(),
+        wire: x.wire.clone(),
+        description: x.description.clone(),
+        limits: own.limits(),
+        strain: own.strain,
+        post: crate::editors::PostRow {
+            post: x.post,
+            by_entry: x.post && !own.post,
+            hinged: own.hinged,
+            cantilever_load: own.cantilever_load,
+            exit_angle_deg: own.exit_angle_deg,
+            exit_direction_deg: own.exit_direction_deg,
+            hinge_friction_nm: own.hinge_friction_nm,
+            ice_diameter: own.ice_diameter,
+        },
+        insulator: own.insulator,
+        weight: own.weight,
+        compression: own.compression,
+        wind_area: own.wind_area,
+        stiffness: own.stiffness,
+        ratings: own.ratings,
+        shapes: own.shapes,
+        given: None,
+    }
+}
+
+/// What library entry `id` gives one of `legs` strings to a wire point of
+/// `structure`: of the version its routes' library set holds.
+fn entry_gives(model: &Model, structure: &str, id: Option<&str>, legs: usize) -> Option<Gives> {
+    let (id, (_, library)) = (id?, model.types.as_ref()?);
+    let sets = &model.line.route_libraries;
+    let version = (!sets.is_empty())
+        .then(|| {
+            let k = (model.line).structure_library(structure, &model.routes_of().structures);
+            sets.qualified(k, "insulators", id)
+        })
+        .flatten();
+    library
+        .get(version.unwrap_or(id))
+        .map(|a| Gives::of(a, legs))
+        .map(|g| Gives {
+            id: id.to_owned(),
+            ..g
+        })
+}
+
 /// Row `x` as the structure's own string; `strain`: its clamp.
 fn own_string(x: &StringRow, strain: bool) -> InsulatorString {
     let post = &x.post;
+    // One by its library entry says so itself only where it has a value a
+    // post alone has.
+    let is_post = post.post
+        && (!post.by_entry
+            || post.hinged
+            || post.cantilever_load.is_some()
+            || post.exit_angle_deg.is_some()
+            || post.exit_direction_deg.is_some()
+            || post.hinge_friction_nm.is_some()
+            || post.ice_diameter.is_some());
     InsulatorString {
         description: x.description.clone(),
         label: x.label.clone(),
@@ -1075,20 +1204,21 @@ fn own_string(x: &StringRow, strain: bool) -> InsulatorString {
         compression: x.compression,
         wind_area: x.wind_area,
         stiffness: x.stiffness,
-        strain,
+        // (A post entry overrules it.)
+        strain: strain && !(is_post && post.by_entry),
         max_load: x.limits.max_load,
         max_swing_deg: x.limits.max_swing_deg,
         max_swing_across_deg: x.limits.max_swing_across_deg,
         max_swing_along_deg: x.limits.max_swing_along_deg,
         shapes: x.shapes.clone(),
-        post: post.post,
-        hinged: post.post && post.hinged,
-        cantilever_load: post.cantilever_load.filter(|_| post.post),
-        exit_angle_deg: post.exit_angle_deg.filter(|_| post.post),
-        exit_direction_deg: post.exit_direction_deg.filter(|_| post.post),
-        hinge_friction_nm: post.hinge_friction_nm.filter(|_| post.post && post.hinged),
+        post: is_post,
+        hinged: is_post && post.hinged,
+        cantilever_load: post.cantilever_load.filter(|_| is_post),
+        exit_angle_deg: post.exit_angle_deg.filter(|_| is_post),
+        exit_direction_deg: post.exit_direction_deg.filter(|_| is_post),
+        hinge_friction_nm: post.hinge_friction_nm.filter(|_| is_post && post.hinged),
         ratings: x.ratings,
-        ice_diameter: post.ice_diameter.filter(|_| post.post && !post.hinged),
+        ice_diameter: post.ice_diameter.filter(|_| is_post && !post.hinged),
         // From its wire point as placed here.
         length: 0.0,
         angle_deg: 0.0,
@@ -1244,9 +1374,16 @@ impl StringRow {
         self.compression = compression;
         self.ratings = ratings;
         self.shapes = shapes;
-        self.post.post = post;
+        (self.post.post, self.post.by_entry) = (post, false);
         self.post.cantilever_load = cantilever_load;
         self.post.ice_diameter = ice_diameter;
+    }
+
+    /// No limits on its swing.
+    fn no_swing(&mut self) {
+        self.limits.max_swing_deg = None;
+        self.limits.max_swing_across_deg = None;
+        self.limits.max_swing_along_deg = None;
     }
 
     /// The library label taken off with "(given here)" is put back: what it
@@ -1285,6 +1422,7 @@ impl StringRow {
         );
         let (now, b_, a_) = (&mut self.post, &b.post, &a.post);
         back(&mut now.post, &b_.post, &a_.post);
+        back(&mut now.by_entry, &b_.by_entry, &a_.by_entry);
         back(
             &mut now.cantilever_load,
             &b_.cantilever_load,
@@ -1316,9 +1454,9 @@ fn library_strings(model: &Model) -> Vec<LibraryChoice> {
 
 /// What the parts of a string's row share: which string it is, whether
 /// it makes its wire point, its length, the strings' tops, the points and
-/// the wire points it may hang from, the wire points it may end at, the
-/// library's entries, the names its wire point may not take, the
-/// project's direction ahead.
+/// the wire points it may hang from, the wire points it may end at, what its
+/// library entry gives it, the library's entries, the names its wire point
+/// may not take, the project's direction ahead.
 #[derive(Clone, Copy)]
 struct Row<'a> {
     k: usize,
@@ -1328,6 +1466,7 @@ struct Row<'a> {
     point_names: &'a [String],
     others: &'a [String],
     ends: &'a [String],
+    gives: Option<&'a Gives>,
     library: &'a [LibraryChoice],
     names: &'a [String],
     ahead: f64,
@@ -1402,6 +1541,9 @@ fn strings_ui(
             }))
             .filter(|l| *l != wire_now)
             .collect();
+        let x = &f.strings[k];
+        let legs = f.strings.iter().filter(|y| y.wire == x.wire).count();
+        let gives = entry_gives(model, &f.structure, x.insulator.as_deref(), legs);
         let cx = Row {
             k,
             owns,
@@ -1410,6 +1552,7 @@ fn strings_ui(
             point_names,
             others: &others,
             ends: &ends,
+            gives: gives.as_ref(),
             library: &library,
             names: &names,
             ahead,
@@ -1442,13 +1585,14 @@ fn string_row_ui(
         owns,
         tops,
         ahead,
+        gives,
         ..
     } = *cx;
     let x = &mut f.strings[k];
     string_head_ui(ui, x, cx, asks, remove);
     string_ends_ui(ui, x, cx, asks);
-    string_loads_ui(ui, x);
-    post_ui(ui, x);
+    string_loads_ui(ui, x, gives);
+    post_ui(ui, x, gives);
     // A V's leg (strings meeting at one wire point): its
     // length only; where the legs meet follows from both.
     let legs = f
@@ -1532,8 +1676,8 @@ fn string_head_ui(
                             button
                                 .on_hover_text(
                                     "Its entry among the insulator assemblies (Project › Structures › Insulator assemblies table): its \
-                                     length, weight, wind area and stiffness are taken; a tension assembly \
-                                     makes a dead end. Given here: all it gave stays, as this \
+                                     length, weight, wind area and stiffness are taken (shown dimmed: \
+                                     they stay the entry's); a tension assembly makes a dead end. Given here: all it gave stays, as this \
                                      string's own values to change; a label is given when applied",
                                 );
                         });
@@ -1615,16 +1759,29 @@ fn string_ends_ui(ui: &mut egui::Ui, x: &mut StringRow, cx: &Row<'_>, asks: &mut
 /// A string's weight, wind area, compression and limits; a post's: its
 /// weight, wind area and its ratings along it (compression, tension) —
 /// no swing (2026-11-14).
-fn string_loads_ui(ui: &mut egui::Ui, x: &mut StringRow) {
+fn string_loads_ui(ui: &mut egui::Ui, x: &mut StringRow, gives: Option<&Gives>) {
+    let entrys = |v: fn(&Gives) -> f64| gives.map(|g| (g.id.as_str(), v(g)));
+    let rating = |v: fn(&Gives) -> Option<f64>| gives.map_or(("", None), |g| (g.id.as_str(), v(g)));
     if x.post.post {
         ui.horizontal(|ui| {
             ui.label("weight");
-            value(ui, &mut x.weight, 1.0, " N").on_hover_text(
+            value_or_entrys(
+                ui,
+                &mut x.weight,
+                entrys(|g| g.weight),
+                1.0,
+                " N",
                 "Its own weight: at its middle (a fixed post), half at each end (a hinged one)",
             );
             ui.label("wind area");
-            value(ui, &mut x.wind_area, 0.01, " m²")
-                .on_hover_text("Area the wind blows on (0: its assembly's, if any)");
+            value_or_entrys(
+                ui,
+                &mut x.wind_area,
+                entrys(|g| g.wind_area),
+                0.01,
+                " m²",
+                "Area the wind blows on",
+            );
         });
         ui.horizontal(|ui| {
             ui.label("ratings along it").on_hover_text(
@@ -1636,6 +1793,7 @@ fn string_loads_ui(ui: &mut egui::Ui, x: &mut StringRow) {
                 "compression",
                 &mut x.compression,
                 20_000.0,
+                rating(|g| g.compression),
                 false,
                 "The compression along it it is rated for. A hinged post beyond it is flagged \
                  in the solve too",
@@ -1645,75 +1803,101 @@ fn string_loads_ui(ui: &mut egui::Ui, x: &mut StringRow) {
                 "tension",
                 &mut x.limits.max_load,
                 20_000.0,
+                rating(|g| g.limits.max_load),
                 false,
                 "The tension along it it is rated for",
             );
         });
         crate::editors::ratings_ui(ui, &mut x.ratings);
-        x.limits.max_swing_deg = None;
-        x.limits.max_swing_across_deg = None;
-        x.limits.max_swing_along_deg = None;
         return;
     }
     ui.horizontal(|ui| {
-                        ui.label("weight");
-                        value(ui, &mut x.weight, 1.0, " N")
-                            .on_hover_text("Its own weight, half at each end");
-                        ui.label("wind area");
-                        value(ui, &mut x.wind_area, 0.01, " m²").on_hover_text(
-                            "Area the wind blows on (0: its assembly's, if any); half at each end",
-                        );
-                        let mut both = x.compression.is_some();
-                        if ui
-                            .checkbox(&mut both, "may push, up to")
-                            .on_hover_text(
-                                "It acts both ways (e.g. one of two strings to a wire point, designed to push); beyond this it \
-                                 is flagged. Unticked: tension only, slack when pushed",
-                            )
-                            .changed()
-                        {
-                            x.compression = both.then_some(1000.0);
-                        }
-                        if let Some(c) = &mut x.compression {
-                            value(ui, c, 10.0, " N");
-                            *c = c.max(0.0);
-                        }
-                    });
-    limits_ui(ui, &mut x.limits);
+        ui.label("weight");
+        value_or_entrys(
+            ui,
+            &mut x.weight,
+            entrys(|g| g.weight),
+            1.0,
+            " N",
+            "Its own weight, half at each end",
+        );
+        ui.label("wind area");
+        value_or_entrys(
+            ui,
+            &mut x.wind_area,
+            entrys(|g| g.wind_area),
+            0.01,
+            " m²",
+            "Area the wind blows on, half at each end",
+        );
+        let mut both = x.compression.is_some();
+        if ui
+            .checkbox(&mut both, "may push, up to")
+            .on_hover_text(
+                "It acts both ways (e.g. one of two strings to a wire point, designed to push); \
+                 beyond this it is flagged. Unticked: tension only, slack when pushed",
+            )
+            .changed()
+        {
+            x.compression = both.then_some(1000.0);
+        }
+        if let Some(c) = &mut x.compression {
+            value(ui, c, 10.0, " N");
+            *c = c.max(0.0);
+        }
+    });
+    limits_ui(ui, &mut x.limits, gives);
     crate::editors::ratings_ui(ui, &mut x.ratings);
 }
 
 /// A string as a post insulator (2026-11-14): standing on the point it
 /// starts from, holding its wire point; hinged (braced), its rating across
 /// it, its clamp's fixed exit direction.
-fn post_ui(ui: &mut egui::Ui, x: &mut StringRow) {
-    let p = &mut x.post;
+fn post_ui(ui: &mut egui::Ui, x: &mut StringRow, gives: Option<&Gives>) {
+    // What the other kind has goes as the tick is changed, not as the window
+    // is drawn: nothing changes by opening it.
+    let by_entry = gives.filter(|g| g.post);
     ui.horizontal(|ui| {
-        ui.checkbox(&mut p.post, "post insulator").on_hover_text(
-            "It stands on the point it starts from (its base, earthed) and holds its wire point \
-             at its other end: rigidly (fixed), or turning about its base and held by a brace \
-             (hinged). Not a tension string. Its load goes to its base with the moment of its \
-             length; its ratings are checked in Checks › String checks.",
-        );
-        if p.post {
-            ui.checkbox(&mut p.hinged, "hinged base (braced)")
+        let tick = egui::Checkbox::new(&mut x.post.post, "post insulator");
+        let r = ui
+            .add_enabled(by_entry.is_none(), tick)
+            .on_hover_text(
+                "It stands on the point it starts from (its base, earthed) and holds its wire \
+                 point at its other end: rigidly (fixed), or turning about its base and held by \
+                 a brace (hinged). Not a tension string. Its load goes to its base with the \
+                 moment of its length; its ratings are checked in Checks › String checks.",
+            )
+            .on_disabled_hover_text(by_entry.map_or(String::new(), |g| {
+                format!(
+                    "Library entry {} is a post insulator: another entry makes it a string",
+                    g.id
+                )
+            }));
+        if r.changed() {
+            if x.post.post {
+                x.no_swing();
+            } else {
+                x.post = crate::editors::PostRow::default();
+            }
+        }
+        if x.post.post
+            && ui
+                .checkbox(&mut x.post.hinged, "hinged base (braced)")
                 .on_hover_text(
                     "A braced line post: it turns about its base and only pushes or pulls; another \
                  string at its wire point (its brace) must hold it",
-                );
+                )
+                .changed()
+        {
+            x.post.ice_diameter = None;
+            x.post.hinge_friction_nm = None;
         }
     });
+    let p = &mut x.post;
     if !p.post {
-        p.hinged = false;
-        p.cantilever_load = None;
-        p.exit_angle_deg = None;
-        p.exit_direction_deg = None;
-        p.hinge_friction_nm = None;
-        p.ice_diameter = None;
         return;
     }
     if p.hinged {
-        p.ice_diameter = None;
         // Decided 2026-11-15: frictionless by default, a friction moment
         // when needed.
         ui.horizontal(|ui| {
@@ -1730,8 +1914,6 @@ fn post_ui(ui: &mut egui::Ui, x: &mut StringRow) {
                 *f = f.max(0.0);
             }
         });
-    } else {
-        p.hinge_friction_nm = None;
     }
     ui.horizontal(|ui| {
         let mut rated = p.cantilever_load.is_some();
@@ -1744,15 +1926,18 @@ fn post_ui(ui: &mut egui::Ui, x: &mut StringRow) {
             )
             .changed()
         {
-            p.cantilever_load = rated.then_some(8000.0);
+            let entrys = gives.and_then(|g| g.cantilever_load);
+            p.cantilever_load = rated.then_some(entrys.unwrap_or(8000.0));
         }
         if let Some(c) = &mut p.cantilever_load {
             value(ui, c, 100.0, " N");
             *c = c.max(1.0);
+        } else if let Some((g, c)) = gives.and_then(|g| Some((g, g.cantilever_load?))) {
+            entrys_label(ui, &g.id, format!("{c} N"));
         }
     });
     if !p.hinged {
-        ice_diameter_ui(ui, &mut p.ice_diameter);
+        ice_diameter_ui(ui, &mut p.ice_diameter, gives);
     }
     ui.horizontal(|ui| {
         let mut exit = p.exit_angle_deg.is_some();
@@ -1789,7 +1974,8 @@ fn post_ui(ui: &mut egui::Ui, x: &mut StringRow) {
 }
 
 /// A fixed post's ice diameter, shown in millimetres (2026-12-26).
-fn ice_diameter_ui(ui: &mut egui::Ui, diameter: &mut Option<f64>) {
+fn ice_diameter_ui(ui: &mut egui::Ui, diameter: &mut Option<f64>, gives: Option<&Gives>) {
+    let entrys = gives.and_then(|g| Some((g, g.ice_diameter?)));
     ui.horizontal(|ui| {
         let mut given = diameter.is_some();
         if ui
@@ -1797,7 +1983,7 @@ fn ice_diameter_ui(ui: &mut egui::Ui, diameter: &mut Option<f64>) {
             .on_hover_text(ICE_DIAMETER_HELP)
             .changed()
         {
-            *diameter = given.then_some(0.2);
+            *diameter = given.then_some(entrys.map_or(0.2, |(_, d)| d));
         }
         if let Some(d) = diameter {
             let mut mm = *d * 1000.0;
@@ -1808,6 +1994,8 @@ fn ice_diameter_ui(ui: &mut egui::Ui, diameter: &mut Option<f64>) {
                 let largest = 1000.0 * ohl_structures::insulators::LARGEST_ICE_DIAMETER;
                 *d = mm.clamp(1.0, largest) / 1000.0;
             }
+        } else if let Some((g, d)) = entrys {
+            entrys_label(ui, &g.id, format!("{} mm", (d * 1e6).round() / 1000.0));
         }
     });
 }

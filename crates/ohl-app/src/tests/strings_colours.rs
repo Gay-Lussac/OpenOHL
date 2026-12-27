@@ -1137,7 +1137,8 @@ fn the_string_window_explains_itself() {
         f.take_from_library(k, &entries, "S-420");
         let w = f.wires.iter().find(|w| w.label == x.wire).unwrap();
         assert!((crate::editors::polar(top, w.at).2 - 4.2).abs() < 1e-9 && w.dead_end);
-        assert_eq!(f.strings[k].weight, 800.0);
+        // The entry's weight, not its own.
+        assert_eq!(f.strings[k].weight, 0.0);
         f.strings.pop();
         f.drop_unused_wires();
         assert_eq!((f.strings.len(), f.wires.len()), before);

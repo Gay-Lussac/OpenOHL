@@ -84,6 +84,7 @@ mod strings_given_here;
 mod strings_picking;
 mod strings_table_library;
 mod strings_type_shapes;
+mod strings_window_stored;
 mod strings_wrong_entry;
 mod structure_loads_window;
 mod structure_reference;
