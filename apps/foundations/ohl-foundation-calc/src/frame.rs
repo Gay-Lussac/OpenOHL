@@ -37,6 +37,7 @@
 use nalgebra::{SMatrix, SVector};
 
 use crate::beam::{GAUSS, M4, MISSED, PER_LENGTH, Piece, element, kept_apart, shapes, solve_band};
+use crate::fine::Fine;
 use crate::movement;
 use crate::springs::{moments, pressed};
 
@@ -296,6 +297,18 @@ impl Part {
     }
 }
 
+impl Bed {
+    /// The elements of `beam` on it.
+    pub(crate) fn parts(&self, beam: &Beam, fine: Fine) -> f64 {
+        let long = self.to - self.from;
+        let shared = (beam.bending[0] / self.springs).powf(0.25);
+        let n = (long / beam.length() * FEWEST)
+            .max(long / shared * PER_LENGTH)
+            .min(MOST);
+        (n * fine.times).ceil().max(1.0)
+    }
+}
+
 /// A beam upright, condensed to its ends for the springs that press.
 #[derive(Clone)]
 struct Upright {
@@ -310,7 +323,7 @@ struct Upright {
 }
 
 impl Upright {
-    fn new(beam: &Beam) -> Result<Self, String> {
+    fn new(beam: &Beam, fine: Fine) -> Result<Self, String> {
         let mut parts = Vec::new();
         let shared = |b: &Bed| (beam.bending[0] / b.springs).powf(0.25);
         let pieces: Vec<Piece> = (beam.beds.iter())
@@ -327,15 +340,14 @@ impl Upright {
                 let sum = |(k, at): &(usize, [f64; 2])| f(&beam.beds[*k]) * (at[1] - at[0]);
                 between.iter().map(sum).sum::<f64>() / long
             };
+            let from = between[0].1[0];
             let b = Bed {
+                from,
+                to: from + long,
                 springs: mean(|b| b.springs),
                 weight: mean(|b| b.weight),
-                ..beam.beds[between[0].0]
             };
-            let n = (long / beam.length() * FEWEST)
-                .max(long / shared(&b) * PER_LENGTH)
-                .ceil()
-                .clamp(1.0, MOST);
+            let n = b.parts(beam, fine);
             #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
             for _ in 0..n as u32 {
                 let h = long / n;
@@ -749,7 +761,7 @@ struct Between {
 }
 
 impl Between {
-    fn new(b: &Beam) -> Result<Self, String> {
+    fn new(b: &Beam, fine: Fine) -> Result<Self, String> {
         let long = b.length();
         // Movements of a corner: right 0, ahead 1, down 2, about x 3, about
         // y 4, about the upright 5.
@@ -805,7 +817,7 @@ impl Between {
             }
         }
         Ok(Self {
-            upright: Upright::new(b)?,
+            upright: Upright::new(b, fine)?,
             ends,
             longer,
             twisted,
@@ -888,12 +900,12 @@ struct At {
 /// that grows.
 fn comes_to_rest(
     mut q: V,
-    whole: f64,
+    (whole, near): (f64, f64),
     mut look: impl FnMut(&V) -> Result<At, String>,
 ) -> Result<(V, At), String> {
     let mut now = look(&q)?;
     for _ in 0..ROUNDS {
-        if now.size <= NEAR * whole {
+        if now.size <= near * whole {
             return Ok((q, now));
         }
         let step = (now.grows.lu().solve(&now.left))
@@ -929,7 +941,7 @@ fn comes_to_rest(
 /// corners: less each time.
 fn by_turns(
     corners: &[Corner; 4],
-    whole: f64,
+    (whole, near): (f64, f64),
     look: &mut impl FnMut(&V, Option<&[f64; 4]>) -> Result<At, String>,
 ) -> Result<(V, At), String> {
     let mut q = V::zeros();
@@ -942,7 +954,7 @@ fn by_turns(
     for _ in 0..TURNS {
         let mut now = look(&q, Some(&taken))?;
         for _ in 0..ROUNDS {
-            if now.size <= NEAR * whole {
+            if now.size <= near * whole {
                 break;
             }
             let step = (now.grows.lu().solve(&now.left))
@@ -995,13 +1007,13 @@ fn by_turns(
         }
         // Near the answer Newton's own steps find the rest at once.
         if change <= 1e-3 * whole
-            && let Ok(done) = comes_to_rest(q, whole, |q| look(q, None))
+            && let Ok(done) = comes_to_rest(q, (whole, near), |q| look(q, None))
         {
             return Ok(done);
         }
-        if change <= NEAR * whole {
+        if change <= near * whole {
             let now = look(&q, None)?;
-            if now.size <= 10.0 * NEAR * whole {
+            if now.size <= 10.0 * near * whole {
                 return Ok((q, now));
             }
         }
@@ -1025,6 +1037,7 @@ fn by_turns(
 pub(crate) struct Warm {
     beams: Vec<Between>,
     from: V,
+    fine: Fine,
 }
 
 /// The forces of the four beams per movement of the corners, eight each: the
@@ -1038,7 +1051,7 @@ impl Frame {
     pub(crate) fn beams_in_proportion(&self) -> Result<(K, InBeams), String> {
         let (mut all, mut forces) = (K::zeros(), InBeams::zeros());
         for (n, b) in self.beams.iter().enumerate() {
-            let (k, ends) = Between::new(b)?.in_proportion(b);
+            let (k, ends) = Between::new(b, Fine::RULE)?.in_proportion(b);
             let at: [usize; 12] = std::array::from_fn(|i| 6 * b.ends[i / 6] + i % 6);
             for (j, to) in at.into_iter().enumerate() {
                 for (i, from) in at.into_iter().enumerate() {
@@ -1054,9 +1067,15 @@ impl Frame {
 
     /// Its beams made ready, the corners where they stand without a load.
     pub(crate) fn warm(&self) -> Result<Warm, String> {
+        self.warm_in(Fine::RULE)
+    }
+
+    /// The same, as finely as `fine` says.
+    pub(crate) fn warm_in(&self, fine: Fine) -> Result<Warm, String> {
         Ok(Warm {
-            beams: (self.beams.iter().map(Between::new)).collect::<Result<_, _>>()?,
+            beams: (self.beams.iter().map(|b| Between::new(b, fine))).collect::<Result<_, _>>()?,
             from: V::zeros(),
+            fine,
         })
     }
 
@@ -1074,7 +1093,7 @@ impl Frame {
         loads: &[Load; 4],
         base: Base,
     ) -> Result<Solved, String> {
-        let Warm { beams, from } = warm;
+        let Warm { beams, from, fine } = warm;
         let mut f = V::zeros();
         for (k, l) in loads.iter().enumerate() {
             let all = [
@@ -1120,9 +1139,10 @@ impl Frame {
             a.size = a.left.component_mul(&scale).norm();
             Ok(a)
         };
-        let (q, now) = match comes_to_rest(*from, whole, |q| look(q, None)) {
+        let till = (whole, NEAR * fine.near);
+        let (q, now) = match comes_to_rest(*from, till, |q| look(q, None)) {
             Ok(done) => done,
-            Err(_) => by_turns(&self.corners, whole, &mut look)?,
+            Err(_) => by_turns(&self.corners, till, &mut look)?,
         };
         *from = q;
         self.solved(&q, &now, &weak, &scale, whole, beams)
@@ -1749,7 +1769,7 @@ mod tests {
             axial: 1.0,
             twist: 1.0,
         };
-        let mut u = Upright::new(&beam).unwrap();
+        let mut u = Upright::new(&beam, Fine::RULE).unwrap();
         let a: f64 = 6.0;
         let lift = w * a.powi(4) / (72.0 * ei);
         let (f, _) = u.hold(&SVector::from([-lift, 0.0, -lift, 0.0])).unwrap();

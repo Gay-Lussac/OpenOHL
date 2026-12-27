@@ -17,6 +17,7 @@ use ohl_foundation_model::origin::Missing;
 use ohl_foundation_model::piles::{PileHead, PileRow};
 
 use crate::beam::{Beam, Head, Solved, Yielding};
+use crate::fine::Fine;
 use crate::footings::{self, over, waters};
 use crate::group::{Base, Group, Load, Shares};
 use crate::methods::{
@@ -270,7 +271,8 @@ fn any_way(piles: &[([f64; 2], f64)]) -> Vec<f64> {
 }
 
 /// Why pad and piles do not stand.
-enum Falls {
+#[derive(Debug)]
+pub(crate) enum Falls {
     /// The ground beside the piles gives way, or a pile buckles.
     GivesWay,
     /// The rounds ended first.
@@ -282,9 +284,9 @@ enum Falls {
 }
 
 /// Pad and piles under a load.
-struct Bent {
-    shares: Shares,
-    piles: Vec<(Solved, [Head; 2])>,
+pub(crate) struct Bent {
+    pub shares: Shares,
+    pub piles: Vec<(Solved, [Head; 2])>,
 }
 
 /// Pad and piles in equilibrium: every pile a spring along its axis and a
@@ -293,10 +295,21 @@ struct Bent {
 /// Each beam with where its bond length begins, m along it, over which the
 /// push in it falls to nothing. `hinged`: the piles whose heads turn freely.
 fn bend(group: &Group, load: &Load, beams: &[(Beam, f64)], hinged: &[bool]) -> Result<Bent, Falls> {
+    bend_in(group, load, beams, hinged, Fine::RULE)
+}
+
+/// The same, as finely as `fine` says.
+pub(crate) fn bend_in(
+    group: &Group,
+    load: &Load,
+    beams: &[(Beam, f64)],
+    hinged: &[bool],
+    fine: Fine,
+) -> Result<Bent, Falls> {
     let mut group = group.clone();
     let mut beams: Vec<Yielding> = beams
         .iter()
-        .map(|(b, from)| Yielding::new(b, *from))
+        .map(|(b, from)| Yielding::divided(b, *from, fine))
         .collect();
     let [h, m] = [
         load.force[0].hypot(load.force[1]),
@@ -307,7 +320,7 @@ fn bend(group: &Group, load: &Load, beams: &[(Beam, f64)], hinged: &[bool]) -> R
         return Err(Falls::Held("there is no load".into()));
     }
     let mut before = vec![0.0; beams.len()];
-    for _ in 0..ROUNDS {
+    for _ in 0..fine.rounds(ROUNDS) {
         for ((pile, beam), hinged) in group.piles.iter_mut().zip(&mut beams).zip(hinged) {
             let k = beam.answer().map_err(|_| Falls::GivesWay)?;
             if *hinged && k.moment_per_lean <= 0.0 {
@@ -331,7 +344,7 @@ fn bend(group: &Group, load: &Load, beams: &[(Beam, f64)], hinged: &[bool]) -> R
             before[k] = push;
             heads.push(head);
         }
-        if change <= SETTLED * size {
+        if change <= SETTLED * fine.near * size {
             if !group.stands(&shares.movement, Base::Slides) {
                 return Err(Falls::GivesWay);
             }

@@ -29,6 +29,7 @@
 //! the moment and the lean are positive where they tip the head to that
 //! side.
 
+use crate::fine::Fine;
 use crate::root;
 
 /// The fewest elements over the length.
@@ -492,7 +493,7 @@ impl Stretch {
 }
 
 impl Mesh {
-    fn new(beam: &Beam) -> Self {
+    fn new(beam: &Beam, fine: Fine) -> Self {
         let length = beam.length();
         let (mut nodes, mut parts) = (vec![0.0], Vec::new());
         for between in kept_apart(&beam.pieces()) {
@@ -507,8 +508,8 @@ impl Mesh {
                 (s.bending[0].min(s.bending[1]) / s.springs[0].max(s.springs[1])).powf(0.25);
             let n = (long / length * fewest)
                 .max(long / shared * PER_LENGTH)
-                .ceil()
-                .clamp(1.0, MOST);
+                .min(MOST);
+            let n = (n * fine.times).ceil().max(1.0);
             let h = long / n;
             #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
             for e in 0..n as u32 {
@@ -744,7 +745,12 @@ impl Yielding {
     /// from `held_from` m below the head to the toe, where the ground takes it
     /// off the sides (at the toe: it is whole all the way).
     pub fn new(beam: &Beam, held_from: f64) -> Self {
-        let mut mesh = Mesh::new(beam);
+        Self::divided(beam, held_from, Fine::RULE)
+    }
+
+    /// The same, as finely as `fine` says.
+    pub(crate) fn divided(beam: &Beam, held_from: f64, fine: Fine) -> Self {
+        let mut mesh = Mesh::new(beam, fine);
         let fades = beam.length() - held_from;
         let ends = mesh.nodes.windows(2);
         for (p, end) in mesh.parts.iter_mut().zip(ends) {
@@ -844,7 +850,7 @@ impl Beam {
     /// The pole under its push down in ground that never yields, for any
     /// force and moment at its head; the error says why there is no answer.
     pub fn solve(&self) -> Result<Solved, Stop> {
-        let mesh = Mesh::new(self);
+        let mesh = Mesh::new(self, Fine::RULE);
         let (q, k) = mesh.answer()?;
         mesh.solved(&q, &k, self, None)
     }
@@ -854,6 +860,22 @@ impl Beam {
     /// out holds for these loads only: its springs are as soft as they left
     /// them.
     pub fn solve_yielding(&self, heads: [Head; 2]) -> Result<Solved, Stop> {
+        self.solve_yielding_in(heads, Fine::RULE)
+    }
+
+    /// The same, as finely as `fine` says.
+    pub(crate) fn solve_yielding_in(&self, heads: [Head; 2], fine: Fine) -> Result<Solved, Stop> {
+        self.settle(heads, fine, &mut |_| ())
+    }
+
+    /// The same; `after` is told after each round the change of the springs'
+    /// forces, over the loads.
+    pub(crate) fn settle(
+        &self,
+        heads: [Head; 2],
+        fine: Fine,
+        after: &mut dyn FnMut(f64),
+    ) -> Result<Solved, Stop> {
         let length = self.length();
         let size = |h: Head| h.force.abs() + h.moment.abs() / length;
         let loads = size(heads[0]).hypot(size(heads[1]));
@@ -868,9 +890,9 @@ impl Beam {
         if along >= (1.0 - 1e-9) * whole.force * whole.moment && holds <= 1.0 {
             return Err(Stop::GivesWay(holds));
         }
-        let mut mesh = Mesh::new(self);
+        let mut mesh = Mesh::new(self, fine);
         let mut tips = holds <= 1.0;
-        for _ in 0..ROUNDS {
+        for _ in 0..fine.rounds(ROUNDS) {
             let (q, k) = match mesh.answer() {
                 Ok(a) => a,
                 // Definite with whole springs, no longer with yielded ones.
@@ -880,7 +902,9 @@ impl Beam {
                 }
                 Err(e) => return Err(e),
             };
-            if mesh.soften(&q, heads) <= SETTLED * loads {
+            let change = mesh.soften(&q, heads);
+            after(change / loads);
+            if change <= SETTLED * fine.near * loads {
                 return mesh.solved(&q, &k, self, Some(heads));
             }
         }
@@ -1335,7 +1359,7 @@ mod tests {
         let best = seen(&whole, head).unwrap();
         let mut refused = 0;
         for thick in [1e-3, 1e-4, 3e-5, 1e-5, 3e-6] {
-            let mut mesh = Mesh::new(&whole);
+            let mut mesh = Mesh::new(&whole, Fine::RULE);
             // An element cut in two, the first `thick`.
             let e = mesh.parts.len() / 2;
             let mut one = mesh.parts[e].clone();
