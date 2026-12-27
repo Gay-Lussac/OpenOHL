@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (what a user may no longer see goes from their computer whole)
+
+Built, in active development (not approved yet): a repair of the tiles kept by OHL-Design (roadmap O50), before anybody used them.
+
+- **"None" at a place deletes what lies below it too.** The view stops at the first "none", so the sharper tiles below were never
+  asked for and stayed; a working set exported before went on showing them.
+- **Each connection asks about what an export could show**, looked at or not, also with the photos switched off: one question
+  for each sharp square of about 250 m kept in the area of an export made here, since the server shows or refuses such a
+  square whole. They go after what the view wants.
+- **Another file on the server** (another grid): nobody can be asked about the tiles of the one before. They are not drawn from then on, and
+  deleted in small steps. A server that has no background just now: its tiles stay for when it has one again, and are not drawn
+  without it.
+
 ## 2026-12-27 (the server's aerial photos under OHL-Design's plan view)
 
 Built, in active development (not approved yet): the first half of the third step of roadmap O50.

@@ -8,7 +8,11 @@
 //! - **By place, never a key.** A tile is kept for a server, a user of it, a
 //!   set and a place, with the digest of its bytes. The program goes on
 //!   asking the server for every place, naming the digest: only the server
-//!   says who sees what. Its "none" deletes the tile here.
+//!   says who sees what. Its "none" deletes the tile here and the finer
+//!   ones below it: whoever may not see a square sees no part of it.
+//! - **One set of a kind.** Told of another, the one before is let go
+//!   ([`TileCache::set`]); told of none, it is kept and not handed out
+//!   without the server ([`TileCache::untold`]).
 //! - **Checked when read.** Bytes that do not have their digest are deleted
 //!   and not handed out.
 //! - **A limit.** Over it, the tiles used least recently go, a few at a time
@@ -53,6 +57,8 @@ const SCHEMA: &str = "
         digest TEXT NOT NULL, used INTEGER NOT NULL, data BLOB NOT NULL,
         UNIQUE (in_set, level, x, y));
     CREATE INDEX IF NOT EXISTS tile_used ON tile (used);
+    -- Sets let go whose tiles are still to be deleted.
+    CREATE TABLE IF NOT EXISTS gone (in_set INTEGER PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS export (
         revision TEXT PRIMARY KEY, owner INTEGER NOT NULL,
         x0 REAL NOT NULL, y0 REAL NOT NULL, x1 REAL NOT NULL, y1 REAL NOT NULL);";
@@ -337,13 +343,23 @@ impl TileCache {
     }
 
     /// The set `name` of `kind` of `owner`, as told now; `grid` describes it
-    /// (a text of the caller's).
+    /// (a text of the caller's). It takes the place of another of the kind:
+    /// nobody can be asked about that one's tiles any more. They are not
+    /// handed out from now on, and deleted by [`Self::make_room`].
     pub fn set(&mut self, owner: &Owner, kind: &str, name: &str, grid: &str) -> Option<SetId> {
         self.run(|db| {
             db.execute(
                 "INSERT OR IGNORE INTO owner (server, user) VALUES (?1, ?2)",
                 params![owner.server, owner.user],
             )?;
+            let others = "(SELECT id FROM tile_set WHERE kind = ?3 AND name <> ?4 AND owner =
+                 (SELECT id FROM owner WHERE server = ?1 AND user = ?2))";
+            let of = params![owner.server, owner.user, kind, name];
+            db.execute(
+                &format!("INSERT OR IGNORE INTO gone SELECT * FROM {others}"),
+                of,
+            )?;
+            db.execute(&format!("DELETE FROM tile_set WHERE id IN {others}"), of)?;
             db.query_row(
                 "INSERT INTO tile_set (owner, kind, name, grid, told)
                  SELECT id, ?3, ?4, ?5, ?6 FROM owner WHERE server = ?1 AND user = ?2
@@ -356,6 +372,45 @@ impl TileCache {
             .optional()
         })
         .map(SetId)
+    }
+
+    /// The server has no set of `kind` for `owner` now: what is kept stays
+    /// for when it has it again, and is not handed out without the server
+    /// ([`Self::of_export`]).
+    pub fn untold(&mut self, owner: &Owner, kind: &str) {
+        self.run(|db| {
+            db.execute(
+                "UPDATE tile_set SET told = 0 WHERE kind = ?3 AND owner =
+                 (SELECT id FROM owner WHERE server = ?1 AND user = ?2)",
+                params![owner.server, owner.user, kind],
+            )
+        });
+    }
+
+    /// The places finer than `level` tiles of `set` are kept at.
+    pub fn finer_than(&mut self, set: SetId, level: i8) -> Vec<Place> {
+        self.run(|db| {
+            let mut s =
+                db.prepare("SELECT level, x, y FROM tile WHERE in_set = ?1 AND level < ?2")?;
+            let rows = s.query_map(params![set.0, level], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            })?;
+            rows.collect()
+        })
+    }
+
+    /// The areas of `owner`'s exports noted.
+    pub fn areas(&mut self, owner: &Owner) -> Vec<Area> {
+        self.run(|db| {
+            let mut s = db.prepare(
+                "SELECT x0, y0, x1, y1 FROM export WHERE owner =
+                 (SELECT id FROM owner WHERE server = ?1 AND user = ?2)",
+            )?;
+            let rows = s.query_map(params![owner.server, owner.user], |r| {
+                Ok(([r.get(0)?, r.get(1)?], [r.get(2)?, r.get(3)?]))
+            })?;
+            rows.collect()
+        })
     }
 
     /// The digest of the tile kept at `place`, if one is.
@@ -432,14 +487,31 @@ impl TileCache {
         });
     }
 
-    /// Nothing is kept at `place` any more: the server has no such tile, or
-    /// the user may not see it.
-    pub fn delete(&mut self, set: SetId, place: Place) {
+    /// Nothing is kept at `place` and below it any more: the server has no
+    /// such tile, or the user may not see it.
+    pub fn delete(&mut self, set: SetId, (level, x, y): Place) {
         self.run(|db| {
-            db.prepare_cached(
-                "DELETE FROM tile WHERE in_set = ?1 AND level = ?2 AND x = ?3 AND y = ?4",
-            )?
-            .execute(params![set.0, place.0, place.1, place.2])
+            let finest: Option<i8> = db
+                .prepare_cached("SELECT min(level) FROM tile WHERE in_set = ?1")?
+                .query_row([set.0], |r| r.get(0))?;
+            let Some(finest) = finest else {
+                return Ok(());
+            };
+            db.execute_batch("BEGIN IMMEDIATE")?;
+            let all = (finest.min(level)..=level).try_for_each(|l| {
+                // (x and y of the children at level l: 2^down of them.)
+                let down = u32::from(level.abs_diff(l)).min(31);
+                let from = |v: i32| i64::from(v) << down;
+                let to = |v: i32| (i64::from(v) + 1) << down;
+                db.prepare_cached(
+                    "DELETE FROM tile WHERE in_set = ?1 AND level = ?2
+                     AND x >= ?3 AND x < ?4 AND y >= ?5 AND y < ?6",
+                )?
+                .execute(params![set.0, l, from(x), to(x), from(y), to(y)])
+                .map(|_| ())
+            });
+            db.execute_batch(if all.is_ok() { "COMMIT" } else { "ROLLBACK" })?;
+            all
         });
     }
 
@@ -474,7 +546,7 @@ impl TileCache {
         self.remove(&aside);
         self.run(|db| {
             db.execute_batch(
-                "BEGIN IMMEDIATE; DELETE FROM tile; DELETE FROM tile_set;
+                "BEGIN IMMEDIATE; DELETE FROM tile; DELETE FROM tile_set; DELETE FROM gone;
                  DELETE FROM export; DELETE FROM owner; COMMIT;",
             )?;
             // (A row a page given back.)
@@ -533,7 +605,7 @@ impl TileCache {
             // max() is of its row.)
             let mut s = db.prepare(
                 "SELECT id, grid, max(told * 1000000 + id) FROM tile_set
-                 WHERE owner = ?1 GROUP BY kind",
+                 WHERE owner = ?1 AND told > 0 GROUP BY kind",
             )?;
             let rows = s.query_map([owner], |r| Ok((SetId(r.get(0)?), r.get(1)?)))?;
             rows.collect()
@@ -541,10 +613,25 @@ impl TileCache {
         Some((area, sets))
     }
 
-    /// One small step towards the limit; whether there is more to do.
+    /// One small step: tiles of a set let go deleted, then towards the
+    /// limit; whether there is more to do.
     pub fn make_room(&mut self) -> bool {
         let limit = self.limit;
         self.run(|db| {
+            let gone: Option<i64> = db
+                .query_row("SELECT in_set FROM gone LIMIT 1", [], |r| r.get(0))
+                .optional()?;
+            if let Some(set) = gone {
+                let n = db.execute(
+                    "DELETE FROM tile WHERE id IN
+                     (SELECT id FROM tile WHERE in_set = ?1 LIMIT ?2)",
+                    [set, 4 * STEP],
+                )?;
+                if n == 0 {
+                    db.execute("DELETE FROM gone WHERE in_set = ?1", [set])?;
+                }
+                return Ok(true);
+            }
             let of = |what: &str| -> rusqlite::Result<u64> {
                 let n: i64 = db.query_row(&format!("PRAGMA {what}"), [], |r| r.get(0))?;
                 Ok(n.max(0) as u64)

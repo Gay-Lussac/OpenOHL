@@ -9,19 +9,21 @@
 //! - **Only the server joined is asked**, on the connection there is. It
 //!   decides tile by tile what the user may see: a tile kept here is drawn
 //!   once the server has said in this session that it is the one it has,
-//!   and again every [`AGAIN`]. On its "none" the tile is deleted here and
-//!   drawn no more.
+//!   and again every [`AGAIN`]. On its "none" the tile and the finer ones
+//!   below it are deleted here and drawn no more.
 //! - **Without the server** only in a working set exported for offline work
 //!   from this computer: the tiles kept inside its area, and the coarse
-//!   ones everybody may see, until the next connection says otherwise.
+//!   ones everybody may see, until the next connection says otherwise:
+//!   that one asks about every sharp square kept in such an area, looked
+//!   at or not.
 //! - **A frame never waits**: the disk, the digests and the decoding are
 //!   the work of threads of their own, which start with the first tile
-//!   wanted. Until a tile is there the next coarser one is drawn.
+//!   wanted, or where tiles are kept from before. Until a tile is there the next coarser one is drawn.
 //!
 //! A background only: nothing here is read by a check, a height, or an
 //! export of terrain.
 
-use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -79,6 +81,11 @@ pub fn folder() -> Option<PathBuf> {
     return FOLDER.with(|f| f.borrow().clone());
     #[cfg(not(test))]
     ohl_io::cache::dir().map(|d| d.join("server-tiles"))
+}
+
+/// Whether there are tiles kept from before.
+fn kept_before() -> bool {
+    folder().is_some_and(|d| d.join(cache::FILE).exists())
 }
 
 fn open_cache(folder: Option<PathBuf>) -> TileCache {
@@ -166,7 +173,8 @@ fn same_system(a: &str, b: &str) -> bool {
 
 /// Work for the disk's thread, in this order.
 enum Disk {
-    Set(Owner, BackgroundKind),
+    /// The server's photos as it told them now (none: it has none).
+    Told(Owner, Option<BackgroundKind>),
     Export(String),
     LookUp(Vec<Key>),
     Read(Key),
@@ -187,6 +195,8 @@ struct Raw {
 enum Told {
     /// What the export allows: its area, its set.
     Export(Option<(Area, BackgroundKind)>),
+    /// Sharp squares kept in an export's area: to be asked about.
+    Check(Vec<(Key, Option<String>)>),
     /// The digest of the tile kept, if one is.
     Known(Key, Option<String>),
     Picture(Key, String, Arc<egui::ColorImage>),
@@ -206,6 +216,21 @@ struct Work {
     keep: VecDeque<Raw>,
     keep_bytes: usize,
     limit: u64,
+    /// Places the server has none at: nothing below one is written.
+    none: HashSet<Key>,
+}
+
+impl Work {
+    /// Whether the server said "none" at `key` or above it.
+    fn is_none(&self, key: Key) -> bool {
+        !self.none.is_empty() && (key.0..=30).any(|l| self.none.contains(&above(key, l)))
+    }
+}
+
+/// The tile of level `level` that `key` is a part of.
+fn above((l, x, y): Key, level: i8) -> Key {
+    let up = u32::from(level.abs_diff(l)).min(31);
+    (level.max(l), x >> up, y >> up)
 }
 
 #[derive(Default)]
@@ -225,8 +250,9 @@ impl Shared {
     fn ask(&self, generation: u64, what: Disk) {
         let mut w = self.lock();
         if let Disk::Delete(key) = &what {
-            // (Not written after it.)
-            w.keep.retain(|r| r.key != *key);
+            // (Neither it nor one below it is written after it.)
+            w.none.insert(*key);
+            w.keep.retain(|r| above(r.key, key.0) != *key);
             w.keep_bytes = w.keep.iter().map(|r| r.bytes.len()).sum();
         }
         w.disk.push_back((generation, what));
@@ -267,6 +293,36 @@ fn next(sh: &Shared, room: &mut bool) -> Option<Next> {
     }
 }
 
+/// The squares of `set` whose sharp tiles kept could be drawn without the
+/// server: those of the last level before the one everybody sees, in the
+/// areas of `owner`'s exports, with the digest of the one kept. The server shows or refuses such a square
+/// whole.
+fn to_check(
+    cache: &mut TileCache,
+    owner: &Owner,
+    set: SetId,
+    grid: &photo::PhotoModel,
+) -> Vec<(Key, Option<String>)> {
+    let areas = cache.areas(owner);
+    if areas.is_empty() {
+        return Vec::new();
+    }
+    let sharp = cache.finer_than(set, grid.far_level);
+    let squares: BTreeSet<Key> = sharp
+        .into_iter()
+        .map(|k| above(k, grid.far_level - 1))
+        .collect();
+    let mut out: Vec<Key> = squares.into_iter().collect();
+    out.retain(|k| areas.iter().any(|a| meet(grid.tile_bounds(*k), *a)));
+    let with = |k: Key| (k, cache.digest_at(set, k));
+    out.into_iter().map(with).collect()
+}
+
+/// Whether two areas meet.
+fn meet(a: Area, b: Area) -> bool {
+    (0..2).all(|k| a.0[k] <= b.1[k] && a.1[k] >= b.0[k])
+}
+
 /// The disk's thread: looks up and reads what is kept, keeps what came,
 /// goes back under the limit when nothing else is to do.
 fn disk_thread(
@@ -294,10 +350,23 @@ fn disk_thread(
                     cache.keep(s, r.key, &r.digest, &r.bytes);
                 }
             }
-            Next::Ask(g, Disk::Set(owner, kind)) => {
+            Next::Ask(g, Disk::Told(owner, kind)) => {
                 of = g;
-                let grid = serde_json::to_string(&kind).unwrap_or_default();
-                set = cache.set(&owner, &kind.kind, &kind.of, &grid);
+                room = true;
+                set = None;
+                let Some(kind) = kind else {
+                    cache.untold(&owner, fetch::PHOTO);
+                    continue;
+                };
+                let text = serde_json::to_string(&kind).unwrap_or_default();
+                set = cache.set(&owner, &kind.kind, &kind.of, &text);
+                if let Some((s, grid)) = set.zip(grid(&kind)) {
+                    let squares = to_check(&mut cache, &owner, s, &grid);
+                    if !squares.is_empty() {
+                        tell(g, Told::Check(squares));
+                        ctx.request_repaint();
+                    }
+                }
             }
             Next::Ask(g, Disk::Export(revision)) => {
                 of = g;
@@ -403,7 +472,7 @@ fn decoder(sh: &Shared, send: &Sender<(u64, Told)>, ctx: &egui::Context) {
         ctx.request_repaint();
         if keep {
             let mut w = sh.lock();
-            if w.keep_bytes + raw.bytes.len() <= TO_KEEP {
+            if w.keep_bytes + raw.bytes.len() <= TO_KEEP && !w.is_none(key) {
                 w.keep_bytes += raw.bytes.len();
                 w.keep.push_back(raw);
                 sh.disk.notify_one();
@@ -507,6 +576,10 @@ struct Inner {
     /// What the views want of the server, with how near it is.
     wishes: HashMap<Key, f64>,
     look_up: Vec<Key>,
+    /// Asked after what the views want: squares an export could show.
+    checks: BTreeMap<Key, Option<String>>,
+    /// What the server has was handed to the disk's thread.
+    told: bool,
     asked: BTreeMap<Key, u64>,
     ids: HashMap<u64, Key>,
     next: u64,
@@ -548,6 +621,7 @@ impl Inner {
         self.tiles.clear();
         self.wishes.clear();
         self.look_up.clear();
+        self.checks.clear();
         self.asked.clear();
         self.ids.clear();
         self.pictures = 0;
@@ -555,6 +629,7 @@ impl Inner {
             let mut w = t.shared.lock();
             w.generation = self.generation;
             w.raw.clear();
+            w.none.clear();
         }
     }
 
@@ -562,9 +637,14 @@ impl Inner {
     fn set_to(&mut self, kind: Option<BackgroundKind>) {
         self.clear();
         self.set = kind.and_then(|k| grid(&k).map(|g| (k, g)));
-        if let (Some(t), Some((k, _)), From::Server(o)) = (&self.threads, &self.set, &self.from) {
-            t.shared
-                .ask(self.generation, Disk::Set(o.clone(), k.clone()));
+        self.tell_disk();
+    }
+
+    /// Hands what the server has now to the disk's thread, if it runs.
+    fn tell_disk(&mut self) {
+        if let From::Server(o) = &self.from {
+            let kind = self.set.as_ref().map(|s| s.0.clone());
+            self.ask_disk(Disk::Told(o.clone(), kind));
         }
     }
 
@@ -575,11 +655,8 @@ impl Inner {
         }
         let t = Threads::start(ctx);
         t.shared.lock().generation = self.generation;
-        if let (Some((k, _)), From::Server(o)) = (&self.set, &self.from) {
-            t.shared
-                .ask(self.generation, Disk::Set(o.clone(), k.clone()));
-        }
         self.threads = Some(t);
+        self.tell_disk();
     }
 
     fn ask_disk(&self, what: Disk) {
@@ -593,9 +670,7 @@ impl Inner {
         let (From::Export(_, Some(area)), Some((_, g))) = (&self.from, &self.set) else {
             return false;
         };
-        let (lo, hi) = g.tile_bounds(key);
-        let meets = |k: usize| lo[k] <= area.1[k] && hi[k] >= area.0[k];
-        key.0 >= g.far_level || (meets(0) && meets(1))
+        key.0 >= g.far_level || meet(g.tile_bounds(key), *area)
     }
 
     fn want(&mut self, key: Key, near: f64, holds: Option<u64>) -> Got {
@@ -684,8 +759,32 @@ impl Inner {
         self.pictures = self.pictures.saturating_sub(size(&old));
     }
 
+    /// Everything known below `key` let go.
+    fn forget_below(&mut self, (level, x, y): Key) {
+        for q in 0..4 {
+            let (Some(x), Some(y)) = (x.checked_mul(2), y.checked_mul(2)) else {
+                return;
+            };
+            let Some(l) = level.checked_sub(1) else {
+                return;
+            };
+            let child = (l, x + (q & 1), y + (q >> 1));
+            self.wishes.remove(&child);
+            if let Some(t) = self.tiles.remove(&child) {
+                if let State::Here {
+                    picture: Some(p), ..
+                } = t.state
+                {
+                    self.pictures = self.pictures.saturating_sub(size_of(&p));
+                }
+                self.forget_below(child);
+            }
+        }
+    }
+
     fn told(&mut self, t: Told) {
         match t {
+            Told::Check(squares) => self.checks = squares.into_iter().collect(),
             Told::Export(found) => {
                 self.looking = false;
                 if let From::Export(_, area) = &mut self.from {
@@ -729,6 +828,7 @@ impl Inner {
             return;
         };
         self.asked.remove(&key);
+        self.checks.remove(&key);
         match (h.state, h.digest) {
             (fetch::State::Sent, Some(digest)) => {
                 self.stats.sent += 1;
@@ -741,13 +841,16 @@ impl Inner {
                     self.put(key, State::Making);
                 }
                 if let Some(t) = &self.threads {
-                    t.shared.lock().raw.push_back(Raw {
+                    let mut w = t.shared.lock();
+                    w.none.remove(&key);
+                    w.raw.push_back(Raw {
                         generation: self.generation,
                         key,
                         digest,
                         bytes: f.bytes,
                         from_disk: false,
                     });
+                    drop(w);
                     t.shared.decode.notify_one();
                 }
             }
@@ -764,6 +867,7 @@ impl Inner {
             }
             _ => {
                 self.put(key, State::None(Instant::now()));
+                self.forget_below(key);
                 self.ask_disk(Disk::Delete(key));
             }
         }
@@ -788,6 +892,10 @@ impl Inner {
         let mut list: Vec<(Key, f64)> = wishes.filter(|(k, _)| open(k)).collect();
         list.sort_by(|a, b| b.0.0.cmp(&a.0.0).then(a.1.total_cmp(&b.1)));
         list.truncate(MAX_ASKED);
+        let wished: HashSet<Key> = list.iter().map(|l| l.0).collect();
+        let checks = self.checks.keys().filter(|k| !wished.contains(*k));
+        let room = MAX_ASKED - list.len();
+        list.extend(checks.take(room).map(|k| (*k, 0.0)));
         if list.len() == self.asked.len() && list.iter().all(|(k, _)| self.asked.contains_key(k)) {
             return;
         }
@@ -803,7 +911,7 @@ impl Inner {
             let have = match self.tiles.get(&key).map(|t| &t.state) {
                 Some(State::Known(d)) => d.clone(),
                 Some(State::Here { digest, .. }) => Some(digest.clone()),
-                _ => None,
+                _ => self.checks.get(&key).cloned().flatten(),
             };
             items.push(FetchItem {
                 id,
@@ -894,7 +1002,8 @@ impl ServerTiles {
             Some((r, _)) if me.out && r.closed.is_some() => {}
             Some((r, n)) => {
                 me.out = false;
-                let told = n.info.as_ref().map_or(&[][..], |i| &i.background);
+                let info = n.info.as_ref();
+                let told = info.map_or(&[][..], |i| &i.background);
                 let set = told.iter().find(|k| k.kind == fetch::PHOTO);
                 let server = matches!(me.from, From::Server(_));
                 if !server || me.set.as_ref().map(|s| &s.0) != set {
@@ -905,6 +1014,16 @@ impl ServerTiles {
                     let set = set.filter(|k| grid(k).is_some());
                     if !server || set.is_some() || me.set.is_some() {
                         me.set_to(set.cloned());
+                    }
+                } else if !me.told && info.is_some() {
+                    me.tell_disk();
+                }
+                if info.is_some() && !me.told {
+                    me.told = true;
+                    // (Tiles kept from before are asked about though
+                    // nothing is drawn.)
+                    if me.threads.is_none() && kept_before() {
+                        me.start(ctx);
                     }
                 }
                 while let Some(f) = r.link.fetched() {
@@ -937,7 +1056,7 @@ impl ServerTiles {
                 && r.closed.is_none()
             {
                 me.ask_server(&r.link);
-                if !me.asked.is_empty() || !me.wishes.is_empty() {
+                if !(me.asked.is_empty() && me.wishes.is_empty() && me.checks.is_empty()) {
                     ctx.request_repaint_after(Duration::from_millis(30));
                 }
             }
@@ -951,6 +1070,7 @@ impl ServerTiles {
     /// said again, and drawn meanwhile.
     pub fn again(&self) {
         let mut me = self.lock();
+        me.told = false;
         me.asked.clear();
         me.ids.clear();
         me.not_before = None;
@@ -1044,6 +1164,7 @@ impl ServerTiles {
         !me.looking
             && me.asked.is_empty()
             && me.wishes.is_empty()
+            && me.checks.is_empty()
             && me.look_up.is_empty()
             && !me
                 .tiles

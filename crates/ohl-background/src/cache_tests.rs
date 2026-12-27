@@ -246,6 +246,7 @@ fn an_export_names_its_area_and_the_sets_last_told() {
     let dir = folder("export");
     let mut c = TileCache::open(&dir, ROOM);
     let area = ([1.0, 2.0], [3.0, 4.0]);
+    assert_eq!(c.areas(&owner("ann")), []);
     // Exported before anything was looked at: what is looked at after
     // counts too.
     c.exported("r1", &owner("ann"), area);
@@ -255,4 +256,83 @@ fn an_export_names_its_area_and_the_sets_last_told() {
     c.set(&owner("ben"), "photo", "newest", "of ben").unwrap();
     assert_eq!(c.of_export("r1"), Some((area, vec![(new, "new".into())])));
     assert_eq!(c.of_export("r2"), None);
+    assert_eq!(c.areas(&owner("ann")), [area]);
+    assert_eq!(c.areas(&owner("ben")), []);
+    // The server has none now: nothing without it, until it has again.
+    keep(&mut c, new, (0, 0, 0), b"tile");
+    c.untold(&owner("ann"), "photo");
+    assert_eq!(c.of_export("r1"), Some((area, vec![])));
+    assert_eq!(c.set(&owner("ann"), "photo", "newer", "new"), Some(new));
+    assert_eq!(c.of_export("r1"), Some((area, vec![(new, "new".into())])));
+    assert!(c.read(new, (0, 0, 0)).is_some());
+}
+
+/// "None" at a place: the finer ones below it go too, on both sides of the
+/// grid's corner, and no other.
+#[test]
+fn what_lies_below_a_place_is_deleted_with_it() {
+    let dir = folder("below");
+    let mut c = TileCache::open(&dir, ROOM);
+    let set = c.set(&owner("ann"), "photo", "s1", "").unwrap();
+    let ben = c.set(&owner("ben"), "photo", "s1", "").unwrap();
+    let at = (1, -1, 2);
+    let below = [
+        (1, -1, 2),
+        (0, -2, 4),
+        (0, -1, 5),
+        (-2, -8, 16),
+        (-2, -1, 23),
+    ];
+    let others = [
+        (2, -1, 1),
+        (1, 0, 2),
+        (0, -3, 4),
+        (0, 0, 4),
+        (0, -1, 6),
+        (-2, -9, 16),
+        (-2, 0, 23),
+        (-2, -1, 24),
+    ];
+    for p in below.iter().chain(&others) {
+        keep(&mut c, set, *p, b"tile");
+        keep(&mut c, ben, *p, b"tile");
+    }
+    c.delete(set, at);
+    assert!(below.iter().all(|p| c.digest_at(set, *p).is_none()));
+    assert!(others.iter().all(|p| c.digest_at(set, *p).is_some()));
+    assert!(below.iter().all(|p| c.digest_at(ben, *p).is_some()));
+    let mut finer = c.finer_than(set, 0);
+    finer.sort_unstable();
+    assert_eq!(finer, [(-2, -9, 16), (-2, -1, 24), (-2, 0, 23)]);
+    // (A place at the end of the numbers: no harm.)
+    c.delete(set, (30, i32::MAX, i32::MIN));
+}
+
+/// Another file on the server, another grid: the tiles of the set before
+/// are not handed out any more and go, a few at a time.
+#[test]
+fn another_set_takes_the_place_of_the_one_before() {
+    let dir = folder("replaced");
+    let mut c = TileCache::open(&dir, ROOM);
+    let old = c.set(&owner("ann"), "photo", "s1", "").unwrap();
+    let heights = c.set(&owner("ann"), "height", "h1", "").unwrap();
+    let ben = c.set(&owner("ben"), "photo", "s1", "").unwrap();
+    for k in 0..600 {
+        keep(&mut c, old, (0, k, 0), b"tile");
+    }
+    keep(&mut c, heights, (0, 0, 0), b"tile");
+    keep(&mut c, ben, (0, 0, 0), b"tile");
+    let new = c.set(&owner("ann"), "photo", "s2", "").unwrap();
+    assert_ne!(old, new);
+    // One on its way for the old set is not kept.
+    keep(&mut c, old, (0, 700, 0), b"tile");
+    assert_eq!(c.digest_at(old, (0, 700, 0)), None);
+    let mut steps = 0;
+    while c.make_room() {
+        steps += 1;
+    }
+    assert!((3..10).contains(&steps), "{steps}");
+    assert_eq!(c.finer_than(old, 9), []);
+    assert_eq!(c.finer_than(heights, 9), [(0, 0, 0)]);
+    assert_eq!(c.finer_than(ben, 9), [(0, 0, 0)]);
 }

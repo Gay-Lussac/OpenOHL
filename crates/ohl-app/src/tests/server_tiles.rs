@@ -28,9 +28,9 @@ use super::*;
 use crate::scene::Layer;
 use crate::server_tiles::{self, ServerTiles};
 
-/// A background file in `dir`: an invented picture of 1 m pixels, 1024 m
-/// wide, around each of `places`, sharp within 500 m of them.
-fn background(dir: &Path, places: &[[f64; 2]]) -> PathBuf {
+/// A background file in `dir`: an invented picture of 1024 pixels of `px` m
+/// around each of `places`, sharp within 500 m of them.
+fn background(dir: &Path, places: &[[f64; 2]], px: f64) -> PathBuf {
     let photos = dir.join("photos");
     std::fs::create_dir_all(&photos).unwrap();
     for (k, p) in places.iter().enumerate() {
@@ -57,8 +57,8 @@ fn background(dir: &Path, places: &[[f64; 2]]) -> PathBuf {
         });
         let name = photos.join(format!("p{k}.png"));
         img.save(&name).unwrap();
-        let (x, y) = (p[0].floor() - 511.5, p[1].floor() + 511.5);
-        let world = format!("1\n0\n0\n-1\n{x}\n{y}\n");
+        let (x, y) = (p[0].floor() - 511.5 * px, p[1].floor() + 511.5 * px);
+        let world = format!("{px}\n0\n0\n-{px}\n{x}\n{y}\n");
         std::fs::write(name.with_extension("pgw"), world).unwrap();
     }
     let wish = Wish {
@@ -122,6 +122,24 @@ fn kept(folder: &Path) -> Vec<Key> {
         .unwrap();
     let rows = s.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)));
     rows.unwrap().map(Result::unwrap).collect()
+}
+
+/// Tiles kept of sets the server has no more.
+fn tiles_of_sets_gone(folder: &Path) -> i64 {
+    let db = rusqlite::Connection::open(folder.join(ohl_background::cache::FILE)).unwrap();
+    let n = "SELECT count(*) FROM tile WHERE in_set NOT IN (SELECT id FROM tile_set)";
+    db.query_row(n, [], |r| r.get(0)).unwrap()
+}
+
+/// A project without a server, as if exported at `revision`.
+fn offline(revision: &str) -> Harness<'static, App> {
+    let mut m = synthetic();
+    m.server_tiles = ServerTiles::of_export(revision);
+    let mut h: Harness<'static, App> = Harness::builder()
+        .with_size(egui::vec2(1500.0, 1000.0))
+        .build_eframe(|_| App::with_model(m, None));
+    h.run_steps(2);
+    h
 }
 
 fn folder(name: &str) -> PathBuf {
@@ -228,9 +246,9 @@ fn the_photos_of_a_server_are_kept_and_drawn_as_it_allows() {
         .find(|r| of_route(r).contains(&there))
         .expect("the far place's route");
     drop(server);
-    let file = background(&cluster.scratch(), &[here, there]);
+    let file = background(&cluster.scratch(), &[here, there], 1.0);
 
-    let server = serve(Some(file));
+    let server = serve(Some(file.clone()));
     let open = || {
         let _ = std::fs::remove_file(&replica);
         let joined = join(&server, "tester", &how(&routes[0]));
@@ -281,25 +299,78 @@ fn the_photos_of_a_server_are_kept_and_drawn_as_it_allows() {
     assert!(second.have > 4 && second.sent == 0, "{second:?}");
     drop(h);
 
-    // The far route is not theirs any more: its sharp tiles are deleted
-    // here, the coarse ones everybody sees are drawn.
+    // A working set exported here covers both places: sharp without the
+    // server.
+    let whole = |a: f64, b: f64| [a.min(b) - 3000.0, a.max(b) + 3000.0];
+    let (x, y) = (whole(here[0], there[0]), whole(here[1], there[1]));
+    let user = Owner {
+        server: ohl_core::text::hex(&server.invitation_for("tester").fingerprint),
+        user: "tester".into(),
+    };
+    TileCache::open(&folder, 1 << 40).exported("r1", &user, ([x[0], y[0]], [x[1], y[1]]));
+    let finest = |h: &mut Harness<'static, App>, p: [f64; 2]| {
+        assert!(look(h, p) > 0);
+        h.state_mut().ready().unwrap().plan.photos_finest().unwrap()
+    };
+    let mut h = offline("r1");
+    assert_eq!((finest(&mut h, here), finest(&mut h, there)), (0, 0));
+    drop(h);
+
+    // The far route is not theirs any more. Joined, with the photos not
+    // even shown: its sharp tiles are deleted here, all levels of them.
     assign(Some(other), true);
     let mut h = open();
-    assert!(look(&mut h, here) > 1);
-    let drawn = look(&mut h, there);
-    assert!(drawn > 0, "the coarse ones");
+    let set = server_tiles::grid_of(tiles(&mut h)).unwrap();
+    let r = h.state_mut().ready().unwrap();
+    r.visible.remove(&Layer::ServerPhotos);
     until(&mut h, "the sharp ones deleted", |_| {
         sharp(&kept(&folder)) < sharp(&all_kept)
     });
-    let set = server_tiles::grid_of(tiles(&mut h)).unwrap();
+    until(&mut h, "all asked", |h| tiles(h).at_rest());
     let near = |k: &Key, p: [f64; 2]| {
         let (lo, hi) = set.tile_bounds(*k);
         let mid = [0.5 * (lo[0] + hi[0]), 0.5 * (lo[1] + hi[1])];
         (mid[0] - p[0]).hypot(mid[1] - p[1]) < 3000.0
     };
     let left = kept(&folder);
+    let everybody = set.far_level;
     assert!(left.iter().any(|k| k.0 == 0 && near(k, here)));
-    assert!(!left.iter().any(|k| k.0 == 0 && near(k, there)), "{left:?}");
+    assert!(
+        !left.iter().any(|k| k.0 < everybody && near(k, there)),
+        "{left:?}"
+    );
+    // The view shows the coarse ones everybody sees.
+    let r = h.state_mut().ready().unwrap();
+    r.visible.insert(Layer::ServerPhotos);
+    assert_eq!(finest(&mut h, here), 0);
+    assert!(finest(&mut h, there) >= everybody);
+    drop(h);
+    // Without the server the export from before shows no more either.
+    let mut h = offline("r1");
+    assert_eq!(finest(&mut h, here), 0);
+    assert!(finest(&mut h, there) >= everybody);
+    drop(h);
+
+    // Another file on the server, another grid: nothing of the one before
+    // is drawn or stays.
+    let mut h = open();
+    look(&mut h, here);
+    let before = kept(&folder).len();
+    let new = background(&cluster.scratch().join("other"), &[here, there], 2.0);
+    std::fs::rename(new, &file).unwrap();
+    until(&mut h, "the other file told", |h| {
+        server_tiles::grid_of(tiles(h)).is_some_and(|g| g.px == 2.0)
+    });
+    look(&mut h, here);
+    until(&mut h, "the tiles before gone", |_| {
+        tiles_of_sets_gone(&folder) == 0
+    });
+    assert!(before > 0 && !kept(&folder).is_empty());
+    drop(h);
+    let mut h = offline("r1");
+    assert_eq!(finest(&mut h, here), 0);
+    let g = server_tiles::grid_of(tiles(&mut h)).unwrap();
+    assert_eq!(g.px, 2.0, "of the new file");
     drop(h);
 
     // No user of the network any more: refused, and nothing stays here.
@@ -325,7 +396,7 @@ fn without_the_server_the_photos_kept_are_drawn_in_the_exports_area() {
     let folder = folder("offline");
     server_tiles::FOLDER.with(|f| *f.borrow_mut() = Some(folder.clone()));
     let (here, there) = ([700.0, 200.0], [9000.0, 200.0]);
-    let file = background(&folder.join("made"), &[here, there]);
+    let file = background(&folder.join("made"), &[here, there], 1.0);
     let store = PhotoStore::read_only(&file).unwrap().unwrap();
     let g = store.model().unwrap().unwrap();
     let set = BackgroundKind {
@@ -362,16 +433,7 @@ fn without_the_server_the_photos_kept_are_drawn_in_the_exports_area() {
     }
     cache.exported("r1", &owner, ([0.0; 2], [1500.0; 2]));
     drop(cache);
-    let open = |revision: &str| {
-        let mut m = synthetic();
-        m.server_tiles = ServerTiles::of_export(revision);
-        let mut h: Harness<'static, App> = Harness::builder()
-            .with_size(egui::vec2(1500.0, 1000.0))
-            .build_eframe(|_| App::with_model(m, None));
-        h.run_steps(2);
-        h
-    };
-    let mut h = open("r1");
+    let mut h = offline("r1");
     let finest = |h: &mut Harness<'static, App>| {
         let r = h.state_mut().ready().unwrap();
         r.plan.photos_finest()
@@ -381,7 +443,7 @@ fn without_the_server_the_photos_kept_are_drawn_in_the_exports_area() {
     assert!(look(&mut h, there) > 0);
     assert!(finest(&mut h) >= Some(g.far_level), "coarse outside");
     assert_eq!(tiles(&mut h).stats().lists, 0);
-    let mut h = open("not noted here");
+    let mut h = offline("not noted here");
     assert_eq!(look(&mut h, here), 0);
     assert!(tiles(&mut h).said("").is_err());
 }

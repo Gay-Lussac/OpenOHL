@@ -205,7 +205,10 @@ folder, readable by you only, never in the project, an export or a package:
 up to 5 GB, the tiles used least recently go first. The server is still asked for every tile
 and says whether the one kept here is still the right one; it is then not sent again.
 
-- **A tile you may no longer see** is deleted here as soon as the view asks for it.
+- **A tile you may no longer see** is deleted here as soon as the view asks for it,
+  with all sharper ones below it. Sharp tiles that an exported working set could still show are asked
+  about each time you connect, looked at or not. When the server has another
+  background file, the tiles of the one before are deleted.
   When the server says that you are no longer a user of its network, all its tiles are deleted
   here as you try to join.
 - **Without the server** the photos are drawn only in a [working set exported for
