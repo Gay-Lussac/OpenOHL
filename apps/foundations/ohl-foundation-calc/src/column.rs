@@ -163,6 +163,48 @@ fn level_frame(f: &FoundationType, lower: f64, of: &str) -> Result<FoundationTyp
     Ok(out)
 }
 
+/// The largest `of` over all ways out, each right and ahead: of 16, and
+/// between the two beside every one that has more than they. The surface and
+/// the layers are flat between the boreholes, so there it has one top. None:
+/// one of the 16 has none.
+fn most_round(of: impl Fn([f64; 2]) -> Option<f64>) -> Option<f64> {
+    const APART: f64 = std::f64::consts::FRAC_PI_8;
+    // (The way is found to 0.1 millirad, what is there to 1e-8 of it.)
+    const HALVINGS: usize = 20;
+    let of = |way: f64| {
+        let (right, ahead) = way.sin_cos();
+        of([right, ahead])
+    };
+    let all: Vec<f64> = (0..16)
+        .map(|k| of(APART * f64::from(k)))
+        .collect::<Option<_>>()?;
+    let mut most = all.iter().copied().fold(0.0, f64::max);
+    let golden = 0.5 * (5.0_f64.sqrt() - 1.0);
+    for (k, own) in (0_u8..).zip(&all) {
+        let [before, after] = [15, 1].map(|by| all[(usize::from(k) + by) % 16]);
+        if *own <= 0.0 || before > *own || after > *own {
+            continue;
+        }
+        let mid = APART * f64::from(k);
+        let (mut a, mut b) = (mid - APART, mid + APART);
+        let (mut c, mut d) = (b - golden * (b - a), a + golden * (b - a));
+        let (mut at_c, mut at_d) = (of(c)?, of(d)?);
+        for _ in 0..HALVINGS {
+            most = most.max(at_c).max(at_d);
+            if at_c >= at_d {
+                (b, d, at_d) = (d, c, at_c);
+                c = b - golden * (b - a);
+                at_c = of(c)?;
+            } else {
+                (a, c, at_c) = (c, d, at_d);
+                d = a + golden * (b - a);
+                at_d = of(d)?;
+            }
+        }
+    }
+    Some(most)
+}
+
 /// How steep the surface straight between the boreholes is at a foot, the
 /// steepest way out to the foundation's edge (at least 1 m) and as far back;
 /// none: there are none, or their heights are not given.
@@ -172,10 +214,9 @@ fn between_boreholes(g: &GroundProfile, at: [f64; 2], half: f64) -> Option<Given
     }
     let far = half.max(1.0);
     let there = g.surface_at(at)?;
-    let steepest = (0..16).try_fold(0.0_f64, |most, k| {
-        let (sin, cos) = (f64::from(k) * std::f64::consts::FRAC_PI_8).sin_cos();
-        let up = g.surface_at([at[0] + far * sin, at[1] + far * cos])? - there;
-        Some(most.max(up.abs() / far))
+    let steepest = most_round(|[right, ahead]| {
+        let up = g.surface_at([at[0] + far * right, at[1] + far * ahead])? - there;
+        Some(up.abs() / far)
     })?;
     // (What is left of adding heights in the hundreds of metres.)
     let steepest = if steepest < 1e-9 { 0.0 } else { steepest };
@@ -382,13 +423,76 @@ fn round_about(input: &Input, half: f64) -> f64 {
         let Some(middle) = depths([x, y]) else {
             continue;
         };
-        for k in 0..8 {
-            let (sin, cos) = (f64::from(k) * std::f64::consts::FRAC_PI_4).sin_cos();
-            let edge = depths([x + half * sin, y + half * cos]).unwrap_or_default();
-            most = (middle.iter().zip(&edge))
-                .filter_map(|(a, b)| Some((*a)? - (*b)?))
-                .fold(most, |m, d| m.max(d.abs()));
-        }
+        let round = most_round(|[right, ahead]| {
+            let edge = depths([x + half * right, y + half * ahead]).unwrap_or_default();
+            let apart = (middle.iter().zip(&edge)).filter_map(|(a, b)| Some((*a)? - (*b)?));
+            Some(apart.fold(0.0, |m, d| m.max(d.abs())))
+        });
+        most = most.max(round.unwrap_or(0.0));
     }
     most
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Boreholes round a foot on a surface that falls by `slope` towards
+    /// `way`, rad, as the surface over it at each: `more` on top at the first.
+    fn drilled(slope: f64, way: f64, more: f64) -> GroundProfile {
+        let (right, ahead) = way.sin_cos();
+        let mut text = String::from(
+            "id = \"G\"\norigin = \"test\"\n[[layer]]\nname = \"Sand\"\nweight = \"19 kN/m3\"\n\
+             friction_angle = \"30 deg\"\n",
+        );
+        let holes = [[-20.0, -20.0], [21.0, -19.0], [18.0, 22.0], [-19.0, 20.0]];
+        for (k, [x, y]) in holes.into_iter().enumerate() {
+            let high =
+                500.0 - slope.tan() * (x * right + y * ahead) + if k == 0 { more } else { 0.0 };
+            text += &format!(
+                "[[borehole]]\nname = \"B{k}\"\nat = [{x:?}, {y:?}]\nsurface = \"{high} m\"\n\
+                 no_water_to = \"9 m\"\nlayer = [{{ name = \"Sand\", to = \"9 m\" }}]\n"
+            );
+        }
+        GroundProfile::parse(&text).unwrap()
+    }
+
+    /// A slope between boreholes is found whatever way it falls to: of 16 ways
+    /// alone it was up to 1.9 % too flat (cos 11.25°).
+    #[test]
+    fn the_surface_between_boreholes_is_as_steep_as_it_falls_any_way() {
+        let slope = 12f64.to_radians();
+        for way in 0..360 {
+            let g = drilled(slope, f64::from(way).to_radians(), 0.0);
+            let found = between_boreholes(&g, [1.0, 0.5], 1.2).unwrap().value.si();
+            assert!(
+                (found.tan() / slope.tan() - 1.0).abs() < 1e-6,
+                "falls to {way}°: {}°",
+                found.to_degrees()
+            );
+        }
+    }
+
+    /// Where the surface has an edge under the foot, no way out of 3600 is
+    /// steeper.
+    #[test]
+    fn no_way_out_over_an_edge_is_steeper() {
+        for way in (0..360).step_by(15) {
+            let g = drilled(0.1, f64::from(way).to_radians(), 6.0);
+            let (at, far) = ([-0.5, 0.3], 1.5);
+            let found = between_boreholes(&g, at, far).unwrap().value.si().tan();
+            let there = g.surface_at(at).unwrap();
+            let steepest = (0..3600)
+                .map(|k| {
+                    let (right, ahead) = (0.1 * f64::from(k)).to_radians().sin_cos();
+                    let up = g.surface_at([at[0] + far * right, at[1] + far * ahead]);
+                    (up.unwrap() - there).abs() / far
+                })
+                .fold(0.0, f64::max);
+            assert!(
+                found > steepest * (1.0 - 1e-9) && found < steepest * 1.0001,
+                "{way}°: {found} {steepest}"
+            );
+        }
+    }
 }
