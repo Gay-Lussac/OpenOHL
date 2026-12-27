@@ -3851,8 +3851,11 @@ fn loads_of_open(
                 f[2] -= string.weight / 2.0;
                 // Half the wind on the string, across the line from the
                 // jumper's side (roadmap O35: the alignment of the
-                // sections it joins).
-                let ahead = line.jumper_direction(j, [x.top[0], x.top[1]]);
+                // sections it joins; without an alignment the structure's
+                // ahead axis, as its other half on the clamp takes it).
+                let a = line
+                    .jumper_direction(j, [x.top[0], x.top[1]])
+                    .unwrap_or_else(|| ohl_line::post::ahead_of(structure));
                 if let Some([tx, ty]) = w
                     .oblique()
                     .and_then(|_| line.bisected_direction_at([x.top[0], x.top[1]]))
@@ -3862,7 +3865,7 @@ fn loads_of_open(
                     let q = 0.5 * w.wind_pressure.si() * local * string.wind_area;
                     f[0] += tx * q;
                     f[1] += ty * q;
-                } else if let Some(a) = ahead {
+                } else {
                     let push = 0.5
                         * w.wind_pressure.si()
                         * local

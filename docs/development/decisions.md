@@ -1358,6 +1358,18 @@ changes.
 - **Strings not hung yet** at a stage: the point is turned off by the user, since the line cannot know it.
 - **Results of building stages computed before are to be computed again**, after sending the line's loads again.
 
+## 2026-12-27 (a line without an alignment: the wind on what holds a jumper)
+
+Built, in active development (not approved yet).
+Theory: [jumpers](../theory/jumpers.md), [post insulators](../theory/post-insulators.md). No format changes.
+
+- **A hinged post at a jumper's end, and the strings a jumper passes through,** took no wind on themselves on a line
+  without an alignment: nothing told the line's direction there. Not on the safe side, and nothing said so. Now the
+  structure's ahead axis gives it, as it did for a fixed post and for a string at a jumper's end.
+- **A wind at an angle** is measured from the line; without an alignment it is taken across, as on those.
+- **Results that change:** only on lines without an alignment, and only at such posts and strings: their points' loads,
+  and how far they swing or turn. With an alignment every result is the same, bit for bit.
+
 ## 2026-12-27 (a load case's own wind on a span: strings and hinged posts at a jumper's end)
 
 **Decision:** (2026-12-27) "And post are also a good idea". Built, in active development (not approved yet).

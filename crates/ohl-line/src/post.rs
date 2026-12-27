@@ -229,10 +229,7 @@ fn own_load_with(
     let mut f = [0.0, 0.0, -weight];
     let ahead = line
         .direction_at([middle[0], middle[1]])
-        .unwrap_or_else(|| {
-            let a = crate::links::from_structure_axes(structure.orientation_deg, [0.0, 1.0, 0.0]);
-            [a[0], a[1]]
-        });
+        .unwrap_or_else(|| ahead_of(structure));
     let factor = own_wind_factor(line, &structure.id);
     // A wind at an angle: the full pressure on its one area along where it
     // blows (Conservative: no reduction for the post's angle to it).
@@ -252,6 +249,14 @@ fn own_load_with(
     Some((middle, f))
 }
 
+/// The structure's own ahead axis in plan, a unit vector: the line's
+/// direction at what stands or hangs there where the line has no alignment
+/// ([`Line::direction_at`] gives none).
+pub fn ahead_of(structure: &Structure) -> [f64; 2] {
+    let a = crate::links::from_structure_axes(structure.orientation_deg, [0.0, 1.0, 0.0]);
+    [a[0], a[1]]
+}
+
 /// The factor on the wind on what stands or hangs at `structure` and holds no
 /// span's wire: a fixed post, a hinged one or a string holding only a
 /// jumper's end. The structure's local wind ([`Line::wind_factor_at_structure`])
@@ -266,14 +271,14 @@ pub fn own_wind_factor(line: &Line, structure: &str) -> f64 {
 
 /// The wind on the members of a hinged post at `structure` that holds
 /// jumpers only, in weather case `case`: N per m² of their wind area, across
-/// the line from the case's side, or at the angle it blows at (Conservative:
-/// no reduction for a member's angle to it), times [`own_wind_factor`]. For
-/// [`JumperPivot::drive`] and [`hinged_post_loads`]: one state.
+/// the line from the case's side (on a line without an alignment across the
+/// structure's ahead axis, as on a fixed post, also for a wind at an angle),
+/// or at the angle it blows at (Conservative: no reduction for a member's
+/// angle to it), times [`own_wind_factor`]. For [`JumperPivot::drive`] and
+/// [`hinged_post_loads`]: one state.
 pub fn wind_on_members(line: &Line, structure: &Structure, case: &WeatherCase) -> Point {
     let at = [structure.position[0], structure.position[1]];
-    let Some(a) = line.direction_at(at) else {
-        return [0.0; 3];
-    };
+    let a = line.direction_at(at).unwrap_or_else(|| ahead_of(structure));
     let q = case.wind_pressure.si() * own_wind_factor(line, &structure.id);
     if let Some([x, y]) = case
         .oblique()

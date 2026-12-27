@@ -2403,7 +2403,7 @@ fn clamp_holds(
     jumper: &Jumper,
     shapes: &[SectionShape],
     bundle: u32,
-    wind: Vector3<f64>,
+    wind: &dyn Fn(&crate::Structure) -> Vector3<f64>,
 ) -> Result<Vec<ClampHold>, String> {
     jumper
         .supports()
@@ -2429,6 +2429,7 @@ fn clamp_holds(
                     pin: Some(v(wire.position)),
                 });
             }
+            let wind = wind(structure);
             let mut weight = wire.weight;
             let mut push = Vector3::zeros();
             let mut held = Vec::with_capacity(strings.len());
@@ -2461,6 +2462,24 @@ fn clamp_holds(
             })
         })
         .collect()
+}
+
+/// The wind in `case` on the strings a jumper passes through at `structure`,
+/// N per m² of their wind area: across the line from the case's side
+/// (`along`: the line's direction at the jumper), at an angle the full
+/// pressure along where it blows. On a line without an alignment (`along`
+/// none; 2026-12-27, before: no wind on them) across the structure's ahead
+/// axis, as on a fixed post ([`crate::post::own_load`]).
+fn wind_on_strings(
+    case: &WeatherCase,
+    along: Option<[f64; 2]>,
+    structure: &crate::Structure,
+) -> Vector3<f64> {
+    if let Some([x, y]) = along.and_then(|a| case.towards_at(a)) {
+        return Vector3::new(x, y, 0.0) * case.wind_pressure.si();
+    }
+    let a = along.unwrap_or_else(|| crate::post::ahead_of(structure));
+    Vector3::new(-a[1], a[0], 0.0) * (case.wind_pressure.si() * case.wind_from.to_left())
 }
 
 /// Where a helping string's top is in the case of `shapes`: a structure
@@ -2955,17 +2974,8 @@ fn solve_jumper_cut(
                 },
             },
             None if !supports.is_empty() => {
-                // The wind on the strings, across the line from the case's
-                // side (per m² of their wind area).
-                // At an angle: the full pressure along where it blows.
-                let wind = along.map_or(Vector3::zeros(), |a| match case.towards_at(a) {
-                    Some([x, y]) => Vector3::new(x, y, 0.0) * case.wind_pressure.si(),
-                    None => {
-                        Vector3::new(-a[1], a[0], 0.0)
-                            * (case.wind_pressure.si() * case.wind_from.to_left())
-                    }
-                });
-                Held::Clamps(clamp_holds(line, jumper, shapes, bundle, wind).map_err(invalid)?)
+                let wind = |s: &crate::Structure| wind_on_strings(case, along, s);
+                Held::Clamps(clamp_holds(line, jumper, shapes, bundle, &wind).map_err(invalid)?)
             }
             None => Held::Free,
         };
@@ -2993,14 +3003,8 @@ fn solve_jumper_cut(
             .collect();
             let held = match &held {
                 Held::Clamps(_) => {
-                    let wind = along.map_or(Vector3::zeros(), |a| match c.towards_at(a) {
-                        Some([x, y]) => Vector3::new(x, y, 0.0) * c.wind_pressure.si(),
-                        None => {
-                            Vector3::new(-a[1], a[0], 0.0)
-                                * (c.wind_pressure.si() * c.wind_from.to_left())
-                        }
-                    });
-                    Held::Clamps(clamp_holds(line, jumper, shapes, bundle, wind)?)
+                    let wind = |s: &crate::Structure| wind_on_strings(&c, along, s);
+                    Held::Clamps(clamp_holds(line, jumper, shapes, bundle, &wind)?)
                 }
                 other => other.clone(),
             };

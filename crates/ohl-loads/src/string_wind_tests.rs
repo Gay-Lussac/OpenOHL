@@ -254,6 +254,77 @@ fn a_rule_on_every_span_is_that_wind_on_every_holder() {
     }
 }
 
+/// A jumper between two wire points of T2, through a string beside it.
+const JUMPER_THROUGH: &str = r#""points": [{"label": "A2", "position": [300, 1.5, 31]}],
+    "strings": [{"label": "S2", "top": "A2", "wire": "W3", "length": 2.0, "weight": 300.0,
+                 "wind_area": @A@, "stiffness": 5e7}],
+    "wires": [{"label": "W1", "position": [300, 0, 30], "set": 1},
+              {"label": "W2", "position": [300, 3, 30], "set": 2},
+              {"label": "W3", "position": [300, 1.5, 29]}]"#;
+
+/// On a line without an alignment the structure gives the direction of the
+/// wind on every holder of a jumper, as on a fixed post (before 2026-12-27
+/// none on a hinged post at a jumper's end, nor on a string a jumper passes
+/// through): what it takes across is what it takes with an alignment along
+/// the structure's ahead axis, and by hand p·A, from either side. A wind at
+/// an angle has no line to be measured from there: across, too.
+#[test]
+fn without_an_alignment_the_structure_gives_the_winds_direction() {
+    let held = on_a_pivoting_post(true);
+    let of = |t2: &str, area: f64| {
+        let mut l = line(FIXED, t2, JUMPER, area);
+        if t2 == JUMPER_THROUGH {
+            l.jumpers[0].sag = None;
+            l.jumpers[0].length = Some(4.2);
+            l.jumpers[0].edit_supports(|c| c.push(ohl_line::JumperClamp::new("W3", 0.5)));
+            // (The estimate of what a jumper puts on its ends leaves out what
+            // its strings' wind adds to them.)
+            l.solver.jumper_loads = ohl_line::JumperLoads::Pull;
+            l.validate().unwrap();
+        }
+        l
+    };
+    let sum = |line: &Line, w: &WeatherCase| {
+        let case = LoadCase::from_weather("wind");
+        let w = std::slice::from_ref(w);
+        let r = structure_loads(line, &library(), w, &[case], &default_budget()).unwrap();
+        assert!(r[0].failed.is_empty(), "{:?}", r[0].failed);
+        r[0].loads.iter().map(|l| l.force[1]).sum::<f64>()
+    };
+    for (what, t2, members) in [
+        ("string at an end", JUMPER_END, 1.0),
+        ("hinged post at an end", &held, 2.0),
+        ("string passed through", JUMPER_THROUGH, 1.0),
+    ] {
+        let added = |route: bool, w: &WeatherCase| {
+            let [with, without] = [AREA, 0.0].map(|a| {
+                let l = of(t2, a);
+                sum(&if route { on_a_route(l) } else { l }, w)
+            });
+            with - without
+        };
+        for (side, sign) in [
+            (ohl_weather::WindSide::Right, 1.0),
+            (ohl_weather::WindSide::Left, -1.0),
+        ] {
+            let mut w = weather().remove(0);
+            w.wind_from = side;
+            let (route, none) = (added(true, &w), added(false, &w));
+            let by_hand = sign * members * WIND * AREA;
+            assert!(
+                (route / by_hand - 1.0).abs() < 0.01 && (none / by_hand - 1.0).abs() < 0.01,
+                "{what}, {side:?}: with a route {route}, without {none}, by hand {by_hand}"
+            );
+            w.wind_direction = Some(ohl_weather::WindDirection::Angle(45.0));
+            let angled = added(false, &w);
+            assert!(
+                (angled / by_hand - 1.0).abs() < 0.01,
+                "{what}, at an angle: {angled}, by hand {by_hand}"
+            );
+        }
+    }
+}
+
 /// A string that names an assembly the library does not have (B22 of the
 /// review, 2026-12-24): what it holds is refused, naming the string, the
 /// structure and the assembly; the other section is solved as before, the
