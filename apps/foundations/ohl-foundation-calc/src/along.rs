@@ -28,7 +28,8 @@ use crate::result::{Kind, MethodResult, Turned};
 use crate::site::Site;
 use crate::springs::{Body, Load, State};
 
-/// A block is cut into so many parts at least for its bars.
+/// A block is cut into so many parts at least for its bars, and where moment
+/// and shear are largest.
 const PARTS: usize = 24;
 
 /// And a pole or a block for its largest moment: what is missed between two
@@ -121,6 +122,21 @@ fn at_its_limits(ground: &Beam, head: Push, parts: usize) -> Option<Vec<Slice>> 
     )
 }
 
+/// The depths a block's bars are checked at, from what is in it `of` so many
+/// parts: evenly, and where the finer ones have the most.
+fn for_bars(of: impl Fn(usize) -> Option<Vec<Slice>>) -> Vec<Slice> {
+    let (Some(mut out), Some(fine)) = (of(PARTS), of(FINE)) else {
+        return Vec::new();
+    };
+    let by: [fn(&Slice) -> f64; 2] = [|s| s.moment, |s| s.shear];
+    for of in by {
+        out.extend(fine.iter().max_by(|a, b| of(a).total_cmp(&of(b))));
+    }
+    out.sort_by(|a, b| a.z.total_cmp(&b.z));
+    out.dedup_by(|a, b| (a.z - b.z).abs() < 1e-9);
+    out
+}
+
 /// The most a method's own ground has in the pole or block, by its formula
 /// `largest` (depth, moment) for the force and the moment `h` and `m`, which
 /// it holds `factor` times. The formula puts all the ground can carry near the
@@ -197,9 +213,8 @@ pub(crate) fn note(site: &Site, input: &Input, all: &mut [MethodResult]) {
             .find_map(|m| m.cases.get_mut(k));
         let Some(to) = first else { continue };
         to.turned.extend(
-            (springs(PARTS).into_iter())
-                .chain(limits(PARTS))
-                .flatten()
+            (for_bars(springs).into_iter())
+                .chain(for_bars(limits))
                 .map(|s| Turned {
                     load,
                     moment: s.moment,
@@ -308,5 +323,105 @@ mod tests {
         }
         let most = (all.iter().filter(|s| s.z > 0.7)).map(|s| s.shear);
         near(most.fold(0.0, f64::max), 20e3, 1e-9);
+    }
+
+    /// What is missed between two depths, for poles and blocks in even and in
+    /// growing ground, layers with a jump, and forces from the surface to far
+    /// above it: hardly anything of the largest moment, nor of what the bars
+    /// are checked for. Against depths 64 times as close.
+    #[test]
+    fn little_is_missed_between_two_depths() {
+        let side = |from, to, constant, growth| Side {
+            from,
+            to,
+            constant,
+            growth,
+        };
+        let most = |all: &[Slice], of: fn(&Slice) -> f64| all.iter().map(of).fold(0.0, f64::max);
+        let (mut off, mut worst) = ([0.0_f64; 3], [""; 3]);
+        for (name, sides, limits) in [
+            (
+                "even",
+                vec![side(0.0, 3.0, 20e6, 0.0)],
+                vec![(0.0, 3.0, [90e3, 90e3])],
+            ),
+            (
+                "growing",
+                vec![side(0.0, 3.0, 0.0, 20e6)],
+                vec![(0.0, 3.0, [0.0, 200e3])],
+            ),
+            (
+                "thin hard layer",
+                vec![
+                    side(0.0, 0.51, 2e6, 0.0),
+                    side(0.51, 0.56, 900e6, 0.0),
+                    side(0.56, 3.0, 2e6, 1e6),
+                ],
+                vec![
+                    (0.0, 0.51, [20e3, 20e3]),
+                    (0.51, 0.56, [900e3, 900e3]),
+                    (0.56, 3.0, [20e3, 60e3]),
+                ],
+            ),
+            (
+                "clay, nothing at its top",
+                vec![side(0.0, 3.0, 20e6, 0.0)],
+                vec![(0.0, 0.9, [0.0; 2]), (0.9, 3.0, [150e3; 2])],
+            ),
+        ] {
+            let body = Body {
+                depth: 3.0,
+                push_width: [1.0; 2],
+                sides,
+                base: Vec::new(),
+                base_modulus: 0.0,
+            };
+            let ground = Beam {
+                stretches: (limits.iter())
+                    .map(|(from, to, limits)| Stretch {
+                        from: *from,
+                        to: *to,
+                        bending: [1.0; 2],
+                        springs: [1.0; 2],
+                        limits: Some(*limits),
+                    })
+                    .collect(),
+                down: 0.0,
+            };
+            for arm in [0.0, 1.0, 4.0, 15.0] {
+                let (h, m) = (1e3, 1e3 * arm);
+                let load = Load {
+                    force: [h, 0.0],
+                    down: 0.0,
+                    moment: [0.0, m + h * body.depth],
+                };
+                let state = body.solve(&load).unwrap();
+                let springs = |n| on_springs(&body, &state, [[h, 0.0], [0.0, m]], n);
+                let head = Push {
+                    force: h,
+                    moment: m,
+                };
+                let limits = |n| at_its_limits(&ground, head, n).unwrap();
+                for of in [&springs as &dyn Fn(usize) -> Vec<Slice>, &limits] {
+                    let best = of(64 * FINE);
+                    let bars = for_bars(|n| Some(of(n)));
+                    for (i, (seen, what)) in [
+                        (&of(FINE), (|s| s.moment) as fn(&Slice) -> f64),
+                        (&bars, |s| s.moment),
+                        (&bars, |s| s.shear),
+                    ]
+                    .into_iter()
+                    .enumerate()
+                    {
+                        let less = 1.0 - most(seen, what) / most(&best, what);
+                        if less > off[i] {
+                            (off[i], worst[i]) = (less, name);
+                        }
+                    }
+                }
+            }
+        }
+        println!("missed between the depths: {off:?}, {worst:?}");
+        assert!(off.iter().all(|o| *o < 1e-4), "{off:?}");
     }
 }
