@@ -493,8 +493,15 @@ fn tool_windows_rendered_for_review() {
             }),
             _ => typed_project(&name),
         };
+        // A post's window is taller than the others: its buttons in the
+        // picture too.
+        let height = if shot.name == "add-post" {
+            1100.0
+        } else {
+            900.0
+        };
         let mut harness = Harness::builder()
-            .with_size(egui::vec2(1300.0, 900.0))
+            .with_size(egui::vec2(1300.0, height))
             .wgpu()
             .build_eframe(|cc| App::with_model(model, cc.wgpu_render_state.clone()));
         harness.run();
