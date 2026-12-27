@@ -157,6 +157,10 @@ pub struct NetworkInfo {
     /// ([`crate::admin::ADMIN`]; 0: a server of before them).
     #[serde(default)]
     pub admin: u32,
+    /// The terrain background's sets of tiles (protocol 5; none: no
+    /// background).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub background: Vec<crate::fetch::BackgroundKind>,
 }
 
 /// A model of a network, listed.

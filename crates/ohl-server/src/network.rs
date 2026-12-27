@@ -110,6 +110,10 @@ mod admin_pins;
 // on them (a child module, as `admin`).
 #[path = "network_branches.rs"]
 mod branches;
+// 2026-12-27 (O50): the terrain background handed out (a child module: it
+// reads which lines a client sees).
+#[path = "network_background.rs"]
+mod background;
 
 /// The branches over a working set, listed and merged as they are.
 #[path = "network_set_branches.rs"]
@@ -229,6 +233,10 @@ pub struct NetOptions {
     /// app restores a backup into (none: the drill checks the dump against
     /// its manifest only). Never the network's own database.
     pub drill_database: Option<String>,
+    /// 2026-12-27 (O50): the terrain background's file (`.ohlbg`), read
+    /// only (none: no background). One missing or damaged: the server runs
+    /// on without it.
+    pub background: Option<PathBuf>,
     /// Tests: the exports' thread waits at this gate before each work
     /// while a test holds it (a change landing while an export is written
     /// or a bundle made ready, made certain however busy the machine).
@@ -252,6 +260,7 @@ impl std::fmt::Debug for NetOptions {
             .field("check_worker", &self.check_worker)
             .field("export_worker", &self.export_worker)
             .field("backup_dir", &self.backup_dir)
+            .field("background", &self.background)
             .field(
                 "drill_database",
                 &self.drill_database.as_ref().map(|_| "(not shown)"),
@@ -286,6 +295,7 @@ impl Default for NetOptions {
             export_worker: true,
             backup_dir: None,
             drill_database: None,
+            background: None,
             #[cfg(test)]
             export_gate: None,
         }
@@ -351,7 +361,14 @@ impl Server {
                 Arc::new(move |token: &str| o.verify(token).map(|i| (i.issuer, i.subject)));
             check
         });
-        let authority = NetHost::open(&net, common, jobs.clone())?;
+        let fetch = background::hub(net.background.as_deref(), &jobs)?;
+        let authority = match NetHost::open(&net, common, jobs.clone(), fetch.clone()) {
+            Ok(a) => a,
+            Err(e) => {
+                fetch.stop();
+                return Err(e);
+            }
+        };
         let authority_thread = std::thread::Builder::new()
             .name("ohl-authority".into())
             .spawn(move || run(authority, job_rx))
@@ -376,6 +393,7 @@ impl Server {
                     kind: Some(crate::sign_in::ServerKind::Network),
                 },
                 network: true,
+                fetch,
             },
         )
     }
@@ -789,6 +807,8 @@ pub(crate) struct NetHost {
     held: Vec<admin_routes::HeldAsk>,
     /// Refusals audited so far (whether an act's own path audited one).
     refusals: std::cell::Cell<u64>,
+    /// 2026-12-27: what hands out the terrain background.
+    fetch: Arc<crate::fetch::Hub>,
     /// 2026-12-08: the plugin status of the last join refused for its
     /// plugins (sent before the refusal).
     refused_status: Option<Box<crate::PluginStatus>>,
@@ -814,6 +834,7 @@ impl NetHost {
         o: &NetOptions,
         common: Common,
         jobs: std_mpsc::Sender<Job>,
+        fetch: Arc<crate::fetch::Hub>,
     ) -> Result<NetHost, String> {
         let started = Instant::now();
         let net = Network::connect_writer(&o.database).map_err(|e| e.to_string())?;
@@ -904,6 +925,7 @@ impl NetHost {
             worker,
             check_running: false,
             exports,
+            fetch,
             heavy_started: Instant::now(),
             admin_jobs,
             admin_busy: Arc::default(),
@@ -1329,6 +1351,7 @@ impl NetHost {
             models,
             routes,
             admin: crate::admin::ADMIN,
+            background: self.fetch.kinds(),
         }
     }
 
@@ -5179,6 +5202,7 @@ impl Host for NetHost {
                 | Job::Exported(_)
                 | Job::AdminDone { .. }
                 | Job::Branches { .. }
+                | Job::Backgrounds
         ) {
             self.last_busy = Instant::now();
             // Phase 7: rights an admin changed hold from the next job on.
@@ -5294,6 +5318,18 @@ impl Host for NetHost {
                 self.push(client, None, None, Some(ServerMsg::Admin { id, result }));
             }
             Job::Branches { model } => self.read_branches_step(&model),
+            Job::LinesSeen { client } => {
+                let _ = self.guarded("the lines a background is shown along", |h| {
+                    let lines = h.lines_of(client);
+                    h.fetch.lines_seen(client, lines);
+                    Ok(())
+                });
+            }
+            Job::Backgrounds => {
+                let backgrounds = self.fetch.kinds();
+                self.common
+                    .broadcast(ServerMsg::Backgrounds { backgrounds });
+            }
             Job::Built(b) => self.built(*b),
             Job::Checked(done) => {
                 let _ = self.guarded("the check", |s| {

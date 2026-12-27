@@ -406,6 +406,7 @@ impl JoinNetworkWindow {
                 models,
                 routes,
                 admin: 0,
+                background: Vec::new(),
             }),
             model: Some("L001".into()),
             mode: Mode::Stations,

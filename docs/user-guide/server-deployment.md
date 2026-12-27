@@ -224,6 +224,9 @@ The same pieces, on a computer with PostgreSQL 17 and PostGIS 3, an account
    WantedBy=multi-user.target
    ```
 
+   With a [terrain background](server-background.md), add
+   `--background /var/lib/ohl/country.ohlbg`: the file is only read, and need
+   not be in the backups.
 6. **The backups**, every few hours by a timer, each into a new folder:
    `ohl network backup --out /var/lib/ohl/backups/ohl-$(date -u +%Y%m%d-%H%M%S)
    --user ana`, with the same two variables. Copy them to another computer, and

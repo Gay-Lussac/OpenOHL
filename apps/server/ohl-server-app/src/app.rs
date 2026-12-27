@@ -744,6 +744,16 @@ impl App {
                 );
                 row(
                     ui,
+                    "Terrain background",
+                    "A background file (.ohlbg) on this computer, made with ohl network \
+                     background import: the web viewer draws its aerial photos and heights under \
+                     the lines. Only read; no check uses it. If it is missing or damaged, the \
+                     server runs on without it, and Operations › Settings says why.",
+                    "none",
+                    &mut f.background,
+                );
+                row(
+                    ui,
                     "TLS",
                     "The connection to a database on another computer: disable, require, \
                      verify-ca or verify-full (empty: the string's, else the default)",

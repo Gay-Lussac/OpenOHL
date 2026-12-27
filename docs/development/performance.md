@@ -6547,6 +6547,36 @@ The estimate itself takes 4.8 s: three pictures read one after the other.
 At most 249 tiles waited for a picture beside theirs (some 50 MB). Pages of 16 KB
 made the file 40 % larger than its tiles; SQLite's usual 4 KB: 7 %.
 
+### Aerial photos handed out while others edit (2026-12-27)
+
+`cargo test --release -p ohl-server --features network --lib twenty_fly -- --ignored --nocapture`:
+a network of 240 invented pylons, a background of 4 km × 4 km (photo pixels of
+1 m, heights every 10 m). One user moves a structure 300 times, one after the
+other; the time from sending to the answer. Twenty viewers each ask for a new
+view of 12 tiles five times a second and hold nothing. Server, viewers,
+database and other work on the same ten cores.
+
+| | p50 | p95 | Longest |
+|---|---|---|---|
+| alone | 26 ms | 27 ms | 33 ms |
+| 20 viewers joined, asking for nothing | 26 ms | 27 ms | 33 ms |
+| 20 viewers flying | 29 ms | 37 ms | 46 ms |
+| 20 viewers flying, all asking in the same instant | 26 ms | 65 ms | 70 ms |
+
+The viewers got 1 191 tiles a second in all (12 MB/s), nobody fewer than
+1 056 in 18 s. The tiles were small (10 kB). An office's own files of
+60 MB a km² with pixels of 10 cm would come to some 40 kB a tile: not measured.
+
+**Moving in the web viewer** (WebGPU, 1280 × 800 pixels, a screen of 120 frames
+a second, an invented landscape of 12 km × 12 km with pixels of 0.25 m near
+the line): 700 frames panning and zooming, tiles arriving meanwhile. Between two frames
+8.3 ms (p95 8.5 ms, longest 17 ms) in 3D, 8.3 ms (8.4, 17) in the plan: the same as with
+the background off. A frame's own work was 1 ms.
+
+**A height tile for a browser** is packed again at each request: 1.8 ms (46 kB
+kept, 43 kB sent). Nothing keeps it for the next one: two threads make about a
+thousand a second.
+
 ## Lists of a whole country (2026-12-17)
 
 The lists to choose from, with the routes worked on first and the rest folded

@@ -4596,7 +4596,7 @@ keeps them equal to what the exporter writes):
 | Server key file (`ohl serve --keys FILE`; with `--code` alone `PROJECT.ohl.server-key` beside the project; 2026-10-26) | text, 64 hexadecimal digits (the 256-bit key of the personal invitations), mode 0600, made when missing | personal access code = HMAC-SHA-256(key, `user:NAME`), first 16 bytes in hexadecimal; the general code stays the first 6 bytes of SHA-256(secret, `\n*`) | [Server mode](../user-guide/server.md#invitations) | [Writing plugins](plugins.md#where-plugins-are-found-and-the-shared-settings) |
 | Jumper cut lengths `jumper-cuts.bin` (in OpenOHL's folder in the system's cache folder, one per user and computer; 2026-12-16) | binary (`ohl_io::cut_file`): `OHLCUTS2`, what made it as text and a line end (program version, the code id — the SHA-256 of the program's own file, `OHL_CODE_ID` in the environment instead — since 2026-12-20, `ohl_line::jumper::CUT_METHOD`, processor, system, a fingerprint of what the system's sine, logarithm and the like give), then per length 24 bytes, little-endian (the key's two 64-bit words — the first 128 bits of the SHA-256 of the jumper's design text, big-endian words, since 2026-12-20, `CUT_METHOD` 4; before, FNV-1a 128: files of method 3 not read, made again —, the length in m as a 64-bit float, negative where a wire cut to it turns over into another shape, since 2026-12-17), the ones used last first, and a checksum of all before it (64 hexadecimal digits, SHA-256, since 2026-12-20; before: `OHLCUTS1`, 32 digits of `ohl_line::reference::StableHash`, not read) | a cache: the cut lengths of jumpers given by their sag, at most 250 000 (6 MB); anything that does not match is not read and the lengths worked out again (a program built from other code too); written beside itself and renamed into place; may be deleted at any time | [Calculation options](../user-guide/calculation-options.md#the-jumpers-cut-lengths-kept-between-runs) |
 | Pieces of grounds made from LiDAR points `grounds/KEY.ground` (beside `jumper-cuts.bin`; 2026-12-17) | binary (`ohl_io::ground_file`), one file per piece of 1 024 m, little-endian: `OHLGRND2`; four 64-bit integers (points, those of them lying in the piece, triangles, circles); 32 bytes, the SHA-256 of the fingerprints of the squares the circles reach; the points (x, y, z, 64-bit floats), those in the piece first; the triangles (three 32-bit indices); the circles that had points asked for beyond the border (x, y, radius, 64-bit floats); SHA-256 of all before it. KEY: SHA-256 of the fingerprints of the squares of LiDAR points within the border (`ohl_pointcloud::squares`: the stored blocks and the corridor near them), the piece's place, the cell, the longest side, the program's version and code id (the SHA-256 of the program's own file, since 2026-12-20) and the method's (2), the processor and system | a cache, at most 10 GB: a ground is the lowest point of each cell in the corridor and their triangles ([The ground in pieces](../theory/terrain.md#the-ground-in-pieces)); anything that does not match is made again; written beside itself and renamed into place; may be deleted at any time. Files of the layout before (`OHLGRND1`, whole grounds) are not read and go first | [Calculation options](../user-guide/calculation-options.md#the-grounds-made-from-lidar-points-kept) |
-| Terrain background of a network's server `NAME.ohlbg` (`ohl network background import`; 2026-12-27) | an SQLite file of its own: `height_model`, `height_tile`, `photo_model`, `photo_tile`, `photo_file`, `photo_todo`, `background_credit` (as in a project file, below) | read by views only, never by a check; not in the database's backups; made again from the pictures | [The terrain background](../user-guide/server-background.md) |
+| Terrain background of a network's server `NAME.ohlbg` (`ohl network background import`; 2026-12-27) | an SQLite file of its own: `height_model`, `height_tile`, `photo_model`, `photo_tile`, `photo_file`, `photo_todo`, `background_credit` (as in a project file, below) | read by views only, never by a check; handed out by the network's server (read-only; [Protocol 5](#pieces-of-large-data-protocol-5)); not in the database's backups; made again from the pictures | [The terrain background](../user-guide/server-background.md) |
 
 ### Project file tables (`crates/ohl-session`)
 
@@ -7223,6 +7223,46 @@ client's edits are refused with its `read_only` text. A bundle whose
 `plugins` differ from the line's set in version or hash, or lack one of
 its plugins (on the safe side: not known what it was worked on with), is
 refused (`plugin_gate::bundle_refusal`).
+
+### Pieces of large data (protocol 5)
+
+**Built 2026-12-27** (built, in active development, not approved yet;
+[decisions](decisions.md#2026-12-27-a-terrain-background-for-the-server-handed-out),
+[user guide](../user-guide/server-background.md#hand-it-out)):
+`ohl_server::fetch`. **Protocol 5**: the messages below added, nothing of
+protocol 4 changed; a client of another protocol is refused, saying which side
+to update. The database's schema and the admin messages stay as they are. Used
+now for the tiles of the `.ohlbg` file; meant for the points of flights and
+pieces of ground too.
+
+| Message | Fields | Meaning |
+|---|---|---|
+| server `network` | + `background` (`[{kind, of, crs, x0, y0, cell, side, finest, coarsest, everywhere, credit}]`) | the sets there are: the `kind` to ask for, the set's name `of` (another grid has another), its system, north-west corner, level 0's pixel or sample distance (level *k*: 2ᵏ of it), cells across a tile, the levels, the level from which on it is there for everybody, whose data it is. Never which tiles exist |
+| server `backgrounds` | `backgrounds` (as above) | the sets changed while the server runs: the ones before go |
+| client `fetch` | `queue` (`view`, `long`), `items` (`[{id, kind, of, level, x, y, classes, have?}]`) | the pieces wanted, the first first. A `view` list takes the place of the one before; `long` holds one piece, kept until it is sent. `id` is the client's, new for every wish: named again in the next list, a piece comes once. `classes` is empty for tiles. `have`: the digest of the bytes the client holds |
+| server `fetch_refused` | `queue`, `reason` | the list is not taken (too long, too many lists, a long fetch while one runs); the one before goes on |
+
+**An answer** travels beside the messages: over QUIC on a stream of the
+server's for each queue, one answer after the other, of lower priority than
+the messages; over a WebSocket as one binary message. It is the header's length
+(u32, little endian, at most 64 KiB), the header (JSON) and the bytes as they
+are stored:
+
+| Header field | Meaning |
+|---|---|
+| `id`, `queue` | the item's |
+| `state` | `sent`: its bytes follow; `have`: the client holds them; `none`: there is none, or the user may not see it — not told apart; `unknown`: this server knows no such kind |
+| `digest` | SHA-256 of all its bytes, hexadecimal |
+| `lengths` | the bytes of each stored block that follows (one for a tile) |
+| `digests` | a digest for each block: kept free, none sent yet |
+
+**Kinds:** `photo` (a `photo_tile` as stored), `height` (a `height_tile` as
+stored) and `height.web`: the same bytes packed with zlib instead of Zstandard,
+which browsers cannot unpack — format, gaps flag, the length of the residuals,
+the residuals, the mask of the gaps. **Limits:** 256 items, 80 characters a text, 32
+classes, 1 MiB waiting and 24 MB a second for a client, 10 lists a second (20
+at once), two reading threads for all. Tested: `fetch::tests`,
+`background_tests`.
 
 ## What a plugin sees
 

@@ -8,6 +8,28 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (a terrain background for the server: handed out)
+
+Built, in active development (not approved yet): the second step of roadmap O50. **Protocol 5**; the database's
+schema and the admin messages unchanged. [Guide](../user-guide/server-background.md#hand-it-out),
+[messages](data-model.md#pieces-of-large-data-protocol-5).
+
+- **One way to ask for large data**, not one for photos: a kind, a set, a place and the digest the client holds. Points of
+  flights and pieces of ground are to come the same way. A kind a server does not know is answered so, and both go on.
+- **Never through the thread that keeps the edits:** two threads read the file, the answers go on streams that give way to
+  the messages. The edits' thread is asked once a minute at most which lines a user sees.
+- **The view's list replaces the one before**, so what left the view is not sent. Clients take turns tile by tile; each has
+  a limit of bytes waiting and bytes a second.
+- **Sharp tiles by the lines a user sees**, not by the regions of their rights: stricter, and one rule. The distance is the
+  one the tiles were made with. "Not there" and "not allowed" are one answer after the same look into the file; a digest opens
+  nothing. A sharp tile near a line they see may be there because of another line: the guide says so.
+- **Heights packed again for browsers**, which cannot unpack Zstandard: on the server, at each request, rather than a second
+  copy in the file.
+- **The file is named by who starts the server**, never by a message, and only read. Without it, or with a damaged one, the
+  server runs on and says why.
+- **Whose photos they are** stands in the picture wherever they are drawn.
+- **A background only:** no check reads it.
+
 ## 2026-12-27 (a terrain background for the server: the tiles)
 
 **Decision (2026-12-27):** "you can move ahead with the smaller items", the list naming the terrain and aerial photo

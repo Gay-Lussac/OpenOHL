@@ -170,6 +170,70 @@ fn tiles_round_trip_at_one_centimetre() {
     assert_eq!(deviation(&plane), 0.0);
 }
 
+/// Packed for browsers: the same bytes inside, holes and all; a damaged
+/// tile refused, never a panic.
+#[test]
+fn a_tile_for_browsers_holds_the_same_bytes() {
+    let unpack = |z: &[u8]| {
+        let mut out = Vec::new();
+        std::io::Read::read_to_end(&mut flate2::read::ZlibDecoder::new(z), &mut out).unwrap();
+        out
+    };
+    let len = |d: &[u8]| u32::from_le_bytes(d[2..6].try_into().unwrap()) as usize;
+    let mut h: Vec<f32> = (0..SIDE * SIDE).map(|i| (i % 977) as f32 * 0.31).collect();
+    for hole in [false, true] {
+        if hole {
+            h[5] = f32::NAN;
+        }
+        let kept = encode(&h);
+        let web = for_browsers(&kept).unwrap();
+        assert_eq!(kept[..2], web[..2]);
+        let (k, w) = (len(&kept), len(&web));
+        let plain = zstd::bulk::decompress(&kept[6..6 + k], 4 * SIDE * SIDE).unwrap();
+        assert!(unpack(&web[6..6 + w]) == plain);
+        assert_eq!(web.len() > 6 + w, hole);
+        if hole {
+            let most = (SIDE * SIDE).div_ceil(8);
+            let mask = zstd::bulk::decompress(&kept[6 + k..], most).unwrap();
+            assert!(unpack(&web[6 + w..]) == mask);
+        }
+        for cut in [0, 1, 5, 6, 40, kept.len() / 2] {
+            assert!(for_browsers(&kept[..cut]).is_err() && decode(&kept[..cut]).is_err());
+        }
+    }
+    let mut long = encode(&h);
+    long[2..6].fill(0xff);
+    assert!(for_browsers(&long).is_err());
+}
+
+/// What packing a tile for a browser takes
+/// (docs/development/performance.md): `cargo test --release -p
+/// ohl-background --lib browser_packing -- --ignored --nocapture`.
+#[test]
+#[ignore = "a measurement, in release"]
+fn browser_packing_rate() {
+    // Hills with a grain of some decimetres, as a survey's ground has.
+    let h: Vec<f32> = (0..SIDE * SIDE)
+        .map(|k| {
+            let (x, y) = ((k % SIDE) as f64, (k / SIDE) as f64);
+            let grain = (k.wrapping_mul(2_654_435_761) >> 13) % 40;
+            (600.0 + 80.0 * (x / 60.0).sin() * (y / 75.0).cos() + grain as f64 * 0.01) as f32
+        })
+        .collect();
+    let kept = encode(&h);
+    let started = std::time::Instant::now();
+    let mut web = Vec::new();
+    for _ in 0..200 {
+        web = for_browsers(&kept).unwrap();
+    }
+    let each = started.elapsed().as_secs_f64() * 1e3 / 200.0;
+    println!(
+        "kept {} bytes, for a browser {} bytes, {each:.2} ms each",
+        kept.len(),
+        web.len()
+    );
+}
+
 /// The deviation is measured from the triangles the coarser level is
 /// drawn with: z = x·y is bilinear (a bilinear measure would see none),
 /// but the coarse cell's diagonal misses its centre.

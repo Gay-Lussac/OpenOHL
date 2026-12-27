@@ -903,7 +903,7 @@ impl Plan {
 }
 
 /// A straight piece of the line in plan.
-pub(crate) type Segment = ([f64; 2], [f64; 2]);
+pub type Segment = ([f64; 2], [f64; 2]);
 
 /// The pieces of `lines`; a line of one point as a piece of no length.
 pub(crate) fn segments(lines: &[Vec<[f64; 2]>]) -> Vec<Segment> {
@@ -1209,15 +1209,44 @@ pub fn encode(h: &[f32]) -> Vec<u8> {
     out
 }
 
-/// Decodes a tile's heights ([`encode`]).
-pub fn decode(data: &[u8]) -> Result<Vec<f32>, String> {
+/// A tile as kept ([`encode`]) packed again for browsers, which unpack
+/// Deflate (as zlib writes it) but not Zstandard: the same layout and the
+/// same bytes inside.
+pub fn for_browsers(data: &[u8]) -> Result<Vec<u8>, String> {
     let n = SIDE * SIDE;
+    let (body, mask) = parts(data)?;
+    let pack = |packed: &[u8], most: usize| -> Result<Vec<u8>, String> {
+        let plain = zstd::bulk::decompress(packed, most).map_err(|e| e.to_string())?;
+        let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::new(5));
+        std::io::Write::write_all(&mut z, &plain).map_err(|e| e.to_string())?;
+        z.finish().map_err(|e| e.to_string())
+    };
+    let body = pack(body, 4 * n)?;
+    let mut out = data[..2].to_vec();
+    out.extend_from_slice(&(body.len() as u32).to_le_bytes());
+    out.extend_from_slice(&body);
+    if data[1] != 0 {
+        out.extend_from_slice(&pack(mask, n.div_ceil(8))?);
+    }
+    Ok(out)
+}
+
+/// The packed residuals and mask of a tile as kept.
+fn parts(data: &[u8]) -> Result<(&[u8], &[u8]), String> {
     if data.len() < 6 || data[0] != 1 {
         return Err("height tile: unknown format".into());
     }
-    let gaps = data[1] != 0;
     let len = u32::from_le_bytes([data[2], data[3], data[4], data[5]]) as usize;
-    let body = data.get(6..6 + len).ok_or("height tile: cut short")?;
+    let end = len.checked_add(6).filter(|e| *e <= data.len());
+    let end = end.ok_or("height tile: cut short")?;
+    Ok((&data[6..end], &data[end..]))
+}
+
+/// Decodes a tile's heights ([`encode`]).
+pub fn decode(data: &[u8]) -> Result<Vec<f32>, String> {
+    let n = SIDE * SIDE;
+    let (body, mask) = parts(data)?;
+    let gaps = data[1] != 0;
     let planes = zstd::bulk::decompress(body, 4 * n).map_err(|e| e.to_string())?;
     if planes.len() != 4 * n {
         return Err("height tile: wrong size".into());
@@ -1244,8 +1273,7 @@ pub fn decode(data: &[u8]) -> Result<Vec<f32>, String> {
     }
     let mut h: Vec<f32> = q.iter().map(|v| (f64::from(*v) * STEP) as f32).collect();
     if gaps {
-        let mask =
-            zstd::bulk::decompress(&data[6 + len..], n.div_ceil(8)).map_err(|e| e.to_string())?;
+        let mask = zstd::bulk::decompress(mask, n.div_ceil(8)).map_err(|e| e.to_string())?;
         for (i, v) in h.iter_mut().enumerate() {
             if mask.get(i / 8).is_some_and(|m| m & (1 << (i % 8)) != 0) {
                 *v = f32::NAN;
@@ -1426,6 +1454,16 @@ impl HeightStore {
             })
             .map_err(|e| e.to_string())?;
         rows.collect::<Result<_, _>>().map_err(|e| e.to_string())
+    }
+
+    /// Tile (`level`, `tx`, `ty`) as kept ([`encode`]), if it is.
+    pub fn data(&self, level: u8, tx: u32, ty: u32) -> Result<Option<Vec<u8>>, String> {
+        self.conn
+            .prepare_cached("SELECT data FROM height_tile WHERE level = ?1 AND tx = ?2 AND ty = ?3")
+            .map_err(|e| e.to_string())?
+            .query_row(params![level, tx, ty], |r| r.get(0))
+            .optional()
+            .map_err(|e| e.to_string())
     }
 
     /// Tile (`level`, `tx`, `ty`), if kept.

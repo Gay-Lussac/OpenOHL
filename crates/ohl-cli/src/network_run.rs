@@ -476,7 +476,7 @@ pub enum NetworkCommand {
         #[arg(long)]
         export: Option<PathBuf>,
     },
-    /// Host the network for several users (pre-alpha, protocol 3): every
+    /// Host the network for several users (pre-alpha): every
     /// line read once, each edit written to the database, clients served
     /// by interest (a desktop follows a line, a browser views tiles).
     /// Prints the invitations; runs until stopped. One server per
@@ -594,6 +594,12 @@ pub enum NetworkCommand {
         /// its manifest only). Never the network's own database.
         #[arg(long, value_name = "URL")]
         drill_database: Option<String>,
+        /// 2026-12-27: the terrain background's file (.ohlbg, made with
+        /// `ohl network background import`): aerial photos and heights the
+        /// web viewer draws under the lines; no check reads it. Only read.
+        /// Missing or damaged: the server runs on without it and says so.
+        #[arg(long, value_name = "FILE")]
+        background: Option<PathBuf>,
     },
     /// Measure the server on the network (the plan's targets): start,
     /// memory idle and per client, join to first view, tile packages made
@@ -1055,6 +1061,7 @@ pub fn run(command: NetworkCommand) -> Result<(), String> {
             oidc_max_age_s,
             backup_dir,
             drill_database,
+            background,
         } => {
             let oidc = match (oidc_issuer, oidc_audience) {
                 (Some(issuer), Some(audience)) => {
@@ -1115,6 +1122,7 @@ pub fn run(command: NetworkCommand) -> Result<(), String> {
                     oidc,
                     backup_dir,
                     drill_database: drill_database.map(|d| database(Some(d))).transpose()?,
+                    background,
                     ..Default::default()
                 },
             )?;

@@ -107,13 +107,19 @@ impl Corridor {
 }
 
 /// The lines' pieces by place.
-pub(crate) struct Pieces {
+#[derive(Debug, Clone)]
+pub struct Pieces {
     all: Vec<Segment>,
     cell: f64,
     cells: HashMap<[i64; 2], Vec<u32>>,
 }
 
 impl Pieces {
+    /// Those of `lines`, to be looked for within about `reach` m.
+    pub fn along(lines: &[Vec<[f64; 2]>], reach: f64) -> Self {
+        Self::new(segments(lines), reach)
+    }
+
     pub(crate) fn new(all: Vec<Segment>, reach: f64) -> Self {
         let cell = if reach.is_finite() {
             reach.max(1000.0)
@@ -133,6 +139,17 @@ impl Pieces {
             }
         }
         Self { all, cell, cells }
+    }
+
+    /// Whether one comes within `reach` of the rectangle `r` (lowest and
+    /// highest x and y).
+    pub fn reaches(&self, r: ([f64; 2], [f64; 2]), reach: f64) -> bool {
+        // Wider than the cells there are: each piece looked at once.
+        let across = |k: usize| (r.1[k] - r.0[k] + 2.0 * reach) / self.cell + 2.0;
+        if across(0) * across(1) < self.cells.len() as f64 {
+            return !self.near(r, reach).is_empty();
+        }
+        (self.all.iter()).any(|s| rect_segment(r.0, r.1, s.0, s.1) <= reach)
     }
 
     /// Those within `reach` of `r`.
@@ -199,5 +216,18 @@ mod tests {
         let c = Corridor::of(vec![first.clone()], &towers, &spans[..1]);
         assert_eq!((c.lines.clone(), c.note()), (vec![first], None));
         assert_eq!(Corridor::of(vec![], &[], &[]), Corridor::default());
+    }
+
+    #[test]
+    fn a_rectangle_is_reached_whatever_its_size() {
+        // Forty lines a kilometre apart.
+        let lines: Vec<_> = (0..40)
+            .map(|k| vec![[0.0, 1000.0 * f64::from(k)]; 2])
+            .collect();
+        let p = Pieces::along(&lines, 500.0);
+        let at = |x: f64, w: f64| p.reaches(([x, 9_990.0], [x + w, 10_010.0]), 500.0);
+        assert!(at(499.0, 1.0) && !at(501.0, 1.0));
+        assert!(at(499.0, 1e6) && !at(501.0, 1e6));
+        assert!(!Pieces::along(&[], 500.0).reaches(([0.0; 2], [1.0; 2]), 1e300));
     }
 }

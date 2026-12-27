@@ -15,6 +15,8 @@ serde.workspace = true
 serde_json.workspace = true
 rusqlite = { version = "0.41", features = ["bundled"] }
 zstd = "0.14"
+# Height tiles packed again for browsers (height::for_browsers).
+flate2 = "1"
 # Reading orthophotos and writing their tiles (JPEG).
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "tiff"] }
 # GeoTIFF georeferencing tags.

@@ -3,9 +3,9 @@
 *Built 2026-12-27, in active development — not approved yet.* Aerial
 photos and a height model of the whole area of a network, kept on the
 server in tiles: coarse everywhere, in full detail in a corridor around
-the lines. The first of three steps is built: **making the tiles**.
-Drawing them in the server's map and 3D view comes next, OHL-Design
-after it (roadmap O50).
+the lines. Two of three steps are built: **making the tiles**, and
+**handing them out**, with the [web viewer](server.md#web-client) drawing
+them in its plan and its 3D view. OHL-Design comes after (roadmap O50).
 
 **A background only.** Nothing is measured on it and no check reads it:
 clearances keep reading each line's own ground.
@@ -88,6 +88,76 @@ figure takes tiles as large as an office's own files are (60 MB a km²).
 | Photos of 10 cm in a corridor of 1 km | 200 to 650 GB | 2 to 3 hours; more from a slow disk: 900 GB are read |
 | Photos of about 2 m everywhere | 4 to 13 GB | minutes |
 | Heights every 2 m everywhere | about 14 GB | about 3 minutes |
+
+## Hand it out
+
+Start the server with the file:
+
+```sh
+ohl network serve … --background /var/lib/ohl/country.ohlbg
+```
+
+or name it in **Terrain background** of
+[OHL-Server's host mode](ohl-server.md#host-mode). Only who starts the
+server names the file; nobody connected can. The server only reads it, by
+threads of their own, beside the edits.
+
+- **The file can come later, or change.** The server looks at it every ten
+  seconds and tells everybody connected. A tile already drawn stays as it
+  was until the page is loaded again when the file changed on the same
+  grid (a newer year's pictures).
+- **Missing or damaged, the server runs on without it** and says why, in its
+  log and in OHL-Server under **Operations › Settings** (*background*). A
+  tile that cannot be read is left out and counted there.
+- **A file of a project** (`ohl serve`) hands out no background.
+
+### In the web viewer
+
+Under **Display**, once the server has a background:
+
+- **Terrain background** shows or hides it (remembered in the browser).
+- **Plan:** the aerial photos under the lines, a little darkened so that
+  the lines stand out. Heights alone are not drawn
+  in the plan.
+- **3D:** the ground, with the photos over it, or in grey without photos. It
+  needs WebGPU; without it the lines are drawn as before, and the text under
+  the tick says so.
+- **Who made the photos and heights** (`--photo-credit`, `--height-credit`)
+  stands in the picture's corner as long as they are drawn, so it is on
+  every screenshot too.
+
+![The 3D view: the line over the ground with the photos](../images/ohl-server/web-viewer-background-3d.png)
+
+![The plan with the photos under the line](../images/ohl-server/web-viewer-background-plan.png)
+
+*An invented line and landscape. Whose photos and heights they are: bottom right.*
+
+Moving never waits: the coarse tiles come first, and a place whose sharp
+tile is still on its way shows the next coarser one. What left the view is
+no longer sent. The line under **Detail** says how many pieces are drawn
+and how many are on their way.
+
+### Who sees what
+
+| | Who |
+|---|---|
+| The coarse tiles (photo pixels of `--beyond`, heights every 2 m) | everybody who may join the network, everywhere |
+| The sharper ones in the corridor | who sees a line within half the corridor's width of them |
+| The levels, the grid, the names in the credits | everybody who may join |
+
+What a user sees of the lines comes from the network's
+[rights](server.md#rights-on-a-network-phase-7-in-active-development); a
+change of the rights counts at once, a line moved or added after a minute at
+most. A sharp tile a user may not see is answered exactly like one that does
+not exist, so nobody learns from it that a line runs there. One thing cannot be hidden:
+**a sharp tile near a line they see may be there because of another line.**
+With `--everywhere` the sharp tiles are for everybody.
+
+### Limits
+
+At most 256 tiles in one request, 24 MB a second and 1 MB waiting for each
+client, two tiles read at once for all. Clients take turns, tile by tile,
+and tiles give way to edits on the same connection.
 
 ## Where it is kept
 

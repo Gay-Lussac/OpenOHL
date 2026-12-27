@@ -58,6 +58,7 @@ pub struct Joined {
 pub struct Link {
     out: mpsc::UnboundedSender<ClientMsg>,
     inbox: std_mpsc::Receiver<Incoming>,
+    fetched: std_mpsc::Receiver<crate::fetch::Fetched>,
     next: u64,
     /// The user.
     pub user: String,
@@ -112,6 +113,21 @@ impl Link {
         self.out
             .send(msg)
             .map_err(|_| "not connected to the server".to_owned())
+    }
+
+    /// Asks for pieces of large data (protocol 5); the view's list takes the
+    /// place of the one before. They come in [`Link::fetched`].
+    pub fn fetch(
+        &self,
+        queue: crate::fetch::Queue,
+        items: Vec<crate::fetch::FetchItem>,
+    ) -> Result<(), String> {
+        self.send(ClientMsg::Fetch { queue, items })
+    }
+
+    /// The next piece fetched, if one came.
+    pub fn fetched(&self) -> Option<crate::fetch::Fetched> {
+        self.fetched.try_recv().ok()
     }
 
     /// The next message, if one came.
@@ -572,6 +588,7 @@ fn join_once(
     let (hs_tx, hs_rx) = std_mpsc::channel::<Handshake>();
     let (out, out_rx) = mpsc::unbounded_channel::<ClientMsg>();
     let (in_tx, inbox) = std_mpsc::channel::<Incoming>();
+    let (piece_tx, fetched) = std_mpsc::channel();
     let invitation = invitation.clone();
     let address = invitation.address.clone();
     let stop = stop.clone();
@@ -588,7 +605,9 @@ fn join_once(
                     return;
                 }
             };
-            rt.block_on(run(invitation, hello, file, stop, hs_tx, out_rx, in_tx));
+            rt.block_on(run(
+                invitation, hello, file, stop, hs_tx, out_rx, in_tx, piece_tx,
+            ));
         })
         .map_err(|e| (e.to_string(), None))?;
     let mut status = None;
@@ -600,6 +619,7 @@ fn join_once(
                 j.link = Link {
                     out,
                     inbox,
+                    fetched,
                     next: 0,
                     user: user.to_owned(),
                     address,
@@ -613,6 +633,7 @@ fn join_once(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn run(
     invitation: Invitation,
     hello: ClientMsg,
@@ -621,6 +642,7 @@ async fn run(
     hs: std_mpsc::Sender<Handshake>,
     mut out_rx: mpsc::UnboundedReceiver<ClientMsg>,
     inbox: std_mpsc::Sender<Incoming>,
+    fetched: std_mpsc::Sender<crate::fetch::Fetched>,
 ) {
     let at = std::cell::OnceCell::new();
     let connected = tokio::select! {
@@ -661,8 +683,27 @@ async fn run(
         // The application let go of the link.
         "left".to_owned()
     };
+    // The pieces fetched: each queue's on a stream of its own, opened by the
+    // server with the first one.
+    let pieces = async {
+        loop {
+            let mut stream = match conn.accept_uni().await {
+                Ok(s) => s,
+                Err(e) => return e.to_string(),
+            };
+            let fetched = fetched.clone();
+            tokio::spawn(async move {
+                while let Ok(Some(piece)) = crate::fetch::read_frame(&mut stream).await {
+                    if fetched.send(piece).is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    };
     let why = tokio::select! {
         w = reading => w,
+        w = pieces => w,
         w = writing => w,
         e = conn.closed() => e.to_string(),
     };
@@ -798,6 +839,7 @@ async fn connect(
     // The link is filled in by `join`.
     let (dummy_out, _) = mpsc::unbounded_channel();
     let (_, dummy_in) = std_mpsc::channel();
+    let (_, dummy_pieces) = std_mpsc::channel();
     Ok((
         endpoint,
         conn,
@@ -812,6 +854,7 @@ async fn connect(
             link: Link {
                 out: dummy_out,
                 inbox: dummy_in,
+                fetched: dummy_pieces,
                 next: 0,
                 user: String::new(),
                 address: String::new(),

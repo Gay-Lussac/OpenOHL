@@ -69,3 +69,13 @@ server's log numbers. A file server speaks protocol 3 too, its messages
 unchanged (`hello`, `applied`, `scene`, …). A client of protocol 2 (the
 alpha) is refused with a message saying to update OpenOHL. The messages:
 [data model](../development/data-model.md#the-servers-messages-protocol-3).
+
+## Note (2026-12-27): protocol 5
+
+Large data — now the tiles of a network's terrain background, later points
+of flights and pieces of ground — travels beside the messages above, not
+among them: a client asks for pieces by place (`fetch`), and each
+answer comes beside the messages, on a stream that gives way to them, or as a
+binary message of the web client's socket. The server decides by what the
+user may see. The messages:
+[data model](../development/data-model.md#pieces-of-large-data-protocol-5).

@@ -77,6 +77,11 @@ pub const FILES: &[(&str, &str, &str)] = &[
         include_str!("../web/gpu.js"),
     ),
     (
+        "/background.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../web/background.js"),
+    ),
+    (
         "/signin.js",
         "text/javascript; charset=utf-8",
         include_str!("../web/signin.js"),
@@ -220,6 +225,7 @@ pub(crate) async fn listen(
     gate: Arc<Gate>,
     token_check: Option<crate::server::TokenCheck>,
     sign_in: crate::sign_in::SignInOptions,
+    fetch: Arc<crate::fetch::Hub>,
 ) {
     let scenes = Arc::new(Scenes::new());
     let slots = Arc::new(Semaphore::new(MAX_CONNECTIONS));
@@ -251,6 +257,7 @@ pub(crate) async fn listen(
             token_check.clone(),
             sign_in.clone(),
         );
+        let fetch = fetch.clone();
         tokio::spawn(async move {
             let entry = Entry {
                 gate,
@@ -258,6 +265,7 @@ pub(crate) async fn listen(
                 pending,
                 token_check,
                 sign_in,
+                fetch,
             };
             if let Err(e) = connection(tcp, acceptor, client, jobs, scenes, entry).await {
                 log(&format!("web connection {next}: {e}"));
@@ -276,6 +284,8 @@ struct Entry {
     token_check: Option<crate::server::TokenCheck>,
     /// What it tells before a join (the sign-in page, 2026-11-20).
     sign_in: crate::sign_in::SignInOptions,
+    /// What hands out the pieces of large data.
+    fetch: Arc<crate::fetch::Hub>,
 }
 
 /// An HTTP request's head.
@@ -618,7 +628,8 @@ async fn websocket<S: AsyncRead + AsyncWrite + Unpin>(
         Some(ws_config(crate::MAX_WEB_MESSAGE)),
     )
     .await;
-    let result = joined_session(ws, client, &user, joined, &jobs, &scenes).await;
+    let lane = entry.fetch.join(client);
+    let result = joined_session(ws, client, &user, joined, &jobs, &scenes, lane).await;
     let _ = jobs.send(Job::Leave {
         client,
         user: user.clone(),
@@ -634,7 +645,13 @@ async fn joined_session<S: AsyncRead + AsyncWrite + Unpin>(
     joined: crate::server::Joined,
     jobs: &std_mpsc::Sender<Job>,
     scenes: &Scenes,
+    lane: crate::fetch::Lane,
 ) -> Result<(), String> {
+    let crate::fetch::Lane {
+        ask,
+        view: mut pieces,
+        long: mut long_pieces,
+    } = lane;
     send(&mut ws, &joined.welcome).await?;
     // A network's server sends no scene: the client reads tiles.
     let network = joined.own.is_some();
@@ -648,7 +665,18 @@ async fn joined_session<S: AsyncRead + AsyncWrite + Unpin>(
     let mut pace = Pace::new();
     loop {
         let due = refresh.unwrap_or_else(|| Instant::now() + PING);
+        // One WebSocket carries both: a piece goes only while nothing else
+        // waits, so a change comes after one piece at most.
         tokio::select! {
+            biased;
+            _ = ping.tick() => {
+                if heard.elapsed() > SILENT {
+                    return Err(format!("silent for {} s", SILENT.as_secs()));
+                }
+                ws.send(Message::Ping(Default::default()))
+                    .await
+                    .map_err(|e| e.to_string())?;
+            }
             _ = tokio::time::sleep_until(due), if refresh.is_some() => {
                 refresh = None;
                 let (revision, text) = scenes.current(jobs).await?;
@@ -710,6 +738,9 @@ async fn joined_session<S: AsyncRead + AsyncWrite + Unpin>(
                             ClientMsg::Lock { .. } => Some(ServerMsg::Notice {
                                 text: VIEW_ONLY.into(),
                             }),
+                            ClientMsg::Fetch { queue, items } => {
+                                ask.fetch(queue, items, pace.fetch.take())
+                            }
                             msg => dispatch(msg, client, user, jobs, &mut pace).await?,
                         };
                         if let Some(answer) = answer {
@@ -720,16 +751,20 @@ async fn joined_session<S: AsyncRead + AsyncWrite + Unpin>(
                     Some(Ok(_)) => {}
                 }
             }
-            _ = ping.tick() => {
-                if heard.elapsed() > SILENT {
-                    return Err(format!("silent for {} s", SILENT.as_secs()));
-                }
-                ws.send(Message::Ping(Default::default()))
-                    .await
-                    .map_err(|e| e.to_string())?;
-            }
+            Some(piece) = pieces.recv() => send_piece(&mut ws, &piece).await?,
+            Some(piece) = long_pieces.recv() => send_piece(&mut ws, &piece).await?,
         }
     }
+}
+
+/// An answer to a fetch, whole in one binary message.
+async fn send_piece<S: AsyncRead + AsyncWrite + Unpin>(
+    ws: &mut WebSocketStream<S>,
+    piece: &crate::fetch::Answer,
+) -> Result<(), String> {
+    ws.send(Message::Binary(piece.frame.clone().into()))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 /// The last scene made (shared by the web clients), as its message's

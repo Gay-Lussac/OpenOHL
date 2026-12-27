@@ -13,7 +13,9 @@
 // On a network's server (protocol 3) it gets no scene: it asks for the
 // tiles around its view — light packages of the context, each at its
 // revision — and draws them; a change touching a tile it holds makes it
-// read that tile again. A viewer of any size.
+// read that tile again. A viewer of any size. Where the server keeps a
+// terrain background, aerial photos lie under the plan and over the ground
+// of the 3D view (background.js).
 //
 // A user joins with their access code, or — when the network's server
 // takes its organisation's sign-in — signed in with the organisation in
@@ -21,7 +23,7 @@
 "use strict";
 
 (() => {
-  const PROTOCOL = 4;
+  const PROTOCOL = 5;
   // Tiles viewed at most at once (the nearest the view's middle).
   const MAX_TILES = 96;
   const PALETTE = ["#d0703a", "#4a9be0", "#58b368", "#c9b03c", "#b06ad0", "#40b5b0"];
@@ -31,6 +33,8 @@
   const SELECTED = "#ffd24a";
   const LABEL = "#c8ced4";
   const MAX_LOG = 200;
+  // The 3D view's lens: 50° from the bottom to the top.
+  const LENS = 1 / Math.tan((50 * Math.PI) / 360);
 
   // Level of detail, by setting: a span shorter than `chord` px on the
   // screen is drawn as its chord, shorter than `mid` px with a few points,
@@ -44,6 +48,7 @@
   };
   const SHOW_DEFAULT = {
     structures: true, wires: true, alignment: true, names: true, sags: false, people: true,
+    background: true,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -84,6 +89,8 @@
     offer: null,
     signIn: null,
   };
+
+  const background = OhlBackground.create({ send, redraw: () => draw() });
 
   // ---- small helpers ------------------------------------------------
 
@@ -160,6 +167,7 @@
     state.user = user;
     const ws = new WebSocket(`wss://${location.host}/ws`);
     state.ws = ws;
+    ws.binaryType = "arraybuffer";
     ws.onopen = () => {
       const first = idToken
         ? { type: "join", protocol: PROTOCOL, user, code: "", id_token: idToken }
@@ -167,6 +175,14 @@
       ws.send(JSON.stringify(first));
     };
     ws.onmessage = (e) => {
+      if (typeof e.data !== "string") {
+        try {
+          background.receive(e.data);
+        } catch (err) {
+          setStatus(`a piece of the background could not be read: ${err.message}`, true);
+        }
+        return;
+      }
       let msg;
       try {
         msg = JSON.parse(e.data);
@@ -195,6 +211,8 @@
       state.heightSet = false;
       state.tiles.clear();
       state.dirty.clear();
+      background.set([]);
+      showBackground();
     };
   }
 
@@ -436,6 +454,12 @@
       case "notice":
         setStatus(msg.text, true);
         break;
+      case "backgrounds":
+        setBackground(msg.backgrounds);
+        break;
+      case "fetch_refused":
+        background.refused();
+        break;
       default:
         break;
     }
@@ -451,9 +475,38 @@
     if (at && (!state.last || before(state.last, at))) state.last = at;
   }
 
+  // The terrain background the server keeps, if any: drawn where it is in
+  // the network's own coordinate system.
+  function setBackground(list) {
+    const here = state.network ? state.network.crs : "";
+    const same = (list || []).filter((k) => !k.crs || !here || k.crs === here);
+    background.set(same);
+    showBackground((list || []).length > same.length
+      ? "The server's terrain background is in another coordinate system than the network: not drawn." : "");
+    draw();
+  }
+
+  function showBackground(why) {
+    const any = background.photos || background.heights;
+    $("background").hidden = !any && !why;
+    $("background-tick").hidden = !any;
+    let text = why || "";
+    if (any) {
+      const what = [
+        background.photos ? "Aerial photos under the plan" : "",
+        background.heights
+          ? state.gpu ? `the ground in 3D${background.photos ? ", the photos over it" : ", in grey"}` : "no ground in 3D: this browser draws without WebGPU"
+          : "no ground in 3D: the server keeps no heights",
+      ].filter(Boolean).join("; ");
+      text = `${what}. A background only: nothing is measured on it, no check reads it.`;
+    }
+    $("background-text").textContent = text;
+  }
+
   function startNetwork(info) {
     const first = !state.network;
     state.network = info;
+    setBackground(info.background);
     $("mode").textContent = `— viewer, network of ${info.models.length} lines (tiles)`;
     if (first) {
       const b = info.bounds || [0, 0, 1, 1];
@@ -772,7 +825,7 @@
       -dot(x, e), -dot(y, e), -dot(z, e), 1,
     ];
     const near = Math.max(0.1, state.cam.dist / 1000), far = state.cam.dist * 50;
-    const f = 1 / Math.tan((50 * Math.PI) / 360);
+    const f = LENS;
     const proj = [
       f / (w / h), 0, 0, 0,
       0, f, 0, 0,
@@ -1026,8 +1079,17 @@
     ctx.font = "12px system-ui, sans-serif";
     const to = project();
     let drawn = { spansDrawn: [], count: 0 };
+    const under = state.network && state.show.background;
+    let credit = "", pieces = 0;
     if (gpu3d) {
-      state.gpu.draw(new Float32Array(matrix()), BACKGROUND);
+      const m = matrix();
+      let quarters = [];
+      if (under && background.heights) {
+        quarters = background.terrain(state.gpu, m, eye(), h, LENS, state.origin);
+        credit = background.credit(true);
+        pieces = quarters.length;
+      }
+      state.gpu.draw(new Float32Array(m), BACKGROUND, quarters);
       // The spans in view, for their sags.
       if (state.show.wires && state.show.sags) {
         state.geometry.wires.forEach((wire, i) => {
@@ -1038,6 +1100,14 @@
         });
       }
     } else {
+      if (under && state.view === "plan" && background.photos) {
+        const o = state.origin;
+        pieces = background.plan(ctx, viewArea(), 1 / (state.plan.s * r), (x, y) => planXY([x - o[0], y - o[1]]));
+        credit = background.credit(false);
+        // Darker, so that the lines stand out.
+        ctx.fillStyle = "rgba(20, 22, 26, 0.3)";
+        ctx.fillRect(0, 0, overlay.clientWidth, overlay.clientHeight);
+      }
       if (state.view === "profile" && state.show.alignment) {
         const g = state.geometry;
         // The ground under the structures (no terrain in the web viewer).
@@ -1076,11 +1146,31 @@
         if (p) marker(ctx, p, peer.user);
       }
     }
+    if (credit) writeCredit(ctx, credit);
     const ms = Math.round(performance.now() - started);
     $("drawn").textContent = gpu3d
       ? `WebGPU: every segment; ${names} names; ${ms} ms`
       : `${drawn.count} segments drawn, ${names} names, in ${ms} ms`;
+    if (credit) $("drawn").textContent += `; ${pieces} pieces of the background${background.waiting ? `, ${background.waiting} on their way` : ""}`;
     schedulePresence();
+  }
+
+  // Whose photos and heights they are, on the picture itself.
+  function writeCredit(ctx, text) {
+    const w = overlay.clientWidth, h = overlay.clientHeight;
+    ctx.font = "11px system-ui, sans-serif";
+    const lines = [];
+    for (const word of text.split(" ")) {
+      const longer = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
+      if (lines.length && ctx.measureText(longer).width < w - 20) lines[lines.length - 1] = longer;
+      else lines.push(word);
+    }
+    const wide = Math.max(...lines.map((t) => ctx.measureText(t).width));
+    ctx.fillStyle = "rgba(27, 30, 34, 0.75)";
+    ctx.fillRect(w - wide - 10, h - 15 * lines.length - 5, wide + 10, 15 * lines.length + 5);
+    ctx.fillStyle = LABEL;
+    lines.forEach((t, i) => ctx.fillText(t, w - wide - 5, h - 15 * (lines.length - i) + 9));
+    ctx.font = "12px system-ui, sans-serif";
   }
 
   function others() {
@@ -1528,6 +1618,7 @@
     } catch (e) {
       state.gpu = null;
     }
+    if (state.gpu) state.gpu.setTriangles(OhlBackground.triangles());
     $("renderer").textContent = state.gpu ? "3D: WebGPU" : "3D: Canvas2D";
     if (!state.gpu) gpuCanvas.hidden = true;
     const f = fragment();

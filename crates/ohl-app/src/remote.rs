@@ -545,7 +545,10 @@ impl Model {
             // client.)
             | ServerMsg::BranchOverlay { .. }
             // OHL-Design asks no admin messages (OHL-Server does).
-            | ServerMsg::Admin { .. } => None,
+            | ServerMsg::Admin { .. }
+            // The server's terrain background is not drawn here yet.
+            | ServerMsg::FetchRefused { .. }
+            | ServerMsg::Backgrounds { .. } => None,
             // Phase 12: offline working sets exported and brought back —
             // the Offline working set window's answers (2026-11-21), kept
             // for it; said if one comes without a working set.

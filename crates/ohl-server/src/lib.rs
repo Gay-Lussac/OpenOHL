@@ -64,6 +64,10 @@ pub mod client;
 #[cfg(feature = "network")]
 #[doc(hidden)]
 pub mod fake_provider;
+// Without a network there is nothing to hand out: a file's server only says
+// that it knows no kind.
+#[cfg_attr(not(feature = "network"), allow(dead_code))]
+pub mod fetch;
 #[cfg(feature = "network")]
 pub mod network;
 #[cfg(feature = "network")]
@@ -105,8 +109,9 @@ use serde::{Deserialize, Serialize};
 /// heartbeats, catch-up; the messages of 2 unchanged); 4 since 2026-12-08
 /// (the plugin set: a join reports the required plugins it has,
 /// [`ClientMsg::Plugins`], [`ServerMsg::Plugins`]; the messages of 3
-/// unchanged).
-pub const PROTOCOL: u32 = 4;
+/// unchanged); 5 since 2026-12-27 (pieces of large data: [`fetch`]; the
+/// messages of 4 unchanged).
+pub const PROTOCOL: u32 = 5;
 
 /// The refusal of a client speaking another protocol.
 pub fn protocol_refusal(protocol: u32) -> String {
@@ -1205,6 +1210,16 @@ pub enum ClientMsg {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         plugins: Option<Vec<PluginHave>>,
     },
+    /// Protocol 5: the pieces of large data wanted now, each answered on a
+    /// stream of its own ([`fetch::Header`], over a WebSocket in a binary
+    /// message); the list refused: [`ServerMsg::FetchRefused`].
+    Fetch {
+        /// The view's list takes the place of the one before.
+        queue: fetch::Queue,
+        /// At most [`fetch::MAX_ITEMS`], the ones wanted first first.
+        #[serde(deserialize_with = "fetch::items_in_list")]
+        items: Vec<fetch::FetchItem>,
+    },
     /// Asked first instead of joining (2026-11-20): how the server takes
     /// sign-ins and whether it is a project's or a network's (2026-12-26),
     /// answered with [`ServerMsg::SignIn`], then the connection closes. A
@@ -2043,6 +2058,21 @@ pub enum ServerMsg {
         /// The answer, or why not.
         result: Result<admin::AdminReply, String>,
     },
+    /// Protocol 5: a [`ClientMsg::Fetch`] not taken; the list before it
+    /// goes on.
+    FetchRefused {
+        /// The list's queue.
+        queue: fetch::Queue,
+        /// Why.
+        reason: String,
+    },
+    /// Protocol 5: the terrain background's sets changed (in
+    /// [`stream::NetworkInfo`] at the join): what was drawn of the ones
+    /// before goes.
+    Backgrounds {
+        /// The sets there are now.
+        backgrounds: Vec<fetch::BackgroundKind>,
+    },
 }
 
 /// The line as a web client draws it: solved on the server.
@@ -2810,6 +2840,8 @@ mod admin_routes_tests;
 mod admin_tests;
 #[cfg(all(test, feature = "network"))]
 mod back_tests;
+#[cfg(all(test, feature = "network"))]
+mod background_tests;
 #[cfg(test)]
 mod hardening_tests;
 #[cfg(all(test, feature = "network"))]

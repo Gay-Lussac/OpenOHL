@@ -58,6 +58,8 @@ pub struct HostForm {
     /// The folder of the backups made from the app (empty: in
     /// [`HostForm::keep_in`], else none).
     pub backup_dir: String,
+    /// The terrain background's file (`.ohlbg`; empty: no background).
+    pub background: String,
     /// The admin who signs in (a network admin of the database).
     pub user: String,
     /// Make `user` the first network admin (only while the network has
@@ -81,6 +83,7 @@ impl Default for HostForm {
             advertise: String::new(),
             keys: String::new(),
             backup_dir: String::new(),
+            background: String::new(),
             user: String::new(),
             bootstrap: false,
             keep_in: None,
@@ -374,6 +377,7 @@ pub fn start(form: &HostForm) -> Result<(Hosted, JoinHow), String> {
         NetOptions {
             database: url,
             backup_dir: backups,
+            background: some(&form.background).map(PathBuf::from),
             invite_days: Some(ohl_server::network::DEFAULT_INVITE_DAYS),
             ..NetOptions::default()
         },

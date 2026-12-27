@@ -526,6 +526,121 @@ fn web_viewers_read_tiles_of_a_network() {
     server.stop();
 }
 
+/// The page's own script reads a height tile as the programs do, holes and
+/// all (played by Node.js, when installed).
+#[test]
+fn the_page_reads_heights_as_the_programs_do() {
+    use ohl_background::height::{SIDE, decode, encode, for_browsers};
+    let mut h: Vec<f32> = (0..SIDE * SIDE)
+        .map(|i| (i % SIDE) as f32 * 0.37 - ((i / SIDE) % 41) as f32 * 1.13 - 60.0)
+        .collect();
+    h[3] = f32::NAN;
+    h[SIDE * 40 + 7] = f32::NAN;
+    let kept = encode(&h);
+    let dir = temp("web-heights");
+    std::fs::write(dir.join("tile"), for_browsers(&kept).unwrap()).unwrap();
+    let run = "const fs = require('fs');
+        const page = new Function('window', fs.readFileSync(process.argv[1], 'utf8') + '; return OhlBackground;');
+        const bytes = new Uint8Array(fs.readFileSync(process.argv[2]));
+        page(globalThis).heights(bytes).then((make) => {
+            const h = make();
+            fs.writeFileSync(process.argv[3], new Uint8Array(h.buffer, h.byteOffset, h.byteLength));
+        });";
+    let out = std::process::Command::new("node")
+        .args(["-e", run])
+        .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/web/background.js"))
+        .arg(dir.join("tile"))
+        .arg(dir.join("heights"))
+        .output();
+    let Ok(out) = out else {
+        eprintln!("Node.js not found: not tested");
+        return;
+    };
+    let said = String::from_utf8_lossy(&out.stderr).into_owned();
+    assert!(out.status.success(), "{said}");
+    let read = std::fs::read(dir.join("heights")).unwrap();
+    let read: Vec<f32> = read
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|b| f32::from_le_bytes(*b))
+        .collect();
+    let want = decode(&kept).unwrap();
+    assert_eq!(read.len(), want.len());
+    let same = |(a, b): (&f32, &f32)| a == b || a.is_nan() && b.is_nan();
+    assert!(read.iter().zip(&want).all(same));
+}
+
+/// The terrain background over the browser's socket: the sets told with the
+/// network, a tile in one binary message as the page reads it (a height
+/// packed for browsers); a list too long refused in a text message.
+#[cfg(feature = "network")]
+#[test]
+fn web_viewers_get_the_terrain_background() {
+    use crate::fetch::{FetchItem, HEIGHT_WEB, PHOTO, Queue, State};
+    use crate::network_tests as n;
+    let Some(t) = n::test_network("web-background", 60) else {
+        return;
+    };
+    let (_, p) = n::structure_of(&t, &t.codes[0], 2);
+    let file = t.dir.join("country.ohlbg");
+    crate::background_tests::background(&t.dir, &file, &[[p[0], p[1]]], 2.0);
+    let server = Server::start_network(
+        Options {
+            web: Some("127.0.0.1:0".parse().unwrap()),
+            ..n::local("abcd2345")
+        },
+        crate::network::NetOptions {
+            background: Some(file),
+            ..n::net_options(&t.url)
+        },
+    )
+    .unwrap();
+    let addr = server.web_addr.unwrap();
+    let fp = server.invitation.fingerprint;
+    let personal = server.keys().code(Some("wendy"));
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    rt.block_on(async {
+        let (mut w, _) = join(addr, fp, "wendy", &personal).await;
+        let info = until(&mut w, |m| matches!(m, ServerMsg::Network(_))).await;
+        let ServerMsg::Network(info) = info else {
+            unreachable!()
+        };
+        let mut items = Vec::new();
+        for (id, kind) in [(1, PHOTO), (2, HEIGHT_WEB)] {
+            let k = info.background.iter().find(|k| k.kind == kind).unwrap();
+            let wide = f64::from(k.side) * k.cell;
+            items.push(FetchItem {
+                id,
+                kind: kind.into(),
+                of: k.of.clone(),
+                x: ((p[0] - k.x0) / wide) as i32,
+                y: ((k.y0 - p[1]) / wide) as i32,
+                ..FetchItem::default()
+            });
+        }
+        let long = vec![items[0].clone(); 257];
+        let queue = Queue::View;
+        send(&mut w, &ClientMsg::Fetch { queue, items }).await;
+        let mut got = Vec::new();
+        while got.len() < 2 {
+            let m = tokio::time::timeout(Duration::from_secs(20), w.next());
+            if let Message::Binary(b) = m.await.unwrap().unwrap().unwrap() {
+                let mut bytes = &b[..];
+                let f = crate::fetch::read_frame(&mut bytes).await.unwrap().unwrap();
+                assert_eq!(f.header.state, State::Sent);
+                got.push(f);
+            }
+        }
+        got.sort_by_key(|f| f.header.id);
+        ohl_background::photo::decode(&got[0].bytes).unwrap();
+        assert_eq!(got[1].bytes[6], 0x78, "packed as zlib writes it");
+        send(&mut w, &ClientMsg::Fetch { queue, items: long }).await;
+        until(&mut w, |m| matches!(m, ServerMsg::FetchRefused { .. })).await;
+    });
+    server.stop();
+}
+
 /// The web page's sign-in with the organisation (2026-11-21), the browser
 /// played by Node.js running the page's own `signin.js` (when installed;
 /// else the same steps here) against the fake provider on the loopback:

@@ -69,6 +69,10 @@
       <label class="tick"><input type="checkbox" data-show="names"> Structure names</label>
       <label class="tick"><input type="checkbox" data-show="sags"> Sags</label>
       <label class="tick"><input type="checkbox" data-show="people"> Where others look</label>
+      <div id="background" hidden>
+        <label class="tick" id="background-tick"><input type="checkbox" data-show="background"> Terrain background</label>
+        <p id="background-text" class="weak small"></p>
+      </div>
       <label>Detail
         <select id="detail">
           <option value="low">Low — large lines, slow computers</option>
@@ -87,6 +91,7 @@
   </aside>
 </main>
 <script src="gpu.js"></script>
+<script src="background.js"></script>
 <script src="signin.js"></script>
 <script src="app.js"></script>
 </body>

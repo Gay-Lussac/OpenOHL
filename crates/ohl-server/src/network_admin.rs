@@ -627,6 +627,13 @@ impl NetHost {
                 "the folder of the backups made from the admin app",
             ),
             start(
+                "background",
+                o.background.as_ref().map_or("none".into(), |f| {
+                    format!("{} ({})", f.display(), self.fetch.status())
+                }),
+                "the terrain background's file (photos and heights to look at; no check reads them)",
+            ),
+            start(
                 "drill_database",
                 if o.drill_database.is_some() {
                     "set".into()

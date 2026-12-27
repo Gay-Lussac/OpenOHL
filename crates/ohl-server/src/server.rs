@@ -546,6 +546,15 @@ pub(crate) enum Job {
         ask: NetAsk,
         reply: oneshot::Sender<Result<(), String>>,
     },
+    /// Network: the lines client `client` sees, for its background's finer
+    /// tiles (asked by the fetch queues, answered to them).
+    #[cfg(feature = "network")]
+    LinesSeen {
+        client: u64,
+    },
+    /// Network: the terrain background's file holds other sets now.
+    #[cfg(feature = "network")]
+    Backgrounds,
     /// Network: a tile package built by a packager.
     #[cfg(feature = "network")]
     Built(Box<crate::packager::Built>),
@@ -1495,7 +1504,10 @@ impl Host for Authority {
                 ));
             }
             #[cfg(feature = "network")]
-            Job::AdminDone { .. } | Job::Branches { .. } => {}
+            Job::AdminDone { .. }
+            | Job::Branches { .. }
+            | Job::LinesSeen { .. }
+            | Job::Backgrounds => {}
             #[cfg(test)]
             Job::Panic { reply } => {
                 let _ = reply.send(self.guarded("a test", |_| -> Result<(), String> {
@@ -1712,6 +1724,8 @@ pub(crate) struct Pace {
     /// 2026-11-28 (stage E): the pieces of a line's file an admin app
     /// fetches or sends (each at most `admin::CHUNK`: 16 MB/s at most).
     transfer: Bucket,
+    /// Lists of pieces wanted (the web viewer: one in 150 ms at most).
+    pub(crate) fetch: Bucket,
 }
 
 impl Pace {
@@ -1725,6 +1739,7 @@ impl Pace {
             interest: Bucket::new(4.0, 8.0),
             admin: Bucket::new(8.0, 32.0),
             transfer: Bucket::new(32.0, 64.0),
+            fetch: Bucket::new(10.0, 20.0),
         }
     }
 }
@@ -1905,6 +1920,8 @@ pub(crate) struct Listening {
     /// A network's server (its personal invitations made by its
     /// authority: generations, expiry).
     pub(crate) network: bool,
+    /// What hands out the pieces of large data.
+    pub(crate) fetch: Arc<crate::fetch::Hub>,
 }
 
 impl Server {
@@ -2012,6 +2029,7 @@ impl Server {
                     kind: Some(crate::sign_in::ServerKind::Project),
                 },
                 network: false,
+                fetch: crate::fetch::Hub::empty(),
             },
         )
     }
@@ -2030,6 +2048,7 @@ impl Server {
             token_check,
             sign_in,
             network,
+            fetch,
         } = l;
         let (stop, stop_rx) = oneshot::channel();
         let (ready_tx, ready_rx) = std_mpsc::channel();
@@ -2089,6 +2108,7 @@ impl Server {
                             gate.clone(),
                             token_check.clone(),
                             sign_in.clone(),
+                            fetch.clone(),
                         ))
                     });
                     let large = Arc::new(tokio::sync::Semaphore::new(LARGE_BUDGET >> 10));
@@ -2124,6 +2144,7 @@ impl Server {
                                     slots: slots.clone(),
                                     token_check: token_check.clone(),
                                     sign_in: sign_in.clone(),
+                                    fetch: fetch.clone(),
                                 };
                                 tokio::spawn(async move {
                                     if let Err(e) = connection(incoming, next, jobs, gate, waiting, limits).await {
@@ -2138,6 +2159,7 @@ impl Server {
                     }
                     endpoint.close(0u32.into(), b"server stopped");
                     endpoint.wait_idle().await;
+                    fetch.stop();
                 });
                 let _ = stop_jobs.send(Job::Stop);
                 let _ = authority_thread.join();
@@ -2301,6 +2323,7 @@ struct Limits {
     slots: Arc<tokio::sync::Semaphore>,
     token_check: Option<TokenCheck>,
     sign_in: crate::sign_in::SignInOptions,
+    fetch: Arc<crate::fetch::Hub>,
 }
 
 /// One client: hello, the copy, then requests in and broadcasts out.
@@ -2436,6 +2459,7 @@ async fn connection(
         joined,
         &jobs,
         &limits.large,
+        limits.fetch.join(client),
     )
     .await;
     let _ = jobs.send(Job::Leave {
@@ -2456,6 +2480,7 @@ async fn serve(
     joined: Joined,
     jobs: &std_mpsc::Sender<Job>,
     large: &Arc<tokio::sync::Semaphore>,
+    lane: crate::fetch::Lane,
 ) -> Result<(), String> {
     let Joined {
         events,
@@ -2550,12 +2575,36 @@ async fn serve(
         })
     };
     let mut pace = Pace::new();
+    let crate::fetch::Lane {
+        ask,
+        mut view,
+        mut long,
+    } = lane;
+    // The pieces fetched, beside the messages.
+    let pieces = async {
+        use crate::fetch::{Queue, send_answers};
+        tokio::try_join!(
+            send_answers(conn, &mut view, Queue::View),
+            send_answers(conn, &mut long, Queue::Long),
+        )
+        .map(|_| ())
+    };
     let reading = async {
         loop {
             let Some(msg) =
                 crate::read_msg_budget::<ClientMsg>(recv, crate::MAX_MESSAGE, Some(large)).await?
             else {
                 return Ok::<(), String>(());
+            };
+            let msg = match msg {
+                ClientMsg::Fetch { queue, items } => {
+                    let in_time = pace.fetch.take();
+                    if let Some(refused) = ask.fetch(queue, items, in_time) {
+                        let _ = out.send(Out::Own(refused)).await;
+                    }
+                    continue;
+                }
+                msg => msg,
             };
             if let Some(answer) = dispatch(msg, client, user, jobs, &mut pace).await? {
                 let _ = out.send(Out::Own(answer)).await;
@@ -2583,6 +2632,7 @@ async fn serve(
     let result = tokio::select! {
         r = reading => r,
         r = writing => r,
+        r = pieces => r,
         _ = conn.closed() => Ok(()),
     };
     forward.abort();
@@ -2603,6 +2653,11 @@ pub(crate) async fn dispatch(
         ClientMsg::Hello { .. } | ClientMsg::Join { .. } | ClientMsg::SignInOptions { .. } => {
             return Err("hello twice".into());
         }
+        // Taken by the connection itself: never the authority's.
+        ClientMsg::Fetch { queue, .. } => Some(ServerMsg::FetchRefused {
+            queue,
+            reason: "not here".into(),
+        }),
         ClientMsg::Interest { .. } | ClientMsg::Catch { .. } if !pace.interest.take() => {
             Some(ServerMsg::Notice {
                 text: "too many interest or catch-up requests: slow down".into(),

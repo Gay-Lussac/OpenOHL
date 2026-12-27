@@ -4374,6 +4374,7 @@ dependencies = [
 name = "ohl-background"
 version = "0.0.4"
 dependencies = [
+ "flate2",
  "image",
  "ohl-core",
  "ohl-project-file",
@@ -4888,7 +4889,9 @@ version = "0.0.4"
 dependencies = [
  "futures-util",
  "getrandom 0.3.4",
+ "image",
  "jsonwebtoken",
+ "ohl-background",
  "ohl-cables",
  "ohl-clearance",
  "ohl-core",

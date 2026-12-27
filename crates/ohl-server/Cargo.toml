@@ -15,6 +15,8 @@ ohl-core.workspace = true
 ohl-cables.workspace = true
 ohl-structures.workspace = true
 ohl-weather.workspace = true
+# The tiles of a network's terrain background (fetch.rs).
+ohl-background.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "io-util", "fs", "net"] }
@@ -64,6 +66,8 @@ ohl-store-pg = { workspace = true, features = ["testing"] }
 ohl-synth.workspace = true
 # O17, R5: the route branch tests read the database rows directly.
 postgres = "0.19"
+# Invented pictures for the terrain background's tests.
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 [lints]
 workspace = true

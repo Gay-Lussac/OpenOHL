@@ -311,7 +311,8 @@ whatever the user's role (the server refuses edits and locks from browsers). Wha
 shows:
 
 - **3D** (WebGPU when the browser has it, else Canvas2D), **Plan** and **Profile** (along the
-  main route; no terrain yet): structures, alignments, and the wires solved on the server at
+  main route; no terrain; a network's aerial photos and ground in the plan and in 3D:
+  [the terrain background](server-background.md#in-the-web-viewer)): structures, alignments, and the wires solved on the server at
   **15 °C, no wind** (one weather case for now). The line is drawn again after each change.
 - **Moving around:** drag (3D: orbit; Shift or right drag: pan; plan and profile: pan), the
   wheel or **+ / −** to zoom, **W A S D** or the arrow keys to move, **F** to fit the line.
@@ -326,7 +327,8 @@ shows:
 
   **Escape** clears the selection.
 - **Display** (remembered in the browser): structures, wires, alignments, structure names,
-  sags, where the others look; and the **detail**:
+  sags, where the others look, on a network with one its **terrain background** (aerial
+  photos and ground, only to look at); and the **detail**:
   - **Low:** large lines or slow computers;
   - **Medium:** the default;
   - **High:** every point.
@@ -344,7 +346,7 @@ shows:
   are diamonds in the views.
 - **Operations:** every edit as it arrives (on which branch), with its log entry.
 
-**Security.** The page and the WebSocket are served over **HTTPS with the server's self-signed certificate**, so the browser warns the first time ("not private", "not trusted"). Before accepting it, compare the certificate's SHA-256 fingerprint (the browser shows it in the certificate details) with the one `ohl serve` prints, or with the last part of the `ohl://` invitation: if they differ, do not continue. The access code travels in the link's `#` part, which browsers do not send to the server or other sites, but it is in the browser history: hand links out like invitations. The listener serves only the client's own four files and the WebSocket; messages have the same size limits as the application's, and a browser silent for 30 s is disconnected. On a network you do not trust, prefer the application (its certificate is checked against the invitation automatically).
+**Security.** The page and the WebSocket are served over **HTTPS with the server's self-signed certificate**, so the browser warns the first time ("not private", "not trusted"). Before accepting it, compare the certificate's SHA-256 fingerprint (the browser shows it in the certificate details) with the one `ohl serve` prints, or with the last part of the `ohl://` invitation: if they differ, do not continue. The access code travels in the link's `#` part, which browsers do not send to the server or other sites, but it is in the browser history: hand links out like invitations. The listener serves only the client's own files and the WebSocket; messages have the same size limits as the application's, and a browser silent for 30 s is disconnected. On a network you do not trust, prefer the application (its certificate is checked against the invitation automatically).
 
 ## A network's server (in active development)
 

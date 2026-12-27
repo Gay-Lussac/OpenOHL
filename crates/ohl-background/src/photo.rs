@@ -388,6 +388,13 @@ fn has_table(conn: &Connection, name: &str) -> Result<bool, String> {
     .map_err(sql)
 }
 
+/// Who made the photos or the heights of file `path`, read only; empty
+/// where it does not say so.
+pub fn credit_in(path: &Path, of: Credit) -> Result<String, String> {
+    let conn = ohl_project_file::open_beside(path)?;
+    PhotoStore { conn }.credit(of)
+}
+
 impl PhotoStore {
     /// Opens (or creates) the tables in file `path`.
     pub fn open(path: &Path) -> Result<Self, String> {

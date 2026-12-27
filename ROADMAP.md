@@ -15868,7 +15868,7 @@ measured and documented ([decision log](https://github.com/Gay-Lussac/OpenOHL/bl
    **Recommendation:** nothing to do now.
 > **Comment:**
 
-### O50. A terrain and orthophoto background for the server (its tiles built)
+### O50. A terrain and orthophoto background for the server (all but OHL-Design built)
 **Decision (2026-12-11):** "okay let's not do it now but add it to the
 roadmap." — a plan only; nothing is downloaded or built until it is taken up.
 
@@ -15947,8 +15947,12 @@ the files.
    yet): `ohl network background import` makes aerial photos and heights
    on the server's disk into one background file;
    [user guide](docs/user-guide/server-background.md).
-2. **The server hands them out**, and the web viewer's map and 3D view
-   draw them. Not built.
+2. **The server hands them out**, and the web viewer's plan and 3D view
+   draw them — built 2026-12-27, in active development (not approved yet):
+   `ohl network serve --background`, by what each user may see, beside the
+   edits; [user guide](docs/user-guide/server-background.md#hand-it-out),
+   [times](docs/development/performance.md#aerial-photos-handed-out-while-others-edit-2026-12-27).
+   A window in OHL-Server to make the tiles: not built.
 3. **OHL-Design** draws the photo over its height model. Not built.
 
 ### O51. One place for "what I work on", and only that is calculated
