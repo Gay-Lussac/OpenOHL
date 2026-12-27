@@ -255,7 +255,8 @@ impl<'a> Strips<'a> {
         {
             notes.push(format!(
                 "the {:.1} m of level ground downhill are not counted here: the surface falls \
-                 through the structure's middle (safe side); its `points` say more",
+                 through the structure's middle (safe side); its points say more (page Ground \
+                 layers, *Points, uphill first*: `points`)",
                 level.value.si()
             ));
         }
@@ -741,7 +742,8 @@ impl<'a> Strips<'a> {
                 (_, Some(c)) => (c.si(), 0.0),
                 (None, None) if there => {
                     return Err(missing(
-                        "the angle of friction (`friction_angle`) or the undrained strength",
+                        "the angle of friction (page Ground layers, *Angle of friction*: \
+                         `friction_angle`) or the undrained strength",
                     ));
                 }
                 (None, None) => (0.0, 0.0),
@@ -755,8 +757,8 @@ impl<'a> Strips<'a> {
                 .or((!(there && wet)).then_some(dry))
                 .ok_or_else(|| {
                     missing(
-                        "the weight full of water (`weight_saturated`), which it is below the \
-                             groundwater,",
+                        "the weight full of water (page Ground layers, *Weight, saturated*: \
+                             `weight_saturated`), which it is below the groundwater,",
                     )
                 })?;
             out.push(Soil {
@@ -796,9 +798,10 @@ impl<'a> Strips<'a> {
             .atan();
         (!points.is_empty() && steepest > slope + 0.01).then(|| {
             format!(
-                "NOT ON THE SAFE SIDE: right below a foot the surface given (`surface`) falls by \
-                 {:.0}°, and the other methods take the {:.0}° of `slope`; safe with the steeper \
-                 one there",
+                "NOT ON THE SAFE SIDE: right below a foot the surface given (page Ground layers, \
+                 *The surface along its fall*: `surface`) falls by {:.0}°, and the other methods \
+                 take the {:.0}° of the slope (page Ground layers, *Slope of the surface*: \
+                 `slope`); safe with the steeper one there",
                 steepest.to_degrees(),
                 slope.to_degrees()
             )
@@ -851,25 +854,33 @@ fn surface(ground: &GroundProfile) -> Result<(Option<f64>, Vec<[f64; 2]>), Strin
         return match slope {
             Some(0.0) => level,
             Some(_) => Err(
-                "how far the slope goes on, or its profile, is not given (`surface` of \
-                            the ground), and no line gives its terrain there"
+                "how far the slope goes on, or its profile, is not given (page Ground layers, *The \
+                            surface along its fall*: `surface`), and no line gives its terrain \
+                            there"
                     .into(),
             ),
             None => Err(
-                "the slope of the surface is not given (`slope` of the ground, 0 deg where \
-                         it is level)"
+                "the slope of the surface is not given (page Ground layers, *Slope of the \
+                         surface*: `slope`; 0 deg where it is level)"
                     .into(),
             ),
         };
     };
     if s.points.is_empty() && slope.is_none() {
-        return Err("the slope of the surface is not given (`slope` of the ground)".into());
+        return Err(
+            "the slope of the surface is not given (page Ground layers, *Slope of the \
+                    surface*: `slope`)"
+                .into(),
+        );
     }
     let line = s.line(slope.unwrap_or(0.0));
     if line.windows(2).all(|w| w[0][1] == w[1][1]) {
         return level;
     }
-    let way = way.ok_or("the way the surface falls to is not given (`slope_direction`)")?;
+    let way = way.ok_or(
+        "the way the surface falls to is not given (page Ground layers, *It falls \
+                         towards*: `slope_direction`)",
+    )?;
     Ok((Some(way), line))
 }
 

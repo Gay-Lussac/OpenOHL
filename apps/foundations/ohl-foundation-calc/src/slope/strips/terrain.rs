@@ -59,7 +59,8 @@ impl Strips<'_> {
             });
             format!(
                 "the line's terrain ends or has a hole under {which}, and the ground gives no \
-                 `surface`"
+                 surface of its own (page Ground layers, *The surface along its fall*: \
+                 `surface`)"
             )
         })
     }
@@ -98,7 +99,8 @@ impl Strips<'_> {
         Some(format!(
             "the line's terrain ends or has a hole {far:.0} m from its foundation, {way:.0}° from \
              the line ahead, and the ground it needs goes {needs:.0} m; what slides there is not \
-             known, and nothing is taken in its place; the ground's `surface` can give it"
+             known, and nothing is taken in its place; a surface given with the ground can say it \
+             (page Ground layers, *The surface along its fall*: `surface`)"
         ))
     }
 
@@ -108,16 +110,17 @@ impl Strips<'_> {
         let Some(r) = self.relief else {
             return (self.ground.relief.iter())
                 .map(|_| {
-                    "the surface is the one the ground's file gives (`surface`), not the line's \
-                     terrain"
+                    "the surface is the one the ground's file gives (page Ground layers, *The \
+                     surface along its fall*: `surface`), not the line's terrain"
                         .to_owned()
                 })
                 .collect();
         };
         let mut out = vec![format!(
             "the surface is the line's terrain, {:.0} m to each side of the structure: the \
-                 ground's file gives no `surface`. It is taken straight between its bends, at most \
-                 {EVEN} m beside the terrain",
+                 ground's file gives none (page Ground layers, *The surface along its fall*: \
+                 `surface`). It is taken straight between its bends, at most {EVEN} m beside the \
+                 terrain",
             r.reach()
         )];
         out.extend(self.bridged(r));
@@ -129,8 +132,9 @@ impl Strips<'_> {
                 out.push(format!(
                     "NOT ON THE SAFE SIDE: the terrain has a hole or ends {far:.0} m from foot {}, \
                      {way:.0}° from the line ahead. Nothing is taken in its place, and no body \
-                     that would reach it is looked at; one can slide there. Safe with a `surface` \
-                     that goes on",
+                     that would reach it is looked at; one can slide there. Safe with a surface \
+                     given that goes on (page Ground layers, *The surface along its fall*: \
+                     `surface`)",
                     f.id
                 ));
             }
@@ -160,22 +164,25 @@ impl Strips<'_> {
                 "the line's terrain is known about every {:.1} m. A bank, a wall or a cut shorter \
                  than that is flatter in it than it is, or not in it at all, and so is ground \
                  under water, and the edges of every bank are rounded a little; F is then too \
-                 high. Safe with the `points` of a `surface` measured there",
+                 high. Safe with the points of a surface measured there (page Ground layers, \
+                 *Points, uphill first*: `points`)",
                 r.known_every()
             ),
             format!(
                 "the way a body slides on the line's terrain is not known beforehand. It is looked \
                  for every 15° all round, through each foot and the structure's middle, and beside \
-                 the feet down the fall of the ground every {:.0} m: there coarsely, and the {MOST} \
-                 lowest for each foot as finely as the others. At five places on real ground a \
-                 search of all of them as finely found an F lower by up to 7 %; elsewhere it can be \
-                 more. Safe with the `points` of a `surface` where a bank is",
+                 the feet down the fall of the ground every {:.0} m: there coarsely, and the \
+                 {MOST} lowest for each foot as finely as the others. At five places on real \
+                 ground a search of all of them as finely found an F lower by up to 7 %; elsewhere \
+                 it can be more. Safe with the points of a surface where a bank is (page Ground \
+                 layers, *Points, uphill first*: `points`)",
                 r.step() * EVERY as f64
             ),
             format!(
                 "nothing is known farther than the {:.0} m of the line's terrain that are \
                  taken{ends}. Nothing is put there, no body that would reach it is looked at, and \
-                 a bank there can work its way back. Safe with a `surface` that goes as far",
+                 a bank there can work its way back. Safe with a surface given that goes as far \
+                 (page Ground layers, *The surface along its fall*: `surface`)",
                 r.reach()
             ),
         ]
@@ -203,9 +210,10 @@ impl Strips<'_> {
         Some(format!(
             "NOT ON THE SAFE SIDE: {away:.0} m from the middle of foot {}, {:.0}° from the line \
              ahead, nothing was measured over {here:.0} m, and the terrain is drawn straight \
-             across: a building, water, thick growth or a hole in the survey. In the ground the feet need that \
-             is so{most} on {:.0} m². A bank there is not in it. Safe with the `points` of a \
-             `surface` measured there",
+             across: a building, water, thick growth or a hole in the survey. In the ground the \
+             feet need that is so{most} on {:.0} m². A bank there is not in it. Safe with the \
+             points of a surface measured there (page Ground layers, *Points, uphill first*: \
+             `points`)",
             self.feet[foot].id,
             way.to_degrees().rem_euclid(360.0),
             b.area
@@ -292,7 +300,7 @@ impl Strips<'_> {
             format!(
                 "NOT ON THE SAFE SIDE: right below a foot the line's terrain falls by {:.0}°, and \
                  the other methods take a slope of {:.0}°; safe with the steeper one as the \
-                 ground's `slope`",
+                 ground's slope (page Ground layers, *Slope of the surface*: `slope`)",
                 steepest.to_degrees(),
                 slope.to_degrees()
             )

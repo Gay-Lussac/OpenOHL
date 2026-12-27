@@ -945,8 +945,10 @@ fn as_deep_everywhere(ground: &GroundProfile, relief: &Relief) -> Option<Assumpt
             "the layers and the groundwater lie as deep below the line's terrain as the ground's \
              file has them below its surface, also down a bank and where the terrain is as high as \
              nobody drilled: a weak layer or water that comes out of a bank is then missed; safe \
-             with boreholes that give the height of their `surface`, or with undersides and water \
-             that have a `slope` of their own (0 deg: level)",
+             with boreholes that give the height of the surface (page Ground layers, *Height of \
+             the surface*: `surface`), or with a slope given for every underside and for the water \
+             (page Ground layers, *Underside slopes by*: `slope`, *It slopes by*: `slope`; 0 deg: \
+             level)",
         )
     })
 }
@@ -987,15 +989,17 @@ fn assumptions(input: &Input, strips: &Strips) -> Vec<Assumption> {
         ),
         not_safe(
             "ground that slides slowly already, or slid once, has less strength than an \
-             undisturbed sample; safe with `strength_left`",
+             undisturbed sample; safe with the strength left after a slip given (page Ground \
+             layers, *Strength left after a slip*: `strength_left`)",
         ),
     ];
     let ground = input.ground;
     if (ground.surface.as_ref()).is_some_and(|s| s.points.is_empty()) {
         out.push(not_safe_here(
-            "the surface is taken as even over the lengths given (`downhill`, `uphill`): where it \
-             gets steeper below the foundation (an edge, a cut, a stream bank) F is lower; safe \
-             with its `points`",
+            "the surface is taken as even over the lengths given (page Ground layers, *Downhill*: \
+             `downhill`, *Uphill*: `uphill`): where it gets steeper below the foundation (an edge, \
+             a cut, a stream bank) F is lower; safe with its points given (page Ground layers, \
+             *Points, uphill first*: `points`)",
         ));
     }
     if let Some(r) = strips::relief(ground) {
@@ -1004,7 +1008,8 @@ fn assumptions(input: &Input, strips: &Strips) -> Vec<Assumption> {
     } else if ground.surface.is_none() {
         out.push(not_safe_here(
             "the ground is taken as level all round: a bank or a cut beside it is not known; safe \
-             once `surface` is given",
+             once the surface is given (page Ground layers, *The surface along its fall*: \
+             `surface`)",
         ));
     }
     if !ground.boreholes.is_empty() || ground.layers.iter().any(|l| l.slope.is_some()) {
@@ -1267,7 +1272,8 @@ impl Slope {
         if b.at_edge {
             out.push(
                 "NOT ON THE SAFE SIDE: the worst body reaches as far as was looked; a longer one \
-                 can be lower; safe with a `surface` given farther"
+                 can be lower; safe with the surface given farther (page Ground layers, *The \
+                 surface along its fall*: `surface`)"
                     .to_owned(),
             );
         }

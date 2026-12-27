@@ -261,15 +261,15 @@ impl<'a> Site<'a> {
                     }
                     Some(Contact::Backfilled) => "the pit is filled again",
                     None => {
-                        "it is not given what the pad stands against (`contact`), and the pit is \
-                         filled again"
+                        "it is not given what the pad stands against (page Measures, *Its sides \
+                         stand against*: `contact`), and the pit is filled again"
                     }
                 };
                 format!(
                     "NOT ON THE SAFE SIDE: {how}, and the fill's own weight and friction angle are \
-                     not given (`[footing.fill]`); the ground's are taken, and a fill is lighter \
-                     and looser: it holds less against a pull; safe once the fill's values are \
-                     given"
+                     not given (page Measures, *Fill of the pit*: `[footing.fill]`); the ground's \
+                     are taken, and a fill is lighter and looser: it holds less against a pull; \
+                     safe once the fill's values are given"
                 )
             });
         let contact = foundation.block.as_ref().and_then(|b| match b.contact {
@@ -283,9 +283,9 @@ impl<'a> Site<'a> {
             ),
             None => Some(
                 "NOT ON THE SAFE SIDE: it is not given whether the concrete is cast against the \
-                 ground or the pit filled again (`contact`); the sides are calculated with the \
-                 values of the ground, and a fill is looser; safe once it is cast against the \
-                 ground and said so"
+                 ground or the pit filled again (page Measures, *Its sides stand against*: \
+                 `contact`); the sides are calculated with the values of the ground, and a fill is \
+                 looser; safe once it is cast against the ground and said so"
                     .to_owned(),
             ),
         });
@@ -538,7 +538,10 @@ impl<'a> Site<'a> {
                     of: of.clone(),
                 };
                 let upper = (upper.as_ref()).ok_or_else(|| {
-                    missing("highest stiffness to be expected (`stiffness_upper`)")
+                    missing(
+                        "highest stiffness to be expected (page Ground layers, *Stiffness, \
+                             highest*: `stiffness_upper`)",
+                    )
                 })?;
                 let poisson = (poisson.as_ref()).ok_or_else(|| missing("Poisson's ratio"))?;
                 let own = HalfSpace::new(upper.value.si(), poisson.value);
@@ -863,8 +866,8 @@ impl<'a> Site<'a> {
         let dug = (ground.dug_away_to.as_ref())
             .or(ground.not_counted_to.as_ref())
             .ok_or(
-                "it is not given how deep it may be dug away one day (`dug_away_to` of the \
-                 ground, 0 m where it stays)",
+                "it is not given how deep it may be dug away one day (page Ground layers, *May be \
+                 dug away down to*: `dug_away_to`; 0 m where it stays)",
             )?;
         let gone = (dug.value.si() - self.top).max(0.0);
         if gone >= self.depth {
@@ -896,8 +899,9 @@ impl<'a> Site<'a> {
         let gone = self.dug_away()?;
         if f.contact != Some(Contact::CastAgainstGround) && f.fill.is_none() {
             return Err(
-                "the pad is not said to be cast against it (`contact`), and the values of the \
-                 pit's fill are not given (`[footing.fill]`)"
+                "the pad is not said to be cast against it (page Measures, *Its sides stand \
+                 against*: `contact`), and the values of the pit's fill are not given (page \
+                 Measures, *Fill of the pit*: `[footing.fill]`)"
                     .into(),
             );
         }

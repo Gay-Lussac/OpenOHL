@@ -235,9 +235,9 @@ fn shared(site: &Site) -> Vec<Assumption> {
         ),
         not_safe(
             "that no real ground bends it more is not proved: ground that does nothing over the \
-             top, or is far stiffer at the toe than given, gives a larger moment; safe with \
-             `not_counted_to` down to there, the toe's modulus at its highest, or a factor that \
-             covers it",
+             top, or is far stiffer at the toe than given, gives a larger moment; safe with the \
+             ground not counted on down to there (page Ground layers, *Not counted down to*: \
+             `not_counted_to`), the toe's modulus at its highest, or a factor that covers it",
         ),
     ];
     if !site.round {
@@ -1327,9 +1327,10 @@ fn pole_that_bends(site: &Site, input: &Input) -> MethodResult {
     ];
     if site.stiffness_of_structure() {
         assumptions.push(not_safe_here(
-            "the pole's bending stiffness is the structure's at its ground line, all the way \
-             down, uncracked and sound; a pole that narrows below, a concrete one that cracks or \
-             a rotten one is softer; safe with its own `bending_stiffness` given by depth",
+            "the pole's bending stiffness is the structure's at its ground line, all the way down, \
+             uncracked and sound; a pole that narrows below, a concrete one that cracks or a \
+             rotten one is softer; safe with its own given by depth (page Measures, *Bending \
+             stiffness of the pole*: `bending_stiffness`)",
         ));
     }
     let filled = (input.foundation.embedded.iter()).any(|e| e.fill == Some(Fill::Concrete));

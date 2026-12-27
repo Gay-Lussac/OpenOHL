@@ -474,8 +474,9 @@ fn beside(ground: &Result<Beside, String>) -> Vec<Assumption> {
         )),
         not_safe_here(&format!(
             "the ground beside has to stay: it is counted from {:.2} m below the surface down, and \
-             dug away or washed out deeper than that it holds nothing; safe once `dug_away_to` is \
-             as deep as that can happen, or by the result without it",
+             dug away or washed out deeper than that it holds nothing; safe once the depth it may \
+             be dug away to is as deep as that can happen (page Ground layers, *May be dug away \
+             down to*: `dug_away_to`), or by the result without it",
             b.gone
         )),
         safe(

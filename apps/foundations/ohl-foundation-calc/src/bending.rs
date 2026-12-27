@@ -624,14 +624,17 @@ fn assumptions(site: &Site) -> Vec<Assumption> {
     out.extend(piled::shadowed(site));
     if rows.iter().any(|r| r.head.is_none()) {
         out.push(safe(
-            "how the heads are held in the pad is not given (`head`): calculated with heads that \
-             cannot turn in it and with heads that turn freely, the worse counts",
+            "how the heads are held in the pad is not given (page Measures, *Its head in the pad*: \
+             `head`): calculated with heads that cannot turn in it and with heads that turn \
+             freely, the worse counts",
         ));
     }
     if rows.iter().any(|r| r.head == Some(PileHead::Fixed)) {
         out.push(not_safe_here(
-            "`head = \"fixed\"`: the pile reaches far enough into the pad to be held there; the \
-             source gives the lengths (table 5-11); safe without that line, or once it is shown",
+            "the heads are said to turn only with the pad (page Measures, *Its head in the pad*: \
+             `head = \"fixed\"`): the pile then has to reach far enough into the pad to be held \
+             there; the source gives the lengths (table 5-11); safe with how they are held not \
+             given, or once it is shown",
         ));
     }
     if rows.iter().any(|r| r.rake.si() > 0.0) {
@@ -655,8 +658,9 @@ fn assumptions(site: &Site) -> Vec<Assumption> {
     let casings = || rows.iter().filter_map(|r| r.casing.as_ref());
     if casings().any(|c| c.threaded.is_none()) {
         out.push(not_safe_here(
-            "whether the casing is screwed together is not said (`threaded`), and it is taken as \
-             whole; a thread leaves half the wall; safe with it given",
+            "whether the casing is screwed together is not said (page Measures, *Its pieces*: \
+             `threaded`), and it is taken as whole; a thread leaves half the wall; safe with it \
+             given",
         ));
     }
     if casings().any(|c| c.threaded == Some(true)) {

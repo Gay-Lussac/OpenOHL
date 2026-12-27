@@ -2083,4 +2083,117 @@ pub(crate) mod tests {
             }
         }
     }
+
+    /// The fields and tables of `parts` with the way to each, and their names.
+    fn named(parts: &[Part], at: &str) -> Vec<(String, &'static str)> {
+        let way = |key: &str| format!("{at}.{key}");
+        let mut out = Vec::new();
+        for p in parts {
+            match p {
+                Part::One(f) => out.push((way(f.key), f.label)),
+                Part::Either(e) => {
+                    let fields = e.options.iter().flat_map(|o| o.1);
+                    out.extend(fields.map(|f| (way(f.key), f.label)));
+                }
+                Part::Sub(Sub {
+                    key, title, parts, ..
+                })
+                | Part::Rows(Rows {
+                    key, title, parts, ..
+                }) => {
+                    out.push((way(key), title));
+                    out.extend(named(parts, &way(key)));
+                }
+                Part::Same(_) => {}
+            }
+        }
+        out
+    }
+
+    /// The texts in the sources below `dir`, their comments and tests left
+    /// out and broken lines joined.
+    fn texts(dir: &std::path::Path, out: &mut Vec<(String, String)>) {
+        for e in std::fs::read_dir(dir).unwrap().flatten() {
+            let (path, name) = (e.path(), e.file_name().to_string_lossy().into_owned());
+            if path.is_dir() {
+                texts(&path, out);
+            } else if name.ends_with(".rs") && !name.contains("tests") {
+                let all = std::fs::read_to_string(&path).unwrap();
+                let code = all.split("\nmod tests {").next().unwrap();
+                let code = code.lines().filter(|l| !l.trim_start().starts_with("//"));
+                let joined = code.fold(String::new(), |t, l| match t.strip_suffix('\\') {
+                    Some(before) => format!("{before}{}", l.trim_start()),
+                    None => format!("{t}\n{l}"),
+                });
+                out.push((name, joined));
+            }
+        }
+    }
+
+    /// A note of the calculation names a field as its page here does, the key
+    /// in the file behind: "(page Ground layers, *Stiffness, highest*:
+    /// `stiffness_upper`)". A field renamed here is one renamed there.
+    #[test]
+    fn the_notes_name_the_fields_as_the_pages_do() {
+        let pages = [
+            ("Measures", named(FOUNDATION, "")),
+            ("Ground layers", named(GROUND, "")),
+            ("Moved feet", named(MEASURED, "")),
+        ];
+        let calc =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ohl-foundation-calc/src");
+        let mut all = Vec::new();
+        texts(&calc, &mut all);
+        let mut found = 0;
+        for (file, text) in &all {
+            // (What is left of the text once every field named was taken out.)
+            let mut left = String::new();
+            let mut rest = text.as_str();
+            while let Some((before, after)) = rest.split_once("page ") {
+                left += before;
+                rest = after;
+                let page = pages
+                    .iter()
+                    .find(|p| after.starts_with(&format!("{}, *", p.0)));
+                let Some((page, fields)) = page else { continue };
+                rest = &after[page.len()..];
+                while let Some((name, after)) =
+                    (rest.strip_prefix(", *")).and_then(|r| r.split_once('*'))
+                {
+                    rest = after;
+                    let key = (rest.strip_prefix(": `"))
+                        .or_else(|| rest.strip_prefix(", `"))
+                        .and_then(|r| r.split_once('`'));
+                    let Some((key, after)) = key else {
+                        panic!("{file}: {page}, {name}: no key");
+                    };
+                    rest = after;
+                    // (`head = "fixed"`; `[steel] elasticity`: with the name of
+                    // the table, as each has one.)
+                    let key = key.split(" = ").next().unwrap();
+                    let (table, field) = match key.strip_prefix('[').and_then(|k| k.split_once(']'))
+                    {
+                        Some((t, f)) => (t, f.trim_start()),
+                        None => ("", key),
+                    };
+                    let is = |way: &str| {
+                        let end = format!(".{way}");
+                        fields.iter().any(|(w, n)| w.ends_with(&end) && *n == name)
+                    };
+                    let way = [table, field].into_iter().filter(|s| !s.is_empty());
+                    let way = way.collect::<Vec<_>>().join(".");
+                    let there = fields.iter().any(|(w, _)| w.ends_with(&format!(".{way}")));
+                    assert!(
+                        is(&way) || !table.is_empty() && there && is(table),
+                        "{file}: page {page} has no {name:?} with the key {key}"
+                    );
+                    found += 1;
+                }
+            }
+            left += rest;
+            let bare = left.lines().find(|l| l.contains('`'));
+            assert!(bare.is_none(), "{file}: a key without its field: {bare:?}");
+        }
+        assert!(found > 50, "{found}");
+    }
 }

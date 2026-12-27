@@ -137,8 +137,8 @@ pub fn calculate_with(input: &Input, times: &[f64]) -> Result<Results, String> {
     let feet = &input.loads.feet;
     if input.foundation.footing.is_none() && feet.len() != 1 {
         return Err(format!(
-            "structure {} stands on {} feet: pole and block foundations take one, a [footing] is \
-             one under each foot",
+            "structure {} stands on {} feet: a pole in the ground or a block takes one, pads under \
+             each leg one each ([footing] in the file)",
             input.loads.structure,
             feet.len()
         ));
@@ -596,8 +596,8 @@ fn not_calculated(site: &Site, input: &Input) -> Vec<String> {
         } else {
             "NOT ON THE SAFE SIDE: the bending of the pole in the ground is not calculated, its \
              bending stiffness is not given; it is taken as rigid, and a slender pole shifts and \
-             leans more; safe once `bending_stiffness` is given, or the elasticity with the \
-             structure"
+             leans more; safe once it is given (page Measures, *Bending stiffness of the pole*: \
+             `bending_stiffness`), or the elasticity with the structure"
                 .to_owned()
         });
     }

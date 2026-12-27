@@ -58,8 +58,9 @@ impl<'a> OnPiles<'a> {
         let on_bed = !softest.stands(&bare);
         if on_bed && piled[0].group().bed.is_none() {
             return Err(
-                "its piles alone do not hold it upright, and nothing is known of the ground \
-                        under its pad (a subgrade modulus, `pad_carries`)"
+                "its piles alone do not hold it upright, and nothing is known of the ground under \
+                        its pad (a subgrade modulus, page Ground layers; that it carries its \
+                        share, page Measures, *The ground under the pad*, `pad_carries`)"
                     .into(),
             );
         }

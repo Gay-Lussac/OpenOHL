@@ -437,7 +437,7 @@ fn without_moduli_there_are_forces_only() {
     assert!(
         m.assumptions
             .iter()
-            .any(|a| a.text.contains("elasticity) and of the concrete"))
+            .any(|a| a.text.contains("elasticity`) and of the concrete"))
     );
 }
 

@@ -720,13 +720,15 @@ pub(crate) fn say(r: &mut Results, all: Vec<Push>, times: &[f64], sites: &[Site]
             ));
         }
         (Some(_), None) => r.notes.push(
-            "level ground downhill takes nothing off that push: the ground can rise right behind the \
-             foundation; `level_uphill`, the level ground on that side, would"
+            "level ground downhill takes nothing off that push: the ground can rise right behind \
+             the foundation; the level ground on that side, given (page Ground layers, *Level \
+             uphill*: `level_uphill`), would"
                 .into(),
         ),
         (None, Some(_)) => r.notes.push(
             "level ground uphill alone takes nothing off that push: the ground falls away right at \
-             the foundation; `level_beside`, the level ground on that side, would"
+             the foundation; the level ground on that side, given (page Ground layers, *Level \
+             downhill*: `level_beside`), would"
                 .into(),
         ),
         (None, None) => {}
@@ -743,9 +745,10 @@ pub(crate) fn say(r: &mut Results, all: Vec<Push>, times: &[f64], sites: &[Site]
         } else {
             r.not_calculated.push(
                 "NOT ON THE SAFE SIDE: the way the ground falls to is not given, and its push \
-                 downhill is taken as each load case pushes each foot. A base with corners can tip or \
-                 give way sooner with a smaller load across it, and under a structure as a whole the \
-                 ground pushes every foot the same way; safe once `slope_direction` is given"
+                 downhill is taken as each load case pushes each foot. A base with corners can tip \
+                 or give way sooner with a smaller load across it, and under a structure as a \
+                 whole the ground pushes every foot the same way; safe once it is given (page \
+                 Ground layers, *It falls towards*: `slope_direction`)"
                     .into(),
             );
         }

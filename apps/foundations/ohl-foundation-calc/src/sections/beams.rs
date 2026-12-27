@@ -358,8 +358,8 @@ impl Beams<'_> {
             h.into(
                 c,
                 &self.bars_of(b),
-                "the bars end where the beam meets its footing: how far they go on into it \
-                 ([frame.bars] into) is not given",
+                "the bars end where the beam meets its footing: how far they go on into it (page \
+                 Measures, *Into the footings*: `[frame.bars] into`) is not given",
             );
             if c.open.is_none() {
                 c.values.extend(Beams::forces(b));

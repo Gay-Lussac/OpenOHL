@@ -192,8 +192,9 @@ struct Of<'a> {
 }
 
 /// Said where a modulus is missing.
-const NO_MODULI: &str = "no stresses: they need the modulus of elasticity of the steel ([steel] \
-                         elasticity) and of the concrete ([concrete] elasticity)";
+const NO_MODULI: &str = "no stresses: they need the modulus of elasticity of the steel (page \
+                         Measures, *Steel*: `[steel] elasticity`) and of the concrete (page \
+                         Measures, *Concrete*: `[concrete] elasticity`)";
 
 /// A bar where it goes through a section.
 #[derive(Clone, Copy)]

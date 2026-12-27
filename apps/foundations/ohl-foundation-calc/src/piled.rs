@@ -456,8 +456,8 @@ pub fn shared(site: &Site, p: Option<&Piled>) -> Vec<Assumption> {
     ));
     match p.map(Piled::bed) {
         _ if !site.pad_carries() => out.push(safe(
-            "the ground under the pad is not counted on (`pad_carries = false`): the piles take \
-             the whole load",
+            "the ground under the pad is not counted on (page Measures, *The ground under the \
+             pad*: `pad_carries = false`): the piles take the whole load",
         )),
         Some(Err(m)) => out.push(safe(&format!(
             "for the piles: the ground under the pad is not counted ({m}); they take the whole \
@@ -607,7 +607,8 @@ fn of_pile(site: &Site, of: Of) -> Vec<Assumption> {
         let mut out = vec![
             neutral(
                 "the bond of every layer is as given with the ground, whole and at once over the \
-                 bond length; or what a pile held in a load test (`tested`), instead of it",
+                 bond length; or what a pile held in a load test (page Measures, *Load test*: \
+                 `tested`), instead of it",
             ),
             safe("the toe and the ground above the bond length hold nothing"),
             not_safe(
@@ -659,7 +660,7 @@ fn of_pile(site: &Site, of: Of) -> Vec<Assumption> {
         not_safe(
             "couplers, the casing's joints and the pile's hold in the pad are not calculated, and \
              steel rusts; safe once they carry at least the forces given, and with the steel left \
-             after its life (`bar_area`, `casing`)",
+             after its life (page Measures, *Area of the bar*: `bar_area`, *Casing*: `casing`)",
         ),
     ];
     if rows.iter().any(|r| r.grout_strength.is_none()) {
@@ -733,8 +734,9 @@ fn buckles(site: &Site) -> Vec<Assumption> {
         .any(|c| c.threaded.is_none())
     {
         out.push(not_safe_here(
-            "whether the casing is screwed together is not said (`threaded`), and it is taken as \
-             whole; a thread leaves half the wall; safe with it given",
+            "whether the casing is screwed together is not said (page Measures, *Its pieces*: \
+             `threaded`), and it is taken as whole; a thread leaves half the wall; safe with it \
+             given",
         ));
     }
     out

@@ -755,12 +755,13 @@ const LEANS: &str = "the foundation leans by the largest tilt its methods give f
      way, the stiff body on springs, a block as published too. How far it shifts sideways or \
      settles does nothing to a structure on one foot, and is left out";
 
-const PILED: &str = "each footing on micropiles moves as a stiff pad on its piles, each a spring along its \
-     axis and a beam in the ground across it that yields; the steel foot moves by the shift of the underside \
-     and by the tilt times its height above it. A soft foot gives as much as it can (safe side): only \
-     the piles' steel bends, their heads turn freely unless `head = \"fixed\"` says otherwise, the \
-     ground beside each has what is left in the shadow of the others whichever way they move, and \
-     neither the ground under the pad nor that beside it holds anything";
+const PILED: &str = "each footing on micropiles moves as a stiff pad on its piles, each a spring \
+     along its axis and a beam in the ground across it that yields; the steel foot moves by the \
+     shift of the underside and by the tilt times its height above it. A soft foot gives as much \
+     as it can (safe side): only the piles' steel bends, their heads turn freely unless they are \
+     said to turn only with the pad (page Measures, *Its head in the pad*: `head = \"fixed\"`), \
+     the ground beside each has what is left in the shadow of the others whichever way they move, \
+     and neither the ground under the pad nor that beside it holds anything";
 
 const PILES_SETTLE: &str = "NOT ON THE SAFE SIDE: the ground the piles stand in settles when the group \
      presses on it, a pile slips along its grout before it gives way, steel that yields in bending bends \
@@ -807,17 +808,19 @@ const CRACKED: &str = "every state of the feet is looked at with uncracked and w
      proof covers beams in between, or cracked on one side alone";
 
 const WHOLE: &str = "NOT ON THE SAFE SIDE: the beams are calculated uncracked only, as no share of \
-     their stiffness left once cracked is given (`cracked_share`); cracked ones let the feet move \
-     more against each other; safe once it is given";
+     their stiffness left once cracked is given (page Measures, *Stiffness left once cracked*: \
+     `cracked_share`); cracked ones let the feet move more against each other; safe once it is \
+     given";
 
-pub(crate) const TOGETHER: &str = "under every footing settlement, tilt, shift and the ground under the \
-     beams are soft or stiff each by itself: of all 131 072 combinations the worst are searched for this \
-     structure in every load case and solved in full. NOT ON THE SAFE SIDE: a worse one can be left. In 50 \
-     invented frames, a seventh of all combinations solved, such a one put up to 5 % of the largest \
-     force on a foot more on one, 11 % with no highest stiffness of the ground given; up to 19 and 41 % \
-     more were under the footings and in the beams, 14 % of what it resists in a member. As far as that \
-     shows safe with 5 or 11 % of that force more on every foot, and those shares more there; a highest \
-     stiffness (`stiffness_upper`) close to the lowest makes it small";
+pub(crate) const TOGETHER: &str = "under every footing settlement, tilt, shift and the ground \
+     under the beams are soft or stiff each by itself: of all 131 072 combinations the worst are \
+     searched for this structure in every load case and solved in full. NOT ON THE SAFE SIDE: a \
+     worse one can be left. In 50 invented frames, a seventh of all combinations solved, such a \
+     one put up to 5 % of the largest force on a foot more on one, 11 % with no highest stiffness \
+     of the ground given; up to 19 and 41 % more were under the footings and in the beams, 14 % of \
+     what it resists in a member. As far as that shows safe with 5 or 11 % of that force more on \
+     every foot, and those shares more there; a highest stiffness (page Ground layers, *Stiffness, \
+     highest*: `stiffness_upper`) close to the lowest makes it small";
 
 const TIED_LIMITS: &str = "a footing pulled with all it holds, or pressed with all the ground under it \
      carries (the calculator's resistances, without any factor), takes no more, and the beams hand the \
@@ -833,10 +836,12 @@ const NEIGHBOURS: &str = "what the feet settle each other by is left out: it eve
 
 const STIFF: &str = "a stiff foot has the highest stiffness to be expected of its ground and, \
      pulled, rises as little as it would settle; the footing's depth in the ground, which makes it \
-     stiffer still, is left out: safe with a highest stiffness (`stiffness_upper`) that covers it";
+     stiffer still, is left out: safe with a highest stiffness (page Ground layers, *Stiffness, \
+     highest*: `stiffness_upper`) that covers it";
 
 const HELD: &str = "a stiff foot does not move at all, as no highest stiffness of the ground is \
-     given (`stiffness_upper`): safe side, the differences between the feet come out too large";
+     given (page Ground layers, *Stiffness, highest*: `stiffness_upper`): safe side, the \
+     differences between the feet come out too large";
 
 const NO_STRENGTH: &str = "NOT ON THE SAFE SIDE: the ground's strength is not given, so whether it \
      still holds a foot at the load found is not looked at here, and its movement would be larger \
@@ -853,18 +858,20 @@ const UPHILL_MISSING: &str = "NOT ON THE SAFE SIDE: the ground uphill pushes the
 
 /// Said of a stiff foot that takes too much where no highest stiffness is
 /// given.
-const RIGID: &str = " (its ground is taken as good as rigid, as no highest stiffness is given: safe side, it \
-     draws more to it than ground does; `stiffness_upper` says how much)";
+const RIGID: &str = "(its ground is taken as good as rigid, as no highest stiffness is given: safe \
+     side, it draws more to it than ground does; a highest stiffness given says how much: page \
+     Ground layers, *Stiffness, highest*, `stiffness_upper`)";
 
 /// Said with a foot loaded beyond what holds it.
 pub const BEYOND: &str = "Settled so there is no result";
 
 const AT_LIMITS: &str = "a foot at its resistance (the calculator's, without any factor) takes no \
-     more and goes on moving, the other feet take the rest; its base then as before, held \
-     sideways and sliding, and the worst counts. NOT ON THE SAFE SIDE there: left out are strength lost after \
-     the peak, creep, loads that come and go, and water pressed out of clay under a quick load; \
-     each of them moves the foot farther or lets it hold less; safe with every foot under its \
-     resistance, or with the strength left after a slip given (`strength_left`)";
+     more and goes on moving, the other feet take the rest; its base then as before, held sideways \
+     and sliding, and the worst counts. NOT ON THE SAFE SIDE there: left out are strength lost \
+     after the peak, creep, loads that come and go, and water pressed out of clay under a quick \
+     load; each of them moves the foot farther or lets it hold less; safe with every foot under \
+     its resistance, or with the strength left after a slip given (page Ground layers, *Strength \
+     left after a slip*: `strength_left`)";
 
 const SLIPPED: &str = "the ground has slipped: a soft foot stands on the strength that is left, a \
      stiff one on all of it, so that one foot slipped among sound ones is calculated too";

@@ -545,9 +545,10 @@ fn assumed(site: &Site, input: &Input, pulls: bool) -> Vec<Assumption> {
         ),
         not_safe(
             "where the base holds no moment, chimney and pad tilt between springs beside them, as \
-             a block does; the ground there counts below `dug_away_to`; that the pull \
-             loosens it is not in it, and its subgrade modulus stands for the pit's fill too; safe with the modulus of the fill, or \
-             with a footing heavy enough to press",
+             a block does; the ground there counts below the depth it may be dug away to (page \
+             Ground layers, *May be dug away down to*: `dug_away_to`); that the pull loosens it is \
+             not in it, and its subgrade modulus stands for the pit's fill too; safe with the \
+             modulus of the fill, or with a footing heavy enough to press",
         ),
     ]);
     let deep = (site.top + site.depth) / site.width;

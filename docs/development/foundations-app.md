@@ -44,9 +44,13 @@ draws the `Scene` the panel gives. OHL-Foundations is that program ([below](#the
   the design code, its parameter file and its code make one key. Another key, and the
   answer is out of date; the same again, and it holds again. A run stopped leaves
   nothing.
-- **A foot is named with its place** by one function (`ohl_foundation_link::feet`: `place`, `Places::said`): in the
-  table, the lists, the Section, the report's lists and the command line. The ids of a plugin's verdicts
+- **A foot is named with its place** by one function (`ohl_foundation_calc::feet`: `place`, `Places::said`, `Places::cell`): in the
+  table, the lists, the Section, the report with its tables (`report::with_places` goes over what was written) and the
+  command line. The ids of a plugin's verdicts
   (`Judged::place`) and of the results file stay as they are.
+- **A note of the calculation names a field as its page does**, the key in the file behind: *(page Ground layers,
+  \*Stiffness, highest\*: \`stiffness_upper\`)*. A test of the fields (`forms`) reads the sources of
+  `ohl-foundation-calc` and fails on a name no page has, and on a key alone.
 - **What the structure's calculation says of its loads is a list of its own** (`Open::structure`), told by where it stands
   among `SupportLoads::notes`: what a solve on giving feet says comes after `stands::GIVES` and is of the foundation. A
   line's kept results have it with `here`, as their file has three lists.

@@ -729,7 +729,9 @@ roadmap: OHL-Foundations point 14.
 - **How the feet stand and give stays with the foundation's notes**, although the loads bring it: it is of the ground and
   the foundation under them.
 - **A note names a field as the window does**, not by its key in the file. Done for the notes the window, the link and the
-  report make. *Open:* those of the calculation itself.
+  report make, and for those of the calculation itself, with the key behind for whoever writes the file. A test reads
+  them and holds their names against the fields of the pages.
+- **The report's own tables have each foot with its place too**, in the words of the same function.
 
 ## 2026-12-27 (foundations: a layer's underside dragged)
 

@@ -131,8 +131,11 @@ numbers differ. The report has the same lists, and under *Loads that are missing
 what is missing, once for all load cases that lack the same. The results file of the command line names every single one.
 
 **A foot is named with where it stands**: *foot body-L0-2 (ahead, left)*, seen along the line going ahead, in the
-words of the [Section](#the-section). So in the table, in the lists, and in the report, which has all feet with
-their places at its head: in its long tables a foot has its id alone. A single foot has no place.
+words of the [Section](#the-section). So in the table, in the lists, and in the report with all its tables, which has
+all feet with their places at its head too. A single foot has no place.
+
+**A note that asks for a value names its field**: the page, the name it has there, and its key in the file for the
+command line: *(page Ground layers, Stiffness, highest: stiffness_upper)*.
 
 **The table** has a row per foot, what governs it: not kept first, then not judged, then by usage. How much is used and
 the verdict stand right beside the foot.

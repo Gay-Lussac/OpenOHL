@@ -266,9 +266,10 @@ pub(crate) fn notes(columns: &[Column], input: &Input) -> Vec<String> {
     let falls = (input.ground.slope.as_ref()).is_some_and(|s| s.value.si() > 0.0);
     if framed && falls && input.ground.slope_direction.is_none() {
         out.push(
-            "NOT ON THE SAFE SIDE: the way the surface falls to is not given (`slope_direction`), \
-             and every footing of the frame is taken as deep as given; those downhill lie less \
-             deep and hold less; safe once it is given, or with the depth of the lowest"
+            "NOT ON THE SAFE SIDE: the way the surface falls to is not given (page Ground layers, \
+             *It falls towards*: `slope_direction`), and every footing of the frame is taken as \
+             deep as given; those downhill lie less deep and hold less; safe once it is given, or \
+             with the depth of the lowest"
                 .into(),
         );
     }

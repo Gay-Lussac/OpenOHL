@@ -296,9 +296,9 @@ pub(crate) fn not_calculated(sites: &[Site], given: &GroundProfile) -> Vec<Strin
     let degrees = falls.angle.to_degrees();
     if given.slope.is_none() {
         out.push(format!(
-            "NOT ON THE SAFE SIDE: the slope, up to {degrees:.1}°, is the one straight between \
-             the boreholes; the ground can be steeper beside a foot; safe with the steepest slope \
-             at the feet given (`slope`)"
+            "NOT ON THE SAFE SIDE: the slope, up to {degrees:.1}°, is the one straight between the \
+             boreholes; the ground can be steeper beside a foot; safe with the steepest slope at \
+             the feet given (page Ground layers, *Slope of the surface*: `slope`)"
         ));
     }
     let half = (site.under_base().ok())

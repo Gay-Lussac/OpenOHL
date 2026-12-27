@@ -431,7 +431,8 @@ impl<'s, 'a> Tied<'s, 'a> {
             without.push(format!(
                 "{}: calculated with uncracked beams only",
                 missing(
-                    "share of the stiffness left once the concrete has cracked (`cracked_share`)"
+                    "share of the stiffness left once the concrete has cracked (page Measures, \
+                     *Stiffness left once cracked*: `cracked_share`)"
                 )
             ));
         }
@@ -907,7 +908,8 @@ pub(crate) fn all(sites: &[Site], input: &Input) -> Results {
         left_out.push(
             "NOT ON THE SAFE SIDE: the ground below the beams is counted on, and it can shrink, \
              settle away or be dug out; then footings and beams get more; safe once it is \
-             calculated with `on_ground = false` too"
+             calculated with beams over a gap or soft fill too (page Measures, *The beams lie on*: \
+             `on_ground = false`)"
                 .to_owned(),
         );
     }
@@ -1214,7 +1216,8 @@ fn forces_method() -> Method {
             ),
             not_safe(
                 "the pads are calculated as on the surface; their depth and the ground beside make \
-                 them stiffer; safe with a highest stiffness (`stiffness_upper`) that covers it",
+                 them stiffer; safe with a highest stiffness (page Ground layers, *Stiffness, \
+                 highest*: `stiffness_upper`) that covers it",
             ),
             not_safe(
                 "the ground is soft under all footings or stiff under all: one that stands softer or stiffer than the \

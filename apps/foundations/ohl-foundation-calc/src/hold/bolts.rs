@@ -147,8 +147,9 @@ impl<'a> Held<'a> {
         } else {
             Err(
                 "the base plate opens on one side: how its load is shared between bolts and \
-                 concrete needs the modulus of elasticity of the steel ([steel] elasticity) and \
-                 of the concrete ([concrete] elasticity)",
+                 concrete needs the modulus of elasticity of the steel (page Measures, *Steel*: \
+                 `[steel] elasticity`) and of the concrete (page Measures, *Concrete*: `[concrete] \
+                 elasticity`)",
             )
         }
     }
@@ -447,8 +448,11 @@ fn against_tests(h: &Held, end: Option<BoltEnd>, wide: Option<f64>) -> MethodRes
     let strength = (h.of.input.foundation.concrete.as_ref()).and_then(|c| c.strength);
     let mut missing = Vec::new();
     if strength.is_none() {
-        missing
-            .push("the concrete's compressive strength ([concrete] strength) is not given".into());
+        missing.push(
+            "the concrete's compressive strength (page Measures, *Concrete*: `[concrete] \
+                   strength`) is not given"
+                .into(),
+        );
     }
     if end == Some(BoltEnd::Hook) || h.bolts.iter().any(|b| b.end.is_none()) {
         missing.push("the tests had a washer or a nut at the bolts' ends".to_owned());
