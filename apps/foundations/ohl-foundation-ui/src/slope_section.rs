@@ -76,7 +76,7 @@ pub(crate) fn ui(ui: &mut egui::Ui, pick: &mut Pick, s: &Slope, loads: &SupportL
     let words = format!("{so_far}{}", sentence(body, under, loads));
     let text = egui::RichText::new(&words).strong();
     let text = match body.factor < 1.0 || s.stopped.is_some() {
-        true => text.color(ui.visuals().warn_fg_color),
+        true => text.color(crate::notes::colour(ui, &words)),
         false => text,
     };
     ui.add(egui::Label::new(text).wrap());

@@ -548,7 +548,7 @@ impl StructureApp {
         let trouble = class_trouble(p);
         if let Some(e) = &trouble {
             ui.add(
-                egui::Label::new(egui::RichText::new(e).color(ui.visuals().warn_fg_color)).wrap(),
+                egui::Label::new(egui::RichText::new(e).color(crate::notes::colour(ui, e))).wrap(),
             );
         }
         if !p.capacity.is_empty() {
@@ -572,7 +572,7 @@ impl StructureApp {
                 .collect();
             for n in &notes {
                 ui.add(
-                    egui::Label::new(egui::RichText::new(*n).color(ui.visuals().warn_fg_color))
+                    egui::Label::new(egui::RichText::new(*n).color(crate::notes::colour(ui, n)))
                         .wrap(),
                 );
             }
@@ -625,8 +625,7 @@ impl StructureApp {
                     .map(|m| (m.id.clone(), m.density)),
             );
         }
-        let [r, g, b, _] = crate::results_tab::NOT_SAFE_COLOUR;
-        ui.colored_label(egui::Color32::from_rgb(r, g, b), NO_DENSITY);
+        ui.colored_label(crate::notes::colour(ui, NO_DENSITY), NO_DENSITY);
         if materials.is_empty() {
             return;
         }

@@ -363,7 +363,7 @@ impl FoundationPanel {
             ui.weak(format!("{as_said}{}", away.unwrap_or_default()));
             if let Some((text, differs)) = ground.and_then(|g| line.surface_words(g)) {
                 match differs {
-                    true => ui.colored_label(warn, text),
+                    true => ui.colored_label(crate::notes::colour(ui, &text), text),
                     false => ui.weak(text),
                 };
             }

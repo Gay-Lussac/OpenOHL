@@ -57,6 +57,24 @@ pub(crate) fn harness_steps(path: &Path, max_steps: u64) -> Harness<'static, Str
     h
 }
 
+/// Every frame a test here draws is read: a note NOT ON THE SAFE SIDE, NOT
+/// CHECKED or NOT ALL CHECKED in another colour than red fails it.
+pub(crate) fn watch_colours(ctx: &egui::Context) {
+    ctx.add_plugin(ohl_ui::painted::Watch { is_note });
+}
+
+/// Whether `text` is a note: not the class of a result with the number of its
+/// parts (`ohl_structure_link::State::words`: "NOT ON THE SAFE SIDE (3), not
+/// all checked (1)"), which has the colour of its class, violet.
+fn is_note(text: &str) -> bool {
+    let counted = text.split(", ").all(|part| {
+        part.strip_suffix(')')
+            .and_then(|p| p.split_once(" ("))
+            .is_some_and(|(_, n)| n.chars().all(|c| c.is_ascii_digit()))
+    });
+    !counted && ohl_structure_link::state::is_warning(text)
+}
+
 /// Clicks the widget labelled `label`, scrolled into view first (the
 /// Load case editor's parts may lie below a short panel's edge), and
 /// settles ([`settle`]).

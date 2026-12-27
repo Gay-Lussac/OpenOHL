@@ -952,7 +952,7 @@ impl StructureApp {
                         )
                     });
                     c.cell(|ui| match &r.missing {
-                        Some(m) => ui.colored_label(ui.visuals().warn_fg_color, m),
+                        Some(m) => ui.colored_label(crate::notes::colour(ui, m), m),
                         None if r.note.starts_with("incomplete:") => {
                             ui.colored_label(INCOMPLETE, &r.note).on_hover_text(
                                 "A section or jumper at this structure did not solve in \
@@ -960,7 +960,7 @@ impl StructureApp {
                                  values are too low",
                             )
                         }
-                        None => ui.label(&r.note),
+                        None => crate::notes::label(ui, &r.note),
                     });
                     let is_typed = overrides.iter().any(|o| o.is_over(r));
                     c.cell(|ui| {
@@ -1126,8 +1126,8 @@ pub fn legs_chosen_here(id: &str, legs: &str) -> String {
     format!(
         "Legs chosen one by one at {id}: {legs}. The Results model them as the line's checks \
          do: each chosen leg's support lower along its leg member, the attachment points where \
-         they were (a type whose model is a separate file cannot take them: its Results say \
-         NOT ON THE SAFE SIDE)."
+         they were (a type whose model is a separate file cannot take them, and its Results \
+         say so)."
     )
 }
 
@@ -1538,7 +1538,9 @@ impl StructureApp {
         } else {
             Tone::Info
         };
+        let red = |t: &str| crate::notes::tone(t) == ohl_ui::notes::Tone::Red;
         let stroke = match worst {
+            _ if lines.iter().any(|l| red(&l.0)) => ui.visuals().error_fg_color,
             Tone::Warn => egui::Color32::from_rgb(255, 170, 60),
             Tone::Good => egui::Color32::from_rgb(110, 200, 120),
             Tone::Info => ui.visuals().widgets.noninteractive.bg_stroke.color,
@@ -1548,11 +1550,12 @@ impl StructureApp {
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 for (text, tone) in lines {
-                    let t = egui::RichText::new(text).strong();
-                    match tone {
-                        Tone::Warn => ui.colored_label(ui.visuals().warn_fg_color, t),
-                        _ => ui.label(t),
+                    let plain = match tone {
+                        Tone::Warn => ui.visuals().warn_fg_color,
+                        _ => ui.visuals().text_color(),
                     };
+                    let colour = crate::notes::red_or(ui, &text, plain);
+                    ui.label(egui::RichText::new(text).strong().color(colour));
                 }
             });
     }

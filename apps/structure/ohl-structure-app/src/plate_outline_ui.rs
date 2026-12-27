@@ -340,7 +340,7 @@ fn edges_and_checks(ui: &mut egui::Ui, p: &PlateDetail, usage: &[UsageRow]) {
                         ohl_structure_link::percent(*u),
                     );
                     ui.label(egui::RichText::new(case).small());
-                    ui.label(egui::RichText::new(governs).small().weak());
+                    crate::notes::small(ui, governs);
                     ui.end_row();
                 }
             });

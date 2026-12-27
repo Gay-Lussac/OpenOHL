@@ -223,7 +223,7 @@ impl FoundationPanel {
         if foundation.is_none() && ground.is_none() {
             ui.weak("Nothing to draw: pick a foundation and a ground in the Foundation panel.");
             for n in &notes {
-                ui.colored_label(ui.visuals().warn_fg_color, n);
+                ui.colored_label(crate::notes::colour(ui, n), n);
             }
             return;
         }
@@ -269,7 +269,7 @@ impl FoundationPanel {
             );
         }
         for n in &notes {
-            ui.colored_label(ui.visuals().warn_fg_color, n);
+            ui.colored_label(crate::notes::colour(ui, n), n);
         }
         let lie = Lie::new(ground.map(|g| g.0), foundation, feet, cut.foot);
         let bodies = foundation.map_or(Vec::new(), |f| lie.bodies(f, feet, host.pole));

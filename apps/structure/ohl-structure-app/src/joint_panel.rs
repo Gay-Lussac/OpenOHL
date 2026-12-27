@@ -480,7 +480,7 @@ impl StructureApp {
         self.apply_joint_acts(acts, details);
         self.plate_results_ui(ui, &chosen);
         for n in &details.notes {
-            ui.label(egui::RichText::new(n).small().weak());
+            crate::notes::small(ui, n);
         }
     }
 
@@ -637,8 +637,9 @@ impl StructureApp {
             if f.standing != ohl_structure_link::Standing::Fails {
                 let mut one = ohl_structure_link::State::default();
                 one.findings.push(f.clone());
+                let class = rgb(crate::results_tab::state_colour(&one));
                 ui.colored_label(
-                    rgb(crate::results_tab::state_colour(&one)),
+                    crate::notes::red_or(ui, f.standing.as_str(), class),
                     format!("{}: {}", f.standing.as_str(), f.words()),
                 );
             }
@@ -696,7 +697,9 @@ impl StructureApp {
                         ui.colored_label(c, w);
                         ui.colored_label(c, w);
                         ui.label("");
-                        ui.label(egui::RichText::new(p.governs.as_str()).small());
+                        let text = p.governs.as_str();
+                        let colour = crate::notes::red_or(ui, text, ui.visuals().text_color());
+                        ui.label(egui::RichText::new(text).small().color(colour));
                         ui.end_row();
                         continue;
                     }
@@ -705,13 +708,10 @@ impl StructureApp {
                     let b = best.map(|b| b.0);
                     ui.colored_label(colour(b, best.map_or("", |b| b.2)), pct(b));
                     ui.label(best.map_or("", |b| b.1));
-                    ui.label(
-                        egui::RichText::new(best.map_or(
-                            now.map_or(p.governs.as_str(), |x| x.governs.as_str()),
-                            |b| b.2,
-                        ))
-                        .small(),
-                    );
+                    let here = now.map_or(p.governs.as_str(), |x| x.governs.as_str());
+                    let text = best.map_or(here, |b| b.2);
+                    let colour = crate::notes::red_or(ui, text, ui.visuals().text_color());
+                    ui.label(egui::RichText::new(text).small().color(colour));
                     ui.end_row();
                 }
             });
@@ -753,13 +753,14 @@ impl StructureApp {
                                     .strong(),
                                 );
                                 for (what, u) in &p.checks {
+                                    let class = colour(Some(*u), what);
                                     ui.colored_label(
-                                        colour(Some(*u), what),
+                                        crate::notes::red_or(ui, what, class),
                                         format!("{} {what}", pct(Some(*u))),
                                     );
                                 }
                                 for n in &p.notes {
-                                    ui.label(egui::RichText::new(n).small().weak());
+                                    crate::notes::small(ui, n);
                                 }
                             }
                         });
@@ -1289,11 +1290,7 @@ fn member_notes(ui: &mut egui::Ui, j: &JointDetail) {
                     .any(|(_, t)| t == *n || n.ends_with(t.as_str()))
                 && !a.misfit
         }) {
-            ui.label(
-                egui::RichText::new(format!("{}: {n}", a.member))
-                    .small()
-                    .weak(),
-            );
+            crate::notes::small(ui, &format!("{}: {n}", a.member));
         }
         // A member end not fitting as given: its notes that are no
         // problem of the list are in Problems (Other).

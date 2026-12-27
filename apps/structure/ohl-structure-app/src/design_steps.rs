@@ -221,14 +221,14 @@ impl Facts<'_> {
             .collect()
     }
 
-    /// Advice that says NOT ON THE SAFE SIDE.
+    /// Advice that says NOT ON THE SAFE SIDE or not checked.
     fn doubts(&self, place: Place) -> Vec<Item> {
         self.items
             .iter()
             .filter(|m| {
                 m.need == Need::Advice
                     && m.place == place
-                    && m.reason.contains("NOT ON THE SAFE SIDE")
+                    && crate::notes::tone(&m.reason) == ohl_ui::notes::Tone::Red
             })
             .cloned()
             .map(Item::Go)
@@ -1153,6 +1153,10 @@ impl StructureApp {
                         }
                         _ => detail,
                     };
+                    let detail = match crate::notes::tone(&s.detail) {
+                        ohl_ui::notes::Tone::Red => detail.color(ui.visuals().error_fg_color),
+                        _ => detail,
+                    };
                     ui.add(egui::Label::new(detail).wrap());
                     if !open {
                         return;
@@ -1224,7 +1228,9 @@ impl StructureApp {
 fn item_ui(ui: &mut egui::Ui, i: &Item) -> bool {
     let (text, tip) = match i {
         Item::Words(w) => {
-            ui.add(egui::Label::new(format!("• {w}")).wrap());
+            let colour = crate::notes::red_or(ui, w, ui.visuals().text_color());
+            let text = egui::RichText::new(format!("• {w}")).color(colour);
+            ui.add(egui::Label::new(text).wrap());
             return false;
         }
         Item::Go(m) => (
@@ -1237,5 +1243,7 @@ fn item_ui(ui: &mut egui::Ui, i: &Item) -> bool {
         ),
         Item::Member(_, w) => (w.clone(), "Select it and show its result"),
     };
-    ui.link(format!("• {text}")).on_hover_text(tip).clicked()
+    let colour = crate::notes::red_or(ui, &text, ui.visuals().hyperlink_color);
+    let text = egui::RichText::new(format!("• {text}")).color(colour);
+    ui.link(text).on_hover_text(tip).clicked()
 }

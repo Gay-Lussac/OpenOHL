@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use eframe::{egui, egui_wgpu};
 use egui_dock::{DockArea, DockState, NodeIndex, TabViewer};
-use ohl_foundation_ui::{Asked, FoundationPanel, Host, PartsPage, Wanted};
+use ohl_foundation_ui::{Asked, FoundationPanel, Host, PartsPage, Wanted, notes};
 use ohl_structure_link::JointOptions;
 use ohl_structure_link::line_file::{is_line_file, name_of};
 use ohl_ui::messages::{error_label, message};
@@ -724,7 +724,7 @@ impl FoundationsApp {
             error_label(ui, format!("It does not read now: {e}"));
         }
         for p in o.read().map_or(&[][..], |r| &r.problems) {
-            ui.colored_label(ui.visuals().warn_fg_color, p);
+            ui.colored_label(notes::colour(ui, p), p);
         }
         if let Some(e) = chosen {
             o.stand_on(e);
@@ -1012,6 +1012,8 @@ impl eframe::App for FoundationsApp {
 
     fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        #[cfg(test)]
+        crate::tests::watch_colours(&ctx);
         self.navigation.mouse().set(&ctx);
         if self.applied_scale != Some(self.ui_scale) {
             if self.applied_scale.is_none() {

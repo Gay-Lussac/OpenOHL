@@ -331,7 +331,7 @@ impl StructureApp {
                                 match cap {
                                     Some((v, governs)) => {
                                         ui.label(format!("{:.1} kN", v / 1000.0));
-                                        ui.label(governs);
+                                        crate::notes::label(ui, governs);
                                         match most {
                                             Some((force, case)) if *v > 0.0 => {
                                                 let u = force / v;

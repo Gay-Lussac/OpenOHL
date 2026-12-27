@@ -398,7 +398,7 @@ impl StructureApp {
                                 room_choices(ui, f, &mut w.ordinary, &mut w.in_place);
                             }
                             Err(e) => {
-                                ui.colored_label(ui.visuals().warn_fg_color, e);
+                                ui.colored_label(crate::notes::colour(ui, e), e);
                             }
                         }
                     }
@@ -643,7 +643,7 @@ fn summary(ui: &mut egui::Ui, p: &Pasted) {
                     .auto_shrink([false, true])
                     .show(ui, |ui| {
                         for n in &p.notes {
-                            ui.label(n);
+                            crate::notes::label(ui, n);
                         }
                     });
             });

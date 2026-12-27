@@ -1025,7 +1025,7 @@ impl StructureApp {
                 );
         }
         for n in &run.notes {
-            ui.colored_label(ui.visuals().warn_fg_color, field_named(n));
+            ui.colored_label(crate::notes::colour(ui, n), field_named(n));
         }
         // Not a line's loads: said, wherever they are used (2026-12-21).
         let by_hand =
@@ -1072,15 +1072,10 @@ impl StructureApp {
                         ui.colored_label(rgb(state_colour(&state)), state.words())
                             .on_hover_text(state_hover(&state));
                         ui.label("");
-                        ui.label(
-                            egui::RichText::new(
-                                s.state
-                                    .findings
-                                    .first()
-                                    .map_or(String::new(), |f| f.words()),
-                            )
-                            .small(),
-                        );
+                        let why = s.state.findings.first();
+                        let why = why.map_or(String::new(), |f| f.words());
+                        let colour = crate::notes::red_or(ui, &why, ui.visuals().text_color());
+                        ui.label(egui::RichText::new(why).small().color(colour));
                         ui.end_row();
                     }
                     if !s.failed.is_empty() {
@@ -1352,7 +1347,8 @@ fn pole_ui(ui: &mut egui::Ui, p: &PoleResult) {
         .show(ui, |ui| {
             egui::Grid::new("pole-grid").num_columns(2).show(ui, |ui| {
                 ui.strong("usage");
-                ui.colored_label(rgb(usage_colour(Some(p.usage), &p.governs)), &p.governs);
+                let class = rgb(usage_colour(Some(p.usage), &p.governs));
+                ui.colored_label(crate::notes::red_or(ui, &p.governs, class), &p.governs);
                 ui.end_row();
                 ui.strong("ground moment");
                 ui.label(format!(
@@ -1376,7 +1372,7 @@ fn pole_ui(ui: &mut egui::Ui, p: &PoleResult) {
                 ui.end_row();
             });
             for n in &p.notes {
-                ui.colored_label(ui.visuals().warn_fg_color, n);
+                ui.colored_label(crate::notes::colour(ui, n), n);
             }
         });
 }
@@ -1388,12 +1384,16 @@ fn reason_ui(ui: &mut egui::Ui, governs: &str) {
     let plain = crate::design_steps::plain_reason(governs);
     ui.scope(|ui| {
         ui.set_max_width(ui.available_width().clamp(240.0, 460.0));
-        let doubt = governs.contains("NOT ON THE SAFE SIDE") && !plain.contains("SAFE SIDE");
-        let text = match doubt {
-            true => format!("{plain}. NOT ON THE SAFE SIDE: see the whole text"),
-            false => plain.clone(),
+        let warns = |t: &str| crate::notes::tone(t) == ohl_ui::notes::Tone::Red;
+        let text = match (warns(governs), warns(&plain)) {
+            (true, false) if governs.contains(ohl_structure_link::state::NOT_SAFE_NOTE) => {
+                format!("{plain}. NOT ON THE SAFE SIDE: see the whole text")
+            }
+            (true, false) => format!("{plain}. NOT CHECKED: see the whole text"),
+            _ => plain.clone(),
         };
-        let r = ui.add(egui::Label::new(text).wrap());
+        let colour = crate::notes::red_or(ui, &text, ui.visuals().text_color());
+        let r = ui.add(egui::Label::new(egui::RichText::new(text).color(colour)).wrap());
         if *governs != plain {
             r.on_hover_text(format!("The check's own words:\n{governs}"));
         }
@@ -1428,16 +1428,24 @@ fn case_ui(ui: &mut egui::Ui, r: &CaseResult, shown: (u64, usize)) {
         .show(ui, |ui| {
             ui.strong("governing");
             match r.governing() {
-                Some(g) => ui.colored_label(
-                    rgb(usage_colour(g.usage, &g.governs)),
-                    format!(
-                        "member {} — {:.0} % ({})",
-                        g.id,
-                        g.usage.unwrap_or(0.0) * 100.0,
-                        g.governs
-                    ),
-                ),
-                None => ui.label("no member has a capacity"),
+                // (The usage in the colour of its class, what governs in
+                // that of a note.)
+                Some(g) => {
+                    let class = rgb(usage_colour(g.usage, &g.governs));
+                    ui.horizontal(|ui| {
+                        ui.colored_label(
+                            class,
+                            format!("member {} — {:.0} %", g.id, 100.0 * g.usage.unwrap_or(0.0)),
+                        );
+                        ui.colored_label(
+                            crate::notes::red_or(ui, &g.governs, class),
+                            format!("({})", g.governs),
+                        );
+                    });
+                }
+                None => {
+                    ui.label("no member has a capacity");
+                }
             };
             ui.end_row();
             // The joints that do not fit, counted apart (2026-11-19): as
@@ -1513,7 +1521,7 @@ fn case_ui(ui: &mut egui::Ui, r: &CaseResult, shown: (u64, usize)) {
             ui.end_row();
         });
     for n in &r.notes {
-        ui.colored_label(ui.visuals().warn_fg_color, field_named(n));
+        ui.colored_label(crate::notes::colour(ui, n), field_named(n));
     }
     egui::CollapsingHeader::new(format!("Reactions ({})", r.reactions.len()))
         .id_salt("reactions")
@@ -1593,7 +1601,7 @@ fn case_ui(ui: &mut egui::Ui, r: &CaseResult, shown: (u64, usize)) {
                         )
                     })
                 });
-                c.cell(|ui| ui.label(&m.governs));
+                c.cell(|ui| crate::notes::label(ui, &m.governs));
             });
         });
     // The optional climbing check (decided 2026-11-15): a list of its own —
@@ -1626,7 +1634,7 @@ fn case_ui(ui: &mut egui::Ui, r: &CaseResult, shown: (u64, usize)) {
                         )
                     })
                 });
-                c.cell(|ui| ui.label(&m.words));
+                c.cell(|ui| crate::notes::label(ui, &m.words));
             });
         });
     }

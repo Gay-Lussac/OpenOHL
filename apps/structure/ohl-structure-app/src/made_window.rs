@@ -510,7 +510,7 @@ impl StructureApp {
                         "There are {n} already, by {by}: replaced as a whole."
                     ));
                     for text in marks {
-                        ui.colored_label(ui.visuals().warn_fg_color, text);
+                        ui.colored_label(crate::notes::colour(ui, text), text);
                     }
                 }
                 let height = (ctx.content_rect().height() - 260.0).max(160.0);
@@ -724,7 +724,7 @@ impl StructureApp {
     /// to be looked at again), in the load panels; the window says the same.
     pub(crate) fn made_marks_ui(&self, ui: &mut egui::Ui) {
         for text in self.made_marks() {
-            ui.colored_label(ui.visuals().warn_fg_color, text);
+            ui.colored_label(crate::notes::colour(ui, &text), text);
         }
     }
 

@@ -1393,6 +1393,8 @@ impl eframe::App for StructureApp {
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        #[cfg(test)]
+        crate::tests::watch_colours(&ctx);
         if self.snap_marker_applied {
             self.snap_marker = ohl_ui::snap_marker::Settings::get(&ctx);
         } else {

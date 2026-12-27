@@ -609,12 +609,8 @@ impl StructureApp {
                 ui.add_space(6.0);
                 rows_ui(ui, &mut w);
                 let mut warn = |text: String| {
-                    ui.add(
-                        egui::Label::new(
-                            egui::RichText::new(text).color(ui.visuals().warn_fg_color),
-                        )
-                        .wrap(),
-                    );
+                    let colour = crate::notes::colour(ui, &text);
+                    ui.add(egui::Label::new(egui::RichText::new(text).color(colour)).wrap());
                 };
                 let left = w.left_out(&t);
                 if !left.is_empty() {

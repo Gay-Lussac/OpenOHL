@@ -2694,7 +2694,7 @@ fn splices_box(
                 .iter()
                 .chain(s.covers.iter().flat_map(|c| c.notes.iter()))
             {
-                ui.label(egui::RichText::new(n).small().weak());
+                crate::notes::small(ui, n);
             }
         });
     }

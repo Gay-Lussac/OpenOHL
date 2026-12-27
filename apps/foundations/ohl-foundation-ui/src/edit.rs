@@ -319,8 +319,8 @@ impl<T: Kept> Form<'_, T> {
             error_label(ui, &p.text);
         }
         for p in self.p.found.iter().filter(|p| p.at == way) {
-            let warn = ui.visuals().warn_fg_color;
-            message(ui, &p.text, Some(warn));
+            let colour = crate::notes::colour(ui, &p.text);
+            message(ui, &p.text, Some(colour));
         }
     }
 
@@ -378,7 +378,7 @@ impl<T: Kept> Form<'_, T> {
         }
         for p in self.p.found.iter().filter(|p| p.at == here) {
             ui.label("");
-            ui.colored_label(ui.visuals().warn_fg_color, &p.text);
+            ui.colored_label(crate::notes::colour(ui, &p.text), &p.text);
             ui.end_row();
         }
     }
@@ -534,7 +534,7 @@ impl<T: Kept> Form<'_, T> {
         }
         for n in &t.notes {
             ui.label("");
-            let colour = ui.visuals().warn_fg_color;
+            let colour = crate::notes::colour(ui, n);
             said_ui(ui, n.clone(), colour, egui::TextStyle::Body);
             ui.end_row();
         }

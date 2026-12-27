@@ -342,7 +342,7 @@ impl StructureApp {
                          problem you have not accepted.",
                     )
                     .small()
-                    .color(ui.visuals().warn_fg_color),
+                    .color(ui.visuals().error_fg_color),
                 );
                 ui.horizontal_wrapped(|ui| {
                     ohl_ui::tool_window::label(

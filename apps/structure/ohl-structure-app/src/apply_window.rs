@@ -406,7 +406,7 @@ impl StructureApp {
                         show = list(ui, &p.plan, ticked, each, shown);
                         if let Some((b, _, along)) = &p.from {
                             for n in &b.notes {
-                                ui.label(n);
+                                crate::notes::label(ui, n);
                             }
                             writable = self.along_words(ui, along);
                         }
@@ -637,7 +637,7 @@ fn list(
                         for (j, why) in &plan.left {
                             ui.label(
                                 egui::RichText::new(format!("{j}: {why}"))
-                                    .color(ui.visuals().warn_fg_color),
+                                    .color(crate::notes::colour(ui, why)),
                             );
                         }
                     });

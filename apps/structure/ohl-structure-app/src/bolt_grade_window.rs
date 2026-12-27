@@ -244,7 +244,7 @@ impl StructureApp {
                              strengths — where they have none, their checks are said NOT ON \
                              THE SAFE SIDE."
                         ))
-                        .color(ui.visuals().warn_fg_color),
+                        .color(ui.visuals().error_fg_color),
                     );
                 }
                 if let Some(e) = &w.error {

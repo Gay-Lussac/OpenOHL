@@ -35,6 +35,7 @@ use crate::edit::Wants;
 use crate::files::{Chosen, FOUNDATIONS, GROUNDS, MOVEMENTS, Settings, name, written};
 use crate::forms::NEW;
 use crate::lie::{Lie, lowest};
+use crate::notes;
 use crate::of_line::{Followed, OfLine};
 use crate::pages::{Aside, Ask, Page, Then, Which};
 use crate::picked::Picked;
@@ -864,7 +865,7 @@ impl FoundationPanel {
                 ui.end_row();
                 if !host.loads_warning.is_empty() {
                     ui.label("");
-                    ui.colored_label(ui.visuals().warn_fg_color, &host.loads_warning);
+                    ui.colored_label(notes::colour(ui, &host.loads_warning), &host.loads_warning);
                     ui.end_row();
                 }
 
@@ -1278,14 +1279,14 @@ impl FoundationPanel {
                         ok_color(ui)
                     }
                     Some(Outcome::NotKept) => ui.visuals().error_fg_color,
-                    _ => ui.visuals().warn_fg_color,
+                    _ => notes::colour(ui, &s.outcome),
                 };
                 let text = egui::RichText::new(&s.outcome).strong();
                 ui.add(egui::Label::new(text.color(colour)).wrap());
                 if let Some((words, wrong)) = &s.slope {
                     let text = egui::RichText::new(words);
                     let text = match wrong {
-                        true => text.strong().color(ui.visuals().warn_fg_color),
+                        true => text.strong().color(notes::colour(ui, words)),
                         false => text,
                     };
                     ui.add(egui::Label::new(text).wrap());
@@ -1296,9 +1297,13 @@ impl FoundationPanel {
                     let what = clipped(&open.line(p, false), 200);
                     let first =
                         format!("To settle first: {what}{} What to do: {todo}", stop(&what));
+                    let colour = notes::red_or(ui, &first, ui.visuals().text_color());
+                    let first = egui::RichText::new(first).color(colour);
                     ui.add(egui::Label::new(first).wrap()).on_hover_text(all);
                 } else if !open.is_empty() {
-                    ui.add(egui::Label::new(NOTHING_TO_SETTLE).wrap());
+                    let colour = notes::colour(ui, NOTHING_TO_SETTLE);
+                    let text = egui::RichText::new(NOTHING_TO_SETTLE).color(colour);
+                    ui.add(egui::Label::new(text).wrap());
                 }
                 for l in self.not_saved() {
                     let l = egui::RichText::new(l).color(ui.visuals().warn_fg_color);
@@ -1320,7 +1325,7 @@ impl FoundationPanel {
                     if n == 0 {
                         continue;
                     }
-                    let colour = ui.visuals().warn_fg_color;
+                    let colour = notes::colour(ui, short);
                     let text = egui::RichText::new(format!("{short}: {n}"));
                     let text = match title {
                         SETTLE | HERE => text.strong(),
@@ -1375,14 +1380,15 @@ impl FoundationPanel {
                     if let Some(row) = picked.and_then(|k| s.rows.get(k)) {
                         ui.add_space(4.0);
                         ui.strong(format!("{}, {}", row.what, row.place));
-                        whole(ui, wide, &row.words);
+                        for l in row.words.lines() {
+                            whole(ui, wide, l);
+                        }
                         for l in s.apart(row) {
                             whole(ui, wide, &l);
                         }
                     }
-                    let colour = ui.visuals().warn_fg_color;
                     for d in &s.disagree {
-                        coloured(ui, wide, egui::RichText::new(d).color(colour));
+                        coloured(ui, wide, d, ui.visuals().warn_fg_color);
                     }
                     ui.add_space(6.0);
                     if let Some(g) = &s.answer.giving {
@@ -1560,11 +1566,13 @@ pub(crate) fn wrapped_row(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
 /// A text wrapped at what is seen of the results (`wide`): a table wider than
 /// that would have it run on beyond.
 fn whole(ui: &mut egui::Ui, wide: f32, text: &str) {
-    coloured(ui, wide, text.into());
+    coloured(ui, wide, text, ui.visuals().text_color());
 }
 
-/// The same in its own colour.
-fn coloured(ui: &mut egui::Ui, wide: f32, text: egui::RichText) {
+/// The same in `colour`; red whatever it is where the text says that
+/// something is not on the safe side ([`notes`]).
+fn coloured(ui: &mut egui::Ui, wide: f32, text: &str, colour: egui::Color32) {
+    let text = egui::RichText::new(text).color(notes::red_or(ui, text, colour));
     ui.vertical(|ui| {
         // (Less the indent and the scroll bar.)
         ui.set_max_width((wide - 36.0).max(BOX));
@@ -1603,11 +1611,16 @@ fn everything<T>(
         return;
     }
     let here = jump == Some(title);
-    let list = egui::CollapsingHeader::new(format!("{title}: all {}", all.len()))
+    let colour = notes::red_or(ui, title, ui.visuals().text_color());
+    let head = egui::RichText::new(format!("{title}: all {}", all.len())).color(colour);
+    let list = egui::CollapsingHeader::new(head)
         .id_salt(("foundation-all", title))
         .open(here.then_some(true))
         .show(ui, |ui| {
-            let one = |ui: &mut egui::Ui, t: &T| whole(ui, wide, &format!("\u{2022} {}", line(t)));
+            // (In the colour of the heading that says what they are.)
+            let one = |ui: &mut egui::Ui, t: &T| {
+                coloured(ui, wide, &format!("\u{2022} {}", line(t)), colour);
+            };
             // (Folding one alone hides more than it saves.)
             let first = match all.len() {
                 n if n <= FIRST + 1 => n,
@@ -1743,7 +1756,7 @@ fn on_giving(ui: &mut egui::Ui, wide: f32, g: &OnGiving, jump: Option<&str>) {
         .show(ui, |ui| {
             let colour = ui.visuals().warn_fg_color;
             for l in g.outcome().into_iter().chain(g.bars()) {
-                coloured(ui, wide, egui::RichText::new(l).color(colour));
+                coloured(ui, wide, &l, colour);
             }
             if !g.members.is_empty() {
                 let columns = [
@@ -1782,7 +1795,7 @@ fn on_giving(ui: &mut egui::Ui, wide: f32, g: &OnGiving, jump: Option<&str>) {
                 (ui.strong(format!("Feet at their resistance: {}", limits.len())))
                     .on_hover_text(more);
                 for l in g.limits_in_words() {
-                    coloured(ui, wide, egui::RichText::new(l).color(colour));
+                    coloured(ui, wide, &l, colour);
                 }
                 ui.add_space(4.0);
             }
@@ -1790,7 +1803,7 @@ fn on_giving(ui: &mut egui::Ui, wide: f32, g: &OnGiving, jump: Option<&str>) {
                 whole(ui, wide, &l);
             }
             whole(ui, wide, &g.effort());
-            coloured(ui, wide, egui::RichText::new(CREEP).weak());
+            coloured(ui, wide, CREEP, ui.visuals().weak_text_color());
             ui.add_space(4.0);
             let columns = [
                 ("Load case", ""),

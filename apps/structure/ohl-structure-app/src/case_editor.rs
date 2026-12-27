@@ -510,7 +510,11 @@ impl StructureApp {
                                     &format!("\n{first}"),
                                     0.0,
                                     egui::TextFormat {
-                                        color: ui.visuals().weak_text_color(),
+                                        color: crate::notes::red_or(
+                                            ui,
+                                            first,
+                                            ui.visuals().weak_text_color(),
+                                        ),
                                         ..Default::default()
                                     },
                                 );
@@ -707,7 +711,7 @@ impl StructureApp {
                 }
                 for t in &m.warnings {
                     ui.add(
-                        egui::Label::new(egui::RichText::new(t).color(ui.visuals().warn_fg_color))
+                        egui::Label::new(egui::RichText::new(t).color(crate::notes::colour(ui, t)))
                             .wrap(),
                     );
                 }
@@ -786,10 +790,14 @@ impl StructureApp {
             if e.0 != current {
                 *e = (current.to_owned(), current.to_owned());
             }
+            // (A case made by the program says there what makes it too low.)
+            let red = (crate::notes::tone(&e.1) == ohl_ui::notes::Tone::Red)
+                .then(|| ui.visuals().error_fg_color);
             let r = ui.add(
                 egui::TextEdit::multiline(&mut e.1)
                     .desired_rows(2)
-                    .desired_width(f32::INFINITY),
+                    .desired_width(f32::INFINITY)
+                    .text_color_opt(red),
             );
             if r.lost_focus() && e.1 != e.0 {
                 fields.push(("description", e.1.clone()));

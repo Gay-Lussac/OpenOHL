@@ -564,7 +564,7 @@ fn orient_preview(ui: &mut egui::Ui, r: &OrientRun) {
                     for (m, why) in &r.left {
                         ui.label(
                             egui::RichText::new(format!("{m}: {why}"))
-                                .color(ui.visuals().warn_fg_color),
+                                .color(crate::notes::colour(ui, why)),
                         );
                     }
                 });

@@ -217,12 +217,12 @@ impl StructureApp {
                     ui.label(
                         egui::RichText::new(practice::THICKER_NOTE)
                             .small()
-                            .color(ui.visuals().warn_fg_color),
+                            .color(crate::notes::colour(ui, practice::THICKER_NOTE)),
                     );
                 }
                 for n in checked.notes() {
                     if n != practice::THICKER_NOTE {
-                        ui.label(egui::RichText::new(n).small().weak());
+                        crate::notes::small(ui, &n);
                     }
                 }
                 if let Some(e) = &w.error {

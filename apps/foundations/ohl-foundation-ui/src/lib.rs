@@ -41,6 +41,7 @@ mod handles;
 mod inside_forms;
 mod lie;
 mod measures;
+pub mod notes;
 mod of_line;
 mod pages;
 mod panel;

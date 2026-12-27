@@ -7,7 +7,7 @@
 
 use eframe::egui;
 use ohl_foundation_ui::open::clipped;
-use ohl_foundation_ui::{Times, about_words};
+use ohl_foundation_ui::{Times, about_words, notes};
 use ohl_ui::messages::{error_label, message, ok_color};
 use ohl_ui::rows;
 use ohl_ui::tool_window;
@@ -595,7 +595,7 @@ impl LineTable {
             );
         });
         for p in &self.norm_problems {
-            ui.colored_label(ui.visuals().warn_fg_color, p);
+            ui.colored_label(notes::colour(ui, p), p);
         }
     }
 
@@ -789,7 +789,7 @@ impl LineTable {
                     _ if c.slope_wrong() => Some(warn),
                     CameTo::Kept if self.leaves(k) == Some(Leaves::Nothing) => Some(ok_color(ui)),
                     CameTo::Calculated if self.leaves(k) == Some(Leaves::Nothing) => None,
-                    _ => Some(warn),
+                    _ => Some(notes::colour(ui, came_to(c))),
                 },
                 c.said(),
             ),
@@ -829,7 +829,7 @@ impl LineTable {
             }
             (Some(Leaves::NotSafe(n)), Some(c)) => {
                 let text = format!("nothing to settle; {n} NOT ON THE SAFE SIDE");
-                (text, Some(warn), few(&c.not_safe_first, n))
+                (text, Some(bad), few(&c.not_safe_first, n))
             }
             (Some(Leaves::OfMethods(n)), _) => (
                 format!("nothing to settle; {n} of its methods"),
@@ -926,7 +926,10 @@ impl LineTable {
                     );
                     return;
                 }
-                ui.label(format!("Run on {} by {by}{give}: {}", c.date, c.said()));
+                notes::label(
+                    ui,
+                    &format!("Run on {} by {by}{give}: {}", c.date, c.said()),
+                );
                 if !c.part.is_empty() {
                     ui.label(format!("Governs: {}, {} {}", c.part, used(c), c.case));
                 }
@@ -946,10 +949,14 @@ impl LineTable {
                     if n == 0 {
                         continue;
                     }
+                    let plain = ui.visuals().text_color();
+                    let of_all = notes::red_or(ui, title, plain);
+                    let colour = notes::colour(ui, title);
                     let title = egui::RichText::new(format!("{title}: {n}")).strong();
-                    ui.label(title.color(warn));
+                    ui.label(title.color(colour));
                     for t in first {
-                        ui.label(format!("\u{2022} {t}"));
+                        let colour = notes::red_or(ui, t, of_all);
+                        ui.colored_label(colour, format!("\u{2022} {t}"));
                     }
                     if n > first.len() {
                         let more = n - first.len();
@@ -957,7 +964,7 @@ impl LineTable {
                     }
                 }
                 if c.of_methods > 0 {
-                    ui.label(format!("{}: {OF_METHODS}", c.of_methods));
+                    notes::label(ui, &format!("{}: {OF_METHODS}", c.of_methods));
                 }
             });
     }

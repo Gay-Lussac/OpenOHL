@@ -118,6 +118,21 @@ fn open_at(place: Place) -> Harness<'static, FoundationsApp> {
     h
 }
 
+/// Every frame a test here draws is read: a note NOT ON THE SAFE SIDE, NOT
+/// CHECKED or NOT ALL CHECKED in another colour than red fails it.
+pub(crate) fn watch_colours(ctx: &egui::Context) {
+    ctx.add_plugin(ohl_ui::painted::Watch { is_note });
+}
+
+/// Whether `text` is a note: not the head line over a line's structures, which
+/// only counts them ("12 structures: 3 with nothing to settle, NOT ON THE SAFE
+/// SIDE") and has the colour of the worst.
+fn is_note(text: &str) -> bool {
+    let counts = (text.split_once(" structures: "))
+        .is_some_and(|(n, _)| n.chars().all(|c| c.is_ascii_digit()));
+    !counts && ohl_document::is_warning(text)
+}
+
 /// Nothing is being read any more.
 fn is_read(h: &Harness<'static, FoundationsApp>) -> bool {
     let o = h.state().opened.as_ref().unwrap();

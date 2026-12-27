@@ -1532,13 +1532,13 @@ fn practice_line(ui: &mut egui::Ui, w: &LayoutWindow) -> bool {
         // (What is not on the safe side: said here in a line, in full beside
         // it and with each result it applies to.)
         match n.split_once(": left out") {
-            Some((head, _)) if head.contains("NOT ON THE SAFE SIDE") => {
+            Some((head, _)) if crate::notes::tone(head) == ohl_ui::notes::Tone::Red => {
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
                     ui.label(
                         egui::RichText::new(head)
                             .small()
-                            .color(ui.visuals().warn_fg_color),
+                            .color(ui.visuals().error_fg_color),
                     );
                     ohl_ui::tool_window::question(ui, &n);
                 });
@@ -2013,7 +2013,7 @@ fn shifted_note(ui: &mut egui::Ui, p: &Preview) {
                  be too low; a frame member at the joint takes it (said per member in the results)"
             ))
             .small()
-            .color(ui.visuals().warn_fg_color),
+            .color(ui.visuals().error_fg_color),
         );
     }
 }
@@ -2078,7 +2078,7 @@ fn layout_notes(ui: &mut egui::Ui, p: &Preview) {
         ui.label(
             egui::RichText::new(n.as_str())
                 .small()
-                .color(ui.visuals().warn_fg_color),
+                .color(ui.visuals().error_fg_color),
         );
     }
     if rest.is_empty() {
@@ -2613,7 +2613,8 @@ fn layout_changes(ui: &mut egui::Ui, p: &Preview) {
             .max_height(160.0)
             .show(ui, |ui| {
                 for o in &hand {
-                    ui.label(egui::RichText::new(hand_words(o)).color(ui.visuals().warn_fg_color));
+                    let words = hand_words(o);
+                    ui.colored_label(crate::notes::colour(ui, &words), words);
                 }
             });
     });
@@ -2934,7 +2935,7 @@ impl StructureApp {
             ui.label(
                 egui::RichText::new(format!("Needs a hand detail: {why}"))
                     .small()
-                    .color(ui.visuals().warn_fg_color),
+                    .color(crate::notes::colour(ui, why)),
             );
         }
     }

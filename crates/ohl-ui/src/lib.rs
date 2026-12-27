@@ -25,6 +25,7 @@ pub mod name_taken;
 pub mod navigation;
 pub mod notes;
 pub mod notices;
+pub mod painted;
 pub mod programs;
 pub mod rows;
 pub mod snap_marker;
