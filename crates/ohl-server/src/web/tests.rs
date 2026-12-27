@@ -539,7 +539,7 @@ fn the_page_reads_heights_as_the_programs_do() {
     let kept = encode(&h);
     let dir = temp("web-heights");
     std::fs::write(dir.join("tile"), for_browsers(&kept).unwrap()).unwrap();
-    let run = "const fs = require('fs');
+    let run = r"const fs = require('fs');
         const page = new Function('window', fs.readFileSync(process.argv[1], 'utf8') + '; return OhlBackground;');
         const bytes = new Uint8Array(fs.readFileSync(process.argv[2]));
         page(globalThis).heights(bytes).then((make) => {
