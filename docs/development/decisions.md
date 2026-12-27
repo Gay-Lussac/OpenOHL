@@ -8,6 +8,24 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (marks not printed, and the red of the tables on the sheets)
+
+Built, in active development (not approved yet). Guide: [out of date, not available, too
+long](../user-guide/profile-sheets.md#out-of-date-not-available-too-long--always-said), roadmap O34 part 16. No calculation and
+no format changes.
+
+- **Marks of Markdown:** a field's name between backticks or a control's between asterisks in a note of the programs is
+  printed as plain words. They are taken out in one place where a page is written; the notes, the windows, the CSV and
+  the result files keep them. Pages: the reports of the foundations (one structure, a line, the command line),
+  OHL-Structure's report, the definitions in the vertical, radial and internal clearance reports.
+- **What somebody typed stays as typed:** the page is given the files it was made from, and a mark within a text of
+  theirs is left. A mark of the program's that cannot be told from one stays too. Loads read from a file without their
+  structure keep the marks in their own notes, since the names in them are not known.
+- **Not yet:** the usage report. Its notes name joints and bolts of structure files that it is not given.
+- **Tables on the sheets and in the appendix:** a cell that says NOT ON THE SAFE SIDE, NOT CHECKED or NOT ALL CHECKED is
+  red with a bar at its left; what a table says about itself, red already, has the bar too. The bar is on paper only
+  (SVG, PDF, PNG): a DXF has the same texts and lines as before, those texts in red.
+
 ## 2026-12-27 (the strings window shows what is stored)
 
 Built, in active development (not approved yet). Guide: [the strings

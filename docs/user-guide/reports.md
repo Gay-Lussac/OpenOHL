@@ -210,7 +210,8 @@ printed page and, as `result:`, on the command line:
 words, and by the frame, broken round *NOT ALL CHECKED* and unbroken round the
 others. A line that says **NOT ON THE SAFE SIDE**, **NOT CHECKED** or **NOT ALL
 CHECKED** is red on the page and has a bar at its left (since 2026-12-27;
-before, the box was amber and these lines purple).
+before, the box was amber and these lines purple). The [tables on a
+sheet](profile-sheets.md#tables-on-a-sheet) follow the same rule.
 
 Directly under it, always written, everything that is **NOT CHECKED** or
 **NOT ON THE SAFE SIDE**. The line in the box counts the second kind in its

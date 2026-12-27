@@ -699,6 +699,10 @@ interface, an open question in the [roadmap](https://github.com/Gay-Lussac/OpenO
   the same name: the table follows at once.
 - **NOT AVAILABLE** (red): a report deleted or renamed, a branch
   without it, a line file (reports are kept in a project) — with why.
+- **NOT ON THE SAFE SIDE**, **NOT CHECKED**, **NOT ALL CHECKED** in a cell
+  or in what a table says about itself: red, with a bar at the left, so
+  that a sheet printed in black and white says it too (since 2026-12-27).
+  A DXF has the texts in red without the bar.
 - **Too many rows**: rows that do not fit a report's table **continue
   in the same place on the next sheet** (*continued on sheet 2*; the
   next sheet's table titled *(continued)*); on the route's last sheet,

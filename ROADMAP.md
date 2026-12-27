@@ -2104,6 +2104,9 @@ OHL-Foundations, held by a test that reads every frame their tests draw.
 *Part 15 (2026-12-27), in active development, not approved yet:* the same red
 on the printed pages, told apart in black and white too; the test in
 OHL-Design as well.
+*Part 16 (2026-12-27), in active development, not approved yet:* the same red
+in the tables on the sheets; the programs' marks of Markdown no longer printed
+literally in the reports of the foundations and of OHL-Structure.
 *Not now:* RTF files (the printable page opens in word processors),
 printing from inside the application (the web browser prints the page),
 the points of a report imported as survey points.
