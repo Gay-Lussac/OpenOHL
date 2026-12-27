@@ -478,6 +478,62 @@ fn the_parts_add_up_to_the_load() {
     eprintln!("{points} points, {breaks} breaks, {jumpers} jumpers' parts, {mixed} mixed");
 }
 
+/// The loads sorted by structure once give the combinations to the bit that
+/// each structure looking through all the loads gives: on the example lines
+/// with shared structures, whole and broken wires, and with a wire missing.
+#[test]
+fn sorted_by_structure_or_read_whole_alike() {
+    let shipped = library();
+    let electrical = ohl_cables::Library::load(&root().join("examples/electrical/wires.ohlw"));
+    let electrical = electrical.unwrap();
+    let (mut combinations, mut missing) = (0, 0);
+    for (name, line) in example_lines(ohl_line::JumperLoads::Pull) {
+        let library = if name.contains("electrical") {
+            &electrical
+        } else {
+            &shipped
+        };
+        let c = compute(&line, library, &kinds(&line));
+        // As solved, then without the last section in the base and in a run.
+        for lost in [false, true] {
+            let without = |loads: &[CaseLoads]| -> Vec<CaseLoads> {
+                let mut loads = loads.to_vec();
+                for l in loads.iter_mut().filter(|_| lost) {
+                    let s = line.sections.last().unwrap();
+                    for p in &s.points {
+                        l.missing.push(crate::MissingWire {
+                            structure: p.structure.clone(),
+                            kind: crate::WireKind::Section,
+                            id: s.id.clone(),
+                            reason: "a test".into(),
+                        });
+                    }
+                }
+                loads
+            };
+            let base = without(&c.own);
+            let others: Vec<Vec<CaseLoads>> = c.others.iter().map(|o| without(&o.2)).collect();
+            let runs: Vec<Run> = (c.others.iter().zip(&others))
+                .map(|((words, at, _), loads)| Run {
+                    words,
+                    at,
+                    loads: loads.iter().collect(),
+                })
+                .collect();
+            let base: Vec<&CaseLoads> = base.iter().collect();
+            let [a, b] = [true, false]
+                .map(|sorted| crate::each_set::states_read(&line, &base, &runs, sorted));
+            // (A number's shortest text is its own: the same text, the same
+            // bits.)
+            assert_eq!(format!("{a:?}"), format!("{b:?}"), "{name}, lost {lost}");
+            assert_eq!(a.loads, b.loads, "{name}, lost {lost}");
+            combinations += a.loads.len();
+            missing += a.loads.iter().map(|l| l.missing.len()).sum::<usize>();
+        }
+    }
+    assert!(combinations > 20 && missing > 0, "{combinations} {missing}");
+}
+
 /// The usual line, one set: nothing kept by section and nothing to combine,
 /// and the loads to the bit those of the same line with a second set beside
 /// them that its sections do not take first.

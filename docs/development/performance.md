@@ -6669,17 +6669,20 @@ solve took 50 to 123 s in one run, so read the times as sizes, not to the second
 | The structure loads, each section under its own set | 50 s | 123 s | 55 s |
 | The line under each other set made | — | 5.9 s (1) | 3.9 s (2) |
 | The loads again under each other set | — | 85 s | 108 s |
-| Every combination at a tower put together | — | **87 s** (62 more sets of loads) | 4.9 s (none: such a tower takes one set at a time) |
+| Every combination at a tower put together | — | 87 s, since then **3.7 s** (62 more sets of loads) | 4.9 s, since then 2.9 s (none: such a tower takes one set at a time) |
 | The note on it | — | 9.3 s | 11 s |
 | The sections' temperatures, one ambient case | 0.2 s | not measured | 1.5 s |
 
 - **On the routes worked on it is seconds**: 600 structures (7 routes, 57 such
   towers) take 0.7 s with one set, 1.6 s with two of wires, 2.5 s with two of both.
-- **The combinations grow with the square of the line**: 0.12 s at 600
-  structures, 87 s at 12 000. For each tower
-  `ohl_loads::each_set::states` reads all the loads of the line again to find its
-  own; sorted by tower once, the time would grow with the line only. Not changed
-  yet.
+- **The combinations grew with the square of the line**: 0.12 s at 600
+  structures, 87 s at 12 000. For each tower `ohl_loads::each_set::states` read
+  all the loads of the line again to find its own. Since 2026-12-27 it sorts
+  them by tower once: 0.09 s and **3.7 s**, the results the same to the bit
+  (a test compares both ways on the example lines). Measured once each, the second
+  time on a quieter machine (load 7 to 13): of the other times, whose code did
+  not change, the loads of one set took 60 s (50 s before) and the loads again
+  under the other wires 40 s (85 s before).
 - **A tower's versions looked up** took 0.83 s a tower on the whole line. The
   programs ask it of the part of the line around the tower, never of the whole
   line, where it takes 39 ms at most (measured at 600 structures).

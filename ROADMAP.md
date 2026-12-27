@@ -14220,9 +14220,10 @@ or three, L four or more. The phases, in order:
         network's migration measured locally only. Measured again here
         (C1's question 3, decided 2026-12-10): the commands C3 made a
         route's against the target of no command holding the authority
-        more than 2 s; C11 only if one still misses it. Open (measured
-        2026-12-27): the combinations of several wire versions at shared
-        towers grow with the square of the line, 87 s at 12 000 structures
+        more than 2 s; C11 only if one still misses it. Measured and
+        repaired 2026-12-27 (in active development, not approved yet): the
+        combinations of several wire versions at shared towers grew with
+        the square of the line, 87 s at 12 000 structures; now 3.7 s
         ([performance](docs/development/performance.md#several-versions-of-wires-and-towers-on-a-country-2026-12-27)).
       - [ ] C11 Bigger than memory (L or more) — only if C1 or C10 miss a
         target (decided: "Measure first"): its own plan first.

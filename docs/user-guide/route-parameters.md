@@ -93,7 +93,7 @@ first, then the routes' in their order), and:
   each combination as a library case of its own, named with it. **What it costs:**
   the loads are computed once more for each other set, so two sets take two to
   three times as long. Seconds on the routes you work on; on a whole country of 12 000
-  structures minutes per load case (50 s with one set, 3 to 5 minutes with two,
+  structures minutes per load case (about a minute with one set, 1½ to 4 with two,
   [measured](../development/performance.md#several-versions-of-wires-and-towers-on-a-country-2026-12-27)):
   tick the routes you need in **Versions › Working on…** first;
 - the **electric and magnetic fields** are computed as before and again

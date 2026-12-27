@@ -33,8 +33,8 @@ use crate::parameter_sets::{
     components, kept, larger, largest, left_out, list, show, swap_loads, used, worse_of,
 };
 use crate::{
-    AttachmentLoad, BrokenLoads, ByPoint, CaseLoads, LoadSource, WireKind, envelope, point_key,
-    set_pulls,
+    AttachmentLoad, BrokenLoads, ByPoint, CaseLoads, LoadSource, MissingWire, WireKind, envelope,
+    point_key, set_pulls,
 };
 
 /// The combinations of the sets at one structure in one load case, at most;
@@ -476,14 +476,80 @@ struct Choice {
     loads: Shares,
 }
 
+/// The structure something is at.
+type StructureOf<T> = fn(&T) -> &str;
+
+/// What of a case is at each structure, in its order there: sorted by
+/// structure once, so that no structure reads the whole line's.
+struct AtEach<'a, T> {
+    of: HashMap<&'a str, Vec<&'a T>>,
+    /// (The tests' comparison: every structure reads all of them.)
+    #[cfg(test)]
+    unsorted: Option<(&'a [T], StructureOf<T>)>,
+}
+
+impl<'a, T> AtEach<'a, T> {
+    fn new(all: &'a [T], structure: StructureOf<T>, _sorted: bool) -> Self {
+        #[cfg(test)]
+        if !_sorted {
+            return Self {
+                of: HashMap::new(),
+                unsorted: Some((all, structure)),
+            };
+        }
+        let mut of: HashMap<&str, Vec<&T>> = HashMap::new();
+        for x in all {
+            of.entry(structure(x)).or_default().push(x);
+        }
+        Self {
+            of,
+            #[cfg(test)]
+            unsorted: None,
+        }
+    }
+
+    /// Those at structure `id`.
+    fn at(&self, id: &str) -> Vec<&'a T> {
+        #[cfg(test)]
+        if let Some((all, structure)) = self.unsorted {
+            return all.iter().filter(|x| structure(x) == id).collect();
+        }
+        self.of.get(id).cloned().unwrap_or_default()
+    }
+}
+
+impl<'a> AtEach<'a, AttachmentLoad> {
+    fn loads(all: &'a [AttachmentLoad], sorted: bool) -> Self {
+        Self::new(all, |l| &l.structure, sorted)
+    }
+}
+
+impl<'a> AtEach<'a, MissingWire> {
+    fn missing(of: &'a CaseLoads, sorted: bool) -> Self {
+        Self::new(&of.missing, |m| &m.structure, sorted)
+    }
+}
+
 /// Every combination of the sets at the structures of `line` where several
 /// sections may be under different ones ([`structures`]), for each load case
 /// of `base` (each section under its own routes' first set), from the solves
 /// `runs` under the others; without those that are one of these solves.
 /// Structures or cases of level 3 or 4: none.
 ///
-/// Expected cost: sums only, a few microseconds a combination.
+/// Expected cost: sums only, a few microseconds a combination; the loads of a
+/// case are read once, whatever the number of structures.
 pub fn states(line: &Line, base: &[&CaseLoads], runs: &[Run<'_>]) -> States {
+    states_read(line, base, runs, true)
+}
+
+/// [`states`]; `sorted`: false in the tests alone, each structure looking for
+/// its own through all the loads.
+pub(crate) fn states_read(
+    line: &Line,
+    base: &[&CaseLoads],
+    runs: &[Run<'_>],
+    sorted: bool,
+) -> States {
     let mut out = States::default();
     if runs.is_empty() {
         return out;
@@ -503,10 +569,15 @@ pub fn states(line: &Line, base: &[&CaseLoads], runs: &[Run<'_>]) -> States {
     let together = Together::of(line, &sets);
     for base in base.iter().filter(|c| c.level.is_none()) {
         let own = by_source(base);
-        let theirs: Vec<Option<(&CaseLoads, BySource)>> = (runs.iter())
+        let theirs: Vec<Option<(AtEach<MissingWire>, BySource)>> = (runs.iter())
             .map(|r| r.loads.iter().find(|c| c.case.name == base.case.name))
-            .map(|c| c.map(|c| (*c, by_source(c))))
+            .map(|c| c.map(|c| (AtEach::missing(c, sorted), by_source(c))))
             .collect();
+        let of_case = AtEach::loads(&base.loads, sorted);
+        let of_breaks: Vec<AtEach<AttachmentLoad>> = (base.broken_each.iter())
+            .map(|b| AtEach::loads(&b.loads, sorted))
+            .collect();
+        let missing = AtEach::missing(base, sorted);
         let spans: Vec<Option<usize>> = if base.broken_each.is_empty() {
             vec![None]
         } else {
@@ -514,26 +585,22 @@ pub fn states(line: &Line, base: &[&CaseLoads], runs: &[Run<'_>]) -> States {
         };
         let mut made: Vec<(CaseLoads, BTreeMap<String, String>)> = Vec::new();
         for id in &on {
-            let at_points = |loads: &[AttachmentLoad]| -> ByPoint {
-                sum(loads
-                    .iter()
-                    .filter(|l| l.structure == *id && !l.point.is_empty()))
-            };
-            let load: Shares = if base.broken_each.is_empty() {
-                vec![at_points(&base.loads)]
-            } else {
-                base.broken_each
-                    .iter()
-                    .map(|b| at_points(&b.loads))
-                    .collect()
+            let mine = of_case.at(id);
+            let at_points = |loads: &[&AttachmentLoad]| -> ByPoint {
+                sum((loads.iter().copied()).filter(|l| !l.point.is_empty()))
             };
             // (Not computed for it: another load case's, or left out.)
-            if at_points(&base.loads).is_empty() {
+            if !mine.iter().any(|l| !l.point.is_empty()) {
                 continue;
             }
-            let here: Vec<(usize, &CaseLoads, &BySource)> = (theirs.iter().enumerate())
+            let load: Shares = if base.broken_each.is_empty() {
+                vec![at_points(&mine)]
+            } else {
+                of_breaks.iter().map(|b| at_points(&b.at(id))).collect()
+            };
+            let here: Vec<(usize, Vec<&MissingWire>, &BySource)> = (theirs.iter().enumerate())
                 .filter(|(r, _)| runs[*r].at.contains(id))
-                .filter_map(|(r, c)| c.as_ref().map(|(c, by)| (r, *c, by)))
+                .filter_map(|(r, c)| c.as_ref().map(|(missing, by)| (r, missing.at(id), by)))
                 .collect();
             let mut sources: Vec<&LoadSource> = Vec::new();
             let all = std::iter::once(&own).chain(here.iter().map(|h| h.2));
@@ -571,8 +638,8 @@ pub fn states(line: &Line, base: &[&CaseLoads], runs: &[Run<'_>]) -> States {
                     run: None,
                     loads: shares(&own, unit),
                 }];
-                for (n, (r, c, by)) in here.iter().enumerate() {
-                    let not_solved = c.missing_at(id).any(|m| {
+                for (n, (r, missing, by)) in here.iter().enumerate() {
+                    let not_solved = missing.iter().any(|m| {
                         unit.iter().any(|&k| match (sources[k], m.kind) {
                             (LoadSource::Section(s), WireKind::Section) => *s == m.id,
                             (LoadSource::Jumpers(js), WireKind::Jumper) => js.contains(&m.id),
@@ -606,15 +673,20 @@ pub fn states(line: &Line, base: &[&CaseLoads], runs: &[Run<'_>]) -> States {
             let room = MAX_STATES.saturating_sub(solved.len());
             let of_count: Vec<usize> = choices.iter().map(Vec::len).collect();
             let mixed = combinations(&of_count).filter(|c| !solved.contains(c));
+            let bodies: Vec<&AttachmentLoad> =
+                (mine.into_iter()).filter(|l| l.point.is_empty()).collect();
+            let missing = missing.at(id);
             for (n, chosen) in mixed.take(room).enumerate() {
                 if made.len() == n {
                     made.push((empty_state(base, n), BTreeMap::new()));
                 }
                 let (into, words) = &mut made[n];
                 let picked = || choices.iter().zip(&chosen).map(|(can, &k)| &can[k]);
-                put(into, line, base, id, &spans, &|span| {
+                put(into, line, !base.broken_each.is_empty(), &spans, &|span| {
                     sum(picked().flat_map(|c| c.loads[span].values()))
                 });
+                into.loads.extend(bodies.iter().copied().cloned());
+                into.missing.extend(missing.iter().copied().cloned());
                 let units = units.iter().zip(&choices).zip(picked());
                 let units = units.filter(|((_, can), _)| can.len() > 1);
                 words.insert(
@@ -680,18 +752,17 @@ fn empty_state(base: &CaseLoads, n: usize) -> CaseLoads {
     }
 }
 
-/// Into `into` the loads `of` (by the number of the span in `spans`) at
-/// structure `id`, with what does not come from a wire as in `base`.
+/// Into `into` the wires' loads `of` (by the number of the span in `spans`)
+/// at a structure.
 fn put(
     into: &mut CaseLoads,
     line: &Line,
-    base: &CaseLoads,
-    id: &str,
+    broken_each: bool,
     spans: &[Option<usize>],
     of: &dyn Fn(usize) -> ByPoint,
 ) {
     let mut worst = of(0);
-    if !base.broken_each.is_empty() {
+    if broken_each {
         // As a broken wire in every span: the largest of each component, and
         // each break on its own.
         for k in 0..spans.len() {
@@ -710,9 +781,6 @@ fn put(
         }
     }
     into.loads.extend(worst.into_values());
-    let body = |l: &&AttachmentLoad| l.structure == id && l.point.is_empty();
-    into.loads.extend(base.loads.iter().filter(body).cloned());
-    into.missing.extend(base.missing_at(id).cloned());
 }
 
 /// Which section is under which set, in words.
