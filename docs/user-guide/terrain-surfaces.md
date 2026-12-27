@@ -437,6 +437,15 @@ cell) and what makes it safe (a rule to the LiDAR points of the ground
 classes, which reads every stored point, or a terrain surface checked by
 the surveyor). [Theory](../theory/terrain.md#the-lowest-point-of-each-cell)
 
+Where the surface of the checks **cannot be read** (a damaged file, a
+surface that is gone), the line says so in the same colour with the reason:
+*Ground: NOT ON THE SAFE SIDE: the terrain surface of the checks, "survey
+2026", could not be read (…)*, and what was taken instead: the ground shown,
+or none. The vegetation check, the shielding check and the fields' profiles
+and cuts say it among their notes, the reports where they name the ground
+(since 2026-12-27; before, only the log did). Open the project anew, or
+choose another surface for the checks, and run again.
+
 ## Under the sections
 
 While a job runs, a line per job with a spinner and its time

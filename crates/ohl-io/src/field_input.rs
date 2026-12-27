@@ -30,7 +30,10 @@ pub struct Gathered {
 
 /// The classes of `roles` in `scheme`; a role no class has is an error
 /// naming it and the scheme.
-fn classes(scheme: &ClassScheme, roles: &[String], what: &str) -> Result<Vec<u8>, String> {
+/// The classes of `scheme` with one of `roles` (`what`: the table's entry
+/// they are of, for the error), sorted, each once; a role no class has is
+/// an error.
+pub fn classes(scheme: &ClassScheme, roles: &[String], what: &str) -> Result<Vec<u8>, String> {
     let mut out = Vec::new();
     for r in roles {
         let c = scheme.codes_with_role(r);

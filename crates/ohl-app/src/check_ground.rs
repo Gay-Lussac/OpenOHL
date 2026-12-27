@@ -66,8 +66,37 @@ fn surface(model: &Model, name: &str) -> Ground {
     }
 }
 
+/// What a result says where the surface of the checks could not be read
+/// (2026-12-27: before, only the log did); none: it is there, or none is
+/// set.
+pub fn unread(model: &Model) -> Option<String> {
+    let set = model.check_surface.as_ref()?;
+    let (name, why) = model.check_ground_failed.as_ref()?;
+    if name != set || model.check_ground.is_some() {
+        return None;
+    }
+    let instead = if model.ground_for_checks().is_some() {
+        "the ground shown is taken instead, and where it lies lower a wire too near the ground is \
+         not found"
+    } else {
+        "there is no ground to check, so a wire too near the ground, or a tree that can fall onto \
+         one, is not found"
+    };
+    Some(format!(
+        "NOT ON THE SAFE SIDE: the terrain surface of the checks, \"{name}\", could not be read \
+         ({why}): {instead}. Safe: run again once it reads (the project opened anew), or with \
+         another surface for the checks (Project › Terrain)"
+    ))
+}
+
 /// The ground the checks use ([`Model::ground_for_checks`]) in words.
 pub fn of_checks(model: &Model) -> Ground {
+    if let Some(words) = unread(model) {
+        return Ground {
+            words,
+            lidar_cell: None,
+        };
+    }
     if let Some(n) = &model.check_surface {
         return surface(model, n);
     }
@@ -190,6 +219,37 @@ pub fn show(ui: &mut eframe::egui::Ui, notes: &[String]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A surface of the checks that cannot be read is said with the results
+    /// (2026-12-27: before, in the log only): by the line naming the
+    /// ground, in the not-safe colour, and wherever the ground is named; no
+    /// longer once another surface is set, or it is read.
+    #[test]
+    fn a_surface_not_read_is_said_with_the_result() {
+        let mut m = crate::tests::synthetic();
+        assert_eq!(unread(&m), None);
+        m.check_surface = Some("TIN 2025".into());
+        m.check_ground = None;
+        m.ensure_check_ground();
+        let said = unread(&m).expect("not in the project");
+        assert!(said.starts_with("NOT ON THE SAFE SIDE"), "{said}");
+        for words in ["\"TIN 2025\"", "could not be read", "is not found", "Safe:"] {
+            assert!(said.contains(words), "{said}");
+        }
+        let lines = notes(&m, [("ground 7 m", None)]);
+        assert_eq!(lines, [format!("Ground: {said}")]);
+        assert!(is_ground_line(&lines[0]));
+        assert_eq!(crate::reports::ground_words(&m), said);
+        let field = crate::field_ground::source(&m, &Default::default());
+        assert_eq!(field.read().unwrap().1, Some(said));
+        // Read, or another one set.
+        m.check_ground = m.ground.clone();
+        assert!(m.check_ground.is_some());
+        assert_eq!(unread(&m), None);
+        m.check_ground = None;
+        m.check_surface = Some("other".into());
+        assert_eq!(unread(&m), None);
+    }
 
     #[test]
     fn lidar_sources_read_back() {

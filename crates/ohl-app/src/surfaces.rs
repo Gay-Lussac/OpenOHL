@@ -456,6 +456,7 @@ impl SurfacesWindow {
                     Ok(terrain) => {
                         if model.check_surface.as_deref() == Some(name.as_str()) {
                             model.check_ground = Some(terrain);
+                            model.check_ground_failed = None;
                             model.revisions.ground = crate::revision::fresh();
                             changed = true;
                         }

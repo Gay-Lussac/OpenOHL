@@ -57,7 +57,7 @@ The question in short, the longer text in its **(?)**. **Buildings
 
 | Setting | Default | What it does — what changes in the result |
 |---|---|---|
-| the **point cloud's classes** — each with a **buildings** and a **ground** tick | the classes of the plugin's roles (its manifest: e.g. the scheme's building and ground classes) until you tick | the points the plugin builds the outlines from (buildings) and takes their ground heights from (ground). The classes are those in the cloud (hover: the count), else the class scheme's. A class ticked wrongly (vegetation as buildings) gives false buildings |
+| the **point cloud's classes** — each with a **buildings** and a **ground** tick | the classes of the plugin's roles (its manifest: e.g. the scheme's building and ground classes; the class scheme the project uses, also where it is not the point cloud's own) until you tick | the points the plugin builds the outlines from (buildings) and takes their ground heights from (ground). The classes are those in the cloud (hover: the count), else the class scheme's. A class ticked wrongly (vegetation as buildings) gives false buildings |
 | **The plugin's classes** | shown once a tick changed | back to the classes of the plugin's roles |
 | the **survey file's codes** — each with a **buildings** and a **ground** tick | none | the survey points (its `code` column) handed to the plugin as buildings or ground (its `building_codes`, `ground_codes`): a surveyed outline per breakline id. *No survey file: no survey codes* when the project has none |
 

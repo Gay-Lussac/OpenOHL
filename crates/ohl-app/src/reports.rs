@@ -642,6 +642,9 @@ fn rule_files_written(model: &Model) -> Vec<Option<std::time::SystemTime>> {
 
 /// The ground of the checks, with where it comes from.
 pub(crate) fn ground_words(model: &Model) -> String {
+    if let Some(unread) = crate::check_ground::unread(model) {
+        return unread;
+    }
     match &model.check_surface {
         Some(n) => format!("surface {n} (the checks' surface)"),
         None if !model.ground_source.is_empty() => model.ground_source.clone(),

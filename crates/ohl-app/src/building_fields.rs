@@ -304,6 +304,12 @@ impl BuildingFieldsWindow {
         let weather = solved.case.clone();
         let cloud = model.cloud.clone();
         let survey = model.sources.terrain.clone();
+        // The classes' roles as the window shows them: of the class scheme
+        // the project uses, which may be another than the cloud's own.
+        let scheme = match &model.scheme_failed {
+            Some(why) => Err(why.clone()),
+            None => Ok(model.scheme.clone()),
+        };
         let st = self.st.clone();
         let cancel = self.job.cancel_token();
         let asked = self.asked(model);
@@ -333,6 +339,7 @@ impl BuildingFieldsWindow {
                 &shapes,
                 &jumpers,
                 cloud.as_deref(),
+                scheme.as_ref().map_err(String::as_str),
                 survey.as_deref(),
                 &cancel,
             )?;
@@ -1172,8 +1179,39 @@ fn params_form(ui: &mut egui::Ui, text: &mut String) -> bool {
     changed
 }
 
+/// The point cloud's classes a run takes (the buildings', the ground's):
+/// those ticked, else those with the plugin's roles in `scheme`, the class
+/// scheme whose roles the window shows (2026-12-27: before, the cloud's own,
+/// also where the project uses another one). An error where nothing is
+/// ticked and a role has no class.
+fn classes_of(
+    st: &Stored,
+    table: &ohl_plugins::FieldInputTable,
+    scheme: Result<&ohl_lidar::ClassScheme, &str>,
+) -> Result<(Vec<u8>, Vec<u8>), String> {
+    let of = |chosen: &Option<Vec<u8>>, other: &Option<Vec<u8>>, roles: &[String], what: &str| {
+        match chosen {
+            Some(c) => Ok(c.clone()),
+            None if other.is_some() => {
+                let scheme = scheme?;
+                Ok(roles
+                    .iter()
+                    .flat_map(|r| scheme.codes_with_role(r))
+                    .collect())
+            }
+            None => ohl_io::field_input::classes(scheme?, roles, what),
+        }
+    };
+    let (b, g) = (&st.building_classes, &st.ground_classes);
+    Ok((
+        of(b, g, &table.roles, "roles")?,
+        of(g, b, &table.ground_roles, "ground-roles")?,
+    ))
+}
+
 /// Finds the buildings: gathers the plugin's points (the classes and
-/// codes chosen) and takes its presets.
+/// codes chosen; those not chosen, the classes with its roles in `scheme`)
+/// and takes its presets.
 #[allow(clippy::too_many_arguments)]
 fn find(
     plugin: &(String, PathBuf),
@@ -1184,6 +1222,7 @@ fn find(
     shapes: &[ohl_line::solve::SectionShape],
     jumpers: &[ohl_line::jumper::JumperShape],
     cloud: Option<&str>,
+    scheme: Result<&ohl_lidar::ClassScheme, &str>,
     survey: Option<&Path>,
     cancel: &ohl_core::budget::CancelToken,
 ) -> Result<Found, String> {
@@ -1235,21 +1274,10 @@ fn find(
         }
         _ => Vec::new(),
     };
-    let chosen = match (&st.building_classes, &st.ground_classes) {
-        (None, None) => None,
-        (b, g) => {
-            let scheme = match cloud_ref {
-                Some(c) if b.is_none() || g.is_none() => ohl_pointcloud::of_spec::scheme_of(c)?,
-                _ => ohl_lidar::ClassScheme::asprs(),
-            };
-            let role = |r: &[String]| -> Vec<u8> {
-                r.iter().flat_map(|x| scheme.codes_with_role(x)).collect()
-            };
-            Some((
-                b.clone().unwrap_or_else(|| role(&table.roles)),
-                g.clone().unwrap_or_else(|| role(&table.ground_roles)),
-            ))
-        }
+    // (Without a cloud: said by the gathering.)
+    let chosen = match cloud_ref {
+        Some(_) => Some(classes_of(st, &table, scheme)?),
+        None => st.building_classes.clone().zip(st.ground_classes.clone()),
     };
     let gathered = ohl_io::field_input::gather_classes(
         &table,
@@ -1288,4 +1316,49 @@ fn find(
         case: weather.name.clone(),
         notes,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The roles are those of the scheme given (the project's), the classes
+    /// ticked go before them; a role without a class is said unless the
+    /// other list is ticked; a scheme that could not be read is said, not
+    /// needed where both lists are ticked.
+    #[test]
+    fn the_classes_of_the_scheme_the_window_shows() {
+        let table = ohl_plugins::FieldInputTable {
+            roles: vec!["building".into()],
+            ground_roles: vec!["ground".into()],
+            ..Default::default()
+        };
+        let mut st = Stored::default();
+        let own = ohl_lidar::ClassScheme::asprs();
+        let mut ours = own.clone();
+        for c in &mut ours.classes {
+            // Another scheme: the buildings in class 17.
+            c.roles.retain(|r| r != "building");
+            if c.code == 17 {
+                c.roles.push("building".into());
+            }
+        }
+        assert!(ours.classes.iter().any(|c| c.code == 17));
+        let ground = own.codes_with_role("ground");
+        let take = |st: &Stored, s| classes_of(st, &table, s);
+        assert_eq!(take(&st, Ok(&ours)), Ok((vec![17], ground.clone())));
+        assert_eq!(
+            take(&st, Ok(&own)),
+            Ok((own.codes_with_role("building"), ground.clone()))
+        );
+        assert_eq!(take(&st, Err("not read")), Err("not read".into()));
+        let mut none = ours.clone();
+        none.classes.iter_mut().for_each(|c| c.roles.clear());
+        assert!(take(&st, Ok(&none)).unwrap_err().contains("building"));
+        st.building_classes = Some(vec![6, 40]);
+        assert_eq!(take(&st, Ok(&ours)), Ok((vec![6, 40], ground)));
+        assert_eq!(take(&st, Ok(&none)), Ok((vec![6, 40], vec![])));
+        st.ground_classes = Some(vec![2]);
+        assert_eq!(take(&st, Err("not read")), Ok((vec![6, 40], vec![2])));
+    }
 }

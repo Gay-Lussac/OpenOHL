@@ -911,6 +911,9 @@ pub struct Model {
     pub scan_times: std::collections::BTreeMap<String, String>,
     /// That surface, read.
     pub check_ground: Option<std::sync::Arc<Terrain>>,
+    /// The surface of the checks that could not be read, and why (said with
+    /// every result, [`crate::check_ground::unread`]).
+    pub check_ground_failed: Option<(String, String)>,
     /// The point cloud read (`FILE.ohl` or `FILE.ohl#name`).
     pub cloud: Option<String>,
     /// Orthophotos and drawings of the project (Project › Terrain › Backgrounds).
@@ -3088,6 +3091,7 @@ impl Model {
             check_surface: self.check_surface.clone(),
             scan_times: self.scan_times.clone(),
             check_ground: self.check_ground.clone(),
+            check_ground_failed: self.check_ground_failed.clone(),
             cloud: self.cloud.clone(),
             backgrounds: self.backgrounds.clone(),
             hidden_backgrounds: self.hidden_backgrounds.clone(),
@@ -3494,8 +3498,14 @@ impl Model {
             && self.check_ground.is_none()
         {
             match crate::surfaces::load(&self.sources.file, n) {
-                Ok(g) => self.check_ground = Some(std::sync::Arc::new(g)),
-                Err(e) => log::warn!("surface of the checks {n}: {e}"),
+                Ok(g) => {
+                    self.check_ground = Some(std::sync::Arc::new(g));
+                    self.check_ground_failed = None;
+                }
+                Err(e) => {
+                    log::warn!("surface of the checks {n}: {e}");
+                    self.check_ground_failed = Some((n.clone(), e));
+                }
             }
         }
     }
@@ -5596,6 +5606,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
     }
     // The surface of the checks (the project's choice).
     let check_surface = session.as_ref().and_then(crate::surfaces::check_surface);
+    let mut check_ground_failed = None;
     let check_ground = match &check_surface {
         None => None,
         Some(n) if Some(n) == surface_settings.active.as_ref() && ground.is_some() => None,
@@ -5603,6 +5614,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
             Ok(g) => Some(std::sync::Arc::new(g)),
             Err(e) => {
                 step(format!("surface of the checks {n} not read: {e}"), &mut log);
+                check_ground_failed = Some((n.clone(), e));
                 None
             }
         },
@@ -5689,6 +5701,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         check_surface,
         scan_times: Default::default(),
         check_ground,
+        check_ground_failed,
         ground_source,
         surface_settings,
         other_surfaces,

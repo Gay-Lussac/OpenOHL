@@ -8,6 +8,16 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (a surface of the checks that cannot be read is said with the result)
+
+Built, in active development (not approved yet).
+[Terrain surfaces](../user-guide/terrain-surfaces.md), [Buildings (fields)](../user-guide/building-fields.md).
+
+- **NOT ON THE SAFE SIDE with every result** that takes its ground from a surface which could not be read: which
+  one, why, and what was taken instead. Before, only the log said it.
+- **The buildings' classes come from the class scheme the window shows**, the project's: the plugin's roles were
+  looked up in the scheme beside the point cloud, which can be another.
+
 ## 2026-12-26 (a load case's own wind on a span is on a fixed post too)
 
 **Decisions:** (2026-12-26) "Yes go ahead", to repair it; (2026-12-27) "And post are also a good idea", after the comparison. Built, in active development (not approved yet).

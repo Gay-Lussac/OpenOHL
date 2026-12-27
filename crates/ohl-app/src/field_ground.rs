@@ -39,8 +39,8 @@ pub const SURVEY_CORRIDOR: f64 = 250.0;
 /// What a run reads its ground from, taken now (read in the background).
 #[derive(Debug, Clone)]
 pub enum Source {
-    /// Held by the model.
-    Held(Option<Arc<Terrain>>),
+    /// Held by the model, and a note (the checks' surface not read).
+    Held(Option<Arc<Terrain>>, Option<String>),
     /// A surface of the project file.
     Surface(std::path::PathBuf, String),
     /// The point cloud's ground classes in a corridor of the line.
@@ -115,15 +115,23 @@ pub fn ui(ui: &mut egui::Ui, id: &str, model: &Model, g: &mut FieldGround) {
     );
 }
 
+/// The ground of the checks, and what is said where it could not be read.
+fn of_checks(model: &Model) -> Source {
+    Source::Held(
+        model.ground_for_checks(),
+        crate::check_ground::unread(model),
+    )
+}
+
 /// The source of `g` in `model`, to read in the background.
 pub fn source(model: &Model, g: &FieldGround) -> Source {
     match g {
-        FieldGround::Checks => Source::Held(model.ground_for_checks()),
+        FieldGround::Checks => of_checks(model),
         FieldGround::Surface(n) => {
             // Held already: shared.
             let (held, _) = model.held_surfaces(std::slice::from_ref(n));
             match held.into_iter().next() {
-                Some((_, t)) => Source::Held(Some(t)),
+                Some((_, t)) => Source::Held(Some(t), None),
                 None => Source::Surface(model.sources.file.clone(), n.clone()),
             }
         }
@@ -133,7 +141,7 @@ pub fn source(model: &Model, g: &FieldGround) -> Source {
                 classes: model.scheme.codes_with_role("ground"),
                 corridor: ohl_lidar::Corridor::along_spans(&model.line, *d),
             },
-            None => Source::Held(model.ground_for_checks()),
+            None => of_checks(model),
         },
     }
 }
@@ -142,7 +150,7 @@ impl Source {
     /// The ground, and a note of where it came from (none: held).
     pub fn read(self) -> Result<(Option<Arc<Terrain>>, Option<String>), String> {
         match self {
-            Source::Held(t) => Ok((t, None)),
+            Source::Held(t, note) => Ok((t, note)),
             Source::Surface(file, name) => {
                 let t = crate::surfaces::load(&file, &name)?;
                 Ok((
