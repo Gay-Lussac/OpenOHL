@@ -1,0 +1,101 @@
+# Published cable cases: cables that several authors have computed since the
+# 1960s to check their methods. The expected values are the numbers PRINTED
+# in the papers, not another calculation of ours. Tolerance: half a unit of
+# the last printed digit; one value, the place x of pubcable-004, also takes
+# what the rounding of the printed inputs can move it, worked out there.
+#
+# Checked first by a calculation of our own without OpenOHL code,
+# benchmarks/wirefe/reference_published.py (the cable as an integral along
+# its length, Newton).
+#
+# Read in (the full text of these three):
+#   [DD] A. E. Dincer, A. Demir, "Application of Smoothed Particle
+#        Hydrodynamics to Structural Cable Analysis", Applied Sciences
+#        10(24), 2020, 8983, doi 10.3390/app10248983 (CC BY 4.0), Tables 1, 2
+#   [DP] A. Demir, U. Polat, "Methods for multi-segment continuous cable
+#        analysis", Challenge Journal of Structural Mechanics 9(2), 2023,
+#        48-54, doi 10.20528/cjsmec.2023.02.001 (CC BY 4.0), p. 51, Tables 1, 2
+#   [LHC] W. Li, Q. Huang, S. Chen, "A cable finite element formulation based
+#        on exact tension field for static nonlinear analysis of cable
+#        structures", arXiv 2401.05609, 2024: sec. 4.1, p. 19-23, Tables 1-4
+# Where the cases come from (NOT read, only their results as printed in the
+# papers above):
+#   W. T. O'Brien, A. J. Francis, "Cable movements under two-dimensional
+#        loads", Journal of the Structural Division ASCE 90, 1964, 89-123
+#   H. B. Jayaraman, W. C. Knudson, "A curved element for the analysis of
+#        cable structures", Computers & Structures 14, 1981, 325-333,
+#        doi 10.1016/0045-7949(81)90016-X ([DD] and [DP] give it another
+#        year and journal, those of Michalos and Birnstiel, 1962)
+
+[[case]]
+id = "pubcable-001"
+title = "35.586 kN on a cable of 304.8 m: the loaded point goes down 5.626 m and back 0.859 m"
+calculation = "wirefe.point_load"
+reference = "O'Brien & Francis, J. Struct. Div. ASCE 90, 1964, 89-123; Jayaraman & Knudson, Computers & Structures 14, 1981, 325-333; the numbers read in Dincer & Demir, Applied Sciences 10(24), 2020, 8983, doi 10.3390/app10248983, Tables 1 and 2"
+notes = """46.12 N/m, 548.4 mm², 131 GPa; under its own weight the point hangs at (121.92, -29.276) m and
+the middle of the cable at (152.40, -30.48) m [DD, Table 1]. The unstressed lengths are printed as
+125.88 and 186.85 m, rounded it seems to whole feet (413 and 613 ft): with them the point does not
+hang there and moves 5.631 and 0.861 m. The case takes the lengths that put it there
+(reference_published.py): 125.847012 and 186.855262 m; the middle, not used for it, then comes to
+-30.4801 m. The printed movement is that of Jayaraman & Knudson, Tibert, and Thai & Kim. The other
+authors print 5.592 ... 5.627 m and 0.855 ... 0.860 m; the oldest calculation (Michalos and
+Birnstiel 1962: 5.472 and 0.845 m) is the one far off. [DP, Table 1] gives a sag of 29.262 m
+instead; with it the movement would be 5.624 m."""
+max_seconds = 1.0
+inputs = { span = "304.8 m", unstressed_length = "312.702274 m", load_position = "125.847012 m", point_load = "35.586 kN", weight = "46.12 N/m", axial_stiffness = "71840400 N" }
+expected.bare_x_m = { value = 121.92, abs_tol = 0.005 }
+expected.bare_z_m = { value = -29.276, abs_tol = 0.0005 }
+expected.moved_z_m = { value = -5.626, abs_tol = 0.0005 }
+expected.moved_x_m = { value = -0.859, abs_tol = 0.0005 }
+
+[[case]]
+id = "pubcable-002"
+title = "A heavy cable, 308.8 m between supports 304.8 m apart, level"
+calculation = "wirefe.span"
+reference = "Li, Huang & Chen, arXiv 2401.05609, 2024, sec. 4.1, p. 19-23, case A: Table 1, p. 21 (position), Table 4, p. 23 (forces)"
+notes = """5 kN/m per metre of UNSTRESSED cable, EA = 131 GPa x 548.4 mm²: tensions of 2 % of EA, so
+the case tells apart how the weight is spread. The paper prints two sets of positions: its own
+element and 512 straight bars at 36.132 m, and a catenary element from earlier papers at 36.337 m.
+OpenOHL is the first. The second is what comes out when the 5 kN/m are taken per metre of the
+STRETCHED cable (reference_published.py: 36.3369 m): that cable weighs 2.3 % more. The half point
+is that of the unstressed length."""
+max_seconds = 1.0
+inputs = { unstressed_length = "308.8 m", chord_x = "304.8 m", chord_y = "0 m", chord_z = "0 m", axial_stiffness = "71840400 N", load_x = "0 N/m", load_y = "0 N/m", load_z = "-5000 N/m" }
+expected.half_x_m = { value = 152.40, abs_tol = 0.005 }
+expected.half_z_m = { value = -36.132, abs_tol = 0.0005 }
+expected.horizontal_n = { value = 1599970.0, abs_tol = 5.0 }
+expected.vertical_j_n = { value = 772000.0, abs_tol = 0.5 }
+
+[[case]]
+id = "pubcable-003"
+title = "The same cable, the far support 50 m higher"
+calculation = "wirefe.span"
+reference = "Li, Huang & Chen, arXiv 2401.05609, 2024, sec. 4.1, p. 19-23, case B: Table 2, p. 22 (position), Table 4, p. 23 (forces)"
+notes = """The other catenary element's column: (157.20, -5.9747) m; per metre of stretched cable our
+own calculation gives (157.202, -5.9682) m."""
+max_seconds = 1.0
+inputs = { unstressed_length = "308.8 m", chord_x = "304.8 m", chord_y = "0 m", chord_z = "50 m", axial_stiffness = "71840400 N", load_x = "0 N/m", load_y = "0 N/m", load_z = "-5000 N/m" }
+expected.half_x_m = { value = 157.16, abs_tol = 0.005 }
+expected.half_z_m = { value = -5.6887, abs_tol = 0.00005 }
+expected.horizontal_n = { value = 1844570.0, abs_tol = 5.0 }
+expected.vertical_j_n = { value = 1090300.0, abs_tol = 5.0 }
+
+[[case]]
+id = "pubcable-004"
+title = "The same cable, the far support 100 m higher"
+calculation = "wirefe.span"
+reference = "Li, Huang & Chen, arXiv 2401.05609, 2024, sec. 4.1, p. 19-23, case C: Table 3, p. 22 (position), Table 4, p. 23 (forces)"
+notes = """The other catenary element's column: (157.73, 32.683) m; per metre of stretched cable our
+own calculation gives (157.740, 32.691) m.
+The place x comes out as 157.56496 m, 0.04 mm outside what 157.57 can have been rounded from
+(157.565 ... 157.575). Its tolerance: 5 mm for the printed digit, and what the rounding of the
+printed inputs can move it (reference_published.py): the modulus 1.310e8 kN/m² (within 0.0005e8)
+1.42 mm, the area 548.4 mm² (within 0.05) 0.34 mm: 6.8 mm together. The paper's horizontal force,
+the same as ours to six digits, says that its inputs were as printed; the 0.04 mm are then more
+likely the paper's own last digits (its bar model prints 157.56 at 32 bars, 157.57 from 64)."""
+max_seconds = 1.0
+inputs = { unstressed_length = "308.8 m", chord_x = "304.8 m", chord_y = "0 m", chord_z = "100 m", axial_stiffness = "71840400 N", load_x = "0 N/m", load_y = "0 N/m", load_z = "-5000 N/m" }
+expected.half_x_m = { value = 157.57, abs_tol = 0.0068 }
+expected.half_z_m = { value = 33.277, abs_tol = 0.0005 }
+expected.horizontal_n = { value = 3179780.0, abs_tol = 5.0 }
+expected.vertical_j_n = { value = 1832560.0, abs_tol = 5.0 }

@@ -45,6 +45,7 @@ the engines are unchanged.
 | Closed forms (catenary, loads, Irvine) | \\( 10^{-8} \\) relative (\\( 10^{-9} \\) for loads) | exact; reference to \\( 10^{-12} \\) |
 | Change of state, sections, line models | \\( 10^{-7} \\) relative on forces and sags, \\( 10^{-6} \\) m on positions, \\( 10^{-6} \\)° on angles | iterative solvers converging far below it (FE: \\( 10^{-9} \\) of the loads) |
 | TB 324 | half a unit of the printed last digit | the brochure's rounding (tb324-016: within it since 2026-10-21, below) |
+| Published cables | half a unit of the printed last digit; one place also what the rounding of the printed inputs can move it (pubcable-004, below) | the papers' rounding |
 
 No tolerance was widened to make a case pass. One was tightened: tb324-016
 from 2.5 N to the printed rounding, 0.5 N, once the wire's own weight was
@@ -258,6 +259,80 @@ are in the case notes and the [theory](../theory/sagtension.md#sagging-outputs).
 | tbirv-001 | level 400 m, \\( L_0 \\) = 400.5 m | Irvine's equations (residual < \\( 10^{-12} \\) m) + reference | \\( 10^{-8} \\) |
 | tbirv-002 | inclined, vertex outside the span | Irvine + \\( T_j - T_i \approx wh(1 - \bar T/EA) \\) + reference | \\( 10^{-8} \\) |
 | tbirv-003 | taut 50 m with \\( L_0 \\) < chord | Irvine + parabolic estimate + reference | \\( 10^{-8} \\) |
+
+### Published cables (`benchmarks/wirefe/published.toml`)
+
+Cables that several authors have computed to check their methods. The
+expected values are the numbers printed in the papers. An own calculation
+without OpenOHL code (`benchmarks/wirefe/reference_published.py`: the cable as
+an integral along its length, Newton) checks the reading of the inputs first.
+
+| Case | What | Printed | OpenOHL | Tolerance |
+|---|---|---|---|---|
+| pubcable-001 | 35.586 kN on a cable over 304.8 m: how far the loaded point moves | 5.626 m down, 0.859 m back | 5.6256; 0.8594 m | 0.0005 m |
+| pubcable-002 | 308.8 m of cable of 5 kN/m between level supports 304.8 m apart: the point of half its length; the pull H, V at the far support | (152.40, −36.132) m; 1599.97, 772.000 kN | (152.400, −36.1320) m; 1599.967, 772.000 kN | half a digit |
+| pubcable-003 | the far support 50 m higher | (157.16, −5.6887) m; 1844.57, 1090.30 kN | (157.162, −5.6887) m; 1844.572, 1090.300 kN | half a digit |
+| pubcable-004 | the far support 100 m higher | (157.57, 33.277) m; 3179.78, 1832.56 kN | (157.565, 33.2772) m; 3179.784, 1832.564 kN | half a digit; x 6.8 mm |
+
+**pubcable-004**, the place x: 157.56496 m, 0.04 mm outside what 157.57 can
+have been rounded from. Its tolerance is 5 mm for the printed digit and 1.8 mm
+for what the rounding of the printed modulus and area can move it. The printed
+force H, the same as ours to six digits, says that the inputs were as printed;
+the 0.04 mm are then more likely the paper's own last digits.
+
+**pubcable-002 to 004** also tell how the weight is spread. The paper prints two
+sets of places, 0.2 to 0.6 m apart in height. OpenOHL is the paper's own
+element and its 512 and more straight bars: 5 kN/m per metre of *unstressed*
+cable. The column of the older catenary element (−36.337 m in case A) is what
+the same weight per metre of the *stretched* cable gives (−36.3369 m).
+
+**pubcable-001**: the unstressed lengths are printed rounded, it seems to whole
+feet; the case takes those that hang the point where the paper says
+(121.92, −29.276) m. The middle of the cable, not used for it, then hangs at
+−30.480 m, as printed.
+
+Where the numbers were read:
+
+- pubcable-001: A. E. Dincer, A. Demir, "Application of Smoothed Particle
+  Hydrodynamics to Structural Cable Analysis", *Applied Sciences* 10(24), 2020,
+  8983, [doi 10.3390/app10248983](https://doi.org/10.3390/app10248983), Tables
+  1 and 2; also in A. Demir, U. Polat, "Methods for multi-segment continuous
+  cable analysis", *Challenge Journal of Structural Mechanics* 9(2), 2023,
+  48–54, [doi 10.20528/cjsmec.2023.02.001](https://doi.org/10.20528/cjsmec.2023.02.001),
+  p. 51. The case comes from W. T. O'Brien, A. J. Francis, "Cable movements
+  under two-dimensional loads", *Journal of the Structural Division ASCE* 90,
+  1964, 89–123; the printed value is also that of H. B. Jayaraman, W. C.
+  Knudson, "A curved element for the analysis of cable structures", *Computers
+  & Structures* 14, 1981, 325–333,
+  [doi 10.1016/0045-7949(81)90016-X](https://doi.org/10.1016/0045-7949(81)90016-X).
+- pubcable-002 to 004: W. Li, Q. Huang, S. Chen, "A cable finite element
+  formulation based on exact tension field for static nonlinear analysis of
+  cable structures", 2024, [arXiv 2401.05609](https://arxiv.org/abs/2401.05609),
+  p. 19–23 (Tables 1 to 4).
+- O'Brien & Francis and Jayaraman & Knudson were not read themselves, only
+  their results as the papers above print them.
+
+**Published cases looked at and not used**, because an input would have been
+guessed:
+
+- *A cable whose end is moved* (A. H. Peyrot, A. M. Goulois, "Analysis of cable
+  structures", *Computers and Structures* 10(5), 1979, 805–813; in Demir &
+  Polat, case 2): the places of the end are only in a figure, and the printed
+  modulus does not fit the results. With the end moved in steps of 20 m and
+  3·10⁷ N for EA our calculation gives four of the five printed rows; both are
+  guesses.
+- *A cable over two rollers* (Demir & Polat, case 3): with the inputs printed the
+  middle span hangs 25.728 m down by our calculation, printed 25.867 m by the
+  authors' two methods and 25.925 m by a third program. With 40 K of warming,
+  which the paper does not mention, it would be 25.869 m: an input seems to be
+  missing.
+- *Cable nets* (the plane net and the saddle net of the literature): no open page
+  read gives the coordinates of their nodes.
+- *Sag tables of short spans between tension strings, a section of five spans*
+  (M. Kampik, P. Kubek, B. Krupanek, R. Bogacz, "Sag and Tension Calculations
+  for High-Voltage Overhead Line Conductors", *Energies* 17(12), 2024, 2967,
+  [doi 10.3390/en17122967](https://doi.org/10.3390/en17122967)): the article
+  gives neither the conductor's modulus nor its expansion.
 
 ### Insulators and blowout (`benchmarks/wirefe/textbook-insulators.toml`)
 
@@ -658,10 +733,26 @@ no hole where its data give none (roadmap O19).
 
 ## Not covered yet
 
-Time-based creep (not modelled), non-linear stress-strain against
-published curves (none provided; the non-linear cases use synthetic and
-invented curves), the temperatures in changing weather of TB 601's Annex E
-(only their start is a case), and bundles and jumpers by textbook cases. Line parameters: no openly
+Time-based creep (not modelled). For the wires, no openly readable published
+case with all of its inputs was found for:
+
+- **a conductor's measured stress-strain curves** taken through a change of
+  state (the non-linear cases use synthetic and invented curves);
+- **unequal ice on a real line of several spans** (`spancases`, `spanrules`:
+  invented sections against our own independent calculation);
+- **bundles** (subconductors with unequal loads, the bundle's twist) and
+  **jumpers**;
+- **a cable net**, and **a measured line** compared with its calculation, all of its data given.
+
+A wire running freely over a sheave (a section in the blocks) against a
+published case is **open**: 500 m of cable over a pulley on a level slot has
+three balances (Li, Huang & Chen, as above, p. 27–31). From a start near each,
+the solver gives the printed places, lengths and tensions of all three, but the
+middle one is unstable and the solver takes it for a stable one, also from starts
+farther away. It needs a span that sags more than about a third of its width.
+
+Also not covered: the temperatures in changing weather of TB 601's Annex E
+(only their start is a case). Line parameters: no openly
 published worked example of Carson's full series (only the first terms
 in the distribution examples) nor of sequence impedances with their
 inputs was found; those are checked against Carson's integral by

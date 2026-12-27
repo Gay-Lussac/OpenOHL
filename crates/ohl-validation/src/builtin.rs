@@ -648,7 +648,9 @@ impl Calculation for WireFeSpan {
     }
 
     fn description(&self) -> &'static str {
-        "Elastic catenary element (inputs: unstressed_length, chord_{x,y,z}, axial_stiffness, load_{x,y,z})"
+        "Elastic catenary element (inputs: unstressed_length, chord_{x,y,z}, axial_stiffness, \
+         load_{x,y,z}); also the downward pull vertical_j_n on the far end and the point of half \
+         the unstressed length, half_{x,z}_m"
     }
 
     fn run(&self, inputs: &Inputs) -> Result<Outputs, String> {
@@ -657,17 +659,18 @@ impl Calculation for WireFeSpan {
             axial_stiffness: quantity_input::<Force>(inputs, "axial_stiffness")?.si(),
             load: vector_input::<ForcePerLength>(inputs, "load")?,
         };
+        let chord = vector_input::<Length>(inputs, "chord")?;
         let state = props
-            .solve(
-                vector_input::<Length>(inputs, "chord")?,
-                None,
-                &default_element_budget(),
-            )
+            .solve(chord, None, &default_element_budget())
             .map_err(|e| e.to_string())?;
+        let half = props.point_at(chord, &state, props.unstressed_length / 2.0);
         Ok(outputs([
             ("horizontal_n", state.horizontal),
             ("tension_i_n", state.tension_i),
             ("tension_j_n", state.tension_j),
+            ("vertical_j_n", -state.force_j.z),
+            ("half_x_m", half.x),
+            ("half_z_m", half.z),
         ]))
     }
 }
@@ -681,7 +684,9 @@ impl Calculation for WireFePointLoad {
     }
 
     fn description(&self) -> &'static str {
-        "Level span with a point load at unstressed arc length load_position (two elements, Newton)"
+        "Level span with a point load at unstressed arc length load_position (two elements, \
+         Newton); bare_{x,z}_m: the point without the load, moved_{x,z}_m: by how much the load \
+         moves it"
     }
 
     fn run(&self, inputs: &Inputs) -> Result<Outputs, String> {
@@ -713,12 +718,23 @@ impl Calculation for WireFePointLoad {
         let s = model
             .solve(&default_fe_budget())
             .map_err(|e| e.to_string())?;
+        // Where the point hangs without the load.
+        let mut bare = model;
+        bare.nodes[1].load = Vector3::zeros();
+        let bare = bare
+            .solve(&default_fe_budget())
+            .map_err(|e| e.to_string())?;
+        let moved = s.positions[1] - bare.positions[1];
         Ok(outputs([
             ("horizontal_n", s.cables[0].horizontal),
             ("tension_i_n", s.cables[0].tension_i),
             ("tension_j_n", s.cables[1].tension_j),
             ("load_point_x_m", s.positions[1].x),
             ("load_point_z_m", s.positions[1].z),
+            ("bare_x_m", bare.positions[1].x),
+            ("bare_z_m", bare.positions[1].z),
+            ("moved_x_m", moved.x),
+            ("moved_z_m", moved.z),
         ]))
     }
 }
