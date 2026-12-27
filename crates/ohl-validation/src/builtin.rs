@@ -1104,8 +1104,8 @@ impl Calculation for ThermalSteady {
         "Steady-state thermal rating (inputs: method, diameter, ac_resistance [{temperature, \
          resistance}], optional kind (cable kind, default acsr: scales a single resistance), \
          emissivity, absorptivity, optional roughness, ambient = one .ohlta case, \
-         and max_temperature or current A; outputs: current_a, temperature_c, heat terms W/m, \
-         solar_altitude_deg, solar_azimuth_deg)"
+         and max_temperature or current A; outputs: current_a, temperature_c, \
+         resistance_ohm_per_m, heat terms W/m, solar_altitude_deg, solar_azimuth_deg)"
     }
 
     fn run(&self, inputs: &Inputs) -> Result<Outputs, String> {
@@ -1171,6 +1171,10 @@ impl Calculation for ThermalSteady {
         let mut out = outputs([
             ("current_a", balance.current),
             ("temperature_c", balance.temperature),
+            (
+                "resistance_ohm_per_m",
+                conductor.resistance(balance.temperature),
+            ),
             ("joule_w_per_m", balance.joule),
             ("solar_w_per_m", balance.solar.heat),
             ("convection_w_per_m", balance.convection),

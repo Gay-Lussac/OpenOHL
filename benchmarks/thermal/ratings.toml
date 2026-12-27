@@ -8,6 +8,17 @@
 # altitude ≈ 74.8°, azimuth ≈ 114°. Tolerances allow for the rounding of
 # the published values.
 #
+# thermal-009...011 check against the worked examples of CIGRE Technical
+# Brochure 601 (2014), "Guide for thermal rating calculations of overhead
+# lines", Annex E. Their inputs and printed results were read in the
+# acceptance tests of Statnett's open program linerate
+# (https://github.com/statnett/linerate, MIT licence, commit b38ddfc:
+# tests/acceptance_tests/test_cigre_ampacity_cases.py, test_thermal_model.py,
+# test_cigre_transient_cases.py), not in the brochure. linerate itself is not
+# used. Tolerances: half a unit of the last printed digit, except the
+# convection, a whole one: the brochure works with rounded steps (linerate's
+# tests say so and allow 0.5 W/m).
+#
 # The other cases check against an independent implementation of the same
 # published formulas (benchmarks/thermal/reference_thermal.py), not against
 # published results: they guard the formulas of each method, not the
@@ -86,7 +97,8 @@ id = "thermal-004"
 title = "CIGRE TB 601: Drake at 100 °C in the IEEE example's weather"
 calculation = "thermal.steady"
 reference = "Independent evaluation of the CIGRE TB 601 formulas (benchmarks/thermal/reference_thermal.py)"
-notes = "Albedo 0.1, clearness ratio 1, roughness 0.09"
+notes = """Albedo 0.1, clearness ratio 1, roughness 0.09. Until 2026-12-26 1000.98 A and 28.65 W/m of
+sun: the sky's diffuse light was weighted as in TB 207 (see thermal-009)."""
 [case.inputs]
 method = "cigre601"
 diameter = "28.14 mm"
@@ -100,10 +112,10 @@ roughness = 0.09
 max_temperature = "100 °C"
 ambient = { name = "example", air_temperature = "40 °C", wind_speed = "0.61 m/s", latitude = "30 °", day_of_year = 161, time = "11:00", line_azimuth = "90 °", clearness_ratio = 1.0, albedo = 0.1 }
 [case.expected]
-current_a = { value = 1000.982752, rel_tol = 1e-6 }
+current_a = { value = 1008.406159, rel_tol = 1e-6 }
 convection_w_per_m = { value = 83.608236, rel_tol = 1e-6 }
 radiation_w_per_m = { value = 39.131571, rel_tol = 1e-6 }
-solar_w_per_m = { value = 28.650146, rel_tol = 1e-6 }
+solar_w_per_m = { value = 27.249411, rel_tol = 1e-6 }
 solar_altitude_deg = { value = 74.810508, abs_tol = 1e-5 }
 
 [[case]]
@@ -111,6 +123,7 @@ id = "thermal-005"
 title = "CIGRE TB 601: elevation 1500 m, low wind at 30°, albedo 0.2"
 calculation = "thermal.steady"
 reference = "Independent evaluation of the CIGRE TB 601 formulas (benchmarks/thermal/reference_thermal.py)"
+notes = "Until 2026-12-26 597.27 A and 23.31 W/m of sun (see thermal-009)."
 [case.inputs]
 method = "cigre601"
 diameter = "28.14 mm"
@@ -124,9 +137,9 @@ roughness = 0.09
 max_temperature = "80 °C"
 ambient = { name = "mountain", air_temperature = "30 °C", wind_speed = "0.3 m/s", wind_angle = "30 °", elevation = "1500 m", latitude = "47 °", day_of_year = 200, time = "14:30", line_azimuth = "30 °", clearness_ratio = 0.9, albedo = 0.2 }
 [case.expected]
-current_a = { value = 597.272397, rel_tol = 1e-6 }
+current_a = { value = 607.295430, rel_tol = 1e-6 }
 convection_w_per_m = { value = 33.459515, rel_tol = 1e-6 }
-solar_w_per_m = { value = 23.312996, rel_tol = 1e-6 }
+solar_w_per_m = { value = 22.247093, rel_tol = 1e-6 }
 
 [[case]]
 id = "thermal-006"
@@ -168,6 +181,7 @@ ambient = { name = "mountain", air_temperature = "30 °C", wind_speed = "0.3 m/s
 [case.expected]
 current_a = { value = 652.365470, rel_tol = 1e-6 }
 convection_w_per_m = { value = 39.537618, rel_tol = 1e-6 }
+solar_w_per_m = { value = 23.312996, rel_tol = 1e-6 }
 
 [[case]]
 id = "thermal-008"
@@ -189,3 +203,88 @@ ambient = { name = "example", air_temperature = "40 °C", wind_speed = "0.61 m/s
 [case.expected]
 current_a = { value = 1010.422578, rel_tol = 1e-6 }
 convection_w_per_m = { value = 85.391240, rel_tol = 1e-6 }
+solar_w_per_m = { value = 28.650146, rel_tol = 1e-6 }
+
+[[case]]
+id = "thermal-009"
+title = "CIGRE TB 601's own example A: Drake at 100 °C, summer sun, 976 A"
+calculation = "thermal.steady"
+reference = "CIGRE Technical Brochure 601 (2014), Annex E, example A, printed results as read in the tests of linerate (Statnett, MIT licence, commit b38ddfc)"
+notes = """28.1 mm, outer wires 4.4 mm: roughness 4.4 / (2 (28.1 - 4.4)) = 0.09283. Wind at 60° to an
+east-west line, 10 June at 11:00, 30° north, albedo 0.1, clear sky. The sun is what tells the two
+brochures apart: the sky's diffuse light counts I_d (1 + π/2 F) by TB 601 (2014), eq. 9, p. 18:
+27.21 W/m; I_d π/2 (1 + F) by TB 207 (2002), eq. 47, p. 38, would give 28.61 W/m and 968.8 A,
+what OpenOHL computed for TB 601 until 2026-12-26. Both equations read in linerate's source."""
+[case.inputs]
+method = "cigre601"
+diameter = "28.1 mm"
+ac_resistance = [
+    { temperature = "25 °C", resistance = "7.283e-5 Ω/m" },
+    { temperature = "75 °C", resistance = "8.688e-5 Ω/m" },
+]
+emissivity = 0.8
+absorptivity = 0.8
+roughness = 0.0928270042194093
+max_temperature = "100 °C"
+ambient = { name = "A", air_temperature = "40 °C", wind_speed = "0.61 m/s", wind_angle = "60 °", latitude = "30 °", day_of_year = 161, time = "11:00", line_azimuth = "90 °", clearness_ratio = 1.0, albedo = 0.1 }
+[case.expected]
+resistance_ohm_per_m = { value = 9.3905e-5, abs_tol = 5e-10 }
+convection_w_per_m = { value = 77.6, abs_tol = 0.1 }
+radiation_w_per_m = { value = 39.1, abs_tol = 0.05 }
+solar_w_per_m = { value = 27.2, abs_tol = 0.05 }
+current_a = { value = 976.0, abs_tol = 0.5 }
+
+[[case]]
+id = "thermal-010"
+title = "CIGRE TB 601's own example B: Drake at 100 °C, 500 m up, autumn sun in hazy air, 1504 A"
+calculation = "thermal.steady"
+reference = "CIGRE Technical Brochure 601 (2014), Annex E, example B, printed results as read in the tests of linerate (Statnett, MIT licence, commit b38ddfc)"
+notes = """28.1 mm, outer wires 2.2 mm: roughness 2.2 / (2 (28.1 - 2.2)) = 0.04247. Wind at 80° to a
+north-south line, 3 October (day 276) at 14:00, 50° north, albedo 0.15, clearness ratio 0.5. The
+example's span slopes by 10°, which OpenOHL's rating does not take: the case is computed level.
+That, with 3 October as day 276 of an ordinary year, is the reading that gives the printed digits
+of the sun and the current; linerate dates the example 2016, a leap year (day 277: 13.54 W/m,
+1504.8 A), and with the slope the formulas give 12.7 or 14.7 W/m, by which end is higher
+(1507.8 or 1500.8 A). TB 207's weight of the diffuse light: 15.65 W/m, 1497.3 A. The brochure
+prints 1054 A, a slip for 1504 A, as linerate's test says (the printed heat terms give 1504 A)."""
+[case.inputs]
+method = "cigre601"
+diameter = "28.1 mm"
+ac_resistance = [
+    { temperature = "25 °C", resistance = "7.283e-5 Ω/m" },
+    { temperature = "75 °C", resistance = "8.688e-5 Ω/m" },
+]
+emissivity = 0.9
+absorptivity = 0.9
+roughness = 0.0424710424710425
+max_temperature = "100 °C"
+ambient = { name = "B", air_temperature = "20 °C", wind_speed = "1.66 m/s", wind_angle = "80 °", elevation = "500 m", latitude = "50 °", day_of_year = 276, time = "14:00", line_azimuth = "0 °", clearness_ratio = 0.5, albedo = 0.15 }
+[case.expected]
+resistance_ohm_per_m = { value = 9.3905e-5, abs_tol = 5e-10 }
+convection_w_per_m = { value = 172.1, abs_tol = 0.1 }
+radiation_w_per_m = { value = 54.0, abs_tol = 0.05 }
+solar_w_per_m = { value = 13.7, abs_tol = 0.05 }
+current_a = { value = 1504.0, abs_tol = 0.5 }
+
+[[case]]
+id = "thermal-011"
+title = "CIGRE TB 601's example with changing weather, its start: 802 A at night, 42.01 °C"
+calculation = "thermal.steady"
+reference = "CIGRE Technical Brochure 601 (2014), Annex E, the example with changing weather, printed results as read in the tests of linerate (Statnett, MIT licence, commit b38ddfc)"
+notes = """28.143 mm, outer wires 4.4 mm: roughness 4.4 / (2 (28.143 - 4.4)) = 0.09266. 24 °C, 1.9 m/s at
+55° to the line, no sun. Only the steady start: the brochure's temperatures after it
+come from its own time step."""
+[case.inputs]
+method = "cigre601"
+diameter = "28.143 mm"
+ac_resistance = [
+    { temperature = "25 °C", resistance = "0.0727e-3 Ω/m" },
+    { temperature = "75 °C", resistance = "0.0872e-3 Ω/m" },
+]
+emissivity = 0.8
+absorptivity = 0.8
+roughness = 0.0926588889356863
+current = 802
+ambient = { name = "night", air_temperature = "24 °C", wind_speed = "1.9 m/s", wind_angle = "55 °", solar_flux = "0 W/m²" }
+[case.expected]
+temperature_c = { value = 42.01, abs_tol = 0.005 }

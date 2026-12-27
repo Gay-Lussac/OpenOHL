@@ -119,6 +119,26 @@ fn methods_agree_within_a_few_percent() {
     assert!((cigre.current / ieee.current - 1.0).abs() < 0.15);
 }
 
+/// The sky's diffuse light: weight 1 by TB 601 (2014, eq. 9), π/2 by TB 207
+/// (2002, eq. 47); the beam and what the ground reflects the same.
+#[test]
+fn the_skys_light_by_each_brochure() {
+    let (beam, sky) = (900.0, 100.0);
+    let of = |diffuse, tb207| solar::cigre_on_conductor(beam, diffuse, 0.9, 0.8, 0.2, tb207);
+    let half_pi = std::f64::consts::FRAC_PI_2;
+    assert_eq!(of(0.0, false), of(0.0, true));
+    close(
+        of(sky, false) - of(0.0, false),
+        100.0 + 20.0 * half_pi,
+        1e-12,
+    );
+    close(of(sky, true) - of(0.0, true), 120.0 * half_pi, 1e-12);
+    // On the method's own path: more sun by TB 207 than by TB 601.
+    let (c, a) = (drake(), example_ambient());
+    let heat = |m| solar_gain(m, &c, &a).heat;
+    assert!(heat(Method::Cigre601) < heat(Method::Cigre207));
+}
+
 #[test]
 fn wind_along_the_line_and_night_change_the_rating() {
     let (c, a) = (drake(), example_ambient());

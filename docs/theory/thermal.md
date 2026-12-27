@@ -143,22 +143,51 @@ conductivity \\( 2.42\cdot10^{-2} + 7.2\cdot10^{-5}T_f \\), kinematic viscosity
 \\( 1.32\cdot10^{-5} + 9.5\cdot10^{-8}T_f \\) divided by the relative density
 \\( e^{-1.16\cdot10^{-4}y} \\), \\( Pr = 0.715 - 2.5\cdot10^{-4}T_f \\).
 
-**Solar heating** (TB 601), \\( P_S = \alpha_s I_T D \\) with
+**Solar heating**, \\( P_S = \alpha_s I_T D \\) with
 
-\\[ I_T = I_B\left(\sin\eta + \tfrac{\pi}{2}F\sin H_s\right) + I_d\,\tfrac{\pi}{2}(1 + F) \\]
+\\[ I_T = I_B\left(\sin\eta + \tfrac{\pi}{2}F\sin H_s\right) + I_d\left(1 + \tfrac{\pi}{2}F\right)
+\quad\text{(TB 601)}, \\]
+\\[ I_T = I_B\left(\sin\eta + \tfrac{\pi}{2}F\sin H_s\right) + I_d\,\tfrac{\pi}{2}(1 + F)
+\quad\text{(TB 207)}, \\]
 
 the direct beam \\( I_B \\) on a surface normal to it, the diffuse sky
 radiation \\( I_d \\) on a horizontal surface and the ground albedo F
 (default 0.1): the beam on the conductor, the sky over its upper half and
-the light reflected by the ground over its lower half. Clear sky:
+the light reflected by the ground over its lower half.
+
+*Source.* The first is equation 9, p. 18, of CIGRE Technical Brochure 601
+(2014), *Guide for thermal rating calculations of overhead lines*; the
+second equation 47, p. 38, of CIGRE Technical Brochure 207 (2002),
+*Thermal behaviour of overhead conductors*. Both were read in the source of
+Statnett's open program
+[linerate](https://github.com/statnett/linerate) (MIT licence, commit
+b38ddfc), which names equation and page, not in the brochures themselves.
+The results printed in TB 601's Annex E for its example A, read in
+linerate's tests, confirm the first: 27.2 W/m of sun and 976 A
+(27.21 W/m and 976.4 A by the formula; the second would give 28.61 W/m and
+968.8 A).
+
+**What the two differ in:** only the weight of the sky's diffuse light. TB
+207 takes it as coming evenly from the whole sky, which over the conductor's
+round upper half gives π/2 times \\( I_d D \\); TB 601 counts it once,
+\\( I_d D \\). At a clear summer noon that is 4 to 5 % less sun; for a
+conductor at 80 °C in air of 35 °C about 1 % more current in a wind of
+0.6 m/s across it, 2 to 3 % in still air, up to 5 % in still, hazy air
+(clearness ratio 0.5), and more in % where the maximum temperature is near
+what the sun alone gives. OpenOHL used TB 207's weight for both methods until
+2026-12-26: its ratings by TB 601 were then a little lower than the
+brochure's, on the safe side. To keep the larger weight, choose the method
+TB 207 (its convection differs too).
+
+Clear sky:
 \\( I_B(0) = N_s\,1280\sin H_s/(\sin H_s + 0.314) \\), at elevation y
 \\( I_B = I_B(0)[1 + 1.4\cdot10^{-4}y(1367/I_B(0) - 1)] \\),
 \\( I_d = (430.5 - 0.3288\,I_B)\sin H_s \\). The clearness ratio \\( N_s \\)
 is taken 1.0 for a clear and 0.8 for an industrial atmosphere unless a case
 gives one (that mapping is an assumption of OpenOHL). **Simplification:**
 that mapping; an industrial atmosphere with clearer air than 0.8 heats more
-than computed. Exact: the clearness ratio measured or given by the case. TB 207 is computed with
-the same solar model here.
+than computed. Exact: the clearness ratio measured or given by the case. For
+TB 207, \\( I_B \\) and \\( I_d \\) are TB 601's here.
 
 **What OpenOHL leaves out:** the radial temperature difference inside the
 conductor (TB 601 section 4, IEEE 738 clause 4.5), magnetic heating of
@@ -313,9 +342,17 @@ temperature (a current carried long enough for the conductor to settle).
   guard the implementation of the
   formulas, not the methods themselves.
 
-No published CIGRE TB 601 worked example is used yet; in the IEEE example's
-weather TB 601 gives 1001 A and TB 207 1010 A (more solar heating from the
-diffuse and reflected light, slightly more convection).
+- `thermal-009…011` — the worked examples of CIGRE TB 601 (2014), Annex E,
+  their printed results read in the tests of linerate (above): example A
+  (Drake at 100 °C, 40 °C air, summer sun) 77.6, 39.1 and 27.2 W/m and 976 A,
+  example B (500 m up, hazy autumn sun) 172.1, 54 and 13.7 W/m and 1504 A, and
+  the steady start of the example with changing weather, 42.01 °C at 802 A at
+  night. OpenOHL gives 77.67, 39.08, 27.21 W/m and 976.4 A; 172.18, 54.00,
+  13.68 W/m and 1504.3 A; 42.007 °C.
+
+In the IEEE example's weather TB 601 gives 1008 A and TB 207 1010 A (more
+solar heating from the diffuse and reflected light, slightly more
+convection).
 
 ## References
 

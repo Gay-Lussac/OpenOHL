@@ -18,7 +18,8 @@
 //! - **CIGRE TB 601** (2014) ([`cigre`], direct and diffuse irradiance
 //!   with ground albedo [`solar::cigre_irradiance`]);
 //! - **CIGRE TB 207** (2002), the older brochure: as TB 601 but for its air
-//!   properties and low-wind rule (see [`cigre`]).
+//!   properties and low-wind rule (see [`cigre`]) and for the weight of the
+//!   sky's diffuse light ([`solar::cigre_on_conductor`]).
 //!
 //! The conductor temperature is taken uniform (no radial temperature
 //! difference between core and surface).
@@ -371,11 +372,15 @@ pub fn solar_gain(method: Method, c: &Conductor, a: &Ambient) -> SolarGain {
                 Method::Cigre601 | Method::Cigre207 => {
                     let ns = clearness.unwrap_or_else(|| atmosphere.clearness_ratio());
                     let (beam, diffuse) = solar::cigre_irradiance(sun.altitude, a.elevation, ns);
-                    let half_pi = std::f64::consts::FRAC_PI_2;
                     let sin_h = sun.altitude.to_radians().sin().max(0.0);
-                    let albedo = c.albedo(a);
-                    beam * (sin_theta + half_pi * albedo * sin_h)
-                        + diffuse * half_pi * (1.0 + albedo)
+                    solar::cigre_on_conductor(
+                        beam,
+                        diffuse,
+                        sin_theta,
+                        sin_h,
+                        c.albedo(a),
+                        method == Method::Cigre207,
+                    )
                 }
             };
             SolarGain {

@@ -49,7 +49,11 @@ the check windows' sections
 **Method**, on every page: **IEEE 738** (the default), **CIGRE TB 601**
 or **CIGRE TB 207** — the same for every page. They differ mostly in the
 convection at low wind and the sun's heat: a few % to 10 % on the
-current, a few °C on the temperature
+current, a few °C on the temperature. The two CIGRE brochures also count
+the sky's diffuse light differently, TB 601 less of it (since 2026-12-26 as
+the brochure does: its ratings in the sun rose a little, about 1 % in light
+wind and 2 to 3 % in still air at 80 °C; the earlier ones were on the safe
+side)
 ([IEEE Std 738-2012](../theory/thermal.md#ieee-std-738-2012),
 [CIGRE TB 601 and TB 207](../theory/thermal.md#cigre-tb-601-and-tb-207)).
 

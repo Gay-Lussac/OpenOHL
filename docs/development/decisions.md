@@ -8,6 +8,24 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-26 (the sun's heat by CIGRE TB 601)
+
+**Decision (2026-12-26):** "Sure and make sure to mention the source clearly", to taking TB 601's own formula. Built, in
+active development (not approved yet). [Theory](../theory/thermal.md#cigre-tb-601-and-tb-207).
+
+- **The method CIGRE TB 601 counts the sky's diffuse light as the brochure does**, \\( I_d(1 + \frac{\pi}{2}F) \\): CIGRE
+  Technical Brochure 601 (2014), *Guide for thermal rating calculations of overhead lines*, equation 9, p. 18. Until now
+  it took the older brochure's, \\( I_d\frac{\pi}{2}(1 + F) \\): CIGRE Technical Brochure 207 (2002), *Thermal behaviour of
+  overhead conductors*, equation 47, p. 38. The method TB 207 keeps that one; IEEE 738, the default, is not touched.
+- **Where it was read:** the source and tests of Statnett's open program
+  [linerate](https://github.com/statnett/linerate) (MIT licence, commit b38ddfc), which name equation and page; not the
+  brochures themselves. The results printed in TB 601's Annex E, example A (27.2 W/m of sun, 976 A), confirm it:
+  OpenOHL gave 28.6 W/m and 969 A, now 27.21 W/m and 976.4 A.
+- **Ratings by CIGRE TB 601 in the sun rise a little**; the earlier ones were on the safe side. At night, with a given
+  irradiance and by the other methods nothing changes.
+- **Cases:** examples A and B and the start of the example with changing weather
+  ([thermal-009…011](../validation/textbook.md#thermal-rating-cigre-tb-601-benchmarksthermalratingstoml)).
+
 ## 2026-12-27 (the notes of the heights, the criteria and three more windows)
 
 Built, in active development (not approved yet). [Reports](../user-guide/reports.md#structure-heights), roadmap O34

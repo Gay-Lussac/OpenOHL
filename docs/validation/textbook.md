@@ -335,6 +335,31 @@ Two cases need a word:
 - *sec. 5.4.3* (creep formula, 649 µstrain): OpenOHL takes creep from
   curves or as a temperature shift, not from that formula.
 
+### Thermal rating, CIGRE TB 601 (`benchmarks/thermal/ratings.toml`)
+
+The worked examples of CIGRE Technical Brochure 601 (2014), *Guide for
+thermal rating calculations of overhead lines*, Annex E. Their inputs and
+printed results were read in the acceptance tests of Statnett's open program
+[linerate](https://github.com/statnett/linerate) (MIT licence, commit
+b38ddfc), not in the brochure; the program itself is not used. Method:
+[Thermal rating](../theory/thermal.md#cigre-tb-601-and-tb-207).
+
+| Case | What | Printed | OpenOHL | Tolerance |
+|---|---|---|---|---|
+| thermal-009 | example A: Drake at 100 °C, 40 °C air, 0.61 m/s at 60°, June sun | convection 77.6, radiation 39.1, sun 27.2 W/m; 976 A | 77.67, 39.08, 27.21 W/m; 976.4 A | 0.1; 0.05; 0.05 W/m; 0.5 A |
+| thermal-010 | example B: Drake at 100 °C, 20 °C air, 1.66 m/s at 80°, 500 m up, October sun, clearness 0.5 | 172.1, 54, 13.7 W/m; 1504 A | 172.18, 54.00, 13.68 W/m; 1504.3 A | the same |
+| thermal-011 | the example with changing weather, its steady start: 802 A at night | 42.01 °C | 42.007 °C | 0.005 °C |
+
+Half a unit of the printed digit, for the convection a whole one (the
+brochure works with rounded steps). Example B's span slopes by 10°, which
+OpenOHL's rating does not take: its sun and current are computed level, with
+3 October as day 276 (an ordinary year). That reading gives the printed
+digits; as day 277 (2016, linerate's date) the sun is 13.54 W/m, and with the
+slope 12.7 or 14.7 W/m. Example A is the firm check of the sun, B a weaker one.
+Example A showed that OpenOHL weighted the sky's diffuse light as TB 207
+does, not as TB 601: corrected 2026-12-26 ([Thermal
+rating](../theory/thermal.md#cigre-tb-601-and-tb-207)).
+
 ### Line parameters (`benchmarks/electrical/published.toml`, `earth-return.toml`)
 
 Calculations `electrical.parameters` (the phase matrices of parallel wires,
@@ -635,8 +660,8 @@ no hole where its data give none (roadmap O19).
 
 Time-based creep (not modelled), non-linear stress-strain against
 published curves (none provided; the non-linear cases use synthetic and
-invented curves), thermal ratings against a published TB 601
-example (none provided yet), and bundles and jumpers by textbook cases. Line parameters: no openly
+invented curves), the temperatures in changing weather of TB 601's Annex E
+(only their start is a case), and bundles and jumpers by textbook cases. Line parameters: no openly
 published worked example of Carson's full series (only the first terms
 in the distribution examples) nor of sequence impedances with their
 inputs was found; those are checked against Carson's integral by

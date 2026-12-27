@@ -195,6 +195,40 @@ pub fn cigre_irradiance(altitude: f64, elevation: f64, clearness: f64) -> (f64, 
     (beam, diffuse)
 }
 
+/// The sunlight a conductor takes, W per m² of its projected area (its
+/// diameter times its length): the direct beam `beam` at the angle whose
+/// sine is `sin_eta`, the sky's diffuse light `diffuse` and what a ground of
+/// albedo \\( F \\) reflects, the sun's altitude's sine `sin_h`.
+///
+/// CIGRE Technical Brochure 601 (2014), *Guide for thermal rating
+/// calculations of overhead lines*, equation 9, p. 18:
+///
+/// \\[ I_T = I_B\left(\sin\eta + \tfrac{\pi}{2} F \sin H_s\right)
+///     + I_d\left(1 + \tfrac{\pi}{2} F\right) \\]
+///
+/// With `tb207`, CIGRE Technical Brochure 207 (2002), *Thermal behaviour of
+/// overhead conductors*, equation 47, p. 38, which takes the diffuse light
+/// as coming evenly from the whole sky:
+/// \\( I_d\,\tfrac{\pi}{2}(1 + F) \\) in place of the last term.
+///
+/// Both equations were read in the source of Statnett's open program
+/// linerate (<https://github.com/statnett/linerate>, MIT licence, commit
+/// b38ddfc), not in the brochures; the values printed in TB 601's Annex E,
+/// example A, as linerate's tests give them (27.2 W/m, 976 A), confirm the
+/// first (validation case `thermal-009`).
+pub fn cigre_on_conductor(
+    beam: f64,
+    diffuse: f64,
+    sin_eta: f64,
+    sin_h: f64,
+    albedo: f64,
+    tb207: bool,
+) -> f64 {
+    let half_pi = std::f64::consts::FRAC_PI_2;
+    let sky = if tb207 { half_pi } else { 1.0 };
+    beam * (sin_eta + half_pi * albedo * sin_h) + diffuse * (sky + half_pi * albedo)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

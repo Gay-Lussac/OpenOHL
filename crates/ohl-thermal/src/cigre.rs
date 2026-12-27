@@ -20,7 +20,9 @@
 //!   and kinematic viscosity with a relative density
 //!   \\( e^{-1.16 \cdot 10^{-4} y} \\) and a linear Prandtl number;
 //! - **low wind** (below 0.5 m/s) — TB 601 takes at least
-//!   \\( 0.55\,Nu_{90} \\); TB 207 at least the Nusselt number at δ = 45°.
+//!   \\( 0.55\,Nu_{90} \\); TB 207 at least the Nusselt number at δ = 45°;
+//! - **the sky's diffuse light** — weighted 1 by TB 601, π/2 by TB 207
+//!   ([`crate::solar::cigre_on_conductor`]).
 //!
 //! Either way the largest of forced, low-wind and natural convection is
 //! used. Reynolds numbers below 100 and Gr·Pr beyond 10⁶ use the nearest

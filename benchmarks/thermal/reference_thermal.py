@@ -137,7 +137,15 @@ def cigre_terms(ts, a, solar_heat, tb207):
     return pc, pr_, solar_heat
 
 
-def cigre_solar(a):
+def cigre_solar(a, tb207):
+    """The sun on the conductor, W/m. The sky's diffuse light counts
+    I_d (1 + pi/2 F) by CIGRE Technical Brochure 601 (2014), "Guide for
+    thermal rating calculations of overhead lines", eq. 9, p. 18, and
+    I_d pi/2 (1 + F) by CIGRE Technical Brochure 207 (2002), "Thermal
+    behaviour of overhead conductors", eq. 47, p. 38. Both read in the source
+    of Statnett's open program linerate (https://github.com/statnett/linerate,
+    MIT licence, commit b38ddfc), not in the brochures; the printed values of
+    TB 601's Annex E, example A (below), confirm the first."""
     if "flux" in a:
         return a["alpha"] * a["flux"] * D, None
     alt, az, theta = sun_angles(a["lat"], a["day"], a["hour"], a["line_az"], 23.3)
@@ -148,7 +156,7 @@ def cigre_solar(a):
     ib = ib0 * (1 + 1.4e-4 * a["he"] * (1367 / ib0 - 1))
     idf = (430.5 - 0.3288 * ib) * s
     f = a["albedo"]
-    it = ib * (math.sin(math.radians(theta)) + math.pi / 2 * f * s) + idf * math.pi / 2 * (1 + f)
+    it = ib * (math.sin(math.radians(theta)) + math.pi / 2 * f * s) + idf * ((math.pi / 2 if tb207 else 1.0) + math.pi / 2 * f)
     return a["alpha"] * it * D, (alt, az)
 
 
@@ -156,7 +164,7 @@ def terms(method, ts, a):
     if method == "ieee738":
         qs, sun = ieee_solar(a)
         return ieee_terms(ts, a, qs), sun
-    qs, sun = cigre_solar(a)
+    qs, sun = cigre_solar(a, method == "cigre207")
     return cigre_terms(ts, a, qs, method == "cigre207"), sun
 
 
@@ -186,7 +194,34 @@ MOUNTAIN = dict(ta=30.0, v=0.3, phi=30.0, he=1500.0, eps=0.6, alpha=0.7, rs=0.09
                 lat=47.0, day=200, hour=14.5, line_az=30.0, atm="industrial", ns=0.9, albedo=0.2)
 WINDY = dict(ta=25.0, v=3.0, phi=45.0, he=300.0, eps=0.5, alpha=0.5, rs=0.03, flux=900.0)
 
+# CIGRE Technical Brochure 601 (2014), Annex E: examples A and B and the start
+# of the example with changing weather, as linerate's tests hold them
+# (tests/acceptance_tests, commit b38ddfc). Outer wires of 4.4 mm (B: 2.2 mm).
+# 10 June and 3 October: days 161 and 276 of an ordinary year. B's span slopes
+# by 10 degrees, which these formulas do not use: its values come out without.
+TB601_A = dict(ta=40.0, v=0.61, phi=60.0, he=0.0, eps=0.8, alpha=0.8, rs=4.4 / (2 * (28.1 - 4.4)),
+               lat=30.0, day=161, hour=11.0, line_az=90.0, ns=1.0, albedo=0.1)
+TB601_B = dict(ta=20.0, v=1.66, phi=80.0, he=500.0, eps=0.9, alpha=0.9, rs=2.2 / (2 * (28.1 - 2.2)),
+               lat=50.0, day=276, hour=14.0, line_az=0.0, ns=0.5, albedo=0.15)
+TB601_T = dict(ta=24.0, v=1.9, phi=55.0, he=0.0, eps=0.8, alpha=0.8,
+               rs=4.4 / (2 * (28.143 - 4.4)), flux=0.0)
+
+
+def tb601_annex_e():
+    global D, R25, R75
+    kept = D, R25, R75
+    D = 0.0281
+    print("TB 601 Annex E, printed: A 77.6, 39.1, 27.2 W/m, 976 A; B 172.1, 54, 13.7 W/m, 1504 A")
+    for name, a in (("A", TB601_A), ("B", TB601_B)):
+        i, qc, qr, qs, _ = ampacity("cigre601", a, 100.0)
+        print(f"  {name}: {qc:.3f}, {qr:.3f}, {qs:.3f} W/m, {i:.2f} A")
+    D, R25, R75 = 0.028143, 0.0727e-3, 0.0872e-3
+    print(f"  802 A at night, printed 42.01 C: {temperature('cigre601', TB601_T, 802.0):.4f} C")
+    D, R25, R75 = kept
+
+
 if __name__ == "__main__":
+    tb601_annex_e()
     for method in ("ieee738", "cigre601", "cigre207"):
         for name, a, tmax in (("example", EXAMPLE, 100.0), ("mountain", MOUNTAIN, 80.0)):
             i, qc, qr, qs, sun = ampacity(method, a, tmax)
