@@ -85,6 +85,34 @@ fn ground(what: Passes, deep: f64) -> String {
     )
 }
 
+/// The same ground in four boreholes round the structures: straight between
+/// them, so as deep everywhere, and every foot has its own depths from them.
+fn drilled(what: Passes, deep: f64) -> String {
+    let below = if what == Passes::Layer { GRAVEL } else { FIRM };
+    let mut out = format!(
+        "id = \"G\"\norigin = \"test\"\ndug_away_to = \"0 m\"\nslope = \"0 deg\"\n\
+         [[layer]]\nname = \"One\"\n{FIRM}\n[[layer]]\nname = \"Two\"\n{below}"
+    );
+    for (name, [x, y]) in [
+        ("A", [-9.0, 0.0]),
+        ("B", [9.0, 0.0]),
+        ("C", [9.0, 2.0 * OFF]),
+        ("D", [-9.0, 2.0 * OFF]),
+    ] {
+        let at = deep + (y - OFF) * FALLS;
+        let (border, water) = if what == Passes::Water {
+            (15.0, at)
+        } else {
+            (at, 0.7)
+        };
+        out += &format!(
+            "[[borehole]]\nname = \"{name}\"\nat = [{x:?}, {y:?}]\nwater = \"{water} m\"\n\
+             layer = [{{ name = \"One\", to = \"{border} m\" }}, {{ name = \"Two\", to = \"20 m\" }}]\n"
+        );
+    }
+    out
+}
+
 /// `foundation` in it, the structure `ahead` m further along the line.
 fn run(foundation: &str, ground: &str, ahead: f64) -> Results {
     let foundation = FoundationType::parse(foundation).unwrap();
@@ -233,10 +261,22 @@ fn apart(a: &[(String, f64)], b: &[(String, f64)]) -> (f64, String) {
 /// `what` passes the depths `at` of `foundation`: right beside one, and
 /// a millimetre above and below it (5 cm where nothing changes at the
 /// border), nothing differs by more than `most`.
-fn passes((name, method): (&str, &str), foundation: &str, at: &[f64], what: Passes, most: f64) {
+fn passes(named: (&str, &str), foundation: &str, at: &[f64], what: Passes, most: f64) {
+    passes_in(ground, named, foundation, at, what, most);
+}
+
+/// The same in the ground as `made`.
+fn passes_in(
+    made: fn(Passes, f64) -> String,
+    (name, method): (&str, &str),
+    foundation: &str,
+    at: &[f64],
+    what: Passes,
+    most: f64,
+) {
     const NEAR: [f64; 7] = [7e-4, 3e-4, 1e-4, 3e-5, 1e-5, 2e-6, 3e-7];
     for deep in at {
-        let g = ground(what, *deep);
+        let g = made(what, *deep);
         let of = |off: f64| numbers(&run(foundation, &g, off / FALLS));
         let mut worst = (0.0, String::new(), 0.0);
         for side in [-1.0, 1.0] {
@@ -352,4 +392,18 @@ fn a_border_that_passes_piles_own_depths() {
         Passes::Layer,
         1e-2,
     );
+}
+
+/// Between boreholes every foot has depths of its own, so a border comes as
+/// near to the pole's by chance alone.
+#[test]
+fn a_border_between_boreholes_that_passes_a_poles_own_depths() {
+    for (what, most) in [
+        (Passes::Nothing, 1e-3),
+        (Passes::Layer, 1e-2),
+        (Passes::Water, 1e-2),
+    ] {
+        let named = ("pole between boreholes", "bending-pole");
+        passes_in(drilled, named, POLE, &[1.2, 2.4], what, most);
+    }
 }

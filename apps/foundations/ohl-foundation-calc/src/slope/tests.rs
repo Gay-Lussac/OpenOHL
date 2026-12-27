@@ -1155,3 +1155,207 @@ fn a_limit_by_the_estimate() {
 
 // The surface from the line's terrain.
 mod terrain;
+
+/// A cut `high` m high at `steep`, in one soil, its foot at 0.
+fn cut_at(steep: f64, high: f64, soil: [f64; 3]) -> Section {
+    let back = high / steep.tan();
+    section(
+        &[[-80.0, high], [-back, high], [0.0, 0.0], [60.0, 0.0]],
+        &[],
+        &[soil],
+        None,
+    )
+}
+
+/// A wedge on a plane from the foot of a cut, `strong` its cohesion (Pa) and
+/// friction: K. Culmann's, here by its two balances of forces and the
+/// flattest to the steepest plane.
+fn wedge(steep: f64, high: f64, [cohesion, angle, weight]: [f64; 3]) -> (f64, f64) {
+    let friction = angle.to_radians().tan();
+    (1..4000)
+        .map(|k| {
+            let plane = steep * f64::from(k) / 4000.0;
+            let (sin, cos) = plane.sin_cos();
+            let long = high / sin;
+            // (Its area: the triangle over the plane less the one before the
+            // cut.)
+            let down = weight * 1e3 * high * high / 2.0 * (1.0 / plane.tan() - 1.0 / steep.tan());
+            let f = (cohesion * 1e3 * long + down * cos * friction) / (down * sin);
+            (f, plane)
+        })
+        .fold((f64::INFINITY, 0.0), |a, b| if b.0 < a.0 { b } else { a })
+}
+
+/// A strip load on clay by the worst circle through its edge, over c.
+fn by_circles() -> f64 {
+    // Its middle right of the uphill edge by a, up by h, for a strip 1 wide
+    // that turns downhill: q · (1/2 − a)… = c R² 2 θ.
+    let mut least = f64::INFINITY;
+    for i in 0..=400 {
+        for j in 1..=400 {
+            let (a, h) = (f64::from(i) * 5e-3, f64::from(j) * 5e-3);
+            let r2 = a * a + h * h;
+            let half = (r2.sqrt().recip() * h).acos();
+            // (The load turns it about its middle over the lever a − 1/2,
+            // the other way round.)
+            let lever = a - 0.5;
+            if lever > 0.0 {
+                least = least.min(2.0 * half * r2 / lever);
+            }
+        }
+    }
+    least
+}
+
+/// The search from the edge of `cut`, or under a strip load.
+fn seen(section: &Section, stands: &[Stands], pull: Pull, grid: &Grid) -> Found {
+    let (begins, ends, lowest_at) = if stands.is_empty() {
+        ([-0.02, -40.0], [-0.01, 20.0], -20.0)
+    } else {
+        ([-1.5, -20.0], [1.5, 20.0], -40.0)
+    };
+    lowest(
+        &Look {
+            section,
+            begins,
+            ends,
+            lowest: lowest_at,
+            stands,
+            holds: (!stands.is_empty()).then_some(0),
+            under: None,
+            before: None,
+            pull,
+        },
+        grid,
+    )
+}
+
+/// What the program counts: the lowest with an answer, or one lower still by
+/// Bishop's formula alone.
+fn counts(found: &Found) -> f64 {
+    let own = found.worst.as_ref().map(|w| w.solved.factor);
+    let doubt = found.doubt.as_ref().map(|d| d.factor);
+    own.into_iter().chain(doubt).fold(f64::INFINITY, f64::min)
+}
+
+/// Ground falling at `slope` from 1.5 m beside the middle of a strip load 3 m
+/// wide of so many times c, clay of 50 kPa and `weight`, kN/m³.
+fn strip_on(slope: f64, weight: f64, over: f64) -> (Section, [Stands; 1]) {
+    let c = 50.0;
+    let low = -30.0 * slope.tan();
+    let top = [[-60.0, 0.0], [1.5, 0.0], [31.5, low], [60.0, low]];
+    let load = [over * c * 1e3 * 3.0, 0.0, 0.0];
+    let stands = Stands {
+        from: -1.5,
+        to: 1.5,
+        base: 0.0,
+        load,
+    };
+    (section(&top, &[], &[[c, 0.0, weight]], None), [stands])
+}
+
+/// A steep cut slides on a plane from its foot: K. Culmann 1866. No body
+/// found may ask for more than that plane does. Without cracks, as he has it;
+/// and as the program counts them, which is lower still.
+#[test]
+fn a_steep_cut_slides_no_later_than_on_culmanns_plane() {
+    for (steep, soil, least) in [
+        (60.0_f64, [10.0, 25.0, 19.0], 0.70),
+        (75.0, [20.0, 0.0, 19.0], 0.82),
+        (85.0, [10.0, 25.0, 19.0], 0.92),
+    ] {
+        let steep = steep.to_radians();
+        let (plane, at) = wedge(steep, 5.0, soil);
+        // By hand the lowest plane lies half way between the cut and the
+        // friction called on, tan φ / F.
+        let called = (soil[1].to_radians().tan() / plane).atan();
+        assert!((at - 0.5 * (steep + called)).abs() < 1e-3, "{at}");
+        let cut = cut_at(steep, 5.0, soil);
+        let f = counts(&seen(&cut, &[], Pull::Counted, &USED)) / plane;
+        assert!(f < 1.0 && f > least, "{f} of the plane's");
+        let cracked = counts(&seen(&cut, &[], Pull::CracksFull, &USED)) / plane;
+        assert!(cracked <= f * 1.001, "{cracked} {f}");
+    }
+}
+
+/// A long strip load breaks level clay at (π + 2) c, L. Prandtl 1920; circles
+/// alone say 5.52 c. Beside ground falling at β, without weight, his fan is
+/// smaller by β: (π + 2 − 2 β) c. F must not be above 1 under those loads.
+#[test]
+fn a_load_alone_breaks_the_clay_under_it() {
+    assert!((by_circles() - 5.52).abs() < 0.01, "{}", by_circles());
+    for (fall, weight, least) in [(0.0_f64, 19.0, 0.8), (30.0, 0.01, 0.85)] {
+        let slope = fall.to_radians();
+        let known = PI + 2.0 - 2.0 * slope;
+        let (section, stands) = strip_on(slope, weight, known);
+        let found = seen(&section, &stands, Pull::Counted, &USED);
+        let f = counts(&found);
+        assert!(f < 1.0 && f > least, "falls {fall}°: {f}");
+        if fall == 0.0 {
+            // The round ones before their corners are moved.
+            let round = found.worst.unwrap().steps[1] * known;
+            assert!((5.4..5.65).contains(&round), "{round}");
+        }
+    }
+}
+
+#[test]
+#[ignore = "a study: minutes, run in release"]
+fn study_of_cuts() {
+    for steep in [45.0_f64, 60.0, 75.0, 80.0, 85.0, 87.0, 89.0] {
+        for soil in [[20.0, 0.0, 19.0], [10.0, 25.0, 19.0], [5.0, 38.0, 19.0]] {
+            let steep = steep.to_radians();
+            let (plane, at) = wedge(steep, 5.0, soil);
+            let cut = cut_at(steep, 5.0, soil);
+            for (name, pull, grid) in [
+                ("no cracks", Pull::Counted, &USED),
+                ("no cracks, twice as fine", Pull::Counted, &TWICE),
+                ("as the program", Pull::CracksFull, &USED),
+            ] {
+                let took = std::time::Instant::now();
+                let f = seen(&cut, &[], pull, grid);
+                println!(
+                    "{:.0}°, {soil:?}, {name}: over the plane's {plane:.4} (at {:.1}°) what counts \
+                     {:.4}, with an answer {:.4}, by Bishop alone {:.4}; {:?}; {:.1} s",
+                    steep.to_degrees(),
+                    at.to_degrees(),
+                    counts(&f) / plane,
+                    f.worst
+                        .as_ref()
+                        .map_or(f64::NAN, |w| w.solved.factor / plane),
+                    f.doubt.as_ref().map_or(f64::NAN, |d| d.factor / plane),
+                    f.tally,
+                    took.elapsed().as_secs_f64()
+                );
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "a study: minutes, run in release"]
+fn study_of_strips() {
+    println!("circles: {}", by_circles());
+    for fall in [0.0_f64, 15.0, 30.0, 45.0] {
+        let slope = fall.to_radians();
+        let known = PI + 2.0 - 2.0 * slope;
+        for weight in [0.01, 19.0] {
+            for (name, pull, grid) in [
+                ("no cracks", Pull::Counted, &USED),
+                ("no cracks, twice as fine", Pull::Counted, &TWICE),
+                ("as the program", Pull::CracksFull, &USED),
+            ] {
+                let took = std::time::Instant::now();
+                let (section, stands) = strip_on(slope, weight, known);
+                let f = seen(&section, &stands, pull, grid);
+                let round = f.worst.as_ref().map_or(f64::NAN, |w| w.steps[1]);
+                println!(
+                    "falls {fall}°, {weight} kN/m³, {name}: under {known:.3} c F {:.4}, before \
+                     its corners moved {round:.4}; {:.1} s",
+                    counts(&f),
+                    took.elapsed().as_secs_f64()
+                );
+            }
+        }
+    }
+}

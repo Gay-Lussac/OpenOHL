@@ -27,3 +27,6 @@ impl Fine {
         if self.near < 1.0 { 10 * most } else { most }
     }
 }
+
+#[cfg(test)]
+mod tests;
