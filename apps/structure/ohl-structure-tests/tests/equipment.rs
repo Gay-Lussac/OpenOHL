@@ -203,6 +203,28 @@ fn a_pole_by_hand() {
     assert!(bare.others.is_empty() && !bare.governs.contains("equipment"));
 }
 
+/// A wind on the body, one pressure for every height: said of the piece at
+/// the top, and its status with it; not with its height factor, nor with a
+/// pressure of its own above a height.
+#[test]
+fn one_pressure_for_every_height_is_said() {
+    let wind = |more: &str| {
+        format!("[[load_case.structure.wind]]\nfrom = \"left\"\npressure = \"500 Pa\"\n{more}")
+    };
+    let of = |piece: &str, wind: &str| {
+        let (r, ..) = run(&pyramid(piece, wind));
+        let fe = r.cases[0].fe.as_ref().unwrap().as_ref().unwrap();
+        (fe.notes.iter()).any(|n| {
+            n.starts_with("NOT ON THE SAFE SIDE") && n.contains("the wind on S1 (6.0 m up)")
+        })
+    };
+    assert!(of(PIECE, &wind("")));
+    assert!(!of(&format!("{PIECE}height_factor = 1.1\n"), &wind("")));
+    let above = "includes_shape = true\nabove = { height = \"4 m\", pressure = \"600 Pa\" }\n";
+    assert!(!of(PIECE, &wind(above)));
+    assert!(!of(PIECE, &at_top(10e3, "x")));
+}
+
 /// The export holds its loads at its joint, and says what is not in it.
 #[test]
 fn the_export_has_it() {

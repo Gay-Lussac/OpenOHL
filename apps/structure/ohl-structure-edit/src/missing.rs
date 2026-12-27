@@ -291,6 +291,10 @@ pub fn equipment_lacks(t: &StructureType, e: &ohl_structures::Equipment) -> Vec<
     if e.plan().is_none() {
         lacks.push("no area for snow".into());
     }
+    let highest = (t.extensions.iter().map(|x| x.dz.si())).fold(0.0, f64::max);
+    if t.too_high_for_a_mean(e, highest).is_some() {
+        lacks.push("no height factor for the wind".into());
+    }
     lacks
 }
 
@@ -300,7 +304,7 @@ fn equipment(t: &StructureType) -> Vec<Missing> {
             let lacks = equipment_lacks(t, e);
             let reason = format!(
                 "equipment {}: {} — NOT ON THE SAFE SIDE where a load case has them: they are \
-                 left out, so a usage can be too low; give them (Loads \u{203a} Equipment)",
+                 left out or can be too low, so a usage can be too low; give them (Loads \u{203a} Equipment)",
                 e.name(k),
                 lacks.join(", ")
             );

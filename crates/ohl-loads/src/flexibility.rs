@@ -341,6 +341,7 @@ const WEIGHT: OnEquipment = OnEquipment {
     wind: [0.0; 2],
     ice: Vec::new(),
     snow: 0.0,
+    by_height: false,
 };
 
 /// The weight of the equipment of `t` at the joints of `model`, unfactored:

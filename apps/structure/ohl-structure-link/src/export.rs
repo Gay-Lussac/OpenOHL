@@ -1012,7 +1012,8 @@ pub(crate) fn export_of(
                     strength: 1.0,
                     self_weight: recipe.map_or(1.0, LoadCaseRecipe::self_weight_factor),
                 };
-                let (nodal, said) = crate::equipment::on_model_of(structure, recipe, &run, model);
+                let (nodal, said) =
+                    crate::equipment::on_model_of(structure, recipe, &run, model, None);
                 loads.extend(nodal.into_iter().map(|l| ExportLoad {
                     label: "equipment".into(),
                     place: LoadPlace::Node(l.node),

@@ -228,18 +228,20 @@ the confirmation lists it.
 | **weight [kN]** | with its brackets and bolts |
 | **drag factor** | multiplies the wind areas. Empty: the areas typed hold it already |
 | **wind area across**, **along [m²]** | what it shows to a wind across and along the line. Empty: the side of the box, but only where a drag factor is given |
+| **height factor** | the wind's pressure at the piece's height over the case's pressure on the structure; 1 where the case's already holds there. A load case has one pressure for every height. Empty: 1, and a piece higher than 37 % of the structure's height is said **NOT ON THE SAFE SIDE** in every case with wind ([why 37 %](../theory/structure-wind.md#a-piece-high-up-under-one-pressure)) |
 | **plan area [m²]** | for snow: its area seen from above. Empty: that of the box |
 | **bars, length [m]**, **bar outline [mm]** | for the ice on an open frame, a platform or a lattice mast: the length of all its bars together, and the perimeter of one of them |
 
 **Nothing is assumed for a value left empty.** The column **lacks** says in red
-what a piece's loads need and do not have, the Design steps list it, and the
+what a piece's loads need and do not have (the height factor of a piece high up
+too), the Design steps list it, and the
 results of every case that would have had such a load say **NOT ON THE SAFE
 SIDE**: what is left out, and that giving it makes it safe.
 
 **How it acts.** The weight takes the case's factor on the structure's own
-weight, ice and snow its factor on vertical loads, the wind its pressure on the
-structure at the height of the piece, from its direction, with its factors and
-the local factors of the place ([formulas](../theory/structure-wind.md#equipment-fixed-to-a-structure)).
+weight, ice and snow its factor on vertical loads, the wind its one pressure on
+the structure times the piece's height factor, from its direction, with its
+factors and the local factors of the place ([formulas](../theory/structure-wind.md#equipment-fixed-to-a-structure)).
 Equipment can also *relieve* a part of the structure: a weight on one arm
 balances the wires on the other. So each case is solved with it and without it,
 and the larger usage counts; the results say which one it was. This is

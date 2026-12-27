@@ -21,6 +21,7 @@
 //! the wind on it from either side ([`ways`]).
 
 use ohl_core::units::STANDARD_GRAVITY;
+use ohl_structures::equipment::MEAN_REACHED;
 use ohl_structures::{Equipment, StructureType};
 use ohl_structures_fe::check::usage_order;
 use ohl_structures_fe::model::NodalLoad;
@@ -52,6 +53,8 @@ pub struct OnEquipment {
     pub ice: Vec<(ShaftIce, f64)>,
     /// The factored snow load on its plan, Pa.
     pub snow: f64,
+    /// The case gives its wind by height: `wind` is the largest of it.
+    pub by_height: bool,
 }
 
 impl OnEquipment {
@@ -145,7 +148,10 @@ impl OnPiece {
             weight: e.weight.map_or(0.0, |w| w.si() * on.weight),
             ice: iced.weight,
             snow: e.plan().map_or(0.0, |a| a * on.snow),
-            wind: wind_on(on.wind, [0, 1].map(|k| areas[k] * iced.wider[k])),
+            wind: wind_on(
+                on.wind,
+                [0, 1].map(|k| areas[k] * iced.wider[k] * e.height_factor.unwrap_or(1.0)),
+            ),
         }
     }
 }
@@ -282,9 +288,43 @@ pub fn on_joints(
 /// Where the values are given, for the messages.
 const WHERE: &str = "Loads, Equipment, in OHL-Structure ([[equipment]])";
 
-/// What the pieces of `t` lack for the loads of `on`, each NOT ON THE SAFE
-/// SIDE with why and what makes it safe.
-pub fn lacking(t: &StructureType, on: &OnEquipment) -> Vec<String> {
+/// How much an extension of `t` called `name` (none: none) raises it, m.
+pub fn raised(t: &StructureType, name: Option<&str>) -> f64 {
+    (name.and_then(|n| t.extension(n))).map_or(0.0, |e| e.dz.si())
+}
+
+/// Said of the pieces so high on `t`, on an extension of `dz` m, that the
+/// case's one pressure can be too low for them (2026-12-27).
+fn one_pressure(t: &StructureType, on: &OnEquipment, dz: f64) -> Option<String> {
+    if on.wind == [0.0; 2] || on.by_height {
+        return None;
+    }
+    let high: Vec<String> = (t.equipment.iter().enumerate())
+        .filter_map(|(k, e)| {
+            let at = t.too_high_for_a_mean(e, dz)?;
+            Some(match at.piece {
+                Some(z) => format!("{} ({z:.1} m up)", e.name(k)),
+                None => format!("{} (its height not known)", e.name(k)),
+            })
+        })
+        .collect();
+    let height = t.height_above_feet() + dz;
+    (!high.is_empty()).then(|| {
+        format!(
+            "NOT ON THE SAFE SIDE: equipment: the wind on {} is the case's one pressure for every \
+             height; the wind grows with the height, and higher than {:.1} m (37 % of the \
+             structure's {height:.1} m) a mean pressure is below the one there, so the structure \
+             can carry more than computed; give the height factor, the pressure at its height \
+             over the case's (1 where the case's already holds there; {WHERE})",
+            high.join(", "),
+            MEAN_REACHED * height,
+        )
+    })
+}
+
+/// What the pieces of `t`, on an extension of `dz` m, lack for the loads of
+/// `on`, each NOT ON THE SAFE SIDE with why and what makes it safe.
+pub fn lacking(t: &StructureType, on: &OnEquipment, dz: f64) -> Vec<String> {
     let mut out = Vec::new();
     let mut lacks = |what: &str, why: &str, not: &dyn Fn(&Equipment) -> bool| {
         let names: Vec<String> = (t.equipment.iter().enumerate())
@@ -326,6 +366,7 @@ pub fn lacking(t: &StructureType, on: &OnEquipment) -> Vec<String> {
             &|e| e.plan().is_none(),
         );
     }
+    out.extend(one_pressure(t, on, dz));
     out
 }
 
@@ -348,10 +389,11 @@ pub fn words(t: &StructureType, on: &OnEquipment) -> String {
     pieces.join("; ")
 }
 
-/// What is said of the equipment of `t` on its members in a case: what is
+/// What is said of the equipment of `t`, on an extension of `dz` m, on its
+/// members in a case: what is
 /// left out ([`lacking`]), then what is taken.
-pub fn said_on_members(t: &StructureType, on: &OnEquipment) -> Vec<String> {
-    let mut out = lacking(t, on);
+pub fn said_on_members(t: &StructureType, on: &OnEquipment, dz: f64) -> Vec<String> {
+    let mut out = lacking(t, on, dz);
     out.push(format!(
         "equipment on its joints, factored: {}; each case solved with it and without it, the \
          larger usage counts",
@@ -542,13 +584,14 @@ pub fn worst(ways: &[&str], checked: Vec<CaseCheck>) -> Result<(usize, Checked),
     Ok((k, c))
 }
 
-/// What is said of the equipment of `t` on its pole in a case: what is left
+/// What is said of the equipment of `t`, on an extension of `dz` m, on its
+/// pole in a case: what is left
 /// out, each NOT ON THE SAFE SIDE, then what is taken. Empty: none.
-pub fn said_on_pole(t: &StructureType, on: &OnEquipment) -> Vec<String> {
+pub fn said_on_pole(t: &StructureType, on: &OnEquipment, dz: f64) -> Vec<String> {
     if t.equipment.is_empty() {
         return Vec::new();
     }
-    let mut out = lacking(t, on);
+    let mut out = lacking(t, on, dz);
     for (k, e) in t.equipment.iter().enumerate() {
         if above_the_feet(t, e).is_none() {
             out.push(format!(

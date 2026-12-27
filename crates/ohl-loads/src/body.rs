@@ -257,9 +257,7 @@ fn add_equipment_loads(
                 let (factored, said) = OnEquipment::of(case, w, Some(s), true);
                 ([plain, factored], said)
             };
-            let dz = (s.extension.as_deref())
-                .and_then(|e| t.extension(e))
-                .map_or(0.0, |e| e.dz.si());
+            let dz = crate::equipment::raised(t, s.extension.as_deref());
             for (k, e) in t.equipment.iter().enumerate() {
                 let [p, f] = [&plain, &factored].map(|on| OnPiece::of(e, on));
                 // (A joint of a separate model's: at the structure's base.)
@@ -278,9 +276,9 @@ fn add_equipment_loads(
                     }
                 }
             }
-            let said = said
-                .into_iter()
-                .chain((lacking(t, &factored).into_iter()).map(|n| format!("type {}: {n}", t.id)));
+            let said = said.into_iter().chain(
+                (lacking(t, &factored, dz).into_iter()).map(|n| format!("type {}: {n}", t.id)),
+            );
             for n in said {
                 if !r.notes.contains(&n) {
                     r.notes.push(n);

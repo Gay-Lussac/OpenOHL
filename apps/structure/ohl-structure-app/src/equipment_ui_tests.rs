@@ -60,6 +60,7 @@ fn equipment_is_added_typed_copied_and_undone() {
     assert!(h.query_all_by_label_contains("no weight").next().is_some());
     typed(&mut h, WEIGHT, "1.5");
     typed(&mut h, WEIGHT + 1, "2");
+    typed(&mut h, WEIGHT + 4, "1.1");
     for (k, v) in ["0.5", "0.8", "1.2"].into_iter().enumerate() {
         typed(&mut h, 5 + k, v);
     }

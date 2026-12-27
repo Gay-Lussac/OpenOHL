@@ -30,7 +30,7 @@ pub struct EquipmentField {
 }
 
 /// The values of a piece beside its name, place and box, in the order shown.
-pub const EQUIPMENT_FIELDS: [EquipmentField; 7] = [
+pub const EQUIPMENT_FIELDS: [EquipmentField; 8] = [
     EquipmentField {
         key: "weight",
         heading: "weight [kN]",
@@ -60,6 +60,15 @@ pub const EQUIPMENT_FIELDS: [EquipmentField; 7] = [
         per_si: 1.0,
         tip: "What it shows to a wind along the line. Empty: the side of its box, where a drag \
               factor is given",
+    },
+    EquipmentField {
+        key: "height_factor",
+        heading: "height factor",
+        unit: "",
+        per_si: 1.0,
+        tip: "The wind's pressure at its height over the case's pressure on the structure, 1 \
+              where the case's already holds there. A case has one pressure for every height: \
+              empty, a piece higher than 37 % of the structure is said NOT ON THE SAFE SIDE",
     },
     EquipmentField {
         key: "plan_area",

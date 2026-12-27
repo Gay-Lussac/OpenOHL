@@ -19,6 +19,7 @@
 //! length = "6 m"                # an open frame, for ice: of all its bars together
 //! outline = "200 mm"            # an open frame, for ice: the perimeter of one bar
 //! plan_area = "0.4 m²"          # for snow: its area seen from above
+//! height_factor = 1.15          # the wind's pressure where it is over the case's
 //! ```
 //!
 //! On a pole `at` says where it is; on a lattice `joint`, and `at` where its
@@ -77,6 +78,27 @@ pub struct Equipment {
     /// Its area seen from above (snow; none: its box's).
     #[serde(default)]
     pub plan_area: Option<Area>,
+    /// The wind's pressure at its height over the case's pressure on the
+    /// structure (none: 1, which is said where a mean pressure is too low,
+    /// [`StructureType::too_high_for_a_mean`]).
+    #[serde(default)]
+    pub height_factor: Option<f64>,
+}
+
+/// The share of a structure's height above which the wind's pressure can be
+/// larger than its mean over the whole height: 1/e. For a pressure growing as
+/// a power p of the height the mean is reached at (1 + p)^(−1/p) of it: 1/e
+/// for p towards 0, more for every larger p; for one growing as the square of
+/// a logarithm, or constant near the ground, higher too.
+pub const MEAN_REACHED: f64 = 1.0 / std::f64::consts::E;
+
+/// Where a piece is above the feet, for the wind ([`StructureType::too_high_for_a_mean`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HighUp {
+    /// Its height, m (none: at a joint of a separate model, not known here).
+    pub piece: Option<f64>,
+    /// The structure's, m.
+    pub structure: f64,
 }
 
 impl Equipment {
@@ -133,8 +155,10 @@ impl Equipment {
         if (not_negative.into_iter().flatten()).any(|v| !(v.is_finite() && v >= 0.0)) {
             return Err("weight and areas 0 or more".into());
         }
-        if self.drag.is_some_and(|c| !(c.is_finite() && c > 0.0)) {
-            return Err("drag above 0".into());
+        for (key, v) in [("drag", self.drag), ("height_factor", self.height_factor)] {
+            if v.is_some_and(|c| !(c.is_finite() && c > 0.0)) {
+                return Err(format!("{key} above 0"));
+            }
         }
         let lengths = [self.length, self.outline]
             .into_iter()
@@ -168,6 +192,33 @@ impl StructureType {
     /// model's, or none at all).
     pub fn equipment_place(&self, e: &Equipment) -> Option<[f64; 3]> {
         (e.at.map(|p| p.map(|v| v.si()))).or_else(|| self.joint_place(e.joint.as_deref()?))
+    }
+
+    /// The height of its highest joint, point or ring of its pole, or the
+    /// one given where that is more, m above the feet.
+    pub fn height_above_feet(&self) -> f64 {
+        let rings = (self.pole.as_ref().and_then(|p| p.inline())).map(|p| p.rings());
+        (self.nodes.iter().map(|n| n.point[2].si()))
+            .chain(self.points.iter().map(|p| p.position()[2].si()))
+            .chain(rings.into_iter().flatten().map(|(z, _)| z))
+            .chain(self.height.map(|h| h.si()))
+            .fold(self.foot_level(), f64::max)
+            - self.foot_level()
+    }
+
+    /// Where `e` stands, on an extension of `dz` m, when a pressure that is a
+    /// mean over the structure's height can be too low for it and it gives no
+    /// [`Equipment::height_factor`]; none too without an area for the wind.
+    pub fn too_high_for_a_mean(&self, e: &Equipment, dz: f64) -> Option<HighUp> {
+        let blown = e.drag_areas().iter().any(|a| a.is_some_and(|a| a > 0.0));
+        if e.height_factor.is_some() || !blown {
+            return None;
+        }
+        let structure = self.height_above_feet() + dz;
+        let piece = (self.equipment_place(e)).map(|p| p[2] - self.foot_level() + dz);
+        piece
+            .is_none_or(|z| z > MEAN_REACHED * structure)
+            .then_some(HighUp { piece, structure })
     }
 
     /// The place of the type's own joint `id`, m (local axes).
@@ -241,5 +292,35 @@ mod tests {
         ] {
             assert!(read(bad).is_err(), "{bad}");
         }
+    }
+
+    /// The mean of a pressure growing as a power of the height is reached
+    /// above 1/e of it for every power, at 1/2 for one growing evenly.
+    #[test]
+    fn a_mean_is_reached_above_the_limit() {
+        let mut last = MEAN_REACHED;
+        for k in 1..=100 {
+            let p = f64::from(k) / 100.0;
+            let at = (1.0 + p).powf(-1.0 / p);
+            assert!(at > last, "{p}: {at}");
+            last = at;
+        }
+        assert!((last - 0.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_height_factor_is_read_and_asked_for() {
+        let blown = "label = \"S\"\njoint = \"J\"\nwind_area_across = \"1 m²\"\n";
+        let t = read(blown).unwrap();
+        let high = t.too_high_for_a_mean(&t.equipment[0], 0.0).unwrap();
+        assert_eq!((high.piece, high.structure), (Some(10.0), 10.0));
+        let t = read(&format!("{blown}height_factor = 1.2\n")).unwrap();
+        assert_eq!(t.equipment[0].height_factor, Some(1.2));
+        assert_eq!(t.too_high_for_a_mean(&t.equipment[0], 0.0), None);
+        // Nothing for the wind: said as its area, not here.
+        let t = read("joint = \"J\"\n").unwrap();
+        assert_eq!(t.too_high_for_a_mean(&t.equipment[0], 0.0), None);
+        let wrong = read(&format!("{blown}height_factor = 0\n")).unwrap_err();
+        assert!(wrong.contains("height_factor above 0"), "{wrong}");
     }
 }

@@ -1135,7 +1135,11 @@ fn pole_case(
     notes.extend(ohl_loads::pole::bands_note(t, wind).map(str::to_owned));
     let (on, said) = crate::equipment::on_equipment(input, case, members);
     notes.extend(said);
-    notes.extend(equipment::said_on_pole(t, &on));
+    notes.extend(equipment::said_on_pole(
+        t,
+        &on,
+        equipment::raised(t, input.extension),
+    ));
     // Its base tilted (the line's measured foot movements): the larger
     // usage of leaning and upright.
     let base = match ground {

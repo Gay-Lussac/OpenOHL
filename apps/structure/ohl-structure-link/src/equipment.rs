@@ -70,6 +70,8 @@ pub(crate) fn of_recipe(
     let Some(own) = recipe.structure.as_ref() else {
         return (on, said);
     };
+    // (A wind with another pressure above a height: its largest is taken.)
+    on.by_height = on.wind == [0.0; 2] && own.wind.iter().all(|w| w.above.is_some());
     let mut shaped = false;
     for (k, w) in own.wind.iter().enumerate() {
         let whole = if w.includes_shape {
@@ -143,13 +145,14 @@ pub(crate) fn on_equipment(
     (on, said)
 }
 
-/// The equipment's loads at the joints of `model` in case `case`, and what is
-/// said of them.
+/// The equipment's loads at the joints of `model`, on `extension`, in case
+/// `case`, and what is said of them.
 pub(crate) fn on_model_of(
     t: &StructureType,
     recipe: Option<&LoadCaseRecipe>,
     case: &CaseToRun,
     model: &Model,
+    extension: Option<&str>,
 ) -> (Vec<NodalLoad>, Vec<String>) {
     if t.equipment.is_empty() {
         return Default::default();
@@ -157,7 +160,8 @@ pub(crate) fn on_model_of(
     let members: Vec<String> = model.members.iter().map(|m| m.id.clone()).collect();
     let (on, mut said) = of_recipe(t, recipe, case, &members);
     let loads = equipment::on_joints(t, model, &on, &mut said);
-    said.extend(equipment::said_on_members(t, &on));
+    let dz = equipment::raised(t, extension);
+    said.extend(equipment::said_on_members(t, &on, dz));
     (loads, said)
 }
 
@@ -168,7 +172,7 @@ pub(crate) fn on_model(
     model: &Model,
 ) -> (Vec<NodalLoad>, Vec<String>) {
     let recipe = input.recipes.iter().find(|r| r.name == case.name);
-    let (loads, mut said) = on_model_of(input.structure, recipe, case, model);
+    let (loads, mut said) = on_model_of(input.structure, recipe, case, model, input.extension);
     said.extend(loads_beside(input, case));
     (loads, said)
 }

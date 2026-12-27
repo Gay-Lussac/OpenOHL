@@ -55,6 +55,9 @@ Built, in active development (not approved yet): the first half of the third ste
   counts; a pole at each end of the weight, the ice and the wind. A lattice with equipment takes two solves a case.
 - **Values left out are said**, NOT ON THE SAFE SIDE, never taken as nothing. So is a lever at a joint where only bars meet.
 - **A load typed for the same equipment** keeps acting; the results say that both act.
+- **The wind at a piece's height:** a load case has one pressure for every height. Higher than 37 % of the structure (1/e,
+  above which a mean pressure is too low) a piece says so, NOT ON THE SAFE SIDE, until its height factor is given
+  ([theory](../theory/structure-wind.md#a-piece-high-up-under-one-pressure)).
 - **Structure file version 44**, only for a file with equipment. Without equipment no result changes.
 - **Not in it:** the equipment's own strength, its brackets and bolts; a piece on one structure of the line only (a type of
   its own); the line's bill of materials.

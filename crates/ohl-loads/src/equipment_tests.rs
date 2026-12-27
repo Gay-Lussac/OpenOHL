@@ -93,6 +93,7 @@ fn the_loads_of_a_box_by_hand() {
         wind: [0.0, 500.0],
         ice: vec![(ice, 1.5)],
         snow: 1000.0,
+        by_height: false,
     };
     let p = OnPiece::of(e, &on);
     near(p.weight, 3900.0);
@@ -132,12 +133,12 @@ fn the_loads_of_a_box_by_hand() {
         ..OnEquipment::default()
     };
     near(OnPiece::of(&t.equipment[0], &of_line).ice, 180.0);
-    assert!(lacking(&t, &of_line).is_empty());
+    assert!(lacking(&t, &of_line, 0.0).is_empty());
     let boxed = read(
         "kind = \"lattice\"\n[[equipment]]\njoint = \"J\"\n\
          size = [\"0.5 m\", \"0.8 m\", \"1.2 m\"]\n",
     );
-    assert!(lacking(&boxed, &of_line)[0].contains("what the ice settles on"));
+    assert!(lacking(&boxed, &of_line, 0.0)[0].contains("what the ice settles on"));
 }
 
 /// The member check of a line with a piece on the pyramid's top, factored:
@@ -173,6 +174,11 @@ fn a_lattice_by_hand() {
         (notes.iter()).any(|n| n.contains("S1 weight 4.05 kN, wind 0.90 kN")),
         "{notes:?}"
     );
+    // At the top under the case's one pressure: said with the result.
+    let one = |notes: &[String]| (notes.iter()).any(|n| n.contains("S1 (6.0 m up)"));
+    assert!(one(&notes), "{notes:?}");
+    let (_, notes) = check(&format!("{PIECE}height_factor = 1.0\n"), pull);
+    assert!(!one(&notes), "{notes:?}");
     // Lifted by 20 kN: its weight helps, so it is not counted on.
     let up = [0.0, 0.0, -20e3];
     let (lifted, _) = check(PIECE, up);
@@ -200,6 +206,49 @@ fn a_lattice_by_hand() {
             "{what}: {notes:?}"
         );
     }
+}
+
+/// One pressure for every height: said of a piece higher than 1/e of the
+/// structure, until it gives its height factor, which its wind then takes.
+#[test]
+fn a_piece_high_up_under_one_pressure() {
+    let of = |z: f64, more: &str| {
+        read(&format!(
+            "kind = \"pole\"\nheight = \"20 m\"\n[[extension]]\nname = \"+10\"\ndz = \"10 m\"\n\
+             [[equipment]]\nlabel = \"S1\"\nat = [\"0 m\", \"0 m\", \"{z} m\"]\n\
+             weight = \"1 kN\"\nwind_area_across = \"0.5 m²\"\nwind_area_along = \"0.5 m²\"\n{more}"
+        ))
+    };
+    let wind = OnEquipment {
+        weight: 1.0,
+        wind: [800.0, 0.0],
+        ..OnEquipment::default()
+    };
+    let said = |t: &StructureType, on: &OnEquipment, dz: f64| lacking(t, on, dz);
+    let high = said(&of(16.0, ""), &wind, 0.0);
+    assert_eq!(high.len(), 1);
+    for what in [
+        "NOT ON THE SAFE SIDE",
+        "S1 (16.0 m up)",
+        "higher than 7.4 m",
+        "20.0 m",
+    ] {
+        assert!(high[0].contains(what), "{what}: {}", high[0]);
+    }
+    // Low on it: nothing; on an extension it is 15 m of 30 m up.
+    assert!(said(&of(5.0, ""), &wind, 0.0).is_empty());
+    assert!(said(&of(5.0, ""), &wind, 10.0)[0].contains("S1 (15.0 m up)"));
+    // No wind, or a wind by height: nothing.
+    assert!(said(&of(16.0, ""), &OnEquipment::weight_alone(1.0), 0.0).is_empty());
+    let by_height = OnEquipment {
+        by_height: true,
+        ..wind.clone()
+    };
+    assert!(said(&of(16.0, ""), &by_height, 0.0).is_empty());
+    // Given: taken, and nothing said.
+    let given = of(16.0, "height_factor = 1.25\n");
+    assert!(said(&given, &wind, 0.0).is_empty());
+    near(OnPiece::of(&given.equipment[0], &wind).wind[0], 500.0);
 }
 
 /// The moment of a piece beside its joint, where a frame member takes it.

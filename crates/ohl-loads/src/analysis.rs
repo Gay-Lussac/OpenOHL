@@ -726,9 +726,10 @@ impl Analyses {
         if equipped {
             // (What the case says of its ice and snow is said of the body's.)
             let (on, _) = OnEquipment::of(case, weather, placed, true);
+            let dz = equipment::raised(t, placed.and_then(|s| s.extension.as_deref()));
             let mut said = Vec::new();
             nodal.extend(equipment::on_joints(t, model, &on, &mut said));
-            said.extend(equipment::said_on_members(t, &on));
+            said.extend(equipment::said_on_members(t, &on, dz));
             for n in said {
                 let n = format!("model: {n}");
                 if !notes.contains(&n) {
@@ -1378,7 +1379,11 @@ impl Analyses {
         };
         notes.extend(
             (said.into_iter())
-                .chain(equipment::said_on_pole(t, &on))
+                .chain(equipment::said_on_pole(
+                    t,
+                    &on,
+                    equipment::raised(t, placed.and_then(|s| s.extension.as_deref())),
+                ))
                 .map(|n| format!("pole: {n}")),
         );
         // A tilted base (the measured foot movements, decided 2026-11-16):

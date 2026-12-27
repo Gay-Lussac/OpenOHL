@@ -727,6 +727,7 @@ size = ["0.5 m", "0.8 m", "1.2 m"] # the box: right, ahead, up
 plan_area = "0.4 m²"               # for snow (left out: the box's)
 length = "6 m"                     # an open frame, for ice: all bars together
 outline = "200 mm"                 # an open frame, for ice: around one bar
+height_factor = 1.15               # the wind's pressure at its height over the case's
 ```
 
 Give the joint or the place; every other value may be left out, and what a load case then lacks is said **NOT ON THE SAFE SIDE**. A program older than version 44 refuses the file instead of checking the structure without its equipment.

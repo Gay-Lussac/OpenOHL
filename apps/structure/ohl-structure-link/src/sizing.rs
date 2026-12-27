@@ -1177,7 +1177,8 @@ pub(crate) fn forces(
             crate::fe_loads(&model, &table, in_table, self_weight).map_err(NotSolved::from)?;
         if k < of_table {
             let recipe = input.recipes.iter().find(|r| &r.name == in_table);
-            (loads.nodal).extend(crate::equipment::on_model_of(&t, recipe, c, &model).0);
+            (loads.nodal)
+                .extend(crate::equipment::on_model_of(&t, recipe, c, &model, input.extension).0);
         }
         if let Some(e) = input.extension {
             let extra = crate::run::piece_extra(

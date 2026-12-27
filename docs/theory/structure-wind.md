@@ -671,7 +671,7 @@ puts these loads on it in every load case, at its middle:
 | Load | Formula | Factor |
 |---|---|---|
 | weight | \\( G \\), with brackets and bolts | the case's on the structure's own weight |
-| wind | \\( W_i = q_i \cdot \max(C A_i,\; C A_x\lvert\cos\theta\rvert + C A_y\lvert\sin\theta\rvert)\cdot k_i \\) | in \\( q \\): the case's on the structures' wind |
+| wind | \\( W_i = q_i \cdot k_z \cdot \max(C A_i,\; C A_x\lvert\cos\theta\rvert + C A_y\lvert\sin\theta\rvert)\cdot k_i \\) | in \\( q \\): the case's on the structures' wind |
 | ice, on a box \\( a \times b \times c \\) | \\( \rho g \left[ 2(ab + bc + ca)\,t + \pi (a + b + c)\,t^2 + \tfrac{4}{3}\pi t^3 \right] \\) | the case's vertical one |
 | ice, on an open frame | \\( \rho g\, L \,(P t + \pi t^2) \\), or the case's load per metre \\( \times L \\) | the case's vertical one |
 | snow | \\( q_s A_{plan} \\) | the case's vertical one |
@@ -681,10 +681,12 @@ with
 - \\( q \\) the case's pressure on the structures and \\( q_x, q_y \\) its parts
   across and along the line, \\( \theta \\) its angle from across: the same
   pressure as on the structure's own members, with the case's direction and
-  the place's local factor. The program has no pressure that grows with the
-  height: a case gives one for the structure, and the piece takes it. **Not on
-  the safe side** where that pressure is a mean over the structure's height and
-  the piece is at its top; safe with the pressure at the top as the case's own.
+  the place's local factor. A case gives one pressure for every height of the
+  structure; in OHL-Structure a wind with another pressure above a height gives
+  the piece its larger one (**conservative**).
+- \\( k_z \\) the piece's height factor: the wind's pressure at its height over
+  the case's pressure. Not given it is 1, and [said where that can be too
+  low](#a-piece-high-up-under-one-pressure).
 - \\( C A_x, C A_y \\) drag factor times area for a wind across and along the line
   (at an angle, the area a box shows; never less than the own area of the side:
   **conservative**). No member shields the piece, and it shields none:
@@ -695,6 +697,33 @@ with
 - \\( t, \rho \\) the case's ice on the structures, \\( P \\) the perimeter of a bar,
   \\( L \\) the length of all bars. The ice is taken on all sides of a box, below
   too: **conservative**.
+
+#### A piece high up under one pressure
+
+*Built 2026-12-27, in active development (not approved yet).* The wind grows
+with the height. Where the case's one pressure \\( q \\) is a mean over the
+structure's height \\( H \\), it is too low for whatever stands higher than the
+height \\( z_m \\) where the mean is reached. For a pressure that grows as a power
+\\( p \\) of the height,
+
+\\[ \frac{1}{H}\int_0^H z^p\,dz = \frac{H^p}{1+p} = z_m^p
+\quad\Rightarrow\quad \frac{z_m}{H} = (1+p)^{-1/p} \\]
+
+This is \\( 1/e = 0.368 \\) for \\( p \to 0 \\), 0.42 for \\( p = 0.3 \\) and 0.5 for
+\\( p = 1 \\). A pressure that is constant near the ground, or grows as the square
+of a logarithm, reaches its mean higher than \\( H/e \\) too. So the limit taken
+is \\( H/e \\), 37 % of the height above the feet, with the extension the
+structure stands on.
+
+Higher than that, with a wind on it and no height factor, a piece is said **NOT
+ON THE SAFE SIDE** with every result of the case: its name, its height and the
+limit. What is left out is the growth of the pressure from the case's to the one
+at its height; the wind on the piece can be too low by that. At the top of the
+structure and for a mean pressure that is a factor \\( 1 + p \\) (1.3 for
+\\( p = 0.3 \\)). It is safe with the height factor given: the pressure of your
+code at that height over the case's, 1 where the case's already holds there.
+Lower on the structure nothing is said, though a case's pressure for a height
+lower still would be too low there as well.
 
 **The lever.** Where the middle is not in the joint, the moment
 \\( \mathbf{r} \times \mathbf{F} \\) goes into the joint with the force. Where only
