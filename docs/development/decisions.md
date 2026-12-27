@@ -8,6 +8,21 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (the notes of the heights, the criteria and three more windows)
+
+Built, in active development (not approved yet). [Reports](../user-guide/reports.md#structure-heights), roadmap O34
+part 12.
+
+- **The structure heights say what the solve of their wires leaves out**, under the head line, which counts it: before,
+  only the clearance reports did. In words of their own, because the direction is the other one: a wire that hangs
+  higher than computed is the unsafe one here. The note on the bimetallic model is left out: it is on the largest sag.
+  With some sections taken, only what concerns those.
+- **A rule or load case file that is not there or does not read is NOT CHECKED in the criteria report**, under the head
+  line; before, only the text of its own chapter said so, and the head line counted the file as listed.
+- **Building fields, the stringing chart and the clipping offsets count their notes in the head line**, as the other
+  check windows do.
+- **The guide opened at a heading is said by one function**; there were seven copies.
+
 ## 2026-12-26 (characters the programs' font does not have)
 
 Built, in active development (not approved yet). No calculation and no

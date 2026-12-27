@@ -91,7 +91,8 @@ no field is computed here*), **Run** and **Stop**
 *The Results tab after a run with the field-presets test plugin.*
 
 Above the table: how many buildings were found near the line in the
-case, with their cuts and places and the preset; **Set up the field
+case, with their cuts and places and the preset, and how many notes NOT
+ON THE SAFE SIDE there are; **Set up the field
 tools** — hands the preset's cuts and places to the Magnetic field and
 Electric field windows (with the field plan's limits and weather case)
 and opens them, where they show on the *Buildings* row (**Clear** removes

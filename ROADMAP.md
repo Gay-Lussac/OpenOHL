@@ -2089,6 +2089,11 @@ reports and the check windows; options a report does not take refused by
 `ohl report`; the vegetation run keeps the wire positions its cross-sections
 need; a distance just below its requirement with as many decimals as it
 takes.
+*Part 12 (2026-12-27), in active development, not approved yet:* the
+structure heights with what the solve of their wires leaves out; the
+criteria's files that do not read NOT CHECKED under the head line; the notes
+counted in the head line of the building fields, the stringing chart and the
+clipping offsets too.
 *Not now:* RTF files (the printable page opens in word processors),
 printing from inside the application (the web browser prints the page),
 the points of a report imported as survey points.

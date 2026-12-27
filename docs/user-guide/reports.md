@@ -333,7 +333,7 @@ file **as written**; the load cases (weather case, wire condition,
 factors, broken or removed wires) and the file as written; the settings,
 one row each. Nothing in it is computed. A rule or load case file that
 is not there or does not read is **NOT CHECKED**, with the reason, under
-the head line, which counts it (since 2026-12-26).
+the head line, which counts it (since 2026-12-27).
 
 ### Structure heights
 
@@ -978,7 +978,7 @@ makes it safe:
   than its structures; make the report with a weather case and the
   ground, or read the wires' height in the profile.
 - **Structure heights, what the wires' solve leaves out** (with the
-  wires, since 2026-12-26): the structures rigid — one drawn over to the
+  wires, since 2026-12-27): the structures rigid — one drawn over to the
   harder pull tightens the wires on its other side, and a wire can then
   hang higher than computed: keep a margin on the limit; strings without
   a weight or a wind area; what a section says of its own solve. Of the
