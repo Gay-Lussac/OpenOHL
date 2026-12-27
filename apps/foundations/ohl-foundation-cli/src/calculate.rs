@@ -15,7 +15,7 @@ use ohl_foundation_calc::report::LoadCases;
 use ohl_foundation_calc::report::{NOT_CHECKED, summary};
 use ohl_foundation_calc::{Input, Results, RotationLimit, calculate, slope, within};
 use ohl_foundation_link::check::{Checked, Inside, Norm, check, lines};
-use ohl_foundation_link::check_report::{Head, report_headed, today};
+use ohl_foundation_link::check_report::{Head, report_headed, today, typed};
 use ohl_foundation_link::feet::Places;
 use ohl_foundation_link::stands::strength_known;
 use ohl_foundation_link::{Giving, OnGiving, steel};
@@ -233,6 +233,7 @@ pub fn run(args: &CalculateArgs) -> Result<(), String> {
         };
         let mut doc = report_headed(&input, &results, &checks, &today(), &head);
         steel::in_report(&mut doc, &foundation, &feet, &ground, &profiles);
+        doc.take_marks_out(|| typed(&input, structure.as_ref(), &norms));
         write(p, &doc.html())?;
     }
     Ok(())

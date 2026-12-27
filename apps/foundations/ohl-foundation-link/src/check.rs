@@ -77,7 +77,7 @@ pub struct Norm {
     version: String,
     method: wit::FoundationMethod,
     /// The text of its parameter file ("" none).
-    parameters: String,
+    pub(crate) parameters: String,
 }
 
 /// Where the plugins of a foundation are looked for: `Plugins` in each of

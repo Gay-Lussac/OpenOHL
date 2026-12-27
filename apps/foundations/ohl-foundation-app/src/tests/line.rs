@@ -600,6 +600,16 @@ fn the_report_says_who_judged() {
     let said = |all: &[Point]| all.iter().filter(|p| p.text == RIGID).count();
     let open = &table(&h).kept["T2"].open;
     assert_eq!((said(&open.here), said(&open.method)), (0, 1));
+    // The notes' marks of Markdown are not printed, in the full reports
+    // behind the table neither.
+    for (note, page) in [
+        ("*The feet give*", "(The feet give)"),
+        ("`[footing.fill]`", "[footing.fill]"),
+        ("`dug_away_to`", "dug_away_to"),
+    ] {
+        assert!(html.contains(page) && !html.contains(note), "{note}");
+    }
+    assert!(!html.contains('`'));
     if let Some(dir) = std::env::var_os("OHL_RENDER_PNG") {
         std::fs::write(Path::new(&dir).join("line-report.html"), &html).unwrap();
     }

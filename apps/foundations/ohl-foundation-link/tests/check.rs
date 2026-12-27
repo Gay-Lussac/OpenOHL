@@ -13,7 +13,7 @@ use ohl_foundation_calc::{Input, calculate};
 use ohl_foundation_link::check::{
     Checked, Norm, Outcome, code, lines, offered, parameters_file, report,
 };
-use ohl_foundation_link::check_report::outcome;
+use ohl_foundation_link::check_report::{outcome, typed};
 use ohl_foundation_link::open::{HERE, Lack, METHOD, NotJudged, Open, SETTLE, STRUCTURE, open};
 use ohl_foundation_link::stands::GIVES;
 use ohl_foundation_model::foundation::FoundationType;
@@ -701,4 +701,24 @@ fn a_norm_that_is_not_there_is_named() {
         "no method \"other\" (it gives: example-apart, example-whole, \
                                 example-back-on)"
     ));
+}
+
+/// The marks of Markdown in the calculator's notes are not printed; those
+/// somebody typed into a file stay, in a table and in the middle of a note.
+#[test]
+fn a_page_has_the_marks_somebody_typed_and_no_others() {
+    let ground = example("clay.ohlgr").replace("Stiff clay", "Stiff `slope` *Old* clay");
+    let site = Site::new(&example("pad-footing.ohlfo"), &ground);
+    let loads = loads();
+    let input = site.input(&loads);
+    let results = calculate(&input).unwrap();
+    let mut doc = report(&input, &results, &[], "2026-12-27");
+    let before = doc.html();
+    let own = "Stiff `slope` *Old* clay";
+    assert!(before.matches('`').count() > 2 * before.matches(own).count());
+    doc.take_marks_out(|| typed(&input, None, []));
+    let html = doc.html();
+    assert!(html.contains(own));
+    assert_eq!(html.matches(own).count(), before.matches(own).count());
+    assert_eq!(html.matches('`').count(), 2 * html.matches(own).count());
 }

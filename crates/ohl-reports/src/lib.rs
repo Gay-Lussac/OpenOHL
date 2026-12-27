@@ -130,6 +130,17 @@ pub(crate) use ohl_clearance::not_checked::head_line;
 /// the one question every report asks of the notes it is given.
 pub(crate) use ohl_clearance::not_checked::is_warning as warns;
 
+/// `notes` as they are printed: without the programs' marks of Markdown, but
+/// `typed`, which somebody typed, as it is.
+pub(crate) fn without_marks(mut notes: Vec<String>, typed: &str) -> Vec<String> {
+    let mut of = ohl_document::Typed::default();
+    of.add(typed);
+    for n in &mut notes {
+        *n = ohl_document::without_marks(n, &of).into_owned();
+    }
+    notes
+}
+
 /// The head line `words` of a page, judged `j`, and directly under it what
 /// is not on the safe side or not checked.
 pub(crate) fn head(d: &mut Document, j: Judgement, words: impl Into<String>, not_safe: &[String]) {

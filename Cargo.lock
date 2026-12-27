@@ -5048,6 +5048,7 @@ dependencies = [
  "clap",
  "ohl-bom",
  "ohl-core",
+ "ohl-document",
  "ohl-sections",
  "ohl-structure-edit",
  "ohl-structure-link",

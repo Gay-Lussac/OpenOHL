@@ -29,6 +29,8 @@ pub const WARNING: &str = "Pre-alpha software: results must be verified by a qua
 pub struct ReportInput<'a> {
     /// The structure.
     pub structure: &'a StructureType,
+    /// Its file's text: what somebody typed stays as typed.
+    pub text: &'a str,
     /// Its file (as shown; empty: not saved).
     pub file: &'a str,
     /// The section library, in words (where it was read).
@@ -131,6 +133,12 @@ th{background:#eee}td.n{text-align:right;font-variant-numeric:tabular-nums;white
 pub fn report_html(input: &ReportInput) -> String {
     let t = input.structure;
     let run = input.run;
+    // The notes' marks of Markdown are not printed, but what was typed is.
+    let mut typed = ohl_document::Typed::default();
+    typed.add_file(input.text);
+    typed.add(input.table);
+    typed.add(input.recipes);
+    let plain = |s: &str| esc(&ohl_document::without_marks(s, &typed));
     let mut h = String::new();
     let _ = write!(
         h,
@@ -353,7 +361,7 @@ pub fn report_html(input: &ReportInput) -> String {
             state_class(&s.state),
             pct(s.usage),
             esc(&s.case),
-            esc(&s.governs)
+            plain(&s.governs)
         );
         // Why it does not pass, equal reasons once (2026-12-21).
         for f in &s.state.findings {
@@ -368,7 +376,7 @@ pub fn report_html(input: &ReportInput) -> String {
                 f.standing.as_str(),
                 f.count,
                 warns(&f.words()),
-                esc(&f.words())
+                plain(&f.words())
             );
         }
         for (case, e) in &s.failed {
@@ -469,7 +477,7 @@ pub fn report_html(input: &ReportInput) -> String {
                 pct(u),
                 esc(case),
                 kn(axial),
-                esc(&governs)
+                plain(&governs)
             );
         }
         h.push_str("</table>\n");
@@ -508,7 +516,7 @@ pub fn report_html(input: &ReportInput) -> String {
                     pct(u),
                     esc(case),
                     kn(force),
-                    esc(governs)
+                    plain(governs)
                 );
             }
             h.push_str(
@@ -522,7 +530,7 @@ pub fn report_html(input: &ReportInput) -> String {
                  together. The theory pages on joint plates and joint bolt groups say every \
                  assumption.</p>\n",
             );
-            joints_table(&mut h, &solved);
+            joints_table(&mut h, &solved, &plain);
         }
 
         // Reactions: every support's, and the least and the largest of each
@@ -600,7 +608,7 @@ pub fn report_html(input: &ReportInput) -> String {
                         kn(p.ground_moment),
                         kn(p.wind_moment),
                         p.amplification,
-                        esc(&p.governs)
+                        plain(&p.governs)
                     );
                 }
                 Some(Err(e)) => {
@@ -644,7 +652,7 @@ pub fn report_html(input: &ReportInput) -> String {
     } else {
         h.push_str("<ul>\n");
         for n in notes {
-            let _ = writeln!(h, "<li{}>{}</li>", warns(&n), esc(&n));
+            let _ = writeln!(h, "<li{}>{}</li>", warns(&n), plain(&n));
         }
         h.push_str("</ul>\n");
     }
@@ -856,7 +864,7 @@ fn joints_annex(h: &mut String, r: &CaseResult) {
 /// reads so (failing, counted apart: no usage); one that does not fit only
 /// where its placements were assumed reads "does not fit as assumed — not
 /// detailed", counted apart again (D14, 2026-11-19).
-fn joints_table(h: &mut String, solved: &[(&str, &CaseResult)]) {
+fn joints_table(h: &mut String, solved: &[(&str, &CaseResult)], plain: &dyn Fn(&str) -> String) {
     let mut best: std::collections::BTreeMap<&str, (f64, &str, String, &str)> =
         std::collections::BTreeMap::new();
     let mut bare: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
@@ -964,7 +972,7 @@ fn joints_table(h: &mut String, solved: &[(&str, &CaseResult)]) {
             pct(u),
             esc(case),
             esc(&part),
-            esc(governs),
+            plain(governs),
             n
         );
     }
@@ -1149,6 +1157,7 @@ pub fn from_text(input: &FromText) -> Result<Report, String> {
     with_quantities(&mut run, &structure, input.text, input.sections, input.dir);
     let html = report_html(&ReportInput {
         structure: &structure,
+        text: input.text,
         file: input.file,
         sections_from: input.sections_from,
         table: input.table,

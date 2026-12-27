@@ -450,6 +450,7 @@ fn a_weight_switched_off_is_said() {
         let html =
             ohl_structure_export::report::report_html(&ohl_structure_export::report::ReportInput {
                 structure: &t,
+                text: "",
                 file: "",
                 sections_from: "",
                 table: &table,

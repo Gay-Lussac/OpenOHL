@@ -13,6 +13,7 @@
 //!   asked are run again for it; their rows take that result.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::io::BufRead as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
@@ -20,7 +21,7 @@ use std::time::Instant;
 
 use eframe::egui;
 use ohl_core::budget::CancelToken;
-use ohl_document::{Column, Document, Flag, Table};
+use ohl_document::{Column, Document, Flag, Table, Typed};
 use ohl_foundation_link::check::parameters_file;
 use ohl_foundation_link::check_report::{today, without_home};
 use ohl_foundation_link::library;
@@ -616,8 +617,8 @@ fn table(rows: &[Row]) -> Table {
     t
 }
 
-/// The files the line's structures are made of, by kind, from `folder`.
-fn files(made: &Made, folder: &Path) -> Vec<String> {
+/// The files the line's structures are made of, by kind.
+fn made_of(made: &Made) -> [BTreeSet<PathBuf>; 5] {
     let f = &made.file;
     let mut all: [BTreeSet<PathBuf>; 5] = Default::default();
     let mut read = BTreeSet::new();
@@ -643,6 +644,31 @@ fn files(made: &Made, folder: &Path) -> Vec<String> {
             }
         }
     }
+    all
+}
+
+/// What somebody typed of all that the report is made from: it stays as
+/// typed ([`Document::take_marks_out`]).
+fn typed(f: &LineFile, files: &[BTreeSet<PathBuf>; 5]) -> Typed {
+    let mut out = Typed::default();
+    out.add(&f.head.line);
+    out.add(&f.path);
+    out.add(files);
+    // (Line by line: the file of the structures of a long line is long.)
+    for p in files.iter().flatten().chain([&f.path]) {
+        let Ok(file) = std::fs::File::open(p) else {
+            continue;
+        };
+        for l in std::io::BufReader::new(file).lines().map_while(Result::ok) {
+            out.add_file(&l);
+        }
+    }
+    out
+}
+
+/// Those `files` in words, from `folder`.
+fn files(made: &Made, files: &[BTreeSet<PathBuf>; 5], folder: &Path) -> Vec<String> {
+    let f = &made.file;
     let mut out = vec![
         format!("Folder: {}", without_home(folder)),
         format!("Line: {}", from(folder, &f.head.source)),
@@ -657,7 +683,7 @@ fn files(made: &Made, folder: &Path) -> Vec<String> {
         "Libraries the foundations take values from",
     ]
     .iter()
-    .zip(all)
+    .zip(files)
     {
         if !all.is_empty() {
             let all: Vec<String> = all.iter().map(|p| from(folder, p)).collect();
@@ -812,7 +838,8 @@ fn document(mut made: Made, date: &str) -> Document {
     }
     doc.h2("Files");
     let folder = head.source.parent().unwrap_or(Path::new("")).to_path_buf();
-    doc.list(files(&made, &folder));
+    let read = made_of(&made);
+    doc.list(files(&made, &read, &folder));
     if !made.of.is_empty() {
         doc.h2("Full reports behind the table");
         let why = |k: usize| match (&rows[k].current, made.full.contains_key(&rows[k].id)) {
@@ -854,6 +881,8 @@ fn document(mut made: Made, date: &str) -> Document {
     doc.table(table(rows));
     doc.page_break();
     what_is_open(&mut doc, rows);
+    // (The full reports have lost theirs, each knowing what was typed.)
+    doc.take_marks_out(|| typed(&made.file, &read));
     for r in rows {
         // (A result that counts no more has no report either.)
         let Some(d) = made.full.remove(&r.id).filter(|_| r.current.is_some()) else {

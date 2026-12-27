@@ -674,6 +674,7 @@ impl StructureApp {
         let html =
             ohl_structure_export::report::report_html(&ohl_structure_export::report::ReportInput {
                 structure: f.structure(),
+                text: f.text_ref(),
                 file: &file,
                 sections_from: &sections_from,
                 table,

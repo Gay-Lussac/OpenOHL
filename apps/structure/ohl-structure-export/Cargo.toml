@@ -28,6 +28,7 @@ path = "src/size_main.rs"
 ohl-core.workspace = true
 # The bill of materials (weight and quantities, joint details stage 4.6).
 ohl-bom.workspace = true
+ohl-document.workspace = true
 ohl-sections.workspace = true
 ohl-structure-link.workspace = true
 # Joints and members written inline read as one table each (tables_form).

@@ -127,6 +127,11 @@ impl Shown {
         let a = &self.answer;
         let mut doc = a.report(&today(), first, not_confirmed, cases);
         steel::in_report(&mut doc, &a.foundation, &self.feet(), &a.ground, profiles);
+        doc.take_marks_out(|| {
+            let mut typed = a.typed.clone();
+            typed.add(first);
+            typed
+        });
         doc
     }
 

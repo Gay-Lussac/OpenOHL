@@ -13,12 +13,12 @@ use std::time::{Duration, Instant};
 
 use eframe::egui;
 use ohl_core::budget::{Budget, CancelToken};
-use ohl_document::Document;
+use ohl_document::{Document, Typed};
 use ohl_foundation_calc::giving::with_law;
 use ohl_foundation_calc::report::LoadCases;
 use ohl_foundation_calc::{Input, Results, calculate, slope, within};
 use ohl_foundation_link::check::{Checked, Inside, Norm, check, parameters_file};
-use ohl_foundation_link::check_report::{Head, report_headed};
+use ohl_foundation_link::check_report::{Head, report_headed, typed};
 use ohl_foundation_link::stands::strength_known;
 use ohl_foundation_link::{
     Ask, Behind, FootMovements, Giving, JointOptions, LoadCaseRecipe, LoadTable, Made, MadeCases,
@@ -164,6 +164,8 @@ pub(crate) struct Answer {
     pub checked: Option<Checked>,
     /// The parameter file the norm read.
     pub parameters: Option<PathBuf>,
+    /// What somebody typed of all it is made from: as typed in its report.
+    pub typed: Typed,
 }
 
 impl Answer {
@@ -372,6 +374,7 @@ pub(crate) fn answer(q: Question, cancel: &CancelToken, at: &At) -> Option<Resul
             check(n, &input, &results, Some(&structure), inside)
         });
         Ok(Answer {
+            typed: typed(&input, Some(&structure), &norm),
             results,
             slope_took,
             checked,

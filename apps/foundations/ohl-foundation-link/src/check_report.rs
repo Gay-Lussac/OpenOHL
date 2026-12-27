@@ -8,12 +8,13 @@
 
 use std::path::Path;
 
-use ohl_document::{Column, Document, Flag, Table};
+use ohl_document::{Column, Document, Flag, Table, Typed};
 use ohl_foundation_calc::Input;
 use ohl_foundation_calc::report::{LoadCases, NOT_CHECKED, begin, calculation, shown, summary};
 use ohl_foundation_calc::result::{Results, Value};
 
-use crate::check::{Calculated, Checked, Judged, Outcome, UNSAFE};
+use crate::Structure;
+use crate::check::{Calculated, Checked, Judged, Norm, Outcome, UNSAFE};
 use crate::feet::Places;
 use crate::open::{Open, open};
 use crate::parts::SLOPE;
@@ -351,6 +352,38 @@ pub struct Head<'a> {
     pub not_confirmed: Option<&'a str>,
     /// The load cases it has.
     pub cases: LoadCases,
+}
+
+/// What somebody typed of what a report is made from: it stays as typed in it
+/// ([`Document::take_marks_out`]). `structure`: the one behind the loads;
+/// without it the names in their notes are not known, and those notes stay as
+/// they are whole.
+pub fn typed<'a>(
+    input: &Input,
+    structure: Option<&Structure>,
+    norms: impl IntoIterator<Item = &'a Norm>,
+) -> Typed {
+    let mut out = Typed::default();
+    out.add(input.foundation);
+    out.add(input.ground);
+    out.add(&input.rotation_limit);
+    let Some(s) = structure else {
+        out.add(input.loads);
+        return out;
+    };
+    let l = input.loads;
+    out.add(&l.structure);
+    l.feet.iter().for_each(|f| out.add(&f.id));
+    l.failed.iter().for_each(|f| out.add(&f.case));
+    l.cases
+        .iter()
+        .for_each(|c| out.add(&[&c.case, &c.solve, &c.clause]));
+    out.add_file(s.ask.text);
+    out.add(&s.ask.table);
+    out.add(&s.ask.behind.as_ref().map(|b| (b.recipes, b.line)));
+    out.add(&s.ask.made.as_ref().map(|m| m.line));
+    norms.into_iter().for_each(|n| out.add_file(&n.parameters));
+    out
 }
 
 /// `path` for a report, the home folder as `~`: whose it is goes out with no

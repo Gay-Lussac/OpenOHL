@@ -297,7 +297,7 @@ pub fn document(inp: &Inputs<'_>, title: &str, date: &str) -> Document {
     let mut d = Document::new("Internal clearance report", title, date);
     d.h2("What it holds");
     crate::head(&mut d, judged(inp), verdict(inp), &not_safe(inp));
-    d.list(definitions(inp));
+    d.list(crate::without_marks(definitions(inp), inp.source));
     d.h2("Rules");
     d.table(rules_table(inp.rules));
     d.h2("Parts measured");

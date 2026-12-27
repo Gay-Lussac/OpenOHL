@@ -24,6 +24,9 @@
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
+mod marks;
+pub use marks::{Typed, without_marks};
+
 /// The warning on every report.
 pub const WARNING: &str = "Pre-alpha software: results must be verified by a qualified engineer.";
 
@@ -672,6 +675,43 @@ impl Document {
             }
         }
         self.blocks = out;
+    }
+
+    /// Takes the marks of Markdown out of its words ([`without_marks`]):
+    /// called by what writes a page of the programs' notes. `typed`: what
+    /// somebody typed, asked for only where there is a mark; texts as they
+    /// are ([`Block::Pre`]), titles and the project's notes are left alone.
+    pub fn take_marks_out(&mut self, typed: impl FnOnce() -> Typed) {
+        let marked = |t: &String| t.contains(['`', '*']);
+        if !self.words().any(|t| marked(t)) {
+            return;
+        }
+        let typed = typed();
+        for t in self.words().filter(|t| marked(t)) {
+            if let std::borrow::Cow::Owned(plain) = without_marks(t, &typed) {
+                *t = plain;
+            }
+        }
+    }
+
+    /// The words of its blocks that a program may have written.
+    fn words(&mut self) -> impl Iterator<Item = &mut String> {
+        self.blocks.iter_mut().flat_map(|b| -> Vec<&mut String> {
+            match b {
+                Block::Heading(_, t) | Block::Para(t) | Block::Verdict(_, t) | Block::Note(t) => {
+                    vec![t]
+                }
+                Block::Figure { caption, .. } => vec![caption],
+                Block::List(all) => all.iter_mut().collect(),
+                Block::Table(t) => std::iter::once(&mut t.caption)
+                    .chain(t.columns.iter_mut().map(|c| &mut c.name))
+                    .chain(t.rows.iter_mut().flat_map(|r| r.0.iter_mut()))
+                    .collect(),
+                Block::Pre(_) | Block::Part(..) | Block::Contents(_) | Block::PageBreak => {
+                    Vec::new()
+                }
+            }
+        })
     }
 
     /// The document as one printable HTML page.
