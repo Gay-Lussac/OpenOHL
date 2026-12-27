@@ -16058,8 +16058,18 @@ Built 2026-12-17, in active development (not approved yet):
   while it runs.
 - **Still to do, by what it costs** on a country with a survey's points
   ([measured](docs/development/performance.md#where-a-country-with-a-surveys-points-spends-its-time-and-memory-2026-12-26)):
-  the tree check (17 minutes for five routes), the clearances to points (one
-  core, and 7 GB more memory while it runs), the ground's first making.
+  the ground's first making. The tree check and the clearances to points were
+  the two before it: since 2026-12-27 they take a third and a half of the time,
+  with the same results to the last bit
+  ([before and after](docs/development/performance.md#the-tree-check-and-the-clearances-to-points-before-and-after-2026-12-27);
+  in active development, not approved yet).
+- **The solved weather cases stay in memory below 2 000 sections** and are not
+  let go. An export of every weather case
+  needs all of them at once: it waits until each is solved, and with some let
+  go meanwhile it would wait for ever, or solve them a second time. At 90 kB a
+  section and case, 2 000 sections with 20 cases take 3.6 GB at the most; on
+  a larger line, where it could be much more, only the cases last looked at
+  are held.
 - **What does not read is not taken for none** (2026-12-26, in active
   development, not approved yet): withheld points, a class scheme or the
   list of point clouds that cannot be read stop the checks with the reason

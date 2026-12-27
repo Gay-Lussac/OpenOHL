@@ -8,6 +8,27 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (the checks on a survey's points faster, with the same results)
+
+Built, in active development (not approved yet).
+[Measured](performance.md#the-tree-check-and-the-clearances-to-points-before-and-after-2026-12-27), roadmap O52.
+
+- **Faster only with the same results to the last bit**: the same worst findings, the same order, the same
+  notes. Each step has a test that runs the way before beside the one of now on an invented line.
+- **The ground around a tree is gathered once** for all wires in about the same direction, and of it only the
+  triangles that can stop the trunk first are worked out. Where these do not say to the last bit what the
+  ground's whole profile gives, the profile is asked.
+- **The points of Checks › Clearances are looked at on every core**, in numbered blocks: of equal distances the
+  first point's counts, as before. Points held in memory take 13 bytes instead of 32, and only where every
+  coordinate comes back bit for bit.
+- **The bound that passes over a wire piece is lowered by a thousandth of a millimetre** in the clearances to
+  points and the zone check: a point within rounding of the limit counted or not by what came before it. It only
+  makes the check look at a piece more.
+- **The line's voltages are kept by its version**: the windows with rules by voltage worked them out on every
+  frame.
+- **The solved weather cases of a line below 2 000 sections stay in memory**: an export of every case needs them
+  all at once.
+
 ## 2026-12-27 (a surface of the checks that cannot be read is said with the result)
 
 Built, in active development (not approved yet).

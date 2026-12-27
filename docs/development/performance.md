@@ -6489,6 +6489,35 @@ The three largest costs, none of which needs another file format:
    reading the points 20 s, the ground (on every core) a few seconds.
 3. **The ground's first making** (13.5 s here, on every core), and its memory.
 
+### The tree check and the clearances to points, before and after (2026-12-27)
+
+The first two of the three costs above are taken down; built, in active
+development (not approved yet). The invented network above with fewer points,
+before and after on the same files, one after the other: for the clearances 137 million points (23
+million of the classes, 1.3 GB), for the tree check 21 million (dense, 16 a m²,
+on a tenth of one route only; 0.3 a m² elsewhere), so that a run takes minutes.
+Load 13 to 41 from other work, 10 cores: the times are upper bounds, and
+"processor" the time on all cores.
+
+| What | Before | After |
+|---|---|---|
+| Clearances to points, one route of 15.8 km | 87 s, 2.8 GB | 40 s, 2.6 GB |
+| the same, five routes (136 km) | 133 s, 4.2 GB | 61 s, 4.0 GB |
+| Tree check, one route | 140 s (processor 534 s) | 38 s (154 s) |
+| the same, five routes | 88 s (542 s) | 29 to 34 s (186 s) |
+| A frame while the Vegetation window is open, five routes | 101 to 148 ms, all of them | under 50 ms, one of 72 ms |
+| The frame that takes the result, five routes | 537 ms | 134 to 209 ms |
+
+Every result is the same to the last bit: each run's report — every finding,
+distance and note, in their order — gave the same check sum before and after.
+With all 137 million points and the 5.4 million findings of the dense route
+(invented trees close to the wires) the tree check now ends after 277 s, 5.1
+GB at the most, and the frame that takes the result is 0.23 s; before, it had
+not ended after 900 s.
+The line's voltages are kept by its version; the findings are grouped into work
+sites, and placed along the profile, off the window's thread where there are
+more than 5 000.
+
 ### A tick in Working on… measured again (2026-12-26)
 
 The invented network above, one route of 145 structures worked on, then
