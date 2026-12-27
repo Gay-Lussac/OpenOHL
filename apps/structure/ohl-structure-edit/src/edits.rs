@@ -1498,18 +1498,20 @@ pub fn assembly_text(
         "suspension"
     };
     let per_leg = if legs >= 2 { legs as f64 } else { 1.0 };
-    let weight = x
-        .weight
-        .map(|w| w.si())
-        .or(a.map(|a| a.weight.si()))
-        .unwrap_or(0.0)
-        * per_leg;
-    let wind = x
-        .wind_area
-        .map(|w| w.si())
-        .or(a.map(|a| a.wind_area.si()))
-        .unwrap_or(0.0)
-        * per_leg;
+    // A V-string entry's are the whole V's already, not one leg's.
+    let entrys = if a.is_some_and(|a| a.kind == AssemblyKind::VString) {
+        1.0
+    } else {
+        per_leg
+    };
+    let weight = x.weight.map_or_else(
+        || a.map_or(0.0, |a| a.weight.si()) * entrys,
+        |w| w.si() * per_leg,
+    );
+    let wind = x.wind_area.map_or_else(
+        || a.map_or(0.0, |a| a.wind_area.si()) * entrys,
+        |w| w.si() * per_leg,
+    );
     let stiffness = a.map_or(5e7, |a| a.axial_stiffness.si());
     // Its limits (its own, else its assembly's): version 2 when given.
     let limits = x

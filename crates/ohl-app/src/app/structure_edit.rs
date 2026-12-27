@@ -504,12 +504,12 @@ impl Ready {
                         // The structure editor shows the structure as it is
                         // now (it had no changes of its own: the drag waits
                         // otherwise).
+                        let now = self.placed_line().structure(&structure).cloned();
                         if let Some(p) = self.placed.as_mut().filter(|p| p.id == structure)
-                            && let Some(s) = self.model.line.structure(&structure)
+                            && let Some(now) = now
                         {
-                            p.doc = crate::placed_editor::as_type(s);
+                            p.show(&now);
                             p.applied();
-                            p.workspace.redraw();
                         }
                     }
                 }
@@ -570,6 +570,13 @@ impl Ready {
         self.string_library = Some(w);
     }
 
+    /// The line a structure's Edit window shows: as stored, what its
+    /// strings take from their library entries not filled in (Apply would
+    /// make it their own); a project that cannot be edited: as resolved.
+    pub(crate) fn placed_line(&self) -> &ohl_line::Line {
+        self.model.stored_line().unwrap_or(&self.model.line)
+    }
+
     /// Opens structure `id` (one without a type) in the pylon editor.
     pub fn edit_structure(&mut self, id: &str) {
         if self
@@ -582,7 +589,7 @@ impl Ready {
                 true,
             ));
         } else if self.placed.as_ref().is_none_or(|p| p.id != id) {
-            match crate::placed_editor::PlacedEditor::open(&self.model.line, id) {
+            match crate::placed_editor::PlacedEditor::open(self.placed_line(), id) {
                 Ok(p) => self.placed = Some(p),
                 Err(e) => {
                     self.status = Some((e, true));
@@ -606,16 +613,15 @@ impl Ready {
         let empty = ohl_structures::InsulatorLibrary::default();
         let insulators = self.model.types.as_ref().map_or(&empty, |(_, i)| i);
         // The structure as the line has it now (after an Apply, an undo…).
-        p.follow(&self.model.line, self.model.line_version);
+        p.follow(self.placed_line(), self.model.line_version);
         // The line is only read while the page is shown; the line as
         // stored is copied only for the action that changes the model
         // while reading it (2026-11-10: both were copied on every frame).
-        let action = p.ui(ui, rs, insulators, &self.model.line);
+        let action = p.ui(ui, rs, insulators, self.placed_line());
         let request = p.workspace.request.take();
         match action {
             Some(PlacedAction::Apply) => {
-                let stored = self.model.stored_line().unwrap_or(&self.model.line);
-                match p.command(stored, insulators) {
+                match p.command(self.placed_line(), insulators) {
                     Ok((what, command)) => {
                         if self.perform(crate::edit::Action::Command { what, command }) {
                             p.applied();
@@ -630,7 +636,7 @@ impl Ready {
                 }
             }
             Some(PlacedAction::MakeType { id: type_id, edit }) => {
-                let stored = self.model.stored_line().unwrap_or(&self.model.line).clone();
+                let stored = self.placed_line().clone();
                 match self.make_type(&p, &stored, &type_id) {
                     Ok(()) => {
                         log::info!("structure {} made structure type {type_id}", p.id);

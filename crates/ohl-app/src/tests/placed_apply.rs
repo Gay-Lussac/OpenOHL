@@ -176,7 +176,7 @@ fn the_edit_windows_apply_reaches_every_view() {
         assert!(!p.dirty(), "the window shows the line as it is");
         assert_eq!(
             p.doc.to_string(),
-            crate::placed_editor::as_type(r.model.line.structure("T3").unwrap()).to_string()
+            crate::placed_editor::as_type(r.placed_line().structure("T3").unwrap()).to_string()
         );
     }
     // Redo: the change again.
@@ -194,6 +194,6 @@ fn the_edit_windows_apply_reaches_every_view() {
     let p = r.placed.as_ref().unwrap();
     assert_eq!(
         p.doc.to_string(),
-        crate::placed_editor::as_type(r.model.line.structure("T3").unwrap()).to_string()
+        crate::placed_editor::as_type(r.placed_line().structure("T3").unwrap()).to_string()
     );
 }

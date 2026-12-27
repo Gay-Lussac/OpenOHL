@@ -399,3 +399,26 @@ fn a_post_stays_a_post_when_its_assembly_is_deleted() {
     let r = h.state_mut().ready().unwrap();
     assert!(r.model.types.as_ref().unwrap().1.get(POST).is_none());
 }
+
+/// The Edit window of each structure on the library's strings (a V, posts,
+/// a dead end): opened as stored, applied without a change the same.
+#[test]
+fn the_edit_window_opens_a_structure_as_stored() {
+    let mut app = App::with_model(
+        project("edit-window-as-stored", &assemblies(), on_assemblies),
+        None,
+    );
+    let r = app.ready().unwrap();
+    for id in ["T2", "T3", "T4"] {
+        r.placed = None;
+        r.edit_structure(id);
+        let p = r.placed.as_ref().unwrap();
+        let library = &r.model.types.as_ref().unwrap().1;
+        let stored = r.model.stored_line().unwrap();
+        assert_eq!(
+            Some(&p.structure(stored, library).unwrap()),
+            stored.structure(id),
+            "{id}"
+        );
+    }
+}

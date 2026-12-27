@@ -20,6 +20,14 @@ window](../user-guide/tools-general.md#edit-on-a-string). No format changes.
   structure type gives them, and nothing else changes (not even a library
   label is given on the way). One undo; refused like any edit on a route not
   worked on. The note names the button first.
+- **The Edit window of a structure without a type opened with the library's
+  values filled in,** and Apply made them the strings' own: an entry edited
+  later no longer reached them. It opens with what is stored now, the
+  library's values dimmed. What is not changed is written back as it was, to
+  the last digit; Apply without a change gives the same structure. A V
+  entry's weight and wind area are shown per leg (before, the whole V's was
+  compared with one leg's), and *Make a library entry from this string* on a
+  V leg takes the entry's weight once.
 
 ## 2026-12-27 (shapes of strings: the Edit window, another library entry, lines saved before)
 

@@ -234,7 +234,22 @@ fn choose_entry(
     Ok(())
 }
 
-/// A value of the string read-only: the entry's (or its own), with a
+/// What entry `a` gives string `s` of `t`, as the line takes it: weight (N)
+/// and wind area (m²), of a V's its leg's share.
+pub(crate) fn given(
+    s: &ohl_structures::structures::TypeString,
+    t: &StructureType,
+    a: &InsulatorAssembly,
+) -> (f64, f64) {
+    let share = if a.kind == AssemblyKind::VString {
+        1.0 / t.strings.iter().filter(|x| x.wire == s.wire).count().max(1) as f64
+    } else {
+        1.0
+    };
+    (a.weight.si() * share, a.wind_area.si() * share)
+}
+
+/// A value of the string read-only: the entry's, dimmed, or its own, with a
 /// warning where its own differs from its entry's.
 pub(crate) fn value_cell(
     ui: &mut egui::Ui,
@@ -256,10 +271,15 @@ pub(crate) fn value_cell(
                      edit the entry in the library)"
                 ));
         }
-        (_, _, Some(id)) => {
-            ui.label(text).on_hover_text(format!(
-                "From library entry {id} (edited in the library only)"
-            ));
+        (None, _, Some(id)) => {
+            ui.label(egui::RichText::new(text).weak())
+                .on_hover_text(format!(
+                    "From library entry {id} (edited in the library only)"
+                ));
+        }
+        (Some(_), _, Some(id)) => {
+            ui.label(text)
+                .on_hover_text(format!("Library entry {id}'s, kept on the structure"));
         }
         (_, _, None) => {
             ui.label(text).on_hover_text(
@@ -310,14 +330,13 @@ impl Workspace {
                     a.length.si()
                 ));
             }
+            let entrys = given(s, t, a).0;
             if let Some(w) = s.weight.map(|w| w.si())
-                && (w - a.weight.si()).abs() > 1e-9
+                && (w - entrys).abs() > 1e-9
             {
                 differ.push(format!(
                     "{}: weight {w:.1} N differs from library entry {}'s {:.1} N",
-                    s.label,
-                    a.id,
-                    a.weight.si()
+                    s.label, a.id, entrys
                 ));
             }
         }
@@ -528,7 +547,7 @@ impl Workspace {
                 value_cell(
                     ui,
                     s.weight.map(|w| w.si()),
-                    a.map(|a| a.weight.si()),
+                    a.map(|a| given(s, t, a).0),
                     "N",
                     1,
                     entry_id,
@@ -537,19 +556,32 @@ impl Workspace {
                 value_cell(
                     ui,
                     s.wind_area.map(|w| w.si()),
-                    a.map(|a| a.wind_area.si()),
+                    a.map(|a| given(s, t, a).1),
                     "m²",
                     3,
                     entry_id,
                     1e-12,
                 );
-                ui.label(
-                    s.compression
-                        .map(|c| c.si())
-                        .or(a.and_then(|a| a.compression_load.map(|c| c.si())))
+                // Its entry's: dimmed.
+                let own_or_entrys = |ui: &mut egui::Ui, own: bool, text: String| {
+                    let text = egui::RichText::new(text);
+                    match entry_id {
+                        Some(id) if !own => ui
+                            .label(text.weak())
+                            .on_hover_text(format!("From library entry {id}")),
+                        _ => ui.label(text),
+                    }
+                };
+                let push = s.compression.map(|c| c.si());
+                let entrys = a.and_then(|a| a.compression_load.map(|c| c.si()));
+                own_or_entrys(
+                    ui,
+                    push.is_some(),
+                    push.or(entrys)
                         .map_or("— (tension only)".to_owned(), |c| format!("{c:.0} N")),
                 );
-                let l = s.limits().or(a.map(|a| a.limits()).unwrap_or_default());
+                let own = s.limits();
+                let l = own.or(a.map(|a| a.limits()).unwrap_or_default());
                 let mut words: Vec<String> = Vec::new();
                 if let Some(v) = l.max_load {
                     words.push(format!("{v:.0} N"));
@@ -563,11 +595,12 @@ impl Workspace {
                         words.push(format!("{n} {v:.1}°"));
                     }
                 }
-                ui.label(if words.is_empty() {
+                let words = if words.is_empty() {
                     "—".to_owned()
                 } else {
                     words.join(", ")
-                });
+                };
+                own_or_entrys(ui, !own.is_empty(), words);
                 // The counterweight at its wire point (on its first
                 // string's row).
                 let first = t.strings.iter().find(|x| x.wire == s.wire).map(|x| &x.label);

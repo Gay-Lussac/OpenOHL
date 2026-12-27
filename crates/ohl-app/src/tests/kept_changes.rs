@@ -186,7 +186,7 @@ fn a_structure_edited_in_place_is_asked_about_when_closing() {
     let mut h = app(synthetic_project("kept-placed"));
     assert!(h.state_mut().unsaved().is_empty());
     let r = h.state_mut().ready().unwrap();
-    let mut p = crate::placed_editor::PlacedEditor::open(&r.model.line, "T3").unwrap();
+    let mut p = crate::placed_editor::PlacedEditor::open(r.placed_line(), "T3").unwrap();
     p.doc["description"] = toml_edit::value("changed, not applied");
     r.placed = Some(p);
     let asked = h.state_mut().unsaved();

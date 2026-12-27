@@ -149,7 +149,7 @@ fn version(strings: &[InsulatorString]) -> u32 {
             any(|x| x.hinge_friction_nm.is_some()),
             structures::HINGE_FRICTION_VERSION,
         ),
-        (any(|x| x.post), structures::POST_VERSION),
+        (any(posted), structures::POST_VERSION),
         // Its own shapes (2026-10-25).
         (any(|x| !x.shapes.is_empty()), SHAPES_VERSION),
         (any(|x| !x.limits().is_empty()), 4),
@@ -170,6 +170,18 @@ fn text(t: &mut Table, key: &str, v: &str) {
     }
 }
 
+/// Whether the file must say that `x` is a post: it does itself, or it has a
+/// field only a post has (one by its library entry).
+fn posted(x: &InsulatorString) -> bool {
+    x.post
+        || x.hinged
+        || x.hinge_friction_nm.is_some()
+        || x.cantilever_load.is_some()
+        || x.ice_diameter.is_some()
+        || x.exit_angle_deg.is_some()
+        || x.exit_direction_deg.is_some()
+}
+
 /// A string as a `[[string]]` table.
 fn string_table(x: &InsulatorString) -> Table {
     let InsulatorString {
@@ -187,7 +199,8 @@ fn string_table(x: &InsulatorString) -> Table {
         max_swing_across_deg,
         max_swing_along_deg,
         shapes,
-        post,
+        // In `posted`.
+        post: _,
         hinged,
         hinge_friction_nm,
         cantilever_load,
@@ -202,6 +215,7 @@ fn string_table(x: &InsulatorString) -> Table {
         // A type's string has none: kept beside the document.
         stiffness: _,
     } = x;
+    let posted = posted(x);
     let mut t = Table::new();
     t.insert("label", toml_edit::value(label.clone()));
     t.insert("top", toml_edit::value(top.clone()));
@@ -209,14 +223,17 @@ fn string_table(x: &InsulatorString) -> Table {
     if let Some(i) = insulator {
         t.insert("insulator", toml_edit::value(i.clone()));
     }
-    t.insert("weight", toml_edit::value(format!("{weight} N")));
+    // None of its own: its entry's.
+    if *weight != 0.0 || insulator.is_none() {
+        t.insert("weight", toml_edit::value(format!("{weight} N")));
+    }
     if *wind_area > 0.0 {
         t.insert("wind_area", toml_edit::value(format!("{wind_area} m²")));
     }
     if let Some(c) = compression {
         t.insert("compression", toml_edit::value(format!("{c} N")));
     }
-    if *strain {
+    if *strain && !posted {
         t.insert("strain", toml_edit::value(true));
     }
     if let Some(l) = max_load {
@@ -234,8 +251,9 @@ fn string_table(x: &InsulatorString) -> Table {
     angle("max_swing_across", max_swing_across_deg);
     angle("max_swing_along", max_swing_along_deg);
     // A post insulator (2026-11-15): its fields, as the line has them
-    // (before, the editor dropped them: Apply made a post a string).
-    if *post {
+    // (before, the editor dropped them: Apply made a post a string). One by
+    // its library entry only has them too.
+    if posted {
         angle("exit_angle", exit_angle_deg);
         angle("exit_direction", exit_direction_deg);
         t.insert("post", toml_edit::value(true));
@@ -260,7 +278,9 @@ fn string_table(x: &InsulatorString) -> Table {
     t
 }
 
-/// Structure `s` (its own items) as a structure type in its axes.
+/// Structure `s` (its own items) as a structure type in its axes. As the
+/// line stores it, not as resolved: what a library entry gives a string is
+/// not its own ([`crate::app::Ready::placed_line`]).
 ///
 /// Every field of a structure, a point, a wire point and a string is named,
 /// without `..`: a new one does not build before somebody says how the window
@@ -370,8 +390,15 @@ pub fn as_type(s: &Structure) -> DocumentMut {
     doc
 }
 
+/// The strings' own axial stiffness: which entry they had, N.
+fn own_stiffness(s: &Structure) -> BTreeMap<String, (Option<String>, f64)> {
+    (s.strings.iter())
+        .filter_map(|x| Some((x.label.clone(), (x.insulator.clone(), x.stiffness?))))
+        .collect()
+}
+
 impl PlacedEditor {
-    /// Structure `id` of `line` (one without a type).
+    /// Structure `id` of `line`, the line as stored (one without a type).
     pub fn open(line: &Line, id: &str) -> Result<Self, String> {
         let s = line
             .structure(id)
@@ -381,7 +408,7 @@ impl PlacedEditor {
                 "{id} has a type: edit the type (Strings and points…)"
             ));
         }
-        let doc = as_type(s);
+        let (doc, stiffness) = (as_type(s), own_stiffness(s));
         let mut workspace = crate::type_workspace::Workspace::default();
         workspace.on = true;
         // Its own button: a file first (Make it a structure file and edit it).
@@ -395,16 +422,18 @@ impl PlacedEditor {
             saved: doc.to_string(),
             doc,
             workspace,
-            stiffness: s
-                .strings
-                .iter()
-                .filter_map(|x| Some((x.label.clone(), (x.insulator.clone(), x.stiffness?))))
-                .collect(),
+            stiffness,
             message: None,
             type_id: None,
             then_edit: false,
             seen: None,
         })
+    }
+
+    /// Structure `s` as the line has it.
+    pub fn show(&mut self, s: &Structure) {
+        (self.doc, self.stiffness) = (as_type(s), own_stiffness(s));
+        self.workspace.redraw();
     }
 
     /// Changes not applied.
@@ -419,7 +448,9 @@ impl PlacedEditor {
     }
 
     /// The structure as stored, with the document's points, wire points,
-    /// strings and sticks.
+    /// strings and sticks. What the document leaves as it was stays as
+    /// stored, to the last digit; a value a string takes from its library
+    /// entry is not written into it.
     pub fn structure(
         &self,
         stored: &Line,
@@ -431,11 +462,45 @@ impl PlacedEditor {
             .ok_or_else(|| format!("no structure {}", self.id))?
             .clone();
         let placed = t.place_strings(s.position, s.orientation_deg, None, insulators)?;
+        // As stored, read the same way (one that cannot be read, mended in
+        // the document: everything is taken from there).
+        let was = StructureType::parse(Path::new("structure.ohls"), &as_type(&s).to_string()).ok();
+        let (was_points, was_wires, was_strings) = was.as_ref().map_or_else(
+            || (&[][..], &[][..], &[][..]),
+            |w| (&w.points[..], &w.wires[..], &w.strings[..]),
+        );
+        // Where the points and wire points stand that did not move.
+        let still: std::collections::HashSet<&str> = (t.points.iter())
+            .filter(|p| {
+                was_points
+                    .iter()
+                    .any(|q| q.label == p.label && q.point == p.point)
+            })
+            .map(|p| p.label.as_str())
+            .chain(
+                (t.wires.iter())
+                    .filter(|w| {
+                        was_wires
+                            .iter()
+                            .any(|v| v.label == w.label && v.point == w.point)
+                    })
+                    .map(|w| w.label.as_str()),
+            )
+            .collect();
+        let points = std::mem::take(&mut s.points);
+        let wires = std::mem::take(&mut s.wires);
+        let strings = std::mem::take(&mut s.strings);
         // Every field named here too, both ways ([`as_type`]).
         s.points = placed
             .points
             .into_iter()
-            .map(|p| {
+            .zip(&t.points)
+            .map(|(p, now)| {
+                if was_points.contains(now)
+                    && let Some(p) = points.iter().find(|q| q.label == p.label)
+                {
+                    return p.clone();
+                }
                 let PlacedPoint {
                     label,
                     description,
@@ -454,7 +519,13 @@ impl PlacedEditor {
         s.wires = placed
             .wires
             .into_iter()
-            .map(|w| {
+            .zip(&t.wires)
+            .map(|(w, now)| {
+                if was_wires.contains(now)
+                    && let Some(w) = wires.iter().find(|v| v.label == w.label)
+                {
+                    return w.clone();
+                }
                 let PlacedWire {
                     label,
                     description,
@@ -471,8 +542,39 @@ impl PlacedEditor {
                 }
             })
             .collect();
-        s.strings = placed.strings.into_iter().map(|x| self.string(x)).collect();
-        s.members = if t.members.is_empty() && t.body.is_empty() {
+        s.strings = placed
+            .strings
+            .into_iter()
+            .zip(&t.strings)
+            .map(|(x, now)| {
+                let before = strings.iter().find(|y| y.label == x.label);
+                let placed = still.contains(x.top.as_str()) && still.contains(x.wire.as_str());
+                if let Some(y) = before
+                    && placed
+                    && was_strings.contains(now)
+                {
+                    return y.clone();
+                }
+                let mut x = self.string(x);
+                // Its entry gives the weight.
+                if now.weight.is_none() {
+                    x.weight = 0.0;
+                }
+                x.strain = now.strain;
+                // Its length to the last digit where it hangs as it did.
+                if let Some(y) = before
+                    && placed
+                    && (&y.top, &y.wire) == (&x.top, &x.wire)
+                {
+                    (x.length, x.angle_deg, x.direction_deg) =
+                        (y.length, y.angle_deg, y.direction_deg);
+                }
+                x
+            })
+            .collect();
+        s.members = if t.members.is_empty() && was.as_ref().is_some_and(|w| w.body == t.body) {
+            s.members
+        } else if t.members.is_empty() && t.body.is_empty() {
             Default::default()
         } else {
             t.place_stick(s.position, s.orientation_deg, None)?
@@ -696,9 +798,8 @@ impl PlacedEditor {
                 true,
             ));
         } else {
-            self.doc = now;
+            self.show(s);
             self.saved = text;
-            self.workspace.redraw();
         }
     }
 
@@ -733,8 +834,7 @@ impl PlacedEditor {
                 .clicked()
                 && let Some(s) = line.structure(&self.id)
             {
-                self.doc = as_type(s);
-                self.workspace.redraw();
+                self.show(s);
             }
             if dirty {
                 ui.colored_label(ui.visuals().warn_fg_color, "* not applied");
@@ -1009,7 +1109,13 @@ mod tests {
         library.insert(file, entry).unwrap();
 
         let p = PlacedEditor::open(&line, "T1").unwrap();
-        let mut back = p.structure(&line, &library).unwrap();
+        // Put on a structure that has nothing yet: all of it from the
+        // document (what is unchanged stays as stored).
+        let mut bare = line.clone();
+        let b = &mut bare.structures[0];
+        (b.points, b.wires, b.strings) = Default::default();
+        b.members = Default::default();
+        let mut back = p.structure(&bare, &library).unwrap();
         back.take_string_geometry();
         assert_eq!(back.strings[0].shapes, s.strings[0].shapes);
         let (a, b) = (
@@ -1036,6 +1142,96 @@ mod tests {
         assert!(p.doc.to_string().contains("version = 7"), "{}", p.doc);
         let t = StructureType::parse(Path::new("new.ohls"), &p.type_text("new")).unwrap();
         assert_eq!(t.strings[0].shapes, s.strings[0].shapes);
+    }
+
+    /// The library of two invented entries: `a-string` and `a-post`.
+    fn two_entries() -> InsulatorLibrary {
+        let mut library = InsulatorLibrary::default();
+        for (id, kind, more) in [
+            ("a-string", "suspension", ""),
+            ("a-post", "post", "cantilever_load = \"9 kN\"\n"),
+        ] {
+            let version = if kind == "post" { 6 } else { 1 };
+            let file = format!("{id}.ohli");
+            let text = format!(
+                "format = \"ohl-insulator\"\nversion = {version}\nid = \"{id}\"\n\
+                 name = \"INVENTED\"\nkind = \"{kind}\"\nlength = \"3.5 m\"\n\
+                 weight = \"777 N\"\naxial_stiffness = \"3e7 N\"\nwind_area = \"0.5 m²\"\n{more}"
+            );
+            let entry = ohl_structures::InsulatorAssembly::parse(Path::new(&file), &text).unwrap();
+            library.insert(Path::new(&file), entry).unwrap();
+        }
+        library
+    }
+
+    /// A structure without a type: S1 on `a-string`, P2 a post by its entry
+    /// `a-post` with an exit angle of its own, S3 without an entry. S1 and
+    /// S3 with a stiffness of their own.
+    fn on_entries() -> Line {
+        let mut line = Line::from_json(
+            r#"{"format": "ohl-line", "version": 17, "name": "x", "crs": "local",
+                "structures": [{"id": "T1", "position": [100.1, 50.2, 7.3],
+                    "orientation_deg": 33.3}], "sections": []}"#,
+        )
+        .unwrap();
+        let s = &mut line.structures[0];
+        for (k, (label, up)) in [("S1", -3.5), ("P2", 3.5), ("S3", -2.0)].iter().enumerate() {
+            let y = 50.2 + 1.7 * k as f64;
+            let (top, wire) = (format!("A{k}"), format!("W{k}"));
+            s.points.push(StructurePoint::at(&top, [100.1, y, 30.3]));
+            s.wires.push(WirePoint {
+                description: String::new(),
+                label: wire.clone(),
+                position: [100.1, y, 30.3 + up],
+                set: Some(k as u32 + 1),
+                weight: 0.0,
+            });
+            s.strings.push(InsulatorString {
+                label: (*label).into(),
+                top,
+                wire,
+                ..Default::default()
+            });
+        }
+        s.strings[0].insulator = Some("a-string".into());
+        s.strings[0].stiffness = Some(2.0e7);
+        s.strings[1].insulator = Some("a-post".into());
+        s.strings[1].exit_angle_deg = Some(-12.0);
+        s.strings[2].weight = 450.0;
+        s.strings[2].stiffness = Some(4.0e7);
+        s.take_string_geometry();
+        line
+    }
+
+    /// Opened and applied without a change, the structure is the one stored,
+    /// to the last digit; what its strings take from the library is not in
+    /// the document. A string changed: that alone, still without the
+    /// entry's values.
+    #[test]
+    fn nothing_of_a_library_entry_is_written_into_a_string() {
+        let (line, library) = (on_entries(), two_entries());
+        let mut p = PlacedEditor::open(&line, "T1").unwrap();
+        let text = p.doc.to_string();
+        assert!(!text.contains("777") && !text.contains("9000"), "{text}");
+        let stored = &line.structures[0];
+        assert_eq!(&p.structure(&line, &library).unwrap(), stored);
+
+        // A description each: the string's own fields and that.
+        let mut wanted = stored.clone();
+        for (k, t) in (p.doc["string"].as_array_of_tables_mut().unwrap())
+            .iter_mut()
+            .enumerate()
+        {
+            t.insert("description", toml_edit::value("changed"));
+            wanted.strings[k].description = "changed".into();
+        }
+        // The file must say that P2 is a post, for its exit angle.
+        wanted.strings[1].post = true;
+        let (a, b) = (
+            serde_json::to_value(&wanted).unwrap(),
+            serde_json::to_value(p.structure(&line, &library).unwrap()).unwrap(),
+        );
+        same("", &a, &b);
     }
 
     /// The same JSON at `path`, its numbers to 1e-9.

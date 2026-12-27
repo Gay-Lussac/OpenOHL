@@ -194,6 +194,23 @@ fn insulators_are_made_from_the_library_saved_and_deleted() {
         leg.contains("kind = \"v_string\"") && leg.contains("half_width = \"3 m\""),
         "{leg}"
     );
+    // Both legs on a V entry: its weight is the whole V's, once.
+    std::fs::write(
+        lib_dir.join("V.ohli"),
+        "format = \"ohl-insulator\"\nversion = 3\nid = \"V\"\nname = \"a V\"\nkind = \"v_string\"\n\
+         length = \"5 m\"\nhalf_width = \"3 m\"\nweight = \"1234 N\"\nwind_area = \"0.5 m²\"\n",
+    )
+    .unwrap();
+    let with_v = InsulatorLibrary::load_dir(&lib_dir).unwrap();
+    let mut on_v = t.clone();
+    for x in on_v.strings.iter_mut().filter(|x| x.wire == w1) {
+        x.insulator = Some("V".into());
+        (x.weight, x.wind_area) = (None, None);
+    }
+    let text = assembly_text(&on_v, &g, &with_v, &s1, "V3").unwrap();
+    let back = ohl_structures::InsulatorAssembly::parse(Path::new("V3.ohli"), &text).unwrap();
+    assert!((back.weight.si() - 1234.0).abs() < 1e-9, "{text}");
+    assert!((back.wind_area.si() - 0.5).abs() < 1e-9, "{text}");
     // Deleted: its own wire point goes; the V's stays (the other leg).
     delete_string(&mut doc, &t, &g, &s3);
     delete_string(&mut doc, &t, &g, &s1);

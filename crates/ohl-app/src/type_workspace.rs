@@ -2039,8 +2039,8 @@ impl Workspace {
                     // From the library: every parameter read-only, its
                     // entry's (a value the file keeps that differs: a
                     // warning, nothing changed).
-                    crate::placed_strings::value_cell(ui, s.weight.map(|w| w.si()), Some(a.weight.si()), "N", 1, Some(id), 1e-9);
-                    crate::placed_strings::value_cell(ui, s.wind_area.map(|w| w.si()), Some(a.wind_area.si()), "m²", 3, Some(id), 1e-12);
+                    crate::placed_strings::value_cell(ui, s.weight.map(|w| w.si()), Some(crate::placed_strings::given(s, t, a).0), "N", 1, Some(id), 1e-9);
+                    crate::placed_strings::value_cell(ui, s.wind_area.map(|w| w.si()), Some(crate::placed_strings::given(s, t, a).1), "m²", 3, Some(id), 1e-12);
                     ui.label(
                         s.compression
                             .map(|c| c.si())
