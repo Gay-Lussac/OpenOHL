@@ -521,9 +521,19 @@ impl StringingChartWindow {
             },
             if c.stopped { " — stopped" } else { "" }
         );
-        check_ui::verdict(ui, !failures.is_empty() || c.stopped, &text, false);
+        let not_safe = ohl_construction::report::chart_not_safe(c);
+        let mut said = not_safe.clone();
+        said.extend(c.warnings());
+        check_ui::verdict_all(
+            ui,
+            !failures.is_empty() || c.stopped,
+            &text,
+            false,
+            ohl_clearance::not_checked::left_out(&said),
+            &said,
+        );
         // Not on the safe side: always written (check pages' §6).
-        for n in ohl_construction::report::chart_not_safe(c) {
+        for n in not_safe {
             ui.label(
                 egui::RichText::new(n)
                     .small()

@@ -787,9 +787,8 @@ impl BuildingFieldsWindow {
             );
             return;
         };
-        crate::field_unsolved::first(ui, &found.notes);
         let buildings = buildings_of(&preset);
-        check_ui::verdict(
+        check_ui::verdict_all(
             ui,
             false,
             &format!(
@@ -803,7 +802,10 @@ impl BuildingFieldsWindow {
                 preset.name
             ),
             false,
+            ohl_clearance::not_checked::left_out(&found.notes),
+            &found.notes,
         );
+        crate::field_unsolved::first(ui, &found.notes);
         let plan = read_plan(model, &self.st.plan).ok().flatten();
         ui.horizontal(|ui| {
             if ui

@@ -63,6 +63,8 @@ fn stringing_chart_window() {
     }
     harness.run();
     harness.get_by_label("Full report (CSV)…");
+    // The head line counts the notes under it.
+    harness.get_by_label_contains("2 notes NOT ON THE SAFE SIDE below");
     shot(&mut harness, "stringing-chart-sections.png");
     harness.get_by_label_contains("Chart of ").click();
     harness.run();
@@ -112,5 +114,6 @@ fn clipping_offsets_window() {
     }
     harness.run();
     harness.get_by_label("The offsets: user guide ↗");
+    harness.get_by_label_contains("2 notes NOT ON THE SAFE SIDE below");
     shot(&mut harness, "clipping-offsets.png");
 }

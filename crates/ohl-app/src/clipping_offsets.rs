@@ -396,17 +396,19 @@ impl ClippingOffsetsWindow {
             ),
             None => format!("{} structures — no offset", p.rows.len()),
         };
-        check_ui::verdict(ui, !p.warnings.is_empty(), &text, false);
-        for n in ohl_construction::report::pull_not_safe() {
+        let mut said = ohl_construction::report::pull_not_safe();
+        said.extend(p.warnings.iter().cloned());
+        check_ui::verdict_all(
+            ui,
+            !p.warnings.is_empty(),
+            &text,
+            false,
+            ohl_clearance::not_checked::left_out(&said),
+            &said,
+        );
+        for n in said {
             ui.label(
                 egui::RichText::new(n)
-                    .small()
-                    .color(ui.visuals().warn_fg_color),
-            );
-        }
-        for w in &p.warnings {
-            ui.label(
-                egui::RichText::new(w)
                     .small()
                     .color(ui.visuals().warn_fg_color),
             );
