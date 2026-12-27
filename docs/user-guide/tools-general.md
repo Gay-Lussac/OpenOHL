@@ -121,7 +121,7 @@ length — before stringing; once strung it hangs where the solve puts it.*
 | **wire point** | — | `W…` (a free name) | unique on the structure (shown red while empty or taken) | The wire point's name; its strings follow a rename. |
 | **set** and its number | — | ticked, the window's set | 1 – 9999 | Ticked: a wire is clamped here, and sections and jumpers end on this set number. Unticked: other strings may hang from it (a suspension string or post a jumper passes through has no set). |
 | **clamp** | — | suspension (a tension assembly: strain) | suspension, strain | **Suspension**: the wire runs through, its strings hang and swing. **Strain**: a dead end, its strings are tension strings lined up with their conductor ([theory](../theory/wirefe.md#sections-sagging-and-clamping)). |
-| **counterweight** | N | 0 | 0 or more | A weight hanging at the clamp: it holds a suspension string more upright in the wind (less swing) and loads the structure. |
+| **counterweight** | N | 0 | 0 or more | A weight hanging at the clamp: it holds a suspension string more upright in the wind (less swing) and loads the structure, also without a wire there. |
 | **wire point description** | — | empty | free text | |
 | a wire point no string reaches: **across**, **along**, **up** | m | its place | any | A wire point clamped straight to the structure, in the structure's axes. |
 | **+ string** | — | — | — | Another string with its own wire point, 3 m straight down. |

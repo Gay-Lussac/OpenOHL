@@ -516,7 +516,10 @@ pub fn line_values(loads: &[CaseLoads], line: &Line, structure: &str) -> LineVal
         }
         out.moments.extend(moments);
         for l in &at_points {
-            if !out.points.iter().any(|p| p.label == l.point) {
+            // From the first case with a wire there: one whose conductor is
+            // removed has the strings' own weight only (2026-12-27).
+            let known = out.points.iter().position(|p| p.label == l.point);
+            if known.is_none_or(|k| out.points[k].sets.is_empty() && !l.sets.is_empty()) {
                 let mut phases: Vec<String> = Vec::new();
                 for s in &l.sections {
                     if let Some(sec) = line.sections.iter().find(|x| &x.id == s)
@@ -526,11 +529,15 @@ pub fn line_values(loads: &[CaseLoads], line: &Line, structure: &str) -> LineVal
                         phases.push(sec.phase_label.clone());
                     }
                 }
-                out.points.push(LinePoint {
+                let point = LinePoint {
                     label: l.point.clone(),
                     sets: l.sets.clone(),
                     phases,
-                });
+                };
+                match known {
+                    Some(k) => out.points[k] = point,
+                    None => out.points.push(point),
+                }
             }
             let quantities = [
                 (LineQuantity::Transverse, l.local[0]),

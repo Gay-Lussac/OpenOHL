@@ -8,6 +8,21 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (strings and counterweights without a wire load their structure)
+
+Built, in active development (not approved yet). Theory: [strings and counterweights without a
+wire](../theory/structure-loads.md#strings-and-counterweights-without-a-wire). No format changes.
+
+- **Not on the safe side before:** a string no wire hangs on, a counterweight on a wire point fixed to the structure or
+  where only a jumper ends, one at a clamp between two broken spans, one at the second of two sections on one assembly,
+  and a hinged post holding nothing were in no structure load. Each is now added once, with the wind on the strings,
+  where it hangs. The wires' own solve still places a shared assembly without the second section's weight.
+- **A removed conductor** leaves its strings and counterweights on the structures; the case's note says so.
+- **Loads computed before are too low** at structures with such strings or weights: compute them again, and the line
+  values given to OHL-Structure and OHL-Foundations. A structure without them has the same loads to the last bit.
+- **Strings without a weight or a wind area:** the note tells apart those no wire hangs on, for which it matters for the
+  structure loads only; the electric and magnetic field no longer name them, since they move no wire.
+
 ## 2026-12-27 (a terrain background for the server: handed out)
 
 Built, in active development (not approved yet): the second step of roadmap O50. **Protocol 5**; the database's

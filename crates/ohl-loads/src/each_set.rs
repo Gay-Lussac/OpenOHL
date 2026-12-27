@@ -219,7 +219,7 @@ impl<'a> Together<'a> {
                 LoadSource::Section(s) => {
                     BTreeSet::from([self.sections.get(s.as_str()).copied().unwrap_or(UNKNOWN)])
                 }
-                LoadSource::Post(_) => BTreeSet::new(),
+                LoadSource::Post(_) | LoadSource::Unheld => BTreeSet::new(),
                 LoadSource::Jumpers(js) => (js.iter())
                     .flat_map(|j| match self.jumpers.get(j.as_str()) {
                         Some(on) => on.clone(),

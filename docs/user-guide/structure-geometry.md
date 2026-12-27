@@ -191,7 +191,7 @@ point of its own where a wire is clamped to the structure directly.
 | **held by** | strings | the strings ending there |
 | **below it** | strings | the strings hanging from it (a string whose top is this wire point, read only) |
 | **set** | a set number | the set on it (edited in [Sets](#sets)) |
-| **counterweight** | N, 0–1 000 000 | a weight hanging at it: a vertical load at the wire point in the line's solve (it holds a suspension string down against uplift and swing) |
+| **counterweight** | N, 0–1 000 000 | a weight hanging at it: a vertical load at the wire point in the line's solve (it holds a suspension string down against uplift and swing) and on the structure, also where no wire hangs or the wire is fixed to the structure |
 
 ### Sets
 

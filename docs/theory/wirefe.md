@@ -316,7 +316,9 @@ less). The other wires stay as they are. The structure next to the break
 takes the remaining span's pull along the line: the **unbalanced
 longitudinal load** of the design codes' security cases. A section end
 next to the broken span (its first or last point) holds no wire: its
-strings hang under their own weight, with the wind on them.
+strings hang under their own weight, with the wind on them (a
+counterweight there is added with the [structure
+loads](structure-loads.md#strings-and-counterweights-without-a-wire)).
 
 A **bundle**'s broken wire is its whole phase: every subconductor broken
 in that span (the solve follows one subconductor for the bundle) —

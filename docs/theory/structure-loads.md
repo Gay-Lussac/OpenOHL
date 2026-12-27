@@ -83,6 +83,62 @@ a string holding only a jumper's end: **not on the safe side**, by
 smaller with it: such a structure is judged by the wind from its other
 side.)
 
+### Strings and counterweights without a wire
+
+Every string and every counterweight of a structure is in its loads once,
+with a wire on it or without (`ohl_loads::unheld`). In the solve of a
+section are the strings that move with its clamp and their counterweights;
+in a jumper's, those of its support clamps and the strings it ends on. What
+is in none of them is added where it hangs:
+
+- a string without a wire, one whose conductor the case removes, one of a
+  circuit not strung yet: its weight and the whole wind on it (its area ×
+  the wind of the case at the structure, from the case's side);
+- a counterweight on a wire point fixed to the structure or on a fixed
+  post's top (at the post's base with its lever), at a wire point where only
+  a jumper ends, at a clamp between two broken spans, at the clamp of another
+  section in an assembly several sections hang on (where the wires hang is
+  still solved without that weight);
+- a hinged post holding nothing, with its brace, as it hangs
+  ([Post insulators](post-insulators.md#a-pivoting-post-held-by-what-is-attached-to-it)).
+
+A single string has all of it at its top. Where several strings hold one
+wire point (a V, strings below strings), half of each string's weight and
+wind is at each of its ends, and what is at a wire point goes up the strings
+holding it: along each of them **as drawn**, with the smallest forces that
+carry it, none in a string that would have to push. **Simplification:** the
+strings are not turned to where they would swing in the wind; what they
+cannot carry along themselves is shared equally. The sum over the structure
+is exact, the split between two crossarm points of a V in the wind is not.
+
+They get no ice, as the strings a wire hangs on get none. A string whose
+insulator assembly is missing from the library is named, nothing is made up
+for it. Those of a wire that did not solve are missing with it: the
+structure is then incomplete, as before.
+
+**Before 2026-12-27** none of these was in the loads: **not on the safe
+side**. In the invented example line, a string of 5 kN with 3 kN on a wire
+point beside it, both without a wire, 2 m from a pole's axis, changed
+nothing at the pole; they bend it by 16 kN·m. Loads computed before are out
+of date where a structure has such strings or weights; a structure without
+them has the same loads to the last bit.
+
+**Not on the safe side** in OHL-Structure and OHL-Foundations, for load
+cases whose line forces name wire `sets`, as those a design code's plugin
+makes do: such a table takes the points carrying these sets only, so what
+hangs at a point of its own with no wire set (a string without a wire, and
+also a jumper's support string) is left out of it. The cases of the line's
+load case library take every point. Safe: check the structure with those
+too, or add the weight and the wind as a load at the point.
+
+**Validated** (`ohl-loads`, `unheld_tests.rs`): in still air, for every kind
+of holder (suspension, dead end, V, strings below strings, fixed and hinged
+posts, two sections on one assembly, a jumper's support clamp and its end,
+no wire), the structures together carry the wires' part and each
+string's and weight's own once; a string without a wire is in a structure's
+load table in OHL-Structure and on its feet in OHL-Foundations, times the
+case's vertical factor.
+
 ## The weight span of a structure check
 
 The check against [allowable
@@ -201,9 +257,10 @@ cases' wind ahead and back do for the longitudinal direction.
   says how many subconductors break.
 - **Removed** (`[case.removed]`): every span of the section left out —
   a construction state, or circuits not yet strung (EN 50341-1
-  4.2.10.1: "partially installed … shall be considered"). It puts no
-  load anywhere; the structures keep the other sections' pulls, so a
-  strain structure takes them unbalanced.
+  4.2.10.1: "partially installed … shall be considered"). The wire puts no
+  load anywhere; its strings and counterweights stay on the structures
+  ([above](#strings-and-counterweights-without-a-wire)), which keep the
+  other sections' pulls: a strain structure takes them unbalanced.
 
 The case's weather applies; EN 50341-1 4.2.7 takes the security loads at
 the normal ambient reference temperature without wind or ice: a case

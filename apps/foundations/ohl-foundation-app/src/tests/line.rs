@@ -1076,3 +1076,83 @@ fn another_terrain_is_another_result_of_the_slope() {
         state(h, "T2") != State::Current(CameTo::Calculated)
     });
 }
+
+/// A string of 5 kN without a wire beside the conductor's own at A1 of T3
+/// (2026-12-27; before, the line sent nothing of it): the feet together carry
+/// it, times each case's vertical factor, and nothing else changes in the sum.
+#[test]
+fn a_string_without_a_wire_reaches_the_feet() {
+    let mut l = line("bare-string");
+    let on_the_feet = |l: &Line, loads: &ohl_structure_link::StructureCaseLoads| {
+        let f = LineFile::open(&l.file).unwrap();
+        let place = crate::line::look::place_of(&f, &f.places[f.find("T3").unwrap()]).unwrap();
+        let mut values = l.inputs.placed_values(loads, "T3", "Invented line");
+        values.others.clear();
+        let read = read_once(&place, &Libraries::of(&place), values.at_needed_version()).unwrap();
+        let s = read.taken(place.dir(), JointOptions::default());
+        let ohl_foundation_ui::Loads::Table {
+            table,
+            recipes,
+            line,
+        } = &s.loads
+        else {
+            panic!("no plugin made its cases")
+        };
+        let ask = ohl_foundation_link::Ask {
+            text: &s.text,
+            dir: s.dir.as_deref(),
+            sections: &s.sections,
+            table: Some(table),
+            behind: Some(ohl_foundation_link::Behind {
+                recipes,
+                line: line.as_deref(),
+            }),
+            made: None,
+            extension: s.extension.as_deref(),
+            case: None,
+            options: s.options,
+            stands: Default::default(),
+            software: "test",
+        };
+        let budget = ohl_foundation_link::default_budget();
+        let out = ohl_foundation_link::support_loads(&ask, &budget).unwrap();
+        assert!(out.failed.is_empty(), "{:?}", out.failed);
+        out.cases
+    };
+    let before = on_the_feet(&l, &l.loads);
+    let t3 = l.inputs.line.structures.iter_mut().find(|s| s.id == "T3");
+    let t3 = t3.unwrap();
+    let mut wire = t3.wires[0].clone();
+    (wire.label, wire.set, wire.weight) = ("W9".into(), None, 0.0);
+    let mut string = t3.strings.iter().find(|s| s.top == "A1").unwrap().clone();
+    (string.label, string.wire) = ("S9".into(), "W9".into());
+    (string.weight, string.wind_area) = (5000.0, 0.0);
+    t3.wires.push(wire);
+    t3.strings.push(string);
+    let loads = l.inputs.compute().unwrap();
+    let after = on_the_feet(&l, &loads);
+    assert!(before.len() == after.len() && before.len() >= 3);
+    for (b, a) in before.iter().zip(&after) {
+        // (The line's cases, "wind (line)" where the type has one of the name;
+        // of the type's own, one takes the line's ice.)
+        let name = a.case.split(" (").next().unwrap();
+        let of_the_line = l.inputs.load_cases.iter().find(|c| c.name == name);
+        let factor = match (of_the_line, name) {
+            (Some(c), _) => c.vertical,
+            (None, "ice, unbalanced") => 1.3,
+            (None, _) => 0.0,
+        };
+        let more: [f64; 3] = std::array::from_fn(|k| {
+            let sum = |c: &ohl_foundation_model::loads::CaseLoads| {
+                c.feet.iter().map(|f| f.force[k]).sum::<f64>()
+            };
+            sum(a) - sum(b)
+        });
+        for (k, (b, a)) in b.feet.iter().zip(&a.feet).enumerate() {
+            eprintln!("foot {k}: {:.0?} N, now {:.0?} N", b.force, a.force);
+        }
+        eprintln!("{}: {more:.1?} N more on the feet", a.case);
+        assert!((more[2] + 5000.0 * factor).abs() < 1.0, "{more:?}");
+        assert!(more[0].abs() < 1.0 && more[1].abs() < 1.0, "{more:?}");
+    }
+}

@@ -661,7 +661,7 @@ string](tools-general.md#edit-on-a-string)) with the post's own fields:
   pulls on it balance — the conductor holds it there, as it holds a
   suspension string; a jumper alone holds it, solved together with the
   post (the jumper's end moves with the post's top); with nothing
-  attached it is free, and the loads say so instead of computing any. A
+  attached it is free: the loads say so and have its own weight and wind. A
   second brace (one ahead, one back of the post's base) locks it. The
   hinge is frictionless by default: every load case says the structure's
   longitudinal load is NOT ON THE SAFE SIDE there (a hinge that sticks

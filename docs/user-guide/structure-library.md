@@ -171,8 +171,9 @@ it there is what is attached to its top:
   jumper's pull balances it, and the jumper's shape, the post's and the
   brace's forces all come from that one equilibrium (a rigid jumper — a
   tube — would hold the post as a brace: not solved, said);
-- **nothing**: it is free — its loads are not computed and every case says
-  so (*hinged post … nothing holds it (free to pivot)*).
+- **nothing**: it is free — its own and its brace's weight and the wind on
+  them load the structure as they hang, and every case says so (*hinged
+  post … nothing holds it (free to pivot)*).
 
 Two braces off that line — one ahead and one back — lock every direction:
 the post is then held by its braces, whatever is attached. The post's

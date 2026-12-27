@@ -220,8 +220,8 @@ span = 1
 }
 
 /// A removed conductor (S2 not strung yet): no load of S2 on any
-/// structure (its strings' points A2 carry nothing), S1's loads as in
-/// the case with both wires; said in the notes.
+/// structure (its strings' points A2 carry the string's own weight alone,
+/// 2026-12-27), S1's loads as in the case with both wires; said in the notes.
 #[test]
 fn a_removed_conductor_gives_no_loads() {
     let line = two_wires();
@@ -250,7 +250,10 @@ fn a_removed_conductor_gives_no_loads() {
     }
     for s in ["T2", "T3"] {
         assert!(at(w, s, "A2").is_some());
-        assert!(at(x, s, "A2").is_none(), "{s}: {:?}", at(x, s, "A2"));
+        let string = line.structure(s).unwrap().string("S2").unwrap();
+        let alone = at(x, s, "A2").unwrap();
+        assert!(alone.sections.is_empty() && string.weight > 0.0);
+        assert_eq!(alone.force, [0.0, 0.0, -string.weight], "{s}");
         let (a, b) = (at(w, s, "A1").unwrap(), at(x, s, "A1").unwrap());
         for k in 0..3 {
             assert!((a.local[k] - b.local[k]).abs() < 1.0, "{s}: {a:?} {b:?}");

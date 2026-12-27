@@ -432,13 +432,17 @@ the circle of its length, along the line. With two braces off that line
   **Simplification** (stated, not shown to be on either side): a jumper
   given by its sag is cut with the post where it is given (its design
   case), not with the post settled in still air.
-- **Nothing**: free. No load path — no stiffness is made up for it; its
-  loads (its own and its brace's weight and wind) are not computed, and
-  every load case says so (*hinged post P at T: nothing holds it (free to
-  pivot); its loads not computed — NOT ON THE SAFE SIDE: its own and its
-  brace's weight and wind are missing from the structure's loads, so they
-  are too low; end a section or hang a jumper at its top to hold it*), as do the
-  string checks (not checked).
+- **Nothing**: free. No stiffness is made up for it: it hangs as its own and
+  its brace's weight, the wind on them and a counterweight turn it, and
+  their forces are in the structure's loads (since 2026-12-27; before, they
+  were not computed: not on the safe side). Every load case says so (*hinged
+  post P at T: nothing holds it (free to pivot); its own and its brace's
+  weight and the wind on them are in T's loads, as they hang*). Its hinge's
+  friction holds it nowhere (**Simplification:** the friction's moment on the
+  base is not counted; it is at most the friction given, and turns the post's
+  few forces, not a wire's). Where no balance is found, its members are taken
+  [as drawn](structure-loads.md#strings-and-counterweights-without-a-wire).
+  The string checks do not check it, said.
 
 **The hinge is frictionless by default** — **Decision (2026-11-15):**
 *"No friction moment"*, then *"keep that written for the pylon but keep it

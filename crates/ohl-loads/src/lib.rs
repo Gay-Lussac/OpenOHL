@@ -139,6 +139,7 @@ mod post_ice;
 pub mod reference;
 pub mod route_types;
 pub mod spans;
+mod unheld;
 mod write;
 pub use spans::{SpanRule, SpanSide, WireSelect, WireSide};
 
@@ -1599,7 +1600,8 @@ pub struct AttachmentLoad {
     pub label: String,
     /// The sets of the wires hanging there.
     pub sets: Vec<u32>,
-    /// Sections hanging there (and jumpers, by their support clamps).
+    /// Sections hanging there (and jumpers, by their support clamps). Empty:
+    /// strings or counterweights without a wire.
     pub sections: Vec<String>,
     /// Where, line coordinates.
     pub at: Point,
@@ -1790,10 +1792,13 @@ pub enum LoadSource {
     /// Jumpers: the strings of their support clamps, their ends where no
     /// section ends. Several: those a hinged post holds together.
     Jumpers(Vec<String>),
+    /// The strings and counterweights in no solve (2026-12-27): no wire of
+    /// the case is on them.
+    Unheld,
 }
 
 impl LoadSource {
-    /// Its name in [`AttachmentLoad::sections`].
+    /// Its name in [`AttachmentLoad::sections`] (empty: not named there).
     fn name(&self) -> std::borrow::Cow<'_, str> {
         match self {
             Self::Section(s) | Self::Post(s) => s.into(),
@@ -1801,6 +1806,7 @@ impl LoadSource {
                 [one] => one.into(),
                 several => several.join(", ").into(),
             },
+            Self::Unheld => "".into(),
         }
     }
 }
@@ -2463,9 +2469,8 @@ pub fn structure_loads_at(
     set_notes.extend(ohl_line::post::moment_with_estimate_note(&line));
     // A jumper through a post's clamp: free to turn (2026-12-26).
     set_notes.extend(ohl_line::post::turning_clamp_note(&line));
-    // A hinged post holding nothing: free to pivot, no load path
-    // (2026-11-15).
-    set_notes.extend(ohl_line::post::free_hinged_notes(&line));
+    // Strings, counterweights and hinged posts on no wire (2026-12-27).
+    set_notes.extend(unheld::notes(&line));
     set_notes.extend(ohl_line::post::jumper_held_hinged_notes(&line));
     set_notes.extend(ohl_line::post::pivoting_notes(&line));
     // Where sections may be under different parameter sets, the loads kept
@@ -2992,7 +2997,8 @@ pub fn load_case_set_notes(line: &Line, known: &[String]) -> Vec<String> {
 /// `line` without the sections of `removed` (removed conductors), the
 /// jumpers with an end on a wire point only they have or on a span point
 /// of theirs (and those on such jumpers), and the spacers on their span
-/// points — said in `notes`.
+/// points — said in `notes`. (Their strings stay on the structures and load
+/// them: [`mod@unheld`].)
 fn without_removed(line: &Line, removed: &[RemovedWire], notes: &mut Vec<String>) -> Line {
     let mut out = line.clone();
     let gone = |id: &str| removed.iter().any(|r| r.section == id);
@@ -3030,7 +3036,9 @@ fn without_removed(line: &Line, removed: &[RemovedWire], notes: &mut Vec<String>
     out.spacers
         .retain(|x| !gone(&x.a.section) && !gone(&x.b.section));
     notes.push(format!(
-        "removed conductor(s): {} — not in the solve, no loads from {} on any structure",
+        "removed conductor(s): {} — not in the solve, no loads from {} on any structure; the \
+         strings and counterweights there stay on the structures, with their weight and the wind \
+         on the strings",
         removed
             .iter()
             .map(RemovedWire::describe)
@@ -4025,6 +4033,7 @@ fn loads_of_open(
             }
         }
     }
+    unheld::add(&mut sums, w, &solved, &missing, &mut failed);
     if span_of.is_some() {
         for l in sums.all() {
             l.broken_span = span_of;
@@ -4346,7 +4355,7 @@ fn add(
         couple: [0.0; 3],
         couple_factored: [0.0; 3],
     });
-    if !e.sections.iter().any(|s| s == source) {
+    if !source.is_empty() && !e.sections.iter().any(|s| s == source) {
         e.sections.push(source.to_owned());
     }
     for set in sets {
@@ -4595,6 +4604,8 @@ mod post_tests;
 mod pull_tests;
 #[cfg(test)]
 mod string_wind_tests;
+#[cfg(test)]
+mod unheld_tests;
 
 #[cfg(test)]
 mod level_tests;

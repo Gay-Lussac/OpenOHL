@@ -1181,11 +1181,17 @@ fn line_force_rows(
         .into_iter()
         .any(|q| (line.get(&l.result, &p.label, &p.sets, q)).is_some_and(|v| v != 0.0));
         if loaded {
+            let what = match p.sets.as_slice() {
+                [] => format!("a string or a counterweight at {}", p.label),
+                sets => format!(
+                    "a wire at {} (set {})",
+                    p.label,
+                    set_list(sets.iter().copied())
+                ),
+            };
             let mut r = LoadRow::new(&case.name, number, At::Point, &p.label).missing(format!(
-                "the line has a wire at {} (set {}), the structure file no such point: its \
-                 forces are left out; give the structure type the point",
-                p.label,
-                set_list(p.sets.iter().copied())
+                "the line has {what}, the structure file no such point: its forces are left out; \
+                 give the structure type the point"
             ));
             r.source = Source::Line;
             rows.push(r);

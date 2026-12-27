@@ -3973,7 +3973,8 @@ case of each break (`<case> (span k broken)`, its `broken.span` that
 span), which `ohl_structure_link::placed_values` writes into the
 line-values file instead of the envelope. `CaseLoads::parts`
 (`Vec<PartLoads {span, source, loads}>`, 2026-12-25; not stored): the same loads by
-what they come from (`LoadSource::{Section, Post, Jumpers}`), only while a line of
+what they come from (`LoadSource::{Section, Post, Jumpers, Unheld}`; `Unheld`, 2026-12-27: the strings and counterweights in no
+solve, in the loads with no `sets` and no `sections`), only while a line of
 several parameter sets is computed at calculation level 2 and only at the structures
 where several sections can be under different sets; `ohl_loads::each_set` makes the
 combinations of them (`states`), keeps the worst (`keep_worst`) and empties them. The usage classification is

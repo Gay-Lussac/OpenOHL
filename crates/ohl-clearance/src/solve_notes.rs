@@ -550,25 +550,37 @@ pub fn strings_without_values(line: &Line) -> Vec<String> {
     let all = Valueless::of(line);
     let weight: Vec<&str> = all.weight.iter().map(|s| s.name.as_str()).collect();
     let wind: Vec<&str> = all.wind.iter().map(|s| s.name.as_str()).collect();
+    // Those no wire hangs on swing nothing and lower nothing.
+    let bare = |strings: &[StringNamed]| match strings.iter().filter(|s| !s.wire).count() {
+        0 => String::new(),
+        n if n == strings.len() => {
+            " (no wire hangs on them: it matters for the loads on the structures only)".to_owned()
+        }
+        n => format!(
+            " (no wire hangs on {n} of them: there it matters for the loads on the structures only)"
+        ),
+    };
     let weight = (!weight.is_empty()).then(|| {
         format!(
             "{NO_WEIGHT_PREFIX}: the string(s) {} have no weight and are computed as weighing \
-             nothing. Left out: their own weight. Unsafe for the loads on the structures (too \
+             nothing{}. Left out: their own weight. Unsafe for the loads on the structures (too \
              small) and, at tension strings, for the clearances below (the real string droops \
              and the wires hang lower). A suspension string swings further than it will: unsafe \
              only where less swing is the worse case. Safe: the weight of the data sheet, at the \
              string or in its insulator assembly",
-            named(&weight)
+            named(&weight),
+            bare(&all.weight)
         )
     });
     let wind = (!wind.is_empty()).then(|| {
         format!(
             "{NO_WIND_AREA_PREFIX}: the string(s) {} have no wind area and are computed as \
-             standing out of the wind. Left out: the wind on them. Unsafe for the swing and for \
+             standing out of the wind{}. Left out: the wind on them. Unsafe for the swing and for \
              the loads on the structures in every case with wind (both too small). Safe: the \
              wind area of the string (its length by its width, where the data sheet gives none), \
              at the string or in its insulator assembly",
-            named(&wind)
+            named(&wind),
+            bare(&all.wind)
         )
     });
     weight.into_iter().chain(wind).collect()
@@ -591,6 +603,9 @@ struct StringNamed {
     structure: String,
     /// A tension string (called so, or at a dead end).
     tension: bool,
+    /// A wire hangs on it (or on one it holds or is held by): it is in the
+    /// solve of a section or of a jumper, not in the structure loads alone.
+    wire: bool,
 }
 
 impl Valueless {
@@ -602,6 +617,23 @@ impl Valueless {
             for p in s.points.first().into_iter().chain(s.points.last()) {
                 ends.insert((p.structure.as_str(), p.set));
             }
+        }
+        // The clamps the wires hang on: the sections' points and the jumpers'
+        // ends by their sets, the jumpers' support clamps by their names.
+        let mut sets: std::collections::HashSet<(&str, u32)> = std::collections::HashSet::new();
+        let mut clamps: std::collections::HashSet<(&str, &str)> = std::collections::HashSet::new();
+        for p in line.sections.iter().flat_map(|s| &s.points) {
+            sets.insert((p.structure.as_str(), p.set));
+        }
+        for j in &line.jumpers {
+            for p in [&j.from, &j.to].into_iter().filter_map(|e| e.point()) {
+                sets.insert((p.structure.as_str(), p.set));
+            }
+            clamps.extend(
+                (j.supports().iter())
+                    .filter_map(|c| line.structure(c.structure_id(j)).zip(Some(c)))
+                    .filter_map(|(s, c)| Some((s.id.as_str(), s.wire(&c.wire)?.label.as_str()))),
+            );
         }
         let (mut weight, mut wind) = (Vec::new(), Vec::new());
         for s in &line.structures {
@@ -620,6 +652,12 @@ impl Valueless {
                     name: format!("{} {}", s.id, x.label),
                     structure: s.id.clone(),
                     tension: x.strain || end,
+                    wire: s.component(&x.wire).wires.iter().any(|&i| {
+                        let w = &s.wires[i];
+                        w.set
+                            .is_some_and(|set| sets.contains(&(s.id.as_str(), set)))
+                            || clamps.contains(&(s.id.as_str(), w.label.as_str()))
+                    }),
                 };
                 if x.weight == 0.0 && !estimated {
                     weight.push(of());
@@ -856,7 +894,15 @@ mod tests {
         line.structures[0].strings[0].strain = false;
         end.label = "S2".into();
         line.structures[0].strings.push(end);
-        assert!(strings_without_values(&line)[0].contains("T1 S1, T1 S2"));
+        let n = strings_without_values(&line);
+        assert!(n[0].contains("T1 S1, T1 S2") && !n[0].contains("no wire hangs"));
+
+        // Strings no wire hangs on (2026-12-27): only the loads on the
+        // structures have them, and what the field is computed from does not.
+        line.sections.clear();
+        let n = strings_without_values(&line);
+        assert!(n[0].contains("(no wire hangs on them: "), "{n:?}");
+        assert!(Valueless::of(&line).weight.iter().all(|s| !s.wire));
     }
 
     /// The structures rigid in the words of a check that measures no

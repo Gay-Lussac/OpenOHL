@@ -74,7 +74,8 @@ pub fn of_field<'a>(
         ));
     }
     out.extend(low_factors(line, solved, at));
-    // The strings without a value: those that change where the wires hang.
+    // The strings without a value: those that change where the wires hang (not
+    // those no wire hangs on).
     let without = Valueless::of(line);
     // The structures of the sections solved with wind.
     let windy: HashSet<&str> = if around && !(without.wind.is_empty() && without.weight.is_empty())
@@ -88,7 +89,7 @@ pub fn of_field<'a>(
         HashSet::new()
     };
     let heavy: Vec<&str> = (without.weight.iter())
-        .filter(|s| s.tension || windy.contains(s.structure.as_str()))
+        .filter(|s| s.wire && (s.tension || windy.contains(s.structure.as_str())))
         .map(|s| s.name.as_str())
         .collect();
     if !heavy.is_empty() {
@@ -101,7 +102,7 @@ pub fn of_field<'a>(
         ));
     }
     let light: Vec<&str> = (without.wind.iter())
-        .filter(|s| !s.tension && windy.contains(s.structure.as_str()))
+        .filter(|s| s.wire && !s.tension && windy.contains(s.structure.as_str()))
         .map(|s| s.name.as_str())
         .collect();
     if !light.is_empty() {

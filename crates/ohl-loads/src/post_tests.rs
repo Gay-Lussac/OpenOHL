@@ -568,8 +568,9 @@ fn with_pivoting_posts() -> Line {
 /// the statics of the post and brace at that top
 /// ([`ohl_line::post::hinged_post_loads`]: the post pushes, the brace
 /// pulls, each with half its weight; frictionless, nothing more at A3). A
-/// post to which nothing is attached is said to be free, its loads not
-/// computed.
+/// post to which nothing is attached is said to be free; its own weight and
+/// its brace's (300 N and 100 N) are on their points as they hang (2026-12-27;
+/// before, not computed): the wind on them is none here (no wind area).
 #[test]
 fn a_jumper_holds_a_pivoting_post() {
     let line = with_pivoting_posts();
@@ -661,15 +662,20 @@ fn a_jumper_holds_a_pivoting_post() {
         note.contains("solved together with it") && note.contains("NOT ON THE SAFE SIDE"),
         "{note}"
     );
-    // The free post: said, nothing at A5 or A6.
+    // The free post: said; A5 and A6 carry its and its brace's weight.
     let note = r[0]
         .notes
         .iter()
         .find(|n| n.starts_with("hinged post P5 at T2: nothing holds it (free to pivot)"))
         .unwrap_or_else(|| panic!("{:?}", r[0].notes));
-    assert!(note.contains("NOT ON THE SAFE SIDE"), "{note}");
-    assert_eq!(at("A5"), [0.0; 3]);
-    assert_eq!(at("A6"), [0.0; 3]);
+    assert!(!note.contains("NOT ON THE SAFE SIDE"), "{note}");
+    let (a5, a6) = (at("A5"), at("A6"));
+    assert!((a5[2] + a6[2] + 400.0).abs() < 1e-6, "{a5:?} {a6:?}");
+    // The brace pulls A6 out towards the post's top, the post pushes A5 back
+    // by as much: a couple of 1.5 m × what hangs at the top (half of each,
+    // 200 N) over the 1.5 m between them. No force of its own in plan.
+    assert!((a5[1] + a6[1]).abs() < 1e-6, "{a5:?} {a6:?}");
+    assert!((a6[1].abs() - 200.0).abs() < 1.0, "{a5:?} {a6:?}");
 }
 
 /// `on_a_post` with a jumper of its own at T2 between two wire points fixed
