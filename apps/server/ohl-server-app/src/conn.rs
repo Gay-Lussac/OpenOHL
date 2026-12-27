@@ -55,7 +55,8 @@ enum Want {
     Twins(String),
     LibraryPage,
     Uses(String, String),
-    Pins,
+    /// Update library pins of a line, proposed.
+    Pins(String),
     /// A route's own pins: its line, its id, the releases chosen.
     RoutePins(String, String, BTreeMap<String, String>),
     Lines,
@@ -199,8 +200,12 @@ pub struct Data {
     pub library: Option<Arc<LibraryPage>>,
     /// Where an entry is used: (kind, entry), the uses.
     pub uses: Option<((String, String), Vec<UseRow>)>,
-    /// Update library pins proposed.
+    /// Update library pins proposed, and why the last question was
+    /// refused (its line, the reason).
     pub pins: Option<PinsView>,
+    pins_failed: Option<(String, String)>,
+    /// The line it was last asked of.
+    pins_asked: Option<String>,
     /// A route's own pins, the last answer and why the last question was
     /// refused.
     pub route_pins: Option<RoutePinsView>,
@@ -293,6 +298,15 @@ impl Data {
         let from = ohl_server::admin::ROUTE_PINS_FROM;
         self.info.as_ref().is_some_and(|i| i.admin >= from)
             || self.overview.as_ref().is_some_and(|o| o.admin >= from)
+    }
+
+    /// What Update library pins would do to `line`, or why it is not told.
+    pub fn pins_of(&self, line: &str) -> Option<Result<&PinsView, &str>> {
+        let failed = self.pins_failed.as_ref().filter(|(l, _)| l == line);
+        match failed {
+            Some((_, why)) => Some(Err(why)),
+            None => self.pins.as_ref().filter(|p| p.line == line).map(Ok),
+        }
     }
 
     /// The last answer on route `route` of line `line`'s own pins, and why
@@ -741,6 +755,12 @@ impl Conn {
                             Want::Audit(true) => self.data.audit_export = None,
                             Want::Plugins(_) => self.data.plugins = None,
                             // (Said in its window.)
+                            Want::Pins(line) => {
+                                if self.data.pins_asked.as_ref() == Some(&line) {
+                                    self.data.pins_failed = Some((line, e));
+                                }
+                                return;
+                            }
                             Want::RoutePins(l, r, p) => {
                                 if self.data.route_pins_asked == Some((l, r, p)) {
                                     self.data.route_pins_failed = Some(e);
@@ -778,7 +798,13 @@ impl Conn {
             (_, AdminReply::LibraryPage(p)) => d.library = Some(Arc::new(*p)),
             (Want::Uses(k, e), AdminReply::Uses(u)) => d.uses = Some(((k, e), u)),
             (_, AdminReply::Uses(_)) => {}
-            (_, AdminReply::Pins(p)) => d.pins = Some(*p),
+            (Want::Pins(line), AdminReply::Pins(p)) => {
+                // (An older question's answer, another line asked since.)
+                if d.pins_asked.as_ref() == Some(&line) {
+                    d.pins = Some(*p);
+                }
+            }
+            (_, AdminReply::Pins(_)) => {}
             (Want::RoutePins(l, r, p), AdminReply::RoutePins(v)) => {
                 // (An older question's answer, another chosen since.)
                 if d.route_pins_asked == Some((l, r, p)) {
@@ -915,7 +941,7 @@ impl Conn {
                     if cf {
                         self.ask_library_page();
                         self.ask_lines();
-                        self.data.pins = None;
+                        self.forget_pins();
                     }
                     if self.data.routes_branches() {
                         self.ask_routes();
@@ -988,16 +1014,27 @@ impl Conn {
         self.send(AdminAsk::Library { action }, Want::Act(what));
     }
 
-    /// Asks what Update library pins would do to `line`.
-    pub fn ask_pins(&mut self, line: &str) {
-        self.data.pins = None;
+    /// Asks what Update library pins would do to `line`, once.
+    pub fn want_pins(&mut self, line: &str) {
+        if self.data.pins_asked.as_deref() == Some(line) {
+            return;
+        }
+        self.forget_pins();
+        self.data.pins_asked = Some(line.to_owned());
         self.send(
             AdminAsk::PinsPlan {
                 line: line.to_owned(),
                 kinds: Vec::new(),
             },
-            Want::Pins,
+            Want::Pins(line.to_owned()),
         );
+    }
+
+    /// What Update library pins would do is asked again when it is wanted.
+    pub fn forget_pins(&mut self) {
+        self.data.pins = None;
+        self.data.pins_asked = None;
+        self.data.pins_failed = None;
     }
 
     /// Update library pins of `line`.

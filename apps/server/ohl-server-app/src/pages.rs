@@ -91,8 +91,6 @@ pub struct PageState {
     pub explain_kind: String,
     /// See `explain_permission`.
     pub explain_id: String,
-    /// Update library pins asked for the window open.
-    pub pins_asked: bool,
     /// The Routes and Branches pages.
     pub routes: crate::pages_routes::RoutesState,
 }
@@ -127,7 +125,6 @@ impl Default for PageState {
             explain_line: String::new(),
             explain_kind: String::new(),
             explain_id: String::new(),
-            pins_asked: false,
             routes: Default::default(),
             plugins_line: String::new(),
             plugin_name: String::new(),

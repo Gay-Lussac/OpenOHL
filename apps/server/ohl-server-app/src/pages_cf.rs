@@ -1069,10 +1069,7 @@ impl App {
                 keep = Some(Window::Library(a));
             }
             Window::Pins(line) => {
-                if c.data.pins.as_ref().is_none_or(|p| p.line != line) && !self.pages.pins_asked {
-                    c.ask_pins(&line);
-                    self.pages.pins_asked = true;
-                }
+                c.want_pins(&line);
                 egui::Window::new("Update library pins")
                     .collapsible(false)
                     .open(&mut open)
@@ -1091,12 +1088,17 @@ impl App {
                                 )
                             },
                         );
-                        let plan = c.data.pins.as_ref().filter(|p| p.line == line);
-                        match plan {
+                        let told = c.data.pins_of(&line);
+                        let plan = told.and_then(Result::ok);
+                        match told {
                             None => {
                                 ui.spinner();
                             }
-                            Some(p) => {
+                            Some(Err(why)) => {
+                                let why = format!("Not worked out: {why}");
+                                ohl_ui::messages::error_label(ui, egui::RichText::new(why));
+                            }
+                            Some(Ok(p)) => {
                                 egui::ScrollArea::vertical()
                                     .max_height(240.0)
                                     .show(ui, |ui| {
@@ -1233,8 +1235,11 @@ impl App {
             _ => {}
         }
         if close || !open {
+            // (Worked out again when it is opened again.)
+            if let (Some(Window::Pins(_)), Some(c)) = (&self.window, &mut self.conn) {
+                c.forget_pins();
+            }
             self.window = None;
-            self.pages.pins_asked = false;
         } else if let Some(k) = keep {
             self.window = Some(k);
         }

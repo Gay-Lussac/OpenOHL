@@ -447,6 +447,18 @@ fn the_pages_of_stages_c_to_f() {
     h.key_press(eframe::egui::Key::Escape);
     h.run_steps(3);
     assert!(h.state().window.is_none());
+    // Refused: said in the window, no spinner left turning; another line
+    // is asked of its own.
+    h.state_mut().window = Some(Window::Pins("NO-LINE".into()));
+    until(&mut h, "why it is not worked out", |a| {
+        (a.conn.as_ref()).is_some_and(|c| matches!(c.data.pins_of("NO-LINE"), Some(Err(_))))
+    });
+    h.run_steps(2);
+    assert!(shown_part(&h, "Not worked out: "));
+    h.key_press(eframe::egui::Key::Escape);
+    h.run_steps(3);
+    assert!(h.state().window.is_none());
+    assert!(conn(&mut h).data.pins_of("NO-LINE").is_none());
     h.state_mut().window = Some(Window::Pins(t.codes[0].clone()));
     until(&mut h, "the proposal", |a| {
         a.conn.as_ref().is_some_and(|c| c.data.pins.is_some())
