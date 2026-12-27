@@ -123,7 +123,7 @@ One table per line case taken:
 |---|---|---|
 | `result` | | The line case, by its name (a library case of the placed structure, as the line sent it: its **unfactored** forces). A name the line does not send gets no value — said in OHL-Structure's status block, NOT ON THE SAFE SIDE (those loads are then missing). |
 | `vertical`, `transverse`, `longitudinal` | 1 | The factor on each axis (vertical down, transverse right of the line, longitudinal ahead). |
-| `sets` | every point | Only the points carrying these sets. What hangs at a point of its own without a wire set (a string without a wire, a jumper's support string) is then **left out, not on the safe side** ([theory](../theory/structure-loads.md#strings-and-counterweights-without-a-wire)). With `back` / `ahead`: at a point holding several sets, only these sets' pulls are scaled ([below](#some-sets-of-a-shared-point)). |
+| `sets` | every point | Only the points carrying these sets. What hangs at a point of its own without a wire set (a string without a wire, a fixed counterweight, a jumper's support string) is **taken once in the case** all the same ([below](#what-hangs-without-a-wire)); turn it off with `off`. With `back` / `ahead`: at a point holding several sets, only these sets' pulls are scaled ([below](#some-sets-of-a-shared-point)). |
 | `off` | none | Points (labels) whose line forces are left out — works on the line with a conductor removed. |
 | `back` | 100 | The share of the **back spans'** solved horizontal pull taken, in percent (0 or more; 100: as solved; 0: none). Version 4; see [A share of the spans' pull](#a-share-of-the-spans-pull-back-ahead). |
 | `ahead` | 100 | The same of the **ahead spans**. |
@@ -136,6 +136,28 @@ its row with no force, noted "off" (a value typed over it stays on the
 same row whether it is off or on). A value the line does not give makes
 the row **no line value** (force 0; so does every line value of a
 structure opened on its own); it can be typed into the table.
+
+### What hangs without a wire
+
+*Built, in active development, not approved yet* (since 2026-12-27). A string
+without a wire, a fixed counterweight or a jumper's support string can hang at
+a point that carries no wire set. When every table of a case names `sets`, as
+in the cases a design code makes, no table takes that point. The load table
+then has **one row more** for it, numbered **1001**, with the text *no wire
+set at this point: taken once in the case*:
+
+- the factor is the one the tables share. If they differ, it is the case's
+  factor on the structure's own weight (vertical) and on the body wind
+  (transverse, longitudinal), else the largest;
+- if the tables take several line cases, the one with the largest force
+  there.
+
+| The row, and the case's result, say | Why | What to do |
+|---|---|---|
+| **NOT ON THE SAFE SIDE: the largest was taken …** | The forces or factors to choose from differ. A weight that holds the structure down or bends it back is worse when smaller. | Try the smaller one too: type it over the value in the load table. |
+| **NOT ON THE SAFE SIDE: the line sent no load there …** | The structure has a string or a weight at the point; the line's values have nothing for it. Its weight and wind are left out. | Compute the line's structure loads again and send them, or add a [load at the point](#2-loads-on-the-structure-itself-load_casestructure). If this structure has no such string, turn the point off in the tables. |
+
+The numbers and the reasons: [theory](../theory/structure-loads.md#in-load-cases-that-name-wire-sets).
 
 ### A share of the spans' pull (`back`, `ahead`)
 

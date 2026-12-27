@@ -283,6 +283,9 @@ pub struct Target {
     pub side: Option<Side>,
     /// The phases hanging there (from the line).
     pub phases: Vec<String>,
+    /// The strings and wire points with a weight there (labels), where no
+    /// wire set hangs.
+    pub bare: Vec<String>,
 }
 
 /// The points of `structure` loads act at: its points (version 2), wire
@@ -297,6 +300,8 @@ pub fn targets(structure: &StructureType, line: &LineValues) -> Vec<Target> {
     for p in &structure.points {
         // The sets below it, through its strings.
         let mut sets = BTreeSet::new();
+        let mut bare = Vec::new();
+        let weighs = |w: Option<ohl_core::units::Force>| w.is_some_and(|w| w.si() > 0.0);
         let mut tops = vec![p.label.as_str()];
         let mut seen = BTreeSet::new();
         while let Some(top) = tops.pop() {
@@ -304,7 +309,13 @@ pub fn targets(structure: &StructureType, line: &LineValues) -> Vec<Target> {
                 continue;
             }
             for s in structure.strings.iter().filter(|s| s.top == top) {
+                if weighs(s.weight) {
+                    bare.push(s.label.clone());
+                }
                 if let Some(w) = structure.wires.iter().find(|w| w.label == s.wire) {
+                    if weighs(w.weight) && !bare.contains(&w.label) {
+                        bare.push(w.label.clone());
+                    }
                     sets.extend(w.set);
                     tops.push(&w.label);
                 }
@@ -330,6 +341,7 @@ pub fn targets(structure: &StructureType, line: &LineValues) -> Vec<Target> {
             sets: sets.into_iter().collect(),
             side,
             phases: Vec::new(),
+            bare,
         });
     }
     for w in &structure.wires {
@@ -339,6 +351,10 @@ pub fn targets(structure: &StructureType, line: &LineValues) -> Vec<Target> {
                 sets: w.set.into_iter().collect(),
                 side: None,
                 phases: Vec::new(),
+                bare: (w.weight.is_some_and(|w| w.si() > 0.0))
+                    .then(|| w.label.clone())
+                    .into_iter()
+                    .collect(),
             });
         }
     }
@@ -352,6 +368,7 @@ pub fn targets(structure: &StructureType, line: &LineValues) -> Vec<Target> {
             sets: vec![set_from_v1(a.set, a.phase)],
             side,
             phases: Vec::new(),
+            bare: Vec::new(),
         });
     }
     for t in &mut out {
@@ -368,6 +385,9 @@ pub fn targets(structure: &StructureType, line: &LineValues) -> Vec<Target> {
             }
         }
         t.sets.sort_unstable();
+        if !t.sets.is_empty() {
+            t.bare.clear();
+        }
     }
     out
 }
@@ -511,7 +531,7 @@ impl LoadRow {
         }
     }
 
-    fn missing(mut self, why: String) -> Self {
+    pub(crate) fn missing(mut self, why: String) -> Self {
         self.missing = Some(why);
         self
     }
@@ -951,6 +971,7 @@ fn part_rows(
             line,
         ));
     }
+    rows.extend(crate::bare_points::rows(case, targets, line));
     let Some(own) = &case.structure else {
         return rows;
     };
@@ -1181,18 +1202,17 @@ fn line_force_rows(
         .into_iter()
         .any(|q| (line.get(&l.result, &p.label, &p.sets, q)).is_some_and(|v| v != 0.0));
         if loaded {
-            let what = match p.sets.as_slice() {
-                [] => format!("a string or a counterweight at {}", p.label),
-                sets => format!(
-                    "a wire at {} (set {})",
+            let why = if p.sets.is_empty() {
+                crate::bare_points::not_in_the_structure(&p.label)
+            } else {
+                format!(
+                    "the line has a wire at {} (set {}), the structure file no such point: its \
+                     forces are left out; give the structure type the point",
                     p.label,
-                    set_list(sets.iter().copied())
-                ),
+                    set_list(p.sets.iter().copied())
+                )
             };
-            let mut r = LoadRow::new(&case.name, number, At::Point, &p.label).missing(format!(
-                "the line has {what}, the structure file no such point: its forces are left out; \
-                 give the structure type the point"
-            ));
+            let mut r = LoadRow::new(&case.name, number, At::Point, &p.label).missing(why);
             r.source = Source::Line;
             rows.push(r);
         }
@@ -1203,104 +1223,109 @@ fn line_force_rows(
         r.source = Source::Line;
         rows.push(r);
     }
+    for t in chosen {
+        rows.push(line_force_row(case, number, l, &text, t, targets, line));
+    }
+    rows
+}
+
+/// The row of line forces `l` (in words `text`) at point `t`.
+pub(crate) fn line_force_row(
+    case: &LoadCaseRecipe,
+    number: Option<usize>,
+    l: &LineForces,
+    text: &str,
+    t: &Target,
+    targets: &[Target],
+    line: &LineValues,
+) -> LoadRow {
     let quantities = [
         LineQuantity::Transverse,
         LineQuantity::Longitudinal,
         LineQuantity::Vertical,
     ];
-    for t in chosen {
-        let mut row = LoadRow {
-            source: Source::Line,
-            note: text.clone(),
-            ..LoadRow::new(&case.name, number, At::Point, &t.label)
-        };
-        if l.off.contains(&t.label) {
-            row.note = format!("off: {}'s line forces left out", t.label);
-            rows.push(row);
-            continue;
-        }
-        let values = quantities.map(|q| line.get(&l.result, &t.label, &t.sets, q));
-        if values.iter().any(Option::is_none) {
-            let lacking: Vec<&str> = quantities
-                .iter()
-                .zip(values)
-                .filter(|(_, v)| v.is_none())
-                .map(|(q, _)| q.as_str())
-                .collect();
-            rows.push(row.missing(format!(
-                "no line value: {} in \"{}\"",
-                lacking.join(", "),
-                l.result
-            )));
-            continue;
-        }
-        let mut sent = values.map(Option::unwrap_or_default);
-        if l.scales_span_pull() {
-            // Said on every row of such a table (2026-11-10).
-            row.note = format!(
-                "{text}; NOT ON THE SAFE SIDE: {}",
-                crate::parts::SPAN_SHARE_ASSUMPTION
-            );
-            // Some sets of the point only (2026-11-11): named.
-            if let Some(scaled) = scaled_sets(l, t) {
-                row.note.push_str(&format!(
-                    "; only the pulls of set(s) {} scaled (the point also holds set(s) {}, \
-                     taken as solved)",
-                    set_list(scaled.iter().copied()),
-                    set_list(t.sets.iter().copied().filter(|s| !scaled.contains(s)))
-                ));
-            }
-            match span_share_off(l, t, line) {
-                Ok(off) => {
-                    sent[0] -= off[0];
-                    sent[1] -= off[1];
-                }
-                Err(why) => {
-                    rows.push(row.missing(why));
-                    continue;
-                }
-            }
-        }
-        // The wires' own pulls (`[[load_case.pull]]`, 2026-12-22).
-        let changed = crate::pulls::change_at(&case.pulls, l, t, targets, line);
-        let pulls_changed = matches!(&changed, Some(Ok((_, note))) if !note.is_empty());
-        match changed {
-            None => {}
-            Some(Ok((add, note))) => {
-                sent[0] += add[0];
-                sent[1] += add[1];
-                if !note.is_empty() {
-                    row.note.push_str("; ");
-                    row.note.push_str(&note);
-                }
-            }
-            Some(Err(why)) => {
-                rows.push(row.missing(why));
-                continue;
-            }
-        }
-        let f = l.factors();
-        row.force = [0, 1, 2].map(|k| sent[k] * f[k]);
-        // A fixed post's moment (2026-11-14), its components factored
-        // like the forces causing them; a share of the spans' pull does
-        // not scale it (from the whole pulls).
-        row.moment = line.moment(&l.result, &t.label, f);
-        if row.moment != [0.0; 3] {
-            let m = row.moment.map(|x| x / 1000.0);
+    let mut row = LoadRow {
+        source: Source::Line,
+        note: text.to_owned(),
+        ..LoadRow::new(&case.name, number, At::Point, &t.label)
+    };
+    if l.off.contains(&t.label) {
+        row.note = format!("off: {}'s line forces left out", t.label);
+        return row;
+    }
+    let values = quantities.map(|q| line.get(&l.result, &t.label, &t.sets, q));
+    if values.iter().any(Option::is_none) {
+        let lacking: Vec<&str> = quantities
+            .iter()
+            .zip(values)
+            .filter(|(_, v)| v.is_none())
+            .map(|(q, _)| q.as_str())
+            .collect();
+        return row.missing(format!(
+            "no line value: {} in \"{}\"",
+            lacking.join(", "),
+            l.result
+        ));
+    }
+    let mut sent = values.map(Option::unwrap_or_default);
+    if l.scales_span_pull() {
+        // Said on every row of such a table (2026-11-10).
+        row.note = format!(
+            "{text}; NOT ON THE SAFE SIDE: {}",
+            crate::parts::SPAN_SHARE_ASSUMPTION
+        );
+        // Some sets of the point only (2026-11-11): named.
+        if let Some(scaled) = scaled_sets(l, t) {
             row.note.push_str(&format!(
-                "; a post insulator's moment ({:.2}, {:.2}, {:.2}) kN m",
-                m[0], m[1], m[2]
+                "; only the pulls of set(s) {} scaled (the point also holds set(s) {}, \
+                 taken as solved)",
+                set_list(scaled.iter().copied()),
+                set_list(t.sets.iter().copied().filter(|s| !scaled.contains(s)))
             ));
         }
-        if row.moment != [0.0; 3] && (l.scales_span_pull() || pulls_changed) {
-            row.note.push_str(
-                "; the post's moment from the whole pulls (not scaled: on the safe side only \
-                 for back and ahead of 100 % or less)",
-            );
+        match span_share_off(l, t, line) {
+            Ok(off) => {
+                sent[0] -= off[0];
+                sent[1] -= off[1];
+            }
+            Err(why) => return row.missing(why),
         }
-        rows.push(row);
     }
-    rows
+    // The wires' own pulls (`[[load_case.pull]]`, 2026-12-22).
+    let changed = crate::pulls::change_at(&case.pulls, l, t, targets, line);
+    let pulls_changed = matches!(&changed, Some(Ok((_, note))) if !note.is_empty());
+    match changed {
+        None => {}
+        Some(Ok((add, note))) => {
+            sent[0] += add[0];
+            sent[1] += add[1];
+            if !note.is_empty() {
+                row.note.push_str("; ");
+                row.note.push_str(&note);
+            }
+        }
+        Some(Err(why)) => return row.missing(why),
+    }
+    let f = l.factors();
+    row.force = [0, 1, 2].map(|k| sent[k] * f[k]);
+    // A fixed post's moment (2026-11-14), its components factored
+    // like the forces causing them; a share of the spans' pull does
+    // not scale it (from the whole pulls).
+    row.moment = line.moment(&l.result, &t.label, f);
+    if row.moment != [0.0; 3] {
+        let m = row.moment.map(|x| x / 1000.0);
+        row.note.push_str(&format!(
+            "; a post insulator's moment ({:.2}, {:.2}, {:.2}) kN m",
+            m[0], m[1], m[2]
+        ));
+    }
+    if row.moment != [0.0; 3] && (l.scales_span_pull() || pulls_changed) {
+        row.note.push_str(
+            "; the post's moment from the whole pulls (not scaled: on the safe side only \
+             for back and ahead of 100 % or less)",
+        );
+    }
+    row
 }
 
 /// Sets as a note lists them: `1, 2`.

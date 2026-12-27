@@ -8,6 +8,24 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (load cases naming wire sets take what hangs without a wire)
+
+Built, in active development (not approved yet). Theory: [in load cases that name wire
+sets](../theory/structure-loads.md#in-load-cases-that-name-wire-sets). No format and no plugin interface changes.
+
+- **Not on the safe side before:** a load case whose line forces all name wire sets, as those a design code's plugin
+  makes, left out what hangs at a point without a set: a string without a wire, a fixed counterweight, a jumper's support
+  string. Now each such point is taken once in the case.
+- **Its factor** is the one the case's tables share. If they differ, those are factors on wires: it takes the one on the
+  structure's own weight and on the body wind, else the largest. Of several line cases the one with the largest force.
+- **What was chosen as the largest is said** in the row and in the result, NOT ON THE SAFE SIDE where the load relieves
+  the structure. So is a string or weight of the structure for which the line sent no load. Neither takes a check's green
+  away: only NOT CHECKED and NOT ALL CHECKED do.
+- **Load cases written by hand** with `sets` get these points too: a weight is there whichever wires a case takes. `off`
+  turns one off.
+- **Results of such cases computed before are to be computed again** where a structure has such a point; all others are
+  the same.
+
 ## 2026-12-27 (what a user may no longer see goes from their computer whole)
 
 Built, in active development (not approved yet): a repair of the tiles kept by OHL-Design (roadmap O50), before anybody used them.

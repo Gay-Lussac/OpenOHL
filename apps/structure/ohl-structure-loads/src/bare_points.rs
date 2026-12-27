@@ -1,0 +1,208 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! Points without a wire set in a load case whose line forces name sets
+//! (2026-12-27; before, they were left out of it without a word: not on the
+//! safe side): a string without a wire, a fixed counterweight, a jumper's
+//! support string at a point of its own. No table names them, and what hangs
+//! there is on the structure whichever wires a table takes. Such a point is
+//! taken **once in the case**:
+//!
+//! - its forces from one of the case's line results: they all have its
+//!   weight, and the wind and ice of their own weather;
+//! - the factor of an axis: the one of the case's line forces where they
+//!   agree (the strings the wires hang on have it too); where they differ, the
+//!   factor the case has on what is no wire's: on the structure's own weight
+//!   (vertical), on the wind on the body (transverse, longitudinal); none
+//!   there: the largest;
+//! - of several line results the one with the largest factored force.
+//!
+//! What was chosen because it is the largest is said in the row, NOT ON THE
+//! SAFE SIDE where it relieves the structure ([`LARGEST`]). A case with a
+//! table that names no sets takes every point there, as before.
+
+use crate::parts::{LineForces, Part};
+use crate::table::{At, LineValues, LoadRow, LoadTable, Source, Target, line_force_row};
+use crate::{LineQuantity, LoadCaseRecipe};
+
+/// What a row says after "NOT ON THE SAFE SIDE: " whose force or factor was
+/// taken since it is the largest.
+pub const LARGEST: &str = "the largest was taken; where this load relieves the structure (holds \
+     it down, bends it back) a smaller one is worse. Safe with the smaller one tried too, typed \
+     over it in the load table";
+
+/// The same where something with a weight hangs at a point and the line sent
+/// no load there.
+pub const NOT_SENT: &str = "the line sent no load there, so its weight and the wind on it are \
+     left out of the case. Safe with the line's loads computed again and sent (before 2026-12-27 \
+     they had none for what no wire hangs on), or with a load added at the point";
+
+const NOT_SAFE: &str = "NOT ON THE SAFE SIDE";
+
+const FORCES: [LineQuantity; 3] = [
+    LineQuantity::Transverse,
+    LineQuantity::Longitudinal,
+    LineQuantity::Vertical,
+];
+
+/// The rows of `case` at the points without a wire set: those its line forces
+/// leave out, and those the line sent nothing for. At most one per point,
+/// with the number of the case's first line forces.
+pub(crate) fn rows(case: &LoadCaseRecipe, targets: &[Target], line: &LineValues) -> Vec<LoadRow> {
+    if case.line.is_empty() {
+        return Vec::new();
+    }
+    let number = Some(Part::Line.number(0));
+    let given = |result: &str, label: &str| {
+        (line.values.iter()).any(|v| v.case == result && v.point.as_deref() == Some(label))
+    };
+    let mut out = Vec::new();
+    // What hangs there, and no load of it in any of the results.
+    let sent = |l: &LineForces| line.values.iter().any(|v| v.case == l.result);
+    if case.line.iter().any(sent) {
+        for t in targets.iter().filter(|t| !t.bare.is_empty()) {
+            let off = case.line.iter().any(|l| l.off.contains(&t.label));
+            if !off && !case.line.iter().any(|l| given(&l.result, &t.label)) {
+                out.push(LoadRow {
+                    source: Source::Line,
+                    note: format!("{} there; {NOT_SAFE}: {NOT_SENT}", t.bare.join(", ")),
+                    ..LoadRow::new(&case.name, number, At::Point, &t.label)
+                });
+            }
+        }
+    }
+    if case.line.iter().any(|l| l.sets.is_empty()) {
+        return out;
+    }
+    let (factors, why) = factors(case);
+    for t in targets.iter().filter(|t| t.sets.is_empty()) {
+        let off = case.line.iter().any(|l| l.off.contains(&t.label));
+        // Each result once, its row as of line forces at every point.
+        let mut found: Vec<(&str, LoadRow)> = Vec::new();
+        for (k, l) in case.line.iter().enumerate() {
+            let before = case.line[..k].iter().any(|b| b.result == l.result);
+            if before || !given(&l.result, &t.label) {
+                continue;
+            }
+            let one = LineForces {
+                transverse: factors[0],
+                longitudinal: factors[1],
+                vertical: factors[2],
+                off: off.then(|| t.label.clone()).into_iter().collect(),
+                ..LineForces::new(&l.result)
+            };
+            let text = format!(
+                "{}: vertical \u{d7} {}, transverse \u{d7} {}, longitudinal \u{d7} {}; no wire \
+                 set at this point: taken once in the case",
+                l.result, one.vertical, one.transverse, one.longitudinal
+            );
+            found.push((
+                &l.result,
+                line_force_row(case, number, &one, &text, t, targets, line),
+            ));
+        }
+        let size = |r: &LoadRow| r.force.iter().map(|f| f * f).sum::<f64>();
+        // (The first of equal ones; one without a value says so.)
+        let Some(largest) = (0..found.len()).reduce(|a, b| {
+            let more = size(&found[b].1) > size(&found[a].1);
+            let lacks = found[b].1.missing.is_some() && found[a].1.missing.is_none();
+            if more || lacks { b } else { a }
+        }) else {
+            continue;
+        };
+        let (_, mut row) = found.swap_remove(largest);
+        let others: Vec<&str> = (found.iter())
+            .filter(|(_, r)| differ(r, &row))
+            .map(|(name, _)| *name)
+            .collect();
+        if !off && row.missing.is_none() && row.force != [0.0; 3] {
+            let mut said = Vec::new();
+            if !others.is_empty() {
+                said.push(format!("other forces there in {}", others.join(", ")));
+            }
+            said.extend(why.clone());
+            if !said.is_empty() {
+                row.note
+                    .push_str(&format!("; {}: {NOT_SAFE}: {LARGEST}", said.join("; ")));
+            }
+        }
+        out.push(row);
+    }
+    // A string of the placed structure's own that its type does not have.
+    for p in line.points.iter().filter(|p| p.sets.is_empty()) {
+        let loaded = |l: &LineForces| {
+            FORCES
+                .into_iter()
+                .any(|q| (line.get(&l.result, &p.label, &[], q)).is_some_and(|v| v != 0.0))
+        };
+        if !targets.iter().any(|t| t.label == p.label) && case.line.iter().any(loaded) {
+            let mut r = LoadRow::new(&case.name, number, At::Point, &p.label)
+                .missing(not_in_the_structure(&p.label));
+            r.source = Source::Line;
+            out.push(r);
+        }
+    }
+    out
+}
+
+/// Why the load at point `label`, where no wire set hangs, is on nothing.
+pub(crate) fn not_in_the_structure(label: &str) -> String {
+    format!(
+        "the line has a string or a counterweight at {label}, the structure file no such point: \
+         its forces are left out; give the structure type the point"
+    )
+}
+
+/// Whether the forces of two rows differ by more than a tenth of a newton.
+fn differ(a: &LoadRow, b: &LoadRow) -> bool {
+    (a.force.iter().zip(b.force)).any(|(a, b)| (a - b).abs() > 0.1)
+}
+
+/// The factors (transverse, longitudinal, vertical) on a load that is no
+/// wire's, and what was said to be chosen as the largest.
+fn factors(case: &LoadCaseRecipe) -> ([f64; 3], Option<String>) {
+    let own = case.structure.as_ref();
+    let weight = own.and_then(|o| o.self_weight);
+    let wind = own.and_then(|o| o.wind.iter().map(|w| w.factor).reduce(f64::max));
+    let mut largest = Vec::new();
+    let names = ["transverse", "longitudinal", "vertical"];
+    let factors = [(0, wind), (1, wind), (2, weight)].map(|(k, of_the_case)| {
+        let mut all: Vec<f64> = case.line.iter().map(|l| l.factors()[k]).collect();
+        all.sort_by(f64::total_cmp);
+        all.dedup();
+        match (all.as_slice(), of_the_case) {
+            ([one], _) => *one,
+            (_, Some(f)) => f,
+            (all, None) => {
+                let list: Vec<String> = all.iter().map(f64::to_string).collect();
+                largest.push(format!("{} factors {}", names[k], list.join(" and ")));
+                all.iter().copied().fold(f64::MIN, f64::max)
+            }
+        }
+    });
+    (
+        factors,
+        (!largest.is_empty()).then(|| format!("the line forces have {}", largest.join(", "))),
+    )
+}
+
+/// What `case` of `table` has to say of its points without a wire set, for the
+/// run, the exports and the foundations: each remark once, with the points.
+pub fn bare_notes(table: &LoadTable, case: &str) -> Vec<String> {
+    [LARGEST, NOT_SENT]
+        .into_iter()
+        .filter_map(|what| {
+            let at: Vec<&str> = (table.case(case))
+                .filter(|r| r.note.contains(what))
+                .map(|r| r.label.as_str())
+                .collect();
+            (!at.is_empty()).then(|| {
+                format!(
+                    "{NOT_SAFE}: what hangs without a wire at {}: {what}",
+                    at.join(", ")
+                )
+            })
+        })
+        .collect()
+}

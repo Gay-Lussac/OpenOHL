@@ -123,13 +123,49 @@ nothing at the pole; they bend it by 16 kN·m. Loads computed before are out
 of date where a structure has such strings or weights; a structure without
 them has the same loads to the last bit.
 
-**Not on the safe side** in OHL-Structure and OHL-Foundations, for load
-cases whose line forces name wire `sets`, as those a design code's plugin
-makes do: such a table takes the points carrying these sets only, so what
-hangs at a point of its own with no wire set (a string without a wire, and
-also a jumper's support string) is left out of it. The cases of the line's
-load case library take every point. Safe: check the structure with those
-too, or add the weight and the wind as a load at the point.
+#### In load cases that name wire sets
+
+In OHL-Structure and OHL-Foundations a table of line forces can name wire
+`sets`, as those a design code's plugin makes do. What hangs at a point of
+its own with no wire set (a string without a wire, a fixed counterweight, a
+jumper's support string) is in none of these tables, and is on the structure
+in every one of these cases. It is taken **once in the case** (since
+2026-12-27; before, it was left out, not on the safe side):
+
+- **Its force** \\( F_r \\) is the one the line sent at the point in a result
+  \\( r \\) the case takes. All of them have its weight; the wind and the ice
+  on it are those of that result.
+- **Its factor** on each axis is the one of the case's tables where they
+  agree, as on the strings the wires hang on. Where they differ (1.3 on one
+  side, 0.9 on the other), those are factors on wires, and it takes the
+  case's factor on what is no wire's: on the structure's own weight for the
+  vertical force, on the wind on the body for the two horizontal ones (the
+  largest of several winds). A case with none of these gives it the largest
+  factor of its tables.
+- **Of several results** the one with the largest
+  \\( \lvert \gamma F_r \rvert \\).
+- **A point turned off** in one of the case's tables stays off.
+
+A table that names no sets takes every point there; nothing is added beside
+it.
+
+**Not on the safe side** where the largest force or factor was taken and
+the load relieves the structure: a weight that holds it down against uplift
+or bends it back is then too large. The row of the load table and the case's
+result say so. Safe: try the smaller one too, typed over it in the load
+table. With one result and one factor, as in the cases a design code's plugin
+makes so far, nothing was chosen and nothing is said.
+
+**Not on the safe side** where the structure's file has a string or a
+counterweight at such a point and the line sent no load there: its weight and
+wind are left out of the case, and the result names the point. Line values
+computed before 2026-12-27 are the usual reason. Safe: compute the line's
+loads again and send them, or add the load at the point. A string of the line
+at a point the structure's file does not have gets a row without a value.
+
+**Still left out, and not said:** in a case for a building stage, the
+strings at points whose wire sets no table names (a circuit not strung yet).
+Not on the safe side; safe with a load at these points.
 
 **Validated** (`ohl-loads`, `unheld_tests.rs`): in still air, for every kind
 of holder (suspension, dead end, V, strings below strings, fixed and hinged
@@ -137,7 +173,10 @@ posts, two sections on one assembly, a jumper's support clamp and its end,
 no wire), the structures together carry the wires' part and each
 string's and weight's own once; a string without a wire is in a structure's
 load table in OHL-Structure and on its feet in OHL-Foundations, times the
-case's vertical factor.
+case's vertical factor. By hand (`ohl-structure-loads`,
+`bare_points_tests.rs`): the choice of factor and result above; on the
+example line, a case naming the wires' sets has the same force there as one
+taking every point, also at a jumper's support string.
 
 ## The weight span of a structure check
 

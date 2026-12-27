@@ -8,10 +8,10 @@
 
 use std::path::{Path, PathBuf};
 
-use ohl_line::Line;
+use ohl_line::{JumperClamp, Line};
 use ohl_loads::{LoadCase, RemovedWire};
 use ohl_structure_link::{library_recipes, line_values};
-use ohl_structure_loads::evaluate;
+use ohl_structure_loads::{LineForces, LoadTable, evaluate};
 use ohl_structures::{LibraryItem, StructureLibrary, StructureType};
 
 fn ex() -> PathBuf {
@@ -108,13 +108,98 @@ fn they_reach_the_structures_load_table() {
     assert!(near(down("S3 not strung", "A1"), 1.3 * 900.0));
     assert!(down("everyday", "A1") > 5000.0);
 
-    // A table naming sets takes the points carrying them only (the guide's
-    // `sets`): none of these two, said in the theory.
+    // In a case whose line forces name sets, as those a design code's plugin
+    // makes, each once too, with that table's factor (2026-12-27).
     let mut of_set = recipes.clone();
-    of_set.iter_mut().for_each(|r| r.line[0].sets = vec![1]);
-    let table = evaluate(&of_set, &pole, &values);
-    let labels: Vec<&str> = (table.case("everyday").map(|r| r.label.as_str()))
-        .filter(|l| ["A1", "A2", "W3"].contains(l))
-        .collect();
-    assert_eq!(labels, ["A1"]);
+    for r in &mut of_set {
+        r.line[0].sets = vec![1];
+    }
+    let named = evaluate(&of_set, &pole, &values);
+    let at = |t: &LoadTable, label: &str| {
+        let rows: Vec<_> = (t.rows.iter())
+            .filter(|r| r.label == label)
+            .map(|r| (r.case.clone(), r.force))
+            .collect();
+        rows
+    };
+    for label in ["A1", "A2", "W3"] {
+        assert_eq!(at(&named, label), at(&table, label), "{label}");
+        assert_eq!(at(&named, label).len(), 2, "{label}");
+    }
+}
+
+/// The string of a jumper's support clamp, at a point of its own on T3: in a
+/// case that names the wires' sets, once, as in the line's own case.
+#[test]
+fn a_jumpers_support_string_too() {
+    let types = StructureLibrary::load_dir(&ex().join("Structures")).unwrap();
+    let path = types.path("type-03").unwrap();
+    // (Where it is matters to the line only.)
+    let text = std::fs::read_to_string(path).unwrap()
+        + "\n[[point]]\nlabel = \"A9\"\npoint = [\"2 m\", \"0 m\", \"27 m\"]\n\
+           [[wire]]\nlabel = \"W9\"\n[[string]]\nlabel = \"S9\"\ntop = \"A9\"\n\
+           wire = \"W9\"\nlength = \"2 m\"\nweight = \"400 N\"\n";
+    let with = StructureType::parse(path, &text).unwrap();
+    let mut line = Line::load(&ex().join("synthetic-line-typed.ohl.json"))
+        .unwrap()
+        .resolve(&types, &ohl_structures::InsulatorLibrary::default())
+        .unwrap();
+    line.creep_stretch.creep_case = Some("everyday".into());
+    // Its clamp half way between the jumper's ends, 1 m below them.
+    let t3 = line.structures.iter_mut().find(|s| s.id == "T3").unwrap();
+    let [a, b] = [1, 2].map(|set| t3.wire_at_set(set).unwrap().position);
+    let clamp = [
+        (a[0] + b[0]) / 2.0,
+        (a[1] + b[1]) / 2.0,
+        a[2].min(b[2]) - 1.0,
+    ];
+    let mut point = t3.point("A1").unwrap().clone();
+    (point.label, point.position) = ("A9".into(), [clamp[0], clamp[1], clamp[2] + 2.0]);
+    let mut wire = t3.wire_at_set(1).unwrap().clone();
+    (wire.label, wire.position) = ("W9".into(), clamp);
+    (wire.set, wire.weight) = (None, 0.0);
+    let mut string = t3.strings.iter().find(|s| s.top == "A1").unwrap().clone();
+    (string.label, string.top, string.wire) = ("S9".into(), "A9".into(), "W9".into());
+    string.weight = 400.0;
+    t3.points.push(point);
+    t3.wires.push(wire);
+    t3.strings.push(string);
+    // (With clamps on it a jumper has a length, not a sag; long enough for
+    // the ends as solved, further apart than drawn.)
+    let [dx, dy, dz] = [0, 1, 2].map(|k| b[k] - a[k]);
+    line.jumpers[0].sag = None;
+    line.jumpers[0].length = Some(1.1 * (dx * dx + dy * dy + dz * dz).sqrt() + 4.5);
+    line.jumpers[0].set_supports(vec![JumperClamp::new("W9", 0.5)]);
+    line.validate().unwrap();
+
+    let library = ohl_cables::Library::load(&ex().join("../../libraries/cables")).unwrap();
+    let weather = ohl_weather::WeatherCases::load(&ex().join("weather-cases.ohlwc"))
+        .unwrap()
+        .cases;
+    let mut everyday = LoadCase::from_weather("everyday");
+    (everyday.name, everyday.vertical) = ("everyday".into(), 1.3);
+    let budget = ohl_wirefe::default_fe_budget();
+    let loads =
+        ohl_loads::structure_loads(&line, &library, &weather, &[everyday], &budget).unwrap();
+    assert!(loads[0].failed.is_empty(), "{:?}", loads[0].failed);
+    let values = line_values(&loads, &line, "T3");
+    let mut recipes = library_recipes(&loads, &weather, &line, "T3");
+    let whole = evaluate(&recipes, &with, &values);
+    // One table for each of its sets.
+    let one = recipes[0].line[0].clone();
+    recipes[0].line = [1, 2, 11]
+        .map(|set| LineForces {
+            sets: vec![set],
+            ..one.clone()
+        })
+        .into();
+    let named = evaluate(&recipes, &with, &values);
+    let at_a9 = |t: &LoadTable| {
+        let rows: Vec<_> = t.rows.iter().filter(|r| r.label == "A9").collect();
+        assert!(rows.len() == 1 && rows[0].missing.is_none(), "{rows:?}");
+        rows[0].force
+    };
+    // More than its own 400 N: a part of the jumper hangs on it.
+    assert!(at_a9(&named)[2] > 1.3 * 450.0, "{:?}", at_a9(&named));
+    assert_eq!(at_a9(&named), at_a9(&whole));
 }

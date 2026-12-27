@@ -960,6 +960,9 @@ pub(crate) fn export_of(
                     ohl_structure_loads::SPAN_SHARE_ASSUMPTION
                 ));
             }
+            let bare = ohl_structure_loads::bare_notes(table, case);
+            out.notes
+                .extend(bare.iter().map(|n| format!("case {case}: {n}")));
             let self_weight = self_weight * dead;
             let mut loads = Vec::new();
             for r in table.case(case).filter(|r| r.missing.is_none()) {

@@ -17,8 +17,10 @@ use ohl_structure_link::made_cases::{self, MadeBy, MadeCases, MadeEntries, Stand
 use ohl_structure_link::{
     SectionLibrary, placed_values_with, structure_case_loads, structure_cases,
 };
-use ohl_structure_loads::{LineQuantity, PlacedValues, SpanSide, evaluate};
-use ohl_structures::{StructureLibrary, StructureType};
+use ohl_structure_loads::{
+    LinePoint, LineQuantity, LineValue, PlacedValues, SpanSide, bare_notes, evaluate,
+};
+use ohl_structures::{LibraryItem, StructureLibrary, StructureType};
 
 fn ex() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/synthetic-line")
@@ -205,6 +207,55 @@ fn the_forces_at_the_points_by_hand() {
         }
     }
     assert_eq!(seen, 1);
+}
+
+/// A string without a wire at a point of its own: once in every case, times
+/// its factor; the plugin is not sent the point (it holds no wire).
+#[test]
+fn what_hangs_without_a_wire_is_in_every_case_once() {
+    let (mut v, _) = placed();
+    let path = ex().join("Structures/type-02.ohls");
+    let text = std::fs::read_to_string(&path).unwrap()
+        + "\n[[point]]\nlabel = \"AX\"\nnode = \"A1\"\n[[wire]]\nlabel = \"WX\"\n\
+           [[string]]\nlabel = \"SX\"\ntop = \"AX\"\nwire = \"WX\"\nlength = \"3 m\"\n\
+           weight = \"5000 N\"\n";
+    let t = StructureType::parse(&path, &text).unwrap();
+    v.values.points.push(LinePoint {
+        label: "AX".into(),
+        sets: Vec::new(),
+        phases: Vec::new(),
+    });
+    for (case, wind) in [("calm", 0.0), ("storm", 120.0)] {
+        for (quantity, value) in [
+            (LineQuantity::Transverse, wind),
+            (LineQuantity::Longitudinal, 0.0),
+            (LineQuantity::Vertical, 5000.0),
+        ] {
+            v.values.values.push(LineValue {
+                case: case.into(),
+                point: Some("AX".into()),
+                set: None,
+                quantity,
+                value,
+            });
+        }
+    }
+    let s = sent(&v, &t);
+    assert!(s.points.iter().all(|p| p.label != "AX"), "{:?}", s.points);
+    let mut two = case(&s, "two weathers", "storm");
+    two.states[0].line_case = "calm".into();
+    let made = [case(&s, "one weather", "storm"), two];
+    let recipes: Vec<_> = made
+        .iter()
+        .map(|c| made_cases::recipe("Example rules", &s, c))
+        .collect();
+    let table = evaluate(&recipes, &t, &v.values);
+    for (name, notes) in [("one weather", 0), ("two weathers", 1)] {
+        let rows: Vec<_> = table.case(name).filter(|r| r.label == "AX").collect();
+        assert_eq!(rows.len(), 1, "{rows:?}");
+        assert_eq!(rows[0].force, [180.0, 0.0, 7500.0]);
+        assert_eq!(bare_notes(&table, name).len(), notes, "{}", rows[0].note);
+    }
 }
 
 /// The winds from where they come, a point load on its axes, the factor on

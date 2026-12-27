@@ -112,6 +112,7 @@
 //! values typed over its table come back as `<stem>.<id>.loads.csv`
 //! ([`overrides_path`]).
 
+mod bare_points;
 mod by_hand;
 mod csv;
 mod parts;
@@ -121,6 +122,7 @@ mod recipe;
 mod table;
 mod terrain;
 
+pub use bare_points::bare_notes;
 pub use by_hand::{Pull, STORED_FROM_LINE, TYPED_BY_HAND, WireLoad, parse_sets, typed_by_hand};
 pub use ohl_structures::placed_files::{
     MADE_CASES_SUFFIX, file_part, named_alike, older_file_part,
@@ -158,6 +160,8 @@ pub use table::{
 };
 pub use terrain::PlacedTerrain;
 
+#[cfg(test)]
+mod bare_points_tests;
 #[cfg(test)]
 mod parts_tests;
 #[cfg(test)]

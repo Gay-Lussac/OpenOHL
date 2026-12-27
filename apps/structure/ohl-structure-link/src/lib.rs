@@ -2363,6 +2363,7 @@ fn analyse_one(
             ohl_structure_loads::SPAN_SHARE_ASSUMPTION
         ));
     }
+    notes.extend(ohl_structure_loads::bare_notes(table, &case.name));
     if table.case(&case.name).any(|r| r.note.contains("moment")) {
         notes.push("moments of [[load]] are not in the table: left out".into());
     }

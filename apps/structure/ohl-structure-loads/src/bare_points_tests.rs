@@ -1,0 +1,233 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! What hangs without a wire set in load cases whose line forces name sets,
+//! against values worked out by hand. Every value is invented.
+
+use std::path::Path;
+
+use ohl_structures::{LibraryItem, StructureType};
+
+use super::bare_points::{LARGEST, NOT_SENT};
+use super::*;
+
+/// A1 carries set 1, A2 set 2, A3 a string of 5 kN without a wire.
+const STRUCTURE: &str = r#"
+format = "ohl-structure"
+version = 8
+id = "test"
+name = "test"
+kind = "lattice"
+[[point]]
+label = "A1"
+point = ["5 m", "0 m", "20 m"]
+[[point]]
+label = "A2"
+point = ["-5 m", "0 m", "20 m"]
+[[point]]
+label = "A3"
+point = ["4 m", "0 m", "15 m"]
+[[wire]]
+label = "W3"
+[[string]]
+label = "S3"
+top = "A3"
+wire = "W3"
+length = "3 m"
+weight = "5000 N"
+"#;
+
+fn structure() -> StructureType {
+    StructureType::parse(Path::new("test.ohls"), STRUCTURE).unwrap()
+}
+
+/// The line's values (N; transverse, longitudinal, vertical): at A1 and A2 as
+/// solved, at A3 the string's 5 kN, 400 N of wind on it in "wind".
+fn line() -> LineValues {
+    use LineQuantity as Q;
+    let mut values = Vec::new();
+    for (case, point, f) in [
+        ("wind", "A1", [3000.0, 0.0, 9000.0]),
+        ("wind", "A2", [3000.0, 0.0, 9000.0]),
+        ("wind", "A3", [400.0, 0.0, 5000.0]),
+        ("calm", "A1", [0.0, 0.0, 8000.0]),
+        ("calm", "A2", [0.0, 0.0, 8000.0]),
+        ("calm", "A3", [0.0, 0.0, 5000.0]),
+    ] {
+        for (quantity, value) in [Q::Transverse, Q::Longitudinal, Q::Vertical]
+            .into_iter()
+            .zip(f)
+        {
+            values.push(LineValue {
+                case: case.into(),
+                point: Some(point.into()),
+                set: None,
+                quantity,
+                value,
+            });
+        }
+    }
+    LineValues {
+        points: [("A1", vec![1]), ("A2", vec![2]), ("A3", vec![])]
+            .map(|(label, sets)| LinePoint {
+                label: label.into(),
+                sets,
+                phases: Vec::new(),
+            })
+            .to_vec(),
+        values,
+        ..LineValues::default()
+    }
+}
+
+/// Line forces of one set, the same factor on each axis.
+fn of_set(result: &str, set: u32, factor: f64) -> LineForces {
+    LineForces {
+        sets: vec![set],
+        vertical: factor,
+        transverse: factor,
+        longitudinal: factor,
+        ..LineForces::new(result)
+    }
+}
+
+fn case(tables: Vec<LineForces>) -> LoadCaseRecipe {
+    let mut c = LoadCaseRecipe::new("c");
+    c.line = tables;
+    c.check().unwrap();
+    c
+}
+
+fn table(c: &LoadCaseRecipe, line: &LineValues) -> LoadTable {
+    evaluate(std::slice::from_ref(c), &structure(), line)
+}
+
+/// The one row at A3.
+fn a3(t: &LoadTable) -> LoadRow {
+    let rows: Vec<&LoadRow> = t.rows.iter().filter(|r| r.label == "A3").collect();
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    rows[0].clone()
+}
+
+/// As the cases a design code's plugin makes: every set in a table, one
+/// factor. The point is taken once, with that factor; the other rows stay.
+#[test]
+fn a_point_without_a_set_is_taken_once() {
+    let c = case(vec![of_set("wind", 1, 1.4), of_set("wind", 2, 1.4)]);
+    let t = table(&c, &line());
+    let r = a3(&t);
+    assert_eq!(r.force, [1.4 * 400.0, 0.0, 1.4 * 5000.0]);
+    assert!(r.missing.is_none() && !r.note.contains("NOT ON"), "{r:?}");
+    assert!(r.note.contains("taken once"), "{}", r.note);
+    assert!(bare_notes(&t, "c").is_empty());
+    assert_eq!(t.rows.len(), 3, "{:?}", t.rows);
+    // As in a table of every point.
+    let every = LineForces {
+        sets: Vec::new(),
+        ..of_set("wind", 1, 1.4)
+    };
+    assert_eq!(
+        a3(&table(&case(vec![every.clone()]), &line())).force,
+        r.force
+    );
+    // One table of every point beside others: from that one alone, as before.
+    let c = case(vec![every, of_set("calm", 2, 0.9)]);
+    assert_eq!(a3(&table(&c, &line())).force, r.force);
+    // Turned off in one of them: off.
+    let mut c = case(vec![of_set("wind", 1, 1.4), of_set("wind", 2, 1.4)]);
+    c.line[1].off.push("A3".into());
+    let r = a3(&table(&c, &line()));
+    assert!(r.force == [0.0; 3] && r.note.starts_with("off"), "{r:?}");
+}
+
+/// Sets in different line results: the forces of the one where they are
+/// largest, said, whichever comes first.
+#[test]
+fn of_several_results_the_largest() {
+    for turned in [false, true] {
+        let mut tables = vec![of_set("calm", 1, 1.4), of_set("wind", 2, 1.4)];
+        if turned {
+            tables.reverse();
+        }
+        let t = table(&case(tables), &line());
+        let r = a3(&t);
+        assert_eq!(r.force, [1.4 * 400.0, 0.0, 1.4 * 5000.0]);
+        assert!(
+            r.note.contains("other forces there in calm") && r.note.contains(LARGEST),
+            "{}",
+            r.note
+        );
+        let said = bare_notes(&t, "c");
+        assert!(
+            said.len() == 1
+                && said[0].starts_with("NOT ON THE SAFE SIDE")
+                && said[0].contains("A3"),
+            "{said:?}"
+        );
+    }
+}
+
+/// Different factors on the sets: the case's own on the structure's weight
+/// and on the wind on its body; without them the largest, said.
+#[test]
+fn of_different_factors_the_one_on_no_wire() {
+    let mut c = case(vec![of_set("wind", 1, 1.3), of_set("wind", 2, 0.9)]);
+    let t = table(&c, &line());
+    let r = a3(&t);
+    assert_eq!(r.force, [1.3 * 400.0, 0.0, 1.3 * 5000.0]);
+    assert!(
+        r.note.contains("vertical factors 0.9 and 1.3") && r.note.contains(LARGEST),
+        "{}",
+        r.note
+    );
+    let wind = BodyWindLoad {
+        pressure: Some(500.0),
+        factor: 1.5,
+        ..BodyWindLoad::new(WindFrom::Left)
+    };
+    c.structure = Some(OwnLoads {
+        self_weight: Some(1.35),
+        wind: vec![wind],
+        ..OwnLoads::default()
+    });
+    c.check().unwrap();
+    let r = a3(&table(&c, &line()));
+    assert_eq!(r.force, [1.5 * 400.0, 0.0, 1.35 * 5000.0]);
+    assert!(!r.note.contains("NOT ON"), "{}", r.note);
+}
+
+/// The line sent nothing there, or something the structure has no point for:
+/// said, never left out in silence.
+#[test]
+fn what_cannot_be_counted_is_said() {
+    let mut old = line();
+    old.points.pop();
+    old.values.retain(|v| v.point.as_deref() != Some("A3"));
+    for tables in [
+        vec![of_set("wind", 1, 1.4), of_set("wind", 2, 1.4)],
+        vec![LineForces::new("wind")],
+    ] {
+        let t = table(&case(tables), &old);
+        let r = a3(&t);
+        assert!(r.force == [0.0; 3] && r.missing.is_none(), "{r:?}");
+        assert!(r.note.starts_with("S3 there; NOT ON"), "{}", r.note);
+        let said = bare_notes(&t, "c");
+        assert!(said.len() == 1 && said[0].contains(NOT_SENT), "{said:?}");
+    }
+    // (A case of which the line sent nothing at all: its other rows say so.)
+    let t = table(&case(vec![LineForces::new("another")]), &old);
+    assert!(t.rows.iter().all(|r| r.label != "A3"), "{:?}", t.rows);
+
+    let mut own = line();
+    own.points[2].label = "W9".into();
+    for v in &mut own.values {
+        if v.point.as_deref() == Some("A3") {
+            v.point = Some("W9".into());
+        }
+    }
+    let t = table(&case(vec![of_set("wind", 1, 1.4)]), &own);
+    let r = t.rows.iter().find(|r| r.label == "W9").unwrap();
+    let why = r.missing.as_ref().unwrap();
+    assert!(why.contains("a string or a counterweight at W9"), "{why}");
+}
