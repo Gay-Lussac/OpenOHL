@@ -634,9 +634,9 @@ impl Law<'_> {
                     .beyond(share)
                     .filter(|_| share.uplift() <= 0.0)?;
                 let rigid = if *soft || self.stiffest_given() {
-                    ""
+                    String::new()
                 } else {
-                    RIGID
+                    format!(" {RIGID}")
                 };
                 Some(format!("foot {}: {why}{rigid}. {BEYOND}", self.names[k]))
             })
