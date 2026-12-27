@@ -19,7 +19,7 @@ use std::sync::Arc;
 use ohl_clearance::fall::Tree;
 use ohl_clearance::positions::Positions;
 use ohl_clearance::vegetation::{VegPoint, VegetationCheck, VegetationParams};
-use ohl_clearance::work_sites::{self, Finding, SpanName, WorkSite, WorkSites};
+use ohl_clearance::work_sites::{self, Finding, Findings, SpanName, WorkSite, WorkSites};
 use ohl_clearance::written::decimals;
 use ohl_clearance::zone_cut::MAX_CUTS;
 use ohl_document::{Column, Document, Judgement, Table};
@@ -198,7 +198,7 @@ impl TreeCut {
 
 /// The worst finding of a site, and whether it falls in rather than grows
 /// in.
-fn worst_of(site: &WorkSite, findings: &[Finding]) -> Option<(usize, bool)> {
+fn worst_of(site: &WorkSite, findings: &dyn Findings) -> Option<(usize, bool)> {
     let &i = site.findings.first()?;
     let f = findings.get(i)?;
     let of = |m: Option<f64>| m.unwrap_or(f64::INFINITY);
@@ -209,7 +209,7 @@ fn worst_of(site: &WorkSite, findings: &[Finding]) -> Option<(usize, bool)> {
 /// against: those a run with more ice on single spans needs them of again
 /// ([`ohl_clearance::positions::add_unbalanced_ice`]).
 pub fn spans_drawn(
-    findings: &[Finding],
+    findings: &dyn Findings,
     sites: &WorkSites,
     names: &[SpanName],
     positions: &Positions,
@@ -232,7 +232,7 @@ pub fn spans_drawn(
 ///
 /// Expected cost: that of the check for one point a site.
 pub fn drawn(
-    findings: &[Finding],
+    findings: &dyn Findings,
     sites: &WorkSites,
     names: &[SpanName],
     positions: &Arc<Positions>,
@@ -242,7 +242,7 @@ pub fn drawn(
     let taken: Vec<Option<(usize, bool)>> = (sites.sites.iter().take(MAX_CUTS))
         .map(|s| worst_of(s, findings))
         .collect();
-    let mut classes: Vec<u8> = (taken.iter().flatten().map(|t| findings[t.0].class)).collect();
+    let mut classes: Vec<u8> = (taken.iter().flatten().map(|t| findings.at(t.0).class)).collect();
     classes.sort_unstable();
     classes.dedup();
     let params = VegetationParams {
@@ -253,14 +253,14 @@ pub fn drawn(
     let mut check =
         VegetationCheck::with_positions(Arc::clone(positions), &classes, params.clone());
     for (i, _) in taken.iter().flatten() {
-        let f = &findings[*i];
+        let f = findings.at(*i);
         check.visit(ground, f.point[0], f.point[1], f.point[2], f.class);
     }
     let results = check.finish();
     let mut out: Vec<Option<TreeCut>> = (taken.iter())
         .map(|t| {
             let (i, falls) = (*t)?;
-            let f = &findings[i];
+            let f = findings.at(i);
             let n = names.get(f.span as usize)?;
             let k = positions.span_of(&n.section, n.span)?;
             let p = (results.get(k)?.worst.iter())
@@ -303,7 +303,7 @@ pub struct Inputs<'a> {
     /// The line.
     pub line: &'a Line,
     /// Every finding of the run.
-    pub findings: &'a [Finding],
+    pub findings: &'a dyn Findings,
     /// Their work sites.
     pub sites: &'a WorkSites,
     /// The spans the findings are numbered by.
@@ -344,7 +344,7 @@ impl Inputs<'_> {
     }
 
     fn margin(&self, i: Option<usize>, of: fn(&Finding) -> Option<f64>) -> Option<f64> {
-        i.and_then(|i| self.findings.get(i)).and_then(of)
+        i.and_then(|i| self.findings.get(i)).and_then(|f| of(&f))
     }
 
     fn cut(&self, site: usize) -> Option<&TreeCut> {
@@ -660,7 +660,7 @@ pub fn report(inp: &Inputs<'_>, title: &str, date: &str) -> Report {
         let (Some(cut), Some((i, _))) = (inp.cut(k), worst_of(s, inp.findings)) else {
             continue;
         };
-        let f = &inp.findings[i];
+        let f = inp.findings.at(i);
         d.h3(format!(
             "Site {}: {} at {}, margin {} m",
             k + 1,

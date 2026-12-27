@@ -24,7 +24,6 @@ use std::collections::HashMap;
 
 use crate::geometry::P3;
 use crate::positions::Positions;
-use crate::vegetation::WireVegetation;
 
 /// The grouping distance by default, m: trees a crew reaches without
 /// moving on.
@@ -90,23 +89,29 @@ impl Finding {
     }
 }
 
-/// The findings of a run made with
-/// [`crate::vegetation::VegetationParams::keep_all`]; their spans numbered
-/// as [`Positions::spans`].
-pub fn findings_of(results: &[WireVegetation]) -> Vec<Finding> {
-    results
-        .iter()
-        .enumerate()
-        .flat_map(|(k, r)| {
-            r.all.iter().map(move |f| Finding {
-                point: f.point,
-                class: f.class,
-                span: k as u32,
-                grow: f.grow_margin.filter(|_| f.grows),
-                fall: f.fall_margin.filter(|_| f.falls),
-            })
-        })
-        .collect()
+/// Findings read one at a time, however they are held (2026-12-27: of a
+/// run millions are held small, [`crate::found::FoundBySpan`]).
+pub trait Findings: Sync {
+    /// How many.
+    fn count(&self) -> usize;
+
+    /// The `i`th.
+    fn at(&self, i: usize) -> Finding;
+
+    /// The `i`th, where there is one.
+    fn get(&self, i: usize) -> Option<Finding> {
+        (i < self.count()).then(|| self.at(i))
+    }
+}
+
+impl Findings for Vec<Finding> {
+    fn count(&self) -> usize {
+        self.len()
+    }
+
+    fn at(&self, i: usize) -> Finding {
+        self[i]
+    }
 }
 
 /// A work site.
@@ -148,10 +153,10 @@ pub struct WorkSite {
 
 impl WorkSite {
     /// Its smallest margin, m.
-    pub fn worst(&self, list: &[Finding]) -> f64 {
+    pub fn worst(&self, list: &dyn Findings) -> f64 {
         self.findings
             .first()
-            .map_or(f64::INFINITY, |&k| list[k].margin())
+            .map_or(f64::INFINITY, |&k| list.at(k).margin())
     }
 }
 
@@ -233,20 +238,33 @@ fn near(a: &mut [[f64; 2]], b: &mut [[f64; 2]], d: f64) -> bool {
 
 /// `findings` in work sites of the grouping distance `distance` (m; 0 or
 /// less, or not a number: every place alone).
-pub fn work_sites(findings: &[Finding], distance: f64) -> WorkSites {
+pub fn work_sites(findings: &dyn Findings, distance: f64) -> WorkSites {
     let d = if distance.is_finite() {
         distance.max(0.0)
     } else {
         0.0
     };
-    let n = findings.len();
-    // One order whatever the order given.
-    let mut order: Vec<u32> = (0..n as u32).collect();
-    order.sort_by(|&a, &b| findings[a as usize].order(&findings[b as usize]));
-    let place = |k: u32| {
-        let p = findings[order[k as usize] as usize].point;
-        [p[0], p[1]]
+    let n = findings.count();
+    // One order whatever the order given: the first coordinate at hand, the
+    // findings read where it is the same.
+    let order: Vec<u32> = {
+        let mut by_x: Vec<(f64, u32)> = (0..n as u32)
+            .map(|k| (findings.at(k as usize).point[0], k))
+            .collect();
+        by_x.sort_unstable_by(|(x, a), (y, b)| {
+            x.total_cmp(y)
+                .then_with(|| findings.at(*a as usize).order(&findings.at(*b as usize)))
+                .then(a.cmp(b))
+        });
+        by_x.into_iter().map(|a| a.1).collect()
     };
+    let places: Vec<[f64; 2]> = (order.iter())
+        .map(|&k| {
+            let p = findings.at(k as usize).point;
+            [p[0], p[1]]
+        })
+        .collect();
+    let place = |k: u32| places[k as usize];
     // (Numbers below are places in `order`.)
     let mut joined = Joined((0..n as u32).collect());
     for k in 1..n as u32 {
@@ -268,9 +286,10 @@ pub fn work_sites(findings: &[Finding], distance: f64) -> WorkSites {
         });
         members[g].push(order[k as usize] as usize);
     }
+    drop((group, joined, places, order));
     let mut sites: Vec<WorkSite> = members.into_iter().map(|m| site(findings, m)).collect();
     // The worst first (the order above stays for equal margins).
-    sites.sort_by(|a, b| a.worst(findings).total_cmp(&b.worst(findings)));
+    sites.sort_by_cached_key(|s| Smallest(s.worst(findings)));
     let mut site_of = vec![0; n];
     for (k, s) in sites.iter().enumerate() {
         for &f in &s.findings {
@@ -281,6 +300,24 @@ pub fn work_sites(findings: &[Finding], distance: f64) -> WorkSites {
         distance: d,
         sites,
         site_of,
+    }
+}
+
+/// A margin to sort by.
+#[derive(PartialEq)]
+struct Smallest(f64);
+
+impl Eq for Smallest {}
+
+impl PartialOrd for Smallest {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Smallest {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.0.total_cmp(&other.0)
     }
 }
 
@@ -326,7 +363,7 @@ fn join_near(joined: &mut Joined, n: u32, d: f64, place: &dyn Fn(u32) -> [f64; 2
 }
 
 /// The site of the findings `members` (in the order of their places).
-fn site(list: &[Finding], members: Vec<usize>) -> WorkSite {
+fn site(list: &dyn Findings, members: Vec<usize>) -> WorkSite {
     let mut points = 0;
     let (mut grow_in, mut fall_in) = (0, 0);
     let (mut grows, mut falls) = (false, false);
@@ -334,12 +371,23 @@ fn site(list: &[Finding], members: Vec<usize>) -> WorkSite {
     let mut heights = [f64::INFINITY, f64::NEG_INFINITY];
     let mut spans: std::collections::BTreeMap<u32, usize> = Default::default();
     // From its first point, so that the sum keeps its digits.
-    let o = members.first().map_or([0.0; 3], |&k| list[k].point);
+    let o = members.first().map_or([0.0; 3], |&k| list.at(k).point);
     let mut places: Vec<[f64; 2]> = Vec::new();
-    for (i, &k) in members.iter().enumerate() {
-        let f = &list[k];
+    // The finding before, and the first of the smallest margins: `members`
+    // is in one order.
+    let mut before: Option<Finding> = None;
+    let mut worst: [Option<(f64, usize)>; 2] = [None; 2];
+    for &k in &members {
+        let f = list.at(k);
+        for (worst, margin) in worst.iter_mut().zip([f.grow, f.fall]) {
+            if let Some(m) = margin
+                && worst.is_none_or(|w| m < w.0)
+            {
+                *worst = Some((m, k));
+            }
+        }
         *spans.entry(f.span).or_default() += 1;
-        if i == 0 || !f.same_point(&list[members[i - 1]]) {
+        if before.is_none_or(|b| !f.same_point(&b)) {
             points += 1;
             (grows, falls) = (false, false);
             sum = [sum[0] + (f.point[0] - o[0]), sum[1] + (f.point[1] - o[1])];
@@ -353,21 +401,15 @@ fn site(list: &[Finding], members: Vec<usize>) -> WorkSite {
         fall_in += usize::from(f.fall.is_some() && !falls);
         grows |= f.grow.is_some();
         falls |= f.fall.is_some();
+        before = Some(f);
     }
-    // The first of the smallest margin: `members` is in one order.
-    let worst = |of: &dyn Fn(&Finding) -> Option<f64>| {
-        members
-            .iter()
-            .filter_map(|&k| of(&list[k]).map(|m| (m, k)))
-            .reduce(|a, b| if b.0 < a.0 { b } else { a })
-            .map(|x| x.1)
-    };
-    let (worst_grow, worst_fall) = (worst(&|f| f.grow), worst(&|f| f.fall));
+    let [worst_grow, worst_fall] = worst.map(|w| w.map(|w| w.1));
     let outline = hull(&places);
     let (length, width) = extent(&outline);
     let n = points.max(1) as f64;
     let mut findings = members;
-    findings.sort_by(|&a, &b| list[a].margin().total_cmp(&list[b].margin()));
+    findings.sort_by_cached_key(|&k| Smallest(list.at(k).margin()));
+    findings.shrink_to_fit();
     WorkSite {
         findings,
         points,
@@ -479,7 +521,7 @@ impl SpanName {
 }
 
 /// The names of the spans of `positions` in `line`: a finding's `span` of
-/// [`findings_of`] is a place in it.
+/// [`crate::found::FoundBySpan`] is a place in it.
 pub fn span_names(positions: &Positions, line: &ohl_line::Line) -> Vec<SpanName> {
     positions
         .spans
@@ -506,11 +548,11 @@ pub fn spans_words(site: &WorkSite, names: &[SpanName]) -> String {
 pub const SITES_CSV_HEADER: &str = "site,x,y,lowest_z,highest_z,points,grow_in,fall_in,worst_grow_margin_m,worst_fall_margin_m,length_m,width_m,area_m2,spans\n";
 
 /// The sites as CSV: a row each, the worst first.
-pub fn sites_csv(w: &WorkSites, list: &[Finding], names: &[SpanName]) -> String {
+pub fn sites_csv(w: &WorkSites, list: &dyn Findings, names: &[SpanName]) -> String {
     use std::fmt::Write as _;
     let mut out = String::from(SITES_CSV_HEADER);
     let margin = |k: Option<usize>, of: &dyn Fn(&Finding) -> Option<f64>| {
-        k.and_then(|k| of(&list[k]))
+        k.and_then(|k| of(&list.at(k)))
             .map_or(String::new(), |m| format!("{m:.3}"))
     };
     for (k, s) in w.sites.iter().enumerate() {
@@ -542,14 +584,14 @@ pub const SITE_POINTS_CSV_HEADER: &str =
 
 /// Every finding of every site as CSV: a row each, the sites in their
 /// order, the worst finding first.
-pub fn site_points_csv(w: &WorkSites, list: &[Finding], names: &[SpanName]) -> String {
+pub fn site_points_csv(w: &WorkSites, list: &dyn Findings, names: &[SpanName]) -> String {
     use std::fmt::Write as _;
     let mut out = String::from(SITE_POINTS_CSV_HEADER);
     let m = |v: Option<f64>| v.map_or(String::new(), |m| format!("{m:.3}"));
     let field = ohl_core::text::csv_field;
     for (k, s) in w.sites.iter().enumerate() {
         for &i in &s.findings {
-            let f = &list[i];
+            let f = list.at(i);
             let (section, span, [a, b]) = names.get(f.span as usize).map_or(
                 (String::new(), String::new(), [String::new(), String::new()]),
                 |n| {
@@ -607,7 +649,7 @@ mod tests {
     /// site of its own, and the worse one, so number 1.
     #[test]
     fn the_sites_by_hand() {
-        let list = [
+        let list = vec![
             at(8.0, 6.0, 1, Some(-0.5), None),
             at(16.0, 0.0, 2, None, Some(-1.0)),
             at(40.0, 0.0, 2, Some(-2.0), Some(-0.1)),
@@ -640,7 +682,7 @@ mod tests {
         assert_eq!(work_sites(&list, 24.0).sites.len(), 1);
         assert_eq!(work_sites(&list, 0.0).sites.len(), 4);
         assert_eq!(work_sites(&list, f64::NAN).sites.len(), 4);
-        assert!(work_sites(&[], 10.0).sites.is_empty());
+        assert!(work_sites(&Vec::new(), 10.0).sites.is_empty());
         // The lists: a row per site, a row per finding.
         let names = [
             SpanName::default(),

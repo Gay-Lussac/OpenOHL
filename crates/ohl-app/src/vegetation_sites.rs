@@ -12,12 +12,13 @@
 use std::sync::Arc;
 
 use eframe::egui;
-use ohl_clearance::work_sites::{self, Finding, SpanName, WorkSites};
+use ohl_clearance::work_sites::{self, Finding, Findings, SpanName, WorkSites};
 
 use ohl_reports::gis;
 
 use crate::check_help as help;
 use crate::check_ui::{self, Cell, Col, Row};
+use crate::found_points::Paired;
 use crate::vegetation::Report;
 
 /// The two files for maps, with their hover.
@@ -77,7 +78,7 @@ pub enum Map {
 type Key = (u64, u64, u64);
 
 /// The findings of a report and their sites.
-type Grouped = (Arc<Vec<Finding>>, WorkSites);
+type Grouped = (Arc<Paired>, WorkSites);
 
 /// More findings than these are grouped on a thread of their own.
 const GROUPED_AT_ONCE: usize = 5_000;
@@ -121,7 +122,7 @@ impl SitesView {
         report: &Report,
         answer: (u64, u64),
         distance: f64,
-    ) -> Option<(&[Finding], &WorkSites)> {
+    ) -> Option<(&Paired, &WorkSites)> {
         if !report.placed {
             return None;
         }
@@ -130,14 +131,14 @@ impl SitesView {
             let list = self
                 .list_of(answer)
                 .unwrap_or_else(|| Arc::new(report.findings()));
-            let sites = work_sites::work_sites(&list, distance);
+            let sites = work_sites::work_sites(&*list, distance);
             self.take(key, (list, sites));
         }
-        self.kept.as_ref().map(|(_, g)| (g.0.as_slice(), &g.1))
+        self.kept.as_ref().map(|(_, g)| (&*g.0, &g.1))
     }
 
     /// The findings kept of the same answer (grouped by another distance).
-    fn list_of(&self, answer: (u64, u64)) -> Option<Arc<Vec<Finding>>> {
+    fn list_of(&self, answer: (u64, u64)) -> Option<Arc<Paired>> {
         let (k, g) = self.kept.as_ref()?;
         ((k.0, k.1) == answer).then(|| g.0.clone())
     }
@@ -193,11 +194,11 @@ impl SitesView {
         let list = self.list_of(answer);
         let (grow, fall) = (report.grow.clone(), report.fall.clone());
         self.making = Some(crate::off_thread::Piece::start(ctx, key, move |stop| {
-            let list = list.unwrap_or_else(|| Arc::new(Report::findings_of(&grow, &fall)));
+            let list = list.unwrap_or_else(|| Arc::new(Paired::of(grow, fall)));
             if stop.is_set() {
                 return None;
             }
-            let sites = work_sites::work_sites(&list, distance);
+            let sites = work_sites::work_sites(&*list, distance);
             Some((list, sites))
         }));
         Look::Making
@@ -240,7 +241,7 @@ impl SitesView {
                 let words = format!(
                     "Vegetation and danger trees: {} findings in {} work sites, {} questionable \
                      trees; weather cases: {}",
-                    findings.len(),
+                    findings.count(),
                     sites.sites.len(),
                     report.questionable_points,
                     report.cases.join(", ")
@@ -376,7 +377,7 @@ impl SitesView {
         let clicked = if shown == Shown::Points {
             let rows = self
                 .points
-                .get_or_build((*key, site), || point_rows(list, sites, site, &names()));
+                .get_or_build((*key, site), || point_rows(&**list, sites, site, &names()));
             check_ui::ResultTable::new(
                 "vegetation-site-points",
                 vec![
@@ -399,7 +400,7 @@ impl SitesView {
         } else {
             let rows = self
                 .rows
-                .get_or_build(*key, || site_rows(list, sites, &names()));
+                .get_or_build(*key, || site_rows(&**list, sites, &names()));
             check_ui::ResultTable::new(
                 "vegetation-sites",
                 vec![
@@ -430,7 +431,7 @@ impl SitesView {
                 "work-site-points.csv",
                 "Every finding of every site: its site, span, structures, class, place and \
                  margins",
-                || work_sites::site_points_csv(sites, list, &names()),
+                || work_sites::site_points_csv(sites, &**list, &names()),
             )
             .below(below)
             .ui(ui)
@@ -445,7 +446,7 @@ impl SitesView {
             return;
         };
         if shown == Shown::Points {
-            self.go = s.findings.get(k).map(|&f| [list[f].point; 2]);
+            self.go = s.findings.get(k).map(|&f| [list.at(f).point; 2]);
         } else {
             (self.shown, self.site) = (Shown::Points, k);
             self.go = Some(extent(s));
@@ -469,10 +470,10 @@ fn extent(s: &work_sites::WorkSite) -> [[f64; 3]; 2] {
 }
 
 /// A row per site.
-fn site_rows(list: &[Finding], sites: &WorkSites, names: &[SpanName]) -> Vec<Row> {
+fn site_rows(list: &dyn Findings, sites: &WorkSites, names: &[SpanName]) -> Vec<Row> {
     let count = |n: usize| Cell::sorted(n.to_string(), n as f64);
     let margin = |k: Option<usize>, of: fn(&Finding) -> Option<f64>| {
-        Cell::margin(k.and_then(|k| of(&list[k])))
+        Cell::margin(k.and_then(|k| of(&list.at(k))))
     };
     sites
         .sites
@@ -502,14 +503,14 @@ fn site_rows(list: &[Finding], sites: &WorkSites, names: &[SpanName]) -> Vec<Row
 }
 
 /// A row per finding of site `site`, the worst first.
-fn point_rows(list: &[Finding], sites: &WorkSites, site: usize, names: &[SpanName]) -> Vec<Row> {
+fn point_rows(list: &dyn Findings, sites: &WorkSites, site: usize, names: &[SpanName]) -> Vec<Row> {
     sites
         .sites
         .get(site)
         .map_or(&[][..], |s| &s.findings)
         .iter()
         .map(|&k| {
-            let f = &list[k];
+            let f = list.at(k);
             let name = names.get(f.span as usize).cloned().unwrap_or_default();
             Row::new(
                 vec![

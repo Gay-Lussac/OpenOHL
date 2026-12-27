@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use ohl_clearance::work_sites::Findings;
 
 use crate::app::{App, Tab};
 use crate::dockable::Panel;
@@ -1080,7 +1081,7 @@ fn the_findings_in_work_sites() {
     };
     // Every point found is one finding, a danger tree that also grows in
     // at the same span once with both margins.
-    let list = report.findings();
+    let list = report.findings().listed();
     let count =
         |f: fn(&ohl_clearance::work_sites::Finding) -> bool| list.iter().filter(|x| f(x)).count();
     assert_eq!(count(|f| f.grow.is_some()), report.grow.len());
@@ -1177,7 +1178,7 @@ fn the_findings_in_work_sites() {
     assert!(back.placed);
     let mut view = SitesView::default();
     let (found, again) = view.grouped(&back, (1, 1), 10.0).unwrap();
-    assert_eq!(found.len(), list.len());
+    assert_eq!(found.count(), list.len());
     let told = |w: &ohl_clearance::work_sites::WorkSites| {
         let mut v: Vec<_> = w
             .sites
@@ -1217,7 +1218,7 @@ fn a_large_result_is_taken_over_frames_the_same() {
     run(&mut h);
     let r = h.state_mut().ready().unwrap();
     let report = r.vegetation.result().0.unwrap().as_ref().unwrap().clone();
-    let list = report.findings();
+    let list = report.findings().listed();
     assert!(list.len() > 100);
     struct Off;
     impl Drop for Off {
@@ -1237,7 +1238,7 @@ fn a_large_result_is_taken_over_frames_the_same() {
             std::thread::yield_now();
         }
         let (found, sites) = view.grouped(&report, (1, 1), distance).unwrap();
-        assert_eq!(found, list);
+        assert_eq!(found.listed(), list);
         assert_eq!(
             *sites,
             ohl_clearance::work_sites::work_sites(&list, distance)
@@ -1253,18 +1254,14 @@ fn a_large_result_is_taken_over_frames_the_same() {
     let views = r.model.alignment_views();
     let centreline = views[0].centreline(&r.model.line);
     let [grow, fall, questionable] = crate::profile::place_vegetation(&centreline, &overlay);
-    let along = |p: &[f64; 3]| ohl_line::route::project(&centreline, *p);
-    assert!(grow.iter().copied().eq(overlay.grow.iter().map(along)));
-    assert!(
-        fall.iter()
-            .copied()
-            .eq(overlay.fall.iter().map(|f| along(&f.0)))
-    );
+    let along = |p: [f64; 3]| ohl_line::route::project(&centreline, p);
+    assert!(grow.iter().copied().eq(overlay.grow.points().map(along)));
+    assert!(fall.iter().copied().eq(overlay.fall.points().map(along)));
     assert!(
         questionable
             .iter()
             .copied()
-            .eq(overlay.questionable.iter().map(along))
+            .eq(overlay.questionable.iter().map(|p| along(*p)))
     );
     std::fs::remove_dir_all(file.parent().unwrap()).ok();
 }
@@ -1302,7 +1299,7 @@ fn the_findings_for_maps() {
     assert_eq!(name, "vegetation.kml");
     let kml = String::from_utf8(kml).unwrap();
     assert!(kml.contains("<name>work site 1</name>"));
-    let points = report.findings().len();
+    let points = report.findings().count();
     assert!(kml.matches("<Placemark>").count() > points);
     std::fs::remove_dir_all(file.parent().unwrap()).ok();
 }

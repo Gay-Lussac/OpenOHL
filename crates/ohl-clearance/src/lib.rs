@@ -88,6 +88,7 @@ pub mod checks;
 pub mod departure_limits;
 pub mod envelope;
 pub mod fall;
+pub mod found;
 pub mod galloping;
 pub mod geometry;
 pub mod ice_shedding;

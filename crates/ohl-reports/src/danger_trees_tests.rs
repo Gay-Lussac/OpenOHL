@@ -6,7 +6,7 @@ use super::*;
 use crate::tests::{example, survey};
 use ohl_clearance::positions::{PositionOptions, solve_positions};
 use ohl_clearance::vegetation::Rectangle;
-use ohl_clearance::work_sites::{findings_of, span_names};
+use ohl_clearance::work_sites::span_names;
 
 /// The example line checked against three invented points: one 3 m under a
 /// wire, one 2 m beside it at the same height, and a tree beside the span
@@ -72,8 +72,8 @@ fn case(change: impl FnOnce(&mut VegetationParams)) -> Case {
         g + wire_height.hypot(14.0) + 2.0,
         5,
     );
-    let results = check.finish();
-    let findings = findings_of(&results);
+    let found = check.finish_found().1;
+    let findings: Vec<Finding> = (0..found.count()).map(|i| found.at(i)).collect();
     let names = span_names(&positions, &line);
     Case {
         sites: work_sites::work_sites(&findings, 5.0),

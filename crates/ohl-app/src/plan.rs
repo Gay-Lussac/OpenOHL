@@ -128,8 +128,8 @@ fn paint_vegetation(
     }
     if visible.contains(&Layer::GrowIn) {
         let c = color(overlay.colors[0]);
-        for p in overlay.grow.iter() {
-            let p = to_screen(*p);
+        for p in overlay.grow.points() {
+            let p = to_screen(p);
             if rect.contains(p) && dotted.insert(p) {
                 painter.circle_filled(p, 3.0, c);
             }
@@ -138,8 +138,8 @@ fn paint_vegetation(
     let mut dotted = crate::profile::PixelSet::new(rect);
     if visible.contains(&Layer::FallIn) {
         let c = color(overlay.colors[1]);
-        for (_, base) in overlay.fall.iter() {
-            let b = to_screen(*base);
+        for (_, base) in overlay.fall.trees() {
+            let b = to_screen(base);
             if !rect.contains(b) || !dotted.insert(b) {
                 continue;
             }

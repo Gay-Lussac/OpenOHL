@@ -38,6 +38,7 @@ use std::sync::Arc;
 
 use eframe::egui;
 use ohl_clearance::WindSides;
+use ohl_clearance::found::FoundBySpan;
 use ohl_clearance::isoclearance::{Contour, IsoParams};
 use ohl_clearance::positions::{PositionOptions, Positions, UnbalancedIce};
 use ohl_clearance::rules::{PresetCheck, Requirement, VegetationPreset, WindSteps};
@@ -45,7 +46,7 @@ use ohl_clearance::vegetation::{
     DEFAULT_MAX_BASE_GROUND_DISTANCE, DEFAULT_SEARCH_DISTANCE, Rectangle, VegetationCheck,
     VegetationParams, WireVegetation,
 };
-use ohl_clearance::work_sites::{Finding, SpanName};
+use ohl_clearance::work_sites::SpanName;
 use ohl_io::codes::RulePresetChecked;
 use ohl_session::packing::{Reader, Writer};
 use ohl_session::reports::CheckReport;
@@ -54,6 +55,7 @@ use serde_json::{Value, json};
 use crate::check_help as help;
 use crate::check_ui;
 use crate::field_saved::{self, SaveWords, Saving};
+use crate::found_points::{FoundPoint, FoundPoints, Paired};
 use crate::job::{Job, save_csv};
 use crate::model::Model;
 use crate::run_on::{Reads, RunOn};
@@ -620,24 +622,6 @@ impl Settings {
     }
 }
 
-/// A point found: where, and its case and position ([`Report::labels`]).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct FoundPoint {
-    /// The point (a danger tree: its top).
-    pub point: [f64; 3],
-    /// A danger tree's base.
-    pub base: Option<[f64; 3]>,
-    /// Its case and position.
-    pub label: u32,
-    /// The span it was found against ([`Report::places`]).
-    pub place: u32,
-    /// Its class.
-    pub class: u8,
-    /// Its margin of this kind, m (below 0; not a number: a run saved
-    /// before 2026-12-25).
-    pub margin: f64,
-}
-
 /// A questionable point (decided 2026-11-11): a vegetation point without
 /// a tree base where a tree could reach a span — its fall-in not worked
 /// out ([`ohl_clearance::vegetation::Questionable`]).
@@ -709,9 +693,9 @@ pub struct Report {
     /// The spans with what was found near each.
     pub spans: Vec<SpanRow>,
     /// Every grow-in point.
-    pub grow: Arc<Vec<FoundPoint>>,
+    pub grow: Arc<FoundPoints>,
     /// Every danger tree (top and base).
-    pub fall: Arc<Vec<FoundPoint>>,
+    pub fall: Arc<FoundPoints>,
     /// The spans the points found are of (section, span).
     pub places: Vec<(String, usize)>,
     /// Every point found has its place, class and margin (not in a run
@@ -748,9 +732,9 @@ pub struct Report {
 
 impl Report {
     /// The report of a run.
-    fn of_run(
+    pub(crate) fn of_run(
         positions: &Positions,
-        results: &[WireVegetation],
+        (results, found): (&[WireVegetation], &FoundBySpan),
         (required, required_up): (&[f64], Option<&[f64]>),
         params: &VegetationParams,
         settings: Settings,
@@ -769,13 +753,15 @@ impl Report {
         };
         let mut spans = Vec::new();
         let mut places = Vec::new();
-        let (mut grow, mut fall) = (Vec::new(), Vec::new());
+        let steps = found.steps();
+        let (mut grow, mut fall) = (FoundPoints::new(steps), FoundPoints::new(steps));
         for (k, ((s, r), req)) in (positions.spans.iter().zip(results).zip(required)).enumerate() {
             let place = places.len() as u32;
-            if !r.all.is_empty() {
+            let all = found.of_span(k);
+            if all.len() > 0 {
                 places.push((s.wire.section.clone(), s.wire.span));
             }
-            for f in &r.all {
+            for f in all {
                 if f.grows {
                     grow.push(FoundPoint {
                         point: f.point,
@@ -789,7 +775,7 @@ impl Report {
                 if f.falls {
                     fall.push(FoundPoint {
                         point: f.point,
-                        base: f.base,
+                        base: Some(f.base.unwrap_or(f.point)),
                         label: label(f.fall_position),
                         place,
                         class: f.class,
@@ -837,8 +823,8 @@ impl Report {
         }
         Self {
             spans,
-            grow: Arc::new(grow),
-            fall: Arc::new(fall),
+            grow: Arc::new(grow.close()),
+            fall: Arc::new(fall.close()),
             places,
             placed: true,
             labels,
@@ -887,42 +873,9 @@ impl Report {
 
     /// Every point found with its span and margins, a danger tree that
     /// also grows in at the same span once with both; the spans numbered
-    /// as in [`Report::span_names`].
-    pub fn findings(&self) -> Vec<Finding> {
-        Self::findings_of(&self.grow, &self.fall)
-    }
-
-    /// [`Report::findings`] of its grow-in points and danger trees (shared
-    /// with a thread that groups them).
-    pub fn findings_of(grow: &[FoundPoint], fall: &[FoundPoint]) -> Vec<Finding> {
-        let key = |p: &FoundPoint| (p.point.map(f64::to_bits), p.class, p.place);
-        let mut out: Vec<Finding> = Vec::with_capacity(grow.len() + fall.len());
-        // The grow-in points of a place, class and span not yet met by a
-        // danger tree (a cloud can hold a point twice).
-        let mut open: HashMap<_, Vec<usize>> = HashMap::new();
-        for p in grow {
-            open.entry(key(p)).or_default().push(out.len());
-            out.push(Finding {
-                point: p.point,
-                class: p.class,
-                span: p.place,
-                grow: Some(p.margin),
-                fall: None,
-            });
-        }
-        for p in fall {
-            match open.get_mut(&key(p)).and_then(Vec::pop) {
-                Some(k) => out[k].fall = Some(p.margin),
-                None => out.push(Finding {
-                    point: p.point,
-                    class: p.class,
-                    span: p.place,
-                    grow: None,
-                    fall: Some(p.margin),
-                }),
-            }
-        }
-        out
+    /// as in [`Report::span_names`]. Read from the points held.
+    pub fn findings(&self) -> Paired {
+        Paired::of(Arc::clone(&self.grow), Arc::clone(&self.fall))
     }
 
     /// The names of the spans the findings are numbered by, their
@@ -1050,9 +1003,9 @@ impl Report {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Overlay {
     /// Every grow-in point (shared between the views, as the others).
-    pub grow: Arc<Vec<[f64; 3]>>,
+    pub grow: Arc<FoundPoints>,
     /// Every danger tree: its top and its base.
-    pub fall: Arc<Vec<([f64; 3], [f64; 3])>>,
+    pub fall: Arc<FoundPoints>,
     /// The questionable trees listed (no tree base: fall-in not checked).
     pub questionable: Arc<Vec<[f64; 3]>>,
     /// How many questionable trees there are (more than those listed,
@@ -1073,13 +1026,9 @@ impl Overlay {
             colors,
             ..Self::default()
         };
-        out.grow = Arc::new(report.grow.iter().map(|p| p.point).collect());
-        let trees = report.fall.iter();
-        out.fall = Arc::new(
-            trees
-                .map(|p| (p.point, p.base.unwrap_or(p.point)))
-                .collect(),
-        );
+        // (The report's own, not copied.)
+        out.grow = Arc::clone(&report.grow);
+        out.fall = Arc::clone(&report.fall);
         out.questionable = Arc::new(report.questionable.iter().map(|q| q.point).collect());
         out.questionable_points = report.questionable_points;
         if let Some((lines, top)) = &report.lines {
@@ -1492,7 +1441,11 @@ impl VegetationWindow {
             notes.extend(params.scan_ends_note(&positions, &covered, &gaps, &budget)?);
             let positions = Arc::new(positions);
             let mut check =
-                VegetationCheck::with_positions(Arc::clone(&positions), &classes, params.clone());
+                VegetationCheck::with_positions(Arc::clone(&positions), &classes, params.clone())
+                    .on_steps(ohl_clearance::found::Steps {
+                        per: 1000.0,
+                        origin,
+                    });
             // A voltage above a distance table's last row: warned (decided
             // 2026-10-27).
             notes.extend(check.warnings().iter().map(|w| format!("warning: {w}")));
@@ -1502,6 +1455,7 @@ impl VegetationWindow {
                 |(p, c)| (at(p[0], 0), at(p[1], 1), at(p[2], 2), *c),
                 &budget,
             )?;
+            drop(points);
             notes.extend(check.too_tall_note().map(|n| format!("warning: {n}")));
             notes.extend(unread);
             if params.fall_in && ground.is_none() {
@@ -1548,16 +1502,17 @@ impl VegetationWindow {
             ) {
                 notes.push(n);
             }
-            let results = check.finish();
+            let (results, found) = check.finish_found();
             let mut report =
                 Report::of_run(
                     &positions,
-                    &results,
+                    (&results, &found),
                     (&required, required_up.as_deref()),
                     &params,
                     settings,
                     names,
                 );
+            drop((results, found));
             report.set_questionable(&positions, questionable_points, &questionable);
             report.points = read;
             report.notes = notes;
@@ -3057,23 +3012,54 @@ pub mod saved {
     /// Points packed ([`ohl_session::packing`]): their count, x, y, z in
     /// mm (each the difference to the one before), a danger tree's base
     /// height likewise, then each label.
-    fn pack_points(list: &[FoundPoint], with_base: bool) -> Result<String, String> {
+    fn pack_points(list: &FoundPoints, with_base: bool) -> Result<String, String> {
         let mm = |v: f64| (v * 1000.0).round() as i64;
         let mut w = Writer::default();
         w.u(list.len() as u64);
         for k in 0..3 {
-            w.deltas(list.iter().map(|p| mm(p.point[k])));
+            w.deltas(list.points().map(|p| mm(p[k])));
         }
         if with_base {
-            w.deltas(list.iter().map(|p| mm(p.base.unwrap_or(p.point)[2])));
+            w.deltas(list.trees().map(|(_, base)| mm(base[2])));
         }
-        for p in list {
+        for p in list.iter() {
             w.u(u64::from(p.label));
         }
         ohl_session::packing::pack(&w.0)
     }
 
-    fn unpack_points(text: &str, with_base: bool) -> Result<Vec<FoundPoint>, String> {
+    /// A column of [`Writer::deltas`], read one number at a time.
+    struct Column<'a> {
+        from: Reader<'a>,
+        last: i64,
+    }
+
+    impl<'a> Column<'a> {
+        /// The column of `n` numbers `r` stands at, `r` moved past it: every
+        /// number is there.
+        fn of(r: &mut Reader<'a>, n: usize) -> Result<Self, String> {
+            let from = Reader(r.0);
+            for _ in 0..n {
+                r.i()?;
+            }
+            Ok(Self { from, last: 0 })
+        }
+
+        fn next(&mut self) -> Result<i64, String> {
+            self.last = self.last.wrapping_add(self.from.i()?);
+            Ok(self.last)
+        }
+    }
+
+    /// Reads [`pack_points`] back, with what [`pack_places`] wrote beside
+    /// them (`places`: how many spans there are): point after point, the
+    /// numbers read where they stand, so that only what is packed and the
+    /// points held small are in memory.
+    fn unpack_points(
+        text: &str,
+        with_base: bool,
+        places: Option<(&str, usize)>,
+    ) -> Result<FoundPoints, String> {
         let raw = ohl_session::packing::unpack(text, 1 << 31)?;
         let mut r = Reader(&raw);
         let n = usize::try_from(r.u()?).map_err(|e| e.to_string())?;
@@ -3081,64 +3067,65 @@ pub mod saved {
             return Err(format!("{n} points in {} bytes", raw.len()));
         }
         let m = |v: i64| v as f64 / 1000.0;
-        let xs = r.deltas(n)?;
-        let ys = r.deltas(n)?;
-        let zs = r.deltas(n)?;
-        let bases = if with_base { Some(r.deltas(n)?) } else { None };
-        let mut out = Vec::with_capacity(n);
-        for i in 0..n {
-            let point = [m(xs[i]), m(ys[i]), m(zs[i])];
-            out.push(FoundPoint {
+        let mut at = Vec::new();
+        for _ in 0..3 {
+            at.push(Column::of(&mut r, n)?);
+        }
+        let mut bases = with_base.then(|| Column::of(&mut r, n)).transpose()?;
+        let raw_places;
+        let mut beside = match places {
+            None => None,
+            Some((text, spans)) => {
+                raw_places = ohl_session::packing::unpack(text, 1 << 31)?;
+                let mut r = Reader(&raw_places);
+                if r.u()? != n as u64 {
+                    return Err("places of another number of points".into());
+                }
+                Some((Column::of(&mut r, n)?, r, spans))
+            }
+        };
+        let mut out = FoundPoints::new(ohl_clearance::found::Steps::MILLIMETRES);
+        for _ in 0..n {
+            let point = [m(at[0].next()?), m(at[1].next()?), m(at[2].next()?)];
+            let mut p = FoundPoint {
                 point,
-                base: bases.as_ref().map(|b| [point[0], point[1], m(b[i])]),
+                base: match &mut bases {
+                    Some(b) => Some([point[0], point[1], m(b.next()?)]),
+                    None => None,
+                },
                 label: u32::try_from(r.u()?).map_err(|e| e.to_string())?,
-                // (Read by `unpack_places`, if saved.)
                 place: u32::MAX,
                 class: 0,
                 margin: f64::NAN,
-            });
+            };
+            if let Some((margins, r, spans)) = &mut beside {
+                p.margin = m(margins.next()?);
+                p.place = u32::try_from(r.u()?).map_err(|e| e.to_string())?;
+                p.class = u8::try_from(r.u()?).map_err(|e| e.to_string())?;
+                if p.place as usize >= *spans {
+                    return Err(format!("a point of span {} of {spans}", p.place));
+                }
+            }
+            out.push(p);
         }
-        if !r.done() {
+        if !r.done() || beside.is_some_and(|b| !b.1.done()) {
             return Err("bytes left over".into());
         }
-        Ok(out)
+        Ok(out.close())
     }
 
     /// The place, class and margin of each point (2026-12-25), beside the
     /// points: the margins in mm, rounded down — never better than they
     /// were.
-    fn pack_places(list: &[FoundPoint]) -> Result<String, String> {
+    fn pack_places(list: &FoundPoints) -> Result<String, String> {
         let mut w = Writer::default();
         w.u(list.len() as u64);
         w.deltas(list.iter().map(|p| (p.margin * 1000.0).floor() as i64));
-        for p in list {
+        for p in list.iter() {
             w.u(u64::from(p.place));
             w.u(u64::from(p.class));
         }
         ohl_session::packing::pack(&w.0)
-    }
-
-    /// Reads [`pack_places`] back onto the points `list` (their spans one
-    /// of `places`).
-    fn unpack_places(text: &str, list: &mut [FoundPoint], places: usize) -> Result<(), String> {
-        let raw = ohl_session::packing::unpack(text, 1 << 31)?;
-        let mut r = Reader(&raw);
-        if r.u()? != list.len() as u64 {
-            return Err("places of another number of points".into());
-        }
-        let margins = r.deltas(list.len())?;
-        for (p, m) in list.iter_mut().zip(margins) {
-            p.margin = m as f64 / 1000.0;
-            p.place = u32::try_from(r.u()?).map_err(|e| e.to_string())?;
-            p.class = u8::try_from(r.u()?).map_err(|e| e.to_string())?;
-            if p.place as usize >= places {
-                return Err(format!("a point of span {} of {places}", p.place));
-            }
-        }
-        if !r.done() {
-            return Err("bytes left over".into());
-        }
-        Ok(())
     }
 
     /// The results of a report.
@@ -3297,12 +3284,6 @@ pub mod saved {
                     .unwrap_or_default(),
             })
             .collect();
-        let points = |k: &str, base: bool| -> Result<Vec<FoundPoint>, String> {
-            match v.get(k).and_then(Value::as_str) {
-                Some(t) => unpack_points(t, base).map_err(|e| format!("{k}: {e}")),
-                None => Ok(Vec::new()),
-            }
-        };
         let list = |k: &str| {
             v.get(k)
                 .and_then(Value::as_array)
@@ -3330,18 +3311,18 @@ pub mod saved {
                 .collect()
         };
         let questionable_spans = named("questionable_spans");
-        let (mut grow, mut fall) = (points("grow_in", false)?, points("fall_in", true)?);
         let places = named("places");
-        // A run saved before 2026-12-25: no places.
-        let mut placed = true;
-        for (k, points) in [("grow_in_places", &mut grow), ("fall_in_places", &mut fall)] {
-            match v.get(k).and_then(Value::as_str) {
-                Some(t) => {
-                    unpack_places(t, points, places.len()).map_err(|e| format!("{k}: {e}"))?;
-                }
-                None => placed = false,
+        let text = |k: &str| v.get(k).and_then(Value::as_str);
+        let points = |k: &str, base: bool| -> Result<FoundPoints, String> {
+            let beside = text(&format!("{k}_places")).map(|t| (t, places.len()));
+            match text(k) {
+                Some(t) => unpack_points(t, base, beside).map_err(|e| format!("{k}: {e}")),
+                None => Ok(FoundPoints::default()),
             }
-        }
+        };
+        let (grow, fall) = (points("grow_in", false)?, points("fall_in", true)?);
+        // A run saved before 2026-12-25: no places.
+        let placed = text("grow_in_places").is_some() && text("fall_in_places").is_some();
         let report = Report {
             spans,
             grow: Arc::new(grow),
@@ -3374,7 +3355,7 @@ pub mod saved {
         /// Every point and label read back to the millimetre.
         #[test]
         fn points_pack_and_read_back() {
-            let grow: Vec<FoundPoint> = (0..2000)
+            let grow: FoundPoints = (0..2000)
                 .map(|i| FoundPoint {
                     point: [
                         2_600_000.0 + f64::from(i) * 0.731,
@@ -3390,30 +3371,38 @@ pub mod saved {
                 .collect();
             let text = pack_points(&grow, false).unwrap();
             assert!(text.len() < 12 * grow.len(), "{}", text.len());
-            let mut back = unpack_points(&text, false).unwrap();
+            let back = unpack_points(&text, false, None).unwrap();
+            assert!(
+                back.iter()
+                    .all(|p| p.place == u32::MAX && p.margin.is_nan())
+            );
             // Their places beside: margins rounded down to the millimetre.
-            let text = pack_places(&grow).unwrap();
-            assert!(unpack_places(&text, &mut back, 2).is_err(), "3 spans");
-            unpack_places(&text, &mut back, 3).unwrap();
-            for (a, b) in back.iter().zip(&grow) {
+            let places = pack_places(&grow).unwrap();
+            assert!(
+                unpack_points(&text, false, Some((&places, 2))).is_err(),
+                "3 spans"
+            );
+            let back = unpack_points(&text, false, Some((&places, 3))).unwrap();
+            assert_eq!(back.len(), grow.len());
+            for (a, b) in back.iter().zip(grow.iter()) {
                 assert_eq!((a.place, a.class), (b.place, b.class));
                 assert!(a.margin < 0.0 && a.margin <= b.margin && b.margin - a.margin < 0.0011);
             }
-            for (a, b) in back.iter().zip(&grow) {
+            for (a, b) in back.iter().zip(grow.iter()) {
                 for k in 0..3 {
                     assert!((a.point[k] - b.point[k]).abs() < 0.0005);
                 }
                 assert_eq!(a.label, b.label);
             }
-            let fall: Vec<FoundPoint> = grow
+            let fall: FoundPoints = grow
                 .iter()
                 .map(|p| FoundPoint {
                     base: Some([p.point[0], p.point[1], p.point[2] - 15.5]),
-                    ..*p
+                    ..p
                 })
                 .collect();
             let text = pack_points(&fall, true).unwrap();
-            let back = unpack_points(&text, true).unwrap();
+            let back = unpack_points(&text, true, None).unwrap();
             assert_eq!(back.len(), fall.len());
             assert!(back.iter().all(|p| p.base.is_some()));
         }

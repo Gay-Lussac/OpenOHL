@@ -52,6 +52,7 @@ use ohl_terrain::{Fan, Terrain};
 
 use crate::checks::Wire;
 use crate::fall::{CIRCLE_TOLERANCE, Tree};
+use crate::found::{FoundBySpan, Met, Steps};
 use crate::geometry::{P3, closest_on_segment, distance};
 use crate::positions::{Positions, Shape, rectangle::RectangleGap};
 
@@ -136,7 +137,7 @@ pub struct VegetationParams {
     /// radial `clearance` (none, the default: radially).
     pub rectangle: Option<Rectangle>,
     /// Keep every grow-in and every fall-in point found
-    /// ([`WireVegetation::all`]), not only the worst.
+    /// ([`VegetationCheck::finish_found`]), not only the worst.
     pub keep_all: bool,
     /// The line's calculation level, for the rigid-structures note
     /// ([`crate::rigid_structures_at`]; 2026-11-24): the check itself
@@ -413,7 +414,8 @@ impl Questionable {
 /// count ([`VegetationCheck::questionable_points`]) is of all of them.
 pub const QUESTIONABLE_KEPT: usize = 10_000;
 
-/// A grow-in or fall-in point found ([`WireVegetation::all`]).
+/// A grow-in or fall-in point found
+/// ([`VegetationCheck::finish_found`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Found {
     /// The point.
@@ -492,9 +494,6 @@ pub struct WireVegetation {
     pub worst_fall: Option<VegPoint>,
     /// The worst points by margin (grow-in or fall-in), worst first.
     pub worst: Vec<VegPoint>,
-    /// Every grow-in and fall-in point, in the order of their places
-    /// (with [`VegetationParams::keep_all`]).
-    pub all: Vec<Found>,
 }
 
 impl WireVegetation {
@@ -517,7 +516,6 @@ impl WireVegetation {
                 self.worst_fall = Some(f);
             }
         }
-        self.all.extend(other.all);
         self.worst.extend(other.worst);
         if self.worst.len() >= 4 * p.keep.max(1) {
             self.worst.sort_by(|a, b| a.order(b, p));
@@ -723,6 +721,16 @@ pub struct VegetationCheck {
     fall_reach: f64,
     /// Spans whose voltage is above a table's last row, in words.
     beyond: Vec<String>,
+    /// Every grow-in and fall-in point (with
+    /// [`VegetationParams::keep_all`]): those met here, those of the other
+    /// cores' checks taken in; and which points are being checked: the
+    /// call and the block.
+    met: Met,
+    others: Vec<Met>,
+    now: (u32, u64),
+    /// Tests: the findings as they were held before 2026-12-27.
+    #[cfg(test)]
+    wide: Vec<Vec<Found>>,
 }
 
 impl VegetationCheck {
@@ -843,7 +851,20 @@ impl VegetationCheck {
             near_reach,
             fall_reach,
             beyond,
+            met: Met::default(),
+            others: Vec::new(),
+            now: (0, 0),
+            #[cfg(test)]
+            wide: vec![Vec::new(); n],
         }
+    }
+
+    /// The points' coordinates are thought to lie on `steps` (whole
+    /// millimetres without it): the points found are held smaller where
+    /// they do ([`crate::found`]). To be said before the first point.
+    pub fn on_steps(mut self, steps: Steps) -> Self {
+        self.met = Met::new(steps);
+        self
     }
 
     /// How far from a wire's surface tree bases are looked at for fall-in,
@@ -932,7 +953,22 @@ impl VegetationCheck {
             work: Work::default(),
             touched: Vec::new(),
             scratch: Vec::new(),
-            ..self.clone()
+            met: Met::new(self.met.steps()),
+            others: Vec::new(),
+            #[cfg(test)]
+            wide: vec![Vec::new(); self.wide.len()],
+            // What stays the same: not copied with all that was found.
+            params: self.params.clone(),
+            classes: self.classes,
+            geometry: self.geometry.clone(),
+            index: self.index.clone(),
+            required: self.required.clone(),
+            allowance: self.allowance.clone(),
+            required_up: self.required_up.clone(),
+            near_reach: self.near_reach,
+            fall_reach: self.fall_reach,
+            beyond: self.beyond.clone(),
+            now: self.now,
         }
     }
 
@@ -952,6 +988,12 @@ impl VegetationCheck {
         self.work.sheltered += other.work.sheltered;
         for (r, o) in self.results.iter_mut().zip(other.results) {
             r.merge(o, &self.params);
+        }
+        self.others.push(other.met);
+        self.others.extend(other.others);
+        #[cfg(test)]
+        for (w, o) in self.wide.iter_mut().zip(other.wide) {
+            w.extend(o);
         }
     }
 }
@@ -1479,7 +1521,7 @@ impl VegetationCheck {
             r.encroaching += u64::from(encroaching);
             r.fall_in += u64::from(falls);
             if params.keep_all && (encroaching || falls) {
-                r.all.push(Found {
+                let found = Found {
                     point: p,
                     class,
                     grow_margin: encroaching.then_some(grow_margin),
@@ -1489,7 +1531,10 @@ impl VegetationCheck {
                     position: encroaching.then_some(position).flatten(),
                     fall_position: falls.then(|| fall.map(|f| f.position)).flatten(),
                     base: falls.then_some(base),
-                });
+                };
+                self.met.push(self.now, sp as u32, found);
+                #[cfg(test)]
+                self.wide[sp].push(found);
             }
             if becomes_nearest {
                 r.nearest = Some(vp);
@@ -1532,6 +1577,8 @@ impl VegetationCheck {
         let stop = AtomicBool::new(false);
         let clock = budget.start();
         let template = self.fresh();
+        // The points checked in this call, after those before it.
+        let call = self.now.0 + 1;
         let mut parts: Vec<Result<VegetationCheck, String>> = Vec::new();
         std::thread::scope(|scope| {
             let handles: Vec<_> = (0..threads)
@@ -1551,6 +1598,7 @@ impl VegetationCheck {
                             if b >= blocks {
                                 return Ok(check);
                             }
+                            check.now = (call, b as u64);
                             for item in &items[b * BLOCK..((b + 1) * BLOCK).min(items.len())] {
                                 let (x, y, z, c) = point(item);
                                 check.visit(ground, x, y, z, c);
@@ -1570,6 +1618,7 @@ impl VegetationCheck {
         for p in merged {
             self.merge(p);
         }
+        self.now = (call + 1, 0);
         Ok(())
     }
 
@@ -1579,15 +1628,18 @@ impl VegetationCheck {
         for r in &mut self.results {
             r.worst.sort_by(|a, b| a.order(b, p));
             r.worst.truncate(p.keep);
-            // The same order however the points were shared out.
-            r.all.sort_by(|a, b| {
-                (0..3)
-                    .map(|k| a.point[k].total_cmp(&b.point[k]))
-                    .find(|o| o.is_ne())
-                    .unwrap_or(std::cmp::Ordering::Equal)
-            });
         }
         self.results
+    }
+
+    /// [`VegetationCheck::finish`], with every grow-in and fall-in point
+    /// ([`VegetationParams::keep_all`]; none without it), span by span in
+    /// the order of their places ([`FoundBySpan`]).
+    pub fn finish_found(mut self) -> (Vec<WireVegetation>, FoundBySpan) {
+        let mut met = vec![std::mem::take(&mut self.met)];
+        met.append(&mut self.others);
+        let spans = self.results.len();
+        (self.finish(), FoundBySpan::of(met, spans))
     }
 }
 
@@ -1871,21 +1923,22 @@ mod tests {
         for y in [0.0, 100.0] {
             c.visit(None, 150.0, y, 12.0, 5);
         }
-        let r = c.finish();
+        let (r, found) = c.finish_found();
         assert_eq!((r[0].encroaching, r[1].encroaching), (0, 1));
-        assert!(r[0].all.is_empty());
-        assert_eq!(r[1].all.len(), 1);
-        assert!(r[1].all[0].grows && !r[1].all[0].falls);
-        assert_eq!(r[1].all[0].point, [150.0, 100.0, 12.0]);
+        assert_eq!(found.of_span(0).len(), 0);
+        assert_eq!(found.of_span(1).len(), 1);
+        let f = found.of_span(1).next().unwrap();
+        assert!(f.grows && !f.falls);
+        assert_eq!(f.point, [150.0, 100.0, 12.0]);
         assert_eq!(r[1].worst[0].required, 9.0);
         // One value: as before (and no list without keep_all).
         let mut c = VegetationCheck::new(wires, &[5], plain());
         for y in [0.0, 100.0] {
             c.visit(None, 150.0, y, 12.0, 5);
         }
-        let r = c.finish();
+        let (r, found) = c.finish_found();
         assert_eq!((r[0].encroaching, r[1].encroaching), (0, 0));
-        assert!(r[1].all.is_empty());
+        assert!(found.is_empty());
         // The rule file's forms read back.
         assert_eq!(
             crate::rules::Requirement::parse("{ by_voltage = [[220, \"7 m\"], [380, 9]] }"),
@@ -2004,20 +2057,21 @@ mod tests {
                     c.visit(Some(&ground), p[0], p[1], p[2], 5);
                 }
                 crate::fall::ASK_THE_PROFILE.set(false);
-                (c.work, c.points, c.finish())
+                (c.work, c.points, c.finish_found())
             };
             let (old, new) = (run(true), run(false));
             assert_eq!(new, old);
-            let (work, _, results) = new;
+            let (work, _, (results, found)) = new;
             assert!(work.sheltered > 200, "{work:?}");
             assert!(work.sectors > 2 * work.sheltered, "{work:?}");
-            assert!(results.iter().all(|r| r.fall_in > 0 && !r.all.is_empty()));
+            assert!(results.iter().all(|r| r.fall_in > 0));
+            assert!((0..results.len()).all(|k| found.of_span(k).len() > 0));
             // On every core: the same.
             let mut c = VegetationCheck::new(wires.clone(), &[5], params.clone());
             let point = |p: &[f64; 3]| (p[0], p[1], p[2], 5);
             c.visit_parallel(Some(&ground), &trees, point, &Budget::new())
                 .unwrap();
-            assert_eq!(c.finish(), old.2);
+            assert_eq!(c.finish_found(), old.2);
         }
     }
 
@@ -2733,6 +2787,124 @@ mod tests {
         assert_eq!(any.finish().remove(0).fall_in, 1);
     }
 
+    /// The points found held small and put in order at the end (2026-12-27):
+    /// every one with its margins, positions and base as held and sorted
+    /// before, bit for bit, in the same order — of many points on a coarse
+    /// grid, so that many lie in one place, some of them twice, of two
+    /// classes there, and found by the wires of two routes. However the
+    /// points are shared out between the cores and the calls, one after
+    /// another or not on the grid said.
+    #[test]
+    fn the_points_found_are_those_found_before() {
+        let mut other = level_wire();
+        other.section = "other route".into();
+        other.points.iter_mut().for_each(|p| p[1] = 9.0);
+        let mut far = level_wire();
+        far.section = "far".into();
+        far.points.iter_mut().for_each(|p| p[1] = 5000.0);
+        let mut across = level_wire();
+        across.section = "across".into();
+        across.points = (0..=20)
+            .map(|k| [150.0, k as f64 * 6.0 - 60.0, 26.0])
+            .collect();
+        let wires = vec![level_wire(), other, far, across];
+        let params = VegetationParams {
+            clearance: 5.0,
+            fall_in: true,
+            keep_all: true,
+            ..plain()
+        };
+        let ground = flat(2.0);
+        let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+        let mut rnd = |n: u64| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed % n
+        };
+        // Half metres: 600 × 61 × 41 places for some 200 000 points.
+        let half = |n: u64| n as f64 / 2.0;
+        let points: Vec<(P3, u8)> = (0..3 * BLOCK as u64 + 777)
+            .map(|_| {
+                let p = [half(rnd(600)), half(rnd(61)) - 10.0, 5.0 + half(rnd(41))];
+                (p, 3 + rnd(3) as u8)
+            })
+            .collect();
+        let new = |steps: Steps| {
+            VegetationCheck::new(wires.clone(), &[3, 4, 5], params.clone()).on_steps(steps)
+        };
+        let visit = |c: &mut VegetationCheck, points: &[(P3, u8)]| {
+            for (p, class) in points {
+                c.visit(Some(&ground), p[0], p[1], p[2], *class);
+            }
+        };
+        // One after another: held and sorted as before.
+        let mut one = new(Steps::MILLIMETRES);
+        visit(&mut one, &points);
+        let mut before = std::mem::take(&mut one.wide);
+        for all in &mut before {
+            all.sort_by(|a, b| {
+                (0..3)
+                    .map(|k| a.point[k].total_cmp(&b.point[k]))
+                    .find(|o| o.is_ne())
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            });
+        }
+        let ties = |all: &[Found], same_class: bool| {
+            all.windows(2)
+                .filter(|w| w[0].point == w[1].point && (w[0].class == w[1].class) == same_class)
+                .count()
+        };
+        assert!(ties(&before[0], true) > 100 && ties(&before[0], false) > 100);
+        assert_eq!(before[2].len(), 0);
+        assert!(before[3].len() > 100, "{}", before[3].len());
+        assert!(before[0].iter().any(|f| f.grows && f.falls));
+        let same = |c: VegetationCheck, what: &str| {
+            let (results, found) = c.finish_found();
+            for (k, all) in before.iter().enumerate() {
+                assert_eq!(found.of_span(k).len(), all.len(), "{what}");
+                assert!(found.of_span(k).eq(all.iter().copied()), "{what}: span {k}");
+            }
+            // (Which of several points equally near is named is another
+            // matter: it follows how the points were shared out.)
+            let least = |r: &WireVegetation| {
+                (
+                    [r.encroaching, r.fall_in],
+                    r.nearest.map(|n| n.distance),
+                    r.worst_fall.and_then(|f| f.fall_margin),
+                )
+            };
+            results.iter().map(least).collect::<Vec<_>>()
+        };
+        let results = same(one, "one after another");
+        // On every core, in one call and in several with some alone
+        // between them; off the grid said.
+        let odd = Steps {
+            per: 7.0,
+            origin: [0.1; 3],
+        };
+        for (steps, cuts) in [
+            (Steps::MILLIMETRES, vec![]),
+            (Steps::MILLIMETRES, vec![10, 90_000, 90_500]),
+            (odd, vec![70_000]),
+        ] {
+            let mut c = new(steps);
+            let mut at = 0;
+            for (i, cut) in cuts.iter().chain([&points.len()]).enumerate() {
+                let some = &points[at..*cut];
+                if i % 2 == 0 {
+                    let point = |(p, class): &(P3, u8)| (p[0], p[1], p[2], *class);
+                    c.visit_parallel(Some(&ground), some, point, &Budget::new())
+                        .unwrap();
+                } else {
+                    visit(&mut c, some);
+                }
+                at = *cut;
+            }
+            assert_eq!(same(c, &format!("{steps:?} {cuts:?}")), results);
+        }
+    }
+
     /// The rectangle by hand: a wire along x (0 to 300 m) at z = 20, 4 m
     /// across and 6 m up, growth 0.5 m a year for 2 years, buffer 0.5 m:
     /// 5.5 m across and 7.5 m up. 5 m beside it and 7 m below: −0.5 m both
@@ -2772,10 +2944,11 @@ mod tests {
         for (p, _) in points {
             c.visit(None, p[0], p[1], p[2], 5);
         }
-        let r = c.finish().remove(0);
+        let (mut r, all) = c.finish_found();
+        let r = r.remove(0);
         assert_eq!(r.encroaching, 3);
         for (p, m) in points {
-            let found = r.all.iter().find(|f| f.point == p);
+            let found = all.of_span(0).find(|f| f.point == p);
             match m {
                 Some(m) => {
                     let f = found.expect("found");
@@ -2800,8 +2973,7 @@ mod tests {
         for (p, _) in points {
             c.visit(None, p[0], p[1], p[2], 5);
         }
-        let r = c.finish().remove(0);
-        let found: Vec<P3> = r.all.iter().map(|f| f.point).collect();
+        let found: Vec<P3> = (c.finish_found().1.of_span(0)).map(|f| f.point).collect();
         assert_eq!(
             found,
             [
@@ -2851,10 +3023,12 @@ mod tests {
                 b.visit(None, p[0], p[1], p[2], 5);
             }
         }
-        let (c, b) = (c.finish().remove(0), b.finish().remove(0));
-        assert!(b.encroaching > c.encroaching && c.encroaching > 50);
-        for f in &c.all {
-            let g = b.all.iter().find(|g| g.point == f.point).expect("both");
+        let ((c, c_found), (b, b_found)) = (c.finish_found(), b.finish_found());
+        assert!(b[0].encroaching > c[0].encroaching && c[0].encroaching > 50);
+        for f in c_found.of_span(0) {
+            let g = (b_found.of_span(0))
+                .find(|g| g.point == f.point)
+                .expect("both");
             assert!(g.grow_margin <= f.grow_margin.map(|m| m + 1e-9));
         }
         // By voltage: 4 m beside wires of 220 and 380 kV, 3 m and 5 m

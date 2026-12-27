@@ -1183,14 +1183,13 @@ fn work_sites(
     a: &VegetationArgs,
     line: &Line,
     positions: &Arc<ohl_clearance::positions::Positions>,
-    results: &[ohl_clearance::vegetation::WireVegetation],
+    findings: &ohl_clearance::found::FoundBySpan,
     questionable: &[([f64; 3], u8, String)],
     run: &VegetationRun<'_>,
 ) -> Result<(), String> {
     use ohl_clearance::work_sites as ws;
-    let findings = ws::findings_of(results);
     let names = ws::span_names(positions, line);
-    let sites = ws::work_sites(&findings, a.site_distance);
+    let sites = ws::work_sites(findings, a.site_distance);
     println!(
         "work sites: {} of {} findings, those within {} m of each other in plan together",
         sites.sites.len(),
@@ -1199,7 +1198,7 @@ fn work_sites(
     );
     const SHOWN: usize = 20;
     for (k, s) in sites.sites.iter().take(SHOWN).enumerate() {
-        let worst = s.worst(&findings);
+        let worst = s.worst(findings);
         let d = ohl_clearance::written::decimals(worst, 0.0, 2);
         println!(
             "  site {}: {} points ({} grow in, {} fall in), worst margin {worst:.d$} m, {:.0} × {:.0} m at ({:.1}, {:.1}): {}",
@@ -1221,14 +1220,14 @@ fn work_sites(
         );
     }
     if let Some(path) = &a.sites {
-        write(path, &ws::sites_csv(&sites, &findings, &names))?;
+        write(path, &ws::sites_csv(&sites, findings, &names))?;
     }
     if let Some(path) = &a.site_points {
-        write(path, &ws::site_points_csv(&sites, &findings, &names))?;
+        write(path, &ws::site_points_csv(&sites, findings, &names))?;
     }
     if let Some(path) = &a.report {
         use ohl_reports::danger_trees as trees;
-        let drawn = trees::drawn(&findings, &sites, &names, positions, run.params, run.ground);
+        let drawn = trees::drawn(findings, &sites, &names, positions, run.params, run.ground);
         let listed: Vec<trees::Questionable> = (run.questionable.iter())
             .zip(questionable)
             .map(|(q, (point, class, why))| {
@@ -1248,7 +1247,7 @@ fn work_sites(
             .collect();
         let inp = trees::Inputs {
             line,
-            findings: &findings,
+            findings,
             sites: &sites,
             names: &names,
             drawn: &drawn,
@@ -1273,7 +1272,7 @@ fn work_sites(
     }
     use ohl_reports::gis;
     let layers = gis::vegetation_layers(&gis::Vegetation {
-        findings: &findings,
+        findings,
         sites: &sites,
         names: &names,
         questionable,
@@ -1613,7 +1612,7 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
     }
     // With the distances applied: by voltage, the largest of any wire.
     let params = check.params().clone();
-    let results = check.finish();
+    let (results, found) = check.finish_found();
     let (enc, fall): (u64, u64) = results
         .iter()
         .fold((0, 0), |(e, f), r| (e + r.encroaching, f + r.fall_in));
@@ -1706,7 +1705,7 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
                 )
             })
             .collect();
-        work_sites(&a, &line, &positions, &results, &questionable, &run)?;
+        work_sites(&a, &line, &positions, &found, &questionable, &run)?;
     }
     if !a.isoclearance.is_empty() {
         let Some(ground) = terrain.as_ref() else {

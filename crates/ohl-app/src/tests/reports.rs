@@ -438,7 +438,7 @@ fn danger_trees_from_the_last_run() {
             let worst = format!("{:.2}", s.worst(&findings));
             assert!(row.0[5] == worst || row.0[6] == worst, "{row:?} {worst}");
         }
-        assert_eq!(m.others[0].1.rows.len(), findings.len());
+        assert_eq!(m.others[0].1.rows.len(), findings.listed().len());
         assert_eq!(m.others[1].1.rows.len(), own.questionable.len());
         let html = m.document.html();
         assert_eq!(html.matches("<svg ").count(), sites.sites.len());

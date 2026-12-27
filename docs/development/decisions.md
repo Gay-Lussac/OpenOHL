@@ -557,6 +557,21 @@ first of three steps. [Guide](../user-guide/server-background.md), [theory](../t
   is no sign that all have one. OHL-Design's height import had the same gap and takes the same rule.
 - **A background only:** no check reads it.
 
+## 2026-12-27 (the checks on a survey's points with less memory, with the same results)
+
+Built, in active development (not approved yet).
+[Measured](performance.md#the-memory-of-the-tree-check-and-the-clearances-to-points-2026-12-27), roadmap O52.
+
+- **Smaller only with the same results to the last bit**: every row, number, order and note. Each step has a
+  test that runs the way before beside the one of now: points equally near, points near two routes, points
+  where one part of the reading ends and the next begins.
+- **A point found too near by the tree check is kept once, packed**: its coordinates as whole steps of the
+  survey's grid where that gives every bit back, its margins as they are. Before, it was kept up to four times
+  (for its span, the report, the drawing and the work sites).
+- **Reports, maps and saved runs read the points one at a time** from that list. The danger tree report still
+  makes a table with every point as text, as long as it is being made. The saved run in the project is the same
+  as before, letter for letter.
+
 ## 2026-12-27 (foundations: divided finer, and what lies between two places looked at)
 
 Built, in active development (not approved yet). Theory: [How fine it is divided](../theory/foundations.md#how-fine-it-is-divided),

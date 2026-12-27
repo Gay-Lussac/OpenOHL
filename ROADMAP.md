@@ -16205,8 +16205,9 @@ of a route at 160 points a m²):
   import, reading for a check, the time of the tree check (0.12 ms of
   processor a vegetation point at both densities).
 - **Grows without need**, in the order to repair:
-  - [ ] the tree check keeps some 500 bytes for each point found too near:
-    5.4 million took 2.7 GB. Held smaller, with the same results;
+  - [x] the tree check kept some 500 bytes for each point found too near:
+    5.4 million took 2.7 GB. Held packed since 2026-12-27, with the same
+    results (built, in active development, not approved yet);
   - [ ] the clearances hold all points of the routes at once (13 bytes each):
     read stretch by stretch, with the same results;
   - [ ] the coarsest level of detail has ten times the points, so the 3D

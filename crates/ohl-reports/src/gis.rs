@@ -42,7 +42,7 @@
 use std::fmt::Write as _;
 use std::io::Write as _;
 
-use ohl_clearance::work_sites::{self, Finding, SpanName, WorkSites};
+use ohl_clearance::work_sites::{self, Finding, Findings, SpanName, WorkSites};
 use ohl_crs::{Crs, Heights as KeepHeights, Transformation};
 use ohl_io::gis::{Geometry, Kind, Layer};
 use ohl_io::tables::Cell;
@@ -722,8 +722,8 @@ pub fn internal_layers(inp: &crate::internal::Inputs<'_>) -> Vec<ReportLayer> {
 /// What the vegetation check found, for maps ([`vegetation_layers`]).
 #[derive(Clone, Copy)]
 pub struct Vegetation<'a> {
-    /// The findings ([`ohl_clearance::work_sites::findings_of`]).
-    pub findings: &'a [Finding],
+    /// The findings.
+    pub findings: &'a dyn Findings,
     /// Their work sites ([`ohl_clearance::work_sites::work_sites`]).
     pub sites: &'a WorkSites,
     /// The names of the spans the findings are numbered by.
@@ -793,7 +793,9 @@ pub fn vegetation_layers(v: &Vegetation<'_>) -> Vec<ReportLayer> {
     let mut outlines = ReportLayer::new("work_site_outlines", columns());
     for (k, s) in v.sites.sites.iter().enumerate() {
         let margin = |i: Option<usize>, of: fn(&Finding) -> Option<f64>| -> Cell {
-            i.and_then(|i| v.findings.get(i)).and_then(of).into()
+            i.and_then(|i| v.findings.get(i))
+                .and_then(|f| of(&f))
+                .into()
         };
         let cells = || -> Vec<Cell> {
             vec![
@@ -1027,7 +1029,7 @@ mod tests {
             grow,
             fall,
         };
-        let findings = [
+        let findings = vec![
             at(0.0, 0.0, Some(-0.25), None),
             at(6.0, 0.0, Some(-1.5), Some(-3.0)),
             at(3.0, 5.0, None, Some(-0.5)),

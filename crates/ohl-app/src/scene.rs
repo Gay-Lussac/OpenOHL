@@ -3353,15 +3353,15 @@ pub fn vegetation(origin: [f64; 3], overlay: &crate::vegetation::Overlay, layer:
         // Every point found, one batch each (no line to the wire).
         Layer::GrowIn => {
             let col = c(overlay.colors[0]);
-            for p in overlay.grow.iter() {
-                s.point(*p, col, 6.0);
+            for p in overlay.grow.points() {
+                s.point(p, col, 6.0);
             }
         }
         Layer::FallIn => {
             let col = c(overlay.colors[1]);
-            for (top, base) in overlay.fall.iter() {
-                s.polyline(&[*base, *top], col, 2.0);
-                s.point(*top, col, 6.0);
+            for (top, base) in overlay.fall.trees() {
+                s.polyline(&[base, top], col, 2.0);
+                s.point(top, col, 6.0);
             }
         }
         Layer::Questionable => {

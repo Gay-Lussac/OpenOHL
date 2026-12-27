@@ -215,13 +215,10 @@ pub(crate) fn place_vegetation(
     overlay: &crate::vegetation::Overlay,
 ) -> PlacedAlong {
     let on = ohl_drawing::Projector::of(centreline);
-    let place = |points: &[[f64; 3]]| {
-        ohl_core::parallel::map_by_parts(points, 4096, |p: &[f64; 3]| on.project(*p))
-    };
     [
-        place(&overlay.grow),
-        ohl_core::parallel::map_by_parts(&overlay.fall, 4096, |f| on.project(f.0)),
-        place(&overlay.questionable),
+        overlay.grow.each_point(|p| on.project(p)),
+        overlay.fall.each_point(|p| on.project(p)),
+        ohl_core::parallel::map_by_parts(&overlay.questionable, 4096, |p| on.project(*p)),
     ]
 }
 
@@ -2363,7 +2360,7 @@ impl ProfileView {
             if grows {
                 let mut dotted = PixelSet::new(rect);
                 let c = color(self.vegetation.colors[0]);
-                for (p, at) in self.vegetation.grow.iter().zip(grow_at) {
+                for (p, at) in self.vegetation.grow.points().zip(grow_at) {
                     if let Some(st) = near(*at) {
                         let q = to_screen(st, p[2]);
                         if dotted.insert(q) {
@@ -2375,7 +2372,7 @@ impl ProfileView {
             if falls {
                 let mut dotted = PixelSet::new(rect);
                 let c = color(self.vegetation.colors[1]);
-                for ((top, base), at) in self.vegetation.fall.iter().zip(fall_at) {
+                for ((top, base), at) in self.vegetation.fall.trees().zip(fall_at) {
                     if let Some(st) = near(*at) {
                         let q = to_screen(st, top[2]);
                         if dotted.insert(q) {

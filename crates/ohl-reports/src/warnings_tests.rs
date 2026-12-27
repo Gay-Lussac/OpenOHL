@@ -256,7 +256,7 @@ fn every_warning_a_report_is_given_is_counted_in_its_head_line() {
         use crate::danger_trees::*;
         let inp = Inputs {
             line: &line,
-            findings: &[],
+            findings: &Vec::new(),
             sites: &Default::default(),
             names: &[],
             drawn: &[],

@@ -2691,9 +2691,9 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   `across`, `up`, `at`; from `positions::Shape::in_rectangle`), the CSVs
   two more columns (`vegetation::RECTANGLE_COLUMNS`). Results per span:
   `vegetation::WireVegetation` (counts, `nearest`, `worst_fall`,
-  `worst`, and with `keep_all` `all`: every grow-in and fall-in point as a
+  `worst`; with `keep_all` every grow-in and fall-in point beside them as a
   `Found` — point, its class, grows, falls and (2026-12-25) the margin of
-  each, position, fall position, a tree's base),
+  each, position, fall position, a tree's base — in a `FoundBySpan`, below),
   each `VegPoint` with its `position`, `fall_position`,
   `fall_point` (indices into `positions`) and the `required` clearance
   applied. Since 2026-11-11 the **questionable points**
@@ -2724,8 +2724,9 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   export carries the last run's lines (`drawings::IsoLines`).
 - **Work sites** (2026-12-25; derived, never stored):
   `ohl_clearance::work_sites` — `Finding` (`point`, `class`, `span`: a
-  number of the caller's, `grow` and `fall`: its margins), from a run with
-  `keep_all` by `findings_of(results)`; `work_sites(findings, distance)` →
+  number of the caller's, `grow` and `fall`: its margins), read one at a
+  time from a list of them (the trait `Findings`: `count`, `at`, `get`;
+  since 2026-12-27, see below); `work_sites(findings, distance)` →
   `WorkSites` (`distance`, `sites`, the worst first, `site_of` per
   finding), a `WorkSite` with `findings` (places in the list, the worst
   first), `points`, `grow_in`, `fall_in`, `worst_grow`, `worst_fall`
@@ -2738,6 +2739,17 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   names, questionable })` → the layers `vegetation_points`, `work_sites`,
   `work_site_outlines`, `questionable_trees`, written by
   `gis::shapefiles` and `gis::kml` as the reports'.
+- **The points found too near, held small** (2026-12-27; derived, never
+  stored): `ohl_clearance::found` — `FoundList` (in blocks of 4 096: a
+  coordinate as whole steps of the points' grid, `Steps { per, origin }`,
+  where that gives it back bit for bit, else as it is; class, span, kinds
+  and positions in the fewest bytes that hold the block's; margins and the
+  tree's foot as they are), `FoundBySpan` (a run's with `keep_all`, by
+  `VegetationCheck::finish_found`: `of_span(k)`, `get(i)`, in the order
+  x, y, z, then as they were checked), a `Findings` as well. In the window
+  `found_points::FoundPoints` holds `Report::grow` and `Report::fall`, shared
+  with the drawing; `found_points::Paired` reads both as the work sites'
+  findings. A saved run and every report are as before.
 - **Clearance presets** of design-code plugins are such rule files,
   `<plugin>-<name>.ohlr` among the project's rule files, each with a
   weather case file of the same name among its weather case files (the
