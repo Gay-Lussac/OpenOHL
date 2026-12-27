@@ -71,7 +71,8 @@ not say, whatever their colour — only what applies to the structure:
 It is the same list at the top of the report (`ohl_structure_link::not_covered`).
 What makes a usage too low is not here but marked on the result itself.
 
-**The run's notes**, under *Solved …* in the warning colour: what holds
+**The run's notes**, under *Solved …* in the warning colour, those NOT ON
+THE SAFE SIDE or not checked in red: what holds
 for every case (the form the member ends were taken in, the bolt grades,
 the self-weight counted, the foot movements, …; by ASCE 10-97 also how many
 members have bolts without an ultimate strength, NOT ON THE SAFE SIDE, with

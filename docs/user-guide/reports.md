@@ -126,7 +126,7 @@ changed since the last run; **Run** again then.
 | Weather case (line summary) | The weather case of the spans' attachment, mid and low points. Each section is in its own state (initial, after creep, after load, max sag; Sections table). For the lowest points take the case of the largest sag (the hottest or the iced one). A case not solved yet is solved in the run. | The case shown |
 | Weather case (structure heights, with the wires) | The weather case of the wires' heights above the ground. For the highest wires take the coldest case without wind and ice (the least sag). A case not solved yet is solved in the run. | The coldest case without wind and ice |
 | Wire clearance report, Internal clearance report | No choice: the **last run** of Checks › Wire clearances (its rule file, cases, wind, circuits and routes as its window has them) or of Checks › Internal clearances (its rules, cases and scope). The line under it says how that run stands — not run yet, how many clearances (parts) were below a rule and how many cross-sections (views) it holds, or, in orange, that it is out of date. | — |
-| Load cases by a design code | No choice: the table as its window has it, whole. The line under it is the table's head line, in orange unless every structure is checked and within its capacity. Greyed until the table was read once. | — |
+| Load cases by a design code | No choice: the table as its window has it, whole. The line under it is the table's head line: red where it says that not all is checked or not on the safe side, else orange unless every structure is checked and within its capacity. Greyed until the table was read once. | — |
 | Vertical clearances, Radial clearances (clearance report) | Which check's **last run** the report takes (Checks › Ground clearances › Vertical clearances… or Radial clearances…): its rules, wind, circuits and routes as its window has them. Under the choice: how that run stands — not run yet, how many spans were below a rule and how many cross-sections it holds, or, in orange, what changed since (the line, the LiDAR points, the ground, the window's rules or settings: run the check again). | Vertical clearances |
 | Weather cases (wind and weight spans, departure angles) | The weather cases the line is solved in for the report, ticked in a menu that stays open. | Every case, also those added later |
 | Structure loads | No choice: the **last run** of [Checks › Structure loads](structure-loads-window.md), with the structures, load cases and settings of its window. The line under it says how it stands: not run yet, how many load cases and drawings it holds, or, in orange, that it is out of date. | — |
@@ -196,13 +196,13 @@ file beside the line is not taken in, its text is kept in the project here.
 ![The Reports window, Results tab: the line summary of the synthetic example, its notes, the buttons for the printable page, KML and shapefiles, and the spans' table](../images/reports/reports-summary.png)
 
 At the top, what was made in one line, in a box that says how it is
-judged, in words and by its colour — the same on the printed page and,
-as `result:`, on the command line:
+judged, in words and by its colour — in the same words on the printed page
+(there *not all checked* is amber) and, as `result:`, on the command line:
 
 | Box | Meaning |
 |---|---|
 | **Values only, nothing judged** (grey) | The report compares nothing: wind and weight spans, alignment points, criteria, a line summary made in full |
-| **NOT ALL CHECKED** (amber) | Nothing is over, but something was not compared: no limit given, a check not run or out of date, a section that did not solve, a run stopped |
+| **NOT ALL CHECKED** (red, as in the checks' own windows) | Nothing is over, but something was not compared: no limit given, a check not run or out of date, a section that did not solve, a run stopped |
 | **Every value compared is within its limit** (green) | Every value was compared with a limit, and holds |
 | **Beyond a limit** (red) | A value is over its limit, or a check failed |
 

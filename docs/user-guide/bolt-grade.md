@@ -39,7 +39,7 @@ set here (or its bolt library gives them).
 | **1. Which bolts** › **A member group's** + group **▾** | the first group; greyed when the tower has none | the group's members' bolts |
 | **1. Which bolts** › **The whole tower (n members)** | default when nothing is picked | every member's bolts |
 | **2. The grade ▾** | **8.8** first; 4.6, 4.8, 5.6, 5.8, 6.8, 8.8, 10.9, or **None: take the grade away** | each with its f_ub and f_yb (MPa) — the values of SIA 263:2013, 3.4.2, Table 2 (4.8, 5.8 and 6.8 marked *not used in Switzerland*, the table's footnote: their elongation too low); None: the bolts take their own strengths again, if they have any. The line below names the values' source |
-| **Set now** (text) | — | each grade set on the tower's bolts, in words (*bolt grade 8.8 set by command: f_ub 800 MPa, f_yb 640 MPa (SIA 263:2013, 3.4.2, Table 2)*) with how many members; the members without a grade, in the warning colour, *NOT ON THE SAFE SIDE* (their tension and prying not checked) |
+| **Set now** (text) | — | each grade set on the tower's bolts, in words (*bolt grade 8.8 set by command: f_ub 800 MPa, f_yb 640 MPa (SIA 263:2013, 3.4.2, Table 2)*) with how many members; the members without a grade, in red, *NOT ON THE SAFE SIDE* (their tension and prying not checked) |
 | **Apply (n members)** | greyed with no members (hover says why) | writes the grade, one undo step (said on the status line: how many changed, how many had it already) |
 | **Cancel**, Escape | — | nothing changes |
 

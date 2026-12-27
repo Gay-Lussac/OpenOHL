@@ -8,6 +8,22 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (the same red in the three applications)
+
+Built, in active development (not approved yet). Guide: [red notes](../user-guide/desktop-app.md#red-notes-are-always-in-sight),
+roadmap O34 part 14. No calculation and no format changes.
+
+- **A report's head line NOT ALL CHECKED is red** in OHL-Design, as in the check windows (orange until now), and so are
+  the last run's words in a report's setup and the word beside each report where several are written.
+- **OHL-Structure and OHL-Foundations:** a line that says NOT ON THE SAFE SIDE, NOT CHECKED or NOT ALL CHECKED is red in
+  every window, table, list, tick and typed description. Until now it was orange, violet or plain in most of them; only
+  the folded boxes of notes had it red.
+- **Kept:** the violet of a usage where something is not checked, with its count ("NOT ON THE SAFE SIDE (3)"): a class
+  of result, not a note. The orange of what is still to settle and of an answer NOT JUDGED in OHL-Foundations. The
+  printed page of a report, where NOT ALL CHECKED stays amber.
+- **The test reads every frame** the tests of the two applications draw and fails at such a line in another colour, so a
+  new window is held to the rule without a test of its own.
+
 ## 2026-12-27 (shapes taken back with a button; the Edit window shows what is stored)
 
 Built, in active development (not approved yet). Guide: [Internal

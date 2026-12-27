@@ -153,7 +153,7 @@ its own before 2026-11-15, or a library case the structure's groups do
 not take): its line-force rows have no value and are left out of the run
 — **NOT ON THE SAFE SIDE**, as those loads are then missing — and
 OHL-Structure's status block says so in
-the warning colour, naming the case and the cases that are sent. Pick
+red, naming the case and the cases that are sent. Pick
 one of the library cases in its *1. line forces*.
 
 ## Two checks, apart

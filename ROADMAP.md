@@ -2098,6 +2098,9 @@ clipping offsets too.
 rating's Clearance page with its notes under the head line and counted there;
 notes NOT ON THE SAFE SIDE, NOT CHECKED or NOT ALL CHECKED red in every window
 of OHL-Design, with a test that reads what the windows paint.
+*Part 14 (2026-12-27), in active development, not approved yet:* the head line
+of a report that is not all checked red; the same rule in OHL-Structure and
+OHL-Foundations, held by a test that reads every frame their tests draw.
 *Not now:* RTF files (the printable page opens in word processors),
 printing from inside the application (the web browser prints the page),
 the points of a report imported as survey points.
