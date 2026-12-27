@@ -44,6 +44,17 @@ pub fn tone(note: &str) -> Tone {
     }
 }
 
+/// The colour of a line that must be seen: red where it says that something
+/// is not on the safe side or not checked ([`tone`]), as in every other
+/// place (2026-12-27: orange in some windows, red in others), else the
+/// warning colour.
+pub fn note_colour(ui: &egui::Ui, note: &str) -> egui::Color32 {
+    match tone(note) {
+        Tone::Red => ui.visuals().error_fg_color,
+        _ => ui.visuals().warn_fg_color,
+    }
+}
+
 /// Solves per windy case above which the wind choice suggests the swing
 /// arc.
 pub const MANY_SOLVES: usize = 40;
@@ -506,10 +517,10 @@ fn band_levels_ui(
     }
     if levels.is_none() {
         ui.colored_label(
-            ui.visuals().warn_fg_color,
+            ui.visuals().error_fg_color,
             egui::RichText::new(
                 "No levels: the band of still air and the blowouts alone misses the wire between \
-                 them by more than its margin on long and steep spans. Not on the safe side: a \
+                 them by more than its margin on long and steep spans. NOT ON THE SAFE SIDE: a \
                  clearance can be smaller than shown; set a level every 200 Pa.",
             )
             .small(),
@@ -517,10 +528,10 @@ fn band_levels_ui(
         .on_hover_text(BAND_LEVELS_HELP);
     } else if levels.spacing > BAND_SPACING {
         ui.colored_label(
-            ui.visuals().warn_fg_color,
+            ui.visuals().error_fg_color,
             egui::RichText::new(format!(
                 "Levels {:.0} Pa apart: more than the 200 Pa measured within the band margin \
-                 (about 0.3 mm outside the band per pascal between levels). Not on the safe side: \
+                 (about 0.3 mm outside the band per pascal between levels). NOT ON THE SAFE SIDE: \
                  a clearance can be smaller than shown; set levels 200 Pa apart or less.",
                 levels.spacing
             ))

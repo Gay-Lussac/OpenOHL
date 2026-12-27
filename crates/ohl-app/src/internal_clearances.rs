@@ -1245,16 +1245,9 @@ impl InternalClearancesWindow {
         {
             out.go = Some(Selection::Structure(r.structure.clone()));
         }
-        // Every note visible; those not on the safe side as warnings.
-        crate::run_on::line_over_results(ui, &report.report.notes);
-        for n in crate::run_on::beside_covered(&report.report.notes) {
-            let text = egui::RichText::new(n).small();
-            ui.label(if n.contains("NOT ") || n.contains("unsafe side") {
-                text.color(ui.visuals().warn_fg_color)
-            } else {
-                text.weak()
-            });
-        }
+        // The red ones in sight, the others folded (2026-12-27: as in every
+        // check window; before, all of them, orange and grey).
+        check_ui::notes_fold(ui, "internal-clearance-rows", &report.report.notes);
         if !report.report.not_checked.is_empty() {
             egui::CollapsingHeader::new(format!(
                 "{} structure(s) not checked",

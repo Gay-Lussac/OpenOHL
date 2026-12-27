@@ -406,14 +406,9 @@ impl ClippingOffsetsWindow {
             ohl_clearance::not_checked::left_out(&said),
             &said,
         );
-        for n in said {
-            ui.label(
-                egui::RichText::new(n)
-                    .small()
-                    .color(ui.visuals().warn_fg_color),
-            );
-        }
-        check_ui::notes_fold(ui, WINDOW, &ohl_construction::report::pull_definitions(p));
+        check_ui::notes_in_sight(ui, WINDOW, &said);
+        check_ui::warnings_in_sight(ui, &p.warnings);
+        check_ui::rest_fold(ui, WINDOW, &ohl_construction::report::pull_definitions(p));
         if ui
             .button("Report (HTML)…")
             .on_hover_text(

@@ -146,12 +146,12 @@ fn each_window_opens_its_own_page() {
 /// A window to render: its name, its title, the project, how it is
 /// opened, when its run ended (`None`: no run, its Results tab as it
 /// is).
-struct Shot {
-    name: &'static str,
-    title: &'static str,
-    project: fn(&str) -> model::Model,
-    open: fn(&mut Harness<'_, App>),
-    done: Option<fn(&mut crate::app::Ready) -> bool>,
+pub(super) struct Shot {
+    pub(super) name: &'static str,
+    pub(super) title: &'static str,
+    pub(super) project: fn(&str) -> model::Model,
+    pub(super) open: fn(&mut Harness<'_, App>),
+    pub(super) done: Option<fn(&mut crate::app::Ready) -> bool>,
 }
 
 fn synthetic_of(_: &str) -> model::Model {
@@ -228,7 +228,7 @@ fn test_plugin(h: &mut Harness<'_, App>, name: &str) -> bool {
 }
 
 /// Runs `h` until `done` (180 s at most).
-fn until(h: &mut Harness<'_, App>, done: impl Fn(&mut crate::app::Ready) -> bool) {
+pub(super) fn until(h: &mut Harness<'_, App>, done: impl Fn(&mut crate::app::Ready) -> bool) {
     h.run_steps(4);
     let started = std::time::Instant::now();
     while !done(h.state_mut().ready().unwrap()) {
@@ -248,7 +248,7 @@ fn ice_rules() -> Vec<ohl_clearance::ice_shedding::IceSheddingRule> {
     .ice_shedding_rules
 }
 
-const SHOTS: &[Shot] = &[
+pub(super) const SHOTS: &[Shot] = &[
     Shot {
         name: "building-fields",
         title: "Buildings (fields)",

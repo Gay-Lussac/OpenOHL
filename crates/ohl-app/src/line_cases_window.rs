@@ -1499,7 +1499,8 @@ impl LineCasesWindow {
                     ui.label(format!("Not run: {why}."));
                 }
                 for o in &s.open {
-                    ui.colored_label(ui.visuals().warn_fg_color, format!("\u{2022} {o}"));
+                    let colour = crate::check_help::note_colour(ui, o);
+                    ui.colored_label(colour, format!("\u{2022} {o}"));
                 }
                 if s.open.is_empty() && r.result().is_some() {
                     ui.label("Everything of it is checked.");

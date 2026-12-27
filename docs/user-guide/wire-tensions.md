@@ -105,8 +105,9 @@ The Setup tab, top to bottom. Every change is kept at once in the
 project's rule file of the window (`<model>.tension-rules.ohlr`) and
 marks the results *out of date*. Each section and field explains itself
 in its **(?)** or on hover; what blocks **Run**, every warning (*set the
-factor*), the time a run takes and, in the results, every note — a *NOT
-ON THE SAFE SIDE* one in the warning colour — stay written in the window.
+factor*), the time a run takes and, in the results, every note
+NOT ON THE SAFE SIDE, in red, stay written in the window; the other notes
+are folded above the table.
 
 ![The Wire tensions window, Setup tab: 1 What it checks, 2 Rules with a rule and its fields, 3 Scope, the Run footer](../images/analyses/wire-tensions-setup.png)
 

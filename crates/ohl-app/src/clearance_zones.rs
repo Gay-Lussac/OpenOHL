@@ -1288,9 +1288,10 @@ impl ZoneWindow {
             zone::line_top(&model.line),
         ) && let Some(search) = self.zone.search
         {
+            let said = zone::search_note(search, needed, &name);
             ui.colored_label(
-                ui.visuals().warn_fg_color,
-                egui::RichText::new(zone::search_note(search, needed, &name)).small(),
+                help::note_colour(ui, &said),
+                egui::RichText::new(said).small(),
             );
         }
     }
@@ -1359,7 +1360,7 @@ impl ZoneWindow {
         });
         if self.jumpers_unsafe() {
             ui.colored_label(
-                ui.visuals().warn_fg_color,
+                ui.visuals().error_fg_color,
                 egui::RichText::new(JUMPERS_UNSAFE).small(),
             )
             .on_hover_text(help::JUMPER_BAND_MARGIN_HELP);

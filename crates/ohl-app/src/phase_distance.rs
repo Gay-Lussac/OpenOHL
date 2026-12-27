@@ -2757,7 +2757,7 @@ impl PhaseDistanceWindow {
             });
         // Always visible (check pages' guidelines §6).
         ui.colored_label(
-            ui.visuals().warn_fg_color,
+            ui.visuals().error_fg_color,
             egui::RichText::new(match self.kind {
                 Kind::Span => {
                     "NOT ON THE SAFE SIDE (a simplification): nothing is measured between two \
@@ -2771,7 +2771,8 @@ impl PhaseDistanceWindow {
             .small(),
         );
         if !self.settings.nearby {
-            ui.label(
+            ui.colored_label(
+                ui.visuals().error_fg_color,
                 egui::RichText::new(
                     "NOT CHECKED: pairs not between the same two structures (Nearby spans off).",
                 )

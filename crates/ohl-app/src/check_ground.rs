@@ -174,21 +174,16 @@ pub fn is_ground_line(note: &str) -> bool {
         || note.starts_with(&format!("{PREFIX} — NOT ON THE SAFE SIDE"))
 }
 
-/// Shows the lines of `notes` that name the ground: the ground small, the
-/// NOT ON THE SAFE SIDE note in the not-safe colour.
+/// Shows the lines of `notes` that name the ground, small; the NOT ON THE
+/// SAFE SIDE note in red, as every such note (2026-12-27).
 pub fn show(ui: &mut eframe::egui::Ui, notes: &[String]) {
     use eframe::egui;
-    let [r, g, b] = crate::loads::UsageMark::NotSafe.color();
     for n in notes.iter().filter(|n| is_ground_line(n)) {
-        if n.contains("NOT ON THE SAFE SIDE") {
-            ui.label(
-                egui::RichText::new(n.as_str())
-                    .small()
-                    .color(egui::Color32::from_rgb(r, g, b)),
-            );
-        } else {
-            ui.label(egui::RichText::new(n.as_str()).small());
-        }
+        let text = egui::RichText::new(n.as_str()).small();
+        ui.label(match ohl_document::is_warning(n) {
+            true => text.color(ui.visuals().error_fg_color),
+            false => text,
+        });
     }
 }
 

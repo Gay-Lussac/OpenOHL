@@ -744,7 +744,7 @@ pub(super) fn section_ui(
         }
     }
     if let Some(n) = &f.note {
-        ui.colored_label(ui.visuals().warn_fg_color, n);
+        ui.colored_label(crate::check_help::note_colour(ui, n), n);
     }
     // Sag to the limits of the tension rules (roadmap O22 item 3): on
     // the section as stored, in the blocks.

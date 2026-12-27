@@ -189,7 +189,7 @@ fn structure_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, id: String) {
         .collect();
     if !lost.is_empty() {
         ui.colored_label(
-            ui.visuals().warn_fg_color,
+            ui.visuals().error_fg_color,
             format!(
                 "Unlinked attachment point(s) {}: drawn red; NOT ON THE SAFE SIDE: their \
                          loads are left out of the structure check, so the members carry more \

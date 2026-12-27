@@ -152,7 +152,7 @@ a rule and how many LiDAR points were read. Under it, for rules to the
 ground, the **ground measured to** (*Ground: terrain surface "…"*,
 *Ground of rule "…": …* for a rule's own surface, *Ground: LiDAR ground:
 lowest point per 1 m cell (…)*), and for a ground built from LiDAR its
-**NOT ON THE SAFE SIDE** note in the not-safe colour
+**NOT ON THE SAFE SIDE** note in red
 ([The ground in the results](terrain-surfaces.md#the-ground-in-the-results)).
 Then one row per span and rule
 below it, the worst first:
@@ -240,7 +240,7 @@ says how many solves a windy case of the rules' largest pressure needs.
 | **wind stepped** | tick | off | on / off | still air and every pressure up to the case's solved exactly; between two steps nothing | one solve per step and side: the window says how many ("121 solves for a windy case of 600 Pa") and suggests the arc above 40 | [Wind positions](../theory/clearances.md#wind-positions) |
 | **step** (beside *wind stepped*, greyed while it is off) | Pa | 50 | 1–10 000 (at most 200 steps a side: a finer step is made larger) | a smaller step finds the wire nearer its worst place between steps | more steps, more solves | [Arc or steps](../theory/clearances.md#arc-or-steps-speed-and-quality) |
 | **from** | — | both sides | both sides, the left, the right | where the wind comes from, looking ahead along the line (from the left the wire is blown to the right); one side alone: only that side's blowouts, band and steps | half the windy solves | [The wind settings](../theory/clearances.md#the-wind-settings-in-short) |
-| **band level every** (with the swing arc) | Pa | 200 | 0 (none), 10–10 000; a button **200 Pa** (shown once changed) sets it back | the band also holds the wire solved at pressures between still air and the full one, at most this far apart. 0: **NOT ON THE SAFE SIDE** (said in orange and in the results); above 200 Pa: **NOT ON THE SAFE SIDE** (beyond what was measured within the margin) | one solve per level and side (4 a side for a case of 1000 Pa) | [Wind positions](../theory/clearances.md#wind-positions) |
+| **band level every** (with the swing arc) | Pa | 200 | 0 (none), 10–10 000; a button **200 Pa** (shown once changed) sets it back | the band also holds the wire solved at pressures between still air and the full one, at most this far apart. 0: **NOT ON THE SAFE SIDE** (said in red and in the results); above 200 Pa: **NOT ON THE SAFE SIDE** (beyond what was measured within the margin) | one solve per level and side (4 a side for a case of 1000 Pa) | [Wind positions](../theory/clearances.md#wind-positions) |
 | **band margin** (with the swing arc) | m | 0.15 | 0–5; a button **0.15 m** (shown once changed) sets it back | every distance to a span's band taken this much smaller (conservative); below 0.15 m an orange line says it is less safe | none | [Wind positions](../theory/clearances.md#wind-positions) |
 | **jumper band margin** (with the swing arc) | m | 0 | 0–5; a button **0 m** (shown once changed) sets it back | every distance to a jumper's band taken this much smaller. **At 0 m not on the safe side** between the blowouts (see [below](#what-is-conservative-and-what-is-not)) | none | [Wind positions](../theory/clearances.md#wind-positions) |
 
@@ -279,7 +279,7 @@ distance of the wire's positions are read.*
 Below what a rule of LiDAR classes needs — its largest distance at the
 line's voltages (and, before Run, its altitude term at the line's highest
 point; the run takes each wire's own highest point) — the window writes
-in orange under the setting, and the results' notes repeat it: *NOT ON
+in red under the setting, and the results' notes repeat it: *NOT ON
 THE SAFE SIDE: LiDAR points farther than D m from the wires ignored,
 below the c m that "rule" asks: the points between D m and c m from the
 wires are not compared, so a nearer obstacle there is not reported. Set

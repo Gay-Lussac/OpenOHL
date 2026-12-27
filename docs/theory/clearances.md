@@ -301,7 +301,7 @@ count (`zone::run_zone_check`, the parts' index).
   reported. What makes it safe: \\( D \ge c_{\max} \\) (and
   \\( \ge w_{\max} \\) vertically), or no \\( D \\); the search
   margin only adds points that cannot break a rule, so it is not needed
-  for this. **Said** (decided 2026-12-06): in orange under the setting
+  for this. **Said** (decided 2026-12-06): in red under the setting
   before Run (\\( c_{\max} \\) at the line's voltages, its altitude term
   at the line's highest structure point) and as a note in the results
   (\\( c_{\max} \\) of each wire checked at its own highest point), the

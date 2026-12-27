@@ -565,7 +565,7 @@ impl StringChecksWindow {
         // said above the results, not folded, while a rule compares a
         // load with a failing load as given.
         if let Some(w) = report.report.strength_warning(&report.rules) {
-            ui.label(egui::RichText::new(w).color(ui.visuals().warn_fg_color));
+            ui.colored_label(crate::check_help::note_colour(ui, &w), &w);
         }
         // What was assumed and left out, folded above the table.
         check_ui::notes_fold(ui, "string-check-rows", &report.report.notes);

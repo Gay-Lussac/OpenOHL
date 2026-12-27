@@ -512,7 +512,7 @@ impl ImportDialog {
                     if let Some((_, notes)) = &self.cloud_notes {
                         for n in notes {
                             ui.colored_label(
-                                ui.visuals().warn_fg_color,
+                                crate::check_help::note_colour(ui, n),
                                 egui::RichText::new(format!("⚠ {n}")).small(),
                             );
                         }

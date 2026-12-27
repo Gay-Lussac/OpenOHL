@@ -792,7 +792,7 @@ fn difference_ui(
                 ui.label(egui::RichText::new(note).small().weak());
             }
             for n in &d.notes {
-                ui.colored_label(ui.visuals().warn_fg_color, &n.text);
+                ui.colored_label(crate::check_help::note_colour(ui, &n.text), &n.text);
             }
         });
     clicked
@@ -821,7 +821,7 @@ fn under(ui: &mut egui::Ui, bill: &PartsBill, missing: &[String], below: f32) {
             }
             ui.strong(mass);
             for n in &bill.notes {
-                ui.colored_label(ui.visuals().warn_fg_color, &n.text);
+                ui.colored_label(crate::check_help::note_colour(ui, &n.text), &n.text);
             }
             for m in missing {
                 ui.colored_label(ui.visuals().warn_fg_color, format!("Parts library: {m}"));

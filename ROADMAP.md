@@ -2094,6 +2094,10 @@ structure heights with what the solve of their wires leaves out; the
 criteria's files that do not read NOT CHECKED under the head line; the notes
 counted in the head line of the building fields, the stringing chart and the
 clipping offsets too.
+*Part 13 (2026-12-27), in active development, not approved yet:* the thermal
+rating's Clearance page with its notes under the head line and counted there;
+notes NOT ON THE SAFE SIDE, NOT CHECKED or NOT ALL CHECKED red in every window
+of OHL-Design, with a test that reads what the windows paint.
 *Not now:* RTF files (the printable page opens in word processors),
 printing from inside the application (the web browser prints the page),
 the points of a report imported as survey points.

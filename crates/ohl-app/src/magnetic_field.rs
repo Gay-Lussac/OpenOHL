@@ -1672,7 +1672,8 @@ impl MagneticFieldWindow {
         });
         // The 2D-only method's assumptions said with its results.
         if m.model == FieldModel::TwoD && !m.profiles.is_empty() {
-            ui.colored_label(ui.visuals().warn_fg_color, field_common::TWO_D_ASSUMES);
+            let said = field_common::TWO_D_ASSUMES;
+            ui.colored_label(help::note_colour(ui, said), said);
         }
         for c in &m.currents {
             ui.label(
@@ -1836,7 +1837,7 @@ impl MagneticFieldWindow {
                 ui.label(
                     egui::RichText::new(w)
                         .small()
-                        .color(ui.visuals().warn_fg_color),
+                        .color(help::note_colour(ui, w)),
                 );
             }
         }

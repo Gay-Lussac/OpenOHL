@@ -1406,7 +1406,12 @@ pub(super) fn model_panel(
                             {
                                 clicked = Some((k, (*id).to_owned()));
                             }
-                            ui.label(egui::RichText::new(*f).small().weak());
+                            use crate::check_help::{Tone, tone};
+                            let text = egui::RichText::new(*f).small();
+                            ui.label(match tone(f) {
+                                Tone::Red => text.color(ui.visuals().error_fg_color),
+                                _ => text.weak(),
+                            });
                         }
                     });
             });
@@ -1417,7 +1422,8 @@ pub(super) fn model_panel(
         left_out_ui(ui, r.model.library.skipped());
         // Of every weather case: the strings taken as zero.
         for n in r.model.panel_facts().strings_without_values(&r.model.line) {
-            ui.colored_label(ui.visuals().warn_fg_color, egui::RichText::new(n).small());
+            let colour = crate::check_help::note_colour(ui, &n);
+            ui.colored_label(colour, egui::RichText::new(n).small());
         }
         ui.separator();
         // The file's name, its path on hover (never printed: as OHL-Structure's

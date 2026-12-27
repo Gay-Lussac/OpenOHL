@@ -314,7 +314,7 @@ rule):
 *The Results tab in the span, Only violations unticked (an invented test
 plugin and values).*
 
-![The window under unequal wind, Setup tab: one weather case (high wind, 600 Pa), Wires by, Circuits and Routes, the plugin's values, and 4 Model open with Wind step, Other conductor's wind from 60 %, Nearby spans unticked, the NOT ON THE SAFE SIDE line in orange and the NOT CHECKED line](../images/clearances/unequal-wind-setup.png)
+![The window under unequal wind, Setup tab: one weather case (high wind, 600 Pa), Wires by, Circuits and Routes, the plugin's values, and 4 Model open with Wind step, Other conductor's wind from 60 %, Nearby spans unticked, the NOT ON THE SAFE SIDE line and the NOT CHECKED line in red](../images/clearances/unequal-wind-setup.png)
 
 *The window under unequal wind (Setup tab; the wind step set to 200 Pa for the picture, 50 Pa by default).*
 

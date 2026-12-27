@@ -2325,8 +2325,8 @@ fn weather_cases_note(ui: &mut egui::Ui, kind: TableKind, model: &Model) {
         for note in model.cases.iter().filter_map(|c| c.case.ice_density_note()) {
             crate::menu::message(
                 ui,
-                egui::RichText::new(note).small(),
-                Some(ui.visuals().warn_fg_color),
+                egui::RichText::new(&note).small(),
+                Some(crate::check_help::note_colour(ui, &note)),
             );
         }
     }
@@ -2468,8 +2468,8 @@ fn fixed_cell(ui: &mut egui::Ui, cx: &Table<'_>, row: &Row, c: usize, deleted: b
         && col.0 == BIMETALLIC_COLUMN
         && original.contains("NOT ON THE SAFE SIDE")
     {
-        // Not on the safe side: in the warning colour (roadmap O22 item 1).
-        t = egui::RichText::new(original).color(ui.visuals().warn_fg_color);
+        // Not on the safe side: in red, as every such note (2026-12-27).
+        t = egui::RichText::new(original).color(ui.visuals().error_fg_color);
     }
     // The bimetallic note in full, as the command line says it: made
     // when hovered only (a search of the cases' shapes).

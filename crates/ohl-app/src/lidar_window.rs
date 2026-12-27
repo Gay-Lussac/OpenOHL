@@ -1009,7 +1009,10 @@ fn preview_ui(ui: &mut egui::Ui, w: &mut LidarWindow, model: &Model, cloud: bool
                     ""
                 }
             ),
-            Some(ui.visuals().warn_fg_color),
+            Some(match crop {
+                true => ui.visuals().error_fg_color,
+                false => ui.visuals().warn_fg_color,
+            }),
         );
     }
     if n as usize > MAX_ACTION {

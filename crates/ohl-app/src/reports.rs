@@ -1869,18 +1869,14 @@ impl ReportsWindow {
         };
         check_ui::judged(ui, m.judged(), &format!("{}: {}", m.kind.name(), m.verdict));
         // Not on the safe side: always written (check pages' §6).
-        for n in &m.not_safe {
-            ui.label(
-                egui::RichText::new(n)
-                    .small()
-                    .color(ui.visuals().warn_fg_color),
-            );
-        }
         let others: Vec<String> = (m.notes.iter())
             .filter(|n| !m.not_safe.contains(n))
             .cloned()
             .collect();
-        check_ui::notes_fold(ui, WINDOW, &others);
+        let all = [&m.not_safe[..], &others[..]].concat();
+        check_ui::notes_in_sight(ui, WINDOW, &all);
+        check_ui::warnings_in_sight(ui, &m.not_safe);
+        check_ui::rest_fold(ui, WINDOW, &others);
         ui.horizontal(|ui| {
             if ui
                 .button("Printable page (HTML)…")

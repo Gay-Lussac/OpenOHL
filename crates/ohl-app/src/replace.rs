@@ -740,7 +740,7 @@ pub fn mapping_window(ctx: &egui::Context, m: &mut Mapping, model: &Model) -> St
             crate::tools::Tool::Replace,
         );
         if let Some(note) = &m.note {
-            ui.colored_label(ui.visuals().warn_fg_color, note);
+            ui.colored_label(crate::check_help::note_colour(ui, note), note);
         }
         ui.separator();
         egui::Grid::new("replace-mapping")

@@ -34,6 +34,7 @@ fn run_report(h: &mut Harness<'_, App>) {
         r.reports.job.generation > before && !r.reports.job.running()
     });
     h.run_steps(SETTLE);
+    note_colours::assert_red(h, "Reports");
 }
 
 /// The reports solved in weather cases, the usage of two checks' last runs

@@ -498,7 +498,7 @@ fn results_ui(ui: &mut egui::Ui, line: &ohl_line::Line, found: &Found) {
                         ui.end_row();
                         for n in &s.notes {
                             ui.label("");
-                            ui.colored_label(ui.visuals().warn_fg_color, n);
+                            ui.colored_label(crate::check_help::note_colour(ui, n), n);
                             ui.end_row();
                         }
                     }
@@ -508,7 +508,7 @@ fn results_ui(ui: &mut egui::Ui, line: &ohl_line::Line, found: &Found) {
         crate::menu::message(
             ui,
             egui::RichText::new(n).small(),
-            Some(ui.visuals().warn_fg_color),
+            Some(crate::check_help::note_colour(ui, n)),
         );
     }
 }

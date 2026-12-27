@@ -2460,6 +2460,15 @@ pub fn notes_in_sight(ui: &mut egui::Ui, id: &str, notes: &[String]) {
     }
 }
 
+/// Those of `warnings` that are only that, each on its line in the warning
+/// colour: the red ones among them stand in [`notes_in_sight`].
+pub fn warnings_in_sight(ui: &mut egui::Ui, warnings: &[String]) {
+    use crate::check_help::{Tone, tone};
+    for w in warnings.iter().filter(|w| tone(w) != Tone::Red) {
+        ui.colored_label(ui.visuals().warn_fg_color, egui::RichText::new(w).small());
+    }
+}
+
 /// The others of `notes`, folded as *Notes (n)*, in a box of fixed height.
 pub fn rest_fold(ui: &mut egui::Ui, id: &str, notes: &[String]) {
     use crate::check_help::{Tone, tone};

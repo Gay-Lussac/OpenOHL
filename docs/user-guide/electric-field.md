@@ -233,7 +233,7 @@ each is linked in its row.
 | **Per electrical system** (folded: *as above*) | — | as above | per system and for the earth wires: a case and a calculation | a system's wires where they hang in a case of their own (e.g. the conductors at their load's temperature, the earth wires at the air's); each case and calculation solved once |
 | **Ground from** | — | the surface of the checks | the surface of the checks; a terrain surface (TIN layer); the survey's ground points (*no terrain surface in the project*, *no survey point cloud* when there is none) | the ground under the profiles (their height), the cuts' and volumes' bottom and the floor's tiles ([theory](../theory/electric-field.md#where-the-ground-comes-from)); without any, straight between the structures' feet and level across |
 | … **within [m] of the spans** (the survey's points) | m | 250 | 20–2000 | the survey's ground points taken, made into a surface for the run |
-| **Voltage between phases**, per circuit (columns *circuit*, *system*, *voltage between phases*) | kV, rms between phases | the system's highest operating voltage (*the system's highest operating*), else its nominal (*the system's nominal — not on the safe side*, in the warning colour) | 0–2000 | each phase at it over √3 to earth, at its system's phase angle: the field grows in proportion ([theory](../theory/electric-field.md#the-voltage)). A typed value shows **highest** / **nominal** to set it back. **0 kV**: *voltage-free*, the circuit's wires at earth potential like the earth wires ([theory](../theory/electric-field.md#the-phase-arrangement-and-a-circuit-voltage-free)). A DC system: *DC: left out* |
+| **Voltage between phases**, per circuit (columns *circuit*, *system*, *voltage between phases*) | kV, rms between phases | the system's highest operating voltage (*the system's highest operating*), else its nominal (*the system's nominal — not on the safe side*, in red) | 0–2000 | each phase at it over √3 to earth, at its system's phase angle: the field grows in proportion ([theory](../theory/electric-field.md#the-voltage)). A typed value shows **highest** / **nominal** to set it back. **0 kV**: *voltage-free*, the circuit's wires at earth potential like the earth wires ([theory](../theory/electric-field.md#the-phase-arrangement-and-a-circuit-voltage-free)). A DC system: *DC: left out* |
 | **Limit [kV/m]**: **given** | kV/m | off (5 kV/m when ticked) | 0.001–1000 | the margin (limit − E) at every point, red below zero; **+ the limit** in 5 Views and levels draws it ([theory](../theory/electric-field.md#the-limit-and-the-margin)) |
 | **Points**: **Points from CSV…**, **Clear** (P) | — | none | a CSV with a header naming `x`, `y` and `z` (elevation) or `height` (above the ground), optionally `name` | the field at each point (e.g. places of sensitive use), listed with its margin; *n points from file* beside it |
 | **Buildings** (C) | — | *none (Checks › Electrical › Buildings sets them up)* | a buildings preset; **Clear** | the cuts and places the Buildings window handed over, computed with the cuts (each cut across the line at its station, each place as a point) |
@@ -422,8 +422,8 @@ runs: the step, which floor is being solved, a bar, the time left;
 - **Charges per wire** (folded): *section*, *span*, *kV to earth* (the
   phase's voltage to earth), *nC/m* (its charge per metre, the span's
   mean cross-section), *Hz*.
-- **The notes**: what was assumed or left out (red: not computed or not
-  all checked; orange: not on the safe side), the voltages used, the
+- **The notes**: what was assumed or left out (red: not computed,
+  not all checked or not on the safe side), the voltages used, the
   structures' steel taken or left out, DC systems left out.
 - **Profile** (a list: which profile is plotted) and its plot: E
   (kV/m) against the distance from the axis (m, right of the axis
@@ -610,7 +610,7 @@ set's replica): NOT ALL CHECKED, the lines near not pulled in.
 
 After:
 
-![The Electric field window's Results on an offline working set's file: the profiles table, then the notes — the line naming the export and the two other lines solved together within 500 m of the spans computed, an upper bound over their unknown phase angles (three parts), the orange line saying they may be stale, the voltages used, and NOT ON THE SAFE SIDE (orange) for the nominal voltages and the wires beyond 500 m](../images/user-guide/offline-neighbours-electric.png)
+![The Electric field window's Results on an offline working set's file: the profiles table, then the notes — the line naming the export and the two other lines solved together within 500 m of the spans computed, an upper bound over their unknown phase angles (three parts), the orange line saying they may be stale, the voltages used, and NOT ON THE SAFE SIDE (red) for the nominal voltages and the wires beyond 500 m](../images/user-guide/offline-neighbours-electric.png)
 
 **Conservative**: the worst over the lines' unknown phase angles (a
 bound for three or more parts); the larger of this line alone and the

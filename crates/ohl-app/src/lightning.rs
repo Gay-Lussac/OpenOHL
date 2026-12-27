@@ -404,7 +404,7 @@ impl LightningWindow {
                         ));
                         if model.ground_for_checks().is_none() {
                             ui.colored_label(
-                                ui.visuals().warn_fg_color,
+                                ui.visuals().error_fg_color,
                                 egui::RichText::new(NO_TERRAIN).small(),
                             );
                         }

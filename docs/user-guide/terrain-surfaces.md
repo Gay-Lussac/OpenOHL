@@ -429,7 +429,7 @@ and **Clearance at a point**):
   stored surface built from LiDAR says *(built from LiDAR: lowest point
   per 1 m cell)*.
 
-A ground built from LiDAR adds, in the not-safe colour, **Ground — NOT
+A ground built from LiDAR adds, in red, **Ground — NOT
 ON THE SAFE SIDE**: what it leaves out (the other points of each cell,
 ground narrower than a cell), why it can be unsafe (a clearance to it
 can be larger than to the ground points by up to their spread in a

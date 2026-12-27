@@ -108,7 +108,7 @@ The Setup tab, top to bottom. The setup is kept in the project per
 branch (project setting `app.safety_volumes`) and read again when
 the project opens. Each section and field explains itself in its **(?)**
 (on hover: a short line, then the longer text); only warnings — *NOT ON
-THE SAFE SIDE* in warning colour —, what blocks **Run** or the export,
+THE SAFE SIDE* in red —, what blocks **Run** or the export,
 the solves a windy case needs and the coordinate system stay written
 under the fields. Every **user guide ↗** opens this page at its section.
 

@@ -428,8 +428,8 @@ ends the run.
   current in the notes); with the earth wires on, *earth wire S T1–T2: x
   A at y°* per span and *structure T: x A at y° into the ground through
   R Ω* (*(assumed)*: the 10 Ω).
-- **The notes**: what was assumed or left out (red: not computed or not
-  all checked; orange: not on the safe side — the balanced currents far
+- **The notes**: what was assumed or left out (red: not computed,
+  not all checked or not on the safe side — the balanced currents far
   from the line among them).
 - **Profile** (a list: which profile is plotted) and its plot: B (µT)
   against the distance from the axis (m, right of the axis positive),
@@ -532,7 +532,7 @@ unsafe and what makes it safe:
   Every wire that has a solution is in the field, whatever routes are
   [worked on](working-on.md#the-calculations).
 
-  ![The Magnetic field window's results with route main worked on: above the outputs, in orange, NOT ON THE SAFE SIDE: wires are missing from the field, 1 section, U-S1 of route twin, 14 m in plan from the places computed, its wire type not in the libraries; what is left out, why it can be unsafe and what makes it safe](../images/user-guide/field-missing-wire.png)
+  ![The Magnetic field window's results with route main worked on: above the outputs, in red, NOT ON THE SAFE SIDE: wires are missing from the field, 1 section, U-S1 of route twin, 14 m in plan from the places computed, its wire type not in the libraries; what is left out, why it can be unsafe and what makes it safe](../images/user-guide/field-missing-wire.png)
 
 - **Routes with parameters of their own**: the field is computed again
   under each set of the routes and the largest kept per span, cut and

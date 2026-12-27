@@ -1093,7 +1093,7 @@ pub fn banner(ui: &mut eframe::egui::Ui, n: &Result<Neighbours, String>, lines: 
         }
         Ok(_) => {
             for l in lines {
-                if l.starts_with("NOT ALL CHECKED") || l.contains("STALE") {
+                if ohl_document::is_warning(l) || l.contains("STALE") {
                     ui.colored_label(ui.visuals().error_fg_color, egui::RichText::new(l).small());
                 } else if l.starts_with("They may be stale") {
                     ui.colored_label(warn, egui::RichText::new(l).small());

@@ -8,6 +8,26 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (one colour for what is not on the safe side)
+
+Built, in active development (not approved yet). Guide: [red notes](../user-guide/desktop-app.md#red-notes-are-always-in-sight),
+roadmap O34 part 13. No calculation and no format changes.
+
+- **Found:** the same words had three colours in OHL-Design. A note NOT ON THE SAFE SIDE was red in most check windows,
+  orange in others (wire tensions, internal clearances, stringing chart, clipping offsets, reports, galloping, the
+  fields, staking, the bill, the Layers panel and what a setup says before a run), and purple for the ground and on the
+  thermal page.
+- **Now red everywhere:** NOT ON THE SAFE SIDE, NOT CHECKED and NOT ALL CHECKED, in the setup and in a table's cell too.
+  Orange is only a warning. In a check's results they stand in the same box as in the other windows; wire tensions and
+  internal clearances fold their other notes, as the others do.
+- **Two texts say it in the same words now:** the settings of the band levels wrote "Not on the safe side".
+- **Kept:** a structure's usage drawn violet where something is not checked: that is a class of result beside green,
+  orange and red, not a note. The head line of a report that is not all checked stays orange.
+- **Thermal rating, Clearance page:** the notes stood above the head line, which did not count them all. They stand under
+  it now, and it counts them, those of the ground too.
+- **A test reads the colours the windows paint**, not the source: it opens every check and analysis window, goes
+  through its setup and its results, and fails on such a note in another colour.
+
 ## 2026-12-27 (the Strings table: a library cell emptied keeps what the entry gave)
 
 Built, in active development (not approved yet). Guide: [The Strings

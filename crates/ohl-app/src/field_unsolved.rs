@@ -13,7 +13,7 @@ pub(crate) fn first(ui: &mut egui::Ui, notes: &[String]) {
     for n in notes.iter().filter(|n| is(n)) {
         // (Wrapped to the window: the results scroll both ways.)
         ui.add(
-            egui::Label::new(egui::RichText::new(n).color(ui.visuals().warn_fg_color))
+            egui::Label::new(egui::RichText::new(n).color(ui.visuals().error_fg_color))
                 .wrap_mode(egui::TextWrapMode::Wrap),
         );
     }

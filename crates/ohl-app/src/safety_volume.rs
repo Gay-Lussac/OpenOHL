@@ -1407,7 +1407,7 @@ impl SafetyVolumeWindow {
                 ui.scope(|ui| {
                     ui.set_max_width(seen);
                     ui.colored_label(
-                        ui.visuals().warn_fg_color,
+                        crate::check_help::note_colour(ui, text),
                         egui::RichText::new(text).small(),
                     );
                 });

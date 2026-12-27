@@ -13,14 +13,31 @@ use super::*;
 
 /// A check window: its title, how it is opened (and made ready to run),
 /// whether it runs here, whether its run ended.
-struct Shot {
-    name: &'static str,
-    title: &'static str,
-    open: fn(&mut crate::app::Ready),
-    done: Option<fn(&mut crate::app::Ready) -> bool>,
+pub(super) struct Shot {
+    pub(super) name: &'static str,
+    pub(super) title: &'static str,
+    pub(super) open: fn(&mut crate::app::Ready),
+    pub(super) done: Option<fn(&mut crate::app::Ready) -> bool>,
 }
 
-const SHOTS: &[Shot] = &[
+/// The project a window is shown on: the loads need the project's load
+/// cases; the others the example line as it is (its clearance rule file).
+pub(super) fn model_of(name: &str) -> crate::model::Model {
+    match name {
+        "structure-loads" | "performed-checks" => synthetic_project(&format!("shots-{name}")),
+        "lightning" => crate::tests::shielded(),
+        // The typed example line: structures with a body.
+        "internal-clearances" => crate::tests::typed_project("shots-internal-clearances"),
+        "vertical-not-all-checked" => crate::tests::clearances::with_half_the_ground(),
+        "vegetation" => {
+            let (file, _) = crate::lidar_tests::project_with_cloud("shots-vegetation", 20);
+            crate::lidar_tests::load(&file)
+        }
+        _ => synthetic(),
+    }
+}
+
+pub(super) const SHOTS: &[Shot] = &[
     Shot {
         name: "wire-tensions",
         title: "Wire tensions",
@@ -297,7 +314,7 @@ fn save(harness: &mut Harness<'_, App>, dir: &Path, name: &str) {
 
 /// The window titled `title`: of the nodes so named (a heading may be
 /// too), the largest.
-fn window_rect(harness: &Harness<'_, App>, title: &str) -> egui::Rect {
+pub(super) fn window_rect(harness: &Harness<'_, App>, title: &str) -> egui::Rect {
     harness
         .query_all_by_label(title)
         .map(|n| n.rect())
@@ -306,7 +323,7 @@ fn window_rect(harness: &Harness<'_, App>, title: &str) -> egui::Rect {
 }
 
 /// Turns the mouse wheel over the window's body, `dy` points.
-fn wheel(harness: &mut Harness<'_, App>, at: egui::Pos2, dy: f32) {
+pub(super) fn wheel(harness: &mut Harness<'_, App>, at: egui::Pos2, dy: f32) {
     harness.event(egui::Event::PointerMoved(at));
     harness.event(egui::Event::MouseWheel {
         unit: egui::MouseWheelUnit::Point,
@@ -338,26 +355,7 @@ fn check_windows_rendered_for_review() {
         let mut harness = Harness::builder()
             .with_size(egui::vec2(1300.0, 980.0))
             .wgpu()
-            .build_eframe(|cc| {
-                // The loads need the project's load cases; the others the
-                // example line as it is (its clearance rule file).
-                let model = if matches!(shot.name, "structure-loads" | "performed-checks") {
-                    synthetic_project(&format!("shots-{}", shot.name))
-                } else if shot.name == "lightning" {
-                    crate::tests::shielded()
-                } else if shot.name == "internal-clearances" {
-                    // The typed example line: structures with a body.
-                    crate::tests::typed_project("shots-internal-clearances")
-                } else if shot.name == "vertical-not-all-checked" {
-                    crate::tests::clearances::with_half_the_ground()
-                } else if shot.name == "vegetation" {
-                    let (file, _) = crate::lidar_tests::project_with_cloud("shots-vegetation", 20);
-                    crate::lidar_tests::load(&file)
-                } else {
-                    synthetic()
-                };
-                App::with_model(model, cc.wgpu_render_state.clone())
-            });
+            .build_eframe(|cc| App::with_model(model_of(shot.name), cc.wgpu_render_state.clone()));
         harness.run();
         // The two distance windows: the public test plugin's checks
         // (`plugins/tests/check-distance`, an invented distance).

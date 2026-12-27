@@ -666,12 +666,6 @@ pub fn covered(notes: &[String]) -> Option<&str> {
         .map(String::as_str)
 }
 
-/// `notes` without [`covered`].
-pub fn beside_covered(notes: &[String]) -> impl Iterator<Item = &String> {
-    let said = covered(notes);
-    notes.iter().filter(move |n| said != Some(n.as_str()))
-}
-
 /// What a saved run's summary says after it: " — kept to route A…".
 pub fn after_summary(notes: &[String]) -> String {
     covered(notes).map_or(String::new(), |w| {

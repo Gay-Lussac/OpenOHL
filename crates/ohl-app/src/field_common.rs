@@ -1038,7 +1038,10 @@ pub(crate) fn profiles_method_ui(
     // The 2D method's assumptions are not on the safe side everywhere:
     // said where it is chosen.
     if *two_d {
-        ui.colored_label(ui.visuals().warn_fg_color, TWO_D_ASSUMES);
+        ui.colored_label(
+            crate::check_help::note_colour(ui, TWO_D_ASSUMES),
+            TWO_D_ASSUMES,
+        );
     }
 }
 
@@ -1354,16 +1357,15 @@ pub fn steps_planned(kinds: &[(usize, usize)], unsolved: bool, more: usize) -> u
             .sum::<usize>()
 }
 
-/// A note of a field run: what was not computed in the error colour,
-/// what is not on the safe side in the warning colour (both in full,
-/// never faint), the others small and faint (decided 2026-11-14: a cut
-/// that failed is said, not lost among the notes). NOT CHECKED, NOT ALL CHECKED and a
-/// stale export in the error colour, an export's "may be stale" in the
-/// warning colour (2026-11-24: they were faint).
+/// A note of a field run: what was not computed, not checked or is not on
+/// the safe side and a stale export in the error colour (2026-12-27: not on
+/// the safe side was in the warning colour), an export's "may be stale" in
+/// the warning colour (all in full, never faint), the others small and faint
+/// (decided 2026-11-14: a cut that failed is said, not lost among the notes).
 pub fn note_label(ui: &mut egui::Ui, n: &str) {
-    if n.starts_with("NOT COMPUTED") || ohl_document::is_open(n) || n.contains("STALE") {
+    if n.starts_with("NOT COMPUTED") || ohl_document::is_warning(n) || n.contains("STALE") {
         ui.colored_label(ui.visuals().error_fg_color, n);
-    } else if ohl_document::is_warning(n) || n.starts_with("They may be stale") {
+    } else if n.starts_with("They may be stale") {
         ui.colored_label(ui.visuals().warn_fg_color, n);
     } else {
         ui.label(egui::RichText::new(n).small().weak());

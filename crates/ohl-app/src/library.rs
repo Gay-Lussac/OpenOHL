@@ -2457,7 +2457,8 @@ impl LibraryPage {
             crate::menu::error_label(ui, egui::RichText::new(e).small());
         }
         if let Some(w) = &self.warning {
-            ui.colored_label(ui.visuals().warn_fg_color, egui::RichText::new(w).small());
+            let colour = crate::check_help::note_colour(ui, w);
+            ui.colored_label(colour, egui::RichText::new(w).small());
         }
         if let Some((m, error)) = &self.message {
             let t = egui::RichText::new(m).small();

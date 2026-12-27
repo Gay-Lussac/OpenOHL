@@ -655,15 +655,7 @@ impl WireTensionsWindow {
             });
             out.case = Some(r.case.clone());
         }
-        crate::run_on::line_over_results(ui, &report.report.notes);
-        for n in crate::run_on::beside_covered(&report.report.notes) {
-            let text = egui::RichText::new(n).small();
-            ui.label(if n.contains("NOT ON THE SAFE SIDE") {
-                text.color(ui.visuals().warn_fg_color)
-            } else {
-                text.weak()
-            });
-        }
+        check_ui::notes_fold(ui, "wire-tension-rows", &report.report.notes);
         // Every row, sorted, filtered, grouped by the user; a row clicked
         // selects its span and draws it in the row's weather case.
         // Built once per answer, not every frame.

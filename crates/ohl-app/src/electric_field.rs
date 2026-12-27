@@ -1470,7 +1470,7 @@ impl ElectricFieldWindow {
                             // Said where it is chosen, as in the results.
                             ui.label(
                                 egui::RichText::new(NOMINAL_VOLTAGE_LABEL)
-                                    .color(ui.visuals().warn_fg_color),
+                                    .color(ui.visuals().error_fg_color),
                             )
                             .on_hover_text(NOMINAL_VOLTAGE_HELP);
                         } else {
@@ -1652,7 +1652,8 @@ impl ElectricFieldWindow {
         });
         // The 2D-only method's assumptions said with its results.
         if m.model == FieldModel::TwoD && !m.profiles.is_empty() {
-            ui.colored_label(ui.visuals().warn_fg_color, field_common::TWO_D_ASSUMES);
+            let said = field_common::TWO_D_ASSUMES;
+            ui.colored_label(help::note_colour(ui, said), said);
         }
         if !m.charges.is_empty() {
             egui::CollapsingHeader::new(format!("Charges per wire ({})", m.charges.len()))

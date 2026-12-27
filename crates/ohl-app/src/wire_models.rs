@@ -87,15 +87,15 @@ pub fn hover(model: &Model, case: usize, id: &str, cable: &str) -> Option<String
     Some(text)
 }
 
-/// Whether the cell or line is drawn as a warning: a model with smaller
-/// hot sags, or the default past the knee point.
+/// Whether the cell or line is drawn in red, NOT ON THE SAFE SIDE: a
+/// model with smaller hot sags, or the default past the knee point.
 pub fn warns(model: Option<BimetallicUse>, past_knee: bool) -> bool {
     model.is_some_and(|m| !m.is_safe_for_sag() || past_knee)
 }
 
 /// A window's line **bimetallic model** for section `id` strung with
-/// `cable` (none: a new section): the cell's words, in the warning colour
-/// when [`warns`], the whole note on hover. Nothing without a core.
+/// `cable` (none: a new section): the cell's words, in red when
+/// [`warns`], the whole note on hover. Nothing without a core.
 pub fn line_ui(ui: &mut egui::Ui, model: &Model, case: usize, id: Option<&str>, cable: &str) {
     let Some(m) = model_of(model, cable) else {
         return;
@@ -112,7 +112,7 @@ pub fn line_ui(ui: &mut egui::Ui, model: &Model, case: usize, id: Option<&str>, 
     }
     let mut t = egui::RichText::new(text);
     if warns(Some(m), !knee.is_empty()) {
-        t = t.color(ui.visuals().warn_fg_color);
+        t = t.color(ui.visuals().error_fg_color);
     }
     ui.add(egui::Label::new(t).wrap()).on_hover_text(hover);
 }

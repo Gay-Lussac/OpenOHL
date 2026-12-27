@@ -532,16 +532,10 @@ impl StringingChartWindow {
             ohl_clearance::not_checked::left_out(&said),
             &said,
         );
-        // Not on the safe side: always written (check pages' §6).
-        for n in not_safe {
-            ui.label(
-                egui::RichText::new(n)
-                    .small()
-                    .color(ui.visuals().warn_fg_color),
-            );
-        }
         crate::run_on::line_over_results(ui, &self.covers);
-        let mut notes = ohl_construction::report::chart_definitions(c);
+        // Not on the safe side: always written (check pages' §6).
+        let mut notes = not_safe;
+        notes.extend(ohl_construction::report::chart_definitions(c));
         notes.extend(
             c.options
                 .states

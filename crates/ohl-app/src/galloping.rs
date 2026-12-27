@@ -467,14 +467,10 @@ impl GallopingWindow {
                         // Where it is not on the safe side: always
                         // written (check pages' §6); what was assumed and
                         // left out folded above the table.
-                        for n in &report.safety {
-                            ui.label(
-                                egui::RichText::new(n)
-                                    .small()
-                                    .color(ui.visuals().warn_fg_color),
-                            );
-                        }
-                        check_ui::notes_fold(ui, WINDOW, &report.notes);
+                        let all = [&report.safety[..], &report.notes[..]].concat();
+                        check_ui::notes_in_sight(ui, WINDOW, &all);
+                        check_ui::warnings_in_sight(ui, &report.safety);
+                        check_ui::rest_fold(ui, WINDOW, &report.notes);
                         use check_ui::Col;
                         // Built once per answer, not every frame.
                         let key = (self.job.generation, report.rows.len());

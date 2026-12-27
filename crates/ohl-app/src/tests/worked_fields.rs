@@ -299,6 +299,7 @@ fn a_wire_without_a_solution_is_said_first() {
     let mark = h
         .get_by_label_contains("NOT ON THE SAFE SIDE: wires are missing from the field")
         .rect();
+    note_colours::assert_red(&h, "Magnetic field");
     let outputs = h.get_by_label("Show plot").rect();
     assert!(mark.top() < outputs.top(), "{mark:?} {outputs:?}");
 }

@@ -496,7 +496,7 @@ pub(super) fn solver_window(ctx: &egui::Context, r: &mut Ready) {
             }
             if draft.loads_per == ohl_line::LoadsPer::Unstretched {
                 ui.colored_label(
-                    ui.visuals().warn_fg_color,
+                    ui.visuals().error_fg_color,
                     egui::RichText::new(
                         "Per unstretched metre: about 0.1 % less ice and wind than the conductor \
                          carries — slightly less sag and swing (unsafe side). Results say which \

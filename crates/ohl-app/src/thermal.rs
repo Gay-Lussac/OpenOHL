@@ -1914,24 +1914,18 @@ fn results(
             return None;
         }
     }
-    // What every thermal result leaves out (2026-11-08): in the colour of
-    // what is not on the safe side only where it is not (2026-12-24).
-    let [r, g, b] = crate::loads::UsageMark::NotSafe.color();
+    // What every thermal result leaves out (2026-11-08): red only where it
+    // is not on the safe side (2026-12-24). On the Clearance page under the
+    // head line, which counts it (2026-12-27).
     let said = if w.page == Page::Clearance {
         ohl_thermal::limit::line_notes(&model.line, &model.library)
     } else {
         ohl_thermal::sections::not_safe_notes(&model.line, &model.library)
     };
     let height = ohl_thermal::sections::elevation_note(&model.line, w.cases());
-    for n in said.into_iter().chain(height) {
-        let text = egui::RichText::new(&n).small();
-        ui.label(if ohl_clearance::not_checked::is_warning(&n) {
-            text.color(egui::Color32::from_rgb(r, g, b))
-        } else {
-            text.weak()
-        });
-    }
+    let general: Vec<String> = said.into_iter().chain(height).collect();
     if w.page != Page::Clearance {
+        check_ui::notes_fold(ui, NOTES, &general);
         // Made as the scope is now (no run of their own).
         let id = egui::Id::new("thermal-covers");
         let covers = crate::object_list::kept_for(ui.ctx(), id, model, &w.scope, || {
@@ -1954,11 +1948,9 @@ fn results(
                 w.start(model, r.clone(), ui.ctx());
             }
             crate::run_on::line_over_results(ui, &w.covers);
-            // The ground measured to (decided 2026-12-07).
-            crate::check_ground::show(ui, &w.ground_notes);
             match w.mode {
-                ClearanceMode::Limit => limit_table(ui, w, model),
-                ClearanceMode::AtCurrent => check_table(ui, w, &model.line),
+                ClearanceMode::Limit => limit_table(ui, w, model, general),
+                ClearanceMode::AtCurrent => check_table(ui, w, &model.line, general),
             }
         }
     }?;
@@ -2385,16 +2377,44 @@ fn not_checked_notes<'a>(of: impl Iterator<Item = &'a ohl_clearance::NotChecked>
     all.notes()
 }
 
+/// The memory key of the notes over the results.
+const NOTES: &str = "thermal-notes";
+
+/// The notes of the Clearance page: the ground measured to (decided
+/// 2026-12-07), then `notes`, the red ones in sight.
+fn clearance_notes(ui: &mut egui::Ui, w: &ThermalWindow, notes: &[String]) {
+    crate::check_ground::show(ui, &w.ground_notes);
+    check_ui::notes_fold(ui, NOTES, notes);
+}
+
+/// Adds to `notes` those of `more` it does not have, each once.
+fn add_notes<'a>(notes: &mut Vec<String>, more: impl IntoIterator<Item = &'a String>) {
+    for n in more {
+        if !notes.contains(n) {
+            notes.push(n.clone());
+        }
+    }
+}
+
 /// The clearance limit: per section the limit, the governing clearance and
-/// the ampacity at the limit per case; the section of the row clicked.
-fn limit_table(ui: &mut egui::Ui, w: &ThermalWindow, model: &Model) -> Option<String> {
+/// the ampacity at the limit per case, over it what it leaves out, with
+/// `general`, what every thermal result does; the section of the row
+/// clicked.
+fn limit_table(
+    ui: &mut egui::Ui,
+    w: &ThermalWindow,
+    model: &Model,
+    general: Vec<String>,
+) -> Option<String> {
     let limits: &[SectionLimit] = match &w.limits {
         Some(Ok(v)) => v,
         Some(Err(e)) => {
+            clearance_notes(ui, w, &general);
             crate::menu::error_label(ui, e.as_str());
             return None;
         }
         None => {
+            clearance_notes(ui, w, &general);
             ui.label(if w.running() {
                 "Searching…"
             } else {
@@ -2404,21 +2424,11 @@ fn limit_table(ui: &mut egui::Ui, w: &ThermalWindow, model: &Model) -> Option<St
             return None;
         }
     };
-    // What the limits leave out, not on the safe side (2026-11-08): each
-    // note once, in the not-safe colour.
-    let mut said: Vec<&str> = Vec::new();
-    let not = not_checked_notes(limits.iter().map(|l| &l.not_checked));
-    for n in not.iter().chain(limits.iter().flat_map(|l| &l.notes)) {
-        if !said.contains(&n.as_str()) {
-            said.push(n);
-        }
-    }
-    if !said.is_empty() {
-        let [r, g, b] = crate::loads::UsageMark::NotSafe.color();
-        for n in said {
-            ui.label(egui::RichText::new(n).color(egui::Color32::from_rgb(r, g, b)));
-        }
-    }
+    // What the limits leave out (2026-11-08): each note once.
+    let mut said = not_checked_notes(limits.iter().map(|l| &l.not_checked));
+    add_notes(&mut said, limits.iter().flat_map(|l| &l.notes));
+    add_notes(&mut said, &general);
+    clearance_notes(ui, w, &said);
     let cases = w.cases();
     let mut cols = vec![
         Col::text("Section"),
@@ -2514,9 +2524,17 @@ fn limit_table(ui: &mut egui::Ui, w: &ThermalWindow, model: &Model) -> Option<St
 
 /// The clearance at the current: per section its current, the case and
 /// temperature, the least clearance against its requirement, pass or
-/// fail; the section of the row clicked.
-fn check_table(ui: &mut egui::Ui, w: &ThermalWindow, line: &ohl_line::Line) -> Option<String> {
+/// fail; under its head line, which counts them, what it leaves out, with
+/// `general`, what every thermal result does; the section of the row
+/// clicked.
+fn check_table(
+    ui: &mut egui::Ui,
+    w: &ThermalWindow,
+    line: &ohl_line::Line,
+    general: Vec<String>,
+) -> Option<String> {
     let Some(check) = &w.checks else {
+        clearance_notes(ui, w, &general);
         ui.label(
             "Whether each section meets its ground and point clearances at the temperature its \
              current gives. Run to see it.",
@@ -2524,26 +2542,27 @@ fn check_table(ui: &mut egui::Ui, w: &ThermalWindow, line: &ohl_line::Line) -> O
         return None;
     };
     if w.running() {
+        clearance_notes(ui, w, &general);
         ui.label("Checking…");
         return None;
     }
     let checks = match &check.result {
         Ok(v) => v,
         Err(e) => {
+            clearance_notes(ui, w, &general);
             crate::menu::error_label(ui, e.as_str());
             return None;
         }
     };
     let failing = checks.iter().filter(|c| c.passes() == Some(false)).count();
     let passing = checks.iter().filter(|c| c.passes() == Some(true)).count();
-    let not = not_checked_notes(checks.iter().map(|c| &c.not_checked));
-    let left_out = not.len();
-    let mut said = not;
-    for n in checks.iter().flat_map(|c| &c.notes) {
-        if !said.contains(n) {
-            said.push(n.clone());
-        }
-    }
+    let mut said = not_checked_notes(checks.iter().map(|c| &c.not_checked));
+    let left_out = said.len();
+    add_notes(&mut said, checks.iter().flat_map(|c| &c.notes));
+    add_notes(&mut said, &general);
+    // (Counted with the ground's, which has lines of its own.)
+    let mut counted = said.clone();
+    add_notes(&mut counted, &w.ground_notes);
     check_ui::verdict_all(
         ui,
         failing > 0,
@@ -2553,11 +2572,9 @@ fn check_table(ui: &mut egui::Ui, w: &ThermalWindow, line: &ohl_line::Line) -> O
         ),
         false,
         left_out,
-        &said,
+        &counted,
     );
-    for n in said {
-        ui.colored_label(ui.visuals().error_fg_color, egui::RichText::new(n).small());
-    }
+    clearance_notes(ui, w, &said);
     let names: Vec<String> = w.cases().iter().map(|c| c.name.clone()).collect();
     let cols = vec![
         Col::text("Section"),

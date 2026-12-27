@@ -446,7 +446,7 @@ impl GroupsWindow {
             crate::menu::error_label(ui, format!("read-only: {why}"));
         }
         if let Some(note) = model.line.unused_structure_loads_note() {
-            ui.colored_label(ui.visuals().warn_fg_color, note);
+            ui.colored_label(crate::check_help::note_colour(ui, &note), note);
         }
         if let Some(e) = &self.error {
             crate::menu::error_label(ui, e.as_str());

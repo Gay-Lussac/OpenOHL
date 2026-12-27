@@ -628,7 +628,7 @@ impl WireFitWindow {
                             crate::menu::message(
                                 ui,
                                 egui::RichText::new(n).small(),
-                                Some(ui.visuals().warn_fg_color),
+                                Some(crate::check_help::note_colour(ui, n)),
                             );
                         }
                         if let Some(n) = &self.reference_note {

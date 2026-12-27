@@ -514,13 +514,12 @@ impl StakingWindow {
                     Tab::Extensions => &[0, 1],
                     _ => &[2],
                 };
-                for n in shown.iter().filter_map(|&k| items.get(k)) {
-                    ui.label(
-                        egui::RichText::new(n)
-                            .small()
-                            .color(ui.visuals().warn_fg_color),
-                    );
-                }
+                let shown: Vec<String> = (shown.iter())
+                    .filter_map(|&k| items.get(k))
+                    .map(ToString::to_string)
+                    .collect();
+                crate::check_ui::notes_in_sight(ui, "staking-not-safe", &shown);
+                crate::check_ui::warnings_in_sight(ui, &shown);
                 match tab {
                     Tab::Legs if l.legs.is_empty() => {
                         ui.label(

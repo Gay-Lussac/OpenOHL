@@ -2199,7 +2199,7 @@ impl VegetationWindow {
                 // side; also in the results' notes).
                 if full > 0.0 && !wind.arc && !wind.stepped {
                     ui.colored_label(
-                        ui.visuals().warn_fg_color,
+                        ui.visuals().error_fg_color,
                         egui::RichText::new(BLOWOUTS_ONLY).small(),
                     );
                 }
