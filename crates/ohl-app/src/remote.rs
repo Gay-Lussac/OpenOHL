@@ -552,6 +552,22 @@ impl Model {
                 self.server_tiles.refused();
                 None
             }
+            // Protocol 5: the routes of the working set out of date, as the
+            // server holds them (shown by the routes' table and Working
+            // on…).
+            ServerMsg::OutOfDate { model, routes } => {
+                let mine = (self.remote.as_ref())
+                    .and_then(|r| r.network.as_ref())
+                    .is_some_and(|n| n.model == model);
+                if mine
+                    && let Some(session) = self.replica()
+                    && let Err(e) = ohl_server::client::take_out_of_date(session, &routes)
+                {
+                    others.push(format!("the routes out of date not noted: {e}"));
+                }
+                self.project_version += 1;
+                None
+            }
             ServerMsg::Backgrounds { backgrounds } => {
                 let n = self.remote.as_mut().and_then(|r| r.network.as_mut());
                 if let Some(i) = n.and_then(|n| n.info.as_mut()) {

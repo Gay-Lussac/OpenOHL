@@ -17,7 +17,10 @@ use ohl_server::Op;
 use ohl_server::server::{Options, Server};
 
 /// The project of `name` (tester its admin), `prepare`d, on a server.
-fn served(name: &str, prepare: impl FnOnce(&mut ohl_session::Session)) -> (Server, PathBuf) {
+pub(super) fn served(
+    name: &str,
+    prepare: impl FnOnce(&mut ohl_session::Session),
+) -> (Server, PathBuf) {
     let model = synthetic_project(name);
     let file = model.sources.file.clone();
     drop(model);
@@ -30,7 +33,7 @@ fn served(name: &str, prepare: impl FnOnce(&mut ohl_session::Session)) -> (Serve
 }
 
 /// `user` joined to `server` in a window of their own.
-fn joined(server: &Server, name: &str, user: &str) -> Harness<'static, App> {
+pub(super) fn joined(server: &Server, name: &str, user: &str) -> Harness<'static, App> {
     let mut app = App::empty(Sources::default(), None);
     app.joined_dir = crate::temp_dirs::removed_at_end(
         std::env::temp_dir().join(format!("ohl-app-{name}-{user}-{}", std::process::id())),

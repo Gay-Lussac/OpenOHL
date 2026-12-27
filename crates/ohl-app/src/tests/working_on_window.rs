@@ -84,7 +84,7 @@ fn harness(model: Model, size: egui::Vec2) -> Harness<'static, App> {
     h
 }
 
-fn open(h: &mut Harness<'_, App>) {
+pub(super) fn open(h: &mut Harness<'_, App>) {
     h.get_by_label("Versions").click();
     h.run_steps(4);
     h.get_by_label("Working on…").click();
@@ -93,7 +93,7 @@ fn open(h: &mut Harness<'_, App>) {
     assert!(h.state_mut().ready().unwrap().working_on.is_some());
 }
 
-fn rect(h: &Harness<'_, App>) -> egui::Rect {
+pub(super) fn rect(h: &Harness<'_, App>) -> egui::Rect {
     egui::AreaState::load(&h.ctx, egui::Id::new(ID))
         .expect("the window is shown")
         .rect()
@@ -101,7 +101,7 @@ fn rect(h: &Harness<'_, App>) -> egui::Rect {
 
 /// The button or row `label` of the window ("route ID": a route's row; the
 /// program's tables and menus may name the same).
-fn in_window<'h>(h: &'h Harness<'_, App>, label: &'h str) -> egui_kittest::Node<'h> {
+pub(super) fn in_window<'h>(h: &'h Harness<'_, App>, label: &'h str) -> egui_kittest::Node<'h> {
     let r = rect(h);
     let mut found: Vec<_> = h
         .query_all(egui_kittest::kittest::By::new().predicate(move |n| {
@@ -118,7 +118,7 @@ fn in_window<'h>(h: &'h Harness<'_, App>, label: &'h str) -> egui_kittest::Node<
     found.remove(0)
 }
 
-fn click(h: &mut Harness<'_, App>, label: &str) {
+pub(super) fn click(h: &mut Harness<'_, App>, label: &str) {
     in_window(h, label).click();
     h.run_steps(4);
 }
@@ -202,7 +202,7 @@ fn nothing_happens_before_apply() {
             assert_eq!(w.branch, "works");
             assert_eq!(w.ticks[MAIN], routes(&["branch"]), "main unticked");
             assert_eq!(w.beside.len(), 1);
-            assert!(w.whole && w.hide && w.marks.contains("branch"));
+            assert!(w.whole && w.hide && w.marks.contains_key("branch"));
         }
         assert_eq!(everything(&mut h), before, "{way}: before it");
         match way {

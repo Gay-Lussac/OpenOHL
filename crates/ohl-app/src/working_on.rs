@@ -96,8 +96,8 @@ pub struct WorkingOn {
     pub whole: bool,
     /// The routes not ticked hidden (else faded).
     pub hide: bool,
-    /// The routes to mark up to date.
-    pub marks: BTreeSet<String>,
+    /// The routes to mark up to date, each as it was looked at.
+    pub marks: BTreeMap<String, crate::edit::MarkSeen>,
     /// The branches the user cannot edit listed too.
     pub view_only: bool,
     /// What the routes are searched for.
@@ -131,7 +131,7 @@ struct Listed {
     /// The routes of the branches looked at, by branch.
     routes: BTreeMap<String, RoutesOf>,
     /// The routes out of date.
-    stale: BTreeMap<String, ohl_session::shared::Stale>,
+    stale: BTreeMap<String, crate::edit::OutOfDate>,
     /// The routes edited now where they are not those calculated
     /// ([`crate::model::Model::edited_otherwise`]).
     edited: Option<Option<BTreeSet<String>>>,
@@ -384,7 +384,7 @@ impl WorkingOn {
                     routes: BTreeMap::new(),
                     stale: {
                         let _s = crate::perf::span("working on: stale routes");
-                        r.model.stale_routes()
+                        r.model.out_of_date()
                     },
                     edited: {
                         let _s = crate::perf::span("working on: edited otherwise");
@@ -1183,8 +1183,8 @@ fn routes(ui: &mut egui::Ui, r: &Ready, w: &mut WorkingOn) {
                             Shown::Route(k) => {
                                 let row = &of.rows[*k];
                                 let out = stale.get(&row.id).map(|s| OutOfDate {
-                                    stale: s,
-                                    marked: marks.contains(&row.id),
+                                    of: s,
+                                    marked: marks.contains_key(&row.id),
                                     why_not: why_not_marked(
                                         r,
                                         row,
@@ -1203,8 +1203,11 @@ fn routes(ui: &mut egui::Ui, r: &Ready, w: &mut WorkingOn) {
                                         }
                                     }
                                 }
-                                if mark && !marks.remove(&row.id) {
-                                    marks.insert(row.id.clone());
+                                if mark
+                                    && marks.remove(&row.id).is_none()
+                                    && let Some(s) = stale.get(&row.id)
+                                {
+                                    marks.insert(row.id.clone(), s.seen);
                                 }
                             }
                         }
@@ -1224,7 +1227,7 @@ fn routes(ui: &mut egui::Ui, r: &Ready, w: &mut WorkingOn) {
         }
     }
     // (A route unticked is not marked.)
-    marks.retain(|id| ticked.contains(id));
+    marks.retain(|id, _| ticked.contains(id));
 }
 
 /// The columns' names over the rows.
@@ -1298,33 +1301,46 @@ const LOCK: f32 = 15.0;
 
 /// A route's results out of date, as its row shows them.
 struct OutOfDate<'a> {
-    stale: &'a ohl_session::shared::Stale,
+    of: &'a crate::edit::OutOfDate,
     /// To be marked up to date with Apply.
     marked: bool,
     /// Why it cannot be.
     why_not: Option<String>,
-    /// Joined on a server: the mark is this computer's only.
+    /// Joined on a server.
     joined: bool,
 }
 
 impl OutOfDate<'_> {
     /// What changed, on hover.
     fn words(&self) -> String {
-        match self.stale.notices.last() {
+        let stale = &self.of.stale;
+        match stale.notices.last() {
             Some(n) => format!(
                 "Out of date: {} change(s) of a tower it shares — the last: {} by {}",
-                self.stale.count, n.what, n.user
+                stale.count, n.what, n.user
             ),
             None => format!(
                 "Out of date: {} change(s) of a tower it shares",
-                self.stale.count
+                stale.count
             ),
+        }
+    }
+
+    /// For whom the mark goes.
+    fn whose(&self) -> &'static str {
+        match (self.joined, self.of.seen.server.is_some()) {
+            (false, _) => "",
+            (true, true) => " and to the server, for everybody",
+            (true, false) => {
+                ". It is about your own check: the mark goes in this computer's copy only"
+            }
         }
     }
 }
 
 /// Why route `row` cannot be marked up to date with Apply: the session
-/// would refuse it ([`ohl_session::Session::clear_stale`]).
+/// would refuse it ([`ohl_session::Session::clear_stale`]); joined, the
+/// server decides the rest (who may change the whole route).
 fn why_not_marked(r: &Ready, row: &RouteRow, ticked: bool, over_routes: bool) -> Option<String> {
     if let Err(why) = r.model.may_write() {
         return Some(format!("Read-only: {why}"));
@@ -1457,12 +1473,7 @@ fn route_row(
                     )
                     .on_hover_text(format!(
                         "{words}.\nCheck the route again first; the mark goes with Apply{}",
-                        if o.joined {
-                            ". Joined on a server: it goes in this computer's copy only, the \
-                             others and the next join still say out of date"
-                        } else {
-                            ""
-                        }
+                        o.whose()
                     ))
                     .on_disabled_hover_text(o.why_not.clone().unwrap_or_default())
                     .clicked();
@@ -1635,8 +1646,8 @@ fn apply(r: &mut Ready, w: &mut WorkingOn) -> bool {
         Some((e, true)) if w.branch != before.0 => vec![e],
         _ => Vec::new(),
     };
-    for id in &w.marks {
-        if let Err(e) = r.model.clear_stale(id) {
+    for (id, seen) in std::mem::take(&mut w.marks) {
+        if let Err(e) = r.model.mark_up_to_date(&id, &seen) {
             problems.push(format!("route {id}: {e}"));
         }
     }

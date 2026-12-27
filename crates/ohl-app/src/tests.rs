@@ -50,6 +50,7 @@ mod load_case_defaults;
 mod load_case_library;
 mod local_winds;
 mod lookups;
+mod marks_joined;
 mod merge_windows;
 mod multi_select;
 pub(crate) mod names_taken;

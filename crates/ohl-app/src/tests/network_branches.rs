@@ -59,7 +59,7 @@ fn answered(j: &mut Joined, id: u64, msg: ClientMsg) -> Result<Option<BranchRepl
     }
 }
 
-fn act(j: &mut Joined, line: &str, op: Op) {
+pub(super) fn act(j: &mut Joined, line: &str, op: Op) {
     ask_op(j, line, op).unwrap();
 }
 
@@ -263,7 +263,7 @@ pub(super) fn network_of(
     (url, route)
 }
 
-fn serve(url: &str) -> Server {
+pub(super) fn serve(url: &str) -> Server {
     Server::start_network(
         Options {
             bind: "127.0.0.1:0".parse().unwrap(),

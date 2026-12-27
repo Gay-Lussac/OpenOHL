@@ -13,9 +13,12 @@
 //! applies one command ([`Model::apply`]); cancelling goes back to the
 //! session's line ([`Model::cancel_preview`]).
 
+use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
 use std::time::Instant;
 
 use ohl_line::{Line, Point};
+use ohl_session::shared::{Seen, Stale};
 use ohl_session::{Applied, Command, Impact, SessionError};
 
 use crate::model::Model;
@@ -62,6 +65,26 @@ impl From<SessionError> for EditError {
             other => EditError::Refused(other.to_string()),
         }
     }
+}
+
+/// A route's results out of date ([`Model::out_of_date`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct OutOfDate {
+    /// What changed.
+    pub stale: Stale,
+    /// Its mark as it is now.
+    pub seen: MarkSeen,
+}
+
+/// A route's mark as somebody looked at it
+/// ([`Model::mark_up_to_date`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct MarkSeen {
+    /// The mark everybody has: the server's.
+    pub server: Option<Seen>,
+    /// The project's own mark, not joined; joined on a network, the one
+    /// of a check of this copy.
+    pub here: Option<Seen>,
 }
 
 /// Where an edit's time went (O42; the last edit's in
@@ -580,26 +603,94 @@ impl Model {
 
     /// The routes whose results are out of date (a change of a tower they
     /// share made by a user without them in the working set), and why.
-    pub fn stale_routes(&self) -> std::collections::BTreeMap<String, ohl_session::shared::Stale> {
-        self.editing
-            .as_ref()
-            .ok()
-            .and_then(|e| e.session.stale_routes().ok())
-            .unwrap_or_default()
+    pub fn stale_routes(&self) -> BTreeMap<String, Stale> {
+        self.out_of_date()
+            .into_iter()
+            .map(|(r, o)| (r, o.stale))
+            .collect()
     }
 
-    /// Marks route `route`'s results up to date.
-    pub fn clear_stale(&mut self, route: &str) -> Result<(), EditError> {
-        let e = self
-            .editing
-            .as_ref()
-            .map_err(|why| EditError::ReadOnly(why.clone()))?;
-        match e.session.clear_stale(&e.user, route) {
-            Err(e @ ohl_session::SessionError::Refused(_)) => Err(EditError::Refused(
-                self.in_ticks_words(&e.to_string(), false),
-            )),
-            done => Ok(done?),
+    /// [`Model::stale_routes`], each with its mark as it is now. A copy of
+    /// a network's working set: the marks its server told it, and its own
+    /// (a check on the network gone stale).
+    pub fn out_of_date(&self) -> BTreeMap<String, OutOfDate> {
+        let Ok(e) = &self.editing else {
+            return BTreeMap::new();
+        };
+        let own = e.session.stale_routes().unwrap_or_default();
+        let network = self.remote.as_ref().is_some_and(|r| r.network.is_some());
+        let shared = self.remote.is_some() && !network;
+        let mut out: BTreeMap<String, OutOfDate> = own
+            .into_iter()
+            .map(|(route, stale)| {
+                let mut seen = MarkSeen::default();
+                *(if shared {
+                    &mut seen.server
+                } else {
+                    &mut seen.here
+                }) = Some(stale.seen());
+                (route, OutOfDate { stale, seen })
+            })
+            .collect();
+        if network {
+            for (route, told) in ohl_server::client::out_of_date(&e.session) {
+                let server = Some(told.seen());
+                match out.entry(route) {
+                    Entry::Vacant(v) => {
+                        let seen = MarkSeen { server, here: None };
+                        v.insert(OutOfDate { stale: told, seen });
+                    }
+                    Entry::Occupied(mut o) => {
+                        let o = o.get_mut();
+                        o.seen.server = server;
+                        o.stale.count = o.stale.count.saturating_add(told.count);
+                        o.stale.since = o.stale.since.min(told.since);
+                        o.stale.notices.extend(told.notices);
+                        o.stale.notices.sort_by_key(|n| n.seq);
+                    }
+                }
+            }
         }
+        out
+    }
+
+    /// Marks route `route`'s results up to date, as they were `seen`:
+    /// joined, on the server for everybody; else (and a copy's own mark)
+    /// in this project. Refused when it was changed again since.
+    pub fn mark_up_to_date(&mut self, route: &str, seen: &MarkSeen) -> Result<(), EditError> {
+        let now = self
+            .out_of_date()
+            .get(route)
+            .map(|o| o.seen)
+            .unwrap_or_default();
+        // (Gone meanwhile: somebody else marked it.)
+        if let (Some(seen), Some(_)) = (seen.server, now.server) {
+            let op = ohl_server::Op::MarkUpToDate {
+                route: route.to_owned(),
+                seen,
+            };
+            self.project_op("route marked up to date", op)?;
+        }
+        if let (Some(seen), Some(now)) = (seen.here, now.here) {
+            if seen != now {
+                return Err(EditError::Refused(format!(
+                    "route {route} was changed again since you looked: check it again, then mark it"
+                )));
+            }
+            let e = self
+                .editing
+                .as_ref()
+                .map_err(|why| EditError::ReadOnly(why.clone()))?;
+            match e.session.clear_stale(&e.user, route) {
+                Err(e @ ohl_session::SessionError::Refused(_)) => {
+                    return Err(EditError::Refused(
+                        self.in_ticks_words(&e.to_string(), false),
+                    ));
+                }
+                done => done?,
+            }
+        }
+        Ok(())
     }
 
     /// The session edited and the user editing it — for `viewer` work
