@@ -1358,6 +1358,19 @@ changes.
 - **Strings not hung yet** at a stage: the point is turned off by the user, since the line cannot know it.
 - **Results of building stages computed before are to be computed again**, after sending the line's loads again.
 
+## 2026-12-27 (a line without an alignment: the wind on the objects on a jumper)
+
+Built, in active development (not approved yet).
+Theory: [jumpers](../theory/jumpers.md). No format changes.
+
+- **A marker ball or a weight with a size on a jumper** took no wind on a line without an alignment. Not on the safe side, and
+  nothing said so. Now it is blown the way the jumper's own wire is.
+- **Not the structure's ahead axis,** as on the strings that hold a jumper: without an alignment the wire's wind follows the
+  jumper from its first end to its second, so on a jumper entered the other way round the two would work against each
+  other. The axis is taken on an upright jumper only, whose wire has no direction in plan.
+- **Results that change:** only jumpers with such an object on lines without an alignment. All others are the same, bit for
+  bit.
+
 ## 2026-12-27 (the estimate of a jumper's loads and what its strings do not take)
 
 Built, in active development (not approved yet).

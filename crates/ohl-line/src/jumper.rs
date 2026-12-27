@@ -265,7 +265,7 @@ fn end_loads_over<'a>(
             case,
             length,
             horizontal,
-            along,
+            towards_on_objects(line, j, case, along, d),
             line.jumper_bundle(j).count,
         );
         for p in &j.points {
@@ -779,24 +779,46 @@ fn point_positions(jumper: &Jumper, points: &[Vector3<f64>], length: f64) -> Vec
         .collect()
 }
 
+/// Where `case`'s wind pushes the objects on `jumper` (a plan unit vector):
+/// across the line there (`along`: its direction) from the case's side, at an
+/// angle along where it blows. On a line without an alignment (`along` none)
+/// with the jumper's own wind: across its chord `d` from `from` to `to`
+/// ([`crate::solve::span_load`]); on an upright one, whose wire takes none
+/// there, across the ahead axis of the structure at an end.
+fn towards_on_objects(
+    line: &Line,
+    jumper: &Jumper,
+    case: &WeatherCase,
+    along: Option<[f64; 2]>,
+    d: Vector3<f64>,
+) -> Vector3<f64> {
+    if let Some([x, y]) = along.and_then(|a| case.towards_at(a)) {
+        return Vector3::new(x, y, 0.0);
+    }
+    let chord = || d.xy().try_normalize(1e-9).map(|u| [u.x, u.y]);
+    let ahead = || {
+        [&jumper.from, &jumper.to]
+            .into_iter()
+            .find_map(|e| line.structure(e.structure()?))
+            .map(crate::post::ahead_of)
+    };
+    let a = along.or_else(chord).or_else(ahead).unwrap_or([1.0, 0.0]);
+    Vector3::new(-a[1], a[0], 0.0) * case.wind_from.to_left()
+}
+
 /// The loads of `jumper`'s objects in `case` (the whole bundle's, N; a
 /// bundle of `bundle` subconductors), at
 /// their shares of its length: weight and ice down, the wind across the
-/// line from the case's side (`along`: the line's direction there).
+/// line from the case's side ([`towards_on_objects`]).
 fn object_loads(
     jumper: &Jumper,
     cable: &Cable,
     case: &WeatherCase,
     length: f64,
     horizontal: f64,
-    along: Option<[f64; 2]>,
+    towards: Vector3<f64>,
     bundle: u32,
 ) -> Vec<(f64, Vector3<f64>)> {
-    // A wind at an angle: along where it blows (the object's area).
-    let left = along.map_or(Vector3::zeros(), |a| match case.towards_at(a) {
-        Some([x, y]) => Vector3::new(x, y, 0.0),
-        None => Vector3::new(-a[1], a[0], 0.0) * case.wind_from.to_left(),
-    });
     jumper
         .points
         .iter()
@@ -811,7 +833,7 @@ fn object_loads(
             }
             Some((
                 place_fraction(&q.at, length, horizontal),
-                left * across - Vector3::new(0.0, 0.0, down),
+                towards * across - Vector3::new(0.0, 0.0, down),
             ))
         })
         .collect()
@@ -2827,7 +2849,7 @@ fn solve_jumper_cut(
             case,
             d.norm(),
             d.xy().norm(),
-            along,
+            towards_on_objects(line, jumper, case, along, d),
             line.jumper_bundle(jumper).count,
         );
         loads.extend(hanging(d.norm()));
@@ -2979,14 +3001,16 @@ fn solve_jumper_cut(
             d.norm()
         )));
     }
-    // Its objects, per subconductor.
+    // Its objects, per subconductor (their wind as the wire's, below: its
+    // direction from the ends as given).
+    let towards = towards_on_objects(line, jumper, case, along, wb - wa);
     let objects: Vec<(f64, Vector3<f64>)> = object_loads(
         jumper,
         cable,
         case,
         l0,
         d.xy().norm(),
-        along,
+        towards,
         line.jumper_bundle(jumper).count,
     )
     .into_iter()
@@ -3040,7 +3064,7 @@ fn solve_jumper_cut(
                 &c,
                 l0,
                 d.xy().norm(),
-                along,
+                towards,
                 line.jumper_bundle(jumper).count,
             )
             .into_iter()
@@ -5514,6 +5538,45 @@ mod tests {
                 // The same numbers (a zero's sign aside: == holds).
                 assert!(f.iter().zip(g).all(|(x, y)| x == y), "{f:?} {g:?}");
             }
+        }
+    }
+
+    /// The wind on what is on a jumper of a line without an alignment
+    /// (2026-12-27; none before): the way its wire is blown, whichever way it
+    /// was entered, a wind at an angle too; on an upright one across the
+    /// structure's ahead axis. With an alignment across the line, as before.
+    #[test]
+    fn without_an_alignment_objects_are_blown_as_the_wire() {
+        let with = crate::tests::example();
+        let mut line = with.clone();
+        line.routes.clear();
+        line.alignments.clear();
+        line.alignment_points.clear();
+        let j = &line.jumpers[0];
+        let library = library();
+        let cable = library.get(&line.sections[0].cable).unwrap();
+        let mut case = WeatherCase::still("wind", Temperature::from_celsius(15.0));
+        case.wind_pressure = Stress::from_pascals(500.0);
+        for side in [ohl_weather::WindSide::Right, ohl_weather::WindSide::Left] {
+            case.wind_from = side;
+            for angle in [None, Some(ohl_weather::WindDirection::Angle(45.0))] {
+                case.wind_direction = angle;
+                for d in [[3.0, 4.0, 1.0], [-3.0, -4.0, 0.0], [0.0, 2.0, -5.0]] {
+                    let d = v(d);
+                    let wire = wire_load_in_line_wind(&case, cable, d, None, &line.solver.wind);
+                    let wire = Vector3::new(wire.x, wire.y, 0.0).normalize();
+                    let on = towards_on_objects(&line, j, &case, None, d);
+                    assert!((on - wire).norm() < 1e-12, "{on} for {wire}");
+                }
+                let on = towards_on_objects(&line, j, &case, None, v([0.0, 0.0, -2.0]));
+                let structure = line.structure(j.from.structure().unwrap()).unwrap();
+                let a = crate::post::ahead_of(structure);
+                assert!((on.norm() - 1.0).abs() < 1e-12);
+                assert!((on.x * a[0] + on.y * a[1]).abs() < 1e-12);
+            }
+            case.wind_direction = None;
+            let on = towards_on_objects(&with, j, &case, Some([0.0, 1.0]), v([1.0, 0.0, 0.0]));
+            assert_eq!([on.x, on.y], [-case.wind_from.to_left(), 0.0]);
         }
     }
 

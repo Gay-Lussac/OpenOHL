@@ -193,7 +193,7 @@ pub(super) fn design_length(
         &still,
         d.norm(),
         d.xy().norm(),
-        along,
+        super::towards_on_objects(line, jumper, &still, along, d),
         line.jumper_bundle(jumper).count,
     )
     .into_iter()
@@ -347,7 +347,7 @@ pub(super) fn shape(
         case,
         l0,
         d.xy().norm(),
-        along,
+        super::towards_on_objects(line, jumper, case, along, wb - wa),
         line.jumper_bundle(jumper).count,
     )
     .into_iter()

@@ -392,3 +392,49 @@ fn every_outside_force_on_a_jumper_reaches_the_structures_once() {
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
+
+/// A ball on a jumper catches the same wind on a line without an alignment as
+/// with one (before 2026-12-27 none there), and more of it blows the jumper
+/// the way the wind on its wire does, whichever way the jumper was entered. By
+/// hand: 500 Pa on the ball's circle times its drag coefficient.
+#[test]
+fn a_ball_on_a_jumper_catches_the_wind_without_an_alignment() {
+    let across = |ball: bool, route: bool, turned: bool| -> Vec<f64> {
+        let mut l = line();
+        if ball {
+            l.jumpers[0].points = a_ball();
+        }
+        if turned {
+            let j = &mut l.jumpers[0];
+            std::mem::swap(&mut j.from, &mut j.to);
+        }
+        if route {
+            l = on_a_route(l);
+        }
+        total(&l)[1..4].iter().map(|f| f[1]).collect()
+    };
+    let mut ball = line();
+    ball.jumpers[0].points = a_ball();
+    let object = ball.jumpers[0].points[0].object.clone().unwrap();
+    let cable = library().get("acsr-drake-26-7").unwrap().diameter.si();
+    let push = object.bundle_forces(&weather()[1], cable, 1)[1];
+    assert!(push > 50.0, "{push}");
+    let of = |route, turned| -> Vec<f64> {
+        (across(true, route, turned).iter())
+            .zip(across(false, route, turned))
+            .map(|(a, b)| a - b)
+            .collect()
+    };
+    let near = |got: &[f64], want: [f64; 2]| {
+        let off = got.iter().zip(want).map(|(a, b)| (a - b).abs());
+        assert!(off.fold(0.0, f64::max) < 0.5, "{got:?} for {want:?}");
+    };
+    // The wind from the right and from the left; at an angle across, as on
+    // all that has no line to be measured from.
+    for turned in [false, true] {
+        near(&of(true, turned)[..2], [push, -push]);
+    }
+    near(&of(false, false)[..2], [push, -push]);
+    near(&of(false, true)[..2], [-push, push]);
+    assert!((of(false, false)[2].abs() - push).abs() < 0.5);
+}
