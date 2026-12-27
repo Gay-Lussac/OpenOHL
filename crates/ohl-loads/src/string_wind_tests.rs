@@ -99,6 +99,35 @@ const JUMPER: &str = r#""jumpers": [{"id": "J", "cable": "acsr-drake-26-7",
       "from": {"structure": "T2", "set": 1}, "to": {"structure": "T2", "set": 2},
       "sag": 0.5, "temperature": 15.0, "bending_stiffness": 0.0}],"#;
 
+/// The same end on a tension string.
+fn on_a_tension_string() -> String {
+    JUMPER_END.replace(
+        r#""stiffness": 5e7}],"#,
+        r#""stiffness": 5e7, "strain": true}],"#,
+    )
+}
+
+/// The same end on a hinged post standing out from the structure, its brace
+/// above it: it turns about the vertical through A2 and A3. `friction`: its
+/// hinge holds it.
+fn on_a_pivoting_post(friction: bool) -> String {
+    let t2 = r#""points": [{"label": "A2", "position": [300, 1.5, 29]},
+                {"label": "A3", "position": [300, 1.5, 30.5]}],
+    "strings": [{"label": "P2", "top": "A2", "wire": "W2", "length": 1.5, "angle_deg": 90.0,
+                 "direction_deg": 270.0, "weight": 300.0, "wind_area": @A@, "stiffness": 5e7,
+                 "post": true, "hinged": true@F@},
+                {"label": "B2", "top": "A3", "wire": "W2", "length": 2.1213203, "weight": 100.0,
+                 "wind_area": @A@, "stiffness": 5e7}],
+    "wires": [{"label": "W1", "position": [300, 0, 30], "set": 1},
+              {"label": "W2", "position": [300, 3, 29], "set": 2}]"#;
+    let f = if friction {
+        r#", "hinge_friction_nm": 5000.0"#
+    } else {
+        ""
+    };
+    t2.replace("@F@", f)
+}
+
 /// The force across the line on all structures together, N (with
 /// `broken`: that span of the section broken).
 fn across(line: &Line, broken: Option<usize>) -> f64 {
@@ -139,6 +168,89 @@ fn the_whole_wind_on_the_strings_reaches_the_structures() {
             (added / expected - 1.0).abs() < 0.01,
             "{what}: {added} N, not {expected} N"
         );
+    }
+}
+
+/// `line` with a route going east through its structures.
+fn on_a_route(mut line: Line) -> Line {
+    for (id, x) in [("A", 0.0), ("B", 600.0)] {
+        line.alignment_points
+            .push(ohl_line::AlignmentPoint::free(id, [x, 0.0, 0.0]));
+    }
+    line.routes.push(ohl_line::Route::new("main", "main"));
+    line.alignments.push(ohl_line::Alignment::new(
+        "main",
+        "main",
+        vec!["A".into(), "B".into()],
+    ));
+    line.validate().unwrap();
+    line
+}
+
+/// A load case giving every span 1.5 times the wind is the weather case with
+/// 1.5 times the wind, at every holder: the same loads at the same points
+/// (before 2026-12-26 not at a fixed post, before 2026-12-27 not at a string
+/// or a hinged post holding only a jumper's end). And by hand: what a holder of
+/// a jumper's end takes itself is 1.5 p·A for each of its members.
+#[test]
+fn a_rule_on_every_span_is_that_wind_on_every_holder() {
+    let tension = on_a_tension_string();
+    let (free, held) = (on_a_pivoting_post(false), on_a_pivoting_post(true));
+    let ruled = |line: &Line, factor: f64, pressure: f64| {
+        let mut w = weather();
+        w[0].wind_pressure = ohl_core::units::Stress::from_pascals(pressure);
+        let mut case = LoadCase::from_weather("wind");
+        if factor != 1.0 {
+            case.spans = vec![SpanRule {
+                wind: factor,
+                ..SpanRule::default()
+            }];
+        }
+        let r = structure_loads(line, &library(), &w, &[case], &default_budget()).unwrap();
+        assert!(r[0].failed.is_empty(), "{:?}", r[0].failed);
+        r[0].loads.clone()
+    };
+    for (what, t1, t2, more, on_jumper) in [
+        ("suspension string", FIXED, I_STRING, "", 0),
+        ("tension string", DEAD_END, I_STRING, "", 0),
+        ("V string", FIXED, V_STRING, "", 0),
+        ("string under a V", FIXED, UNDER_A_V, "", 0),
+        ("braced post", FIXED, BRACED_POST, "", 0),
+        ("fixed post", FIXED, FIXED_POST, "", 0),
+        ("jumper's end", FIXED, JUMPER_END, JUMPER, 1),
+        ("jumper's end, tension", FIXED, &tension, JUMPER, 1),
+        ("jumper's end, hinged post", FIXED, &free, JUMPER, 2),
+        ("jumper's end, held hinge", FIXED, &held, JUMPER, 2),
+    ] {
+        let l = on_a_route(line(t1, t2, more, AREA));
+        let (rule, wind) = (ruled(&l, 1.5, WIND), ruled(&l, 1.0, 1.5 * WIND));
+        assert_eq!(rule.len(), wind.len(), "{what}");
+        for (a, b) in rule.iter().zip(&wind) {
+            assert_eq!((&a.structure, &a.point), (&b.structure, &b.point), "{what}");
+            // (The rules are no part of the wire's history, the weather case
+            // is: a few newtons of the spans' pull, none at a jumper's end.)
+            let size = a.force.iter().map(|f| f * f).sum::<f64>().sqrt();
+            let at_end = on_jumper > 0 && ["A2", "A3"].contains(&a.point.as_str());
+            let near = 1e-6 + size * if at_end { 1e-6 } else { 1e-3 };
+            for (x, y) in [(a.force, b.force), (a.couple, b.couple), (a.lever, b.lever)] {
+                assert!(
+                    (0..3).all(|k| (x[k] - y[k]).abs() < near),
+                    "{what}: {a:?} {b:?}"
+                );
+            }
+        }
+        // (A post free to turn stands elsewhere without the wind on it, and
+        // its jumper with it.)
+        if on_jumper > 0 && t2 != free {
+            let sum = |all: &[AttachmentLoad]| all.iter().map(|l| l.force[1]).sum::<f64>();
+            let without = ruled(&on_a_route(line(t1, t2, more, 0.0)), 1.5, WIND);
+            let added = (sum(&rule) - sum(&without)).abs();
+            let by_hand = f64::from(on_jumper) * 1.5 * WIND * AREA;
+            assert!(
+                (added / by_hand - 1.0).abs() < 0.01,
+                "{what}: {added} {by_hand}"
+            );
+        }
     }
 }
 

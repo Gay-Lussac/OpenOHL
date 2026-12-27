@@ -267,8 +267,8 @@ fn the_local_ice_and_a_load_cases_ice_count() {
 /// A load case's own wind on a span beside the post is on the post too, over
 /// its structure's local wind, with ice and without: 300 Pa on 0.3 m² is
 /// 90 N; the local 1.2 and the case's 1.5 make 162 N, and on the 0.4264 m² of
-/// the iced post 230.256 N. Its lesser wind takes none off, and the wind on
-/// a string that holds no section's wire stays as it was.
+/// the iced post 230.256 N. Its lesser wind takes none off. On a string that
+/// holds no section's wire the same (2026-12-27).
 #[test]
 fn a_load_cases_own_wind_is_on_the_post() {
     let across = |l: &Line, t: f64| own(l, &case(t, 300.0))[1].abs();
@@ -301,7 +301,10 @@ fn a_load_cases_own_wind_is_on_the_post() {
     close(across(&less, 0.0), 108.0);
     let mut string = l;
     string.structures[1].strings[0].post = false;
-    close(across(&string, 0.0), 108.0);
+    close(across(&string, 0.0), 162.0);
+    let mut less_on_it = less;
+    less_on_it.structures[1].strings[0].post = false;
+    close(across(&less_on_it, 0.0), 108.0);
 }
 
 /// Without the diameter, and in cases without ice with it: as before, to the

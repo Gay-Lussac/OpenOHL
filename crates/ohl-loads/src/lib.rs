@@ -4053,31 +4053,9 @@ fn loads_of_open(
                 continue;
             };
             let source = LoadSource::Jumpers(top.jumpers.clone());
-            // The wind on its members: across the line from the case's
-            // side, its structure's local wind (N per m² of wind area).
-            let wind = line
-                .direction_at([structure.position[0], structure.position[1]])
-                .map_or([0.0; 3], |a| {
-                    // At an angle: the full pressure along where it blows
-                    // (Conservative: no reduction for a member's angle).
-                    if let Some([tx, ty]) = w
-                        .oblique()
-                        .and_then(|_| {
-                            line.bisected_direction_at([
-                                structure.position[0],
-                                structure.position[1],
-                            ])
-                        })
-                        .and_then(|b| w.towards_at(b))
-                    {
-                        let q = w.wind_pressure.si() * line.wind_factor_at_structure(id);
-                        return [tx * q, ty * q, 0.0];
-                    }
-                    let push = w.wind_pressure.si()
-                        * line.wind_factor_at_structure(id)
-                        * w.wind_from.to_left();
-                    [-a[1] * push, a[0] * push, 0.0]
-                });
+            // The wind on its members (N per m² of wind area), as where it
+            // settled with its jumpers.
+            let wind = ohl_line::post::wind_on_members(line, structure, w);
             match ohl_line::post::hinged_post_loads(
                 structure,
                 wire,

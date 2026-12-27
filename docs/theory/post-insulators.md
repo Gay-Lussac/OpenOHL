@@ -69,9 +69,11 @@ force — exactly the couple of forces it is, nothing assumed.
 its weight, and the wind on its wind area — the line's, across the line,
 times the structure's local wind factor, as on the strings. Where a load case
 gives [the spans their own weather](wirefe.md#a-load-cases-own-weather-on-single-spans),
-the wind on a **fixed** post is also times the largest of those wind factors on
-the spans beside the structure, never below 1 (2026-12-26). **Conservative:**
-less wind on a span takes none off the post. In a case with
+the wind on a **fixed** post, and on a **hinged** one that holds only a jumper's
+end with its brace, is also times the largest of those wind factors on
+the spans beside the structure, never below 1 (2026-12-26, hinged posts
+2026-12-27; a hinged post that holds a span's wire takes the larger of its two
+spans'). **Conservative:** less wind on a span takes none off the post. In a case with
 ice, a post that gives its ice diameter has its own ice too (next).
 
 ## The ice on the post itself

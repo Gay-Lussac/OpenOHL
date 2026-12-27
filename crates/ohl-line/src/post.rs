@@ -176,10 +176,7 @@ impl PostLoad {
 /// A fixed post's own weight and the wind on it in weather case `case`:
 /// (its middle, the force there, N). The wind is the line's, across the
 /// line at its middle (else across the structure's ahead axis), times the
-/// structure's local wind factor — as on the strings — and, on a post, times
-/// the largest wind factor a load case puts on a span next to the structure
-/// ([`crate::Section::case_spans`]; 2026-12-26). Conservative: less wind on a
-/// span takes none off the post. With the case's ice on
+/// structure's wind factors ([`own_wind_factor`]). With the case's ice on
 /// a post that gives its ice diameter (2026-12-26): the ice's weight, and
 /// the wind on the iced area in place of its own
 /// ([`crate::insulator_ice`]); without it, and on a string, no ice. None
@@ -236,13 +233,7 @@ fn own_load_with(
             let a = crate::links::from_structure_axes(structure.orientation_deg, [0.0, 1.0, 0.0]);
             [a[0], a[1]]
         });
-    // A load case's own wind on the spans there: on a fixed post only.
-    let of_case = if post.post {
-        crate::insulator_ice::case_factor(line, &structure.id, |c| c.wind)
-    } else {
-        1.0
-    };
-    let factor = line.wind_factor_at_structure(&structure.id) * of_case;
+    let factor = own_wind_factor(line, &structure.id);
     // A wind at an angle: the full pressure on its one area along where it
     // blows (Conservative: no reduction for the post's angle to it).
     if let Some([x, y]) = case
@@ -259,6 +250,40 @@ fn own_load_with(
     f[0] -= ahead[1] * push;
     f[1] += ahead[0] * push;
     Some((middle, f))
+}
+
+/// The factor on the wind on what stands or hangs at `structure` and holds no
+/// span's wire: a fixed post, a hinged one or a string holding only a
+/// jumper's end. The structure's local wind ([`Line::wind_factor_at_structure`])
+/// times the largest wind factor a load case puts on a span next to it
+/// ([`crate::Section::case_spans`]; 2026-12-26, strings and hinged posts
+/// 2026-12-27), not below 1. Conservative: less wind on a span takes none
+/// off them.
+pub fn own_wind_factor(line: &Line, structure: &str) -> f64 {
+    line.wind_factor_at_structure(structure)
+        * crate::insulator_ice::case_factor(line, structure, |c| c.wind)
+}
+
+/// The wind on the members of a hinged post at `structure` that holds
+/// jumpers only, in weather case `case`: N per m² of their wind area, across
+/// the line from the case's side, or at the angle it blows at (Conservative:
+/// no reduction for a member's angle to it), times [`own_wind_factor`]. For
+/// [`JumperPivot::drive`] and [`hinged_post_loads`]: one state.
+pub fn wind_on_members(line: &Line, structure: &Structure, case: &WeatherCase) -> Point {
+    let at = [structure.position[0], structure.position[1]];
+    let Some(a) = line.direction_at(at) else {
+        return [0.0; 3];
+    };
+    let q = case.wind_pressure.si() * own_wind_factor(line, &structure.id);
+    if let Some([x, y]) = case
+        .oblique()
+        .and_then(|_| line.bisected_direction_at(at))
+        .and_then(|b| case.towards_at(b))
+    {
+        return [x * q, y * q, 0.0];
+    }
+    let push = q * case.wind_from.to_left();
+    [-a[1] * push, a[0] * push, 0.0]
 }
 
 /// The force jumper `jumper` puts on its end `k` (0: `from`) where no

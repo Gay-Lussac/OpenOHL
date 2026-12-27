@@ -1358,6 +1358,19 @@ changes.
 - **Strings not hung yet** at a stage: the point is turned off by the user, since the line cannot know it.
 - **Results of building stages computed before are to be computed again**, after sending the line's loads again.
 
+## 2026-12-27 (a load case's own wind on a span: strings and hinged posts at a jumper's end)
+
+**Decision:** (2026-12-27) "And post are also a good idea". Built, in active development (not approved yet).
+[Theory](../theory/post-insulators.md), [the rules](../theory/wirefe.md#a-load-cases-own-weather-on-single-spans).
+
+- **The gap the fixed posts had until 2026-12-26** is closed for suspension strings, tension strings and hinged posts
+  that hold only a jumper's end: the wind on them takes the largest factor of the spans beside their structure, never
+  below 1. Not on the safe side before, with a factor above 1. Conservative now.
+- **Results that change:** only the loads where such a string or post hangs or stands, in load cases with a wind factor
+  above 1; and how far such a hinged post, free to turn, turns there.
+- **One function for the wind on a hinged post's members,** where it settles with its jumper and where its loads are
+  taken: before, written twice.
+
 ## 2026-12-27 (the jump when ice drops, over time: a rule asks for it)
 
 Built, in active development (not approved yet). Second part of four of the solve over time of
@@ -1879,8 +1892,9 @@ Built, in active development (not approved yet).
 - **Now** the post takes the largest factor of the spans beside its structure, never below 1, over the structure's local
   wind: as its ice does. Conservative.
 - **Results that change:** only the loads at the base of fixed posts, in load cases with a wind factor above 1.
-- **Not changed, and said:** a string or a hinged post that holds only a jumper's end, no span, has the same gap. The
-  strings and hinged posts that hold a span's wire, and those a jumper passes through, had the factor before.
+- **Not changed then:** a string or a hinged post that holds only a jumper's end, no span, had the same gap (closed
+  2026-12-27, above). The strings and hinged posts that hold a span's wire, and those a jumper passes through, had the
+  factor before.
 
 ## 2026-12-27 (a branch over a working set merged in a window)
 

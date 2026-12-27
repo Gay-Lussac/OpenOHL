@@ -3574,30 +3574,10 @@ fn couple_pivots(
     if live.is_empty() {
         return;
     }
-    // The wind on its members: across the line from the case's side, its
-    // structure's local wind (N per m² of wind area).
+    // The wind on its members (N per m² of wind area).
     let wind = |p: &crate::post::JumperPivot| -> Point {
-        let Some(structure) = line.structure(&p.structure) else {
-            return [0.0; 3];
-        };
-        let at = [structure.position[0], structure.position[1]];
-        let Some(a) = line.direction_at(at) else {
-            return [0.0; 3];
-        };
-        // At an angle: the full pressure along where it blows
-        // (Conservative: no reduction for a member's angle to it).
-        if let Some([x, y]) = case
-            .oblique()
-            .and_then(|_| line.bisected_direction_at(at))
-            .and_then(|b| case.towards_at(b))
-        {
-            let q = case.wind_pressure.si() * line.wind_factor_at_structure(&p.structure);
-            return [x * q, y * q, 0.0];
-        }
-        let push = case.wind_pressure.si()
-            * line.wind_factor_at_structure(&p.structure)
-            * case.wind_from.to_left();
-        [-a[1] * push, a[0] * push, 0.0]
+        line.structure(&p.structure)
+            .map_or([0.0; 3], |s| crate::post::wind_on_members(line, s, case))
     };
     let moved_for = |k: usize, turns: &[f64]| -> Vec<MovedEnd> {
         live.iter()
