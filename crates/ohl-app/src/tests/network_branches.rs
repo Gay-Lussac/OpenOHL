@@ -60,6 +60,10 @@ fn answered(j: &mut Joined, id: u64, msg: ClientMsg) -> Result<Option<BranchRepl
 }
 
 fn act(j: &mut Joined, line: &str, op: Op) {
+    ask_op(j, line, op).unwrap();
+}
+
+fn ask_op(j: &mut Joined, line: &str, op: Op) -> Result<Option<BranchReply>, String> {
     let id = j.link.next_id();
     answered(
         j,
@@ -71,7 +75,6 @@ fn act(j: &mut Joined, line: &str, op: Op) {
             line: line.into(),
         },
     )
-    .unwrap();
 }
 
 fn on_branch(j: &mut Joined, ask: BranchAsk) -> Result<Option<BranchReply>, String> {
@@ -174,10 +177,8 @@ fn enabled(h: &Harness<'static, App>, label: &str) -> bool {
 
 fn acting(h: &mut Harness<'static, App>) -> bool {
     let r = h.state_mut().ready().unwrap();
-    crate::network_branches::of(&r.model)
-        .unwrap()
-        .acting()
-        .is_some()
+    let n = crate::network_branches::of(&r.model).unwrap();
+    n.acting().is_some() || n.deleting().is_some()
 }
 
 /// `label` clicked once it stays where it is. (A window that grows past the
@@ -753,6 +754,110 @@ fn a_file_worked_on_comes_back_as_a_branch_and_is_merged() {
     server.stop();
 }
 
+/// A branch over a working set is deleted on the Routes page by its maker,
+/// once main has all of it, asked again first; the user it is shared with is
+/// refused by the server too.
+#[test]
+fn a_merged_branch_over_a_working_set_is_deleted_by_its_maker() {
+    let Some(cluster) = ohl_store_pg::testing::Cluster::start("app-setdelete") else {
+        return;
+    };
+    let (url, route) = network_of(&cluster, 60);
+    let net = Network::connect(&url).unwrap();
+    for who in ["tester", "planner"] {
+        for c in [
+            R::AddUser {
+                name: who.into(),
+                display: None,
+            },
+            R::Assign {
+                subject: Subject::User(who.into()),
+                role: Some("designer".into()),
+                deny: false,
+                scope: Scope {
+                    line: Some("CH".into()),
+                    route: Some(route.clone()),
+                    ..Scope::default()
+                },
+                note: String::new(),
+            },
+        ] {
+            net.rights_command("admin", &c).unwrap();
+        }
+    }
+    drop(net);
+    cluster.wait_for_locks_gone("net");
+    let server = serve(&url);
+    let spec = WorkingSetSpec {
+        name: String::new(),
+        model: "CH".into(),
+        picks: vec![Pick::Route {
+            route: route.clone(),
+        }],
+    };
+    let replica = cluster.scratch().join("replica.ohl");
+    let how = NetJoin {
+        working_set: Some(spec.clone()),
+        file: Some(replica.clone()),
+        ..NetJoin::default()
+    };
+    // (One connection a user: the branch is made on it, then the window's.)
+    let mut maker = join(&server, "tester", &how);
+    let (id, p) = {
+        let m = load(replica.clone());
+        let s = &m.line.structures[0];
+        (s.id.clone(), s.position)
+    };
+    let work = "my set";
+    act(
+        &mut maker,
+        MAIN,
+        Op::CreateWorkingSetBranch {
+            name: work.into(),
+            from: MAIN.into(),
+            routes: vec![route.clone()],
+            team: vec!["planner".into()],
+        },
+    );
+    moved(&mut maker, work, &id, [p[0] + 1.5, p[1], p[2]]);
+    drop(maker);
+    let joined = join(&server, "tester", &how);
+
+    let mut h = app_on(joined, server.invitation_for("tester"), spec, replica);
+    page(&mut h, &|p| p.show_branch(work, false));
+    until(&mut h, "its merge", |h| enabled(h, "Merge into main…"));
+    assert!(!enabled(&h, "Delete the branch…"), "not merged yet");
+    press(&mut h, "Merge into main…");
+    until(&mut h, "what it changes", |h| enabled(h, "Merge"));
+    done(&mut h, "Merge", "Done: ");
+    until(&mut h, "that main has it", |h| {
+        enabled(h, "Delete the branch…")
+    });
+
+    // Its team may not, whatever a program asks.
+    let mut planner = join(&server, "planner", &NetJoin::default());
+    let refused = ask_op(&mut planner, MAIN, Op::DeleteLine { name: work.into() });
+    assert!(refused.is_err(), "{refused:?}");
+
+    // Asked again; Cancel leaves it.
+    press(&mut h, "Delete the branch…");
+    until(&mut h, "asked again", |h| enabled(h, "Delete"));
+    picture(&mut h, "versions-network-set-delete");
+    press(&mut h, "Cancel");
+    h.run_steps(3);
+    assert!(!shows(&h, "Not undone with"));
+    press(&mut h, "Delete the branch…");
+    until(&mut h, "asked again", |h| enabled(h, "Delete"));
+    done(&mut h, "Delete", "Done: branch my set deleted");
+    until(&mut h, "the list without it", |h| {
+        let r = h.state_mut().ready().unwrap();
+        let n = crate::network_branches::of(&r.model).unwrap();
+        matches!(n.rows(), Some(Ok(rows)) if rows.iter().all(|b| b.name != work))
+    });
+    drop((planner, h));
+    server.stop();
+}
+
 /// A branch over a working set (offline work brought back as a bundle, or
 /// made through the protocol) on the Routes page (2026-12-27): listed with
 /// what it is, its merge shown with the conflict to settle, merged by a user
@@ -849,6 +954,8 @@ fn a_branch_over_a_working_set_is_merged_on_the_routes_page() {
     until(&mut h, "that main has it", |h| {
         shows(h, "main has all of it") && !enabled(h, "Merge into main…")
     });
+    // Deleting it is its maker's.
+    assert!(!enabled(&h, "Delete the branch…"));
 
     // A server that does not list them.
     {

@@ -14213,8 +14213,11 @@ or three, L four or more. The phases, in order:
         **Connect to…** for a shared project and a network, which finds out
         which it is ([the guide](docs/user-guide/connect.md)); since
         2026-12-27 a branch over a working set (from a bundle) merged on
-        OHL-Design's Routes page
+        OHL-Design's Routes page, and deleted there once merged
         ([the guide](docs/user-guide/versions.md#the-routes-page-on-a-network)).
+        **Later, not started:** a bundle brought back as a branch over its
+        routes, as a project file is, so that its parts on built and
+        protected routes are reviewed route by route.
         Open: OHL-Server is in none of the packages.
       - [ ] C10 Scale validation again (S): C1's measures after; a real
         network's migration measured locally only. Measured again here

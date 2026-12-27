@@ -458,6 +458,11 @@ approving, rejecting and merging** a branch is done in OHL-Design, joined
 to the network: [the Routes page on a
 network](versions.md#the-routes-page-on-a-network).
 
+**Branches over a working set are not listed here.** Offline work brought
+back as a bundle makes such a branch. It has no members and rights of its
+own; OHL-Design's Routes page lists it, merges it and deletes it once it is
+merged.
+
 ![The Branches page: the table, and what the branch picked changes](../images/ohl-server/ohl-server-branches.png)
 
 | Column | What it says |

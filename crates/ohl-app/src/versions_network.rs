@@ -43,6 +43,9 @@ pub(super) struct NetPage {
     looked: Option<(String, String)>,
     /// How the last act ended.
     said: Option<(String, bool)>,
+    /// The branch **Delete the branch…** was pressed for: asked again
+    /// before the server is.
+    delete: Option<String>,
 }
 
 impl NetPage {
@@ -129,6 +132,20 @@ impl RoutesPage {
         });
     }
 
+    /// The deletion of branch `name` ended.
+    pub(crate) fn branch_deleted(&mut self, name: &str, result: Result<String, String>) {
+        self.net.said = Some(match result {
+            Ok(_) => {
+                if self.branch.as_deref() == Some(name) {
+                    self.branch = None;
+                    self.settle = None;
+                }
+                (format!("Done: branch {name} deleted"), false)
+            }
+            Err(why) => (format!("Not done: {why}"), true),
+        });
+    }
+
     /// The page on a network.
     pub(super) fn network_ui(
         &mut self,
@@ -163,6 +180,9 @@ impl RoutesPage {
                     a.describe()
                 ),
             );
+        }
+        if let Some(branch) = n.deleting() {
+            waiting(ui, &format!("The server is asked to delete {branch}…"));
         }
         if let Some((text, refused)) = &self.net.said {
             if *refused {
@@ -577,6 +597,62 @@ impl RoutesPage {
             self.settle = None;
         }
         self.settling(ui, r, act, ops, asked);
+        if b.team.is_some() {
+            self.delete_set_branch(ui, r, b, st, silent.or(act));
+        }
+    }
+
+    /// **Delete the branch…** of a branch over a working set: its maker's,
+    /// once main has all of it; asked again first.
+    fn delete_set_branch(
+        &mut self,
+        ui: &mut egui::Ui,
+        r: &Ready,
+        b: &RouteBranchRow,
+        st: &BranchStanding,
+        act: Option<&str>,
+    ) {
+        let name = b.name.as_str();
+        let link = r.model.remote.as_ref().map(|r| &r.link);
+        let maker = format!("Its maker, {}, deletes it", b.maker);
+        let in_main = !b.routes.is_empty() && b.routes.iter().all(|r| r.merged);
+        let refused = if act.is_some() {
+            act
+        } else if link.is_none_or(|l| l.user != b.maker) {
+            Some(maker.as_str())
+        } else if link.is_some_and(|l| l.line == name) {
+            Some("It is the branch you work on: choose another one first")
+        } else if st.uncommitted || !in_main {
+            Some("Main does not have all of it: it is merged first")
+        } else {
+            None
+        };
+        if button(
+            ui,
+            "Delete the branch…",
+            refused,
+            "Main has all of it: takes it off the list. Asks again first",
+        ) {
+            self.net.delete = Some(name.to_owned());
+        }
+        if refused.is_some() || self.net.delete.as_deref() != Some(name) {
+            self.net.delete = None;
+            return;
+        }
+        ui.label(format!(
+            "The branch {name} is deleted. Main keeps what was merged, and its revisions stay in \
+             the history. Open reviews of it are closed. Not undone with ⌘Z."
+        ));
+        ui.horizontal(|ui| {
+            if ui.button("Delete").clicked() {
+                self.net.delete = None;
+                self.net.said = None;
+                self.net.calls.push(Call::Delete(name.to_owned()));
+            }
+            if ui.button("Cancel").clicked() {
+                self.net.delete = None;
+            }
+        });
     }
 
     /// *What this branch changes*, as the server tells it.

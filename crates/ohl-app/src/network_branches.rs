@@ -56,6 +56,8 @@ pub(crate) enum Call {
     Again,
     /// A question about a branch, or an act on it.
     Ask(BranchAsk),
+    /// This branch over a working set deleted.
+    Delete(String),
 }
 
 /// What an answer kept is of: a branch.
@@ -83,6 +85,11 @@ pub(crate) struct Acted {
 /// The branches over routes as the server told them.
 #[derive(Debug, Default)]
 pub(crate) struct NetBranches {
+    /// A branch over a working set the server is asked to delete: the
+    /// question's id, the branch.
+    deleting: Option<(u64, String, Instant)>,
+    /// How the last deletion ended, for the page: the branch, why not.
+    deleted: Option<(String, Result<String, String>)>,
     /// The questions sent, by id.
     waiting: BTreeMap<u64, (BranchAsk, Instant)>,
     /// The list, and when it was asked for if it did not come yet.
@@ -146,9 +153,26 @@ impl NetBranches {
         self.waiting.values().map(|(a, _)| a).find(|a| a.is_act())
     }
 
+    /// The branch the server is asked to delete.
+    pub(crate) fn deleting(&self) -> Option<&str> {
+        self.deleting.as_ref().map(|d| d.1.as_str())
+    }
+
     /// Something is waited for.
     pub(crate) fn busy(&self) -> bool {
-        !self.waiting.is_empty() || self.listing.is_some()
+        !self.waiting.is_empty() || self.listing.is_some() || self.deleting.is_some()
+    }
+
+    /// The server's answer to the deletion asked.
+    fn deletion_ended(&mut self, result: Result<String, String>) -> Option<String> {
+        let (_, branch, _) = self.deleting.take()?;
+        let said = match &result {
+            Ok(done) => done.clone(),
+            Err(why) => format!("branch {branch}: {why}"),
+        };
+        self.again();
+        self.deleted = Some((branch, result));
+        Some(said)
     }
 
     /// Where branch `branch` stands; what to ask when it is not known, or
@@ -321,6 +345,9 @@ impl NetBranches {
     /// The answer to edit `id`: an act of this page's, for the status
     /// line.
     pub(crate) fn acted(&mut self, id: u64, result: Result<String, String>) -> Option<String> {
+        if self.deleting.as_ref().is_some_and(|d| d.0 == id) {
+            return self.deletion_ended(result);
+        }
         let (ask, _) = self.waiting.remove(&id)?;
         Some(self.ended(ask, result))
     }
@@ -352,6 +379,10 @@ impl NetBranches {
                 NO_ANSWER
             };
             self.answered(id, Err(why.into()));
+        }
+        if (self.deleting.as_ref()).is_some_and(|(_, _, at)| all || at.elapsed() > ANSWER_MAX) {
+            let why = "no answer from the server: whether it was deleted shows in the list";
+            self.deletion_ended(Err(why.into()));
         }
         if self
             .listing
@@ -400,8 +431,11 @@ pub(crate) fn no_act(model: &Model) -> Option<String> {
     if let Some(why) = r.plugins.as_ref().and_then(|p| p.read_only.clone()) {
         return Some(why);
     }
-    of(model)?
-        .acting()
+    let n = of(model)?;
+    if let Some(branch) = n.deleting() {
+        return Some(format!("The server is asked to delete {branch}: a moment"));
+    }
+    n.acting()
         .map(|a| format!("The server is asked to {}: a moment", a.describe()))
 }
 
@@ -460,6 +494,24 @@ pub(crate) fn exchange(r: &mut Ready, page: &mut RoutesPage) {
                 }
             }
             Call::Again => n.branches.again(),
+            // (The operation a shared project's branches are deleted by, by
+            // the server's rules for this branch.)
+            Call::Delete(branch) if silent.is_none() && n.branches.deleting.is_none() => {
+                n.branches.paced(true, now);
+                let id = remote.link.next_id();
+                let sent = remote.link.send(ClientMsg::RequestOn {
+                    id,
+                    model: n.model.clone(),
+                    op: ohl_server::Op::DeleteLine {
+                        name: branch.clone(),
+                    },
+                    line: ohl_session::versions::MAIN.into(),
+                });
+                n.branches.deleting = Some((id, branch, now));
+                if let Err(e) = sent {
+                    n.branches.deletion_ended(Err(e));
+                }
+            }
             Call::Ask(ask) if silent.is_none() && n.branches.paced(ask.is_act(), now) => {
                 let id = remote.link.next_id();
                 let sent = remote.link.send(ClientMsg::OnBranch {
@@ -477,6 +529,9 @@ pub(crate) fn exchange(r: &mut Ready, page: &mut RoutesPage) {
     }
     for a in std::mem::take(&mut n.branches.acted) {
         page.acted(a);
+    }
+    if let Some((branch, result)) = n.branches.deleted.take() {
+        page.branch_deleted(&branch, result);
     }
 }
 

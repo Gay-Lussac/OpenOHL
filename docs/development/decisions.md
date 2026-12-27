@@ -331,6 +331,8 @@ Built, in active development (not approved yet). [The guide](../user-guide/versi
 - **The same messages**, no new version: a server that lists such branches says so; of one that does not, the page says it.
 - **Who may is unchanged**: its maker and its team, by their rights on main. It is told to them and to who sees the whole
   model.
+- **Deleted there too, once main has all of it**, by its maker, asked again first; the server's rule is unchanged (its
+  maker, whatever the state). OHL-Server's Branches page does not list these branches and says where they are.
 - **Not reviewed route by route.** What it changes on a built or protected route goes in by that route's admin. A project
   file brought back is a branch over routes, which somebody approves; the page points there.
 

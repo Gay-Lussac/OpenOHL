@@ -799,8 +799,15 @@ it: its maker, or a user it is *shared with*, merges it, whole.
 2. Read what changes on main, and settle the conflicts: where main changed
    the same object since, *keep main's* or *take* the branch's.
 3. **Merge**.
+4. Once it says *main has all of it*, its maker takes it off the list with
+   **Delete the branch…**: what goes and what stays is said, then
+   **Delete** or **Cancel**. Main keeps what was merged and the branch's
+   revisions stay in the history; its open reviews are closed. ⌘Z does not
+   bring it back.
 
 ![A branch over a working set on a network: Merge into main shows the structure both changed, with the choice, and what changes on main](../images/project/versions-network-set-merge.png)
+
+![Delete the branch on a branch over a working set main has all of: what goes and what stays, Delete and Cancel](../images/project/versions-network-set-delete.png)
 
 | Shown | Why |
 |---|---|
@@ -809,10 +816,12 @@ it: its maker, or a user it is *shared with*, merges it, whole.
 | *branch "main" is protected* | An admin merges it, or a review of the whole line. |
 | *you may not change on main: …* | Somebody who may, of its team, merges it. |
 | **What this branch changes…**, **Members and rights…** greyed out | Such a branch has neither. |
+| **Delete the branch…** greyed out | Its reason on hover: main does not have all of it yet, you are not its maker, or it is the branch you work on. |
 | *branches over a working set … are not listed* | The server is older than 2026-12-27: update it. |
 
 It is listed to its maker, to the users it is shared with and to who sees the
-whole line.
+whole line — here only: the Branches page of OHL-Server lists the branches over
+routes.
 
 **Not on this page yet**, on a network: making, widening and dropping a
 branch, bringing main's changes in, members' rights (in

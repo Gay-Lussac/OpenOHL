@@ -807,8 +807,10 @@ impl App {
             "The branches over routes you may see: who made each, which routes it covers, what \
              waits for an approval and which others touch the same objects.",
             "Click a branch for what it changes, its members and rights. Branches come from \
-             work brought back to the network (ohl network import-branches). The server takes \
-             approvals and merges, but no program has a window for them on a network yet.",
+             work brought back to the network. They are submitted, approved and merged in \
+             OHL-Design: Versions › Revisions, tags and reviews, the Routes page. Branches over \
+             a working set (offline work brought back as a bundle) are not listed here: they \
+             have no members and rights of their own, and OHL-Design lists and merges them.",
         );
         let st = &mut self.pages.routes;
         let Some(c) = &mut self.conn else { return };
