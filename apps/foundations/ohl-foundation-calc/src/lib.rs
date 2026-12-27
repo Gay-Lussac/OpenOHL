@@ -40,6 +40,7 @@ pub mod broms;
 mod carried;
 pub mod column;
 pub mod downhill;
+pub mod feet;
 mod fine;
 mod footings;
 pub mod frame;

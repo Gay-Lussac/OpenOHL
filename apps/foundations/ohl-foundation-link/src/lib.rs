@@ -18,7 +18,6 @@
 
 pub mod check;
 pub mod check_report;
-pub mod feet;
 pub mod library;
 mod made;
 mod on_line;

@@ -10,7 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ohl_core::units::Length;
-use ohl_document::{Column, Document, Table};
+use ohl_document::{Block, Column, Document, Table};
 use ohl_foundation_model::boreholes::Borehole;
 use ohl_foundation_model::foundation::{Anchorage, Contact, Fill, PitFill};
 use ohl_foundation_model::ground::GroundProfile;
@@ -21,6 +21,7 @@ use ohl_foundation_model::piles::PileRow;
 
 use crate::Input;
 use crate::column::Under;
+use crate::feet::Places;
 use crate::footings::PULLS;
 use crate::result::{
     BeamForces, CaseResult, FootResult, Kind, MethodResult, NOT_COMPLETE, Results, Side, Value,
@@ -32,6 +33,10 @@ pub const NOT_CHECKED: &str = "Calculated, not checked: no norm plugin. The rati
                                over the resistance a published method gives, without a factor on \
                                loads, ground or resistance except those already in the inputs; \
                                they are no verdict.";
+
+/// The heads of the columns of feet, and of beams by the feet they are between.
+pub(crate) const FOOT: &str = "Foot";
+const BEAM: &str = "Beam";
 
 /// How a note begins that says what is not on the safe side.
 const UNSAFE: &str = "NOT ON THE SAFE SIDE";
@@ -366,7 +371,7 @@ fn columns_table(g: &GroundProfile, under: &[Under]) -> Option<Table> {
     if under.is_empty() {
         return None;
     }
-    let mut head = vec![Column::text("Foot")];
+    let mut head = vec![Column::text(FOOT)];
     head.extend(
         (g.layers.iter().enumerate())
             .map(|(k, l)| Column::text(format!("{} {} [m]", k + 1, l.name))),
@@ -761,7 +766,7 @@ fn utmost(m: &MethodResult, k: usize) -> bool {
 fn loads_table(input: &Input, r: &Results, has: impl Fn(usize) -> bool) -> Table {
     let mut t = Table::new(vec![
         Column::text("Load case"),
-        Column::text("Foot"),
+        Column::text(FOOT),
         Column::text("Clause"),
         Column::num("Fx (kN)"),
         Column::num("Fy (kN)"),
@@ -859,7 +864,7 @@ fn missing_loads(doc: &mut Document, input: &Input) {
     }
 }
 
-fn method(doc: &mut Document, m: &MethodResult, which: LoadCases) {
+fn method(doc: &mut Document, m: &MethodResult, which: LoadCases, places: &Places) {
     doc.h3(m.title);
     doc.note(format!("Source: {}.", m.source));
     if !m.missing.is_empty() {
@@ -907,7 +912,7 @@ fn method(doc: &mut Document, m: &MethodResult, which: LoadCases) {
     if let Some(c) = m.governing.map(|k| &m.cases[k])
         && !c.beams.is_empty()
     {
-        frame(doc, c);
+        frame(doc, c, places);
     }
     // (Of the load cases left out too: each thing once, with the first one it
     // is said of.)
@@ -1041,15 +1046,15 @@ fn profile(doc: &mut Document, c: &CaseResult) {
 }
 
 /// The beams of a frame under one case: their moments drawn, and by place.
-fn frame(doc: &mut Document, c: &CaseResult) {
+fn frame(doc: &mut Document, c: &CaseResult, places: &Places) {
     doc.figure(
-        around(&c.beams),
+        around(&c.beams, places),
         "Bending moments of the frame's beams under the case named governing, on the side that is \
          stretched (kN·m): the four beams one after the other round the frame, between their \
          footings (grey).",
     );
     let mut t = Table::new(vec![
-        Column::text("Beam"),
+        Column::text(BEAM),
         Column::num("Axial force, pulled above 0 (kN)"),
         Column::num("Twisting moment (kN·m)"),
         Column::num("Level shear force (kN)"),
@@ -1081,7 +1086,7 @@ fn frame(doc: &mut Document, c: &CaseResult) {
 }
 
 /// The moments of a frame's beams, the frame laid out in one line.
-fn around(beams: &[BeamForces]) -> String {
+fn around(beams: &[BeamForces], places: &Places) -> String {
     const WIDE: f64 = 170.0;
     const PAD: f64 = 18.0;
     const HIGH: f64 = 90.0;
@@ -1089,7 +1094,7 @@ fn around(beams: &[BeamForces]) -> String {
     let most = (beams.iter().flat_map(|b| &b.stations))
         .map(|s| s.moment.abs())
         .fold(1e-9, f64::max);
-    let mut out = "<svg viewBox=\"0 0 850 232\" width=\"100%\" style=\"max-width:850px\" \
+    let mut out = "<svg viewBox=\"0 0 850 246\" width=\"100%\" style=\"max-width:850px\" \
                    font-family=\"sans-serif\" font-size=\"11\">"
         .to_owned();
     // Round the frame: the third and the fourth beam run back.
@@ -1129,11 +1134,16 @@ fn around(beams: &[BeamForces]) -> String {
                 AXIS - 6.0
             );
             if at == left || k == 3 {
-                out += &format!(
-                    "<text x=\"{:.1}\" y=\"228\" text-anchor=\"middle\">{}</text>",
-                    at + PAD / 2.0,
-                    escaped(&b.feet[foot])
-                );
+                // (Its id, and where it stands below.)
+                let id = &b.feet[foot];
+                let place = places.of_foot(id).unwrap_or_default();
+                for (y, text) in [(228, id.as_str()), (242, place)] {
+                    out += &format!(
+                        "<text x=\"{:.1}\" y=\"{y}\" text-anchor=\"middle\">{}</text>",
+                        at + PAD / 2.0,
+                        escaped(text)
+                    );
+                }
             }
         }
         for s in [b.stations.first(), b.stations.last()]
@@ -1499,6 +1509,7 @@ pub fn calculation(
     which: LoadCases,
     also: &[&str],
 ) {
+    let (from, places) = (doc.blocks.len(), Places::of(&input.loads.feet));
     let methods = || {
         (r.feet.iter().flat_map(|f| &f.methods))
             .chain(r.together())
@@ -1600,7 +1611,7 @@ pub fn calculation(
             doc.table(t);
         }
         for m in &f.methods {
-            method(doc, m, which);
+            method(doc, m, which, &places);
         }
     }
     if let Some(s) = &r.slope {
@@ -1609,10 +1620,38 @@ pub fn calculation(
     if r.together().next().is_some() {
         doc.h2("The structure with all its feet");
         for m in r.together() {
-            method(doc, m, which);
+            method(doc, m, which, &places);
         }
     }
     hold::report::section(doc, &r.inside, which);
+    with_places(&mut doc.blocks[from..], &places);
+}
+
+/// Every foot named in `blocks` with where it stands, in the words and in the
+/// columns of feet: the results have the ids alone.
+///
+/// Expected cost: the length of the words times the number of feet.
+fn with_places(blocks: &mut [Block], places: &Places) {
+    let say = |t: &mut String| *t = places.said(t);
+    for b in blocks {
+        match b {
+            Block::Heading(_, t) | Block::Para(t) | Block::Note(t) | Block::Verdict(_, t) => say(t),
+            Block::Figure { caption, .. } => say(caption),
+            Block::List(all) => all.iter_mut().for_each(say),
+            Block::Table(t) => {
+                let feet: Vec<bool> = (t.columns.iter())
+                    .map(|c| [FOOT, BEAM].contains(&c.name.as_str()))
+                    .collect();
+                for (cell, of_feet) in t.rows.iter_mut().flat_map(|r| r.0.iter_mut().zip(&feet)) {
+                    match of_feet {
+                        true => *cell = places.cell(cell),
+                        false => say(cell),
+                    }
+                }
+            }
+            Block::Pre(_) | Block::Part(..) | Block::Contents(_) | Block::PageBreak => {}
+        }
+    }
 }
 
 #[cfg(test)]

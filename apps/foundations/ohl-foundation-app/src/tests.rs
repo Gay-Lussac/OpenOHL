@@ -15,7 +15,7 @@ use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 
-use ohl_foundation_link::feet::Places;
+use ohl_foundation_calc::feet::Places;
 use ohl_foundation_model::choice::Choice;
 use ohl_structure_loads::{
     PlacedValues, foundation_choice_path, line_values_path, made_cases_path,

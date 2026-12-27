@@ -7,7 +7,7 @@
 
 use ohl_document::{Column, Document, Table};
 
-use crate::report::{LoadCases, assumed, shown, values};
+use crate::report::{FOOT, LoadCases, assumed, shown, values};
 use crate::result::{CaseResult, InsideResult, MethodResult, Value};
 use crate::{hold, sections};
 
@@ -136,7 +136,7 @@ fn cases(feet: &[(&str, &MethodResult)], which: LoadCases) -> Option<Table> {
     if heads.is_empty() {
         return None;
     }
-    let mut columns = vec![Column::text("Foot"), Column::text("Load case")];
+    let mut columns = vec![Column::text(FOOT), Column::text("Load case")];
     columns.extend((heads.iter()).map(|v| Column::num(format!("{} {}", v.name, v.symbol))));
     columns.push(Column::num("Demand / tests"));
     let compared = all().any(|(.., (_, c))| c.ratio.is_some());
@@ -163,7 +163,7 @@ fn cases(feet: &[(&str, &MethodResult)], which: LoadCases) -> Option<Table> {
 fn pieces(feet: &[(&str, &MethodResult)]) -> Option<Table> {
     let governs = |m: &&MethodResult| -> Option<CaseResult> { Some(m.cases[m.governing?].clone()) };
     let mut t = Table::new(vec![
-        Column::text("Foot"),
+        Column::text(FOOT),
         Column::text("Piece"),
         Column::num("Pull (kN)"),
         Column::num("Across (kN)"),
@@ -193,7 +193,7 @@ fn pieces(feet: &[(&str, &MethodResult)]) -> Option<Table> {
 /// The forces in the sections of what governs.
 fn along(feet: &[(&str, &MethodResult)]) -> Option<Table> {
     let mut t = Table::new(vec![
-        Column::text("Foot"),
+        Column::text(FOOT),
         Column::num("At (m)"),
         Column::num("Axial force N, pulled above 0 (kN)"),
         Column::num("Shear force V (kN)"),

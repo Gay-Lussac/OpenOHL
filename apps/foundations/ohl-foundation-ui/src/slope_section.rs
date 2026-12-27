@@ -8,8 +8,8 @@
 
 use eframe::egui;
 use egui::{Align2, Color32, FontId, Pos2, Shape as Paint, Stroke, pos2, vec2};
+use ohl_foundation_calc::feet::Places;
 use ohl_foundation_calc::slope::{Body, Slope, Under};
-use ohl_foundation_link::feet::Places;
 use ohl_foundation_model::ground::height_on;
 use ohl_foundation_model::loads::SupportLoads;
 

@@ -15,10 +15,10 @@ use ohl_foundation_calc::result::{Results, Value};
 
 use crate::Structure;
 use crate::check::{Calculated, Checked, Judged, Norm, Outcome, UNSAFE};
-use crate::feet::Places;
 use crate::open::{Open, open};
 use crate::parts::SLOPE;
 use crate::stands::{CREEP, MOST_CHANGED, MemberChange, OnGiving, short_state};
+use ohl_foundation_calc::feet::Places;
 
 /// Said over a calculation with checks beside it.
 const CALCULATOR: &str = "The methods below the checks are the calculator's: their ratios are \

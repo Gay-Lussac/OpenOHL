@@ -6,13 +6,13 @@
 //! SIDE ([`ohl_foundation_link::open`]), and the rows of the table.
 
 use ohl_document::Document;
+use ohl_foundation_calc::feet::Places;
 use ohl_foundation_calc::hold::report::largest;
 use ohl_foundation_calc::report::{LoadCases, disagree, ratio, shown, summary};
 use ohl_foundation_calc::result::{CaseResult, MethodResult};
 use ohl_foundation_calc::sections::BEAM;
 use ohl_foundation_link::check::{Calculated, Judged, Outcome};
 use ohl_foundation_link::check_report::{amount, kept, outcome, today, usage};
-use ohl_foundation_link::feet::Places;
 use ohl_foundation_link::open::{Open, open};
 use ohl_foundation_link::steel;
 use ohl_foundation_model::inside::{Profiles, What};

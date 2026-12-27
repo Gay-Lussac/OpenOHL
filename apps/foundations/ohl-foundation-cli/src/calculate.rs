@@ -11,12 +11,12 @@ use std::time::{Duration, Instant};
 
 use clap::Args;
 use ohl_core::budget::Budget;
+use ohl_foundation_calc::feet::Places;
 use ohl_foundation_calc::report::LoadCases;
 use ohl_foundation_calc::report::{NOT_CHECKED, summary};
 use ohl_foundation_calc::{Input, Results, RotationLimit, calculate, slope, within};
 use ohl_foundation_link::check::{Checked, Inside, Norm, check, lines};
 use ohl_foundation_link::check_report::{Head, report_headed, today, typed};
-use ohl_foundation_link::feet::Places;
 use ohl_foundation_link::stands::strength_known;
 use ohl_foundation_link::{Giving, OnGiving, steel};
 use ohl_foundation_model::inside::Profiles;

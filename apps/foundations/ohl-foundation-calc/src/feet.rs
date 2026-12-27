@@ -48,29 +48,36 @@ impl Places {
         }
     }
 
+    /// Where the foot `id` stands: "ahead, left" (none: a single foot).
+    pub fn of_foot(&self, id: &str) -> Option<&str> {
+        self.0.get(id).map(String::as_str)
+    }
+
     /// The foot `id` with where it stands: "body-L0-2 (ahead, left)".
     pub fn named(&self, id: &str) -> String {
-        match self.0.get(id) {
+        match self.of_foot(id) {
             Some(place) => format!("{id} ({place})"),
             None => id.to_owned(),
         }
     }
 
     /// `text` with where it stands after each foot it names: "foot body-L0-2
-    /// (ahead, left): pulled up", "feet A (…), B (…) too".
+    /// (ahead, left): pulled up", "feet A (…), B (…) too", "between two feet, A
+    /// (…) and B (…)".
     ///
     /// Expected cost: the length of `text` times the number of feet.
     pub fn said(&self, text: &str) -> String {
-        const WORDS: [&str; 2] = ["foot ", "feet "];
+        const WORDS: [&str; 3] = ["foot ", "feet ", "feet, "];
         let mut out = String::with_capacity(text.len());
         let mut rest = text;
         loop {
             let low = rest.to_ascii_lowercase();
-            let Some(at) = WORDS.iter().filter_map(|w| low.find(w)).min() else {
+            let first = WORDS.iter().filter_map(|w| Some((low.find(w)?, *w))).min();
+            let Some((at, of)) = first else {
                 return out + rest;
             };
-            let several = low[at..].starts_with(WORDS[1]);
-            let (before, after) = rest.split_at(at + WORDS[0].len());
+            let several = of != WORDS[0];
+            let (before, after) = rest.split_at(at + of.len());
             // (Not of "a barefoot …".)
             let word = !before[..at].ends_with(char::is_alphanumeric);
             out += before;
@@ -79,13 +86,27 @@ impl Places {
                 out += &self.named(id);
                 rest = &rest[id.len()..];
                 // (The next of several.)
-                match rest.strip_prefix(", ").filter(|_| several) {
-                    Some(next) if self.first(next).is_some() => {
-                        out += ", ";
+                let next = [", ", " and "].into_iter().filter(|_| several);
+                let mut next = next.filter_map(|w| Some((w, rest.strip_prefix(w)?)));
+                match next.find(|(_, next)| self.first(next).is_some()) {
+                    Some((between, next)) => {
+                        out += between;
                         rest = next;
                     }
-                    _ => break,
+                    None => break,
                 }
+            }
+        }
+    }
+
+    /// The foot in a cell that has its id alone, and the two of a beam between
+    /// them ("A–B").
+    pub fn cell(&self, text: &str) -> String {
+        match self.0.contains_key(text) {
+            true => self.named(text),
+            false => {
+                let ends: Vec<String> = text.split('–').map(|id| self.named(id)).collect();
+                ends.join("–")
             }
         }
     }
@@ -190,6 +211,15 @@ mod tests {
                  too; feet that give",
             ),
             ("Feet at their resistance: 2", "Feet at their resistance: 2"),
+            (
+                "between two feet, L-1 and L-10, and at both feet, a wind",
+                "between two feet, L-1 (behind, left) and L-10 (behind, right), and at both \
+                 feet, a wind",
+            ),
+            (
+                "the line through feet L-1 and B2",
+                "the line through feet L-1 (behind, left) and B2 (ahead, right)",
+            ),
             ("a barefoot B2", "a barefoot B2"),
             ("größe, foot B2", "größe, foot B2 (ahead, right)"),
         ] {
@@ -197,6 +227,14 @@ mod tests {
         }
         assert_eq!(p.said(&p.said("foot L-1: x")), p.said("foot L-1: x"));
         assert!(p.line().unwrap().contains("L-1 (behind, left); L-10 ("));
+        // (A cell of a table.)
+        for (cell, with) in [
+            ("L-1", "L-1 (behind, left)"),
+            ("L-1–B2", "L-1 (behind, left)–B2 (ahead, right)"),
+            ("", ""),
+        ] {
+            assert_eq!(p.cell(cell), with);
+        }
         // A single foot needs no place.
         let one = feet(&[("pole", 0.0, 0.0)]);
         assert_eq!(one.said("foot pole: down"), "foot pole: down");

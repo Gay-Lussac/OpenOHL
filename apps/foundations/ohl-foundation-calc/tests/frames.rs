@@ -5,6 +5,7 @@
 //! Footings tied by beams: against separate footings, one stiff body, the
 //! program of the structures and calculations by hand (invented numbers).
 
+use ohl_foundation_calc::feet::Places;
 use ohl_foundation_calc::frame::{Base, Beam, Bed, Corner, Frame, Load, Pulled};
 use ohl_foundation_calc::framed::{BEARING, FORCES};
 use ohl_foundation_calc::report::{document, summary};
@@ -151,6 +152,59 @@ fn near(a: f64, b: f64, rel: f64) {
 }
 
 /// Beams as good as not there: every result is that of separate footings.
+/// The report has every foot with where it stands: in its headings, in the
+/// columns of feet and of beams, under the drawing of the moments; the results
+/// have the ids alone.
+#[test]
+fn the_report_says_where_each_foot_stands() {
+    let loads = loads(&[TIP]);
+    let (foundation, ground) = (
+        FoundationType::parse(&format!("{PAD}{TIED}")).unwrap(),
+        GroundProfile::parse(SAND).unwrap(),
+    );
+    let input = Input {
+        foundation: &foundation,
+        ground: &ground,
+        loads: &loads,
+        rotation_limit: None,
+        software: "test",
+    };
+    let r = calculate(&input).unwrap();
+    let doc = document(&input, &r, "2026-12-27");
+    let places = Places::of(&loads.feet);
+    let (mut feet, mut beams) = (0, 0);
+    for t in doc.tables() {
+        for (k, c) in t.columns.iter().enumerate() {
+            for cell in t.rows.iter().map(|r| &r.0[k]).filter(|c| !c.is_empty()) {
+                match c.name.as_str() {
+                    "Foot" => {
+                        let id = cell.split(' ').next().unwrap();
+                        assert_eq!(*cell, places.named(id));
+                        assert!(cell.contains(" ("), "{cell}");
+                        feet += 1;
+                    }
+                    "Beam" => {
+                        assert_eq!(cell.matches(" (").count(), 2, "{cell}");
+                        beams += 1;
+                    }
+                    _ => assert!(!cell.contains("foot F1:"), "{cell}"),
+                }
+            }
+        }
+    }
+    assert!(feet >= 4 && beams == 4, "{feet} {beams}");
+    let html = doc.html();
+    for said in [
+        "<h2>Methods, foot F0 (behind, left)</h2>",
+        "<td>F1 (behind, right)–F2 (ahead, right)</td>",
+        ">behind, right</text>",
+    ] {
+        assert!(html.contains(said), "{said}");
+    }
+    assert_eq!(r.feet[0].foot, "F0");
+    assert!(!summary(&r).iter().any(|l| l.contains("(behind, ")));
+}
+
 #[test]
 fn beams_without_stiffness_leave_separate_footings() {
     let thin = TIED

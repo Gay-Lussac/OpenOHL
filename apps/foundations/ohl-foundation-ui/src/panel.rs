@@ -11,11 +11,11 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant, SystemTime};
 
 use eframe::egui;
+use ohl_foundation_calc::feet::Places;
 use ohl_foundation_calc::report::LoadCases;
 use ohl_foundation_calc::{hold, sections};
 use ohl_foundation_link::FootMovements;
 use ohl_foundation_link::check::{Checked, Offered, Outcome, code, offered, parameters_file};
-use ohl_foundation_link::feet::Places;
 use ohl_foundation_link::open::{HERE, Lack, METHOD, Point, SETTLE, STRUCTURE, clipped};
 use ohl_foundation_link::stands::{CREEP, MOST_CHANGED, MemberChange, OnGiving, short_state};
 use ohl_foundation_link::steel::SteelInside;

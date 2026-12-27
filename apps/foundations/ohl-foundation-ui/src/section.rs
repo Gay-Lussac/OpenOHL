@@ -10,7 +10,7 @@
 
 use eframe::egui;
 use egui::{Align2, Color32, FontId, Pos2, Rect, Shape as Paint, Stroke, Vec2, pos2, vec2};
-use ohl_foundation_link::feet::place;
+use ohl_foundation_calc::feet::place;
 use ohl_foundation_model::bodies::{Body, Part as Of, Shape};
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_ui::tool_window;

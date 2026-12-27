@@ -29,8 +29,8 @@ use serde::{Deserialize, Serialize, Serializer};
 
 use crate::RIGID;
 use crate::check::{Checked, Judged, Outcome, UNSAFE};
-use crate::feet::Places;
 use crate::stands;
+use ohl_foundation_calc::feet::Places;
 
 /// Over what keeps a foundation from passing.
 pub const SETTLE: &str = "To settle, no pass before";
