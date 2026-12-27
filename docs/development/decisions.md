@@ -8,6 +8,25 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (equipment fixed to a structure)
+
+**Decision (2026-12-27):** "you can move ahead with the smaller items and equipment on pylons". Roadmap O21. Built, in active development (not approved yet).
+[Guide](../user-guide/structure-loads.md#equipment-fixed-to-the-structure), [theory](../theory/structure-wind.md#equipment-fixed-to-a-structure), [file](../user-guide/structure-library.md#equipment).
+
+- **What was wrong:** a switch, an antenna, a platform or a cable end had no place in a structure type. A load typed in the
+  model's own case acted there only: the line's cases were checked without it. Not on the safe side, and not said.
+- **Now** a structure type carries pieces of equipment, each at a joint or, on a pole, at a place. Weight, wind, ice and
+  snow act in every load case, with that case's factors, wind direction and local factors, in the member and pole checks,
+  the calculation levels 3 and 4, the list of structure loads, OHL-Structure's results, member sizing and exports, and the
+  loads on foundations.
+- **With it and without it:** equipment can relieve a member, so each case is worked out both ways and the larger usage
+  counts; a pole at each end of the weight, the ice and the wind. A lattice with equipment takes two solves a case.
+- **Values left out are said**, NOT ON THE SAFE SIDE, never taken as nothing. So is a lever at a joint where only bars meet.
+- **A load typed for the same equipment** keeps acting; the results say that both act.
+- **Structure file version 44**, only for a file with equipment. Without equipment no result changes.
+- **Not in it:** the equipment's own strength, its brackets and bolts; a piece on one structure of the line only (a type of
+  its own); the line's bill of materials.
+
 ## 2026-12-27 (a terrain background for the server: a window to make it, and less for the edits' thread)
 
 Built, in active development (not approved yet): what was left of the second step of roadmap O50.

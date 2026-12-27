@@ -4347,6 +4347,22 @@ to be said by whoever models it.
 > **Decision (2026-11-10):** Agreed in principle; kept on the roadmap for
 > now, not built yet.
 
+> **Decision (2026-12-27):** "you can move ahead with the smaller items and
+> equipment on pylons"
+
+**Built 2026-12-27, in active development, not approved yet:** a structure type
+carries pieces of equipment (`[[equipment]]`, structure file version 44), in
+every load case and every check, edited and drawn in OHL-Structure
+([user guide](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/structure-loads.md#equipment-fixed-to-the-structure),
+[theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/structure-wind.md#equipment-fixed-to-a-structure)).
+Open:
+1. A piece on one structure of the line only, without a type of its own: the
+   line file would hold it.
+2. The box drawn in OHL-Design's 3D view, and equipment in the line's bill of
+   materials.
+3. The equipment's fixing: its brackets and bolts, the local bending of the
+   member that holds it.
+
 ### O44. Automatic joint layout
 From the plan of 2026-11-18 (asked: "a plan for an automatic setting on
 the joints … so that you can click on a button and it makes the
