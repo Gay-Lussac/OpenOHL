@@ -296,7 +296,7 @@ impl FoundationPanel {
         {
             found::short(f, ui);
         }
-        if which == Which::Foundation {
+        if which != Which::Feet {
             self.steps_row(ui, host);
         }
         ui.separator();

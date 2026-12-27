@@ -129,6 +129,25 @@ pub(crate) fn comment(doc: &mut DocumentMut, way: &str, text: &str) {
     }
 }
 
+/// Adds `text` to the comment behind the value at `way`, where it has a line of
+/// its own and does not say it yet.
+pub(crate) fn remark(doc: &mut DocumentMut, way: &str, text: &str) {
+    let (table, key) = split(way);
+    if let Some(Node::Lines(t)) = at(doc, table, false)
+        && let Some(v) = t.get_mut(key).and_then(Item::as_value_mut)
+    {
+        let old = v.decor().suffix().and_then(|s| s.as_str()).unwrap_or("");
+        let old = old.trim_end();
+        if !old.contains(text) {
+            let new = match old.contains('#') {
+                true => format!("{old}; {text}"),
+                false => format!("  # {text}"),
+            };
+            v.decor_mut().set_suffix(new);
+        }
+    }
+}
+
 /// A value read, to be written (none: of a kind no file here has).
 pub(crate) fn value_of(v: &toml::Value) -> Option<Value> {
     Some(match v {

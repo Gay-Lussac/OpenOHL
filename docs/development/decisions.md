@@ -294,6 +294,28 @@ Built, in active development (not approved yet). No calculation and no format ch
 - **A new foundation is drawn as soon as the measures of its shape are there**, before its id, weights and origins are.
   Before, nothing was seen until the last field was filled in. It still cannot be run without them.
 
+## 2026-12-27 (foundations: a layer's underside dragged)
+
+Built, in active development (not approved yet). No calculation and no format changes. Guide:
+[Drag a layer's underside](../user-guide/foundations-app.md#drag-a-layers-underside); roadmap: OHL-Foundations point 14.
+
+- **The depth lies on a step, not the way dragged**: 5 cm to begin with, set on the page, the same steps as for the sizes
+  of a foundation. The ground is not known better, and a round depth is seen to be one somebody chose.
+- **With boreholes it is dragged at a borehole**, not between two: only there the file has a depth. What lies between
+  follows. A borehole's end is not dragged; it says how far somebody looked.
+- **The Section can be drawn as far as the boreholes.** They stand farther out than the feet, and without that there would
+  seldom be one to take hold of.
+- **What is dragged is to be confirmed.** A depth from a test, a report or records becomes *assumed* with its whole
+  borehole, since the format has one origin for all values of a borehole. That marks more than was changed, which is the
+  safe side.
+- **Without boreholes only a comment in the file says so**, because a layer's own depth has no origin in the format. The
+  guide names it.
+- **A typed depth gets no mark**, as in the table: somebody copies a report there.
+
+> **Open question:** an origin of its own for each depth, in a borehole and in a layer. It needs a new version of the
+> ground's format; then every result could name the one depth that is to be confirmed. Recommended: with the next change
+> of that format.
+
 ## 2026-12-26 (foundations: boreholes on the ground)
 
 Built, in active development (not approved yet). No calculation and no format changes. Guide:

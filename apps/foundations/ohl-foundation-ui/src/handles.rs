@@ -3,21 +3,21 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! A size of the foundation dragged in the 3D view or in the Section, or
-//! typed there where it stands ([`crate::measures`]). Only on the page
-//! Measures: elsewhere a drag turns the view and changes nothing. What is
-//! dragged is written into the text as if it were typed in its field, one step
+//! typed there where it stands ([`crate::measures`]); in the Section the
+//! undersides of the ground's layers too ([`crate::undersides`]). Each only on
+//! the page of its file, Measures or Ground layers: elsewhere a drag turns the
+//! view and changes nothing. What is dragged is written into the text as if it were typed in its field, one step
 //! to undo for the whole drag.
 
 use eframe::egui;
 use egui::{Align2, Color32, FontId, Key, Modifiers, Pos2, Rect, Stroke, pos2, vec2};
-use ohl_foundation_model::foundation::FoundationType;
 use ohl_render::Camera;
 use ohl_ui::messages::error_label;
 use ohl_ui::tool_window;
 
 use crate::forms;
 use crate::lie::{Lie, lowest};
-use crate::measures::{Measure, Under, measures};
+use crate::measures::{Mark, Measure, Under, measures};
 use crate::of_line::OfLine;
 use crate::pages::Page;
 use crate::panel::{FoundationPanel, Host};
@@ -26,6 +26,9 @@ use crate::section::{Cut, Sheet, in_cut};
 
 /// Its section of the user guide.
 pub const HANDLES_GUIDE: (&str, &str) = ("user-guide/foundations-app", "drag-a-size");
+
+/// That of the undersides of layers.
+pub const DEPTHS_GUIDE: (&str, &str) = ("user-guide/foundations-app", "drag-a-layers-underside");
 
 /// How near the pointer has to be, px.
 const REACH: f32 = 9.0;
@@ -39,6 +42,13 @@ const STEPS_HELP: &str = "Squares in the 3D view and in the Section mark the siz
      steps (0: to the mm; a lean in whole degrees). Hold Alt to go without them, Escape takes the drag back. A \
      click on a square opens a field for the exact value. It changes the drawing and the file as a \
      value typed below does, and nothing is calculated before Run.";
+
+const DEPTHS_HELP: &str = "In the Section, squares mark the undersides of the layers: each can be \
+     dragged up or down, with boreholes at each borehole in the cut. The depth itself lies on these \
+     steps (0: to the mm). Hold Alt to go without them, Escape takes the drag back. A click on a \
+     square opens a field for the exact value. A depth from a test, a report or records that is \
+     dragged is marked: to be confirmed. The same steps hold for the sizes on the page Measures and \
+     for places clicked.";
 
 /// Where sizes are dragged.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -147,7 +157,7 @@ pub(crate) struct Handles {
     /// Those whose handles are shown in the 3D view: a foot and a beam.
     near: [Option<Under>; 2],
     /// Where the last ones were drawn: in the 3D view, in the Section.
-    shown: [Vec<(&'static str, Pos2)>; 2],
+    shown: [Vec<(String, Pos2)>; 2],
 }
 
 impl Handles {
@@ -183,8 +193,8 @@ pub(crate) fn stepped(m: &Measure, value: f64, cm: f64) -> f64 {
 }
 
 /// What stands at `m` in the file, in words.
-fn says(p: &Picked<FoundationType>, m: &Measure) -> String {
-    let kind = forms::field(FoundationType::FORM, &m.way).map(|f| f.kind);
+fn says<T: Kept>(p: &Picked<T>, m: &Measure) -> String {
+    let kind = forms::field(T::FORM, &m.way).map(|f| f.kind);
     let value = p.value(&m.way).and_then(bare);
     match (value, kind) {
         (Some(v), Some(kind)) => forms::shown(kind, v),
@@ -198,18 +208,22 @@ pub(crate) fn wrong<T: Kept>(p: &Picked<T>) -> Vec<String> {
     p.looked.problems.iter().map(|w| w.text.clone()).collect()
 }
 
-/// Writes `value` at `m`; `field`: the changes it is one step with. What
-/// cannot be now and is not `known`.
-pub(crate) fn write(
-    p: &mut Picked<FoundationType>,
+/// Writes `value` at `m`, with its `mark` where it gets one; `field`: the
+/// changes it is one step with. What cannot be now and is not `known`.
+pub(crate) fn write<T: Kept>(
+    p: &mut Picked<T>,
     m: &Measure,
     value: toml_edit::Value,
+    mark: Option<&Mark>,
     field: &str,
     known: &[String],
 ) -> Result<(), String> {
     p.editing.unread.remove(&m.way);
-    p.doc.edit(m.name, Some(field), |d| {
-        FoundationType::change(d, |d| crate::tree::set(d, &m.way, value))
+    p.doc.edit(&m.name, Some(field), |d| {
+        T::change(d, |d| {
+            crate::tree::set(d, &m.way, value)?;
+            mark.map_or(Ok(()), |mark| mark.on(d, &m.way))
+        })
     })?;
     p.follow();
     match wrong(p).into_iter().find(|w| !known.contains(w)) {
@@ -272,20 +286,296 @@ pub(crate) fn words_beside(
     }
 }
 
+/// A drawing with what can be dragged on it.
+struct On<'a> {
+    r: &'a egui::Response,
+    paper: &'a dyn Paper,
+    all: &'a [(Measure, Pos2)],
+    view: View,
+    /// The button is down.
+    down: bool,
+    /// The steps set, cm.
+    cm: f64,
+}
+
+impl On<'_> {
+    /// Whether the pointer is theirs, and whether something of `p` was taken
+    /// hold of or written now.
+    fn drag<T: Kept>(&self, h: &mut Handles, p: &mut Picked<T>, ui: &mut egui::Ui) -> (bool, bool) {
+        let Self { r, paper, .. } = *self;
+        let mut begun = false;
+        let here = |v: View| v.is(self.view);
+        if h.drag.as_ref().is_some_and(|d| here(d.view)) {
+            self.go_on(h, p, ui);
+        }
+        let reach = |at: Pos2| {
+            (self.all.iter())
+                .map(|(m, p)| (m, p.distance(at)))
+                .filter(|(_, far)| *far <= REACH)
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .map(|(m, _)| m)
+        };
+        let idle = h.drag.is_none() && !h.given_up;
+        let hovered = (r.hover_pos().filter(|_| idle)).and_then(reach);
+        if idle && r.drag_started_by(egui::PointerButton::Primary) {
+            let press = ui.input(|i| i.pointer.press_origin());
+            let taken = press.and_then(|at| Some((reach(at)?, at)));
+            if let Some((m, start)) = taken.and_then(|(m, at)| Some((m, paper.pull(m, at)?))) {
+                // (What was typed before is a step of its own.)
+                p.doc.end();
+                begun = true;
+                h.exact = None;
+                h.drag = Some(Drag {
+                    from: m.clone(),
+                    start,
+                    view: self.view,
+                    had: says(p, m),
+                    known: wrong(p),
+                    asked: None,
+                    good: m.value,
+                    why: None,
+                });
+                self.go_on(h, p, ui);
+            }
+        } else if idle
+            && r.clicked()
+            && let Some(m) = r.interact_pointer_pos().and_then(reach)
+        {
+            let had = says(p, m);
+            h.exact = Some(Exact {
+                of: m.clone(),
+                view: self.view,
+                text: had.clone(),
+                had,
+                why: None,
+                fresh: true,
+            });
+        }
+        self.paint(h, p, ui, hovered);
+        if h.exact.as_ref().is_some_and(|e| here(e.view)) {
+            begun |= self.exact_ui(h, p, ui);
+        }
+        let mine = hovered.is_some() || h.drag.is_some() || h.given_up;
+        (mine, begun)
+    }
+
+    fn go_on<T: Kept>(&self, h: &mut Handles, p: &mut Picked<T>, ui: &mut egui::Ui) {
+        let Some(d) = &mut h.drag else {
+            return;
+        };
+        let field = d.field();
+        ui.ctx().request_repaint();
+        if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+            p.doc.give_up(&field);
+            p.follow();
+            h.drag = None;
+            h.given_up = self.down;
+            return;
+        }
+        let at = self.r.interact_pointer_pos();
+        let pulled = at.and_then(|at| self.paper.pull(&d.from, at));
+        if let Some(by) = pulled {
+            let free = ui.input(|i| i.modifiers.alt);
+            let cm = if free { 0.0 } else { self.cm };
+            let value = stepped(&d.from, d.from.moved(by - d.start), cm);
+            let kind = forms::field(T::FORM, &d.from.way).map(|f| f.kind);
+            let text = |v: f64| forms::typed_as(kind?, v, &d.had);
+            let unmoved = d.asked.is_none() && (value - d.from.value).abs() < 1e-9;
+            if d.asked != Some(value) && !unmoved {
+                d.asked = Some(value);
+                let mut put = |v: f64| match text(v) {
+                    Some(t) => {
+                        // (Drawn back to where it was: as if it had not been.)
+                        let mark = (v - d.from.value).abs() > 1e-9;
+                        let mark = d.from.mark.as_ref().filter(|_| mark);
+                        write(p, &d.from, t.into(), mark, &field, &d.known)
+                    }
+                    None => Ok(()),
+                };
+                d.why = put(value).err();
+                if d.why.is_none() {
+                    d.good = value;
+                } else {
+                    // As far as it can go: halfway between what can be and
+                    // what cannot, again and again, down to one step.
+                    let step = step_of(&d.from, cm);
+                    let (mut can, mut cannot) = (d.good, value);
+                    while (cannot - can).abs() > 1.5 * step {
+                        let half = ((can + cannot) / 2.0 / step).round() * step;
+                        if put(half).is_ok() {
+                            can = half;
+                        } else {
+                            cannot = half;
+                        }
+                    }
+                    d.good = can;
+                    let _ = put(can);
+                }
+            }
+        }
+        if !self.down {
+            p.doc.end();
+            h.drag = None;
+        }
+    }
+
+    fn paint<T: Kept>(&self, h: &Handles, p: &Picked<T>, ui: &egui::Ui, hovered: Option<&Measure>) {
+        let Self { r, paper, .. } = *self;
+        let painter = ui.painter_at(r.rect);
+        let drag = h.drag.as_ref().filter(|d| d.view.is(self.view));
+        let edge = Stroke::new(1.0, Color32::from_black_alpha(200));
+        for (m, at) in self.all {
+            let held = drag.is_some_and(|d| d.from.same(m));
+            let on = held || hovered.is_some_and(|o| o.same(m));
+            if drag.is_some() && !held {
+                continue;
+            }
+            // The way it goes.
+            let ahead = [0, 1, 2].map(|i| m.at[i] + 0.05 * m.out[i]);
+            if let Some(to) = paper.place(ahead).filter(|to| to.distance(*at) > 0.1) {
+                let way = (to - *at).normalized() * if on { 16.0 } else { 9.0 };
+                let line = [*at - way, *at + way];
+                painter.line_segment(line, Stroke::new(3.5, Color32::from_black_alpha(120)));
+                painter.line_segment(line, Stroke::new(1.5, HANDLE));
+            }
+            let half = if on { HALF + 1.5 } else { HALF };
+            let square = Rect::from_center_size(*at, vec2(half, half) * 2.0);
+            painter.rect_filled(square, 1.0, HANDLE);
+            painter.rect_stroke(square, 1.0, edge, egui::StrokeKind::Outside);
+            if !on {
+                continue;
+            }
+            ui.ctx().set_cursor_icon(match held {
+                true => egui::CursorIcon::Grabbing,
+                false => egui::CursorIcon::Grab,
+            });
+            let mut lines = vec![(format!("{}: {}", m.name, says(p, m)), None)];
+            match drag.and_then(|d| d.why.as_ref()) {
+                Some(why) => {
+                    let words = format!("No further: {why}");
+                    lines.push((words, Some(ui.visuals().error_fg_color)));
+                }
+                None if !held => {
+                    let weak = ui.visuals().weak_text_color();
+                    lines.push(("Drag it, or click to type it".to_owned(), Some(weak)));
+                }
+                None => {
+                    // (Only what is dragged: typed, it is what somebody says.)
+                    // (Of before the drag: marked now, it needs no other one.)
+                    let moved = drag.filter(|d| (d.good - d.from.value).abs() > 1e-9);
+                    if let Some(mark) = moved.and_then(|d| d.from.mark.as_ref()) {
+                        lines.push((mark.words(), Some(ui.visuals().warn_fg_color)));
+                    }
+                }
+            }
+            words_beside(ui, r.rect, *at, &lines);
+        }
+    }
+
+    /// The field at a size that was clicked: whether it was written.
+    fn exact_ui<T: Kept>(&self, h: &mut Handles, p: &mut Picked<T>, ui: &egui::Ui) -> bool {
+        let Some(e) = &mut h.exact else {
+            return false;
+        };
+        let at = self.all.iter().find(|(m, _)| m.same(&e.of)).map(|a| a.1);
+        let Some(at) = at else {
+            h.exact = None;
+            return false;
+        };
+        let id = egui::Id::new("foundation-exact-size");
+        let (enter, escape) = ui.input(|i| (i.key_pressed(Key::Enter), i.key_pressed(Key::Escape)));
+        let left = egui::Area::new(id)
+            .fixed_pos(at + vec2(14.0, 6.0))
+            .order(egui::Order::Foreground)
+            .show(ui.ctx(), |ui| {
+                egui::Frame::popup(ui.style()).show(ui, |ui| {
+                    ui.set_max_width(280.0);
+                    let left = ui.horizontal(|ui| {
+                        ui.label(&*e.of.name);
+                        let field = id.with("field");
+                        let edit = egui::TextEdit::singleline(&mut e.text)
+                            .id(field)
+                            .desired_width(90.0);
+                        let mut out = edit.show(ui);
+                        let r = &out.response;
+                        let label = format!("{}, exact", e.of.name);
+                        let text = e.text.clone();
+                        r.widget_info(|| {
+                            let kind = egui::WidgetType::TextEdit;
+                            let mut i = egui::WidgetInfo::labeled(kind, true, &label);
+                            i.current_text_value = Some(text.clone());
+                            i
+                        });
+                        if e.fresh {
+                            e.fresh = false;
+                            r.request_focus();
+                            // (Typed over at once.)
+                            let all = egui::text::CCursorRange::two(
+                                egui::text::CCursor::new(0),
+                                egui::text::CCursor::new(e.text.chars().count()),
+                            );
+                            out.state.cursor.set_char_range(Some(all));
+                            out.state.store(ui.ctx(), field);
+                            return false;
+                        }
+                        if r.changed() {
+                            e.why = None;
+                        }
+                        r.lost_focus()
+                    });
+                    ui.weak("Enter: written, Escape: left as it was");
+                    if let Some(why) = &e.why {
+                        error_label(ui, why);
+                    }
+                    left.inner
+                })
+            })
+            .inner
+            .inner;
+        if !left {
+            return false;
+        }
+        if escape || !enter {
+            h.exact = None;
+            return false;
+        }
+        let kind = forms::field(T::FORM, &e.of.way).map(|f| f.kind);
+        let Some(kind) = kind else {
+            return false;
+        };
+        if e.text.trim() == e.had {
+            h.exact = None;
+            return false;
+        }
+        let field = format!("exact {}", e.of.way);
+        let known = wrong(p);
+        p.doc.end();
+        let done = forms::read(kind, &e.text, &e.had)
+            .and_then(|value| write(p, &e.of, value, None, &field, &known));
+        let written = done.is_ok();
+        match done {
+            Ok(()) => {
+                p.doc.end();
+                h.exact = None;
+            }
+            Err(why) => {
+                p.doc.give_up(&field);
+                p.follow();
+                e.why = Some(why);
+                e.fresh = true;
+            }
+        }
+        ui.ctx().request_repaint();
+        written
+    }
+}
+
 impl FoundationPanel {
     /// The sizes that can be dragged now; `cut`: in the Section, those it
     /// goes through.
     pub(crate) fn sizes(&self, host: &Host, cut: Option<Cut>) -> Vec<Measure> {
         let of = (self.foundation.as_ref())
-            .filter(|p| {
-                self.page == Page::Foundation
-                    && p.drawn_now
-                    && !self.is_adding()
-                    && !self.is_copying()
-                    && !self.is_piling()
-                    && !self.is_barring()
-                    && !self.is_boring()
-            })
+            .filter(|p| self.page == Page::Foundation && p.drawn_now && !self.uses_a_tool())
             .and_then(Picked::drawn);
         let Some(f) = of else {
             return Vec::new();
@@ -373,7 +663,7 @@ impl FoundationPanel {
         self.drag_placed(ui, r, &paper, &all, View::Space)
     }
 
-    /// The same of `all` on the Section's drawing.
+    /// The same of `all` on the Section's drawing, sizes or depths.
     pub(crate) fn drag_sizes(
         &mut self,
         ui: &mut egui::Ui,
@@ -394,293 +684,44 @@ impl FoundationPanel {
         view: View,
     ) -> bool {
         let nr = usize::from(!view.is(View::Space));
-        self.handles.shown[nr] = all.iter().map(|(m, at)| (m.name, *at)).collect();
-        let down = ui.input(|i| i.pointer.primary_down());
-        self.handles.given_up &= down;
-        let here = |v: View| v.is(view);
-        if self.page != Page::Foundation || self.foundation.is_none() {
-            // (Another page or file: nothing is held any more.)
-            (self.handles.drag, self.handles.exact) = (None, None);
-            return false;
-        }
-        if self.handles.drag.as_ref().is_some_and(|d| here(d.view)) {
-            self.go_on_dragging(ui, r, paper, down);
-        }
-        let reach = |at: Pos2| {
-            (all.iter())
-                .map(|(m, p)| (m, p.distance(at)))
-                .filter(|(_, far)| *far <= REACH)
-                .min_by(|a, b| a.1.total_cmp(&b.1))
-                .map(|(m, _)| m)
-        };
-        let idle = self.handles.drag.is_none() && !self.handles.given_up;
-        let hovered = (r.hover_pos().filter(|_| idle)).and_then(reach);
-        if idle && r.drag_started_by(egui::PointerButton::Primary) {
-            let press = ui.input(|i| i.pointer.press_origin());
-            let taken = press.and_then(|at| Some((reach(at)?, at)));
-            if let Some((m, start)) = taken.and_then(|(m, at)| Some((m, paper.pull(m, at)?))) {
-                self.take_hold(m, start, view);
-                self.go_on_dragging(ui, r, paper, down);
-            }
-        } else if idle
-            && r.clicked()
-            && let Some(m) = r.interact_pointer_pos().and_then(reach)
-            && let Some(p) = &self.foundation
-        {
-            let had = says(p, m);
-            self.handles.exact = Some(Exact {
-                of: m.clone(),
-                view,
-                text: had.clone(),
-                had,
-                why: None,
-                fresh: true,
-            });
-        }
-        self.paint(ui, r, paper, all, hovered, view);
-        let typing = self.handles.exact.as_ref().is_some_and(|e| here(e.view));
-        if typing {
-            self.exact_ui(ui, all);
-        }
-        hovered.is_some() || self.handles.drag.is_some() || self.handles.given_up
-    }
-
-    fn take_hold(&mut self, m: &Measure, start: f64, view: View) {
-        let Some(p) = &mut self.foundation else {
-            return;
-        };
-        // (What was typed before is a step of its own.)
-        p.doc.end();
-        self.said = None;
-        self.handles.exact = None;
-        self.handles.drag = Some(Drag {
-            from: m.clone(),
-            start,
+        self.handles.shown[nr] = (all.iter())
+            .map(|(m, at)| (m.name.to_string(), *at))
+            .collect();
+        let on = On {
+            r,
+            paper,
+            all,
             view,
-            had: says(p, m),
-            known: wrong(p),
-            asked: None,
-            good: m.value,
-            why: None,
-        });
+            down: ui.input(|i| i.pointer.primary_down()),
+            cm: self.settings.steps_cm(),
+        };
+        let h = &mut self.handles;
+        h.given_up &= on.down;
+        let done = match self.page {
+            Page::Foundation => (self.foundation.as_mut()).map(|p| on.drag(h, p, ui)),
+            Page::Ground => (self.ground.as_mut()).map(|p| on.drag(h, p, ui)),
+            _ => None,
+        };
+        let Some((mine, begun)) = done else {
+            // (Another page or file: nothing is held any more.)
+            (h.drag, h.exact) = (None, None);
+            return false;
+        };
+        if begun {
+            self.said = None;
+        }
+        mine
     }
 
-    fn go_on_dragging(
-        &mut self,
-        ui: &mut egui::Ui,
-        r: &egui::Response,
-        paper: &dyn Paper,
-        down: bool,
-    ) {
-        let cm = self.settings.steps_cm();
-        let (Some(d), Some(p)) = (&mut self.handles.drag, &mut self.foundation) else {
-            return;
-        };
-        let field = d.field();
-        ui.ctx().request_repaint();
-        if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
-            p.doc.give_up(&field);
-            p.follow();
-            self.handles.drag = None;
-            self.handles.given_up = down;
-            return;
-        }
-        let at = r.interact_pointer_pos();
-        let pulled = at.and_then(|at| paper.pull(&d.from, at));
-        if let Some(by) = pulled {
-            let free = ui.input(|i| i.modifiers.alt);
-            let cm = if free { 0.0 } else { cm };
-            let value = stepped(&d.from, d.from.moved(by - d.start), cm);
-            let kind = forms::field(FoundationType::FORM, &d.from.way).map(|f| f.kind);
-            let text = |v: f64| forms::typed_as(kind?, v, &d.had);
-            let unmoved = d.asked.is_none() && (value - d.from.value).abs() < 1e-9;
-            if d.asked != Some(value) && !unmoved {
-                d.asked = Some(value);
-                let mut put = |v: f64| match text(v) {
-                    Some(t) => write(p, &d.from, t.into(), &field, &d.known),
-                    None => Ok(()),
-                };
-                d.why = put(value).err();
-                if d.why.is_none() {
-                    d.good = value;
-                } else {
-                    // As far as it can go: halfway between what can be and
-                    // what cannot, again and again, down to one step.
-                    let step = step_of(&d.from, cm);
-                    let (mut can, mut cannot) = (d.good, value);
-                    while (cannot - can).abs() > 1.5 * step {
-                        let half = ((can + cannot) / 2.0 / step).round() * step;
-                        if put(half).is_ok() {
-                            can = half;
-                        } else {
-                            cannot = half;
-                        }
-                    }
-                    d.good = can;
-                    let _ = put(can);
-                }
-            }
-        }
-        if !down {
-            p.doc.end();
-            self.handles.drag = None;
-        }
-    }
-
-    fn paint(
-        &self,
-        ui: &egui::Ui,
-        r: &egui::Response,
-        paper: &dyn Paper,
-        all: &[(Measure, Pos2)],
-        hovered: Option<&Measure>,
-        view: View,
-    ) {
-        let Some(p) = &self.foundation else {
-            return;
-        };
-        let painter = ui.painter_at(r.rect);
-        let drag = self.handles.drag.as_ref().filter(|d| d.view.is(view));
-        let edge = Stroke::new(1.0, Color32::from_black_alpha(200));
-        for (m, at) in all {
-            let held = drag.is_some_and(|d| d.from.same(m));
-            let on = held || hovered.is_some_and(|h| h.same(m));
-            if drag.is_some() && !held {
-                continue;
-            }
-            // The way it goes.
-            let ahead = [0, 1, 2].map(|i| m.at[i] + 0.05 * m.out[i]);
-            if let Some(to) = paper.place(ahead).filter(|to| to.distance(*at) > 0.1) {
-                let way = (to - *at).normalized() * if on { 16.0 } else { 9.0 };
-                let line = [*at - way, *at + way];
-                painter.line_segment(line, Stroke::new(3.5, Color32::from_black_alpha(120)));
-                painter.line_segment(line, Stroke::new(1.5, HANDLE));
-            }
-            let half = if on { HALF + 1.5 } else { HALF };
-            let square = Rect::from_center_size(*at, vec2(half, half) * 2.0);
-            painter.rect_filled(square, 1.0, HANDLE);
-            painter.rect_stroke(square, 1.0, edge, egui::StrokeKind::Outside);
-            if !on {
-                continue;
-            }
-            ui.ctx().set_cursor_icon(match held {
-                true => egui::CursorIcon::Grabbing,
-                false => egui::CursorIcon::Grab,
-            });
-            let mut lines = vec![(format!("{}: {}", m.name, says(p, m)), None)];
-            match drag.and_then(|d| d.why.as_ref()) {
-                Some(why) => {
-                    let words = format!("No further: {why}");
-                    lines.push((words, Some(ui.visuals().error_fg_color)));
-                }
-                None if !held => {
-                    let weak = ui.visuals().weak_text_color();
-                    lines.push(("Drag it, or click to type it".to_owned(), Some(weak)));
-                }
-                None => {}
-            }
-            words_beside(ui, r.rect, *at, &lines);
-        }
-    }
-
-    /// The field at a size that was clicked.
-    fn exact_ui(&mut self, ui: &egui::Ui, all: &[(Measure, Pos2)]) {
-        let (Some(e), Some(p)) = (&mut self.handles.exact, &mut self.foundation) else {
-            return;
-        };
-        let at = all.iter().find(|(m, _)| m.same(&e.of)).map(|a| a.1);
-        let Some(at) = at else {
-            self.handles.exact = None;
-            return;
-        };
-        let id = egui::Id::new("foundation-exact-size");
-        let (enter, escape) = ui.input(|i| (i.key_pressed(Key::Enter), i.key_pressed(Key::Escape)));
-        let left = egui::Area::new(id)
-            .fixed_pos(at + vec2(14.0, 6.0))
-            .order(egui::Order::Foreground)
-            .show(ui.ctx(), |ui| {
-                egui::Frame::popup(ui.style()).show(ui, |ui| {
-                    ui.set_max_width(280.0);
-                    let left = ui.horizontal(|ui| {
-                        ui.label(e.of.name);
-                        let field = id.with("field");
-                        let edit = egui::TextEdit::singleline(&mut e.text)
-                            .id(field)
-                            .desired_width(90.0);
-                        let mut out = edit.show(ui);
-                        let r = &out.response;
-                        let label = format!("{}, exact", e.of.name);
-                        let text = e.text.clone();
-                        r.widget_info(|| {
-                            let kind = egui::WidgetType::TextEdit;
-                            let mut i = egui::WidgetInfo::labeled(kind, true, &label);
-                            i.current_text_value = Some(text.clone());
-                            i
-                        });
-                        if e.fresh {
-                            e.fresh = false;
-                            r.request_focus();
-                            // (Typed over at once.)
-                            let all = egui::text::CCursorRange::two(
-                                egui::text::CCursor::new(0),
-                                egui::text::CCursor::new(e.text.chars().count()),
-                            );
-                            out.state.cursor.set_char_range(Some(all));
-                            out.state.store(ui.ctx(), field);
-                            return false;
-                        }
-                        if r.changed() {
-                            e.why = None;
-                        }
-                        r.lost_focus()
-                    });
-                    ui.weak("Enter: written, Escape: left as it was");
-                    if let Some(why) = &e.why {
-                        error_label(ui, why);
-                    }
-                    left.inner
-                })
-            })
-            .inner
-            .inner;
-        if !left {
-            return;
-        }
-        if escape || !enter {
-            self.handles.exact = None;
-            return;
-        }
-        let kind = forms::field(FoundationType::FORM, &e.of.way).map(|f| f.kind);
-        let Some(kind) = kind else { return };
-        if e.text.trim() == e.had {
-            self.handles.exact = None;
-            return;
-        }
-        let field = format!("exact {}", e.of.way);
-        let known = wrong(p);
-        p.doc.end();
-        let done = forms::read(kind, &e.text, &e.had)
-            .and_then(|value| write(p, &e.of, value, &field, &known));
-        match done {
-            Ok(()) => {
-                p.doc.end();
-                self.said = None;
-                self.handles.exact = None;
-            }
-            Err(why) => {
-                p.doc.give_up(&field);
-                p.follow();
-                e.why = Some(why);
-                e.fresh = true;
-            }
-        }
-        ui.ctx().request_repaint();
-    }
-
-    /// The steps sizes are dragged in, on the page Measures.
+    /// The steps sizes are dragged in, on the page Measures, and depths, on
+    /// the page of the ground: the same ones.
     pub(crate) fn steps_row(&mut self, ui: &mut egui::Ui, host: &Host) {
+        let (label, help, guide) = match self.page {
+            Page::Ground => ("Drag depths in steps of", DEPTHS_HELP, DEPTHS_GUIDE),
+            _ => ("Drag sizes in steps of", STEPS_HELP, HANDLES_GUIDE),
+        };
         ui.horizontal(|ui| {
-            tool_window::label(ui, "Drag sizes in steps of", STEPS_HELP);
+            tool_window::label(ui, label, help);
             let mut cm = self.settings.steps_cm();
             let steps = egui::DragValue::new(&mut cm)
                 .range(0.0..=100.0)
@@ -690,7 +731,7 @@ impl FoundationPanel {
             if ui.add(steps).changed() {
                 self.settings.set_steps_cm(cm);
             }
-            tool_window::guide_button(ui, "drag-a-size", || (host.guide)(HANDLES_GUIDE));
+            tool_window::guide_button(ui, guide.1, || (host.guide)(guide));
         });
     }
 
@@ -710,12 +751,13 @@ mod tests {
     fn measure(way: &str, at: [f64; 3], out: [f64; 3], grows: Grows, value: f64) -> Measure {
         Measure {
             way: way.to_owned(),
-            name: "a",
+            name: "a".into(),
             under: Under::All,
             at,
             out,
             grows,
             value,
+            mark: None,
         }
     }
 

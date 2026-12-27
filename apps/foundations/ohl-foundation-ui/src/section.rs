@@ -14,15 +14,17 @@ use ohl_foundation_model::bodies::{Body, Part as Of, Shape};
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_ui::tool_window;
 
-use crate::ground_drawing::{self, MARKS, Place, VALUES, corners, pattern, spread, step};
+use crate::ground_drawing::{self, DRAWN, MARKS, Place, VALUES, corners, pattern, spread, step};
 use crate::handles::{Paper, View};
 use crate::lie::Lie;
 use crate::measures::{Measure, Under};
 use crate::of_line::OfLine;
+use crate::pages::Page;
 use crate::panel::{FoundationPanel, Host};
 use crate::picked::Picked;
 use crate::section_steel::{self, Steel};
 use crate::slope_section;
+use crate::undersides::undersides;
 
 /// Its section of the user guide.
 pub const SECTION_GUIDE: (&str, &str) = ("user-guide/foundations-app", "the-section");
@@ -36,6 +38,9 @@ const MORE: &str = "The number and the pattern tell the layers apart; a pattern 
      concrete were glass, before and behind the cut too: bars as lines, those that run towards you \
      as dots; what is in the same place as something else has a ring round it. Nothing here is \
      calculated.";
+
+const BOREHOLES_HELP: &str = "As wide as the boreholes up to 5 m beside the cut stand apart, and as \
+     deep as the layers go in them. On the page Ground layers their undersides can be dragged there";
 
 /// Room for the depths, px.
 const SCALE: f32 = 44.0;
@@ -54,7 +59,12 @@ pub(crate) struct Cut {
     pub foot: usize,
     /// All feet in the cut, not that one only.
     pub all: bool,
+    /// As wide as the boreholes beside it.
+    pub holes: bool,
 }
+
+/// The tick that draws the Section as wide.
+pub const AS_WIDE: &str = "As far as the boreholes";
 
 /// A body in the cut: right and up, m.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -183,6 +193,11 @@ impl FoundationPanel {
                     });
                 ui.checkbox(&mut cut.all, "All feet in the cut");
             }
+            let holes = self.ground.as_ref().and_then(Picked::shown);
+            if holes.is_some_and(|g| !g.boreholes.is_empty()) {
+                ui.checkbox(&mut cut.holes, AS_WIDE)
+                    .on_hover_text(BOREHOLES_HELP);
+            }
             if let Some(mut on) = self.steel_shown()
                 && ui.checkbox(&mut on, STEEL_INSIDE).changed()
             {
@@ -273,8 +288,35 @@ impl FoundationPanel {
             corner: response.rect.min,
             along: cut.along,
         };
-        let all = self.sizes(host, Some(cut));
+        let mut all = self.sizes(host, Some(cut));
+        all.extend(self.depths(&lie, &on, foot, response.rect));
         self.drag_sizes(ui, &response, &on, all, View::Section(sheet));
+    }
+}
+
+/// Where a layer's underside is taken hold of, px from the left of the
+/// drawing: beside the depths.
+const HOLD: f32 = SCALE + 34.0;
+
+impl FoundationPanel {
+    /// The undersides of the layers that can be dragged now, in the cut `on`
+    /// is drawn of, through `foot`, in `room`.
+    fn depths(&self, lie: &Lie, on: &OnSheet, foot: [f64; 3], room: Rect) -> Vec<Measure> {
+        let ground = (self.ground.as_ref())
+            .filter(|p| self.page == Page::Ground && p.drawn_now && !self.uses_a_tool());
+        let Some((p, g)) = ground.and_then(|p| Some((p, p.shown()?))) else {
+            return Vec::new();
+        };
+        let (h, o) = if on.along { (1, 0) } else { (0, 1) };
+        let mut at = [foot[0], foot[1]];
+        at[h] = on.sheet.across(HOLD);
+        let in_cut = |place: [f64; 2]| {
+            let x = on.sheet.at(on.corner, [place[h], 0.0]).x;
+            (place[o] - foot[o]).abs() <= DRAWN && x > room.left() + SCALE && x < room.right()
+        };
+        let mut all = undersides(p, g, lie, at, in_cut);
+        all.retain(|m| on.place(m.at).is_some_and(|at| room.contains(at)));
+        all
     }
 }
 
@@ -293,6 +335,11 @@ impl Sheet {
     fn at(&self, corner: Pos2, [h, z]: [f64; 2]) -> Pos2 {
         let off = vec2(h as f32, (self.level - z) as f32) * self.scale;
         corner + self.zero + off
+    }
+
+    /// How far right in the drawing the place `x` px from its left is, m.
+    fn across(&self, x: f32) -> f64 {
+        f64::from((x - self.zero.x) / self.scale)
     }
 }
 
@@ -403,9 +450,21 @@ fn draw(
     if left > right {
         (left, right) = (middle - 1.0, middle + 1.0);
     }
+    let mut deep = if low.is_finite() { surface - low } else { 0.0 };
+    // The undersides of the boreholes beside it: how deep from here.
+    let mut in_them: f64 = 0.0;
+    let (h, o) = if cut.along { (1, 0) } else { (0, 1) };
+    let beside = lie
+        .boreholes()
+        .filter(|(at, _)| cut.holes && (at[o] - foot[o]).abs() <= DRAWN);
+    for (at, b) in beside {
+        (left, right) = (left.min(at[h]), right.max(at[h]));
+        let there = lie.surface(at);
+        let found = b.layers.iter().rev().skip(1).map(|l| l.to.si());
+        in_them = found.fold(in_them, |m, to| m.max(surface - there + to));
+    }
     let margin = ((right - left) * 0.12).max(0.4);
     (left, right) = (left - margin, right + margin);
-    let mut deep = if low.is_finite() { surface - low } else { 0.0 };
     for h in [left, right] {
         high = high.max(lie.surface(plan(h)));
     }
@@ -428,7 +487,7 @@ fn draw(
     if let Some(s) = drawn.steel {
         high = high.max(s.top());
     }
-    let deep = (deep * 1.12).max(1.0);
+    let deep = (deep.max(in_them) * 1.12).max(1.0);
     let over = (high - surface + 0.25).max(0.3);
 
     let with_values = area.width() > 560.0;

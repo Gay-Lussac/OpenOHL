@@ -733,7 +733,7 @@ pub(crate) fn site(
 
 /// How far from the cut a borehole is still drawn in it, m, and how near it
 /// stands in it.
-const DRAWN: f64 = 5.0;
+pub(crate) const DRAWN: f64 = 5.0;
 const IN_IT: f64 = 0.25;
 
 /// The boreholes in the cut and near it, each a line down to its end with its

@@ -58,6 +58,7 @@ mod slope_section;
 mod take_in;
 mod times;
 mod tree;
+mod undersides;
 mod work;
 
 pub use ohl_foundation_calc::report::LoadCases;
@@ -69,7 +70,7 @@ pub use brief::{Brief, Governs, Meant, about_words, in_brief, in_brief_and_full,
 pub use choose::ChoiceAt;
 pub use copying::{COPY_GUIDE, START_FROM_A_COPY};
 pub use files::Settings;
-pub use handles::HANDLES_GUIDE;
+pub use handles::{DEPTHS_GUIDE, HANDLES_GUIDE};
 pub use of_line::OfLine;
 pub use ohl_foundation_link::open;
 pub use ohl_foundation_link::profiles::profiles;
@@ -78,7 +79,7 @@ pub use pages::{EDIT_GUIDE, GROUND_GUIDE, MEASURED_GUIDE, SAVE_GUIDE};
 pub use panel::{Asked, FoundationPanel, GIVING_GUIDE, GUIDE, Host, SLOPE_GUIDE, TITLE};
 pub use parts_page::{PARTS_GUIDE, PartsPage, Shipped, Wanted};
 pub use piling::{ADD_MICROPILES, PILES_GUIDE};
-pub use section::{SECTION_GUIDE, STEEL_INSIDE};
+pub use section::{AS_WIDE, SECTION_GUIDE, STEEL_INSIDE};
 pub use seen::{SEEN_GUIDE, Seen, SeenAt};
 pub use times::{Size, Times};
 pub use work::{At, Loads, Longest, Question, Structure};

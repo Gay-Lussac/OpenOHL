@@ -480,6 +480,15 @@ impl FoundationPanel {
         (self.barring, self.boring) = (None, None);
     }
 
+    /// Whether one is open.
+    pub(crate) fn uses_a_tool(&self) -> bool {
+        self.is_adding()
+            || self.is_copying()
+            || self.is_piling()
+            || self.is_barring()
+            || self.is_boring()
+    }
+
     /// Everything read again that can have changed.
     fn look(&mut self, host: &Host, ctx: &egui::Context) {
         if self.place != host.place {

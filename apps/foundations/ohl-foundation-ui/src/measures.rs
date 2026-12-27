@@ -7,8 +7,13 @@
 //! is dragged in the 3D view and in the Section ([`crate::handles`]) is read
 //! from here, so both do the same.
 
+use std::borrow::Cow;
+
 use ohl_foundation_model::bodies::{Body, Part, Shape};
 use ohl_foundation_model::foundation::FoundationType;
+use toml_edit::DocumentMut;
+
+use crate::tree;
 
 /// What a measure is dragged at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -37,7 +42,7 @@ pub(crate) struct Measure {
     /// The way to it in the file.
     pub way: String,
     /// Its name.
-    pub name: &'static str,
+    pub name: Cow<'static, str>,
     pub under: Under,
     /// Where it is taken hold of, m.
     pub at: [f64; 3],
@@ -46,6 +51,43 @@ pub(crate) struct Measure {
     pub grows: Grows,
     /// What it is now, m or rad.
     pub value: f64,
+    /// How it is marked once it is dragged (none: it needs no mark).
+    pub mark: Option<Mark>,
+}
+
+/// What a depth that was found in the ground gets once it is dragged: it is no
+/// longer what was found.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Mark {
+    /// The origin at this way becomes *assumed*: that of the borehole.
+    Origin(String),
+    /// A comment behind the value: the format has no origin for it.
+    Comment,
+}
+
+const TO_CONFIRM: &str = "dragged in the Section, to be confirmed";
+
+impl Mark {
+    pub fn on(&self, d: &mut DocumentMut, way: &str) -> Result<(), String> {
+        match self {
+            Self::Origin(of) => tree::set(d, of, "assumed".into()),
+            Self::Comment => {
+                tree::remark(d, way, TO_CONFIRM);
+                Ok(())
+            }
+        }
+    }
+
+    /// Said beside the pointer.
+    pub fn words(&self) -> String {
+        match self {
+            Self::Origin(_) => {
+                "To be confirmed: the borehole's values count as assumed from now on"
+            }
+            Self::Comment => "To be confirmed: said behind the depth in the file",
+        }
+        .to_owned()
+    }
 }
 
 impl Measure {
@@ -82,7 +124,7 @@ fn hull(s: &Shape) -> ([f64; 3], [f64; 3], bool) {
 }
 
 const UP: [f64; 3] = [0.0, 0.0, 1.0];
-const DOWN: [f64; 3] = [0.0, 0.0, -1.0];
+pub(crate) const DOWN: [f64; 3] = [0.0, 0.0, -1.0];
 
 /// Gathers the measures of one body after the other.
 struct Found {
@@ -101,12 +143,13 @@ impl Found {
     ) {
         self.out.push(Measure {
             way: way.to_owned(),
-            name,
+            name: name.into(),
             under,
             at,
             out,
             grows: Grows::By(per),
             value,
+            mark: None,
         });
     }
 
@@ -283,12 +326,13 @@ fn piles(m: &mut Found, f: &FoundationType, (k, foot): (usize, [f64; 3]), bottom
         let far = LEANS * long;
         m.out.push(Measure {
             way: format!("footing.pile.{n}.rake"),
-            name: "Lean of the piles",
+            name: "Lean of the piles".into(),
             under: Under::Foot(k),
             at: on(far),
             out: [mirrored[0] * cos * right, mirrored[1] * cos * ahead, sin],
             grows: Grows::Turns(far),
             value: row.rake.si(),
+            mark: None,
         });
     }
 }

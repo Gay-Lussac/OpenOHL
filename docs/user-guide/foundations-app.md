@@ -954,17 +954,54 @@ of their places.
 - **Nothing is proposed**: no name, no depth, no water. **Undo** takes back all of them in one step.
 - Blue: set here. Brown: there before.
 
+### Drag a layer's underside
+
+![A ground of three invented boreholes in the Section, the underside of the loam at the second one being dragged down: its square under the pointer, the new depth beside it and that it is to be confirmed](../images/foundations-app-undersides.png)
+
+**What it is for.** The depth of a layer changed where it is seen, in the Section, to try what another boundary does.
+
+**How to use it:**
+
+1. Open the page **Ground layers** and the **Section** beside it. Orange squares stand on the undersides of the layers.
+   (On the other pages there are none.)
+2. Move the pointer over a square: it says which depth it is and what it is now.
+3. Drag it up or down. The Section and the field follow. Let go: that is the depth.
+4. Or **click** it: a small field opens there. Type the exact depth and press Enter.
+
+| Control | What it does |
+|---|---|
+| **Drag depths in steps of** | The depth itself lies on these steps: 5 cm to begin with, 0 for the mm. The same steps as on the page Measures. |
+| **Alt** while dragging | Without the steps. |
+| **Escape** while dragging | The depth stays as it was. |
+
+**Good to know:**
+
+- **With boreholes** each has its own squares, one for each underside it found; between them the layers follow. Only the
+  boreholes in the cut, up to 5 m beside it. They mostly stand farther out than the drawing goes: tick **As far as the
+  boreholes** over it, or take another **Foot**. The end of a borehole has none: it says how far somebody looked.
+- **Without boreholes** the squares are on the left. The whole underside goes up or down by as much, sloping as it did.
+- **To be confirmed.** A depth from a test, a report or records that is dragged is no longer what was found. The
+  borehole's **Values from** becomes *assumed*, for its other values too, and every result says so. Set it back if
+  the document does say the new depth.
+- **NOT IN THE RESULTS without boreholes:** the file has no origin for a layer's own depth. The mark is then a comment
+  behind the depth in the file (*dragged in the Section, to be confirmed*), and a result does not repeat it. **Make the
+  depths a borehole** first, where it has to.
+- A depth **typed** in the field gets no mark: that is how one copies what a report says.
+- A drag stops at the next layer. One drag is one step to **Undo**; nothing is calculated before **Run**.
+
 ## The Section
 
 **Section** opens a cut through the foundation as a tab beside the 3D view,
 drawn to scale from the two files alone; nothing is calculated for it.
-On the page **Measures** its sizes can be dragged here too ([Drag a size](#drag-a-size)).
+On the page **Measures** its sizes can be dragged here too ([Drag a size](#drag-a-size)), on the page
+**Ground layers** the undersides of the layers ([Drag a layer's underside](#drag-a-layers-underside)).
 
 | Control | What it does |
 |---|---|
 | **Across the line**, **Along the line** | The direction of the cut. |
 | **Foot** | The foot it goes through. |
 | **All feet in the cut** | The whole width, not that one foot. |
+| **As far as the boreholes** | As wide as the boreholes up to 5 m beside the cut stand apart, and as deep as the layers go in them. Only for a ground with boreholes. |
 | **The worst body of the slope** | Not a cut but [the body that slides first](#the-worst-body). Greyed until a run with **The slope as a whole** is there. |
 
 - **The layers** have a number and a pattern each, so they are told apart

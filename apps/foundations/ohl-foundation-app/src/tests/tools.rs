@@ -679,3 +679,97 @@ fn boreholes_are_set_on_the_lines_terrain() {
         "{text}"
     );
 }
+
+/// A layer's underside dragged in the Section: at a borehole and in a ground
+/// without them; on a step, one step to undo, marked in the file; only on
+/// the page of the ground.
+#[test]
+fn a_layers_underside_is_dragged_in_the_section() {
+    const AT_B2: &str = "Loam down to, borehole B2";
+    let dir = folder("undersides");
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "pad-footing");
+    pick(&mut h, PICK, "boreholes");
+    click(&mut h, "Section");
+    // (The second borehole is within 5 m of its cut.)
+    h.query_all_by_role(egui::accesskit::Role::ComboBox)
+        .find(|n| n.value().is_some_and(|v| v.starts_with("Foot 1")))
+        .unwrap()
+        .click();
+    h.run_steps(3);
+    h.query_all_by_label_contains(": behind, ")
+        .last()
+        .unwrap()
+        .click();
+    h.run_steps(3);
+    click(&mut h, ohl_foundation_ui::AS_WIDE);
+    h.state_mut().show(Panel::Foundation);
+    h.run_steps(3);
+    assert!(h.state().panel.handle_at(AT_B2, true).is_none());
+    edit(&mut h, 1);
+    h.get_by_label("Remove the borehole").scroll_to_me();
+    h.run_steps(3);
+    let field = "Loam down to, borehole 2";
+    assert_eq!(says(&h, field, 0), "1.4 m");
+    let at = handle(&mut h, AT_B2, true);
+    let by = vec2(0.0, 13.0);
+    draw(&mut h, at, by);
+    assert!(has(&h, "Drag depths in steps of"));
+    screen_shot(&mut h, "foundation-undersides");
+    let there = metres(&h, field);
+    assert!(there > 1.6 && ((there * 20.0).round() / 20.0 - there).abs() < 1e-9);
+    let now = h.state().panel.handle_at(AT_B2, true).unwrap();
+    assert!((now.y - at.y - by.y).abs() < 6.0, "with the pointer");
+    button(&mut h, at + by, false);
+    let to = dir.join("Foundations/moved.ohlgr");
+    h.state_mut().panel.save_page_as(to.clone());
+    h.run_steps(4);
+    let read = || {
+        let text = std::fs::read_to_string(&to).unwrap();
+        ohl_foundation_model::ground::GroundProfile::parse(&text).unwrap()
+    };
+    let g = read();
+    assert!(g.boreholes[1].origin.unwrap().to_confirm());
+    assert!(g.boreholes[0].origin.is_none(), "the others stay");
+    // One step back; Escape as if it had not been; drawn back to where it was
+    // it is no change.
+    key(&mut h, Modifiers::COMMAND, Key::Z);
+    assert_eq!(says(&h, field, 0), "1.4 m");
+    assert!(is_disabled(&h, "Undo"), "one drag is one step");
+    let at = handle(&mut h, AT_B2, true);
+    draw(&mut h, at, vec2(0.0, 30.0));
+    key(&mut h, Modifiers::NONE, Key::Escape);
+    button(&mut h, at + vec2(0.0, 30.0), false);
+    assert_eq!(says(&h, field, 0), "1.4 m");
+    let at = handle(&mut h, AT_B2, true);
+    draw(&mut h, at, vec2(0.0, 30.0));
+    go(&mut h, at);
+    button(&mut h, at, false);
+    assert_eq!(says(&h, field, 0), "1.4 m");
+    assert!(is_disabled(&h, "Undo"));
+    // Not through the one below: as far as it can go.
+    let at = handle(&mut h, AT_B2, true);
+    draw(&mut h, at, vec2(0.0, 400.0));
+    assert!(metres(&h, field) < 4.1);
+    button(&mut h, at + vec2(0.0, 400.0), false);
+    key(&mut h, Modifiers::COMMAND, Key::Z);
+    assert!(!h.state().panel.running());
+    // Without boreholes: the line itself, said behind the depth.
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "pad-footing");
+    pick(&mut h, PICK, "gravel");
+    click(&mut h, "Section");
+    h.state_mut().show(Panel::Foundation);
+    h.run_steps(3);
+    edit(&mut h, 1);
+    let at = handle(&mut h, "Topsoil down to", true);
+    drag(&mut h, at, vec2(0.0, 20.0));
+    let to = dir.join("Foundations/deeper.ohlgr");
+    h.state_mut().panel.save_page_as(to.clone());
+    h.run_steps(4);
+    let text = std::fs::read_to_string(&to).unwrap();
+    assert!(
+        text.contains("# dragged in the Section, to be confirmed"),
+        "{text}"
+    );
+}

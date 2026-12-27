@@ -265,7 +265,7 @@ impl FoundationPanel {
             if r.clicked() {
                 let known = wrong(&a.p);
                 let field = format!("add {}", m.way);
-                match write(&mut a.p, &m, text.as_str().into(), &field, &known) {
+                match write(&mut a.p, &m, text.as_str().into(), None, &field, &known) {
                     Ok(()) => a.why = None,
                     Err(why) => {
                         a.p.doc.give_up(&field);
