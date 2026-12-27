@@ -1197,3 +1197,94 @@ fn snow_without_the_standards_values_is_said() {
     s.local.snow_altitude = None;
     assert_eq!(by(&case, &s), Ok(None));
 }
+
+/// Snow asked for at a structure whose snow on the ground is not given
+/// (2026-12-26; before, a plain note and a plain pass): left out, said NOT ON
+/// THE SAFE SIDE with what it can do and what makes it safe, on every
+/// structure its members are checked of and in the case's notes. A pole's
+/// shaft takes no snow, given or not: nothing is left out there. With the
+/// snow given at every structure, or without snow, nothing is said.
+#[test]
+fn snow_asked_for_but_not_given_is_never_a_plain_pass() {
+    let types = ohl_structures::StructureLibrary::load_dir(&ex().join("Structures")).unwrap();
+    let mut line = Line::load(&ex().join("synthetic-line-typed.ohl.json"))
+        .unwrap()
+        .resolve(&types, &ohl_structures::InsulatorLibrary::default())
+        .unwrap();
+    line.creep_stretch.creep_case = Some("everyday".into());
+    let (_, weather) = example();
+    let library = library();
+    let mut case = LoadCase::from_weather("everyday");
+    case.on_structure.snow = true;
+    // (The coefficients given: no plugin needed.)
+    case.on_structure.snow_shape = Some(0.8);
+    case.on_structure.snow_exposure = Some(1.0);
+    case.on_structure.snow_thermal = Some(1.0);
+    let bare = LoadCase::from_weather("everyday");
+    let run = |line: &Line| {
+        let cases = [case.clone(), bare.clone()];
+        let mut loads =
+            structure_loads(line, &library, &weather, &cases, &default_budget()).unwrap();
+        let usage = capacity::usage(line, &types, &library, &weather, &loads);
+        let sections = ohl_sections::SectionLibrary::default();
+        add_structure_loads(&mut loads, line, &types, &sections, &weather);
+        (loads, usage)
+    };
+    let of_snow = |notes: &[String]| -> Vec<String> {
+        let said = notes.iter().filter(|n| n.contains(SNOW_NOT_GIVEN));
+        said.cloned().collect()
+    };
+    let (loads, usage) = run(&line);
+    let mut checked = 0;
+    for s in &usage[0].structures {
+        let said = of_snow(&s.notes);
+        assert_eq!(said.len(), usize::from(s.fe.is_some()), "{:?}", s.notes);
+        if s.fe.is_some() {
+            checked += 1;
+            assert!(said[0].starts_with("model: "), "{said:?}");
+            assert!(s.noted > 0);
+            assert_ne!(s.status(), capacity::UsageStatus::Pass);
+        }
+        if s.pole.is_some() && s.fe.is_none() {
+            assert!(
+                s.notes
+                    .iter()
+                    .any(|n| n == "pole: no snow on a pole (no horizontal surface)")
+            );
+        }
+    }
+    assert!(checked > 0);
+    let said = of_snow(&loads[0].notes);
+    assert_eq!(said.len(), 1, "{:?}", loads[0].notes);
+    let at = said[0].rsplit_once(" at ").unwrap().1;
+    let at: Vec<&str> = at.split(", ").collect();
+    assert!(at.contains(&"T2") && !at.contains(&"T6"), "{at:?}");
+    for w in [
+        "left out",
+        "too low",
+        "Give the snow on the ground",
+        "take the snow out",
+    ] {
+        assert!(SNOW_NOT_GIVEN.contains(w), "{w}");
+    }
+    // The case without snow.
+    assert!(of_snow(&loads[1].notes).is_empty());
+    assert!(
+        usage[1]
+            .structures
+            .iter()
+            .all(|s| of_snow(&s.notes).is_empty())
+    );
+    // Given everywhere: more load, nothing said.
+    for s in &mut line.structures {
+        s.local.snow_ground = Some(1500.0);
+    }
+    let (loads, usage) = run(&line);
+    assert!(of_snow(&loads[0].notes).is_empty());
+    assert!(
+        usage[0]
+            .structures
+            .iter()
+            .all(|s| of_snow(&s.notes).is_empty())
+    );
+}

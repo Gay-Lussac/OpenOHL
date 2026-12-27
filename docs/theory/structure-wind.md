@@ -589,7 +589,12 @@ The snow load on a horizontal surface by SIA 261:2014 (9):
 \\( s_k \\) the snow on the ground at the structure (its local
 `snow_ground`, or by SIA 261 (10) from its reference altitude
 `snow_altitude`, see [Finite-element wire systems](wirefe.md)); none where
-neither is given (said). Where the user gives none: \\( \mu = 0.8 \\) (SIA 261 5.3.4, the
+neither is given. **NOT ON THE SAFE SIDE**, said in the case's notes and on
+every structure checked by its members (2026-12-26): the snow the case asks
+for is left out there; its weight is missing from the loads, so the forces
+and the usages can be too low; given (`snow_ground` or `snow_altitude`), or
+the snow taken out of the case, it is safe. The same stands on the results of
+the case in OHL-Structure. Where the user gives none: \\( \mu = 0.8 \\) (SIA 261 5.3.4, the
 coefficient where the snow cannot slide off), \\( C_e = 1.0 \\) (5.2.4,
 normal exposure), \\( C_T = 1.0 \\) (5.2.5); each may be given. Formula
 (10), \\( s_k = [1 + (h_0/350)^2] \cdot 0.4 \\) kN/m², at least 0.9, and the

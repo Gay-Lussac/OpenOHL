@@ -181,7 +181,11 @@ fn the_ice_and_snow_on_the_structures_show_what_applies() {
         c.on_structure.snow_factor(ohl_loads::snow_values().ok()),
         Some(0.8)
     );
-    h.get_by_label_contains("μ·C_e·C_T = 0.8 (the defaults); s_k per structure");
+    // No structure of the line gives its snow on the ground: said.
+    h.get_by_label_contains(
+        "μ·C_e·C_T = 0.8 (the defaults); s_k per structure (Structures table › local \
+         conditions): NOT ON THE SAFE SIDE",
+    );
     // Ticking own density starts from the value shown.
     h.get_by_label("own density").click();
     h.run();

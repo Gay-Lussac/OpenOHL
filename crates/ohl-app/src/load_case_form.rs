@@ -482,8 +482,9 @@ fn snow_by_structure(case: &LoadCase, line: Option<&ohl_line::Line>) -> String {
     }
     let n = line.structures.len();
     if snowed.is_empty() {
-        return "s_k per structure (Structures table › local conditions): none gives snow on the \
-                ground, no snow load"
+        return "s_k per structure (Structures table › local conditions): NOT ON THE SAFE SIDE: \
+                none gives its snow on the ground, so this case's snow is left out and its \
+                weight is missing from the loads. Give s_k there, or untick the snow"
             .into();
     }
     let more = snowed.len().saturating_sub(4);
@@ -500,6 +501,12 @@ fn snow_by_structure(case: &LoadCase, line: Option<&ohl_line::Line>) -> String {
         "s_k per structure (Structures table): {s} ({} of {n} structure(s))",
         snowed.len()
     );
+    if snowed.len() < n {
+        s.push_str(
+            ". The others give no snow on the ground: this case's snow is left out there, NOT ON \
+             THE SAFE SIDE (a pole's shaft takes none)",
+        );
+    }
     if !beyond.0.is_empty() {
         s.push_str(&format!(". At {}: {}", beyond.0.join(", "), beyond.1));
     }
@@ -2559,14 +2566,16 @@ fn ice_snow_ui(
     });
     if o.snow {
         let given = o.snow_shape.is_some() || o.snow_exposure.is_some() || o.snow_thermal.is_some();
-        inherited(
-            ui,
-            format!(
-                "μ·C_e·C_T = {}{}; {snow_text}",
-                snow_factor.map_or("not known".to_owned(), format_number),
-                if given { "" } else { " (the defaults)" }
-            ),
+        let text = format!(
+            "μ·C_e·C_T = {}{}; {snow_text}",
+            snow_factor.map_or("not known".to_owned(), format_number),
+            if given { "" } else { " (the defaults)" }
         );
+        if ohl_document::is_warning(&text) {
+            ui.colored_label(ui.visuals().error_fg_color, text);
+        } else {
+            inherited(ui, text);
+        }
     }
     changed
 }

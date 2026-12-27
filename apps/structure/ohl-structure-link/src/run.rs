@@ -1667,9 +1667,35 @@ fn analyse(
             .into_iter()
             .zip(fes)
             .zip(poles)
-            .map(|((name, fe), pole)| StructureCase { name, fe, pole }),
+            .map(|((name, fe), pole)| {
+                // On the members alone: a pole takes no snow.
+                let fe = fe.map(|r| {
+                    r.map(|mut r| {
+                        r.notes.extend(snow_not_safe(input.recipes, &name));
+                        r
+                    })
+                });
+                StructureCase { name, fe, pole }
+            }),
     );
     Ok(run)
+}
+
+/// What a case of the line says of its snow on this structure: left out, or
+/// perhaps too low ([`ohl_loads::SNOW_NOT_SAFE`]). It came with the case, in
+/// its description; a result of the case is no plain pass (2026-12-26). Not
+/// that none is given where the case has got a snow load since.
+fn snow_not_safe<'a>(
+    recipes: &'a [LoadCaseRecipe],
+    name: &str,
+) -> impl Iterator<Item = String> + use<'a> {
+    let of = recipes.iter().find(|r| r.name == name);
+    let snowed = (of.and_then(|r| r.structure.as_ref())).is_some_and(|own| !own.snow.is_empty());
+    of.into_iter()
+        .flat_map(|r| r.description.lines())
+        .filter(|l| l.starts_with(ohl_loads::SNOW_NOT_SAFE))
+        .filter(move |l| !(snowed && l.starts_with(ohl_loads::SNOW_NOT_GIVEN)))
+        .map(str::to_owned)
 }
 
 /// `m` with the joint options turned off: their releases and slip taken

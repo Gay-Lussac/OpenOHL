@@ -559,7 +559,7 @@ fn the_loads_window_shows_ice_rows_and_the_cases_notes() {
             .next()
             .is_some()
     );
-    h.get_by_label_contains("no snow on the ground given");
+    h.get_by_label_contains(ohl_loads::SNOW_NOT_GIVEN);
 }
 
 /// A case renamed in the Load cases library (2026-11-14: a rename must not

@@ -1052,20 +1052,15 @@ impl Analyses {
                 }
             };
             let snow = match case.structure_snow_at(placed) {
-                Ok(None) if case.on_structure.snow => {
-                    notes.push(
-                        "model: snow: no snow on the ground given at this structure (local \
-                         snow_ground or snow_altitude): none"
-                            .into(),
-                    );
-                    None
-                }
                 Ok(s) => s,
                 Err(e) => {
                     notes.push(format!("model: {e}"));
                     None
                 }
             };
+            if let Some(left_out) = case.structure_snow_not_given(placed) {
+                notes.push(format!("model: {left_out}"));
+            }
             if let Some(beyond) = case.structure_snow_beyond(placed) {
                 notes.push(format!("model: {beyond}"));
             }

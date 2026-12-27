@@ -1069,7 +1069,10 @@ pub fn library_recipes(
             if !lc.description.is_empty() {
                 about.insert(0, lc.description.clone());
             }
-            about.extend(c.notes.iter().cloned());
+            // (The line's list of the structures whose snow is left out names
+            // others too: this one's own is said below.)
+            let of_every = |n: &&String| !n.starts_with(ohl_loads::SNOW_NOT_SAFE);
+            about.extend(c.notes.iter().filter(of_every).cloned());
             r.description = about.join("\n");
             r.strength = lc.strength;
             r.line.push(LineForces {
@@ -1117,8 +1120,9 @@ pub fn library_recipes(
                     factor: lc.vertical,
                 });
             }
-            if let Some(beyond) = lc.structure_snow_beyond(placed) {
-                about.push(beyond);
+            let not_given = placed.and_then(|s| lc.structure_snow_not_given(Some(s)));
+            for said in (lc.structure_snow_beyond(placed).into_iter()).chain(not_given) {
+                about.push(said);
                 r.description = about.join("\n");
             }
             match lc.structure_snow_at(placed) {

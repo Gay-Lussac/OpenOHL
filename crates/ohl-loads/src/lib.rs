@@ -938,6 +938,17 @@ pub const WEATHER_CASE_PREFIX: &str = "weather: ";
 /// The tag of a load case made of a weather case on its own.
 pub const WEATHER_CASE_TAG: &str = "weather case";
 
+/// How every note begins that says what of the snow a case asks for is left
+/// out, or can be too low, at a structure.
+pub const SNOW_NOT_SAFE: &str = "snow on the structures: NOT ON THE SAFE SIDE: ";
+
+/// Said where a case asks for snow on the structures and a structure gives
+/// no snow on the ground ([`LoadCase::structure_snow_not_given`]).
+pub const SNOW_NOT_GIVEN: &str = "snow on the structures: NOT ON THE SAFE SIDE: no snow on the \
+     ground given, so the snow this case asks for is left out: its weight is missing from the \
+     loads, and the forces and usages can be too low. Give the snow on the ground (the \
+     structure's local snow_ground, or snow_altitude), or take the snow out of the case";
+
 impl LoadCase {
     /// Weather case `weather` on its own as a load case (the line's
     /// weather cases sent to the structures, Criteria › Weather cases for
@@ -1247,6 +1258,15 @@ impl LoadCase {
                     )
                 }
             })
+    }
+
+    /// What is said at structure `s` when this case asks for snow and its
+    /// snow on the ground is not given ([`SNOW_NOT_GIVEN`]; none: it is, or
+    /// no snow in this case). Never a plain pass (2026-12-26; before, said
+    /// without a mark).
+    pub fn structure_snow_not_given(&self, s: Option<&ohl_line::Structure>) -> Option<String> {
+        (self.on_structure.snow && self.structure_snow_at(s) == Ok(None))
+            .then(|| SNOW_NOT_GIVEN.to_owned())
     }
 
     /// The snow on structure `s` in this case ([`StructureOptions::snow`]):

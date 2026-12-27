@@ -81,15 +81,25 @@ pub fn add_structure_loads(
                     None
                 }
             };
-            if let Some(why) = r.case.structure_snow_beyond(Some(s)) {
+            // A pole's shaft takes no snow (no horizontal surface): nothing of
+            // it is left out there.
+            let shaft_alone = r.case.on_structure.snow
+                && (s.structure_type.as_deref())
+                    .and_then(|t| types.get(t))
+                    .is_some_and(|t| {
+                        let model = analyses.model_of(t, s.extension.as_deref(), &s.legs);
+                        !matches!(model, Some((Ok(_), ..)))
+                            && matches!(analyses.pole_of(&t.id), Some(Ok(_)))
+                    });
+            let snowed = (!shaft_alone).then_some(s);
+            if let Some(why) = r.case.structure_snow_beyond(snowed) {
                 beyond.0.push(&s.id);
                 beyond.1 = why;
             }
-            let snow = match r.case.structure_snow_at(Some(s)) {
-                Ok(None) if r.case.on_structure.snow => {
-                    no_snow.push(&s.id);
-                    None
-                }
+            if snowed.is_some_and(|s| r.case.structure_snow_not_given(Some(s)).is_some()) {
+                no_snow.push(&s.id);
+            }
+            let snow = match r.case.structure_snow_at(snowed) {
                 Ok(snow) => snow,
                 Err(e) => {
                     if !r.notes.contains(&e) {
@@ -164,8 +174,8 @@ pub fn add_structure_loads(
         }
         if !no_snow.is_empty() {
             r.notes.push(format!(
-                "snow on the structures: no snow on the ground given (local snow_ground or \
-                 snow_altitude) at {}: none there",
+                "{} — at {}",
+                crate::SNOW_NOT_GIVEN,
                 no_snow.join(", ")
             ));
         }
@@ -173,7 +183,7 @@ pub fn add_structure_loads(
             r.notes.push(format!(
                 "ice and snow on the structures not counted at {} (their type has no members \
                  with a profile from the cross-section library and no pole: no surface to put \
-                 them on — not on the safe side: their weight and wind area are missing from \
+                 them on — NOT ON THE SAFE SIDE: their weight and wind area are missing from \
                  the loads; give the type a model with profiles or a pole)",
                 without.join(", ")
             ));

@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-26 (what is left out is no plain pass)
+
+Built, in active development (not approved yet).
+
+- **Snow asked for but not given is NOT ON THE SAFE SIDE.** A load case with snow on the structures, at a structure whose
+  snow on the ground is not given, had a plain note ("none there") and the structure could pass plainly. The note now
+  says what is left out (the snow), why that can be unsafe (its weight is missing from the loads) and what makes it safe
+  (give the snow on the ground, or take the snow out of the case); it counts in the structure's state; the Load cases
+  form says it in red where the snow is ticked. The case brought to OHL-Structure carries it, and so does each result of
+  its members, as does the note of a structure above the height the standard gives snow for. A pole's shaft takes no
+  snow, given or not: nothing is said there.
+- The note of ice and snow on a structure without members or pole is written in the same capitals, so it is red.
+
 ## 2026-12-27 (a string's library label taken off: it keeps all its entry gave)
 
 Built, in active development (not approved yet). Guide: [Edit on a

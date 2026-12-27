@@ -478,3 +478,79 @@ fn the_local_conditions_of_the_check_reach_the_placed_structure() {
     }
     assert!(differs, "the local conditions change T2's forces");
 }
+
+/// A case that asks for snow on a structure whose snow on the ground is not
+/// given (2026-12-26): the case brought from the line says NOT ON THE SAFE
+/// SIDE what is left out, once, and so does each result of its members, which
+/// is no plain pass. Given, or without snow, or with a snow load typed in the
+/// case since, not.
+#[test]
+fn snow_left_out_comes_with_the_case_and_stands_on_its_result() {
+    let (mut line, library, weather) = example();
+    let mut snow = ohl_loads::LoadCase::from_weather("everyday");
+    snow.on_structure.snow = true;
+    snow.on_structure.snow_shape = Some(0.8);
+    snow.on_structure.snow_exposure = Some(1.0);
+    snow.on_structure.snow_thermal = Some(1.0);
+    let budget = ohl_wirefe::default_fe_budget();
+    let path = ex().join("Structures/type-02.ohls");
+    let text = std::fs::read_to_string(&path).unwrap();
+    let t = ohl_structures::StructureType::parse(&path, &text).unwrap();
+    let dir = ex().join("Structures");
+    let lib = ohl_sections::SectionLibrary::default();
+    let said = |recipes: &[ohl_structure_loads::LoadCaseRecipe],
+                line: &ohl_structure_loads::LineValues| {
+        let areas = ohl_structure_link::SectionAreas::new(&t, &text, Some(&dir), &lib);
+        let table = ohl_structure_loads::evaluate_with_areas(recipes, &t, line, &areas);
+        let cases = ohl_structure_link::cases_to_run(&table, recipes, None);
+        let run = ohl_structure_link::analyse_structure(
+            &ohl_structure_link::RunInput {
+                structure: &t,
+                text: &text,
+                dir: Some(&dir),
+                sections: &lib,
+                table: &table,
+                recipes,
+                cases: &cases,
+                extension: None,
+                bolts: None,
+                feet: None,
+                legs: None,
+            },
+            &ohl_structures_fe::default_budget(),
+        )
+        .unwrap();
+        let r = run.cases[0].fe.as_ref().unwrap().as_ref().unwrap();
+        let n = r.notes.iter().filter(|n| *n == ohl_loads::SNOW_NOT_GIVEN);
+        n.count()
+    };
+    let mut at = |ground: Option<f64>| {
+        let s = line.structures.iter_mut().find(|s| s.id == "T2").unwrap();
+        s.local.snow_ground = ground;
+        let cases = [snow.clone()];
+        let loads = ohl_loads::structure_loads(&line, &library, &weather, &cases, &budget).unwrap();
+        let recipes = library_recipes(&loads, &weather, &line, "T2");
+        let values = ohl_structure_link::line_values(&loads, &line, "T2");
+        (recipes, values)
+    };
+    let (mut recipes, values) = at(None);
+    let about = &recipes[0].description;
+    assert_eq!(
+        about.matches(ohl_loads::SNOW_NOT_GIVEN).count(),
+        1,
+        "{about}"
+    );
+    assert_eq!(said(&recipes, &values), 1);
+    // A snow load typed in the case since.
+    recipes[0].structure.as_mut().unwrap().snow = vec![ohl_structure_loads::SnowLoad {
+        load: 1000.0,
+        members: ohl_structure_loads::Pick::All,
+        factor: 1.0,
+    }];
+    assert_eq!(said(&recipes, &values), 0);
+    // Given on the line.
+    let (recipes, values) = at(Some(1500.0));
+    assert!(!recipes[0].description.contains(ohl_loads::SNOW_NOT_GIVEN));
+    assert!(!recipes[0].structure.as_ref().unwrap().snow.is_empty());
+    assert_eq!(said(&recipes, &values), 0);
+}
