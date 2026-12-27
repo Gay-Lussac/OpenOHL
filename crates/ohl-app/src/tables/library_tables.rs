@@ -297,29 +297,12 @@ pub(super) fn insulator_changes(
             if unlabel.contains(&id)
                 && let Some(a) = library.get(&id)
             {
-                x.insulator = None;
-                if x.weight == 0.0 {
-                    x.weight = a.weight.si();
-                }
-                if x.wind_area == 0.0 {
-                    x.wind_area = a.wind_area.si();
-                }
-                x.stiffness.get_or_insert(a.axial_stiffness.si());
-                // Its limits too, where the string gives none, and what
-                // they are.
-                x.ratings = ohl_structures::RatingKind::combined(
-                    x.ratings,
-                    x.max_load.is_some(),
-                    a.ratings,
-                    x.max_load.is_none() && a.max_load.is_some(),
-                );
-                let l = a.limits();
-                x.set_limits(x.limits().or(ohl_line::StringLimits {
-                    max_load: l.max_load,
-                    max_swing_deg: l.max_swing_deg,
-                    max_swing_across_deg: l.max_swing_across_deg,
-                    max_swing_along_deg: l.max_swing_along_deg,
-                }));
+                let was = model
+                    .line
+                    .structure(&s.id)
+                    .and_then(|r| r.string(&x.label))
+                    .ok_or_else(|| format!("{} {}: not in the line as shown", s.id, x.label))?;
+                kept_values::keep(x, was, a)?;
             }
         }
         out.commands.push((

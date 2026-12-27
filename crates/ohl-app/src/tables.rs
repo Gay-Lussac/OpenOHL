@@ -35,6 +35,7 @@ mod cache_tests;
 mod changes;
 mod clip;
 mod columns;
+mod kept_values;
 mod library_tables;
 mod page;
 mod points_circuits;

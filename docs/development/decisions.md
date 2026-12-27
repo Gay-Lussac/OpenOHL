@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-26 (an insulator assembly deleted: its strings keep all it gave)
+
+Built, in active development (not approved yet). Guide: [The Insulator assemblies table](../user-guide/tables.md#the-insulator-assemblies-table).
+
+- **Found in review:** a used assembly deleted in the Insulator assemblies table left its strings only their weight, wind
+  area, stiffness and limits. Lost: that a string **is a post** (it became a string that hangs), its cantilever and
+  compression ratings, its ice diameter, and the shapes the internal clearances measure to. Each leg of a **V** got the whole weight and
+  wind area instead of half.
+- **Now** a string takes over what the line had it with, field by field; the geometry of the shapes does not move.
+- **Shapes blocked** from swinging or twisting have no place on a string: the deletion is refused and says so, before
+  anything is written.
+- **A new field cannot be forgotten:** the code names every field of a string, an assembly and its volumes, so it does
+  not build until a new one is decided on; the test gives every one of them a value.
+
 ## 2026-12-26 (no head line without its notes, no option left out unsaid)
 
 Built, in active development (not approved yet). [Reports](../user-guide/reports.md#the-report), roadmap O34 part 11.
