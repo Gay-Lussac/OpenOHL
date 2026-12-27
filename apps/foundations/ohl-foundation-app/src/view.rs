@@ -21,6 +21,8 @@ const ROUND_FEET: [f64; 2] = [5.0, 3.0];
 /// steeply it is looked at at the least, degrees.
 const ROUND_GROUND: f64 = 22.0;
 const FROM_ABOVE: f64 = 40.0;
+/// How wide the window of Set boreholes is with two of them, points.
+const TOOL_WIDE: f64 = 480.0;
 
 /// What is drawn.
 pub struct Shown<'a> {
@@ -159,8 +161,19 @@ impl View {
             }
             Some(Go::Ground) => {
                 let [min, max] = [-ROUND_GROUND, ROUND_GROUND].map(|v| [v, v, shown.foot]);
+                // (The tool's window stands at the right: the structure into
+                // the middle of what it leaves free.)
+                let [w, h] = [rect.width(), rect.height()].map(f64::from);
+                let free = if w > 1.5 * TOOL_WIDE {
+                    w - TOOL_WIDE
+                } else {
+                    w
+                };
                 let mut c = fit(&Bounds { min, max }, self.camera, aspect);
                 c.pitch = c.pitch.max(FROM_ABOVE.to_radians());
+                if let Some(p) = view3d::on_plane(&c, [w - free / 2.0, h / 2.0], [w, h]) {
+                    c.target = p;
+                }
                 self.camera = Some(c);
             }
             None => {}

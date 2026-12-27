@@ -574,7 +574,7 @@ fn boreholes_are_set_on_the_ground() {
     assert!(h.state().panel.is_boring() && is_disabled(&h, "Apply"));
     assert!(has(&h, "Click on the ground first"));
     assert!(has(&h, "go into the first borehole"));
-    click_at(&mut h, egui::pos2(960.0, 640.0));
+    click_at(&mut h, egui::pos2(760.0, 640.0));
     let at = place(&h, "Right, ahead, m, borehole 1");
     assert!(at[0] < -1.0 && at[1] < -1.0, "{at:?}");
     assert!(
@@ -586,11 +586,11 @@ fn boreholes_are_set_on_the_ground() {
     assert_eq!(says(&h, "Name, borehole 1", 0), "");
     assert!(has(&h, "Still needed: Name, borehole 1"));
     // A click on it sets no other one there.
-    click_at(&mut h, egui::pos2(960.0, 640.0));
+    click_at(&mut h, egui::pos2(760.0, 640.0));
     typed(&mut h, "Name, borehole 1", 0, "BH-1");
     typed(&mut h, "Silty gravel down to, borehole 1", 0, "8");
     assert!(!is_disabled(&h, "Apply"));
-    click_at(&mut h, egui::pos2(1130.0, 720.0));
+    click_at(&mut h, egui::pos2(900.0, 640.0));
     assert!(is_disabled(&h, "Apply"));
     let other = place(&h, "Right, ahead, m, borehole 2");
     assert!(other[0] > at[0] && other[1] < at[1], "{other:?}");
@@ -599,7 +599,7 @@ fn boreholes_are_set_on_the_ground() {
     typed(&mut h, "Silty gravel down to, borehole 2", 0, "7.5");
     typed(&mut h, "Groundwater at, borehole 2", 0, "3.8");
     assert!(!is_disabled(&h, "Apply"));
-    go(&mut h, egui::pos2(800.0, 560.0));
+    go(&mut h, egui::pos2(720.0, 480.0));
     screen_shot(&mut h, "foundation-holes");
     let file = dir.join("Foundations/gravel.ohlgr");
     let was = std::fs::read(&file).unwrap();
@@ -619,7 +619,7 @@ fn boreholes_are_set_on_the_ground() {
     key(&mut h, Modifiers::COMMAND | Modifiers::SHIFT, Key::Z);
     // Escape: nothing set.
     click(&mut h, HOLES);
-    click_at(&mut h, egui::pos2(1000.0, 790.0));
+    click_at(&mut h, egui::pos2(850.0, 700.0));
     assert!(says(&h, "Name, borehole 3", 0).is_empty());
     key(&mut h, Modifiers::NONE, Key::Escape);
     assert!(!h.state().panel.is_boring() && !has(&h, "Changes not saved"));
