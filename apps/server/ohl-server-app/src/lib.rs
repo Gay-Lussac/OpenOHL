@@ -26,6 +26,7 @@ pub mod host;
 pub mod map;
 pub mod pages;
 pub mod pages_cf;
+pub mod pages_pins;
 pub mod pages_plugins;
 pub mod pages_routes;
 

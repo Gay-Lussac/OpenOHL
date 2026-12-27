@@ -1,0 +1,426 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! The admin messages 8 (2026-12-27; a route's own library pins) on a
+//! network's server, on a throwaway PostgreSQL cluster: a route takes a
+//! release of its own and the line's again, planned first; who may not see
+//! the route is refused in the same words as for one that is not there; who
+//! may not change the line's library is told so and changes nothing, taking
+//! a route back to the line's library among it; a tower's other routes go
+//! out of date too. Without PostgreSQL's binaries the tests say so and pass.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::time::{Duration, Instant};
+
+use ohl_session::rights::{HIDDEN_REFUSAL, RightsCommand, Scope, Subject};
+use ohl_store_pg::Network;
+use ohl_store_pg::library::LibraryCommand as L;
+
+use crate::admin::{AdminAsk, AdminReply, AuditFilter, LibraryPage, LinePins, RoutePinsView};
+use crate::client::{Incoming, Joined, NetJoin, join_network};
+use crate::library_tests::{DRAKE, wires};
+use crate::network_tests::{add_user, local, net_options};
+use crate::routes_tests::{model, one_model};
+use crate::server::Server;
+use crate::{ClientMsg, Op, ServerMsg};
+
+fn ask(j: &mut Joined, ask: AdminAsk) -> Result<AdminReply, String> {
+    let id = j.link.admin(ask).unwrap();
+    let started = Instant::now();
+    loop {
+        assert!(started.elapsed() < crate::tests::WAIT, "no answer to {id}");
+        match j.link.recv_timeout(Duration::from_millis(20)) {
+            Some(Incoming::Msg(ServerMsg::Admin { id: i, result })) if i == id => return result,
+            Some(Incoming::Closed(why)) => panic!("closed: {why}"),
+            _ => {}
+        }
+    }
+}
+
+fn join(server: &Server, user: &str) -> Joined {
+    join_network(
+        &server.invitation_for(user),
+        user,
+        &NetJoin::default(),
+        &mut |_| {},
+    )
+    .unwrap_or_else(|e| panic!("{user}: {e}"))
+}
+
+fn pins(p: &[(&str, &str)]) -> BTreeMap<String, String> {
+    (p.iter())
+        .map(|(k, r)| ((*k).to_owned(), (*r).to_owned()))
+        .collect()
+}
+
+fn plan(
+    j: &mut Joined,
+    line: &str,
+    route: &str,
+    p: &[(&str, &str)],
+) -> Result<RoutePinsView, String> {
+    let q = AdminAsk::RoutePinsPlan {
+        line: line.into(),
+        route: route.into(),
+        pins: pins(p),
+    };
+    ask(j, q).map(|r| match r {
+        AdminReply::RoutePins(v) => *v,
+        other => panic!("{other:?}"),
+    })
+}
+
+fn update(
+    j: &mut Joined,
+    line: &str,
+    route: &str,
+    p: &[(&str, &str)],
+) -> Result<AdminReply, String> {
+    let q = AdminAsk::UpdateRoutePins {
+        line: line.into(),
+        route: route.into(),
+        pins: pins(p),
+    };
+    ask(j, q)
+}
+
+fn page(j: &mut Joined) -> LibraryPage {
+    match ask(j, AdminAsk::LibraryPage) {
+        Ok(AdminReply::LibraryPage(p)) => *p,
+        other => panic!("{other:?}"),
+    }
+}
+
+fn release(net: &Network, tag: &str, text: String) {
+    for c in [
+        L::PutFile {
+            kind: "cables".into(),
+            file: "acsr.ohlw".into(),
+            text,
+            emergency: true,
+        },
+        L::Release {
+            kind: "cables".into(),
+            tag: tag.into(),
+            notes: String::new(),
+        },
+    ] {
+        net.library_command("admin", &c)
+            .unwrap_or_else(|e| panic!("{e}"));
+    }
+}
+
+#[test]
+fn a_routes_own_pins_from_the_admin_messages() {
+    // Every route of the country in one model.
+    let Some((_cluster, url)) = one_model("adminpins", 240) else {
+        return;
+    };
+    let net = Network::connect(&url).unwrap();
+    let line = "CH".to_owned();
+    let routes = model(&url, &line).routes;
+    assert!(routes.len() > 2, "{routes:?}");
+    let route_scope = |r: &str| Scope {
+        route: Some(r.to_owned()),
+        ..Scope::line(&line)
+    };
+    release(&net, "P0", wires("1.108 in", "1.108 in", 0));
+    add_user(&net, "vic", "viewer", Scope::line(&line));
+    add_user(&net, "lena", "line_admin", Scope::line(&line));
+    add_user(&net, "rita", "line_admin", route_scope(&routes[0]));
+    // As Lena, but for the wires of that line.
+    add_user(&net, "dora", "line_admin", Scope::line(&line));
+    net.rights_command(
+        "admin",
+        &RightsCommand::Assign {
+            subject: Subject::User("dora".into()),
+            role: None,
+            deny: true,
+            scope: Scope {
+                library_kind: Some("cables".into()),
+                ..Scope::line(&line)
+            },
+            note: String::new(),
+        },
+    )
+    .unwrap();
+    let server = Server::start_network(local("admin-pins"), net_options(&url)).unwrap();
+    let mut admin = join(&server, "admin");
+    let mut lena = join(&server, "lena");
+    let mut rita = join(&server, "rita");
+    let mut dora = join(&server, "dora");
+    let mut vic = join(&server, "vic");
+    let compare = |step: &str| {
+        server
+            .probe(crate::network::Probe::Compare(line.clone()))
+            .unwrap_or_else(|e| panic!("{step}: {e}"));
+    };
+    ask(
+        &mut admin,
+        AdminAsk::UpdatePins {
+            line: line.clone(),
+            kinds: vec!["cables".into()],
+        },
+    )
+    .unwrap();
+    release(&net, "P1", wires("1.109 in", "1.108 in", 0));
+    release(&net, "P2", wires("1.110 in", "1.108 in", 0));
+    let own = |r: &str| net.route_pins(&line).unwrap().get(r).cloned();
+
+    // A route on a shared tower: its other routes are touched.
+    let shared = match ask(&mut admin, AdminAsk::SharedTowers) {
+        Ok(AdminReply::SharedTowers(s)) => s,
+        other => panic!("{other:?}"),
+    };
+    let r1 = (shared.rows.iter().find(|r| r.model == line))
+        .map_or(routes[0].clone(), |r| r.routes[0].id.clone());
+
+    // As it is, and what may be taken; nothing asked, nothing moves.
+    let v = plan(&mut lena, &line, &r1, &[]).unwrap();
+    let cables = v.kinds.iter().find(|k| k.kind == "cables").unwrap();
+    assert_eq!(cables.line.as_deref(), Some("P0"));
+    assert_eq!(cables.own, None);
+    assert_eq!(cables.releases, ["P2", "P1", "P0"]);
+    assert!(!v.moves && v.refusal.is_none() && v.plan.is_empty());
+    assert_eq!(v.kinds.len(), 3, "{:?}", v.kinds);
+    assert!(update(&mut lena, &line, &r1, &[]).is_err());
+
+    // An older release than the latest, chosen by name.
+    let v = plan(&mut lena, &line, &r1, &[("cables", "P1")]).unwrap();
+    assert!(v.moves && v.refusal.is_none(), "{v:?}");
+    let k = &v.plan[0];
+    assert_eq!((k.from.as_deref(), &k.to[..]), (Some("P0"), "P1"));
+    assert_eq!(k.used_changed, [DRAKE]);
+    assert!(k.stale_routes.contains(&r1));
+    // Every route of a tower a changed section stands on is told.
+    let line_now =
+        ohl_session::Session::open_on(Box::new(net.store(&line).unwrap()), &line).unwrap();
+    let on: BTreeSet<String> = (line_now.line().sections.iter())
+        .filter(|s| s.cable == DRAKE)
+        .flat_map(|s| s.points.iter().map(|p| p.structure.clone()))
+        .collect();
+    let mut beside = 0;
+    for s in (shared.rows.iter()).filter(|s| s.model == line && on.contains(&s.id)) {
+        let of: Vec<&String> = s.routes.iter().map(|r| &r.id).collect();
+        if of.contains(&&r1)
+            && v.shared
+                .iter()
+                .any(|u| u.routes.iter().any(|r| of.contains(&r)))
+        {
+            beside += 1;
+            for r in of {
+                assert!(k.stale_routes.contains(r), "{r} of {}: {k:?}", s.id);
+            }
+        }
+    }
+    if shared.rows.iter().any(|r| r.model == line) {
+        assert!(beside > 0, "no shared tower told: {v:?}");
+    }
+    // A long list is cut, and its whole count told.
+    let most = crate::admin::SHARED_USES_MAX;
+    assert_eq!(v.shared.len(), v.shared_total.min(most));
+    assert_eq!(own(&r1), None, "a plan changes nothing");
+
+    // Who may not see the route: the same words as for one not there.
+    for r in [routes.iter().find(|r| **r != routes[0]).unwrap(), "R-none"] {
+        assert_eq!(
+            plan(&mut rita, &line, r, &[]).unwrap_err(),
+            HIDDEN_REFUSAL,
+            "{r}"
+        );
+        assert_eq!(
+            update(&mut rita, &line, r, &[("cables", "P1")]).unwrap_err(),
+            HIDDEN_REFUSAL,
+            "{r}"
+        );
+    }
+    assert_eq!(
+        plan(&mut rita, "no-line", &routes[0], &[]).unwrap_err(),
+        HIDDEN_REFUSAL
+    );
+    // A route's admin sees it, and is told they may not (as today: who may
+    // change the line's library files); no route they may not see is named.
+    let v = plan(&mut rita, &line, &routes[0], &[("cables", "P1")]).unwrap();
+    assert!(v.moves && v.refusal.is_some(), "{v:?}");
+    assert!(v.plan[0].stale_routes.iter().all(|r| *r == routes[0]));
+    assert!(v.shared.is_empty(), "{:?}", v.shared);
+    assert!(update(&mut rita, &line, &routes[0], &[("cables", "P1")]).is_err());
+    // A viewer opens no admin app; nobody asks on another's behalf.
+    assert!(plan(&mut vic, &line, &r1, &[]).is_err());
+    assert!(update(&mut vic, &line, &r1, &[("cables", "P1")]).is_err());
+    // Not a kind of a route's, not a release.
+    let e = plan(&mut lena, &line, &r1, &[("weather", "P1")]).unwrap_err();
+    assert!(e.contains("a route pins only"), "{e}");
+    let v = plan(&mut lena, &line, &r1, &[("cables", "P9")]).unwrap();
+    assert!(!v.moves && v.plan[0].refused.is_some(), "{v:?}");
+    assert!(update(&mut lena, &line, &r1, &[("cables", "P9")]).is_err());
+    assert!(plan(&mut lena, &line, &r1, &[("cables", &"P".repeat(300))]).is_err());
+    assert_eq!(own(&r1), None, "none of these changed anything");
+
+    // Taken; listed on the page, two routes pinned alike together.
+    update(&mut lena, &line, &r1, &[("cables", "P1")]).unwrap();
+    compare("route 1 on P1");
+    assert_eq!(own(&r1).unwrap()["cables"], "P1");
+    let r2 = routes.iter().find(|r| **r != r1).unwrap().clone();
+    update(&mut lena, &line, &r2, &[("cables", "P1")]).unwrap();
+    let of_line =
+        |p: LibraryPage| -> LinePins { p.lines.into_iter().find(|l| l.line == line).unwrap() };
+    let l = of_line(page(&mut admin));
+    assert_eq!(l.routes.len(), 1, "{:?}", l.routes);
+    let both: BTreeSet<&String> = l.routes[0].routes.iter().collect();
+    assert_eq!(both, BTreeSet::from([&r1, &r2]));
+    let k = &l.routes[0].kinds[0];
+    assert_eq!((k.pinned.as_deref(), k.behind), (Some("P1"), 1));
+    // Rita is told of her own route only.
+    let theirs = of_line(page(&mut rita));
+    for r in theirs.routes.iter().flat_map(|r| &r.routes) {
+        assert_eq!(*r, routes[0]);
+    }
+    // The audit holds who, what and on which route.
+    let filter = AuditFilter {
+        action: "admin.update_route_pins".into(),
+        ..AuditFilter::default()
+    };
+    let audit = ask(
+        &mut admin,
+        AdminAsk::Audit {
+            filter,
+            before: None,
+            limit: 0,
+        },
+    );
+    let Ok(AdminReply::Audit(a)) = audit else {
+        panic!("{audit:?}");
+    };
+    assert_eq!(a.total, 2, "{a:?}");
+    assert!(a.rows[1].user == "lena" && a.rows[1].target.contains(&r1));
+
+    // Who is denied the line's wires is told nothing of them, and takes no
+    // route back to the line's: that removes an entry.
+    let v = plan(&mut dora, &line, &r1, &[]).unwrap();
+    assert!(v.kinds.iter().all(|k| k.kind != "cables"), "{v:?}");
+    assert_eq!(
+        plan(&mut dora, &line, &r1, &[("cables", "")]).unwrap_err(),
+        HIDDEN_REFUSAL
+    );
+    assert!(of_line(page(&mut dora)).routes.is_empty());
+    for (n, j) in [&mut dora, &mut vic].into_iter().enumerate() {
+        let id = 900 + n as u64;
+        j.link
+            .send(ClientMsg::RequestOn {
+                id,
+                model: line.clone(),
+                op: Op::UpdateLibraryPins {
+                    kinds: vec!["cables".into()],
+                    release: Some("P0".into()),
+                    route: Some(r1.clone()),
+                },
+                line: "main".into(),
+            })
+            .unwrap();
+        let started = Instant::now();
+        let answer = loop {
+            assert!(started.elapsed() < crate::tests::WAIT);
+            if let Some(Incoming::Msg(ServerMsg::Response { id: i, result })) =
+                j.link.recv_timeout(Duration::from_millis(20))
+                && i == id
+            {
+                break result;
+            }
+        };
+        assert!(answer.is_err(), "{answer:?}");
+    }
+    assert_eq!(own(&r1).unwrap()["cables"], "P1");
+
+    // The line on P1 itself: route 1 stays pinned to it, no entry left;
+    // taking the line's again moves the pin alone — by who may edit the
+    // line's wires only.
+    release(&net, "P1b", wires("1.109 in", "1.108 in", 1));
+    ask(
+        &mut admin,
+        AdminAsk::UpdatePins {
+            line: line.clone(),
+            kinds: vec!["cables".into()],
+        },
+    )
+    .unwrap();
+    compare("the line on P1b");
+    let v = plan(&mut lena, &line, &r1, &[("cables", "")]).unwrap();
+    assert!(v.moves && v.refusal.is_none(), "{v:?}");
+    assert!(v.plan[0].used_changed.is_empty() && v.plan[0].stale_routes.is_empty());
+    update(&mut lena, &line, &r1, &[("cables", "")]).unwrap();
+    compare("route 1 on the line's");
+    assert_eq!(own(&r1), None);
+    let v = plan(&mut lena, &line, &r1, &[("cables", "")]).unwrap();
+    assert!(!v.moves, "the line's already: {v:?}");
+    drop((admin, lena, rita, dora, vic));
+    server.stop();
+}
+
+#[test]
+fn an_older_app_and_server_are_understood() {
+    // A line's pins as an older server writes them, and none written where
+    // there is nothing to say.
+    let old = r#"{"line":"L1","built":false,"kinds":[]}"#;
+    let l: LinePins = serde_json::from_str(old).unwrap();
+    assert!(l.routes.is_empty() && l.routes_more == 0);
+    assert_eq!(serde_json::to_string(&l).unwrap(), old);
+    let q: AdminAsk =
+        serde_json::from_str(r#"{"ask":"route_pins_plan","line":"L1","route":"R1"}"#).unwrap();
+    assert!(matches!(q, AdminAsk::RoutePinsPlan { pins, .. } if pins.is_empty()));
+}
+
+/// On the synthetic country (12 000 pylons): the page, a plan and the pins
+/// carried out, ms. By hand.
+#[test]
+#[ignore = "a measure: minutes"]
+fn measure_a_routes_pins_on_the_country() {
+    let Some((_cluster, url)) = one_model("adminpins12k", 12_000) else {
+        return;
+    };
+    let net = Network::connect(&url).unwrap();
+    let line = "CH".to_owned();
+    let (routes, structures) = {
+        let m = model(&url, &line);
+        (m.routes, m.structures.len())
+    };
+    release(&net, "P0", wires("1.108 in", "1.108 in", 0));
+    let server = Server::start_network(local("admin-pins-12k"), net_options(&url)).unwrap();
+    let mut admin = join(&server, "admin");
+    let ms = |t: Instant| t.elapsed().as_secs_f64() * 1e3;
+    ask(
+        &mut admin,
+        AdminAsk::UpdatePins {
+            line: line.clone(),
+            kinds: vec!["cables".into()],
+        },
+    )
+    .unwrap();
+    release(&net, "P1", wires("1.109 in", "1.108 in", 0));
+    println!(
+        "line {line}: {structures} structures, {} routes",
+        routes.len()
+    );
+    for r in routes.iter().take(3) {
+        let at = Instant::now();
+        plan(&mut admin, &line, r, &[]).unwrap();
+        let empty = ms(at);
+        let at = Instant::now();
+        let v = plan(&mut admin, &line, r, &[("cables", "P1")]).unwrap();
+        let planned = ms(at);
+        let at = Instant::now();
+        update(&mut admin, &line, r, &[("cables", "P1")]).unwrap();
+        let updated = ms(at);
+        let at = Instant::now();
+        page(&mut admin);
+        println!(
+            "route {r}: as it is {empty:.0} ms, a plan {planned:.0} ms ({} shared), carried out \
+             {updated:.0} ms, the Libraries page {:.0} ms",
+            v.shared_total,
+            ms(at)
+        );
+    }
+    drop(admin);
+    server.stop();
+}

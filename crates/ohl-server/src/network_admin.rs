@@ -175,6 +175,13 @@ impl NetHost {
                     None => return Ok(()),
                 }
             }
+            // Admin messages 8: a route's own library pins.
+            AdminAsk::RoutePinsPlan { line, route, pins } => {
+                AdminReply::RoutePins(Box::new(self.route_pins_plan(&me, &line, &route, pins)?))
+            }
+            AdminAsk::UpdateRoutePins { line, route, pins } => {
+                AdminReply::Done(self.update_route_pins(&me, &line, &route, pins)?)
+            }
             // Stages C to F.
             ask => match self.admin_cf(client, user, id, &me, network_admin, ask)? {
                 Some(r) => r,

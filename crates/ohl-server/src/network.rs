@@ -103,6 +103,9 @@ mod admin_cf;
 // `admin`).
 #[path = "network_admin_routes.rs"]
 mod admin_routes;
+// 2026-12-27 (OHL-Server's Libraries page): a route's own library pins.
+#[path = "network_admin_pins.rs"]
+mod admin_pins;
 // 2026-12-24: the branches over routes as OHL-Design's Routes page works
 // on them (a child module, as `admin`).
 #[path = "network_branches.rs"]
@@ -2883,10 +2886,24 @@ impl NetHost {
             }
         }
         .map_err(|e| e.to_string())?;
-        // C2: a built route's pins move only by whoever may review it
-        // whole (C3's question 16: a route's own pins, that route's).
-        let built_route = self
-            .rights
+        self.library_pins_op(rights, &plan, planning)
+    }
+
+    /// Why `rights` may not carry out `plan` (`None`: they may): the
+    /// library files and entries it changes; C2: a built route's pins move
+    /// only by whoever may review it whole (C3's question 16: a route's own
+    /// pins, that route's).
+    fn pins_refusal(
+        &self,
+        rights: &UserRights,
+        plan: &ohl_store_pg::library::PinPlan,
+    ) -> Option<String> {
+        let code = plan.line.as_str();
+        let route = plan.route.as_deref();
+        if let Err(why) = ohl_store_pg::library::check_pin_rights(rights, plan) {
+            return Some(why);
+        }
+        self.rights
             .guarded_routes(code)
             .into_iter()
             .filter(|(r, _)| route.is_none_or(|x| x == &r[..]))
@@ -2904,12 +2921,23 @@ impl NetHost {
                 format!(
                     "route {r} is built: its pins move only by whoever may review the route whole"
                 )
-            });
-        if let Some(why) = ohl_store_pg::library::check_pin_rights(rights, &plan)
-            .err()
-            .or(built_route)
-        {
-            self.audit_refused(rights.user(), &format!("{code}: library pins"), &why);
+            })
+    }
+
+    /// `plan` (since `planning`) as the operation the server carries out,
+    /// checked by the rights; a refusal in the audit.
+    fn library_pins_op(
+        &mut self,
+        rights: &UserRights,
+        plan: &ohl_store_pg::library::PinPlan,
+        planning: Instant,
+    ) -> Result<Op, String> {
+        if let Some(why) = self.pins_refusal(rights, plan) {
+            let on = match &plan.route {
+                Some(r) => format!("{}/{r}: library pins", plan.line),
+                None => format!("{}: library pins", plan.line),
+            };
+            self.audit_refused(rights.user(), &on, &why);
             return Err(format!("refused: {why}"));
         }
         keep(
@@ -3607,7 +3635,8 @@ impl NetHost {
         // one that says not what it changed may have changed any.
         let of_scene = |(k, id): &(Kind, String)| {
             *k == Kind::Library
-                && id
+                && (id.strip_prefix(ohl_session::country::ROUTE_ENTRY_PREFIX))
+                    .unwrap_or(id)
                     .split_once('/')
                     .is_some_and(|(kind, _)| crate::web::SCENE_LIBRARIES.contains(&kind))
         };

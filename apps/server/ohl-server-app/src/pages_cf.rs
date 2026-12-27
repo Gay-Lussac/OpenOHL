@@ -573,7 +573,8 @@ impl App {
                 "Which lines pin which release",
                 "Each line's pin per kind against the latest release; built lines stay pinned \
                  (moved only by who may review the whole line), designs follow the latest when \
-                 their pins are updated.",
+                 their pins are updated. Under a line, its routes pinned to releases of their \
+                 own; any route's pins open from the Routes page too.",
             );
             egui::ScrollArea::vertical()
                 .id_salt("lib-pins")
@@ -596,23 +597,7 @@ impl App {
                                 ui.label(
                                     l.kinds
                                         .iter()
-                                        .map(|k| {
-                                            format!(
-                                                "{} {}{}{}",
-                                                k.kind,
-                                                k.pinned.as_deref().unwrap_or("own files"),
-                                                if k.behind > 0 {
-                                                    format!(" ({} behind {})", k.behind, k.latest.as_deref().unwrap_or("?"))
-                                                } else {
-                                                    String::new()
-                                                },
-                                                if k.withdrawn_used.is_empty() {
-                                                    String::new()
-                                                } else {
-                                                    format!("; withdrawn used: {}", k.withdrawn_used.join(", "))
-                                                }
-                                            )
-                                        })
+                                        .map(crate::pages_pins::pin_words)
                                         .collect::<Vec<_>>()
                                         .join("; "),
                                 );
@@ -620,6 +605,9 @@ impl App {
                                     open = Some(Window::Pins(l.line.clone()));
                                 }
                                 ui.end_row();
+                                if let Some(w) = crate::pages_pins::pinned_rows(ui, l) {
+                                    open = Some(w);
+                                }
                             }
                         });
                 });

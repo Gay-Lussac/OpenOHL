@@ -153,8 +153,8 @@ On a country server's model a route may be pinned to releases of its own
 of the wires, structure types and insulator assemblies (O17, C3's
 question 16; built, in active development, not approved yet): **Update
 library pins of a route** — `ohl network library update-pins --line CODE
---route ROUTE` ([network commands](network-commands.md)) or the server's
-own *Update library pins* asked for one route. Its sections, jumpers and
+--route ROUTE` ([network commands](network-commands.md)), or
+[OHL-Server's window](ohl-server.md#the-library-pins-of-a-route-window). Its sections, jumpers and
 structures are then solved and checked with the entries of its releases
 ([theory](../theory/route-parameters.md#library-sets-per-route)).
 

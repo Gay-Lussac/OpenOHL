@@ -565,6 +565,14 @@ pub fn is_route_entry_id(id: &str) -> bool {
     id.starts_with(ROUTE_ENTRY_PREFIX)
 }
 
+/// The library kind, file and entry of a route entry's object id
+/// ([`route_entry_id`]); `None`: another object's.
+pub fn route_entry_parts(id: &str) -> Option<(&str, &str, &str)> {
+    let (kind, rest) = id.strip_prefix(ROUTE_ENTRY_PREFIX)?.split_once('/')?;
+    let (file, entry) = rest.rsplit_once('@')?.0.split_once('#')?;
+    Some((kind, file, entry))
+}
+
 /// The id the engine reads version `version` of entry `entry` of a
 /// route's library set under: `ENTRY__VERSION12` (letters, digits, `-`,
 /// `_`, as every library's ids).
@@ -928,5 +936,11 @@ diameter = "12 mm"
         assert_eq!(RouteEntry::of_value(&v).as_ref(), Some(&out[0]));
         assert!(crate::library_entry(&v).is_none());
         assert!(is_route_entry_id(&out[0].id()));
+        let e = &out[0];
+        assert_eq!(
+            route_entry_parts(&e.id()),
+            Some((&e.kind[..], &e.file[..], &e.entry[..]))
+        );
+        assert_eq!(route_entry_parts("cables/acsr.ohlw"), None);
     }
 }

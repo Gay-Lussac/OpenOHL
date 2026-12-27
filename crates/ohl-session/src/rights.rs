@@ -709,8 +709,19 @@ pub enum Target<'a> {
 
 impl<'a> Target<'a> {
     /// The target of object `kind`/`id` of `line`: a library file for a
-    /// library object (id `kind/name`).
+    /// library object (id `kind/name`), an entry of its file for an entry
+    /// of a route's library set ([`crate::country::RouteEntry::id`]).
     pub fn object(line: &'a str, kind: Kind, id: &'a str, at: Placement<'a>) -> Self {
+        if kind == Kind::Library
+            && let Some((k, f, e)) = crate::country::route_entry_parts(id)
+        {
+            return Target::Library {
+                line,
+                kind: k,
+                file: f,
+                entry: Some(e),
+            };
+        }
         if kind == Kind::Library
             && let Some((k, f)) = id.split_once('/')
         {

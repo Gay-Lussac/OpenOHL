@@ -5183,7 +5183,11 @@ takes which entries (`Line::route_libraries`, not stored in the line
 file: made from these rows when the line is read). The rows change only
 with the pins (`Session::library_pins_update_with`, one log entry of kind
 `library_pins`; a user's command putting or deleting one is refused) and
-always the whole way (the line made again). **An older program refuses
+always the whole way (the line made again). Marked out of date are the
+routes of every element using a changed entry **and of the structures it
+stands on** (since 2026-12-27; before, a route's pins marked that route
+alone). The rights read a row as the entry of its library file
+(`rights::Target::object`: kind, file, entry), as the file itself. **An older program refuses
 a project of schema 9** — it would solve those routes with the model's
 entries; nothing in an older project changes when it opens (it has none).
 
@@ -7054,6 +7058,23 @@ replaces the copy, one that differs from its note, has none or cannot be
 read is copied beside it as `NAME-kept-YYYY-MM-DD-HHMMSS.ohl` (UTC;
 `-2` … when taken; `joined_copy::keep_before_join`); OpenOHL never
 deletes it.
+
+**The admin messages of a route's library pins** (2026-12-27; admin
+messages **version 8**, additive, protocol 4 kept; handled in
+`crates/ohl-server/src/network_admin_pins.rs`; built, in active
+development, not approved yet). Two messages of their own rather than a
+field in the line's `pins_plan` and `update_pins`, which an older server
+would pass over and move the whole line's pins:
+
+| `ask` (fields) | `reply` (`data`) | Meaning |
+|---|---|---|
+| `route_pins_plan` {`line`, `route`, `pins`? (kind → release, empty: the line's; a kind not named stays)} | `route_pins` (`RoutePinsView`: `line`, `route`, `built`, `kinds` [{`kind`, `line`?, `own`?, `releases` newest first ≤ 200}], `asked`, `plan` [the kinds of `pins`' reply], `shared` [{`object_kind`, `object`, `kind`, `entry`, `routes`}] ≤ 500, `shared_total`, `moves`, `refusal`?) | what the route takes, may take, and what `pins` would do |
+| `update_route_pins` {`line`, `route`, `pins`} | `done` | carried out (the line's own `library_pins` command; whole, or refused) |
+
+`library_page`'s `lines` gained `routes`? ([{`routes`, `kinds`}], the
+routes pinned alike together, ≤ 5000 named) and `routes_more`?, both left
+out when empty. The store, its schema and the `library_pins` operation
+are unchanged.
 
 **The admin messages of the Routes and Branches pages** (2026-12-24;
 admin messages **version 5**, additive, protocol 4 kept; handled in

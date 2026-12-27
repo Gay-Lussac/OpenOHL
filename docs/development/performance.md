@@ -1536,6 +1536,8 @@ command (nothing else is applied meanwhile).
 | The plugins it names worked out | 0.6 ms | 1–11 ms | |
 | History read (every log entry of the model) | 52 entries 0.4 ms; 202 entries 5 ms (loaded) | 12 entries 0.5 ms | per entry |
 | Update library pins (one model, held) | 2.2 s (4.7–5.0 s loaded); its plan 0.26–0.73 s | 9.9–10.0 s; its plan 1.3 s | |
+| One route's library pins in OHL-Server (2026-12-27, loaded): the plan as it is; with a release (233 / 3 121 shared uses) | held 0.26–0.42 s; 0.40–0.47 / 0.88–1.05 s | not measured | |
+| One route's library pins carried out; the Libraries page | held 1.9–3.4 s; 5–159 ms | not measured | |
 | The use index made again | 3.1 s (6.7 s loaded) | 15.5 s | |
 | A desktop joining the whole model (its copy) | 2.4 s (6.2 s loaded) | 9.6 s | |
 | The first revision (every object hashed) | 41.6 s (opened 3.8 s) | 160 s (opened 18.1 s) | |

@@ -82,6 +82,7 @@ fn the_user_guide_has_a_section_for_every_page() {
         "the-import-a-line-window",
         "the-library-change-window",
         "the-update-library-pins-window",
+        "the-library-pins-of-a-route-window",
     ] {
         assert!(ohl_ui::tool_window::has_heading(&guide, anchor), "{anchor}");
     }

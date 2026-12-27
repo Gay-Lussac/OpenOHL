@@ -529,7 +529,13 @@ library entries it uses.
   whose results change are marked out of date, as when a shared tower
   moves. It is refused for a kind when the line uses an entry the
   release lacks. It is not undone by Undo: update the pins again, to the
-  release before. On a running server, an update that **changes no
+  release before. **One route** may be pinned to releases of its own
+  ([library sets per route](library-editors.md#library-sets-per-route)),
+  on the command line (`--route ROUTE`) or in
+  [OHL-Server](ohl-server.md#the-library-pins-of-a-route-window) (built
+  2026-12-27, in active development, not approved yet); the other routes
+  of the towers its changed wires stand on go out of date with it. On a
+  running server, an update that **changes no
   entry the line uses** goes **in place** (built 2026-12-11, in active
   development, not approved yet): its files change only wires and
   span-point objects that no section or jumper of the line takes (an
@@ -569,8 +575,8 @@ On the command line (`--user` is who acts; their rights decide):
     ohl network library built L001 --user ana
 
 *Update library pins* on the command line needs the network's writer (no
-server running); a running server carries it out when a client asks it
-through its protocol (a command for it in OHL-Design is to come).
+server running); a running server carries it out from
+[OHL-Server](ohl-server.md#the-update-library-pins-window).
 
 ### Checks with their neighbours (phase 10, in active development)
 

@@ -38,9 +38,8 @@ use super::*;
 use crate::admin::{
     AUDIT_PAGE_MAX, AdminAsk, AdminReply, AuditPage, AuditRow, CHUNK, ChunkData, EntryRow,
     ExplainView, IdentityRow, ImportView, LibraryAction, LibraryFileView, LibraryKindView,
-    LibraryPage, LinePins, LineRow, MAX_TRANSFERS, MAX_UPLOAD, PinKindPlan, PinRow, PinsView,
-    RequestRow, SHARED_MAX, SharedDetail, SharedList, SharedRoute, SharedRow, TransferInfo,
-    TwinRow, UseRow,
+    LibraryPage, LinePins, LineRow, MAX_TRANSFERS, MAX_UPLOAD, PinRow, PinsView, RequestRow,
+    SHARED_MAX, SharedDetail, SharedList, SharedRoute, SharedRow, TransferInfo, TwinRow, UseRow,
 };
 
 /// A file held for one admin connection: a line exported, to fetch; or a
@@ -497,6 +496,8 @@ impl NetHost {
             .map(|l| LinePins {
                 line: l.line,
                 built: l.built,
+                routes: Vec::new(),
+                routes_more: 0,
                 kinds: l
                     .kinds
                     .into_iter()
@@ -510,6 +511,7 @@ impl NetHost {
                     .collect(),
             })
             .collect();
+        self.routes_pinned(me, &mut page)?;
         Ok(page)
     }
 
@@ -582,27 +584,17 @@ impl NetHost {
             None,
         )
         .map_err(|e| e.to_string())?;
+        let refusal = self.pins_refusal(me, &plan);
         Ok(PinsView {
             line: line.to_owned(),
             built: plan.built,
             moves: plan.moves(),
-            refusal: ohl_store_pg::library::check_pin_rights(me, &plan).err(),
-            text: plan.describe(),
+            refusal: refusal.map(|e| self.sanitise(me, &e)),
+            text: self.sanitise(me, &plan.describe()),
             kinds: plan
                 .kinds
                 .iter()
-                .map(|k| PinKindPlan {
-                    kind: k.kind.clone(),
-                    from: k.from.clone(),
-                    to: k.to.clone(),
-                    files: k.changes.len(),
-                    changed: k.changed.clone(),
-                    used_changed: k.used_changed.clone(),
-                    stale_routes: k.stale_routes.clone(),
-                    kept: k.kept.clone(),
-                    withdrawn_used: k.withdrawn_used.clone(),
-                    refused: k.refused.clone(),
-                })
+                .map(|k| self.kind_plan(me, line, k))
                 .collect(),
         })
     }

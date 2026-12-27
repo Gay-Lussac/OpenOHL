@@ -730,6 +730,34 @@ fn a_refusal_after_the_command_leaves_nothing() {
 /// place and no object kind but `library`; a maintainer of one kind holds
 /// nothing of another; a grant naming an entry covers only it, a deny
 /// naming one covers its file and kind too.
+/// An entry of a route's library set is decided as the entry of its
+/// library file: by its kind, its file and its id.
+#[test]
+fn a_routes_library_entry_is_its_files_entry() {
+    let id = crate::country::route_entry_id("cables", "acsr.ohlw", "drake", "0123456789abcdef");
+    let of = |id: &str| -> [bool; 3] {
+        let kind = |k: &str| Scope {
+            library_kind: Some(k.into()),
+            ..Scope::line("A")
+        };
+        let mut other = kind("cables");
+        other.library_file = Some("acsr.ohlw".into());
+        other.library_entry = Some("lark".into());
+        let d = data(vec![
+            grant(1, "user:ann", "designer", kind("cables")),
+            grant(2, "user:bob", "designer", kind("costs")),
+            grant(3, "user:cid", "designer", other),
+        ]);
+        ["ann", "bob", "cid"].map(|u| {
+            let t = Target::object("A", Kind::Library, id, Placement::default());
+            d.compile(u, &NoModels).allows(Permission::Edit, &t)
+        })
+    };
+    assert_eq!(of(&id), [true, false, false]);
+    assert_eq!(of("cables/acsr.ohlw"), [true, false, false]);
+    assert_eq!(of(&id.replace("drake", "lark")), [true, false, true]);
+}
+
 #[test]
 fn the_country_library_is_of_no_line() {
     let cables = Target::CountryLibrary {

@@ -23,7 +23,7 @@ use crate::network_tests::{add_user, local, moved, net_options, test_network};
 use crate::server::Server;
 use crate::{ClientMsg, Op, ServerMsg};
 
-const DRAKE: &str = "acsr-drake-26-7";
+pub(crate) const DRAKE: &str = "acsr-drake-26-7";
 
 /// The shipped wire file with a second wire (a copy of the first).
 fn cables() -> String {
@@ -496,7 +496,7 @@ fn country_libraries_on_the_server() {
 /// The wire file of the pins test: Drake (the line's wire) of diameter
 /// `drake`, the spare wire (used by nothing) of diameter `spare`, and
 /// `extra` more wires used by nothing.
-fn wires(drake: &str, spare: &str, extra: usize) -> String {
+pub(crate) fn wires(drake: &str, spare: &str, extra: usize) -> String {
     let text = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../libraries/cables/acsr-examples.ohlw"),

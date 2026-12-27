@@ -198,6 +198,16 @@ pub enum Window {
     /// Update library pins of a line: the proposal shown, carried out on
     /// the action.
     Pins(String),
+    /// A route's own library pins (admin messages 8): the line, the route,
+    /// the releases chosen (kind → release, empty: the line's).
+    RoutePins {
+        /// The line.
+        line: String,
+        /// The route.
+        route: String,
+        /// Those that differ from what the route has.
+        picks: std::collections::BTreeMap<String, String>,
+    },
     /// A project file to import (the file, the code, the name, the twin
     /// distance).
     Import {

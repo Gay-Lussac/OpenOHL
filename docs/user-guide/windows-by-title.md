@@ -95,6 +95,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Libraries | OHL-Structure | File › Import | [structure-app#libraries](structure-app.md#libraries) |
 | Library change / Update pins / Import a line / Change a setting | OHL-Server | pages › buttons | [#the-library-change-window](ohl-server.md#the-library-change-window), [#the-update-library-pins-window](ohl-server.md#the-update-library-pins-window), [#the-import-a-line-window](ohl-server.md#the-import-a-line-window), [#the-change-a-setting-window](ohl-server.md#the-change-a-setting-window) |
 | Library editors (Wires, Insulator assemblies, Structure library, Weather cases) | OHL-Design | Libraries › … | [library-editors](library-editors.md) (a section per library) |
+| Library pins of a route | OHL-Server | Routes page › Library pins…, or Libraries page › Library pins… | [#the-library-pins-of-a-route-window](ohl-server.md#the-library-pins-of-a-route-window) |
 | LiDAR point editing | OHL-Design | tool Edit on a LiDAR point | [lidar-points#editing-lidar-points](lidar-points.md#editing-lidar-points) |
 | Lightning shielding | OHL-Design | Checks › Electrical › Lightning shielding… | [lightning-shielding](lightning-shielding.md) |
 | Line loads | OHL-Structure | Loads menu | [structure-loads#line-loads](structure-loads.md#line-loads) |

@@ -47,8 +47,13 @@ use serde::{Deserialize, Serialize};
 /// of one branch, [`AuditFilter::branch`]; 6 (2026-12-24):
 /// [`crate::ClientMsg::OnBranch`], any user's own work on the branches
 /// over routes; 7 (2026-12-25): rejects per route,
-/// [`crate::on_branch::PARTS_FROM`]).
-pub const ADMIN: u32 = 7;
+/// [`crate::on_branch::PARTS_FROM`]; 8 (2026-12-27): a route's own library
+/// pins, [`AdminAsk::RoutePinsPlan`], [`AdminAsk::UpdateRoutePins`]).
+pub const ADMIN: u32 = 8;
+
+/// The admin messages' version from which a server shows and moves a
+/// route's own library pins.
+pub const ROUTE_PINS_FROM: u32 = 8;
 
 /// The oldest admin messages' version the app works with (stages A and
 /// B; the pages of stages C to F need [`ADMIN`] 2).
@@ -91,6 +96,18 @@ pub const PAGE_OVERLAPS_MAX: usize = 200;
 /// What was done on a branch: acts [`AdminAsk::BranchMembers`] tells at
 /// most (the newest).
 pub const ACTS_MAX: usize = 200;
+
+/// Routes with library pins of their own one [`AdminAsk::LibraryPage`]
+/// names at most (the count is given in full).
+pub const PINNED_ROUTES_MAX: usize = 5000;
+
+/// Releases of a kind one [`AdminAsk::RoutePinsPlan`] offers at most (the
+/// newest).
+pub const RELEASES_MAX: usize = 200;
+
+/// Elements shared with other routes one [`AdminAsk::RoutePinsPlan`] names
+/// at most (the count is given in full).
+pub const SHARED_USES_MAX: usize = 500;
 
 /// The log lines a server keeps for its admins (the newest).
 pub const LOG_LINES: usize = 4000;
@@ -434,6 +451,32 @@ pub enum AdminAsk {
         /// The branch.
         branch: String,
     },
+    // 2026-12-27 (admin messages 8): a route's own library pins. Messages
+    // of their own rather than a field in those of the line's pins, which
+    // an older server would pass over and move the whole line's.
+    /// The releases route `route` takes its library entries from, those it
+    /// may take, and what taking `pins` would do, nothing changed
+    /// ([`AdminReply::RoutePins`]).
+    RoutePinsPlan {
+        /// The line.
+        line: String,
+        /// The route.
+        route: String,
+        /// Kind → release (empty: the line's files); a kind not named
+        /// stays as it is.
+        #[serde(default)]
+        pins: BTreeMap<String, String>,
+    },
+    /// Those pins taken, as planned (the rights decide; one logged
+    /// command, the routes using what changed marked out of date).
+    UpdateRoutePins {
+        /// The line.
+        line: String,
+        /// The route.
+        route: String,
+        /// Kind → release (empty: the line's files).
+        pins: BTreeMap<String, String>,
+    },
 }
 
 /// A library maintainer's change from the admin app (the maintainers'
@@ -577,6 +620,8 @@ pub enum AdminReply {
     Uses(Vec<UseRow>),
     /// [`AdminAsk::PinsPlan`].
     Pins(Box<PinsView>),
+    /// [`AdminAsk::RoutePinsPlan`].
+    RoutePins(Box<RoutePinsView>),
     /// [`AdminAsk::Lines`].
     Lines(Vec<LineRow>),
     /// [`AdminAsk::ExportLine`], [`AdminAsk::UploadStart`].
@@ -1093,6 +1138,27 @@ pub struct LinePins {
     pub built: bool,
     /// Per kind.
     pub kinds: Vec<PinRow>,
+    /// Its routes the asker may see with pins of their own, those pinned
+    /// alike together (admin messages 8).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub routes: Vec<RoutesPinned>,
+    /// Such routes not named here ([`PINNED_ROUTES_MAX`]).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub routes_more: usize,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
+}
+
+/// Routes of a line pinned alike to releases of their own.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RoutesPinned {
+    /// The routes, by id.
+    pub routes: Vec<String>,
+    /// The kinds they pin (the others are the line's); the withdrawn
+    /// entries are not told here.
+    pub kinds: Vec<PinRow>,
 }
 
 /// The Libraries page.
@@ -1162,6 +1228,62 @@ pub struct PinsView {
     pub refusal: Option<String>,
     /// In words.
     pub text: String,
+}
+
+/// A library kind a route may pin, as it is.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct RoutePinKind {
+    /// The kind.
+    pub kind: String,
+    /// The line's pin (none: the line's own files).
+    pub line: Option<String>,
+    /// The route's own pin (none: it takes the line's).
+    pub own: Option<String>,
+    /// The kind's releases, the newest first (at most [`RELEASES_MAX`]).
+    pub releases: Vec<String>,
+}
+
+/// An element of several routes using an entry a route's pins change.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SharedUseRow {
+    /// Its kind.
+    pub object_kind: String,
+    /// Its id.
+    pub object: String,
+    /// The library kind.
+    pub kind: String,
+    /// The entry.
+    pub entry: String,
+    /// The other routes whose results change with it, those the asker may
+    /// see.
+    pub routes: Vec<String>,
+}
+
+/// A route's own library pins and what other ones would do (a proposal:
+/// nothing changed).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct RoutePinsView {
+    /// The line.
+    pub line: String,
+    /// The route.
+    pub route: String,
+    /// The route is built (its pins move only by who may review it whole).
+    pub built: bool,
+    /// The kinds a route may pin the asker may see.
+    pub kinds: Vec<RoutePinKind>,
+    /// What was asked ([`AdminAsk::RoutePinsPlan`]).
+    pub asked: BTreeMap<String, String>,
+    /// What it does, per kind asked.
+    pub plan: Vec<PinKindPlan>,
+    /// The elements shared with other routes it touches (at most
+    /// [`SHARED_USES_MAX`]).
+    pub shared: Vec<SharedUseRow>,
+    /// Their number.
+    pub shared_total: usize,
+    /// Anything moves.
+    pub moves: bool,
+    /// The asker may not carry it out: why.
+    pub refusal: Option<String>,
 }
 
 /// A line on the Lines page.

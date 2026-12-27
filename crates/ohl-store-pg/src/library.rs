@@ -493,7 +493,47 @@ pub struct PinPlan {
     /// `None`: removed): a route's own pins moved, or the model's under
     /// routes pinned to releases of their own.
     pub entries: Vec<(String, Option<country::RouteEntry>)>,
+    /// Of them, those the line holds already (changed or removed, not
+    /// new).
+    pub entries_held: BTreeSet<String>,
+    /// A route's plan: the kinds whose pin moves (to another release, or
+    /// to the line's), files changing or not.
+    pub pins_moved: BTreeSet<String>,
+    /// A route's plan: the elements that use an entry changed and stand on
+    /// other routes too — their results change with them.
+    pub shared: Vec<SharedUse>,
 }
+
+/// An element of several routes that uses a library entry one route's pins
+/// change ([`PinPlan::shared`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SharedUse {
+    /// Its kind.
+    pub kind: Kind,
+    /// Its id.
+    pub id: String,
+    /// The library kind of the entry.
+    pub library: String,
+    /// The entry.
+    pub entry: String,
+    /// Its other routes.
+    pub routes: Vec<String>,
+}
+
+/// The library a route takes the entries of a kind from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RoutePin {
+    /// The latest release.
+    Latest,
+    /// This release.
+    Release(String),
+    /// The line's own library files, whichever release they are of now and
+    /// later.
+    Line,
+}
+
+/// What [`KindPlan::to`] says of a line whose files are of no release.
+const OWN_FILES: &str = "the line's own files";
 
 impl PinPlan {
     /// The kinds that move.
@@ -568,6 +608,7 @@ impl PinPlan {
     /// Whether anything moves (a pin, or a file).
     pub fn moves(&self) -> bool {
         !self.entries.is_empty()
+            || !self.pins_moved.is_empty()
             || self
                 .moving()
                 .any(|k| k.from.as_deref() != Some(k.to.as_str()) || !k.changes.is_empty())
@@ -966,7 +1007,7 @@ fn release_files(
 
 /// Every model's routes pinned to releases of their own: model → route →
 /// kind → release (`net_meta` `route_library_pins`).
-type RoutePins = BTreeMap<String, BTreeMap<String, BTreeMap<String, String>>>;
+pub type RoutePins = BTreeMap<String, BTreeMap<String, BTreeMap<String, String>>>;
 
 fn all_route_pins(c: &mut Conn) -> Result<RoutePins, postgres::Error> {
     Ok(c.query_opt(
@@ -1015,6 +1056,32 @@ fn route_entry_changes(
         }
     }
     Ok(out)
+}
+
+/// The routes whose results change with each of `objects`: its own, and
+/// those of the structures it stands on (their loads change with it).
+fn results_on(session: &mut Session, objects: &[(Kind, String)]) -> Vec<BTreeSet<String>> {
+    let mut out = session.object_routes(objects);
+    for ((kind, id), routes) in objects.iter().zip(&mut out) {
+        let structures: BTreeSet<(Kind, String)> = (session.object_refs(*kind, id).into_iter())
+            .filter(|(k, _, _)| *k == Kind::Structure)
+            .map(|(k, s, _)| (k, s))
+            .collect();
+        let structures: Vec<(Kind, String)> = structures.into_iter().collect();
+        for r in session.object_routes(&structures) {
+            routes.extend(r);
+        }
+    }
+    out
+}
+
+/// The ids of `entries` the line holds now.
+fn held(session: &Session, entries: &[(String, Option<country::RouteEntry>)]) -> BTreeSet<String> {
+    (entries.iter())
+        .map(|(id, _)| id)
+        .filter(|id| session.has_object(Kind::Library, id))
+        .cloned()
+        .collect()
 }
 
 /// For each entry id of `kind` a route's set holds: its version (the
@@ -2187,6 +2254,17 @@ impl Network {
         Ok(())
     }
 
+    /// Every kind's releases, the oldest first.
+    pub fn releases(&self) -> Result<BTreeMap<String, Vec<String>>, NetError> {
+        let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        let rows =
+            lock(&self.conn).query("SELECT kind, tag FROM lib_release ORDER BY kind, n", &[])?;
+        for r in rows {
+            out.entry(r.get(0)).or_default().push(r.get(1));
+        }
+        Ok(out)
+    }
+
     /// The routes of model `code` pinned to releases of their own (O17,
     /// C3's question 16): route → kind → release (`net_meta`
     /// `route_library_pins`, no schema step).
@@ -2194,8 +2272,12 @@ impl Network {
         &self,
         code: &str,
     ) -> Result<BTreeMap<String, BTreeMap<String, String>>, NetError> {
-        let mut c = lock(&self.conn);
-        Ok(all_route_pins(&mut c)?.remove(code).unwrap_or_default())
+        Ok(self.all_route_pins()?.remove(code).unwrap_or_default())
+    }
+
+    /// [`Network::route_pins`] of every model, by its code.
+    pub fn all_route_pins(&self) -> Result<RoutePins, NetError> {
+        Ok(all_route_pins(&mut lock(&self.conn))?)
     }
 
     /// Sets route `route` of model `code`'s own pins to `pins` (kind →
@@ -2497,6 +2579,9 @@ pub fn plan_pins(
         route: None,
         route_pins: BTreeMap::new(),
         entries: Vec::new(),
+        entries_held: BTreeSet::new(),
+        pins_moved: BTreeSet::new(),
+        shared: Vec::new(),
     };
     for kind in kinds {
         let from = pins.get(&kind).cloned();
@@ -2656,7 +2741,17 @@ pub fn plan_pins(
                 }
             }
             let mut routes: BTreeSet<String> = BTreeSet::new();
-            for r in session.object_routes(&objects) {
+            // An element all of whose routes are pinned to a release of
+            // their own of this kind takes theirs (C3's question 16; laid
+            // over the model's again below); one of them not so, the
+            // element changes, and with it every route it is on.
+            let own = |r: &String| route_pins.get(r).is_some_and(|p| p.contains_key(&kind));
+            let changing: Vec<(Kind, String)> = (session.object_routes(&objects).into_iter())
+                .zip(objects)
+                .filter(|(on, _)| !on.iter().all(own))
+                .map(|(_, o)| o)
+                .collect();
+            for r in results_on(session, &changing) {
                 routes.extend(r);
             }
             plan.stale_routes = routes.into_iter().collect();
@@ -2669,10 +2764,6 @@ pub fn plan_pins(
             plan.used_changed = plan.changed.clone();
             plan.stale_routes = all_routes.clone();
         }
-        // C3's question 16: a route pinned to a release of its own of
-        // this kind keeps its entries (laid over the model's again below).
-        plan.stale_routes
-            .retain(|r| !route_pins.get(r).is_some_and(|p| p.contains_key(&kind)));
         out.kinds.push(plan);
     }
     // The routes pinned to releases of their own: their entries again over
@@ -2693,6 +2784,7 @@ pub fn plan_pins(
             after.insert(kind.to_owned(), files.into_iter().collect());
         }
         out.entries = route_entry_changes(&mut c, session, &after, &route_pins)?;
+        out.entries_held = held(session, &out.entries);
     }
     Ok(out)
 }
@@ -2701,14 +2793,7 @@ pub fn plan_pins(
 /// 2026-12-11), planned: route `route` of model `code` pinned to `release`
 /// (one kind; the latest when none) of `kinds` (every kind a route may
 /// pin when none, [`country::ROUTE_KINDS`]; another kind is the model's,
-/// not moved, said why) — a kind pinned to the model's release takes the
-/// model's again. Its library set is the model's files with the entries
-/// of its releases that differ laid over them, each stored once for the
-/// routes pinned alike ([`country::route_entries`]); what changes is the
-/// routes' entries, never the model's files. A kind is not moved (said
-/// why) when the route uses an entry the release lacks. The route's
-/// results go out of date when an entry it uses changes. Nothing is
-/// changed.
+/// not moved, said why): [`plan_route_pins_to`].
 pub fn plan_route_pins(
     net: &Network,
     session: &mut Session,
@@ -2716,6 +2801,43 @@ pub fn plan_route_pins(
     route: &str,
     kinds: Option<&[String]>,
     release: Option<&str>,
+) -> Result<PinPlan, NetError> {
+    let kinds: Vec<String> = match kinds {
+        Some(k) => k.to_vec(),
+        None => {
+            let shared = net.shared();
+            let latest = latest_releases(&mut lock(&shared))?;
+            (country::ROUTE_KINDS.iter())
+                .filter(|k| latest.contains_key(**k))
+                .map(|k| (*k).to_owned())
+                .collect()
+        }
+    };
+    if release.is_some() && kinds.len() != 1 {
+        return Err(refused("a release is of one kind: name it"));
+    }
+    let to = release.map_or(RoutePin::Latest, |r| RoutePin::Release(r.to_owned()));
+    let wanted = kinds.into_iter().map(|k| (k, to.clone())).collect();
+    plan_route_pins_to(net, session, code, route, &wanted)
+}
+
+/// Route `route` of model `code` taking each kind of `wanted` from the
+/// release named, the latest or the line's files (the kinds not named
+/// stay), planned; nothing is changed. A kind pinned to the model's
+/// release takes the model's again, and moves with it. The route's
+/// library set is the model's files with the entries of its releases that
+/// differ laid over them, each stored once for the routes pinned alike
+/// ([`country::route_entries`]); what changes is the routes' entries,
+/// never the model's files. A kind is not moved (said why) when the route
+/// uses an entry the release lacks. Out of date go the results of the
+/// route and of every other route an element using a changed entry stands
+/// on ([`PinPlan::shared`]).
+pub fn plan_route_pins_to(
+    net: &Network,
+    session: &mut Session,
+    code: &str,
+    route: &str,
+    wanted: &BTreeMap<String, RoutePin>,
 ) -> Result<PinPlan, NetError> {
     let main = ohl_session::versions::MAIN;
     if session.current_line() != main {
@@ -2736,23 +2858,12 @@ pub fn plan_route_pins(
     let model_pins: BTreeMap<String, String> =
         serde_json::from_str(&row.get::<_, String>(1)).unwrap_or_default();
     let latest = latest_releases(&mut c)?;
-    let kinds: Vec<String> = match kinds {
-        Some(k) => k.to_vec(),
-        None => country::ROUTE_KINDS
-            .iter()
-            .filter(|k| latest.contains_key(**k))
-            .map(|k| (*k).to_owned())
-            .collect(),
-    };
-    if release.is_some() && kinds.len() != 1 {
-        return Err(refused("a release is of one kind: name it"));
-    }
     let all_routes: Vec<String> = session.line().routes.iter().map(|r| r.id.clone()).collect();
     let mut pins = all_route_pins(&mut c)?.remove(code).unwrap_or_default();
     pins.retain(|r, _| all_routes.contains(r));
     let before_pins = pins.get(route).cloned().unwrap_or_default();
-    // What the route uses: kind → entry ids (an element on it).
-    let mut used: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    // What the route uses: kind → entry → the elements on it.
+    let mut used: BTreeMap<String, BTreeMap<String, Vec<(Kind, String)>>> = BTreeMap::new();
     let keys: Vec<(Kind, String)> = session
         .object_keys()
         .filter(|(k, _)| USING_KINDS.contains(k))
@@ -2765,7 +2876,10 @@ pub fn plan_route_pins(
         }
         if let Some(v) = session.object_value(*k, id) {
             for (lib, entry) in country::uses_of(*k, &v.value()) {
-                used.entry(lib.to_owned()).or_default().insert(entry);
+                (used.entry(lib.to_owned()).or_default())
+                    .entry(entry)
+                    .or_default()
+                    .push((*k, id.clone()));
             }
         }
     }
@@ -2780,12 +2894,15 @@ pub fn plan_route_pins(
         route: Some(route.to_owned()),
         route_pins: before_pins.clone(),
         entries: Vec::new(),
+        entries_held: BTreeSet::new(),
+        pins_moved: BTreeSet::new(),
+        shared: Vec::new(),
     };
     let mut after_pins = before_pins.clone();
-    for kind in kinds {
+    for (kind, want) in wanted {
         let from = before_pins
-            .get(&kind)
-            .or_else(|| model_pins.get(&kind))
+            .get(kind)
+            .or_else(|| model_pins.get(kind))
             .cloned();
         let mut plan = KindPlan {
             kind: kind.clone(),
@@ -2807,50 +2924,64 @@ pub fn plan_route_pins(
             out.kinds.push(plan);
             continue;
         }
-        let Some(to) = release
-            .map(str::to_owned)
-            .or_else(|| latest.get(&kind).cloned())
-        else {
+        let of_line = model_pins.get(kind);
+        let to = match want {
+            RoutePin::Latest => latest.get(kind).cloned(),
+            RoutePin::Release(r) => Some(r.clone()),
+            RoutePin::Line => None,
+        };
+        // The line's files, asked for or as the release asked for.
+        let line = *want == RoutePin::Line || to.is_some() && to.as_ref() == of_line;
+        let files: Vec<(String, String)> = if line {
+            plan.to = of_line.map_or(OWN_FILES, String::as_str).to_owned();
+            model[kind].clone()
+        } else if let Some(to) = &to {
+            plan.to = to.clone();
+            if c.query_opt(
+                "SELECT 1 FROM lib_release WHERE kind = $1 AND tag = $2",
+                &[kind, to],
+            )?
+            .is_none()
+            {
+                plan.refused = Some(format!("library {kind} has no release {to}"));
+                out.kinds.push(plan);
+                continue;
+            }
+            release_files(&mut c, kind, to)?.into_iter().collect()
+        } else {
             plan.refused = Some(format!("library {kind} has no release"));
             out.kinds.push(plan);
             continue;
         };
-        plan.to = to.clone();
-        if c.query_opt(
-            "SELECT 1 FROM lib_release WHERE kind = $1 AND tag = $2",
-            &[&kind, &to],
-        )?
-        .is_none()
-        {
-            plan.refused = Some(format!("library {kind} has no release {to}"));
-            out.kinds.push(plan);
-            continue;
-        }
-        let rf = release_files(&mut c, &kind, &to)?;
-        let have: BTreeSet<String> = rf
+        let have: BTreeSet<String> = files
             .iter()
             .flat_map(|(f, t)| country::entries(f, t).unwrap_or_default())
             .map(|e| e.id)
             .collect();
-        let lacking: Vec<String> = used
-            .get(&kind)
-            .into_iter()
-            .flatten()
+        let lacking: Vec<String> = (used.get(kind).into_iter().flat_map(BTreeMap::keys))
             .filter(|e| !have.contains(*e))
             .cloned()
             .collect();
         if !lacking.is_empty() {
             plan.refused = Some(format!(
-                "route {route} uses {}, which release {to} lacks",
-                lacking.join(", ")
+                "route {route} uses {}, which {} lacks",
+                lacking.join(", "),
+                if line {
+                    "the line's library".to_owned()
+                } else {
+                    format!("release {}", plan.to)
+                }
             ));
             out.kinds.push(plan);
             continue;
         }
-        if model_pins.get(&kind) == Some(&to) {
-            after_pins.remove(&kind);
+        if line {
+            after_pins.remove(kind);
         } else {
-            after_pins.insert(kind.clone(), to.clone());
+            after_pins.insert(kind.clone(), plan.to.clone());
+        }
+        if after_pins.get(kind) != before_pins.get(kind) {
+            out.pins_moved.insert(kind.clone());
         }
         out.kinds.push(plan);
     }
@@ -2861,6 +2992,7 @@ pub fn plan_route_pins(
         all_after.insert(route.to_owned(), after_pins.clone());
     }
     out.entries = route_entry_changes(&mut c, session, &model, &all_after)?;
+    out.entries_held = held(session, &out.entries);
     // What changes in the route's set, per kind.
     let before_entries = session.route_library_entries();
     let mut after_entries: BTreeMap<String, country::RouteEntry> =
@@ -2872,30 +3004,49 @@ pub fn plan_route_pins(
         };
     }
     let after_entries: Vec<country::RouteEntry> = after_entries.into_values().collect();
+    let mut shared_uses = Vec::new();
     for plan in out.kinds.iter_mut().filter(|k| k.refused.is_none()) {
         let files = &model[&plan.kind];
         let a = set_versions(files, &before_entries, &plan.kind, route);
         let b = set_versions(files, &after_entries, &plan.kind, route);
         let names: BTreeSet<&String> = a.keys().chain(b.keys()).collect();
+        let mut stale: BTreeSet<String> = BTreeSet::new();
         for n in names {
-            if a.get(n) != b.get(n) {
-                plan.changed.push(n.clone());
-                if used.get(&plan.kind).is_some_and(|u| u.contains(n)) {
-                    plan.used_changed.push(n.clone());
+            if a.get(n) == b.get(n) {
+                continue;
+            }
+            plan.changed.push(n.clone());
+            let Some(objects) = used.get(&plan.kind).and_then(|u| u.get(n)) else {
+                continue;
+            };
+            plan.used_changed.push(n.clone());
+            stale.insert(route.to_owned());
+            for ((k, id), mut routes) in objects.iter().zip(results_on(session, objects)) {
+                routes.remove(route);
+                if routes.is_empty() {
+                    continue;
                 }
+                stale.extend(routes.iter().cloned());
+                shared_uses.push(SharedUse {
+                    kind: *k,
+                    id: id.clone(),
+                    library: plan.kind.clone(),
+                    entry: n.clone(),
+                    routes: routes.into_iter().collect(),
+                });
             }
         }
-        if !plan.used_changed.is_empty() {
-            plan.stale_routes = vec![route.to_owned()];
-        }
+        plan.stale_routes = stale.into_iter().collect();
     }
+    out.shared = shared_uses;
     out.route_pins = after_pins;
     Ok(out)
 }
 
-/// Whether `rights` may carry out `plan` on its line: edit (create,
-/// delete) of each library file changed; on a built line, review of the
-/// whole line too.
+/// Whether `rights` may carry out `plan` on its line: create, edit or
+/// delete each library file and each route's entry changed; edit the
+/// library of a kind whose pin moves with neither; on a built line,
+/// review of the whole line too.
 pub fn check_pin_rights(rights: &UserRights, plan: &PinPlan) -> Result<(), String> {
     let user = rights.user();
     let line = plan.line.as_str();
@@ -2904,21 +3055,41 @@ pub fn check_pin_rights(rights: &UserRights, plan: &PinPlan) -> Result<(), Strin
             "line {line} is built: its pins move only by whoever may review the whole line"
         ));
     }
+    let mut decided: BTreeSet<&str> = BTreeSet::new();
     for (id, e) in &plan.entries {
-        let (kind, file, entry) = match e {
-            Some(e) => (e.kind.as_str(), e.file.as_str(), Some(e.entry.as_str())),
-            None => ("library", id.as_str(), None),
+        let p = match (e, plan.entries_held.contains(id)) {
+            (None, _) => Permission::Delete,
+            (Some(_), true) => Permission::Edit,
+            (Some(_), false) => Permission::Create,
         };
-        let t = Target::Library {
-            line,
-            kind,
-            file,
-            entry,
-        };
-        if e.is_some() && !rights.allows(Permission::Edit, &t) {
+        let t = Target::object(line, Kind::Library, id, Placement::default());
+        if !rights.allows(p, &t) {
+            let what = country::route_entry_parts(id)
+                .map_or_else(|| id.clone(), |(k, f, e)| format!("{k}/{f}, {e}"));
             return Err(format!(
-                "{user} may not edit library {kind}/{file} of line {line} (a route's entries)"
+                "{user} may not {} library {what} of line {line} (a route's entry)",
+                p.as_str()
             ));
+        }
+        decided.extend(country::route_entry_parts(id).map(|(k, _, _)| k));
+    }
+    for k in plan.moving() {
+        let moves = plan.pins_moved.contains(&k.kind)
+            || plan.route.is_none() && k.from.as_deref() != Some(k.to.as_str());
+        if moves && k.changes.is_empty() && !decided.contains(k.kind.as_str()) {
+            // The pin alone moves: the kind's.
+            let t = Target::Library {
+                line,
+                kind: &k.kind,
+                file: "",
+                entry: None,
+            };
+            if !rights.allows(Permission::Edit, &t) {
+                return Err(format!(
+                    "{user} may not edit library {} of line {line}",
+                    k.kind
+                ));
+            }
         }
     }
     for k in plan.moving() {

@@ -14042,26 +14042,18 @@ or three, L four or more. The phases, in order:
         listed with the model's, an entry several routes share on one
         line), as a small part of its own. **Decision (2026-12-11):**
         "Unless it's very critical go ahead with recommendations"
-        (2026-12-06) — taken as recommended: a small part of its own (not
-        built yet).
-        *Proposal (2026-12-26), nothing of it built:* the solvers, the
-        store, the command line and the server's command have routes'
-        pins; missing are the admin messages and the page. Neither the
-        core, a file format, a schema nor the protocol changes. (a) The
-        Libraries page lists under each line its routes with pins of their
-        own (routes pinned alike on one line, "4 routes: cables R3") and
-        opens one route's pins from there or from the Routes page. (b) The
-        window: a release per kind (wires, structure types, insulator
-        assemblies), *the line's* among them; what changes, which entries
-        in use, what else it touches (sections and structures on other
-        routes), then **Update the pins**. (c) Admin messages 8: two
-        messages of their own rather than a new field in those of the
-        line's pins, which an older server would not read and would move
-        the whole line's; the routes' pins in the page's answer, routes
-        the asker may not see left out. (d) Before the button: question
-        32 (built 2026-12-26, below). Open: may a route admin
-        move the pins of that route (today: only who may edit the line's
-        library files)?
+        (2026-12-06) — taken as recommended: a small part of its own.
+        *Built 2026-12-27, in active development (not approved yet)*
+        ([guide](docs/user-guide/ohl-server.md#the-library-pins-of-a-route-window),
+        [decision log](docs/development/decisions.md#2026-12-27-a-routes-library-pins-in-ohl-server)):
+        the Libraries page lists under each line its routes pinned apart;
+        a window of its own, from there or from the Routes page, offers a
+        release per kind (*the line's* among them), shows what it changes
+        and which other routes it touches, then moves the pins. Admin
+        messages 8, two messages of their own; no change of the core, a
+        file format, a schema or the protocol. Open: may a route admin move
+        the pins of that route? Today only who may edit the line's library
+        files; kept so.
         32. **A structure's strength check under a route's type version**
         (part 2g). The structures' usage (`ohl_loads::capacity`) reads a
         structure's type by its id from the model's structure library,

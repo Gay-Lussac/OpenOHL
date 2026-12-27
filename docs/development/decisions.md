@@ -367,6 +367,28 @@ active development (not approved yet). [Theory](../theory/thermal.md#cigre-tb-60
 - **Cases:** examples A and B and the start of the example with changing weather
   ([thermal-009…011](../validation/textbook.md#thermal-rating-cigre-tb-601-benchmarksthermalratingstoml)).
 
+## 2026-12-27 (a route's library pins in OHL-Server)
+
+Built, in active development (not approved yet).
+[The window](../user-guide/ohl-server.md#the-library-pins-of-a-route-window), roadmap O17 question 27,
+[security review](server-security-review.md#a-routes-library-pins-2026-12-27).
+
+**Decision (2026-12-06):** "Unless it's very critical go ahead with recommendations" — question 27 taken as recommended
+on it on 2026-12-11.
+
+- **A route's own releases are chosen in the admin app**: before, only on the command line and through the server's
+  protocol. A window from the Routes page, or from the Libraries page beside a route already pinned apart; what a choice
+  changes is shown before anything is saved. *The line's* is a choice of its own: the route follows the line again.
+- **Two messages of their own** (admin messages 8): a route written into the line's messages would have been passed over
+  by an older server, which would have moved the whole line's pins.
+- **More routes go out of date, on the safe side.** A route's new wire loads the towers its sections stand on. Of a
+  tower shared with another route, that route is marked out of date too; before, only the route whose pins moved was. The
+  same when the line's pins move under a route pinned apart that shares a tower with one that is not.
+- **Who may is unchanged**: who may change the line's library files, and on a built route who may review it. A route's
+  entry is decided by its library kind, file and entry like the file it comes from, also when it is taken away.
+- **Not taken:** a route admin moving the pins of that route by that role alone. The entries lie in the line's library,
+  and a shared tower carries them to other routes.
+
 ## 2026-12-27 (the notes of the heights, the criteria and three more windows)
 
 Built, in active development (not approved yet). [Reports](../user-guide/reports.md#structure-heights), roadmap O34

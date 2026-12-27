@@ -398,6 +398,37 @@ each).
 **Accepted.** A user who sees any object of a route sees the name, maker
 and description of each branch over it (the rule of R4).
 
+## A route's library pins (2026-12-27)
+
+*In active development, not approved yet.* Admin messages version 8
+(`crates/ohl-server/src/network_admin_pins.rs`; the gate of the other
+admin messages passed first: joined, not seeing as another, managing
+something). Test: `admin_pins_tests.rs`.
+
+| Message | Who may | Audited | What it could leak or do, and why it does not |
+|---|---|---|---|
+| `route_pins_plan` | who sees the route | a hidden route | only the library kinds the asker may see; entries, elements and other routes they may not see left out; a refusal that would name a hidden entry says so without it; 200 releases, 500 elements, 300-character audit rows at most |
+| `update_route_pins` | who may create, edit or delete the line's library entries it changes (a pin that changes none: edit of that kind's library); on a built route, who may review it whole | yes (`admin.update_route_pins`, and the log entry of the line), and each refusal | planned again and decided again at the act; whole or not at all; only wires, structure types and insulator assemblies |
+| `library_page` (`routes`) | as the page | no | the routes the asker may see, their pins of the kinds they may see |
+
+- **A route's admin** sees the plan of their route and does not move its
+  pins without the right on the line's library: as before, one rule for
+  the command line, OHL-Design's request and this page.
+- **Hidden and not there are one answer**, for the line, the route and the
+  library kind (tested).
+- **A route's library entry is decided as the entry of its library file**
+  (kind, file and entry), when it is made, changed, taken away and seen: a
+  right or a deny on `cables` holds for the routes' wires too. Taking a
+  route back to the line's library takes entries away, and is decided so
+  (tested with a deny on the line's wires).
+- **Other routes' results**: the routes marked out of date reach every
+  route of a tower a changed element stands on; who may not see one of them
+  is not told of it.
+
+**Accepted.** A built route whose tower stands also on a route whose pins
+move gets results out of date by it: the elements stay as they are, and
+the worse version counts.
+
 ## Branches submitted, approved and merged in OHL-Design (2026-12-24)
 
 *In active development, not approved yet.* The message `on_branch`

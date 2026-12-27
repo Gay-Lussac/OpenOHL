@@ -32,7 +32,10 @@ a server of the same program (admin messages 2); on an older server they
 are not shown and the app says nothing more. The [Routes](#routes) and
 [Branches](#branches) pages, a branch's changes on the map and the audit
 of one branch (built 2026-12-24, in active development, not approved yet)
-need admin messages 5, in the same way.
+need admin messages 5, in the same way. A
+[route's library pins](#the-library-pins-of-a-route-window) (built
+2026-12-27, in active development, not approved yet) need admin messages
+8; on an older server their button is greyed and says so.
 
 **A designer who manages nothing cannot open this app**, even when they
 made a branch: they see their branches in
@@ -402,6 +405,8 @@ they are recorded at the next commit, merge or export.
 **Click a route** for the rest:
 
 - **Settings…**: [its settings](#the-route-settings-window).
+- **Library pins…**: the [library releases](#the-library-pins-of-a-route-window)
+  it takes its wires, structure types and insulator assemblies from.
 - **Give rights…**: the [Assignments](#assignments) page with this route
   as the scope.
 - **On the map**, and a link to each of its branches.
@@ -750,7 +755,11 @@ The network's libraries (phase 9), as you may see them:
   state, who asked, why, who decided and their note.
 - **Which lines pin which release**: each line's pin per kind against
   the latest release (*n behind*), withdrawn entries it still uses;
-  built lines stay pinned.
+  built lines stay pinned. Under a line, its **routes pinned to releases
+  of their own**, those pinned alike on one row (*4 routes*, their names
+  on hover); **Library pins…** opens
+  [that route's](#the-library-pins-of-a-route-window) (built 2026-12-27,
+  in active development, not approved yet; a server of admin messages 8).
 
 A maintainer of a kind (and a network admin) changes it — every change
 in a window first, decided by the server (maintainers of the kind; a
@@ -805,6 +814,40 @@ no new use; a **locked** kind takes no change until unlocked.
 | The proposal (a box that scrolls) | Per kind from which release to which, the files and entries that change, those the line uses, the routes that go out of date, the line's own files kept. *Nothing to update.* when the pins are the latest. *You may not: WHY* in red when your rights do not allow it. |
 | **Update the pins** | Moves them as **one logged command of the line**; the routes using what changed are **marked out of date** (their results must be computed again). One that changes no entry the line uses (only wires and span-point objects nothing of the line takes) goes in place: what the line draws and its results are kept (built 2026-12-11, in active development). Greyed when there is nothing to update or it is not yours (*Nothing to update, or not yours to update*). |
 | **Cancel** (Escape, or the window's ✕) | Nothing changes. |
+
+### The Library pins of a route window
+
+*Built 2026-12-27, in active development, not approved yet
+([decisions](../development/decisions.md#2026-12-27-a-routes-library-pins-in-ohl-server));
+needs a server of admin messages 8.* A route takes its wires, structure
+types and insulator assemblies from its line's library, unless it is
+pinned to a release of its own
+([library sets per route](library-editors.md#library-sets-per-route)).
+**Library pins…** opens the window: on the [Routes](#routes) page for the
+route picked, on this page beside a route already pinned apart.
+
+1. Choose a release for a kind. What it changes is worked out at once,
+   nothing saved.
+2. Read what changes, above all the routes whose results go out of date.
+3. **Update the pins**.
+
+![Library pins of a route: another release of the wires, and what it changes](../images/ohl-server/ohl-server-route-pins.png)
+
+| Control or line | Default | What it does |
+|---|---|---|
+| *The library releases route R of line L takes its …*, **(?) more**, **User guide ↗** | | **User guide ↗** opens this section. |
+| *The route is built.* | shown on a built route | Its pins move only by who may review the route whole. |
+| **Wires**, **Structure types**, **Insulator assemblies** | what the route has now | *The line's (R1)*: whatever the line has, now and each time its pins are updated. A release: that one, for this route alone, until chosen otherwise; *(the latest)* marks the newest. The release the line has now is *the line's*. The kinds you may not see are not shown; the other kinds (weather, load cases, rules, …) are the line's for every route. |
+| What changes (a box that scrolls) | *As it is now…* | Per kind from which release to which; the entries that change; of them, those **used on the route**; the routes whose results go **out of date**. *Not possible: WHY* when the route uses an entry the release lacks. |
+| *N element(s) stand on other routes too* | shown when there are any | A section or jumper on a tower of several routes loads that tower, so the other routes' results change with it. Each is computed with every route's version, the worse result kept ([theory](../theory/route-parameters.md#library-sets-per-route)). At most 500 are named; routes you may not see are left out. |
+| *You may not: WHY* | | In red: it needs the right to change the line's library files, and on a built route to review it. A route's admin without that right sees the window and what a change would do, and asks who has it. |
+| **Update the pins** | | Carries it out as one logged command of the line; in the audit with who, which route and which releases. Not undone by Undo: choose the release before again. Greyed while nothing chosen changes anything, a kind is *not possible*, or it is not yours to change. |
+| **Cancel** (Escape, or the window's ✕) | | Nothing changes. |
+
+On an older server **Library pins…** is greyed and says that the server
+must be updated, and no route is listed under its line. On the command
+line `ohl network library update-pins --route ROUTE` moves a route's
+pins.
 
 ## Plugins
 
@@ -877,10 +920,9 @@ Reading the audit changes nothing and is not itself audited.
 
 ## Not built yet
 
-On the Routes and Branches pages: the library versions each route pins,
-what each change of a route's history did (OHL-Design shows it), approving
-and merging a branch, a right
-on several routes of a branch in one step, and bringing an export back.
+On the Routes and Branches pages: what each change of a route's history
+did (OHL-Design shows it), approving and merging a branch, a right on
+several routes of a branch in one step, and bringing an export back.
 
 Nothing of stages A–F is left out; the open questions on what was
 built are in ROADMAP O17. Later: the map's background from tiles (one

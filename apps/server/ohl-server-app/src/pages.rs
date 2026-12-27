@@ -1568,7 +1568,8 @@ impl App {
     pub(crate) fn windows(&mut self, ctx: &egui::Context) {
         self.invitation_window(ctx);
         let Some(w) = self.window.clone() else { return };
-        if self.route_window(ctx, &w) || self.cf_window(ctx, &w) {
+        if self.route_window(ctx, &w) || self.route_pins_window(ctx, &w) || self.cf_window(ctx, &w)
+        {
             return;
         }
         let Some(c) = &mut self.conn else {
@@ -1705,6 +1706,7 @@ impl App {
             }
             Window::Library(_)
             | Window::Pins(_)
+            | Window::RoutePins { .. }
             | Window::Route { .. }
             | Window::Import { .. }
             | Window::Setting { .. } => {}

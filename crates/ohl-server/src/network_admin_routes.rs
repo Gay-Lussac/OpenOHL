@@ -330,7 +330,7 @@ impl NetHost {
     /// An answer that could not be worked out, for `me`: whole to who sees
     /// everything; to others only that it failed (the error may name what
     /// they may not see), the server's log keeping why.
-    fn admin_failed(&self, me: &UserRights, e: String) -> String {
+    pub(super) fn admin_failed(&self, me: &UserRights, e: String) -> String {
         if e == HIDDEN || me.sees_everything() {
             return e;
         }
@@ -339,7 +339,7 @@ impl NetHost {
     }
 
     /// May `me` see route `route` of model `model`?
-    fn route_seen(&self, me: &UserRights, model: &str, route: &str) -> bool {
+    pub(super) fn route_seen(&self, me: &UserRights, model: &str, route: &str) -> bool {
         self.models.get(model).is_some_and(|m| {
             m.session.line().routes.iter().any(|r| r.id == route)
                 && nr::sees(

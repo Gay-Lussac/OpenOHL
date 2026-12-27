@@ -198,6 +198,78 @@ fn map_server() -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
     )
 }
 
+/// A route takes a release of its own: opened from the Routes page, what
+/// it changes shown first, then listed under its line.
+fn route_pins(h: &mut egui_kittest::Harness<'static, App>, t: &common::TestNet) {
+    let net = Network::connect(&t.url).unwrap();
+    let text = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../libraries/cables/acsr-examples.ohlw"),
+    )
+    .unwrap();
+    for c in [
+        L::PutFile {
+            kind: "cables".into(),
+            file: "acsr.ohlw".into(),
+            text: text.replace("1.108 in", "1.109 in"),
+            emergency: true,
+        },
+        L::Release {
+            kind: "cables".into(),
+            tag: "R2".into(),
+            notes: String::new(),
+        },
+    ] {
+        net.library_command("admin", &c).unwrap();
+    }
+    let line = t.codes[0].clone();
+    open_page(h, Page::Routes);
+    until(h, "the routes", |a| {
+        a.conn.as_ref().is_some_and(|c| c.data.routes.is_some())
+    });
+    let rows = conn(h).data.routes.clone().unwrap();
+    let route = (rows.rows.iter())
+        .find(|r| r.model == line)
+        .unwrap()
+        .route
+        .clone();
+    h.state_mut().pages.routes.route = Some((line.clone(), route.clone()));
+    h.run_steps(3);
+    click(h, "Library pins…");
+    until(h, "the route's pins", |a| {
+        a.conn.as_ref().is_some_and(|c| c.data.route_pins.is_some())
+    });
+    assert!(shown_part(h, "As it is now"));
+    let picks: std::collections::BTreeMap<String, String> =
+        [("cables".to_owned(), "R2".to_owned())].into();
+    h.state_mut().window = Some(Window::RoutePins {
+        line: line.clone(),
+        route: route.clone(),
+        picks: picks.clone(),
+    });
+    until(h, "what it changes", |a| {
+        a.conn
+            .as_ref()
+            .is_some_and(|c| c.data.route_pins.as_ref().is_some_and(|v| v.asked == picks))
+    });
+    assert!(shown_part(h, "Used on the route"));
+    shot(h, "ohl-server-route-pins.png");
+    click(h, "Update the pins");
+    until(h, "the route's pins moved", |a| {
+        a.conn.as_ref().is_some_and(|c| {
+            (c.data.said.iter()).any(|(s, e)| !e && s.contains("library pins of route"))
+        })
+    });
+    open_page(h, Page::Libraries);
+    until(h, "the route under its line", |a| {
+        a.conn.as_ref().is_some_and(|c| {
+            (c.data.library.as_ref()).is_some_and(|p| p.lines.iter().any(|l| !l.routes.is_empty()))
+        })
+    });
+    assert!(shown_part(h, &format!("route {route}")));
+    shot(h, "ohl-server-libraries.png");
+}
+
 #[test]
 fn the_pages_of_stages_c_to_f() {
     let Some(t) = network("app-cf", 240) else {
@@ -366,7 +438,6 @@ fn the_pages_of_stages_c_to_f() {
         a.conn.as_ref().is_some_and(|c| c.data.library.is_some())
     });
     assert!(shown_part(&h, "user:mia"));
-    shot(&mut h, "ohl-server-libraries.png");
     h.state_mut().window = Some(Window::Library(LibraryAction::Refuse {
         id: req1,
         note: "Not needed: the released wires cover it".into(),
@@ -391,6 +462,7 @@ fn the_pages_of_stages_c_to_f() {
                 .any(|(s, e)| !e && s.contains("library pins"))
         })
     });
+    route_pins(&mut h, &t);
 
     // Audit: paged, to CSV.
     open_page(&mut h, Page::Audit);

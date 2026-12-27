@@ -501,6 +501,20 @@ impl App {
                     ..Scope::default()
                 });
             }
+            if ui
+                .add_enabled(c.data.pins_per_route(), egui::Button::new("Library pins…"))
+                .on_hover_text(
+                    "The library releases it takes its wires, structure types and assemblies from",
+                )
+                .on_disabled_hover_text(crate::pages_pins::TOO_OLD)
+                .clicked()
+            {
+                open = Some(Window::RoutePins {
+                    line: r.model.clone(),
+                    route: r.route.clone(),
+                    picks: Default::default(),
+                });
+            }
             if ui.button("On the map").clicked() {
                 to_map = Some((r.model.clone(), r.route.clone()));
             }

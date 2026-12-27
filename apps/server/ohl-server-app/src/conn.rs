@@ -18,8 +18,8 @@ use ohl_server::admin::{
     AdminAsk, AdminMap, AdminReply, AuditFilter, AuditPage, BackupList, BranchPageView,
     BranchesView, ExplainView, HistoryView, IdentityRow, ImportView, InvitationText, LastChange,
     LibraryAction, LibraryKindRow, LibraryPage, LineRow, LogLine, MapDot, MembersView, Overview,
-    PinsView, RightsView, RoutesView, SeeAsView, SessionRow, SettingRow, SharedDetail, SharedList,
-    TwinRow, UseRow, WhatChanges,
+    PinsView, RightsView, RoutePinsView, RoutesView, SeeAsView, SessionRow, SettingRow,
+    SharedDetail, SharedList, TwinRow, UseRow, WhatChanges,
 };
 use ohl_server::client::{Incoming, Joined, Link, NetJoin};
 use ohl_server::{Invitation, NetworkInfo, ServerMsg};
@@ -56,6 +56,8 @@ enum Want {
     LibraryPage,
     Uses(String, String),
     Pins,
+    /// A route's own pins: its line, its id, the releases chosen.
+    RoutePins(String, String, BTreeMap<String, String>),
     Lines,
     /// A line's export being written (then fetched).
     Export,
@@ -194,11 +196,17 @@ pub struct Data {
     /// See `shared`: the line and its twins.
     pub twins: Option<(String, Vec<TwinRow>)>,
     /// Stage D: the Libraries page.
-    pub library: Option<LibraryPage>,
+    pub library: Option<Arc<LibraryPage>>,
     /// Where an entry is used: (kind, entry), the uses.
     pub uses: Option<((String, String), Vec<UseRow>)>,
     /// Update library pins proposed.
     pub pins: Option<PinsView>,
+    /// A route's own pins, the last answer and why the last question was
+    /// refused.
+    pub route_pins: Option<RoutePinsView>,
+    route_pins_failed: Option<String>,
+    /// The question asked last (its line, route and releases chosen).
+    route_pins_asked: Option<(String, String, BTreeMap<String, String>)>,
     /// Stage E: the lines.
     pub lines: Option<Vec<LineRow>>,
     /// A line being fetched.
@@ -277,6 +285,27 @@ impl Data {
     pub fn routes_branches(&self) -> bool {
         self.info.as_ref().is_some_and(|i| i.admin >= 5)
             || self.overview.as_ref().is_some_and(|o| o.admin >= 5)
+    }
+
+    /// The server shows and moves a route's own library pins (admin
+    /// messages 8, 2026-12-27).
+    pub fn pins_per_route(&self) -> bool {
+        let from = ohl_server::admin::ROUTE_PINS_FROM;
+        self.info.as_ref().is_some_and(|i| i.admin >= from)
+            || self.overview.as_ref().is_some_and(|o| o.admin >= from)
+    }
+
+    /// The last answer on route `route` of line `line`'s own pins, and why
+    /// the question asked last was refused.
+    pub(crate) fn route_pins_of(
+        &self,
+        line: &str,
+        route: &str,
+    ) -> (Option<&RoutePinsView>, Option<&str>) {
+        (
+            (self.route_pins.as_ref()).filter(|v| v.line == line && v.route == route),
+            self.route_pins_failed.as_deref(),
+        )
     }
 
     /// The server still reads the branches: asked again soon (after a
@@ -711,6 +740,13 @@ impl Conn {
                             }
                             Want::Audit(true) => self.data.audit_export = None,
                             Want::Plugins(_) => self.data.plugins = None,
+                            // (Said in its window.)
+                            Want::RoutePins(l, r, p) => {
+                                if self.data.route_pins_asked == Some((l, r, p)) {
+                                    self.data.route_pins_failed = Some(e);
+                                }
+                                return;
+                            }
                             // (Merged, dropped or no longer theirs.)
                             Want::Overlay(m, b)
                                 if self
@@ -739,10 +775,17 @@ impl Conn {
             (_, AdminReply::SharedTower(s)) => d.shared_tower = Some(*s),
             (Want::Twins(line), AdminReply::Twins(t)) => d.twins = Some((line, t)),
             (_, AdminReply::Twins(_)) => {}
-            (_, AdminReply::LibraryPage(p)) => d.library = Some(*p),
+            (_, AdminReply::LibraryPage(p)) => d.library = Some(Arc::new(*p)),
             (Want::Uses(k, e), AdminReply::Uses(u)) => d.uses = Some(((k, e), u)),
             (_, AdminReply::Uses(_)) => {}
             (_, AdminReply::Pins(p)) => d.pins = Some(*p),
+            (Want::RoutePins(l, r, p), AdminReply::RoutePins(v)) => {
+                // (An older question's answer, another chosen since.)
+                if d.route_pins_asked == Some((l, r, p)) {
+                    d.route_pins = Some(*v);
+                }
+            }
+            (_, AdminReply::RoutePins(_)) => {}
             (_, AdminReply::Lines(l)) => d.lines = Some(l),
             (Want::Export, AdminReply::Transfer(t)) => self.export_ready(t),
             (Want::UploadStart, AdminReply::Transfer(t)) => {
@@ -965,6 +1008,45 @@ impl Conn {
                 kinds: Vec::new(),
             },
             Want::Act(format!("updating the library pins of line {line}")),
+        );
+    }
+
+    /// Asks what route `route` of `line` taking the releases `picks` would
+    /// do, once per choice.
+    pub fn want_route_pins(&mut self, line: &str, route: &str, picks: &BTreeMap<String, String>) {
+        let asked = (line.to_owned(), route.to_owned(), picks.clone());
+        if self.data.route_pins_asked.as_ref() == Some(&asked) || !self.data.pins_per_route() {
+            return;
+        }
+        let (line, route, pins) = asked.clone();
+        self.data.route_pins_asked = Some(asked);
+        self.data.route_pins_failed = None;
+        self.send(
+            AdminAsk::RoutePinsPlan {
+                line: line.clone(),
+                route: route.clone(),
+                pins: pins.clone(),
+            },
+            Want::RoutePins(line, route, pins),
+        );
+    }
+
+    /// The window of a route's pins closed: asked again when opened.
+    pub fn forget_route_pins(&mut self) {
+        self.data.route_pins = None;
+        self.data.route_pins_asked = None;
+        self.data.route_pins_failed = None;
+    }
+
+    /// Route `route` of `line` takes the releases `picks`.
+    pub fn update_route_pins(&mut self, line: &str, route: &str, picks: &BTreeMap<String, String>) {
+        self.send(
+            AdminAsk::UpdateRoutePins {
+                line: line.to_owned(),
+                route: route.to_owned(),
+                pins: picks.clone(),
+            },
+            Want::Act(format!("updating the library pins of route {route}")),
         );
     }
 

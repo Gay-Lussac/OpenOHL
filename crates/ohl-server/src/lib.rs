@@ -709,10 +709,14 @@ impl Op {
                 route
                     .as_deref()
                     .map_or(String::new(), |r| format!(" of route {r}")),
-                pins.iter()
-                    .map(|(k, r)| format!("{k} ➡ {r}"))
-                    .collect::<Vec<_>>()
-                    .join(", ")
+                if pins.is_empty() && route.is_some() {
+                    "the line's".to_owned()
+                } else {
+                    pins.iter()
+                        .map(|(k, r)| format!("{k} ➡ {r}"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                }
             ),
             Op::TagRoute { route, name, .. } => {
                 format!("tag {name} made on {}", route_words(route))
@@ -2789,6 +2793,8 @@ pub fn random_code(n: usize) -> String {
 
 #[cfg(all(test, feature = "network"))]
 mod admin_cf_tests;
+#[cfg(all(test, feature = "network"))]
+mod admin_pins_tests;
 #[cfg(all(test, feature = "network"))]
 mod admin_routes_tests;
 #[cfg(all(test, feature = "network"))]
