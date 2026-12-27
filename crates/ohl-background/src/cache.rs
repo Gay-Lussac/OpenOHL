@@ -9,7 +9,10 @@
 //!   set and a place, with the digest of its bytes. The program goes on
 //!   asking the server for every place, naming the digest: only the server
 //!   says who sees what. Its "none" deletes the tile here and the finer
-//!   ones below it: whoever may not see a square sees no part of it.
+//!   ones below it: whoever may not see a square sees no part of it. What
+//!   deletes says whether it is done: with another program holding the
+//!   file, or a full disk, the caller tries again and hands nothing of it
+//!   out meanwhile.
 //! - **One set of a kind.** Told of another, the one before is let go
 //!   ([`TileCache::set`]); told of none, it is kept and not handed out
 //!   without the server ([`TileCache::untold`]).
@@ -29,7 +32,9 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
+use rusqlite::{
+    Connection, ErrorCode, OptionalExtension, Transaction, TransactionBehavior, params,
+};
 
 /// The cache's file in its folder. Its number is the format's: a program
 /// with another format has a file of its own.
@@ -102,6 +107,11 @@ pub struct TileCache {
     kept: u32,
     /// Why nothing is kept, if so.
     why: Option<String>,
+    /// That is of a change or a question that did not go, and over with the
+    /// next that does.
+    passing: bool,
+    /// A new file took the place of the one before.
+    renewed: bool,
 }
 
 impl std::fmt::Debug for TileCache {
@@ -191,7 +201,7 @@ fn connect(file: &Path) -> rusqlite::Result<Connection> {
     db.busy_timeout(Duration::from_secs(2))?;
     // (Before the first table: the file can then be made smaller.)
     db.execute_batch("PRAGMA auto_vacuum = INCREMENTAL;")?;
-    let t = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let t = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     t.execute_batch(SCHEMA)?;
     t.pragma_update(None, "application_id", APPLICATION)?;
     t.commit()?;
@@ -219,6 +229,8 @@ impl TileCache {
             limit,
             kept: 0,
             why: None,
+            passing: false,
+            renewed: false,
         };
         // What was put aside before, if ours: what it held is here again or
         // was not needed.
@@ -238,6 +250,8 @@ impl TileCache {
             limit: 0,
             kept: 0,
             why: Some(why.to_owned()),
+            passing: false,
+            renewed: false,
         }
     }
 
@@ -263,6 +277,7 @@ impl TileCache {
 
     fn connect(&mut self) {
         self.why = None;
+        self.passing = false;
         let file = self.file();
         if what_is(&file) == What::Other {
             self.put_aside();
@@ -290,6 +305,7 @@ impl TileCache {
     /// The file moved out of the way, over one moved there before.
     fn put_aside(&mut self) {
         self.db = None;
+        self.renewed = true;
         let (file, aside) = (self.file(), self.aside());
         self.remove(&aside);
         for (from, to) in with_its_logs(&file).iter().zip(with_its_logs(&aside)) {
@@ -307,7 +323,12 @@ impl TileCache {
             return T::default();
         };
         match f(db) {
-            Ok(v) => v,
+            Ok(v) => {
+                if std::mem::take(&mut self.passing) {
+                    self.why = None;
+                }
+                v
+            }
             Err(e) => {
                 if damaged(&e) {
                     self.put_aside();
@@ -316,9 +337,43 @@ impl TileCache {
                     self.why = self.why.take().or(why);
                 } else {
                     self.why = Some(e.to_string());
+                    self.passing = true;
                 }
                 T::default()
             }
+        }
+    }
+
+    /// Runs `f` as one change of the file: all of it, or nothing. Whether
+    /// it is done; not where the file cannot be opened or written now. One
+    /// that has no file has nothing to change.
+    fn change(&mut self, f: impl FnOnce(&Connection) -> rusqlite::Result<()>) -> bool {
+        self.reopen();
+        self.nowhere()
+            || self.run(|db| {
+                let t = Transaction::new_unchecked(db, TransactionBehavior::Immediate)?;
+                f(&t)?;
+                // (Not committed: undone when `t` goes, never left open.)
+                t.commit().map(|()| true)
+            })
+    }
+
+    /// Whether it is one that keeps nothing ([`Self::none`]).
+    pub fn nowhere(&self) -> bool {
+        self.dir.as_os_str().is_empty()
+    }
+
+    /// Whether a new file took the place of the one before since this was
+    /// last asked: the sets known are none of its.
+    pub fn renewed(&mut self) -> bool {
+        std::mem::take(&mut self.renewed)
+    }
+
+    /// Opens the file again where that did not go before (another program
+    /// held it).
+    fn reopen(&mut self) {
+        if self.db.is_none() && !self.nowhere() {
+            self.connect();
         }
     }
 
@@ -345,9 +400,11 @@ impl TileCache {
     /// The set `name` of `kind` of `owner`, as told now; `grid` describes it
     /// (a text of the caller's). It takes the place of another of the kind:
     /// nobody can be asked about that one's tiles any more. They are not
-    /// handed out from now on, and deleted by [`Self::make_room`].
+    /// handed out from now on, and deleted by [`Self::make_room`]. None: not
+    /// done, and to be tried again.
     pub fn set(&mut self, owner: &Owner, kind: &str, name: &str, grid: &str) -> Option<SetId> {
-        self.run(|db| {
+        let mut id = None;
+        self.change(|db| {
             db.execute(
                 "INSERT OR IGNORE INTO owner (server, user) VALUES (?1, ?2)",
                 params![owner.server, owner.user],
@@ -360,31 +417,35 @@ impl TileCache {
                 of,
             )?;
             db.execute(&format!("DELETE FROM tile_set WHERE id IN {others}"), of)?;
-            db.query_row(
-                "INSERT INTO tile_set (owner, kind, name, grid, told)
+            id = db
+                .query_row(
+                    "INSERT INTO tile_set (owner, kind, name, grid, told)
                  SELECT id, ?3, ?4, ?5, ?6 FROM owner WHERE server = ?1 AND user = ?2
                  ON CONFLICT (owner, kind, name) DO UPDATE
                  SET grid = excluded.grid, told = excluded.told
                  RETURNING id",
-                params![owner.server, owner.user, kind, name, grid, now()],
-                |r| r.get(0),
-            )
-            .optional()
+                    params![owner.server, owner.user, kind, name, grid, now()],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            Ok(())
         })
+        .then_some(id)?
         .map(SetId)
     }
 
     /// The server has no set of `kind` for `owner` now: what is kept stays
     /// for when it has it again, and is not handed out without the server
-    /// ([`Self::of_export`]).
-    pub fn untold(&mut self, owner: &Owner, kind: &str) {
-        self.run(|db| {
+    /// ([`Self::of_export`]). Whether that is done.
+    pub fn untold(&mut self, owner: &Owner, kind: &str) -> bool {
+        self.change(|db| {
             db.execute(
                 "UPDATE tile_set SET told = 0 WHERE kind = ?3 AND owner =
                  (SELECT id FROM owner WHERE server = ?1 AND user = ?2)",
                 params![owner.server, owner.user, kind],
             )
-        });
+            .map(|_| ())
+        })
     }
 
     /// The places finer than `level` tiles of `set` are kept at.
@@ -460,6 +521,7 @@ impl TileCache {
             let said = "no more tiles are kept: the disk has less than 5 GB left";
             if little {
                 self.why = Some(said.into());
+                self.passing = false;
                 return;
             }
             if self.why.as_deref() == Some(said) {
@@ -487,37 +549,44 @@ impl TileCache {
         });
     }
 
-    /// Nothing is kept at `place` and below it any more: the server has no
-    /// such tile, or the user may not see it.
-    pub fn delete(&mut self, set: SetId, (level, x, y): Place) {
-        self.run(|db| {
+    /// Nothing is kept at `places` and below them any more: the server has no
+    /// such tiles, or the user may not see them. Whether that is done.
+    pub fn delete(&mut self, set: SetId, places: &[Place]) -> bool {
+        self.change(|db| {
             let finest: Option<i8> = db
                 .prepare_cached("SELECT min(level) FROM tile WHERE in_set = ?1")?
                 .query_row([set.0], |r| r.get(0))?;
             let Some(finest) = finest else {
                 return Ok(());
             };
-            db.execute_batch("BEGIN IMMEDIATE")?;
-            let all = (finest.min(level)..=level).try_for_each(|l| {
-                // (x and y of the children at level l: 2^down of them.)
-                let down = u32::from(level.abs_diff(l)).min(31);
-                let from = |v: i32| i64::from(v) << down;
-                let to = |v: i32| (i64::from(v) + 1) << down;
-                db.prepare_cached(
-                    "DELETE FROM tile WHERE in_set = ?1 AND level = ?2
-                     AND x >= ?3 AND x < ?4 AND y >= ?5 AND y < ?6",
-                )?
-                .execute(params![set.0, l, from(x), to(x), from(y), to(y)])
-                .map(|_| ())
-            });
-            db.execute_batch(if all.is_ok() { "COMMIT" } else { "ROLLBACK" })?;
-            all
-        });
+            for &(level, x, y) in places {
+                for l in finest.min(level)..=level {
+                    // (x and y of the children at level l: 2^down of them.)
+                    let down = u32::from(level.abs_diff(l)).min(31);
+                    let from = |v: i32| i64::from(v) << down;
+                    let to = |v: i32| (i64::from(v) + 1) << down;
+                    db.prepare_cached(
+                        "DELETE FROM tile WHERE in_set = ?1 AND level = ?2
+                         AND x >= ?3 AND x < ?4 AND y >= ?5 AND y < ?6",
+                    )?
+                    .execute(params![
+                        set.0,
+                        l,
+                        from(x),
+                        to(x),
+                        from(y),
+                        to(y)
+                    ])?;
+                }
+            }
+            Ok(())
+        })
     }
 
     /// Everything of `owner` deleted: they may not join the server any more.
-    pub fn forget(&mut self, owner: &Owner) {
-        self.run(|db| {
+    /// Whether that is done.
+    pub fn forget(&mut self, owner: &Owner) -> bool {
+        self.change(|db| {
             let id: Option<i64> = db
                 .query_row(
                     "SELECT id FROM owner WHERE server = ?1 AND user = ?2",
@@ -536,35 +605,38 @@ impl TileCache {
             db.execute("DELETE FROM export WHERE owner = ?1", [id])?;
             db.execute("DELETE FROM owner WHERE id = ?1", [id])?;
             Ok(())
-        });
+        })
     }
 
     /// Everything deleted, the file given back to the disk, and what was put
-    /// aside.
-    pub fn empty(&mut self) {
+    /// aside. Whether that is done.
+    pub fn empty(&mut self) -> bool {
+        if self.nowhere() {
+            return true;
+        }
         let aside = self.aside();
         self.remove(&aside);
-        self.run(|db| {
+        let done = self.change(|db| {
             db.execute_batch(
-                "BEGIN IMMEDIATE; DELETE FROM tile; DELETE FROM tile_set; DELETE FROM gone;
-                 DELETE FROM export; DELETE FROM owner; COMMIT;",
-            )?;
+                "DELETE FROM tile; DELETE FROM tile_set; DELETE FROM gone;
+                 DELETE FROM export; DELETE FROM owner;",
+            )
+        });
+        self.run(|db| {
             // (A row a page given back.)
             let mut s = db.prepare("PRAGMA incremental_vacuum")?;
             let mut rows = s.query([])?;
             while rows.next()?.is_some() {}
             db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
         });
-        if self.db.is_none() {
-            self.connect();
-        }
+        done
     }
 
     /// `owner` exported the working set whose export's own revision is
     /// `revision`: inside `area` their tiles may be drawn without the
-    /// server.
-    pub fn exported(&mut self, revision: &str, owner: &Owner, area: Area) {
-        self.run(|db| {
+    /// server. Whether that is noted.
+    pub fn exported(&mut self, revision: &str, owner: &Owner, area: Area) -> bool {
+        self.change(|db| {
             db.execute(
                 "INSERT OR IGNORE INTO owner (server, user) VALUES (?1, ?2)",
                 params![owner.server, owner.user],
@@ -582,12 +654,14 @@ impl TileCache {
                     area.1[1]
                 ],
             )
-        });
+            .map(|_| ())
+        })
     }
 
     /// The area of the export `revision` and the sets last told to who made
     /// it, one of each kind, with their grids.
     pub fn of_export(&mut self, revision: &str) -> Option<(Area, Vec<(SetId, String)>)> {
+        self.reopen();
         let found: Option<(i64, Area)> = self.run(|db| {
             db.query_row(
                 "SELECT owner, x0, y0, x1, y1 FROM export WHERE revision = ?1",

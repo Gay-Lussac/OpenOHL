@@ -384,8 +384,17 @@ fn the_photos_of_a_server_are_kept_and_drawn_as_it_allows() {
     // Another reason to refuse deletes nothing.
     server_tiles::join_refused(Some(&folder), &invitation, "tester", "refused: no room");
     assert!(!kept(&folder).is_empty());
+    // (Another program holds the file: later.)
+    let program = rusqlite::Connection::open(folder.join(ohl_background::cache::FILE)).unwrap();
+    program.execute_batch("BEGIN IMMEDIATE").unwrap();
     server_tiles::join_refused(Some(&folder), &invitation, "tester", &why);
-    assert!(kept(&folder).is_empty(), "{why}");
+    assert!(!kept(&folder).is_empty());
+    program.execute_batch("ROLLBACK").unwrap();
+    let started = std::time::Instant::now();
+    while !kept(&folder).is_empty() {
+        assert!(started.elapsed() < Duration::from_secs(30), "{why}");
+        std::thread::sleep(Duration::from_millis(50));
+    }
 }
 
 /// A working set exported for offline work: its sharp tiles inside its

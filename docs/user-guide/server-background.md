@@ -209,6 +209,8 @@ and says whether the one kept here is still the right one; it is then not sent a
   with all sharper ones below it. Sharp tiles that an exported working set could still show are asked
   about each time you connect, looked at or not. When the server has another
   background file, the tiles of the one before are deleted.
+  Where that cannot be done at once (another program holds the file, the disk is full) it is
+  tried again until it is, and nothing of those places is shown meanwhile.
   When the server says that you are no longer a user of its network, all its tiles are deleted
   here as you try to join.
 - **Without the server** the photos are drawn only in a [working set exported for

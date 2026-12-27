@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (what is to be deleted of the tiles kept is not lost)
+
+Built, in active development (not approved yet): a repair of the tiles kept by OHL-Design (roadmap O50).
+
+- **What was wrong:** a delete that did not go, because another program held the file for more than two seconds or the disk
+  was full, was passed over in silence. The tiles stayed until the next connection.
+- **Now** it is kept in its order and tried again (after 5 seconds, then ever later, up to a minute; once more when the
+  project is closed). Until it is done nothing at that place or below it is handed out. The same holds for
+  the set of tiles the server has, and for a user the server no longer knows.
+- **Each change is one transaction** that is undone whole when it fails, also when its last step does.
+- **Not covered:** the program ended by force before the second try. The next connection asks about those tiles again.
+
 ## 2026-12-28 (foundations: laps along the bars)
 
 Built, in active development (not approved yet). [Guide](../user-guide/foundations-app.md#laps-along-the-bars),

@@ -58,7 +58,7 @@ fn a_tile_is_kept_for_its_user_and_forgotten_with_them() {
     let mut c = TileCache::open(&dir, ROOM);
     assert_eq!(c.set(&owner("ann"), "photo", "s1", "grid"), Some(ann));
     assert_eq!(c.read(ann, at), Some((digest(&b), b.clone())));
-    c.delete(ann, at);
+    assert!(c.delete(ann, &[at]));
     assert_eq!(c.read(ann, at), None);
     keep(&mut c, ann, at, &b);
     c.exported("r1", &owner("ann"), ([0.0; 2], [1.0; 2]));
@@ -297,7 +297,7 @@ fn what_lies_below_a_place_is_deleted_with_it() {
         keep(&mut c, set, *p, b"tile");
         keep(&mut c, ben, *p, b"tile");
     }
-    c.delete(set, at);
+    assert!(c.delete(set, &[at]));
     assert!(below.iter().all(|p| c.digest_at(set, *p).is_none()));
     assert!(others.iter().all(|p| c.digest_at(set, *p).is_some()));
     assert!(below.iter().all(|p| c.digest_at(ben, *p).is_some()));
@@ -305,7 +305,7 @@ fn what_lies_below_a_place_is_deleted_with_it() {
     finer.sort_unstable();
     assert_eq!(finer, [(-2, -9, 16), (-2, -1, 24), (-2, 0, 23)]);
     // (A place at the end of the numbers: no harm.)
-    c.delete(set, (30, i32::MAX, i32::MIN));
+    assert!(c.delete(set, &[(30, i32::MAX, i32::MIN)]));
 }
 
 /// Another file on the server, another grid: the tiles of the set before
@@ -335,4 +335,52 @@ fn another_set_takes_the_place_of_the_one_before() {
     assert_eq!(c.finer_than(old, 9), []);
     assert_eq!(c.finer_than(heights, 9), [(0, 0, 0)]);
     assert_eq!(c.finer_than(ben, 9), [(0, 0, 0)]);
+}
+
+/// Another program holds the file: what deletes says that it is not done,
+/// leaves nothing half done or open, and goes the next time.
+#[test]
+fn a_change_that_cannot_be_written_is_said_and_goes_later() {
+    let dir = folder("busy");
+    let mut c = TileCache::open(&dir, ROOM);
+    let ann = owner("ann");
+    let set = c.set(&ann, "photo", "s1", "").unwrap();
+    for p in [(0, 1, 1), (0, 9, 9)] {
+        keep(&mut c, set, p, b"tile");
+    }
+    assert!(c.exported("r1", &ann, ([0.0; 2], [1.0; 2])));
+    let other = Connection::open(c.file()).unwrap();
+    other.execute_batch("BEGIN IMMEDIATE").unwrap();
+    // (Not two seconds each.)
+    c.db.as_ref().unwrap().busy_timeout(Duration::ZERO).unwrap();
+    assert!(!c.delete(set, &[(0, 1, 1)]));
+    assert!(!c.untold(&ann, "photo"));
+    assert!(!c.forget(&ann));
+    assert!(!c.empty());
+    assert_eq!(c.set(&ann, "photo", "s2", ""), None);
+    assert!(c.state().1.is_some(), "said");
+    assert!(c.digest_at(set, (0, 1, 1)).is_some());
+    other.execute_batch("ROLLBACK").unwrap();
+
+    // One that fails on the way: all as before, and the next goes.
+    assert!(!c.change(|db| {
+        db.execute("DELETE FROM tile", [])?;
+        db.execute("DELETE FROM no_such_table", []).map(|_| ())
+    }));
+    assert_eq!(c.finer_than(set, 9).len(), 2);
+    assert!(c.delete(set, &[(0, 1, 1)]));
+    assert_eq!(c.state(), (true, None), "over");
+    assert_eq!(c.finer_than(set, 9), [(0, 9, 9)]);
+    assert!(c.forget(&ann));
+    assert!(c.of_export("r1").is_none());
+    assert_eq!(c.finer_than(set, 9), []);
+
+    // Not even opened, as the other program held it: opened when needed.
+    other.execute_batch("BEGIN EXCLUSIVE").unwrap();
+    let mut late = TileCache::open(&dir, ROOM);
+    let opened = late.state().0;
+    other.execute_batch("ROLLBACK").unwrap();
+    assert!(!opened);
+    assert!(late.set(&ann, "photo", "s1", "").is_some());
+    assert_eq!(late.state(), (true, None));
 }

@@ -10,7 +10,9 @@
 //!   decides tile by tile what the user may see: a tile kept here is drawn
 //!   once the server has said in this session that it is the one it has,
 //!   and again every [`AGAIN`]. On its "none" the tile and the finer ones
-//!   below it are deleted here and drawn no more.
+//!   below it are deleted here and drawn no more. While they cannot be
+//!   (another program holds the file, a full disk), it is tried again, and
+//!   nothing at or below that place is handed out.
 //! - **Without the server** only in a working set exported for offline work
 //!   from this computer: the tiles kept inside its area, and the coarse
 //!   ones everybody may see, until the next connection says otherwise:
@@ -18,7 +20,8 @@
 //!   at or not.
 //! - **A frame never waits**: the disk, the digests and the decoding are
 //!   the work of threads of their own, which start with the first tile
-//!   wanted, or where tiles are kept from before. Until a tile is there the next coarser one is drawn.
+//!   wanted, or where tiles are kept from before. Until a tile is there the
+//!   next coarser one is drawn.
 //!
 //! A background only: nothing here is read by a check, a height, or an
 //! export of terrain.
@@ -59,6 +62,13 @@ const TO_KEEP: usize = 64 << 20;
 
 /// Tiles known of at most.
 const KNOWN: usize = 20_000;
+
+/// A change of the disk that did not go is tried again after this, then
+/// each time after twice as long, up to [`LONGEST`].
+const LATER: Duration = Duration::from_millis(if cfg!(test) { 100 } else { 5000 });
+
+/// See [`LATER`].
+const LONGEST: Duration = Duration::from_secs(60);
 
 /// Threads decoding pictures.
 const DECODERS: usize = 2;
@@ -103,25 +113,58 @@ fn owner(invitation: &Invitation, user: &str) -> Owner {
     }
 }
 
+/// Who is still to be forgotten, in which folder: nothing is handed out
+/// there without the server until it is done.
+static LEAVING: Mutex<Vec<(PathBuf, Owner)>> = Mutex::new(Vec::new());
+
+fn leaving() -> MutexGuard<'static, Vec<(PathBuf, Owner)>> {
+    LEAVING
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Calls `done` until it is: again after [`LATER`], and so on.
+fn until_done(mut done: impl FnMut() -> bool) {
+    let mut wait = LATER;
+    while !done() {
+        std::thread::sleep(wait);
+        wait = (2 * wait).min(LONGEST);
+    }
+}
+
 /// A join of `user` was refused: where the server no longer knows them,
-/// what is kept of it for them in `folder` ([`folder`]) is deleted. Not on
-/// the window's thread.
+/// what is kept of it for them in `folder` ([`folder`]) is deleted; if that
+/// cannot be now, later. Not on the window's thread.
 pub fn join_refused(folder: Option<&Path>, invitation: &Invitation, user: &str, why: &str) {
     if why.contains(ohl_server::NOT_A_USER)
         && let Some(d) = folder
         && d.join(cache::FILE).exists()
     {
-        TileCache::open(d, LIMIT.load(Ordering::Relaxed)).forget(&owner(invitation, user));
+        let who = (d.to_owned(), owner(invitation, user));
+        leaving().push(who.clone());
+        let mut cache = TileCache::open(d, LIMIT.load(Ordering::Relaxed));
+        let mut forget = move || {
+            let done = cache.forget(&who.1);
+            if done {
+                leaving().retain(|l| *l != who);
+            }
+            done
+        };
+        if !forget() {
+            std::thread::spawn(move || until_done(forget));
+        }
     }
 }
 
 /// `user` exported a working set for offline work, whose export's own
 /// revision is `revision`: inside `area` (x0, y0, x1, y1) the tiles kept are
-/// drawn without the server. Not on the window's thread.
+/// drawn without the server. Returns when it is noted: on a thread of its
+/// own.
 fn exported(folder: Option<PathBuf>, owner: &Owner, revision: &str, area: [f64; 4]) {
     if let Some(d) = folder {
         let [x0, y0, x1, y1] = area;
-        open_cache(Some(d)).exported(revision, owner, ([x0, y0], [x1, y1]));
+        let mut cache = open_cache(Some(d));
+        until_done(|| cache.exported(revision, owner, ([x0, y0], [x1, y1])));
     }
 }
 
@@ -266,13 +309,20 @@ enum Next {
     Ask(u64, Disk),
     Keep(Raw),
     Room,
+    /// What did not go before, once more.
+    Again,
 }
 
-fn next(sh: &Shared, room: &mut bool) -> Option<Next> {
+/// The next thing to do; `again`: when what did not go is tried once more.
+fn next(sh: &Shared, room: &mut bool, again: Option<Instant>) -> Option<Next> {
     let mut w = sh.lock();
     loop {
         if w.quit {
             return None;
+        }
+        let wait = again.map(|t| t.saturating_duration_since(Instant::now()));
+        if wait.is_some_and(|w| w.is_zero()) {
+            return Some(Next::Again);
         }
         if let Some((g, d)) = w.disk.pop_front() {
             return Some(Next::Ask(g, d));
@@ -286,17 +336,23 @@ fn next(sh: &Shared, room: &mut bool) -> Option<Next> {
         if std::mem::take(room) {
             return Some(Next::Room);
         }
-        w = sh
-            .disk
-            .wait(w)
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        w = match wait {
+            None => sh
+                .disk
+                .wait(w)
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+            Some(t) => {
+                let woken = sh.disk.wait_timeout(w, t);
+                woken.unwrap_or_else(std::sync::PoisonError::into_inner).0
+            }
+        };
     }
 }
 
 /// The squares of `set` whose sharp tiles kept could be drawn without the
 /// server: those of the last level before the one everybody sees, in the
-/// areas of `owner`'s exports, with the digest of the one kept. The server shows or refuses such a square
-/// whole.
+/// areas of `owner`'s exports, with the digest of the one kept. The server
+/// shows or refuses such a square whole.
 fn to_check(
     cache: &mut TileCache,
     owner: &Owner,
@@ -323,92 +379,201 @@ fn meet(a: Area, b: Area) -> bool {
     (0..2).all(|k| a.0[k] <= b.1[k] && a.1[k] >= b.0[k])
 }
 
+/// What the disk's thread works with.
+struct Disks {
+    cache: TileCache,
+    folder: Option<PathBuf>,
+    set: Option<SetId>,
+    /// The generation `set` is of.
+    of: u64,
+    /// What did not go yet, in its order: sets told, exports, deletes.
+    later: VecDeque<(u64, Disk)>,
+    /// What the server told last, for a new file.
+    last: Option<(u64, Owner, BackgroundKind)>,
+    send: Sender<(u64, Told)>,
+    ctx: egui::Context,
+}
+
+impl Disks {
+    fn tell(&self, g: u64, t: Told) {
+        let _ = self.send.send((g, t));
+        self.ctx.request_repaint();
+    }
+
+    /// Does what waits in `later`, as far as it goes; whether all of it did.
+    fn settle(&mut self) -> bool {
+        while let Some((g, what)) = self.later.pop_front() {
+            // (Deletes after one another in one change.)
+            let mut keys = Vec::new();
+            if let Disk::Delete(key) = &what {
+                keys.push(*key);
+                while let Some((h, Disk::Delete(k))) = self.later.front()
+                    && *h == g
+                {
+                    keys.push(*k);
+                    self.later.pop_front();
+                }
+            }
+            let done = match &what {
+                Disk::Told(owner, kind) => self.told(g, owner, kind.as_ref()),
+                Disk::Export(revision) => self.export(g, revision),
+                _ => match self.set.filter(|_| g == self.of) {
+                    Some(s) => self.cache.delete(s, &keys),
+                    None => true,
+                },
+            };
+            if !done {
+                for k in keys.into_iter().skip(1).rev() {
+                    self.later.push_front((g, Disk::Delete(k)));
+                }
+                self.later.push_front((g, what));
+                return false;
+            }
+        }
+        true
+    }
+
+    /// The server's photos are `kind` now; whether the cache knows it.
+    fn told(&mut self, g: u64, owner: &Owner, kind: Option<&BackgroundKind>) -> bool {
+        (self.of, self.set) = (g, None);
+        self.last = kind.map(|k| (g, owner.clone(), k.clone()));
+        let Some(kind) = kind else {
+            return self.cache.untold(owner, fetch::PHOTO);
+        };
+        let text = serde_json::to_string(kind).unwrap_or_default();
+        self.set = self.cache.set(owner, &kind.kind, &kind.of, &text);
+        if let Some((s, grid)) = self.set.zip(grid(kind)) {
+            let squares = to_check(&mut self.cache, owner, s, &grid);
+            if !squares.is_empty() {
+                self.tell(g, Told::Check(squares));
+            }
+        }
+        self.set.is_some() || self.cache.nowhere()
+    }
+
+    /// What the export `revision` allows looked up; whether that went.
+    fn export(&mut self, g: u64, revision: &str) -> bool {
+        (self.of, self.set) = (g, None);
+        let leaves = |l: &(PathBuf, Owner)| Some(&l.0) == self.folder.as_ref();
+        if leaving().iter().any(leaves) {
+            return false;
+        }
+        let found = self.cache.of_export(revision).and_then(|(area, sets)| {
+            sets.into_iter().find_map(|(id, grid)| {
+                let kind: BackgroundKind = serde_json::from_str(&grid).ok()?;
+                (kind.kind == fetch::PHOTO).then_some((id, area, kind))
+            })
+        });
+        if found.is_none() && !self.cache.state().0 && !self.cache.nowhere() {
+            return false;
+        }
+        self.set = found.as_ref().map(|f| f.0);
+        let found = found.map(|(_, area, kind)| (area, kind));
+        self.tell(g, Told::Export(found));
+        true
+    }
+
+    /// The set tile `key` may be handed out of: none while the set is not
+    /// known, or where it or one above it is still to be deleted.
+    fn may(&self, key: Key) -> Option<SetId> {
+        let held = |(_, d): &(u64, Disk)| match d {
+            Disk::Delete(k) => above(key, k.0) == *k,
+            _ => true,
+        };
+        self.set.filter(|_| !self.later.iter().any(held))
+    }
+}
+
 /// The disk's thread: looks up and reads what is kept, keeps what came,
-/// goes back under the limit when nothing else is to do.
+/// goes back under the limit when nothing else is to do. What deletes, or
+/// says which set there is, is never passed over: it is tried until it
+/// goes.
 fn disk_thread(
     sh: &Shared,
     folder: Option<PathBuf>,
     send: &Sender<(u64, Told)>,
     ctx: &egui::Context,
 ) {
-    let mut cache = open_cache(folder);
-    let mut set: Option<SetId> = None;
-    let mut of = 0;
+    let mut me = Disks {
+        cache: open_cache(folder.clone()),
+        folder,
+        set: None,
+        of: 0,
+        later: VecDeque::new(),
+        last: None,
+        send: send.clone(),
+        ctx: ctx.clone(),
+    };
     // (What the last run left over the limit.)
     let mut room = true;
-    while let Some(n) = next(sh, &mut room) {
-        let tell = |g: u64, t: Told| {
-            let _ = send.send((g, t));
-        };
-        match n {
+    let mut again: Option<Instant> = None;
+    let mut wait = LATER;
+    while let Some(n) = next(sh, &mut room, again) {
+        let try_now = match n {
             Next::Room => {
-                cache.set_limit(sh.lock().limit);
-                room = cache.make_room();
+                me.cache.set_limit(sh.lock().limit);
+                room = me.cache.make_room();
+                false
             }
             Next::Keep(r) => {
-                if let Some(s) = set.filter(|_| r.generation == of) {
-                    cache.keep(s, r.key, &r.digest, &r.bytes);
+                // (Not while the file cannot be written: only drawn.)
+                if me.later.is_empty()
+                    && let Some(s) = me.set.filter(|_| r.generation == me.of)
+                {
+                    me.cache.keep(s, r.key, &r.digest, &r.bytes);
                 }
-            }
-            Next::Ask(g, Disk::Told(owner, kind)) => {
-                of = g;
-                room = true;
-                set = None;
-                let Some(kind) = kind else {
-                    cache.untold(&owner, fetch::PHOTO);
-                    continue;
-                };
-                let text = serde_json::to_string(&kind).unwrap_or_default();
-                set = cache.set(&owner, &kind.kind, &kind.of, &text);
-                if let Some((s, grid)) = set.zip(grid(&kind)) {
-                    let squares = to_check(&mut cache, &owner, s, &grid);
-                    if !squares.is_empty() {
-                        tell(g, Told::Check(squares));
-                        ctx.request_repaint();
-                    }
-                }
-            }
-            Next::Ask(g, Disk::Export(revision)) => {
-                of = g;
-                let found = cache.of_export(&revision).and_then(|(area, sets)| {
-                    sets.into_iter().find_map(|(id, grid)| {
-                        let kind: BackgroundKind = serde_json::from_str(&grid).ok()?;
-                        (kind.kind == fetch::PHOTO).then_some((id, area, kind))
-                    })
-                });
-                set = found.as_ref().map(|f| f.0);
-                tell(g, Told::Export(found.map(|(_, area, kind)| (area, kind))));
-                ctx.request_repaint();
+                false
             }
             Next::Ask(g, Disk::LookUp(keys)) => {
                 for k in keys {
-                    tell(g, Told::Known(k, set.and_then(|s| cache.digest_at(s, k))));
+                    let digest = me.may(k).and_then(|s| me.cache.digest_at(s, k));
+                    let _ = me.send.send((g, Told::Known(k, digest)));
                 }
-                ctx.request_repaint();
+                me.ctx.request_repaint();
+                false
             }
-            Next::Ask(g, Disk::Read(key)) => match set.and_then(|s| cache.read(s, key)) {
-                Some((digest, bytes)) => {
-                    sh.lock().raw.push_back(Raw {
-                        generation: g,
-                        key,
-                        digest,
-                        bytes,
-                        from_disk: true,
-                    });
-                    sh.decode.notify_one();
+            Next::Ask(g, Disk::Read(key)) => {
+                match me.may(key).and_then(|s| me.cache.read(s, key)) {
+                    Some((digest, bytes)) => {
+                        sh.lock().raw.push_back(Raw {
+                            generation: g,
+                            key,
+                            digest,
+                            bytes,
+                            from_disk: true,
+                        });
+                        sh.decode.notify_one();
+                    }
+                    None => me.tell(g, Told::Lost(key)),
                 }
-                None => {
-                    tell(g, Told::Lost(key));
-                    ctx.request_repaint();
-                }
-            },
-            Next::Ask(g, Disk::Delete(key)) => {
-                if let Some(s) = set.filter(|_| g == of) {
-                    cache.delete(s, key);
-                }
+                false
+            }
+            Next::Ask(g, what) => {
+                room |= matches!(what, Disk::Told(..));
+                me.later.push_back((g, what));
+                again.is_none()
+            }
+            Next::Again => true,
+        };
+        // (The file was damaged and is a new one: the set is put into it.)
+        let renewed = me.cache.renewed();
+        if renewed {
+            me.set = None;
+            if let Some((g, owner, kind)) = me.last.clone() {
+                me.later.push_front((g, Disk::Told(owner, Some(kind))));
             }
         }
+        if try_now || renewed {
+            let done = me.settle();
+            wait = match again {
+                Some(_) if !done => (2 * wait).min(LONGEST),
+                _ => LATER,
+            };
+            again = (!done).then(|| Instant::now() + wait);
+        }
     }
+    // (Closed meanwhile: once more.)
+    me.settle();
 }
 
 /// A photo tile's bytes as an image; clear where there is no picture.
@@ -1408,5 +1573,68 @@ pub fn menu_row(ui: &mut egui::Ui, r: &mut crate::app::Ready) {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Another program holds the file: the tiles refused are not handed out,
+    /// others are, and they are deleted once it lets go.
+    #[test]
+    fn a_tile_that_cannot_be_deleted_yet_is_not_handed_out() {
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-server-tiles-held-{}", std::process::id())),
+        );
+        let user = Owner {
+            server: "ab".repeat(32),
+            user: "tester".into(),
+        };
+        let kind = BackgroundKind {
+            kind: fetch::PHOTO.into(),
+            of: "s1".into(),
+            crs: String::new(),
+            x0: 0.0,
+            y0: 0.0,
+            cell: 1.0,
+            side: ohl_background::TILE,
+            finest: 0,
+            coarsest: 4,
+            everywhere: 2,
+            credit: String::new(),
+        };
+        let (send, _told) = channel();
+        let mut d = Disks {
+            cache: TileCache::open(&dir, 1 << 40),
+            folder: Some(dir),
+            set: None,
+            of: 0,
+            later: VecDeque::new(),
+            last: None,
+            send,
+            ctx: egui::Context::default(),
+        };
+        d.later.push_back((1, Disk::Told(user, Some(kind))));
+        assert!(d.settle());
+        let set = d.set.unwrap();
+        let (gone, below, other) = ((1, 2, 2), (0, 5, 4), (1, 3, 2));
+        for k in [gone, below, other] {
+            d.cache.keep(set, k, &cache::digest(b"t"), b"t");
+        }
+        let program = rusqlite::Connection::open(d.cache.file()).unwrap();
+        program.execute_batch("BEGIN IMMEDIATE").unwrap();
+        d.later.push_back((1, Disk::Delete(gone)));
+        d.later.push_back((1, Disk::Delete((1, 8, 8))));
+        assert!(!d.settle());
+        assert_eq!(d.later.len(), 2);
+        assert_eq!((d.may(gone), d.may(below)), (None, None));
+        assert_eq!(d.may(other), Some(set));
+        assert!(d.cache.digest_at(set, below).is_some(), "still there");
+        program.execute_batch("ROLLBACK").unwrap();
+        assert!(d.settle());
+        assert_eq!(d.may(below), Some(set));
+        assert_eq!(d.cache.digest_at(set, below), None);
+        assert!(d.cache.digest_at(set, other).is_some());
     }
 }
