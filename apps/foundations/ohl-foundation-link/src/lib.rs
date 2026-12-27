@@ -18,6 +18,7 @@
 
 pub mod check;
 pub mod check_report;
+pub mod feet;
 pub mod library;
 mod made;
 mod on_line;
@@ -212,7 +213,7 @@ fn solved_on(
         return Err(match ask.case {
             Some(c) => format!("structure {}: no load case \"{c}\"", t.id),
             None => format!(
-                "structure {}: no load case (give it [[load_case]] tables, or a load table)",
+                "structure {}: no load case: make them in OHL-Structure, or give a load table",
                 t.id
             ),
         });

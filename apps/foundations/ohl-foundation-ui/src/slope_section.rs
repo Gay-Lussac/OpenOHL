@@ -9,6 +9,7 @@
 use eframe::egui;
 use egui::{Align2, Color32, FontId, Pos2, Shape as Paint, Stroke, pos2, vec2};
 use ohl_foundation_calc::slope::{Body, Slope, Under};
+use ohl_foundation_link::feet::Places;
 use ohl_foundation_model::ground::height_on;
 use ohl_foundation_model::loads::SupportLoads;
 
@@ -41,7 +42,8 @@ pub(crate) struct Pick {
 
 /// The choice whose body, and the body.
 pub(crate) fn ui(ui: &mut egui::Ui, pick: &mut Pick, s: &Slope, loads: &SupportLoads) {
-    let foot = |k: usize| s.feet.get(k).map_or("", |f| f.foot.as_str());
+    let places = Places::of(&loads.feet);
+    let foot = |k: usize| (s.feet.get(k)).map_or(String::new(), |f| places.named(&f.foot));
     let name = |of: Of| match of {
         Of::Worst => "The lowest F of all that count".to_owned(),
         Of::On(k) => format!("Foot {} on it", foot(k)),
@@ -73,7 +75,7 @@ pub(crate) fn ui(ui: &mut egui::Ui, pick: &mut Pick, s: &Slope, loads: &SupportL
         Some(_) => "NOT ON THE SAFE SIDE, the search is not finished; the lowest found so far: ",
         None => "",
     };
-    let words = format!("{so_far}{}", sentence(body, under, loads));
+    let words = format!("{so_far}{}", places.said(&sentence(body, under, loads)));
     let text = egui::RichText::new(&words).strong();
     let text = match body.factor < 1.0 || s.stopped.is_some() {
         true => text.color(crate::notes::colour(ui, &words)),

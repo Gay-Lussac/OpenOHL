@@ -44,9 +44,16 @@ draws the `Scene` the panel gives. OHL-Foundations is that program ([below](#the
   the design code, its parameter file and its code make one key. Another key, and the
   answer is out of date; the same again, and it holds again. A run stopped leaves
   nothing.
+- **A foot is named with its place** by one function (`ohl_foundation_link::feet`: `place`, `Places::said`): in the
+  table, the lists, the Section, the report's lists and the command line. The ids of a plugin's verdicts
+  (`Judged::place`) and of the results file stay as they are.
+- **What the structure's calculation says of its loads is a list of its own** (`Open::structure`), told by where it stands
+  among `SupportLoads::notes`: what a solve on giving feet says comes after `stands::GIVES` and is of the foundation. A
+  line's kept results have it with `here`, as their file has three lists.
 - **What is open is gathered from everywhere** (`ohl_foundation_link::open`): the loads, the methods, the
   situations, the plugin and its verdicts. Each different thing is one `Point` with its feet and load cases,
-  in three lists (`Open`): `gaps`, each with its `Lack` and what to do about it; `here`; `method`. An
+  in four lists (`Open`): `gaps`, each with its `Lack` and what to do about it; `here`; `structure`;
+  `method`. An
   assumption goes into `here` where its method says it because of the input (`methods::not_safe_here`,
   `Assumption::here`), else into `method`. The panel, the table (`Brief`), the report and the command line
   show this one gathering. The outcome is not made from it. A file has every single entry

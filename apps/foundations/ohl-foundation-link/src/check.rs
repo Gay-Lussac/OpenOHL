@@ -693,8 +693,8 @@ const BEAMS: &str = "NOT ON THE SAFE SIDE: this code does not judge the beams th
                      that hold; safe once somebody has shown that they do";
 /// Said where a plugin judges the footings of a frame and does not know the
 /// ground its beams lie on: ground like that under the pads.
-const GROUND_BELOW: &str = "the ground under the frame's beams: the plugin does not ask for it \
-                            (`frame-bearing`)";
+const GROUND_BELOW: &str = "the ground under the frame's beams: the plugin does not ask for it, \
+                            and so gives no verdict on it";
 
 /// What `verdicts`, those on the situation `s`, leave out of its results
 /// `r`: every foot, and the structure as a whole where it was calculated,

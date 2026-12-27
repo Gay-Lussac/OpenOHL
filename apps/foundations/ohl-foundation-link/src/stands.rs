@@ -251,8 +251,8 @@ const ON_CONCRETE: &str = "NOT ON THE SAFE SIDE: feet measured on their concrete
 pub const RESISTANCE_LEFT: &str = "NOT ON THE SAFE SIDE: the foundation is calculated with the full \
      strength of its ground though it has moved. Left out: what a slip took of it. Why it can be \
      unsafe: ground that has slipped or been loosened can hold less a second time. What makes it \
-     safe: the strength left after the slip, given with the ground (`strength_left`): from a test \
-     on ground that has slipped, or a load test on the moved foundation";
+     safe: the strength left after the slip, given with the ground (page Ground layers, *Strength \
+     left after a slip*): from a test on ground that has slipped, or a load test on the moved foundation";
 
 /// Says in `loads` what strength the slipped ground has left, where `ground`
 /// gives it, in place of [`RESISTANCE_LEFT`].
@@ -274,6 +274,23 @@ pub const WIRES: &str = "NOT ON THE SAFE SIDE: the wires' loads are those on a s
      the pull tightens them. In every case the sag changes, so clearances to the ground and to the \
      sides can get worse, and the neighbouring structures take over what this one gives up. What \
      makes it safe: the line solved again with this structure on its moved feet";
+
+/// Whether the `k`-th of the `notes` of some loads is of how the feet stand or
+/// give, and so of the foundation under them; every other one is of the
+/// structure's own calculation. What a solve on giving feet says comes after
+/// [`GIVES`], all of it.
+pub(crate) fn is_of_the_feet(notes: &[String], k: usize) -> bool {
+    const OWN: [&str; 7] = [
+        FITTED,
+        BEFORE,
+        ON_CONCRETE,
+        RESISTANCE_LEFT,
+        CREEP,
+        WIRES,
+        NO_SURVEY,
+    ];
+    OWN.contains(&notes[k].as_str()) || notes[..=k].iter().any(|n| n == GIVES)
+}
 
 /// The foundation a structure stands on, giving under its loads.
 #[derive(Clone, Copy)]
@@ -1914,7 +1931,8 @@ enum Carried {
 }
 
 /// Said with the loads.
-const GIVES: &str = "every load case is solved on feet that do not move and on the foundation \
+/// The first said of a solve on giving feet.
+pub const GIVES: &str = "every load case is solved on feet that do not move and on the foundation \
      giving under them, until structure and ground agree; whichever is worse for a member or for \
      the foundation counts";
 const EVERY_END: &str = "every foot is taken on the soft end of the ground and on the stiff one, in \

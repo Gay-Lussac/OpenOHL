@@ -15,7 +15,8 @@ use ohl_foundation_calc::report::LoadCases;
 use ohl_foundation_calc::{hold, sections};
 use ohl_foundation_link::FootMovements;
 use ohl_foundation_link::check::{Checked, Offered, Outcome, code, offered, parameters_file};
-use ohl_foundation_link::open::{HERE, Lack, METHOD, Point, SETTLE, clipped};
+use ohl_foundation_link::feet::Places;
+use ohl_foundation_link::open::{HERE, Lack, METHOD, Point, SETTLE, STRUCTURE, clipped};
 use ohl_foundation_link::stands::{CREEP, MOST_CHANGED, MemberChange, OnGiving, short_state};
 use ohl_foundation_link::steel::SteelInside;
 use ohl_foundation_model::foundation::FoundationType;
@@ -25,7 +26,7 @@ use ohl_foundation_model::loads::SupportLoads;
 use ohl_render::Scene;
 use ohl_structure_loads::PlacedTerrain;
 use ohl_ui::messages::{error_label, ok_color};
-use ohl_ui::rows::Table;
+use ohl_ui::rows::{Cells, Table};
 use ohl_ui::tool_window;
 
 use crate::barring::Barring;
@@ -100,12 +101,12 @@ const SLOPE_MORE: &str = "Off: each foot is calculated in its own ground, and th
      foot's foundation, along the fall and every 15 degrees beside it (on the line's terrain all round), and in each strip bodies \
      round and along every layer are looked at on a fixed grid, by Spencer's method; the same input \
      gives the same F. Ground that slides without the foundation counts as far as the ground the \
-     foundation needs goes; what is worse farther away is said. It needs the surface along the fall (`surface` of the ground, or the line's terrain) and weights \
+     foundation needs goes; what is worse farther away is said. It needs the surface along the fall (*The surface along its fall* on the page Ground layers, or the line's terrain) and weights \
      and strengths of all layers. The lowest F stands beside the outcome, and the Section draws the \
      body. The other results stay as they are.";
 
-const SLOPE_SURFACE: &str = "The surface the bodies are looked for under. One given in the ground's file \
-     (`surface`) counts; without one the line's terrain is taken, as OHL-Design handed it over, and \
+const SLOPE_SURFACE: &str = "The surface the bodies are looked for under. One given on the page Ground \
+     layers (*The surface along its fall*) counts; without one the line's terrain is taken, as OHL-Design handed it over, and \
      every direction is looked at. What a terrain does not show is said with the result: a bank \
      shorter than its points lie apart, ground under water, and where it ends.";
 
@@ -1263,6 +1264,7 @@ impl FoundationPanel {
         let lists = [
             (SETTLE, "To settle", &open.gaps),
             (HERE, HERE, &open.here),
+            (STRUCTURE, "of the structure's loads", &open.structure),
             (METHOD, "by the methods themselves", &open.method),
         ];
         let mut report = false;
@@ -1325,10 +1327,12 @@ impl FoundationPanel {
                     if n == 0 {
                         continue;
                     }
-                    let colour = notes::colour(ui, short);
+                    // (Its short name does not say what it is.)
+                    let says = if title == STRUCTURE { title } else { short };
+                    let colour = notes::colour(ui, says);
                     let text = egui::RichText::new(format!("{short}: {n}"));
                     let text = match title {
-                        SETTLE | HERE => text.strong(),
+                        SETTLE | HERE | STRUCTURE => text.strong(),
                         _ => text,
                     };
                     if ui
@@ -1396,7 +1400,7 @@ impl FoundationPanel {
                     }
                     ui.add_space(6.0);
                     if let Some(g) = &s.answer.giving {
-                        on_giving(ui, wide, g, jump);
+                        on_giving(ui, wide, g, &open.places, jump);
                     }
                     egui::CollapsingHeader::new("The calculation in short")
                         .default_open(s.came_to.is_none() && s.answer.giving.is_none())
@@ -1752,7 +1756,7 @@ enum Of {
 }
 
 /// What came of the structure on giving feet.
-fn on_giving(ui: &mut egui::Ui, wide: f32, g: &OnGiving, jump: Option<&str>) {
+fn on_giving(ui: &mut egui::Ui, wide: f32, g: &OnGiving, places: &Places, jump: Option<&str>) {
     let here = jump == Some(GIVING);
     let list = egui::CollapsingHeader::new(GIVING)
         .default_open(true)
@@ -1760,7 +1764,7 @@ fn on_giving(ui: &mut egui::Ui, wide: f32, g: &OnGiving, jump: Option<&str>) {
         .show(ui, |ui| {
             let colour = ui.visuals().warn_fg_color;
             for l in g.outcome().into_iter().chain(g.bars()) {
-                coloured(ui, wide, &l, colour);
+                coloured(ui, wide, &places.said(&l), colour);
             }
             if !g.members.is_empty() {
                 let columns = [
@@ -1799,12 +1803,12 @@ fn on_giving(ui: &mut egui::Ui, wide: f32, g: &OnGiving, jump: Option<&str>) {
                 (ui.strong(format!("Feet at their resistance: {}", limits.len())))
                     .on_hover_text(more);
                 for l in g.limits_in_words() {
-                    coloured(ui, wide, &l, colour);
+                    coloured(ui, wide, &places.said(&l), colour);
                 }
                 ui.add_space(4.0);
             }
             for l in g.changes() {
-                whole(ui, wide, &l);
+                whole(ui, wide, &places.said(&l));
             }
             whole(ui, wide, &g.effort());
             coloured(ui, wide, CREEP, ui.visuals().weak_text_color());
@@ -1827,7 +1831,7 @@ fn on_giving(ui: &mut egui::Ui, wide: f32, g: &OnGiving, jump: Option<&str>) {
             t.rows(ui, reach.len(), None, |cells, k| {
                 let r = &reach[k];
                 cells.cell(|ui| ui.label(r.case));
-                cells.cell(|ui| ui.label(r.foot));
+                cells.cell(|ui| ui.label(places.named(r.foot)));
                 for v in [r.up[0], r.up[1], r.aside] {
                     cells.cell(|ui| ui.label(format!("{:.1} mm", 1e3 * v)));
                 }
@@ -1839,7 +1843,9 @@ fn on_giving(ui: &mut egui::Ui, wide: f32, g: &OnGiving, jump: Option<&str>) {
     }
 }
 
-/// The table; the row clicked.
+/// The table; the row clicked. How much and the verdict stand right beside the
+/// place, always in view; of what is inside the concrete the method, as that
+/// is what tells the rows apart.
 fn table(
     ui: &mut egui::Ui,
     salt: &str,
@@ -1849,8 +1855,9 @@ fn table(
     current: bool,
     picked: Option<usize>,
 ) -> Option<usize> {
+    let is_inside = matches!(of, Of::Inside(_));
     let mut columns = vec![
-        if matches!(of, Of::Inside(_)) {
+        if is_inside {
             (
                 "Where",
                 "Click a row: the 3D view and the Section mark the piece that takes the most",
@@ -1861,10 +1868,6 @@ fn table(
                 "Click a row: the 3D view marks the place, with the loads of its load case",
             )
         },
-        (
-            if of == Of::Code { "Clause" } else { "Method" },
-            "What was looked at",
-        ),
         match of {
             Of::Code => ("Usage", "Share of what the design code allows"),
             Of::Ground => (
@@ -1880,11 +1883,19 @@ fn table(
     if of == Of::Code {
         columns.push(("Verdict", "The plugin's"));
     }
+    let what = if of == Of::Code { "Clause" } else { "Method" };
+    let at = if is_inside { 1 } else { columns.len() };
+    columns.insert(at, (what, "What was looked at"));
     columns.push(("Load case", "The one that governs"));
-    if matches!(of, Of::Inside(_)) {
+    if is_inside {
         columns.push(("What it is", "The force or the stress"));
     }
-    let kind = if of == Of::Code { "-judged" } else { "" };
+    // (Widths set by hand are kept by the column's number.)
+    let kind = match of {
+        Of::Code => "-judged-first",
+        Of::Ground => "-first",
+        Of::Inside(_) => "",
+    };
     let mut t = Table::new(ui, &format!("foundation-rows{salt}"), columns.len())
         .resizable(ui, &format!("foundation{kind}{salt}"));
     t.header(ui, &columns);
@@ -1908,7 +1919,12 @@ fn table(
             Some(short) => crate::edit::capital(short),
             None => r.what.clone(),
         };
-        cells.cell(|ui| ui.label(what)).on_hover_text(&r.words);
+        let said = |cells: &mut Cells<'_>| {
+            cells.cell(|ui| ui.label(&what)).on_hover_text(&r.words);
+        };
+        if is_inside {
+            said(cells);
+        }
         cells.cell(|ui| ui.label(&r.usage));
         if let Some(kept) = r.kept {
             cells.cell(|ui| {
@@ -1923,6 +1939,9 @@ fn table(
                 };
                 ui.colored_label(colour, r.verdict)
             });
+        }
+        if !is_inside {
+            said(cells);
         }
         cells.cell(|ui| ui.label(&r.case));
         if let Some(h) = &r.inside {

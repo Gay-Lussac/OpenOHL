@@ -315,7 +315,6 @@ fn a_foundation_from_nothing() {
     t.fill_first(9, 1);
     t.shot("piles", None);
     t.press(9, "Add");
-    t.fill_first(9, 2);
     let piles = dir.join("tutorial-piles.ohlfo");
     t.save(9, &piles);
     t.press(9, "Calculation");
@@ -330,7 +329,7 @@ fn a_foundation_from_nothing() {
     t.press(9, "Measures");
     t.press(9, "Add: Casing");
     // (The pile has a length too.)
-    t.fill(9, 3, 1, |f| (f.to_owned(), usize::from(f == "Length")));
+    t.fill(9, 2, 1, |f| (f.to_owned(), usize::from(f == "Length")));
     t.save(9, &piles);
     t.press(9, "Calculation");
     run(&mut t.h);

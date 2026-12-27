@@ -14,7 +14,8 @@ use ohl_foundation_link::check::{
     Checked, Norm, Outcome, code, lines, offered, parameters_file, report,
 };
 use ohl_foundation_link::check_report::outcome;
-use ohl_foundation_link::open::{HERE, Lack, METHOD, NotJudged, Open, SETTLE, open};
+use ohl_foundation_link::open::{HERE, Lack, METHOD, NotJudged, Open, SETTLE, STRUCTURE, open};
+use ohl_foundation_link::stands::GIVES;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::loads::{
@@ -337,7 +338,9 @@ fn what_giving_feet_leave_out_is_of_this_foundation() {
             f.force = [0.0, 0.0, -120e3];
         }
         let taken = with_law(&site.foundation, &site.ground, &l.feet, |law| law.taken()).unwrap();
-        l.notes = taken.into_iter().map(str::to_owned).collect();
+        l.notes = (std::iter::once(GIVES).chain(taken))
+            .map(str::to_owned)
+            .collect();
         l.cases[0].solve = ON_GIVING.into();
         let r = calculate(&site.input(&l)).unwrap();
         let marked: Vec<&String> = (l.notes.iter().chain(&r.not_calculated))
@@ -437,6 +440,20 @@ fn what_is_open_is_gathered() {
         report(&site.input(l), &r, std::slice::from_ref(c), "2026-12-24").html()
     };
     assert!(page(&good, &c).contains("Nothing is left to settle"));
+    // What the structure leaves out of its loads: apart, though the results and
+    // the check's own say it again.
+    let bars = "NOT ON THE SAFE SIDE: 2 bars have no section";
+    let miss = "NOT ON THE SAFE SIDE: the forces miss 1.5 kN of the loads";
+    let mut l = good.clone();
+    l.notes.push(bars.to_owned());
+    l.cases[0].notes.push(miss.to_owned());
+    let (with, c) = of(&site, &l);
+    let of_it: Vec<&str> = with.structure.iter().map(|p| &*p.text).collect();
+    assert_eq!(of_it, [bars, miss]);
+    assert_eq!((&with.here, &with.method), (&o.here, &o.method));
+    let html = page(&l, &c);
+    let title = ohl_document::esc(&format!("{STRUCTURE}: 2"));
+    assert!(html.contains(&title), "{title}");
     // What the methods always leave out is the same for another pad and other
     // loads; on a slope more is said of this one.
     let other = Site::new(&pad.replace("5 m", "4 m"), &ground);
@@ -557,7 +574,11 @@ fn a_plugin_that_does_not_know_frames_says_so() {
             lines(&c)
         );
         assert_eq!(c.not_judged.len(), open, "{:?}", c.not_judged);
-        assert!(c.not_judged.iter().all(|n| n.contains("frame-bearing")));
+        assert!(
+            c.not_judged
+                .iter()
+                .all(|n| n.contains("under the frame's beams"))
+        );
         let ground_only = "KEPT for the ground, every clause judged";
         let came_to = ["NOT JUDGED: something is open, no pass", ground_only];
         let came_to = came_to[usize::from(open == 0)];

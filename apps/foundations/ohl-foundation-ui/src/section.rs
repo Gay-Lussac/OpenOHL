@@ -10,6 +10,7 @@
 
 use eframe::egui;
 use egui::{Align2, Color32, FontId, Pos2, Rect, Shape as Paint, Stroke, Vec2, pos2, vec2};
+use ohl_foundation_link::feet::place;
 use ohl_foundation_model::bodies::{Body, Part as Of, Shape};
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_ui::tool_window;
@@ -178,12 +179,7 @@ impl FoundationPanel {
         self.body = body;
         ui.horizontal_wrapped(|ui| {
             if feet.len() > 1 {
-                let name = |k: usize| {
-                    let [x, y, _] = feet[k];
-                    let side = if x < 0.0 { "left" } else { "right" };
-                    let way = if y < 0.0 { "behind" } else { "ahead" };
-                    format!("Foot {}: {way}, {side}", k + 1)
-                };
+                let name = |k: usize| format!("Foot {}: {}", k + 1, place(feet[k]));
                 egui::ComboBox::from_id_salt("foundation-cut-foot")
                     .selected_text(name(cut.foot))
                     .show_ui(ui, |ui| {

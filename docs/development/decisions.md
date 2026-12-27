@@ -589,6 +589,27 @@ Built, in active development (not approved yet). No calculation and no format ch
   opened in the middle of the list read last.
 - **Help and the start page lead to the tutorial.**
 
+## 2026-12-27 (foundations: what doing the tutorial showed, put right)
+
+Built, in active development (not approved yet). No calculation and no format changes. Guide:
+[Add micropiles](../user-guide/foundations-app.md#add-micropiles), [The answer](../user-guide/foundations-app.md#the-answer);
+roadmap: OHL-Foundations point 14.
+
+- **Add micropiles asks for the strengths, the stiffnesses and the casing too**, once for all the rows it makes. A ring that
+  leans outwards is a row for each pile, and each had to be filled in by itself. All of it can stay empty, and nothing is
+  proposed.
+- **A foot is named with where it stands**, *body-L0-2 (ahead, left)*, in the words of the Section and by one function.
+  The results file, the plugins and the line's file have the id alone, as before.
+- **How much, and the verdict, stand right beside the foot in the table**, before the name of the clause or the method:
+  with the places beside the ids they would have gone out of view in the panel's usual width.
+- **What the structure's own calculation leaves out has a count of its own**, *of the structure's loads*: it is put right in
+  another program, and among the foundation's own notes nobody saw which. Nothing left a count: a test compares both lists
+  together with the one there was.
+- **How the feet stand and give stays with the foundation's notes**, although the loads bring it: it is of the ground and
+  the foundation under them.
+- **A note names a field as the window does**, not by its key in the file. Done for the notes the window, the link and the
+  report make. *Open:* those of the calculation itself.
+
 ## 2026-12-27 (foundations: a layer's underside dragged)
 
 Built, in active development (not approved yet). No calculation and no format changes. Guide:

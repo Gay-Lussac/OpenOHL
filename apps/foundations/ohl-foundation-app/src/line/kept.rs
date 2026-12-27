@@ -227,14 +227,12 @@ impl Kept {
             (k.part, k.case, k.ratio, k.no_resistance) = (g.part, g.case, g.ratio, g.no_resistance);
         }
         let o = &b.open;
-        (k.to_settle, k.not_safe, k.of_methods) = (o.gaps.len(), o.here.len(), o.method.len());
+        (k.to_settle, k.not_safe, k.of_methods) =
+            (o.gaps.len(), o.not_safe().count(), o.method.len());
         k.first = (o.gaps.first()).map_or(String::new(), |p| p.text.clone());
-        let few = |all: &[Point]| {
-            (all.iter().take(FIRST))
-                .map(|p| o.to_settle(p, false))
-                .collect()
-        };
-        (k.settle, k.not_safe_first) = (few(&o.gaps), few(&o.here));
+        let line = |p: &Point| o.to_settle(p, false);
+        k.settle = o.gaps.iter().take(FIRST).map(line).collect();
+        k.not_safe_first = o.not_safe().take(FIRST).map(line).collect();
         (k.judged_by, k.open) = (b.judged_by, o.bare());
         k
     }
@@ -354,8 +352,10 @@ impl Row {
         let open = Open {
             gaps: of(gaps)?,
             here: of(here)?,
+            // (With the other: [`Open::bare`].)
+            structure: Vec::new(),
             method: of(method)?,
-            of: [0, 0],
+            ..Open::default()
         };
         Some(Kept { open, ..self.kept })
     }

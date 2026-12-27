@@ -16,6 +16,7 @@ use ohl_foundation_calc::report::{NOT_CHECKED, summary};
 use ohl_foundation_calc::{Input, Results, RotationLimit, calculate, slope, within};
 use ohl_foundation_link::check::{Checked, Inside, Norm, check, lines};
 use ohl_foundation_link::check_report::{Head, report_headed, today};
+use ohl_foundation_link::feet::Places;
 use ohl_foundation_link::stands::strength_known;
 use ohl_foundation_link::{Giving, OnGiving, steel};
 use ohl_foundation_model::inside::Profiles;
@@ -178,16 +179,15 @@ pub fn run(args: &CalculateArgs) -> Result<(), String> {
         results.with_slope(slope::calculate(&input, run), &input)?;
         told.store(0, Ordering::Relaxed);
     }
-    for line in summary(&results) {
-        println!("{line}");
-    }
-    for line in giving.iter().flat_map(OnGiving::lines) {
-        println!("{line}");
+    let places = Places::of(&loads.feet);
+    let own = summary(&results).into_iter();
+    for line in own.chain(giving.iter().flat_map(OnGiving::lines)) {
+        println!("{}", places.said(&line));
     }
     if let Some(s) = &results.slope {
-        println!("{}.", s.in_short(&loads));
+        println!("{}.", places.said(&s.in_short(&loads)));
         if let Some((_, _, b)) = s.lowest() {
-            println!("{}", b.words());
+            println!("{}", places.said(&b.words()));
         }
         s.notes.iter().for_each(|n| println!("{n}"));
     }

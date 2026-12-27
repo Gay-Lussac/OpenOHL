@@ -210,12 +210,14 @@ Read it from the top:
 | *Calculated, not checked: no design code asked* | There is a result and no verdict. A design code you pick under **Check by** judges it, with its own factors. |
 | *To settle first: Sliding on the base: no answer* | The first thing that is open. In the wind two legs pull their pads up. Nothing presses on the ground there, so nothing can be said about sliding on it. |
 | *To settle: 3* | All that is open. The third: nobody has confirmed that this ground is the one under the structure. |
-| *NOT ON THE SAFE SIDE here: 8* | Where the answer may be too good, because of what you gave or did not give. |
+| *NOT ON THE SAFE SIDE here: 6* | Where the answer may be too good, because of what you gave or did not give. |
+| *of the structure's loads: 2* | The same, because of how the pylon was calculated. That is put right in OHL-Structure, not here. |
 | *by the methods themselves: 26* | What the methods leave out for every foundation. |
 | *Typical, assumed or not given, to be confirmed on site: 20* | The values a site has to confirm. Here it is all of them: they are invented. |
 
 **What governs** is the table under it: one row for each foot, with the way
-to fail that is nearest. Here it is *Pulled up: weight and friction on
+to fail that is nearest. Beside the foot's id stands where it is, seen along
+the line: *foot body-L0-2 (ahead, left)*. Here it is *Pulled up: weight and friction on
 upright sides*, at *0.69, 2 open*. The pull is 0.69 of what holds the
 footing, and two other ways to fail have no answer. Click a row: the foot is
 marked in the 3D view, with its loads, and how it was worked out stands
@@ -229,7 +231,7 @@ below the table.
 A click on a count opens its list. Every note says what is left out and what
 makes it safe. One of them you can settle now.
 
-1. Click *NOT ON THE SAFE SIDE here: 8*. In the list find *no stresses: they
+1. Click *NOT ON THE SAFE SIDE here: 6*. In the list find *no stresses: they
    need the modulus of elasticity of the steel*: the program knows the forces in
    the concrete and not yet the stresses.
 
@@ -245,7 +247,7 @@ answer](../images/tutorial-foundation/notes.png)
 
 3. Go back to **Calculation**. The answer is grey: *Out of date*. It was
    for the foundation as it was before.
-4. Click **Run** again. It says *NOT ON THE SAFE SIDE here: 7*: the note is
+4. Click **Run** again. It says *NOT ON THE SAFE SIDE here: 5*: the note is
    gone, and the bars have their stresses.
 5. On the page **Measures** click **Save**.
 
@@ -281,29 +283,26 @@ can be the better way. Start from the pad you have.
    | **Bond length** | 6 m |
    | **Diameter of the hole** | 180 mm |
    | **Diameter of the bar** | 40 mm |
-
-5. Click **Add**.
-
-![Six micropiles in a ring on the plan of the pad, and in blue under each
-leg](../images/tutorial-foundation/piles.png)
-
-6. Further down on the page **Measures** give what the piles are made of:
-
-   | Field | Type |
-   |---|---|
    | **Yield strength of the bar** | 500 MPa |
    | **Elasticity of the steel** | 200 GPa |
    | **Strength of the grout** | 25 MPa |
    | **Elasticity of the grout** | 20 GPa |
 
-7. Click **Save**, then go to **Calculation** and click **Run**.
+   All six piles get these values. The window offers a casing too; leave it out
+   for now.
+5. Click **Add**.
+
+![Six micropiles in a ring on the plan of the pad, and in blue under each
+leg](../images/tutorial-foundation/piles.png)
+
+6. Click **Save**, then go to **Calculation** and click **Run**.
 
 Now *Piles: axial force and bending together* governs, and it says *no
 resistance*: a thin bar alone cannot take the sideways push of the leg. That
 is a finding, not a fault of the program. A steel tube round the upper part of
 each pile is one way to mend it.
 
-8. On the page **Measures**, in the same row of **Micropiles**, click **Add:
+7. On the page **Measures**, in the row of **Micropiles**, click **Add:
    Casing** and type:
 
    | Field | Type |
@@ -313,7 +312,7 @@ each pile is one way to mend it.
    | **Length** | 4 m |
    | **Yield strength** | 355 MPa |
 
-9. **Save**, go to **Calculation** and **Run** again.
+8. **Save**, go to **Calculation** and **Run** again.
 
 ![The answer for the pads on
 micropiles](../images/tutorial-foundation/piles-answer.png)

@@ -46,7 +46,7 @@ pub struct Brief {
 /// The part that governs.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Governs {
-    /// "foot A: 7.3.2 Bearing": where and what.
+    /// "foot A (behind, left): 7.3.2 Bearing": where and what.
     pub part: String,
     /// The load case.
     pub case: String,
@@ -69,7 +69,10 @@ impl Brief {
                     c.title, c.plugin, c.version, c.method
                 )
             }),
-            governs: governs(s),
+            governs: governs(s).map(|g| Governs {
+                part: s.open.places.said(&g.part),
+                ..g
+            }),
             open: s.open.clone(),
         }
     }

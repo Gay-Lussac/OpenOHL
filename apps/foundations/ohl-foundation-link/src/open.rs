@@ -4,19 +4,22 @@
 
 //! What a result leaves open, gathered so that a person can read it: **each
 //! different thing once**, with the feet and the load cases it touches, and
-//! three kinds apart (decided 2026-12-24):
+//! four kinds apart (three decided 2026-12-24; the structure's own asked for
+//! 2026-12-27):
 //!
 //! 1. [`Open::gaps`]: what keeps the foundation from passing, each with what
 //!    to do about it ([`Lack::todo`]);
 //! 2. [`Open::here`]: what is NOT ON THE SAFE SIDE because of how this
-//!    foundation, its ground, its loads or this check are;
-//! 3. [`Open::method`]: what the methods leave out whatever they calculate,
+//!    foundation, its ground or this check are;
+//! 3. [`Open::structure`]: what the structure's own calculation leaves out of
+//!    the loads it hands over: put right there, not in the foundation;
+//! 4. [`Open::method`]: what the methods leave out whatever they calculate,
 //!    the same for every foundation.
 //!
 //! It only orders what is said: how a check came out
 //! ([`crate::check::Outcome`]) is not from here, and nothing passes by it.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use ohl_foundation_calc::hold::FACE;
 use ohl_foundation_calc::result::{MethodResult, NOT_COMPLETE, Results, Side};
@@ -26,11 +29,15 @@ use serde::{Deserialize, Serialize, Serializer};
 
 use crate::RIGID;
 use crate::check::{Checked, Judged, Outcome, UNSAFE};
+use crate::feet::Places;
+use crate::stands;
 
 /// Over what keeps a foundation from passing.
 pub const SETTLE: &str = "To settle, no pass before";
 /// Over what is not on the safe side because of what is calculated.
 pub const HERE: &str = "NOT ON THE SAFE SIDE here";
+/// Over what the structure's own calculation says of its loads.
+pub const STRUCTURE: &str = "NOT ON THE SAFE SIDE, of the structure's loads";
 /// Over what the methods leave out whatever they calculate.
 pub const METHOD: &str = "NOT ON THE SAFE SIDE with these methods, whatever is calculated";
 
@@ -193,10 +200,14 @@ pub struct Open {
     pub gaps: Vec<Point>,
     /// NOT ON THE SAFE SIDE because of what this foundation is.
     pub here: Vec<Point>,
+    /// NOT ON THE SAFE SIDE because of how the structure was calculated.
+    pub structure: Vec<Point>,
     /// What the methods leave out whatever they calculate.
     pub method: Vec<Point>,
     /// All feet and all load cases there are.
     pub of: [usize; 2],
+    /// Where the feet stand.
+    pub places: Places,
 }
 
 /// How a row of the load table says what it is of.
@@ -213,11 +224,15 @@ pub fn clipped(text: &str, n: usize) -> String {
 }
 
 /// "foot A", "feet A, C", "all 4 feet"; `names`: each of them, whatever their
-/// number.
-fn some(set: &BTreeSet<String>, of: usize, [one, many]: [&str; 2], names: bool) -> Option<String> {
-    // (A load case's name can have commas in it.)
-    let mark = if one == "foot" { "" } else { "\"" };
-    let all: Vec<String> = set.iter().map(|s| format!("{mark}{s}{mark}")).collect();
+/// number; `named`: how one of them is written.
+fn some(
+    set: &BTreeSet<String>,
+    of: usize,
+    [one, many]: [&str; 2],
+    names: bool,
+    named: impl Fn(&str) -> String,
+) -> Option<String> {
+    let all: Vec<String> = set.iter().map(|s| named(s)).collect();
     match all.len() {
         0 => None,
         1 if of == 1 && one == "foot" => None,
@@ -230,11 +245,17 @@ fn some(set: &BTreeSet<String>, of: usize, [one, many]: [&str; 2], names: bool) 
 }
 
 impl Open {
-    /// Where and when `p` is said, in words: "feet A, C; 3 of 12 load cases"
+    /// Where and when `p` is said, in words: "feet A (behind, left), C (ahead,
+    /// right); 3 of 12 load cases"
     /// (empty: of the whole). `names`: each load case by its name.
     pub fn at(&self, p: &Point, names: bool) -> String {
-        let cases = some(&p.cases, self.of[1], ["load case", "load cases"], names);
-        [some(&p.feet, self.of[0], ["foot", "feet"], true), cases]
+        // (A load case's name can have commas in it.)
+        let quoted = |s: &str| format!("\"{s}\"");
+        let cases = ["load case", "load cases"];
+        let cases = some(&p.cases, self.of[1], cases, names, quoted);
+        let feet = ["foot", "feet"];
+        let feet = some(&p.feet, self.of[0], feet, true, |s| self.places.named(s));
+        [feet, cases]
             .into_iter()
             .flatten()
             .collect::<Vec<_>>()
@@ -255,7 +276,7 @@ impl Open {
             let all: Vec<&str> = p.methods.iter().map(String::as_str).collect();
             out = few(&all, if names { usize::MAX } else { 2 }, "; ") + ": ";
         }
-        out += &p.text;
+        out += &self.places.said(&p.text);
         if !p.more.is_empty() {
             let all: Vec<&str> = p.more.iter().map(String::as_str).collect();
             out += &match names {
@@ -289,12 +310,13 @@ impl Open {
         }
     }
 
-    /// The three kinds with something in them, each under its heading, in
+    /// The kinds with something in them, each under its heading, in
     /// lines; `names` as in [`Open::at`].
     pub fn lists(&self, names: bool) -> Vec<(&'static str, Vec<String>)> {
         [
             (SETTLE, &self.gaps),
             (HERE, &self.here),
+            (STRUCTURE, &self.structure),
             (METHOD, &self.method),
         ]
         .into_iter()
@@ -307,20 +329,29 @@ impl Open {
     }
 
     /// What is said, without where in the structure and when: enough to say it
-    /// of many structures ([`across`]).
+    /// of many structures ([`across`]). What is of the structure's loads is
+    /// with what is of the foundation, as in the files kept of a line.
     pub fn bare(&self) -> Self {
         let bare = |all: &[Point]| all.iter().map(Point::bare).collect();
         Self {
             gaps: bare(&self.gaps),
-            here: bare(&self.here),
+            here: (self.not_safe()).map(Point::bare).collect(),
+            structure: Vec::new(),
             method: bare(&self.method),
             of: [0, 0],
+            places: Places::default(),
         }
+    }
+
+    /// What is NOT ON THE SAFE SIDE of this foundation and of the structure's
+    /// loads, in this order.
+    pub fn not_safe(&self) -> impl Iterator<Item = &Point> {
+        self.here.iter().chain(&self.structure)
     }
 
     /// Nothing at all.
     pub fn is_empty(&self) -> bool {
-        self.gaps.is_empty() && self.here.is_empty() && self.method.is_empty()
+        self.gaps.is_empty() && self.not_safe().next().is_none() && self.method.is_empty()
     }
 
     /// The ground nobody confirmed for the structure: one more thing to
@@ -400,6 +431,47 @@ impl Point {
     }
 }
 
+/// What `text` is told apart by where its numbers do not count.
+fn without_numbers(text: &str) -> String {
+    text.chars().filter(|c| !c.is_ascii_digit()).collect()
+}
+
+/// What the structure's own calculation says of its loads: the results repeat
+/// it, and it has a list of its own wherever it is said.
+#[derive(Default)]
+struct OfStructure {
+    /// Said of all load cases.
+    whole: HashSet<String>,
+    /// Said of one, its numbers not counted.
+    of_cases: HashSet<String>,
+}
+
+impl OfStructure {
+    fn new<'a>(all: impl IntoIterator<Item = &'a SupportLoads>) -> Self {
+        let mut out = Self::default();
+        for loads in all {
+            // (How the feet stand and give is of the foundation under them.)
+            let own = (loads.notes.iter().enumerate())
+                .filter(|(k, n)| *n != RIGID && !stands::is_of_the_feet(&loads.notes, *k));
+            out.whole.extend(own.map(|(_, n)| n.clone()));
+            (out.of_cases).extend(
+                (loads.cases.iter())
+                    .flat_map(|c| &c.notes)
+                    .map(|n| without_numbers(n)),
+            );
+        }
+        out
+    }
+
+    /// The list `note` belongs to where it is not of the methods.
+    fn list<'a>(&self, note: &str, out: &'a mut Open) -> &'a mut Vec<Point> {
+        match self.whole.contains(note) || self.of_cases.contains(&without_numbers(note)) {
+            true => &mut out.structure,
+            false => &mut out.here,
+        }
+    }
+}
+
 /// Puts `text` among `all`, of `foot` in `case`. `numbers`: it is the same
 /// thing with other numbers (never so for what names a clause: that is a
 /// number too).
@@ -411,8 +483,8 @@ fn say(
     foot: Option<&str>,
     case: Option<&str>,
 ) -> usize {
-    let key: String = match numbers {
-        true => text.chars().filter(|c| !c.is_ascii_digit()).collect(),
+    let key = match numbers {
+        true => without_numbers(text),
         false => text.to_owned(),
     };
     let k = match all.iter().position(|p| p.key == key && p.lack == lack) {
@@ -448,7 +520,7 @@ fn methods(r: &Results) -> impl Iterator<Item = (Option<&str>, &MethodResult)> {
 }
 
 /// What `r` says is NOT ON THE SAFE SIDE.
-fn marked(r: &Results, out: &mut Open) {
+fn marked(r: &Results, structure: &OfStructure, out: &mut Open) {
     let of_slope = r.slope.iter().flat_map(|s| &s.notes);
     for n in r.notes.iter().chain(&r.not_calculated).chain(of_slope) {
         // (Of the loads: said by them.)
@@ -459,7 +531,7 @@ fn marked(r: &Results, out: &mut Open) {
             // (A check's results say what its loads do too: once, of the method.)
             let all = match n == ON_FIRM_FEET || n == RIGID {
                 true => &mut out.method,
-                false => &mut out.here,
+                false => structure.list(n, out),
             };
             say(all, None, n, false, None, None);
         }
@@ -469,8 +541,9 @@ fn marked(r: &Results, out: &mut Open) {
             // (Loads that are missing are something to settle.)
             let own = |n: &&String| n.contains(UNSAFE) && !n.starts_with(NOT_COMPLETE);
             for n in c.notes.iter().filter(own) {
-                let k = say(&mut out.here, None, n, true, foot, Some(&c.title));
-                out.here[k].by(m.title);
+                let all = structure.list(n, out);
+                let k = say(all, None, n, true, foot, Some(&c.title));
+                all[k].by(m.title);
             }
         }
     }
@@ -598,8 +671,20 @@ fn incomplete(c: &CaseLoads, gaps: &mut Vec<Point>) {
 /// `results`: the calculation without a factor (none: only what `checked`
 /// says).
 pub fn open(results: Option<&Results>, loads: &SupportLoads, checked: Option<&Checked>) -> Open {
+    let all = std::iter::once(loads).chain(checked.map(|c| &c.loads));
+    apart(results, loads, checked, &OfStructure::new(all))
+}
+
+/// The same with what is of the `structure` given.
+fn apart(
+    results: Option<&Results>,
+    loads: &SupportLoads,
+    checked: Option<&Checked>,
+    structure: &OfStructure,
+) -> Open {
     let mut out = Open {
         of: [loads.feet.len(), loads.cases.len()],
+        places: Places::of(&loads.feet),
         ..Open::default()
     };
     if let Some(c) = checked {
@@ -660,42 +745,47 @@ pub fn open(results: Option<&Results>, loads: &SupportLoads, checked: Option<&Ch
     for n in loads.notes.iter().filter(|n| n.contains(UNSAFE)) {
         let all = match n == RIGID {
             true => &mut out.method,
-            false => &mut out.here,
+            false => structure.list(n, &mut out),
         };
         say(all, None, n, false, None, None);
     }
     for c in &loads.cases {
         for n in c.notes.iter().filter(|n| n.contains(UNSAFE)) {
-            say(&mut out.here, None, n, true, None, Some(&c.title()));
+            let all = structure.list(n, &mut out);
+            say(all, None, n, true, None, Some(&c.title()));
         }
     }
     let of_code = (checked.iter()).flat_map(|c| &c.situations);
     let mut all: Vec<&Results> = results.into_iter().collect();
     all.extend(of_code.filter_map(|s| s.results.as_ref()));
     assumed(&all, &mut out);
-    all.iter().for_each(|r| marked(r, &mut out));
+    (all.iter()).for_each(|r| marked(r, structure, &mut out));
     if let Some(c) = checked {
         for s in &c.situations {
             // (That the feet do not move is of the method: said once, there.)
             let own = |n: &&String| n.contains(UNSAFE) && *n != RIGID;
             for n in s.notes.iter().filter(own) {
-                let k = say(&mut out.here, None, n, false, None, None);
-                (out.here[k].cases).extend(s.cases.iter().map(|c| c.case.clone()));
+                let all = structure.list(n, &mut out);
+                let k = say(all, None, n, false, None, None);
+                (all[k].cases).extend(s.cases.iter().map(|c| c.case.clone()));
             }
         }
         for v in &c.verdicts {
             if let Some(n) = &v.not_safe {
                 let foot = v.place.strip_prefix("foot ");
-                say(&mut out.here, None, n, true, foot, v.case.as_deref());
+                let all = structure.list(n, &mut out);
+                say(all, None, n, true, foot, v.case.as_deref());
             }
         }
         for n in &c.not_safe {
-            say(&mut out.here, None, n, false, None, None);
+            say(structure.list(n, &mut out), None, n, false, None, None);
         }
     }
     // (A factor's case is one of the structure's more.)
     let cases = |all: &[Point]| all.iter().map(|p| p.cases.len()).max().unwrap_or(0);
-    out.of[1] = (out.of[1]).max(cases(&out.gaps)).max(cases(&out.here));
+    out.of[1] = [&out.gaps, &out.here, &out.structure]
+        .into_iter()
+        .fold(out.of[1], |n, all| n.max(cases(all)));
     out.sort();
     out
 }
@@ -710,6 +800,13 @@ fn larger(a: Option<f64>, b: Option<f64>) -> Option<f64> {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
+    use ohl_foundation_calc::{Input, calculate};
+    use ohl_foundation_model::foundation::FoundationType;
+    use ohl_foundation_model::ground::GroundProfile;
+    use ohl_foundation_model::loads::{Foot, FootLoad, LOADS_FILE_FORMAT, LOADS_FILE_VERSION};
+
     use super::*;
 
     #[test]
@@ -748,6 +845,100 @@ mod tests {
         // The same words of another kind are another thing.
         let other = point("no value 1", None, None, "B");
         assert_eq!(across([(0, &missing), (0, &other)]).len(), 2);
+    }
+
+    /// What is of the structure's loads is apart from what is of the
+    /// foundation, and together they are what one list held before: nothing is
+    /// lost and nothing is said twice.
+    #[test]
+    fn what_the_structure_leaves_out_has_a_list_of_its_own() {
+        let example = |name: &str| {
+            let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/foundations");
+            std::fs::read_to_string(dir.join(name)).unwrap()
+        };
+        let foundation = FoundationType::parse(&example("pad-footing.ohlfo")).unwrap();
+        let ground = GroundProfile::parse(&example("gravel.ohlgr")).unwrap();
+        let foot = |id: &str, x: f64| Foot {
+            id: id.into(),
+            position: [x, 0.0, 0.0],
+            diameter: None,
+            bending_stiffness: None,
+        };
+        let miss = |by: &str| format!("NOT ON THE SAFE SIDE: the forces miss {by} kN of the loads");
+        let case = |name: &str, notes: Vec<String>| {
+            let on = |z: f64| FootLoad {
+                force: [5e3, 0.0, z],
+                moment: [0.0; 3],
+            };
+            CaseLoads {
+                stands: None,
+                case: name.into(),
+                solve: String::new(),
+                clause: String::new(),
+                own_factor: None,
+                feet: vec![on(60e3), on(-120e3)],
+                of_weight: Vec::new(),
+                incomplete: Vec::new(),
+                notes,
+            }
+        };
+        let bars = "NOT ON THE SAFE SIDE: 2 bars have no section";
+        let gives = "NOT ON THE SAFE SIDE: said of the ground that gives";
+        let loads = SupportLoads {
+            format: LOADS_FILE_FORMAT.into(),
+            version: LOADS_FILE_VERSION,
+            software: "test".into(),
+            structure: "T1".into(),
+            feet: vec![foot("a", -4.0), foot("b", 4.0)],
+            cases: vec![
+                case("wind", vec![miss("1.5")]),
+                case("ice", vec![miss("2.5"), "no wind in it".into()]),
+            ],
+            failed: Vec::new(),
+            notes: [
+                bars,
+                "solved as given",
+                RIGID,
+                stands::WIRES,
+                stands::GIVES,
+                gives,
+            ]
+            .map(str::to_owned)
+            .to_vec(),
+        };
+        let input = Input {
+            foundation: &foundation,
+            ground: &ground,
+            loads: &loads,
+            rotation_limit: None,
+            software: "test",
+        };
+        let r = calculate(&input).unwrap();
+        let now = open(Some(&r), &loads, None);
+        let before = apart(Some(&r), &loads, None, &OfStructure::default());
+        let texts = |all: &[Point]| all.iter().map(|p| p.text.clone()).collect::<Vec<_>>();
+        assert_eq!(texts(&now.structure), [bars.to_owned(), miss("1.5")]);
+        assert_eq!(now.structure[1].cases.len(), 2);
+        for own in [stands::WIRES, gives] {
+            assert!(texts(&now.here).contains(&own.to_owned()), "{own}");
+        }
+        assert!(before.structure.is_empty() && before.here.len() > now.here.len());
+        assert_eq!((&now.gaps, &now.method), (&before.gaps, &before.method));
+        let sorted = |all: Vec<&Point>| {
+            let mut all: Vec<Point> = all.into_iter().cloned().collect();
+            all.sort_by(|a, b| a.text.cmp(&b.text));
+            all
+        };
+        assert_eq!(
+            sorted(now.not_safe().collect()),
+            sorted(before.here.iter().collect())
+        );
+        // In what is kept of a line they are one list as before.
+        assert_eq!(
+            sorted(now.bare().here.iter().collect()),
+            sorted(before.bare().here.iter().collect())
+        );
+        assert!(now.bare().structure.is_empty());
     }
 
     #[test]

@@ -184,6 +184,10 @@ impl Site {
     fn says(&self, l: &SupportLoads, note: &str) {
         assert!(note.contains("NOT ON THE SAFE SIDE") && note.contains("safe "));
         assert_eq!(l.notes.iter().filter(|n| *n == note).count(), 1);
+        // (As [`on_giving`] begins what it says.)
+        let mut l = l.clone();
+        l.notes.insert(0, GIVES.to_owned());
+        let l = &l;
         let input = self.input(l);
         let r = calculate(&input).unwrap();
         let here = open(Some(&r), l, None).here;

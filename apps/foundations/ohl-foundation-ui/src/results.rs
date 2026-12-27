@@ -12,6 +12,7 @@ use ohl_foundation_calc::result::{CaseResult, MethodResult};
 use ohl_foundation_calc::sections::BEAM;
 use ohl_foundation_link::check::{Calculated, Judged, Outcome};
 use ohl_foundation_link::check_report::{amount, kept, outcome, today, usage};
+use ohl_foundation_link::feet::Places;
 use ohl_foundation_link::open::{Open, open};
 use ohl_foundation_link::steel;
 use ohl_foundation_model::inside::{Profiles, What};
@@ -24,7 +25,7 @@ const UNSAFE: &str = "NOT ON THE SAFE SIDE";
 /// A row of the table: a clause judged, or without a norm what governs a
 /// foot.
 pub(crate) struct Row {
-    /// "foot A", "every foot", "the whole structure".
+    /// "foot A (behind, left)", "every foot", "the whole structure".
     pub place: String,
     /// The clause and what it asks; without a norm the method.
     pub what: String,
@@ -80,20 +81,27 @@ pub(crate) struct Shown {
 impl Shown {
     pub fn new(answer: Answer) -> Self {
         let (r, loads) = (&answer.results, &answer.loads);
+        let places = Places::of(&loads.feet);
+        let mut rows: Vec<Row> = rows(&answer).into_iter().chain(inside(&answer)).collect();
+        for r in &mut rows {
+            r.place = places.said(&r.place);
+        }
         Self {
             outcome: match &answer.checked {
                 Some(c) => format!("{} ({})", outcome(c), c.title),
                 None => "Calculated, not checked: no design code asked".into(),
             },
             came_to: answer.checked.as_ref().map(|c| c.outcome),
-            slope: (r.slope.as_ref())
-                .map(|s| (s.in_short(loads), s.beside_the_verdict().is_some())),
+            slope: (r.slope.as_ref()).map(|s| {
+                let words = places.said(&s.in_short(loads));
+                (words, s.beside_the_verdict().is_some())
+            }),
             beside: (answer.checked.as_ref()).is_some_and(|c| !c.beside.is_empty()),
-            rows: rows(&answer).into_iter().chain(inside(&answer)).collect(),
+            rows,
             disagree: (r.feet.iter())
-                .filter_map(|f| Some(format!("foot {}: {}", f.foot, disagree(f)?)))
+                .filter_map(|f| Some(format!("foot {}: {}", places.named(&f.foot), disagree(f)?)))
                 .collect(),
-            lines: summary(r),
+            lines: summary(r).iter().map(|l| places.said(l)).collect(),
             // (Those not on the safe side have their own list.)
             notes: (r.notes.iter())
                 .chain(r.slope.iter().flat_map(|s| &s.notes))
@@ -140,6 +148,7 @@ impl Shown {
             return out;
         }
         let loads = self.loads(&row.case);
+        let places = &self.open.places;
         for k in &row.feet {
             let Some(id) = self.answer.loads.feet.get(*k).map(|f| &f.id) else {
                 continue;
@@ -149,6 +158,7 @@ impl Shown {
                 continue;
             };
             let [right, ahead, up] = l.force.map(|v| v / 1e3);
+            let id = places.named(id);
             out.push(format!(
                 "foot {id}, from the structure: {right:.1} kN right, {ahead:.1} kN ahead, {up:.1} \
                  kN up"

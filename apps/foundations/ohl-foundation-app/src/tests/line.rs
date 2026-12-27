@@ -350,13 +350,14 @@ fn a_line_is_shown_run_and_found_out_of_date() {
     let o = &brief.open;
     assert_eq!(
         (kept.to_settle, kept.not_safe, kept.of_methods),
-        (o.gaps.len(), o.here.len(), o.method.len())
+        (o.gaps.len(), o.not_safe().count(), o.method.len())
     );
     assert!(
         kept.of_methods > 0 && kept.to_settle < 12,
         "{:#?}",
         o.lists(false)
     );
+    assert_eq!(kept.open.here.len(), kept.not_safe, "one list in the file");
     // In its file, for the next time.
     assert_eq!(kept::read(&l.results()).unwrap()["T3"], kept);
 

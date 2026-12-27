@@ -14,6 +14,7 @@ use ohl_foundation_calc::report::{LoadCases, NOT_CHECKED, begin, calculation, sh
 use ohl_foundation_calc::result::{Results, Value};
 
 use crate::check::{Calculated, Checked, Judged, Outcome, UNSAFE};
+use crate::feet::Places;
 use crate::open::{Open, open};
 use crate::parts::SLOPE;
 use crate::stands::{CREEP, MOST_CHANGED, MemberChange, OnGiving, short_state};
@@ -111,6 +112,7 @@ fn factors(s: &Calculated) -> Vec<String> {
 
 /// The check in lines for the terminal.
 pub fn lines(c: &Checked) -> Vec<String> {
+    let places = Places::of(&c.loads.feet);
     let mut out = vec![format!(
         "{} (plugin {} {}, {}): {}",
         c.title,
@@ -134,7 +136,7 @@ pub fn lines(c: &Checked) -> Vec<String> {
             "  {} {}, {}: {}{}{limit}{}: {}",
             v.clause,
             v.title,
-            v.place,
+            places.said(&v.place),
             kept(v),
             if v.usage.is_some() || v.no_resistance {
                 format!(", {}", usage(v))
@@ -184,6 +186,7 @@ fn section(doc: &mut Document, c: &Checked, o: &Open) {
         c.method
     ));
     what_is_open(doc, o);
+    let places = &o.places;
     let mut t = Table::new(vec![
         Column::text("Clause"),
         Column::text("What"),
@@ -206,7 +209,7 @@ fn section(doc: &mut Document, c: &Checked, o: &Open) {
             vec![
                 v.clause.clone(),
                 v.title.clone(),
-                v.place.clone(),
+                places.said(&v.place),
                 v.situation.clone().unwrap_or_default(),
                 v.case.clone().unwrap_or_default(),
                 amount(v.demand, &v.unit),
@@ -256,7 +259,7 @@ fn section(doc: &mut Document, c: &Checked, o: &Open) {
             doc.table(t);
         }
         match (&s.results, &s.not_calculated) {
-            (Some(r), _) => doc.list(summary(r)),
+            (Some(r), _) => doc.list(summary(r).iter().map(|l| places.said(l)).collect()),
             (None, why) => doc.para(format!(
                 "Not calculated: {}.",
                 why.as_deref().unwrap_or("no result")
@@ -266,9 +269,9 @@ fn section(doc: &mut Document, c: &Checked, o: &Open) {
 }
 
 /// How the structure and the ground settled together.
-fn on_giving(doc: &mut Document, g: &OnGiving) {
+fn on_giving(doc: &mut Document, g: &OnGiving, places: &Places) {
     doc.h2("The structure on giving feet");
-    doc.list(g.short());
+    doc.list(g.short().iter().map(|l| places.said(l)).collect());
     doc.para(CREEP);
     if !g.members.is_empty() {
         doc.para(format!(
@@ -310,7 +313,7 @@ fn on_giving(doc: &mut Document, g: &OnGiving) {
     for r in g.reach() {
         t.row(vec![
             r.case.to_owned(),
-            r.foot.to_owned(),
+            places.named(r.foot),
             format!("{:.1}", 1e3 * r.up[0]),
             format!("{:.1}", 1e3 * r.up[1]),
             format!("{:.1}", 1e3 * r.aside),
@@ -388,10 +391,13 @@ pub fn report_headed(
     } else {
         CALCULATOR
     });
+    // (Below its feet are often named by their ids alone.)
+    let places = Places::of(&input.loads.feet);
+    places.line().into_iter().for_each(|l| doc.para(l));
     // (Before the verdicts: "kept" does not stand alone over a slope that
     // moves.)
     if let Some(s) = &r.slope {
-        doc.para(format!("{}.", s.in_short(input.loads)));
+        doc.para(format!("{}.", places.said(&s.in_short(input.loads))));
     }
     for c in checks {
         let mut o = open(Some(r), input.loads, Some(c));
@@ -404,7 +410,7 @@ pub fn report_headed(
         what_is_open(&mut doc, &o);
     }
     if let Some(g) = giving {
-        on_giving(&mut doc, g);
+        on_giving(&mut doc, g, &places);
     }
     // (A verdict names its load case: its loads are there too.)
     let judged: Vec<&str> = (checks.iter())

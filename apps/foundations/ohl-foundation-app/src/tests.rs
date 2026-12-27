@@ -15,6 +15,7 @@ use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 
+use ohl_foundation_link::feet::Places;
 use ohl_foundation_model::choice::Choice;
 use ohl_structure_loads::{
     PlacedValues, foundation_choice_path, line_values_path, made_cases_path,
@@ -30,6 +31,15 @@ mod tools;
 mod tutorial;
 
 const PLUGIN: &str = "foundation-check-example";
+
+/// The foot `id` of the last answer as the window names it: with where it
+/// stands.
+fn foot_there(h: &Harness<'static, FoundationsApp>, id: &str) -> String {
+    let feet = &h.state().panel.loads().unwrap().feet;
+    let out = format!("foot {}", Places::of(feet).named(id));
+    assert!(out.ends_with(')'), "{out}");
+    out
+}
 const APART: &str = "foundation-check-example/example-apart";
 
 fn examples() -> PathBuf {
@@ -262,10 +272,21 @@ fn picked_run_and_out_of_date_after_a_change() {
         has(&h, "To settle: ") && has(&h, "What to do: "),
         "what is not calculated is counted"
     );
+    // What the structure leaves out of its loads has a count and a list of its
+    // own, in the report too.
+    let own = "of the structure's loads: ";
+    let list = "NOT ON THE SAFE SIDE, of the structure's loads: all ";
+    assert!(has(&h, "NOT ON THE SAFE SIDE here: ") && has(&h, own) && has(&h, list));
+    let report = h.state().panel.report().unwrap();
+    assert!(report.contains(&ohl_document::esc(
+        "NOT ON THE SAFE SIDE, of the structure's loads: "
+    )));
+    assert!(report.contains("body-L0-1 (") && report.contains("The feet, seen with the line"));
     assert!(!is_disabled(&h, "Report\u{2026}"));
     // The place clicked is marked in 3D.
     let before = h.state_mut().foundation_drawn();
-    h.get_by_label("foot body-L0-1").click();
+    let foot = foot_there(&h, "body-L0-1");
+    click(&mut h, &foot);
     h.run_steps(3);
     assert_ne!(h.state_mut().foundation_drawn(), before);
     // The foundation's file written again: the result is of before.
@@ -319,7 +340,8 @@ fn judged_by_a_plugin_as_the_command_line_judges() {
     h.state_mut().panel.pick_norm(Some(APART.into()));
     h.run_steps(2);
     run(&mut h);
-    h.get_by_label("foot body-L0-1").click();
+    let foot = foot_there(&h, "body-L0-1");
+    click(&mut h, &foot);
     h.run_steps(3);
     look_at_the_feet(&mut h, 4.0);
     screen_shot(&mut h, "foundation-judged");
@@ -333,6 +355,8 @@ fn judged_by_a_plugin_as_the_command_line_judges() {
             .bottom()
     };
     let table = h.get_by_label("Verdict").rect().top();
+    // The verdicts are in view too, however long the names of clauses are.
+    assert!(h.get_by_label("Verdict").rect().right() < 560.0);
     for text in [
         "To settle first: ",
         "To settle: ",
@@ -1341,10 +1365,11 @@ fn a_hillside() {
     until(&mut h, "calculated", |h| has(h, "The calculation in short"));
     // A foot's loads: the structure's and the ground's apart.
     assert!(!has(&h, "from the ground uphill"));
-    h.get_by_label("foot body-L0-1").click();
+    let foot = foot_there(&h, "body-L0-1");
+    click(&mut h, &foot);
     h.run_steps(3);
-    assert!(has(&h, "foot body-L0-1, from the structure: "));
-    assert!(has(&h, "foot body-L0-1, from the ground uphill: "));
+    assert!(has(&h, &format!("{foot}, from the structure: ")));
+    assert!(has(&h, &format!("{foot}, from the ground uphill: ")));
     screen_shot(&mut h, "foundation-uphill");
 }
 

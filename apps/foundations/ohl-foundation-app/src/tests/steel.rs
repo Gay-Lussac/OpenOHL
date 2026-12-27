@@ -388,7 +388,7 @@ fn a_design_code_judges_what_is_inside() {
     assert!(!has(&h, "not judged by this code"));
     // The worst of the second foot is of a bar of its chimney: it is marked.
     h.state_mut().panel.show_steel(false);
-    h.query_all_by_label("foot body-L0-2")
+    h.query_all_by_label(&foot_there(&h, "body-L0-2"))
         .next()
         .unwrap()
         .click();

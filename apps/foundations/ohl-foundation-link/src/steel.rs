@@ -108,7 +108,7 @@ pub fn clash_words(c: &Clashes, feet: usize) -> String {
     };
     let of_beam = |w: What| matches!(w, What::BeamAbove | What::BeamBelow);
     let what_to_do = if c.what.into_iter().all(of_beam) {
-        "; say which beams' bars lie over the others' (`higher`)"
+        "; say which beams' bars lie over the others' (page Measures, *Lie over the others*)"
     } else {
         ""
     };
