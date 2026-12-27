@@ -153,7 +153,7 @@ as PDF. It is of every structure of the table, whatever the filter shows.
    with the structures it is said of. *T4 to T9*: these two and all between them in the table. Before
    it the structures without a result, and why.
 
-![The rows of the same report: the verdict of each structure, one that cannot be run, what is open](../images/foundations-app-line-report-rows.png)
+![The rows of the same report: the verdict of each structure, one that cannot be run, what is open, and in red, with a bar beside it, what is not on the safe side](../images/foundations-app-line-report-rows.png)
 
 **A result that counts no more is never shown as one.** The files are looked at once more before the
 report is written. The row of such a structure is marked OUT OF DATE, says what is another one

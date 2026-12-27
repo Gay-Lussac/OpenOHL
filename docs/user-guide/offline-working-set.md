@@ -106,7 +106,7 @@ press the button.
   country of 300 pylons on the test computer); the window stays usable
   meanwhile.
 
-  ![Step 2 after a check of the clearances between wires: the file's export, the check, its case and rules, the red line saying how many results are below what is required, and the report with each violation](../images/user-guide/offline-working-set-check.png)
+  ![Step 2 after a check of the clearances between wires: the file's export, the check, its case and rules, the red line saying how many results are below what is required, and the report, which begins with what is not on the safe side, in red](../images/user-guide/offline-working-set-check.png)
 
 - **3**: the bundle written: its revisions since the export. Uncommitted
   changes refuse it — commit first.
