@@ -31,6 +31,7 @@ mod lightning_run;
 mod links_run;
 mod local;
 mod made_cases_run;
+mod network_background_run;
 mod network_bench;
 mod network_bench_library;
 mod network_bench_model;

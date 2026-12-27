@@ -159,6 +159,12 @@ only. Both run beside the serving server, one at a time, audited. The
 server's settings, sessions and log are on the same page; migrations
 stay the start of a newer server (above).
 
+**A terrain background** (built 2026-12-27, in active development, not
+approved yet): aerial photos and heights of the network's area, made on
+the server's computer from files on its disk into one file beside the
+database, never in the backups:
+[The terrain background](server-background.md).
+
 ## Running it without Docker
 
 The same pieces, on a computer with PostgreSQL 17 and PostGIS 3, an account

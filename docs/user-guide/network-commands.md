@@ -66,6 +66,17 @@ OHL-Design](offline-working-set.md).
 | `migrate [--i-have-a-backup]` | Brings the network's schema forward to this program's (8 since 2026-11-21: the branches' old rows of the spatial index deleted): only with a backup newer than the network's `backup_max_age_hours` (24) recorded; `--i-have-a-backup` migrates without one (you made one another way) and says so in the audit. An empty database is made without a backup, its library kinds not locked (said: `init` makes a new network). The server refuses to start on an older schema without a backup the same way. *Writer.* | whoever holds the database's credentials (in the audit under `--user`) | `ohl network migrate --user ana` |
 | `setting KEY [VALUE]` | Shows or sets a network setting: `backup_max_age_hours` (more than 0, at most 8 760); `perimeter_m` (2026-12-12: the working sets' and exports' perimeter, m — the sections of other routes within it are taken in read-only; at least 100, the default, at most 10 000). In the audit. | network admins (to set) | `ohl network setting backup_max_age_hours 48 --user ana` |
 
+## The terrain background (`ohl network background …`)
+
+Files on the server's own disk; the database is only read for where the
+lines run. [The terrain background](server-background.md) explains it.
+
+| Command | What it does | Who may | Example |
+|---|---|---|---|
+| `import FILE --photos PATH… --heights PATH… [--corridor KM \| --everywhere] [--beyond M] [--along PROJECT]… [--quality N] [--photo-credit TEXT] [--height-credit TEXT] [--dry-run]` | Makes aerial photos and a height model into tiles in a background file; room and time said first, refused where the disk has not the room; photos stopped go on where they were. | whoever may read the files and the database | `ohl network background import country.ohlbg --photos photos/ --heights heights/` |
+| `show FILE` | What a background file holds, by level; whether an import was stopped. | whoever may read the file | `ohl network background show country.ohlbg` |
+| `remove FILE --photos \| --heights` | Empties it of the photos or the heights (the file keeps its size and fills again). | whoever may write the file | `ohl network background remove country.ohlbg --photos` |
+
 ## Rights (`ohl network rights …`)
 
 | Command | What it does | Who may | Example |

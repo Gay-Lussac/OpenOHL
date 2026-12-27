@@ -23,5 +23,9 @@ tiff = "0.11"
 # crate's reader refuses them; see height::read_lzw_tiff).
 weezl = "0.1"
 
+# The room left on a disk (room.rs).
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", default-features = false, features = ["std", "fs"] }
+
 [lints]
 workspace = true

@@ -40,7 +40,7 @@ pub struct HeightArgs {
 }
 
 /// The line's alignments as polylines of the plan, else its structures.
-fn polylines(line: &ohl_line::Line) -> Vec<Vec<[f64; 2]>> {
+pub(crate) fn polylines(line: &ohl_line::Line) -> Vec<Vec<[f64; 2]>> {
     let mut out: Vec<Vec<[f64; 2]>> = line
         .alignment_views()
         .iter()
@@ -61,6 +61,19 @@ fn polylines(line: &ohl_line::Line) -> Vec<Vec<[f64; 2]>> {
         );
     }
     out
+}
+
+/// Refuses height files that name another system than `crs`.
+pub(crate) fn same_system(sources: &[height::Source], crs: &str) -> Result<(), String> {
+    let code = crs
+        .strip_prefix("EPSG:")
+        .and_then(|c| c.trim().parse::<u16>().ok());
+    match code.and_then(|p| Some((p, sources.iter().filter_map(|s| s.epsg).find(|c| *c != p)?))) {
+        Some((p, c)) => Err(format!(
+            "the files are in EPSG:{c}, the project in EPSG:{p}: convert the files first"
+        )),
+        None => Ok(()),
+    }
 }
 
 /// "12.3 MB".
@@ -89,16 +102,7 @@ pub fn run(a: &HeightArgs) -> Result<(), String> {
         .iter()
         .map(|f| height::scan(f))
         .collect::<Result<Vec<_>, _>>()?;
-    let code = crs
-        .strip_prefix("EPSG:")
-        .and_then(|c| c.trim().parse::<u16>().ok());
-    if let Some(p) = code
-        && let Some(c) = sources.iter().filter_map(|s| s.epsg).find(|c| *c != p)
-    {
-        return Err(format!(
-            "the files are in EPSG:{c}, the project in EPSG:{p}: convert the files first"
-        ));
-    }
+    same_system(&sources, &crs)?;
     let extent = Extent {
         near: a.near * 1e3,
         far_level: a.far_level,

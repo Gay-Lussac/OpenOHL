@@ -238,6 +238,13 @@ pub enum NetworkCommand {
         #[command(subcommand)]
         command: crate::network_rights_run::RightsCommandArgs,
     },
+    /// The server's terrain background (O50): aerial photos and a height
+    /// model from files on this computer's disk, made into tiles in one
+    /// file beside the database. A background only: no check reads it.
+    Background {
+        #[command(subcommand)]
+        command: crate::network_background_run::BackgroundCommand,
+    },
     /// The country libraries (phase 9): kinds locked for the whole
     /// network, requests, releases, withdrawn entries, the lines' pins,
     /// the use index, Update library pins.
@@ -734,6 +741,7 @@ pub(crate) fn database(given: Option<String>) -> Result<String, String> {
 pub fn run(command: NetworkCommand) -> Result<(), String> {
     match command {
         NetworkCommand::Rights { command } => crate::network_rights_run::run(command),
+        NetworkCommand::Background { command } => crate::network_background_run::run(command),
         NetworkCommand::Library { command } => crate::network_library_run::run(command),
         NetworkCommand::ExportWorkingSet {
             pick,

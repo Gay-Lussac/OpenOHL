@@ -6532,6 +6532,21 @@ heavy pieces are made off the window's thread
 on a network with a survey's points 45–106 ms were measured then. Nothing
 further built.
 
+### Aerial photos made into tiles for a server (2026-12-27)
+
+`cargo test --release -p ohl-background --lib -- --ignored --nocapture photo_rates`:
+eight invented pictures of 10 000 × 10 000 pixels of 0.1 m (GeoTIFF,
+1.64 GB), ten cores, load about 20.
+
+| | Tiles | Said | Made (the file) | Time said | Time |
+|---|---|---|---|---|---|
+| corridor of 1 km along 4 km | 10 106 | 129.3 MB | 125.6 MB | 3.7 s | 4.6 s |
+| everywhere, 8 km² | 16 637 | 207.1 MB | 206.8 MB | 4.6 s | 6.2 s |
+
+The estimate itself takes 4.8 s: three pictures read one after the other.
+At most 249 tiles waited for a picture beside theirs (some 50 MB). Pages of 16 KB
+made the file 40 % larger than its tiles; SQLite's usual 4 KB: 7 %.
+
 ## Lists of a whole country (2026-12-17)
 
 The lists to choose from, with the routes worked on first and the rest folded

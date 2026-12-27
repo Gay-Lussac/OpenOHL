@@ -8,6 +8,28 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (a terrain background for the server: the tiles)
+
+**Decision (2026-12-27):** "you can move ahead with the smaller items", the list naming the terrain and aerial photo
+background of the server (roadmap O50), as the roadmap recommends. Built, in active development (not approved yet): the
+first of three steps. [Guide](../user-guide/server-background.md), [theory](../theory/terrain.md#aerial-photos-in-tiles).
+
+- **Stored, not streamed; nothing downloaded:** `ohl network background import` makes tiles of files the administrator
+  has on the server's disk. No program fetches any.
+- **Detail:** heights every 2 m and photo pixels of about 2 m everywhere, the pictures' own pixels in a strip of 1 km
+  along the lines.
+- **A file of its own beside the database**, not tables in it: hundreds of gigabytes that can be made again do not belong
+  in every backup.
+- **One grid for all pictures** instead of a pyramid for each, as an orthophoto in a project has: a view asks for a place
+  and a level, not for one of thousands of files. A project's orthophotos stay as they are.
+- **What was made is kept when it stops**, unlike the height model's import: photos take hours, heights a minute.
+- **Room and time are measured on the pictures themselves** before it runs, as producers' pictures differ in both by
+  several times. It refuses with less than 5 GB left over.
+- **The coarse tiles never tell where the lines run**: they are made of the pictures alone, and the corridor is taken in
+  whole squares of some 200 m, so no tile holds its edge. A network's user may not see every line; the server will hand
+  out the sharp tiles by what a user may see.
+- **A background only:** no check reads it.
+
 ## 2026-12-27 (foundations: divided finer, and what lies between two places looked at)
 
 Built, in active development (not approved yet). Theory: [How fine it is divided](../theory/foundations.md#how-fine-it-is-divided),

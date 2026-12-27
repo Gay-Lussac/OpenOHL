@@ -17,6 +17,9 @@
 //! - **A height model** ([`height`]): GeoTIFF height tiles or ESRI ASCII
 //!   grids kept as a pyramid of height tiles, drawn shaded in the 3D and
 //!   plan views (a background only, never the project's ground).
+//! - **Aerial photos of an area** ([`photo`]): any number of pictures as
+//!   one pyramid of photo tiles, in full detail near the lines and coarse
+//!   everywhere, for a server's map and 3D view.
 //! - **Drawings** from DXF files ([`dxf`]): lines, polylines, circles,
 //!   texts… by layer, in their colours, at their own heights.
 //!
@@ -29,6 +32,10 @@ pub mod height;
 #[cfg(test)]
 mod height_tests;
 pub mod mosaic;
+pub mod photo;
+#[cfg(test)]
+mod photo_tests;
+pub mod room;
 pub mod tiff_image;
 
 use std::path::{Path, PathBuf};
@@ -381,6 +388,12 @@ pub fn georef_of(path: &Path) -> Result<(Georef, Option<u16>), String> {
 /// `tiff` crate ([`tiff_image::read`]); a TIFF neither reads, refused
 /// with its variant and the workaround.
 pub fn decode_image(path: &Path) -> Result<RgbImage, String> {
+    decode_any(path).map(image::DynamicImage::into_rgb8)
+}
+
+/// [`decode_image`] before it becomes RGB (what of it is transparent is
+/// still known).
+pub(crate) fn decode_any(path: &Path) -> Result<image::DynamicImage, String> {
     let at = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
     let mut reader = image::ImageReader::open(path)
         .map_err(|e| at(&e))?
@@ -393,11 +406,12 @@ pub fn decode_image(path: &Path) -> Result<RgbImage, String> {
     limits.max_alloc = Some(MAX_IMAGE_BYTES);
     reader.limits(limits);
     match reader.decode() {
-        Ok(img) => Ok(img.to_rgb8()),
+        Ok(img) => Ok(img),
         // Past the limits: said as such, not tried again.
         Err(image::ImageError::Limits(e)) => Err(at(&e)),
         Err(e) if tiff => {
-            tiff_image::read(path, MAX_IMAGE_SIDE, MAX_IMAGE_BYTES).map_err(|again| {
+            let read = tiff_image::read(path, MAX_IMAGE_SIDE, MAX_IMAGE_BYTES);
+            read.map(Into::into).map_err(|again| {
                 if again.contains(tiff_image::WORKAROUND) {
                     again
                 } else {

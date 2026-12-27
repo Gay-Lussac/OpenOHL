@@ -248,7 +248,13 @@ pub fn is_height_file(p: &Path) -> bool {
 /// The height files of `paths`: files as given, folders' files (one
 /// level down too), sorted by name.
 pub fn height_files(paths: &[PathBuf]) -> Vec<PathBuf> {
-    fn walk(dir: &Path, depth: u8, out: &mut Vec<PathBuf>) {
+    files_of(paths, &is_height_file)
+}
+
+/// The files of `paths` that `wanted` takes: files as given, folders' files
+/// (one level down too), sorted by name.
+pub(crate) fn files_of(paths: &[PathBuf], wanted: &dyn Fn(&Path) -> bool) -> Vec<PathBuf> {
+    fn walk(dir: &Path, depth: u8, wanted: &dyn Fn(&Path) -> bool, out: &mut Vec<PathBuf>) {
         let Ok(rd) = std::fs::read_dir(dir) else {
             return;
         };
@@ -256,9 +262,9 @@ pub fn height_files(paths: &[PathBuf]) -> Vec<PathBuf> {
             let p = e.path();
             if p.is_dir() {
                 if depth > 0 {
-                    walk(&p, depth - 1, out);
+                    walk(&p, depth - 1, wanted, out);
                 }
-            } else if is_height_file(&p) {
+            } else if wanted(&p) {
                 out.push(p);
             }
         }
@@ -266,8 +272,8 @@ pub fn height_files(paths: &[PathBuf]) -> Vec<PathBuf> {
     let mut out = Vec::new();
     for p in paths {
         if p.is_dir() {
-            walk(p, 1, &mut out);
-        } else if is_height_file(p) {
+            walk(p, 1, wanted, &mut out);
+        } else if wanted(p) {
             out.push(p.clone());
         }
     }
@@ -770,7 +776,7 @@ pub fn common_grid(
 }
 
 /// The distance from rectangle `lo`–`hi` to segment `a`–`b`.
-fn rect_segment(lo: [f64; 2], hi: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
+pub(crate) fn rect_segment(lo: [f64; 2], hi: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
     let inside = |p: [f64; 2]| p[0] >= lo[0] && p[0] <= hi[0] && p[1] >= lo[1] && p[1] <= hi[1];
     if inside(a) || inside(b) {
         return 0.0;
@@ -912,9 +918,7 @@ pub(crate) fn segments(lines: &[Vec<[f64; 2]>]) -> Vec<Segment> {
 }
 
 /// The tiles of `level` from `block.0` to before `block.1` (column, row)
-/// within `reach` of `near`, into `out`: the block halved again and again,
-/// each half looked at with the pieces near it only (2026-12-17: every tile
-/// with every span took 5 minutes for a whole country).
+/// within `reach` of `near`, into `out` ([`cells_near`]).
 pub(crate) fn tiles_near(
     model: &HeightModel,
     level: u8,
@@ -923,20 +927,37 @@ pub(crate) fn tiles_near(
     reach: f64,
     out: &mut Vec<(u32, u32)>,
 ) {
+    let wide = |c: [u32; 2]| c.map(i64::from);
+    let mut cells = Vec::new();
+    let bounds = |c: [i64; 2]| model.tile_bounds(level, c[0] as u32, c[1] as u32);
+    let block = (wide(block.0), wide(block.1));
+    cells_near(&bounds, block, near, reach, &mut cells);
+    out.extend(cells.iter().map(|c| (c[0] as u32, c[1] as u32)));
+}
+
+/// The cells from `block.0` to before `block.1` (column, row; `bounds` gives
+/// each one's lowest and highest x and y) within `reach` of `near`, into
+/// `out`: the block halved again and again, each half looked at with the
+/// pieces near it only (2026-12-17: every tile with every span took
+/// 5 minutes for a whole country).
+pub(crate) fn cells_near(
+    bounds: &dyn Fn([i64; 2]) -> ([f64; 2], [f64; 2]),
+    block: ([i64; 2], [i64; 2]),
+    near: &[Segment],
+    reach: f64,
+    out: &mut Vec<[i64; 2]>,
+) {
     let (from, to) = block;
     if from[0] >= to[0] || from[1] >= to[1] {
         return;
     }
     let one = to[0] - from[0] == 1 && to[1] - from[1] == 1;
-    let (a, b) = (
-        model.tile_bounds(level, from[0], from[1]),
-        model.tile_bounds(level, to[0] - 1, to[1] - 1),
-    );
+    let (a, b) = (bounds(from), bounds([to[0] - 1, to[1] - 1]));
     let lo = [a.0[0].min(b.0[0]), a.0[1].min(b.0[1])];
     let hi = [a.1[0].max(b.1[0]), a.1[1].max(b.1[1])];
     if one {
         if near.iter().any(|s| rect_segment(lo, hi, s.0, s.1) <= reach) {
-            out.push((from[0], from[1]));
+            out.push(from);
         }
         return;
     }
@@ -955,8 +976,8 @@ pub(crate) fn tiles_near(
     let (mut end, mut start) = (to, from);
     end[k] = middle;
     start[k] = middle;
-    tiles_near(model, level, (from, end), &near, reach, out);
-    tiles_near(model, level, (start, to), &near, reach, out);
+    cells_near(bounds, (from, end), &near, reach, out);
+    cells_near(bounds, (start, to), &near, reach, out);
 }
 
 /// Plans an import of `sources` (scanned) in `crs` around `lines` (the
@@ -1050,7 +1071,7 @@ fn source_rects(sources: &[Source]) -> Vec<([f64; 2], [f64; 2])> {
 }
 
 /// A coarse grid of the sources' rectangles, to find those under a tile.
-struct SourceIndex<'a> {
+pub(crate) struct SourceIndex<'a> {
     rects: &'a [([f64; 2], [f64; 2])],
     lo: [f64; 2],
     cell: f64,
@@ -1059,7 +1080,7 @@ struct SourceIndex<'a> {
 }
 
 impl<'a> SourceIndex<'a> {
-    fn new(rects: &'a [([f64; 2], [f64; 2])]) -> Self {
+    pub(crate) fn new(rects: &'a [([f64; 2], [f64; 2])]) -> Self {
         let mut lo = [f64::INFINITY; 2];
         let mut hi = [f64::NEG_INFINITY; 2];
         let mut size = 0.0f64;
@@ -1101,7 +1122,7 @@ impl<'a> SourceIndex<'a> {
         ([c(a[0], 0), c(a[1], 1)], [c(b[0], 0), c(b[1], 1)])
     }
 
-    fn hits(&self, lo: [f64; 2], hi: [f64; 2]) -> Vec<usize> {
+    pub(crate) fn hits(&self, lo: [f64; 2], hi: [f64; 2]) -> Vec<usize> {
         let (c0, c1) = self.range(lo, hi);
         let mut out = Vec::new();
         for cy in c0[1]..=c1[1] {
@@ -1305,7 +1326,7 @@ pub struct Imported {
 }
 
 /// Threads that read the sources.
-fn threads() -> usize {
+pub(crate) fn threads() -> usize {
     std::thread::available_parallelism()
         .map_or(4, std::num::NonZero::get)
         .clamp(1, 8)

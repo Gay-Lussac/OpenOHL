@@ -15868,7 +15868,7 @@ measured and documented ([decision log](https://github.com/Gay-Lussac/OpenOHL/bl
    **Recommendation:** nothing to do now.
 > **Comment:**
 
-### O50. A terrain and orthophoto background for the server (not built)
+### O50. A terrain and orthophoto background for the server (its tiles built)
 **Decision (2026-12-11):** "okay let's not do it now but add it to the
 roadmap." — a plan only; nothing is downloaded or built until it is taken up.
 
@@ -15935,8 +15935,21 @@ background only: the checks keep reading the project's own ground.
 Changing the project's system leaves it out (said). Measured on a 2 m
 national model (8 279 tiles of 1 km): 13 s and 110 MB with the
 defaults, 34 s and 2.7 GB at full detail everywhere. User guide:
-[Height model](docs/user-guide/terrain-height-model.md). Not built: the
-orthophoto drape, the server's tiles, the download tool.
+[Height model](docs/user-guide/terrain-height-model.md).
+
+**The server's background, in three steps.** **Decision (2026-12-27):**
+"you can move ahead with the smaller items". Taken as recommended above:
+stored on the server, 2 m everywhere, full detail in a corridor of 1 km,
+the server first; the download tool is left out, the administrator brings
+the files.
+
+1. **The tiles** — built 2026-12-27, in active development (not approved
+   yet): `ohl network background import` makes aerial photos and heights
+   on the server's disk into one background file;
+   [user guide](docs/user-guide/server-background.md).
+2. **The server hands them out**, and the web viewer's map and 3D view
+   draw them. Not built.
+3. **OHL-Design** draws the photo over its height model. Not built.
 
 ### O51. One place for "what I work on", and only that is calculated
 **Decision (2026-12-16):** "the 'working on' tab should allow to pick

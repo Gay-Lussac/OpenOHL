@@ -1179,6 +1179,57 @@ highest height of the model) or a grey. The plan view draws the tiles
 of the level whose spacing is not finer than a screen pixel over the
 coarser ones.
 
+### Aerial photos in tiles
+
+*Built 2026-12-27, in active development — not approved yet.* The aerial
+photos of a server's [terrain background](../user-guide/server-background.md)
+are **pictures only**: nothing is measured on them and no check reads
+them (`ohl_background::photo`).
+
+**The grid.** Square tiles of 256 × 256 pixels, columns east and rows
+south from one corner that never moves. Level 0 has the pixel \\( p \\) of
+the finest picture of the first import, level \\( k \\) pixels of
+\\( 2^k p \\) (\\( k \\) may be negative: finer pictures added later). A
+picture of pixel \\( q \\) gives the tiles of level
+\\( k = \operatorname{round}(\log_2 (q / p)) \\): never more than
+\\( \sqrt{2} \\) finer or coarser than itself. Where its pixels lie on the
+grid's they are taken as they are; else each is interpolated between the
+four around it. **Simplification:** a picture with pixels of the grid's
+size that is shifted against it gives each tile the nearest of its
+pixels, at most half a pixel off its place.
+
+**Which tiles.** From the pictures' own level within the distance asked
+of the lines, and from the far level on everywhere. The corridor is
+chosen in whole squares of the last level before the far one (some 200 m
+wide with pixels of 10 cm), each measured from its rectangle to the
+line's nearest straight piece: so it is a little wider than asked, and no
+tile holds its edge. A far tile is made
+of the coarsest pictures that show all that any of them shows of it,
+else of all there are.
+
+**The coarser levels.** Each pixel is the mean of the four finer ones on
+it that show a picture. A tile already made of a coarse picture keeps it
+where there is no finer one. **Not at the far level beside a corridor:**
+its tiles, and so all coarser ones, are made of the pictures alone and
+are the same wherever the lines run. Only the finer levels tell where
+that is.
+
+**What is kept.** A tile is a JPEG (baseline, quality 85 unless asked
+otherwise, no chroma subsampling), the only thing that loses anything,
+and exactly, one bit a pixel, where there is no picture: transparent, of
+the value the file names as "no data", or beyond the picture's edge.
+**Simplification:** a coarser level is made of tiles that went through
+JPEG once per level; and a tile all black or all white counts as no
+picture, for that is how producers fill gaps.
+
+**Room and time before it runs** are measured on up to three of the
+pictures to be read, taken along the way: the time to decode them for
+each pixel, and the bytes and time of up to 24 of their tiles for each
+level; then multiplied by what is to be made. Several threads are
+counted at 0.8 of one's rate each. It is never less than reading all the
+pictures one after the other takes at the rate measured, nor than writing
+400 MB a second.
+
 ## Lines on the ground beside the line
 
 **View › Lines on the ground beside the line** draws, on each side, the

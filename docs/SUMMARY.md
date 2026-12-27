@@ -186,6 +186,7 @@
 - [A network from nothing to the first merge](user-guide/first-network.md)
 - [OHL-Server, the admin app](user-guide/ohl-server.md)
 - [Deploying a network's server](user-guide/server-deployment.md)
+  - [The terrain background](user-guide/server-background.md)
 - [A network on the command line](user-guide/network-commands.md)
 
 # Theory manual

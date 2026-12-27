@@ -527,6 +527,19 @@ fn import_and_export_round_trip() {
     // Nothing of the refused imports stayed.
     let lines: Vec<String> = net.lines().unwrap().into_iter().map(|l| l.id).collect();
     assert_eq!(lines, vec!["A".to_owned(), "B".to_owned()]);
+    // Where they run in plan, read without opening them: every model's
+    // alignments, through the places of their points.
+    let mut want: Vec<Vec<[f64; 2]>> = Vec::new();
+    for code in &lines {
+        let s = Session::open_on(Box::new(net.store(code).unwrap()), code).unwrap();
+        want.extend(s.line().alignment_views().iter().map(|a| {
+            let points = a.alignment.iter();
+            points.map(|p| [p.position[0], p.position[1]]).collect()
+        }));
+    }
+    let got = net.plan_lines().unwrap();
+    assert!(!got.is_empty() && got.iter().all(|l| l.len() > 1));
+    assert_eq!(got, want);
     // In the audit: two imports, four exports.
     let audit = net.audit_rows().unwrap();
     let actions: Vec<&str> = audit.iter().map(|r| r[2].as_str()).collect();

@@ -4596,6 +4596,7 @@ keeps them equal to what the exporter writes):
 | Server key file (`ohl serve --keys FILE`; with `--code` alone `PROJECT.ohl.server-key` beside the project; 2026-10-26) | text, 64 hexadecimal digits (the 256-bit key of the personal invitations), mode 0600, made when missing | personal access code = HMAC-SHA-256(key, `user:NAME`), first 16 bytes in hexadecimal; the general code stays the first 6 bytes of SHA-256(secret, `\n*`) | [Server mode](../user-guide/server.md#invitations) | [Writing plugins](plugins.md#where-plugins-are-found-and-the-shared-settings) |
 | Jumper cut lengths `jumper-cuts.bin` (in OpenOHL's folder in the system's cache folder, one per user and computer; 2026-12-16) | binary (`ohl_io::cut_file`): `OHLCUTS2`, what made it as text and a line end (program version, the code id — the SHA-256 of the program's own file, `OHL_CODE_ID` in the environment instead — since 2026-12-20, `ohl_line::jumper::CUT_METHOD`, processor, system, a fingerprint of what the system's sine, logarithm and the like give), then per length 24 bytes, little-endian (the key's two 64-bit words — the first 128 bits of the SHA-256 of the jumper's design text, big-endian words, since 2026-12-20, `CUT_METHOD` 4; before, FNV-1a 128: files of method 3 not read, made again —, the length in m as a 64-bit float, negative where a wire cut to it turns over into another shape, since 2026-12-17), the ones used last first, and a checksum of all before it (64 hexadecimal digits, SHA-256, since 2026-12-20; before: `OHLCUTS1`, 32 digits of `ohl_line::reference::StableHash`, not read) | a cache: the cut lengths of jumpers given by their sag, at most 250 000 (6 MB); anything that does not match is not read and the lengths worked out again (a program built from other code too); written beside itself and renamed into place; may be deleted at any time | [Calculation options](../user-guide/calculation-options.md#the-jumpers-cut-lengths-kept-between-runs) |
 | Pieces of grounds made from LiDAR points `grounds/KEY.ground` (beside `jumper-cuts.bin`; 2026-12-17) | binary (`ohl_io::ground_file`), one file per piece of 1 024 m, little-endian: `OHLGRND2`; four 64-bit integers (points, those of them lying in the piece, triangles, circles); 32 bytes, the SHA-256 of the fingerprints of the squares the circles reach; the points (x, y, z, 64-bit floats), those in the piece first; the triangles (three 32-bit indices); the circles that had points asked for beyond the border (x, y, radius, 64-bit floats); SHA-256 of all before it. KEY: SHA-256 of the fingerprints of the squares of LiDAR points within the border (`ohl_pointcloud::squares`: the stored blocks and the corridor near them), the piece's place, the cell, the longest side, the program's version and code id (the SHA-256 of the program's own file, since 2026-12-20) and the method's (2), the processor and system | a cache, at most 10 GB: a ground is the lowest point of each cell in the corridor and their triangles ([The ground in pieces](../theory/terrain.md#the-ground-in-pieces)); anything that does not match is made again; written beside itself and renamed into place; may be deleted at any time. Files of the layout before (`OHLGRND1`, whole grounds) are not read and go first | [Calculation options](../user-guide/calculation-options.md#the-grounds-made-from-lidar-points-kept) |
+| Terrain background of a network's server `NAME.ohlbg` (`ohl network background import`; 2026-12-27) | an SQLite file of its own: `height_model`, `height_tile`, `photo_model`, `photo_tile`, `photo_file`, `photo_todo`, `background_credit` (as in a project file, below) | read by views only, never by a check; not in the database's backups; made again from the pictures | [The terrain background](../user-guide/server-background.md) |
 
 ### Project file tables (`crates/ohl-session`)
 
@@ -4609,6 +4610,7 @@ are missing (`CREATE TABLE IF NOT EXISTS`):
 | `ohl_pointcloud::Store::open` | `pointcloud`, `pointcloud_source`, `pointcloud_block`, `pointcloud_lod` (and `ols_meta`, if missing); the index of the blocks in a store without blocks (2026-12-18; an older file's by `Store::index_blocks` at its first opening in OHL-Design); `pointcloud_note` made by the first note kept (2026-12-07); `pointcloud_withheld` made by the first point withheld (2026-12-13); `pointcloud_digest` and its triggers made by the first digest of a block kept (2026-12-19, `ohl_pointcloud::squares`) | `ols_meta` `pointcloud_schema` = `2` |
 | `ohl_background::Store::open` | `background_image`, `background_tile`, `background_drawing`, `background_layer` (2026-10-25) | none (tables only added) |
 | `ohl_background::height::HeightStore::open` | `height_model`, `height_tile` (2026-12-15); `height_tile_import` only while an import runs | none (tables only added) |
+| `ohl_background::photo::PhotoStore::open` | `photo_model`, `photo_tile`, `photo_file`, `photo_todo`, `background_credit` (2026-12-27); so far only in a server's background file | none (tables only added) |
 
 The file is kept in SQLite's WAL journal mode: while a program has it
 open, `project.ohl-wal` and `project.ohl-shm` lie next to it and hold the
@@ -4856,6 +4858,18 @@ height_model      (id INTEGER PRIMARY KEY CHECK (id = 1), source TEXT NOT NULL,
 height_tile       (level INTEGER NOT NULL, tx INTEGER NOT NULL, ty INTEGER NOT NULL,
                    dev REAL NOT NULL, lo REAL NOT NULL, hi REAL NOT NULL, data BLOB NOT NULL,
                    PRIMARY KEY (level, tx, ty))
+photo_model       (id INTEGER PRIMARY KEY CHECK (id = 1), crs TEXT NOT NULL,
+                   x0 REAL NOT NULL, y0 REAL NOT NULL, px REAL NOT NULL,
+                   finest INTEGER NOT NULL, coarsest INTEGER NOT NULL,
+                   reach REAL NOT NULL, far_level INTEGER NOT NULL, created TEXT NOT NULL)
+photo_tile        (level INTEGER NOT NULL, tx INTEGER NOT NULL, ty INTEGER NOT NULL,
+                   data BLOB NOT NULL, PRIMARY KEY (level, tx, ty))
+photo_file        (name TEXT NOT NULL, bytes INTEGER NOT NULL, modified INTEGER NOT NULL,
+                   tiles INTEGER NOT NULL, which INTEGER NOT NULL,
+                   PRIMARY KEY (name, bytes, modified))
+photo_todo        (level INTEGER NOT NULL, tx INTEGER NOT NULL, ty INTEGER NOT NULL,
+                   PRIMARY KEY (level, tx, ty)) WITHOUT ROWID
+background_credit (kind TEXT PRIMARY KEY, credit TEXT NOT NULL)
 ```
 
 | Table | What it holds | Written by | Read by |
@@ -5084,6 +5098,21 @@ height_tile       (level INTEGER NOT NULL, tx INTEGER NOT NULL, ty INTEGER NOT N
   edge predictor), then (no-data flag set) the Zstandard of a bit mask of the
   no-data samples. Written by an import to `height_tile_import`, put in
   place in one transaction (a stopped import drops it).
+- `photo_model` (one row, 2026-12-27): the grid of the aerial photos.
+  `x0`, `y0` its north-west corner, which never moves, `px` the pixel of
+  level 0 (m), `finest` and `coarsest` the levels kept (level `k`: pixels
+  of `2^k px`; `k` may be negative), `reach` the distance from the lines
+  in full detail at the last import (m; 1e300: everywhere), `far_level`
+  the level kept everywhere. `photo_tile`: 256 × 256 pixels, column `tx`
+  east and row `ty` south of the corner (either may be negative); `data`:
+  format byte 1, a flag, with the flag set 8 192 bytes (a bit a pixel, row
+  by row, the lowest bit first; 1: no picture there), then the JPEG.
+  `photo_file`: a picture whose tiles are all kept: its name without the
+  folder, size, time of the last change (s since 1970), how many tiles it
+  gives and a fingerprint of which; what a later import need not read.
+  `photo_todo`: tiles still to be made of the finer ones on them; empty
+  unless an import was stopped. `background_credit`: who made the photos
+  (`kind` `photo`) or the heights (`heights`), as shown with them.
 - `background_image`: `x0`, `y0` the image's top-left corner, `px`, `py`
   the pixel size, m; `levels` the pyramid's levels; `background_tile`:
   JPEG tiles of 256 pixels (blank tiles not kept). `background_drawing`:

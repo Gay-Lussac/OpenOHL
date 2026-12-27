@@ -44,6 +44,7 @@ pub mod export;
 pub mod import;
 pub mod library;
 pub mod offline;
+mod places;
 pub mod rights;
 pub mod schema;
 mod store;
