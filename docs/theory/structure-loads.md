@@ -163,9 +163,10 @@ computed before 2026-12-27 are the usual reason. Safe: compute the line's
 loads again and send them, or add the load at the point. A string of the line
 at a point the structure's file does not have gets a row without a value.
 
-**Still left out, and not said:** in a case for a building stage, the
-strings at points whose wire sets no table names (a circuit not strung yet).
-Not on the safe side; safe with a load at these points.
+**Not on the safe side**, and said in the row and the result with the points
+(since 2026-12-27): where the case names none of the wire sets a point
+carries (a circuit not strung yet at a building stage), its strings and
+counterweights are left out. Safe with a load at these points.
 
 **Validated** (`ohl-loads`, `unheld_tests.rs`): in still air, for every kind
 of holder (suspension, dead end, V, strings below strings, fixed and hinged

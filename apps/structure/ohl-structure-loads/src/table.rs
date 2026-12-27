@@ -283,8 +283,7 @@ pub struct Target {
     pub side: Option<Side>,
     /// The phases hanging there (from the line).
     pub phases: Vec<String>,
-    /// The strings and wire points with a weight there (labels), where no
-    /// wire set hangs.
+    /// The strings and wire points with a weight there (labels).
     pub bare: Vec<String>,
 }
 
@@ -385,9 +384,6 @@ pub fn targets(structure: &StructureType, line: &LineValues) -> Vec<Target> {
             }
         }
         t.sets.sort_unstable();
-        if !t.sets.is_empty() {
-            t.bare.clear();
-        }
     }
     out
 }

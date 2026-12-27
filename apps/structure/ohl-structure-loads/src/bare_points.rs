@@ -21,6 +21,10 @@
 //! What was chosen because it is the largest is said in the row, NOT ON THE
 //! SAFE SIDE where it relieves the structure ([`LARGEST`]). A case with a
 //! table that names no sets takes every point there, as before.
+//!
+//! A point that carries wire sets of which the case names **none** (a circuit
+//! not strung yet at a building stage): no wire of the case is there, its
+//! strings and counterweights are. Said ([`WITH_WIRES`]).
 
 use crate::parts::{LineForces, Part};
 use crate::table::{At, LineValues, LoadRow, LoadTable, Source, Target, line_force_row};
@@ -37,6 +41,13 @@ pub const LARGEST: &str = "the largest was taken; where this load relieves the s
 pub const NOT_SENT: &str = "the line sent no load there, so its weight and the wind on it are \
      left out of the case. Safe with the line's loads computed again and sent (before 2026-12-27 \
      they had none for what no wire hangs on), or with a load added at the point";
+
+/// The same where none of a point's wire sets is in the case, and the line's
+/// values have what hangs there only in one sum with the wires' forces.
+pub const WITH_WIRES: &str = "none of the wires there is in the case, and the line's values hold \
+     its strings and counterweights only together with the wires' forces: their own weight and \
+     the wind on them are left out. Safe with a load added at the point; where the strings are \
+     not hung yet, turn the point off";
 
 const NOT_SAFE: &str = "NOT ON THE SAFE SIDE";
 
@@ -61,7 +72,8 @@ pub(crate) fn rows(case: &LoadCaseRecipe, targets: &[Target], line: &LineValues)
     // What hangs there, and no load of it in any of the results.
     let sent = |l: &LineForces| line.values.iter().any(|v| v.case == l.result);
     if case.line.iter().any(sent) {
-        for t in targets.iter().filter(|t| !t.bare.is_empty()) {
+        let bare = |t: &&Target| t.sets.is_empty() && !t.bare.is_empty();
+        for t in targets.iter().filter(bare) {
             let off = case.line.iter().any(|l| l.off.contains(&t.label));
             if !off && !case.line.iter().any(|l| given(&l.result, &t.label)) {
                 out.push(LoadRow {
@@ -129,6 +141,23 @@ pub(crate) fn rows(case: &LoadCaseRecipe, targets: &[Target], line: &LineValues)
         }
         out.push(row);
     }
+    // Points with wires, none of them in the case.
+    let named = |set: &u32| case.line.iter().any(|l| l.sets.contains(set));
+    let out_of_it = |t: &&Target| !t.sets.is_empty() && !t.sets.iter().any(named);
+    for t in targets.iter().filter(out_of_it) {
+        let mut row = LoadRow {
+            source: Source::Line,
+            ..LoadRow::new(&case.name, number, At::Point, &t.label)
+        };
+        if case.line.iter().any(|l| l.off.contains(&t.label)) {
+            row.note = format!("off: {}'s line forces left out", t.label);
+        } else if case.line.iter().any(|l| given(&l.result, &t.label)) {
+            row.note = format!("{NOT_SAFE}: {WITH_WIRES}");
+        } else {
+            continue;
+        }
+        out.push(row);
+    }
     // A string of the placed structure's own that its type does not have.
     for p in line.points.iter().filter(|p| p.sets.is_empty()) {
         let loaded = |l: &LineForces| {
@@ -190,7 +219,7 @@ fn factors(case: &LoadCaseRecipe) -> ([f64; 3], Option<String>) {
 /// What `case` of `table` has to say of its points without a wire set, for the
 /// run, the exports and the foundations: each remark once, with the points.
 pub fn bare_notes(table: &LoadTable, case: &str) -> Vec<String> {
-    [LARGEST, NOT_SENT]
+    [LARGEST, NOT_SENT, WITH_WIRES]
         .into_iter()
         .filter_map(|what| {
             let at: Vec<&str> = (table.case(case))
@@ -199,7 +228,7 @@ pub fn bare_notes(table: &LoadTable, case: &str) -> Vec<String> {
                 .collect();
             (!at.is_empty()).then(|| {
                 format!(
-                    "{NOT_SAFE}: what hangs without a wire at {}: {what}",
+                    "{NOT_SAFE}: what hangs at {} without a wire of the case: {what}",
                     at.join(", ")
                 )
             })

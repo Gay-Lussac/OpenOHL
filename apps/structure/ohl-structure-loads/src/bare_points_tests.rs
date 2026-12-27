@@ -9,7 +9,7 @@ use std::path::Path;
 
 use ohl_structures::{LibraryItem, StructureType};
 
-use super::bare_points::{LARGEST, NOT_SENT};
+use super::bare_points::{LARGEST, NOT_SENT, WITH_WIRES};
 use super::*;
 
 /// A1 carries set 1, A2 set 2, A3 a string of 5 kN without a wire.
@@ -230,4 +230,23 @@ fn what_cannot_be_counted_is_said() {
     let r = t.rows.iter().find(|r| r.label == "W9").unwrap();
     let why = r.missing.as_ref().unwrap();
     assert!(why.contains("a string or a counterweight at W9"), "{why}");
+}
+
+/// A point whose wires are in no table of the case (a circuit not strung
+/// yet): said in the row and the result; off where turned off.
+#[test]
+fn a_point_with_no_wire_of_the_case_is_said() {
+    let mut c = case(vec![of_set("wind", 1, 1.4)]);
+    let t = table(&c, &line());
+    let a2: Vec<_> = t.rows.iter().filter(|r| r.label == "A2").collect();
+    assert_eq!(a2.len(), 1, "{a2:?}");
+    assert!(a2[0].force == [0.0; 3] && a2[0].missing.is_none(), "{a2:?}");
+    assert!(a2[0].note.contains(WITH_WIRES), "{}", a2[0].note);
+    let said = bare_notes(&t, "c");
+    assert!(said.len() == 1 && said[0].contains(" at A2 "), "{said:?}");
+    c.line[0].off.push("A2".into());
+    let t = table(&c, &line());
+    assert!(bare_notes(&t, "c").is_empty());
+    let a2 = t.rows.iter().find(|r| r.label == "A2").unwrap();
+    assert!(a2.note.starts_with("off"), "{}", a2.note);
 }
