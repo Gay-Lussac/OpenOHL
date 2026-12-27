@@ -12,7 +12,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 
 use crate::app::StructureApp;
-use crate::tests::{copy_of, harness, menu};
+use crate::tests::{copy_of, harness, menu, settle};
 
 /// A 10 m frame column with its own section table, fixed at its foot, a
 /// +2 m extension piece under it, and a case of 1 kN across at the top
@@ -106,7 +106,7 @@ fn wait(h: &mut Harness<'static, StructureApp>) {
         );
         std::thread::sleep(Duration::from_millis(10));
     }
-    h.run();
+    settle(h);
 }
 
 /// The foot's moment of the case: as written 1 kN × 10 m = 10 kN·m at
@@ -169,19 +169,19 @@ fn a_tick_after_a_run_makes_its_results_out_of_date() {
     assert!(h.state().can_write_report());
     for tick in ["Bolt slip", "End releases from the bolts"] {
         h.get_by_label(tick).click();
-        h.run();
+        settle(&mut h);
         let s = h.state();
         assert!(s.results.outdated(s.loads.key()), "{tick}");
         assert!(!s.can_write_report(), "{tick}");
         h.get_by_label_contains("changed since: run again");
         // Taken back: the results are those of the ticks again.
         h.get_by_label(tick).click();
-        h.run();
+        settle(&mut h);
         assert!(h.state().can_write_report(), "{tick}");
     }
     // Run with it: up to date.
     h.get_by_label("Bolt slip").click();
-    h.run();
+    settle(&mut h);
     h.get_by_label("▶ Run").click();
     wait(&mut h);
     assert!(h.state().can_write_report());
