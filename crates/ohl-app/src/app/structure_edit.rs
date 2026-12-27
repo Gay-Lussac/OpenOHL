@@ -637,10 +637,15 @@ impl Ready {
             }
             Some(PlacedAction::MakeType { id: type_id, edit }) => {
                 let stored = self.placed_line().clone();
+                let lost = p.stiffness_lost(insulators);
                 match self.make_type(&p, &stored, &type_id) {
                     Ok(()) => {
                         log::info!("structure {} made structure type {type_id}", p.id);
-                        self.status = Some((format!("{} has type {type_id} now", p.id), false));
+                        let mut said = format!("{} has type {type_id} now", p.id);
+                        if let Some(lost) = lost {
+                            said = format!("{said}. {lost}");
+                        }
+                        self.status = Some((said, false));
                         self.placed = None;
                         self.edit_type(&type_id);
                         if edit {

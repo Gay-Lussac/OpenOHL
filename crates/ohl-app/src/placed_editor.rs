@@ -745,6 +745,43 @@ impl PlacedEditor {
         doc.to_string()
     }
 
+    /// What **Make it a type** cannot take along: a string's own axial
+    /// stiffness, which a structure type has no place for; per string what it
+    /// is and what the line is calculated with instead. None: nothing is
+    /// lost.
+    pub fn stiffness_lost(&self, insulators: &InsulatorLibrary) -> Option<String> {
+        let t = self.read().ok()?;
+        let lost: Vec<String> = t
+            .strings
+            .iter()
+            .filter_map(|x| {
+                let (entry, own) = self.stiffness.get(&x.label)?;
+                if *entry != x.insulator {
+                    return None;
+                }
+                let of = x.insulator.as_deref().and_then(|i| insulators.get(i));
+                let (then, whose) = match of {
+                    Some(a) => (a.axial_stiffness.si(), format!("library entry {}'s", a.id)),
+                    None => (
+                        ohl_line::solve::DEFAULT_INSULATOR_STIFFNESS,
+                        "the default".to_owned(),
+                    ),
+                };
+                ((own - then).abs() >= 1.0)
+                    .then(|| format!("{}: {own:.3e} N, then {then:.3e} N ({whose})", x.label))
+            })
+            .collect();
+        (!lost.is_empty()).then(|| {
+            format!(
+                "A structure type does not hold a string's own axial stiffness (EA). Lost with the \
+                 type: {}. The line is then calculated with the other value. To keep it: an \
+                 insulator assembly of the library with this stiffness, chosen for the string \
+                 first",
+                lost.join("; ")
+            )
+        })
+    }
+
     /// **Make it a structure file and edit it**: the type id asked for
     /// (the structure's own, made fit), then the type saved, used and
     /// opened in the structure application.
@@ -889,6 +926,11 @@ impl PlacedEditor {
             });
             if cancel {
                 self.type_id = None;
+            } else if let Some(lost) = self.stiffness_lost(insulators) {
+                ui.colored_label(
+                    ui.visuals().warn_fg_color,
+                    egui::RichText::new(lost).small(),
+                );
             }
         }
         if let Err(e) = &readable {
@@ -1232,6 +1274,30 @@ mod tests {
             serde_json::to_value(p.structure(&line, &library).unwrap()).unwrap(),
         );
         same("", &a, &b);
+    }
+
+    /// Make it a type says which strings' own stiffness is lost, what is
+    /// taken instead and what keeps it; nothing where the entry gives the
+    /// same.
+    #[test]
+    fn make_it_a_type_says_the_stiffness_it_loses() {
+        let (mut line, library) = (on_entries(), two_entries());
+        let p = PlacedEditor::open(&line, "T1").unwrap();
+        let said = p.stiffness_lost(&library).unwrap();
+        for part in [
+            "S1: 2.000e7 N, then 3.000e7 N (library entry a-string's)",
+            "S3: 4.000e7 N, then 5.000e7 N (the default)",
+            "To keep it: an insulator assembly of the library with this stiffness",
+        ] {
+            assert!(said.contains(part), "{said}");
+        }
+        assert!(!said.contains("P2"), "{said}");
+        // Its type has no stiffness: what the text says is so.
+        assert!(!p.type_text("new").contains("e7"), "{}", p.type_text("new"));
+        line.structures[0].strings[0].stiffness = Some(3.0e7);
+        line.structures[0].strings[2].stiffness = None;
+        let p = PlacedEditor::open(&line, "T1").unwrap();
+        assert_eq!(p.stiffness_lost(&library), None);
     }
 
     /// The same JSON at `path`, its numbers to 1e-9.

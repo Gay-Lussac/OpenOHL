@@ -31,6 +31,8 @@ window](../user-guide/tools-general.md#edit-on-a-string). No format changes.
 - **Another library entry chosen in the strings window** drops the old
   entry's ratings, limits and post by the rule of the Strings table: one
   function for both.
+- **Make it a type** says which strings' own axial stiffness the type cannot
+  hold, what is taken instead, and that a library entry with it keeps it.
 
 ## 2026-12-27 (shapes of strings: the Edit window, another library entry, lines saved before)
 
