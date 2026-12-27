@@ -28,6 +28,9 @@ window](../user-guide/tools-general.md#edit-on-a-string). No format changes.
   entry's weight and wind area are shown per leg (before, the whole V's was
   compared with one leg's), and *Make a library entry from this string* on a
   V leg takes the entry's weight once.
+- **Another library entry chosen in the strings window** drops the old
+  entry's ratings, limits and post by the rule of the Strings table: one
+  function for both.
 
 ## 2026-12-27 (shapes of strings: the Edit window, another library entry, lines saved before)
 

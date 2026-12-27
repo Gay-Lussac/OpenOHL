@@ -144,17 +144,14 @@ fn a_string_given_here_can_be_changed_and_taken_back() {
     let (mut f, k) = opened(&m, "T3", "S1");
     let row = f.strings[k].clone();
     f.give_here(&m, k).unwrap();
-    f.take_from_library(
-        k,
-        &crate::editors::LibraryString {
-            id: "another".into(),
-            length: 3.0,
-            weight: 700.0,
-            wind_area: 0.2,
-            stiffness: 4e7,
-            strain: false,
-        },
-    );
+    let library = &m.types.as_ref().unwrap().1;
+    let mut entries = library.clone();
+    let mut a = library.get(TWIN).unwrap().clone();
+    a.id = "another".into();
+    entries
+        .insert(std::path::Path::new("another.ohli"), a)
+        .unwrap();
+    f.take_from_library(k, &entries, "another");
     let x = &f.strings[k];
     assert_eq!(x.insulator.as_deref(), Some("another"));
     assert_eq!(
@@ -162,6 +159,61 @@ fn a_string_given_here_can_be_changed_and_taken_back() {
         (row.limits, row.ratings, &row.post)
     );
     assert!(x.given.is_none());
+}
+
+/// Another library entry chosen in the strings window: what was only the old
+/// entry's goes, what is the string's own stays, by the very rule of the
+/// Strings table ([`crate::tables::kept_values::replace`]).
+#[test]
+fn another_entry_in_the_window_drops_the_old_ones_values() {
+    let m = project("window-other-entry", &assemblies(), |line| {
+        on_assemblies(line);
+        let s = line.structures.iter_mut().find(|s| s.id == "T2").unwrap();
+        // The entry's ratings kept as its own, as older programs did.
+        let x = super::strings_deleted_assembly::string(s, "S1");
+        x.post = true;
+        x.max_load = Some(123_000.0);
+        x.compression = Some(41_000.0);
+        x.cantilever_load = Some(9_100.0);
+        x.ice_diameter = Some(0.22);
+        x.exit_angle_deg = Some(-5.0);
+        x.ratings = Some(ohl_structures::RatingKind::DesignValue);
+    });
+    let library = &m.types.as_ref().unwrap().1;
+    for label in ["S1", "S11"] {
+        let (mut f, k) = opened(&m, "T2", label);
+        f.take_from_library(k, library, TWIN);
+        let line = applied(&m, f);
+        let x = line.structure("T2").unwrap().string(label).unwrap();
+        let mut table = m
+            .stored_line()
+            .unwrap()
+            .structure("T2")
+            .unwrap()
+            .string(label)
+            .unwrap()
+            .clone();
+        crate::tables::kept_values::replace(
+            &mut table,
+            library.get(POST),
+            library.get(TWIN).unwrap(),
+        );
+        let but_shown = |x: &InsulatorString| {
+            let mut m = kept(x);
+            // The window writes the entry's numbers it shows.
+            for name in ["wind_area", "stiffness"] {
+                m.remove(name);
+            }
+            (m, x.insulator.clone(), x.shapes.clone())
+        };
+        assert_eq!(but_shown(x), but_shown(&table), "{label}");
+        assert!(!x.post && x.cantilever_load.is_none() && x.exit_angle_deg.is_none());
+        assert!(x.ice_diameter.is_none() && x.max_load.is_none());
+        // S11's compression is its own, not the entry's.
+        let own = (label == "S11").then_some(17_000.0);
+        assert_eq!(x.compression, own, "{label}");
+        assert_eq!(x.ratings.is_some(), own.is_some(), "{label}");
+    }
 }
 
 /// In the window: "(given here)" chosen, the entry's values shown; one with

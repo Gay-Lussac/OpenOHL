@@ -1126,17 +1126,15 @@ fn the_string_window_explains_itself() {
         // From the library: a 4.2 m tension assembly, the wire point at it.
         let k = f.strings.len() - 1;
         f.wires.iter_mut().find(|w| w.label == x.wire).unwrap().set = Some(7);
-        f.take_from_library(
-            k,
-            &crate::editors::LibraryString {
-                id: "S-420".into(),
-                length: 4.2,
-                weight: 800.0,
-                wind_area: 0.3,
-                stiffness: 4e7,
-                strain: true,
-            },
-        );
+        let file = std::path::Path::new("S-420.ohli");
+        let entry = "format = \"ohl-insulator\"\nversion = 1\nid = \"S-420\"\nname = \"INVENTED\"\n\
+                     kind = \"strain\"\nlength = \"4.2 m\"\nweight = \"800 N\"\nwind_area = \"0.3 m²\"\n";
+        let entry =
+            <ohl_structures::InsulatorAssembly as ohl_structures::LibraryItem>::parse(file, entry)
+                .unwrap();
+        let mut entries = ohl_structures::InsulatorLibrary::default();
+        entries.insert(file, entry).unwrap();
+        f.take_from_library(k, &entries, "S-420");
         let w = f.wires.iter().find(|w| w.label == x.wire).unwrap();
         assert!((crate::editors::polar(top, w.at).2 - 4.2).abs() < 1e-9 && w.dead_end);
         assert_eq!(f.strings[k].weight, 800.0);

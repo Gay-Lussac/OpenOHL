@@ -349,13 +349,31 @@ impl StringForm {
 
     /// String `k` takes an insulator assembly of the library: its values;
     /// the wire point it makes moves to the assembly's length (same
-    /// angles), a strain clamp where the assembly is a tension one.
-    pub fn take_from_library(&mut self, k: usize, a: &LibraryString) {
-        let Some(x) = self.strings.get_mut(k) else {
+    /// angles), a strain clamp where the assembly is a tension one. What
+    /// was only the entry's before goes, as in the Strings table
+    /// ([`crate::tables::kept_values::replace`]). `id` not in `library`:
+    /// nothing changes.
+    pub fn take_from_library(
+        &mut self,
+        k: usize,
+        library: &ohl_structures::InsulatorLibrary,
+        id: &str,
+    ) {
+        let (Some(x), Some(new)) = (self.strings.get_mut(k), library.get(id)) else {
             return;
         };
         x.take_back();
-        x.insulator = Some(a.id.clone());
+        let old = x.insulator.as_deref().and_then(|i| library.get(i));
+        let strain = x.strain;
+        let mut own = own_string(x, strain);
+        crate::tables::kept_values::replace(&mut own, old, new);
+        x.strain = own.strain;
+        if x.post.post && !own.post {
+            x.post = crate::editors::PostRow::default();
+        }
+        x.take(own);
+        // The entry's values, shown.
+        let a = &LibraryString::of(new);
         (x.weight, x.wind_area, x.stiffness) = (a.weight, a.wind_area, Some(a.stiffness));
         let (top, wire) = (x.top.clone(), x.wire.clone());
         let owns = self.strings.iter().position(|y| y.wire == wire) == Some(k);
@@ -419,51 +437,10 @@ impl StringForm {
             .and_then(|s| s.string(label))
             .ok_or_else(not_found)?;
         crate::tables::kept_values::keep(&mut own, was, a)?;
-        let limits = own.limits();
-        // Every field named: a new one is shown in the window or kept with
-        // the row, and does not build until that is decided.
-        let InsulatorString {
-            // The window's own, not the entry's.
-            description: _,
-            label: _,
-            top: _,
-            wire: _,
-            length: _,
-            angle_deg: _,
-            direction_deg: _,
-            hinged: _,
-            hinge_friction_nm: _,
-            exit_angle_deg: _,
-            exit_direction_deg: _,
-            // From the wire point's clamp in the window.
-            strain: _,
-            // In `limits`.
-            max_load: _,
-            max_swing_deg: _,
-            max_swing_across_deg: _,
-            max_swing_along_deg: _,
-            insulator,
-            weight,
-            wind_area,
-            stiffness,
-            compression,
-            post,
-            cantilever_load,
-            ice_diameter,
-            ratings,
-            shapes,
-        } = own;
         let before = self.strings[k].clone();
+        let post = own.post;
         let x = &mut self.strings[k];
-        x.insulator = insulator;
-        (x.weight, x.wind_area, x.stiffness) = (weight, wind_area, stiffness);
-        x.compression = compression;
-        x.limits = limits;
-        x.ratings = ratings;
-        x.shapes = shapes;
-        x.post.post = post;
-        x.post.cantilever_load = cantilever_load;
-        x.post.ice_diameter = ice_diameter;
+        x.take(own);
         // A post is no tension string, whatever the string was before.
         x.strain &= !post;
         let after = x.clone();
@@ -1022,39 +999,7 @@ impl StringForm {
             let x = &*self.applied(x);
             let strain = self.is_strain(x);
             s.strings.retain(|y| y.label != x.label);
-            s.strings.push(InsulatorString {
-                description: x.description.clone(),
-                label: x.label.clone(),
-                top: x.top.clone(),
-                wire: x.wire.clone(),
-                insulator: x.insulator.clone(),
-                weight: x.weight,
-                compression: x.compression,
-                wind_area: x.wind_area,
-                stiffness: x.stiffness,
-                strain,
-                max_load: x.limits.max_load,
-                max_swing_deg: x.limits.max_swing_deg,
-                max_swing_across_deg: x.limits.max_swing_across_deg,
-                max_swing_along_deg: x.limits.max_swing_along_deg,
-                shapes: x.shapes.clone(),
-                post: x.post.post,
-                hinged: x.post.post && x.post.hinged,
-                cantilever_load: x.post.cantilever_load.filter(|_| x.post.post),
-                exit_angle_deg: x.post.exit_angle_deg.filter(|_| x.post.post),
-                exit_direction_deg: x.post.exit_direction_deg.filter(|_| x.post.post),
-                hinge_friction_nm: x
-                    .post
-                    .hinge_friction_nm
-                    .filter(|_| x.post.post && x.post.hinged),
-                ratings: x.ratings,
-                ice_diameter: x
-                    .post
-                    .ice_diameter
-                    .filter(|_| x.post.post && !x.post.hinged),
-                // From its wire point as placed here.
-                ..Default::default()
-            });
+            s.strings.push(own_string(x, strain));
         }
         if s.structure_type.is_some() {
             let now: Vec<&str> = self
@@ -1114,6 +1059,40 @@ impl StringForm {
                 ord: None,
             },
         ))
+    }
+}
+
+/// Row `x` as the structure's own string; `strain`: its clamp.
+fn own_string(x: &StringRow, strain: bool) -> InsulatorString {
+    let post = &x.post;
+    InsulatorString {
+        description: x.description.clone(),
+        label: x.label.clone(),
+        top: x.top.clone(),
+        wire: x.wire.clone(),
+        insulator: x.insulator.clone(),
+        weight: x.weight,
+        compression: x.compression,
+        wind_area: x.wind_area,
+        stiffness: x.stiffness,
+        strain,
+        max_load: x.limits.max_load,
+        max_swing_deg: x.limits.max_swing_deg,
+        max_swing_across_deg: x.limits.max_swing_across_deg,
+        max_swing_along_deg: x.limits.max_swing_along_deg,
+        shapes: x.shapes.clone(),
+        post: post.post,
+        hinged: post.post && post.hinged,
+        cantilever_load: post.cantilever_load.filter(|_| post.post),
+        exit_angle_deg: post.exit_angle_deg.filter(|_| post.post),
+        exit_direction_deg: post.exit_direction_deg.filter(|_| post.post),
+        hinge_friction_nm: post.hinge_friction_nm.filter(|_| post.post && post.hinged),
+        ratings: x.ratings,
+        ice_diameter: post.ice_diameter.filter(|_| post.post && !post.hinged),
+        // From its wire point as placed here.
+        length: 0.0,
+        angle_deg: 0.0,
+        direction_deg: 0.0,
     }
 }
 
@@ -1223,6 +1202,53 @@ impl LibraryString {
 }
 
 impl StringRow {
+    /// What an entry given or taken off changed of the string, `own`.
+    ///
+    /// Every field named: a new one is shown in the window or kept with the
+    /// row, and does not build until that is decided.
+    fn take(&mut self, own: InsulatorString) {
+        self.limits = own.limits();
+        let InsulatorString {
+            // The window's own, not the entry's.
+            description: _,
+            label: _,
+            top: _,
+            wire: _,
+            length: _,
+            angle_deg: _,
+            direction_deg: _,
+            hinged: _,
+            hinge_friction_nm: _,
+            exit_angle_deg: _,
+            exit_direction_deg: _,
+            // From the wire point's clamp in the window.
+            strain: _,
+            // In `limits`.
+            max_load: _,
+            max_swing_deg: _,
+            max_swing_across_deg: _,
+            max_swing_along_deg: _,
+            insulator,
+            weight,
+            wind_area,
+            stiffness,
+            compression,
+            post,
+            cantilever_load,
+            ice_diameter,
+            ratings,
+            shapes,
+        } = own;
+        self.insulator = insulator;
+        (self.weight, self.wind_area, self.stiffness) = (weight, wind_area, stiffness);
+        self.compression = compression;
+        self.ratings = ratings;
+        self.shapes = shapes;
+        self.post.post = post;
+        self.post.cantilever_load = cantilever_load;
+        self.post.ice_diameter = ice_diameter;
+    }
+
     /// The library label taken off with "(given here)" is put back: what it
     /// gave is the entry's again, a value changed since stays.
     fn take_back(&mut self) {
@@ -2039,8 +2065,9 @@ fn apply_asks(
     }
     // The library's values (and the wire point at its length).
     if let Some(n) = pick {
-        let a = library[n].2.clone();
-        f.take_from_library(k, &a);
+        if let Some((_, entries)) = model.types.as_ref() {
+            f.take_from_library(k, entries, &library[n].2.id);
+        }
         f.note = None;
     }
     if given_here {
