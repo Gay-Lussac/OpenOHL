@@ -236,7 +236,7 @@ fn ohl_parts_against_a_line_file() {
         "{out}"
     );
     assert!(
-        out.contains("T3: type changed: type-03 → type-02\n"),
+        out.contains("T3: type changed: type-03 ➡ type-02\n"),
         "{out}"
     );
     assert!(out.contains("T4: existing (was T4-old)\n"), "{out}");

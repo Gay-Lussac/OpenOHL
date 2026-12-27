@@ -138,8 +138,8 @@ impl PassResult {
                 .filter(|e| !e.marked() && e.kind != crate::solve::EffectKind::Left)
                 .count();
             out.push(format!(
-                "Solve the clashes after the run (L30) at {}: {}; clashes {} → {}, other \
-                 problems {} → {}, members left for a hand detail {} → {}{}{}{}",
+                "Solve the clashes after the run (L30) at {}: {}; clashes {} ➡ {}, other \
+                 problems {} ➡ {}, members left for a hand detail {} ➡ {}{}{}{}",
                 s.joint,
                 s.label,
                 s.before.clashes,

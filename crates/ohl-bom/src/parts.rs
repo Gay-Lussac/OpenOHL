@@ -499,7 +499,7 @@ impl PartsLibrary {
                     let from = path.iter().position(|p| *p == id).unwrap_or(0);
                     let mut cycle: Vec<&str> = path[from..].to_vec();
                     cycle.push(id);
-                    return Err(format!("assembly {id} holds itself: {}", cycle.join(" → ")));
+                    return Err(format!("assembly {id} holds itself: {}", cycle.join(" ➡ ")));
                 }
                 _ => {}
             }
@@ -859,7 +859,7 @@ fn via_words(via: &[String]) -> String {
     if via.is_empty() {
         String::new()
     } else {
-        format!(" (through {})", via.join(" → "))
+        format!(" (through {})", via.join(" ➡ "))
     }
 }
 

@@ -235,7 +235,7 @@ impl App {
             ui.horizontal_wrapped(|ui| {
                 for (user, ok) in &v.connected {
                     if *ok {
-                        ui.label(format!("{user} ✓"));
+                        ui.label(format!("{user} ✔"));
                     } else {
                         ohl_ui::messages::error_label(
                             ui,

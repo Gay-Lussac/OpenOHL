@@ -567,7 +567,7 @@ impl NetHost {
         Ok((
             renames
                 .into_iter()
-                .map(|(k, from, to)| format!("{} {from} → {to}", k.as_str()))
+                .map(|(k, from, to)| format!("{} {from} ➡ {to}", k.as_str()))
                 .collect(),
             changes,
         ))

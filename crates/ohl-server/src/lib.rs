@@ -710,7 +710,7 @@ impl Op {
                     .as_deref()
                     .map_or(String::new(), |r| format!(" of route {r}")),
                 pins.iter()
-                    .map(|(k, r)| format!("{k} → {r}"))
+                    .map(|(k, r)| format!("{k} ➡ {r}"))
                     .collect::<Vec<_>>()
                     .join(", ")
             ),

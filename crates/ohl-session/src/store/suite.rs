@@ -1054,7 +1054,7 @@ pub fn session_transcript(open: Open<'_>, name: &str) -> String {
         let route = s.line().routes[0].id.clone();
         let stale: BTreeMap<String, String> = [(
             route.clone(),
-            "library weather → W2: cases changed".to_owned(),
+            "library weather ➡ W2: cases changed".to_owned(),
         )]
         .into();
         let pins = s
@@ -1066,7 +1066,7 @@ pub fn session_transcript(open: Open<'_>, name: &str) -> String {
                     Some("[cases]\nwind = 1\n".to_owned()),
                 )],
                 &stale,
-                "library pins: weather → W2",
+                "library pins: weather ➡ W2",
             )
             .unwrap()
             .map(|a| a.objects);

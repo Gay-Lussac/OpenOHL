@@ -1316,7 +1316,7 @@ impl DetailingPractice {
                         }
                     })
                     .collect::<Vec<_>>()
-                    .join(" → "),
+                    .join(" ➡ "),
                 "the forms an end may go onto; a form not allowed is never made (an end \
                  needing it is left for a hand detail); the order decides only ties. Measured \
                  (three real towers, 1 996 joints, a run again): bend not allowed 16 joints \

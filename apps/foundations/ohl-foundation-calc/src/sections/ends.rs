@@ -165,7 +165,7 @@ impl Held {
                 .push(value("from its first bend to its end", "l_e", bent, "m"));
         }
         r.values
-            .push(value("diameter of the bar", "⌀", self.diameter, "m"));
+            .push(value("diameter of the bar", "Ø", self.diameter, "m"));
         r.parts = self.stress.parts(bars);
         mark(r, |p| p.pull);
         // (The one that needs the most, not the one that is pulled most.)

@@ -285,7 +285,7 @@ fn refused_files() {
     refused(
         "[[assembly]]\nid = \"A\"\ndescription = \"\"\nitems = [{ assembly = \"B\" }]\n\
          [[assembly]]\nid = \"B\"\ndescription = \"\"\nitems = [{ assembly = \"A\" }]\n",
-        "holds itself: A → B → A",
+        "holds itself: A ➡ B ➡ A",
     );
     // An id in two files.
     let e = PartsLibrary::from_texts(&[

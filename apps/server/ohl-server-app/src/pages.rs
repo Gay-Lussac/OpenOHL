@@ -704,17 +704,17 @@ impl App {
         ui.horizontal_wrapped(|ui| match self.map.colour_by {
             ColourBy::Voltage => {
                 for (words, kv) in VOLTAGE_LEGEND {
-                    ui.colored_label(voltage_colour(kv), format!("━ {words}"));
+                    ui.colored_label(voltage_colour(kv), format!("■ {words}"));
                 }
             }
             ColourBy::Owner => {
                 ui.weak("each owner its colour (grey: none given)");
             }
             ColourBy::State => {
-                ui.colored_label(crate::map::STALE, "━ results out of date");
-                ui.colored_label(crate::map::IN_USE, "━ in use");
-                ui.colored_label(crate::map::LOCKED, "━ locks held");
-                ui.colored_label(crate::map::QUIET, "━ none of these");
+                ui.colored_label(crate::map::STALE, "■ results out of date");
+                ui.colored_label(crate::map::IN_USE, "■ in use");
+                ui.colored_label(crate::map::LOCKED, "■ locks held");
+                ui.colored_label(crate::map::QUIET, "■ none of these");
             }
         });
         let picked = self.map.picked.clone();
@@ -996,7 +996,7 @@ impl App {
                         ui.strong(g);
                         for m in members {
                             ui.label(m);
-                            if admin && ui.small_button("✕").on_hover_text("Take out").clicked() {
+                            if admin && ui.small_button("×").on_hover_text("Take out").clicked() {
                                 open = Some(Window::Change(RightsCommand::RemoveMember {
                                     group: g.clone(),
                                     user: m.clone(),

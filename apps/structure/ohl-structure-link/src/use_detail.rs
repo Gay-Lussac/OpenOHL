@@ -1124,7 +1124,7 @@ fn said(source: &Source<'_>, u: &Use) -> Vec<String> {
             })
             .map(|g| g.si() * 1000.0);
         out.push(match g {
-            Some(g) => format!("gauge of {} {g:.0} → {:.0} mm", here(m), g * k),
+            Some(g) => format!("gauge of {} {g:.0} ➡ {:.0} mm", here(m), g * k),
             None => format!("gauge of {} to its leg", here(m)),
         });
     }

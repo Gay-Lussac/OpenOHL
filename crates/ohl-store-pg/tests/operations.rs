@@ -567,7 +567,7 @@ fn migrations_wait_for_a_recent_backup() {
         net.audit_rows()
             .unwrap()
             .iter()
-            .any(|a| a[2] == "setting" && a[4] == "24 → 72")
+            .any(|a| a[2] == "setting" && a[4] == "24 ➡ 72")
     );
 }
 

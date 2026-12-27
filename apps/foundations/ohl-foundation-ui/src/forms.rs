@@ -608,7 +608,7 @@ const FILL: Sub = Sub {
             "friction_angle",
             "Angle of friction",
             Kind::Quantity(&DEG),
-            "The effective one, \u{3c6}\u{2032}",
+            "The effective one, \u{3c6}'",
         ))),
     ],
 };
@@ -1488,14 +1488,14 @@ const LAYER: &[Part] = &[
         "Angle of friction",
         Kind::Quantity(&DEG),
         NOT_GIVEN,
-        "The effective one, \u{3c6}\u{2032}. For sand and gravel, and for clay in the long run",
+        "The effective one, \u{3c6}'. For sand and gravel, and for clay in the long run",
     ))),
     Part::One(given(open(
         "cohesion",
         "Cohesion",
         Kind::Quantity(&KPA),
         NOT_GIVEN,
-        "The effective one, c\u{2032}",
+        "The effective one, c'",
     ))),
     Part::One(given(open(
         "undrained_strength",

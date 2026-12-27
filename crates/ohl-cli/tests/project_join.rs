@@ -66,7 +66,7 @@ fn a_branch_file_is_joined_with_one_shared_tower() {
     );
     let t = text(&out);
     assert!(out.status.success(), "{t}");
-    assert!(t.contains("structure T3 → branch-T3"), "{t}");
+    assert!(t.contains("structure T3 ➡ branch-T3"), "{t}");
     assert!(t.contains("two towers (not ticked)"), "{t}");
     assert!(t.contains("--merge T3=T3"), "{t}");
     assert!(t.contains("dry run: nothing written"), "{t}");

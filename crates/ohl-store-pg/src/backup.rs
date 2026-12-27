@@ -851,7 +851,7 @@ impl Network {
             user,
             "setting",
             key,
-            &format!("{} → {value}", before.as_deref().unwrap_or("(default)")),
+            &format!("{} ➡ {value}", before.as_deref().unwrap_or("(default)")),
         )
     }
 

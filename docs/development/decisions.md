@@ -8,6 +8,28 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-26 (characters the programs' font does not have)
+
+Built, in active development (not approved yet). No calculation and no
+format changes; only characters in texts.
+
+- **Found:** characters the windows draw as an empty box □. In
+  OHL-Foundations the diameter sign ⌀ of a bar, the tick in the head of
+  its table of a line, the stroke of a' and b' and the small s of σ_s.
+  In OHL-Server's window the lines of the map's legend, the tick of who
+  is connected and the cross that takes a member out of a group. The
+  arrow → in texts other crates make and a window shows: joined and
+  renamed ids, library pins, the sizer's and the layout's words,
+  assemblies in assemblies, an import's errors.
+- **Now** Ø, ✔, ■, × and ➡ instead, as the other windows have them. The
+  command lines write → as before, where a terminal shows it; what they
+  print of a shared text has ➡. Notes already in a line's log stay as
+  written.
+- **The test reads every crate and plugin**, their folders too, and
+  characters written as `\u{…}`; before, only the top folders of the
+  shared window parts, OHL-Design and OHL-Structure. Characters no window
+  shows are listed in it by file.
+
 ## 2026-12-26 (an insulator assembly deleted: its strings keep all it gave)
 
 Built, in active development (not approved yet). Guide: [The Insulator assemblies table](../user-guide/tables.md#the-insulator-assemblies-table).

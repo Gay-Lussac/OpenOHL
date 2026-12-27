@@ -286,7 +286,7 @@ fn by_code<'a>(
         (
             left.values().sum(),
             left.into_iter()
-                .map(|((c, code), n)| (format!("{code} → class {c}"), n))
+                .map(|((c, code), n)| (format!("{code} ➡ class {c}"), n))
                 .collect(),
         )
     })
@@ -392,7 +392,7 @@ mod tests {
         );
         // The crossing wire is unchecked when no rule takes class 64.
         let n = unchecked_note(&s.targets, &[11]).unwrap();
-        assert!(n.starts_with("NOT ON THE SAFE SIDE") && n.contains("XW → class 64 (1)"));
+        assert!(n.starts_with("NOT ON THE SAFE SIDE") && n.contains("XW ➡ class 64 (1)"));
         assert!(unchecked_note(&s.targets, &[11, 64]).is_none());
         // The road point stays ground: the vehicle on it is not checked by
         // a ground rule, nothing is without one.
@@ -400,10 +400,10 @@ mod tests {
         assert!(of(&[11, 64], false).is_empty());
         let road = of(&[64], true);
         assert_eq!(road.len(), 1, "{road:?}");
-        assert!(road[0].contains("road-l → class 11 (1)") && road[0].contains("a vehicle's"));
+        assert!(road[0].contains("road-l ➡ class 11 (1)") && road[0].contains("a vehicle's"));
         let none = of(&[], false);
         assert_eq!(none.len(), 2, "{none:?}");
-        assert!(none[0].contains("XW → class 64 (1)"));
+        assert!(none[0].contains("XW ➡ class 64 (1)"));
         assert!(none[1].contains("nor does a ground rule apply"));
         assert!(none.iter().all(|n| n.starts_with("NOT ON THE SAFE SIDE")));
         // The ground no longer bumps at the crossing wire: built from the

@@ -237,7 +237,7 @@ impl StructureStatus {
         if let (Some(b), Some(a)) = (&self.before, &self.after)
             && b != a
         {
-            let _ = write!(what, ": {b} → {a}");
+            let _ = write!(what, ": {b} ➡ {a}");
         }
         if let Some(m) = self.moved_m.filter(|m| *m > tol.place_m) {
             let _ = write!(what, ", moved {m:.2} m");

@@ -1093,7 +1093,7 @@ fn variant(
                     new_id: i.clone(),
                 },
             )
-            .map_err(|x| format!("the project's structure {e} → {i}: {x}"))?;
+            .map_err(|x| format!("the project's structure {e} ➡ {i}: {x}"))?;
         out.renamed.push(("structure (the project's)", e, i));
     }
     Ok(s.line().clone())
@@ -2041,7 +2041,7 @@ impl Scratch {
                     new_id: to.to_owned(),
                 },
             )
-            .map_err(|e| format!("{word} {from} → {to}: {e}"))?;
+            .map_err(|e| format!("{word} {from} ➡ {to}: {e}"))?;
         out.renamed.push((word, from.to_owned(), to.to_owned()));
         Ok(())
     }
@@ -2059,7 +2059,7 @@ impl Scratch {
                 },
             )
             .map(drop)
-            .map_err(|e| format!("{from} → {to}: {e}"))
+            .map_err(|e| format!("{from} ➡ {to}: {e}"))
     }
 
     fn rename_system(&mut self, from: &str, to: &str, out: &mut ImportPlan) -> Result<(), String> {
@@ -2071,7 +2071,7 @@ impl Scratch {
                     new_id: to.to_owned(),
                 },
             )
-            .map_err(|e| format!("system {from} → {to}: {e}"))?;
+            .map_err(|e| format!("system {from} ➡ {to}: {e}"))?;
         out.renamed.push(("system", from.to_owned(), to.to_owned()));
         Ok(())
     }
@@ -2102,7 +2102,7 @@ impl Scratch {
                     line: Box::new(line),
                 },
             )
-            .map_err(|e| format!("circuit {from} → {to}: {e}"))?;
+            .map_err(|e| format!("circuit {from} ➡ {to}: {e}"))?;
         out.renamed
             .push(("circuit", from.to_owned(), to.to_owned()));
         Ok(())

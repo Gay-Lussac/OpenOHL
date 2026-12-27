@@ -86,7 +86,7 @@ impl Bigger {
     /// In words, for the run's notes.
     pub fn words(&self) -> String {
         format!(
-            "{BIGGER_MARK}: group {} ({} member(s)) {} → {} ({:+.0} kg, usage {}): its joints {} \
+            "{BIGGER_MARK}: group {} ({} member(s)) {} ➡ {} ({:+.0} kg, usage {}): its joints {} \
              lay out better, none worse — weighed against the layout's own plates, bends and \
              offsets there; a change of the level 3 design (its stiffness, its forces, every \
              joint of its members), proposed with the layout",
@@ -448,7 +448,7 @@ pub fn after_run(
             let won: Vec<&str> = at.iter().copied().filter(|j| better(j)).collect();
             if !lost.is_empty() || won.is_empty() {
                 said.push(format!(
-                    "group {} {} → {}: {}",
+                    "group {} {} ➡ {}: {}",
                     g.group.name,
                     g.from,
                     g.to,
@@ -500,7 +500,7 @@ pub fn after_run(
         for mut o in r.joints {
             for b in kept.iter().filter(|b| b.better.contains(&o.joint)) {
                 o.plan.notes.push(format!(
-                    "{BIGGER_MARK}: group {} {} → {} for room at this joint (the joint lays out \
+                    "{BIGGER_MARK}: group {} {} ➡ {} for room at this joint (the joint lays out \
                      better with it; usage {})",
                     b.group,
                     b.from,

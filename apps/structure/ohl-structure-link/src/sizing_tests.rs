@@ -582,7 +582,7 @@ fn summary_in_lines() {
     assert!(
         lines
             .iter()
-            .any(|l| l.starts_with("* top (1 member(s)): L80x8 → L50x5")),
+            .any(|l| l.starts_with("* top (1 member(s)): L80x8 ➡ L50x5")),
         "{lines:#?}"
     );
 }
@@ -744,7 +744,7 @@ fn the_bolts_govern() {
     assert!(
         sizing::summary(&s)
             .iter()
-            .any(|l| l.starts_with("    bolts 2 × 16 mm → ")),
+            .any(|l| l.starts_with("    bolts 2 × 16 mm ➡ ")),
         "{:?}",
         sizing::summary(&s)
     );
@@ -1195,7 +1195,7 @@ fn the_take_back_goes_half_way() {
             ("L40x4".into(), "L70x7".into()),
             ("L70x7".into(), "L90x9".into())
         ]),
-        "; taken back 2 time(s): L40x4 → L70x7, L70x7 → L90x9"
+        "; taken back 2 time(s): L40x4 ➡ L70x7, L70x7 ➡ L90x9"
     );
 }
 

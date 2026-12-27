@@ -517,7 +517,7 @@ connected, their groups. Network admins change them; others see the list
 3. **Disable…** / **Enable…**: a disabled user has no rights at all and
    is let go.
 4. **Groups** (a role given to a group reaches every member): a name and
-   **Add group…**; pick a *user…* and **Add** to make them a member, **✕**
+   **Add group…**; pick a *user…* and **Add** to make them a member, **×**
    takes one out; **Delete group…** removes the group with its
    assignments.
 

@@ -248,7 +248,7 @@ fn pulled(h: &Held, r: &mut CaseResult, load: &FootLoad) {
         ),
         value(
             "mean stress of its thread",
-            "\u{3c3}\u{209b}",
+            "\u{3c3}_s",
             most / h.thread.0,
             "Pa",
         ),

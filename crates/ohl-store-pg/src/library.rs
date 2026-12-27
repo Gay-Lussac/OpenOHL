@@ -528,7 +528,7 @@ impl PinPlan {
         let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for k in self.moving() {
             let what = format!(
-                "library {} → {}: {} changed",
+                "library {} ➡ {}: {} changed",
                 k.kind,
                 k.to,
                 if k.used_changed.is_empty() {
@@ -550,7 +550,7 @@ impl PinPlan {
             .moving()
             .map(|k| {
                 format!(
-                    "{} {}→ {} ({} file{} changed)",
+                    "{} {}➡ {} ({} file{} changed)",
                     k.kind,
                     k.from.as_deref().map_or(String::new(), |f| format!("{f} ")),
                     k.to,
@@ -585,7 +585,7 @@ impl PinPlan {
         );
         for k in &self.kinds {
             out.push_str(&format!(
-                "  {}: {} → {}",
+                "  {}: {} ➡ {}",
                 k.kind,
                 k.from.as_deref().unwrap_or("own files"),
                 k.to

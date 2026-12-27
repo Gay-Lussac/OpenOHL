@@ -1249,7 +1249,7 @@ impl LineCasesWindow {
                                 }
                                 _ => "",
                             };
-                            let text = if head.is_empty() { "\u{2713}" } else { head };
+                            let text = if head.is_empty() { "\u{2714}" } else { head };
                             let text = egui::RichText::new(format!("{text}{arrow}")).strong();
                             if ui
                                 .add(egui::Label::new(text).sense(egui::Sense::click()))
@@ -1656,7 +1656,7 @@ fn cases_words(r: &LineRow, s: &Said) -> (String, String, bool) {
             true,
         ),
         (Some(k), Some(why)) => (
-            format!("{} \u{2192} {n}, {}", k.cases.len(), clipped(why, 40)),
+            format!("{} ➡ {n}, {}", k.cases.len(), clipped(why, 40)),
             format!(
                 "{} are kept: {why}. The design code asks for {n} now; Create replaces them",
                 k.cases.len()

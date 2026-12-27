@@ -2915,8 +2915,8 @@ pub fn summary(c: &Creation) -> Vec<String> {
     out.extend(c.notes.iter().cloned());
     for (x, g) in c.sizing.groups.iter().zip(&c.groups) {
         out.push(format!(
-            "{}{} [{}{}{}, {} member(s), longest {:.2} m]: first {} → final {}, {:.1} → {:.1} kg, \
-             usage {} → {} ({}), joint fit {} → {} — first: {}; final: {}{}",
+            "{}{} [{}{}{}, {} member(s), longest {:.2} m]: first {} ➡ final {}, {:.1} ➡ {:.1} kg, \
+             usage {} ➡ {} ({}), joint fit {} ➡ {} — first: {}; final: {}{}",
             match (g.takeable, g.bare.is_empty()) {
                 (true, _) => "+ ",
                 (false, false) => "! ",
@@ -2951,7 +2951,7 @@ pub fn summary(c: &Creation) -> Vec<String> {
         ));
         for b in &x.bolts {
             out.push(format!(
-                "    bolts {} → {} ({} member(s)) — {}",
+                "    bolts {} ➡ {} ({} member(s)) — {}",
                 b.from,
                 b.to,
                 b.members.len(),
@@ -2961,8 +2961,8 @@ pub fn summary(c: &Creation) -> Vec<String> {
     }
     let s = &c.sizing;
     out.push(format!(
-        "the member sizer from the first choice: mass {:.0} → {:.0} kg; largest usage {} → {}; \
-         joint-fit problems {} → {}; {} round(s)",
+        "the member sizer from the first choice: mass {:.0} ➡ {:.0} kg; largest usage {} ➡ {}; \
+         joint-fit problems {} ➡ {}; {} round(s)",
         s.mass[0],
         s.mass[1],
         pct(s.usage[0]),

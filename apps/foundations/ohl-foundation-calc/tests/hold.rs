@@ -348,7 +348,7 @@ fn bolts_share_a_pull() {
         1e-6,
     );
     // In the thread: 0.6 of the shank, where its area is not given.
-    let thread = |r: &Results| of(&method(r, PULL).cases[1], "\u{3c3}\u{209b}");
+    let thread = |r: &Results| of(&method(r, PULL).cases[1], "\u{3c3}_s");
     let shank = FRAC_PI_4 * 0.024 * 0.024;
     near(thread(&r), 30e3 / (0.6 * shank), 1e-6);
     let given = PLATE.replace(

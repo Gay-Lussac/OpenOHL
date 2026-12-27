@@ -99,7 +99,7 @@ pub fn material(inp: &Inputs<'_>) -> Material {
         let via = if r.via.is_empty() {
             String::new()
         } else {
-            format!(", in {}", r.via.join(" → "))
+            format!(", in {}", r.via.join(" ➡ "))
         };
         from.entry((&r.structure, &r.part))
             .or_default()

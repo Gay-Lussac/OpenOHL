@@ -2434,7 +2434,7 @@ fn holding_groups(
                     notes.push(format!(
                         "more than {PASSED_EACH} forces the plate may pass to these bolts: each \
                          bolt's largest over every share of them found exact (the corners of the \
-                         sums, not 2ⁿ loadings tried)"
+                         sums, not 2^n loadings tried)"
                     ));
                 }
                 if plates.len() > 1 {

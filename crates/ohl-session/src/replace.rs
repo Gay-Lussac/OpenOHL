@@ -450,7 +450,7 @@ impl Session {
                 Some(if *from == to {
                     format!("{from}")
                 } else {
-                    format!("{from}→{to}")
+                    format!("{from}➡{to}")
                 })
             })
             .collect();

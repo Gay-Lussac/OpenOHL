@@ -416,7 +416,7 @@ impl JoinPlan {
                 .map(|(a, b)| if a == b {
                     a.clone()
                 } else {
-                    format!("{a} → {b}")
+                    format!("{a} ➡ {b}")
                 })
                 .collect::<Vec<_>>()
                 .join(", ")
@@ -431,7 +431,7 @@ impl JoinPlan {
         ));
         line(format!("  ids renamed: {}", self.renamed.len()));
         for r in &self.renamed {
-            line(format!("    {} {} → {}", r.kind, r.from, r.to));
+            line(format!("    {} {} ➡ {}", r.kind, r.from, r.to));
         }
         line(format!("  twins: {}", self.twins.len()));
         for t in &self.twins {

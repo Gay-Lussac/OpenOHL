@@ -227,7 +227,7 @@ fn chosen_routes_go_out_and_come_back_as_branches() {
     let renamed = format!("work-main-{elsewhere}");
     assert_eq!(
         main.renamed,
-        [format!("structure {elsewhere} → {renamed}")],
+        [format!("structure {elsewhere} ➡ {renamed}")],
         "{main:?}"
     );
     assert!(main.routes_changed.contains(&r), "{main:?}");

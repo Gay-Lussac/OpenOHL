@@ -482,7 +482,7 @@ fn bolts_pulled_out_of_the_plane_are_checked_in_tension() {
         // The plate's bending governs here: b′ 42 mm from the holding bolt
         // to D1's farther bolt, less half the bolt.
         assert!(
-            hold.governs.contains("bending of plate G1") && hold.governs.contains("b′ 42 mm"),
+            hold.governs.contains("bending of plate G1") && hold.governs.contains("b' 42 mm"),
             "{code}: {}",
             hold.governs
         );

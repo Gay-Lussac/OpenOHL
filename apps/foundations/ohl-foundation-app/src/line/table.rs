@@ -93,7 +93,7 @@ enum Column {
 }
 
 const COLUMNS: [(Column, &str, &str); 11] = [
-    (Column::Ticked, "\u{2713}", "Ticked: what Run is for"),
+    (Column::Ticked, "\u{2714}", "Ticked: what Run is for"),
     (Column::Structure, "Structure", "The structure in the line"),
     (Column::Type, "Type", "Its structure type (file)"),
     (

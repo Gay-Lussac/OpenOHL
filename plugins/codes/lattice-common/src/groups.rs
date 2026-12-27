@@ -199,7 +199,7 @@ pub fn prying(
         if qi > q {
             q = qi;
             by = Some(format!(
-                "{}: a′ {:.0} mm, b′ {:.0} mm",
+                "{}: a' {:.0} mm, b' {:.0} mm",
                 x.part,
                 mm(a1),
                 mm(b1)
@@ -216,7 +216,7 @@ pub fn prying(
         checks.push(PlateCheck {
             what: format!(
                 "bending of {} under the bolt's pull {:.1} kN (T-stub of Struik and de Back, \
-                 Kulak et al. Eq. 17.12, α = 1: T b′ ≤ (1 + δ) w t² {}; b′ {:.0} \
+                 Kulak et al. Eq. 17.12, α = 1: T b' ≤ (1 + δ) w t² {}; b' {:.0} \
                  mm, w {:.0} mm, δ {:.2})",
                 x.part,
                 t / 1000.0,
@@ -272,7 +272,7 @@ pub fn plate_prying(
         if qi > q {
             q = qi;
             by = Some(format!(
-                "plate {} (no web: Q = T b′/a′): a′ {:.0} mm, b′ {:.0} mm",
+                "plate {} (no web: Q = T b'/a'): a' {:.0} mm, b' {:.0} mm",
                 x.part,
                 mm(a1),
                 mm(b1)
@@ -289,8 +289,8 @@ pub fn plate_prying(
         checks.push(PlateCheck {
             what: format!(
                 "bending of plate {} under the bolt's pull {:.1} kN (T-stub of Struik and de \
-                 Back without a web, Kulak et al. Eq. 17.8 with no moment at the web: T b′ ≤ δ w \
-                 t² {}; b′ {:.0} mm, w {:.0} mm, δ {:.2})",
+                 Back without a web, Kulak et al. Eq. 17.8 with no moment at the web: T b' ≤ δ w \
+                 t² {}; b' {:.0} mm, w {:.0} mm, δ {:.2})",
                 x.part,
                 t / 1000.0,
                 code.limit,

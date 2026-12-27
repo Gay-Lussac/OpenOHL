@@ -456,7 +456,7 @@ impl Transformation {
             })
             .collect();
         proj4rs::transform::transform(&self.from.proj, &self.to.proj, work.as_mut_slice())
-            .map_err(|e| format!("{} → {}: {e:?}", self.from.name, self.to.name))?;
+            .map_err(|e| format!("{} ➡ {}: {e:?}", self.from.name, self.to.name))?;
         for (p, w) in points.iter_mut().zip(work) {
             let (x, y) = if dst_geo {
                 (w.0.to_degrees(), w.1.to_degrees())
@@ -465,7 +465,7 @@ impl Transformation {
             };
             if !(x.is_finite() && y.is_finite()) {
                 return Err(format!(
-                    "{} → {}: point ({}, {}) has no image",
+                    "{} ➡ {}: point ({}, {}) has no image",
                     self.from.name, self.to.name, p[0], p[1]
                 ));
             }

@@ -487,7 +487,7 @@ fn country_libraries_through_the_rights() {
     assert!(
         marks
             .values()
-            .any(|m| m.notices.iter().any(|n| n.what.contains("cables → R3"))),
+            .any(|m| m.notices.iter().any(|n| n.what.contains("cables ➡ R3"))),
         "{marks:?}"
     );
     // A release changes no line: R4 made, the line stays on R3.

@@ -3357,7 +3357,7 @@ pub(crate) fn steps_words(steps: &[(String, String)]) -> String {
         steps.len(),
         steps
             .iter()
-            .map(|(a, b)| format!("{a} → {b}"))
+            .map(|(a, b)| format!("{a} ➡ {b}"))
             .collect::<Vec<_>>()
             .join(", ")
     )
@@ -3411,8 +3411,8 @@ pub fn summary(sizing: &Sizing) -> Vec<String> {
     let pct = crate::percent;
     let changed = sizing.groups.iter().filter(|c| c.changed()).count();
     let mut out = vec![format!(
-        "{changed} of {} group(s) changed; mass {:.0} → {:.0} kg; largest usage {} → {}; \
-         joint-fit problems {} → {}; {} round(s), {:.1} s",
+        "{changed} of {} group(s) changed; mass {:.0} ➡ {:.0} kg; largest usage {} ➡ {}; \
+         joint-fit problems {} ➡ {}; {} round(s), {:.1} s",
         sizing.groups.len(),
         sizing.mass[0],
         sizing.mass[1],
@@ -3432,7 +3432,7 @@ pub fn summary(sizing: &Sizing) -> Vec<String> {
     out.extend(sizing.notes.iter().cloned());
     for c in &sizing.groups {
         out.push(format!(
-            "{}{} ({} member(s)): {} → {}, {:.1} → {:.1} kg, usage {} → {} ({}), joint fit {} → \
+            "{}{} ({} member(s)): {} ➡ {}, {:.1} ➡ {:.1} kg, usage {} ➡ {} ({}), joint fit {} ➡ \
              {} — {}{}{}",
             if c.changed() { "* " } else { "  " },
             c.group.name,
@@ -3462,7 +3462,7 @@ pub fn summary(sizing: &Sizing) -> Vec<String> {
         ));
         for b in &c.bolts {
             out.push(format!(
-                "    bolts {} → {} ({} member(s)) — {}",
+                "    bolts {} ➡ {} ({} member(s)) — {}",
                 b.from,
                 b.to,
                 b.members.len(),
