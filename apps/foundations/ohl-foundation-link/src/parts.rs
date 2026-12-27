@@ -73,6 +73,10 @@ struct Part {
     beams: bool,
 }
 
+/// Of a slab under all legs: nothing is calculated of it, so no verdict can
+/// stand for it. (Of its ground alone a code can say "kept".)
+pub(crate) const SLAB: &str = "how the slab bends, its strength and the legs punching through it";
+
 /// What the beams of a frame are called.
 pub(crate) const BEAMS: &str = "the beams between the footings";
 
@@ -125,6 +129,7 @@ fn parts(f: &FoundationType, r: &Results) -> Vec<Part> {
         };
         add(bars || there("section-pad"), called, "section-pad", false);
     }
+    add(f.slab.is_some(), SLAB, "", false);
     // (Nothing is calculated of them.)
     add(
         p.heads.is_some(),
@@ -428,6 +433,11 @@ friction_angle = "33 deg"
         };
         let part = |v: &[Verdict]| judged(&f, &r, &[(&s, Some(&r))], v).0;
         assert!(part(&named(&["a10", "a2", "a3"])).is_empty());
+        // How it bends no verdict stands for, whatever it names.
+        let mut all = named(&["a1", "a10", "a2", "a3"]);
+        all.push(says(Place::EveryFoot, SLAB));
+        let left = judged(&f, &r, &[(&s, Some(&r))], &all).1;
+        assert_eq!(left, ["the bars of the pad", SLAB]);
         assert_eq!(
             part(&named(&["a1", "a10", "a2", "a3"])),
             ["the bars of the chimney"]

@@ -8,7 +8,7 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
-## 2026-12-27 (foundations: the bond along a pile's axis, laps)
+## 2026-12-27 (foundations: the bond along a pile's axis, laps, how a slab bends)
 
 Built, in active development (not approved yet). Theory: [What the ground holds on a
 pile](../theory/foundations.md#what-the-ground-holds-on-a-pile), [How the bars are held at their
@@ -22,6 +22,8 @@ ends](../theory/foundations.md#how-the-bars-are-held-at-their-ends). No file for
   straight between places nobody drilled at.
 - **Laps are said:** bars of beams, pads and blocks are calculated as one piece each. Nothing said that a lap in them is
   not looked at. Fields for them come next.
+- **How a slab bends** is named in the outcome with the parts a design code does not judge. A slab had *KEPT, every
+  clause judged* there, with the note on its bending only below. The program does this for every plugin; none has to say it.
 
 ## 2026-12-27 (foundations: how deep the ground was looked at)
 

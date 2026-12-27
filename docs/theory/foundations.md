@@ -1695,7 +1695,8 @@ ground that gives way in one place hands its load on.
 **A slab under all legs** (`[slab]`) is one stiff footing: the loads of the legs summed at its
 middle, with their moment, and the methods of a separate footing. **NOT ON THE SAFE SIDE: how it bends
 is not calculated**, nor its strength or how the legs punch through: a slab that bends presses more
-under the legs.
+under the legs. With a design code this stands in the outcome's own line as a part *not judged by this code*, whatever the code
+says of the ground: no slab is shown as kept without it.
 
 ## Footings on micropiles
 
