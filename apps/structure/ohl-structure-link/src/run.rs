@@ -55,6 +55,7 @@ use ohl_structures_fe::check::usage_order;
 
 use crate::state::{Check, State, check_state};
 use ohl_loads::IceOn;
+use ohl_loads::equipment;
 use ohl_loads::pole::{CaseCheck, CaseDemand, PoleCase, ShaftIce, check_demands};
 use ohl_sections::SectionLibrary;
 use ohl_structure_loads::{At, LoadCaseRecipe, LoadTable, Pick};
@@ -197,6 +198,23 @@ pub struct PoleResult {
     pub tilted: Option<[GroundForces; 2]>,
     /// How it came to rest on giving ground (none: none was given).
     pub settled: Option<Settled>,
+    /// Beside [`PoleResult::ground`] and [`PoleResult::tilted`], where the
+    /// loads of the pole's equipment act as the case has them: the forces at
+    /// the ground line in the other ways they can act (2026-12-27; empty: no
+    /// equipment).
+    pub others: Vec<WayGround>,
+}
+
+/// What a pole puts on its ground line in one more way the loads of its
+/// equipment can act ([`ohl_loads::equipment::ways`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct WayGround {
+    /// Which, in words.
+    pub way: String,
+    /// As [`PoleResult::ground`].
+    pub ground: Option<GroundForces>,
+    /// As [`PoleResult::tilted`].
+    pub tilted: Option<[GroundForces; 2]>,
 }
 
 /// One case of a run: the finite-element results (none: the structure has
@@ -600,7 +618,10 @@ fn sections_of(model: &Model) -> Vec<SectionUse> {
 
 /// The surface loads of case `name` on every member: (pressure × factor,
 /// unit vector in structure axes, the load's number).
-fn pressures_on_all(recipes: &[LoadCaseRecipe], name: &str) -> Vec<(f64, [f64; 3], usize)> {
+pub(crate) fn pressures_on_all(
+    recipes: &[LoadCaseRecipe],
+    name: &str,
+) -> Vec<(f64, [f64; 3], usize)> {
     recipes
         .iter()
         .filter(|r| r.name == name)
@@ -869,7 +890,7 @@ fn piece_part_loads(
 /// it; members named are those only, where each is a member of the
 /// structure (`members`); a name that is none (the pole has no name of its
 /// own to give) is taken for the pole: on the safe side.
-fn ice_on_shaft(on: &Pick, members: &[String]) -> (bool, String) {
+pub(crate) fn ice_on_shaft(on: &Pick, members: &[String]) -> (bool, String) {
     match on {
         Pick::All => (true, "on the shaft too".into()),
         Pick::These(ids) => match ids.iter().find(|id| !members.contains(id)) {
@@ -907,8 +928,11 @@ fn first_order_note(pole: &Pole) -> Option<String> {
     })
 }
 
-/// What the pole check of a case takes, before its check.
+/// What the pole check of a case takes in one way its equipment's loads can
+/// act, before its check.
 struct PoleCaseIn {
+    /// Which way, in words (empty: all of them as the case has them).
+    way: String,
     /// The forces at the ground line leaning and upright, where it leans.
     tilted: Option<[GroundForces; 2]>,
     /// What twists its foot upright, the pole bent (none: it leans, or has
@@ -925,8 +949,9 @@ struct PoleCaseIn {
 }
 
 /// What case `case` asks of the pole with the rows of `table`, as the
-/// line's own pole check ([`ohl_loads::pole::PoleCase`]). `members`: the
-/// ids of the structure's members (an ice on some of them only).
+/// line's own pole check ([`ohl_loads::pole::PoleCase`]), in every way its
+/// equipment's loads can act ([`equipment::ways`]). `members`: the ids of the
+/// structure's members (an ice on some of them only).
 fn pole_case(
     input: &RunInput,
     pole: &Pole,
@@ -934,7 +959,7 @@ fn pole_case(
     members: &[String],
     ground: Option<&dyn GivingGround>,
     budget: &Budget,
-) -> PoleCaseIn {
+) -> Vec<PoleCaseIn> {
     let t = input.structure;
     let mut notes = Vec::new();
     // The pole's own weight in the P-Delta model times the case's
@@ -1103,11 +1128,14 @@ fn pole_case(
             ));
         }
         if !own.snow.is_empty() {
-            notes.push("no snow on a pole (no horizontal surface)".into());
+            notes.push(ohl_loads::pole::no_snow_note(t).into());
         }
     }
     on_pole.wind = wind;
     notes.extend(ohl_loads::pole::bands_note(t, wind).map(str::to_owned));
+    let (on, said) = crate::equipment::on_equipment(input, case, members);
+    notes.extend(said);
+    notes.extend(equipment::said_on_pole(t, &on));
     // Its base tilted (the line's measured foot movements): the larger
     // usage of leaning and upright.
     let base = match ground {
@@ -1122,35 +1150,87 @@ fn pole_case(
              moment in the pole, so its usage can be too low; fix this to take them"
         )),
     }
-    let settled = match ground {
-        Some(g) => settle_pole(&on_pole, pole, g, budget).map(|(lean, s)| {
-            on_pole.lean = lean;
-            Some(s)
-        }),
-        None => Ok(None),
-    };
-    let demand = match &settled {
-        Ok(_) => on_pole.demand(&case.name, pole, budget),
-        Err(e) => Err(e.clone()),
-    };
-    let tilted = (on_pole.lean != [0.0; 2] && demand.is_ok())
-        .then(|| {
-            let of = |lean| ground_leaning(&on_pole, pole, lean, budget).ok();
-            Some([of(on_pole.lean)?, of([0.0; 2])?])
+    (equipment::ways(&on_pole, t, &on).into_iter())
+        .map(|way| {
+            let mut on_pole = way.case;
+            let settled = match ground {
+                Some(g) => settle_pole(&on_pole, pole, g, budget).map(|(lean, s)| {
+                    on_pole.lean = lean;
+                    Some(s)
+                }),
+                None => Ok(None),
+            };
+            let demand = match &settled {
+                Ok(_) => on_pole.demand(&case.name, pole, budget),
+                Err(e) => Err(e.clone()),
+            };
+            let tilted = (on_pole.lean != [0.0; 2] && demand.is_ok())
+                .then(|| {
+                    let of = |lean| ground_leaning(&on_pole, pole, lean, budget).ok();
+                    Some([of(on_pole.lean)?, of([0.0; 2])?])
+                })
+                .flatten();
+            let twist = (on_pole.lean == [0.0; 2] && demand.is_ok())
+                .then(|| foot_twist(&on_pole, pole, budget))
+                .flatten();
+            PoleCaseIn {
+                way: way.words,
+                tilted,
+                twist,
+                settled: settled.unwrap_or_default(),
+                demand,
+                on_pole,
+                wind,
+                notes: notes.clone(),
+            }
         })
-        .flatten();
-    let twist = (on_pole.lean == [0.0; 2] && demand.is_ok())
-        .then(|| foot_twist(&on_pole, pole, budget))
-        .flatten();
-    PoleCaseIn {
-        tilted,
-        twist,
-        settled: settled.unwrap_or_default(),
-        demand,
-        on_pole,
-        wind,
-        notes,
+        .collect()
+}
+
+/// The result of a case's pole check from those of every way its
+/// equipment's loads can act (`taken` and `checked`, in their order): the
+/// largest usage ([`equipment::worst`]), with the forces at the ground line
+/// of all of them.
+fn worst_pole_result(
+    pole: &Pole,
+    taken: Vec<PoleCaseIn>,
+    checked: Vec<CaseCheck>,
+) -> Result<PoleResult, String> {
+    let ways: Vec<String> = taken.iter().map(|t| t.way.clone()).collect();
+    let words: Vec<&str> = ways.iter().map(String::as_str).collect();
+    let (k, governing) = equipment::worst(&words, checked.clone())?;
+    let mut all = (taken.into_iter().zip(checked))
+        .enumerate()
+        .map(|(n, (t, c))| {
+            let c = if n == k { Ok(governing.clone()) } else { c };
+            pole_result(pole, t, c)
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    // As the case has them: the first; of the others what they put on the
+    // ground.
+    let (ground, tilted, settled) = (all[0].ground, all[0].tilted, all[0].settled.clone());
+    let others = (all.iter().zip(ways).skip(1))
+        .map(|(r, way)| WayGround {
+            way,
+            ground: r.ground,
+            tilted: r.tilted,
+        })
+        .collect();
+    let notes: Vec<String> = all.iter().flat_map(|r| r.notes.clone()).collect();
+    let mut out = all.swap_remove(k);
+    // (What one way alone says, a twist not found, bears on the ground too.)
+    for n in notes {
+        if ohl_document::is_warning(&n) && !out.notes.contains(&n) {
+            out.notes.push(n);
+        }
     }
+    Ok(PoleResult {
+        ground,
+        tilted,
+        settled,
+        others,
+        ..out
+    })
 }
 
 /// The result of a case's pole check `checked`, with what it took.
@@ -1208,6 +1288,7 @@ fn pole_result(pole: &Pole, taken: PoleCaseIn, checked: CaseCheck) -> Result<Pol
         ground,
         tilted,
         settled,
+        others: Vec::new(),
     })
 }
 
@@ -1569,11 +1650,14 @@ fn analyse(
                 pole_case(input, p, &cases[k], &member_ids, ground, budget)
             });
             let code = ohl_member_check::pole::find(p, input.dir);
-            let demands = taken.iter().map(|t| t.demand.clone()).collect();
-            check_demands(p, demands, &code)
+            let demands = taken.iter().flatten().map(|t| t.demand.clone()).collect();
+            let mut checked = check_demands(p, demands, &code).into_iter();
+            taken
                 .into_iter()
-                .zip(taken)
-                .map(|(c, t)| Some(pole_result(p, t, c)))
+                .map(|t| {
+                    let of_case = checked.by_ref().take(t.len()).collect();
+                    Some(worst_pole_result(p, t, of_case))
+                })
                 .collect()
         }
     };
@@ -1739,11 +1823,35 @@ fn larger_plates(r: &mut CaseResult, without: &[crate::PlateUsage]) {
     ));
 }
 
-/// The finite-element results of the cases of `x` on `m`: each case
+/// The finite-element results of the cases of `x` on `m`
+/// ([`fe_results_with`]); a structure with equipment solved with it and
+/// without it, each member and each joint check the larger of the two.
+fn fe_results(x: &FeIn, m: &Model, notes: &mut Vec<String>) -> Vec<Result<CaseResult, String>> {
+    let bare = fe_results_with(x, m, false, notes);
+    if x.input.structure.equipment.is_empty() {
+        return bare;
+    }
+    let with = fe_results_with(x, m, true, notes);
+    (with.into_iter().zip(bare))
+        .map(|(with, bare)| match (with, bare) {
+            (Ok(w), Ok(b)) => Ok(crate::equipment::larger(w, b)),
+            (Err(e), _) => Err(e),
+            (_, Err(e)) => Err(format!("{}: {e}", equipment::WITHOUT)),
+        })
+        .collect()
+}
+
+/// The finite-element results of the cases of `x` on `m`, with the
+/// structure's equipment (`equipped`) or without it: each case
 /// solved (the extension's surface loads, the foot movements, the plates'
 /// checks), the members checked by a plugin in one call, the joints a
 /// plugin checks in one call; a note for the run once in `notes`.
-fn fe_results(x: &FeIn, m: &Model, notes: &mut Vec<String>) -> Vec<Result<CaseResult, String>> {
+fn fe_results_with(
+    x: &FeIn,
+    m: &Model,
+    equipped: bool,
+    notes: &mut Vec<String>,
+) -> Vec<Result<CaseResult, String>> {
     let (input, cases, budget) = (x.input, x.cases, x.budget);
     let solved = crate::in_case_order(cases.len(), crate::threads(cases.len()), |k| {
         let c = &cases[k];
@@ -1760,6 +1868,12 @@ fn fe_results(x: &FeIn, m: &Model, notes: &mut Vec<String>) -> Vec<Result<CaseRe
             ),
             None => Default::default(),
         };
+        let mut extra = extra;
+        if equipped {
+            let (loads, said) = crate::equipment::on_model(input, c, m);
+            extra.nodal.extend(loads);
+            notes.extend(said);
+        }
         let on = (x.giving).and_then(|g| Some((g.feet, g.under[k]?)));
         let extra = ohl_structures_fe::Loads {
             // (What is measured is in the ground given.)

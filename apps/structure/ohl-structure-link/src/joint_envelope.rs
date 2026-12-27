@@ -30,6 +30,27 @@ pub const WITHOUT: &str = "without the joint options";
 /// The words of the solve with them ([`CaseResult::solves`]).
 pub const WITH: &str = "with the joint options";
 
+/// Two solves of a case and the words that tell them apart.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Solves {
+    /// What is said of a case's envelope first.
+    pub title: &'static str,
+    /// What the one has and the other has not.
+    pub what: &'static str,
+    /// The one with it.
+    pub with: &'static str,
+    /// The one without.
+    pub without: &'static str,
+}
+
+/// With and without the joint options.
+const OPTIONS: Solves = Solves {
+    title: "joint options",
+    what: "the joint options",
+    with: WITH,
+    without: WITHOUT,
+};
+
 /// What [`envelope`] took from each solve.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Governed {
@@ -53,11 +74,15 @@ pub struct Governed {
 impl Governed {
     /// In words, for the case's notes.
     pub fn words(&self) -> String {
+        self.words_of(&OPTIONS)
+    }
+
+    fn words_of(&self, of: &Solves) -> String {
         let mut t = format!(
-            "joint options: each member's usage the larger of with and without them — {} \
+            "{}: each member's usage the larger of with and without them — {} \
              member(s) governed by the solve with them, {} by the solve without them (said \
-             \"{WITHOUT}\" in what governs)",
-            self.members.0, self.members.1
+             \"{}\" in what governs)",
+            of.title, self.members.0, self.members.1, of.without
         );
         if self.plates != (0, 0) {
             t.push_str(&format!(
@@ -78,13 +103,17 @@ impl Governed {
 
     /// The reactions whose component changed sign, in words (none: none).
     pub fn flipped_words(&self) -> Option<String> {
+        self.flipped_words_of(&OPTIONS)
+    }
+
+    fn flipped_words_of(&self, of: &Solves) -> Option<String> {
         (self.reactions_flipped > 0).then(|| {
             format!(
                 "NOT ON THE SAFE SIDE: {} support reaction(s) with a component of opposite sign \
-                 with and without the joint options — the larger in magnitude shown, the smaller \
+                 with and without {} — the larger in magnitude shown, the smaller \
                  of opposite sign not, so a foundation's uplift or pull the other way can be \
                  missed (compare the two runs for the foundations there)",
-                self.reactions_flipped
+                self.reactions_flipped, of.what
             )
         })
     }
@@ -136,7 +165,16 @@ pub(crate) fn larger_rows(
 /// ([`Governed::words`]) and what the solve without them says is not on
 /// the safe side, once.
 pub fn envelope(with: CaseResult, without: &CaseResult) -> (CaseResult, Governed) {
-    let solves = crate::support_solves::solves_of_both(&with, without, [WITH, WITHOUT]);
+    envelope_of(with, without, &OPTIONS)
+}
+
+/// [`envelope`] of the two solves `of` names.
+pub(crate) fn envelope_of(
+    with: CaseResult,
+    without: &CaseResult,
+    of: &Solves,
+) -> (CaseResult, Governed) {
+    let solves = crate::support_solves::solves_of_both(&with, without, [of.with, of.without]);
     let mut out = with;
     out.solves = solves;
     let mut g = Governed::default();
@@ -145,14 +183,14 @@ pub fn envelope(with: CaseResult, without: &CaseResult) -> (CaseResult, Governed
         match alt {
             Some(a) if governs_without(m.usage, a.usage) => {
                 *m = a.clone();
-                m.governs = tagged(&a.governs, WITHOUT);
+                m.governs = tagged(&a.governs, of.without);
                 g.members.1 += 1;
             }
             _ if m.usage.is_some() => g.members.0 += 1,
             _ => {}
         }
     }
-    g.plates = larger_rows(&mut out.plates, &without.plates, WITHOUT);
+    g.plates = larger_rows(&mut out.plates, &without.plates, of.without);
     for (k, j) in out.joints.iter_mut().enumerate() {
         if let Some(a) = without.joints.get(k).filter(|a| a.id == j.id)
             && norm(a.displacement) > norm(j.displacement)
@@ -197,13 +235,13 @@ pub fn envelope(with: CaseResult, without: &CaseResult) -> (CaseResult, Governed
         g.reactions_without += usize::from(took);
         g.reactions_flipped += usize::from(flipped);
     }
-    out.notes.push(g.words());
-    if let Some(w) = g.flipped_words() {
+    out.notes.push(g.words_of(of));
+    if let Some(w) = g.flipped_words_of(of) {
         out.notes.push(w);
     }
     for n in &without.notes {
         if n.starts_with("NOT ON THE SAFE SIDE") {
-            let n = format!("{n} ({WITHOUT})");
+            let n = format!("{n} ({})", of.without);
             if !out.notes.contains(&n) {
                 out.notes.push(n);
             }

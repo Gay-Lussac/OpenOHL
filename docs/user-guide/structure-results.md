@@ -64,12 +64,19 @@ not say, whatever their colour — only what applies to the structure:
   anchors; a person climbing where no climbing load is given; crooked
   members, a structure or a pole out of plumb; the deflection, of which no limit is checked;
 - the extensions not solved, by name;
+- [equipment](structure-loads.md#equipment-fixed-to-the-structure) and its
+  fixing: it is a load on the structure only;
 - the usual kinds of load case the run has none of (a broken conductor or
   a one-sided pull, erection, maintenance) — found by the case's name, its
   description or a one-sided load, **named as missing, never added**.
 
 It is the same list at the top of the report (`ohl_structure_link::not_covered`).
 What makes a usage too low is not here but marked on the result itself.
+
+**A structure with equipment** (2026-12-27) is solved twice in every case, with
+it and without it; a row shows the larger usage, and *(without its equipment)*
+in what governs where the piece relieves the member. A pole is checked in every
+way its equipment's weight, ice and wind can act.
 
 **The run's notes**, under *Solved …* in the warning colour, those NOT ON
 THE SAFE SIDE or not checked in red: what holds

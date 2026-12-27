@@ -36,7 +36,7 @@ use ohl_foundation_model::loads::{
     CaseLoads, FailedCase, Foot, FootLoad, LOADS_FILE_FORMAT, LOADS_FILE_VERSION, SupportLoads,
 };
 use ohl_structure_link::{
-    CaseResult, CaseToRun, GroundForces, RunInput, SectionAreas, StructureCase,
+    CaseResult, CaseToRun, GroundForces, RunInput, SectionAreas, StructureCase, StructureRun,
     analyse_structure_with, cases_to_run,
 };
 use ohl_structure_loads::{LineValues, StructureLoadCases};
@@ -324,6 +324,7 @@ fn solved_on(
     let (own, alone) = run.cases.split_at(asked.min(run.cases.len()));
     // What each solve under the weight alone puts on the feet.
     let alone: Vec<(f64, Vec<Solve>)> = (weights.iter().zip(alone))
+        .filter(|_| weight_known(&run, t))
         .filter_map(|(w, c)| Some((w.self_weight, solves(c, &out.feet).ok()?)))
         .collect();
     let mut unknown = false;
@@ -445,6 +446,13 @@ fn under_weight(cases: &[CaseToRun], table: &LoadTable) -> Vec<CaseToRun> {
     out
 }
 
+/// Whether the cases under the structure's own weight alone have all of it:
+/// not where the model has none and only its equipment's weight is there
+/// (the structure's own can stand among the loads).
+fn weight_known(run: &StructureRun, t: &StructureType) -> bool {
+    t.equipment.is_empty() || !run.no_self_weight
+}
+
 /// What of a solve called `solve` with `factor` on the structure's own
 /// weight is from that weight, per foot; empty: not known.
 fn of_weight(alone: &[(f64, Vec<Solve>)], factor: f64, solve: &str, feet: usize) -> Vec<FootLoad> {
@@ -454,7 +462,12 @@ fn of_weight(alone: &[(f64, Vec<Solve>)], factor: f64, solve: &str, feet: usize)
     alone
         .iter()
         .find(|(f, _)| *f == factor)
-        .and_then(|(_, solves)| solves.iter().find(|s| s.0 == solve))
+        .and_then(|(_, solves)| {
+            // (A pole's equipment: the wind, ice and snow on it are not of
+            // the weight.)
+            let plain = ohl_structure_link::way_under_weight(solve);
+            (solves.iter().find(|s| s.0 == solve)).or_else(|| solves.iter().find(|s| s.0 == plain))
+        })
         .map(|(_, loads, _)| loads.clone())
         // No weight in the model: it can stand among the loads instead, and
         // would be taken for one of them.
@@ -527,18 +540,30 @@ fn solves(c: &StructureCase, feet: &[Foot]) -> Result<Vec<Solve>, String> {
             let p = p.as_ref().map_err(Clone::clone)?;
             // On a base that leans: with the lean and, where that was
             // measured, without it; settled on giving ground with it alone.
-            let of: Vec<(&str, GroundForces)> = match (p.ground, p.tilted, &p.settled) {
-                (Some(g), ..) => vec![("", g)],
-                (None, Some([leaning, _]), Some(_)) => vec![("", leaning)],
-                (None, Some([leaning, upright]), None) => {
-                    vec![(stands::ON_MOVED, leaning), (stands::NOT_MOVED, upright)]
+            // In every way the loads of its equipment can act (2026-12-27).
+            let ways = std::iter::once(("", p.ground, p.tilted)).chain(
+                p.others
+                    .iter()
+                    .map(|o| (o.way.as_str(), o.ground, o.tilted)),
+            );
+            let mut of: Vec<(String, GroundForces)> = Vec::new();
+            for (way, ground, tilted) in ways {
+                let mut put = |on: &str, g| of.push((stands::joined(&[way, on]), g));
+                match (ground, tilted, &p.settled) {
+                    (Some(g), ..) => put("", g),
+                    (None, Some([leaning, _]), Some(_)) => put("", leaning),
+                    (None, Some([leaning, upright]), None) => {
+                        put(stands::ON_MOVED, leaning);
+                        put(stands::NOT_MOVED, upright);
+                    }
+                    (None, None, _) => {
+                        return Err(
+                            "the pole buckles under its vertical loads: no force at its foot"
+                                .into(),
+                        );
+                    }
                 }
-                (None, None, _) => {
-                    return Err(
-                        "the pole buckles under its vertical loads: no force at its foot".into(),
-                    );
-                }
-            };
+            }
             Ok((of.into_iter())
                 .map(|(solve, g)| {
                     let mut notes = p.notes.clone();
@@ -567,7 +592,7 @@ fn solves(c: &StructureCase, feet: &[Foot]) -> Result<Vec<Solve>, String> {
                         force: g.force,
                         moment,
                     };
-                    (solve.to_owned(), vec![load], notes)
+                    (solve, vec![load], notes)
                 })
                 .collect())
         }

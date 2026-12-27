@@ -936,6 +936,9 @@ pub(crate) fn export_of(
                  added there"
             ));
         }
+        if !structure.equipment.is_empty() {
+            out.notes.push(crate::equipment::IN_THE_EXPORT.into());
+        }
         for case in table.cases() {
             let recipe = recipes.iter().find(|r| r.name == case);
             // As the run (`analyse_one`): the structure's own setting off,
@@ -1001,6 +1004,27 @@ pub(crate) fn export_of(
                     force,
                     moment,
                 });
+            }
+            // Its equipment (2026-12-27): each piece's load at its joint.
+            if !structure.equipment.is_empty() {
+                let run = crate::CaseToRun {
+                    name: case.to_owned(),
+                    strength: 1.0,
+                    self_weight: recipe.map_or(1.0, LoadCaseRecipe::self_weight_factor),
+                };
+                let (nodal, said) = crate::equipment::on_model_of(structure, recipe, &run, model);
+                loads.extend(nodal.into_iter().map(|l| ExportLoad {
+                    label: "equipment".into(),
+                    place: LoadPlace::Node(l.node),
+                    force: l.force,
+                    moment: l.moment,
+                }));
+                for n in said.into_iter().filter(|n| ohl_document::is_warning(n)) {
+                    let n = format!("case {case}: {n}");
+                    if !out.notes.contains(&n) {
+                        out.notes.push(n);
+                    }
+                }
             }
             out.load_cases.push(ExportLoadCase {
                 name: case.to_owned(),

@@ -1152,21 +1152,39 @@ pub(crate) fn forces(
         input.dir,
         input.sections,
     );
+    // A structure with equipment: every case with it, then every case without
+    // it, as a run takes the larger of the two.
+    let of_table = cases.len();
+    let mut cases = cases;
+    if !t.equipment.is_empty() {
+        let without: Vec<CaseToRun> = (cases.iter())
+            .map(|c| CaseToRun {
+                name: format!("{} ({})", c.name, ohl_loads::equipment::WITHOUT),
+                ..c.clone()
+            })
+            .collect();
+        cases.extend(without);
+    }
     let solved = crate::in_case_order(cases.len(), crate::threads(cases.len()), |k| {
         let c = &cases[k];
+        let in_table = &cases[k % of_table].name;
         let self_weight = if model.analysis.self_weight {
             c.self_weight
         } else {
             0.0
         };
         let mut loads =
-            crate::fe_loads(&model, &table, &c.name, self_weight).map_err(NotSolved::from)?;
+            crate::fe_loads(&model, &table, in_table, self_weight).map_err(NotSolved::from)?;
+        if k < of_table {
+            let recipe = input.recipes.iter().find(|r| &r.name == in_table);
+            (loads.nodal).extend(crate::equipment::on_model_of(&t, recipe, c, &model).0);
+        }
         if let Some(e) = input.extension {
             let extra = crate::run::piece_extra(
                 &model,
                 &piece,
                 input.recipes,
-                &c.name,
+                in_table,
                 input.sections,
                 e,
                 &mut Vec::new(),

@@ -174,6 +174,33 @@ fn four_feet_in_equilibrium_by_hand() {
     assert_eq!(SupportLoads::parse(&l.to_json().unwrap()).unwrap(), l);
 }
 
+/// Equipment of 8 kN on the top (2026-12-27): 2 kN more down on each foot, and
+/// the same case without it beside, where the feet are pulled up the most.
+#[test]
+fn the_equipment_stands_on_the_foundations() {
+    let table = LoadTable {
+        rows: vec![row("wind", "top", [40e3, 0.0, 0.0])],
+    };
+    let text = format!(
+        "version = 44\n{PYRAMID}[[equipment]]\njoint = \"top\"\nweight = \"8 kN\"\n\
+         wind_area_across = \"0 m²\"\nwind_area_along = \"0 m²\"\n"
+    );
+    let bare = solve(PYRAMID, Some(&table), JointOptions::default());
+    let l = solve(&text, Some(&table), JointOptions::default());
+    assert_eq!((bare.cases.len(), l.cases.len()), (1, 2));
+    let left = |c: &CaseLoads| {
+        let k = l.feet.iter().position(|f| f.id == "bl").unwrap();
+        c.feet[k].uplift()
+    };
+    assert!((left(&bare.cases[0]) - 20e3).abs() < 1.0);
+    let mut both: Vec<f64> = l.cases.iter().map(left).collect();
+    both.sort_by(f64::total_cmp);
+    assert!((both[0] - 18e3).abs() < 1.0, "{both:?}");
+    assert!((both[1] - 20e3).abs() < 1.0, "{both:?}");
+    let without = l.cases.iter().find(|c| !c.solve.is_empty()).unwrap();
+    assert!(without.solve.contains("equipment"), "{}", without.solve);
+}
+
 /// The place's own links of its points count, not the type's: 4 kN down at
 /// A1, linked to the top 1 kN on each foot, linked by the place to the foot
 /// bl all of it there.

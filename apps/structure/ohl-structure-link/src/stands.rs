@@ -50,6 +50,7 @@ pub fn stands(text: &str, budget: &Budget) -> Result<(), String> {
     let mut doc: DocumentMut = text.parse().map_err(|e| format!("not TOML: {e}"))?;
     for key in [
         "extension",
+        "equipment",
         "connection",
         "plate",
         "joint_layout",

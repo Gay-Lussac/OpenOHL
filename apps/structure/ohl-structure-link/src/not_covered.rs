@@ -186,6 +186,15 @@ pub fn not_covered(
             );
         }
     }
+    if !t.equipment.is_empty() {
+        add(
+            "The equipment and its fixing",
+            "it is a load on the structure: neither it nor its brackets, bolts and what they \
+             bear on are checked, nor the loads of its working (the pull of its leads, the kick \
+             of a switch, a short circuit) unless typed."
+                .into(),
+        );
+    }
     // The other extensions: each is a structure of its own to check.
     let mut others: Vec<&str> = t
         .extensions

@@ -635,6 +635,18 @@ pub(crate) fn quantities_of(
             first_names(&tally.held_ends)
         ));
     }
+    if !t.equipment.is_empty() {
+        let pieces: Vec<String> = (t.equipment.iter().enumerate())
+            .map(|(k, e)| match e.weight {
+                Some(w) => format!("{} {:.2} kN", e.name(k), w.si() / 1e3),
+                None => format!("{} (weight not given)", e.name(k)),
+            })
+            .collect();
+        notes.push(format!(
+            "equipment on the structure, not in the mass (a load of its own in every case): {}",
+            pieces.join(", ")
+        ));
+    }
     notes.push(
         "NOT ON THE SAFE SIDE: not counted — galvanising, fillers and packs (no record in the \
          data), step bolts, ladders and the other fittings not modelled as parts, so the counted \

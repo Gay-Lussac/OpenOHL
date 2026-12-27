@@ -19,6 +19,7 @@ use eframe::egui;
 use ohl_foundation_ui::{ChoiceAt, Loads, OfLine, Profiles, Size, Structure, profiles};
 use ohl_structure_edit::geometry::feet_of;
 use ohl_structure_edit::{Geometry, StructureFile};
+use ohl_structure_link::equipment::times_solved;
 use ohl_structure_link::line_file;
 use ohl_structure_link::made_cases::{self, MadeBy, MadeCases, Stand};
 use ohl_structure_link::placed_loads::{LoadsFrom, PlacedLoads, typed_file, typed_values};
@@ -551,6 +552,7 @@ impl Opened {
             members: r.map_or(0, |r| r.geometry.members.len()),
             cases: r.map_or(0, Read::cases),
             twice: self.options != JointOptions::default(),
+            ways: r.map_or(1, |r| times_solved(&r.structure)),
             again: r.is_some_and(|r| r.made.is_some()),
             states: 0,
             slope: 0.0,

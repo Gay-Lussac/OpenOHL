@@ -42,7 +42,7 @@ use ohl_structure_link::{CaseToRun, RunInput, StructureCase, StructureRun, analy
 use ohl_structure_loads::PlacedFeet;
 use serde::{Deserialize, Serialize};
 
-use crate::{JointOptions, Solve, of_weight, solves};
+use crate::{JointOptions, Solve, of_weight, solves, weight_known};
 
 #[cfg(test)]
 mod tests;
@@ -1010,7 +1010,7 @@ fn words(soft: &[bool], feet: &[Foot]) -> String {
     }
 }
 
-fn joined(words: &[&str]) -> String {
+pub(crate) fn joined(words: &[&str]) -> String {
     let said: Vec<&str> = words.iter().copied().filter(|w| !w.is_empty()).collect();
     said.join(", ")
 }
@@ -1072,6 +1072,7 @@ fn states_of(
                 x.options,
             )?;
             let alone = (x.input.cases[x.asked..].iter().zip(&run.cases[x.asked..]))
+                .filter(|_| weight_known(&run, x.input.structure))
                 .filter_map(|(w, c)| Some((w.self_weight, solves(c, feet).ok()?)))
                 .collect();
             let stands = law.tied().then(|| of.stands());

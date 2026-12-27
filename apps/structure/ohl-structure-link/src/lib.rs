@@ -79,6 +79,7 @@ mod earlier_layout_tests;
 pub mod eccentricities;
 #[cfg(test)]
 mod eccentricities_tests;
+pub mod equipment;
 mod export;
 pub mod flange_turns;
 #[cfg(test)]
@@ -337,6 +338,7 @@ pub use member_view::{
     bolt_rules_in, elevation, flat_leg, member_capacity, member_capacity_in, member_ends,
     no_bolt_rules, parameter_file, parameter_stamp,
 };
+pub use ohl_loads::equipment::way_under_weight;
 pub use ohl_structures::connections::{
     BoltedLeg, ConnectionKind, CoverFace, CoverLeg, Face, WeldKind,
 };
@@ -361,8 +363,8 @@ pub use quantities::{
 };
 pub use run::{
     CheckSummary, JointOptions, PoleInfo, PoleResult, RunInput, SectionUse, StructureCase,
-    StructureRun, analyse_structure, analyse_structure_on, analyse_structure_with, cases_to_run,
-    has_model, joint_option_effect,
+    StructureRun, WayGround, analyse_structure, analyse_structure_on, analyse_structure_with,
+    cases_to_run, has_model, joint_option_effect,
 };
 pub use solve::{
     Candidate, Counts, Effect, EffectKind, LegTurn, Solution, SolveAsk, SolveOptions, TurnReach,
@@ -2099,7 +2101,17 @@ pub fn analyse_cases(
         }
     }
     let solved = in_case_order(cases.len(), threads(cases.len()), |k| {
-        analyse_one(&model, table, &cases[k], &Default::default(), None, budget)
+        // (No recipes here: the wind and ice on the equipment are not known.)
+        let mut solved = analyse_one(&model, table, &cases[k], &Default::default(), None, budget);
+        if let (Ok((r, _, _)), false) = (&mut solved, structure.equipment.is_empty()) {
+            r.notes.push(
+                "NOT ON THE SAFE SIDE: the structure's equipment is not in these cases (solved \
+                 without their recipes, its wind and ice are not known), so the members can \
+                 carry more than computed; run the structure with its load cases"
+                    .into(),
+            );
+        }
+        solved
     });
     Ok(cases
         .iter()

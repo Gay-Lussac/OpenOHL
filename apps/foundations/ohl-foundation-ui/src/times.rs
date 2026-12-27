@@ -24,6 +24,9 @@ pub struct Size {
     pub cases: usize,
     /// Each case solved with and without the joint options.
     pub twice: bool,
+    /// Each case solved in at most so many ways the loads of the structure's
+    /// equipment can act (0 and 1: once).
+    pub ways: usize,
     /// Its load cases are a design code's: a norm has the structure solved
     /// again under its own factors.
     pub again: bool,
@@ -79,7 +82,8 @@ fn measured(size: Size, frame: bool, norm: bool) -> f64 {
     // as a rule), and made load cases solved again under each factor.
     let situations = if norm { 4.0 } else { 1.0 };
     let solves = if norm && size.again { 3.0 } else { 1.0 };
-    let solves = if size.twice { 2.0 * solves } else { solves };
+    let ways = size.ways.max(1) as f64;
+    let solves = if size.twice { 2.0 * solves } else { solves } * ways;
     let members = size.members as f64;
     let each = POLE_CASE.max(PER_CASE * members * members);
     let (foundation, law) = if frame {
@@ -92,17 +96,18 @@ fn measured(size: Size, frame: bool, norm: bool) -> f64 {
     let states = size.states as f64;
     let solved = solves * (each * (1.0 + states) + states * law);
     PER_MEMBER * members * (1.0 + solves * states)
-        + size.cases as f64 * (solved + situations * foundation * (1.0 + states))
+        + size.cases as f64 * (solved + ways * situations * foundation * (1.0 + states))
 }
 
 impl Size {
     /// With the slope as a whole of `foundation` in `ground` under `feet` feet.
     /// Every solve of a load case is one more: with and without the joint
-    /// options, and in each state of giving feet. (Those with the same loads
-    /// are searched once: how many these are is known after the solve.)
+    /// options, in each state of giving feet, and in each way the loads of the
+    /// structure's equipment can act. (Those with the same loads are searched
+    /// once: how many these are is known after the solve.)
     #[must_use]
     pub fn with_slope(self, f: &FoundationType, ground: &GroundProfile, feet: usize) -> Self {
-        let solves = (1 + usize::from(self.twice)) * (1 + self.states);
+        let solves = (1 + usize::from(self.twice)) * (1 + self.states) * self.ways.max(1);
         Self {
             slope: slope::size(f, ground, feet, self.cases * solves),
             ..self
@@ -280,6 +285,19 @@ mod tests {
         };
         assert!((of(10, 16, false) - of(170, 0, false)).abs() < 1e-9);
         assert!((of(10, 16, true) - of(340, 0, false)).abs() < 1e-9);
+    }
+
+    /// A structure's equipment: each case solved and searched in every way its
+    /// loads can act.
+    #[test]
+    fn the_ways_of_the_equipment_count() {
+        let one = Size {
+            cases: 75,
+            ..Size::default()
+        };
+        let four = Size { ways: 4, ..one };
+        let more = measured(four, false, false) / measured(one, false, false);
+        assert!((more - 4.0).abs() < 1e-9, "{more}");
     }
 
     /// What was measured: never estimated shorter, nor three times longer.

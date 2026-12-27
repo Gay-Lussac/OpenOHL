@@ -38,6 +38,12 @@ member's area): the forces are too low by them. **NOT SOLVED** names a load
 case without a result, **OPEN** one that [on feet that give](foundations-app.md#a-foot-at-its-resistance)
 fails, has a foot at its resistance or has no result. None is left out of the file.
 
+**Equipment** on the structure (since 2026-12-27; built, in active
+development, not approved yet) is in the loads, its weight among the
+structure's own. Each load case is then given with it and without it (*without
+its equipment*), a pole's in every way its weight, its ice and the wind on it
+can act: use all of them, a lighter structure can pull a foot out more.
+
 A pole has one foot, `pole`, at its ground line. A pole standing on an
 extension, and a structure with both members and a pole, are refused with
 the reason.
