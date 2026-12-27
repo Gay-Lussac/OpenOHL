@@ -299,14 +299,19 @@ impl Corridor {
     /// once (2026-12-18: each point looked for among every structure took
     /// 2.6 s on a country of 12 000 structures and 31 000 sections).
     pub fn along_spans(line: &ohl_line::Line, half_width: f64) -> Self {
+        Self::new(&Self::chords(line), half_width)
+    }
+
+    /// The chords [`Corridor::along_spans`] is around: a polyline in plan
+    /// per section of `line`, in their order.
+    pub fn chords(line: &ohl_line::Line) -> Vec<Vec<[f64; 2]>> {
         // The first of an id, as [`ohl_line::Line::wire_point`] finds it.
         let mut by_id: HashMap<&str, &ohl_line::Structure> =
             HashMap::with_capacity(line.structures.len());
         for s in &line.structures {
             by_id.entry(s.id.as_str()).or_insert(s);
         }
-        let polylines: Vec<Vec<[f64; 2]>> = line
-            .sections
+        line.sections
             .iter()
             .map(|s| {
                 s.points
@@ -315,8 +320,7 @@ impl Corridor {
                     .map(|w| [w.position[0], w.position[1]])
                     .collect()
             })
-            .collect();
-        Self::new(&polylines, half_width)
+            .collect()
     }
 
     /// Corridor around polylines (x, y).

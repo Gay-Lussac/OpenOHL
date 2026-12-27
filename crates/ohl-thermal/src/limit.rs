@@ -234,9 +234,24 @@ pub struct Targets<'a> {
     #[allow(clippy::type_complexity)]
     pub points:
         Option<&'a mut dyn FnMut(&[u8], &mut dyn FnMut(f64, f64, f64, u8)) -> Result<(), String>>,
+    /// Hears the section searched next before its points are asked for:
+    /// who does not hold every point can have those along it at hand (none:
+    /// not told). An error ends the search.
+    #[allow(clippy::type_complexity)]
+    pub at_section: Option<&'a mut dyn FnMut(&str) -> Result<(), String>>,
     /// Where the point cloud has no points along the line (none: not
     /// known, nothing said).
     pub gaps: Option<&'a Gaps>,
+}
+
+impl Targets<'_> {
+    /// Section `id` is searched next.
+    fn searched(&mut self, id: &str) -> Result<(), String> {
+        match &mut self.at_section {
+            Some(hear) => hear(id),
+            None => Ok(()),
+        }
+    }
 }
 
 /// The rules checked (ground and points, applying to `case`), with their
@@ -543,6 +558,7 @@ pub fn clearance_limits_of(
             for section in read.sections.iter().filter(of) {
                 progress(done, n);
                 done += 1;
+                search.targets.searched(&section.id)?;
                 let limit = search.section(section, options, &mut run);
                 if !search.checked_any && limit.result.is_ok() {
                     return Err(NOTHING_CHECKED.to_owned());
@@ -752,6 +768,7 @@ pub fn clearance_at(
                 let Some(section) = read.sections.iter().find(|s| &s.id == id) else {
                     return Err(format!("no section {id}"));
                 };
+                search.targets.searched(id)?;
                 let mut solves = 0;
                 search.looked = None;
                 let result = if t.is_finite() {
@@ -908,6 +925,7 @@ mod tests {
         let base = WeatherCase::still("hot", Temperature::from_celsius(15.0));
         let rules = RuleSet::ground(required).rules;
         let mut targets = Targets {
+            at_section: None,
             gaps: None,
             ground: Some(&terrain),
             surfaces: &[],
@@ -981,6 +999,7 @@ mod tests {
         };
         rules.push(phases);
         let mut targets = Targets {
+            at_section: None,
             gaps: None,
             ground: Some(&terrain),
             surfaces: &[],
@@ -1106,6 +1125,7 @@ mod tests {
             .collect();
         let run = |l: &Line| {
             let mut targets = Targets {
+                at_section: None,
                 gaps: None,
                 ground: Some(&terrain),
                 surfaces: &[],
@@ -1254,6 +1274,7 @@ mod tests {
         let (line, library, _) = example();
         let base = WeatherCase::still("hot", Temperature::from_celsius(15.0));
         let mut targets = Targets {
+            at_section: None,
             gaps: None,
             ground: None,
             surfaces: &[],
@@ -1321,6 +1342,7 @@ mod tests {
         let budget = default_budget(&options, line.sections.len());
         let run = |ground: &Terrain| {
             let mut targets = Targets {
+                at_section: None,
                 gaps: None,
                 ground: Some(ground),
                 surfaces: &[],
@@ -1392,6 +1414,7 @@ mod tests {
         let base = WeatherCase::still("hot", Temperature::from_celsius(15.0));
         let rules = RuleSet::ground(5.0).rules;
         let mut targets = Targets {
+            at_section: None,
             gaps: None,
             ground: Some(&terrain),
             surfaces: &[],
@@ -1462,6 +1485,7 @@ mod tests {
             let mut rules = RuleSet::ground(5.0).rules;
             rules[0].surface = surface.map(str::to_owned);
             let mut targets = Targets {
+                at_section: None,
                 gaps: None,
                 ground: Some(&terrain),
                 surfaces: &named,

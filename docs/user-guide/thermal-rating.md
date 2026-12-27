@@ -236,7 +236,9 @@ were checked is said, as are points withheld or turned off and coded points
 that no rule applying to the weather case heated checks ([Survey
 codes](lidar-points.md)). The time limit for reading the LiDAR points is that
 of the other clearance windows: 900 s and 20 s more per million points of the
-rules' classes (since 2026-12-25; before, 600 s whatever their number). They
+rules' classes (since 2026-12-25; before, 600 s whatever their number). Where
+they are more than 16 million, those along each section are read when it is
+searched, with the same result. They
 are read as far beside the spans as the rules look from the wires at the
 temperatures tried ([how
 far](../theory/terrain.md#how-far-beside-the-spans-points-and-ground-are-read)),

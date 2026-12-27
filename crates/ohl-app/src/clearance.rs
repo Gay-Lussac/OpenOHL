@@ -25,6 +25,7 @@ use std::sync::atomic::AtomicUsize;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
+use ohl_clearance::stretches::PointRules;
 use ohl_clearance::zone::WindState;
 use ohl_clearance::{CaseTargets, Outcome, Rule, RuleSet, Skipped, Wire, WireResult};
 use ohl_line::Line;
@@ -1940,9 +1941,32 @@ fn run_one(input: &Input) -> Result<Report, String> {
                 .find(|(s, _)| *s == k)
                 .map_or(k + offset, |(_, i)| *i)
         };
-        // The point cloud, as far as the rules look from the wires checked
-        // in any position.
-        if points.reads_cloud() {
+        // What the positions are checked against besides the points.
+        let place = |k: usize| match k.checked_sub(n) {
+            None => &states[k],
+            Some(j) => &extra[j].state,
+        };
+        let targets = |k: usize| CaseTargets {
+            voltages: &voltages,
+            other_voltages: &other_voltages,
+            ground: input.ground.as_deref(),
+            surfaces: &surfaces,
+            point_classes: &point_classes,
+            points: None,
+            other_wires: &others[k],
+            min_reach: 0.0,
+        };
+        // The points, read once, as far as the rules look from the wires
+        // checked in any position: a stretch at a time, each checked in
+        // every position (2026-12-27; before, all of them were held).
+        let mut pointed: Vec<Option<PointRules>> = (0..n + extra.len())
+            .map(|k| {
+                // (The swing band's levels: for the band only.)
+                (points.any() && !place(k).band_only)
+                    .then(|| PointRules::of(rules, &place(k).name, &wires[k], &targets(k)))
+            })
+            .collect();
+        if points.any() {
             let positions = (states.iter().enumerate())
                 .filter(|(_, s)| !s.band_only)
                 .map(|(k, s)| (k, &s.name))
@@ -1958,20 +1982,28 @@ fn run_one(input: &Input) -> Result<Report, String> {
                 let of = wires[k].iter().filter(|w| checked(w));
                 width = width.max(ohl_clearance::reach::read_width(line, applying, of));
             }
-            points.read_to(
+            points.by_stretches(
                 width,
                 |width| ohl_lidar::Corridor::along_spans(line, width),
                 &crate::run_points::ReadLimit {
                     count: input.points,
+                    positions: pointed.iter().flatten().count() as u32,
                     cancel: &input.cancel,
                     progress: Some(&input.progress),
                 },
+                &mut |stretch| {
+                    for (rules_of, wires) in pointed.iter_mut().zip(&wires) {
+                        if input.cancel.is_cancelled() {
+                            return Err("stopped".into());
+                        }
+                        if let Some(p) = rules_of {
+                            p.check(rules, wires, stretch)?;
+                        }
+                    }
+                    Ok(())
+                },
             )?;
         }
-        let mut feed = |classes: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)| {
-            points.feed(classes, visit);
-            Ok(())
-        };
         for k in 0..n + extra.len() {
             if input.cancel.is_cancelled() {
                 return Err("stopped".into());
@@ -2000,20 +2032,12 @@ fn run_one(input: &Input) -> Result<Report, String> {
                 }
                 Some(j) => (label.as_str(), offset + after + j),
             };
-            let checks = ohl_clearance::check_case(
+            let checks = ohl_clearance::case::check_case_with(
                 rules,
                 &state.name,
                 &wires[k],
-                CaseTargets {
-                    voltages: &voltages,
-                    other_voltages: &other_voltages,
-                    ground: input.ground.as_deref(),
-                    surfaces: &surfaces,
-                    point_classes: &point_classes,
-                    points: points.any().then_some(&mut feed as _),
-                    other_wires: &others[k],
-                    min_reach: 0.0,
-                },
+                targets(k),
+                pointed[k].take(),
             )?;
             if focus.is_none() {
                 let looked = checks.iter().filter(|c| {

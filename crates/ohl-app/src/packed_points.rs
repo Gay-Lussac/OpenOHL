@@ -99,14 +99,32 @@ impl PackedPoints {
         }
     }
 
+    /// How many.
+    pub fn len(&self) -> usize {
+        self.full.len() * BLOCK + self.open.len()
+    }
+
     /// Gives `visit` the points of the classes asked for, in the order they
     /// came.
     pub fn feed(&self, classes: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)) {
+        let all = self.feed_while(classes, &|| Ok(()), visit);
+        debug_assert!(all.is_ok());
+    }
+
+    /// [`PackedPoints::feed`], asking `go` before each block of points
+    /// whether to go on.
+    pub fn feed_while(
+        &self,
+        classes: &[u8],
+        go: &dyn Fn() -> Result<(), String>,
+        visit: &mut dyn FnMut(f64, f64, f64, u8),
+    ) -> Result<(), String> {
         let mut wanted = [false; 256];
         for &c in classes {
             wanted[c as usize] = true;
         }
         for block in &self.full {
+            go()?;
             match (block, &self.grid) {
                 (
                     Block::Steps {
@@ -127,7 +145,9 @@ impl PackedPoints {
                 (Block::Steps { .. }, None) => unreachable!("packed on a grid"),
             }
         }
+        go()?;
         crate::run_points::feed(&self.open, classes, visit);
+        Ok(())
     }
 
     /// The bytes the points take.

@@ -571,6 +571,18 @@ Built, in active development (not approved yet).
 - **Reports, maps and saved runs read the points one at a time** from that list. The danger tree report still
   makes a table with every point as text, as long as it is being made. The saved run in the project is the same
   as before, letter for letter.
+- **The clearances read the points a stretch at a time**: 4 million, checked in every wind position, then let go.
+  Before, all points of the routes were held (13 bytes each). Every point is checked against every wire it can
+  count for, whichever stretch the rest of the wire lies in; of equal distances the first point's counts, also
+  across stretches. While one stretch is checked, the next is read and the places without points are looked
+  for: at most three stretches (55 MB each) are held. A check stopped or ended by its time limit in the middle gives no result, as before.
+- **The time limit counts per wind position**: the points are now checked while they are read, so 900 s and
+  20 s per million points is allowed for each position. No check ends sooner than before.
+- **The temperature window holds up to 16 million points.** Its temperatures follow from what was found at
+  those before, so one reading cannot serve them all. With more points it reads those along each section when that section's
+  turn comes: more reading, but each temperature then goes over the points of the section alone and not over
+  those of all routes.
+- **Rules with calculations of their own** read the points once for each calculation, before once for all.
 
 ## 2026-12-27 (foundations: divided finer, and what lies between two places looked at)
 

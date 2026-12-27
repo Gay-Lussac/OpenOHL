@@ -316,7 +316,9 @@ count (`zone::run_zone_check`, the parts' index).
 - **Exit clause**: a run stops at its time limit, 900 s and 20 s more per
   million LiDAR points of the rules' classes (`zone_run::time_limit`),
   said before Run and when it is reached; Stop frees the window at once,
-  the previous results kept.
+  the previous results kept. The [wire clearances](../user-guide/wire-clearances.md)
+  check the points while they are read: there that time is allowed for each
+  position of the wires.
 
 ## The rule's distance
 

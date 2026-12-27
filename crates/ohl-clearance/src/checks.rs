@@ -1067,6 +1067,17 @@ impl PointCheck {
         }
     }
 
+    /// The same check going on from what was found of the points before
+    /// (`results`: one per wire): of equal clearances those stay.
+    pub(crate) fn from(mut self, results: Vec<WireResult>) -> Self {
+        let far = |h: Option<Hit>| h.map_or(f64::INFINITY, |h| h.distance);
+        for (b, r) in self.best.iter_mut().zip(&results) {
+            b.d = [far(r.vertical), far(r.radial)];
+        }
+        self.results = results;
+        self
+    }
+
     /// Works out only the vertical and/or the radial clearances (the
     /// other is left empty in the results).
     pub fn only(mut self, vertical: bool, radial: bool) -> Self {

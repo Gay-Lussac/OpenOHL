@@ -16208,8 +16208,10 @@ of a route at 160 points a m²):
   - [x] the tree check kept some 500 bytes for each point found too near:
     5.4 million took 2.7 GB. Held packed since 2026-12-27, with the same
     results (built, in active development, not approved yet);
-  - [ ] the clearances hold all points of the routes at once (13 bytes each):
-    read stretch by stretch, with the same results;
+  - [x] the clearances held all points of the routes at once (13 bytes each):
+    read stretch by stretch since 2026-12-27, with the same results; the
+    temperature window along each section where there are more than 16 million
+    (built, in active development, not approved yet);
   - [ ] the coarsest level of detail has ten times the points, so the 3D
     view reaches less far with the same number: 124 squares of 256 m
     instead of 407 from 600 m up. One or two coarser levels more; a change

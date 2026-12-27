@@ -276,6 +276,8 @@ mod revision_tests;
 #[cfg(test)]
 mod rule_editor_tests;
 #[cfg(test)]
+mod run_points_tests;
+#[cfg(test)]
 mod safety_volume_tests;
 #[cfg(test)]
 mod stands_on_tests;

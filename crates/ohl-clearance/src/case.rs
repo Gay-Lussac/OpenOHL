@@ -407,23 +407,71 @@ pub fn check_case(
     wires: &[Wire],
     targets: CaseTargets,
 ) -> Result<Vec<RuleCheck>, String> {
+    check_case_with(rules, case, wires, targets, None)
+}
+
+/// The highest wire point of a case: the reaches are worked out at it (a
+/// rule's altitude term), so that no target is left out.
+pub(crate) fn top_of_case(wires: &[Wire], targets: &CaseTargets) -> f64 {
+    crate::checks::top_of(wires.iter().chain(targets.other_wires))
+}
+
+/// The reach of every rule of `active`, as the point checks were capped
+/// before.
+pub(crate) fn reach_of_every(
+    rules: &[Rule],
+    active: &[usize],
+    targets: &CaseTargets,
+    top: f64,
+) -> f64 {
+    active
+        .iter()
+        .map(|&k| rules[k].reach(targets.voltages, targets.other_voltages, top))
+        .fold(0.0, f64::max)
+}
+
+/// The reach of a point rule for its wires `parts`: its own (no point
+/// beyond it counts: the results are those of the reach of every rule).
+pub(crate) fn own_reach(
+    rule: &Rule,
+    parts: &[Wire],
+    targets: &CaseTargets,
+    top: f64,
+    every: f64,
+) -> f64 {
+    parts
+        .iter()
+        .map(|w| w.required(rule).largest() + rule.search_margin)
+        .fold(
+            rule.reach(targets.voltages, targets.other_voltages, top),
+            f64::max,
+        )
+        .min(every)
+}
+
+/// [`check_case`] with the rules to points checked before, a stretch of the
+/// points at a time (`pointed`, [`crate::stretches::PointRules::of`] the
+/// same rules, case, wires and targets): no point is asked for here.
+pub fn check_case_with(
+    rules: &[Rule],
+    case: &str,
+    wires: &[Wire],
+    targets: CaseTargets,
+    mut pointed: Option<crate::stretches::PointRules>,
+) -> Result<Vec<RuleCheck>, String> {
     let active: Vec<usize> = (0..rules.len())
         .filter(|&k| applies(&rules[k], case))
         .collect();
     // The highest wire point: the reaches at it (a rule's altitude term),
     // so that no target is left out.
-    let top = crate::checks::top_of(wires.iter().chain(targets.other_wires));
+    let top = top_of_case(wires, &targets);
     // How far the wire-to-wire checks look: a screen's band, not its
     // 1000 m (2026-10-27).
     let reach = active
         .iter()
         .map(|&k| rules[k].reach_in_plan(targets.voltages, targets.other_voltages, top))
         .fold(targets.min_reach.max(0.0), f64::max);
-    // The reach of every rule, as the point checks were capped before.
-    let every = active
-        .iter()
-        .map(|&k| rules[k].reach(targets.voltages, targets.other_voltages, top))
-        .fold(0.0, f64::max);
+    let every = reach_of_every(rules, &active, &targets, top);
     let classes = |k: usize| targets.point_classes.get(k).map_or(&[][..], Vec::as_slice);
     let mut out: Vec<RuleCheck> = Vec::new();
     let mut sets: Vec<Option<WireSet>> = Vec::new();
@@ -438,7 +486,9 @@ pub fn check_case(
                     Some(Skipped::NoGround)
                 }
                 Target::Points { .. } if classes(k).is_empty() => Some(Skipped::NoClasses),
-                Target::Points { .. } if targets.points.is_none() => Some(Skipped::NoPoints),
+                Target::Points { .. } if targets.points.is_none() && pointed.is_none() => {
+                    Some(Skipped::NoPoints)
+                }
                 Target::OtherLines if targets.other_wires.is_empty() => Some(Skipped::NoOtherLines),
                 _ => None,
             };
@@ -446,19 +496,11 @@ pub fn check_case(
         };
         sets.push(match rule.target {
             _ if outcome.is_some() => None,
-            // A point rule: its own reach (no point beyond it counts:
-            // the results are those of the reach of every rule), its
-            // segments listed as far in plan as a point counts
-            // ([`crate::checks::plan_reach`]).
+            Target::Points { .. } if pointed.is_some() => None,
+            // A point rule: its segments listed as far in plan as a point
+            // counts ([`crate::checks::plan_reach`]).
             Target::Points { .. } => {
-                let own = parts
-                    .iter()
-                    .map(|w| w.required(rule).largest() + rule.search_margin)
-                    .fold(
-                        rule.reach(targets.voltages, targets.other_voltages, top),
-                        f64::max,
-                    )
-                    .min(every);
+                let own = own_reach(rule, &parts, &targets, top, every);
                 let plan: Vec<f64> = parts
                     .iter()
                     .map(|w| crate::checks::plan_reach(rule, w, own, [true, true]))
@@ -483,7 +525,7 @@ pub fn check_case(
         .zip(&sets)
         .map(|(c, set)| {
             let rule = &rules[c.rule];
-            (checked(c) && matches!(rule.target, Target::Points { .. }))
+            (pointed.is_none() && checked(c) && matches!(rule.target, Target::Points { .. }))
                 .then(|| PointCheck::new(rule, classes(c.rule), set.as_ref().expect("indexed")))
         })
         .collect();
@@ -517,9 +559,10 @@ pub fn check_case(
                 &c.wires,
                 ground_of(rule, targets.ground, targets.surfaces).expect("checked above"),
             )),
-            Target::Points { .. } => {
-                Outcome::Wires(point_checks[n].take().expect("built above").results)
-            }
+            Target::Points { .. } => Outcome::Wires(match &mut pointed {
+                Some(p) => p.take(c.rule).expect("the same rules"),
+                None => point_checks[n].take().expect("built above").results,
+            }),
             Target::SameLine { include_same_phase } => Outcome::Pairs(wire_pairs(
                 rule,
                 &c.wires,

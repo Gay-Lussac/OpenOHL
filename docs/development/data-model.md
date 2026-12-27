@@ -2750,6 +2750,14 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   `found_points::FoundPoints` holds `Report::grow` and `Report::fall`, shared
   with the drawing; `found_points::Paired` reads both as the work sites'
   findings. A saved run and every report are as before.
+- **Point rules a stretch at a time** (2026-12-27; derived, never stored):
+  `ohl_clearance::stretches` — `PointRules::of(rules, case, wires, targets)`
+  and `check(rules, wires, stretch)` for each `Stretch` (`feed`: its points
+  in the order of their source, `squares`: where they are), then
+  `ohl_clearance::case::check_case_with(…, Some(point rules))`: what
+  `check_case` gives with every point at once.
+  `ohl_thermal::limit::Targets::at_section` tells which section is searched
+  next.
 - **Clearance presets** of design-code plugins are such rule files,
   `<plugin>-<name>.ohlr` among the project's rule files, each with a
   weather case file of the same name among its weather case files (the

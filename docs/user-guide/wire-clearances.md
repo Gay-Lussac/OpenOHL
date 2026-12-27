@@ -337,7 +337,8 @@ rule to the ground or points) — and the results say the same.
   shows the wind positions solved, then the LiDAR points read, and the
   time left. Stop keeps the previous results. Its time limit is the
   ground windows' (900 s and 20 s more per million LiDAR points of the
-  rules' classes).
+  rules' classes), for each wind position. The points are read and checked
+  in parts, so a dense survey needs hardly more memory than a light one.
 - **after every edit**: as in the menu.
 - After a run, beside Run: the cases checked and the time it took.
 

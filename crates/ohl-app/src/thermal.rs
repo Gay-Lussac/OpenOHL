@@ -25,7 +25,7 @@
 //!
 //! The model is not changed.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -146,6 +146,42 @@ enum Answer {
         Result<Vec<Option<Drawn>>, String>,
     ),
     Checks(Result<Vec<SectionCheck>, String>),
+}
+
+/// The spans whose points are read together
+/// ([`crate::run_points::RunPoints::beside`]): those of the sections between
+/// the same two structures (the phases of a route).
+struct Beside {
+    /// The group of each section.
+    of: HashMap<String, usize>,
+    /// The chords of each group in plan.
+    groups: Vec<Vec<Vec<[f64; 2]>>>,
+}
+
+impl Beside {
+    fn of(line: &ohl_line::Line) -> Self {
+        let mut ends: HashMap<[&str; 2], usize> = HashMap::new();
+        let (mut of, mut groups) = (HashMap::new(), Vec::new());
+        for (s, chords) in line.sections.iter().zip(ohl_lidar::Corridor::chords(line)) {
+            let mut key =
+                [s.points.first(), s.points.last()].map(|p| p.map_or("", |p| p.structure.as_str()));
+            key.sort_unstable();
+            let k = *ends.entry(key).or_insert(groups.len());
+            if k == groups.len() {
+                groups.push(Vec::new());
+            }
+            groups[k].push(chords);
+            of.insert(s.id.clone(), k);
+        }
+        Self { of, groups }
+    }
+
+    /// The number and the chords of the spans read with section `id`.
+    #[allow(clippy::type_complexity)]
+    fn along(&self, id: &str) -> Result<(usize, &[Vec<[f64; 2]>]), String> {
+        let k = (self.of.get(id)).ok_or_else(|| format!("{id}: no spans to read points along"))?;
+        Ok((*k, &self.groups[*k]))
+    }
 }
 
 /// A clearance run under way.
@@ -661,6 +697,7 @@ impl ThermalWindow {
         self.see_rules(Some(&rules));
         let only = self.scope.keeps_on(model);
         let mode = self.mode;
+        let sizes = crate::run_points::sizes();
         // The ground of the ground rules, named with the results as the
         // clearance checks name theirs (decided 2026-12-07).
         self.ground_notes = crate::check_ground::notes(
@@ -843,7 +880,8 @@ impl ThermalWindow {
                     &wanted,
                     corridor,
                     &scheme,
-                );
+                )
+                .sized(sizes);
                 if points.reads_cloud() {
                     let read = line.reading_wires();
                     let at = match mode {
@@ -859,14 +897,32 @@ impl ThermalWindow {
                         |width| ohl_lidar::Corridor::along_spans(&on.along(&line), width),
                         &crate::run_points::ReadLimit {
                             count: crate::run_points::count(&counts, &wanted),
+                            positions: 1,
                             cancel: &token,
                             progress: None,
                         },
                     )?;
                 }
+                // Too many to be held: those along the section searched.
+                let beside = Beside::of(&on.along(&line));
+                let gaps = points.gaps().cloned();
+                let any = points.any();
+                let points = std::cell::RefCell::new(points);
                 let mut feed = |classes: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)| {
-                    points.feed(classes, visit);
-                    Ok(())
+                    points.borrow().feed(classes, visit)
+                };
+                let mut at_section = |id: &str| {
+                    let (key, chords) = beside.along(id)?;
+                    points.borrow_mut().beside(
+                        key,
+                        chords,
+                        &crate::run_points::ReadLimit {
+                            count: crate::run_points::count(&counts, &wanted),
+                            positions: 1,
+                            cancel: &token,
+                            progress: None,
+                        },
+                    )
                 };
                 let named = named.read();
                 let surfaces: Vec<(String, &ohl_terrain::Terrain)> =
@@ -875,11 +931,12 @@ impl ThermalWindow {
                     ground: ground.as_deref(),
                     surfaces: &surfaces,
                     point_classes: &classes,
-                    points: points.any().then_some(&mut feed as _),
-                    gaps: points.gaps(),
+                    points: any.then_some(&mut feed as _),
+                    at_section: Some(&mut at_section),
+                    gaps: gaps.as_ref(),
                 };
                 let mut answer = run(&mut targets);
-                let mut said = points.said();
+                let mut said = points.borrow().said();
                 said.extend(crate::run_points::notes(
                     &withheld,
                     survey.as_deref(),

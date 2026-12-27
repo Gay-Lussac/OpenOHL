@@ -545,6 +545,7 @@ pub(crate) fn search(l: &LimitArgs, draw: bool) -> Result<Searched, String> {
         surfaces: &surfaces,
         point_classes: prepared.point_classes(),
         points: prepared.has_points.then_some(&mut feed as _),
+        at_section: None,
         gaps: prepared.gaps.as_ref(),
     };
     let started = std::time::Instant::now();
@@ -808,6 +809,7 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
         surfaces: &surfaces,
         point_classes: prepared.point_classes(),
         points: prepared.has_points.then_some(&mut feed as _),
+        at_section: None,
         gaps: prepared.gaps.as_ref(),
     };
     let started = std::time::Instant::now();

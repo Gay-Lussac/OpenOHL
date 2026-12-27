@@ -3220,6 +3220,50 @@ authority (it needs the writer) — in the app's own test (a debug build)
 a synthetic line of 97 structures, 913 ids renamed and 108 twins listed,
 took 6.3 s, during which other users wait.
 
+## The memory of the tree check and the clearances to points (2026-12-27)
+
+Built, in active development (not approved yet). Two checks held much
+more than they needed: the tree check some 500 bytes for each point found
+too near, the clearances all points of the routes (13 bytes each). Now the
+points found are held packed, and the clearances read the points a stretch
+of 4 million at a time ([what was decided](decisions.md)). The results are
+the same to the last bit in every run below (a checksum over the whole
+report).
+
+An invented network, one route worked on (45 structures, 15.8 km), 32 GB
+of memory, builds `bench-fast` taken in turns; other work ran on the
+machine (load 5–60), so the processor's time says more than the clock.
+"16" is 16 points a m² along the whole route, "160" is 160 points a m²
+along a tenth of it. The memory is the program's highest, of which about
+1.4–1.6 GB is there before the check starts.
+
+| | Points | Memory before | after | Time before | after | Processor before | after |
+|---|---|---|---|---|---|---|---|
+| Tree check, 16 | 11.3 million | 5 164 MB | 3 184 MB | 180.0 s | 180.9 s | 1 278 s | 1 278 s |
+| Tree check, 160 | 12.4 million | 4 881 MB | 3 209 MB | 291.5 s | 248.6 s | 1 403 s | 1 345 s |
+| Clearances to points, 16 | 23 million | 2 572–2 607 MB | 2 352–2 457 MB | 31.5–38.1 s | 32.6–42.1 s | 88–89 s | 89–101 s |
+| Clearances to points, 160 | 17 million | 2 469–2 527 MB | 2 358–2 417 MB | 28.6–44.5 s | 23.0–40.5 s | 78–88 s | 79–87 s |
+| The same, 16, five routes | | 3 919 MB | 3 649 MB | 89.2 s | 43.6 s | 232 s | 211 s |
+| Temperature window, 16 | 13.1 million | 2 059 MB | 2 080 MB | 252.7 s | 237.6 s | 1 314 s | 1 312 s |
+| Temperature window, 160 | 14.3 million | 1 953 MB | 1 941 MB | 239.2 s | 277.8 s | 1 391 s | 1 436 s |
+
+- **The tree check** found 5.4 million points too near in both cases; of
+  what it adds to the program, more than half is gone.
+- **The clearances** no longer grow with the number of points: at most
+  three stretches (55 MB each) are held, one being checked, one read, one
+  waiting. One route was run three times each way: 1 174–1 206 thousand
+  million instructions before and 1 084–1 201 after at 16, 1 101–1 114 and
+  1 063–1 117 at 160, so no more work than before; the times differ by the
+  load.
+- **The first form was slower** (one route 30.0 to 45.5 s): nothing was
+  read while a stretch was checked. Reading, looking for places without
+  points and checking now run side by side.
+- **The temperature window** runs the same number of instructions within
+  0.2 % (15 688 and 15 713 thousand million at 160): its times differ by
+  the load. It gains where the points are more than 16 million: each
+  section's temperatures then go over the points along that section, not
+  over all of them.
+
 ## OHL-Server, the Routes and Branches pages (2026-12-24)
 
 The two pages (ROADMAP R6b, C9) on the 12 000-pylon synthetic country
