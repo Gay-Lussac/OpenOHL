@@ -38,9 +38,11 @@ const MORE: &str = "The plan is the pad seen from above: up is ahead along the l
      It is the pad of the leg ahead on the right; the others get the same piles, mirrored. Clicks go \
      in the steps set on the page Measures, with Alt without them. In a row: a click for the first \
      head, one for the last. In a ring: one click for its radius and where it begins. Nothing is \
-     proposed: how many, how far apart, how they lean and how long they are is yours to give. The \
-     whole foundation is drawn blue until they are added. Piles that lean each another way are rows \
-     of their own. Nothing is calculated before Run, and nothing is written into a file before Save.";
+     proposed: how many, how far apart, how they lean, how long they are and what their steel and \
+     grout carry is yours to give, once for all of them. The strengths and the casing can also be \
+     given later, on the page Measures; what is not given is not counted. The whole foundation is \
+     drawn blue until they are added. Piles that lean each another way are rows of their own, all \
+     with the same values. Nothing is calculated before Run, and nothing is written into a file before Save.";
 
 /// Where the rows of piles are.
 const ROWS: &str = "footing.pile";
@@ -494,8 +496,15 @@ impl Piling {
             if ["length", "diameter"].contains(&key.as_str()) {
                 put(&mut values, way, THIN.into());
                 drawn = drawn.or_else(|| Some(format!("Still needed: {name}")));
-            } else if !out.later.contains(name) {
-                out.later.push(name.clone());
+            } else {
+                // (A casing has a length of its own.)
+                let name = match key.strip_prefix("casing.") {
+                    Some(_) => format!("{name} of the casing"),
+                    None => name.clone(),
+                };
+                if !out.later.contains(&name) {
+                    out.later.push(name);
+                }
             }
         }
         let bad = (wrong(&q).into_iter()).find(|w| !self.was_wrong.contains(w));
@@ -1093,6 +1102,59 @@ mod tests {
                 "{heads}"
             );
         }
+    }
+
+    /// What the steel and the grout carry and the casing, given once, are in
+    /// every row; without them the piles can be added too.
+    #[test]
+    fn strengths_and_casing_are_asked_for_once() {
+        let mut t = tool();
+        t.way = Way::Ring;
+        t.away = true;
+        typed_in(
+            &mut t.typed,
+            &[("number", "6"), ("radius", "0.75"), ("rake", "10")],
+        );
+        let pile = "length = \"8 m\"\nbond_length = \"5 m\"\ndiameter = \"200 mm\"\nbar_diameter = \
+                    \"50 mm\"\n";
+        t.take(pile.parse().unwrap());
+        let n = t.plan(None);
+        assert_eq!((n.why.as_deref(), n.rows), (None, 6));
+        assert!(n.later.is_empty(), "{:?}", n.later);
+        // A casing begun.
+        let more = "bar_yield = \"500 MPa\"\nbar_tensile = \"600 MPa\"\nelasticity = \"210 \
+                    GPa\"\ngrout_strength = \"30 MPa\"\ngrout_elasticity = \"25 GPa\"\n";
+        let begun = format!("{pile}{more}[casing]\ndiameter = \"140 mm\"\nwall = \"8 mm\"\n");
+        t.take(begun.parse().unwrap());
+        let n = t.plan(None);
+        assert_eq!(n.why, None);
+        assert_eq!(
+            n.later,
+            ["Length of the casing", "Yield strength of the casing"]
+        );
+        t.take(
+            format!("{begun}length = \"4 m\"\nyield = \"355 MPa\"\n")
+                .parse()
+                .unwrap(),
+        );
+        let n = t.plan(None);
+        assert_eq!((n.why.as_deref(), n.later.len()), (None, 0));
+        let mut p = Picked::<FoundationType>::new(PAD.to_owned());
+        let rows = t.rows(&n.heads, &n.towards);
+        p.doc.edit("piles", None, |d| add(d, &rows)).unwrap();
+        p.follow();
+        let f = p.read.as_ref().unwrap().footing.as_ref().unwrap();
+        assert_eq!(f.piles.len(), 7);
+        // (Every field of the window is one of the page.)
+        let given = t.p.value("footing.pile.1").unwrap().as_table().unwrap();
+        for k in 1..7 {
+            let row = p.value(&format!("footing.pile.{k}")).unwrap();
+            for (key, v) in given {
+                assert_eq!(row.get(key), Some(v), "row {k}: {key}");
+            }
+            assert!(row.get("casing").and_then(|c| c.get("yield")).is_some());
+        }
+        assert!(f.piles[0].casing.is_none(), "the row there was");
     }
 
     /// The foundation changed meanwhile: what is set stays.

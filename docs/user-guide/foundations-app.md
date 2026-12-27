@@ -453,7 +453,8 @@ beginning of a new one. It is always a copy: the other file stays as it is.
 3. Click on the plan: every head; or the first and the last head of the row; or one place on the ring, which
    gives its radius and where it begins. What you click is written into the fields; type there instead if you
    prefer.
-4. Type how many, how they lean, how long they are and their hole.
+4. Type how many, how they lean, how long they are and their hole; then, once for all of them, what the bar and the
+   grout carry, and a casing.
 5. **Add**.
 
 | Control | What it does |
@@ -467,7 +468,9 @@ beginning of a new one. It is always a copy: the other file stays as it is.
 | **Leans by** | Off the upright. Not given: upright. |
 | **each away from the pad's middle** | Each leans straight outwards. Else **Leans towards**, one way for all. |
 | **Values of** | The length, hole, bar, casing and all else as in a row there is. Only where there is one. |
-| **Name** to **Bar** | What all the new piles have; as on the page Measures ([micropiles](#make-or-edit-a-foundation)). |
+| **Name** to **Bar** | What all the new piles have; as on the page Measures ([micropiles](#make-or-edit-a-foundation)). An entry of the [library of parts](#the-library-of-parts) gives what it has; only what is typed beside it is the pile's own. |
+| **Yield strength of the bar** to **Elasticity of the grout** | What the steel and the grout carry, and how stiff they are. They can stay empty: what then is not calculated, the hover of each says. |
+| **Add: Casing** | A steel tube round the upper part of every new pile. How far down it goes is always typed, also with an entry of the library. |
 | **Add** (Enter) | Writes them. Greyed until the heads, the length and the hole are there; its hover says what is not. |
 | **Cancel** (Escape) | Nothing changes. |
 
@@ -475,12 +478,12 @@ beginning of a new one. It is always a copy: the other file stays as it is.
 
 **Good to know:**
 
-- **Nothing is proposed**: no number, spacing, lean, length or bar. What the piles need besides (the bond length, the
-  bar) is listed in the window, and stays *needed* on the page Measures.
+- **Nothing is proposed**: no number, spacing, lean, length, bar or strength. What the piles still need (the bond
+  length, the bar, the wall of a casing begun) is listed in the window, and stays *needed* on the page Measures.
 - The plan is the pad of the leg ahead on the right. The other legs get the same piles, mirrored: what leans outwards
   there leans outwards under every leg.
-- Piles that lean each another way are rows of their own in the file. Set the first ones with a casing and all their
-  values, then use **Values of** for the ring: else each row's casing has to be typed on its own.
+- Piles that lean each another way are rows of their own in the file, all with the values typed here. Changed later, on
+  the page Measures, they are changed row by row: so give the strengths and the casing here.
 - **Undo** takes back all of them in one step.
 
 ### Set bars

@@ -808,7 +808,79 @@ const PILE_BAR: Part = Part::Either(Either {
     ],
 });
 
-/// What piles set together have in common to begin with.
+const PILE_YIELD: Part = Part::One(open(
+    "bar_yield",
+    "Yield strength of the bar",
+    Kind::Quantity(&MPA),
+    NOT_GIVEN,
+    "Without it the steel's strength is not calculated",
+));
+const PILE_TENSILE: Part = Part::One(open(
+    "bar_tensile",
+    "Tensile strength of the bar",
+    Kind::Quantity(&MPA),
+    NOT_GIVEN,
+    "Where it breaks. For a design code's plugin; the calculation does not read it",
+));
+const PILE_ELASTICITY: Part = Part::One(open(
+    "elasticity",
+    "Elasticity of the steel",
+    Kind::Quantity(&GPA),
+    NOT_GIVEN,
+    "Of the bar and the casing. Without it how the piles share the load is not calculated",
+));
+const PILE_GROUT: Part = Part::One(open(
+    "grout_strength",
+    "Strength of the grout",
+    Kind::Quantity(&MPA),
+    NOT_GIVEN,
+    "In compression. Not given: only the steel carries a push, on the safe side",
+));
+const PILE_GROUT_ELASTICITY: Part = Part::One(open(
+    "grout_elasticity",
+    "Elasticity of the grout",
+    Kind::Quantity(&GPA),
+    NOT_GIVEN,
+    "Not given: only the steel is stiff",
+));
+const PILE_CASING: Part = Part::Sub(Sub {
+    key: "casing",
+    title: "Casing",
+    help: "A steel tube that stays round the upper part, from the head down. Its measures less \
+           what rusts away",
+    inline: true,
+    parts: &[
+        Part::One(needed(
+            "diameter",
+            "Outer diameter",
+            Kind::Quantity(&MM),
+            "Of the tube",
+        )),
+        Part::One(needed("wall", "Wall", Kind::Quantity(&MM), "Its thickness")),
+        Part::One(needed(
+            "length",
+            "Length",
+            Kind::Quantity(&M),
+            "From the pad's underside down",
+        )),
+        Part::One(needed(
+            "yield",
+            "Yield strength",
+            Kind::Quantity(&MPA),
+            "Of its steel",
+        )),
+        Part::One(open(
+            "threaded",
+            "Its pieces",
+            Kind::YesNo(["are screwed together", "are not screwed together"]),
+            "not known",
+            "A thread leaves half the wall for bending",
+        )),
+    ],
+});
+
+/// What piles set together have in common: asked for once, for all the rows
+/// they become.
 pub(crate) const PILE_ALIKE: &[Part] = &[
     PILE_NAME,
     PILE_ENTRY,
@@ -816,6 +888,12 @@ pub(crate) const PILE_ALIKE: &[Part] = &[
     PILE_BOND,
     Part::One(PILE_HOLE),
     PILE_BAR,
+    PILE_YIELD,
+    PILE_TENSILE,
+    PILE_ELASTICITY,
+    PILE_GROUT,
+    PILE_GROUT_ELASTICITY,
+    PILE_CASING,
 ];
 
 const PILE: &[Part] = &[
@@ -828,20 +906,8 @@ const PILE: &[Part] = &[
     PILE_ENTRY,
     Part::One(PILE_HOLE),
     PILE_BAR,
-    Part::One(open(
-        "bar_yield",
-        "Yield strength of the bar",
-        Kind::Quantity(&MPA),
-        NOT_GIVEN,
-        "Without it the steel's strength is not calculated",
-    )),
-    Part::One(open(
-        "bar_tensile",
-        "Tensile strength of the bar",
-        Kind::Quantity(&MPA),
-        NOT_GIVEN,
-        "Where it breaks. For a design code's plugin; the calculation does not read it",
-    )),
+    PILE_YIELD,
+    PILE_TENSILE,
     Part::One(open(
         "bar_outside",
         "Width of a hollow bar",
@@ -856,27 +922,9 @@ const PILE: &[Part] = &[
         "none",
         "The diameter of the hole in the bar. For the drawing only",
     )),
-    Part::One(open(
-        "elasticity",
-        "Elasticity of the steel",
-        Kind::Quantity(&GPA),
-        NOT_GIVEN,
-        "Of the bar and the casing. Without it how the piles share the load is not calculated",
-    )),
-    Part::One(open(
-        "grout_strength",
-        "Strength of the grout",
-        Kind::Quantity(&MPA),
-        NOT_GIVEN,
-        "In compression. Not given: only the steel carries a push, on the safe side",
-    )),
-    Part::One(open(
-        "grout_elasticity",
-        "Elasticity of the grout",
-        Kind::Quantity(&GPA),
-        NOT_GIVEN,
-        "Not given: only the steel is stiff",
-    )),
+    PILE_ELASTICITY,
+    PILE_GROUT,
+    PILE_GROUT_ELASTICITY,
     Part::One(open(
         "head",
         "Its head in the pad",
@@ -888,41 +936,7 @@ const PILE: &[Part] = &[
         "Not known: both are calculated and the worse counts, which can cost a factor of three in \
          the moment. That it is held has to be shown",
     )),
-    Part::Sub(Sub {
-        key: "casing",
-        title: "Casing",
-        help: "A steel tube that stays round the upper part, from the head down. Its measures less \
-               what rusts away",
-        inline: true,
-        parts: &[
-            Part::One(needed(
-                "diameter",
-                "Outer diameter",
-                Kind::Quantity(&MM),
-                "Of the tube",
-            )),
-            Part::One(needed("wall", "Wall", Kind::Quantity(&MM), "Its thickness")),
-            Part::One(needed(
-                "length",
-                "Length",
-                Kind::Quantity(&M),
-                "From the pad's underside down",
-            )),
-            Part::One(needed(
-                "yield",
-                "Yield strength",
-                Kind::Quantity(&MPA),
-                "Of its steel",
-            )),
-            Part::One(open(
-                "threaded",
-                "Its pieces",
-                Kind::YesNo(["are screwed together", "are not screwed together"]),
-                "not known",
-                "A thread leaves half the wall for bending",
-            )),
-        ],
-    }),
+    PILE_CASING,
     crate::parts_forms::STATED_LOADS,
     Part::Sub(Sub {
         key: "tested",

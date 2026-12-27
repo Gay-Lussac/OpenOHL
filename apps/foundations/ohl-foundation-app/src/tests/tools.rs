@@ -448,6 +448,7 @@ fn micropiles_are_set_on_the_plan() {
     assert_eq!(says(&h, "Bond length", 0), "", "still needed");
     typed(&mut h, "Bond length", 0, "5 m");
     typed(&mut h, "Diameter of the bar", 0, "40 mm");
+    typed(&mut h, "Yield strength of the bar", 0, "500 MPa");
     // A ring round the chimney, each leaning outwards, the rest as the row.
     click(&mut h, PILES);
     click(&mut h, "In a ring");
@@ -459,6 +460,10 @@ fn micropiles_are_set_on_the_plan() {
     typed(&mut h, "Leans by", 1, "15");
     click(&mut h, "each away from the pad's middle");
     choose(&mut h, "Values of", "row 1");
+    // The strengths and the casing are asked for here, once for all rows. (The
+    // first of each is that of the row there is, on the page.)
+    assert_eq!(says(&h, "Yield strength of the bar", 1), "500 MPa");
+    typed(&mut h, "Strength of the grout", 1, "25 MPa");
     assert!(!is_disabled(&h, "Add"));
     assert!(has(&h, "6 rows: one for each way they lean"));
     look_at_the_feet(&mut h, 2.5);
@@ -470,7 +475,11 @@ fn micropiles_are_set_on_the_plan() {
     h.run_steps(4);
     let text = std::fs::read_to_string(&to).unwrap();
     let f = ohl_foundation_model::foundation::FoundationType::parse(&text).unwrap();
-    assert_eq!(f.footing.unwrap().piles.len(), 7);
+    let piles = f.footing.unwrap().piles;
+    assert_eq!(piles.len(), 7);
+    assert!(piles.iter().all(|p| p.bar_yield.is_some()));
+    let grout = piles.iter().filter(|p| p.grout_strength.is_some()).count();
+    assert_eq!(grout, 6, "the new ones");
     assert_eq!(std::fs::read(&file).unwrap(), before);
     // Escape: nothing added.
     click(&mut h, PILES);
