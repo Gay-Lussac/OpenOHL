@@ -25,6 +25,9 @@ Built, in active development (not approved yet).
   in the line's checks and in OHL-Structure asks the one place that decides these words (`ohl_document::is_warning`); in
   OHL-Structure what the plugin says of its method counts too, not the counts of members in the same note, since those
   members are counted themselves (`ohl_member_check::method_warns`).
+- **Vegetation shows more of its table**: with the questionable trees open below, the table by work site (and by span)
+  showed two rows. The questionable trees' list opens three rows high, not seven (its lower edge is dragged for more),
+  and the window opens 860 px high, 100 more.
 
 ## 2026-12-27 (a string's library label taken off: it keeps all its entry gave)
 

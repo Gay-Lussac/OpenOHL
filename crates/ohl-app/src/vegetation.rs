@@ -1730,7 +1730,9 @@ impl VegetationWindow {
             ctx,
             crate::dockable::Panel::Vegetation,
             CHECK_TITLE,
-            [860.0, 760.0],
+            // Taller than the other checks' (2026-12-26): its table has the
+            // open questionable trees below.
+            [860.0, 860.0],
             &mut open,
             |ui| {
                 // Out of date: said at the top, Run again beside.
@@ -2815,7 +2817,12 @@ fn report_ui(
     // Room for the folds below: the notes, the worst points, the save
     // row, and the questionable trees' list open (2026-11-12: it covered
     // the worst points).
-    let below = check_ui::FOLDS_BELOW + 70.0 + if questionable > 0 { 290.0 } else { 0.0 };
+    let list = if questionable > 0 {
+        QUESTIONABLE_HEIGHT + 74.0
+    } else {
+        0.0
+    };
+    let below = check_ui::FOLDS_BELOW + 30.0 + list;
     if sites.view.choose(ui, report, sites.answer, sites.distance) == Shown::Spans {
         go = span_table(ui, report, rows, below).or(go);
     } else {
@@ -2930,6 +2937,11 @@ pub fn questionable_title(report: &Report) -> String {
     }
 }
 
+/// The questionable trees' list at first, px: three rows whole, its lower
+/// edge dragged for more (2026-12-26: 200, which left the table above it two
+/// rows).
+const QUESTIONABLE_HEIGHT: f32 = 96.0;
+
 /// The questionable points (decided 2026-11-11), folded open when there
 /// are some: where each is, the span it is near (a click goes there) and
 /// why it could not be checked, in a list of a fixed height.
@@ -2958,7 +2970,7 @@ fn questionable_ui(ui: &mut egui::Ui, report: &Report) -> Option<Selection> {
         help::list(
             ui,
             "vegetation-list-questionable",
-            200.0,
+            QUESTIONABLE_HEIGHT,
             egui::ScrollArea::vertical().id_salt("vegetation-questionable-rows"),
             |ui| {
                 egui::Grid::new("vegetation-questionable-grid")

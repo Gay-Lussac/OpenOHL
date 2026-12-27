@@ -177,7 +177,7 @@ added, left out or changed, and changing it does not run the check again
 (about 0.1 s for 100 000 findings). A run saved before the work sites has
 to be run again to see them.
 
-![The Results tab, by work site: under the verdict the notes in red, then a row per site with its points, worst margins, size, area, middle and spans, the grouping distance above](../images/analyses/vegetation-sites.png)
+![The Results tab, by work site: under the verdict the notes in red, then a row per site with its points, worst margins, size, area, middle and spans, the grouping distance above; below, the questionable trees with the span each is near and why its fall-in is not checked](../images/analyses/vegetation-sites.png)
 
 *The work sites of the same run, invented trees: 16 at a grouping distance of 10 m.*
 
@@ -237,7 +237,7 @@ changes; only the warnings (*NOT ON THE SAFE SIDE …*, a band margin
 below 0.15 m), what blocks **Run** and the solves a windy case needs stay
 written under the fields. The units are in the labels.
 
-![The Vegetation window, Setup tab: 1 What it checks, 2 Scope, 3 Rules for grow-in and fall-in, 4 Model folded, 5 Colours, the Run footer](../images/analyses/vegetation-setup.png)
+![The Vegetation window, Setup tab: 1 What it checks, 2 Scope, 3 Rules for grow-in and fall-in, 4 Model folded, the Run footer](../images/analyses/vegetation-setup.png)
 
 *The Setup tab on the synthetic example line with invented trees beside it, a required clearance of 6 m, measured radially.*
 

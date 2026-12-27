@@ -1098,6 +1098,27 @@ fn the_findings_in_work_sites() {
     h.run_steps(2);
     h.get_by_label_contains("grouping distance [m]");
     h.get_by_label("Worst grow-in [m]");
+    // The questionable trees' list open below, the table still shows five
+    // rows whole (2026-12-26; before, two).
+    let bottom = h.get_by_label_contains("Questionable trees (").rect().top();
+    let seen = sites.sites.iter().filter(|s| {
+        let at = format!("{:.1}, {:.1}", s.centre[0], s.centre[1]);
+        let row = h.query_by_label(&at);
+        row.is_some_and(|n| n.rect().bottom() < bottom)
+    });
+    assert!(seen.count() >= 5);
+    // What is reserved below the table is enough: the window does not grow
+    // frame after frame.
+    let footer = |h: &Harness<'_, App>| h.get_by_label("Run").rect().top();
+    let at = footer(&h);
+    h.run_steps(10);
+    assert_eq!(footer(&h), at);
+    h.get_by_label("by span").click();
+    h.run_steps(10);
+    assert_eq!(footer(&h), at);
+    h.get_by_label(&format!("by work site ({})", sites.sites.len()))
+        .click();
+    h.run_steps(2);
     {
         // Another distance: the same findings in other sites, not run
         // again.
