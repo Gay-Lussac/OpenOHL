@@ -168,6 +168,7 @@ impl StringForm {
                     limits: own_limits(model, id, x),
                     post: crate::editors::PostRow::of(model, id, x),
                     ratings: crate::editors::own_ratings(model, id, x),
+                    shapes: x.shapes.clone(),
                     given: None,
                 }
             })
@@ -459,6 +460,7 @@ impl StringForm {
         x.compression = compression;
         x.limits = limits;
         x.ratings = ratings;
+        x.shapes = shapes;
         x.post.post = post;
         x.post.cantilever_load = cantilever_load;
         x.post.ice_diameter = ice_diameter;
@@ -470,7 +472,6 @@ impl StringForm {
             entry: LibraryString::of(a),
             before,
             after,
-            shapes,
         }));
         Ok(())
     }
@@ -481,15 +482,13 @@ impl StringForm {
     /// (its shapes would count twice, its own and the entry's); a V's are
     /// not looked for.
     fn applied<'a>(&self, x: &'a StringRow) -> std::borrow::Cow<'a, StringRow> {
-        let near = |a: f64, b: f64, step: f64| (a - b).abs() < step;
-        // Within the steps an entry is looked for in.
         let unchanged = x.given.as_deref().is_some_and(|g| {
-            let e = &g.entry;
-            !g.v && self.is_strain(x) == e.strain
-                && self.length(x).is_some_and(|l| near(l, e.length, 1e-3))
-                && near(x.weight, e.weight, 0.1)
-                && near(x.wind_area, e.wind_area, 1e-4)
-                && x.stiffness.is_none_or(|s| near(s, e.stiffness, 1.0))
+            let strain = self.is_strain(x);
+            self.length(x).is_some_and(|length| {
+                !g.v && g
+                    .entry
+                    .is_found_by(strain, length, x.weight, x.wind_area, x.stiffness)
+            })
         });
         let mut x = std::borrow::Cow::Borrowed(x);
         if unchanged {
@@ -628,6 +627,7 @@ impl StringForm {
                 limits: own_limits(model, &self.structure, x),
                 post: crate::editors::PostRow::of(model, &self.structure, x),
                 ratings: crate::editors::own_ratings(model, &self.structure, x),
+                shapes: x.shapes.clone(),
                 given: None,
             });
             self.opened.0.push(x.label.clone());
@@ -1005,14 +1005,6 @@ impl StringForm {
                 unlinked: false,
             });
         }
-        // The strings' own volumes (not edited here: the String library
-        // and the line file) kept.
-        let own_shapes: std::collections::BTreeMap<String, Vec<ohl_structures::StringShape>> = s
-            .strings
-            .iter()
-            .filter(|x| !x.shapes.is_empty())
-            .map(|x| (x.label.clone(), x.shapes.clone()))
-            .collect();
         let (strings, wires) = &self.opened;
         s.strings.retain(|x| !strings.contains(&x.label));
         s.wires.retain(|w| !wires.contains(&w.label));
@@ -1045,10 +1037,7 @@ impl StringForm {
                 max_swing_deg: x.limits.max_swing_deg,
                 max_swing_across_deg: x.limits.max_swing_across_deg,
                 max_swing_along_deg: x.limits.max_swing_along_deg,
-                shapes: match &x.given {
-                    Some(g) => g.shapes.clone(),
-                    None => own_shapes.get(&x.label).cloned().unwrap_or_default(),
-                },
+                shapes: x.shapes.clone(),
                 post: x.post.post,
                 hinged: x.post.post && x.post.hinged,
                 cantilever_load: x.post.cantilever_load.filter(|_| x.post.post),
@@ -1199,8 +1188,27 @@ fn preset_ui(ui: &mut egui::Ui, f: &mut StringForm, model: &Model) {
 }
 
 impl LibraryString {
+    /// Whether a string of these values and no library label is given this
+    /// entry ([`ohl_line::Line::catalogue_strings`], for an entry not a
+    /// V's), within the steps it is looked for in, not less.
+    pub fn is_found_by(
+        &self,
+        strain: bool,
+        length: f64,
+        weight: f64,
+        wind_area: f64,
+        stiffness: Option<f64>,
+    ) -> bool {
+        let near = |a: f64, b: f64, step: f64| (a - b).abs() < step;
+        strain == self.strain
+            && near(length, self.length, 1e-3)
+            && near(weight, self.weight, 0.1)
+            && near(wind_area, self.wind_area, 1e-4)
+            && stiffness.is_none_or(|s| near(s, self.stiffness, 1.0))
+    }
+
     /// What a string takes from assembly `a` (a V's: each leg's half).
-    fn of(a: &ohl_structures::InsulatorAssembly) -> Self {
+    pub fn of(a: &ohl_structures::InsulatorAssembly) -> Self {
         use ohl_structures::AssemblyKind as K;
         let share = if a.kind == K::VString { 0.5 } else { 1.0 };
         Self {
@@ -1234,6 +1242,7 @@ impl StringRow {
         back(&mut self.stiffness, &b.stiffness, &a.stiffness);
         back(&mut self.compression, &b.compression, &a.compression);
         back(&mut self.ratings, &b.ratings, &a.ratings);
+        back(&mut self.shapes, &b.shapes, &a.shapes);
         back(&mut self.strain, &b.strain, &a.strain);
         let (now, b_, a_) = (&mut self.limits, &b.limits, &a.limits);
         back(&mut now.max_load, &b_.max_load, &a_.max_load);

@@ -16,14 +16,14 @@ use ohl_line::{InsulatorString, Structure};
 use ohl_structures::Freedom;
 
 /// The strings window of string `label` of `structure` and its row there.
-fn opened(m: &model::Model, structure: &str, label: &str) -> (StringForm, usize) {
+pub(super) fn opened(m: &model::Model, structure: &str, label: &str) -> (StringForm, usize) {
     let f = StringForm::of_string(m, structure, label).unwrap();
     let k = f.strings.iter().position(|x| x.label == label).unwrap();
     (f, k)
 }
 
 /// The stored line with `f` applied.
-fn applied(m: &model::Model, f: StringForm) -> ohl_line::Line {
+pub(super) fn applied(m: &model::Model, f: StringForm) -> ohl_line::Line {
     let (_, command) = Form::String(f).command(m, false).unwrap();
     let ohl_session::Command::Put { id, value, .. } = command else {
         panic!("not a structure");
@@ -36,7 +36,7 @@ fn applied(m: &model::Model, f: StringForm) -> ohl_line::Line {
 
 /// [`fields`] without the weight and the geometry (read back from where the
 /// points stand).
-fn kept(x: &InsulatorString) -> serde_json::Map<String, serde_json::Value> {
+pub(super) fn kept(x: &InsulatorString) -> serde_json::Map<String, serde_json::Value> {
     let mut m = fields(x);
     for name in ["weight", "length", "angle_deg", "direction_deg"] {
         m.remove(name);
@@ -45,7 +45,7 @@ fn kept(x: &InsulatorString) -> serde_json::Map<String, serde_json::Value> {
 }
 
 /// A solid's kind and its numbers, as it is printed.
-fn numbers(c: &ohl_clearance::volumes::Convex) -> (String, Vec<f64>) {
+pub(super) fn numbers(c: &ohl_clearance::volumes::Convex) -> (String, Vec<f64>) {
     let text = format!("{c:?}");
     let kind = text.split(['(', ' ', '{']).next().unwrap().to_owned();
     let numbers = text

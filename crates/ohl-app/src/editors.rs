@@ -292,6 +292,9 @@ pub struct StringRow {
     /// What its own ratings are (line file version 27, decided
     /// 2026-12-08): failing loads or design values; none: not stated.
     pub ratings: Option<ohl_structures::RatingKind>,
+    /// Its own shapes, or its structure type's (what the internal
+    /// clearances measure to; not edited here, kept on Apply).
+    pub shapes: Vec<ohl_structures::StringShape>,
     /// "(given here)" chosen in the window: what it took over from its
     /// library entry.
     pub given: Option<Box<GivenHere>>,
@@ -309,8 +312,6 @@ pub struct GivenHere {
     before: StringRow,
     /// The row just after, the entry's values its own.
     after: StringRow,
-    /// Its shapes from now on: its own over the entry's.
-    shapes: Vec<ohl_structures::StringShape>,
 }
 
 /// A string's post insulator values in an editor ([`StringRow::post`]):
