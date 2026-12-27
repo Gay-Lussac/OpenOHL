@@ -18,8 +18,9 @@ use eframe::egui;
 use eframe::egui_wgpu;
 use ohl_line::{InsulatorString, Line, Structure, StructurePoint, WirePoint};
 use ohl_session::{Command, Kind};
-use ohl_structures::structures::to_local;
-use ohl_structures::{InsulatorLibrary, LibraryItem, StructureType};
+use ohl_structures::structures::{self, PlacedPoint, PlacedString, PlacedWire, to_local};
+use ohl_structures::{Along, InsulatorLibrary, InsulatorLimits, LibraryItem, StringShape};
+use ohl_structures::{ShapeKind, StructureType};
 use toml_edit::{Array, ArrayOfTables, DocumentMut, Item, Table, Value};
 
 /// A structure without a type, being edited.
@@ -33,8 +34,9 @@ pub struct PlacedEditor {
     saved: String,
     /// The editor.
     pub workspace: crate::type_workspace::Workspace,
-    /// Its strings' axial stiffness (a type has none): kept by label.
-    stiffness: BTreeMap<String, f64>,
+    /// Its strings' axial stiffness (a type has none), by label, with the
+    /// library label each had: another entry gives its own.
+    stiffness: BTreeMap<String, (Option<String>, f64)>,
     /// What the last action did (or why not: `true`).
     pub message: Option<(String, bool)>,
     /// Make it a type: the id being typed.
@@ -84,134 +86,273 @@ pub fn type_id(text: &str) -> String {
         .collect()
 }
 
-/// Structure `s` (its own items) as a structure type in its axes.
-pub fn as_type(s: &Structure) -> DocumentMut {
-    let local = |p: [f64; 3]| to_local(s.position, s.orientation_deg, p);
-    let mut doc = DocumentMut::new();
-    doc.insert("format", toml_edit::value("ohl-structure"));
-    // Version 4 only where a string gives limits, 13 where one is a post
-    // (an older program reads the rest).
-    let limits = s.strings.iter().any(|x| !x.limits().is_empty());
-    let version = if s.strings.iter().any(|x| x.ice_diameter.is_some()) {
-        // A fixed post's ice diameter (2026-12-26).
-        i64::from(ohl_structures::structures::ICE_DIAMETER_VERSION)
-    } else if s.strings.iter().any(|x| x.ratings.is_some()) {
-        // What the ratings are (2026-12-08).
-        i64::from(ohl_structures::structures::RATINGS_VERSION)
-    } else if s.strings.iter().any(|x| x.hinge_friction_nm.is_some()) {
-        // A hinge friction (2026-11-15).
-        i64::from(ohl_structures::structures::HINGE_FRICTION_VERSION)
-    } else if s.strings.iter().any(|x| x.post) {
-        i64::from(ohl_structures::structures::POST_VERSION)
-    } else if limits {
-        4
-    } else {
-        2
+/// A string's own shape as a `[[string.shape]]` table.
+fn shape_table(shape: &StringShape) -> Table {
+    // The sizes its kind does not take are 0, and are not written.
+    let StringShape {
+        name,
+        kind,
+        state,
+        at,
+        diameter,
+        end_diameter,
+        length,
+        width,
+        depth,
+        tube,
+        offset: [across, along],
+        shared,
+    } = shape.clone().sizes_of_its_kind();
+    let mut t = Table::new();
+    t.insert("name", toml_edit::value(name));
+    t.insert("kind", toml_edit::value(kind.as_str()));
+    t.insert("state", toml_edit::value(state.as_str()));
+    match at {
+        Along::Fraction(x) => t.insert("at_fraction", toml_edit::value(x)),
+        Along::Metres(m) => t.insert("at", toml_edit::value(format!("{m} m"))),
     };
-    doc.insert("version", toml_edit::value(version));
-    doc.insert("id", toml_edit::value(type_id(&s.id)));
-    doc.insert("name", toml_edit::value(format!("structure {}", s.id)));
-    doc.insert("kind", toml_edit::value("other"));
-    let text = |t: &mut Table, k: &str, v: &str| {
-        if !v.trim().is_empty() {
-            t.insert(k, toml_edit::value(v.trim()));
+    for (key, v) in [
+        ("diameter", diameter),
+        ("end_diameter", end_diameter),
+        ("length", length),
+        ("width", width),
+        ("depth", depth),
+        ("tube", tube),
+        ("offset_across", across),
+        ("offset_along", along),
+    ] {
+        // A cone's point: a diameter of 0, written.
+        if v != 0.0 || (key == "diameter" && kind == ShapeKind::Cone) {
+            t.insert(key, toml_edit::value(format!("{v} m")));
+        }
+    }
+    if shared {
+        t.insert("shared", toml_edit::value(true));
+    }
+    t
+}
+
+/// The oldest file version that holds what `strings` give (an older program
+/// reads the rest).
+fn version(strings: &[InsulatorString]) -> u32 {
+    let any = |f: fn(&InsulatorString) -> bool| strings.iter().any(f);
+    [
+        // A fixed post's ice diameter (2026-12-26).
+        (
+            any(|x| x.ice_diameter.is_some()),
+            structures::ICE_DIAMETER_VERSION,
+        ),
+        // What the ratings are (2026-12-08).
+        (any(|x| x.ratings.is_some()), structures::RATINGS_VERSION),
+        // A hinge friction (2026-11-15).
+        (
+            any(|x| x.hinge_friction_nm.is_some()),
+            structures::HINGE_FRICTION_VERSION,
+        ),
+        (any(|x| x.post), structures::POST_VERSION),
+        // Its own shapes (2026-10-25).
+        (any(|x| !x.shapes.is_empty()), SHAPES_VERSION),
+        (any(|x| !x.limits().is_empty()), 4),
+    ]
+    .into_iter()
+    .find_map(|(given, v)| given.then_some(v))
+    .unwrap_or(2)
+}
+
+/// The structure file version of a string's own shapes (`[[string.shape]]`,
+/// 2026-10-25).
+const SHAPES_VERSION: u32 = 7;
+
+/// `v` in words, where there are any, as `key` of `t`.
+fn text(t: &mut Table, key: &str, v: &str) {
+    if !v.trim().is_empty() {
+        t.insert(key, toml_edit::value(v.trim()));
+    }
+}
+
+/// A string as a `[[string]]` table.
+fn string_table(x: &InsulatorString) -> Table {
+    let InsulatorString {
+        description,
+        label,
+        top,
+        wire,
+        insulator,
+        weight,
+        wind_area,
+        compression,
+        strain,
+        max_load,
+        max_swing_deg,
+        max_swing_across_deg,
+        max_swing_along_deg,
+        shapes,
+        post,
+        hinged,
+        hinge_friction_nm,
+        cantilever_load,
+        ice_diameter,
+        exit_angle_deg,
+        exit_direction_deg,
+        ratings,
+        // From where its wire point is.
+        length: _,
+        angle_deg: _,
+        direction_deg: _,
+        // A type's string has none: kept beside the document.
+        stiffness: _,
+    } = x;
+    let mut t = Table::new();
+    t.insert("label", toml_edit::value(label.clone()));
+    t.insert("top", toml_edit::value(top.clone()));
+    t.insert("wire", toml_edit::value(wire.clone()));
+    if let Some(i) = insulator {
+        t.insert("insulator", toml_edit::value(i.clone()));
+    }
+    t.insert("weight", toml_edit::value(format!("{weight} N")));
+    if *wind_area > 0.0 {
+        t.insert("wind_area", toml_edit::value(format!("{wind_area} m²")));
+    }
+    if let Some(c) = compression {
+        t.insert("compression", toml_edit::value(format!("{c} N")));
+    }
+    if *strain {
+        t.insert("strain", toml_edit::value(true));
+    }
+    if let Some(l) = max_load {
+        t.insert("max_load", toml_edit::value(format!("{l} N")));
+    }
+    if let Some(k) = ratings {
+        t.insert("ratings", toml_edit::value(k.as_str()));
+    }
+    let mut angle = |k: &str, a: &Option<f64>| {
+        if let Some(a) = a {
+            t.insert(k, toml_edit::value(format!("{a} deg")));
         }
     };
+    angle("max_swing", max_swing_deg);
+    angle("max_swing_across", max_swing_across_deg);
+    angle("max_swing_along", max_swing_along_deg);
+    // A post insulator (2026-11-15): its fields, as the line has them
+    // (before, the editor dropped them: Apply made a post a string).
+    if *post {
+        angle("exit_angle", exit_angle_deg);
+        angle("exit_direction", exit_direction_deg);
+        t.insert("post", toml_edit::value(true));
+        if *hinged {
+            t.insert("hinged", toml_edit::value(true));
+            if let Some(f) = hinge_friction_nm {
+                t.insert("hinge_friction_nm", toml_edit::value(*f));
+            }
+        }
+        if let Some(c) = cantilever_load {
+            t.insert("cantilever_load", toml_edit::value(format!("{c} N")));
+        }
+        if let Some(d) = ice_diameter {
+            t.insert("ice_diameter", toml_edit::value(format!("{d} m")));
+        }
+    }
+    text(&mut t, "description", description);
+    if !shapes.is_empty() {
+        let tables = shapes.iter().map(shape_table).collect();
+        t.insert("shape", Item::ArrayOfTables(tables));
+    }
+    t
+}
+
+/// Structure `s` (its own items) as a structure type in its axes.
+///
+/// Every field of a structure, a point, a wire point and a string is named,
+/// without `..`: a new one does not build before somebody says how the window
+/// keeps it. The way back is [`PlacedEditor::structure`].
+pub fn as_type(s: &Structure) -> DocumentMut {
+    let Structure {
+        id,
+        position,
+        orientation_deg,
+        // In the document.
+        points: own_points,
+        strings: own_strings,
+        wires: own_wires,
+        members,
+        // A type's (this one has none), or not of the window: kept as
+        // stored.
+        structure_type: _,
+        extension: _,
+        legs: _,
+        description: _,
+        height_adjust: _,
+        omit: _,
+        omit_sets: _,
+        routes: _,
+        weather_groups: _,
+        soil_resistivity_ohm_m: _,
+        earthing_resistance_ohm: _,
+        local: _,
+        load_cases: _,
+        no_load_cases: _,
+        foot_movements: _,
+        foundation: _,
+        fields: _,
+    } = s;
+    let local = |p: [f64; 3]| to_local(*position, *orientation_deg, p);
+    let mut doc = DocumentMut::new();
+    doc.insert("format", toml_edit::value("ohl-structure"));
+    let version = i64::from(version(own_strings));
+    doc.insert("version", toml_edit::value(version));
+    doc.insert("id", toml_edit::value(type_id(id)));
+    doc.insert("name", toml_edit::value(format!("structure {id}")));
+    doc.insert("kind", toml_edit::value("other"));
     let mut points = ArrayOfTables::new();
-    for p in &s.points {
+    for p in own_points {
+        let StructurePoint {
+            description,
+            label,
+            position,
+            // Of a typed structure only.
+            joint: _,
+            offset: _,
+            unlinked: _,
+        } = p;
         let mut t = Table::new();
-        t.insert("label", toml_edit::value(p.label.clone()));
-        t.insert("point", point(local(p.position)));
-        text(&mut t, "description", &p.description);
+        t.insert("label", toml_edit::value(label.clone()));
+        t.insert("point", point(local(*position)));
+        text(&mut t, "description", description);
         points.push(t);
     }
     let mut wires = ArrayOfTables::new();
-    for w in &s.wires {
+    for w in own_wires {
+        let WirePoint {
+            description,
+            label,
+            position,
+            set,
+            weight,
+        } = w;
         let mut t = Table::new();
-        t.insert("label", toml_edit::value(w.label.clone()));
-        if let Some(set) = w.set {
-            t.insert("set", toml_edit::value(i64::from(set)));
+        t.insert("label", toml_edit::value(label.clone()));
+        if let Some(set) = set {
+            t.insert("set", toml_edit::value(i64::from(*set)));
         }
-        t.insert("point", point(local(w.position)));
-        if w.weight > 0.0 {
-            t.insert("weight", toml_edit::value(format!("{} N", w.weight)));
+        t.insert("point", point(local(*position)));
+        if *weight > 0.0 {
+            t.insert("weight", toml_edit::value(format!("{weight} N")));
         }
-        text(&mut t, "description", &w.description);
+        text(&mut t, "description", description);
         wires.push(t);
     }
     let mut strings = ArrayOfTables::new();
-    for x in &s.strings {
-        let mut t = Table::new();
-        t.insert("label", toml_edit::value(x.label.clone()));
-        t.insert("top", toml_edit::value(x.top.clone()));
-        t.insert("wire", toml_edit::value(x.wire.clone()));
-        if let Some(i) = &x.insulator {
-            t.insert("insulator", toml_edit::value(i.clone()));
-        }
-        t.insert("weight", toml_edit::value(format!("{} N", x.weight)));
-        if x.wind_area > 0.0 {
-            t.insert("wind_area", toml_edit::value(format!("{} m²", x.wind_area)));
-        }
-        if let Some(c) = x.compression {
-            t.insert("compression", toml_edit::value(format!("{c} N")));
-        }
-        if x.strain {
-            t.insert("strain", toml_edit::value(true));
-        }
-        if let Some(l) = x.max_load {
-            t.insert("max_load", toml_edit::value(format!("{l} N")));
-        }
-        if let Some(k) = x.ratings {
-            t.insert("ratings", toml_edit::value(k.as_str()));
-        }
-        for (k, a) in [
-            ("max_swing", x.max_swing_deg),
-            ("max_swing_across", x.max_swing_across_deg),
-            ("max_swing_along", x.max_swing_along_deg),
-        ] {
-            if let Some(a) = a {
-                t.insert(k, toml_edit::value(format!("{a} deg")));
-            }
-        }
-        // A post insulator (2026-11-15): its fields, as the line has them
-        // (before, the editor dropped them: Apply made a post a string).
-        if x.post {
-            t.insert("post", toml_edit::value(true));
-            if x.hinged {
-                t.insert("hinged", toml_edit::value(true));
-                if let Some(f) = x.hinge_friction_nm {
-                    t.insert("hinge_friction_nm", toml_edit::value(f));
-                }
-            }
-            if let Some(c) = x.cantilever_load {
-                t.insert("cantilever_load", toml_edit::value(format!("{c} N")));
-            }
-            if let Some(d) = x.ice_diameter {
-                t.insert("ice_diameter", toml_edit::value(format!("{d} m")));
-            }
-            for (k, a) in [
-                ("exit_angle", x.exit_angle_deg),
-                ("exit_direction", x.exit_direction_deg),
-            ] {
-                if let Some(a) = a {
-                    t.insert(k, toml_edit::value(format!("{a} deg")));
-                }
-            }
-        }
-        text(&mut t, "description", &x.description);
-        strings.push(t);
+    for x in own_strings {
+        strings.push(string_table(x));
     }
     let mut body = ArrayOfTables::new();
-    for m in &s.members {
-        let mut a = Array::new();
-        for p in m {
-            let q = local(*p);
-            let mut v = Array::new();
-            for c in q {
-                v.push(format!("{:.3} m", if c.abs() < 5e-4 { 0.0 } else { c }));
-            }
-            a.push(Value::Array(v));
-        }
+    for m in members {
+        // Exactly, as the points (to the millimetre before: every Apply
+        // moved the lines drawn by up to half a millimetre).
+        let a: Array = m
+            .iter()
+            .filter_map(|p| point(local(*p)).into_value().ok())
+            .collect();
         let mut t = Table::new();
         t.insert("points", Item::Value(Value::Array(a)));
         body.push(t);
@@ -257,7 +398,7 @@ impl PlacedEditor {
             stiffness: s
                 .strings
                 .iter()
-                .filter_map(|x| Some((x.label.clone(), x.stiffness?)))
+                .filter_map(|x| Some((x.label.clone(), (x.insulator.clone(), x.stiffness?))))
                 .collect(),
             message: None,
             type_id: None,
@@ -290,63 +431,121 @@ impl PlacedEditor {
             .ok_or_else(|| format!("no structure {}", self.id))?
             .clone();
         let placed = t.place_strings(s.position, s.orientation_deg, None, insulators)?;
+        // Every field named here too, both ways ([`as_type`]).
         s.points = placed
             .points
             .into_iter()
-            .map(|p| StructurePoint {
-                label: p.label,
-                position: p.position,
-                description: p.description,
-                ..Default::default()
+            .map(|p| {
+                let PlacedPoint {
+                    label,
+                    description,
+                    position,
+                } = p;
+                StructurePoint {
+                    description,
+                    label,
+                    position,
+                    joint: None,
+                    offset: [0.0; 3],
+                    unlinked: false,
+                }
             })
             .collect();
         s.wires = placed
             .wires
             .into_iter()
-            .map(|w| WirePoint {
-                label: w.label,
-                position: w.position,
-                set: w.set,
-                weight: w.weight,
-                description: w.description,
+            .map(|w| {
+                let PlacedWire {
+                    label,
+                    description,
+                    position,
+                    set,
+                    weight,
+                } = w;
+                WirePoint {
+                    description,
+                    label,
+                    position,
+                    set,
+                    weight,
+                }
             })
             .collect();
-        s.strings = placed
-            .strings
-            .into_iter()
-            .map(|x| InsulatorString {
-                stiffness: self.stiffness.get(&x.label).copied(),
-                wind_area: x.wind_area,
-                label: x.label,
-                top: x.top,
-                wire: x.wire,
-                insulator: x.insulator,
-                weight: x.weight,
-                compression: x.compression,
-                strain: x.strain,
-                description: x.description,
-                max_load: x.limits.max_load,
-                max_swing_deg: x.limits.max_swing_deg,
-                max_swing_across_deg: x.limits.max_swing_across_deg,
-                max_swing_along_deg: x.limits.max_swing_along_deg,
-                post: x.post,
-                hinged: x.hinged,
-                cantilever_load: x.cantilever_load,
-                exit_angle_deg: x.exit_angle_deg,
-                exit_direction_deg: x.exit_direction_deg,
-                hinge_friction_nm: x.hinge_friction_nm,
-                ratings: x.ratings,
-                ice_diameter: x.ice_diameter,
-                // From its wire point as placed here.
-                ..Default::default()
-            })
-            .collect();
+        s.strings = placed.strings.into_iter().map(|x| self.string(x)).collect();
         s.members = if t.members.is_empty() && t.body.is_empty() {
             Default::default()
         } else {
             t.place_stick(s.position, s.orientation_deg, None)?
         };
         Ok(s)
+    }
+
+    /// A string of the document as the structure's own.
+    fn string(&self, x: PlacedString) -> InsulatorString {
+        let PlacedString {
+            label,
+            description,
+            top,
+            wire,
+            insulator,
+            weight,
+            compression,
+            wind_area,
+            // Its library entry's: taken from there when the line is
+            // resolved.
+            stiffness: _,
+            strain,
+            limits:
+                InsulatorLimits {
+                    max_load,
+                    max_swing_deg,
+                    max_swing_across_deg,
+                    max_swing_along_deg,
+                },
+            shapes,
+            post,
+            hinged,
+            cantilever_load,
+            exit_angle_deg,
+            exit_direction_deg,
+            hinge_friction_nm,
+            ratings,
+            ice_diameter,
+        } = x;
+        let stiffness = self
+            .stiffness
+            .get(&label)
+            .filter(|(entry, _)| *entry == insulator)
+            .map(|(_, ea)| *ea);
+        InsulatorString {
+            description,
+            label,
+            top,
+            wire,
+            // From its wire point as placed here.
+            length: 0.0,
+            angle_deg: 0.0,
+            direction_deg: 0.0,
+            weight,
+            insulator,
+            wind_area,
+            stiffness,
+            compression,
+            strain,
+            max_load,
+            max_swing_deg,
+            max_swing_across_deg,
+            max_swing_along_deg,
+            shapes,
+            post,
+            hinged,
+            hinge_friction_nm,
+            cantilever_load,
+            exit_angle_deg,
+            exit_direction_deg,
+            ratings,
+            ice_diameter,
+        }
     }
 
     /// The command putting the document on the structure.
@@ -686,5 +885,181 @@ mod tests {
         let s = p.structure(&iced, &InsulatorLibrary::default()).unwrap();
         assert_eq!(s.strings[0].ice_diameter, Some(0.22));
         assert_eq!(s.strings[1].ice_diameter, None);
+    }
+
+    /// A structure without a type whose every field is given, written out as
+    /// a type and read back: nothing of it lost. Its strings' shapes were
+    /// until 2026-12-27, one of each kind here. Every value INVENTED.
+    #[test]
+    fn the_structure_editor_loses_no_field() {
+        use ohl_structures::{ElectricalState, RatingKind};
+        let shape = |name: &str, kind, state| StringShape::new(name, kind, state);
+        let shapes = vec![
+            StringShape {
+                at: Along::Metres(0.35),
+                offset: [0.125, -0.2],
+                shared: true,
+                ..shape("horn \"A\"", ShapeKind::Sphere, ElectricalState::Grounded)
+            },
+            shape("rod", ShapeKind::Cylinder, ElectricalState::Insulated),
+            StringShape {
+                at: Along::Fraction(1.0),
+                width: 0.61,
+                ..shape("yoke", ShapeKind::Box, ElectricalState::Electrified)
+            },
+            StringShape {
+                diameter: 0.0,
+                end_diameter: 0.17,
+                ..shape("cone", ShapeKind::Cone, ElectricalState::Grounded)
+            },
+            shape("ring", ShapeKind::Torus, ElectricalState::Electrified),
+        ];
+        let position = [100.0, 50.0, 7.0];
+        let at = |p| structures::to_global(position, 33.3, p);
+        let point = |label: &str, p| StructurePoint {
+            description: format!("point {label}"),
+            ..StructurePoint::at(label, at(p))
+        };
+        let wire = |label: &str, p, set| WirePoint {
+            description: format!("wire point {label}"),
+            label: label.into(),
+            position: at(p),
+            set,
+            weight: 120.5,
+        };
+        let string = |label: &str, top: &str, wire: &str| InsulatorString {
+            description: format!("string {label}"),
+            label: label.into(),
+            top: top.into(),
+            wire: wire.into(),
+            weight: 450.25,
+            wind_area: 0.31,
+            stiffness: Some(2.5e7),
+            max_load: Some(120_000.0),
+            max_swing_deg: Some(61.0),
+            max_swing_across_deg: Some(52.0),
+            max_swing_along_deg: Some(43.0),
+            ratings: Some(RatingKind::DesignValue),
+            ..Default::default()
+        };
+        let mut line = Line::from_json(
+            r#"{"format": "ohl-line", "version": 17, "name": "x", "crs": "local",
+                "structures": [{"id": "T1", "position": [0, 0, 0]}], "sections": []}"#,
+        )
+        .unwrap();
+        let mut s = Structure {
+            position,
+            orientation_deg: 33.3,
+            description: "a structure".into(),
+            points: vec![
+                point("A1", [0.1234567, 0.0, 28.4]),
+                point("A2", [0.0, 0.0, 26.0]),
+                point("A3", [0.0, 0.0, 27.5]),
+            ],
+            wires: vec![
+                wire("W1", [0.1234567, 0.0, 24.9], Some(1)),
+                wire("W2", [1.5, 0.0, 26.0], Some(2)),
+                wire("W3", [0.0, 3.1, 27.4], None),
+                wire("W4", [0.0, 0.0, 30.0], Some(4)),
+            ],
+            strings: vec![
+                InsulatorString {
+                    insulator: Some("a-string".into()),
+                    shapes,
+                    ..string("S1", "A1", "W1")
+                },
+                InsulatorString {
+                    post: true,
+                    hinged: true,
+                    hinge_friction_nm: Some(85.0),
+                    compression: Some(20_000.0),
+                    ..string("P2", "A2", "W2")
+                },
+                string("B2", "A3", "W2"),
+                InsulatorString {
+                    strain: true,
+                    ..string("D3", "A3", "W3")
+                },
+                InsulatorString {
+                    post: true,
+                    cantilever_load: Some(8_000.0),
+                    ice_diameter: Some(0.22),
+                    exit_angle_deg: Some(-15.0),
+                    exit_direction_deg: Some(90.0),
+                    ..string("P4", "A3", "W4")
+                },
+            ],
+            routes: vec!["R1".into()],
+            soil_resistivity_ohm_m: Some(150.0),
+            earthing_resistance_ohm: Some(9.0),
+            ..line.structures[0].clone()
+        };
+        s.members = [vec![[0.0; 3], [0.0, 0.0, 29.87654321]]]
+            .iter()
+            .map(|m| m.iter().map(|p| at(*p)).collect::<Vec<_>>())
+            .collect();
+        s.take_string_geometry();
+        line.structures[0] = s.clone();
+        let mut library = InsulatorLibrary::default();
+        let file = Path::new("a-string.ohli");
+        let entry = "format = \"ohl-insulator\"\nversion = 1\nid = \"a-string\"\n\
+                     name = \"INVENTED\"\nkind = \"suspension\"\nlength = \"3.5 m\"\n\
+                     weight = \"777 N\"\naxial_stiffness = \"3e7 N\"\nwind_area = \"0.5 m²\"\n";
+        let entry = ohl_structures::InsulatorAssembly::parse(file, entry).unwrap();
+        library.insert(file, entry).unwrap();
+
+        let p = PlacedEditor::open(&line, "T1").unwrap();
+        let mut back = p.structure(&line, &library).unwrap();
+        back.take_string_geometry();
+        assert_eq!(back.strings[0].shapes, s.strings[0].shapes);
+        let (a, b) = (
+            serde_json::to_value(&s).unwrap(),
+            serde_json::to_value(&back).unwrap(),
+        );
+        same("", &a, &b);
+
+        // Shapes alone: a document of version 7; on Make it a type they are
+        // the type's strings'.
+        let mut plain = line.clone();
+        for x in &mut plain.structures[0].strings {
+            *x = InsulatorString {
+                shapes: x.shapes.clone(),
+                ..InsulatorString {
+                    label: x.label.clone(),
+                    top: x.top.clone(),
+                    wire: x.wire.clone(),
+                    ..Default::default()
+                }
+            };
+        }
+        let p = PlacedEditor::open(&plain, "T1").unwrap();
+        assert!(p.doc.to_string().contains("version = 7"), "{}", p.doc);
+        let t = StructureType::parse(Path::new("new.ohls"), &p.type_text("new")).unwrap();
+        assert_eq!(t.strings[0].shapes, s.strings[0].shapes);
+    }
+
+    /// The same JSON at `path`, its numbers to 1e-9.
+    fn same(path: &str, a: &serde_json::Value, b: &serde_json::Value) {
+        use serde_json::Value as V;
+        match (a, b) {
+            (V::Object(x), V::Object(y)) => {
+                let keys = |m: &serde_json::Map<String, V>| m.keys().cloned().collect::<Vec<_>>();
+                assert_eq!(keys(x), keys(y), "{path}");
+                for (k, v) in x {
+                    same(&format!("{path}.{k}"), v, &y[k]);
+                }
+            }
+            (V::Array(x), V::Array(y)) => {
+                assert_eq!(x.len(), y.len(), "{path}");
+                for (k, (v, w)) in x.iter().zip(y).enumerate() {
+                    same(&format!("{path}[{k}]"), v, w);
+                }
+            }
+            (V::Number(x), V::Number(y)) => {
+                let (x, y) = (x.as_f64().unwrap(), y.as_f64().unwrap());
+                assert!((x - y).abs() < 1e-9 * x.abs().max(1.0), "{path}: {x} {y}");
+            }
+            _ => assert_eq!(a, b, "{path}"),
+        }
     }
 }

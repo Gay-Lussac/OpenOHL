@@ -8,6 +8,22 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (shapes of strings: the Edit window, another library entry, lines saved before)
+
+Built, in active development (not approved yet). Guide: [The Strings
+table](../user-guide/tables.md#the-strings-table), [the Edit
+window](../user-guide/structure-screen.md#its-edit-window), [Internal
+clearances](../user-guide/internal-clearances.md).
+
+- **Apply in the Edit window of a structure without a type lost its
+  strings' shapes** (found by a test). **Not on the safe side:** the
+  internal clearances then measured to fewer parts. They stay now, and go
+  into the type on Make it a type. Every field of a string, a point, a wire
+  point and a structure is now named where the window writes and reads it,
+  so that a new one does not build before it is kept. The lines of the
+  structure drawn are written exactly: every Apply moved them by up to half
+  a millimetre.
+
 ## 2026-12-27 (what a pole check takes of its arms)
 
 Built, in active development (not approved yet).
