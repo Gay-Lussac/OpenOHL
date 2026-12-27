@@ -8,7 +8,7 @@
 //! (2026-12-27: orange or plain here before). A test reads every frame that
 //! OHL-Foundations' tests draw ([`ohl_ui::painted`]).
 //!
-//! And its words ([`Words`]): a window shows a note as the report prints it,
+//! And its words (`Words`): a window shows a note as the report prints it,
 //! the field's name without its marks and each foot with where it stands. Such
 //! a test reads that too.
 
