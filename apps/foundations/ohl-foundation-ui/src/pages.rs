@@ -19,7 +19,7 @@ use crate::carry::{After, Carry};
 use crate::doc::{Disk, NotSaved};
 use crate::edit::form;
 use crate::files::{FOUNDATIONS, GROUNDS, MOVEMENTS};
-use crate::forms::{NEW, NEW_GROUND, NEW_MEASURED, new_foundation};
+use crate::forms::{self, NEW, NEW_GROUND, NEW_MEASURED, new_foundation};
 use crate::found;
 use crate::panel::{Asked, FoundationPanel, Host, TITLE, save_as};
 use crate::picked::{Kept, Picked};
@@ -159,23 +159,31 @@ pub(crate) fn unread<T: Kept>(p: &Picked<T>) -> Option<String> {
     Some(e.clone())
 }
 
-/// The names of what is needed.
+/// The names of what is needed, those of one part together: "Id, Weight,
+/// Angle of friction (Fill of the pit)".
 fn needed<T: Kept>(p: &Picked<T>) -> String {
     const SOME: usize = 6;
-    let names: Vec<String> = (p.looked.missing.iter())
-        .map(|(way, name)| match row_of(way) {
-            Some(k) => format!("{name} ({k})"),
+    let all = &p.looked.missing;
+    let more = all.len().saturating_sub(SOME);
+    let shown = &all[..all.len() - more];
+    let of = |k: usize| shown.get(k).and_then(|m| forms::part_of(T::FORM, &m.0));
+    let mut names = Vec::new();
+    for (k, (way, name)) in shown.iter().enumerate() {
+        let mut text = match row_of(way) {
+            Some(row) => format!("{name} ({row})"),
             None => name.clone(),
-        })
-        .collect();
-    let more = names.len().saturating_sub(SOME);
+        };
+        if let Some(part) = of(k).filter(|part| of(k + 1) != Some(*part)) {
+            text = format!("{text} ({part})");
+        }
+        names.push(text);
+    }
     let rest = if more > 0 {
         format!(" and {more} more")
     } else {
         String::new()
     };
-    let shown = &names[..names.len() - more];
-    format!("Still needed: {}{rest}", shown.join(", "))
+    format!("Still needed: {}{rest}", names.join(", "))
 }
 
 /// The row a way leads into, counted from 1.
@@ -1054,6 +1062,24 @@ mod tests {
         assert_eq!(end("a/pad-2.8"), Path::new("a/pad-2.8.ohlfo"));
         assert_eq!(end("a/pad-2.8.ohlfo"), Path::new("a/pad-2.8.ohlfo"));
         assert_eq!(tidy(" S12/pad: 2.8 "), "S12-pad- 2.8");
+    }
+
+    /// What a part of the form lacks is said with the part's title, a layer's
+    /// with its number.
+    #[test]
+    fn what_is_needed_says_where() {
+        let says = |t: &str| needed(&Picked::<FoundationType>::new(t.to_owned()));
+        let new = new_foundation("footing", &["[footing.fill]"]);
+        assert!(says(&new).starts_with("Still needed: Id, Pad along the line, "));
+        let sizes = "length = 2\nwidth = 2\npad_height = 0.5\nchimney_width = 0.6\ndepth = 2\n";
+        let new = new.replace("[footing]\n", &format!("[footing]\n{sizes}"));
+        assert_eq!(
+            says(&new),
+            "Still needed: Id, Values from, Weight, Angle of friction (Fill of the pit)"
+        );
+        let g = "id = \"g\"\norigin = \"test\"\n[[layer]]\nname = \"a\"\n[[layer]]\nname = \"b\"\n";
+        let g = Picked::<GroundProfile>::new(g.to_owned());
+        assert_eq!(needed(&g), "Still needed: Down to (1)");
     }
 
     #[test]

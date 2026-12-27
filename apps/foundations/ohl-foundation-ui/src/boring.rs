@@ -179,7 +179,7 @@ impl Boring {
         if out.p.value("layer").is_none() {
             return Err(
                 "A borehole says how deep each layer goes: name the ground's layers first, on the \
-                 page Ground",
+                 page Ground layers",
             );
         }
         out.had = out.rows().len();

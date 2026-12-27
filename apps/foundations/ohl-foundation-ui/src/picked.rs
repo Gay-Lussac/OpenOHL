@@ -43,6 +43,10 @@ pub(crate) trait Kept: Clone + serde::de::DeserializeOwned {
     fn drawn_without(_missing: &[(String, String)]) -> bool {
         false
     }
+    /// What is needed besides, by what else `values` say: the ways to it.
+    fn needed_besides(_values: &toml::Table) -> Vec<String> {
+        Vec::new()
+    }
     /// Lays the values of the entries named in `values` into them.
     fn fill(_values: &mut toml::Table, _parts: &Parts) -> Filled {
         Filled::default()
@@ -148,6 +152,20 @@ impl Kept for GroundProfile {
 
     fn found(&self) -> Vec<Problem> {
         self.problems()
+    }
+
+    /// Without boreholes, how deep each layer but the last goes.
+    fn needed_besides(values: &toml::Table) -> Vec<String> {
+        if values.contains_key("borehole") {
+            return Vec::new();
+        }
+        let layers = values.get("layer").and_then(toml::Value::as_array);
+        let layers = layers.map_or(&[][..], Vec::as_slice);
+        let above = layers.split_last().map_or(&[][..], |(_, above)| above);
+        (above.iter().enumerate())
+            .filter(|(_, l)| l.get("to").is_none())
+            .map(|(k, _)| format!("layer.{k}.to"))
+            .collect()
     }
 }
 
@@ -574,6 +592,11 @@ pub(crate) fn look<T: Kept>(values: &toml::Table, parts: &Parts) -> (Looked, Opt
         filled: BTreeSet::new(),
     };
     walk.table(T::FORM, &mut copy, "");
+    for way in T::needed_besides(values) {
+        let label = forms::field(T::FORM, &way).map_or(way.as_str(), |f| f.label);
+        walk.out.missing.push((way.clone(), label.to_owned()));
+        walk.filled.insert(way);
+    }
     let Walk { mut out, filled } = walk;
     out.problems.extend(of_entries.problems);
     let read = toml::Value::Table(copy).try_into::<T>().ok();
@@ -640,9 +663,18 @@ mod tests {
         let l = of::<GroundProfile>(
             "id = \"g\"\norigin = \"test\"\n[water]\n[[layer]]\nname = \"a\"\n[[layer]]\n",
         );
-        assert_eq!(ways(&l.missing), ["water.depth", "layer.1.name"]);
-        let at: Vec<&str> = l.problems.iter().map(|p| p.at.as_str()).collect();
-        assert_eq!(at, ["layer.0.to"]);
+        assert_eq!(
+            ways(&l.missing),
+            ["water.depth", "layer.1.name", "layer.0.to"]
+        );
+        assert!(l.problems.is_empty(), "{:?}", l.problems);
+        assert_eq!(l.missing[2].1, "Down to");
+        // With boreholes it stands with them.
+        let l = of::<GroundProfile>(
+            "id = \"g\"\norigin = \"test\"\n[[layer]]\nname = \"a\"\n[[layer]]\nname = \"b\"\n\
+             [[borehole]]\nname = \"1\"\nat = [0.0, 0.0]\nlayer = [{ name = \"a\", to = 1 }]\n",
+        );
+        assert!(l.missing.is_empty(), "{:?}", l.missing);
     }
 
     /// The examples have nothing missing, wrong or unknown.

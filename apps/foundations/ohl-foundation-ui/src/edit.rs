@@ -349,7 +349,9 @@ impl<T: Kept> Form<'_, T> {
             }
             _ => {
                 let now = (value.and_then(bare)).map_or(String::new(), |v| forms::shown(f.kind, v));
-                let empty = (of_entry.as_deref()).unwrap_or(f.without.unwrap_or("needed"));
+                let lacks = self.p.looked.missing.iter().any(|m| m.0 == here);
+                let without = f.without.filter(|_| !lacks).unwrap_or("needed");
+                let empty = of_entry.as_deref().unwrap_or(without);
                 let wide = match f.kind {
                     Kind::Points(_) => POINTS,
                     _ => VALUES,

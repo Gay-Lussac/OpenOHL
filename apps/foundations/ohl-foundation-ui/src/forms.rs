@@ -1451,7 +1451,7 @@ const LAYER: &[Part] = &[
         Kind::Quantity(&M),
         "goes on",
         "The depth of its underside below the surface, in the middle of the structure. The last \
-         layer goes on without one",
+         layer goes on without one. With boreholes it stands with each of them, not here",
     )),
     Part::One(given(open(
         "slope",
@@ -1711,6 +1711,26 @@ pub(crate) fn field(parts: &'static [Part], way: &str) -> Option<&'static Field>
         (Part::Rows(r), Some(rest)) if r.key == key => field(r.parts, rest.split_once('.')?.1),
         _ => None,
     })
+}
+
+/// The title of the part the field at `way` stands in, where that is a part of
+/// its own below the file's or the shape's (none: it is one of theirs, or in a
+/// row, which has its number).
+pub(crate) fn part_of(parts: &'static [Part], way: &str) -> Option<&'static str> {
+    let steps: Vec<&str> = way.split('.').collect();
+    let (_, tables) = steps.split_last()?;
+    let mut parts = parts;
+    let mut title = None;
+    for (k, key) in tables.iter().enumerate() {
+        let sub = parts.iter().find_map(|p| match p {
+            Part::Sub(s) if s.key == *key => Some(s),
+            _ => None,
+        })?;
+        parts = sub.parts;
+        let shape = k == 0 && NEW.iter().any(|n| n.1 == *key);
+        title = (!shape && !sub.title.is_empty()).then_some(sub.title);
+    }
+    title
 }
 
 /// `si` as a text in the unit of `before`, what stood there, else in the
