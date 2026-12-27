@@ -537,6 +537,29 @@ const PULLED_OFF: &str = "the leg pulls the footing off its base, nothing presse
 /// Said where a pulled footing's load leaves the pad.
 const PULLED_ASIDE: &str = "the leg pulls, and what little presses lies outside the pad";
 
+/// Said where it pulls and the horizontal force is too large for what presses.
+const PULLED_SLANTING: &str =
+    "the leg pulls, and beside what little presses the horizontal force is too large";
+
+/// Said where the ground carries nothing of a load only as it slants so much.
+fn too_slanting(site: &Site, b: &AtBase) -> String {
+    let (down, along) = (b.down / 1e3, b.push[0].hypot(b.push[1]) / 1e3);
+    let slants = "a load that slants this much the ground does not carry, however small it is";
+    if site.piles().is_empty() {
+        return format!(
+            "only {down:.1} kN press on the ground, and the horizontal force on it is {along:.1} \
+             kN: {slants}. A footing set deeper or a larger one presses with more weight"
+        );
+    }
+    format!(
+        "the pad presses on the ground with {down:.1} kN only, and the whole horizontal force the \
+         piles do not take along their axes, {along:.1} kN, is put on it (safe side): {slants}. \
+         What the piles hold of that force by bending is under \"Piles: axial force and bending \
+         together\". What helps here: raked piles, which take it along their axes, or a pad set \
+         deeper or a larger one, which presses with more weight"
+    )
+}
+
 /// How the groundwater is taken by what presses.
 pub(crate) fn waters() -> Assumption {
     safe(
@@ -773,9 +796,22 @@ pub(crate) fn bearing(site: &Site, input: &Input) -> MethodResult {
                     }
                     let off = b.off();
                     let most = ground.most(site.plan, &b);
+                    let upright = AtBase {
+                        push: [0.0; 2],
+                        ..b
+                    };
+                    let slants = most <= 0.0 && ground.most(site.plan, &upright) > 0.0;
                     if most <= 0.0 && load.uplift() > 0.0 {
-                        r.open = Some(nothing_presses(PULLED_ASIDE));
+                        let why = if slants {
+                            PULLED_SLANTING
+                        } else {
+                            PULLED_ASIDE
+                        };
+                        r.open = Some(nothing_presses(why));
                     } else {
+                        if slants {
+                            r.notes.push(too_slanting(site, &b));
+                        }
                         r.factor(over(most, b.down));
                     }
                     r.resistance = None;

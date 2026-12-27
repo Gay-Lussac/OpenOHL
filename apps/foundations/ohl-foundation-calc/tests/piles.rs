@@ -271,6 +271,54 @@ fn a_push_is_shared_by_stiffness_and_each_held_alone() {
     near(bears.value("e_y/l").unwrap(), off / 2.0, 1e-5);
 }
 
+/// A pad on upright piles that presses with less than the horizontal force on
+/// it: the ground carries nothing of a load that slants so much, and that is
+/// said with its numbers, as is what helps; and each of that does help.
+#[test]
+fn a_pad_that_presses_lightly_says_why_the_ground_carries_nothing() {
+    let soft = SAND.replace("25 MN/m3", "5 MN/m3");
+    let push = [all([30e3, 0.0, -20e3])];
+    let r = run(PILED, &soft, &push);
+    let c = of(&r, 2, "footing-bearing");
+    assert!(c.no_resistance);
+    // The pad's share of the push down, 20 of 148 MN/m.
+    let down = (20e3 + WEIGHT) * 20.0 / 148.0;
+    near(c.value("N").unwrap(), down, 1e-5);
+    let says = format!("presses on the ground with {:.1} kN only", down / 1e3);
+    let note = (c.notes.iter().find(|n| n.contains(&says))).unwrap_or_else(|| panic!("{c:?}"));
+    for what in ["30.0 kN", "safe side", "raked piles", "deeper", "larger"] {
+        assert!(note.contains(what), "{note}");
+    }
+    let (at, both) = (
+        "at = [[\"0.7 m\", \"0.7 m\"], [\"-0.7 m\", \"0.7 m\"], [\"-0.7 m\", \"-0.7 m\"], [\"0.7 m\", \
+         \"-0.7 m\"]]",
+        PILED.split("[[footing.pile]]").nth(1).unwrap(),
+    );
+    let (one, rest) = both.split_once("[concrete]").unwrap();
+    let raked = |side: &str, way: &str| {
+        let ends = format!("at = [[\"{side}0.7 m\", \"0.7 m\"], [\"{side}0.7 m\", \"-0.7 m\"]]");
+        let towards = format!("{ends}\n    rake = \"15 deg\"\n    towards = \"{way}90 deg\"");
+        assert!(one.contains(at));
+        format!("[[footing.pile]]{}", one.replace(at, &towards))
+    };
+    let raked = format!(
+        "{}{}{}[concrete]{rest}",
+        PILED.split("[[footing.pile]]").next().unwrap(),
+        raked("", ""),
+        raked("-", "-"),
+    );
+    let deeper = PILED.replace("depth = \"1.6 m\"", "depth = \"2.6 m\"");
+    let larger = PILED
+        .replace("length = \"2 m\"", "length = \"3 m\"")
+        .replace("width = \"2 m\"", "width = \"3 m\"");
+    for (name, pad) in [("raked", raked), ("deeper", deeper), ("larger", larger)] {
+        let r = run(&pad, &soft, &push);
+        let c = of(&r, 2, "footing-bearing");
+        assert!(!c.no_resistance && c.open.is_none(), "{name}: {c:?}");
+        assert!(!c.notes.iter().any(|n| n.contains("slants")), "{name}");
+    }
+}
+
 /// Piles raked outwards are mirrored from leg to leg: loads mirrored give
 /// the same forces; the same way round they do not. Leaning one way, they
 /// have the most on a base that holds.
