@@ -219,7 +219,7 @@ connection).
 | `twins` | the gate, on a line the asker sees something of | no | the store's twin query; a pair is listed only when the asker sees both towers (tested: a line admin asking of another line is refused) |
 | `library_page`, `uses` | the gate | no | the store's own listings with the asker's rights (kinds, files, entries, requests and uses they may not see left out; a request of a line they cannot see loses its line and reason); `maintain` only shows buttons — every change is decided by the store |
 | `library` | the store's one function (`Network::library_command`: maintainers of the kind, a grant by one who did not ask, unlocking by network admins) | yes, by the store (successes and refusals) | only the maintainers' commands (lock, grant, refuse, release, withdraw, restore): no file text and no request is made from the admin app; a refusal needs a reason (tested); the server reads the libraries again at once |
-| `pins_plan` | the gate, on a line the asker sees something of | no | the store's plan on the server's own session, nothing written; whether the asker may carry it out is the store's `check_pin_rights` |
+| `pins_plan` | the gate, on a line the asker sees something of | no | the store's plan on the server's own session, nothing written; whether the asker may carry it out is the store's `check_pin_rights`; kinds, files, entries and routes they may not see left out, in the words too, by the filter of a [route's plan](#a-routes-library-pins-2026-12-27) |
 | `update_pins` | the rights (`check_pin_rights`, a built line's review) | yes (`admin.update_pins`, and the line's own log) | planned again on the authority and carried out as the server's own command (`Op::LibraryPins` is never a client's, as for OHL-Design) |
 | `lines` | the gate | no | only lines the asker sees something of; `may_export` is the rights' answer |
 | `export_line` | export on the **whole** line (as `ohl network export`) | yes (`admin.export_line`, with its size and revision; a refusal as refused) | written on the exports' thread with a reader connection of its own (one snapshot); into a folder of the server's copies folder named by a random token (never a name the app gave as a path); a user whose rights changed meanwhile gets nothing (the file removed, the refusal audited) |
@@ -411,6 +411,15 @@ something). Test: `admin_pins_tests.rs`.
 | `update_route_pins` | who may create, edit or delete the line's library entries it changes (a pin that changes none: edit of that kind's library); on a built route, who may review it whole | yes (`admin.update_route_pins`, and the log entry of the line), and each refusal | planned again and decided again at the act; whole or not at all; only wires, structure types and insulator assemblies |
 | `library_page` (`routes`) | as the page | no | the routes the asker may see, their pins of the kinds they may see |
 
+- **One filter for every plan** (`NetHost::known`): a route's, a whole
+  line's (`pins_plan`), and the answers to OHL-Design's request to update
+  library pins (*nothing to update*, *refused*). Kinds, files and entries
+  of the library, routes and elements the asker may not see are left out; a
+  reason naming one of them is said without it and kept whole in the audit.
+  Whether something moves and who may move it is decided on the plan itself.
+  In that request a route the asker may not see is one that is not there.
+  Test: `a_lines_plan_names_nothing_hidden`, with a deny on a kind and on
+  one entry.
 - **A route's admin** sees the plan of their route and does not move its
   pins without the right on the line's library: as before, one rule for
   the command line, OHL-Design's request and this page.

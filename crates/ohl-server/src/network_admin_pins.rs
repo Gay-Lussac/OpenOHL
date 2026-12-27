@@ -13,7 +13,8 @@
 //!
 //! A route the asker may not see is refused as one that is not there (the
 //! refusal in the audit); other routes, elements and library entries they
-//! may not see are left out of the plan.
+//! may not see are left out of the plan — a route's and a whole line's
+//! alike ([`NetHost::known`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -39,6 +40,34 @@ fn sees_kind(me: &UserRights, line: &str, kind: &str) -> bool {
         entry: None,
     };
     me.allows(Permission::See, &t)
+}
+
+/// The names of a line's libraries the rights hide from a user.
+#[derive(Default)]
+struct HiddenNames {
+    kinds: BTreeSet<String>,
+    /// (Kind, file.)
+    files: BTreeSet<(String, String)>,
+    /// (Kind, entry); of a kind whose entries are named with their file,
+    /// `file:entry` too.
+    entries: BTreeSet<(String, String)>,
+}
+
+impl HiddenNames {
+    fn entry(&self, kind: &str, entry: &str) -> bool {
+        self.kinds.contains(kind) || self.entries.contains(&(kind.to_owned(), entry.to_owned()))
+    }
+
+    fn file(&self, kind: &str, file: &str) -> bool {
+        self.kinds.contains(kind) || self.files.contains(&(kind.to_owned(), file.to_owned()))
+    }
+
+    /// Whether `text` holds one of them of kind `kind`.
+    fn named(&self, kind: &str, text: &str) -> bool {
+        self.kinds.contains(kind) && text.contains(kind)
+            || (self.files.iter().chain(&self.entries))
+                .any(|(k, name)| k == kind && text.contains(name.as_str()))
+    }
 }
 
 impl NetHost {
@@ -101,15 +130,72 @@ impl NetHost {
         Ok(())
     }
 
-    /// What Update library pins does to one kind of line `line`, as `me`
-    /// may see it.
-    pub(super) fn kind_plan(&self, me: &UserRights, line: &str, k: &KindPlan) -> PinKindPlan {
-        let routes = |list: &[String]| -> Vec<String> {
-            (list.iter())
-                .filter(|r| me.sees_everything() || self.route_seen_at(me, line, r))
-                .cloned()
-                .collect()
+    /// `plan` as `me` may know it: the kinds, files and entries of the
+    /// line's libraries, the routes and the elements they may not see left
+    /// out, a reason that names one of them said without it. What is told
+    /// of a plan is told from this; whether anything moves and who may
+    /// carry it out is worked out on the plan itself.
+    pub(super) fn known(&self, me: &UserRights, mut plan: PinPlan) -> Result<PinPlan, String> {
+        if me.sees_everything() {
+            return Ok(plan);
+        }
+        let hidden = self.hidden_names(me, &plan)?;
+        let line = plan.line.clone();
+        let of = if plan.route.is_some() {
+            "route"
+        } else {
+            "line"
         };
+        plan.kinds.retain(|k| !hidden.kinds.contains(&k.kind));
+        for k in &mut plan.kinds {
+            let kind = k.kind.as_str();
+            if (k.refused.as_deref()).is_some_and(|why| hidden.named(kind, why)) {
+                k.refused = Some(format!(
+                    "the {of} uses entries {} lacks that you may not see",
+                    k.to
+                ));
+            }
+            k.changes.retain(|c| !hidden.file(kind, &c.file));
+            k.kept.retain(|f| !hidden.file(kind, f));
+            for list in [&mut k.changed, &mut k.used_changed, &mut k.withdrawn_used] {
+                list.retain(|e| !hidden.entry(kind, e));
+            }
+            k.stale_routes.retain(|r| self.route_seen_at(me, &line, r));
+        }
+        plan.entries.retain(|(id, _)| {
+            country::route_entry_parts(id)
+                .is_some_and(|(k, f, e)| !hidden.file(k, f) && !hidden.entry(k, e))
+        });
+        plan.shared.retain_mut(|u| {
+            u.routes.retain(|r| self.route_seen_at(me, &line, r));
+            let place = (self.models.get(&line)).and_then(|m| m.places.get(u.kind, &u.id));
+            !u.routes.is_empty()
+                && !hidden.entry(&u.library, &u.entry)
+                && nr::sees(me, &line, u.kind, &u.id, place)
+        });
+        Ok(plan)
+    }
+
+    /// Why `me` may not carry out `plan`, without the names they may not
+    /// see (the audit holds them).
+    pub(super) fn known_refusal(&self, me: &UserRights, plan: &PinPlan, why: String) -> String {
+        if me.sees_everything() {
+            return why;
+        }
+        let told = (self.hidden_names(me, plan))
+            .is_ok_and(|h| !plan.kinds.iter().any(|k| h.named(&k.kind, &why)));
+        if told {
+            self.sanitise(me, &why)
+        } else {
+            format!(
+                "{} may not change every library file and entry it changes",
+                me.user()
+            )
+        }
+    }
+
+    /// One kind of a plan `me` may know ([`NetHost::known`]).
+    pub(super) fn kind_plan(&self, me: &UserRights, k: &KindPlan) -> PinKindPlan {
         PinKindPlan {
             kind: k.kind.clone(),
             from: k.from.clone(),
@@ -117,7 +203,7 @@ impl NetHost {
             files: k.changes.len(),
             changed: k.changed.clone(),
             used_changed: k.used_changed.clone(),
-            stale_routes: routes(&k.stale_routes),
+            stale_routes: k.stale_routes.clone(),
             kept: k.kept.clone(),
             withdrawn_used: k.withdrawn_used.clone(),
             refused: k.refused.as_deref().map(|e| self.sanitise(me, e)),
@@ -185,42 +271,59 @@ impl NetHost {
             .map_err(|e| self.admin_failed(me, e.to_string()))
     }
 
-    /// The library entries of line `line` `me` may not see (kind, entry),
-    /// those of `plan` among them.
-    fn entries_hidden(
-        &self,
-        me: &UserRights,
-        line: &str,
-        plan: &PinPlan,
-    ) -> Result<BTreeSet<(String, String)>, String> {
-        let mut out = BTreeSet::new();
+    /// The names of the libraries of `plan`'s line `me` may not see, those
+    /// the plan brings among them.
+    fn hidden_names(&self, me: &UserRights, plan: &PinPlan) -> Result<HiddenNames, String> {
+        let mut out = HiddenNames::default();
+        let line = plan.line.as_str();
         let Some(m) = self.models.get(line).filter(|_| !me.sees_everything()) else {
             return Ok(out);
         };
-        let mut look = |kind: &str, file: &str, entry: &str| {
+        let mut kinds: BTreeSet<&str> = plan.kinds.iter().map(|k| k.kind.as_str()).collect();
+        kinds.extend(ROUTE_KINDS);
+        out.kinds = (kinds.iter())
+            .filter(|k| !sees_kind(me, line, k))
+            .map(|k| (*k).to_owned())
+            .collect();
+        let hides = |kind: &str, file: &str, entry: Option<&str>| {
             let t = Target::Library {
                 line,
                 kind,
                 file,
-                entry: Some(entry),
+                entry,
             };
-            if !me.allows(Permission::See, &t) {
-                out.insert((kind.to_owned(), entry.to_owned()));
+            !me.allows(Permission::See, &t)
+        };
+        let mut look = |kind: &str, file: &str, entry: Option<&str>| {
+            if hides(kind, file, None) {
+                out.files.insert((kind.to_owned(), file.to_owned()));
+            }
+            if let Some(entry) = entry
+                && hides(kind, file, Some(entry))
+            {
+                for name in [entry.to_owned(), format!("{file}:{entry}")] {
+                    out.entries.insert((kind.to_owned(), name));
+                }
             }
         };
-        for kind in ROUTE_KINDS {
-            for (f, t) in m.session.library_files(kind).map_err(|e| e.to_string())? {
-                for e in country::entries(&f, &t).unwrap_or_default() {
-                    look(kind, &f, &e.id);
+        for kind in kinds {
+            let files = m.session.library_files(kind).map_err(|e| e.to_string())?;
+            let new = (plan.kinds.iter().filter(|k| k.kind == kind))
+                .flat_map(|k| &k.changes)
+                .map(|c| (c.file.as_str(), c.text.as_deref().unwrap_or_default()));
+            for (f, t) in (files.iter().map(|(f, t)| (f.as_str(), t.as_str()))).chain(new) {
+                look(kind, f, None);
+                for e in country::entries(f, t).unwrap_or_default() {
+                    look(kind, f, Some(&e.id));
                 }
             }
         }
         for e in m.session.route_library_entries() {
-            look(&e.kind, &e.file, &e.entry);
+            look(&e.kind, &e.file, Some(&e.entry));
         }
         for (id, _) in &plan.entries {
             if let Some((k, f, e)) = country::route_entry_parts(id) {
-                look(k, f, e);
+                look(k, f, Some(e));
             }
         }
         Ok(out)
@@ -248,34 +351,22 @@ impl NetHost {
             .net
             .line_pins(line)
             .map_err(|e| failed(e.to_string()))?;
-        let hidden = self.entries_hidden(me, line, &plan).map_err(failed)?;
-        let shown = |kind: &str, list: Vec<String>| -> Vec<String> {
-            list.into_iter()
-                .filter(|e| !hidden.contains(&(kind.to_owned(), e.clone())))
-                .collect()
-        };
-        let places = &self.models[line].places;
-        let mut shared: Vec<SharedUseRow> = Vec::new();
-        for u in &plan.shared {
-            let seen = nr::sees(me, line, u.kind, &u.id, places.get(u.kind, &u.id))
-                && !hidden.contains(&(u.library.clone(), u.entry.clone()));
-            let routes: Vec<String> = (u.routes.iter())
-                .filter(|r| self.route_seen_at(me, line, r))
-                .cloned()
-                .collect();
-            if seen && !routes.is_empty() {
-                shared.push(SharedUseRow {
-                    object_kind: u.kind.as_str().to_owned(),
-                    object: u.id.clone(),
-                    kind: u.library.clone(),
-                    entry: u.entry.clone(),
-                    routes,
-                });
-            }
-        }
+        let moves = !pins.is_empty() && plan.moves();
+        let refusal = (self.pins_refusal(me, &plan))
+            .filter(|_| moves)
+            .map(|e| self.known_refusal(me, &plan, e));
+        let plan = self.known(me, plan).map_err(failed)?;
+        let mut shared: Vec<SharedUseRow> = (plan.shared.iter())
+            .map(|u| SharedUseRow {
+                object_kind: u.kind.as_str().to_owned(),
+                object: u.id.clone(),
+                kind: u.library.clone(),
+                entry: u.entry.clone(),
+                routes: u.routes.clone(),
+            })
+            .collect();
         let shared_total = shared.len();
         shared.truncate(SHARED_USES_MAX);
-        let asks = !pins.is_empty();
         Ok(RoutePinsView {
             line: line.to_owned(),
             route: route.to_owned(),
@@ -296,31 +387,11 @@ impl NetHost {
                         .collect(),
                 })
                 .collect(),
-            plan: plan
-                .kinds
-                .iter()
-                .map(|k| {
-                    let mut p = self.kind_plan(me, line, k);
-                    let named = |t: &str| {
-                        (hidden.iter()).any(|(kind, e)| *kind == k.kind && t.contains(e.as_str()))
-                    };
-                    if p.refused.as_deref().is_some_and(named) {
-                        p.refused = Some(format!(
-                            "the route uses entries {} lacks that you may not see",
-                            k.to
-                        ));
-                    }
-                    p.changed = shown(&k.kind, p.changed);
-                    p.used_changed = shown(&k.kind, p.used_changed);
-                    p
-                })
-                .collect(),
+            plan: plan.kinds.iter().map(|k| self.kind_plan(me, k)).collect(),
             shared,
             shared_total,
-            moves: asks && plan.moves(),
-            refusal: (self.pins_refusal(me, &plan))
-                .filter(|_| asks && plan.moves())
-                .map(|e| self.sanitise(me, &e)),
+            moves,
+            refusal,
             asked: pins,
         })
     }
@@ -342,9 +413,12 @@ impl NetHost {
             return Err("choose a release first".into());
         }
         // Whole or not at all: what was shown as chosen is what is made.
-        if let Some(k) = plan.kinds.iter().find(|k| k.refused.is_some()) {
-            let why = k.refused.clone().unwrap_or_default();
-            return Err(self.sanitise(me, &format!("library {} does not move: {why}", k.kind)));
+        if plan.kinds.iter().any(|k| k.refused.is_some()) {
+            let plan = (self.known(me, plan)).map_err(|e| self.admin_failed(me, e))?;
+            let why = (plan.kinds.iter())
+                .find_map(|k| Some(format!("{} does not move: {}", k.kind, k.refused.as_ref()?)));
+            let why = why.unwrap_or_else(|| "it does not move".to_owned());
+            return Err(self.sanitise(me, &format!("library {why}")));
         }
         let op = (self.library_pins_op(me, &plan, started)).map_err(|e| self.sanitise(me, &e))?;
         let note = op.describe();

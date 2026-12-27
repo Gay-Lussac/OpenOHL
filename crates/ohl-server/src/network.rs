@@ -59,7 +59,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use ohl_core::grid::{Bounds, Grid};
-use ohl_session::rights::{Permission, RightsData, Target, UserRights};
+use ohl_session::rights::{HIDDEN_REFUSAL, Permission, RightsData, Target, UserRights};
 use ohl_session::shared::User;
 use ohl_session::working_set::{Extent, WORKING_SET_KEY, WorkingSetSpec};
 use ohl_session::{Kind, Role, Session};
@@ -2908,6 +2908,15 @@ impl NetHost {
         if line != ohl_session::versions::MAIN {
             return Err("refused: library pins are of the main branch".into());
         }
+        // A route they may not see: as one that is not there.
+        if let Some(r) = route
+            && !rights.sees_everything()
+            && !self.route_seen(rights, code, r)
+        {
+            let on = admin_routes::brief(&format!("{code}/{r}: library pins"));
+            self.audit_refused(rights.user(), &on, HIDDEN_REFUSAL);
+            return Err(format!("refused: {HIDDEN_REFUSAL}"));
+        }
         let planning = Instant::now();
         let m = self
             .models
@@ -2980,14 +2989,19 @@ impl NetHost {
                 None => format!("{}: library pins", plan.line),
             };
             self.audit_refused(rights.user(), &on, &why);
-            return Err(format!("refused: {why}"));
+            return Err(format!(
+                "refused: {}",
+                self.known_refusal(rights, plan, why)
+            ));
         }
         keep(
             &mut self.stats.pins_plan_ms,
             planning.elapsed().as_secs_f64() * 1e3,
         );
         if !plan.moves() {
-            return Err(format!("nothing to update: {}", plan.describe()));
+            let known =
+                (self.known(rights, plan.clone())).map_err(|e| self.admin_failed(rights, e))?;
+            return Err(format!("nothing to update: {}", known.describe()));
         }
         Ok(Op::LibraryPins {
             pins: plan.pins(),

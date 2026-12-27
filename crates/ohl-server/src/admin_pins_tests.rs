@@ -17,7 +17,9 @@ use ohl_session::rights::{HIDDEN_REFUSAL, RightsCommand, Scope, Subject};
 use ohl_store_pg::Network;
 use ohl_store_pg::library::LibraryCommand as L;
 
-use crate::admin::{AdminAsk, AdminReply, AuditFilter, LibraryPage, LinePins, RoutePinsView};
+use crate::admin::{
+    AdminAsk, AdminReply, AuditFilter, LibraryPage, LinePins, PinsView, RoutePinsView,
+};
 use crate::client::{Incoming, Joined, NetJoin, join_network};
 use crate::library_tests::{DRAKE, wires};
 use crate::network_tests::{add_user, local, net_options};
@@ -305,31 +307,13 @@ fn a_routes_own_pins_from_the_admin_messages() {
         HIDDEN_REFUSAL
     );
     assert!(of_line(page(&mut dora)).routes.is_empty());
-    for (n, j) in [&mut dora, &mut vic].into_iter().enumerate() {
-        let id = 900 + n as u64;
-        j.link
-            .send(ClientMsg::RequestOn {
-                id,
-                model: line.clone(),
-                op: Op::UpdateLibraryPins {
-                    kinds: vec!["cables".into()],
-                    release: Some("P0".into()),
-                    route: Some(r1.clone()),
-                },
-                line: "main".into(),
-            })
-            .unwrap();
-        let started = Instant::now();
-        let answer = loop {
-            assert!(started.elapsed() < crate::tests::WAIT);
-            if let Some(Incoming::Msg(ServerMsg::Response { id: i, result })) =
-                j.link.recv_timeout(Duration::from_millis(20))
-                && i == id
-            {
-                break result;
-            }
+    for (n, j) in [&dora, &vic].into_iter().enumerate() {
+        let back = Op::UpdateLibraryPins {
+            kinds: vec!["cables".into()],
+            release: Some("P0".into()),
+            route: Some(r1.clone()),
         };
-        assert!(answer.is_err(), "{answer:?}");
+        op(j, 900 + n as u64, &line, back).unwrap_err();
     }
     assert_eq!(own(&r1).unwrap()["cables"], "P1");
 
@@ -355,6 +339,150 @@ fn a_routes_own_pins_from_the_admin_messages() {
     let v = plan(&mut lena, &line, &r1, &[("cables", "")]).unwrap();
     assert!(!v.moves, "the line's already: {v:?}");
     drop((admin, lena, rita, dora, vic));
+    server.stop();
+}
+
+/// `op` asked by `j` on the main branch of `line`, as a designer's program
+/// does.
+fn op(j: &Joined, id: u64, line: &str, op: Op) -> Result<String, String> {
+    j.link
+        .send(ClientMsg::RequestOn {
+            id,
+            model: line.into(),
+            op,
+            line: "main".into(),
+        })
+        .unwrap();
+    let started = Instant::now();
+    loop {
+        assert!(started.elapsed() < crate::tests::WAIT);
+        if let Some(Incoming::Msg(ServerMsg::Response { id: i, result })) =
+            j.link.recv_timeout(Duration::from_millis(20))
+            && i == id
+        {
+            return result;
+        }
+    }
+}
+
+/// What Update library pins of a whole line would do, and why it does
+/// nothing, name no library file or entry the rights hide from who asks:
+/// in the admin messages and in the operation itself; a route hidden is one
+/// that is not there.
+#[test]
+fn a_lines_plan_names_nothing_hidden() {
+    let Some((_cluster, url)) = one_model("adminlinepins", 240) else {
+        return;
+    };
+    let net = Network::connect(&url).unwrap();
+    let line = "CH".to_owned();
+    let routes = model(&url, &line).routes;
+    let wires_of = |line: &str| Scope {
+        library_kind: Some("cables".into()),
+        ..Scope::line(line)
+    };
+    release(&net, "P0", wires("1.108 in", "1.108 in", 0));
+    for who in ["lena", "dora", "edda"] {
+        add_user(&net, who, "line_admin", Scope::line(&line));
+    }
+    let on_route = Scope {
+        route: Some(routes[0].clone()),
+        ..Scope::line(&line)
+    };
+    add_user(&net, "rita", "line_admin", on_route);
+    // Dora sees none of the line's wires, Edda all but one.
+    let one = Scope {
+        library_file: Some("acsr.ohlw".into()),
+        library_entry: Some(DRAKE.into()),
+        ..wires_of(&line)
+    };
+    for (who, scope) in [("dora", wires_of(&line)), ("edda", one)] {
+        let deny = RightsCommand::Assign {
+            subject: Subject::User(who.into()),
+            role: None,
+            deny: true,
+            scope,
+            note: String::new(),
+        };
+        net.rights_command("admin", &deny).unwrap();
+    }
+    let server = Server::start_network(local("admin-line-pins"), net_options(&url)).unwrap();
+    let [mut admin, mut lena, mut dora, mut edda, rita] =
+        ["admin", "lena", "dora", "edda", "rita"].map(|u| join(&server, u));
+    let whole = |j: &mut Joined| -> PinsView {
+        let q = AdminAsk::PinsPlan {
+            line: line.clone(),
+            kinds: Vec::new(),
+        };
+        match ask(j, q) {
+            Ok(AdminReply::Pins(p)) => *p,
+            other => panic!("{other:?}"),
+        }
+    };
+    let update = AdminAsk::UpdatePins {
+        line: line.clone(),
+        kinds: Vec::new(),
+    };
+    ask(&mut admin, update.clone()).unwrap();
+    release(&net, "P1", wires("1.109 in", "1.108 in", 0));
+
+    // The entry changed, told to who sees it only; its file, not to who
+    // sees no wires.
+    let v = whole(&mut lena);
+    let k = v.kinds.iter().find(|k| k.kind == "cables").unwrap();
+    assert!(v.moves && k.changed == [DRAKE] && k.used_changed == [DRAKE]);
+    let v = whole(&mut edda);
+    let k = v.kinds.iter().find(|k| k.kind == "cables").unwrap();
+    assert!(v.moves && k.changed.is_empty() && k.used_changed.is_empty());
+    assert!(!format!("{v:?}").contains(DRAKE), "{v:?}");
+    let v = whole(&mut dora);
+    assert!(v.moves && v.refusal.is_some(), "{v:?}");
+    assert!(v.kinds.iter().all(|k| k.kind != "cables"), "{v:?}");
+    let named = |t: &str| t.contains(DRAKE) || t.contains("acsr") || t.contains("cables");
+    assert!(!named(&format!("{v:?}")), "{v:?}");
+    // Refused: in the same words; the audit has the file.
+    let e = ask(&mut dora, update.clone()).unwrap_err();
+    assert!(e.contains("may not change every library file"), "{e}");
+    assert!(!named(&e), "{e}");
+    let pins_op = |route: Option<&str>| Op::UpdateLibraryPins {
+        kinds: vec!["cables".into()],
+        release: None,
+        route: route.map(str::to_owned),
+    };
+    let e = op(&dora, 901, &line, pins_op(None)).unwrap_err();
+    assert!(!named(&e), "{e}");
+    let audit = crate::on_branch_tests::audited(&url, "dora", "refused");
+    assert!(
+        (audit.iter()).any(|(_, why)| why.contains("cables/acsr.ohlw")),
+        "{audit:?}"
+    );
+
+    // Nothing left to move, an entry in use withdrawn: named to who sees it.
+    ask(&mut admin, update).unwrap();
+    let withdraw = L::WithdrawEntry {
+        kind: "cables".into(),
+        file: "acsr.ohlw".into(),
+        entry: DRAKE.into(),
+        note: String::new(),
+    };
+    net.library_command("admin", &withdraw).unwrap();
+    let (a, b, c) = (whole(&mut lena), whole(&mut edda), whole(&mut dora));
+    assert!(!a.moves && a.text.contains(DRAKE), "{}", a.text);
+    assert!(!format!("{b:?}").contains(DRAKE), "{b:?}");
+    assert!(!named(&format!("{c:?}")), "{c:?}");
+    let said = |j: &Joined, id: u64| op(j, id, &line, pins_op(None)).unwrap_err();
+    assert!(said(&lena, 902).contains(DRAKE));
+    let (b, c) = (said(&edda, 903), said(&dora, 904));
+    assert!(b.contains("nothing to update") && !b.contains(DRAKE), "{b}");
+    assert!(c.contains("nothing to update") && !named(&c), "{c}");
+
+    // A route Rita may not see: the words for one that is not there.
+    let hidden = routes.iter().find(|r| **r != routes[0]).unwrap();
+    let [a, b] = [(905, &hidden[..]), (906, "R-none")]
+        .map(|(id, r)| op(&rita, id, &line, pins_op(Some(r))).unwrap_err());
+    assert_eq!(a, b);
+    assert!(a.contains(HIDDEN_REFUSAL), "{a}");
+    drop((admin, lena, dora, edda, rita));
     server.stop();
 }
 

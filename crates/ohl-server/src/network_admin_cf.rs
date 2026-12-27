@@ -584,18 +584,16 @@ impl NetHost {
             None,
         )
         .map_err(|e| e.to_string())?;
-        let refusal = self.pins_refusal(me, &plan);
+        let refusal = (self.pins_refusal(me, &plan)).map(|e| self.known_refusal(me, &plan, e));
+        let moves = plan.moves();
+        let plan = (self.known(me, plan)).map_err(|e| self.admin_failed(me, e))?;
         Ok(PinsView {
             line: line.to_owned(),
             built: plan.built,
-            moves: plan.moves(),
-            refusal: refusal.map(|e| self.sanitise(me, &e)),
+            moves,
+            refusal,
             text: self.sanitise(me, &plan.describe()),
-            kinds: plan
-                .kinds
-                .iter()
-                .map(|k| self.kind_plan(me, line, k))
-                .collect(),
+            kinds: plan.kinds.iter().map(|k| self.kind_plan(me, k)).collect(),
         })
     }
 
