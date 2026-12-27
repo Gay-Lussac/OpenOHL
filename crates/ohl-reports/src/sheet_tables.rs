@@ -662,7 +662,9 @@ fn longest_list(v: &Value, depth: usize) -> Option<&Vec<Value>> {
 /// volumes, the magnetic and the electric field's profiles; the rows below
 /// what is required, at or above a limit, flagged), else (a plugin's
 /// check) the first [`MAX_COLUMNS`] plain fields (by name) of the longest
-/// list in its results, else its result in one line.
+/// list in its results, else its result in one line. Its caption: how many
+/// of the check's notes say NOT ON THE SAFE SIDE or that something was not
+/// checked ([`warnings`]), under the title on the sheets.
 pub fn report(r: &CheckReport) -> SheetTable {
     let date = r.time.get(..10).unwrap_or(&r.time);
     let title = format!(
@@ -672,7 +674,7 @@ pub fn report(r: &CheckReport) -> SheetTable {
         r.status.as_str(),
         r.user
     );
-    let table = match known(&r.check) {
+    let mut table = match known(&r.check) {
         Some(k) => {
             let mut t = Table::new(
                 k.cols
@@ -695,6 +697,7 @@ pub fn report(r: &CheckReport) -> SheetTable {
         }
         None => generic(r),
     };
+    table.caption = warnings(&r.results);
     SheetTable {
         title,
         table,
@@ -702,6 +705,51 @@ pub fn report(r: &CheckReport) -> SheetTable {
         merge: None,
         out_of_date: None,
     }
+}
+
+/// How many of the notes saved with the results `results` (every list
+/// `notes` in them) say NOT ON THE SAFE SIDE, and how many NOT CHECKED or NOT
+/// ALL CHECKED; empty: none.
+fn warnings(results: &Value) -> String {
+    fn collect<'a>(v: &'a Value, out: &mut Vec<&'a str>) {
+        match v {
+            Value::Object(m) => {
+                for (k, v) in m {
+                    if k == "notes" {
+                        out.extend(v.as_array().into_iter().flatten().filter_map(Value::as_str));
+                    }
+                    collect(v, out);
+                }
+            }
+            Value::Array(a) => a.iter().for_each(|v| collect(v, out)),
+            _ => {}
+        }
+    }
+    let mut notes = Vec::new();
+    collect(results, &mut notes);
+    notes.sort_unstable();
+    notes.dedup();
+    let said = |n: usize, what: &str| {
+        let (notes, say) = if n == 1 {
+            ("note", "says")
+        } else {
+            ("notes", "say")
+        };
+        (n > 0).then(|| format!("{n} {notes} of the check {say} {what}"))
+    };
+    let not_safe = notes.iter().filter(|n| n.contains(ohl_document::NOT_SAFE));
+    let open = notes.iter().filter(|n| ohl_document::is_open(n));
+    let parts: Vec<String> = [
+        said(not_safe.count(), ohl_document::NOT_SAFE),
+        said(open.count(), ohl_document::NOT_CHECKED),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    if parts.is_empty() {
+        return String::new();
+    }
+    format!("{}: read them in its report", parts.join(", "))
 }
 
 /// The table of a report of a check not known here (see [`report`]).
@@ -968,6 +1016,23 @@ mod tests {
         assert_eq!(t.rows[1].0, ["10.000", "T2-T3", "ice", "-0.250"]);
         let t = report(&saved("plugin.x", json!({"ok": true}))).table;
         assert_eq!(t.rows[0].0, ["2 below"]);
+        assert_eq!(t.caption, "");
+    }
+
+    /// How many of a check's notes say NOT ON THE SAFE SIDE or that something
+    /// was not checked is said with its table, each note once, wherever the
+    /// results keep them.
+    #[test]
+    fn the_notes_that_warn_are_counted() {
+        let of = |results| report(&saved("ohl.ice-shedding", results)).table.caption;
+        assert_eq!(of(json!({"report": {"rows": [], "notes": ["a note"]}})), "");
+        assert_eq!(
+            of(json!({"report": {"rows": [], "notes": [
+                "a note", "NOT ON THE SAFE SIDE: one", "S1: NOT ON THE SAFE SIDE, two",
+                "NOT CHECKED: rule 1", "NOT CHECKED: rule 1"]}})),
+            "2 notes of the check say NOT ON THE SAFE SIDE, 1 note of the check says NOT \
+             CHECKED: read them in its report"
+        );
     }
 
     /// On a project: a report's table is out of date once the line

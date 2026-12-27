@@ -699,6 +699,10 @@ interface, an open question in the [roadmap](https://github.com/Gay-Lussac/OpenO
   the same name: the table follows at once.
 - **NOT AVAILABLE** (red): a report deleted or renamed, a branch
   without it, a line file (reports are kept in a project) — with why.
+- **How many notes of the check warn** (red, under the title, since
+  2026-12-27): a saved check report's notes that say NOT ON THE SAFE SIDE or
+  NOT CHECKED are counted there (*2 notes of the check say NOT ON THE SAFE
+  SIDE: read them in its report*). The notes themselves are in the report.
 - **NOT ON THE SAFE SIDE**, **NOT CHECKED**, **NOT ALL CHECKED** in a cell
   or in what a table says about itself: red, with a bar at the left, so
   that a sheet printed in black and white says it too (since 2026-12-27).

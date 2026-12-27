@@ -133,6 +133,8 @@ no format changes.
 - **Tables on the sheets and in the appendix:** a cell that says NOT ON THE SAFE SIDE, NOT CHECKED or NOT ALL CHECKED is
   red with a bar at its left; what a table says about itself, red already, has the bar too. The bar is on paper only
   (SVG, PDF, PNG): a DXF has the same texts and lines as before, those texts in red.
+- **A saved check's notes that warn are counted** under the title of its table on a sheet, in red: the sheet has the
+  table only, the notes are in the report.
 
 ## 2026-12-27 (the strings window shows what is stored)
 
