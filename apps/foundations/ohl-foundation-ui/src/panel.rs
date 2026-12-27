@@ -1380,9 +1380,13 @@ impl FoundationPanel {
                     if let Some(row) = picked.and_then(|k| s.rows.get(k)) {
                         ui.add_space(4.0);
                         ui.strong(format!("{}, {}", row.what, row.place));
-                        for l in row.words.lines() {
-                            whole(ui, wide, l);
-                        }
+                        // (One block, each line in its own colour.)
+                        ui.scope(|ui| {
+                            ui.spacing_mut().item_spacing.y = 0.0;
+                            for l in row.words.lines() {
+                                whole(ui, wide, l);
+                            }
+                        });
                         for l in s.apart(row) {
                             whole(ui, wide, &l);
                         }
