@@ -8,6 +8,31 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (foundations: divided finer, and what lies between two places looked at)
+
+Built, in active development (not approved yet). Theory: [How fine it is divided](../theory/foundations.md#how-fine-it-is-divided),
+[Which shapes are tried](../theory/foundations.md#how-the-lowest-is-searched).
+
+- **Measured:** poles, piles under a pad and frames with a quarter to eight times the elements, and with their rounds going a
+  hundred times farther. The division stays as it is. Against eight times the elements, forces and moments are
+  within 0.3 %, movements within 0.2 % up to 98 % of what a pole holds and 0.7 % right below it. Tried and dropped: at least 8 elements in every layer. In
+  thin layers it cost more digits than it brought.
+- **What was missed was not between elements but between the places looked at**, four times on the unsafe side:
+  - *Beams of a frame:* the largest moment was taken at the nodes only. Now also where the shear passes zero between two, and
+    the largest shear where the beam lies as it did unloaded. Missed before: at most 0.43 of 129 kN·m.
+  - *The sides against the passive pressure* (blocks and poles on springs): looked at every hundredth of the depth. Now also right above
+    and below each layer's border. Missed before: up to a sixth, where weaker ground begins just past such a depth near the
+    surface. A value that is shown and the note where it is above 1; no resistance changes.
+  - *The bars of a block:* checked at 24 depths. Now also where moment and shear are largest among 240. Missed before: up to 0.65 % of the
+    moment.
+  - *The slope between boreholes:* the steepest of 16 ways. Now the steepest of all. Missed before: up to 1.9 % of its tangent. So is how
+    much a layer rises or falls to the foundation's edge, which is only said (8 ways, up to 7.6 %).
+- **No resistance under a pad on upright piles says why:** the pad presses lightly, and the whole horizontal force is put on it. The result
+  says both forces and what helps: raked piles, the pad deeper, a larger one. The method stays: it is on the safe side.
+- **New tests:** the worst cases of each kind divided two and four times finer; a pole's balance added up without elements; Broms' short
+  pole in clay with its largest moment; a border between boreholes that passes a pole's own depths; steep cuts against Culmann's plane and
+  strip loads on clay against Prandtl for the slope search, which stays on the safe side of both.
+
 ## 2026-12-27 (ice shedding: the factor 2 is no upper bound)
 
 Built, in active development (not approved yet). Theory: [The factor 2 is no

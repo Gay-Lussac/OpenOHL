@@ -179,7 +179,7 @@ on a foot and R for the load case,
 
 **Whichever way the loads act, they are taken as pushing downhill**, in every load
 case. That is the worst way, on the safe side for the others. θ is the steepest slope of the
-surface at the foot; between boreholes with their heights, and no slope given, the steepest straight between them.
+surface at the foot; between boreholes with their heights, and no slope given, the steepest straight between them, whatever way it falls to.
 
 | What | On a slope | As far as |
 |---|---|---|
@@ -540,6 +540,12 @@ weight drives the body and presses it onto its base: without water and cohesion 
 lower F counts. **NOT ON THE SAFE SIDE:** a code that wants more on weight that drives and less on weight that holds cannot be followed; safe where it puts the
 difference on the strengths.
 
+**Which shapes are tried:** round ones; round ones cut off along the underside of a layer, so with a straight
+piece; and from the lowest of both, bodies of 13 corners that move by themselves. These come near any other shape, a
+straight line or a wedge under a load too. So the search also covers ground that gives way under a load alone,
+on level ground as well: circles alone would put that load 7 % too high. On level ground the pad has its own check for it, the
+[bearing capacity](#ground-under-the-pad), which knows the pad's length and is the one to go by.
+
 **Checked against:**
 
 | Case | Published, or by hand | Here |
@@ -548,6 +554,15 @@ difference on the strengths.
 | Three soils, the same slope | bounds 1.352 to 1.365 | 1.359 |
 | A slope without end, dry and wet, with cohesion and without (FHWA NHI-06-088, section 6.2) | by hand | within 0.5 % |
 | A block between two wedges (the bank of the same manual's example 6-3) | by hand 1.46 with level forces between them; with the slope of these forces that moments ask for, 1.78 | 1.78 |
+| Steep cuts of 45° to 85° in three soils, on a plane through the foot (K. Culmann, 1866) | F of the lowest plane, by hand | 0.40 to 0.96 of it, never above |
+| A long strip load on level clay (L. Prandtl, 1920) | breaks at 5.14 c, so F = 1 there; by circles alone 5.52 c | F = 0.84 there; circles before their corners move, 5.5 c |
+| The same at the edge of a slope of 15° to 45°, clay without weight | breaks at (5.14 − 2β) c, F = 1 | 0.87 to 0.92 |
+| Dry sand at its own slope | tan φ / tan β | the same |
+
+In the cuts and under the strips cracks are left out, as in the sources; with them, as the program has it, F is lower still
+in all but one of them. F comes out below the exact one because Spencer's forces between the slices need not be ones the ground can
+carry: *conservative*. Nearly upright cuts without cracks are the exception: at 89° F was up to 8 % above the plane's. The program
+always has cracks there, and then it was at most 0.985 of it.
 
 The upper bound is the one that matters: above it F would be too good. Two more of the published examples, a weak seam and the same with water and loads, are **not** in the
 tests: their strengths could be read in one source only. Not held against a published example so far: loads of a structure on the slope.
@@ -890,7 +905,7 @@ not move.
 depth and 8 over the length \\((EI/k)^{1/4}\\). A yielded
 spring is replaced by one as soft as its last shift asks, \\(p_u/u\\), and the
 pole solved again, until the springs' forces change by less than a millionth of
-the loads. The forces come from the elements' equilibrium, so they balance the
+the loads; what both leave is [measured](#how-fine-it-is-divided). The forces come from the elements' equilibrium, so they balance the
 loads; what is left at the toe is checked. No element is shorter than
 three thousandths of \\((EI/k)^{1/4}\\) beside it (0.3 to 12 mm), or the digits run
 out: a strip of ground thinner than that is taken together with as much of the
@@ -1033,6 +1048,10 @@ directions. The ratio is \\(N/N_{ult}\\) at this eccentricity and inclination.
   the lowest values down to the pad's smaller side below it; the lower of the drained and
   the undrained answer.
 - **NOT ON THE SAFE SIDE** in soft or loose ground, as [below](#pressures-against-the-ground).
+- *Conservative, with piles:* the whole horizontal force that the piles do not take along their axes is put on the pad here, and
+  the pad presses with its share of the load only. Where upright piles in soft ground leave it little to press with, that load slants so much
+  that the ground carries nothing of it: *no resistance*, however small it is. The result says so with both forces. Raked piles help,
+  or a pad set deeper or a larger one.
 
 ### Sliding
 
@@ -1580,7 +1599,9 @@ per metre, with its width \\(b\\) and its clear length \\(c\\): the same formula
 weight lies on the ground from the start and presses there until the beam has risen by what it had
 settled. Off the ground (`on_ground = false`) its weight and the ground on it hang on the
 corners. The equations are solved by Newton's steps; which springs press comes out of it. This is our
-own calculation, no published source.
+own calculation, no published source. A beam has at least 24 elements, and 8 over the length
+\\((EI/k')^{1/4}\\). Moment and shear are given at their ends and, between them, where the shear passes zero
+and where it is itself largest ([how fine](#how-fine-it-is-divided)).
 
 **For a tower that tips** (legs \\(l\\) apart, a pull \\(A\\) on two and a push \\(A\\) on the others, beams off
 the ground, clear length \\(c\\), a footing with \\(K\\) against settling and \\(K_t\\) against tilt) it has a
@@ -2272,13 +2293,73 @@ a design code's plugin can, with its factors on the loads. Nor is
 looked at, nor how a footing takes over from the bars of its beams, nor a pad under several legs. Any of them can fail before the ground
 does. Safe once a design code's strengths and rules are held against them.
 
+## How fine it is divided
+
+What a calculation leaves out by cutting a pole into elements, and by ending its
+rounds, was measured: the same case with a quarter to eight times the elements,
+and with the rounds going ten and a hundred times farther. The errors are those of
+the program's own division against eight times as many. *Too low* is **not on the
+safe side**.
+
+| Loaded to | Largest moment: too low, too high | Largest shear | Movements |
+|---|---|---|---|
+| **Poles and single piles**, to 90 % of what they hold | 0.02 %, 0.01 % | 0.17 %, 0.03 % | 0.08 %, 0.02 % |
+| to 98 % | 0.05 %, 0.04 % | 0.10 %, 0.30 % | 0.09 %, 0.14 % |
+| to 99.8 % | 0.06 %, 0.12 % | 0.22 %, 0.13 % | 0.64 %, 0.34 % |
+| **Piles under a pad**, to 80 % | 0.02 %, 0.01 % | 0.01 %, 0.01 % | 0.16 %, 0.02 % |
+| to 98 % | 0.07 %, 0.02 % | 0.04 %, 0.08 % | 0.10 %, 0.08 % |
+| **Beams of a frame** | 0.01 %, 0.01 % | 0.03 %, 0.02 % | 0.01 %, 0.01 % |
+
+- **The cases:** invented, each kind on soft and stiff clay, loose and dense sand, rock, and with a thin hard layer, a thin soft one, and
+  rock below soft ground. 288 poles and piles, from a wood pole 2 m deep to a bar 20 m long, pushed at the ground and 12 m above it,
+  with and without a load down on them (242 of them stand under that load); 288 groups of piles under a pad; 861 frames.
+- **The rounds** end early enough: ten and a hundred times farther changes no value
+  by more than 0.03 %.
+- **Close to what a pole holds** a finer division is no better: the digits run out before the rounds end. Eight
+  times the elements give no answer for 18 of the 242 poles somewhere at 98 % or more. So what a pole holds was checked in three other ways:
+  - With four times the elements every pole still stands at 99.8 % of it.
+  - No pole that hardly bends holds more than a rigid one solved directly, by more than 0.02 %.
+  - Without any elements, added up from the shifts alone, the ground balances the load to 0.1 % of it for 212 of the 242 and to 1.6 % for all
+    but three. Those three, left with up to 5.5 %, turn about a point inside a thin hard layer: it need move by less than a millimetre to
+    make that up.
+- **The most elements** of a layer, 4000 for a pole and 400 for a beam of a frame, are
+  reached only where a layer is 500 times as long as \\((EI/k)^{1/4}\\), a beam 50 times.
+  Nothing built of steel or concrete is, on any ground.
+- **Always:** a test divides the worst of these cases two and four times finer, and fails above 0.1 % for a force
+  or a moment (0.2 % for the shear of a pile near its limit in a thin hard layer) and 0.5 % for a movement.
+- The search for the slope that slides is measured [by itself](#how-the-lowest-is-searched). Structures on giving feet
+  settle to 0.1 % ([there](#the-structure-on-feet-that-give)).
+
+**What is looked at between two depths** is no matter of elements. The bars of a block are checked at 24 depths, and
+where moment and shear are largest among 240: less than 0.01 % is missed.
+
+**Pads, slabs and blocks are not divided at all: they are taken as stiff.** A pad that bends goes down
+more under its chimney and less at its edge. How much that is, by our own calculation of a strip on
+springs, \\(a\\) wide beside a chimney, \\(t\\) thick, \\(k\\) the ground's pressure per settlement:
+
+| \\(a\,(3k / E t^3)^{1/4}\\) | Settlement under the chimney, over the stiff pad's | Moment at its face, over the stiff pad's |
+|---|---|---|
+| 0.4 | 1.00 | 1.00 |
+| 0.6 | 1.02 | 0.98 |
+| 0.8 | 1.06 | 0.95 |
+| 1.0 | 1.14 | 0.90 |
+| 1.5 | 1.48 | 0.66 |
+
+- The moment in the pad is too large: *conservative*.
+- **NOT ON THE SAFE SIDE** for the settlement, and the tilt with it, of a thin pad on hard ground. Safe with a pad so thick
+  that the number is under 0.7. One 0.5 m thick that reaches 0.9 m beyond its chimney has 0.4 on
+  40 MN/m³ and 1.0 on rock of 2000 MN/m³, where it hardly settles.
+- A [slab under all legs](#footings-tied-by-beams) bends more than that, and it is said there.
+
 ## Pressures against the ground
 
 The springs of a rigid block or pole never yield. Those methods give, at the
 rotation they find:
 
 - **The sides:** the largest share of the passive pressure, and the part of the
-  depth where it is above 1. Near the surface it is above 1 early. Sulzberger's
+  depth where it is above 1. Looked at every hundredth of the depth, from the
+  first one down, and right above and below each layer's border, where it can
+  jump. Near the surface it is above 1 early. Sulzberger's
   pressure is
   \\(p(y) = C_h \tfrac{y}{h}\,|\tfrac23 h - y|\,\tan\alpha\\).
 - **The base:** its largest pressure, and the push down over what the ground
@@ -2353,6 +2434,8 @@ bars given, the stresses are. For a slab: how it bends, and its strength. For mi
 | The push of the ground uphill in chimney and pad | by hand, and the push as a load of the structure | the same |
 | The same in a slab's chimneys and in the beams | by hand | the same; the beams' level moment 3 % more, from the frame's own |
 | The bounds for the beams | the frame's own calculation with the beams' end moments, 40 frames | never above the bounds |
+| Poles, piles under a pad and frames with two to eight times the elements | [how fine](#how-fine-it-is-divided) | to 98 % of what they hold: forces within 0.3 %, movements within 0.2 % |
+| A short pole in clay, B. B. Broms 1964: what it holds, its largest moment in ground that yields | by hand | the same; within 0.1 % |
 | Ivey, worked example | 9500 lb, by trial | 9414 |
 | Ivey's predictions, three sites | 9898, 2876, 15140 lb | 10257, 2898, 15097 |
 | Sulzberger, sides of a round block, two depths | 182 933 and 357 292 N·m | the same, by formula and by springs |
