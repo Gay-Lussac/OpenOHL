@@ -737,6 +737,7 @@ fn take_answers(r: &mut Ready) {
                 });
                 match written {
                     Ok(report) => {
+                        crate::server_tiles::note_export(&r.model, file.clone());
                         let e = Exported { file, report };
                         r.status = Some((
                             match stale_text(&e.report) {

@@ -1878,7 +1878,8 @@ impl NetHost {
         if !personal || !self.rights.active(user) {
             let why = if personal {
                 format!(
-                    "{user} is not a user of this network (or is disabled): ask a network admin"
+                    "{user} {} (or is disabled): ask a network admin",
+                    crate::NOT_A_USER
                 )
             } else {
                 format!(

@@ -189,6 +189,8 @@ pub struct PlanCache {
     used: VecDeque<TileKey>,
     /// The height model's relief.
     relief: crate::height_model::ReliefCache,
+    /// The aerial photos of the server joined.
+    pub(crate) photos: crate::server_tiles::PlanPhotos,
 }
 
 impl std::fmt::Debug for PlanCache {
@@ -291,6 +293,13 @@ impl PlanCache {
                 self.relief
                     .paint(ctx, painter, model, m, view, to_screen, scale);
             }
+        }
+        // The server's photos, under the project's own images.
+        if visible.contains(&Layer::ServerPhotos) {
+            self.photos
+                .paint(ctx, painter, model, view, to_screen, scale);
+        } else {
+            self.photos.drawn = 0;
         }
         if visible.contains(&Layer::Orthophotos) && !bg.images.is_empty() {
             if self.file != model.sources.file || self.store.is_none() {
@@ -1469,6 +1478,7 @@ pub fn menu(ui: &mut egui::Ui, r: &mut crate::app::Ready) {
         }
     }
     crate::height_model::menu_rows(ui, r);
+    crate::server_tiles::menu_row(ui, r);
     ui.separator();
     crate::help::guide_button(ui, "Backgrounds", MENU_HELP);
 }

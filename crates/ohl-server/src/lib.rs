@@ -2195,6 +2195,10 @@ pub struct SceneSpan {
     pub max_tension: f64,
 }
 
+/// Said to who may not join because the network does not know them (any
+/// more): OHL-Design then deletes what it kept of the network for them.
+pub const NOT_A_USER: &str = "is not a user of this network";
+
 /// How to join a server: `ohl://HOST:PORT/CODE/FINGERPRINT` (the
 /// fingerprint: SHA-256 of the server certificate, hexadecimal).
 #[derive(Debug, Clone, PartialEq, Eq)]

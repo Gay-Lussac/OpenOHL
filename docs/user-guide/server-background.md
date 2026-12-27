@@ -3,9 +3,10 @@
 *Built 2026-12-27, in active development — not approved yet.* Aerial
 photos and a height model of the whole area of a network, kept on the
 server in tiles: coarse everywhere, in full detail in a corridor around
-the lines. Two of three steps are built: **making the tiles**, and
-**handing them out**, with the [web viewer](server.md#web-client) drawing
-them in its plan and its 3D view. OHL-Design comes after (roadmap O50).
+the lines. Built are: **making the tiles**, **handing them out**, with the
+[web viewer](server.md#web-client) drawing them in its plan and its 3D view, and
+the photos [in OHL-Design's plan view](#in-ohl-design). Its 3D view
+comes after (roadmap O50).
 
 **A background only.** Nothing is measured on it and no check reads it:
 clearances keep reading each line's own ground.
@@ -178,6 +179,43 @@ Moving never waits: the coarse tiles come first, and a place whose sharp
 tile is still on its way shows the next coarser one. What left the view is
 no longer sent. The line under **Detail** says how many pieces are drawn
 and how many are on their way.
+
+### In OHL-Design
+
+In a project joined on a network whose server has aerial photos, they lie
+under the **plan view**: above the shaded height model, below the project's own
+orthophotos. **Project › Terrain › Backgrounds › Server's aerial photos
+(plan)** (also in the Layers panel's *Backgrounds* group) shows or hides them;
+they are shown at first. Greyed out, its hover text says why there are none.
+
+![The plan view with the server's photos under the line; bottom right, whose they are](../images/ohl-server/server-photos-plan.png)
+
+*An invented line and landscape.*
+
+- **For looking at only.** No check, no ground clearance and no export of
+  terrain reads them. The view's lower right corner says so, and whose photos they are.
+- **Only the server you joined is asked**, on the connection that is there.
+- **Moving never waits.** A place whose sharp tile is on its way shows the
+  next coarser one. Very far out, where a photo would be a few pixels, none is drawn.
+- **Not drawn in another coordinate system** than the project's: the hover text
+  says so.
+
+**What you looked at is kept on this computer**, in OpenOHL's own cache
+folder, readable by you only, never in the project, an export or a package:
+up to 5 GB, the tiles used least recently go first. The server is still asked for every tile
+and says whether the one kept here is still the right one; it is then not sent again.
+
+- **A tile you may no longer see** is deleted here as soon as the view asks for it.
+  When the server says that you are no longer a user of its network, all its tiles are deleted
+  here as you try to join.
+- **Without the server** the photos are drawn only in a [working set exported for
+  offline work](offline-working-set.md) with OHL-Design on this computer: the sharp ones inside its
+  area, the coarse ones everywhere, as far as you looked at them before. The
+  next connection says what you may still see. **A computer that never connects
+  again keeps them.** An export made by the command line, or carried to
+  another computer, has none.
+- **A damaged file** of tiles is put aside and a new one made. Two running
+  copies of OHL-Design share the file.
 
 ### Who sees what
 

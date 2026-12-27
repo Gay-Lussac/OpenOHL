@@ -171,15 +171,20 @@ fn look_around(
     let (tx, rx) = channel();
     let stop = Stop::default();
     let ends = stop.clone();
+    let tiles = crate::server_tiles::folder();
     std::thread::spawn(move || {
         let how = NetJoin {
             id_token: token,
             stop: ends,
             ..NetJoin::default()
         };
+        let told = invitation.clone();
         let r = join_network(&invitation, &user, &how, &mut |_| {})
             .map(|j| (j, invitation))
-            .map_err(|e| crate::sign_in::explain(&e));
+            .map_err(|e| {
+                crate::server_tiles::join_refused(tiles.as_deref(), &told, &user, &e);
+                crate::sign_in::explain(&e)
+            });
         let _ = tx.send(r);
         ctx.request_repaint();
     });
@@ -215,6 +220,7 @@ pub fn start_open(
     let (tx, rx) = channel();
     let stop = Stop::default();
     let ends = stop.clone();
+    let tiles = crate::server_tiles::folder();
     std::thread::spawn(move || {
         let _ = std::fs::create_dir_all(&dir);
         let file = replica_file(&dir, &invitation, &user, &spec.model);
@@ -251,6 +257,7 @@ pub fn start_open(
             stop: ends,
             ..NetJoin::default()
         };
+        let told = invitation.clone();
         let result = join_network(&invitation, &user, &how, &mut |g| {
             let _ = p.send(JoinEvent::Progress(g));
             c.request_repaint();
@@ -265,7 +272,10 @@ pub fn start_open(
                 remote.network = Some(Box::new(state));
                 (file, Box::new(remote))
             })
-            .map_err(|e| crate::sign_in::explain(&e));
+            .map_err(|e| {
+                crate::server_tiles::join_refused(tiles.as_deref(), &told, &user, &e);
+                crate::sign_in::explain(&e)
+            });
         let _ = tx.send(JoinEvent::Done(done));
         ctx.request_repaint();
     });
@@ -1093,6 +1103,7 @@ pub fn working_set_window(ctx: &egui::Context, remote: &mut Remote) -> Option<(S
                     let (inv, user, spec) = (invitation.clone(), link.user.clone(), n.spec.clone());
                     let signed = n.signed.clone();
                     let ctx = ui.ctx().clone();
+                    let tiles = crate::server_tiles::folder();
                     std::thread::spawn(move || {
                         // The organisation's sign-in renewed when old.
                         let token = match signed.as_ref().map(crate::sign_in::fresh).transpose() {
@@ -1110,8 +1121,10 @@ pub fn working_set_window(ctx: &egui::Context, remote: &mut Remote) -> Option<(S
                             plugins: crate::plugins::local_plugins(),
                             ..NetJoin::default()
                         };
-                        let r = join_network(&inv, &user, &how, &mut |_| {})
-                            .map_err(|e| crate::sign_in::explain(&e));
+                        let r = join_network(&inv, &user, &how, &mut |_| {}).map_err(|e| {
+                            crate::server_tiles::join_refused(tiles.as_deref(), &inv, &user, &e);
+                            crate::sign_in::explain(&e)
+                        });
                         let _ = tx.send(r);
                         ctx.request_repaint();
                     });

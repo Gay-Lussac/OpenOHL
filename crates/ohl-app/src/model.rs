@@ -918,6 +918,9 @@ pub struct Model {
     pub cloud: Option<String>,
     /// Orthophotos and drawings of the project (Project › Terrain › Backgrounds).
     pub backgrounds: crate::backgrounds::Loaded,
+    /// The terrain background of the server joined: for the views only
+    /// (none in the copies the checks work on).
+    pub server_tiles: crate::server_tiles::ServerTiles,
     /// Backgrounds this user hides (`image:<layer>`, `drawing:<name>`).
     pub hidden_backgrounds: std::collections::BTreeSet<String>,
     /// The profile view's vertical exaggeration (heights drawn this many
@@ -3094,6 +3097,7 @@ impl Model {
             check_ground_failed: self.check_ground_failed.clone(),
             cloud: self.cloud.clone(),
             backgrounds: self.backgrounds.clone(),
+            server_tiles: Default::default(),
             hidden_backgrounds: self.hidden_backgrounds.clone(),
             profile_ratio: self.profile_ratio,
             vegetation_colors: self.vegetation_colors,
@@ -5707,6 +5711,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         other_surfaces,
         cloud,
         backgrounds,
+        server_tiles: Default::default(),
         hidden_backgrounds,
         profile_ratio,
         vegetation_colors,

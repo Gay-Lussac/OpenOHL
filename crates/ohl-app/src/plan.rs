@@ -420,6 +420,18 @@ impl PlanView {
         self.backgrounds.relief_waits()
     }
 
+    /// Tiles of the server's photos in the last frame.
+    #[cfg(test)]
+    pub(crate) fn photos_drawn(&self) -> usize {
+        self.backgrounds.photos.drawn
+    }
+
+    /// The finest level among them.
+    #[cfg(test)]
+    pub(crate) fn photos_finest(&self) -> Option<i8> {
+        self.backgrounds.photos.finest()
+    }
+
     fn fit(&mut self, model: &Model, size: egui::Vec2) {
         let pts: Vec<[f64; 3]> = model.line.structures.iter().map(|s| s.position).collect();
         let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
@@ -599,6 +611,9 @@ impl PlanView {
         names.iter().for_each(|w| w.paint(&painter));
         self.paint_overlays(&painter, &fr, sheets);
         paint_scale_bar(&painter, &fr, &response);
+        if self.backgrounds.photos.drawn > 0 {
+            crate::server_tiles::paint_credit(&painter, fr.rect, model);
+        }
         if let Some(d) = &self.area {
             d.paint(&painter);
         }

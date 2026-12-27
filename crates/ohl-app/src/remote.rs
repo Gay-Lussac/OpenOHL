@@ -546,9 +546,20 @@ impl Model {
             | ServerMsg::BranchOverlay { .. }
             // OHL-Design asks no admin messages (OHL-Server does).
             | ServerMsg::Admin { .. }
-            // The server's terrain background is not drawn here yet.
-            | ServerMsg::FetchRefused { .. }
-            | ServerMsg::Backgrounds { .. } => None,
+            => None,
+            // The server's terrain background ([`crate::server_tiles`]).
+            ServerMsg::FetchRefused { .. } => {
+                self.server_tiles.refused();
+                None
+            }
+            ServerMsg::Backgrounds { backgrounds } => {
+                let n = self.remote.as_mut().and_then(|r| r.network.as_mut());
+                if let Some(i) = n.and_then(|n| n.info.as_mut()) {
+                    i.background = backgrounds;
+                }
+                self.server_tiles.again();
+                None
+            }
             // Phase 12: offline working sets exported and brought back —
             // the Offline working set window's answers (2026-11-21), kept
             // for it; said if one comes without a working set.

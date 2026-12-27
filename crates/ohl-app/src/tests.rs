@@ -69,6 +69,7 @@ mod reports;
 mod route_parameters;
 mod route_wires;
 mod routes_page;
+mod server_tiles;
 mod session_edits;
 mod sheet_annotations;
 mod sheet_tables;

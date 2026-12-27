@@ -8,6 +8,25 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (the server's aerial photos under OHL-Design's plan view)
+
+Built, in active development (not approved yet): the first half of the third step of roadmap O50.
+[Guide](../user-guide/server-background.md#in-ohl-design), [the file](data-model.md).
+
+- **Kept by place, not by content.** Each tile lies in the row of its server, user, set and place. The same picture seen by two
+  users is kept twice: rare on one computer, and deleting what one of them may no longer see is then exact.
+- **The server is asked for every tile, with the digest of the one kept.** A tile is drawn once the server has said so in this
+  session, and it is asked again every five minutes while it is looked at. "None" deletes it here. The refusal "not a user of
+  this network" deletes everything of that server and user; another refusal (a wrong code, no connection) deletes nothing.
+- **Without a server** tiles are drawn only in a working set exported with OHL-Design on this computer: sharp ones where they
+  meet the export's area, coarse ones everywhere. The export is known by its own revision, noted beside the tiles and not in
+  the exported file. A computer that never connects again keeps them; the guide says so.
+- **No frame waits.** One thread for the disk, two that check and decode; at most eight textures a frame. They start with the
+  first tile wanted: with the layer off, or without a server, there are none.
+- **No protocol change, no new network access**: the connection to the server joined, and protocol 5 as the web viewer uses it.
+- **For looking at only**: a test holds that only the views' code names it, and the copies of a project that checks work on
+  have none of it.
+
 ## 2026-12-27 (equipment fixed to a structure)
 
 **Decision (2026-12-27):** "you can move ahead with the smaller items and equipment on pylons". Roadmap O21. Built, in active development (not approved yet).

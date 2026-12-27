@@ -27,7 +27,7 @@ use crate::versions::Page;
 
 const WAIT: Duration = Duration::from_secs(120);
 
-fn join(server: &Server, who: &str, how: &NetJoin) -> Joined {
+pub(super) fn join(server: &Server, who: &str, how: &NetJoin) -> Joined {
     let started = Instant::now();
     loop {
         match join_network(&server.invitation_for(who), who, how, &mut |_| {}) {
@@ -135,7 +135,7 @@ fn moved(j: &mut Joined, line: &str, id: &str, to: [f64; 3]) {
 }
 
 /// Steps `h` until `done`; the longest frame, ms.
-fn until(
+pub(super) fn until(
     h: &mut Harness<'static, App>,
     what: &str,
     mut done: impl FnMut(&mut Harness<'static, App>) -> bool,
@@ -212,7 +212,10 @@ fn picture(h: &mut Harness<'static, App>, name: &str) {
 
 /// A network of the synthetic country of `pylons` as model `CH`, `admin`
 /// its admin: its connection string and the model's first route.
-fn network_of(cluster: &ohl_store_pg::testing::Cluster, pylons: usize) -> (String, String) {
+pub(super) fn network_of(
+    cluster: &ohl_store_pg::testing::Cluster,
+    pylons: usize,
+) -> (String, String) {
     use ohl_store_pg::import::{ImportOptions, import};
     cluster.create_db("net");
     let url = cluster.url("net");
@@ -254,7 +257,7 @@ fn serve(url: &str) -> Server {
     .unwrap()
 }
 
-fn load(file: PathBuf) -> model::Model {
+pub(super) fn load(file: PathBuf) -> model::Model {
     model::load(
         Sources {
             file,
@@ -269,7 +272,7 @@ fn load(file: PathBuf) -> model::Model {
 }
 
 /// OHL-Design joined to a network with working set `spec`.
-fn app_on(
+pub(super) fn app_on(
     joined: Joined,
     invitation: ohl_server::Invitation,
     spec: WorkingSetSpec,

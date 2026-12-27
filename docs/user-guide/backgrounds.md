@@ -117,6 +117,7 @@ you tick):
 | a tick per layer (*name (n)*) and its kind button (**orthophoto** / **map**) | The layer on or off; a click on the kind turns it (kept in the project, for everyone; maps are taken first by the plans and the key map). |
 | **Drawings (plan and 3D views)** | Every drawing on or off (*Drawings: none* without any). |
 | a tick per drawing | The drawing on or off. |
+| **Server's aerial photos (plan)** | The photos of the network's server joined, on or off; greyed out without any ([The terrain background of a network's server](server-background.md#in-ohl-design)). |
 | **Backgrounds: user guide ↗** | This section. |
 
 What is shown is yours (remembered on this computer, like the other view

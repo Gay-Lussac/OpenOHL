@@ -2495,6 +2495,7 @@ impl Ready {
                 match result {
                     Ok(j) => {
                         r.link = j.link;
+                        self.model.server_tiles.again();
                         r.role = j.role;
                         r.peers = j.peers;
                         r.locks = j.locks;
@@ -2506,6 +2507,9 @@ impl Ready {
                         }
                     }
                     Err(e) => {
+                        if e.contains(ohl_server::NOT_A_USER) {
+                            self.model.server_tiles.not_allowed();
+                        }
                         if let Some(n) = r.network.as_mut() {
                             n.note = Some((format!("joining again: {e}"), true));
                         }
@@ -2881,6 +2885,7 @@ impl App {
         ready.escape_busy = escape_busy(ui.ctx(), ready);
         let hooks = crate::perf::span("frame hooks");
         ready.remote_frame();
+        ready.model.server_tiles.frame(&ready.model, ui.ctx());
         crate::case_ticks::follow(ready);
         // The line worked on and its uncommitted changes: counted
         // again only when the project changed.

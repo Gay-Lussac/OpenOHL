@@ -43,6 +43,9 @@ pub enum Layer {
     Selection,
     /// Orthophotos (Project › Terrain › Backgrounds), under the plan view.
     Orthophotos,
+    /// The aerial photos of the network's server joined, under the plan view
+    /// ([`crate::server_tiles`]).
+    ServerPhotos,
     /// DXF drawings (Project › Terrain › Backgrounds), in the plan and 3D views.
     Drawings,
     /// The height model (File › Import › Height model…): shaded in the 3D
@@ -90,7 +93,7 @@ pub enum Layer {
 
 impl Layer {
     /// All layers.
-    pub const ALL: [Layer; 27] = [
+    pub const ALL: [Layer; 28] = [
         Layer::Ground,
         Layer::Surfaces,
         Layer::Points,
@@ -105,6 +108,7 @@ impl Layer {
         Layer::Draft,
         Layer::Selection,
         Layer::Orthophotos,
+        Layer::ServerPhotos,
         Layer::Drawings,
         Layer::HeightModel,
         Layer::GrowIn,
@@ -136,6 +140,7 @@ impl Layer {
             Layer::Draft => "Wire being strung",
             Layer::Selection => "Selection",
             Layer::Orthophotos => "Orthophotos (plan)",
+            Layer::ServerPhotos => "Server's aerial photos (plan)",
             Layer::Drawings => "Drawings (DXF)",
             Layer::HeightModel => "Height model",
             Layer::GrowIn => "Vegetation: grow-in",
@@ -198,7 +203,12 @@ pub const LAYER_GROUPS: [(&str, &[Layer]); 4] = [
     ),
     (
         "Backgrounds",
-        &[Layer::HeightModel, Layer::Orthophotos, Layer::Drawings],
+        &[
+            Layer::HeightModel,
+            Layer::ServerPhotos,
+            Layer::Orthophotos,
+            Layer::Drawings,
+        ],
     ),
 ];
 
@@ -2928,6 +2938,7 @@ pub fn layer(model: &Model, layer: Layer, case: usize, selection: &Selection) ->
         | Layer::Context
         | Layer::Draft
         | Layer::Orthophotos
+        | Layer::ServerPhotos
         | Layer::HeightModel
         | Layer::GrowIn
         | Layer::FallIn
