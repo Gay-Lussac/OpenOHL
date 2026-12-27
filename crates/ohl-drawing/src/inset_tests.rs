@@ -363,3 +363,88 @@ fn tables_lie_on_a_white_ground() {
     );
     assert!(!r12.text.contains("HATCH"));
 }
+
+/// A cell that says something is not on the safe side or not checked is red
+/// and has a bar at its left, on a sheet and in what the table says of
+/// itself; a DXF of either version is what it was but for the colour of
+/// these texts (2026-12-27).
+#[test]
+fn what_warns_in_a_table_is_red_with_a_bar() {
+    use crate::dxf::{DxfVersion, write_dxf};
+    use crate::inset::WARN_COLOR;
+    let page = page_format("A4").unwrap();
+    let base = options(Vec::new(), Tables::new());
+    let d = main_route(&base);
+    let along = sheets(&d, &base, &page)[0].from + 10.0;
+    // The same table with `said` in a cell and in what it says of itself.
+    let sheet = |said: &str| {
+        let mut t = Table::new(vec![Column::text("Pair"), Column::text("Result")]);
+        t.row(vec!["L1 – L2".into(), "3.10 m".into()]);
+        t.row(vec!["L2 – L3".into(), format!("{said}: no swing")]);
+        let t = SheetTable {
+            title: "Distances".into(),
+            table: t,
+            structures: None,
+            merge: None,
+            out_of_date: Some(format!("{said}: the wind")),
+        };
+        let o = options(
+            vec![table("t", "report:r1", along, [20.0, 20.0, 120.0, 40.0])],
+            BTreeMap::from([("report:r1".to_owned(), Ok(t))]),
+        );
+        sheets(&d, &o, &page).remove(0).drawing
+    };
+    let bars = |d: &crate::model::Drawing| -> Vec<crate::model::Fill> {
+        let fills = d.flat().into_iter().filter_map(|(i, _)| match i {
+            Item::Fill(f) if f.color == WARN_COLOR => Some(f.clone()),
+            _ => None,
+        });
+        fills.collect()
+    };
+    let red = |d: &crate::model::Drawing| -> Vec<String> {
+        let texts = d.flat().into_iter().filter_map(|(i, _)| match i {
+            Item::Text(t) if t.color == WARN_COLOR && !t.text.starts_with("OUT") => {
+                Some(t.text.clone())
+            }
+            _ => None,
+        });
+        texts.collect()
+    };
+    for said in ["NOT CHECKED", "NOT ALL CHECKED", "NOT ON THE SAFE SIDE"] {
+        let with = sheet(said);
+        assert_eq!(red(&with), [format!("{said}: no swing")]);
+        let b = bars(&with);
+        assert_eq!(b.len(), 2, "{b:?}");
+        assert!(b.iter().all(|f| f.paper));
+        assert!(with.svg().contains(&WARN_COLOR.hex()));
+        // The DXF without the bars, and with the cell's text as it was: all
+        // lines but those of its colour (62, 420) are the same.
+        let mut before = with.clone();
+        before
+            .items
+            .retain(|i| !matches!(i, Item::Fill(f) if f.color == WARN_COLOR));
+        for i in &mut before.items {
+            if let Item::Text(t) = i
+                && t.text.ends_with(": no swing")
+            {
+                t.color = crate::model::Color::BLACK;
+            }
+        }
+        for v in DxfVersion::ALL {
+            let [new, old] = [&with, &before].map(|d| write_dxf(d, v, "s"));
+            assert_eq!(new.fills_left_out, old.fills_left_out);
+            assert_ne!(new.text, old.text);
+            let plain = |t: &str| -> Vec<String> {
+                let lines: Vec<&str> = t.lines().collect();
+                let pairs = lines
+                    .chunks(2)
+                    .filter(|p| !matches!(p[0].trim(), "62" | "420"));
+                pairs.map(|p| p.join(" ")).collect()
+            };
+            assert_eq!(plain(&new.text), plain(&old.text), "{v}");
+        }
+    }
+    // Nothing of it: no bar, no red.
+    let none = sheet("checked");
+    assert!(bars(&none).is_empty() && red(&none).is_empty());
+}

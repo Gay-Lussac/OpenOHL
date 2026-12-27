@@ -377,6 +377,9 @@ pub struct Fill {
     pub points: Vec<[f64; 2]>,
     /// Colour.
     pub color: Color,
+    /// On paper only (SVG, PDF, PNG): in no DXF, and not counted there as
+    /// left out.
+    pub paper: bool,
 }
 
 impl Fill {
@@ -391,6 +394,15 @@ impl Fill {
                 [r[0], r[1] + r[3]],
             ],
             color,
+            paper: false,
+        }
+    }
+
+    /// [`Self::rect`] on paper only.
+    pub fn on_paper(layer: Layer, r: [f64; 4], color: Color) -> Self {
+        Self {
+            paper: true,
+            ..Self::rect(layer, r, color)
         }
     }
 }

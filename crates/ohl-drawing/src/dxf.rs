@@ -639,6 +639,8 @@ pub fn write_dxf(d: &Drawing, version: DxfVersion, stem: &str) -> Dxf {
                 e.point(10, at);
                 e.num(40, c.radius);
             }
+            // (What marks a warning without colours: the DXF has its words.)
+            Item::Fill(f) if f.paper => {}
             Item::Fill(f) => {
                 let pts = match clip {
                     Some(r) => clip_polygon(&f.points, r),

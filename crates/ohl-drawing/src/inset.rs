@@ -31,11 +31,13 @@
 //! not show through; DXF R12 cannot fill and says so); the rectangle
 //! placed is the room it may take. Columns get their widths from their widest text over
 //! every row (the same on each continued sheet), scaled to the room; a
-//! text still too wide is made smaller, then shortened with "…".
+//! text still too wide is made smaller, then shortened with "…". A cell that
+//! says something is not on the safe side or not checked is red with a bar
+//! at its left, as on every printed page.
 
 use std::collections::BTreeMap;
 
-use ohl_document::{Flag, Table};
+use ohl_document::{Flag, Table, is_warning};
 
 use crate::annotation::{Shape, SheetAnnotation, SheetPlace, Source};
 use crate::furniture::fit_line;
@@ -43,7 +45,8 @@ use crate::model::{Anchor, Color, Fill, Item, Layer, Path, Pen, Text};
 use crate::template::SheetTemplate;
 
 /// The colour of what a table says about itself (out of date, not
-/// available, rows left out).
+/// available, rows left out) and of a cell that says something is not on
+/// the safe side or not checked ([`ohl_document::is_warning`], 2026-12-27).
 pub const WARN_COLOR: Color = Color(0xcc, 0x00, 0x00);
 
 /// The colour of a table's ground.
@@ -53,6 +56,14 @@ pub const GROUND: Color = Color(255, 255, 255);
 /// height), put under the items drawn from `start` on.
 fn ground(items: &mut Vec<Item>, start: usize, r: [f64; 4]) {
     items.insert(start, Item::Fill(Fill::rect(Layer::Tables, r, GROUND)));
+}
+
+/// The bar left of what warns, from `at` (left, top) down `height`: said
+/// without colours too. On paper only, so that a DXF has the texts and
+/// rules it had, in another colour.
+fn bar(items: &mut Vec<Item>, at: [f64; 2], height: f64) {
+    let r = [at[0] + 0.2, at[1] + 0.3, 0.5, height - 0.6];
+    items.push(Item::Fill(Fill::on_paper(Layer::Tables, r, WARN_COLOR)));
 }
 
 /// A row's height for text size `s`, mm.
@@ -494,6 +505,9 @@ fn draw_one(
     let mut y = y0;
     text(items, [x0 + 1.0, base(y)], s, title, true, color, width);
     y += rh;
+    if is_warning(&stale.join(" ")) {
+        bar(items, [x0, y], rh * stale.len() as f64);
+    }
     for l in stale {
         text(items, [x0 + 1.0, base(y)], s, l, true, WARN_COLOR, width);
         y += rh;
@@ -509,6 +523,10 @@ fn draw_one(
         for (j, (r, flag)) in shown.rows.iter().enumerate() {
             let v = r.get(k).map_or("", String::as_str);
             let yy = y + rh * (j as f64 + 1.0);
+            let warns = is_warning(v);
+            if warns {
+                bar(items, [x, yy], rh);
+            }
             cell(
                 items,
                 [x, base(yy), w],
@@ -516,7 +534,7 @@ fn draw_one(
                 v,
                 flag.is_set(),
                 c.numeric,
-                color,
+                if warns { WARN_COLOR } else { color },
             );
         }
         x += w;
