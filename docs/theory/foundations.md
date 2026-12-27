@@ -152,10 +152,10 @@ they leave more than one reading open:
 SAFE SIDE** where the ground counts deeper than anybody looked: a weaker layer can lie below, and nothing else would show
 it. It is said for every kind of foundation. The ground counts down to
 
-\\[ D + B \\quad\\text{or, on micropiles if that is deeper,}\\quad D + \\max_i L_i \\cos\\rho_i , \\]
+\\[ D + B \quad\text{or, on micropiles if that is deeper,}\quad D + \max_i L_i \cos\rho_i , \\]
 
 the depth \\(D\\) and once the longer side \\(B\\) (the diameter of a pole's hole or of a round block), or the toe of
-the deepest pile, \\(L\\) long and raked by \\(\\rho\\). It was looked at down to
+the deepest pile, \\(L\\) long and raked by \\(\rho\\). It was looked at down to
 
 - the end of the shallowest borehole beside the foot;
 - without boreholes: the underside given for the last layer (`to`). Not given, nobody said how deep, and only what lies
@@ -1778,9 +1778,9 @@ one layer). The most a pile held in a load test counts instead of it, per direct
 **Along its own axis.** A raked pile ends metres beside its foot, and on a slope or between boreholes it stands in other
 ground there. At the length \\(s\\) from its head, at \\(x(s)\\) in plan, it is
 
-\\[ d(s) = D + s\\cos\\rho + z_s(x(s)) - z_s(x_\\mathrm{foot}) \\]
+\\[ d(s) = D + s\cos\rho + z_s(x(s)) - z_s(x_\mathrm{foot}) \\]
 
-below the surface, \\(D\\) the depth of the pad's underside, \\(\\rho\\) the rake and \\(z_s\\) [the height of the
+below the surface, \\(D\\) the depth of the pad's underside, \\(\rho\\) the rake and \\(z_s\\) [the height of the
 surface](#the-loads-and-the-ground). The layers are those a foot at \\(x(s)\\) would stand in. The bond is added up over them
 in steps of at most 0.25 m, and compared with that in the layers straight below the foot's middle. This is geometry; it needs no
 source of its own.
