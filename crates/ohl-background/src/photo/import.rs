@@ -39,7 +39,7 @@ use rusqlite::params;
 
 use super::{Key, LEVELS, PhotoModel, PhotoStore, Picture, Rect, SIDE, children, parent, sql};
 use crate::corridor::Pieces;
-use crate::height::{SourceIndex, Watch, cells_near, segments, threads};
+use crate::height::{SourceIndex, Watch, cells_near, segments};
 use crate::{TILE, room};
 
 /// Decoded pictures held at once at most, bytes (3 GB: eight pictures of
@@ -209,12 +209,22 @@ pub struct PhotoFiles {
 impl PhotoFiles {
     /// Reads the headers of `paths` ([`photo_files`]) for a background in
     /// `crs`. A picture that names another system is refused.
-    pub fn scan(paths: &[PathBuf], crs: &str) -> Result<Self, String> {
+    pub fn scan(paths: &[PathBuf], crs: &str, watch: &Watch<'_>) -> Result<Self, String> {
         if paths.is_empty() {
             return Err("no pictures (.tif, .tiff, .jpg, .png) among those given".into());
         }
-        let per = paths.len().div_ceil(threads());
-        let read = |part: &[PathBuf]| part.iter().map(|p| PhotoFile::scan(p)).collect::<Vec<_>>();
+        let per = paths.len().div_ceil(watch.threads());
+        (watch.stage)("looking at the pictures", "files", paths.len() as u64);
+        let seen = AtomicUsize::new(0);
+        let look = |p: &PathBuf| {
+            if (watch.stopped)() {
+                return Err(NOTHING_YET.to_owned());
+            }
+            let found = PhotoFile::scan(p);
+            (watch.done)(seen.fetch_add(1, Ordering::Relaxed) as u64 + 1);
+            found
+        };
+        let read = |part: &[PathBuf]| part.iter().map(look).collect::<Vec<_>>();
         let all: Vec<_> = std::thread::scope(|s| {
             let parts: Vec<_> = paths
                 .chunks(per)
@@ -305,6 +315,7 @@ impl PhotoFiles {
         store: Option<&PhotoStore>,
         crs: &str,
         want: &Wanted,
+        watch: &Watch<'_>,
     ) -> Result<PhotoPlan<'_>, String> {
         if !(want.reach >= 0.0 && want.far_px > 0.0 && want.far_px.is_finite()) {
             return Err("the corridor and the pixel beyond it: metres, not less than 0".into());
@@ -320,7 +331,12 @@ impl PhotoFiles {
             .map(|f| model.level_near(f.georef.px))
             .collect();
         let segs = segments(&want.lines);
-        let reach = if segs.is_empty() { 0.0 } else { want.reach };
+        // (Everywhere needs no lines.)
+        let reach = if segs.is_empty() && want.reach.is_finite() {
+            0.0
+        } else {
+            want.reach
+        };
         model.far_level = model.level_near(want.far_px);
         model.reach = if reach.is_finite() { reach } else { 1e300 };
         let mut cut = Cut {
@@ -336,8 +352,8 @@ impl PhotoFiles {
             .transpose()?
             .unwrap_or_default();
         // Every picture's tiles, side by side; then those that are missing.
-        let n = self.files.len();
-        let which: Vec<(u64, u64)> = side_by_side(n, |i| cut.fingerprint(i));
+        let (n, threads) = (self.files.len(), watch.threads());
+        let which: Vec<(u64, u64)> = side_by_side(threads, n, |i| cut.fingerprint(i));
         let is_done: Vec<bool> = self
             .files
             .iter()
@@ -347,7 +363,7 @@ impl PhotoFiles {
                 w.0 == 0 || done.get(&k) == Some(w)
             })
             .collect();
-        let parts: Vec<Part> = side_by_side(n, |i| cut.part(i, &is_done));
+        let parts: Vec<Part> = side_by_side(threads, n, |i| cut.part(i, &is_done));
         let mut read: Vec<usize> = Vec::new();
         let mut counts: BTreeMap<(i8, i8), u64> = BTreeMap::new();
         let mut above: BTreeSet<Key> = BTreeSet::new();
@@ -437,8 +453,8 @@ fn joined<T>(t: std::thread::ScopedJoinHandle<'_, T>) -> T {
     t.join().unwrap_or_else(|e| std::panic::resume_unwind(e))
 }
 
-/// `f` of 0 to before `n` on all threads, in order.
-fn side_by_side<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
+/// `f` of 0 to before `n` on so many threads, in order.
+fn side_by_side<T: Send>(threads: usize, n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
     let next = AtomicUsize::new(0);
     let mut out: Vec<(usize, T)> = std::thread::scope(|s| {
         let run = || {
@@ -451,7 +467,7 @@ fn side_by_side<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
                 mine.push((i, f(i)));
             }
         };
-        let all: Vec<_> = (0..threads().min(n)).map(|_| s.spawn(run)).collect();
+        let all: Vec<_> = (0..threads.min(n)).map(|_| s.spawn(run)).collect();
         all.into_iter().flat_map(joined).collect()
     });
     out.sort_by_key(|(i, _)| *i);
@@ -794,7 +810,8 @@ impl PhotoPlan<'_> {
 
     /// What it adds and how long it takes, from a few of these pictures
     /// decoded and encoded now (some seconds).
-    pub fn estimate(&self) -> Result<Estimate, String> {
+    pub fn estimate(&self, watch: &Watch<'_>) -> Result<Estimate, String> {
+        (watch.stage)("trying a few of the pictures", "", 0);
         let mut e = Estimate::default();
         let mut cpu = 0.0f64;
         // Bytes read off the pictures' disk, and the time: one after the
@@ -825,6 +842,9 @@ impl PhotoPlan<'_> {
             // By the tile's level: tiles, bytes, s.
             let mut made: BTreeMap<i8, (f64, f64, f64)> = BTreeMap::new();
             for i in picks {
+                if (watch.stopped)() {
+                    return Err(NOTHING_YET.into());
+                }
                 let file = &self.cut.set.files[i];
                 let started = Instant::now();
                 let bytes = std::fs::File::open(&file.path)
@@ -903,7 +923,7 @@ impl PhotoPlan<'_> {
         cpu += self.coarser() as f64 * took;
         // The threads share the memory and the disk: they do less than so
         // many times one's work.
-        let side = self.readers() as f64 * SHARED;
+        let side = self.readers(watch.threads()) as f64 * SHARED;
         let reading = self.file_bytes() as f64 * fetched.1 / fetched.0.max(1.0);
         let secs = (cpu / side.max(1.0))
             .max(e.bytes as f64 / WRITTEN)
@@ -913,7 +933,7 @@ impl PhotoPlan<'_> {
     }
 
     /// Pictures decoded at once.
-    fn readers(&self) -> usize {
+    fn readers(&self, threads: usize) -> usize {
         let largest = self
             .read
             .iter()
@@ -923,7 +943,7 @@ impl PhotoPlan<'_> {
             .unwrap_or(1);
         usize::try_from(DECODED_BYTES / largest.max(1))
             .unwrap_or(1)
-            .clamp(1, threads())
+            .clamp(1, threads.max(1))
     }
 }
 
@@ -973,6 +993,9 @@ pub struct Imported {
 
 /// What a stopped import says.
 pub const STOPPED: &str = "stopped: the tiles made are kept, the next import goes on from there";
+
+/// What a stop says before anything is written.
+pub const NOTHING_YET: &str = "stopped: nothing was written";
 
 /// What a reader hands over: a picture's tiles, encoded.
 struct Read {
@@ -1100,7 +1123,7 @@ impl PhotoStore {
         let open: Mutex<HashMap<Key, Open>> = Mutex::new(HashMap::new());
         let most = AtomicUsize::new(0);
         let next = AtomicUsize::new(0);
-        let readers = plan.readers();
+        let readers = plan.readers(watch.threads());
         // Tiles of a picture still without their data, and whether the
         // picture itself came: done when both are.
         let mut owed: HashMap<usize, i64> = HashMap::new();
@@ -1257,7 +1280,7 @@ impl PhotoStore {
                     }
                     given.push((own, finer));
                 }
-                let tiles = side_by_side(keys.len(), |i| {
+                let tiles = side_by_side(watch.threads(), keys.len(), |i| {
                     let (own, finer) = &given[i];
                     merged(own.as_deref(), finer, plan.quality)
                 });

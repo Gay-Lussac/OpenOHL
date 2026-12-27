@@ -1328,6 +1328,41 @@ pub struct Watch<'a> {
     pub stopped: &'a (dyn Fn() -> bool + Sync),
     /// Nothing can be stopped any more (the tiles are being put in place).
     pub keeping: &'a (dyn Fn() -> bool + Sync),
+    /// Threads that read and pack at most (0: as many as the computer has,
+    /// eight at most). Fewer leave room for other work beside.
+    pub threads: usize,
+}
+
+impl Watch<'_> {
+    /// How many threads read and pack.
+    pub(crate) fn threads(&self) -> usize {
+        match self.threads {
+            0 => threads(),
+            n => n.min(threads()),
+        }
+    }
+}
+
+/// Nobody watches and nobody stops.
+pub const UNWATCHED: Watch<'static> = Watch {
+    stage: &|_, _, _| {},
+    done: &|_| {},
+    stopped: &|| false,
+    keeping: &|| true,
+    threads: 0,
+};
+
+/// Refuses height files that name another system than `crs`, the lines'.
+pub fn same_system(sources: &[Source], crs: &str) -> Result<(), String> {
+    let code = crs
+        .strip_prefix("EPSG:")
+        .and_then(|c| c.trim().parse::<u16>().ok());
+    match code.and_then(|p| Some((p, sources.iter().filter_map(|s| s.epsg).find(|c| *c != p)?))) {
+        Some((p, c)) => Err(format!(
+            "the files are in EPSG:{c}, the project in EPSG:{p}: convert the files first"
+        )),
+        None => Ok(()),
+    }
 }
 
 /// A tile being filled: heights and which source each came from (the one
@@ -1614,6 +1649,7 @@ fn store(
     counts: &mut [usize],
     sums: &mut (u64, f64, f64),
     inserted: &mut usize,
+    threads: usize,
 ) -> Result<(), String> {
     type Done = ((u8, u32, u32), f32, f32, f32, Vec<u8>);
     let encode_one = |(key, h): &((u8, u32, u32), Vec<f32>)| -> Option<Done> {
@@ -1624,7 +1660,7 @@ fn store(
         }
         (lo <= hi).then(|| (*key, deviation(h), lo, hi, encode(h)))
     };
-    let per = batch.len().div_ceil(threads()).max(1);
+    let per = batch.len().div_ceil(threads).max(1);
     let done: Vec<Option<Done>> = std::thread::scope(|scope| {
         let parts: Vec<_> = batch
             .chunks(per)
@@ -1723,7 +1759,7 @@ fn fill(
     let mut read_bytes = 0u64;
     let next = AtomicUsize::new(0);
     let order = &plan.read;
-    let threads = threads();
+    let threads = watch.threads();
     let mut insert_count = 0usize;
     // Written in transactions of some thousand tiles (the write-ahead log
     // stays small); this connection is used on this thread only.
@@ -1805,13 +1841,27 @@ fn fill(
             }
             if finished.len() >= BATCH {
                 let batch = std::mem::take(&mut finished);
-                store(conn, batch, &mut counts, &mut sums, &mut insert_count)?;
+                store(
+                    conn,
+                    batch,
+                    &mut counts,
+                    &mut sums,
+                    &mut insert_count,
+                    threads,
+                )?;
             }
             read_bytes += src.bytes;
             (watch.done)(read_bytes);
         }
         let batch = std::mem::take(&mut finished);
-        store(conn, batch, &mut counts, &mut sums, &mut insert_count)
+        store(
+            conn,
+            batch,
+            &mut counts,
+            &mut sums,
+            &mut insert_count,
+            threads,
+        )
     });
     sql(conn, "COMMIT")?;
     outcome?;

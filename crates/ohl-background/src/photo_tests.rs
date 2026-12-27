@@ -9,7 +9,9 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use crate::height::Watch;
+use crate::corridor::Corridor;
+use crate::height::{UNWATCHED, Watch};
+use crate::make::{self, Progress, Wish};
 use crate::photo::import::{Imported, PhotoFiles, STOPPED, Wanted, photo_files};
 use crate::photo::*;
 
@@ -121,8 +123,11 @@ fn wanted(reach: f64) -> Wanted {
 }
 
 fn run(store: &mut PhotoStore, dir: &Path, want: &Wanted, stop_after: u64) -> Imported {
-    let set = PhotoFiles::scan(&photo_files(&[dir.to_path_buf()]), "EPSG:2056").unwrap();
-    let plan = set.plan(Some(store), "EPSG:2056", want).unwrap();
+    let set =
+        PhotoFiles::scan(&photo_files(&[dir.to_path_buf()]), "EPSG:2056", &UNWATCHED).unwrap();
+    let plan = set
+        .plan(Some(store), "EPSG:2056", want, &UNWATCHED)
+        .unwrap();
     let n = AtomicU64::new(0);
     let watch = Watch {
         stage: &|_, _, _| {},
@@ -131,6 +136,7 @@ fn run(store: &mut PhotoStore, dir: &Path, want: &Wanted, stop_after: u64) -> Im
         },
         stopped: &|| n.load(Ordering::Relaxed) >= stop_after,
         keeping: &|| true,
+        threads: 0,
     };
     store.import(&plan, &watch).unwrap()
 }
@@ -258,8 +264,15 @@ fn full_detail_near_the_line_and_coarse_everywhere() {
     });
     assert!(looked > 3000, "{looked}");
     // The same again: nothing to do.
-    let set = PhotoFiles::scan(&photo_files(std::slice::from_ref(&dir)), "EPSG:2056").unwrap();
-    let again = set.plan(Some(&store), "EPSG:2056", &wanted(60.0)).unwrap();
+    let set = PhotoFiles::scan(
+        &photo_files(std::slice::from_ref(&dir)),
+        "EPSG:2056",
+        &UNWATCHED,
+    )
+    .unwrap();
+    let again = set
+        .plan(Some(&store), "EPSG:2056", &wanted(60.0), &UNWATCHED)
+        .unwrap();
     assert!(again.nothing_to_do(), "{again:?}");
     // Its level by the screen's pixel.
     assert_eq!(
@@ -318,9 +331,19 @@ fn a_stopped_import_goes_on_where_it_was() {
     assert_eq!(first.stopped.as_deref(), Some(STOPPED));
     assert!(first.files >= 3 && !tiles(&broken).is_empty());
     let recorded = broken.files().unwrap();
-    let set = PhotoFiles::scan(&photo_files(std::slice::from_ref(&dir)), "EPSG:2056").unwrap();
+    let set = PhotoFiles::scan(
+        &photo_files(std::slice::from_ref(&dir)),
+        "EPSG:2056",
+        &UNWATCHED,
+    )
+    .unwrap();
     let plan = set
-        .plan(Some(&broken), "EPSG:2056", &wanted(f64::INFINITY))
+        .plan(
+            Some(&broken),
+            "EPSG:2056",
+            &wanted(f64::INFINITY),
+            &UNWATCHED,
+        )
         .unwrap();
     assert!(!plan.nothing_to_do());
     assert_eq!(plan.kept as u64, recorded);
@@ -362,7 +385,7 @@ fn a_newer_picture_takes_the_place_of_the_older() {
     write(&dir.join("photo_2020.tif"), [X, Y], 0.5, 600, 2056, plain);
     let red = |_, _, _| [250, 10, 10];
     write(&dir.join("photo_2023.tif"), [X, Y], 0.5, 600, 2056, red);
-    let set = PhotoFiles::scan(&photo_files(std::slice::from_ref(&dir)), "").unwrap();
+    let set = PhotoFiles::scan(&photo_files(std::slice::from_ref(&dir)), "", &UNWATCHED).unwrap();
     assert_eq!((set.files.len(), set.older), (1, 1));
     let mut store = PhotoStore::open(&dir.join("s.ohlbg")).unwrap();
     let all = wanted(f64::INFINITY);
@@ -429,7 +452,7 @@ fn what_cannot_be_read_is_said_and_tried_again() {
     std::fs::write(&bad, &torn).unwrap();
     let mut store = PhotoStore::open(&dir.join("s.ohlbg")).unwrap();
     let paths = photo_files(std::slice::from_ref(&dir));
-    if PhotoFiles::scan(&paths, "EPSG:2056").is_err() {
+    if PhotoFiles::scan(&paths, "EPSG:2056", &UNWATCHED).is_err() {
         // (The encoder put its tags first: then the header is what tears.)
         torn = good.clone();
         torn[8..n / 3].fill(0xAB);
@@ -453,10 +476,10 @@ fn what_does_not_agree_is_refused() {
     let dir = scratch("refused");
     write(&dir.join("a.tif"), [X, Y], 0.5, 64, 32632, plain);
     let paths = photo_files(std::slice::from_ref(&dir));
-    let e = PhotoFiles::scan(&paths, "EPSG:2056").unwrap_err();
+    let e = PhotoFiles::scan(&paths, "EPSG:2056", &UNWATCHED).unwrap_err();
     assert!(e.contains("EPSG:32632"), "{e}");
-    assert!(PhotoFiles::scan(&[], "").is_err());
-    let set = PhotoFiles::scan(&paths, "EPSG:32632").unwrap();
+    assert!(PhotoFiles::scan(&[], "", &UNWATCHED).is_err());
+    let set = PhotoFiles::scan(&paths, "EPSG:32632", &UNWATCHED).unwrap();
     for bad in [
         Wanted {
             reach: -1.0,
@@ -471,21 +494,27 @@ fn what_does_not_agree_is_refused() {
             ..wanted(1.0)
         },
     ] {
-        assert!(set.plan(None, "EPSG:32632", &bad).is_err());
+        assert!(set.plan(None, "EPSG:32632", &bad, &UNWATCHED).is_err());
     }
     let mut store = PhotoStore::open(&dir.join("s.ohlbg")).unwrap();
     let plan = set
-        .plan(Some(&store), "EPSG:32632", &wanted(f64::INFINITY))
+        .plan(
+            Some(&store),
+            "EPSG:32632",
+            &wanted(f64::INFINITY),
+            &UNWATCHED,
+        )
         .unwrap();
     let watch = Watch {
         stage: &|_, _, _| {},
         done: &|_| {},
         stopped: &|| false,
         keeping: &|| true,
+        threads: 0,
     };
     store.import(&plan, &watch).unwrap();
     let e = set
-        .plan(Some(&store), "EPSG:2056", &wanted(1.0))
+        .plan(Some(&store), "EPSG:2056", &wanted(1.0), &UNWATCHED)
         .unwrap_err();
     assert!(e.contains("make a new background file"), "{e}");
     store
@@ -504,13 +533,23 @@ fn what_does_not_agree_is_refused() {
 fn the_estimate_is_near_what_is_made() {
     let dir = scratch("estimate");
     country(&dir);
-    let set = PhotoFiles::scan(&photo_files(std::slice::from_ref(&dir)), "EPSG:2056").unwrap();
+    let set = PhotoFiles::scan(
+        &photo_files(std::slice::from_ref(&dir)),
+        "EPSG:2056",
+        &UNWATCHED,
+    )
+    .unwrap();
     let mut store = PhotoStore::open(&dir.join("s.ohlbg")).unwrap();
     let want = wanted(f64::INFINITY);
     let (said, tiles) = {
-        let plan = set.plan(Some(&store), "EPSG:2056", &want).unwrap();
+        let plan = set
+            .plan(Some(&store), "EPSG:2056", &want, &UNWATCHED)
+            .unwrap();
         let (near, far) = plan.tiles();
-        (plan.estimate().unwrap(), near + far + plan.coarser())
+        (
+            plan.estimate(&UNWATCHED).unwrap(),
+            near + far + plan.coarser(),
+        )
     };
     let done = run(&mut store, &dir, &want, u64::MAX);
     let made: u64 = done.tiles.values().sum();
@@ -586,7 +625,12 @@ fn photo_rates() {
             }
         }
     });
-    let set = PhotoFiles::scan(&photo_files(std::slice::from_ref(&dir)), "EPSG:2056").unwrap();
+    let set = PhotoFiles::scan(
+        &photo_files(std::slice::from_ref(&dir)),
+        "EPSG:2056",
+        &UNWATCHED,
+    )
+    .unwrap();
     let on_disk: u64 = set.files.iter().map(|f| f.bytes).sum();
     let mid = vec![vec![[X, Y - 1000.0], [X + 4000.0, Y - 1000.0]]];
     for (name, reach) in [("corridor of 1 km", 500.0), ("everywhere", f64::INFINITY)] {
@@ -598,15 +642,18 @@ fn photo_rates() {
         };
         let path = dir.join(format!("{reach}.ohlbg"));
         let mut store = PhotoStore::open(&path).unwrap();
-        let plan = set.plan(Some(&store), "EPSG:2056", &want).unwrap();
+        let plan = set
+            .plan(Some(&store), "EPSG:2056", &want, &UNWATCHED)
+            .unwrap();
         let started = std::time::Instant::now();
-        let e = plan.estimate().unwrap();
+        let e = plan.estimate(&UNWATCHED).unwrap();
         let asked = started.elapsed();
         let watch = Watch {
             stage: &|s, _, _| println!("  {s} at {:?}", started.elapsed()),
             done: &|_| {},
             stopped: &|| false,
             keeping: &|| true,
+            threads: 0,
         };
         let done = store.import(&plan, &watch).unwrap();
         println!(
@@ -622,4 +669,101 @@ fn photo_rates() {
             crate::room::size(std::fs::metadata(&path).unwrap().len()),
         );
     }
+}
+
+/// A background file made whole: said before anything is written, nothing
+/// written without a yes or after an early Stop, stopped in the pictures and
+/// gone on with.
+#[test]
+fn a_background_file_is_made_only_after_a_yes_and_goes_on_after_a_stop() {
+    let dir = scratch("make");
+    std::fs::create_dir_all(dir.join("photos")).unwrap();
+    country(&dir.join("photos"));
+    let wish = Wish {
+        file: dir.join("country.ohlbg"),
+        photos: vec![dir.join("photos")],
+        corridor: Some(0.4),
+        beyond: 4.0,
+        photo_credit: Some("Invented Survey".into()),
+        ..Wish::default()
+    };
+    let lines = || Corridor {
+        lines: line(),
+        beside: 0,
+    };
+    let make = |watch: &Watch<'_>, yes: bool| {
+        let mut said = None;
+        let made = make::make(&wish, "EPSG:2056", lines(), watch, &mut |f| {
+            said = Some(f.clone());
+            yes
+        });
+        (made, said)
+    };
+    let (made, said) = make(&UNWATCHED, false);
+    let said = said.unwrap();
+    assert!(made.unwrap().is_none() && !wish.file.exists());
+    assert!(said.bytes() > 0 && said.time() > std::time::Duration::ZERO && !said.nothing_to_do());
+    assert!(said.room.is_ok(), "{:?}", said.room);
+    // Stopped while the pictures are looked at: no question, no file.
+    let n = AtomicU64::new(0);
+    let early = Watch {
+        stopped: &|| n.fetch_add(1, Ordering::SeqCst) >= 3,
+        ..UNWATCHED
+    };
+    let (made, said) = make(&early, true);
+    assert_eq!(made.unwrap_err(), crate::photo::import::NOTHING_YET);
+    assert!(said.is_none() && !wish.file.exists());
+    // Stopped after the third picture read: what is made is kept.
+    let (reading, read) = (AtomicU64::new(0), AtomicU64::new(0));
+    let late = Watch {
+        stage: &|name, _, _| {
+            reading.store(u64::from(name.starts_with("reading")), Ordering::SeqCst)
+        },
+        done: &|_| {
+            read.fetch_add(reading.load(Ordering::SeqCst), Ordering::SeqCst);
+        },
+        stopped: &|| read.load(Ordering::SeqCst) >= 3,
+        keeping: &|| true,
+        threads: 0,
+    };
+    let made = make(&late, true).0.unwrap().unwrap();
+    assert_eq!(made.wrong().as_deref(), Some(STOPPED));
+    let half = PhotoStore::read_only(&wish.file).unwrap().unwrap();
+    assert!(half.files().unwrap() < 14 && half.model().unwrap().is_some());
+    drop(half);
+    let made = make(&UNWATCHED, true).0.unwrap().unwrap();
+    assert_eq!(made.wrong(), None);
+    let store = PhotoStore::read_only(&wish.file).unwrap().unwrap();
+    assert_eq!(store.credit(Credit::Photo).unwrap(), "Invented Survey");
+    assert_eq!(store.todo().unwrap(), 0);
+    let (_, said) = make(&UNWATCHED, false);
+    assert!(said.unwrap().nothing_to_do());
+    // Without a line: no corridor, but everywhere is everywhere.
+    let near = |corridor: Option<f64>| {
+        let wish = Wish {
+            file: dir.join("other.ohlbg"),
+            corridor,
+            ..wish.clone()
+        };
+        let mut near = 0;
+        let none = Corridor::default();
+        let made = make::make(&wish, "EPSG:2056", none, &UNWATCHED, &mut |f| {
+            near = f.photos.as_ref().unwrap().near.0;
+            false
+        });
+        assert!(made.unwrap().is_none());
+        near
+    };
+    assert_eq!(near(Some(1.0)), 0);
+    assert!(near(None) > 0);
+}
+
+#[test]
+fn how_far_a_stage_is_in_words() {
+    let mut p = Progress::new("reading the pictures", "bytes", 4_000_000);
+    assert_eq!(p.words().unwrap(), "0.0 % (0 kB of 4.0 MB)");
+    p.done = 4_000_000;
+    let w = p.words().unwrap();
+    assert!(w.starts_with("100.0 % (4.0 MB of 4.0 MB), about"), "{w}");
+    assert_eq!(Progress::new("laying out the tiles", "", 0).words(), None);
 }

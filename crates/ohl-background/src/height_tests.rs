@@ -136,6 +136,7 @@ fn watch_run<T>(f: impl FnOnce(&Watch<'_>) -> T) -> T {
         done: &done,
         stopped: &never,
         keeping: &keeping,
+        threads: 0,
     })
 }
 
@@ -339,6 +340,7 @@ fn a_stopped_import_keeps_nothing() {
         done: &done,
         stopped: &stopped,
         keeping: &keeping,
+        threads: 0,
     };
     let e = store.import(&sources, &p, "second", &w).unwrap_err();
     assert_eq!(e, STOPPED);

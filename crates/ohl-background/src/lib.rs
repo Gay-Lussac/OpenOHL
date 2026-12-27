@@ -32,6 +32,7 @@ pub mod georef;
 pub mod height;
 #[cfg(test)]
 mod height_tests;
+pub mod make;
 pub mod mosaic;
 pub mod photo;
 #[cfg(test)]

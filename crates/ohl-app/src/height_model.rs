@@ -701,6 +701,7 @@ pub fn run_import(
         done: &done,
         stopped: &stopped,
         keeping: &keeping,
+        threads: 0,
     };
     let mut store = HeightStore::open(file)?;
     let r = store.import(sources, plan, source, &watch);

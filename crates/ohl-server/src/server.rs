@@ -552,6 +552,9 @@ pub(crate) enum Job {
     LinesSeen {
         client: u64,
     },
+    /// Network: the lines being written down for that, gone on with.
+    #[cfg(feature = "network")]
+    LinesStep,
     /// Network: the terrain background's file holds other sets now.
     #[cfg(feature = "network")]
     Backgrounds,
@@ -1507,6 +1510,7 @@ impl Host for Authority {
             Job::AdminDone { .. }
             | Job::Branches { .. }
             | Job::LinesSeen { .. }
+            | Job::LinesStep
             | Job::Backgrounds => {}
             #[cfg(test)]
             Job::Panic { reply } => {

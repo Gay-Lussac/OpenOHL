@@ -12,7 +12,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use ohl_background::height::{self, HeightStore};
+use ohl_background::height::{self, HeightStore, UNWATCHED};
 use ohl_background::photo::import::{PhotoFiles, Wanted, photo_files};
 use ohl_background::photo::{self, Credit, PhotoStore};
 use ohl_session::Session;
@@ -22,7 +22,9 @@ use ohl_store_pg::Network;
 use crate::client::{Incoming, Joined, NetJoin, join_network};
 use crate::fetch::{BackgroundKind, FetchItem, Fetched, HEIGHT, HEIGHT_WEB, PHOTO, Queue, State};
 use crate::network::NetOptions;
-use crate::network_tests::{TestNet, add_user, local, moved, net_options, test_network};
+use crate::network_tests::{
+    TestNet, add_user, local, moved, net_options, test_network, test_network_of,
+};
 use crate::server::Server;
 use crate::tests::WAIT;
 use crate::{ClientMsg, ServerMsg};
@@ -92,6 +94,7 @@ pub(crate) fn background(dir: &Path, file: &Path, places: &[[f64; 2]], px: f64) 
         done: &|_| {},
         stopped: &|| false,
         keeping: &|| true,
+        threads: 0,
     };
     let lines: Vec<Vec<[f64; 2]>> = places.iter().map(|p| vec![*p]).collect();
     let sources: Vec<_> = heights.iter().map(|f| height::scan(f).unwrap()).collect();
@@ -103,7 +106,7 @@ pub(crate) fn background(dir: &Path, file: &Path, places: &[[f64; 2]], px: f64) 
     let plan = height::plan(&sources, "", &lines, extent).unwrap();
     let mut store = HeightStore::open(file).unwrap();
     store.import(&sources, &plan, "invented", &watch).unwrap();
-    let set = PhotoFiles::scan(&photo_files(&[photos]), "").unwrap();
+    let set = PhotoFiles::scan(&photo_files(&[photos]), "", &UNWATCHED).unwrap();
     let want = Wanted {
         lines,
         reach: REACH,
@@ -111,7 +114,7 @@ pub(crate) fn background(dir: &Path, file: &Path, places: &[[f64; 2]], px: f64) 
         quality: ohl_background::QUALITY,
     };
     let mut store = PhotoStore::open(file).unwrap();
-    let plan = set.plan(Some(&store), "", &want).unwrap();
+    let plan = set.plan(Some(&store), "", &want, &UNWATCHED).unwrap();
     let done = store.import(&plan, &watch).unwrap();
     assert!(done.failed.is_empty() && done.stopped.is_none());
     store.set_credit(Credit::Photo, "Invented Survey").unwrap();
@@ -475,15 +478,33 @@ struct Load {
     took: Duration,
 }
 
-/// Edits alone, then while `clients` fly.
-fn load(t: &TestNet, clients: usize, each: u64, px: f64) -> Load {
+/// Edits alone, then while `clients` fly, each seeing what `scopes` says.
+fn load(
+    t: &TestNet,
+    clients: usize,
+    each: u64,
+    px: f64,
+    scopes: impl Fn(usize) -> Vec<Scope>,
+) -> Load {
     let code = t.codes[0].clone();
     let s = structures(t, &code)[3].clone();
     let file: PathBuf = t.dir.join("country.ohlbg");
     background(&t.dir, &file, &[plan_of(s.1)], px);
     let net = Network::connect(&t.url).unwrap();
     for n in 0..clients {
-        add_user(&net, &pilot(n), "viewer", Scope::network());
+        let mut scopes = scopes(n).into_iter();
+        add_user(&net, &pilot(n), "viewer", scopes.next().unwrap());
+        for scope in scopes {
+            use ohl_store_pg::rights::RightsCommand as R;
+            let also = R::Assign {
+                subject: ohl_session::rights::Subject::User(pilot(n)),
+                role: Some("viewer".into()),
+                deny: false,
+                scope,
+                note: String::new(),
+            };
+            net.rights_command("admin", &also).unwrap();
+        }
     }
     drop(net);
     let options = NetOptions {
@@ -525,7 +546,7 @@ fn edits_go_on_while_others_fly_over_the_photos() {
     let Some(t) = test_network("background-load", 60) else {
         return;
     };
-    let l = load(&t, 4, 10, 2.0);
+    let l = load(&t, 4, 10, 2.0, |_| vec![Scope::network()]);
     assert_eq!(l.beside.len(), 10);
     for f in &l.flights {
         assert!(f.pieces > 0 && f.bytes > 0, "nobody is left without");
@@ -542,7 +563,11 @@ fn twenty_fly_while_one_edits() {
     let Some(t) = test_network("background-twenty", 240) else {
         return;
     };
-    let l = load(&t, 20, 300, 1.0);
+    say(&load(&t, 20, 300, 1.0, |_| vec![Scope::network()]));
+}
+
+/// The times of a load in words.
+fn say(l: &Load) {
     let ms =
         |d: &[Duration], part: f64| 1e3 * d[((d.len() - 1) as f64 * part) as usize].as_secs_f64();
     let all = [
@@ -568,4 +593,260 @@ fn twenty_fly_while_one_edits() {
         pieces.iter().min().unwrap(),
         pieces.iter().max().unwrap()
     );
+}
+
+/// What gathering the lines a user sees costs the thread that keeps the
+/// edits (docs/development/performance.md): the synthetic country of 12 000
+/// structures as 147 lines, then as one model; 20 users who see three
+/// routes each, every second one a region of 50 km as well, flying while one
+/// edits. By hand, in release:
+/// `cargo test --release -p ohl-server --features network --lib
+/// some_routes_of_a_country -- --ignored --nocapture`.
+#[test]
+#[ignore = "a measurement, in release"]
+fn twenty_who_see_some_routes_of_a_country() {
+    for one in [false, true] {
+        let name = format!("background-country-{one}");
+        let Some(t) = test_network_of(&name, 12_000, one) else {
+            return;
+        };
+        let net = Network::connect(&t.url).unwrap();
+        let mut routes = Vec::new();
+        for code in &t.codes {
+            let s = Session::open_on(Box::new(net.store(code).unwrap()), code).unwrap();
+            routes.extend(s.line().routes.iter().map(|r| r.id.clone()));
+        }
+        drop(net);
+        let at = plan_of(structures(&t, &t.codes[0])[3].1);
+        let scopes = |n: usize| {
+            let route = |k: usize| Scope {
+                route: Some(routes[k % routes.len()].clone()),
+                ..Scope::default()
+            };
+            let mut all = vec![route(0), route(1 + 7 * n), route(2 + 7 * n)];
+            if n % 2 == 1 {
+                let (x, y) = (at[0] + 2e3 * n as f64, at[1]);
+                let half = 25_000.0;
+                all.push(Scope {
+                    region: Some(vec![
+                        [x - half, y - half],
+                        [x + half, y - half],
+                        [x + half, y + half],
+                        [x - half, y + half],
+                    ]),
+                    ..Scope::default()
+                });
+            }
+            all
+        };
+        crate::network::lines::watched::HELD.lock().unwrap().clear();
+        println!("{} model(s), {} routes", t.codes.len(), routes.len());
+        say(&load(&t, 20, 600, 1.0, scopes));
+        let mut took = std::mem::take(&mut *crate::network::lines::watched::HELD.lock().unwrap());
+        took.sort();
+        let at = |part: f64| 1e3 * took[((took.len() - 1) as f64 * part) as usize].as_secs_f64();
+        println!(
+            "the edits' thread held for the lines: {} times, p50 {:.2} ms, p95 {:.2} ms, most {:.2} ms",
+            took.len(),
+            at(0.5),
+            at(0.95),
+            at(1.0)
+        );
+    }
+}
+
+/// One edits while the same program makes a background's tiles, as OHL-Server
+/// does in host mode (docs/development/performance.md). By hand, in release:
+/// `cargo test --release -p ohl-server --features network --lib
+/// one_edits_while -- --ignored --nocapture`.
+#[test]
+#[ignore = "a measurement, in release"]
+fn one_edits_while_the_tiles_are_made() {
+    let Some(t) = test_network("background-made", 240) else {
+        return;
+    };
+    let code = t.codes[0].clone();
+    let s = structures(&t, &code)[3].clone();
+    let file = t.dir.join("country.ohlbg");
+    background(&t.dir, &file, &[plan_of(s.1)], 1.0);
+    // Pictures as offices give them: 25 of 10 000 x 10 000 pixels, one read
+    // by many names.
+    let photos = t.dir.join("large");
+    std::fs::create_dir_all(&photos).unwrap();
+    let img = image::RgbImage::from_fn(10_000, 10_000, |x, y| {
+        let grain = (x.wrapping_mul(2_654_435_761) ^ y.wrapping_mul(40_503)) >> 27;
+        let field = 40 + 50 * ((x / 90 + y / 70) % 3) + grain;
+        image::Rgb([field as u8, (field + 30) as u8, (field / 2) as u8])
+    });
+    let first = photos.join("p0.jpg");
+    img.save(&first).unwrap();
+    for k in 0..25u32 {
+        let name = photos.join(format!("p{k}.jpg"));
+        if k > 0 {
+            std::fs::hard_link(&first, &name).unwrap();
+        }
+        let x = s.1[0] - 2500.0 + 1000.0 * f64::from(k % 5);
+        let y = s.1[1] + 2500.0 - 1000.0 * f64::from(k / 5);
+        let world = format!("0.1\n0\n0\n-0.1\n{x}\n{y}\n");
+        std::fs::write(name.with_extension("jgw"), world).unwrap();
+    }
+    let options = NetOptions {
+        background: Some(file),
+        ..net_options(&t.url)
+    };
+    let server = Server::start_network(local("abcd2345"), options).unwrap();
+    let bob = join(&server, "bob");
+    edits(&bob, &code, &s, 5, 0);
+    let middle = plan_of(s.1);
+    let mut from = 100;
+    // Round by round, so that other work on the computer meets each alike.
+    let mut took: std::collections::BTreeMap<&str, Vec<Duration>> = Default::default();
+    let mut made = std::collections::BTreeMap::new();
+    for round in 0..5 {
+        for (what, threads) in [
+            ("alone", None),
+            ("8", Some(0)),
+            ("4", Some(4)),
+            ("2", Some(2)),
+            ("1", Some(1)),
+        ] {
+            from += 1_000;
+            let stop = std::sync::atomic::AtomicBool::new(false);
+            let stopped = || stop.load(std::sync::atomic::Ordering::SeqCst);
+            let here = std::thread::scope(|scope| {
+                let making = threads.map(|threads| {
+                    let file = t.dir.join(format!("made-{what}-{round}.ohlbg"));
+                    let wish = ohl_background::make::Wish {
+                        file,
+                        photos: vec![photos.clone()],
+                        ..Default::default()
+                    };
+                    scope.spawn(move || {
+                        let watch = height::Watch {
+                            stopped: &stopped,
+                            threads,
+                            ..UNWATCHED
+                        };
+                        let lines = ohl_background::corridor::Corridor {
+                            lines: vec![vec![
+                                [middle[0] - 2500.0, middle[1]],
+                                [middle[0] + 2500.0, middle[1]],
+                            ]],
+                            beside: 0,
+                        };
+                        let done =
+                            ohl_background::make::make(&wish, "", lines, &watch, &mut |_| true);
+                        std::fs::remove_file(&wish.file).unwrap();
+                        done.unwrap().unwrap().photos.unwrap()
+                    })
+                });
+                if making.is_some() {
+                    std::thread::sleep(Duration::from_secs(4));
+                }
+                let mut here = Vec::new();
+                while here.len() < 150 && making.as_ref().is_none_or(|m| !m.is_finished()) {
+                    here.extend(edits(&bob, &code, &s, 5, from));
+                    from += 5;
+                }
+                stop.store(true, std::sync::atomic::Ordering::SeqCst);
+                if let Some(m) = making {
+                    let done = m.join().unwrap();
+                    let sum: &mut (f64, u64) = made.entry(what).or_default();
+                    sum.0 += done.took.as_secs_f64();
+                    sum.1 += done.tiles.values().sum::<u64>();
+                }
+                here
+            });
+            took.entry(what).or_default().extend(here);
+        }
+    }
+    for (what, mut d) in took {
+        d.sort();
+        let at = |part: f64| 1e3 * d[((d.len() - 1) as f64 * part) as usize].as_secs_f64();
+        println!(
+            "{what}: {} edits, p50 {:.1} ms, p95 {:.1} ms, most {:.1} ms; {:?} tiles a second",
+            d.len(),
+            at(0.5),
+            at(0.95),
+            at(1.0),
+            made.get(what).map(|m| (m.1 as f64 / m.0).round())
+        );
+    }
+}
+
+/// What a user sees of the lines, written down once for everybody, is what
+/// the rights say of each object: by route, line, region, without a part,
+/// and after a structure has moved.
+#[test]
+fn the_lines_seen_are_those_the_rights_say() {
+    use crate::network::lines::watched::{COMPARE, COMPARED};
+    use ohl_store_pg::rights::RightsCommand as R;
+    let Some(t) = test_network_of("background-seen", 240, true) else {
+        return;
+    };
+    let code = t.codes[0].clone();
+    let all = structures(&t, &code);
+    let at = plan_of(all[3].1);
+    background(&t.dir, &t.dir.join("country.ohlbg"), &[at], 8.0);
+    let net = Network::connect(&t.url).unwrap();
+    let s = Session::open_on(Box::new(net.store(&code).unwrap()), &code).unwrap();
+    let route = |k: usize| Scope {
+        route: Some(s.line().routes[k].id.clone()),
+        ..Scope::default()
+    };
+    let near = |half: f64| Scope {
+        region: Some(vec![
+            [at[0] - half, at[1] - half],
+            [at[0] + half, at[1] - half],
+            [at[0] + half, at[1] + half],
+            [at[0] - half, at[1] + half],
+        ]),
+        ..Scope::default()
+    };
+    let users = [
+        ("ann", route(0), None),
+        ("ben", near(3_000.0), None),
+        ("cat", near(300.0), None),
+        ("dan", Scope::network(), Some(route(1))),
+        ("eve", Scope::network(), Some(near(1_000.0))),
+    ];
+    for (u, sees, not) in &users {
+        add_user(&net, u, "viewer", sees.clone());
+        if let Some(scope) = not {
+            let deny = R::Assign {
+                subject: ohl_session::rights::Subject::User((*u).into()),
+                role: Some("viewer".into()),
+                deny: true,
+                scope: scope.clone(),
+                note: String::new(),
+            };
+            net.rights_command("admin", &deny).unwrap();
+        }
+    }
+    drop((s, net));
+    let options = NetOptions {
+        background: Some(t.dir.join("country.ohlbg")),
+        ..net_options(&t.url)
+    };
+    let server = Server::start_network(local("abcd2345"), options).unwrap();
+    COMPARE.store(true, std::sync::atomic::Ordering::SeqCst);
+    let bob = join(&server, "bob");
+    for round in 0..2 {
+        for (u, ..) in &users {
+            let j = join(&server, u);
+            let told = sets(&j);
+            get(&j, over(kind(&told, PHOTO), 0, at, 1));
+            let mut mine = COMPARED.lock().unwrap().clone();
+            mine.retain(|c| c.0 == *u);
+            assert!(mine.len() > round, "{u}");
+            assert!(
+                mine.iter().all(|c| c.1 > 0 && c.2),
+                "round {round}: {mine:?}"
+            );
+        }
+        // Another state of the model, and old enough to be written down.
+        edits(&bob, &code, &all[3], 3, 1);
+        std::thread::sleep(Duration::from_millis(1_100));
+    }
+    COMPARE.store(false, std::sync::atomic::Ordering::SeqCst);
 }

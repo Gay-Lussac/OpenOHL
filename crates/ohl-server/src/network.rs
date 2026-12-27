@@ -114,6 +114,8 @@ mod branches;
 // reads which lines a client sees).
 #[path = "network_background.rs"]
 mod background;
+#[path = "network_lines.rs"]
+pub(crate) mod lines;
 
 /// The branches over a working set, listed and merged as they are.
 #[path = "network_set_branches.rs"]
@@ -809,6 +811,8 @@ pub(crate) struct NetHost {
     refusals: std::cell::Cell<u64>,
     /// 2026-12-27: what hands out the terrain background.
     fetch: Arc<crate::fetch::Hub>,
+    /// 2026-12-27: the lines in plan, for who may see its finer tiles.
+    gathering: lines::Gathering,
     /// 2026-12-08: the plugin status of the last join refused for its
     /// plugins (sent before the refusal).
     refused_status: Option<Box<crate::PluginStatus>>,
@@ -926,6 +930,7 @@ impl NetHost {
             check_running: false,
             exports,
             fetch,
+            gathering: lines::Gathering::default(),
             heavy_started: Instant::now(),
             admin_jobs,
             admin_busy: Arc::default(),
@@ -5202,6 +5207,7 @@ impl Host for NetHost {
                 | Job::Exported(_)
                 | Job::AdminDone { .. }
                 | Job::Branches { .. }
+                | Job::LinesStep
                 | Job::Backgrounds
         ) {
             self.last_busy = Instant::now();
@@ -5320,8 +5326,21 @@ impl Host for NetHost {
             Job::Branches { model } => self.read_branches_step(&model),
             Job::LinesSeen { client } => {
                 let _ = self.guarded("the lines a background is shown along", |h| {
-                    let lines = h.lines_of(client);
-                    h.fetch.lines_seen(client, lines);
+                    #[cfg(test)]
+                    let started = Instant::now();
+                    h.lines_asked(client);
+                    #[cfg(test)]
+                    lines::watched::HELD.lock().unwrap().push(started.elapsed());
+                    Ok(())
+                });
+            }
+            Job::LinesStep => {
+                let _ = self.guarded("the lines a background is shown along", |h| {
+                    #[cfg(test)]
+                    let started = Instant::now();
+                    h.lines_step();
+                    #[cfg(test)]
+                    lines::watched::HELD.lock().unwrap().push(started.elapsed());
                     Ok(())
                 });
             }

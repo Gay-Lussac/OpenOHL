@@ -94,6 +94,12 @@ impl Corridor {
         Self::of(alignments, &all, &spans)
     }
 
+    /// Another line's beside this one.
+    pub fn join(&mut self, other: Self) {
+        self.lines.extend(other.lines);
+        self.beside += other.beside;
+    }
+
     /// This one's words about [`Corridor::beside`]; none when there are none.
     pub fn note(&self) -> Option<String> {
         (self.beside > 0).then(|| {

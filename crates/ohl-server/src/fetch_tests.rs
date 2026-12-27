@@ -18,6 +18,9 @@ struct Invented {
     /// Read one after the other: (row, column).
     order: Arc<Mutex<Vec<(i32, i32)>>>,
     problem: Arc<Mutex<Option<String>>>,
+    /// The file there now, and the one this reader has open.
+    file: Arc<AtomicUsize>,
+    open_file: usize,
 }
 
 impl Invented {
@@ -28,17 +31,20 @@ impl Invented {
             reads: Arc::default(),
             order: Arc::default(),
             problem: Arc::default(),
+            file: Arc::default(),
+            open_file: 0,
         }
     }
 
     fn bytes(&self, i: &FetchItem) -> Vec<u8> {
-        let mark = (i.x * 31 + i.y) as u8;
+        let mark = (i.x * 31 + i.y) as u8 ^ self.open_file as u8;
         vec![mark; self.size]
     }
 }
 
 impl Shelf for Invented {
     fn look(&mut self) -> Result<Vec<BackgroundKind>, String> {
+        self.open_file = self.file.load(Ordering::SeqCst);
         if let Some(p) = self.problem.lock().unwrap().clone() {
             return Err(p);
         }
@@ -55,6 +61,10 @@ impl Shelf for Invented {
             everywhere: 5,
             credit: "Invented Survey".into(),
         }])
+    }
+
+    fn which(&self) -> u64 {
+        self.open_file as u64
     }
 
     fn read(&mut self, i: &FetchItem, area: &Area) -> Result<Got, String> {
@@ -221,7 +231,7 @@ fn not_there_and_not_allowed_are_one_answer() {
         alignments: vec![vec![[5000.0, 0.0], [6000.0, 0.0]]],
         ..Lines::default()
     };
-    hub.lines_seen(1, Some(far));
+    hub.lines_seen(1, Some(Box::new(|| far)));
     // The digest of a tile one may not see opens nothing: the answers
     // differ in their id alone.
     let (mut a, b) = (next(&mut lane.view), next(&mut lane.view));
@@ -237,7 +247,7 @@ fn not_there_and_not_allowed_are_one_answer() {
         structures: vec![[50.0, 50.0]],
         ..Lines::default()
     };
-    hub.lines_seen(2, Some(near));
+    hub.lines_seen(2, Some(Box::new(|| near)));
     let i = FetchItem {
         have: Some(held),
         ..item(1, 14)
@@ -490,14 +500,87 @@ fn a_damaged_shelf_holds_nothing_until_it_can_be_read() {
     assert!(hub.kinds().is_empty());
     assert_eq!(hub.status(), "not shown: a file of another kind");
     *shelf.problem.lock().unwrap() = None;
-    hub.found(shelf.clone().look(), true);
+    hub.found(shelf.clone().look(), 0, true);
     assert_eq!(told.load(Ordering::SeqCst), 1);
     assert_eq!(hub.kinds().len(), 1);
     assert_eq!(hub.status(), "aerial photos");
     // Looked at again and the same: not told again.
-    hub.found(shelf.clone().look(), true);
+    hub.found(shelf.clone().look(), 0, true);
     assert_eq!(told.load(Ordering::SeqCst), 1);
     hub.stop();
+}
+
+/// Another file put in its place, the same grid: everybody is told, and no
+/// reader answers from the one before.
+#[test]
+fn another_file_of_the_same_grid_is_read_by_every_reader() {
+    let shelf = Invented::new(10);
+    let told = Arc::new(AtomicUsize::new(0));
+    let tell = told.clone();
+    let hub = Hub::start(
+        vec![shelf.clone(); 3],
+        Box::new(|_| {}),
+        Box::new(move |_| {
+            tell.fetch_add(1, Ordering::SeqCst);
+        }),
+    )
+    .unwrap();
+    let mut lane = join(&hub, 1);
+    let mut id = 0;
+    let mut marks = |lane: &mut Lane| {
+        let list: Vec<_> = (0..60).map(|k| item(id + k, 1)).collect();
+        id += 60;
+        assert!(lane.ask.fetch(Queue::View, list, true).is_none());
+        let got = (0..60).map(|_| next(&mut lane.view).bytes[0]);
+        got.collect::<std::collections::BTreeSet<_>>()
+    };
+    assert_eq!(marks(&mut lane), [31].into());
+    shelf.file.store(4, Ordering::SeqCst);
+    wait("told", || told.load(Ordering::SeqCst) == 1);
+    assert_eq!(marks(&mut lane), [31 ^ 4].into());
+    hub.stop();
+}
+
+/// The pace of lists on a real connection: more than twenty at once are
+/// refused in words, the connection goes on, and lists are taken again.
+#[test]
+fn too_many_lists_are_refused_and_the_connection_goes_on() {
+    let dir = crate::tests::temp("fetch-pace");
+    let path = crate::tests::project(&dir);
+    let server = crate::server::Server::start(&path, crate::tests::local("abcd2345")).unwrap();
+    let mut bob = crate::tests::Client::join(&server.invitation_for("bob"), "bob", &dir).unwrap();
+    let refusal = |m: &crate::ServerMsg| match m {
+        crate::ServerMsg::FetchRefused { reason, .. } => Some(reason.clone()),
+        _ => None,
+    };
+    let classes = FetchItem {
+        classes: vec![2; MAX_CLASSES + 1],
+        ..item(1000, 1)
+    };
+    bob.joined.link.fetch(Queue::View, vec![classes]).unwrap();
+    let got = bob.pump(|m| refusal(m).is_some());
+    assert!(refusal(got.last().unwrap()).unwrap().contains("32 classes"));
+    for k in 0..60 {
+        bob.joined
+            .link
+            .fetch(Queue::View, vec![item(k, 1)])
+            .unwrap();
+    }
+    let got = bob.pump(|m| refusal(m).is_some());
+    let why = refusal(got.last().unwrap()).unwrap();
+    assert!(why.contains("slow down"), "{why}");
+    let mut id = 100;
+    wait("a list taken again", || {
+        id += 1;
+        std::thread::sleep(Duration::from_millis(150));
+        bob.joined
+            .link
+            .fetch(Queue::View, vec![item(id, 1)])
+            .unwrap();
+        std::iter::from_fn(|| bob.joined.link.fetched())
+            .any(|f| f.header.id > 100 && f.header.state == State::Unknown)
+    });
+    server.stop();
 }
 
 /// A project file's server knows no kind and says so.

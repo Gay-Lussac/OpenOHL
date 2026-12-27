@@ -42,6 +42,11 @@ pub(crate) struct TestNet {
 }
 
 pub(crate) fn test_network(name: &str, pylons: usize) -> Option<TestNet> {
+    test_network_of(name, pylons, false)
+}
+
+/// [`test_network`], or the whole country as one model `ALL`.
+pub(crate) fn test_network_of(name: &str, pylons: usize, one: bool) -> Option<TestNet> {
     let cluster = Cluster::start(name)?;
     cluster.create_db("net");
     let url = cluster.url("net");
@@ -51,8 +56,13 @@ pub(crate) fn test_network(name: &str, pylons: usize) -> Option<TestNet> {
         ..Default::default()
     })
     .unwrap();
-    let files =
-        ohl_synth::project::write_line_projects(&country, &dir.join("lines"), "admin").unwrap();
+    let files = if one {
+        let path = dir.join("ALL.ohl");
+        let took = ohl_synth::project::write_project(&country, &path, "admin").unwrap();
+        vec![("ALL".to_owned(), path, took)]
+    } else {
+        ohl_synth::project::write_line_projects(&country, &dir.join("lines"), "admin").unwrap()
+    };
     let net = Network::connect_writer(&url).unwrap();
     let mut codes = Vec::new();
     for (code, path, _) in files {

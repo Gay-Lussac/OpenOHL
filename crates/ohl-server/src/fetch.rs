@@ -61,7 +61,7 @@ pub(crate) const READERS: usize = 2;
 const ANSWERED: usize = 4 * MAX_ITEMS;
 
 /// How old the lines a client sees may be before they are gathered again.
-const LINES_AGE: Duration = Duration::from_secs(60);
+const LINES_AGE: Duration = Duration::from_secs(if cfg!(test) { 5 } else { 60 });
 
 /// The background file is looked at this often for a change.
 const LOOK: Duration = if cfg!(test) {
@@ -292,12 +292,15 @@ fn holds(have: Option<&str>, digest: &str) -> bool {
 }
 
 /// The lines a user sees, as the authority gathers them.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, PartialEq)]
 pub(crate) struct Lines {
     pub(crate) alignments: Vec<Vec<[f64; 2]>>,
     pub(crate) structures: Vec<[f64; 2]>,
     pub(crate) spans: Vec<Segment>,
 }
+
+/// Lays out the lines a user sees; run by a reading thread.
+pub(crate) type Gather = Box<dyn FnOnce() -> Lines + Send>;
 
 /// Where a user may see the finer levels.
 pub(crate) enum Area {
@@ -339,6 +342,10 @@ pub(crate) trait Shelf: Send {
     /// be read.
     fn look(&mut self) -> Result<Vec<BackgroundKind>, String>;
 
+    /// Which file it looked at last: another one in the same place, another
+    /// number.
+    fn which(&self) -> u64;
+
     /// Piece `item` for who may see `area`.
     fn read(&mut self, item: &FetchItem, area: &Area) -> Result<Got, String>;
 }
@@ -350,7 +357,7 @@ enum Seen {
     /// Asked.
     Asked,
     /// Gathered, to be laid out by a reader.
-    Lines(Lines),
+    Lines(Gather),
     /// Being laid out by one.
     Laying,
     /// Known, since then.
@@ -435,9 +442,12 @@ struct Inner {
     /// The client read for last: the next one's turn comes first.
     last: u64,
     kinds: Vec<BackgroundKind>,
+    /// The file they are of ([`Shelf::which`]).
+    which: u64,
     /// Why there are none, in words.
     problem: Option<String>,
-    /// Changes of `kinds`: a reader that has seen fewer looks again.
+    /// Changes of `kinds` or of the file: a reader that has seen fewer looks
+    /// again.
     changes: u64,
     /// Pieces that could not be read.
     failed: u64,
@@ -487,7 +497,8 @@ impl Hub {
             tell,
         });
         if let Some(s) = shelves.first_mut() {
-            hub.found(s.look(), false);
+            let now = s.look();
+            hub.found(now, s.which(), false);
         }
         for (k, shelf) in shelves.into_iter().enumerate() {
             let hub = hub.clone();
@@ -636,7 +647,7 @@ impl Hub {
     }
 
     /// The authority's answer: the lines the client sees (none: all).
-    pub(crate) fn lines_seen(&self, client: u64, lines: Option<Lines>) {
+    pub(crate) fn lines_seen(&self, client: u64, lines: Option<Gather>) {
         if let Some(c) = self.lock().clients.get_mut(&client) {
             c.again = false;
             c.seen = match lines {
@@ -670,15 +681,17 @@ impl Hub {
         self.wake.notify_all();
     }
 
-    /// What a look at the shelf gave; `tell` everybody when it changed.
-    fn found(&self, now: Result<Vec<BackgroundKind>, String>, tell: bool) -> u64 {
+    /// What a look at the shelf gave, and which file; `tell` everybody when
+    /// either changed: tiles of the file before are not to stay.
+    fn found(&self, now: Result<Vec<BackgroundKind>, String>, which: u64, tell: bool) -> u64 {
         let (kinds, problem) = match now {
             Ok(k) => (k, None),
             Err(e) => (Vec::new(), Some(e)),
         };
         let mut s = self.lock();
         let said = s.problem != problem;
-        let changed = s.kinds != kinds;
+        let changed = s.kinds != kinds || (s.which != which && !kinds.is_empty());
+        s.which = which;
         s.problem.clone_from(&problem);
         if changed {
             s.kinds.clone_from(&kinds);
@@ -782,11 +795,16 @@ impl Hub {
             match self.next(look) {
                 Next::Stop => return,
                 Next::Look => {
-                    seen = self.found(guarded(|| shelf.look()), true);
+                    let now = guarded(|| shelf.look());
+                    seen = self.found(now, shelf.which(), true);
                     look = Some(Instant::now() + LOOK);
                 }
                 Next::Lay(client, lines) => {
-                    let area = Arc::new(Area::of(lines));
+                    // (A fault in it: they see no finer tile, and the
+                    // thread goes on.)
+                    let area = guarded(|| Ok(Area::of(lines())));
+                    let area = area.unwrap_or_else(|_| Area::of(Lines::default()));
+                    let area = Arc::new(area);
                     if let Some(c) = self.lock().clients.get_mut(&client)
                         && matches!(c.seen, Seen::Laying)
                     {
@@ -876,7 +894,7 @@ impl Hub {
 enum Next {
     Stop,
     Look,
-    Lay(u64, Lines),
+    Lay(u64, Gather),
     Read(u64, Queue, FetchItem, Arc<Area>, u64),
 }
 

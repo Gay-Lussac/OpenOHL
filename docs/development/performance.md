@@ -6552,7 +6552,7 @@ made the file 40 % larger than its tiles; SQLite's usual 4 KB: 7 %.
 `cargo test --release -p ohl-server --features network --lib twenty_fly -- --ignored --nocapture`:
 a network of 240 invented pylons, a background of 4 km × 4 km (photo pixels of
 1 m, heights every 10 m). One user moves a structure 300 times, one after the
-other; the time from sending to the answer. Twenty viewers each ask for a new
+other; the time from sending to the answer. Twenty viewers, who see everything, each ask for a new
 view of 12 tiles five times a second and hold nothing. Server, viewers,
 database and other work on the same ten cores.
 
@@ -6566,6 +6566,50 @@ database and other work on the same ten cores.
 The viewers got 1 191 tiles a second in all (12 MB/s), nobody fewer than
 1 056 in 18 s. The tiles were small (10 kB). An office's own files of
 60 MB a km² with pixels of 10 cm would come to some 40 kB a tile: not measured.
+
+**Viewers who see some routes only.** For them the thread that keeps the
+edits gathers which lines they see, for each user anew once a minute.
+`twenty_who_see_some_routes_of_a_country` measures it: the synthetic country of
+12 000 pylons on 147 routes, twenty viewers of three routes each, every second
+one with a region of 50 km × 50 km as well, flying as above; one user makes
+600 edits. In the test the lines are gathered every 5 s instead of every minute, so
+the work is met twelve times as often. *Before*, each user's lines were gathered in one
+go, object by object. *Now* a model's lines are written down once for everybody, 2 ms
+at a time between the edits, and the threads that read the tiles decide who sees what.
+Both on the same computer one after the other, busy with other work:
+
+| | | Before | Now |
+|---|---|---|---|
+| 147 lines | one hold of the edits' thread: p50 / p95 / longest | 2.4 / 6.5 / 6.8 ms | 0.02 / 0.6 / 2.0 ms |
+| | an edit, 20 flying | 14 / 27 / 54 ms | 12 / 17 / 28 ms |
+| | an edit, 20 joined, asking for nothing | 11 / 19 / 38 ms | 9 / 10 / 11 ms |
+| the country as one line | one hold of the edits' thread | 24 / 28 / 30 ms | 0.02 / 2.7 / 4.9 ms |
+| | an edit, 20 flying | 20 / 32 / 216 ms | 20 / 27 / 38 ms |
+| | an edit, 20 joined, asking for nothing | 17 / 18 / 19 ms | 17 / 18 / 40 ms |
+
+A second run of *Now*, while other work kept the computer busier, held the
+thread 0.03 / 2.0 / 12.6 ms (147 lines) and 0.04 / 2.6 / 5.9 ms (one line). The edits
+beside it were slower than in the table, also with nobody asking for tiles: with 20
+flying 52 / 248 / 747 ms and 20 / 31 / 342 ms. There is no run of *Before* under that load to
+compare with.
+
+**Tiles made while one edits.** `one_edits_while_the_tiles_are_made`: a user
+moves a structure again and again while the tiles of 25 pictures of 10 000 × 10 000
+pixels are made in the server's own process, by one to eight threads, five rounds of each in
+turn. Other work kept the ten cores busy (load average 19 to 10):
+
+| Threads | Edits | p50 | p95 | Longest | Tiles a second |
+|---|---|---|---|---|---|
+| none made | 750 | 10.6 ms | 59 ms | 135 ms | |
+| 1 | 750 | 9.5 ms | 29 ms | 82 ms | 500 |
+| 2 | 745 | 19.5 ms | 73 ms | 186 ms | 940 |
+| 4 | 560 | 9.5 ms | 28 ms | 168 ms | 1 780 |
+| 8 | 195 | 20.6 ms | 82 ms | 225 ms | 2 790 |
+
+The other work moves these figures more than the threads do: one, two and four cannot
+be told apart. Two earlier runs, one after the other, had edits of up to 0.6 s beside eight threads and
+0.1 s without. OHL-Server uses two while it hosts, so that a computer with fewer
+cores keeps some for the edits: a third of the speed of eight.
 
 **Moving in the web viewer** (WebGPU, 1280 × 800 pixels, a screen of 120 frames
 a second, an invented landscape of 12 km × 12 km with pixels of 0.25 m near

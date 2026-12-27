@@ -58,19 +58,6 @@ pub(crate) fn corridor(line: &ohl_line::Line) -> Corridor {
     Corridor::along(views.iter().map(alignment).collect(), &structures, sections)
 }
 
-/// Refuses height files that name another system than `crs`.
-pub(crate) fn same_system(sources: &[height::Source], crs: &str) -> Result<(), String> {
-    let code = crs
-        .strip_prefix("EPSG:")
-        .and_then(|c| c.trim().parse::<u16>().ok());
-    match code.and_then(|p| Some((p, sources.iter().filter_map(|s| s.epsg).find(|c| *c != p)?))) {
-        Some((p, c)) => Err(format!(
-            "the files are in EPSG:{c}, the project in EPSG:{p}: convert the files first"
-        )),
-        None => Ok(()),
-    }
-}
-
 /// "12.3 MB".
 fn size(bytes: u64) -> String {
     let b = bytes as f64;
@@ -97,7 +84,7 @@ pub fn run(a: &HeightArgs) -> Result<(), String> {
         .iter()
         .map(|f| height::scan(f))
         .collect::<Result<Vec<_>, _>>()?;
-    same_system(&sources, &crs)?;
+    height::same_system(&sources, &crs)?;
     let extent = Extent {
         near: a.near * 1e3,
         far_level: a.far_level,
@@ -161,6 +148,7 @@ fn import(
             done: &|_| {},
             stopped: &|| false,
             keeping: &|| true,
+            threads: 0,
         },
     )
 }

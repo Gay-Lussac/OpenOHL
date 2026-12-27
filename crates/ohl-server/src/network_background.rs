@@ -21,12 +21,10 @@ use std::sync::Arc;
 
 use ohl_background::height::{self, HeightModel, HeightStore};
 use ohl_background::photo::{self, Credit, PhotoModel, PhotoStore};
-use ohl_session::Kind;
 
 use crate::fetch::{
-    Area, BackgroundKind, FetchItem, Got, HEIGHT, HEIGHT_WEB, Hub, Lines, PHOTO, READERS, Shelf,
+    Area, BackgroundKind, FetchItem, Got, HEIGHT, HEIGHT_WEB, Hub, PHOTO, READERS, Shelf,
 };
-use crate::network_rights as nr;
 use crate::server::Job;
 
 /// A reach from here on means everywhere, m.
@@ -56,6 +54,7 @@ pub(super) fn hub(
 /// A background file, read by one thread.
 struct File {
     path: PathBuf,
+    which: u64,
     photos: Option<(PhotoStore, PhotoModel, String)>,
     heights: Option<(HeightStore, HeightModel, String)>,
 }
@@ -67,10 +66,29 @@ fn grid_name(kind: &str, crs: &str, x0: f64, y0: f64, cell: f64) -> String {
     n
 }
 
+/// A number for the file at `path` that another one put in its place does
+/// not have, and that writing into it does not change (0: none there).
+fn file_number(path: &Path) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let Ok(m) = std::fs::metadata(path) else {
+        return 0;
+    };
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        (m.dev(), m.ino()).hash(&mut h);
+    }
+    // A disk may give the number of a file removed to the next one.
+    m.created().ok().hash(&mut h);
+    h.finish()
+}
+
 impl File {
     fn new(path: &Path) -> Self {
         Self {
             path: path.to_owned(),
+            which: 0,
             photos: None,
             heights: None,
         }
@@ -120,6 +138,7 @@ impl Shelf for File {
     fn look(&mut self) -> Result<Vec<BackgroundKind>, String> {
         self.photos = None;
         self.heights = None;
+        self.which = file_number(&self.path);
         let file = |e: String| format!("{}: {e}", self.path.display());
         if !self.path.is_file() {
             return Err(file("there is no such file".into()));
@@ -175,6 +194,10 @@ impl Shelf for File {
         Ok(kinds)
     }
 
+    fn which(&self) -> u64 {
+        self.which
+    }
+
     fn read(&mut self, item: &FetchItem, area: &Area) -> Result<Got, String> {
         let got = match item.kind.as_str() {
             PHOTO => self.photo(item, area)?,
@@ -189,66 +212,25 @@ impl Shelf for File {
     }
 }
 
-impl super::NetHost {
-    /// The lines client `client` sees, in plan (none: all there are): its
-    /// alignments, its structures and the spans of the sections it sees.
-    /// Laid out by the reading threads, not here.
-    pub(super) fn lines_of(&mut self, client: u64) -> Option<Lines> {
-        let mut out = Lines::default();
-        let Some(rights) = self.client_rights(client) else {
-            return Some(out);
-        };
-        if rights.sees_everything() {
-            return None;
-        }
-        for (code, m) in &mut self.models {
-            if !rights.sees_some_of_line(code) {
-                continue;
-            }
-            let super::Model {
-                session, places, ..
-            } = m;
-            let see = |session: &mut ohl_session::Session, kind: Kind, ids: Vec<String>| {
-                let ids = ids.into_iter();
-                ids.filter(|id| nr::visible(&rights, code, session, places, kind, id))
-                    .collect::<std::collections::HashSet<_>>()
-            };
-            let ids = session.line().alignments.iter().map(|a| a.id.clone());
-            let ids = ids.collect();
-            let alignments = see(session, Kind::Alignment, ids);
-            let ids = session.line().sections.iter().map(|s| s.id.clone());
-            let ids = ids.collect();
-            let sections = see(session, Kind::Section, ids);
-            let line = session.line();
-            let plan = |p: &[f64; 3]| [p[0], p[1]];
-            let structures: std::collections::HashMap<&str, [f64; 2]> = (line.structures.iter())
-                .filter(|s| {
-                    let place = places.get(Kind::Structure, &s.id);
-                    nr::sees(&rights, code, Kind::Structure, &s.id, place)
-                })
-                .map(|s| (s.id.as_str(), plan(&s.position)))
-                .collect();
-            let points: std::collections::HashMap<&str, [f64; 2]> = (line.alignment_points.iter())
-                .map(|p| (p.id.as_str(), plan(&p.position)))
-                .collect();
-            for a in line
-                .alignments
-                .iter()
-                .filter(|a| alignments.contains(&a.id))
-            {
-                let at = a.points.iter().filter_map(|p| points.get(p.as_str()));
-                out.alignments.push(at.copied().collect());
-            }
-            for s in line.sections.iter().filter(|s| sections.contains(&s.id)) {
-                let at = |p: &ohl_line::SectionPoint| structures.get(p.structure.as_str()).copied();
-                let spans = s.points.windows(2);
-                (out.spans).extend(spans.filter_map(|w| Some((at(&w[0])?, at(&w[1])?))));
-            }
-            // In the line's order: those without a span follow one another.
-            let seen = |s: &ohl_line::Structure| structures.get(s.id.as_str()).copied();
-            out.structures
-                .extend(line.structures.iter().filter_map(seen));
-        }
-        Some(out)
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Written into, a file keeps its number; another in its place has
+    /// another.
+    #[test]
+    fn another_file_in_its_place_has_another_number() {
+        let dir = crate::tests::temp("file-number");
+        let path = dir.join("country.ohlbg");
+        assert_eq!(file_number(&path), 0);
+        std::fs::write(&path, "one").unwrap();
+        let first = file_number(&path);
+        assert_ne!(first, 0);
+        std::fs::write(&path, "one and more").unwrap();
+        assert_eq!(file_number(&path), first);
+        let new = dir.join("new");
+        std::fs::write(&new, "one").unwrap();
+        std::fs::rename(&new, &path).unwrap();
+        assert_ne!(file_number(&path), first);
     }
 }

@@ -12,10 +12,10 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use ohl_background::corridor::Corridor;
-use ohl_background::height::{self, HeightStore, Watch};
-use ohl_background::photo::import::{PhotoFiles, Wanted, photo_files};
+use ohl_background::height::{HeightStore, Watch};
+use ohl_background::make::{self, Progress, Wish};
 use ohl_background::photo::{Credit, PhotoStore};
-use ohl_background::room::{self, size};
+use ohl_background::room::size;
 
 #[derive(Debug, clap::Subcommand)]
 pub enum BackgroundCommand {
@@ -131,17 +131,13 @@ fn there(file: &Path) -> Result<(), String> {
 /// The lines the corridor is laid around and their coordinate system.
 fn lines(a: &ImportArgs) -> Result<(String, Corridor), String> {
     let mut all = Corridor::default();
-    let mut add = |c: Corridor| {
-        all.lines.extend(c.lines);
-        all.beside += c.beside;
-    };
     if a.along.is_empty() {
         let net =
             ohl_store_pg::Network::connect(&crate::network_run::database(a.database.clone())?)
                 .map_err(|e| e.to_string())?;
         let crs = net.meta("crs").map_err(|e| e.to_string())?;
         for m in net.plan_lines().map_err(|e| e.to_string())? {
-            add(Corridor::of(m.alignments, &m.structures, &m.spans));
+            all.join(Corridor::of(m.alignments, &m.structures, &m.spans));
         }
         return Ok((crs.unwrap_or_default(), all));
     }
@@ -156,236 +152,77 @@ fn lines(a: &ImportArgs) -> Result<(String, Corridor), String> {
             ));
         }
         crs = Some(of);
-        add(crate::height_run::corridor(session.line()));
+        all.join(crate::height_run::corridor(session.line()));
     }
     Ok((crs.unwrap_or_default(), all))
 }
 
-/// "2 h 10 min", "45 s".
-fn time(t: Duration) -> String {
-    let s = t.as_secs_f64().round().max(1.0) as u64;
-    match s {
-        s if s >= 86_400 => format!("{} d {} h", s / 86_400, s % 86_400 / 3600),
-        s if s >= 3600 => format!("{} h {} min", s / 3600, s % 3600 / 60),
-        s if s >= 60 => format!("{} min {} s", s / 60, s % 60),
-        s => format!("{s} s"),
-    }
-}
-
 fn import(a: &ImportArgs) -> Result<(), String> {
-    if !(a.corridor >= 0.0 && a.corridor.is_finite() && a.beyond > 0.0 && a.beyond.is_finite()) {
-        return Err("--corridor: kilometres, 0 or more; --beyond: metres, more than 0".into());
-    }
-    let (crs, corridor) = lines(a)?;
-    if let Some(note) = corridor.note().filter(|_| !a.everywhere) {
-        println!("{note}");
-    }
-    let lines = corridor.lines;
-    if lines.is_empty() && !a.everywhere {
-        eprintln!("no lines there yet: no corridor, only the coarse tiles");
-    }
-    let reach = if a.everywhere {
-        f64::INFINITY
-    } else {
-        a.corridor * 500.0
-    };
-    // Both are looked at first: nothing is written before the disk is known
-    // to have the room for all of it.
-    let heights = heights_plan(a, &crs, &lines, reach)?;
-    let set = if a.photos.is_empty() {
-        None
-    } else {
-        Some(PhotoFiles::scan(&photo_files(&a.photos), &crs)?)
-    };
-    let had = if a.file.is_file() {
-        PhotoStore::read_only(&a.file)?
-    } else {
-        None
-    };
-    let want = Wanted {
-        lines,
-        reach,
-        far_px: a.beyond,
+    let wish = Wish {
+        file: a.file.clone(),
+        photos: a.photos.clone(),
+        heights: a.heights.clone(),
+        corridor: (!a.everywhere).then_some(a.corridor),
+        beyond: a.beyond,
         quality: a.quality,
+        photo_credit: a.photo_credit.clone(),
+        height_credit: a.height_credit.clone(),
     };
-    let photos = set
-        .as_ref()
-        .map(|s| s.plan(had.as_ref(), &crs, &want))
-        .transpose()?;
-    let mut needed = 0;
-    if let Some((sources, plan)) = &heights {
-        let (bytes, took) = plan.estimate(sources);
-        needed += bytes;
-        println!(
-            "heights: {} files ({}), a height every {} m; about {} and {} ({} tiles)",
-            plan.read.len(),
-            size(plan.source_bytes(sources)),
-            plan.model.spacing,
-            size(bytes),
-            time(took),
-            plan.tile_count()
-        );
-    }
-    if let (Some(set), Some(plan)) = (&set, &photos) {
-        let m = plan.model();
-        println!(
-            "photos: {} files, {} of them to read ({}), {} done before, {} older ones of the \
-             same place left out",
-            set.files.len() + set.older,
-            plan.files(),
-            size(plan.file_bytes()),
-            plan.kept,
-            set.older
-        );
-        let (near, far) = plan.tiles();
-        println!(
-            "        {near} tiles with pixels of {} m near the lines, {far} of {} m, {} coarser",
-            m.px_of(m.finest),
-            m.px_of(m.far_level),
-            plan.coarser()
-        );
-        if plan.nothing_to_do() {
-            println!("        nothing left to do");
-        } else {
-            let e = plan.estimate()?;
-            needed += e.bytes;
-            println!(
-                "        about {} and {} on this computer (measured on {} of these pictures)",
-                size(e.bytes),
-                time(e.time),
-                e.sampled
-            );
-        }
-    }
-    if let Some(note) = room::check(&a.file, needed)? {
-        eprintln!("{note}");
-    }
-    if a.dry_run {
-        println!("--dry-run: nothing written");
-        return Ok(());
-    }
-    drop(had);
-    if let Some((sources, plan)) = &heights {
-        let from = plan.read.first().map(|&i| sources[i].path.as_path());
-        let from = from.and_then(Path::parent).and_then(Path::file_name);
-        let from = from.map(|n| n.to_string_lossy().into_owned());
-        let done = watched(|w| {
-            HeightStore::open(&a.file)?.import(sources, plan, &from.unwrap_or_default(), w)
-        })?;
-        println!(
-            "heights: {} tiles, {}, in {}",
-            done.tiles.iter().sum::<usize>(),
-            size(done.bytes),
-            time(done.took)
-        );
-    }
-    let mut store = PhotoStore::open(&a.file)?;
-    let credits = [
-        (Credit::Photo, &a.photo_credit),
-        (Credit::Heights, &a.height_credit),
-    ];
-    for (of, text) in credits {
-        if let Some(t) = text {
-            store.set_credit(of, t)?;
-        }
-    }
-    let Some(plan) = photos.filter(|p| !p.nothing_to_do()) else {
+    wish.check()?;
+    let (crs, corridor) = lines(a)?;
+    let done = watched(|w| {
+        make::make(&wish, &crs, corridor, w, &mut |found| {
+            for l in found.describe() {
+                println!("{l}");
+            }
+            if let Ok(Some(note)) = found.room {
+                eprintln!("{note}");
+            }
+            if a.dry_run && found.room.is_ok() {
+                println!("--dry-run: nothing written");
+                return false;
+            }
+            true
+        })
+    })?;
+    let Some(done) = done else {
         return Ok(());
     };
-    let done = watched(|w| store.import(&plan, w))?;
-    println!(
-        "photos: {} files read, {} tiles, {}, in {} (at most {} tiles waited for a neighbour)",
-        done.files,
-        done.tiles.values().sum::<u64>(),
-        size(done.bytes),
-        time(done.took),
-        done.waited
-    );
-    for (name, why) in &done.failed {
+    for l in done.describe() {
+        println!("{l}");
+    }
+    for (name, why) in done.failed() {
         eprintln!("not read: {name}: {why}");
     }
-    if let Some(why) = done.stopped {
-        return Err(why);
+    match done.wrong() {
+        Some(why) => Err(why),
+        None => Ok(()),
     }
-    if !done.failed.is_empty() {
-        return Err(format!(
-            "{} pictures were not read: their place is empty or coarse. The same command tries \
-             them again",
-            done.failed.len()
-        ));
-    }
-    Ok(())
-}
-
-type Heights = (Vec<height::Source>, height::Plan);
-
-fn heights_plan(
-    a: &ImportArgs,
-    crs: &str,
-    lines: &[Vec<[f64; 2]>],
-    reach: f64,
-) -> Result<Option<Heights>, String> {
-    if a.heights.is_empty() {
-        return Ok(None);
-    }
-    let files = height::height_files(&a.heights);
-    if files.is_empty() {
-        return Err("no height files (.tif, .tiff, .asc) among those given".into());
-    }
-    let sources = files
-        .iter()
-        .map(|f| height::scan(f))
-        .collect::<Result<Vec<_>, _>>()?;
-    crate::height_run::same_system(&sources, crs)?;
-    // Beyond the corridor: the first level not closer than asked. (No lines:
-    // that level everywhere, as far as the files reach.)
-    let step = sources[0].spacing;
-    let far_level = (a.beyond / step).log2().ceil().clamp(0.0, 20.0) as u8;
-    let extent = height::Extent {
-        near: reach,
-        far_level,
-        far: f64::INFINITY,
-    };
-    let far_away = [vec![[1e12, 0.0]]];
-    let lines = if lines.is_empty() { &far_away } else { lines };
-    let plan = height::plan(&sources, crs, lines, extent)?;
-    Ok(Some((sources, plan)))
 }
 
 /// Runs `work` and says every two seconds how far it is.
 fn watched<T>(work: impl FnOnce(&Watch<'_>) -> Result<T, String>) -> Result<T, String> {
-    let now = Mutex::new((String::new(), "", 0u64, Instant::now(), Instant::now()));
+    let now = Mutex::new((Progress::new("", "", 0), Instant::now()));
     work(&Watch {
         stage: &|name, unit, whole| {
             eprintln!("{name}…");
             let mut n = now.lock().unwrap_or_else(|e| e.into_inner());
-            *n = (name.to_owned(), unit, whole, Instant::now(), Instant::now());
+            *n = (Progress::new(name, unit, whole), Instant::now());
         },
         done: &|done| {
             let mut n = now.lock().unwrap_or_else(|e| e.into_inner());
-            if n.4.elapsed() < Duration::from_secs(2) || n.2 == 0 {
+            n.0.done = done;
+            if n.1.elapsed() < Duration::from_secs(2) {
                 return;
             }
-            n.4 = Instant::now();
-            let part = (done as f64 / n.2 as f64).clamp(1e-6, 1.0);
-            let left = n.3.elapsed().mul_f64((1.0 - part) / part);
-            let of = |v: u64| {
-                if n.1 == "bytes" {
-                    size(v)
-                } else {
-                    format!("{v}")
-                }
-            };
-            eprintln!(
-                "  {:.1} % ({} of {}), about {} left",
-                100.0 * part,
-                of(done),
-                of(n.2),
-                time(left)
-            );
+            n.1 = Instant::now();
+            if let Some(w) = n.0.words() {
+                eprintln!("  {w}");
+            }
         },
         stopped: &|| false,
         keeping: &|| true,
+        threads: 0,
     })
 }
 
