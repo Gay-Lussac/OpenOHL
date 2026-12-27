@@ -36,7 +36,7 @@
 
 use nalgebra::{SMatrix, SVector};
 
-use crate::beam::{GAUSS, M4, PER_LENGTH, element, shapes, solve_band};
+use crate::beam::{GAUSS, M4, MISSED, PER_LENGTH, Piece, element, kept_apart, shapes, solve_band};
 use crate::movement;
 use crate::springs::{moments, pressed};
 
@@ -312,11 +312,28 @@ struct Upright {
 impl Upright {
     fn new(beam: &Beam) -> Result<Self, String> {
         let mut parts = Vec::new();
-        for b in &beam.beds {
-            let long = b.to - b.from;
-            let shared = (beam.bending[0] / b.springs).powf(0.25);
+        let shared = |b: &Bed| (beam.bending[0] / b.springs).powf(0.25);
+        let pieces: Vec<Piece> = (beam.beds.iter())
+            .map(|b| Piece {
+                from: b.from,
+                to: b.to,
+                shared: shared(b),
+            })
+            .collect();
+        for between in kept_apart(&pieces) {
+            let long: f64 = between.iter().map(|(_, at)| at[1] - at[0]).sum();
+            // (Several of them together: their mean.)
+            let mean = |f: fn(&Bed) -> f64| {
+                let sum = |(k, at): &(usize, [f64; 2])| f(&beam.beds[*k]) * (at[1] - at[0]);
+                between.iter().map(sum).sum::<f64>() / long
+            };
+            let b = Bed {
+                springs: mean(|b| b.springs),
+                weight: mean(|b| b.weight),
+                ..beam.beds[between[0].0]
+            };
             let n = (long / beam.length() * FEWEST)
-                .max(long / shared * PER_LENGTH)
+                .max(long / shared(&b) * PER_LENGTH)
                 .ceil()
                 .clamp(1.0, MOST);
             #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
@@ -476,6 +493,36 @@ impl Upright {
             q = at(until);
         }
         Err("where a beam of the frame lies on the ground is not found".into())
+    }
+
+    /// By how much what holds its ends, of `stations`, misses the ground's
+    /// pressure less the weight, N: force, and moment about its beginning over
+    /// its length. Added up from the settlement alone. And all of them without
+    /// their signs.
+    fn misses(&self, stations: &[Station]) -> [f64; 2] {
+        let (Some(first), Some(last)) = (stations.first(), stations.last()) else {
+            return [0.0; 2];
+        };
+        let long = last.at;
+        let mut left = [
+            first.shear - last.shear,
+            (first.moment - last.moment) / long - last.shear,
+        ];
+        let mut all = first.shear.abs().max(last.shear.abs());
+        for (e, p) in self.parts.iter().enumerate() {
+            for (s, w) in GAUSS {
+                let n = shapes(p.h, s);
+                let v: f64 = (0..4).map(|i| n[i] * self.nodes[2 * e + i]).sum();
+                let up = p.ground(v);
+                let own = w * p.h * (up - p.weight);
+                left[0] -= own;
+                left[1] -= own * (stations[e].at + s * p.h) / long;
+                all += w * p.h * (up + p.weight);
+            }
+        }
+        // (Turned at its ends alone it has no force but the pair of them.)
+        all = all.max((first.moment.abs() + last.moment.abs()) / long);
+        [left[0].abs().max(left[1].abs()), all]
     }
 
     /// The beam from node to node, `level`: the level moment at its ends.
@@ -1188,13 +1235,29 @@ impl Frame {
                 movement: own,
             }
         });
-        let beams = (beams.iter().zip(&self.beams))
+        let forces = (beams.iter().zip(&self.beams))
             .map(|(b, of)| {
                 let q = Row::from_fn(|i, _| q[6 * of.ends[i / 6] + i % 6]);
                 b.forces(of, &q)
             })
-            .collect();
-        Ok(Solved { corners, beams })
+            .collect::<Vec<Forces>>();
+        // (Beside the most any of them has: one with next to nothing misses
+        // it by all of it.)
+        let [missed, all] = (beams.iter().zip(&forces))
+            .map(|(b, f)| b.upright.misses(&f.stations))
+            .fold([0.0, 1e-2 * whole], |a, b| [a[0] + b[0], b[1].max(a[1])]);
+        if missed.is_nan() || missed > MISSED * all {
+            return Err(format!(
+                "a beam of the frame is too stiff or too soft against the ground to be \
+                 calculated: what holds its ends and what the ground presses with differ by a \
+                 share of {:.1e}",
+                missed / all
+            ));
+        }
+        Ok(Solved {
+            corners,
+            beams: forces,
+        })
     }
 }
 
@@ -1310,6 +1373,57 @@ mod tests {
             }
         }
         sum
+    }
+
+    /// Two parts of its bed all but on each other, with nothing changing
+    /// between them, leave every value as it is; so does a strip under the
+    /// beam's end too narrow to be an element.
+    #[test]
+    fn parts_of_the_bed_close_together_change_nothing() {
+        let bed = free(4e8, 30e3);
+        let of = |cuts: &[f64], none_to: f64| {
+            let mut f = frame([3e8, 2e8], 5e7, 1.4e10, bed);
+            for b in &mut f.beams {
+                b.beds = (cuts.windows(2))
+                    .map(|w| Bed {
+                        from: w[0],
+                        to: w[1],
+                        springs: if w[1] <= none_to { 0.0 } else { bed.springs },
+                        ..bed
+                    })
+                    .collect();
+            }
+            let s = f.solve(&tipping(500e3, 900e3), Base::Slides).unwrap();
+            let on = &s.beams[0].stations;
+            let most = |g: fn(&Station) -> f64| on.iter().map(|s| g(s).abs()).fold(0.0, f64::max);
+            [
+                s.corners[0].movement[2],
+                s.corners[1].movement[2],
+                s.corners[1].load.down,
+                most(|s| s.moment),
+                most(|s| s.shear),
+                most(|s| s.settles),
+            ]
+        };
+        let whole = of(&[0.0, bed.to], 0.0);
+        let mut worst = 0.0_f64;
+        for thick in [1e-2, 1e-3, 3e-4, 1e-4, 1e-5, 1e-6, 1e-8, 1e-10] {
+            for at in [0.0, 1.3, bed.to - thick] {
+                let mut cuts = vec![0.0, at, at + thick, bed.to];
+                cuts.dedup();
+                for (a, b) in of(&cuts, 0.0).iter().zip(whole) {
+                    worst = worst.max((a / b - 1.0).abs());
+                }
+            }
+            // (A millimetre without ground is a millimetre without ground.)
+            if thick < 5e-3 {
+                for (a, b) in of(&[0.0, thick, bed.to], thick).iter().zip(whole) {
+                    worst = worst.max((a / b - 1.0).abs() - thick);
+                }
+            }
+        }
+        println!("frame: {worst:.1e}");
+        assert!(worst < 1e-3, "{worst}");
     }
 
     /// One of four pressed with more than its ground carries, the bases as

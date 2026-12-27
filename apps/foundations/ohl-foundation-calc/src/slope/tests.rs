@@ -264,6 +264,27 @@ fn layered() -> Section {
     )
 }
 
+/// A second underside all but on each, nothing changing between them: a body
+/// is cut into slices along the slope, not across the layers, so there is
+/// nothing to use up the digits.
+#[test]
+fn undersides_close_together_change_nothing() {
+    let once = factor(&with(&layered(), &[]), &USED);
+    for thick in [1e-2, 1e-3, 1e-4, 1e-5, 1e-6, 1e-9] {
+        let mut twice = layered();
+        for at in &mut twice.at {
+            let [a, b] = at.under[..] else { unreachable!() };
+            at.under = vec![a, a - thick, b, b - thick];
+        }
+        let [a, b, c] = twice.soils[..] else {
+            unreachable!()
+        };
+        twice.soils = vec![a, b, b, c, c];
+        let f = factor(&with(&twice, &[]), &USED);
+        assert!((f / once - 1.0).abs() < 1e-3, "{thick} m: {f}, {once}");
+    }
+}
+
 fn stand(from: f64, load: [f64; 3]) -> Stands {
     Stands {
         from,

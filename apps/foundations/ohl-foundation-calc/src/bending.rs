@@ -275,6 +275,8 @@ enum Falls {
     GivesWay,
     /// The rounds ended first.
     NotSettled,
+    /// The arithmetic does not hold, in words.
+    Rough(String),
     /// Nothing holds the load, in words.
     Held(String),
 }
@@ -336,7 +338,7 @@ fn bend(group: &Group, load: &Load, beams: &[(Beam, f64)], hinged: &[bool]) -> R
             let piles = (beams.into_iter().zip(heads))
                 .map(|(b, h)| b.solved(h).map(|s| (s, h)))
                 .collect::<Result<Vec<_>, _>>()
-                .map_err(|_| Falls::GivesWay)?;
+                .map_err(|e| Falls::Rough(e.to_string()))?;
             return Ok(Bent { shares, piles });
         }
         for (beam, push) in beams.iter_mut().zip(&before) {
@@ -492,7 +494,7 @@ impl Softest {
                  held, on the safe side"
                     .into(),
             ),
-            Err(Falls::Held(why)) => Err(why),
+            Err(Falls::Held(why) | Falls::Rough(why)) => Err(why),
         }
     }
 
@@ -749,6 +751,11 @@ fn one(
             }
             Err(Falls::Held(why)) => {
                 r.open = Some(not_held(&why));
+                return;
+            }
+            // (No finding about the ground.)
+            Err(Falls::Rough(why)) => {
+                r.open = Some(why);
                 return;
             }
         }

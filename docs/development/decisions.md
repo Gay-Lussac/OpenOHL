@@ -8,6 +8,27 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (two borders in the ground all but on each other)
+
+Built, in active development (not approved yet). Theory: [How it is solved](../theory/foundations.md#a-pole-that-bends).
+
+- **Found, not on the safe side:** two depths between about 2 µm and 0.3 mm apart — a layer's underside, the water, 1.5
+  widths below the surface, a change of the pole's stiffness — made an element so short that the digits ran out, without a
+  word. Nothing changed in the ground between them; still a pole's shift came out up to 67 % and its moment up to 28 %
+  too low at a hundredth of a millimetre, up to 1 % at a tenth. Nobody types that; a depth in feet beside one in metres
+  makes it, and a layer that slopes past a foundation's own depth along a line. Poles that bend, piles in a pad and the
+  beams of a frame.
+- **Now** no element is shorter than three thousandths of the longest (EI/k)^¼ beside it (0.3 to 12 mm): a thinner strip
+  is taken together with as much of the ground next to it as makes it that long, all that both push back with and carry
+  spread over it. Tried and dropped: joining the strip to the ground beside it with the weaker of the two; a hard strip
+  of some millimetres left out took up to a tenth off a pole's largest moment.
+- **Why nothing showed it:** only the forces left at the toe were looked at, and the last element's were right. The
+  digits were lost at the sliver's own two nodes, where a force came from nowhere. Now all the ground pushes back with is
+  added up from the shifts alone and must balance the loads, force and moment, to a ten-thousandth; the same for a
+  frame's beams. Where it does not there is no answer, and it says so.
+- **Not touched by it:** the slope search (slices along the slope), blocks and pads (sums over the layers): held by
+  tests.
+
 ## 2026-12-27 (the same red in the three applications)
 
 Built, in active development (not approved yet). Guide: [red notes](../user-guide/desktop-app.md#red-notes-are-always-in-sight),
@@ -989,7 +1010,6 @@ terrain](../theory/foundations.md#the-slope-on-the-lines-terrain).
   again. Before, only a change of the line did that.
 - **With boreholes that have heights, a typed `surface` with points counts for their layers too**: before, the readings between the
   boreholes followed the even slope, also down a bank.
-
 
 ## 2026-12-25 (a rounded-up mass and the swing; string notes in every check)
 

@@ -891,7 +891,14 @@ depth and 8 over the length \\((EI/k)^{1/4}\\). A yielded
 spring is replaced by one as soft as its last shift asks, \\(p_u/u\\), and the
 pole solved again, until the springs' forces change by less than a millionth of
 the loads. The forces come from the elements' equilibrium, so they balance the
-loads; what is left at the toe is checked. After 3000 rounds without an end, or
+loads; what is left at the toe is checked. No element is shorter than
+three thousandths of \\((EI/k)^{1/4}\\) beside it (0.3 to 12 mm), or the digits run
+out: a strip of ground thinner than that is taken together with as much of the
+ground next to it as makes it that long, and all that both push back with and
+carry is spread over it. And what the ground pushes back with, added up over the
+whole pole from its shifts, must balance the loads to a ten-thousandth of them,
+else there is no answer, in words. The beams of a frame on the ground are held to
+both, too. After 3000 rounds without an end, or
 when the pole no longer holds the push down, there is no equilibrium. **With a
 largest rotation given**, force and moment grow until the rotation reaches it, each
 time solved anew.

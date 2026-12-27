@@ -41,8 +41,16 @@ const FEWEST_YIELDING: f64 = 60.0;
 pub(crate) const PER_LENGTH: f64 = 8.0;
 /// The most elements of a stretch.
 const MOST: f64 = 4000.0;
+/// No element of its own is shorter than this share of the longest (EI/k)^¼
+/// beside it (at most the pole's length), as between two borders of the
+/// ground all but on each other. The digits go with the third power of that
+/// length over the element's.
+const CLOSEST: f64 = 3e-3;
 /// What of the loads may be left at the toe, where nothing holds the pole.
 const LEFT: f64 = 1e-5;
+/// By how much of the loads the ground's reaction may miss them, over the
+/// whole pole.
+pub(crate) const MISSED: f64 = 1e-4;
 /// Rounds until the yielding springs have settled, at most.
 const ROUNDS: usize = 3000;
 /// The change of the springs' forces in a round, over the loads, at which
@@ -85,7 +93,8 @@ impl Stretch {
 pub enum Stop {
     /// Ground and pole do not hold the push down, however small the rest.
     Buckles,
-    /// This share of the loads is left at the toe by the arithmetic.
+    /// The arithmetic is out by this share of the loads: left at the toe, or
+    /// between them and all the ground pushes back with.
     Rough(f64),
     /// The ground cannot carry the loads: the limits of the springs hold
     /// this many times the loads, force and moment acting the same way.
@@ -103,8 +112,8 @@ impl std::fmt::Display for Stop {
             }
             Self::Rough(left) => write!(
                 f,
-                "the pole is too stiff or too soft against the ground to be calculated (a share \
-                 of {left:.1e} of the loads is left at its toe)"
+                "the pole is too stiff or too soft against the ground to be calculated: its loads \
+                 and what the ground pushes back with differ by a share of {left:.1e}"
             ),
             Self::GivesWay(times) if *times < 1.0 => write!(
                 f,
@@ -255,6 +264,8 @@ struct Part {
     limits: Option<[f64; 2]>,
     /// What is left of the springs' stiffness at the Gauss points.
     left: [f64; 4],
+    /// The same as last solved with, before [`Mesh::soften`].
+    was: [f64; 4],
 }
 
 impl Part {
@@ -365,15 +376,128 @@ struct Mesh {
     parts: Vec<Part>,
 }
 
+/// A part of a beam between two borders.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Piece {
+    pub from: f64,
+    pub to: f64,
+    /// Its (EI/k)^¼, m.
+    pub shared: f64,
+}
+
+/// What lies between two borders of the elements: which of the parts, and
+/// from where to where of each.
+pub(crate) type Between = Vec<(usize, [f64; 2])>;
+
+/// The borders of `parts`, given in order, that the elements keep: each part
+/// by itself, but one shorter than [`CLOSEST`] together with as much of the
+/// next (the last: of the one before) as makes it that long.
+pub(crate) fn kept_apart(parts: &[Piece]) -> Vec<Between> {
+    let parts: Vec<(usize, Piece)> = (parts.iter().copied().enumerate())
+        .filter(|(_, p)| p.to > p.from)
+        .collect();
+    let (Some(first), Some(last)) = (parts.first(), parts.last()) else {
+        return Vec::new();
+    };
+    let (length, end) = (last.1.to - first.1.from, last.1.to);
+    let closest = |n: usize| {
+        let beside = [n.checked_sub(1), Some(n + 1)].into_iter().flatten();
+        let longest = (beside.filter_map(|o| parts.get(o)))
+            .map(|(_, p)| p.shared)
+            .fold(0.0, f64::max);
+        CLOSEST * longest.min(length)
+    };
+    let mut out: Vec<Between> = Vec::new();
+    // Those together so far, and where they are long enough.
+    let mut open: Option<(f64, Between)> = None;
+    for (n, &(k, Piece { from, to, .. })) in parts.iter().enumerate() {
+        let closest = closest(n);
+        match open.take() {
+            None if to - from < closest => open = Some((from + closest, vec![(k, [from, to])])),
+            None => out.push(vec![(k, [from, to])]),
+            Some((until, mut all)) if to - until < closest => {
+                all.push((k, [from, to]));
+                if to < until {
+                    open = Some((until, all));
+                } else {
+                    out.push(all);
+                }
+            }
+            Some((until, mut all)) => {
+                all.push((k, [from, until]));
+                out.extend([all, vec![(k, [until, to])]]);
+            }
+        }
+    }
+    let Some((until, mut all)) = open else {
+        return out;
+    };
+    let from = end - (until - all[0].1[0]);
+    match out.last_mut().map(Vec::as_mut_slice) {
+        // (With room for both.)
+        Some([(k, at)]) if from - at[0] > at[1] - from => {
+            all.insert(0, (*k, [from, at[1]]));
+            at[1] = from;
+            out.push(all);
+        }
+        Some(_) => out.last_mut().into_iter().for_each(|o| o.append(&mut all)),
+        None => out.push(all),
+    }
+    out
+}
+
+impl Stretch {
+    /// Those of `parts` that lie `between` two borders as one: all that their
+    /// ground pushes back with and carries spread evenly, and as much bend in
+    /// the pole.
+    fn together(parts: &[Self], between: &Between) -> Self {
+        let ends = |&(k, at): &(usize, [f64; 2])| {
+            let s = &parts[k];
+            let of = move |v: [f64; 2]| at.map(|z| s.at(v, z));
+            (s, of, at[1] - at[0])
+        };
+        if let [one] = between.as_slice() {
+            let (s, of, _) = ends(one);
+            return Self {
+                from: one.1[0],
+                to: one.1[1],
+                bending: of(s.bending),
+                springs: of(s.springs),
+                limits: s.limits.map(of),
+            };
+        }
+        let [from, to] = [between[0].1[0], between[between.len() - 1].1[1]];
+        let mean = |f: &dyn Fn(&Self) -> [f64; 2]| {
+            let sum = |b| {
+                let (s, of, long) = ends(b);
+                let [a, b] = of(f(s));
+                0.5 * (a + b) * long
+            };
+            [between.iter().map(sum).sum::<f64>() / (to - from); 2]
+        };
+        Self {
+            from,
+            to,
+            bending: mean(&|s| s.bending.map(f64::recip)).map(f64::recip),
+            // (Ground not counted on brings nothing.)
+            springs: mean(&|s| match s.limits {
+                Some([0.0, 0.0]) => [0.0; 2],
+                _ => s.springs,
+            }),
+            // (Of one without a limit nothing is known to carry.)
+            limits: (between.iter().any(|b| parts[b.0].limits.is_some()))
+                .then(|| mean(&|s| s.limits.unwrap_or_default())),
+        }
+    }
+}
+
 impl Mesh {
     fn new(beam: &Beam) -> Self {
         let length = beam.length();
         let (mut nodes, mut parts) = (vec![0.0], Vec::new());
-        for s in &beam.stretches {
+        for between in kept_apart(&beam.pieces()) {
+            let s = Stretch::together(&beam.stretches, &between);
             let long = s.to - s.from;
-            if long <= 0.0 {
-                continue;
-            }
             let fewest = if s.limits.is_some() {
                 FEWEST_YIELDING
             } else {
@@ -398,11 +522,62 @@ impl Mesh {
                     springs: of(s.springs),
                     limits: s.limits.map(of),
                     left: [1.0; 4],
+                    was: [1.0; 4],
                 });
                 nodes.push(s.from + ends[1] * long);
             }
         }
         Self { nodes, parts }
+    }
+
+    /// By how much of the loads all that the ground pushes back with misses
+    /// them: the whole pole moved aside, and turned about its toe. Added up
+    /// from the springs and the shifts alone: a force that comes from nowhere
+    /// at a node shows here, where the last element's own balance at the toe
+    /// holds all the same. `heads`, none: a force of 1 and a moment of 1 each
+    /// by itself.
+    fn misses(&self, q: &[[f64; 2]], down: f64, heads: Option<[Head; 2]>) -> f64 {
+        let length = self.nodes.last().copied().unwrap_or(0.0);
+        // Per force and moment at the head: force and moment left.
+        let mut left = [[1.0, length], [0.0, 1.0]];
+        for (e, p) in self.parts.iter().enumerate() {
+            for (c, [force, moment]) in left.iter_mut().enumerate() {
+                let u = [0, 1, 2, 3].map(|i| q[2 * e + i][c]);
+                for ((s, w), left) in GAUSS.into_iter().zip(p.was) {
+                    let n = shapes(p.h, s);
+                    let ground = p.springs[0] + s * (p.springs[1] - p.springs[0]);
+                    let shift: f64 = (0..4).map(|i| n[i] * u[i]).sum();
+                    let push = w * p.h * ground * left * shift;
+                    *force -= push;
+                    *moment -= push * (length - self.nodes[e] - s * p.h);
+                }
+                *moment += p.share * down * (u[0] - u[2]);
+            }
+        }
+        // (A moment as the pair of forces it is over the length.)
+        let of = |h: Head| {
+            let [force, moment] = [0, 1].map(|i| h.force * left[0][i] + h.moment * left[1][i]);
+            [
+                force.abs().max(moment.abs() / length),
+                h.force.abs() + h.moment.abs() / length,
+            ]
+        };
+        let one = |force, moment| Head { force, moment };
+        match heads {
+            Some(heads) => {
+                let [a, b] = heads.map(of);
+                let size = a[1].hypot(b[1]);
+                if size > 0.0 {
+                    a[0].hypot(b[0]) / size
+                } else {
+                    0.0
+                }
+            }
+            None => [one(1.0, 0.0), one(0.0, 1.0)]
+                .map(|h| of(h)[0] / of(h)[1])
+                .into_iter()
+                .sum(),
+        }
     }
 
     /// The shifts and slopes for a force of 1 and a moment of 1 at the
@@ -501,6 +676,10 @@ impl Mesh {
                 return Err(Stop::Rough(left));
             }
         }
+        let missed = self.misses(q, beam.down, heads);
+        if missed.is_nan() || missed > MISSED {
+            return Err(Stop::Rough(missed));
+        }
         let springs = (self.parts.iter().enumerate())
             .map(|(e, p)| {
                 [0, 1].map(|end| {
@@ -526,6 +705,7 @@ impl Mesh {
     fn soften(&mut self, q: &[[f64; 2]], heads: [Head; 2]) -> f64 {
         let mut change = 0.0;
         for (e, p) in self.parts.iter_mut().enumerate() {
+            p.was = p.left;
             for (left, (s, w)) in p.left.iter_mut().zip(GAUSS) {
                 let n = shapes(p.h, s);
                 let one = [0, 1].map(|c| (0..4).map(|i| n[i] * q[2 * e + i][c]).sum());
@@ -620,6 +800,22 @@ impl Yielding {
 }
 
 impl Beam {
+    fn pieces(&self) -> Vec<Piece> {
+        (self.stretches.iter())
+            .map(|s| {
+                // (Springs growing from nothing: by a tenth of the largest,
+                // about what they have where the pole moves.)
+                let [a, b] = s.springs;
+                let soft = a.min(b).max(0.1 * a.max(b));
+                Piece {
+                    from: s.from,
+                    to: s.to,
+                    shared: (s.bending[0].max(s.bending[1]) / soft).powf(0.25),
+                }
+            })
+            .collect()
+    }
+
     pub(crate) fn length(&self) -> f64 {
         self.stretches.last().map_or(0.0, |s| s.to)
     }
@@ -852,6 +1048,326 @@ mod tests {
         force: 0.0,
         moment: 100e3,
     };
+
+    /// What is taken together, by hand: under 3 mm where the longest (EI/k)^¼
+    /// beside is 1 m.
+    #[test]
+    fn borders_are_kept_apart() {
+        let of = |parts: &[(f64, f64)]| {
+            let mut from = 0.0;
+            let pieces: Vec<Piece> = (parts.iter())
+                .map(|&(to, shared)| {
+                    let p = Piece { from, to, shared };
+                    from = to;
+                    p
+                })
+                .collect();
+            // Which, and the ends in whole tenths of a millimetre.
+            kept_apart(&pieces)
+                .iter()
+                .map(|all| {
+                    let ends = [all[0].1[0], all[all.len() - 1].1[1]];
+                    #[allow(clippy::cast_possible_truncation)]
+                    let ends = ends.map(|z| (z * 1e4).round() as i64);
+                    (all.iter().map(|b| b.0).collect::<Vec<_>>(), ends)
+                })
+                .collect::<Vec<_>>()
+        };
+        let alone = |k: usize, ends: [i64; 2]| (vec![k], ends);
+        assert_eq!(
+            of(&[(1.0, 1.0), (2.0, 1.0)]),
+            [alone(0, [0, 10_000]), alone(1, [10_000, 20_000])]
+        );
+        // One of 1 mm: 2 mm of the next with it. Of 4 mm: by itself, but not
+        // beside 4 m, where 12 are wanted.
+        assert_eq!(
+            of(&[(1.0, 1.0), (1.001, 1.0), (2.0, 1.0)]),
+            [
+                alone(0, [0, 10_000]),
+                (vec![1, 2], [10_000, 10_030]),
+                alone(2, [10_030, 20_000])
+            ]
+        );
+        assert_eq!(of(&[(1.0, 1.0), (1.004, 1.0), (9.0, 1.0)])[1].0, [1]);
+        assert_eq!(
+            of(&[(1.0, 1.0), (1.004, 1.0), (9.0, 4.0)])[1],
+            (vec![1, 2], [10_000, 10_120])
+        );
+        // The first, the last, and two side by side.
+        assert_eq!(
+            of(&[(0.001, 1.0), (2.0, 1.0)]),
+            [(vec![0, 1], [0, 30]), alone(1, [30, 20_000])]
+        );
+        assert_eq!(
+            of(&[(1.999, 1.0), (2.0, 1.0)]),
+            [alone(0, [0, 19_970]), (vec![0, 1], [19_970, 20_000])]
+        );
+        assert_eq!(
+            of(&[(1.0, 1.0), (1.001, 1.0), (1.002, 1.0), (2.0, 1.0)]),
+            [
+                alone(0, [0, 10_000]),
+                (vec![1, 2, 3], [10_000, 10_030]),
+                alone(3, [10_030, 20_000])
+            ]
+        );
+        assert!(of(&[(0.0, 1.0)]).is_empty());
+    }
+
+    /// The ground of a strip and of what is taken with it, by hand: 1 mm of
+    /// 10 kN/m² and 2 mm of 40 are 3 mm of 30.
+    #[test]
+    fn a_strip_too_thin_brings_all_its_ground() {
+        let of = |from, to, bending, springs, limit| Stretch {
+            from,
+            to,
+            bending: [bending; 2],
+            springs: [springs; 2],
+            limits: Some([limit; 2]),
+        };
+        let parts = [
+            of(0.0, 0.001, 1.0, 10.0, 6.0),
+            of(0.001, 1.0, 4.0, 40.0, 3.0),
+        ];
+        let s = Stretch::together(&parts, &vec![(0, [0.0, 0.001]), (1, [0.001, 0.003])]);
+        let near = |a: [f64; 2], b: f64| assert!((a[0] - b).abs() < 1e-9 && a[0] == a[1], "{a:?}");
+        near(s.springs, 30.0);
+        near(s.limits.unwrap(), 4.0);
+        // 1/1 and 2/4 of bend over 3.
+        near(s.bending, 2.0);
+        // Not counted on, the first brings neither.
+        let none = [of(0.0, 0.001, 1.0, 10.0, 0.0), parts[1]];
+        let s = Stretch::together(&none, &vec![(0, [0.0, 0.001]), (1, [0.001, 0.003])]);
+        near(s.springs, 80.0 / 3.0);
+        near(s.limits.unwrap(), 2.0);
+    }
+
+    /// Poles and piles, stiff to slender: name, E·I, length, width, m.
+    const POLES: [(&str, f64, f64, f64); 5] = [
+        ("steel, 1 m", 600e6, 6.0, 1.0),
+        ("concrete", 90e6, 2.5, 0.5),
+        ("wood", 2e6, 2.0, 0.25),
+        ("cased micropile", 1.2e6, 9.0, 0.2),
+        ("a pile's bar", 25e3, 20.0, 0.15),
+    ];
+    /// Grounds: springs, Pa, and limits, Pa, at the head and at the toe.
+    const GROUNDS: [(&str, [f64; 2], [f64; 2]); 4] = [
+        ("soft clay", [3e6; 2], [135e3; 2]),
+        ("sand", [0.0, 60e6], [0.0, 1.2e6]),
+        ("rock", [4e9; 2], [27e6; 2]),
+        ("not counted on", [3e6; 2], [0.0; 2]),
+    ];
+
+    /// The shift, the lean, the largest moment and shear under a force and a
+    /// moment that hold.
+    fn seen(beam: &Beam, head: Head) -> Result<[f64; 4], Stop> {
+        let none = Head { force: 0.0, ..head };
+        let s = beam.solve_yielding([
+            head,
+            Head {
+                moment: 0.0,
+                ..none
+            },
+        ])?;
+        let top = s.at(0.0, head);
+        Ok([
+            top.shift,
+            top.lean,
+            s.largest(|z| s.at(z, head).moment.abs()).1,
+            s.largest(|z| s.at(z, head).shear.abs()).1,
+        ])
+    }
+
+    /// The largest difference of any of `a` from `b`.
+    fn apart(a: &[f64; 4], b: &[f64; 4]) -> f64 {
+        (a.iter().zip(b))
+            .map(|(a, b)| (a / b - 1.0).abs())
+            .fold(0.0, f64::max)
+    }
+
+    /// A pole in `ground` with parts of others in it: from, to and which.
+    fn with(
+        (_, ei, long, wide): (&str, f64, f64, f64),
+        ground: usize,
+        others: &[(f64, f64, usize)],
+    ) -> Beam {
+        let mut cuts: Vec<f64> = (others.iter().flat_map(|o| [o.0, o.1]))
+            .chain([0.0, long])
+            .collect();
+        cuts.sort_by(f64::total_cmp);
+        cuts.dedup();
+        let stretches = (cuts.windows(2))
+            .map(|w| {
+                let of = (others.iter())
+                    .find(|o| w[0] >= o.0 && w[1] <= o.1)
+                    .map_or(ground, |o| o.2);
+                let (_, springs, limits) = GROUNDS[of];
+                let at =
+                    |v: [f64; 2]| [w[0], w[1]].map(|z| (v[0] + z / long * (v[1] - v[0])) * wide);
+                Stretch {
+                    from: w[0],
+                    to: w[1],
+                    bending: [ei; 2],
+                    springs: at(springs),
+                    limits: Some(at(limits)),
+                }
+            })
+            .collect();
+        // (Neither near buckling nor near tipping in the softest of them.)
+        Beam {
+            stretches,
+            down: 0.02 * ei.min(1e6 * wide * long.powi(4)) / (long * long),
+        }
+    }
+
+    /// A third of what the ground holds, half as a force and half as a moment.
+    fn load(beam: &Beam) -> Head {
+        let one = Head {
+            force: 1.0,
+            moment: beam.length(),
+        };
+        let k = beam.holds(one) / 3.0;
+        // (A slender one bends long before the ground gives way.)
+        let own = (beam.stretches.iter())
+            .map(|s| (s.bending[0] / s.springs[1]).powf(0.25))
+            .fold(beam.length(), f64::min);
+        let k = k * (own / beam.length()).powi(2);
+        Head {
+            force: k,
+            moment: k * beam.length(),
+        }
+    }
+
+    /// Two borders all but on each other with nothing changing between them:
+    /// every value stays as it is. Without the joining a hundredth of a
+    /// millimetre took two thirds of the shift away, and nothing said so.
+    #[test]
+    fn borders_close_together_change_nothing() {
+        let mut worst = 0.0_f64;
+        for pole in POLES {
+            let long = pole.2;
+            for (ground, what) in GROUNDS.iter().enumerate().take(3) {
+                let whole = with(pole, ground, &[]);
+                let head = load(&whole);
+                let best = seen(&whole, head).unwrap();
+                for thick in [1e-2, 3e-3, 1e-3, 3e-4, 1e-4, 3e-5, 1e-5, 2e-6, 1e-7, 1e-10] {
+                    for at in [0.0, 1e-4, 0.3 * long, 0.77 * long, long - thick] {
+                        let cut = with(pole, ground, &[(at, at + thick, ground)]);
+                        let now = seen(&cut, head)
+                            .unwrap_or_else(|e| panic!("{} {ground} {thick} {at}: {e}", pole.0));
+                        worst = worst.max(apart(&now, &best));
+                        assert!(
+                            apart(&now, &best) < 1e-3,
+                            "{}, {}, {thick} m at {at}: {now:?} {best:?}",
+                            pole.0,
+                            what.0
+                        );
+                    }
+                }
+            }
+        }
+        println!("borders close together: {worst:.1e}");
+    }
+
+    /// Other ground in a part all but nothing thick, at the head, inside and
+    /// at the toe: just thinner than what is an element of its own, against
+    /// just thicker.
+    #[test]
+    fn a_thin_strip_of_other_ground_counts_as_it_is() {
+        let mut worst: [[(f64, String); 2]; 4] = Default::default();
+        for pole in POLES {
+            let long = pole.2;
+            for (ground, what) in GROUNDS.iter().enumerate().take(3) {
+                for other in (0..4).filter(|o| *o != ground) {
+                    for at in [0.0, 0.3, 0.77, 1.0] {
+                        let of = |thick: f64| {
+                            let from = at * (long - thick);
+                            with(pole, ground, &[(from, from + thick, other)])
+                        };
+                        let own = |b: &Beam| kept_apart(&b.pieces()).iter().all(|of| of.len() == 1);
+                        // Where it becomes one of its own.
+                        let (mut thin, mut thick) = (1e-6, 0.1);
+                        assert!(!own(&of(thin)) && own(&of(thick)));
+                        while thick / thin > 1.001 {
+                            let mid = f64::sqrt(thin * thick);
+                            *(if own(&of(mid)) { &mut thick } else { &mut thin }) = mid;
+                        }
+                        let head = load(&with(pole, ground, &[]));
+                        let [a, b] = [thin, thick].map(|t| {
+                            seen(&of(t), head).unwrap_or_else(|e| {
+                                panic!(
+                                    "{}, {} in {}, {t} m at {at}: {e}",
+                                    pole.0, GROUNDS[other].0, what.0
+                                )
+                            })
+                        });
+                        for ((a, b), worst) in a.iter().zip(b).zip(&mut worst) {
+                            let off = a / b - 1.0;
+                            let say = || {
+                                format!(
+                                    "{}, {} in {}, {thick} m at {at}",
+                                    pole.0, GROUNDS[other].0, what.0
+                                )
+                            };
+                            if -off > worst[0].0 {
+                                worst[0] = (-off, say());
+                            }
+                            if off > worst[1].0 {
+                                worst[1] = (off, say());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for (name, w) in ["shift", "lean", "moment", "shear"].iter().zip(&worst) {
+            println!("a thin strip, {name} too low and too high: {w:?}");
+        }
+        assert!(worst.iter().flatten().all(|w| w.0 < 1e-3), "{worst:?}");
+    }
+
+    /// The balance of the whole pole sees what the one at the toe does not:
+    /// the same sliver, forced into an element.
+    #[test]
+    fn an_element_gone_astray_is_seen() {
+        let pole = POLES[0];
+        let whole = with(pole, 0, &[]);
+        let head = load(&whole);
+        let best = seen(&whole, head).unwrap();
+        let mut refused = 0;
+        for thick in [1e-3, 1e-4, 3e-5, 1e-5, 3e-6] {
+            let mut mesh = Mesh::new(&whole);
+            // An element cut in two, the first `thick`.
+            let e = mesh.parts.len() / 2;
+            let mut one = mesh.parts[e].clone();
+            let mut other = one.clone();
+            other.h -= thick;
+            one.h = thick;
+            for p in [&mut one, &mut other] {
+                p.pole = element(p.h, p.bending, whole.down);
+            }
+            mesh.nodes.insert(e + 1, mesh.nodes[e] + thick);
+            mesh.parts.splice(e..=e, [one, other]);
+            let Ok((q, k)) = mesh.answer() else {
+                refused += 1;
+                continue;
+            };
+            let missed = mesh.misses(&q, whole.down, None);
+            match mesh.solved(&q, &k, &whole, None) {
+                Ok(s) => {
+                    let elastic = whole.solve().unwrap();
+                    let off = s.at(0.0, head).shift / elastic.at(0.0, head).shift - 1.0;
+                    println!("{thick}: misses {missed:.1e}, shift off by {off:.1e}");
+                    assert!(off.abs() < 1e-2, "{thick}: {off} {missed}");
+                }
+                Err(e) => {
+                    println!("{thick}: {e}");
+                    assert!(e.to_string().contains("differ by a share of"));
+                    refused += 1;
+                }
+            }
+        }
+        assert!(refused > 0 && best[0] > 0.0);
+    }
 
     /// Coefficients of a pole with E·I = 1 on springs k = z (a force of 1,
     /// then a moment of 1): shift and lean of either, the largest moment
