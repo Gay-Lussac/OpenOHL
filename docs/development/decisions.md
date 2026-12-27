@@ -135,6 +135,22 @@ Built, in active development (not approved yet).
 - **Not changed, and said:** a string or a hinged post that holds only a jumper's end, no span, has the same gap. The
   strings and hinged posts that hold a span's wire, and those a jumper passes through, had the factor before.
 
+## 2026-12-27 (a branch over a working set merged in a window)
+
+Built, in active development (not approved yet). [The guide](../user-guide/versions.md#the-routes-page-on-a-network),
+[security review](server-security-review.md#branches-submitted-approved-and-merged-in-ohl-design-2026-12-24), roadmap O17 C9.
+
+**Decision (2026-12-06):** "Unless it's very critical go ahead with recommendations".
+
+- **On the Routes page, in the merge window of the branches over routes**, not a window of its own: the same conflicts,
+  the same list of what changes on main, the same refusal when somebody changed something since. Before, offline work
+  brought back as a bundle lay on a branch that only the server's protocol could merge.
+- **The same messages**, no new version: a server that lists such branches says so; of one that does not, the page says it.
+- **Who may is unchanged**: its maker and its team, by their rights on main. It is told to them and to who sees the whole
+  model.
+- **Not reviewed route by route.** What it changes on a built or protected route goes in by that route's admin. A project
+  file brought back is a branch over routes, which somebody approves; the page points there.
+
 ## 2026-12-27 (the same red on paper)
 
 Built, in active development (not approved yet). Guide: [the report](../user-guide/reports.md#the-report), roadmap O34

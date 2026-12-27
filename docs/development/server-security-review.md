@@ -448,6 +448,18 @@ acts in `route_branch_tests.rs`, and OHL-Design's
 | `reject` (2026-12-25) | review on **every** route the branch changed, never the maker | yes, and each refusal | the review closed, every route rejected; routes the asker does not see are counted in the refusal |
 | `merge` | who works on the branch, with edit on main of what changes | yes, and each refusal | decided a second time object by object, as every merge is |
 
+**A branch over a working set** (2026-12-27; `network_set_branches.rs`) is
+asked for and merged by the same messages, and listed by `route_branches`
+(`team`: whom it is shared with). Tests: `set_branch_tests.rs`, OHL-Design's
+`tests/network_branches.rs`.
+
+| Question or act | Who may | Audited | What it could leak or do, and why it does not |
+|---|---|---|---|
+| the list, `standing` | its maker, its team, who sees the whole model | a hidden branch | to everybody else, a route's admin too, it is a branch that is not there; routes the asker may not see left out |
+| `plan` | its maker, its team | a hidden branch | as a branch over routes' plan, by the same functions; what the branch adds is told by the place it has on the branch, and only by rights on main (this branch gives none) |
+| `merge` | its maker, its team, with the right on main to what changes | yes, and each refusal | for the state of the branch and of main looked at; on a built or protected route the route's admin only; a protected main, a pending library draft: refused; decided a second time object by object |
+| `page`, `submit`, `decide`, `reject` | nobody | each refusal of an act | answered in words |
+
 - **Decided at the act**: each act reads the rights as they are when it is
   carried out, not as when the page was drawn. A right taken away in between:
   refused (tested).

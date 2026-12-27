@@ -23,7 +23,7 @@ use std::collections::BTreeSet;
 
 use ohl_session::rights::{ApprovalRight, BranchRef, Permission, Target, may_approve};
 use ohl_session::route_branches::BranchState;
-use ohl_session::versions::{Change, Conflict, MAIN};
+use ohl_session::versions::{Change, Conflict, Diff, MAIN};
 use sha2::Digest;
 
 use super::admin::HIDDEN;
@@ -162,6 +162,9 @@ impl NetHost {
     ) -> Result<Option<BranchReply>, String> {
         let branch = ask.branch().to_owned();
         self.line_seen(me, model)?;
+        if self.over_a_set(model, &branch) {
+            return self.on_set_branch(client, user, id, me, model, ask);
+        }
         {
             let m = self.models.get(model).ok_or(HIDDEN)?;
             nr::BranchOf::read(&m.session, model, &branch)
@@ -348,7 +351,7 @@ impl NetHost {
     /// for told whole to who sees the whole model, else only where the
     /// rights refused it (they name nothing hidden).
     #[allow(clippy::too_many_arguments)]
-    fn carry_out(
+    pub(super) fn carry_out(
         &mut self,
         client: u64,
         user: &str,
@@ -379,7 +382,7 @@ impl NetHost {
     /// An answer that could not be worked out, for `me`: whole to who sees
     /// all of model `model`; to others only that it failed (the error may
     /// name what they may not see), the server's log keeping why.
-    fn failed(&self, me: &UserRights, model: &str, e: String) -> String {
+    pub(super) fn failed(&self, me: &UserRights, model: &str, e: String) -> String {
         if e == HIDDEN || me.sees_whole_line(model) {
             return e;
         }
@@ -758,33 +761,13 @@ impl NetHost {
         let shown_route = |r: &str| br.shows_route(me, &m.places, r);
 
         // The conflicts of what `me` may see; the others counted.
-        let (mut conflicts, mut unseen) = (Vec::new(), 0);
-        for c in p.conflicts {
-            let told = if whole {
-                Some(c)
-            } else {
-                in_own_words(c).filter(|c| {
-                    let (key, _) = c.split_key();
-                    key.split_once(':')
-                        .and_then(|(k, id)| Some((Kind::parse(k).ok()?, id)))
-                        .is_some_and(|(k, id)| shown(k, id))
-                })
-            };
-            match told {
-                Some(c) => conflicts.push(c),
-                None => unseen += 1,
-            }
-        }
+        let (mut conflicts, unseen) = told_conflicts(p.conflicts, whole, &shown);
         let mut refusal: Option<String> = None;
         let mut refuse = |why: String| {
             refusal.get_or_insert(why);
         };
         if s.has_uncommitted(MAIN).map_err(text)? {
-            refuse(
-                "main holds changes no commit records yet: they are committed first, by who may \
-                 commit them. Your choices are kept."
-                    .into(),
-            );
+            refuse(MAIN_UNCOMMITTED.into());
         }
         if let Some(why) = rejected {
             refuse(why);
@@ -818,74 +801,20 @@ impl NetHost {
                 names(&waiting)
             ));
         }
-        if unseen > 0 {
-            refuse(format!(
-                "{unseen} conflict(s) are on objects you may not see, or on renumbered ones: \
-                 somebody who sees the whole model merges it"
-            ));
+        if let Some(why) = conflicts_unseen(unseen) {
+            refuse(why);
         }
         // What `me` may not change on main.
-        let not_theirs: Vec<String> = p
-            .changes
-            .objects
-            .iter()
-            .filter_map(|o| {
-                let place = m.places.get(o.kind, &o.id)?;
-                let need = match o.change {
-                    Change::Added => Permission::Create,
-                    Change::Removed => Permission::Delete,
-                    Change::Changed => Permission::Edit,
-                };
-                (!me.allows(need, &nr::target(model, o.kind, &o.id, Some(place)))).then(|| {
-                    if shown(o.kind, &o.id) {
-                        format!("{} {}", o.kind.as_str().replace('_', " "), o.id)
-                    } else {
-                        "an object you may not see".into()
-                    }
-                })
-            })
-            .collect();
-        if !not_theirs.is_empty() {
-            refuse(format!(
-                "you may not change on main: {}; who may merges it",
-                names(&not_theirs)
-            ));
+        let place = |k: Kind, id: &str| m.places.get(k, id);
+        if let Some(why) = kept_from(me, model, &p.changes, &place, &shown) {
+            refuse(why);
         }
-        // Bounded: more than can be settled in a window is settled on the
-        // branch, the mains' changes brought in.
-        let all = conflicts.len();
-        let mut bytes = 0;
-        let fits = conflicts
-            .iter()
-            .take(CONFLICTS_MAX)
-            .take_while(|c| {
-                bytes += serde_json::to_string(c).map_or(0, |t| t.len());
-                bytes <= CONFLICT_BYTES_MAX
-            })
-            .count();
-        if fits < all {
-            conflicts.truncate(fits);
-            refuse(format!(
-                "{all} conflicts, more than are settled here: bring the mains' changes into the \
-                 branch first and settle them there"
-            ));
+        if let Some(why) = bounded(&mut conflicts) {
+            refuse(why);
         }
 
         let summary = p.changes.summary();
-        let mut changes = p.changes;
-        let total = changes.objects.len() + changes.libraries.len();
-        changes.objects.retain(|o| shown(o.kind, &o.id));
-        changes
-            .libraries
-            .retain(|l| shown(Kind::Library, &format!("{}/{}", l.kind, l.name)));
-        let seen = changes.objects.len() + changes.libraries.len();
-        changes.objects.truncate(CHANGES_MAX);
-        changes.libraries.truncate(CHANGES_MAX);
-        for f in changes.objects.iter_mut().flat_map(|o| &mut o.fields) {
-            // (By name; the values are the page's to show.)
-            f.before = None;
-            f.after = None;
-        }
+        let (changes, more, hidden) = told_changes(p.changes, &shown);
         let (routes, hidden_routes): (Vec<String>, Vec<String>) =
             p.routes.iter().cloned().partition(|r| shown_route(r));
         Ok(BranchPlan {
@@ -895,8 +824,8 @@ impl NetHost {
             all: p.all,
             seen: state_of(s, branch, Some(&group))?,
             conflicts,
-            more: seen - changes.objects.len() - changes.libraries.len(),
-            hidden: total - seen,
+            more,
+            hidden,
             changes,
             summary,
             // These may name anything of the model.
@@ -962,6 +891,129 @@ impl NetHost {
         );
         Ok(())
     }
+}
+
+/// Said while main holds work no commit records.
+pub(super) const MAIN_UNCOMMITTED: &str = "main holds changes no commit records yet: they are \
+                                           committed first, by who may commit them. Your choices \
+                                           are kept.";
+
+/// Whether an object is told to who asks.
+type Shown<'a> = &'a dyn Fn(Kind, &str) -> bool;
+
+/// The conflicts of a merge told to who does (`whole`: all), the others
+/// counted.
+pub(super) fn told_conflicts(
+    all: Vec<Conflict>,
+    whole: bool,
+    shown: Shown<'_>,
+) -> (Vec<Conflict>, usize) {
+    let (mut told, mut unseen) = (Vec::new(), 0);
+    for c in all {
+        let c = if whole {
+            Some(c)
+        } else {
+            in_own_words(c).filter(|c| {
+                let (key, _) = c.split_key();
+                key.split_once(':')
+                    .and_then(|(k, id)| Some((Kind::parse(k).ok()?, id)))
+                    .is_some_and(|(k, id)| shown(k, id))
+            })
+        };
+        match c {
+            Some(c) => told.push(c),
+            None => unseen += 1,
+        }
+    }
+    (told, unseen)
+}
+
+/// Why a merge with `unseen` conflicts not told is not theirs.
+pub(super) fn conflicts_unseen(unseen: usize) -> Option<String> {
+    (unseen > 0).then(|| {
+        format!(
+            "{unseen} conflict(s) are on objects you may not see, or on renumbered ones: \
+             somebody who sees the whole model merges it"
+        )
+    })
+}
+
+/// What of `changes` `me` may not change on main (`place`: where an object
+/// lies), if anything.
+pub(super) fn kept_from<'p>(
+    me: &UserRights,
+    model: &str,
+    changes: &Diff,
+    place: &dyn Fn(Kind, &str) -> Option<&'p nr::Place>,
+    shown: Shown<'_>,
+) -> Option<String> {
+    let kept: Vec<String> = changes
+        .objects
+        .iter()
+        .filter_map(|o| {
+            let at = place(o.kind, &o.id)?;
+            let need = match o.change {
+                Change::Added => Permission::Create,
+                Change::Removed => Permission::Delete,
+                Change::Changed => Permission::Edit,
+            };
+            (!me.allows(need, &nr::target(model, o.kind, &o.id, Some(at)))).then(|| {
+                if shown(o.kind, &o.id) {
+                    format!("{} {}", o.kind.as_str().replace('_', " "), o.id)
+                } else {
+                    "an object you may not see".into()
+                }
+            })
+        })
+        .collect();
+    (!kept.is_empty()).then(|| {
+        format!(
+            "you may not change on main: {}; who may merges it",
+            names(&kept)
+        )
+    })
+}
+
+/// Bounds `conflicts`: why more than can be settled in a window are settled
+/// on the branch.
+pub(super) fn bounded(conflicts: &mut Vec<Conflict>) -> Option<String> {
+    let all = conflicts.len();
+    let mut bytes = 0;
+    let fits = conflicts
+        .iter()
+        .take(CONFLICTS_MAX)
+        .take_while(|c| {
+            bytes += serde_json::to_string(c).map_or(0, |t| t.len());
+            bytes <= CONFLICT_BYTES_MAX
+        })
+        .count();
+    (fits < all).then(|| {
+        conflicts.truncate(fits);
+        format!(
+            "{all} conflicts, more than are settled here: bring the mains' changes into the \
+             branch first and settle them there"
+        )
+    })
+}
+
+/// The changes told, bounded, by name (their values are the page's to
+/// show); those left out and those not told, counted.
+pub(super) fn told_changes(mut changes: Diff, shown: Shown<'_>) -> (Diff, usize, usize) {
+    let count = |d: &Diff| d.objects.len() + d.libraries.len();
+    let total = count(&changes);
+    changes.objects.retain(|o| shown(o.kind, &o.id));
+    changes
+        .libraries
+        .retain(|l| shown(Kind::Library, &format!("{}/{}", l.kind, l.name)));
+    let seen = count(&changes);
+    changes.objects.truncate(CHANGES_MAX);
+    changes.libraries.truncate(CHANGES_MAX);
+    for f in changes.objects.iter_mut().flat_map(|o| &mut o.fields) {
+        f.before = None;
+        f.after = None;
+    }
+    let more = seen - count(&changes);
+    (changes, more, total - seen)
 }
 
 /// Names in a refusal, at most [`NAMED`] of them.

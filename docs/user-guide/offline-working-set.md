@@ -51,8 +51,9 @@ branch of the network.
 The file itself comes back through the connection up to about 50 MB. For a
 larger one, step 3 (**Make the bundle of offline work…**) writes only your
 revisions into a bundle, brought back in step 4 as one branch over your working
-set; no window merges such a branch yet
-([its merge through the protocol](server.md#branches-over-a-working-set-phase-11-in-active-development)).
+set. **Merge it on the Routes page** then opens
+[its merge](versions.md#the-routes-page-on-a-network) (built 2026-12-27, in
+active development, not approved yet).
 
 **The window** (the steps across the top: **1 Export for offline
 work**, **2 Check offline**, **3 Make the bundle**, **4 Bring the work

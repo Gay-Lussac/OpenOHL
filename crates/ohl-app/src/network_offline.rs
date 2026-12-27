@@ -436,9 +436,8 @@ pub fn stale_text(r: &OfflineExported) -> Option<String> {
 pub fn brought_text(b: &BroughtBack) -> String {
     let mut out = format!(
         "Brought back onto branch {} of line {}: {} offline revision(s), {} object(s) put and {} \
-         deleted, committed; {:.1} s on the server. No window merges a branch over a \
-         working set yet: the project file itself comes back as a branch that the Routes page \
-         merges.",
+         deleted, committed; {:.1} s on the server. You merge it into main on the Routes \
+         page.",
         b.branch, b.model, b.revisions, b.puts, b.deletes, b.seconds
     );
     if !b.conflicts.is_empty() {
@@ -1503,6 +1502,18 @@ fn bring_back_ui(ui: &mut egui::Ui, r: &Ready, w: &mut OfflineWindow) -> Option<
                 );
             }
             crate::check_help::said(ui, &brought_text(b));
+            if show.is_none()
+                && ui
+                    .button("Merge it on the Routes page")
+                    .on_hover_text(
+                        "Versions › Revisions, tags and reviews, the Routes page, the branch \
+                         chosen: Merge into main… shows what it changes and the conflicts to \
+                         settle",
+                    )
+                    .clicked()
+            {
+                show = Some(b.branch.clone());
+            }
         }
         Some(Err(e)) => {
             ui.separator();

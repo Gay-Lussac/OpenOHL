@@ -88,6 +88,8 @@ pub(crate) struct NetBranches {
     /// The list, and when it was asked for if it did not come yet.
     rows: Option<Result<Vec<RouteBranchRow>, String>>,
     listing: Option<Instant>,
+    /// The branches over a working set are among them.
+    pub working_sets: bool,
     /// Changes with each list told.
     pub rows_version: u64,
     page: Option<Kept<PageSeen>>,
@@ -127,6 +129,11 @@ impl NetBranches {
     /// The branches told.
     pub(crate) fn rows(&self) -> Option<&Result<Vec<RouteBranchRow>, String>> {
         self.rows.as_ref()
+    }
+
+    /// Whether the branch listed as `name` is over a working set.
+    pub(crate) fn is_over_a_set(&self, name: &str) -> bool {
+        matches!(&self.rows, Some(Ok(rows)) if rows.iter().any(|b| b.name == name && b.team.is_some()))
     }
 
     /// The list is asked for.
@@ -215,7 +222,12 @@ impl NetBranches {
     }
 
     /// The branches told by the server.
-    pub(crate) fn listed(&mut self, result: Result<Vec<RouteBranchRow>, String>) {
+    pub(crate) fn listed(
+        &mut self,
+        result: Result<Vec<RouteBranchRow>, String>,
+        working_sets: bool,
+    ) {
+        self.working_sets = working_sets;
         self.listing = None;
         self.rows = Some(result);
         self.plans += 1;
@@ -345,7 +357,7 @@ impl NetBranches {
             .listing
             .is_some_and(|at| all || at.elapsed() > ANSWER_MAX)
         {
-            self.listed(Err(NO_ANSWER.into()));
+            self.listed(Err(NO_ANSWER.into()), true);
         }
     }
 }
@@ -444,7 +456,7 @@ pub(crate) fn exchange(r: &mut Ready, page: &mut RoutesPage) {
                 });
                 match sent {
                     Ok(()) => n.branches.listing = Some(Instant::now()),
-                    Err(e) => n.branches.listed(Err(e)),
+                    Err(e) => n.branches.listed(Err(e), true),
                 }
             }
             Call::Again => n.branches.again(),

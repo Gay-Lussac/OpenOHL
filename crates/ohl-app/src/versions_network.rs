@@ -24,6 +24,12 @@ use crate::network_branches::{Acted, Call, NetBranches, Told, no_act, silent};
 /// The most branches listed (the search narrows them).
 const BRANCHES_SHOWN: usize = 200;
 
+/// Said where a branch over a working set has nothing to show.
+const OVER_A_SET: &str = "A branch over a working set has no such page and is not reviewed route \
+                          by route: its maker or a user of its team merges it, and Merge into \
+                          main… shows first what it changes. (A project file brought back is a \
+                          branch over routes, which has both.)";
+
 /// The page's state on a network.
 #[derive(Default)]
 pub(super) struct NetPage {
@@ -179,10 +185,17 @@ impl RoutesPage {
                     "The work on some routes: what each changed, merged back into the routes' \
                      mains",
                 );
-            let none = silent
-                .as_deref()
-                .unwrap_or("Choose a branch under Branches over routes first");
-            ui.add_enabled_ui(self.branch.is_some() && silent.is_none(), |ui| {
+            let over_a_set = self.branch.as_deref().is_some_and(|b| n.is_over_a_set(b));
+            let none = silent.as_deref().unwrap_or(if over_a_set {
+                OVER_A_SET
+            } else {
+                "Choose a branch under Branches over routes first"
+            });
+            let pages = self.branch.is_some() && silent.is_none() && !over_a_set;
+            if over_a_set {
+                self.part = Part::Branches;
+            }
+            ui.add_enabled_ui(pages, |ui| {
                 ui.selectable_value(&mut self.part, Part::Changes, "What this branch changes")
                     .on_hover_text(
                         "The chosen branch's page: routes, objects, wires and loads, library, \
@@ -259,6 +272,13 @@ impl RoutesPage {
         if rows.is_empty() {
             weak(ui, "None you may see.");
         }
+        if !n.working_sets {
+            weak(
+                ui,
+                "This server is of an older program: branches over a working set (offline work \
+                 brought back as a bundle) are not listed until it is updated.",
+            );
+        }
         let search = self.net.search.trim().to_lowercase();
         if self
             .net
@@ -315,6 +335,9 @@ impl RoutesPage {
                                 let mut state = b.state.clone();
                                 if let Some(p) = &b.parent {
                                     state.push_str(&format!(", a stage of {p}"));
+                                }
+                                if b.team.is_some() {
+                                    state.push_str(", over a working set");
                                 }
                                 ui.label(state);
                                 ui.label(list(&routes_of(b, false)));
@@ -432,6 +455,9 @@ impl RoutesPage {
         if let Some(p) = &b.parent {
             head.push_str(&format!(", a stage of {p}"));
         }
+        if b.team.is_some() {
+            head.push_str(", over a working set");
+        }
         head.push(')');
         if !b.description.is_empty() {
             head.push_str(&format!(" — {}", b.description));
@@ -441,6 +467,9 @@ impl RoutesPage {
         let merged = routes_of(b, true);
         if !merged.is_empty() {
             ui.label(format!("Merged already: {}", list(&merged)));
+        }
+        if let Some(team) = b.team.as_ref().filter(|t| !t.is_empty()) {
+            ui.label(format!("Shared with {}", team.join(", ")));
         }
         // (A server that does not tell more of it: what is done here greyed
         // out, with why.)
@@ -471,11 +500,12 @@ impl RoutesPage {
                 list(&g.iter().cloned().collect())
             ));
         }
+        let no_page = silent.or(b.team.is_some().then_some(OVER_A_SET));
         ui.horizontal_wrapped(|ui| {
             if button(
                 ui,
                 "What this branch changes…",
-                silent,
+                no_page,
                 "Its page: routes covered, reached and read live, objects by kind, sections and \
                  structures whose results change, library files, shared towers, circuits, overlaps",
             ) {
@@ -484,7 +514,7 @@ impl RoutesPage {
             if button(
                 ui,
                 "Members and rights…",
-                silent,
+                no_page,
                 "Its members, its review, its routes' approvals; submit, approve, reject",
             ) {
                 self.part = Part::Rights;
@@ -500,8 +530,15 @@ impl RoutesPage {
             .filter(|r| !r.approval.rejected.is_empty())
             .map(|r| r.approval.route.clone())
             .collect();
-        let mut merges: Vec<(String, Option<Vec<String>>)> =
-            vec![("Merge all at once…".to_owned(), None)];
+        let mut merges: Vec<(String, Option<Vec<String>>)> = vec![(
+            if b.team.is_some() {
+                "Merge into main…"
+            } else {
+                "Merge all at once…"
+            }
+            .to_owned(),
+            None,
+        )];
         if st.groups.len() > 1 {
             merges.extend(st.groups.iter().map(|g| {
                 let routes: Vec<&str> = g
@@ -513,7 +550,10 @@ impl RoutesPage {
         }
         ui.horizontal_wrapped(|ui| {
             for (label, routes) in merges {
-                let hover = if routes.is_none() {
+                let hover = if b.team.is_some() {
+                    "Shows what merging it would change on main, with the conflicts to settle; \
+                     then Merge"
+                } else if routes.is_none() {
                     "Shows what merging every route it changed would do, with the conflicts to \
                      settle; then Merge"
                 } else {

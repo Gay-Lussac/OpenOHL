@@ -158,7 +158,7 @@ fn merge(branch: &str, seen: &str, choices: ohl_session::versions::Choices) -> B
 }
 
 /// The audit's rows of `user` with action `action`: target and detail.
-fn audited(url: &str, user: &str, action: &str) -> Vec<(String, String)> {
+pub(crate) fn audited(url: &str, user: &str, action: &str) -> Vec<(String, String)> {
     Network::connect(url)
         .unwrap()
         .audit_after(0, 10_000)

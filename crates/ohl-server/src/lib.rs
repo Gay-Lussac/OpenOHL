@@ -1972,6 +1972,10 @@ pub enum ServerMsg {
         model: String,
         /// Those the user may see, or why not.
         result: Result<Vec<RouteBranchRow>, String>,
+        /// The branches over a working set are among them (a server of
+        /// before 2026-12-27 does not list them).
+        #[serde(default)]
+        working_sets: bool,
     },
     /// O17, R5: a branch's changes for a map, for
     /// [`ClientMsg::BranchOverlay`].
@@ -2098,6 +2102,11 @@ pub struct RouteBranchRow {
     /// Those of them somebody rejected, as they are now (2026-12-25).
     #[serde(default)]
     pub rejected: Vec<String>,
+    /// A branch over a working set (2026-12-27; none: over routes): the
+    /// users and groups it is shared with. Its maker or one of them merges
+    /// it, whole; it is not reviewed route by route.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub team: Option<Vec<String>>,
 }
 
 /// O17, R5: a branch's ref on one route.
@@ -2829,6 +2838,8 @@ mod routes_tests;
 mod scoped_tests;
 #[cfg(test)]
 mod security_tests;
+#[cfg(all(test, feature = "network"))]
+mod set_branch_tests;
 #[cfg(all(test, feature = "network"))]
 mod sign_in_tests;
 #[cfg(test)]

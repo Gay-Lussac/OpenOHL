@@ -727,3 +727,114 @@ fn a_file_worked_on_comes_back_as_a_branch_and_is_merged() {
     drop((checker, h));
     server.stop();
 }
+
+/// A branch over a working set (offline work brought back as a bundle, or
+/// made through the protocol) on the Routes page (2026-12-27): listed with
+/// what it is, its merge shown with the conflict to settle, merged by a user
+/// it is shared with; what such a branch has not greyed out; a server that
+/// does not list them said.
+#[test]
+fn a_branch_over_a_working_set_is_merged_on_the_routes_page() {
+    let Some(cluster) = ohl_store_pg::testing::Cluster::start("app-setbranch") else {
+        return;
+    };
+    let (url, route) = network_of(&cluster, 60);
+    for who in ["tester", "planner"] {
+        let net = Network::connect(&url).unwrap();
+        for c in [
+            R::AddUser {
+                name: who.into(),
+                display: None,
+            },
+            R::Assign {
+                subject: Subject::User(who.into()),
+                role: Some("designer".into()),
+                deny: false,
+                scope: Scope {
+                    line: Some("CH".into()),
+                    route: Some(route.clone()),
+                    ..Scope::default()
+                },
+                note: String::new(),
+            },
+        ] {
+            net.rights_command("admin", &c).unwrap();
+        }
+    }
+    cluster.wait_for_locks_gone("net");
+    let server = serve(&url);
+    let spec = WorkingSetSpec {
+        name: String::new(),
+        model: "CH".into(),
+        picks: vec![Pick::Route {
+            route: route.clone(),
+        }],
+    };
+    let replica = cluster.scratch().join("replica.ohl");
+    let how = NetJoin {
+        working_set: Some(spec.clone()),
+        file: Some(replica.clone()),
+        ..NetJoin::default()
+    };
+    let joined = join(&server, "tester", &how);
+    let (id, p) = {
+        let m = load(replica.clone());
+        let s = &m.line.structures[0];
+        (s.id.clone(), s.position)
+    };
+    // The planner's branch, shared with the tester; main moved the same
+    // structure since.
+    let mut planner = join(&server, "planner", &NetJoin::default());
+    act(
+        &mut planner,
+        MAIN,
+        Op::CreateWorkingSetBranch {
+            name: "offline work".into(),
+            from: MAIN.into(),
+            routes: vec![route.clone()],
+            team: vec!["tester".into()],
+        },
+    );
+    let to = [p[0] + 1.5, p[1], p[2]];
+    moved(&mut planner, "offline work", &id, to);
+    moved(&mut planner, MAIN, &id, [p[0] + 0.5, p[1], p[2]]);
+
+    let mut h = app_on(joined, server.invitation_for("tester"), spec, replica);
+    page(&mut h, &|p| p.show_branch("offline work", false));
+    until(&mut h, "its merge", |h| enabled(h, "Merge into main…"));
+    assert!(shows(&h, "over a working set") && shows(&h, "Shared with tester"));
+    for label in ["Members and rights…", "What this branch changes…"] {
+        assert!(!enabled(&h, label), "{label}");
+    }
+    assert!(!shows(&h, "are not listed until it is updated"));
+    h.get_by_label("Merge into main…").click();
+    until(&mut h, "the conflict", |h| {
+        shows(h, "object(s) changed on both")
+    });
+    assert!(!enabled(&h, "Merge"), "a conflict to settle");
+    // (The window grew with the list: where the button is now.)
+    h.run_steps(4);
+    h.get_by_label("All: take offline work's").click();
+    until(&mut h, "the conflict settled", |h| enabled(h, "Merge"));
+    assert!(shows(&h, "Into main, whole"));
+    picture(&mut h, "versions-network-set-merge");
+    done(&mut h, "Merge", "Done: ");
+    until(&mut h, "main's change", |h| {
+        let r = h.state_mut().ready().unwrap();
+        (r.model.line.structure(&id).unwrap().position[0] - to[0]).abs() < 1e-9
+    });
+    until(&mut h, "that main has it", |h| {
+        shows(h, "main has all of it") && !enabled(h, "Merge into main…")
+    });
+
+    // A server that does not list them.
+    {
+        let r = h.state_mut().ready().unwrap();
+        let n = r.model.remote.as_mut().unwrap().network.as_mut().unwrap();
+        n.branches.working_sets = false;
+    }
+    h.run_steps(1);
+    assert!(shows(&h, "are not listed until it is updated"));
+    drop((planner, h));
+    server.stop();
+}

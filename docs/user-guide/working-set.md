@@ -181,8 +181,8 @@ On a network you can keep your work apart from main in a branch over your
 working set's routes, shared with a team if you like, and merge it back
 when it is ready — see
 [Branches over a working set](server.md#branches-over-a-working-set-phase-11-in-active-development)
-(through the server's protocol for now; a window and a command
-in OHL-Design are to come).
+(made through the server's protocol, or from offline work brought back as
+a bundle; merged on [the Routes page](versions.md#the-routes-page-on-a-network)).
 
 ## Offline: take it with you
 

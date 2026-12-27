@@ -184,12 +184,17 @@ impl Settling {
                 if !std::mem::take(&mut self.error_new) {
                     self.error = None;
                 }
+                let of_a_set = matches!(
+                    (&self.source, crate::network_branches::of(model)),
+                    (Source::RouteMerge { branch, .. }, Some(n))
+                        if n.is_over_a_set(branch)
+                );
                 self.cache = Some(Box::new(Cache {
                     key,
                     choices: self.choices.clone(),
                     plan: plan
                         .as_ref()
-                        .map(|p| from_server(p, &drawn))
+                        .map(|p| from_server(p, of_a_set, &drawn))
                         .map_err(Clone::clone),
                 }));
             }

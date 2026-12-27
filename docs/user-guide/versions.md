@@ -789,6 +789,31 @@ Open it from the **Versions** menu: **This branch › What it changes…**,
 
 ![A branch merged on a network: what it changes on main, the message and Merge](../images/project/versions-network-merge.png)
 
+**A branch over a working set** (*over a working set* beside its state;
+built 2026-12-27, in active development, not approved yet) is offline work
+brought back as a [bundle](offline-working-set.md), or a branch made through
+the server's protocol. It has no routes' parts, so nobody submits or approves
+it: its maker, or a user it is *shared with*, merges it, whole.
+
+1. Click the branch, then **Merge into main…**.
+2. Read what changes on main, and settle the conflicts: where main changed
+   the same object since, *keep main's* or *take* the branch's.
+3. **Merge**.
+
+![A branch over a working set on a network: Merge into main shows the structure both changed, with the choice, and what changes on main](../images/project/versions-network-set-merge.png)
+
+| Shown | Why |
+|---|---|
+| *main has all of it* | Merged, or nothing was committed on it. |
+| *route R is protected* (or *built*) | Such a branch is not reviewed: the route's admin merges it. Otherwise bring the project file itself back: it comes as a branch over its routes, which somebody approves. |
+| *branch "main" is protected* | An admin merges it, or a review of the whole line. |
+| *you may not change on main: …* | Somebody who may, of its team, merges it. |
+| **What this branch changes…**, **Members and rights…** greyed out | Such a branch has neither. |
+| *branches over a working set … are not listed* | The server is older than 2026-12-27: update it. |
+
+It is listed to its maker, to the users it is shared with and to who sees the
+whole line.
+
 **Not on this page yet**, on a network: making, widening and dropping a
 branch, bringing main's changes in, members' rights (in
 [OHL-Server](ohl-server.md#members-and-rights)), the engineering impact and

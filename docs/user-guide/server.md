@@ -651,7 +651,9 @@ whole line:
   results **out of date** and the users connected who may edit those
   routes get a notice; **a protected main waits for a review** — submit
   the branch, a reviewer of the whole line approves it, then it is
-  merged. Bringing main's changes into the branch is not checked again
+  merged. In OHL-Design its maker or a user of its team merges it on
+  [the Routes page](versions.md#the-routes-page-on-a-network) (built
+  2026-12-27, in active development, not approved yet). Bringing main's changes into the branch is not checked again
   (they were on main).
 - **Library drafts**: a pending library request's draft may be used in a
   branch over a working set whose maker named the requester in its team.
@@ -794,7 +796,7 @@ the work back:
    back again).
 
 Then merge the branch into main as any branch over a working set
-(above). *Since 2026-11-21* OHL-Design does the four steps without the
+(above), in OHL-Design [on the Routes page](versions.md#the-routes-page-on-a-network). *Since 2026-11-21* OHL-Design does the four steps without the
 command line: Versions › Offline copy › [Offline working
 set](offline-working-set.md) (export, check offline, make the bundle,
 bring it back; a stale export said in red with what changed

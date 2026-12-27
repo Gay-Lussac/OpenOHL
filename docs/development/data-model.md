@@ -7127,6 +7127,14 @@ is kept as before (`route_approvals`, tied to the route's tree); the detail of i
 audit (`route_branch_audit`) ends with the right it was given by since 2026-12-25: `(by right #12 on the
 route)`, `on the branch`, `as its admin`; in a project file `(by a reviewer named)` or `(by an admin)`.
 
+**Branches over a working set in the same messages** (2026-12-27, additive, no new version;
+`crates/ohl-server/src/network_set_branches.rs`; built, in active development, not approved yet):
+`route_branches`' answer says `working_sets` true and lists them, each with `team` (the users and
+groups of its `BranchScope`; absent: a branch over routes), its `routes` without a `base`, its state
+*open* or *main has all of it*. `on_branch` answers `standing`, `plan` and `merge` (whole: `routes` is
+refused; `seen`: the branch's last commit and a SHA-256 of main's), and refuses the rest in words; the
+merge is the model's own `merge` operation. A client of before lists them like the others and is told
+the refusals; a server of before leaves both fields out and does not list them, and OHL-Design says so.
 
 **Admin messages version 7** (2026-12-25, additive): `reject`, `route` of `submit`, `over` of
 `decide`; `standing` gains `again` [[`route`, `why not`?]] and `reject`? (left out by an older

@@ -911,13 +911,21 @@ fn into_mains<'a>(
 }
 
 /// A [`Source::RouteMerge`] a network's server worked out, in the same
-/// words; `drawn`: whether an object (its kind and id) is in the working
-/// set here, to show.
+/// words; `of_a_set`: of a branch over a working set, which goes in whole;
+/// `drawn`: whether an object (its kind and id) is in the working set here,
+/// to show.
 pub fn from_server(
     p: &ohl_server::on_branch::BranchPlan,
+    of_a_set: bool,
     drawn: &dyn Fn(&str, &str) -> bool,
 ) -> Plan {
-    let (suffix, headline) = into_mains(&p.routes, p.hidden_routes, p.all);
+    let (suffix, headline) = if of_a_set {
+        let headline = "Into main, whole: one revision of the main line, with a revision of each \
+                        route it changes.";
+        (String::new(), headline.to_owned())
+    } else {
+        into_mains(&p.routes, p.hidden_routes, p.all)
+    };
     let mut changes = Changes::of(&p.changes);
     changes.summary.clone_from(&p.summary);
     changes.more += p.more;

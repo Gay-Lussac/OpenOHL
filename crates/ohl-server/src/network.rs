@@ -110,6 +110,10 @@ mod admin_pins;
 // on them (a child module, as `admin`).
 #[path = "network_branches.rs"]
 mod branches;
+
+/// The branches over a working set, listed and merged as they are.
+#[path = "network_set_branches.rs"]
+mod set_branches;
 use crate::packager::{BuildJob, Built, Caches, LibFiles, Lru, Packager, Part};
 use crate::server::{
     Common, CopyWait, Event, Host, Job, JoinOptions, Joined, Listening, MAX_COPIES, NetAsk,
@@ -2457,7 +2461,16 @@ impl NetHost {
                     Ok(m) => nr::route_branch_rows(&rights, &model, &m.session, &m.places),
                     Err(e) => Err(e),
                 };
-                ServerMsg::RouteBranches { model, result }
+                let result = result.and_then(|mut rows| {
+                    rows.extend(self.set_branch_rows(&rights, &model)?);
+                    Ok(rows)
+                });
+                let result = result.map_err(|e| self.sanitise(&rights, &e));
+                ServerMsg::RouteBranches {
+                    model,
+                    result,
+                    working_sets: true,
+                }
             }
             NetAsk::BranchOverlay { model, branch } => {
                 return self.overlay_asked(client, user, &rights, model, branch);

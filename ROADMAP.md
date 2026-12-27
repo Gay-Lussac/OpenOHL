@@ -14186,9 +14186,11 @@ or three, L four or more. The phases, in order:
         *route admin* in OHL-Server; the first use of a network walked through
         and repaired ([the guide](docs/user-guide/first-network.md)); one
         **Connect to…** for a shared project and a network, which finds out
-        which it is ([the guide](docs/user-guide/connect.md)). Open: a
-        branch over a working set (from a bundle) has no window that merges it;
-        OHL-Server is in none of the packages.
+        which it is ([the guide](docs/user-guide/connect.md)); since
+        2026-12-27 a branch over a working set (from a bundle) merged on
+        OHL-Design's Routes page
+        ([the guide](docs/user-guide/versions.md#the-routes-page-on-a-network)).
+        Open: OHL-Server is in none of the packages.
       - [ ] C10 Scale validation again (S): C1's measures after; a real
         network's migration measured locally only. Measured again here
         (C1's question 3, decided 2026-12-10): the commands C3 made a

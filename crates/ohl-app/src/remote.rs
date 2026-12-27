@@ -402,9 +402,13 @@ impl Model {
                 }
                 None
             }
-            ServerMsg::RouteBranches { result, .. } => {
+            ServerMsg::RouteBranches {
+                result,
+                working_sets,
+                ..
+            } => {
                 if let Some(n) = self.remote.as_mut().and_then(|r| r.network.as_mut()) {
-                    n.branches.listed(result);
+                    n.branches.listed(result, working_sets);
                 }
                 None
             }

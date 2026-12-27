@@ -766,6 +766,7 @@ pub(crate) fn route_branch_rows(
             waiting,
             rejected,
             name,
+            team: None,
         });
     }
     Ok(out)
@@ -1267,6 +1268,20 @@ pub(crate) fn check_guarded_routes(
     if guarded.is_empty() || changed.is_empty() {
         return Ok(());
     }
+    let mut after = Places::default();
+    after.update(s, changed);
+    guarded_by_change(rights, line, changed, [before, &after], guarded)
+}
+
+/// [`check_guarded_routes`] of the objects `changed`, placed before and
+/// after (`places`): of a command carried out, or of a merge worked out.
+pub(crate) fn guarded_by_change(
+    rights: &UserRights,
+    line: &str,
+    changed: &[(Kind, String)],
+    places: [&Places; 2],
+    guarded: &BTreeMap<&str, &RouteSettings>,
+) -> Result<(), String> {
     let mut touched: BTreeSet<&str> = BTreeSet::new();
     if changed
         .iter()
@@ -1274,18 +1289,13 @@ pub(crate) fn check_guarded_routes(
     {
         touched.extend(guarded.keys().copied());
     } else {
-        let mut after = Places::default();
-        after.update(s, changed);
         for (k, id) in changed {
             if *k == Kind::Route
                 && let Some((r, _)) = guarded.get_key_value(id.as_str())
             {
                 touched.insert(r);
             }
-            for p in [before.get(*k, id), after.get(*k, id)]
-                .into_iter()
-                .flatten()
-            {
+            for p in places.iter().filter_map(|p| p.get(*k, id)) {
                 for r in p.routes.iter() {
                     if let Some((r, _)) = guarded.get_key_value(r.as_str()) {
                         touched.insert(r);
@@ -1294,7 +1304,7 @@ pub(crate) fn check_guarded_routes(
             }
         }
     }
-    guard(rights, line, touched, before, guarded)
+    guard(rights, line, touched, places[0], guarded)
 }
 
 /// C3 of the one country-wide model (decided 2026-12-10, question 6): a
