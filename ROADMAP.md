@@ -202,8 +202,16 @@ own. Corrected 2026-12-27: 2 is **no upper bound** for a wire, as this page
 and the results said until then; with every span shedding the jump can be
 well above it (NOT ON THE SAFE SIDE, said in the results; the factor
 unchanged until the solve over time).
-Still open: the dynamic time-domain solve (a second method beside the
-simplified one).*
+Still open: the rest of the solve over time (below).*
+
+*Built 2026-12-27, in active development (not approved yet): the
+calculation of the solve over time, by itself (crate `ohl-ice-drop`): a
+section as point masses joined by elastic bars, started where the line's
+own solve puts it, with its own checks of energy and division; a section
+that does not pass them gets no number. Still open: the method in the rule
+and in `ohl ice-shedding`, points and objects on spans (refused so far),
+the window with the 3D envelope, its theory and guide pages, and then the
+factor of the simplified method.*
 > **Decision (2026-12-06):** "Unless it's very critical go ahead with
 > recommendations" — on the help review's questions 9 and 10.
 

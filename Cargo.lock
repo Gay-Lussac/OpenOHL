@@ -4667,6 +4667,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ohl-ice-drop"
+version = "0.0.4"
+dependencies = [
+ "ohl-cables",
+ "ohl-core",
+ "ohl-line",
+ "ohl-weather",
+]
+
+[[package]]
 name = "ohl-io"
 version = "0.0.4"
 dependencies = [

@@ -102,6 +102,7 @@ One Rust crate per module, in [`crates/`](crates/) (the structure application's 
 | `ohl-project-file` | Opening a project file: settings, what it may hold, limits on what is unpacked |
 | `ohl-pointcloud` | Point clouds in the project file: chunked, compressed, levels of detail |
 | `ohl-clearance` | Clearance rules (`.ohlr`), envelopes, galloping, blowout, vegetation, wire fits |
+| `ohl-ice-drop` | The jump of a conductor over time when its ice drops |
 | `ohl-thermal` | Thermal rating: IEEE 738, CIGRE, clearance-limited temperature (`.ohlta`) |
 | `ohl-spotting` | Optimum structure spotting along a route profile |
 | `ohl-construction` | Stringing charts over a range of temperatures and the clipping offsets of a pull |

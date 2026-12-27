@@ -43,6 +43,7 @@ ohl-ui = { path = "crates/ohl-ui" }
 ohl-thermal = { path = "crates/ohl-thermal" }
 ohl-electrical = { path = "crates/ohl-electrical" }
 ohl-bom = { path = "crates/ohl-bom" }
+ohl-ice-drop = { path = "crates/ohl-ice-drop" }
 ohl-spotting = { path = "crates/ohl-spotting" }
 ohl-synth = { path = "crates/ohl-synth" }
 ohl-store-pg = { path = "crates/ohl-store-pg" }

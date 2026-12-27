@@ -1,0 +1,18 @@
+[package]
+name = "ohl-ice-drop"
+description = "OpenOHL conductor jump over time when ice drops: point masses joined by elastic bars"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+ohl-core.workspace = true
+ohl-cables.workspace = true
+ohl-line.workspace = true
+ohl-weather.workspace = true
+
+[lints]
+workspace = true

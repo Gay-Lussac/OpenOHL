@@ -8,6 +8,36 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (the jump when ice drops, over time: the calculation itself)
+
+Built, in active development (not approved yet). **Decision (2026-12-27):** the solve over time of
+[roadmap O13](https://github.com/Gay-Lussac/OpenOHL/blob/main/ROADMAP.md) goes ahead. First part of four: the calculation, in a crate
+of its own (`ohl-ice-drop`). No rule, command or window uses it yet, and no result of the applications changes.
+
+- **What it is:** a section as point masses joined by straight elastic bars in 3D, each string a bar of its own. The line's own
+  solve with the ice says where everything starts and how hard it pulls. The ice's weight and mass vanish at once in the spans named,
+  and the masses are followed with central differences in time. No existing calculation is touched.
+- **It proves itself, or gives no number.** Three checks in every run: the chain hangs where the line's own solve puts it (0.1 % of the sag), the
+  energy is kept (0.1 %), and the result stays with twice as many bars. A section it cannot take is refused with the reason and what
+  to do (ruling span, points or objects on a span, spacers, posts, lifted strings, shared strings, gap-type conductors).
+- **At least 128 bars in the longest span.** Measured: where a wire goes slack, its swing has a sharp top. 32 and 64 bars agreed
+  within 0.9 % by chance, and both were 4.5 % too low.
+- **1 % between two divisions, 2.5 % with 256 bars**, the finest. The last change goes on top of every height and pull
+  (conservative): each change was about half of the one before, so what is still missing is about as large.
+- **How long it is followed:** 10 times the slowest swing where that proves itself, else 5, 2.5 or 1.25. Measured: where every span
+  sheds at once and nothing damps, small differences grow, one span gathers the others' swing, and no division settles that.
+  NOT ON THE SAFE SIDE, said in the result with what makes it safe: one span shedding alone came as high or higher in every trial.
+- **No damping**, unless the user gives a value and its source. Conservative.
+- **The pulls are means over 0.02 s:** a slack wire tightens with a jerk whose peak depends on the division. Where the pulls do not
+  settle and the height does, the height is shown and the pulls are not.
+- **Dead-end strings swing like the others.** Held in place, the jump came out up to 1.3 % lower and their own pull was lost.
+- **The wire stretches as it does in the program:** up its initial curve above the pull it has carried, down its final modulus. Measured
+  against one straight line (the final modulus) with one span shedding: the straight line gives up to 2.7 % less height and up to 12 % more pull. So the
+  height is taken with the curves; for the pulls the result says to look at the final modulus too. Aluminium that goes slack and carries no push
+  changes the jump by at most 0.5 %.
+- **Checked against:** a mass on a string and a mass caught by a string and by a wire (by hand, height and pull); the frequencies of small
+  swings (H. M. Irvine and T. K. Caughey, 1974) and published ones of deep wires; the jump of six invented spans calculated apart by modes (within 0.6 %).
+
 ## 2026-12-27 (foundations: marks not painted either, and places in the states of the feet)
 
 Built, in active development (not approved yet). Guide: [the state of the
