@@ -44,7 +44,7 @@ everything as it was.
 | A tick, right | Calculated and edited. Press on a row and drag across others to give them the same tick; shift-click for a range. |
 | A **lock** | You cannot edit this route here; point at the row for the reason. Ticked, it is calculated only. |
 | **kV**, **pylons** | The voltages of the wires only this route carries (on a shared tower the other route's are left out); its pylons, a shared one counted on each of its routes. |
-| **out of date**, **Mark up to date** | Somebody changed a tower this route shares ([shared towers](shared-towers.md)). Check the route again, then mark it: the mark goes with Apply. Only a ticked route can be marked. In a small window the button stands alone, in orange. |
+| **out of date**, **Mark up to date** | Somebody changed a tower this route shares ([shared towers](shared-towers.md)). Check the route again, then mark it: the mark goes with Apply, joined on a server for everybody (point at the button to read where it goes). If somebody changes the route before you press Apply, it stays out of date and the status line says so. Only a ticked route can be marked. In a small window the button stands alone, in orange. |
 | **Hide the other routes** | The routes not ticked are not drawn (else faded). |
 | The foot | What is calculated, and how many of those routes you can edit where it is not all of them ("5 of 154 routes calculated, 2 of them editable"); what a change of branch leaves where. |
 

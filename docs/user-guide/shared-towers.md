@@ -92,6 +92,19 @@ route stays connected. Its results are then **out of date**:
   on its row;
 - a user with that route in their working set (or with none) checks it
   again, clicks **Mark up to date** on its row there, and **Apply**.
+  Joined on a server, the mark goes for everybody.
+
+**On a network** the server tells each copy of a working set which of its
+routes are out of date, at the join and whenever it changes. The mark is taken
+off by who may edit the **whole** route; on a built or protected route, by its
+route admin. Who may edit a part of it only, look at it only, or edit another
+route is refused. A route changed again since you looked stays out of date
+(*was changed again since you looked*), and one somebody else has just marked
+says *is not out of date (any more)*. The network's audit keeps who marked
+which route, and how many changes that covered. A row can also be out of date
+because of **a check of your own** run on the server, when what it used has
+changed: that mark is this computer's, and goes in its copy only.
+Built, in active development (not approved yet).
 
 A change of the line's settings or library files marks every route
 outside your working set out of date.

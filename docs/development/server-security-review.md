@@ -552,6 +552,23 @@ this review, with the test that fails when the check is taken out
 part of one is not. A sign-in token that cannot be checked because the
 provider does not answer counts as a wrong code for the address's wait.
 
+## A route marked up to date (2026-12-27, protocol 5)
+
+*In active development, not approved yet.* One operation, `MarkUpToDate`, and
+one message of a network's server, `OutOfDate`.
+
+| What | What is checked | Test (`mark_tests.rs`) |
+|---|---|---|
+| Who may | who may edit the whole route on main (a built or protected one: its route admin); a viewer, a designer of a part or of another route and a library maintainer may not. On a shared project a designer no edit right limits, main protected: an admin | `a_route_is_marked_up_to_date_for_everybody_on_a_network`, `…_on_a_shared_project` |
+| A hidden route | answered in the same words as one that is not there, before anything is said of its mark, whichever branch the request names | the first |
+| Seeing as another user | changes nothing, as every operation | the rule of all operations (`rights_tests.rs`) |
+| The mark taken off | only as it was seen; changed since, or gone, it is refused | both |
+| The audit | who, which route, how many changes since which log entry: numbers, no text of the changes; in the same step as the mark | the first |
+| What a copy is told | the routes of its own working set its user may see, the last change of each, 500 characters at most, a text naming something hidden replaced; only when it changed since it was told | the first |
+
+**Accepted.** Who may see a route that is out of date is told that something
+beyond what they see changed, and by whom, without its name.
+
 ## Not reviewed here
 
 The desktop applications, the plugins' sandbox (ADR-0003, its own

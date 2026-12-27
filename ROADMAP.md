@@ -12791,11 +12791,12 @@ or three, L four or more. The phases, in order:
   > hidden points? → yes.
   > 3. Points seen by who may see the route they lie along, or their region?
   > → yes, the whole square of a block or nothing.
-- [ ] **Mark up to date through the server** (2026-12-26): with the next
-  change of the protocol, not alone. Today the mark on a route whose results
-  are out of date goes into the joined copy only, and the guide says so. It
-  needs an operation of its own (protocol 4 → 5) and its rule in the rights,
-  on the network and in the web client.
+- [x] **Mark up to date through the server** (2026-12-26; built 2026-12-27, in
+  active development, not approved yet): an operation of its own in protocol
+  5, with its rule in the rights: who may change the whole route on main; the
+  web viewer changes nothing. The copy of a network's working set is told
+  which of its routes are out of date.
+  [Guide](docs/user-guide/shared-towers.md#what-is-allowed-results-out-of-date).
 - [ ] **One model per line: the network's design** (decided 2026-11-25:
   "a line with an y connection that's 2 routes should be made into one
   model … Only separated "lines" should be put in the country server

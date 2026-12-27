@@ -5698,7 +5698,7 @@ none of them and is written exactly as before.
 | Key | Written by | Value |
 |---|---|---|
 | `working_sets` | `Session::set_working_set(user, Some(routes))` (deleted when the last one is taken back with `None`) | `{user: [route id, …]}` (`BTreeMap<String, BTreeSet<String>>`): the routes each user edits; a user not listed edits every route |
-| `stale_routes` | a command of a user with a working set that only moves another route (in the command's own step, after its log entry: `Session::write_stale`); `Session::clear_stale(user, route)` takes a route off (the key deleted with the last) | `{route id: Stale}`; `Stale {count, since, notices}`: `count` the notices since the route was last marked up to date, `since` the log entry of the first, `notices` the latest 20 (`NOTICES_KEPT`), oldest first, each `Notice {seq, user, what}` (`what`: "T12 moved 0.80 m", "T12 height changed +1.00 m, its strings or wire points changed", "alignment point P4 moved 0.50 m", "the line's settings or library files changed") |
+| `stale_routes` | a command of a user with a working set that only moves another route (in the command's own step, after its log entry: `Session::write_stale`); `Session::clear_stale(user, route)`, and on a server `Session::mark_up_to_date(user, route, seen)`, takes a route off (the key deleted with the last) | `{route id: Stale}`; `Stale {count, since, notices}`: `count` the notices since the route was last marked up to date, `since` the log entry of the first, `notices` the latest 20 (`NOTICES_KEPT`), oldest first, each `Notice {seq, user, what}` (`what`: "T12 moved 0.80 m", "T12 height changed +1.00 m, its strings or wire points changed", "alignment point P4 moved 0.50 m", "the line's settings or library files changed") |
 | `part_users` | `Session::write_part` (only when some structure of the working set has such users) | `{structure id: [User, …]}`; `User {kind, id, routes, sets, clamps, tied}`: a section, jumper or alignment point of the whole line using the structure, its routes, the structure's sets it ends on or passes through, the wire points (no set) holding its support clamps, `tied` for an alignment point tied to it (the empty fields left out) |
 
 The log entry of a command that marks routes out of date says so in its
@@ -7267,6 +7267,21 @@ the residuals, the mask of the gaps. **Limits:** 256 items, 80 characters a text
 classes, 1 MiB waiting and 24 MB a second for a client, 10 lists a second (20
 at once), two reading threads for all. Tested: `fetch::tests`,
 `background_tests`.
+
+### A route marked up to date (protocol 5)
+
+**Built 2026-12-27** (built, in active development, not approved yet;
+[decisions](decisions.md#2026-12-27-a-route-marked-up-to-date-for-everybody),
+[user guide](../user-guide/shared-towers.md#what-is-allowed-results-out-of-date)).
+
+| Message | Fields | Meaning |
+|---|---|---|
+| operation `mark_up_to_date` (in a client's `request`, `request_on`) | `route`, `seen` (`{since, count}`) | the route's mark in `stale_routes` taken off, if it is still the one seen: the same first log entry `since` and number of notices `count` (`Session::mark_up_to_date`). No log entry; always about the main line, whichever branch the request names. Sent on as every operation: `applied`, or a network's `change` to who sees the route and has it in view |
+| server `out_of_date` (a network's, to a client with a working set) | `model`, `routes` (`{route id: Stale}`) | all routes of its working set that are out of date and that it may see; none: every one is up to date. `notices` holds the last one only, at most 500 characters, without what the user may not see. After the join, and when it changes |
+
+A partial copy keeps `out_of_date` in its file under `network.out_of_date`,
+apart from `stale_routes`, which there holds the marks of its own checks.
+Tested: `mark_tests`.
 
 ## What a plugin sees
 

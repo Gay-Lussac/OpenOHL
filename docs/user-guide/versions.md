@@ -805,6 +805,12 @@ it: its maker, or a user it is *shared with*, merges it, whole.
    revisions stay in the history; its open reviews are closed. ⌘Z does not
    bring it back.
 
+**Only this window asks for the merge first.** The server lets the maker
+delete such a branch in any state: a request sent another way than by this
+button (another program that speaks the server's protocol) deletes it also
+while main lacks some of it. Its committed revisions stay in the history then
+too; what was not committed is gone.
+
 ![A branch over a working set on a network: Merge into main shows the structure both changed, with the choice, and what changes on main](../images/project/versions-network-set-merge.png)
 
 ![Delete the branch on a branch over a working set main has all of: what goes and what stays, Delete and Cancel](../images/project/versions-network-set-delete.png)

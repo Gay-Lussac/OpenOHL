@@ -24,6 +24,25 @@ Built, in active development (not approved yet). [Guide](../user-guide/foundatio
   lower bars* too, as the title begins alike. A code that judges the ends alone now leaves the bars' stress *not judged*.
 - **Not asked of a chimney's uprights:** they lap beside starter bars, which have their field already.
 
+## 2026-12-27 (a route marked up to date for everybody)
+
+Built, in active development (not approved yet): roadmap O17, *Mark up to date through the server*. [Guide](../user-guide/shared-towers.md#what-is-allowed-results-out-of-date), [messages](data-model.md#a-route-marked-up-to-date-protocol-5).
+
+- **An operation of its own in protocol 5** (`MarkUpToDate`), beside the pieces of large data. It makes no log entry and changes no
+  object. Until now the mark went into the joined copy only.
+- **It carries the mark as its user saw it.** If the route was changed again since, or marked by somebody else, the server refuses:
+  nobody takes off a warning they have not read.
+- **Who may:** who may change the whole route on main now. On a shared project a designer without limiting edit rights (main
+  protected: an admin); on a network who may edit the whole route, and on a built or protected route its route admin, as for its
+  other changes on main. A member of the route's owner group who may only look is told of the change, but does not mark it.
+- **A hidden route is answered as one that is not there**; the network's audit keeps who marked which route and how many changes
+  that covered, written in the same step as the mark or not at all.
+- **The server tells a network's working sets which of their routes are out of date** (`OutOfDate`), at the join and when it
+  changes: until now such a copy got a sentence at the moment of the change, and showed no mark. Each with its last change, in
+  words the user may see.
+- **A mark about one's own check stays on that computer**: a check run on the server that has gone stale is told to who ran it.
+- **The web viewer** changes nothing, this neither.
+
 ## 2026-12-27 (foundations: the bond along a pile's axis, laps, how a slab bends)
 
 Built, in active development (not approved yet). Theory: [What the ground holds on a
@@ -1116,7 +1135,7 @@ Built, in active development (not approved yet).
   under a dated name and said, as offline edits are. A note of an earlier version does not say: a copy with
   backgrounds is then kept once, on the safe side.
 - **A bundle takes no backgrounds**: the message says to import them again, for everyone on the hosting computer.
-- ***Mark up to date* through the server** comes with the next change of the protocol, not alone (roadmap O17).
+- ***Mark up to date* through the server** comes with the next change of the protocol, not alone (roadmap O17; built [2026-12-27](#2026-12-27-a-route-marked-up-to-date-for-everybody)).
 
 ## 2026-12-26 (the pictures of the book compared with the windows of today)
 
