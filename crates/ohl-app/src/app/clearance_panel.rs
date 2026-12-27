@@ -1406,7 +1406,7 @@ pub(super) fn clearance_panel_body(ui: &mut egui::Ui, r: &mut Ready) -> bool {
                         // before Run (and in the results).
                         for w in wind_warnings(rules.as_deref(), &wind) {
                             ui.colored_label(
-                                crate::check_help::note_colour(ui, &w),
+                                crate::check_help::note_colour(ui, w),
                                 egui::RichText::new(w).small(),
                             );
                         }

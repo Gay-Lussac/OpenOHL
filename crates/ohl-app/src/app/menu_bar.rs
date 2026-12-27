@@ -1422,7 +1422,7 @@ pub(super) fn model_panel(
         left_out_ui(ui, r.model.library.skipped());
         // Of every weather case: the strings taken as zero.
         for n in r.model.panel_facts().strings_without_values(&r.model.line) {
-            let colour = crate::check_help::note_colour(ui, &n);
+            let colour = crate::check_help::note_colour(ui, n);
             ui.colored_label(colour, egui::RichText::new(n).small());
         }
         ui.separator();
