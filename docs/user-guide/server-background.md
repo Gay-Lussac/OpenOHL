@@ -28,7 +28,9 @@ ohl network background import /var/lib/ohl/country.ohlbg \
 
 `--dry-run` says what would be made; without it the same is said, then
 it runs. The lines come from the network's database (`OHL_DATABASE_URL`
-or `--database`).
+or `--database`): their alignments, and where structures
+have no alignment within 50 m, the spans between them. It says how many
+such structures there are.
 
 | Option | Default | What it does |
 |---|---|---|

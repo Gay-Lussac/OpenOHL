@@ -21,6 +21,7 @@ use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
+use ohl_background::corridor::Corridor;
 use ohl_background::height::{self, Extent, HeightModel, HeightStore, Imported, Plan, Source};
 use ohl_terrain::Progress;
 use serde::{Deserialize, Serialize};
@@ -216,32 +217,22 @@ pub fn shade(h: &[f32], spacing: f64, relief: &Relief, lo: f32, hi: f32) -> Vec<
 /// The colour of the relief not coloured by height.
 const GREY: [f32; 3] = [0.85, 0.85, 0.85];
 
-/// The project's line in plan, as polylines: each alignment, else the
-/// structures in order.
-pub fn line_polylines(model: &Model) -> Vec<Vec<[f64; 2]>> {
-    let mut out: Vec<Vec<[f64; 2]>> = model
-        .alignment_views()
+/// The project's line in plan: its alignments, and the spans of the
+/// structures that stand beside none.
+pub fn line_corridor(model: &Model) -> Corridor {
+    let at = |p: &[f64; 3]| [p[0], p[1]];
+    let views = model.alignment_views();
+    let alignments = views
         .iter()
-        .map(|a| {
-            a.alignment
-                .iter()
-                .map(|p| [p.position[0], p.position[1]])
-                .collect::<Vec<_>>()
-        })
-        .filter(|l: &Vec<[f64; 2]>| !l.is_empty())
+        .map(|a| a.alignment.iter().map(|p| at(&p.position)).collect())
         .collect();
-    if out.is_empty() {
-        let pts: Vec<[f64; 2]> = model
-            .line
-            .structures
-            .iter()
-            .map(|s| [s.position[0], s.position[1]])
-            .collect();
-        if !pts.is_empty() {
-            out.push(pts);
-        }
-    }
-    out
+    let structures = model.line.structures.iter();
+    let structures: Vec<_> = structures
+        .map(|s| (s.id.as_str(), at(&s.position)))
+        .collect();
+    let sections = model.line.sections.iter();
+    let sections = sections.map(|s| s.points.iter().map(|p| p.structure.as_str()));
+    Corridor::along(alignments, &structures, sections)
 }
 
 /// The EPSG code of a system given as `EPSG:<code>`.
@@ -273,6 +264,8 @@ pub struct ImportWindow {
     scanning: Option<std::sync::mpsc::Receiver<Scanned>>,
     sources: Option<Scanned>,
     plan: Option<(PlanKey, Result<Plan, String>)>,
+    /// Its structures without an alignment beside them, in words.
+    beside: Option<String>,
     job: Option<Job>,
     note: Option<(String, bool)>,
 }
@@ -298,6 +291,7 @@ impl Default for ImportWindow {
             scanning: None,
             sources: None,
             plan: None,
+            beside: None,
             job: None,
             note: None,
         }
@@ -567,7 +561,11 @@ pub fn window(ctx: &egui::Context, st: &mut State, model: &Model) -> bool {
                                 "the files are in EPSG:{c}, the project in EPSG:{p}: convert the \
                                  files first"
                             )),
-                            None => height::plan(sources, &crs, &line_polylines(model), ext),
+                            None => {
+                                let line = line_corridor(model);
+                                w.beside = line.note();
+                                height::plan(sources, &crs, &line.lines, ext)
+                            }
                         };
                         w.plan = Some((key, plan));
                     }
@@ -592,6 +590,9 @@ pub fn window(ctx: &egui::Context, st: &mut State, model: &Model) -> bool {
                                 ))
                                 .strong(),
                             );
+                            if let Some(note) = &w.beside {
+                                ui.label(egui::RichText::new(note).small().weak());
+                            }
                             if model.line.structures.is_empty()
                                 && model.alignment_views().is_empty()
                             {
@@ -1253,7 +1254,7 @@ mod tests {
             &|_| {},
         )
         .unwrap();
-        let lines = line_polylines(&m);
+        let lines = line_corridor(&m).lines;
         std::fs::write(out, serde_json::to_string(&lines).unwrap()).unwrap();
         println!(
             "{} polylines, {} points",

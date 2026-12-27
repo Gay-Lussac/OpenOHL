@@ -8,6 +8,7 @@
 
 use std::path::{Path, PathBuf};
 
+use ohl_background::corridor::Corridor;
 use ohl_background::height::{self, Extent, HeightStore, Watch};
 
 /// What the command is given.
@@ -20,7 +21,7 @@ pub struct HeightArgs {
     #[arg(required = true)]
     files: Vec<PathBuf>,
     /// The files' own grid is kept within this distance of the line's
-    /// alignments (of its structures when it has none), km.
+    /// alignments, and of the spans of structures without one, km.
     #[arg(long, value_name = "KM", default_value_t = 2.0)]
     near: f64,
     /// Beyond it: the finest level kept (0: the files' own grid, each next
@@ -39,28 +40,22 @@ pub struct HeightArgs {
     dry_run: bool,
 }
 
-/// The line's alignments as polylines of the plan, else its structures.
-pub(crate) fn polylines(line: &ohl_line::Line) -> Vec<Vec<[f64; 2]>> {
-    let mut out: Vec<Vec<[f64; 2]>> = line
-        .alignment_views()
-        .iter()
-        .map(|a| {
-            a.alignment
-                .iter()
-                .map(|p| [p.position[0], p.position[1]])
-                .collect::<Vec<_>>()
-        })
-        .filter(|l| !l.is_empty())
+/// The line in plan: its alignments, and the spans of the structures that
+/// stand beside none.
+pub(crate) fn corridor(line: &ohl_line::Line) -> Corridor {
+    let at = |p: &[f64; 3]| [p[0], p[1]];
+    let views = line.alignment_views();
+    let alignment = |a: &ohl_line::AlignmentView| {
+        let points = a.alignment.iter();
+        points.map(|p| at(&p.position)).collect()
+    };
+    let structures = line.structures.iter();
+    let structures: Vec<_> = structures
+        .map(|s| (s.id.as_str(), at(&s.position)))
         .collect();
-    if out.is_empty() && !line.structures.is_empty() {
-        out.push(
-            line.structures
-                .iter()
-                .map(|s| [s.position[0], s.position[1]])
-                .collect(),
-        );
-    }
-    out
+    let sections = line.sections.iter();
+    let sections = sections.map(|s| s.points.iter().map(|p| p.structure.as_str()));
+    Corridor::along(views.iter().map(alignment).collect(), &structures, sections)
 }
 
 /// Refuses height files that name another system than `crs`.
@@ -92,7 +87,7 @@ pub fn run(a: &HeightArgs) -> Result<(), String> {
         return Err("--near and --far: kilometres, 0 or more".into());
     }
     let session = crate::project::open_read_only(&a.project)?;
-    let (crs, lines) = (session.line().crs.clone(), polylines(session.line()));
+    let (crs, line) = (session.line().crs.clone(), corridor(session.line()));
     drop(session);
     let files = height::height_files(&a.files);
     if files.is_empty() {
@@ -112,7 +107,7 @@ pub fn run(a: &HeightArgs) -> Result<(), String> {
             a.far * 1e3
         },
     };
-    let plan = height::plan(&sources, &crs, &lines, extent)?;
+    let plan = height::plan(&sources, &crs, &line.lines, extent)?;
     let (bytes, took) = plan.estimate(&sources);
     println!(
         "{} files ({}), samples every {} m; {} of them read",
@@ -121,6 +116,9 @@ pub fn run(a: &HeightArgs) -> Result<(), String> {
         plan.model.spacing,
         plan.read.len()
     );
+    if let Some(note) = line.note() {
+        println!("{note}");
+    }
     println!(
         "estimate: about {} added to the project, about {:.0} s ({} tiles, {} at full detail)",
         size(bytes),

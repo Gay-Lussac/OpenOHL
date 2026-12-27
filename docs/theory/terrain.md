@@ -1203,7 +1203,9 @@ of the lines, and from the far level on everywhere. The corridor is
 chosen in whole squares of the last level before the far one (some 200 m
 wide with pixels of 10 cm), each measured from its rectangle to the
 line's nearest straight piece: so it is a little wider than asked, and no
-tile holds its edge. A far tile is made
+tile holds its edge. The lines are the alignments; where a structure has
+none within 50 m, the straight spans of its sections, and without spans
+the structures one after the other (up to 2 km apart). A far tile is made
 of the coarsest pictures that show all that any of them shows of it,
 else of all there are.
 

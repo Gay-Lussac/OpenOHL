@@ -24,7 +24,7 @@ Theory: [The height model](../theory/terrain.md#the-height-model).
 | Control | What it does |
 |---|---|
 | **Add a folder…**, **Add files…** | The height files: `.tif`/`.tiff` (GeoTIFF: 32/64-bit floats or 8/16/32-bit integers, deflate, LZW or none, in strips or tiles, one band) and `.asc` (ESRI ASCII grids). A folder's files are taken, and those one folder down. Their headers are read at once (the estimate below). LZW tiles whose chunks lack their end code (some producers leave it out) are read too, chunk by chunk. |
-| **Full detail within … km of the line** | The files' own grid is kept within this distance of the line's alignments (of its structures when it has none); 2 km by default. |
+| **Full detail within … km of the line** | The files' own grid is kept within this distance of the line's alignments, and of the spans of structures that have no alignment within 50 m (how many is said); 2 km by default. |
 | **Beyond: coarser, a height every … m** | Beyond it, only the levels from this spacing on (16 m from 2 m files by default). |
 | **everywhere the files reach** / **else within … km of the line** | How far the coarser levels reach (50 km by default). |
 | **Estimate** | Before **Run**: the files read, about how much the project grows and how long it takes, at rates measured (below; on a slower computer it takes longer). |

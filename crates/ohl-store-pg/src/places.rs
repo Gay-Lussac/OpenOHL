@@ -10,11 +10,22 @@ use std::collections::HashMap;
 
 use crate::{NetError, Network, lock};
 
+/// A model in plan.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PlanLines {
+    /// Its alignments as polylines (x, y).
+    pub alignments: Vec<Vec<[f64; 2]>>,
+    /// Its structures' places, in the line's order.
+    pub structures: Vec<[f64; 2]>,
+    /// The spans of its sections, from place to place (each section's own:
+    /// one for every phase).
+    pub spans: Vec<([f64; 2], [f64; 2])>,
+}
+
 impl Network {
-    /// The alignments of every model's main branch as polylines (x, y). A
-    /// model without alignments gives each of its structures as a place of
-    /// its own.
-    pub fn plan_lines(&self) -> Result<Vec<Vec<[f64; 2]>>, NetError> {
+    /// The alignments, structures and spans of every model's main branch,
+    /// by model.
+    pub fn plan_lines(&self) -> Result<Vec<PlanLines>, NetError> {
         let shared = self.shared();
         let mut c = lock(&shared);
         let mut rows = |kind: &str| -> Result<Vec<(String, String)>, NetError> {
@@ -32,31 +43,39 @@ impl Network {
             serde_json::from_str(json)
                 .map_err(|e| NetError::Refused(format!("line {line}: an object is not read: {e}")))
         }
-        let mut at: HashMap<(String, String), [f64; 2]> = HashMap::new();
+        let mut out: std::collections::BTreeMap<String, PlanLines> = Default::default();
+        let mut points: HashMap<(String, String), [f64; 2]> = HashMap::new();
         for (line, json) in rows("alignment_point")? {
             let p: ohl_line::AlignmentPoint = read(&line, &json)?;
-            at.insert((line, p.id), [p.position[0], p.position[1]]);
+            points.insert((line, p.id), [p.position[0], p.position[1]]);
         }
-        let mut out = Vec::new();
-        let mut drawn = std::collections::HashSet::new();
         for (line, json) in rows("alignment")? {
             let a: ohl_line::Alignment = read(&line, &json)?;
-            let points: Vec<[f64; 2]> = a
-                .points
-                .iter()
-                .filter_map(|id| at.get(&(line.clone(), id.clone())).copied())
-                .collect();
-            if !points.is_empty() {
-                out.push(points);
-                drawn.insert(line);
+            let at = |id: &String| points.get(&(line.clone(), id.clone())).copied();
+            let places: Vec<[f64; 2]> = a.points.iter().filter_map(at).collect();
+            if !places.is_empty() {
+                out.entry(line).or_default().alignments.push(places);
             }
         }
+        let mut towers: HashMap<(String, String), [f64; 2]> = HashMap::new();
         for (line, json) in rows("structure")? {
-            if !drawn.contains(&line) {
-                let s: ohl_line::Structure = read(&line, &json)?;
-                out.push(vec![[s.position[0], s.position[1]]]);
-            }
+            let s: ohl_line::Structure = read(&line, &json)?;
+            let at = [s.position[0], s.position[1]];
+            out.entry(line.clone()).or_default().structures.push(at);
+            towers.insert((line, s.id), at);
         }
-        Ok(out)
+        for (line, json) in rows("section")? {
+            let s: ohl_line::Section = read(&line, &json)?;
+            let at = |p: &ohl_line::SectionPoint| {
+                towers.get(&(line.clone(), p.structure.clone())).copied()
+            };
+            let spans = s.points.windows(2).filter_map(|w| {
+                let (a, b) = (at(&w[0])?, at(&w[1])?);
+                (a != b).then_some((a, b))
+            });
+            let spans: Vec<_> = spans.collect();
+            out.entry(line).or_default().spans.extend(spans);
+        }
+        Ok(out.into_values().collect())
     }
 }

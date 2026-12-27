@@ -179,7 +179,7 @@ fn imported(name: &str) -> model::Model {
         far_level: 3,
         far: 50_000.0,
     };
-    let plan = height::plan(&sources, &m.line.crs, &hm::line_polylines(&m), extent).unwrap();
+    let plan = height::plan(&sources, &m.line.crs, &hm::line_corridor(&m).lines, extent).unwrap();
     hm::run_import(
         &m.sources.file,
         &sources,

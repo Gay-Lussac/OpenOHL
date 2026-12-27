@@ -38,7 +38,8 @@ use std::time::{Duration, Instant, UNIX_EPOCH};
 use rusqlite::params;
 
 use super::{Key, LEVELS, PhotoModel, PhotoStore, Picture, Rect, SIDE, children, parent, sql};
-use crate::height::{Segment, SourceIndex, Watch, cells_near, rect_segment, segments, threads};
+use crate::corridor::Pieces;
+use crate::height::{SourceIndex, Watch, cells_near, segments, threads};
 use crate::{TILE, room};
 
 /// Decoded pictures held at once at most, bytes (3 GB: eight pictures of
@@ -455,51 +456,6 @@ fn side_by_side<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
     });
     out.sort_by_key(|(i, _)| *i);
     out.into_iter().map(|(_, t)| t).collect()
-}
-
-/// The lines' pieces by place.
-struct Pieces {
-    all: Vec<Segment>,
-    cell: f64,
-    cells: HashMap<[i64; 2], Vec<u32>>,
-}
-
-impl Pieces {
-    fn new(all: Vec<Segment>, reach: f64) -> Self {
-        let cell = if reach.is_finite() {
-            reach.max(1000.0)
-        } else {
-            1e9
-        };
-        let mut cells: HashMap<[i64; 2], Vec<u32>> = HashMap::new();
-        for (i, s) in all.iter().enumerate() {
-            let c = |k: usize, far: bool| {
-                let (a, b) = (s.0[k], s.1[k]);
-                ((if far { a.max(b) } else { a.min(b) }) / cell).floor() as i64
-            };
-            for x in c(0, false)..=c(0, true) {
-                for y in c(1, false)..=c(1, true) {
-                    cells.entry([x, y]).or_default().push(i as u32);
-                }
-            }
-        }
-        Self { all, cell, cells }
-    }
-
-    /// Those within `reach` of `r`.
-    fn near(&self, r: Rect, reach: f64) -> Vec<Segment> {
-        let c = |v: f64| (v / self.cell).floor() as i64;
-        let mut hits: BTreeSet<u32> = BTreeSet::new();
-        for x in c(r.0[0] - reach)..=c(r.1[0] + reach) {
-            for y in c(r.0[1] - reach)..=c(r.1[1] + reach) {
-                hits.extend(self.cells.get(&[x, y]).into_iter().flatten());
-            }
-        }
-        hits.into_iter()
-            .map(|i| self.all[i as usize])
-            .filter(|s| rect_segment(r.0, r.1, s.0, s.1) <= reach)
-            .collect()
-    }
 }
 
 /// Whether `r` is covered by `by` (a millionth of it left aside at its

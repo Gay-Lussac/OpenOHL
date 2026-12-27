@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use ohl_background::corridor::Corridor;
 use ohl_background::height::{self, HeightStore, Watch};
 use ohl_background::photo::import::{PhotoFiles, Wanted, photo_files};
 use ohl_background::photo::{Credit, PhotoStore};
@@ -127,21 +128,24 @@ fn there(file: &Path) -> Result<(), String> {
     Err(format!("{}: no such file", file.display()))
 }
 
-/// Polylines (x, y).
-type Polylines = Vec<Vec<[f64; 2]>>;
-
 /// The lines the corridor is laid around and their coordinate system.
-fn lines(a: &ImportArgs) -> Result<(String, Polylines), String> {
+fn lines(a: &ImportArgs) -> Result<(String, Corridor), String> {
+    let mut all = Corridor::default();
+    let mut add = |c: Corridor| {
+        all.lines.extend(c.lines);
+        all.beside += c.beside;
+    };
     if a.along.is_empty() {
         let net =
             ohl_store_pg::Network::connect(&crate::network_run::database(a.database.clone())?)
                 .map_err(|e| e.to_string())?;
         let crs = net.meta("crs").map_err(|e| e.to_string())?;
-        let lines = net.plan_lines().map_err(|e| e.to_string())?;
-        return Ok((crs.unwrap_or_default(), lines));
+        for m in net.plan_lines().map_err(|e| e.to_string())? {
+            add(Corridor::of(m.alignments, &m.structures, &m.spans));
+        }
+        return Ok((crs.unwrap_or_default(), all));
     }
     let mut crs: Option<String> = None;
-    let mut out = Vec::new();
     for p in &a.along {
         let session = crate::project::open_read_only(p)?;
         let of = session.line().crs.clone();
@@ -152,9 +156,9 @@ fn lines(a: &ImportArgs) -> Result<(String, Polylines), String> {
             ));
         }
         crs = Some(of);
-        out.extend(crate::height_run::polylines(session.line()));
+        add(crate::height_run::corridor(session.line()));
     }
-    Ok((crs.unwrap_or_default(), out))
+    Ok((crs.unwrap_or_default(), all))
 }
 
 /// "2 h 10 min", "45 s".
@@ -172,7 +176,11 @@ fn import(a: &ImportArgs) -> Result<(), String> {
     if !(a.corridor >= 0.0 && a.corridor.is_finite() && a.beyond > 0.0 && a.beyond.is_finite()) {
         return Err("--corridor: kilometres, 0 or more; --beyond: metres, more than 0".into());
     }
-    let (crs, lines) = lines(a)?;
+    let (crs, corridor) = lines(a)?;
+    if let Some(note) = corridor.note().filter(|_| !a.everywhere) {
+        println!("{note}");
+    }
+    let lines = corridor.lines;
     if lines.is_empty() && !a.everywhere {
         eprintln!("no lines there yet: no corridor, only the coarse tiles");
     }

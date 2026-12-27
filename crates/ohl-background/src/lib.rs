@@ -26,6 +26,7 @@
 //! Like point clouds, they are part of the project file, not of the line:
 //! not logged, not undone.
 
+pub mod corridor;
 pub mod dxf;
 pub mod georef;
 pub mod height;

@@ -28,6 +28,8 @@ first of three steps. [Guide](../user-guide/server-background.md), [theory](../t
 - **The coarse tiles never tell where the lines run**: they are made of the pictures alone, and the corridor is taken in
   whole squares of some 200 m, so no tile holds its edge. A network's user may not see every line; the server will hand
   out the sharp tiles by what a user may see.
+- **Structures without an alignment** have their corridor too, along their spans: in a model of many routes one alignment
+  is no sign that all have one. OHL-Design's height import had the same gap and takes the same rule.
 - **A background only:** no check reads it.
 
 ## 2026-12-27 (foundations: divided finer, and what lies between two places looked at)
