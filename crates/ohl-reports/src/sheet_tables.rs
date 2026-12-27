@@ -664,7 +664,7 @@ fn longest_list(v: &Value, depth: usize) -> Option<&Vec<Value>> {
 /// check) the first [`MAX_COLUMNS`] plain fields (by name) of the longest
 /// list in its results, else its result in one line. Its caption: how many
 /// of the check's notes say NOT ON THE SAFE SIDE or that something was not
-/// checked ([`warnings`]), under the title on the sheets.
+/// checked (`warnings`), under the title on the sheets.
 pub fn report(r: &CheckReport) -> SheetTable {
     let date = r.time.get(..10).unwrap_or(&r.time);
     let title = format!(
