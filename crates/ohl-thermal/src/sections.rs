@@ -13,7 +13,7 @@
 //! the current per subconductor is found here.
 //!
 //! **A section on routes whose library sets hold different versions of its
-//! wire** is rated as each of them ([`readings`], 2026-12-26): the hottest
+//! wire** is rated as each of them (`readings`, 2026-12-26): the hottest
 //! temperature, the lowest limit and the least ampacity are kept, named with
 //! the version they are of. One that cannot be rated leaves the section
 //! without a value: the others' would not hold for it.
@@ -43,7 +43,7 @@ pub struct SectionHeat {
     pub section: String,
     /// Its wire type: of several versions, the hottest's.
     pub cable: String,
-    /// Every version of its wire it was rated as ([`readings`]), its
+    /// Every version of its wire it was rated as (`readings`), its
     /// governing route's first; one for most sections.
     pub wires: Vec<String>,
     /// Subconductors.
@@ -134,7 +134,7 @@ pub fn with_wires<'a>(line: &'a Line, wires: &BTreeMap<String, String>) -> Cow<'
 }
 
 /// How many times the sections of `line` (of `only` when given) are rated:
-/// once, those of several versions of their wire once each ([`readings`]).
+/// once, those of several versions of their wire once each (`readings`).
 pub fn ratings(line: &Line, only: Option<&BTreeSet<String>>) -> usize {
     let on = |id: &str| only.is_none_or(|o| o.contains(id));
     let more = line.sections_of_several_wires().into_iter();
@@ -145,7 +145,7 @@ pub fn ratings(line: &Line, only: Option<&BTreeSet<String>>) -> usize {
 }
 
 /// That sections of `line` are rated as several versions of their wire
-/// ([`readings`]), naming them; none where no section is.
+/// (`readings`), naming them; none where no section is.
 fn versions_note(line: &Line) -> Option<String> {
     let several = line.sections_of_several_wires();
     let mut named: Vec<String> = (several.iter().take(10))
