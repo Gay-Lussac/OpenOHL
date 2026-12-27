@@ -260,7 +260,7 @@ fn add_left(
         for (x, _) in structure.wires.iter().zip(&weights).filter(|(_, l)| **l) {
             forces.entry(&x.label).or_default().z -= x.weight;
         }
-        carry(sums, structure, forces);
+        carry(sums, structure, forces, &[], &LoadSource::Unheld);
     }
 }
 
@@ -417,11 +417,13 @@ fn free_post(
 /// Adds the `forces` (line axes, N) at the structure points and wire points
 /// of `structure`, those at a wire point carried up the strings to the
 /// structure: everything at one together, since what is slack under one part
-/// of it may not be under all.
-fn carry<'s>(
+/// of it may not be under all. On the sets `sets`, from `source`.
+pub(super) fn carry<'s>(
     sums: &mut Sums,
     structure: &'s Structure,
     mut forces: HashMap<&'s str, Vector3<f64>>,
+    sets: &[u32],
+    source: &LoadSource,
 ) {
     let mut on = |label: &str, at: Point, f: Vector3<f64>| {
         if f != Vector3::zeros() {
@@ -430,7 +432,7 @@ fn carry<'s>(
                 label,
                 at,
             };
-            sums.add(place, f.into(), &[], &LoadSource::Unheld);
+            sums.add(place, f.into(), sets, source);
         }
     };
     // From the lowest wire points up.

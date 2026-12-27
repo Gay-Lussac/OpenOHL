@@ -49,10 +49,12 @@ use ohl_wirefe::{CableElement, CableProperties, Model, Node, TrussElement, defau
 
 use crate::rod::{Rod, RodHold, RodShape, RodString};
 
+mod balance;
 mod cuts;
 mod riser;
 use crate::solve::{SectionShape, p, v, wire_load_in_line_wind};
 use crate::{Jumper, Line, LineError, Point, SectionPoint};
+pub use balance::{EndLoads, EndRest, wind_at_top};
 pub use cuts::{
     CUT_BYTES_PER_ENTRY, CUT_METHOD, CUTS_AT_LEAST, CUTS_MOST, CUTS_PER_JUMPER, CutKey, CutsKept,
     CutsTaken, cuts_kept, cuts_memory, cuts_most, know_cuts, set_cuts_most, take_cuts,
@@ -133,7 +135,38 @@ pub fn end_loads<'a>(
         cable,
         &end_loads_order(line),
         Some((views.as_slice(), &*holding)),
+        None,
     )
+}
+
+/// What [`end_loads`] takes from one jumper (the whole bundle's, N).
+#[derive(Debug, Clone)]
+struct OwnEstimate {
+    /// On its two ends.
+    ends: [Point; 2],
+    /// On the sections' clamps its helping strings hang from.
+    chained: Vec<(SectionPoint, Point)>,
+}
+
+/// [`end_loads`], each jumper's own part, by its index (none: its cable or
+/// an end missing).
+fn own_estimates(
+    line: &Line,
+    case: &WeatherCase,
+    library: &ohl_cables::Library,
+) -> Vec<Option<OwnEstimate>> {
+    let mut own = vec![None; line.jumpers.len()];
+    let views = line.views();
+    let holding = line.holding_in(&views);
+    end_loads_over(
+        line,
+        case,
+        |id| library.get(id),
+        &end_loads_order(line),
+        Some((views.as_slice(), &*holding)),
+        Some(&mut own),
+    );
+    own
 }
 
 /// The order [`end_loads`] takes the jumpers in: those hanging on other
@@ -151,13 +184,15 @@ fn end_loads_order(line: &Line) -> Vec<usize> {
 /// views and the structures they hold, to find each jumper's direction
 /// along the line (none: no direction, the case's wind across each
 /// jumper's chord — the same loads in still air, a wind of nought, but
-/// for the sign of a zero).
+/// for the sign of a zero); `own`: each jumper's part, by its index, put
+/// there too.
 fn end_loads_over<'a>(
     line: &Line,
     case: &WeatherCase,
     cable: impl Fn(&str) -> Option<&'a Cable>,
     order: &[usize],
     direction: Option<(&[crate::route::AlignmentView], &crate::solve::Holding)>,
+    mut own: Option<&mut Vec<Option<OwnEstimate>>>,
 ) -> crate::solve::JumperLoadMap {
     use crate::solve::LoadAt;
     let mut out = crate::solve::JumperLoadMap::new();
@@ -252,22 +287,28 @@ fn end_loads_over<'a>(
             ends[0] += load * to_from;
             ends[1] += load * to_to;
         }
-        for (k, (key, share)) in [(LoadAt::of(&j.from), from), (LoadAt::of(&j.to), to)]
+        let mut part = OwnEstimate {
+            ends: [[0.0; 3]; 2],
+            chained: Vec::new(),
+        };
+        for (end, (key, share)) in [(LoadAt::of(&j.from), from), (LoadAt::of(&j.to), to)]
             .into_iter()
             .enumerate()
         {
+            let f = [0, 1, 2].map(|i| q[i] * length * share * bundle + ends[end][i]);
             let e = out.entry(key).or_insert([0.0; 3]);
             for i in 0..3 {
-                e[i] += q[i] * length * share * bundle + ends[k][i];
+                e[i] += f[i];
             }
+            part.ends[end] = f;
         }
         // Helping strings hanging from a section's clamp (below its
         // string): that clamp carries their share of the jumper (half of
         // the stretches either side of their clamp) and their weight.
         let supports = j.supports();
-        for (k, c) in supports.iter().enumerate() {
-            let prev = if k == 0 { 0.0 } else { supports[k - 1].at };
-            let next = supports.get(k + 1).map_or(1.0, |n| n.at);
+        for (n, c) in supports.iter().enumerate() {
+            let prev = if n == 0 { 0.0 } else { supports[n - 1].at };
+            let next = supports.get(n + 1).map_or(1.0, |n| n.at);
             let share = (next - prev) / 2.0;
             let Some(structure) = line.structure(c.structure_id(j)) else {
                 continue;
@@ -278,13 +319,18 @@ fn end_loads_over<'a>(
             let n = strings.len() as f64;
             for s in &strings {
                 if let Some(p) = crate::chained_top(line, structure, s) {
-                    let e = out.entry(LoadAt::Clamp(p)).or_insert([0.0; 3]);
+                    let f = [0, 1, 2].map(|i| q[i] * length * share * bundle / n);
+                    let e = out.entry(LoadAt::Clamp(p.clone())).or_insert([0.0; 3]);
                     for i in 0..3 {
-                        e[i] += q[i] * length * share * bundle / n;
+                        e[i] += f[i];
                     }
                     e[2] -= s.weight;
+                    part.chained.push((p, [f[0], f[1], f[2] - s.weight]));
                 }
             }
+        }
+        if let Some(own) = &mut own {
+            own[k] = Some(part);
         }
     }
     out
@@ -3990,7 +4036,14 @@ fn loads_reaching(
         };
         let own = line.bimetallic.apply(own);
         let id = s.cable.as_str();
-        let loads = end_loads_over(line, case, |x| (x == id).then_some(&*own), &order, None);
+        let loads = end_loads_over(
+            line,
+            case,
+            |x| (x == id).then_some(&*own),
+            &order,
+            None,
+            None,
+        );
         out.extend(loads.into_iter().filter(|(at, _)| match at {
             LoadAt::Clamp(p) => s.points.contains(p),
             LoadAt::Span(r) => r.section == s.id,

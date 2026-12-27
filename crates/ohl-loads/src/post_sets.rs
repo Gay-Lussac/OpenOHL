@@ -9,10 +9,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use ohl_line::jumper::{JumperShape, end_loads, solve_one_jumper};
-use ohl_line::post::{PostLoad, jumper_end_force};
+use ohl_line::jumper::{EndLoads, EndRest, JumperShape};
+use ohl_line::post::PostLoad;
 use ohl_line::solve::SectionShape;
-use ohl_line::{Line, LineError};
+use ohl_line::{JumperEnd, Line, LineError, SectionPoint, Tap};
 use ohl_weather::WeatherCase;
 
 use crate::each_set::{MAX_STATES, combinations};
@@ -23,7 +23,9 @@ use crate::jumper_sets::{of, under_set};
 type OnTop = Result<Vec<([f64; 3], [f64; 3])>, LineError>;
 
 /// The jumpers (their numbers) at each fixed post of `line`, by its structure
-/// and label: those ending there, then those passing through its clamp.
+/// and label: those ending there, those passing through its clamp, then those
+/// that hang on a span ending there or on another jumper that is there, whose
+/// supports' rest is there too ([`EndLoads::rests`]).
 fn jumpers_at(line: &Line) -> BTreeMap<(&str, &str), Vec<usize>> {
     let mut at: BTreeMap<(&str, &str), Vec<usize>> = BTreeMap::new();
     let mut add = |structure: &str, wire: &str, k: usize| {
@@ -54,7 +56,58 @@ fn jumpers_at(line: &Line) -> BTreeMap<(&str, &str), Vec<usize>> {
             add(c.structure_id(j), &c.wire, k);
         }
     }
+    // By section point.
+    let mut add_at = |p: &SectionPoint, k: usize| {
+        let wire = line.structure(&p.structure);
+        if let Some(w) = wire.and_then(|s| s.wire_at_set(p.set)) {
+            add(&p.structure, &w.label, k);
+        }
+    };
+    for (k, j) in line.jumpers.iter().enumerate() {
+        for end in [&j.from, &j.to] {
+            let JumperEnd::Tap { tap: Tap::Span(r) } = end else {
+                continue;
+            };
+            let section = line.sections.iter().find(|s| s.id == r.section);
+            let Some((section, point)) =
+                section.and_then(|s| Some((s, s.span_points.iter().find(|q| q.label == r.point)?)))
+            else {
+                continue;
+            };
+            let beside = section.points.iter().skip(point.span).take(2);
+            beside.for_each(|p| add_at(p, k));
+        }
+        for c in j.supports() {
+            let Some(s) = line.structure(c.structure_id(j)) else {
+                continue;
+            };
+            for string in s.strings_to(&c.wire) {
+                if let Some(p) = ohl_line::chained_top(line, s, string) {
+                    add_at(&p, k);
+                }
+            }
+        }
+    }
     at
+}
+
+/// The jumpers `on` of `line` and those that hang on them, in order.
+fn with_hanging(line: &Line, on: &[usize]) -> Vec<usize> {
+    let mut all: BTreeSet<usize> = on.iter().copied().collect();
+    loop {
+        let ids: BTreeSet<&str> = all.iter().map(|&k| line.jumpers[k].id.as_str()).collect();
+        let hangs = |j: &ohl_line::Jumper| {
+            (j.taps()).any(|t| matches!(t, Tap::Jumper { jumper, .. } if ids.contains(&**jumper)))
+        };
+        let more: Vec<usize> = (line.jumpers.iter().enumerate())
+            .filter(|(k, j)| !all.contains(k) && hangs(j))
+            .map(|(k, _)| k)
+            .collect();
+        if more.is_empty() {
+            return all.into_iter().collect();
+        }
+        all.extend(more);
+    }
 }
 
 /// The combinations taken of the sets each of a post's jumpers may be under
@@ -160,24 +213,21 @@ pub fn post_loads(
     for (&i, on) in &by_set {
         let under = under_set(line, &sets, i, on);
         ohl_line::lookups::indexed(&under, Some(library), || {
-            let estimate = std::cell::OnceCell::new();
-            let estimate =
-                || estimate.get_or_init(|| end_loads(&under, case, |id| library.get(id)));
-            let solved: BTreeMap<usize, Result<JumperShape, LineError>> = (on.iter())
-                .map(|&k| {
-                    (
-                        k,
-                        solve_one_jumper(&under, library, case, shapes, &under.jumpers[k]),
-                    )
-                })
-                .collect();
+            let ends = EndLoads::of(&under, library, case, shapes);
+            let of = with_hanging(&under, on);
+            let rests = ends.rests_of(&|k| of.binary_search(&k).is_ok());
             for p in &posts {
                 let post = (p.structure.as_str(), p.label.as_str());
-                for &k in at.get(&post).into_iter().flatten() {
-                    let Some(shape) = solved.get(&k) else {
-                        continue;
+                for &k in at
+                    .get(&post)
+                    .into_iter()
+                    .flatten()
+                    .filter(|k| on.contains(k))
+                {
+                    let put = match &*ends.shape(k) {
+                        Ok(shape) => Ok(on_post(&under, p, k, shape, &ends, &rests)),
+                        Err(e) => Err(e.clone()),
                     };
-                    let put = shape.clone().map(|s| on_post(&under, p, k, &s, &estimate));
                     on_top.insert((post.0, post.1, k, i), put);
                 }
             }
@@ -216,31 +266,32 @@ pub fn post_loads(
 /// What jumper `k` of `line`, solved as `shape`, puts on the top of post `p`
 /// ([`ohl_line::post::post_loads`]): its moment on the clamp it ends in, and
 /// its force where no section ends there (one that does carries it); its force
-/// on the clamp it passes through.
-fn on_post<'a>(
+/// on the clamp it passes through; what neither the sections nor its supports
+/// have there (`rests`, of all jumpers).
+fn on_post(
     line: &Line,
     p: &PostLoad,
     k: usize,
     shape: &JumperShape,
-    estimate: &impl Fn() -> &'a ohl_line::solve::JumperLoadMap,
+    ends: &EndLoads,
+    rests: &[EndRest],
 ) -> Vec<([f64; 3], [f64; 3])> {
     let jumper = &line.jumpers[k];
     let structure = line.structure(&p.structure);
     let Some((structure, post)) = structure.and_then(|s| Some((s, s.string(&p.label)?))) else {
         return Vec::new();
     };
-    let ends = [&jumper.from, &jumper.to].into_iter().enumerate();
-    let mut put: Vec<([f64; 3], [f64; 3])> = ends
-        .filter(|(_, end)| {
-            end.point().is_some_and(|e| {
-                let wire = structure.wire_at_set(e.set);
-                e.structure == structure.id && wire.is_some_and(|w| w.label == post.wire)
-            })
-        })
+    let at_top = |e: &SectionPoint| {
+        let wire = structure.wire_at_set(e.set);
+        e.structure == structure.id && wire.is_some_and(|w| w.label == post.wire)
+    };
+    let of = [&jumper.from, &jumper.to].into_iter().enumerate();
+    let mut put: Vec<([f64; 3], [f64; 3])> = of
+        .filter(|(_, end)| end.point().is_some_and(at_top))
         .map(|(e, _)| {
             let force = match p.section {
                 Some(_) => [0.0; 3],
-                None => jumper_end_force(line, jumper, shape, e, estimate()),
+                None => ends.on_end(k, shape, e),
             };
             (force, shape.end_moments[e])
         })
@@ -250,6 +301,11 @@ fn on_post<'a>(
             .filter(|s| s.structure == structure.id && s.wire == post.wire)
             .flat_map(|s| &s.strings)
             .filter_map(|x| Some((x.on_post?, [0.0; 3]))),
+    );
+    put.extend(
+        (rests.iter())
+            .filter(|r| r.jumper == k && at_top(&r.at))
+            .map(|r| (r.force, [0.0; 3])),
     );
     put
 }

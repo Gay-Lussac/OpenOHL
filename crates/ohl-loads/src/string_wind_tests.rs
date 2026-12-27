@@ -277,9 +277,6 @@ fn without_an_alignment_the_structure_gives_the_winds_direction() {
             l.jumpers[0].sag = None;
             l.jumpers[0].length = Some(4.2);
             l.jumpers[0].edit_supports(|c| c.push(ohl_line::JumperClamp::new("W3", 0.5)));
-            // (The estimate of what a jumper puts on its ends leaves out what
-            // its strings' wind adds to them.)
-            l.solver.jumper_loads = ohl_line::JumperLoads::Pull;
             l.validate().unwrap();
         }
         l

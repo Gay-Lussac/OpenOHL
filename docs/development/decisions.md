@@ -1358,6 +1358,25 @@ changes.
 - **Strings not hung yet** at a stage: the point is turned off by the user, since the line cannot know it.
 - **Results of building stages computed before are to be computed again**, after sending the line's loads again.
 
+## 2026-12-27 (the estimate of a jumper's loads and what its strings do not take)
+
+Built, in active development (not approved yet).
+Theory: [jumpers](../theory/jumpers.md). No format changes.
+
+- **What was wrong:** with the estimate (the default) a jumper's ends got the weight, ice and wind of the wire up to its
+  first support. What the string or post there does not take goes through the jumper to its ends: part of the wind on the
+  string, all of a slack string's share, more of the weight with a string to one side. It was in no load. Not on the safe
+  side, on ordinary lines, and nothing said so. With the jumper's own pull it was right, but below a conductor's clamp.
+- **Now the structure loads and the ratings of fixed posts take the difference** between the solved jumper's forces on its
+  ends and the estimate, shared between the ends as the solved jumper shares it. All outside forces reach the structures,
+  once: tested for every way of holding a jumper and ending it, with both ways of taking its loads.
+- **Counted twice before, once now:** a jumper through a string below a conductor's clamp; two jumpers ending at one point
+  no section ends at. Their loads get smaller, down to what is there.
+- **The sections are solved as before,** bit for bit: how far a clamp swings still comes from the estimate (theory: NOT ON THE
+  SAFE SIDE; exact with the jumper's own pull).
+- **Results that change:** the loads at the ends of a jumper that passes through a string or post, hangs on a span or on
+  another jumper, or ends at a post that turns; and the two cases counted twice. All others are the same, bit for bit.
+
 ## 2026-12-27 (a load case's span rules and the structures no span passes through)
 
 Built, in active development (not approved yet). Guide: [ice and wind on single

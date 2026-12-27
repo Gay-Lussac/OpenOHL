@@ -9,12 +9,15 @@
 //! holds its share of the jumper's weight, ice and wind. The wire itself pulls
 //! between its ends besides, and one hardly longer than its ends are apart
 //! pulls many times harder than it weighs. The solve of the sections puts that
-//! pull on their clamps only where the jumper is **taut** (its ends at least as
-//! far apart as it is long). It is missing
+//! pull on their clamps only where a jumper is **taut** (its ends at least as
+//! far apart as it is long) between two of them
+//! ([`ohl_line::solve::pulls_when_taut`]). It is missing
 //!
-//! - always where **no section ends**: on a fixed or a braced post, on a point
-//!   fixed to the structure, on a string of the jumper alone. (On a post that
-//!   turns with its jumpers the own pull is taken, whatever the option.)
+//! - where **no section ends**: on a fixed or a braced post, on a point fixed to
+//!   the structure, on a string of the jumper alone. (Not where its other end
+//!   has it: on a post that turns with its jumpers, on a span whose loop is
+//!   solved with it, taut on a section's clamp. Then the loads have it at both,
+//!   [`ohl_line::jumper::EndLoads::rests`].)
 //! - on a section's clamp, of a jumper that is not taut. Where that clamp hangs
 //!   on strings, [`crate::jumper_notes::estimate_note`] names it; here only if
 //!   the pull is a large one ([`OwnPull`]), as of a jumper nearly taut.
@@ -27,7 +30,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use ohl_line::jumper::JumperShape;
 use ohl_line::parameters::ParameterSets;
 use ohl_line::solve::SectionShape;
-use ohl_line::{Jumper, JumperEnd, JumperLoads, Line, SectionPoint};
+use ohl_line::{Jumper, JumperEnd, JumperLoads, Line, SectionPoint, Tap, TapLoads};
 use ohl_weather::WeatherCase;
 
 use crate::CaseLoads;
@@ -63,8 +66,10 @@ struct End<'a> {
 }
 
 /// The jumpers of `line` whose load is estimated, each with its ends where the
-/// own pull is missing (a jumper with a riser's or a post's own pull at both:
-/// left out). Of the jumpers `on` holds for (their numbers).
+/// own pull is missing. Not one with its own pull at an end (on a post that turns
+/// with its jumpers, on a span with the full loop): the other end has what is
+/// missing then ([`ohl_line::jumper::EndLoads::rests`]). Of the jumpers `on` holds
+/// for (their numbers).
 fn estimated<'a>(
     line: &'a Line,
     on: &dyn Fn(usize) -> bool,
@@ -84,13 +89,17 @@ fn estimated<'a>(
     for s in &line.structures {
         by_id.entry(s.id.as_str()).or_insert(s);
     }
-    for (number, jumper) in jumpers {
+    let has_it = |e: &JumperEnd| match e {
+        JumperEnd::Wire(p) => !held.contains(p) && turning.iter().any(|t| t.point == *p),
+        JumperEnd::Tap { tap: Tap::Span(_) } => line.solver.taps == TapLoads::Loop,
+        JumperEnd::Tap { .. } => false,
+    };
+    for (number, jumper) in jumpers.filter(|(_, j)| !has_it(&j.from) && !has_it(&j.to)) {
         let ends = [&jumper.from, &jumper.to].into_iter().filter_map(|e| {
             let point = e.point()?;
             let structure = *by_id.get(point.structure.as_str())?;
             let wire = structure.wire_at_set(point.set)?;
             let at = match held.contains(point) {
-                false if turning.iter().any(|t| t.point == *point) => return None,
                 false => At::Alone,
                 true if hangs(structure, &wire.label) => At::Hanging,
                 true => At::Fixed,
@@ -212,6 +221,7 @@ impl OwnPull {
         shapes: impl Iterator<Item = &'a SectionShape> + Clone,
         known: &dyn Fn(usize) -> Option<&'k Result<JumperShape, String>>,
     ) {
+        let solved_as = shapes.clone();
         let mut jumpers = estimated(line, on);
         if jumpers.is_empty() {
             return;
@@ -276,6 +286,7 @@ impl OwnPull {
             });
             solved.extend(left.into_iter().zip(shapes));
         }
+        let pulls = std::cell::OnceCell::new();
         for (k, jumper, ends) in &jumpers {
             let Some(cable) = library.get(&jumper.cable) else {
                 continue;
@@ -296,8 +307,13 @@ impl OwnPull {
                         continue;
                     }
                 };
-                // A taut jumper's pull is on the sections' clamps already.
-                if s.taut && end.at != At::Alone {
+                // A taut jumper's pull is on the sections' clamps already where
+                // they were solved with it, and at its other end.
+                if s.taut
+                    && ends.iter().any(|e| e.at != At::Alone)
+                    && *pulls
+                        .get_or_init(|| ohl_line::solve::pulls_when_taut(line, solved_as.clone()))
+                {
                     continue;
                 }
                 let at = usize::from(jumper.from.point() != Some(end.point));

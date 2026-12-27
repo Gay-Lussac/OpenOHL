@@ -180,7 +180,7 @@ fn every_case_says_the_largest_of_all() {
 }
 
 /// Nothing is missing with the own pull, of a riser, of a rigid jumper, and at
-/// a post that turns with its jumpers (its other end is named).
+/// a post that turns with its jumpers.
 #[test]
 fn a_jumper_with_its_own_pull_is_not_named() {
     let named = |line: &Line| note(line, &OwnPull::default(), &|_| true);
@@ -197,12 +197,10 @@ fn a_jumper_with_its_own_pull_is_not_named() {
     (other.jumpers[0].length, other.jumpers[0].tension) = (None, Some(500.0));
     assert_eq!(named(&other), None);
     assert_eq!(note(&own, &OwnPull::default(), &|s| s == "T9"), None);
-    // The ends of a jumper on a turning post.
+    // On a turning post: at its other end too.
     let turning = line(3.6, true);
-    let ends = estimated(&turning, &|_| true);
-    assert_eq!(ends.len(), 1);
-    let sets: Vec<u32> = ends[0].2.iter().map(|e| e.point.set).collect();
-    assert_eq!(sets, [5]);
+    assert!(estimated(&turning, &|_| true).is_empty());
+    assert_eq!(said(&loads(&turning, &["still"])), None);
     let fixed = estimated(&own, &|_| true);
     assert_eq!(fixed[0].2.len(), 2);
 }
@@ -284,6 +282,53 @@ fn a_jumper_between_sections_is_named_where_its_pull_is_missing() {
         near.contains("Missing at an end") && near.contains("J: "),
         "{near}"
     );
+}
+
+/// A taut jumper from a section's clamp to a point fixed to the structure where
+/// none ends. Its pull is at both ends or at neither: what it puts on the
+/// structure in all is its weight. Alone, the sections are solved without it:
+/// named with its size. Beside one taut between two sections' clamps they are
+/// solved with the pull of both: not named.
+#[test]
+fn a_taut_jumper_pulls_at_both_ends_or_at_neither() {
+    let library = library();
+    let weight = library.get("acsr-drake-26-7").unwrap().weight().si();
+    let all = |line: &Line| {
+        let r = loads(line, &["still"]);
+        let on = r[0].loads.iter().filter(|l| l.structure == "T2");
+        on.fold([0.0; 3], |a, l| [0, 1, 2].map(|k| a[k] + l.force[k]))
+    };
+    let mut alone = between(false, 3.99);
+    alone.sections.truncate(1);
+    let mut beside = between(false, 3.99);
+    beside.structures[1].wires.push(ohl_line::WirePoint {
+        description: Default::default(),
+        label: "W4".into(),
+        position: [-2.0, 4.0, 30.0],
+        set: Some(4),
+        weight: 0.0,
+    });
+    let mut second = beside.jumpers[0].clone();
+    second.id = "K".into();
+    second.to = JumperEnd::Wire(SectionPoint::new("T2", 4));
+    beside.jumpers.push(second);
+    for line in [&alone, &beside] {
+        line.validate().unwrap();
+        let mut bare = line.clone();
+        bare.jumpers.clear();
+        let (with, without) = (all(line), all(&bare));
+        let more = [0, 1, 2].map(|k| with[k] - without[k]);
+        let down = weight * 3.99 * line.jumpers.len() as f64;
+        assert!(more[0].abs() < 2.0 && more[1].abs() < 2.0, "{more:?}");
+        assert!((more[2] + down).abs() < 1.0, "{more:?} {down}");
+    }
+    let note = said(&loads(&alone, &["still"])).unwrap();
+    assert!(
+        note.contains("J: ") && note.contains(" kN (3.990 m"),
+        "{note}"
+    );
+    let r = loads(&beside, &["still"]);
+    assert!(r[0].own_pull.sizes.is_empty(), "{:?}", r[0].own_pull);
 }
 
 /// A jumper between two routes of different parameters: the larger size of the

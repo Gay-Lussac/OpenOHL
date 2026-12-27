@@ -291,28 +291,6 @@ pub fn wind_on_members(line: &Line, structure: &Structure, case: &WeatherCase) -
     [-a[1] * push, a[0] * push, 0.0]
 }
 
-/// The force jumper `jumper` puts on its end `k` (0: `from`) where no
-/// section carries it, as the sections take a jumper's load on their
-/// clamps: its own end force (`shape`) when it is given by its tension or
-/// the line takes the jumpers' own pull ([`crate::JumperLoads::Pull`]),
-/// else the estimate (`estimate`, [`crate::jumper::end_loads`]).
-pub fn jumper_end_force(
-    line: &Line,
-    jumper: &crate::Jumper,
-    shape: &crate::jumper::JumperShape,
-    k: usize,
-    estimate: &crate::solve::JumperLoadMap,
-) -> Point {
-    if jumper.tension.is_some() || line.solver.jumper_loads == crate::JumperLoads::Pull {
-        return shape.end_forces[k];
-    }
-    let end = if k == 0 { &jumper.from } else { &jumper.to };
-    end.point()
-        .and_then(|p| estimate.get(&crate::solve::LoadAt::Clamp(p.clone())))
-        .copied()
-        .unwrap_or(shape.end_forces[k])
-}
-
 /// The jumpers held in a fixed post's clamp whose moment there is the
 /// rod's while their forces on the clamps are estimated (the line's
 /// jumper loads not their own pull, [`crate::JumperLoads`]): not one state,
@@ -1122,6 +1100,8 @@ fn post_loads_open(
     case: &WeatherCase,
     shapes: &[SectionShape],
 ) -> Vec<PostLoad> {
+    let ends = crate::jumper::EndLoads::of(line, library, case, shapes);
+    let rests = std::cell::OnceCell::new();
     let mut out = Vec::new();
     for structure in &line.structures {
         for post in structure.strings.iter().filter(|x| x.post && !x.hinged) {
@@ -1184,30 +1164,27 @@ fn post_loads_open(
             }
             // The jumpers ending there: their clamp moment; their end force
             // where no section carries it.
-            let estimate = std::cell::OnceCell::new();
-            for j in &line.jumpers {
-                let ends = [j.from.point(), j.to.point()];
-                if !ends.iter().any(|e| e.is_some_and(at_top)) {
+            for (number, j) in line.jumpers.iter().enumerate() {
+                let at = [j.from.point(), j.to.point()];
+                if !at.iter().any(|e| e.is_some_and(at_top)) {
                     continue;
                 }
-                let shape = match crate::jumper::solve_one_jumper(line, library, case, shapes, j) {
+                let shape = ends.shape(number);
+                let shape = match &*shape {
                     Ok(s) => s,
                     Err(e) => {
                         load.missing.push(format!("jumper {}: {e}", j.id));
                         continue;
                     }
                 };
-                for (k, end) in ends.iter().enumerate() {
+                for (k, end) in at.iter().enumerate() {
                     if !end.is_some_and(at_top) {
                         continue;
                     }
                     let force = if sectioned {
                         [0.0; 3]
                     } else {
-                        let estimate = estimate.get_or_init(|| {
-                            crate::jumper::end_loads(line, case, |id| library.get(id))
-                        });
-                        jumper_end_force(line, j, &shape, k, estimate)
+                        ends.on_end(number, shape, k)
                     };
                     for (c, f) in force.iter().enumerate() {
                         load.clamp_moment[c] += shape.end_moments[k][c];
@@ -1215,15 +1192,25 @@ fn post_loads_open(
                     }
                 }
             }
+            // What the estimate at its top leaves out (2026-12-27).
+            if line.jumpers.iter().any(|j| j.points().any(at_top)) || sectioned {
+                for rest in rests.get_or_init(|| ends.rests()) {
+                    if at_top(&rest.at) {
+                        for (sum, f) in load.top_force.iter_mut().zip(rest.force) {
+                            *sum += f;
+                        }
+                    }
+                }
+            }
             // The jumpers passing through its clamp: their force on it.
-            for j in &line.jumpers {
+            for (number, j) in line.jumpers.iter().enumerate() {
                 let through = |c: &crate::JumperClamp| {
                     c.wire == post.wire && c.structure_id(j) == structure.id
                 };
                 if !j.supports().iter().any(through) {
                     continue;
                 }
-                match crate::jumper::solve_one_jumper(line, library, case, shapes, j) {
+                match &*ends.shape(number) {
                     Ok(shape) => {
                         let on = (shape.supports.iter())
                             .filter(|s| s.structure == structure.id && s.wire == post.wire)

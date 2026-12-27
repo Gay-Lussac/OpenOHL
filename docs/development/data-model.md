@@ -4029,8 +4029,12 @@ with its lever; factored by the largest of the case's three factors;
 zero for every other load. Jumper ends where no section ends (every
 jumper since 2026-11-14, risers before) put their force on the wire
 point's strings' tops, the wire point, or a fixed post's base
-(`ohl_line::post::jumper_end_force`: the estimate, as the sections take
+(`ohl_line::jumper::EndLoads::on_end`: the estimate, as the sections take
 it, or the jumper's own pull with `JumperLoads::Pull` and for a riser).
+What neither the sections nor a jumper's supports have
+(`EndLoads::rests`, `EndRest`: jumper, section point, force; 2026-12-27) is
+added there and at sections' points, named as the jumper's
+(`LoadSource::Jumpers`). No file format changed.
 `CaseLoads::own_pull` (`ohl_loads::own_pull::OwnPull`, 2026-12-29, an
 output only, never stored): per structure and jumper the force the
 estimate leaves out there, from 1 kN on, with the wire's length and the

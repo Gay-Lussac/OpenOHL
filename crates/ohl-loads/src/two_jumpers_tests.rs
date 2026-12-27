@@ -1,0 +1,187 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! Several jumpers ending at one point no section ends at, their loads
+//! estimated: each one's load there once. By hand: an end carries half of its
+//! jumper's weight and wind. The line is INVENTED.
+
+use super::*;
+
+/// The wind across the line, Pa.
+const WIND: f64 = 500.0;
+/// The weight, N, and the wind area, m², of the post they are on.
+const OWN: (f64, f64) = (500.0, 0.2);
+
+fn library() -> ohl_cables::Library {
+    ohl_cables::Library::load(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libraries/cables"),
+    )
+    .unwrap()
+}
+
+/// What holds the point W5 the jumpers end at.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum On {
+    /// The structure itself.
+    Fixed,
+    /// A standing post.
+    Post,
+}
+
+/// A jumper from W5 to a point at the same height: 3 m back (`back`), else 4 m
+/// ahead; `how` it is given.
+fn jumper(id: &str, back: bool, how: &str) -> String {
+    let set = if back { 4 } else { 6 };
+    format!(
+        r#"{{"id": "{id}", "cable": "acsr-drake-26-7", {how}, "temperature": 10.0,
+            "from": {{"structure": "T2", "set": 5}}, "to": {{"structure": "T2", "set": {set}}}}}"#
+    )
+}
+
+/// One of `length` m.
+fn slack(id: &str, back: bool, length: f64) -> String {
+    jumper(id, back, &format!(r#""length": {length:?}"#))
+}
+
+/// Two spans past T2 on an alignment, and T2's own points of the jumpers.
+fn line(on: On, jumpers: &[String]) -> Line {
+    let (weight, area) = OWN;
+    let held = match on {
+        On::Fixed => String::new(),
+        On::Post => format!(
+            r#""points": [{{"label": "A5", "position": [300, 2, 28.5]}}],
+               "strings": [{{"label": "P5", "top": "A5", "wire": "W5", "length": 1.5,
+                 "angle_deg": 180, "weight": {weight}, "wind_area": {area}, "stiffness": 5e7,
+                 "post": true}}],"#
+        ),
+    };
+    let json = format!(
+        r#"{{"format": "ohl-line", "version": 17, "name": "two at one point", "crs": "local",
+          "routes": [{{"id": "R1", "name": "R1"}}, {{"id": "R2", "name": "R2"}}],
+          "alignments": [{{"id": "R1", "route": "R1", "points": ["A", "B"]}}],
+          "alignment_points": [{{"id": "A", "position": [0, 0, 0]}},
+                               {{"id": "B", "position": [600, 0, 0]}}],
+          "structures": [
+            {{"id": "T1", "position": [0, 0, 0], "orientation_deg": -90,
+              "wires": [{{"label": "W1", "position": [0, 0, 30], "set": 1}}]}},
+            {{"id": "T2", "position": [300, 0, 0], "orientation_deg": -90,
+              "routes": ["R1", "R2"], {held}
+              "wires": [{{"label": "W1", "position": [300, 0, 30], "set": 1}},
+                        {{"label": "W4", "position": [297, 2, 30], "set": 4}},
+                        {{"label": "W5", "position": [300, 2, 30], "set": 5}},
+                        {{"label": "W6", "position": [304, 2, 30], "set": 6}}]}},
+            {{"id": "T3", "position": [600, 0, 0], "orientation_deg": -90,
+              "wires": [{{"label": "W1", "position": [600, 0, 30], "set": 1}}]}}],
+          "sections": [{{"id": "S", "cable": "acsr-drake-26-7", "bundle": 1,
+            "points": [{{"structure": "T1", "set": 1}}, {{"structure": "T2", "set": 1}},
+                       {{"structure": "T3", "set": 1}}],
+            "stringing": {{"kind": "tension", "horizontal_tension": 20000.0,
+                           "temperature": 15.0}}}}],
+          "jumpers": [{}]}}"#,
+        jumpers.join(",")
+    );
+    let line = Line::from_json(&json).unwrap_or_else(|e| panic!("{e}: {json}"));
+    line.validate().unwrap_or_else(|e| panic!("{e}: {json}"));
+    line
+}
+
+fn weather() -> Vec<WeatherCase> {
+    ohl_weather::WeatherCases::parse(&format!(
+        "[[case]]\nname = \"wind\"\ntemperature = \"10 °C\"\nwind_pressure = \"{WIND} Pa\"\n"
+    ))
+    .unwrap()
+    .cases
+}
+
+/// The force of the wind case at T2 where W5 is held.
+fn force(line: &Line, on: On) -> [f64; 3] {
+    let cases = [LoadCase::from_weather("wind")];
+    let r = structure_loads(line, &library(), &weather(), &cases, &default_budget()).unwrap();
+    assert!(r[0].failed.is_empty(), "{:?}", r[0].failed);
+    let point = if on == On::Fixed { "W5" } else { "A5" };
+    let there = (r[0].loads.iter()).filter(|l| l.structure == "T2" && l.point == point);
+    there.fold([0.0; 3], |f, l| [0, 1, 2].map(|k| f[k] + l.force[k]))
+}
+
+/// What `metres` of jumper weigh and what the wind on them is, N.
+fn of_wire(metres: f64) -> (f64, f64) {
+    let library = library();
+    let c = library.get("acsr-drake-26-7").unwrap();
+    (c.weight().si() * metres, WIND * c.diameter.si() * metres)
+}
+
+/// `force` carries `metres` of jumper and, held by something, that once.
+#[track_caller]
+fn carries(force: [f64; 3], metres: f64, held: bool) {
+    let (weight, area) = if held { OWN } else { (0.0, 0.0) };
+    let (down, across) = of_wire(metres);
+    let near = |got: f64, by_hand: f64| (got - by_hand).abs() < 0.005 * by_hand;
+    assert!(
+        near(-force[2], down + weight),
+        "{force:?}: {down} + {weight} N down"
+    );
+    let wind = area * WIND;
+    assert!(
+        near(force[1], across + wind),
+        "{force:?}: {across} + {wind} N across"
+    );
+}
+
+/// Two jumpers of 4 m and 6 m, and a third of 5 m, with their loads estimated:
+/// half of each, 5 m and 7.5 m of wire (before, twice and three times that),
+/// at a point fixed to the structure and on a post. Of the two of 4 m and 6 m
+/// 79.8 N down and 70.4 N across (before, 159.7 N and 140.7 N).
+#[test]
+fn several_jumpers_at_one_point_load_it_once_each() {
+    let (down, across) = of_wire(5.0);
+    assert!((down - 79.8).abs() < 0.05 && (across - 70.4).abs() < 0.05);
+    let two = [slack("J1", true, 4.0), slack("J2", false, 6.0)];
+    let three = [&two[..], &[slack("J3", false, 5.0)]].concat();
+    for on in [On::Fixed, On::Post] {
+        carries(force(&line(on, &two[..1]), on), 2.0, on != On::Fixed);
+        carries(force(&line(on, &two), on), 5.0, on != On::Fixed);
+        carries(force(&line(on, &three), on), 7.5, on != On::Fixed);
+    }
+}
+
+/// Beside a riser, whose load is its own pull, the other jumper's half alone
+/// (before, the riser's half too).
+#[test]
+fn a_jumper_beside_a_riser_loads_the_point_by_itself() {
+    let riser = jumper("R", true, r#""tension": 500.0"#);
+    let other = slack("J2", false, 6.0);
+    for on in [On::Fixed, On::Post] {
+        let (alone, both) = (
+            force(&line(on, std::slice::from_ref(&riser)), on),
+            force(&line(on, &[riser.clone(), other.clone()]), on),
+        );
+        let more = [0, 1, 2].map(|k| both[k] - alone[k]);
+        carries(more, 3.0, false);
+    }
+}
+
+/// The post's own check ([`post_sets::post_loads`]): on its top half of each,
+/// on a line of one parameter set and where the routes there have two.
+#[test]
+fn a_post_is_checked_with_each_jumper_once() {
+    let two = [slack("J1", true, 4.0), slack("J2", false, 6.0)];
+    let mut line = line(On::Post, &two);
+    let w = &weather()[0];
+    for sets in [1, 2] {
+        if sets == 2 {
+            let mut own = line.parameters();
+            own.defaults.jumper_stiffness_factor *= 1.1;
+            line.routes[1].parameters = Some(own);
+        }
+        let shapes: Vec<_> = (ohl_line::solve::solve_line(&line, &library(), w).into_iter())
+            .map(Result::unwrap)
+            .collect();
+        let loads = post_sets::post_loads(&line, &library(), w, &shapes);
+        assert_eq!(loads.len(), if sets == 1 { 1 } else { 4 });
+        for l in loads {
+            assert!(l.missing.is_empty(), "{:?}", l.missing);
+            carries(l.top_force, 5.0, false);
+        }
+    }
+}

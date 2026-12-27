@@ -53,6 +53,20 @@ pub fn needs_pull(line: &Line) -> bool {
 /// (its cut length short of their distance, within 0.5 %): its pull is
 /// then put back on them whatever the jumper option ([`jumper_pull`]).
 pub fn may_be_taut(line: &Line, results: &[Result<SectionShape, LineError>]) -> bool {
+    taut_between(line, results.iter().filter_map(|r| r.as_ref().ok()))
+}
+
+/// Whether the solve of the sections `shapes` puts the pull of taut jumpers on
+/// their clamps and span points, whatever the options for the jumpers' loads
+/// ([`jumper_pull`]): of all of them, where one may be taut between two
+/// sections' clamps or the options ask for pulls. Without such a one a taut
+/// jumper from a section to a point without one is estimated at both ends.
+pub fn pulls_when_taut<'a>(line: &Line, shapes: impl Iterator<Item = &'a SectionShape>) -> bool {
+    needs_pull(line) || taut_between(line, shapes)
+}
+
+/// [`may_be_taut`] of the solved sections `shapes`.
+fn taut_between<'a>(line: &Line, shapes: impl Iterator<Item = &'a SectionShape>) -> bool {
     if !line.jumpers.iter().any(|j| j.length.is_some() && !j.rigid) {
         return false;
     }
@@ -64,7 +78,7 @@ pub fn may_be_taut(line: &Line, results: &[Result<SectionShape, LineError>]) -> 
     }
     let mut clamps: std::collections::HashMap<&crate::SectionPoint, Vector3<f64>> =
         Default::default();
-    for s in results.iter().filter_map(|r| r.as_ref().ok()) {
+    for s in shapes {
         let Some(sec) = sections.get(s.section.as_str()) else {
             continue;
         };

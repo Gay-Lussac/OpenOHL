@@ -2394,6 +2394,15 @@ Built, in active development, not approved yet
 > short-circuit forces only with the standard's text (as decided
 > 2026-12-08). A core change of the solve and the insulator library:
 > approved, not built.
+> **Open questions (2026-12-27):** 1. A load case's rules for single spans
+> are relative to a structure's own spans; one that holds only a jumper has
+> none, so no rule takes effect there (its case's notes say so).
+> Recommendation: the largest factor of the spans at its jumpers' other
+> ends. 2. With the estimate of the jumpers' loads, how far a clamp on
+> strings swings still comes from the estimate alone
+> ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/jumpers.md)).
+> Recommendation: leave it, the jumper's own pull is exact; or make that
+> the default for lines whose jumpers hang on strings, at its time.
 
 ### O41. LiDAR editing tools
 From the plan of 2026-11-14 (asked: "make a plan of tools to edit the

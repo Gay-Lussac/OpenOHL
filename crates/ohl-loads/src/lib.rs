@@ -3794,31 +3794,54 @@ fn loads_of_open(
         solved.push(shape);
     }
     fixed_posts(&mut sums, w, &mut failed);
+    let section_point =
+        |p: &ohl_line::SectionPoint| line.sections.iter().any(|s| s.points.contains(p));
+    let fixed_post = |p: &ohl_line::SectionPoint| {
+        let s = line.structure(&p.structure)?;
+        let w = s.wire_at_set(p.set)?;
+        Some((s, w, s.post_at(&w.label)?))
+    };
+    let takes = |j: &ohl_line::Jumper| {
+        j.tension.is_some()
+            || [&j.from, &j.to]
+                .into_iter()
+                .filter_map(|e| e.point())
+                .any(|p| !section_point(p) || fixed_post(p).is_some())
+    };
     // Jumpers' support clamps: their strings pull on their tops (the
     // string's force towards the clamp, half its weight and wind). On a
     // fixed post (2026-12-26): the jumper's force on the post's top, at the
     // post's base with its lever (its own weight and wind are added above).
     let jumpers = jumper_sets::lines(line);
-    // (Those of a set side by side; 2026-12-29: before, one after the other.)
-    let mut supported = BTreeMap::new();
-    for (under, on) in &jumpers {
-        let on: Vec<usize> = (on.iter().copied())
-            .filter(|&k| !under.jumpers[k].supports().is_empty())
-            .collect();
-        if on.is_empty() {
-            continue;
-        }
-        // (Solved under its routes' parameters.)
-        let one = |k: usize| {
-            ohl_line::jumper::solve_one_jumper(under, library, w, &solved, &under.jumpers[k])
-        };
-        let shapes = ohl_line::lookups::indexed(under, Some(library), || {
-            jumper_sets::side_by_side(&on, ohl_core::parallel::count(), one)
-        });
-        supported.extend((on.into_iter().zip(shapes)).map(|(k, s)| (k, (&under.jumpers[k], s))));
-    }
-    for (j, shape) in supported.into_values() {
-        let shape = match shape {
+    // Each jumper solved under its routes' parameters, those whose load is taken
+    // here side by side (2026-12-29: before, one after the other, and every
+    // jumper of the line once per set).
+    let ends: Vec<ohl_line::jumper::EndLoads> = (jumpers.iter())
+        .map(|(under, on)| {
+            let ends = ohl_line::jumper::EndLoads::of(under, library, w, &solved);
+            let wanted: Vec<usize> = (on.iter().copied())
+                .filter(|&k| takes(&under.jumpers[k]) || !under.jumpers[k].supports().is_empty())
+                .collect();
+            if !wanted.is_empty() {
+                let shapes = jumper_sets::solve_these(under, library, w, &solved, &wanted);
+                for (k, shape) in shapes.into_iter().enumerate() {
+                    if let Some(shape) = shape {
+                        ends.know(k, shape);
+                    }
+                }
+            }
+            ends
+        })
+        .collect();
+    let mut supported: Vec<(usize, usize)> = (jumpers.iter().enumerate())
+        .flat_map(|(set, (_, on))| on.iter().map(move |&k| (k, set)))
+        .filter(|(k, _)| !line.jumpers[*k].supports().is_empty())
+        .collect();
+    supported.sort_unstable();
+    for (number, set) in supported {
+        let j = &jumpers[set].0.jumpers[number];
+        let shape = ends[set].shape(number);
+        let shape = match &*shape {
             Ok(shape) => shape,
             Err(e) => {
                 failed.push(format!("jumper {}: {e}", j.id));
@@ -3827,8 +3850,6 @@ fn loads_of_open(
             }
         };
         let source = LoadSource::Jumpers(vec![j.id.clone()]);
-        // The local wind at its structures (roadmap O15).
-        let local = line.jumper_wind_factor(j);
         for support in &shape.supports {
             let Some(structure) = line.structure(&support.structure) else {
                 continue;
@@ -3848,34 +3869,18 @@ fn loads_of_open(
                     sums.add(place, on, &[], &source);
                     continue;
                 }
+                // (One hanging from a section's clamp: that section has it.)
+                if ohl_line::chained_top(line, structure, string).is_some() {
+                    continue;
+                }
                 let towards = [0, 1, 2].map(|k| support.clamp[k] - x.top[k]);
                 let d = towards.iter().map(|v| v * v).sum::<f64>().sqrt();
                 let mut f = towards.map(|v| if d > 0.0 { v / d * x.force } else { 0.0 });
                 f[2] -= string.weight / 2.0;
-                // Half the wind on the string, across the line from the
-                // jumper's side (roadmap O35: the alignment of the
-                // sections it joins; without an alignment the structure's
-                // ahead axis, as its other half on the clamp takes it).
-                let a = line
-                    .jumper_direction(j, [x.top[0], x.top[1]])
-                    .unwrap_or_else(|| ohl_line::post::ahead_of(structure));
-                if let Some([tx, ty]) = w
-                    .oblique()
-                    .and_then(|_| line.bisected_direction_at([x.top[0], x.top[1]]))
-                    .and_then(|a| w.towards_at(a))
-                {
-                    // At an angle: the full pressure along where it blows.
-                    let q = 0.5 * w.wind_pressure.si() * local * string.wind_area;
-                    f[0] += tx * q;
-                    f[1] += ty * q;
-                } else {
-                    let push = 0.5
-                        * w.wind_pressure.si()
-                        * local
-                        * string.wind_area
-                        * w.wind_from.to_left();
-                    f[0] -= a[1] * push;
-                    f[1] += a[0] * push;
+                // Half the wind on the string.
+                let wind = ohl_line::jumper::wind_at_top(line, j, structure, string, x.top, w);
+                for (f, wind) in f.iter_mut().zip(wind) {
+                    *f += wind;
                 }
                 let place = Place {
                     structure: &support.structure,
@@ -3896,46 +3901,32 @@ fn loads_of_open(
     // holding a jumper in a fixed direction, the jumper's moment
     // ([`AttachmentLoad::couple`]). Simplification: the jumper's ends are
     // its wire points as given (their strings are not swung by its pull).
-    let section_point =
-        |p: &ohl_line::SectionPoint| line.sections.iter().any(|s| s.points.contains(p));
-    let fixed_post = |p: &ohl_line::SectionPoint| {
-        let s = line.structure(&p.structure)?;
-        let w = s.wire_at_set(p.set)?;
-        Some((s, w, s.post_at(&w.label)?))
-    };
-    let takes = |j: &ohl_line::Jumper| {
-        j.tension.is_some()
-            || [&j.from, &j.to]
-                .into_iter()
-                .filter_map(|e| e.point())
-                .any(|p| !section_point(p) || fixed_post(p).is_some())
-    };
+    // What the sections and the supports have not (2026-12-27): on the
+    // jumper's ends.
+    let mut rests: Vec<ohl_line::jumper::EndRest> = Vec::new();
     // Those solved here, for what their own pull is ([`own_pull`]).
     let mut known: own_pull::Known = BTreeMap::new();
-    for (under, on) in &jumpers {
+    for ((under, on), ends) in jumpers.iter().zip(&ends) {
         let under = &**under;
-        // Those alone (2026-12-29; before, every jumper of the line once per set).
-        let mut on = on.clone();
-        on.retain(|&k| takes(&under.jumpers[k]));
-        if on.is_empty() {
-            continue;
+        let of_set = ends.rests_of(&|k| on.binary_search(&k).is_ok());
+        let mut rests_of: BTreeMap<usize, Vec<&ohl_line::jumper::EndRest>> = BTreeMap::new();
+        for rest in &of_set {
+            rests_of.entry(rest.jumper).or_default().push(rest);
         }
-        let mut shapes = jumper_sets::solve_these(under, library, w, &solved, &on);
-        // As the sections take them on their clamps: estimated, or the
-        // jumpers' own pull ([`ohl_line::post::jumper_end_force`]).
-        let estimate = ohl_line::jumper::end_loads(under, w, |id| library.get(id));
         // The hinged posts holding jumpers only: every jumper's pull and
         // moment there summed, one solve of the post (2026-11-15).
         let mut on_hinged: BTreeMap<(String, String), HingedTop> = BTreeMap::new();
-        for &number in &on {
+        for &number in on {
             let j = &under.jumpers[number];
-            let Some(shape) = shapes[number].take() else {
+            if !takes(j) {
                 continue;
-            };
-            if under.solver.jumper_loads == ohl_line::JumperLoads::Estimate {
-                known.insert(number, shape.clone().map_err(|e| e.to_string()));
             }
-            let shape = match shape {
+            let shape = ends.shape(number);
+            if under.solver.jumper_loads == ohl_line::JumperLoads::Estimate {
+                let of = shape.as_ref().as_ref();
+                known.insert(number, of.cloned().map_err(|e| e.to_string()));
+            }
+            let shape = match &*shape {
                 Ok(shape) => shape,
                 Err(e) => {
                     // (One with support clamps is said above.)
@@ -3956,7 +3947,14 @@ fn loads_of_open(
                 let Some(point) = end.point() else {
                     continue;
                 };
-                let force = ohl_line::post::jumper_end_force(under, j, &shape, k, &estimate);
+                // As the sections take them on their clamps: estimated, or
+                // the jumpers' own pull; with what is missing there.
+                let mut force = ends.on_end(number, shape, k);
+                for rest in rests_of.get(&number).into_iter().flatten() {
+                    if rest.at == *point {
+                        force = [0, 1, 2].map(|c| force[c] + rest.force[c]);
+                    }
+                }
                 if let Some((_, wire, post)) = fixed_post(point) {
                     let place = || Place {
                         structure: &point.structure,
@@ -4098,6 +4096,17 @@ fn loads_of_open(
                     source.name()
                 )),
             }
+        }
+        rests.extend(of_set);
+    }
+    for rest in rests.iter().filter(|r| section_point(&r.at)) {
+        let Some(structure) = line.structure(&rest.at.structure) else {
+            continue;
+        };
+        if let Some(wire) = structure.wire_at_set(rest.at.set) {
+            let source = LoadSource::Jumpers(vec![line.jumpers[rest.jumper].id.clone()]);
+            let forces = [(wire.label.as_str(), rest.force.into())].into();
+            unheld::carry(&mut sums, structure, forces, &[rest.at.set], &source);
         }
     }
     own_pull.add_with(line, library, w, &case.name, solved.iter(), &known);
@@ -4709,9 +4718,13 @@ mod local_tests;
 mod post_tests;
 
 #[cfg(test)]
+mod balance_tests;
+#[cfg(test)]
 mod pull_tests;
 #[cfg(test)]
 mod string_wind_tests;
+#[cfg(test)]
+mod two_jumpers_tests;
 #[cfg(test)]
 mod unheld_tests;
 
