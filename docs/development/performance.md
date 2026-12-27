@@ -6566,6 +6566,44 @@ Measured with `worked_lists_benchmark` and
 `a_line_of_12_000_is_listed_within_its_time`
 (`crates/ohl-app/src/tests/worked_lists.rs`).
 
+## Several versions of wires and towers on a country (2026-12-27)
+
+What it costs that routes are pinned to releases of their own: the synthetic
+country of 12 000 structures (147 routes, 50 936 sections, one weather case),
+every other route on heavier wires, or on heavier wires and another version of
+its structure type. 8 909 sections and 780 towers then lie on routes of both.
+Measured once, on a machine busy with other builds (load 25 to 30): the same
+solve took 50 to 123 s in one run, so read the times as sizes, not to the second.
+
+| | One set | Two, wires alone | Two, wires and types |
+|---|---|---|---|
+| The structure loads, each section under its own set | 50 s | 123 s | 55 s |
+| The line under each other set made | — | 5.9 s (1) | 3.9 s (2) |
+| The loads again under each other set | — | 85 s | 108 s |
+| Every combination at a tower put together | — | **87 s** (62 more sets of loads) | 4.9 s (none: such a tower takes one set at a time) |
+| The note on it | — | 9.3 s | 11 s |
+| The sections' temperatures, one ambient case | 0.2 s | not measured | 1.5 s |
+
+- **On the routes worked on it is seconds**: 600 structures (7 routes, 57 such
+  towers) take 0.7 s with one set, 1.6 s with two of wires, 2.5 s with two of both.
+- **The combinations grow with the square of the line**: 0.12 s at 600
+  structures, 87 s at 12 000. For each tower
+  `ohl_loads::each_set::states` reads all the loads of the line again to find its
+  own; sorted by tower once, the time would grow with the line only. Not changed
+  yet.
+- **A tower's versions looked up** took 0.83 s a tower on the whole line. The
+  programs ask it of the part of the line around the tower, never of the whole
+  line, where it takes 39 ms at most (measured at 600 structures).
+- **Not measured**: the towers' strength check under each version. The synthetic
+  towers have no type with members; it runs once more for each set of loads.
+
+```bash
+cargo test --profile bench-fast -p ohl-reports --test each_version_speed \
+  -- --ignored --nocapture
+```
+
+`OHL_BENCH_PYLONS` sets the size.
+
 ## The checks with one route of a country worked on (2026-12-17)
 
 The checks keep to the routes worked on and read the wires of the other

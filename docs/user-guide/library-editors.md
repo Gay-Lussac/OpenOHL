@@ -183,7 +183,11 @@ versions of its wire is taken under each and the worst kept, in the
 2026-12-26). A structure on routes whose sets
 hold different versions of its type or of one of its insulator assemblies
 is resolved under each: each route's sections hang from their own
-version, and the structure loads take each (its notes say so).
+version, and the structure loads take each (its notes say so). The ratings
+take about a second longer for it on a whole country; the
+[structure loads](route-parameters.md#which-parameters-a-section-takes) are
+computed once more for each version, minutes on a whole country, seconds on
+the routes you work on.
 
 A structure is checked, drawn and staked as the version of its type its
 route holds, named `TYPE__VERSION` where a window shows which type was

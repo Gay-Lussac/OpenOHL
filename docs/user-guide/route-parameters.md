@@ -90,7 +90,12 @@ first, then the routes' in their order), and:
   assembly, a spacer, a jumper that pulls on them), and all of them at
   calculation levels 3 and 4, take one set at a time: the results say so, **NOT
   ON THE SAFE SIDE**, with what makes it safe. **OHL-Structure** gets each set and
-  each combination as a library case of its own, named with it;
+  each combination as a library case of its own, named with it. **What it costs:**
+  the loads are computed once more for each other set, so two sets take two to
+  three times as long. Seconds on the routes you work on; on a whole country of 12 000
+  structures minutes per load case (50 s with one set, 3 to 5 minutes with two,
+  [measured](../development/performance.md#several-versions-of-wires-and-towers-on-a-country-2026-12-27)):
+  tick the routes you need in **Versions › Working on…** first;
 - the **electric and magnetic fields** are computed as before and again
   under each other set of the routes (the line preferring that set: its
   wires where its routes carry it, its **electrical settings** for every
