@@ -157,6 +157,23 @@ pub struct PoleArgs {
     no_p_delta: bool,
 }
 
+/// What is said of a structure's equipment where a check has no load case to
+/// take its wind and factors from; none: no equipment.
+fn equipment_left_out(t: &ohl_structures::StructureType) -> Option<String> {
+    let names: Vec<String> = (t.equipment.iter().enumerate())
+        .map(|(k, e)| e.name(k))
+        .collect();
+    (!names.is_empty()).then(|| {
+        format!(
+            "NOT ON THE SAFE SIDE: the equipment on the structure ({}) is not in this check: it \
+             has factored loads, not the load case that gives the equipment's wind, ice and \
+             factors, so the structure can carry more than computed. Check it in the line (ohl \
+             usage, OHL-Design) or in OHL-Structure, which take it in every load case",
+            names.join(", ")
+        )
+    })
+}
+
 /// Splits one CSV record (fields may be quoted).
 fn csv_fields(line: &str) -> Vec<String> {
     let mut fields = vec![String::new()];
@@ -389,6 +406,9 @@ pub fn fe(args: &FeArgs) -> Result<(), String> {
         let t =
             ohl_structures::StructureType::parse(&args.model, &text).map_err(|e| e.to_string())?;
         for note in ohl_member_check::bolt_strengths::notes(&t, &model, &bolts) {
+            println!("  {note}");
+        }
+        if let Some(note) = equipment_left_out(&t) {
             println!("  {note}");
         }
     }
@@ -885,6 +905,9 @@ pub fn pole(args: &PoleArgs) -> Result<(), String> {
             .ok_or_else(|| format!("type {} has no pole: give a .ohlp file", t.id))??
         }
     };
+    if let Some(note) = equipment_left_out(&t) {
+        println!("{note}");
+    }
     let side = match args.wind_from.as_str() {
         "right" => -1.0,
         "left" => 1.0,

@@ -48,6 +48,7 @@ pub(crate) fn register(registry: &mut Registry) {
     registry.register(Box::new(StructurePole));
     registry.register(Box::new(StructureMemberWind));
     registry.register(Box::new(StructureWindRule));
+    registry.register(Box::new(StructureEquipment));
     registry.register(Box::new(SectionProperties));
     registry.register(Box::new(GallopingEllipses));
     registry.register(Box::new(GallopingSpan));
@@ -1811,6 +1812,49 @@ impl Calculation for StructureWindRule {
             ("wire_factored_pa", pressure.si() * case.transverse),
             ("band_force_n", band),
             ("band_factored_n", band * body.factor),
+        ]))
+    }
+}
+
+/// `structures.equipment`: a structure type with its `[[equipment]]` under
+/// the wires' loads at one point and a load case, as a line's check runs it.
+struct StructureEquipment;
+
+impl Calculation for StructureEquipment {
+    fn id(&self) -> &'static str {
+        "structures.equipment"
+    }
+
+    fn description(&self) -> &'static str {
+        "The member or pole check of a structure with equipment (inputs: structure = .ohls text, \
+         load_cases = .ohllc text with one case, weather_pressure, point, load_{x,y,z} at it, \
+         factored: across, along, down); outputs usage, relieving (1: a check without a part of \
+         the equipment's loads governs)"
+    }
+
+    fn run(&self, inputs: &Inputs) -> Result<Outputs, String> {
+        let cases = ohl_loads::LoadCases::parse(string_input(inputs, "load_cases")?)?;
+        let case = cases.cases.first().ok_or("no load case")?;
+        let weather: WeatherCase = toml::from_str(&format!(
+            "name = \"{}\"\ntemperature = \"15 °C\"\nwind_pressure = \"{} Pa\"\n",
+            case.weather,
+            quantity_input::<Stress>(inputs, "weather_pressure")?.si()
+        ))
+        .map_err(|e| e.to_string())?;
+        let f = vector_input::<Force>(inputs, "load")?;
+        let at = [(string_input(inputs, "point")?.to_owned(), [f.x, f.y, f.z])];
+        let check = ohl_loads::equipment::check_alone(
+            string_input(inputs, "structure")?,
+            &at,
+            case,
+            Some(&weather),
+        )?;
+        let relieving = ["without", "from the other side"]
+            .iter()
+            .any(|w| check.governs.contains(w));
+        Ok(outputs([
+            ("usage", check.usage),
+            ("relieving", f64::from(u8::from(relieving))),
         ]))
     }
 }

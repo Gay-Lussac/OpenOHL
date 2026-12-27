@@ -40,11 +40,13 @@ use ohl_structures_fe::condense::{
     Attachment, CondenseKey, Condensed, Linearisation, Link, PoleBody, Rigid, condense_full,
     condense_pole_full,
 };
+use ohl_structures_fe::model::NodalLoad;
 use ohl_structures_fe::{Loads, PoleLoad};
 use ohl_weather::WeatherCase;
 
 use crate::LoadCase;
 use crate::analysis::Analyses;
+use crate::equipment::{self, OnEquipment};
 
 /// How placed structure `placed` links its attachment point `label`: its
 /// own link (a relink, an offset) over the type's, unlinked when it says
@@ -236,6 +238,7 @@ impl Analyses {
                                 .ok_or_else(|| Rigid::NotInModel(label.clone()))?;
                             nodal.extend(at.loads);
                         }
+                        nodal.extend(equipment_weight(t, model));
                         Linearisation::Tangent(Loads {
                             nodal,
                             self_weight: if model.analysis.self_weight { 1.0 } else { 0.0 },
@@ -246,20 +249,10 @@ impl Analyses {
                 };
                 // The structure's own wind and ice of each case, unfactored, at
                 // its joints as the check puts them; identical sets once.
-                let (extra, of_case) = distinct(body.iter().map(|(case, w)| {
-                    let mut ignored = Vec::new();
-                    self.body_loads(
-                        &model_key,
-                        model,
-                        t,
-                        placed,
-                        case,
-                        Some(w),
-                        false,
-                        &mut ignored,
-                    )
-                    .nodal
-                }));
+                let (extra, of_case) = distinct(
+                    body.iter()
+                        .map(|(case, w)| self.own_loads(&model_key, model, t, placed, case, w)),
+                );
                 let key = CondenseKey::of_model(
                     &t.id,
                     model_key.1.as_deref(),
@@ -301,13 +294,14 @@ impl Analyses {
                                 moment: [0.0; 3],
                             })
                         })
+                        .chain(equipment::on_pole(t, &WEIGHT))
                         .collect()
                 });
                 // The wind on its shaft and its ice, unfactored, as the pole
                 // check takes them.
                 let (extra, of_case) = distinct(
                     body.iter()
-                        .map(|(case, w)| crate::pole::pole_body(pole, placed, case, w)),
+                        .map(|(case, w)| crate::pole::pole_body(t, pole, placed, case, w)),
                 );
                 let base = crate::feet::on_pole(placed)
                     .map_err(|e| Rigid::Reference(format!("foot movements: {e}")))?
@@ -341,7 +335,60 @@ impl Analyses {
     }
 }
 
+/// The equipment's own weight, unfactored.
+const WEIGHT: OnEquipment = OnEquipment {
+    weight: 1.0,
+    wind: [0.0; 2],
+    ice: Vec::new(),
+    snow: 0.0,
+};
+
+/// The weight of the equipment of `t` at the joints of `model`, unfactored:
+/// there as the wires are strung, with the structure's own.
+pub(crate) fn equipment_weight(
+    t: &StructureType,
+    model: &ohl_structures_fe::Model,
+) -> Vec<NodalLoad> {
+    equipment::on_joints(t, model, &WEIGHT, &mut Vec::new())
+}
+
+/// The same on a pole of type `t`.
+pub(crate) fn equipment_weight_on_pole(t: &StructureType) -> PoleBody {
+    PoleBody {
+        loads: equipment::on_pole(t, &WEIGHT),
+        ..PoleBody::default()
+    }
+}
+
 impl Analyses {
+    /// The wind, ice and snow of `case` on the structure's body and its
+    /// equipment at the joints of `model`, unfactored: what moves it from
+    /// where it stands with the wires strung (calculation levels 3 and 4).
+    /// What is left out of them is said by its check.
+    pub(crate) fn own_loads(
+        &self,
+        key: &crate::analysis::ModelKey,
+        model: &ohl_structures_fe::Model,
+        t: &StructureType,
+        placed: Option<&ohl_line::Structure>,
+        case: &LoadCase,
+        w: &WeatherCase,
+    ) -> Vec<NodalLoad> {
+        let mut ignored = Vec::new();
+        let mut out =
+            (self.body_loads(key, model, t, placed, case, Some(w), false, &mut ignored)).nodal;
+        if !t.equipment.is_empty() {
+            let (on, _) = OnEquipment::of(case, Some(w), placed, false);
+            out.extend(equipment::on_joints(
+                t,
+                model,
+                &on.without_weight(),
+                &mut ignored,
+            ));
+        }
+        out
+    }
+
     /// The deflected body of placed structure `placed` of type `t` for
     /// drawing (plan of 2026-11-15, phase 5b; display only): on the
     /// tangent the condensation takes (at the stringing state `strung`:
@@ -410,8 +457,10 @@ impl Analyses {
             let linearisation = if unloaded {
                 Linearisation::Unloaded
             } else {
+                let mut nodal = nodal_of(strung)?;
+                nodal.extend(equipment_weight(t, model));
                 Linearisation::Tangent(Loads {
-                    nodal: nodal_of(strung)?,
+                    nodal,
                     self_weight: if model.analysis.self_weight { 1.0 } else { 0.0 },
                     prescribed: feet.prescribed.clone(),
                     ..Loads::default()
@@ -419,20 +468,7 @@ impl Analyses {
             };
             let mut loads = nodal_of(&change)?;
             if let Some((case, w)) = body {
-                let mut ignored = Vec::new();
-                loads.extend(
-                    self.body_loads(
-                        &model_key,
-                        model,
-                        t,
-                        placed,
-                        case,
-                        Some(w),
-                        false,
-                        &mut ignored,
-                    )
-                    .nodal,
-                );
+                loads.extend(self.own_loads(&model_key, model, t, placed, case, w));
             }
             let u = ohl_structures_fe::condense::deflect_full(
                 model,
@@ -465,14 +501,20 @@ impl Analyses {
                     .collect()
             };
             let own = body.map_or_else(PoleBody::default, |(case, w)| {
-                crate::pole::pole_body(pole, placed, case, w)
+                crate::pole::pole_body(t, pole, placed, case, w)
             });
             let base = crate::feet::on_pole(placed)
                 .map_err(|e| Rigid::Reference(format!("foot movements: {e}")))?
                 .unwrap_or([0.0; 6]);
             let axis = ohl_structures_fe::condense::deflect_pole_full(
                 pole,
-                (!unloaded).then(|| at(strung)).as_deref(),
+                (!unloaded)
+                    .then(|| {
+                        let mut strung = at(strung);
+                        strung.extend(equipment::on_pole(t, &WEIGHT));
+                        strung
+                    })
+                    .as_deref(),
                 &at(&change),
                 &own,
                 base,

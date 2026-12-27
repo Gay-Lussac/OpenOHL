@@ -11,6 +11,7 @@ use ohl_line::Line;
 use ohl_weather::WeatherCase;
 
 use crate::analysis::{Analyses, body_weights};
+use crate::equipment::{OnEquipment, OnPiece, lacking};
 use crate::pole::{ShaftIce, pole_ice};
 use crate::{AttachmentLoad, CaseLoads};
 
@@ -32,6 +33,9 @@ use crate::{AttachmentLoad, CaseLoads};
 /// - else (wind bands or attachment points only): none — the type gives
 ///   no surface to put them on; a note says which structures.
 ///
+/// And in every case the loads of the structures' equipment
+/// (`[[equipment]]`, `add_equipment_loads`).
+///
 /// These rows are data for the reports and the checks that take the
 /// body's loads: the finite-element and pole checks compute the same
 /// weights on their members and shaft themselves; the allowable loads at
@@ -49,6 +53,7 @@ pub fn add_structure_loads(
     let read = crate::route_types::reading_types(line);
     let line = &*read;
     crate::add_structure_wind(results, line, types, weather);
+    add_equipment_loads(results, line, types, weather);
     let weather_of = |r: &CaseLoads| weather.iter().find(|w| w.name == r.case.weather);
     if !results
         .iter()
@@ -146,26 +151,13 @@ pub fn add_structure_loads(
                 without.push(&s.id);
             }
             for (weight, label, z) in rows {
-                let local = [0.0, 0.0, weight];
-                r.loads.push(AttachmentLoad {
-                    structure: s.id.clone(),
-                    point: String::new(),
-                    label: label.to_owned(),
-                    sets: Vec::new(),
-                    sections: Vec::new(),
-                    at: [s.position[0], s.position[1], s.position[2] + z],
-                    force: [0.0, 0.0, -weight],
-                    local,
-                    factored: [0.0, 0.0, weight * r.case.vertical],
-                    broken_span: None,
-                    pull_back: [0.0; 2],
-                    pull_ahead: [0.0; 2],
-                    pulls_by_set: Vec::new(),
-                    span_verticals: Vec::new(),
-                    lever: [0.0; 3],
-                    couple: [0.0; 3],
-                    couple_factored: [0.0; 3],
-                });
+                r.loads.push(without_a_point(
+                    s,
+                    label.to_owned(),
+                    [0.0, 0.0, z],
+                    [0.0, 0.0, weight],
+                    [0.0, 0.0, weight * r.case.vertical],
+                ));
             }
         }
         if !beyond.0.is_empty() {
@@ -187,6 +179,113 @@ pub fn add_structure_loads(
                  the loads; give the type a model with profiles or a pole)",
                 without.join(", ")
             ));
+        }
+    }
+}
+
+/// A load on the body of `s` without an attachment point, at `at` above its
+/// base (its axes); `local` and `factored`: across, along, down.
+fn without_a_point(
+    s: &ohl_line::Structure,
+    label: String,
+    at: [f64; 3],
+    local: [f64; 3],
+    factored: [f64; 3],
+) -> AttachmentLoad {
+    let (right, ahead) = ohl_line::links::axes(s.orientation_deg);
+    let turned = |[x, y]: [f64; 2]| {
+        [
+            x * right[0] + y * ahead[0] + 0.0,
+            x * right[1] + y * ahead[1] + 0.0,
+        ]
+    };
+    let ([dx, dy], [fx, fy]) = (turned([at[0], at[1]]), turned([local[0], local[1]]));
+    AttachmentLoad {
+        structure: s.id.clone(),
+        point: String::new(),
+        label,
+        sets: Vec::new(),
+        sections: Vec::new(),
+        at: [
+            s.position[0] + dx,
+            s.position[1] + dy,
+            s.position[2] + at[2],
+        ],
+        force: [fx, fy, 0.0 - local[2]],
+        local,
+        factored,
+        broken_span: None,
+        pull_back: [0.0; 2],
+        pull_ahead: [0.0; 2],
+        pulls_by_set: Vec::new(),
+        span_verticals: Vec::new(),
+        lever: [0.0; 3],
+        couple: [0.0; 3],
+        couple_factored: [0.0; 3],
+    }
+}
+
+/// The loads of the structures' equipment in every case, each piece's weight,
+/// wind, and ice and snow a load of its own without an attachment point, at
+/// its middle, factored as the checks take them ([`crate::equipment`]). What
+/// a piece does not give is said in the case's notes.
+fn add_equipment_loads(
+    results: &mut [CaseLoads],
+    line: &Line,
+    types: &ohl_structures::StructureLibrary,
+    weather: &[WeatherCase],
+) {
+    let of = |s: &ohl_line::Structure| {
+        types
+            .get(s.structure_type.as_deref()?)
+            .filter(|t| !t.equipment.is_empty())
+    };
+    if !line.structures.iter().any(|s| of(s).is_some()) {
+        return;
+    }
+    let sets = line.case_sets();
+    for r in results {
+        let w = weather.iter().find(|w| w.name == r.case.weather);
+        for s in &line.structures {
+            let Some(t) = of(s).filter(|_| sets.takes(&s.id, r.case.set_name())) else {
+                continue;
+            };
+            let turned = w.and_then(|w| r.case.in_structure_axes(w, line, s));
+            let case = turned.as_ref().unwrap_or(&r.case);
+            let ([plain, factored], said) = {
+                let (plain, _) = OnEquipment::of(case, w, Some(s), false);
+                let (factored, said) = OnEquipment::of(case, w, Some(s), true);
+                ([plain, factored], said)
+            };
+            let dz = (s.extension.as_deref())
+                .and_then(|e| t.extension(e))
+                .map_or(0.0, |e| e.dz.si());
+            for (k, e) in t.equipment.iter().enumerate() {
+                let [p, f] = [&plain, &factored].map(|on| OnPiece::of(e, on));
+                // (A joint of a separate model's: at the structure's base.)
+                let [x, y, z] = t.equipment_place(e).unwrap_or([0.0, 0.0, t.foot_level()]);
+                let at = [x, y, z - t.foot_level() + dz];
+                let across = |p: &OnPiece| [p.wind[0], p.wind[1], 0.0];
+                let down = |f: f64| [0.0, 0.0, f];
+                for (what, local, factored) in [
+                    ("weight", down(p.weight), down(f.weight)),
+                    ("wind", across(&p), across(&f)),
+                    ("ice and snow", down(p.ice + p.snow), down(f.ice + f.snow)),
+                ] {
+                    if local != [0.0; 3] {
+                        let label = format!("equipment {}: {what}", e.name(k));
+                        (r.loads).push(without_a_point(s, label, at, local, factored));
+                    }
+                }
+            }
+            let said = said
+                .into_iter()
+                .chain((lacking(t, &factored).into_iter()).map(|n| format!("type {}: {n}", t.id)));
+            for n in said {
+                if !r.notes.contains(&n) {
+                    r.notes.push(n);
+                }
+            }
         }
     }
 }

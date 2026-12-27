@@ -385,34 +385,49 @@ impl FullAnswer for Answering<'_> {
 }
 
 impl FullShared {
-    /// Structure `s`'s own wind and ice of case `case` at its model's
-    /// nodes, unfactored (none: no case).
+    /// The own loads of structure `s` in case `case` at its model's nodes,
+    /// unfactored: its equipment's weight, and the case's wind, ice and snow
+    /// on its body and equipment (none: no case).
     fn body_of(&self, s: &FullStructure, model: &FullModel, case: Option<usize>) -> Vec<NodalLoad> {
+        let mut out = self.analyses.equipment_weight(&s.t, &s.placed, model);
         let Some((c, w)) = case.and_then(|k| s.cases.get(k)?.as_ref()) else {
-            return Vec::new();
+            return out;
         };
         let w = &self.weather[*w];
         let extension = s.placed.extension.as_deref();
         if let Some((Ok(m), _, key)) = self.analyses.model_of(&s.t, extension, &s.placed.legs) {
-            let mut ignored = Vec::new();
-            return self
-                .analyses
-                .body_loads(
-                    &key,
-                    m,
-                    &s.t,
-                    Some(&s.placed),
-                    c,
-                    Some(w),
-                    false,
-                    &mut ignored,
-                )
-                .nodal;
+            out.extend(
+                self.analyses
+                    .own_loads(&key, m, &s.t, Some(&s.placed), c, w),
+            );
+        } else if let Some(Ok(pole)) = self.analyses.pole_of(&s.t.id) {
+            let body = crate::pole::pole_body(&s.t, pole, Some(&s.placed), c, w);
+            out.extend(model.pole_body(pole, &body));
         }
-        if let Some(Ok(pole)) = self.analyses.pole_of(&s.t.id) {
-            return model.pole_body(pole, &crate::pole::pole_body(pole, Some(&s.placed), c, w));
+        out
+    }
+}
+
+impl Analyses {
+    /// The weight of the equipment of `placed` of type `t` at the nodes of
+    /// its full model, unfactored: there as the wires are strung.
+    fn equipment_weight(
+        &self,
+        t: &ohl_structures::StructureType,
+        placed: &ohl_line::Structure,
+        model: &FullModel,
+    ) -> Vec<NodalLoad> {
+        if t.equipment.is_empty() {
+            return Vec::new();
         }
-        Vec::new()
+        let extension = placed.extension.as_deref();
+        if let Some((Ok(m), ..)) = self.model_of(t, extension, &placed.legs) {
+            crate::flexibility::equipment_weight(t, m)
+        } else if let Some(Ok(pole)) = self.pole_of(&t.id) {
+            model.pole_body(pole, &crate::flexibility::equipment_weight_on_pole(t))
+        } else {
+            Vec::new()
+        }
     }
 }
 
@@ -459,8 +474,9 @@ pub(crate) fn prepare_full(
                 // and strung, the feet's moves part of each case's answer
                 // (as level 3 adds them).
                 let solved = Instant::now();
+                let weight = analyses.equipment_weight(&t, &placed, &m);
                 let p = m
-                    .solve(&local, &[], None, &budget)
+                    .solve(&local, &weight, None, &budget)
                     .map_err(|e| format!("at the stringing state: {e}"))?;
                 strung_time = solved.elapsed();
                 Ok((m, p.displacement, p.inactive))
@@ -558,9 +574,10 @@ fn full_model(
                     .ok_or_else(|| format!("attachment point {l} not in the type"))
             })
             .collect::<Result<_, _>>()?;
-        // The heights its ice goes on (the pole check's pieces).
-        let m = FullModel::of_pole(pole, &points, crate::pole::ice_heights(pole))
-            .map_err(|e| e.to_string())?;
+        // The heights its ice goes on (the pole check's pieces) and its
+        // equipment's.
+        let heights = crate::pole::ice_heights(pole).chain(crate::equipment::heights(t));
+        let m = FullModel::of_pole(pole, &points, heights).map_err(|e| e.to_string())?;
         let base = crate::feet::on_pole(Some(placed))
             .map_err(|e| format!("foot movements: {e}"))?
             .unwrap_or([0.0; 6]);

@@ -122,6 +122,7 @@ pub mod capacity;
 // 2026-11-15, phase 5).
 mod check_level;
 pub mod each_set;
+pub mod equipment;
 mod feet;
 // The structures' stiffness for the line's coupled solve (in active
 // development: the structure loads, and the checks through

@@ -50,7 +50,7 @@ pub enum ShaftIce {
 
 impl ShaftIce {
     /// Its weight per metre of a shaft of perimeter `p` (m), N/m.
-    fn weight_per_metre(self, p: f64) -> f64 {
+    pub(crate) fn weight_per_metre(self, p: f64) -> f64 {
         match self {
             Self::Layer(i) => i.weight_per_metre(p),
             Self::PerMetre(w) => w,
@@ -101,10 +101,12 @@ fn iced_wind(pole: &Pole, widening: f64) -> f64 {
     }
 }
 
-/// A pole's own wind and ice of a case at a placed structure, unfactored,
-/// as the pole check takes them: for the line's coupled solves
-/// (calculation levels 3 and 4) and the deflected pole drawn.
+/// The wind, ice and snow of a case at a placed structure on the pole of
+/// type `t` and its equipment, unfactored, as the pole check takes them: for
+/// the line's coupled solves (calculation levels 3 and 4) and the deflected
+/// pole drawn. (The equipment's weight is there as the wires are strung.)
 pub(crate) fn pole_body(
+    t: &ohl_structures::StructureType,
     pole: &Pole,
     placed: Option<&ohl_line::Structure>,
     case: &LoadCase,
@@ -120,6 +122,10 @@ pub(crate) fn pole_body(
     let wind = case.structure_wind_at(w, placed);
     let [tx, ty] = wind.towards_xy();
     b.wind = [tx * wind.pressure * iced, ty * wind.pressure * iced];
+    if !t.equipment.is_empty() {
+        let (on, _) = crate::equipment::OnEquipment::of(case, Some(w), placed, false);
+        (b.loads).extend(crate::equipment::on_pole(t, &on.without_weight()));
+    }
     b
 }
 
@@ -128,13 +134,33 @@ const BANDS_BESIDE: &str = "the wind is on the pole's shaft alone (pressure × d
      the type's wind bands are not in this check, only in the list of structure loads, since they \
      can hold the shaft too; what stands beside the shaft (arms, equipment) has no wind here";
 
+/// The same where the type gives the pole's equipment.
+const BANDS_BESIDE_EQUIPMENT: &str = "the wind is on the pole's shaft (pressure × drag × \
+     diameter) and on its equipment given ([[equipment]]): the type's wind bands are not in this \
+     check, only in the list of structure loads, since they can hold the shaft and the equipment \
+     too";
+
 /// What is said of a pole check with the factored `wind` on the shaft where
 /// the type `t` gives wind bands (`[[wind.band]]`; 2026-12-27: before,
 /// nothing, though a model's member wind says it). None: no bands, or no
 /// wind.
 pub fn bands_note(t: &ohl_structures::StructureType, wind: [f64; 2]) -> Option<&'static str> {
     let bands = t.wind.as_ref().is_some_and(|w| !w.bands.is_empty());
-    (bands && wind != [0.0; 2]).then_some(BANDS_BESIDE)
+    let said = if t.equipment.is_empty() {
+        BANDS_BESIDE
+    } else {
+        BANDS_BESIDE_EQUIPMENT
+    };
+    (bands && wind != [0.0; 2]).then_some(said)
+}
+
+/// Said of snow in a case on a pole of type `t`.
+pub fn no_snow_note(t: &ohl_structures::StructureType) -> &'static str {
+    if t.equipment.is_empty() {
+        "no snow on a pole (no horizontal surface)"
+    } else {
+        "no snow on the pole's shaft (no horizontal surface), only on its equipment"
+    }
 }
 
 /// What the check of `pole` leaves out of its usage beside what the core
@@ -340,9 +366,12 @@ fn leaning_error(e: String) -> String {
     format!("leaning on its tilted base: {e}")
 }
 
-/// The check of one load case: the check, and on a tilted base the usages
-/// (leaning, upright) it is the larger of. Err: why it is not checked.
-pub type CaseCheck = Result<(PoleCheck, Option<[f64; 2]>), String>;
+/// A check, and on a tilted base the usages (leaning, upright) it is the
+/// larger of.
+pub type Checked = (PoleCheck, Option<[f64; 2]>);
+
+/// The check of one load case. Err: why it is not checked.
+pub type CaseCheck = Result<Checked, String>;
 
 /// What a loading asks of a pole, and the pole bent under it (none: its
 /// torsion is not checked, it buckles, or without P-Delta).

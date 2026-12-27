@@ -59,6 +59,13 @@ use ohl_weather::WeatherCase;
 
 use crate::CaseLoads;
 
+/// Said in what governs the allowable spans and loads of a type with
+/// equipment and nothing else that checks it.
+const EQUIPMENT_LEFT_OUT: &str = " [not on the safe side: the equipment on the structure is not \
+     in the allowable spans and loads: its weight, wind, ice and snow are not checked, so it can \
+     carry more than allowed; give the type its members or its pole, or allowable values that \
+     allow for the equipment]";
+
 /// Which method a check is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Method {
@@ -1131,6 +1138,18 @@ fn usage_pass(
                     .into(),
             );
         }
+        // Its equipment is at no attachment point: neither the allowable spans
+        // nor the allowable loads see it, and without a model or a pole
+        // nothing else does (2026-12-27).
+        let equipment_left_out = (type_def.is_some_and(|t| !t.equipment.is_empty()) && !analysed)
+            .then_some(EQUIPMENT_LEFT_OUT);
+        let marked = |mut c: Check| {
+            if let Some(mark) = equipment_left_out {
+                c.governs.push_str(mark);
+                c.not_safe += 1;
+            }
+            c
+        };
         let spans_check = capacity
             .filter(|c| !c.spans.is_empty() && !unbalanced)
             .map(|c| match c.spans_at(line_angle_deg) {
@@ -1418,8 +1437,12 @@ fn usage_pass(
                 c
             })
         };
-        let (spans_check, loads_check, fe, pole) =
-            (mark(spans_check), mark(loads_check), mark(fe), mark(pole));
+        let (spans_check, loads_check, fe, pole) = (
+            mark(spans_check.map(marked)),
+            mark(loads_check.map(marked)),
+            mark(fe),
+            mark(pole),
+        );
         let notes: Vec<String> = notes
             .into_iter()
             .chain(unknown.map(crate::UnknownCases::describe))

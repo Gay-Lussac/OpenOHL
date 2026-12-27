@@ -1,0 +1,327 @@
+# Equipment fixed to a structure (`[[equipment]]`, 2026-12-27; built, in
+# active development, not approved yet): its weight with the case's factor on
+# the structure's own weight, the case's wind on its area, and the larger of
+# the checks with it and without it. Invented structures; the reference values
+# are the hand calculations in the notes.
+
+[[case]]
+id = "structfe-022"
+title = "Equipment on a lattice: its weight and wind on a pyramid's top"
+calculation = "structures.equipment"
+reference = "Statics: the joint equation of four pin-ended bars in a symmetric pyramid"
+notes = "Bars of L = sqrt(4 + 4 + 36) = 6.63325 m from (±2, ±2, 0) to (0, 0, 6). Down D and across H at the top: the two bars on the lee side carry N = L/4 × (D/6 + H/2). H = 10 kN + 1.5 × 500 Pa × 2.0 × 0.6 m² = 10.9 kN, D = 1.35 × 3 kN = 4.05 kN: N = 10.157163 kN of 100 kN"
+max_seconds = 5.0
+inputs.weather_pressure = "500 Pa"
+inputs.point = "P"
+inputs.load_x = "-10 kN"
+inputs.load_y = "0 kN"
+inputs.load_z = "0 kN"
+inputs.load_cases = '''
+[[case]]
+name = "wind"
+weather = "wind"
+vertical = 1.35
+transverse = 1.5
+'''
+inputs.structure = '''
+format = "ohl-structure"
+version = 44
+id = "E"
+name = "invented"
+kind = "lattice"
+[analysis]
+nonlinear = false
+self_weight = false
+capacity = "simple"
+[[material]]
+id = "s"
+elasticity = "210 GPa"
+yield = "235 MPa"
+[[section]]
+id = "b"
+material = "s"
+area = "20 cm²"
+iy = "400 cm⁴"
+iz = "400 cm⁴"
+[[node]]
+id = "J"
+point = ["0 m", "0 m", "6 m"]
+[[node]]
+id = "F0"
+point = ["2 m", "2 m", "0 m"]
+support = "pinned"
+[[member]]
+id = "L0"
+nodes = ["F0", "J"]
+kind = "truss"
+section = "b"
+capacity_compression = "100 kN"
+capacity_tension = "100 kN"
+[[node]]
+id = "F1"
+point = ["-2 m", "2 m", "0 m"]
+support = "pinned"
+[[member]]
+id = "L1"
+nodes = ["F1", "J"]
+kind = "truss"
+section = "b"
+capacity_compression = "100 kN"
+capacity_tension = "100 kN"
+[[node]]
+id = "F2"
+point = ["-2 m", "-2 m", "0 m"]
+support = "pinned"
+[[member]]
+id = "L2"
+nodes = ["F2", "J"]
+kind = "truss"
+section = "b"
+capacity_compression = "100 kN"
+capacity_tension = "100 kN"
+[[node]]
+id = "F3"
+point = ["2 m", "-2 m", "0 m"]
+support = "pinned"
+[[member]]
+id = "L3"
+nodes = ["F3", "J"]
+kind = "truss"
+section = "b"
+capacity_compression = "100 kN"
+capacity_tension = "100 kN"
+[[point]]
+label = "P"
+node = "J"
+[[equipment]]
+label = "S1"
+joint = "J"
+weight = "3 kN"
+drag = 2.0
+wind_area_across = "0.6 m²"
+wind_area_along = "0.9 m²"
+'''
+
+[case.expected.usage]
+value = 0.10157163420463412
+rel_tol = 1e-09
+
+[case.expected.relieving]
+value = 0.0
+abs_tol = 0
+
+[[case]]
+id = "structfe-023"
+title = "Equipment on a lattice that relieves it: the check without it counts"
+calculation = "structures.equipment"
+reference = "Statics: the joint equation of four pin-ended bars in a symmetric pyramid"
+notes = "The same pyramid lifted by 20 kN; the piece's 4.05 kN down would leave 15.95 kN. Without it N = L/4 × 20/6 = 5.527708 kN of 100 kN in tension"
+max_seconds = 5.0
+inputs.weather_pressure = "500 Pa"
+inputs.point = "P"
+inputs.load_x = "0 kN"
+inputs.load_y = "0 kN"
+inputs.load_z = "-20 kN"
+inputs.load_cases = '''
+[[case]]
+name = "wind"
+weather = "wind"
+vertical = 1.35
+transverse = 1.5
+'''
+inputs.structure = '''
+format = "ohl-structure"
+version = 44
+id = "E"
+name = "invented"
+kind = "lattice"
+[analysis]
+nonlinear = false
+self_weight = false
+capacity = "simple"
+[[material]]
+id = "s"
+elasticity = "210 GPa"
+yield = "235 MPa"
+[[section]]
+id = "b"
+material = "s"
+area = "20 cm²"
+iy = "400 cm⁴"
+iz = "400 cm⁴"
+[[node]]
+id = "J"
+point = ["0 m", "0 m", "6 m"]
+[[node]]
+id = "F0"
+point = ["2 m", "2 m", "0 m"]
+support = "pinned"
+[[member]]
+id = "L0"
+nodes = ["F0", "J"]
+kind = "truss"
+section = "b"
+capacity_compression = "100 kN"
+capacity_tension = "100 kN"
+[[node]]
+id = "F1"
+point = ["-2 m", "2 m", "0 m"]
+support = "pinned"
+[[member]]
+id = "L1"
+nodes = ["F1", "J"]
+kind = "truss"
+section = "b"
+capacity_compression = "100 kN"
+capacity_tension = "100 kN"
+[[node]]
+id = "F2"
+point = ["-2 m", "-2 m", "0 m"]
+support = "pinned"
+[[member]]
+id = "L2"
+nodes = ["F2", "J"]
+kind = "truss"
+section = "b"
+capacity_compression = "100 kN"
+capacity_tension = "100 kN"
+[[node]]
+id = "F3"
+point = ["2 m", "-2 m", "0 m"]
+support = "pinned"
+[[member]]
+id = "L3"
+nodes = ["F3", "J"]
+kind = "truss"
+section = "b"
+capacity_compression = "100 kN"
+capacity_tension = "100 kN"
+[[point]]
+label = "P"
+node = "J"
+[[equipment]]
+label = "S1"
+joint = "J"
+weight = "3 kN"
+wind_area_across = "0 m²"
+wind_area_along = "0 m²"
+'''
+
+[case.expected.usage]
+value = 0.055277079839256664
+rel_tol = 1e-09
+
+[case.expected.relieving]
+value = 1.0
+abs_tol = 0
+
+[[case]]
+id = "structfe-024"
+title = "Equipment beside a pole: its lever, its wind and its weight"
+calculation = "structures.equipment"
+reference = "Statics: the moment at the ground of a cantilever"
+notes = "All to the left: the wires' 1 kN × 10 m; 1.5 × 500 Pa on 0.4 m × 10 m of shaft at 5 m = 15 kN m; on 0.5 m² at 8 m = 3 kN m; 1.3 × 2 kN × 1.5 m = 3.9 kN m: 31.9 kN m of 100 kN m. No P-Delta (no elasticity)"
+max_seconds = 5.0
+inputs.weather_pressure = "500 Pa"
+inputs.point = "P"
+inputs.load_x = "-1 kN"
+inputs.load_y = "0 kN"
+inputs.load_z = "0 kN"
+inputs.load_cases = '''
+[[case]]
+name = "wind"
+weather = "wind"
+vertical = 1.3
+transverse = 1.5
+'''
+inputs.structure = '''
+format = "ohl-structure"
+version = 44
+id = "E"
+name = "invented"
+kind = "other"
+[pole]
+shape = "round"
+material = "steel"
+wall = "8 mm"
+moment_capacity = "100 kN m"
+drag = 1.0
+[[pole.outline]]
+z = "0 m"
+diameter = "400 mm"
+[[pole.outline]]
+z = "10 m"
+diameter = "400 mm"
+[[point]]
+label = "P"
+point = ["0 m", "0 m", "10 m"]
+[[equipment]]
+label = "S1"
+at = ["-1.5 m", "0 m", "8 m"]
+weight = "2 kN"
+wind_area_across = "0.5 m²"
+'''
+
+[case.expected.usage]
+value = 0.319
+rel_tol = 0.001
+
+[case.expected.relieving]
+value = 0.0
+abs_tol = 0
+
+[[case]]
+id = "structfe-025"
+title = "Equipment beside a pole that relieves it: without its weight, its wind from the other side"
+calculation = "structures.equipment"
+reference = "Statics: the moment at the ground of a cantilever"
+notes = "The wires' 5 kN × 10 m to the right, against them the wind on the shaft, 15 kN m. The piece's weight (3.9 kN m to the left) is not counted on, and the wind on it, 3 kN m, is taken from the other side: 50 − 15 + 3 = 38 kN m of 100 kN m"
+max_seconds = 5.0
+inputs.weather_pressure = "500 Pa"
+inputs.point = "P"
+inputs.load_x = "5 kN"
+inputs.load_y = "0 kN"
+inputs.load_z = "0 kN"
+inputs.load_cases = '''
+[[case]]
+name = "wind"
+weather = "wind"
+vertical = 1.3
+transverse = 1.5
+'''
+inputs.structure = '''
+format = "ohl-structure"
+version = 44
+id = "E"
+name = "invented"
+kind = "other"
+[pole]
+shape = "round"
+material = "steel"
+wall = "8 mm"
+moment_capacity = "100 kN m"
+drag = 1.0
+[[pole.outline]]
+z = "0 m"
+diameter = "400 mm"
+[[pole.outline]]
+z = "10 m"
+diameter = "400 mm"
+[[point]]
+label = "P"
+point = ["0 m", "0 m", "10 m"]
+[[equipment]]
+label = "S1"
+at = ["-1.5 m", "0 m", "8 m"]
+weight = "2 kN"
+wind_area_across = "0.5 m²"
+'''
+
+[case.expected.usage]
+value = 0.38
+rel_tol = 0.001
+
+[case.expected.relieving]
+value = 1.0
+abs_tol = 0
+

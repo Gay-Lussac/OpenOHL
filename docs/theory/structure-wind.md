@@ -661,6 +661,73 @@ factor, and the wind on its body from the case's direction (any angle:
 towards \\( (-\cos\theta, -\sin\theta) \\)) with the same pressure and
 factor — one rule for both applications.
 
+### Equipment fixed to a structure
+
+A switch, an antenna, a platform or a cable end given on the structure type
+(`[[equipment]]`, 2026-12-27; built, in active development, not approved yet;
+[how to give it](../user-guide/structure-loads.md#equipment-fixed-to-the-structure))
+puts these loads on it in every load case, at its middle:
+
+| Load | Formula | Factor |
+|---|---|---|
+| weight | \\( G \\), with brackets and bolts | the case's on the structure's own weight |
+| wind | \\( W_i = q_i \cdot \max(C A_i,\; C A_x\lvert\cos\theta\rvert + C A_y\lvert\sin\theta\rvert)\cdot k_i \\) | in \\( q \\): the case's on the structures' wind |
+| ice, on a box \\( a \times b \times c \\) | \\( \rho g \left[ 2(ab + bc + ca)\,t + \pi (a + b + c)\,t^2 + \tfrac{4}{3}\pi t^3 \right] \\) | the case's vertical one |
+| ice, on an open frame | \\( \rho g\, L \,(P t + \pi t^2) \\), or the case's load per metre \\( \times L \\) | the case's vertical one |
+| snow | \\( q_s A_{plan} \\) | the case's vertical one |
+
+with
+
+- \\( q \\) the case's pressure on the structures and \\( q_x, q_y \\) its parts
+  across and along the line, \\( \theta \\) its angle from across: the same
+  pressure as on the structure's own members, with the case's direction and
+  the place's local factor. The program has no pressure that grows with the
+  height: a case gives one for the structure, and the piece takes it. **Not on
+  the safe side** where that pressure is a mean over the structure's height and
+  the piece is at its top; safe with the pressure at the top as the case's own.
+- \\( C A_x, C A_y \\) drag factor times area for a wind across and along the line
+  (at an angle, the area a box shows; never less than the own area of the side:
+  **conservative**). No member shields the piece, and it shields none:
+  **conservative**.
+- \\( k_i \\) the growth of the area by the ice: a side \\( b \times c \\) becomes
+  \\( (b + 2t)(c + 2t) \\); a bar of an open frame, \\( P/4 \\) wide, becomes
+  \\( P/4 + 2t \\).
+- \\( t, \rho \\) the case's ice on the structures, \\( P \\) the perimeter of a bar,
+  \\( L \\) the length of all bars. The ice is taken on all sides of a box, below
+  too: **conservative**.
+
+**The lever.** Where the middle is not in the joint, the moment
+\\( \mathbf{r} \times \mathbf{F} \\) goes into the joint with the force. Where only
+bars without bending stiffness meet there, they cannot take it: it is left out
+and said **NOT ON THE SAFE SIDE**, with what to do (two or more pieces on the
+joints that hold it, or a frame member there).
+
+**With it and without it.** Equipment can relieve members, by its weight against
+an uplift or opposite the wires. Each case is solved twice, with all of its loads
+and with none, and per member (and per reaction and joint) the larger usage
+counts: the piece is there, or taken off (or not there yet). Its factored weight
+is taken as the structure's own is, also where it relieves: a factor above 1 on
+a weight that relieves is **not on the safe side**, and as for the structure's
+own weight a case with that factor at its lowest is needed beside the highest;
+the results say so in every case with a factor above 1. On a pole each part of
+the loads is left out by itself, so nothing of this is left there
+([Equipment on a pole](structures-fe.md#equipment-on-a-pole)).
+
+**What is not given is said**, never taken as nothing: a case with wind, ice,
+snow or a weight factor on a piece without the area, box or weight for it says
+**NOT ON THE SAFE SIDE** and names the piece.
+
+At the calculation levels 3 and 4 the weight is in the state the wires were
+strung in, as the structure's own, and the other loads move the structure in the
+case ([Structure flexibility](structure-flexibility.md)). The list of
+structure loads has rows of their own (*equipment S1: weight*, *wind*, *ice and
+snow*). Allowable loads and spans of a type cannot know the equipment: where only
+they check a structure that has some, the check says **NOT ON THE SAFE SIDE** and
+never passes.
+
+By hand: `benchmarks/structures-fe/equipment.toml`, a lattice and a pole, each
+with equipment that loads it and with equipment that would relieve it.
+
 ### Local conditions: the wind taken once
 
 With the structures' local conditions (a case's `use_local`, or a check's

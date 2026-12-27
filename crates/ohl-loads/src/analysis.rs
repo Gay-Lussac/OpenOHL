@@ -27,6 +27,7 @@ use ohl_structures_fe::{Loads, Model, Pole, PoleLoad};
 use ohl_weather::WeatherCase;
 
 use crate::capacity::{Check, Method};
+use crate::equipment::{self, OnEquipment};
 use crate::pole::{PoleCase, ShaftIce};
 use crate::{IceOn, LoadCase};
 
@@ -239,6 +240,18 @@ impl Analyses {
     #[cfg(test)]
     pub fn load(types: &StructureLibrary, sections: &SectionLibrary) -> Self {
         let mut out = Self::load_models(types, sections);
+        out.wind = sections.wind.clone();
+        out.faces_and_plugins(types);
+        out
+    }
+
+    /// The one structure type of `types`, its model read from its file's
+    /// `text`.
+    pub fn of_text(types: &StructureLibrary, sections: &SectionLibrary, text: &str) -> Self {
+        let mut out = Self::load_models(types, sections);
+        for model in out.models.values_mut() {
+            *model = Model::from_structure_type_with(text, sections);
+        }
         out.wind = sections.wind.clone();
         out.faces_and_plugins(types);
         out
@@ -545,6 +558,9 @@ impl Analyses {
     /// times its factor — by default the weather case's pressure and the
     /// transverse factor); the type's wind bands are never in the model,
     /// so the body wind is not counted twice.
+    ///
+    /// With equipment on it (2026-12-27) the larger of two checks, with and
+    /// without it ([`crate::equipment::larger`]).
     pub fn fe(
         &self,
         t: &StructureType,
@@ -552,6 +568,35 @@ impl Analyses {
         loads: &[Factored],
         case: &LoadCase,
         weather: Option<&WeatherCase>,
+        notes: &mut Vec<String>,
+    ) -> Option<Check> {
+        if t.equipment.is_empty() {
+            return self.fe_with(t, placed, loads, case, weather, false, notes);
+        }
+        let with = self.fe_with(t, placed, loads, case, weather, true, notes);
+        let mut more = Vec::new();
+        let without = self.fe_with(t, placed, loads, case, weather, false, &mut more);
+        let (governing, bare) = crate::equipment::larger(with, without);
+        if bare {
+            // What that solve alone says, once.
+            more.retain(|n| !notes.contains(n));
+            notes
+                .extend((more.into_iter()).map(|n| format!("{n} ({})", crate::equipment::WITHOUT)));
+        }
+        governing
+    }
+
+    /// The check of [`Analyses::fe`] with its equipment (`equipped`) or
+    /// without it.
+    #[allow(clippy::too_many_arguments)]
+    fn fe_with(
+        &self,
+        t: &StructureType,
+        placed: Option<&ohl_line::Structure>,
+        loads: &[Factored],
+        case: &LoadCase,
+        weather: Option<&WeatherCase>,
+        equipped: bool,
         notes: &mut Vec<String>,
     ) -> Option<Check> {
         let extension = placed.and_then(|s| s.extension.as_deref());
@@ -678,6 +723,19 @@ impl Analyses {
         let own = self.body_loads(&key, model, t, placed, case, weather, true, notes);
         nodal.extend(own.nodal);
         spread.extend(own.spread);
+        if equipped {
+            // (What the case says of its ice and snow is said of the body's.)
+            let (on, _) = OnEquipment::of(case, weather, placed, true);
+            let mut said = Vec::new();
+            nodal.extend(equipment::on_joints(t, model, &on, &mut said));
+            said.extend(equipment::said_on_members(t, &on));
+            for n in said {
+                let n = format!("model: {n}");
+                if !notes.contains(&n) {
+                    notes.push(n);
+                }
+            }
+        }
         let loads = Loads {
             nodal,
             member: spread,
@@ -1291,7 +1349,7 @@ impl Analyses {
                 )),
             }
             if case.on_structure.snow {
-                notes.push("pole: no snow on a pole (no horizontal surface)".into());
+                notes.push(format!("pole: {}", crate::pole::no_snow_note(t)));
             }
         }
         // The wind blows from the case's direction (by default across the
@@ -1312,6 +1370,17 @@ impl Analyses {
         if let Some(n) = crate::pole::bands_note(t, on_pole.wind) {
             notes.push(format!("pole: {n}"));
         }
+        // What the case puts on its equipment (2026-12-27).
+        let (on, said) = if t.equipment.is_empty() {
+            Default::default()
+        } else {
+            OnEquipment::of(case, weather, placed, true)
+        };
+        notes.extend(
+            (said.into_iter())
+                .chain(equipment::said_on_pole(t, &on))
+                .map(|n| format!("pole: {n}")),
+        );
         // A tilted base (the measured foot movements, decided 2026-11-16):
         // the pole and its loads lean; the larger usage of with and
         // without the lean is kept (on the safe side).
@@ -1327,14 +1396,20 @@ impl Analyses {
             }
         }
         // Its shaft by its design code's plugin: one call per structure and
-        // load case (upright and leaning in it).
+        // load case (upright and leaning, and every way its equipment's loads
+        // can act, in it).
         let (dir, code) = self.pole_codes.get(&t.id)?;
-        let checked = on_pole.check(
-            &case.name,
+        let ways = equipment::ways(&on_pole, t, &on);
+        let budget = ohl_structures_fe::default_budget();
+        let checked = crate::pole::check_demands(
             pole,
+            (ways.iter())
+                .map(|w| w.case.demand(&case.name, pole, &budget))
+                .collect(),
             code.get_or_init(|| ohl_member_check::pole::find(pole, Some(dir))),
-            &ohl_structures_fe::default_budget(),
         );
+        let words: Vec<&str> = ways.iter().map(|w| w.words.as_str()).collect();
+        let checked = equipment::worst(&words, checked).map(|(_, c)| c);
         if on_pole.lean != [0.0; 2] {
             notes.push(format!(
                 "pole: its base tilted ({:.3}° to the right, {:.3}° ahead; foot movements): \

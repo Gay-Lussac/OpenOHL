@@ -631,11 +631,31 @@ from a CSV without a case, keeps factor 1.
 
 Not included in this generic check: the foundation (embedment), shear, torsion, deflection limits, guyed poles (use an `.ohlfe` model with cables). A shaft checked by a design code takes shear and torsion into account. **Not on the safe side**, and said on every generic pole check's result (2026-11-08), never shown as passing: `[not on the safe side: generic check: shear and torsion not checked (no design code)]`. Exact: the checks of the design code. The foundation has its own application ([Foundations](foundations.md)).
 
-**A pole's crossarms and equipment** are in **no** check of a pole, generic or by a design code: the shaft takes the loads at its points (the wires' and their strings', with their lever), its own weight, and the wind and the ice on itself. The arms' own weight, and the wind, ice and snow on them, are missing from its bending, its axial force and its torsion. **Simplification, not on the safe side:** most of all for a wind along the line, which blows on the whole length of arms across it, and for arms on one side only, whose weight, ice and snow bend the pole. **The mark above does not name them** (corrected 2026-12-27: this page read as if it did):
+**A pole's crossarms** are in **no** check of a pole, generic or by a design code: the shaft takes the loads at its points (the wires' and their strings', with their lever), its own weight, the wind and the ice on itself, and the equipment given on it ([below](#equipment-on-a-pole)). The arms' own weight, and the wind, ice and snow on them, are missing from its bending, its axial force and its torsion. **Simplification, not on the safe side:** most of all for a wind along the line, which blows on the whole length of arms across it, and for arms on one side only, whose weight, ice and snow bend the pole. **The mark above does not name them** (corrected 2026-12-27: this page read as if it did):
 
 - **OHL-Structure** lists it with the parts of the design not covered, when a point of the pole stands off its axis: *Arms and their fixing to the shaft*. Closer there: the arms' weight, wind, ice and snow typed as forces at points of the structure, in the load cases of the structure file.
 - **OHL-Design** does not say it, and nothing in a structure type gives these loads to its pole check.
 - **The type's wind bands** (`[[wind.band]]`) are not in the pole check: they can hold the shaft, whose wind would count twice. They are in the list of structure loads only; in a case with wind the notes of both applications say so (2026-12-27).
+
+### Equipment on a pole
+
+Equipment given on the structure (`[[equipment]]`, 2026-12-27, built, in active
+development, not approved yet) is in every check of a pole, at its own place:
+its weight, the wind on it and the ice and snow on it
+([the loads](structure-wind.md#equipment-fixed-to-a-structure)). The moment
+at height \\( z \\) is the size of a sum,
+
+\\[ M(z) = \left| \mathbf{M}_0(z) + g\,\mathbf{M}_G(z) + e\,\mathbf{M}_E(z) + w\,\mathbf{M}_W(z) \right|, \qquad g, e \in [0, 1],\; w \in [-1, 1], \\]
+
+with the part without equipment \\( \mathbf{M}_0 \\), its weight \\( G \\), its
+ice and snow \\( E \\) and the wind on it \\( W \\). A size of a sum is convex in
+each of \\( g, e, w \\), so its largest value is at their ends: the pole is
+checked at each of them (up to eight checks a case) and the largest usage
+counts. **Conservative:** a weight that balances the wires is not counted on,
+and the wind on a piece never shields or holds. The same ends are the largest
+of the axial force, the shear and the torsion taken one by one; with P-Delta
+and a design code's interaction the ends are checked, but that no value between
+them can ask more is shown for the first order only.
 
 ## Validation
 
