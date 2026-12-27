@@ -174,7 +174,9 @@ such steps. A larger distance gives fewer and larger sites — along a
 forest edge one site can run over many spans —, a smaller one more and
 smaller; 0 takes every place alone. It only sorts the findings: none is
 added, left out or changed, and changing it does not run the check again
-(about 0.1 s for 100 000 findings). A run saved before the work sites has
+(about 0.1 s for 100 000 findings). Of more than 5 000 findings the
+choice reads **by work site (…)** until they are grouped, a moment after
+the result came; the window goes on meanwhile. A run saved before the work sites has
 to be run again to see them.
 
 ![The Results tab, by work site: under the verdict the notes in red, then a row per site with its points, worst margins, size, area, middle and spans, the grouping distance above; below, the questionable trees with the span each is near and why its fall-in is not checked](../images/analyses/vegetation-sites.png)

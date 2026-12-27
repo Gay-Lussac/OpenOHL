@@ -2151,6 +2151,9 @@ pub struct ModelKept {
     /// The line's alignment views, by the line's version
     /// ([`Model::alignment_views`]).
     alignment_views: crate::kept::Kept<u64, std::sync::Arc<[ohl_line::route::AlignmentView]>>,
+    /// The voltages of the line's sections, by the line's version
+    /// ([`Model::line_voltages`]).
+    line_voltages: crate::kept::Kept<u64, std::sync::Arc<[f64]>>,
     /// The line's objects as the windows list them, those of the routes
     /// worked on first ([`Model::object_rows`]).
     pub object_rows: crate::object_list::KeptRows,
@@ -2446,6 +2449,9 @@ thread_local! {
     /// [`Model::alignment_views`].
     pub(crate) static ALIGNMENT_VIEWS_MADE: std::cell::Cell<usize> =
         const { std::cell::Cell::new(0) };
+    /// The same for [`Model::line_voltages`].
+    pub(crate) static LINE_VOLTAGES_MADE: std::cell::Cell<usize> =
+        const { std::cell::Cell::new(0) };
 }
 
 impl Model {
@@ -2599,6 +2605,19 @@ impl Model {
             #[cfg(test)]
             ALIGNMENT_VIEWS_MADE.with(|n| n.set(n.get() + 1));
             self.line.alignment_views().into()
+        })
+    }
+
+    /// The nominal voltages of the line's sections, kV (0: earthed), lowest
+    /// first ([`ohl_clearance::zone::line_voltages`]), worked out once per
+    /// version of the line and shared (2026-12-27: the windows with rules
+    /// by voltage followed every circuit of a country network on every
+    /// frame).
+    pub fn line_voltages(&self) -> std::sync::Arc<[f64]> {
+        self.kept.line_voltages.get(self.line_version, || {
+            #[cfg(test)]
+            LINE_VOLTAGES_MADE.with(|n| n.set(n.get() + 1));
+            ohl_clearance::zone::line_voltages(&self.line).into()
         })
     }
 

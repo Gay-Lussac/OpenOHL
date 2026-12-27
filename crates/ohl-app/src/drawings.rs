@@ -201,15 +201,15 @@ impl Default for DrawingsWindow {
     }
 }
 
-/// The required vertical clearance to the ground of `rules` for `line`:
-/// the largest of its ground rules over the line's voltages, with the
-/// rule's name (none: no ground rule with a vertical distance).
-pub fn ground_rule_clearance(rules: &[ohl_clearance::Rule], line: &Line) -> Option<(f64, String)> {
-    let kvs = ohl_clearance::zone::line_voltages(line);
+/// The required vertical clearance to the ground of `rules`: the largest
+/// of the ground rules over the line's voltages `kvs`
+/// ([`Model::line_voltages`]), with the rule's name (none: no ground rule
+/// with a vertical distance).
+pub fn ground_rule_clearance(rules: &[ohl_clearance::Rule], kvs: &[f64]) -> Option<(f64, String)> {
     rules
         .iter()
         .filter(|r| r.target == ohl_clearance::Target::Ground)
-        .filter_map(|r| Some((r.vertical.as_ref()?.largest(&kvs), r.name.clone())))
+        .filter_map(|r| Some((r.vertical.as_ref()?.largest(kvs), r.name.clone())))
         .filter(|(d, _)| d.is_finite() && *d > 0.0)
         .max_by(|a, b| a.0.total_cmp(&b.0))
 }
@@ -1504,7 +1504,7 @@ impl Input {
             })
             .collect::<Result<Vec<_>, _>>()?;
         let ground_rules = chosen_ground_rules(&w.ground_rules, w.ground_rule.as_deref());
-        let clearance = match ground_rule_clearance(&ground_rules, &model.line) {
+        let clearance = match ground_rule_clearance(&ground_rules, &model.line_voltages()) {
             Some((d, _)) if w.clearance_rule => Some(d),
             _ => w.clearance,
         };
@@ -3224,7 +3224,7 @@ impl DrawingsWindow {
                     let mut on = self.clearance.is_some();
                     let chosen =
                         chosen_ground_rules(&self.ground_rules, self.ground_rule.as_deref());
-                    let rule = ground_rule_clearance(&chosen, &model.line);
+                    let rule = ground_rule_clearance(&chosen, &model.line_voltages());
                     let from_rule = self.clearance_rule && rule.is_some();
                     ui.add_enabled(!from_rule, egui::Checkbox::new(&mut on, "ground +"));
                     let mut c = self.clearance.unwrap_or(7.0);
@@ -4691,8 +4691,8 @@ mod ground_rule_tests {
         nine.name = "roads".into();
         nine.vertical = Some(ohl_clearance::rules::Requirement::Fixed(9.0));
         rules.push(nine);
-        let line = crate::tests::synthetic().line;
-        let take = |c: Option<&str>| ground_rule_clearance(&chosen_ground_rules(&rules, c), &line);
+        let kvs = crate::tests::synthetic().line_voltages();
+        let take = |c: Option<&str>| ground_rule_clearance(&chosen_ground_rules(&rules, c), &kvs);
         assert_eq!(take(None), Some((9.0, "roads".into())));
         assert_eq!(take(Some("ground")), Some((7.0, "ground".into())));
         assert_eq!(take(Some("gone")), Some((9.0, "roads".into())));

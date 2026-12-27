@@ -3281,13 +3281,13 @@ pub fn vegetation(origin: [f64; 3], overlay: &crate::vegetation::Overlay, layer:
         // Every point found, one batch each (no line to the wire).
         Layer::GrowIn => {
             let col = c(overlay.colors[0]);
-            for p in &overlay.grow {
+            for p in overlay.grow.iter() {
                 s.point(*p, col, 6.0);
             }
         }
         Layer::FallIn => {
             let col = c(overlay.colors[1]);
-            for (top, base) in &overlay.fall {
+            for (top, base) in overlay.fall.iter() {
                 s.polyline(&[*base, *top], col, 2.0);
                 s.point(*top, col, 6.0);
             }
@@ -3297,7 +3297,7 @@ pub fn vegetation(origin: [f64; 3], overlay: &crate::vegetation::Overlay, layer:
             // Half the size of a cross, m: two upright crosses at right
             // angles, a cross from every side; the dot is seen from afar.
             const H: f64 = 0.8;
-            for p in &overlay.questionable {
+            for p in overlay.questionable.iter() {
                 for (x, y) in [(H, 0.0), (-H, 0.0), (0.0, H), (0.0, -H)] {
                     let end = |k: f64| [p[0] + k * x, p[1] + k * y, p[2] + k * H];
                     s.polyline(&[end(-1.0), end(1.0)], col, 2.0);

@@ -1343,7 +1343,7 @@ impl SafetyVolumeWindow {
         out: &mut Out,
         part: Part,
     ) {
-        let voltages = ohl_clearance::zone::line_voltages(&model.line);
+        let voltages = model.line_voltages();
         let mut heading =
             |ui: &mut egui::Ui, title: &str, anchor: &'static str, h: (&str, &str)| {
                 if let Some(a) = heading_help(ui, title, anchor, h) {

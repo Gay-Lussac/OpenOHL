@@ -281,7 +281,7 @@ fn a_saved_run_reads_back_and_tells_when_the_points_changed() {
     assert_eq!(back.settings, before.settings);
     assert_eq!(back.cases, before.cases);
     assert_eq!(back.grow.len(), before.grow.len());
-    for (a, b) in back.grow.iter().zip(&before.grow) {
+    for (a, b) in back.grow.iter().zip(before.grow.iter()) {
         for k in 0..3 {
             assert!((a.point[k] - b.point[k]).abs() <= 0.0005);
         }
@@ -1000,7 +1000,7 @@ fn grow_in_by_a_rectangle() {
     run(&mut h);
     let found = of(&mut h);
     assert!(found.grow.len() >= radial.grow.len());
-    for p in &radial.grow {
+    for p in radial.grow.iter() {
         assert!(found.grow.iter().any(|q| q.point == p.point), "{p:?}");
     }
     let s = &found.spans[0];
@@ -1196,6 +1196,76 @@ fn the_findings_in_work_sites() {
     assert!(!old.placed && old.grow.len() == back.grow.len());
     assert!(view.grouped(&old, (2, 1), 10.0).is_none());
     assert!(NO_PLACES.contains("run the check again"));
+    std::fs::remove_dir_all(file.parent().unwrap()).ok();
+}
+
+/// Many findings (2026-12-27): grouped into work sites and placed along
+/// the profile on threads of their own, a few frames after the result came;
+/// the same sites and the same places as made at once, bit for bit.
+#[test]
+fn a_large_result_is_taken_over_frames_the_same() {
+    use crate::vegetation_sites::{Look, SitesView};
+    let file = forest("veg-threads");
+    let mut h = harness(load(&file), false);
+    h.run_steps(3);
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.vegetation.show(0);
+        r.vegetation.settings.clearance = ohl_clearance::rules::Requirement::Fixed(6.0);
+    }
+    h.run_steps(3);
+    run(&mut h);
+    let r = h.state_mut().ready().unwrap();
+    let report = r.vegetation.result().0.unwrap().as_ref().unwrap().clone();
+    let list = report.findings();
+    assert!(list.len() > 100);
+    struct Off;
+    impl Drop for Off {
+        fn drop(&mut self) {
+            crate::off_thread::set_always(false);
+        }
+    }
+    let _off = Off;
+    crate::off_thread::set_always(true);
+    let ctx = eframe::egui::Context::default();
+    let mut view = SitesView::default();
+    let mut wait = |distance: f64| {
+        let t = std::time::Instant::now();
+        let first = view.look(&ctx, &report, (1, 1), distance);
+        while view.look(&ctx, &report, (1, 1), distance) != Look::There {
+            assert!(t.elapsed().as_secs() < 60, "never grouped");
+            std::thread::yield_now();
+        }
+        let (found, sites) = view.grouped(&report, (1, 1), distance).unwrap();
+        assert_eq!(found, list);
+        assert_eq!(
+            *sites,
+            ohl_clearance::work_sites::work_sites(&list, distance)
+        );
+        first
+    };
+    assert_eq!(wait(10.0), Look::Making);
+    // Another distance, then the first again.
+    assert_eq!(wait(200.0), Look::Making);
+    assert_eq!(wait(10.0), Look::Making);
+    // The profile's places.
+    let overlay = crate::vegetation::Overlay::of(&report, [[0; 3]; 2]);
+    let views = r.model.alignment_views();
+    let centreline = views[0].centreline(&r.model.line);
+    let [grow, fall, questionable] = crate::profile::place_vegetation(&centreline, &overlay);
+    let along = |p: &[f64; 3]| ohl_line::route::project(&centreline, *p);
+    assert!(grow.iter().copied().eq(overlay.grow.iter().map(along)));
+    assert!(
+        fall.iter()
+            .copied()
+            .eq(overlay.fall.iter().map(|f| along(&f.0)))
+    );
+    assert!(
+        questionable
+            .iter()
+            .copied()
+            .eq(overlay.questionable.iter().map(along))
+    );
     std::fs::remove_dir_all(file.parent().unwrap()).ok();
 }
 

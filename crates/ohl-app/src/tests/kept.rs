@@ -42,6 +42,41 @@ fn alignment_views_are_made_once_per_line_version() {
     assert_eq!(made(), before + 2);
 }
 
+/// The sections' voltages are worked out once per version of the line
+/// (2026-12-27: before, on every frame of the windows with rules by
+/// voltage), and are the line's; a system's voltage changed is seen.
+#[test]
+fn the_voltages_are_worked_out_once_per_line_version() {
+    let mut m = synthetic();
+    let made = || model::LINE_VOLTAGES_MADE.with(std::cell::Cell::get);
+    let before = made();
+    let first = m.line_voltages();
+    for _ in 0..4 {
+        assert!(std::sync::Arc::ptr_eq(&first, &m.line_voltages()));
+    }
+    assert_eq!(made(), before + 1);
+    assert_eq!(*first, *ohl_clearance::zone::line_voltages(&m.line));
+    let kv = m.line.systems[0].voltage_kv;
+    assert!(first.contains(&kv), "{first:?}");
+    m.line.systems[0].voltage_kv = kv + 1.5;
+    m.line_version += 1;
+    let again = m.line_voltages();
+    assert!(again.contains(&(kv + 1.5)), "{again:?}");
+    assert_eq!(*again, *ohl_clearance::zone::line_voltages(&m.line));
+    // The Vegetation window drawn over several frames: once at most.
+    let mut h = egui_kittest::Harness::builder()
+        .with_size(egui::vec2(1300.0, 900.0))
+        .with_max_steps(1)
+        .build_eframe(|_| App::with_model(m, None));
+    h.step();
+    h.state_mut().ready().unwrap().vegetation.show(0);
+    let before = made();
+    for _ in 0..4 {
+        h.step();
+    }
+    assert!(made() <= before + 1, "worked out on every frame");
+}
+
 /// [`crate::selection::string_pieces`] as it was made until 2026-11-10.
 fn string_pieces_before(model: &model::Model, case: usize) -> crate::selection::StringPieces {
     let mut out = crate::selection::StringPieces::new();

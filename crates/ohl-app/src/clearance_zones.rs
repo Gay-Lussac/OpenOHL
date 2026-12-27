@@ -585,7 +585,7 @@ impl ZoneWindow {
             set,
             self.zone.measure,
             |role| model.scheme.codes_with_role(role),
-            &line_voltages(model),
+            &model.line_voltages(),
         )
     }
 
@@ -669,7 +669,7 @@ impl ZoneWindow {
                             &p.rules,
                             measure,
                             |role| model.scheme.codes_with_role(role),
-                            &line_voltages(model),
+                            &model.line_voltages(),
                         )
                         .rules;
                         crate::rule_table::merge(&mut self.rules, theirs, pick.how)
@@ -1158,7 +1158,7 @@ impl ZoneWindow {
         if let Some(scope) = model.scope_kept() {
             sections.retain(|id| scope.sections.contains(id));
         }
-        let voltages = line_voltages(model);
+        let voltages = model.line_voltages();
         let margin = crate::route_parameters::window_defaults(&model.line, &self.check)
             .0
             .clearance_search_margin;
@@ -1284,7 +1284,7 @@ impl ZoneWindow {
         if let Some((needed, name)) = zone::search_short(
             &self.zone,
             &self.rules,
-            &line_voltages(model),
+            &model.line_voltages(),
             zone::line_top(&model.line),
         ) && let Some(search) = self.zone.search
         {
@@ -1459,7 +1459,7 @@ impl ZoneWindow {
     ) {
         let measure = self.zone.measure;
         let part = crate::preset_cases::Part::of(measure);
-        let voltages = line_voltages(model);
+        let voltages = model.line_voltages();
         let cases: Vec<String> = model.cases.iter().map(|c| c.case.name.clone()).collect();
         let groups = crate::case_groups::groups(model);
         let classes = cloud_classes(model, &self.rules);
@@ -2188,12 +2188,6 @@ fn left_words(s: f64) -> String {
     } else {
         format!("{:.0} min", s / 60.0)
     }
-}
-
-/// The nominal voltages of the line's sections, kV (0: earthed), lowest
-/// first.
-fn line_voltages(model: &Model) -> Vec<f64> {
-    zone::line_voltages(&model.line)
 }
 
 /// The classes to tick: (code, name) of the point cloud's classes, else

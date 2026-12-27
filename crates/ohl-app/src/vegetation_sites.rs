@@ -9,6 +9,8 @@
 //! brought into the views. The grouping distance only sorts the findings
 //! of the run shown: changed without running the check again.
 
+use std::sync::Arc;
+
 use eframe::egui;
 use ohl_clearance::work_sites::{self, Finding, SpanName, WorkSites};
 
@@ -74,6 +76,23 @@ pub enum Map {
 /// and the distance's bits.
 type Key = (u64, u64, u64);
 
+/// The findings of a report and their sites.
+type Grouped = (Arc<Vec<Finding>>, WorkSites);
+
+/// More findings than these are grouped on a thread of their own.
+const GROUPED_AT_ONCE: usize = 5_000;
+
+/// Whether the sites of a report are there to look at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Look {
+    /// They are.
+    There,
+    /// Being made on a thread.
+    Making,
+    /// A run saved without its points' places: it has none.
+    NoPlaces,
+}
+
 /// The sites of the report shown, and how they are looked at.
 #[derive(Default)]
 pub struct SitesView {
@@ -82,7 +101,9 @@ pub struct SitesView {
     /// The site whose points are listed (its place in the sites).
     pub site: usize,
     /// The grouping kept, with the findings it groups.
-    kept: Option<(Key, Vec<Finding>, WorkSites)>,
+    kept: Option<(Key, Grouped)>,
+    /// A grouping being made on a thread ([`SitesView::look`]).
+    making: Option<crate::off_thread::Piece<Key, Grouped>>,
     rows: check_ui::CachedRows<Key>,
     points: check_ui::CachedRows<(Key, usize)>,
     /// A box to bring into the views: its lowest and highest corners.
@@ -106,16 +127,80 @@ impl SitesView {
         }
         let key = (answer.0, answer.1, distance.to_bits());
         if self.kept.as_ref().is_none_or(|k| k.0 != key) {
-            // The same answer, another distance: the findings kept.
-            let list = match self.kept.take() {
-                Some((k, list, _)) if (k.0, k.1) == answer => list,
-                _ => report.findings(),
-            };
+            let list = self
+                .list_of(answer)
+                .unwrap_or_else(|| Arc::new(report.findings()));
             let sites = work_sites::work_sites(&list, distance);
-            self.kept = Some((key, list, sites));
-            self.site = 0;
+            self.take(key, (list, sites));
         }
-        self.kept.as_ref().map(|k| (k.1.as_slice(), &k.2))
+        self.kept.as_ref().map(|(_, g)| (g.0.as_slice(), &g.1))
+    }
+
+    /// The findings kept of the same answer (grouped by another distance).
+    fn list_of(&self, answer: (u64, u64)) -> Option<Arc<Vec<Finding>>> {
+        let (k, g) = self.kept.as_ref()?;
+        ((k.0, k.1) == answer).then(|| g.0.clone())
+    }
+
+    /// Keeps the grouping made for `key`.
+    fn take(&mut self, key: Key, grouped: Grouped) {
+        if let Some(before) = self.kept.replace((key, grouped)) {
+            crate::off_thread::dropped(before);
+        }
+        self.site = 0;
+    }
+
+    /// [`SitesView::grouped`] for a frame: many findings are grouped on a
+    /// thread of their own, the same sites a few frames later (2026-12-27:
+    /// five seconds of the frame in which the result of five routes came).
+    /// One grouping at a time: of a distance dragged the last.
+    pub(crate) fn look(
+        &mut self,
+        ctx: &egui::Context,
+        report: &Report,
+        answer: (u64, u64),
+        distance: f64,
+    ) -> Look {
+        if !report.placed {
+            return Look::NoPlaces;
+        }
+        let key = (answer.0, answer.1, distance.to_bits());
+        if self.kept.as_ref().is_some_and(|k| k.0 == key) {
+            return Look::There;
+        }
+        // (A thread that ended without its answer: made here.)
+        let mut failed = false;
+        if let Some(p) = &self.making {
+            let of = p.key;
+            match p.poll() {
+                None if (of.0, of.1) == answer => return Look::Making,
+                // Of a result gone: its answer is not waited for.
+                None => {}
+                Some(Some(made)) if (of.0, of.1) == answer => self.take(of, made),
+                Some(Some(_)) => {}
+                Some(None) => failed = true,
+            }
+            self.making = None;
+            if self.kept.as_ref().is_some_and(|k| k.0 == key) {
+                return Look::There;
+            }
+        }
+        let many = report.grow.len() + report.fall.len() > GROUPED_AT_ONCE;
+        if failed || !(many || crate::off_thread::wanted()) {
+            self.grouped(report, answer, distance);
+            return Look::There;
+        }
+        let list = self.list_of(answer);
+        let (grow, fall) = (report.grow.clone(), report.fall.clone());
+        self.making = Some(crate::off_thread::Piece::start(ctx, key, move |stop| {
+            let list = list.unwrap_or_else(|| Arc::new(Report::findings_of(&grow, &fall)));
+            if stop.is_set() {
+                return None;
+            }
+            let sites = work_sites::work_sites(&list, distance);
+            Some((list, sites))
+        }));
+        Look::Making
     }
 
     /// The findings and sites of `report` for maps: the file's name and
@@ -206,15 +291,21 @@ impl SitesView {
         answer: (u64, u64),
         distance: &mut f64,
     ) -> Shown {
-        let count = self
-            .grouped(report, answer, *distance)
-            .map(|x| x.1.sites.len());
+        let look = self.look(ui.ctx(), report, answer, *distance);
+        let count = (look == Look::There)
+            .then(|| self.kept.as_ref().map(|(_, g)| g.1.sites.len()))
+            .flatten();
         ui.horizontal_wrapped(|ui| {
             ui.label("Table");
             ui.selectable_value(&mut self.shown, Shown::Spans, "by span")
                 .on_hover_text("A row per span: what was found near it");
-            let text = count.map_or("by work site".into(), |n| format!("by work site ({n})"));
-            ohl_ui::in_row::whole_enabled(ui, "by-site", count.is_some(), |ui| {
+            let text = match count {
+                Some(n) => format!("by work site ({n})"),
+                None if look == Look::Making => "by work site (…)".into(),
+                None => "by work site".into(),
+            };
+            let there = look != Look::NoPlaces;
+            ohl_ui::in_row::whole_enabled(ui, "by-site", there, |ui| {
                 ui.selectable_value(&mut self.shown, Shown::Sites, text)
                     .on_hover_text(
                         "The findings grouped into areas for the people who cut: a row each, \
@@ -222,7 +313,7 @@ impl SitesView {
                     )
                     .on_disabled_hover_text(NO_PLACES);
             });
-            if count.is_none() {
+            if !there {
                 self.shown = Shown::Spans;
             }
             if self.shown == Shown::Points {
@@ -265,11 +356,19 @@ impl SitesView {
         distance: f64,
         below: f32,
     ) {
-        let (shown, site) = (self.shown, self.site);
-        if self.grouped(report, answer, distance).is_none() {
-            return;
+        match self.look(ui.ctx(), report, answer, distance) {
+            Look::There => {}
+            Look::Making => {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label("Grouping the findings into work sites…");
+                });
+                return;
+            }
+            Look::NoPlaces => return,
         }
-        let Some((key, list, sites)) = &self.kept else {
+        let (shown, site) = (self.shown, self.site);
+        let Some((key, (list, sites))) = &self.kept else {
             return;
         };
         // (Made only when rows or a file are.)

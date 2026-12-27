@@ -709,9 +709,9 @@ pub struct Report {
     /// The spans with what was found near each.
     pub spans: Vec<SpanRow>,
     /// Every grow-in point.
-    pub grow: Vec<FoundPoint>,
+    pub grow: Arc<Vec<FoundPoint>>,
     /// Every danger tree (top and base).
-    pub fall: Vec<FoundPoint>,
+    pub fall: Arc<Vec<FoundPoint>>,
     /// The spans the points found are of (section, span).
     pub places: Vec<(String, usize)>,
     /// Every point found has its place, class and margin (not in a run
@@ -837,8 +837,8 @@ impl Report {
         }
         Self {
             spans,
-            grow,
-            fall,
+            grow: Arc::new(grow),
+            fall: Arc::new(fall),
             places,
             placed: true,
             labels,
@@ -889,12 +889,18 @@ impl Report {
     /// also grows in at the same span once with both; the spans numbered
     /// as in [`Report::span_names`].
     pub fn findings(&self) -> Vec<Finding> {
+        Self::findings_of(&self.grow, &self.fall)
+    }
+
+    /// [`Report::findings`] of its grow-in points and danger trees (shared
+    /// with a thread that groups them).
+    pub fn findings_of(grow: &[FoundPoint], fall: &[FoundPoint]) -> Vec<Finding> {
         let key = |p: &FoundPoint| (p.point.map(f64::to_bits), p.class, p.place);
-        let mut out: Vec<Finding> = Vec::with_capacity(self.grow.len() + self.fall.len());
+        let mut out: Vec<Finding> = Vec::with_capacity(grow.len() + fall.len());
         // The grow-in points of a place, class and span not yet met by a
         // danger tree (a cloud can hold a point twice).
         let mut open: HashMap<_, Vec<usize>> = HashMap::new();
-        for p in &self.grow {
+        for p in grow {
             open.entry(key(p)).or_default().push(out.len());
             out.push(Finding {
                 point: p.point,
@@ -904,7 +910,7 @@ impl Report {
                 fall: None,
             });
         }
-        for p in &self.fall {
+        for p in fall {
             match open.get_mut(&key(p)).and_then(Vec::pop) {
                 Some(k) => out[k].fall = Some(p.margin),
                 None => out.push(Finding {
@@ -1024,7 +1030,7 @@ impl Report {
             );
         }
         for (kind, list) in [("grow_in", &self.grow), ("fall_in", &self.fall)] {
-            for p in list {
+            for p in list.iter() {
                 let _ = writeln!(
                     t,
                     ",,,,{kind},,{:.3},{:.3},{:.3},,{},,,,{}{none}",
@@ -1043,12 +1049,12 @@ impl Report {
 /// What the views draw of a report.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Overlay {
-    /// Every grow-in point.
-    pub grow: Vec<[f64; 3]>,
+    /// Every grow-in point (shared between the views, as the others).
+    pub grow: Arc<Vec<[f64; 3]>>,
     /// Every danger tree: its top and its base.
-    pub fall: Vec<([f64; 3], [f64; 3])>,
+    pub fall: Arc<Vec<([f64; 3], [f64; 3])>>,
     /// The questionable trees listed (no tree base: fall-in not checked).
-    pub questionable: Vec<[f64; 3]>,
+    pub questionable: Arc<Vec<[f64; 3]>>,
     /// How many questionable trees there are (more than those listed,
     /// maybe).
     pub questionable_points: u64,
@@ -1067,13 +1073,14 @@ impl Overlay {
             colors,
             ..Self::default()
         };
-        out.grow = report.grow.iter().map(|p| p.point).collect();
-        out.fall = report
-            .fall
-            .iter()
-            .map(|p| (p.point, p.base.unwrap_or(p.point)))
-            .collect();
-        out.questionable = report.questionable.iter().map(|q| q.point).collect();
+        out.grow = Arc::new(report.grow.iter().map(|p| p.point).collect());
+        let trees = report.fall.iter();
+        out.fall = Arc::new(
+            trees
+                .map(|p| (p.point, p.base.unwrap_or(p.point)))
+                .collect(),
+        );
+        out.questionable = Arc::new(report.questionable.iter().map(|q| q.point).collect());
         out.questionable_points = report.questionable_points;
         if let Some((lines, top)) = &report.lines {
             for c in lines {
@@ -2017,7 +2024,7 @@ impl VegetationWindow {
         let Some(v) = &p.rules.vegetation else {
             return;
         };
-        let voltages = ohl_clearance::zone::line_voltages(&model.line);
+        let voltages = model.line_voltages();
         egui::Frame::group(ui.style()).show(ui, |ui| {
             ui.strong(format!("{plugin}: {}", p.name));
             if !p.description.is_empty() {
@@ -2257,7 +2264,7 @@ impl VegetationWindow {
     /// clearance, growth, buffer and allowance under Rules, their drawings
     /// unchanged): grow-in and fall-in.
     fn rule_values_ui(&mut self, ui: &mut egui::Ui, model: &Model, out: &mut Out) {
-        let voltages = ohl_clearance::zone::line_voltages(&model.line);
+        let voltages = model.line_voltages();
         let num = number_field;
         let s = &mut self.settings;
         // Grow-in.
@@ -3335,8 +3342,8 @@ pub mod saved {
         }
         let report = Report {
             spans,
-            grow,
-            fall,
+            grow: Arc::new(grow),
+            fall: Arc::new(fall),
             places,
             placed,
             labels: strings("labels"),

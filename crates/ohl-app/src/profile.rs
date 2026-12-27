@@ -125,6 +125,8 @@ pub struct ProfileView {
     /// its points' stations and offsets along a route (route, the
     /// report's serial, grow-in, danger trees),
     vegetation_along: Option<VegetationAlong>,
+    /// the same being made on a thread ([`ProfileView::vegetation_placed`]),
+    vegetation_piece: Option<crate::off_thread::Piece<(String, u64), PlacedAlong>>,
     /// counted up when another report is shown.
     vegetation_serial: u64,
     /// The clearances below a requirement (the Clearances window, the
@@ -195,7 +197,33 @@ pub struct ProfileView {
 /// The stations and offsets of the vegetation points along a route: the
 /// route, the report's serial, then the grow-in points, the danger trees
 /// and the questionable trees.
-type VegetationAlong = (String, u64, [Vec<(f64, f64)>; 3]);
+type VegetationAlong = (String, u64, PlacedAlong);
+
+/// The stations and offsets of the grow-in points, the danger trees and
+/// the questionable trees.
+pub(crate) type PlacedAlong = [Vec<(f64, f64)>; 3];
+
+/// More vegetation points than these are placed along a route on a thread
+/// of their own.
+const PLACED_AT_ONCE: usize = 5_000;
+
+/// The points of `overlay` placed along `centreline`: each as
+/// [`ohl_line::route::project`] places it, bit for bit
+/// ([`ohl_drawing::Projector`]).
+pub(crate) fn place_vegetation(
+    centreline: &[[f64; 3]],
+    overlay: &crate::vegetation::Overlay,
+) -> PlacedAlong {
+    let on = ohl_drawing::Projector::of(centreline);
+    let place = |points: &[[f64; 3]]| {
+        ohl_core::parallel::map_by_parts(points, 4096, |p: &[f64; 3]| on.project(*p))
+    };
+    [
+        place(&overlay.grow),
+        ohl_core::parallel::map_by_parts(&overlay.fall, 4096, |f| on.project(f.0)),
+        place(&overlay.questionable),
+    ]
+}
 
 /// A clearance mark: the end at the wire, the end at the target.
 type Mark = ([f64; 3], [f64; 3]);
@@ -2278,12 +2306,49 @@ impl ProfileView {
         (z0, z1)
     }
 
+    /// Each vegetation point's station and offset along the route shown,
+    /// worked out once per report and route. Many of them on a thread of
+    /// their own, not drawn until they are there (2026-12-27: 1.9 s of the
+    /// frame in which the result of five routes came).
+    fn vegetation_placed(&mut self, ctx: &egui::Context) {
+        let d = &self.drawing.as_ref().expect("built").1.drawing;
+        let key = (d.route.clone(), self.vegetation_serial);
+        let is_of = |v: &VegetationAlong| v.0 == key.0 && v.1 == key.1;
+        if self.vegetation_along.as_ref().is_some_and(is_of) {
+            return;
+        }
+        self.vegetation_along = None;
+        let v = &self.vegetation;
+        let many = v.grow.len() + v.fall.len() + v.questionable.len();
+        let mut placed = None;
+        if many > PLACED_AT_ONCE || (many > 0 && crate::off_thread::wanted()) {
+            match self.vegetation_piece.as_ref().filter(|p| p.key == key) {
+                // (Its thread ended without it: made here.)
+                Some(p) => match p.poll() {
+                    None => return,
+                    Some(made) => placed = made,
+                },
+                None => {
+                    let (centreline, overlay) = (d.centreline.clone(), v.clone());
+                    self.vegetation_piece =
+                        Some(crate::off_thread::Piece::start(ctx, key, move |_| {
+                            Some(place_vegetation(&centreline, &overlay))
+                        }));
+                    return;
+                }
+            }
+        }
+        self.vegetation_piece = None;
+        let placed = placed.unwrap_or_else(|| place_vegetation(&d.centreline, v));
+        self.vegetation_along = Some((key.0, key.1, placed));
+    }
+
     /// The vegetation check's grow-in points, danger trees and questionable
     /// trees, and what their marks are.
     fn paint_vegetation(&mut self, painter: &egui::Painter, fr: &Frame, depth: f64) {
         let Frame { rect, s0, s1, .. } = *fr;
         let to_screen = fr.to_screen();
-        let d = &self.drawing.as_ref().expect("built").1.drawing;
+        self.vegetation_placed(painter.ctx());
         // What Checks › Vegetation found within the line width: grow-in
         // points (cyan dots), danger trees (an orange trunk).
         let [grows, falls, questionable] = self.vegetation_layers;
@@ -2291,24 +2356,7 @@ impl ProfileView {
         let color = |c: [u8; 3]| {
             crate::revision::dimmed32(egui::Color32::from_rgb(c[0], c[1], c[2]), stale)
         };
-        // Each point's station and offset along this route, worked out
-        // once per report and route; one mark a pixel.
-        if self
-            .vegetation_along
-            .as_ref()
-            .is_none_or(|v| v.0 != d.route || v.1 != self.vegetation_serial)
-        {
-            let along = |p: &[f64; 3]| ohl_line::route::project(&d.centreline, *p);
-            self.vegetation_along = Some((
-                d.route.clone(),
-                self.vegetation_serial,
-                [
-                    self.vegetation.grow.iter().map(along).collect(),
-                    self.vegetation.fall.iter().map(|f| along(&f.0)).collect(),
-                    self.vegetation.questionable.iter().map(along).collect(),
-                ],
-            ));
-        }
+        // One mark a pixel.
         let near =
             |(st, off): (f64, f64)| (off.abs() <= depth && st >= s0 && st <= s1).then_some(st);
         if let Some((_, _, [grow_at, fall_at, questionable_at])) = &self.vegetation_along {

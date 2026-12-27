@@ -949,7 +949,7 @@ pub fn ui(ui: &mut egui::Ui, r: &mut Ready) {
         .cloned();
     let defaults: ohl_clearance::rules::RuleDefaults = (&r.model.line.defaults).into();
     r.rule_editor.follow(file.as_deref(), &defaults);
-    let voltages = ohl_clearance::zone::line_voltages(&r.model.line);
+    let voltages = r.model.line_voltages();
     let editable = r.model.can_edit().is_ok() || r.model.library_dir.is_none();
     {
         let e = &mut r.rule_editor;
