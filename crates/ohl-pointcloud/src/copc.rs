@@ -634,6 +634,13 @@ impl PointSource for CopcSource {
         )
     }
 
+    fn grid(&self) -> Option<crate::Grid> {
+        Some(crate::Grid {
+            scale: self.file.scale,
+            offset: self.file.offset,
+        })
+    }
+
     fn class_scheme(&self) -> Option<String> {
         self.scheme.clone()
     }

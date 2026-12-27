@@ -18,6 +18,7 @@ use ohl_lidar::Corridor;
 use ohl_pointcloud::{Gaps, ReadProgress};
 
 use crate::model::Survey;
+use crate::packed_points::PackedPoints;
 
 /// A point and its class.
 pub(crate) type Point = ([f64; 3], u8);
@@ -138,7 +139,7 @@ pub(crate) struct RunPoints<'a> {
     /// their chords that was looked for, m.
     gaps: Option<(f64, Gaps)>,
     /// The LiDAR points, and how many were read.
-    points: Vec<Point>,
+    points: PackedPoints,
     lidar: Option<u64>,
     /// The coded points of the survey file.
     coded: Vec<Point>,
@@ -170,7 +171,7 @@ impl<'a> RunPoints<'a> {
             read: None,
             noise: scheme.codes_with_role("noise"),
             gaps: None,
-            points: Vec::new(),
+            points: PackedPoints::default(),
             lidar: None,
             coded: coded(survey, wanted),
         }
@@ -212,7 +213,10 @@ impl<'a> RunPoints<'a> {
         };
         let limit = ohl_clearance::zone::time_limit(stop.count);
         let started = Instant::now();
-        let mut points: Vec<Point> = Vec::new();
+        // (Those read less far are let go first: read again, all of them.)
+        self.points = PackedPoints::default();
+        (self.lidar, self.read) = (None, None);
+        let mut points = PackedPoints::default();
         if let Some(p) = stop.progress {
             // Each read counts from nothing.
             for a in [&p.total, &p.done, &p.visited] {
@@ -220,6 +224,7 @@ impl<'a> RunPoints<'a> {
             }
         }
         let read = ohl_pointcloud::open_source(spec).and_then(|source| {
+            points = PackedPoints::new(source.grid());
             source.visit_with(
                 Some(&along(width)),
                 Some(self.wanted),
@@ -273,7 +278,7 @@ impl<'a> RunPoints<'a> {
 
     /// Gives `visit` the points of the classes asked for.
     pub fn feed(&self, classes: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)) {
-        feed(&self.points, classes, visit);
+        self.points.feed(classes, visit);
         feed(&self.coded, classes, visit);
     }
 }

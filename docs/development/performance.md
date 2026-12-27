@@ -4132,6 +4132,22 @@ whole metres; the earlier code is kept for them).
   on every core from the results so far and the results applied in the
   points' order (the same results as one point at a time). The solves
   were already spread over the cores, one wind position each.
+- **The points of Checks › Clearances on every core** (2026-12-27; the
+  zone's points above were already). The reader numbers the points and
+  hands them out in blocks of 65 536; each core has a check of its own and
+  remembers with each smallest clearance the number of its point. Put
+  together: the smallest, of equal ones the first point's; the counts are
+  whole numbers and add up in any order. No sum of lengths is involved. The
+  bound by which a wire piece is passed over radially is lowered by a
+  thousandth of a millimetre, as the vertical one was: without it, a point
+  within rounding of the limit could be counted or not by what came before
+  it (test `blocks_on_every_core_give_the_results_of_one_point_after_another`).
+- **Its points held in 13 bytes** instead of 32, and in blocks, so that no
+  list doubles as it grows (2026-12-27): whole steps of the grid the
+  survey's file is written on, counted from the block's first point. Each
+  coordinate is worked out again when a block is full and compared bit for
+  bit; a block with one that differs is held as it came (LAS and LAZ tiles
+  read directly are always held so).
 
 Measured before and after on the invented long line (10 Pa steps, 131
 solves, 10⁶ points; one run after the other on the same shared

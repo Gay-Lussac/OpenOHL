@@ -235,6 +235,16 @@ pub struct TileCounts {
     pub exact: bool,
 }
 
+/// The grid a source's coordinates lie on: each is a whole number of steps
+/// times `scale`, plus `offset` (per axis), worked out in that order.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Grid {
+    /// A step, m.
+    pub scale: [f64; 3],
+    /// The coordinate of step 0, m.
+    pub offset: [f64; 3],
+}
+
 /// Anything that delivers points by area and class: a stored cloud, LAS/LAZ
 /// tiles, or a plugin (e.g. a point database).
 pub trait PointSource {
@@ -242,6 +252,11 @@ pub trait PointSource {
     fn describe(&self) -> String;
     /// The class scheme of the points (`.ohlc` text), if known.
     fn class_scheme(&self) -> Option<String>;
+    /// The grid its coordinates lie on, when it has one (who holds many
+    /// points can hold them smaller; to be looked at, not relied on).
+    fn grid(&self) -> Option<Grid> {
+        None
+    }
     /// Calls `visit(x, y, z, class)` for the points inside `area` (all
     /// without one) of the `classes` (all without them).
     fn visit(
@@ -2676,6 +2691,13 @@ impl PointSource for CloudSource {
                 self.cloud.name, self.cloud.points
             ),
         }
+    }
+
+    fn grid(&self) -> Option<Grid> {
+        Some(Grid {
+            scale: [self.cloud.scale; 3],
+            offset: [0.0; 3],
+        })
     }
 
     fn class_scheme(&self) -> Option<String> {

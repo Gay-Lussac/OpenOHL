@@ -367,6 +367,82 @@ mod tests {
         }
     }
 
+    /// The points in blocks on several cores (2026-12-27,
+    /// [`crate::point_blocks`]): the results of one point after another
+    /// and of the check without any bound, bit for bit — the first of
+    /// equally near points (each point three times, others at the same
+    /// distance), the counts per wire and per group; however many cores
+    /// and however long the blocks; a reader that ends with an error says
+    /// it.
+    #[test]
+    fn blocks_on_every_core_give_the_results_of_one_point_after_another() {
+        let wires = wires();
+        let mut cloud = points(&wires, 20_000);
+        // The same points again, elsewhere in the order and of another
+        // class: which one is kept shows.
+        let again: Vec<_> = (cloud.iter().rev().chain(&cloud).step_by(2))
+            .map(|(p, c)| (*p, 3 + (c + 1) % 4))
+            .collect();
+        cloud.extend(again);
+        let groups: Vec<usize> = wires.iter().map(|w| w.span).collect();
+        let rules = [
+            rule("target = \"points\"\nclasses = [3, 4, 5]", 1.0, 0.2),
+            rule("target = \"points\"\nclasses = [3, 4]", 3.0, 1.0),
+        ];
+        let sets = [
+            Some(WireSet::grouped(wires.clone(), 25.0, &groups)),
+            None,
+            Some(WireSet::new(wires.clone(), 25.0)),
+        ];
+        let new = || {
+            let of = |k: usize, classes: &[u8]| {
+                let set = sets[2 * k].as_ref().unwrap();
+                PointCheck::new(&rules[k], classes, set).grouped(groups.clone())
+            };
+            vec![Some(of(0, &[3, 4, 5])), None, Some(of(1, &[3, 4]))]
+        };
+        let mut one = new();
+        for (check, set) in one.iter_mut().zip(&sets) {
+            let (Some(check), Some(set)) = (check, set) else {
+                continue;
+            };
+            for (p, c) in &cloud {
+                check.visit(set, p[0], p[1], p[2], *c);
+            }
+        }
+        let set = sets[0].as_ref().unwrap();
+        let mut old = OldPointCheck::new(&rules[0], &[3, 4, 5], set).grouped(groups.clone());
+        for (p, c) in &cloud {
+            old.visit(set, p[0], p[1], p[2], *c);
+        }
+        assert_eq!(one[0].as_ref().unwrap().results, old.results);
+        assert!(old.results.iter().any(|r| r.radial_violations > 0));
+        for (threads, size) in [(1, 64), (2, 64), (5, 977), (9, 1), (4, 1 << 20)] {
+            let mut many = new();
+            crate::point_blocks::check_points_on(threads, size, &mut many, &sets, &mut |visit| {
+                cloud.iter().for_each(|(p, c)| visit(p[0], p[1], p[2], *c));
+                Ok(())
+            })
+            .unwrap();
+            for (a, b) in many.iter().zip(&one) {
+                let (Some(a), Some(b)) = (a, b) else {
+                    assert!(a.is_none() && b.is_none());
+                    continue;
+                };
+                assert_eq!(a.results, b.results, "{threads} threads, blocks of {size}");
+                assert_eq!(a.group_violations, b.group_violations);
+                assert_eq!((a.offered, a.results.len()), (b.offered, wires.len()));
+            }
+        }
+        let stopped = crate::point_blocks::check_points_on(3, 8, &mut new(), &sets, &mut |visit| {
+            cloud[..100]
+                .iter()
+                .for_each(|(p, c)| visit(p[0], p[1], p[2], *c));
+            Err("stopped".into())
+        });
+        assert_eq!(stopped, Err("stopped".to_owned()));
+    }
+
     #[test]
     fn the_point_check_gives_the_results_of_before() {
         let wires = wires();

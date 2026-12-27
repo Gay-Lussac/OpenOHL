@@ -1105,25 +1105,82 @@ impl PointCheck {
     /// Takes one point into account.
     pub fn visit(&mut self, wires: &WireSet, x: f64, y: f64, z: f64, class: u8) {
         let mut events = std::mem::take(&mut self.scratch);
+        self.visit_as(wires, self.offered + 1, [x, y, z], class, &mut events);
+        self.scratch = events;
+    }
+
+    /// [`PointCheck::visit`] of a point numbered `number` (above every
+    /// number before it); what it did, in `events`. False when its class is
+    /// not checked.
+    pub(crate) fn visit_as(
+        &mut self,
+        wires: &WireSet,
+        number: u64,
+        [x, y, z]: P3,
+        class: u8,
+        events: &mut Vec<PointEvent>,
+    ) -> bool {
         let mut best = std::mem::take(&mut self.best);
         events.clear();
-        self.offered += 1;
-        let taken = self.eval(
-            wires,
-            &mut best,
-            None,
-            self.offered,
-            x,
-            y,
-            z,
-            class,
-            &mut events,
-        );
+        self.offered = number;
+        let taken = self.eval(wires, &mut best, None, number, x, y, z, class, events);
         self.best = best;
         if taken {
-            self.apply(&events);
+            self.apply(events);
         }
-        self.scratch = events;
+        taken
+    }
+
+    /// The same check with no point taken yet (for another core).
+    pub(crate) fn fresh(&self) -> Self {
+        Self {
+            rule: self.rule.clone(),
+            band: self.band,
+            classes: self.classes,
+            results: (self.results.iter())
+                .map(|r| WireResult::with(r.required))
+                .collect(),
+            groups: self.groups.clone(),
+            taken: 0,
+            counted: vec![[0; 2]; self.counted.len()],
+            group_violations: vec![[0; 2]; self.group_violations.len()],
+            best: vec![Best::NONE; self.best.len()],
+            offered: 0,
+            measures: self.measures,
+            scratch: Vec::new(),
+        }
+    }
+
+    /// Takes in what `other` (the same check, [`PointCheck::fresh`]) found
+    /// of other points: the smaller clearance of each wire, of equal ones
+    /// that of the point of the lower number (`theirs`; `ours`: those of
+    /// the clearances here, kept up); the counts added up. The caller
+    /// counts the points offered.
+    pub(crate) fn take_in(&mut self, other: Self, theirs: &[[u64; 2]], ours: &mut [[u64; 2]]) {
+        for (w, r) in other.results.into_iter().enumerate() {
+            let mine = &mut self.results[w];
+            for (m, hit) in [r.vertical, r.radial].into_iter().enumerate() {
+                let Some(hit) = hit else { continue };
+                let best = &mut self.best[w].d[m];
+                let sooner = hit.distance == *best && theirs[w][m] < ours[w][m];
+                if hit.distance < *best || sooner {
+                    *best = hit.distance;
+                    ours[w][m] = theirs[w][m];
+                    if m == 0 {
+                        mine.vertical = Some(hit);
+                    } else {
+                        mine.radial = Some(hit);
+                    }
+                }
+            }
+            mine.vertical_violations += r.vertical_violations;
+            mine.radial_violations += r.radial_violations;
+        }
+        for (g, o) in self.group_violations.iter_mut().zip(other.group_violations) {
+            g[0] += o[0];
+            g[1] += o[1];
+        }
+        self.taken += other.taken;
     }
 
     /// What the point (x, y, z) of `class`, number `stamp` (above every
@@ -1237,7 +1294,10 @@ impl PointCheck {
                 // A screen's within its band ([`Required::radial_reach`]).
                 let reach = (required.radial_reach() + self.rule.search_margin).min(wires.reach);
                 let lower = box_distance(p, a, b) - radius - off;
-                if lower <= reach && !idle(1, lower, best) {
+                // (Less the rounding of either, as the vertical's: whether
+                // the piece is passed over then never decides anything,
+                // whatever points came before.)
+                if lower <= reach && !idle(1, lower - BOUND_EPS, best) {
                     // The centre line first: subconductors only when within
                     // reach.
                     let (q, _) = closest_on_segment(p, a, b);

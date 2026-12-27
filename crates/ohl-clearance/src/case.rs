@@ -497,12 +497,10 @@ pub fn check_case(
             }
         }
         let wanted: Vec<u8> = (0..=255u8).filter(|c| wanted[*c as usize]).collect();
-        feed(&wanted, &mut |x, y, z, c| {
-            for (check, set) in point_checks.iter_mut().zip(&sets) {
-                if let (Some(check), Some(set)) = (check, set) {
-                    check.visit(set, x, y, z, c);
-                }
-            }
+        // On every core, to the bit as one point after another
+        // (2026-12-27).
+        crate::point_blocks::check_points(&mut point_checks, &sets, &mut |visit| {
+            feed(&wanted, visit)
         })?;
     }
 
