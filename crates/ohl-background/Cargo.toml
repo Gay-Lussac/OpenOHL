@@ -15,6 +15,8 @@ serde.workspace = true
 serde_json.workspace = true
 rusqlite = { version = "0.41", features = ["bundled"] }
 zstd = "0.14"
+# The digest of a tile kept on this computer (cache.rs).
+sha2 = "0.10"
 # Height tiles packed again for browsers (height::for_browsers).
 flate2 = "1"
 # Reading orthophotos and writing their tiles (JPEG).
