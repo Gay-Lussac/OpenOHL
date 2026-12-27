@@ -103,10 +103,7 @@ pub(super) fn check_page_windows(ctx: &egui::Context, r: &mut Ready) {
     // The window's own page of the user guide (2026-11-15).
     if let Some(anchor) = r.loads.guide.take() {
         let (page, anchor) = crate::loads::guide(anchor);
-        r.status = Some(match crate::help::open_section(page, anchor) {
-            Ok(m) => (format!("user guide opened: {m}"), false),
-            Err(e) => (e, true),
-        });
+        r.status = Some(crate::help::section_opened(page, anchor));
     }
     // Make these a group…: the structures in no group selected, Load
     // cases per group opened (New group, Add the selected).
@@ -329,12 +326,10 @@ impl Ready {
     ) {
         if let Some(section) = out.guide {
             // Their own page (2026-11-12).
-            self.status = Some(
-                match crate::help::open_section(crate::phase_distance::GUIDE, section) {
-                    Ok(m) => (format!("user guide opened: {m}"), false),
-                    Err(e) => (e, true),
-                },
-            );
+            self.status = Some(crate::help::section_opened(
+                crate::phase_distance::GUIDE,
+                section,
+            ));
         }
         if let Some((what, command)) = out.apply {
             self.perform(crate::edit::Action::Command { what, command });
@@ -501,12 +496,10 @@ pub(crate) fn field_request(
 pub(crate) fn wire_tensions_out(r: &mut Ready, out: crate::wire_tensions::Out) {
     if let Some(section) = out.guide {
         // Its own page (2026-11-12).
-        r.status = Some(
-            match crate::help::open_section(crate::wire_tensions::GUIDE, section) {
-                Ok(m) => (format!("user guide opened: {m}"), false),
-                Err(e) => (e, true),
-            },
-        );
+        r.status = Some(crate::help::section_opened(
+            crate::wire_tensions::GUIDE,
+            section,
+        ));
     }
     if let Some(target) = out.go {
         r.go_to(target.clone());
@@ -591,10 +584,7 @@ pub(crate) fn internal_clearances_out(r: &mut Ready, out: crate::internal_cleara
     // The window's own page of the user guide (2026-11-12).
     if let Some(anchor) = out.guide {
         let (page, anchor) = crate::internal_clearances::guide(anchor);
-        r.status = Some(match crate::help::open_section(page, anchor) {
-            Ok(m) => (format!("user guide opened: {m}"), false),
-            Err(e) => (e, true),
-        });
+        r.status = Some(crate::help::section_opened(page, anchor));
     }
     if let Some((plugin, p)) = out.plugin_preset
         && let Some(wc) = &p.weather
@@ -653,10 +643,7 @@ pub(crate) fn clearance_zone_out(
     if let Some(anchor) = out.guide {
         // Each window's own page (the radial's since 2026-11-12).
         let (page, anchor) = crate::clearance_zones::guide(measure, anchor);
-        r.status = Some(match crate::help::open_section(page, anchor) {
-            Ok(m) => (format!("user guide opened: {m}"), false),
-            Err(e) => (e, true),
-        });
+        r.status = Some(crate::help::section_opened(page, anchor));
     }
     if out.hide_marks && r.marks_from == MarksFrom::Zone(measure) {
         // Its window closed: its violations off the views.
@@ -1014,12 +1001,7 @@ pub fn wire_guide(anchor: &str) -> &'static str {
 /// Opens the user guide's page of the window at the section of `anchor`
 /// (said in the status line).
 fn open_wire_guide(r: &mut Ready, anchor: &str) {
-    r.status = Some(
-        match crate::help::open_section(WIRE_GUIDE, wire_guide(anchor)) {
-            Ok(m) => (format!("user guide opened: {m}"), false),
-            Err(e) => (e, true),
-        },
-    );
+    r.status = Some(crate::help::section_opened(WIRE_GUIDE, wire_guide(anchor)));
 }
 
 /// The Clearances window (wire clearances: the line's wires among

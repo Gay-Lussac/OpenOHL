@@ -420,10 +420,7 @@ impl TabViewer for Viewer<'_> {
                         super::open_sag_limits(r, ids);
                     }
                     Some(crate::tables::TableAction::OpenGuide(page, anchor)) => {
-                        r.status = Some(match crate::help::open_section(page, anchor) {
-                            Ok(m) => (format!("manual opened: {m}"), false),
-                            Err(e) => (e, true),
-                        });
+                        r.status = Some(crate::help::section_opened(page, anchor));
                     }
                     Some(crate::tables::TableAction::ShowCase(_)) | None => {}
                 }
