@@ -146,7 +146,9 @@ type's string of the same label, whole. What is left out: the shapes the
 type gives that string, where the structure's own has none (strings changed
 before 2026-12-27 lost them). Why it can be unsafe: a horn or a ring not
 measured may stand nearer than the parts that are. What makes it safe: the
-shapes given again. Said per structure where the string has no shape at
+shapes given again (the button **Take the type's shapes back** of the
+[results](../user-guide/internal-clearances.md#the-results)). Said per
+structure where the string has no shape at
 all, or has the same library entry as the type's string. Not said where the
 string has another entry with shapes of its own, some shapes of its own, or
 another label: these may be meant, and cannot be told from a loss.

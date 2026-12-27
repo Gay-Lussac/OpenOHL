@@ -581,6 +581,19 @@ pub(crate) fn internal_clearances_out(r: &mut Ready, out: crate::internal_cleara
     if let Some(study) = out.convert {
         convert_group_study(r, &study);
     }
+    // Strings given their type's shapes again (one undoable change,
+    // 2026-12-27).
+    if let Some(lost) = out.shapes_back {
+        match crate::internal_clearances::shapes_back(&r.model, &lost) {
+            // As it is: no string of the structure is given a library entry
+            // on the way (`perform` would).
+            Ok(Some((what, command))) => {
+                r.perform_one(crate::edit::Action::Command { what, command });
+            }
+            Ok(None) => r.status = Some(("nothing to give again".into(), false)),
+            Err(e) => r.status = Some((e, true)),
+        }
+    }
     // The window's own page of the user guide (2026-11-12).
     if let Some(anchor) = out.guide {
         let (page, anchor) = crate::internal_clearances::guide(anchor);

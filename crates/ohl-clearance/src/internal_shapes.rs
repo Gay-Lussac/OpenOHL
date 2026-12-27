@@ -19,38 +19,73 @@
 use std::collections::BTreeMap;
 
 use ohl_line::Line;
-use ohl_structures::{InsulatorLibrary, StructureLibrary};
+use ohl_structures::{InsulatorLibrary, StringShape, StructureLibrary};
 
-use crate::internal::StructureBody;
+/// The button that takes them back, as OHL-Design names it.
+pub const TAKE_BACK: &str = "Take the type's shapes back";
 
-/// The NOT ON THE SAFE SIDE notes on `line` (resolved, each structure under
-/// the id its type is read by: `ohl_loads::route_types::reading_types`): one
-/// per structure of `bodies` holding strings without the shapes its type
-/// gives them.
-pub fn notes(
+/// The strings of a structure without the shapes its type gives them.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Lost {
+    /// The structure.
+    pub structure: String,
+    /// Its structure type, as its type is read.
+    pub structure_type: String,
+    /// Its strings: label, the shapes the type gives it.
+    pub strings: Vec<(String, Vec<StringShape>)>,
+}
+
+impl Lost {
+    /// NOT ON THE SAFE SIDE: what is left out, why it can be unsafe, what
+    /// makes it safe.
+    pub fn note(&self) -> String {
+        let strings: Vec<String> = self
+            .strings
+            .iter()
+            .map(|(label, shapes)| {
+                let names: Vec<&str> = shapes.iter().map(|x| x.name.as_str()).collect();
+                format!("{label} ({})", names.join(", "))
+            })
+            .collect();
+        format!(
+            "NOT ON THE SAFE SIDE: {}: {} string(s) of its own without the shapes structure type \
+             {} gives them: {}. Left out: those shapes, so what stands nearer than the parts \
+             measured is not seen and the real distances can be smaller (strings changed before \
+             2026-12-27 lost them). To make it safe: the button {TAKE_BACK} (OHL-Design, Checks › \
+             Internal clearances), which changes nothing else, then run again; or Back to the \
+             type's strings in the string's window (their other changes go), or a library entry \
+             with these shapes",
+            self.structure,
+            strings.len(),
+            self.structure_type,
+            strings.join("; ")
+        )
+    }
+}
+
+/// The strings of `line` that lost their type's shapes (the module says
+/// which), of the structures `checked`. `line`: resolved, each structure
+/// under the id its type is read by
+/// (`ohl_loads::route_types::reading_types`).
+pub fn lost(
     line: &Line,
     types: &StructureLibrary,
     insulators: &InsulatorLibrary,
-    bodies: &[StructureBody],
-) -> Vec<String> {
+    checked: impl Fn(&str) -> bool,
+) -> Vec<Lost> {
     let mut out = Vec::new();
-    // The strings with shapes of each type, by label: most have none.
+    // The strings with shapes of each type: most have none.
     let mut shaped: BTreeMap<&str, Vec<&ohl_structures::structures::TypeString>> = BTreeMap::new();
-    let checked: std::collections::HashSet<&str> =
-        bodies.iter().map(|b| b.structure.as_str()).collect();
-    for s in &line.structures {
+    for s in line.structures.iter().filter(|s| checked(&s.id)) {
         let Some(id) = s.structure_type.as_deref() else {
             continue;
         };
-        if !checked.contains(s.id.as_str()) {
-            continue;
-        }
         let of_type = shaped.entry(id).or_insert_with(|| {
             let strings = types.get(id).map(|t| t.strings.as_slice());
             let strings = strings.unwrap_or_default().iter();
             strings.filter(|x| !x.shapes.is_empty()).collect()
         });
-        let mut lost = Vec::new();
+        let mut strings = Vec::new();
         for given in of_type.iter() {
             let Some(own) = s.string(&given.label) else {
                 continue;
@@ -63,23 +98,15 @@ pub fn notes(
             let entry = own.insulator.as_deref().and_then(|i| insulators.get(i));
             if own.insulator == given.insulator || entry.is_none_or(|a| a.volumes.shapes.is_empty())
             {
-                let names: Vec<&str> = given.shapes.iter().map(|x| x.name.as_str()).collect();
-                lost.push(format!("{} ({})", own.label, names.join(", ")));
+                strings.push((own.label.clone(), given.shapes.clone()));
             }
         }
-        if !lost.is_empty() {
-            out.push(format!(
-                "NOT ON THE SAFE SIDE: {}: {} string(s) of its own without the shapes structure \
-                 type {} gives them: {}. Left out: those shapes, so what stands nearer than the \
-                 parts measured is not seen and the real distances can be smaller (strings \
-                 changed before 2026-12-27 lost them). To make it safe: Back to the type's \
-                 strings in the string's window (their other changes go), or a library entry \
-                 with these shapes",
-                s.id,
-                lost.len(),
-                s.structure_type.as_deref().unwrap_or_default(),
-                lost.join("; ")
-            ));
+        if !strings.is_empty() {
+            out.push(Lost {
+                structure: s.id.clone(),
+                structure_type: id.to_owned(),
+                strings,
+            });
         }
     }
     out
@@ -89,7 +116,7 @@ pub fn notes(
 mod tests {
     use super::*;
     use ohl_line::InsulatorString;
-    use ohl_structures::{ElectricalState, LibraryItem as _, ShapeKind, StringShape};
+    use ohl_structures::{ElectricalState, LibraryItem as _, ShapeKind};
     use std::path::Path;
 
     fn horn() -> StringShape {
@@ -98,7 +125,7 @@ mod tests {
 
     /// The typed example, the strings S1 and S11 of T2's type with a horn;
     /// the insulator library: `bare` without volumes, `shaped` with.
-    fn example() -> (Line, StructureLibrary, InsulatorLibrary, Vec<StructureBody>) {
+    fn example() -> (Line, StructureLibrary, InsulatorLibrary) {
         let ex = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/synthetic-line");
         let line = Line::load(&ex.join("synthetic-line-typed.ohl.json")).unwrap();
         let mut types = StructureLibrary::default();
@@ -130,23 +157,15 @@ mod tests {
             let a = ohl_structures::InsulatorAssembly::parse(&p, &text).unwrap();
             insulators.insert(&p, a).unwrap();
         }
-        let bodies = line
-            .structures
-            .iter()
-            .map(|s| StructureBody {
-                structure: s.id.clone(),
-                members: Vec::new(),
-            })
-            .collect();
-        (line, types, insulators, bodies)
+        (line, types, insulators)
     }
 
     /// Of a structure's strings only those without the shapes their type
     /// gives them are said, and none that may be meant.
     #[test]
     fn strings_that_lost_their_types_shapes_are_said() {
-        let (line, types, insulators, bodies) = example();
-        let said = |edit: &dyn Fn(&mut ohl_line::Structure, InsulatorString), bodies: &[_]| {
+        let (line, types, insulators) = example();
+        let said = |edit: &dyn Fn(&mut ohl_line::Structure, InsulatorString), checked: bool| {
             let mut line = line.clone();
             let own = line.resolve(&types, &insulators).unwrap();
             let mut own = own.structure("T2").unwrap().string("S1").unwrap().clone();
@@ -154,18 +173,19 @@ mod tests {
             let s = line.structures.iter_mut().find(|s| s.id == "T2").unwrap();
             edit(s, own);
             let line = line.resolve(&types, &insulators).unwrap();
-            notes(&line, &types, &insulators, bodies)
+            let found = lost(&line, &types, &insulators, |_| checked);
+            found.iter().map(Lost::note).collect::<Vec<_>>()
         };
         // The type's own strings.
-        assert!(said(&|_, _| {}, &bodies).is_empty());
+        assert!(said(&|_, _| {}, true).is_empty());
         // Its own, as saved before.
-        let found = said(&|s, x| s.strings.push(x), &bodies);
+        let found = said(&|s, x| s.strings.push(x), true);
         assert_eq!(found.len(), 1, "{found:?}");
         assert!(
             found[0].starts_with(
                 "NOT ON THE SAFE SIDE: T2: 1 string(s) of its own without the shapes structure \
                  type type-02 gives them: S1 (horn). Left out:"
-            ) && found[0].contains("Back to the type's strings"),
+            ) && found[0].contains("To make it safe: the button Take the type's shapes back"),
             "{found:?}"
         );
         assert!(ohl_document::is_warning(&found[0]));
@@ -178,20 +198,20 @@ mod tests {
                 })
             }
         };
-        assert_eq!(said(&with("bare"), &bodies).len(), 1);
+        assert_eq!(said(&with("bare"), true).len(), 1);
         // Another entry with volumes, a shape of its own, a string taken
         // away and made anew, a structure not checked: not said.
-        assert!(said(&with("shaped"), &bodies).is_empty());
+        assert!(said(&with("shaped"), true).is_empty());
         let own_shape = |s: &mut ohl_line::Structure, mut x: InsulatorString| {
             x.shapes = vec![horn()];
             s.strings.push(x);
         };
-        assert!(said(&own_shape, &bodies).is_empty());
+        assert!(said(&own_shape, true).is_empty());
         let anew = |s: &mut ohl_line::Structure, x: InsulatorString| {
             s.omit.push(x.label.clone());
             s.strings.push(x);
         };
-        assert!(said(&anew, &bodies).is_empty());
-        assert!(said(&|s, x| s.strings.push(x), &[]).is_empty());
+        assert!(said(&anew, true).is_empty());
+        assert!(said(&|s, x| s.strings.push(x), false).is_empty());
     }
 }

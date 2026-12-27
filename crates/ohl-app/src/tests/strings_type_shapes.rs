@@ -122,26 +122,9 @@ fn a_string_renamed_in_the_window_keeps_its_own_shapes() {
     assert_eq!(shapes(&m, &line, "T2", "P11"), was);
 }
 
-/// A line saved with a string that lost its type's shapes: said where the
-/// internal clearances are run; on the type's own strings nothing is.
-#[test]
-fn the_internal_clearances_say_a_string_without_its_types_shapes() {
-    let run = |m: &model::Model| {
-        let case = m.cases[0].case.name.clone();
-        let mut w: crate::internal_clearances::InternalClearancesWindow =
-            crate::check_ui::with_rules(vec![ohl_clearance::internal::InternalRule {
-                cases: vec![case],
-                distance: ohl_clearance::rules::Requirement::Fixed(0.5),
-                ..ohl_clearance::internal::InternalRule::blank("invented")
-            }]);
-        w.start(m, &egui::Context::default());
-        super::worked_fields::wait(&mut w.job);
-        let notes = w.job.result.take().unwrap().unwrap().report.notes;
-        let lost = |n: &String| n.contains("without the shapes structure type type-02 gives them");
-        notes.into_iter().filter(lost).collect::<Vec<_>>()
-    };
-    assert!(run(&horned("type-shapes-kept")).is_empty());
-    let m = horned_with("type-shapes-lost", |line| {
+/// [`horned`], its T2 saved with a string S1 of its own that lost the horn.
+fn lost(name: &str) -> model::Model {
+    horned_with(name, |line| {
         let s = line.structures.iter_mut().find(|s| s.id == "T2").unwrap();
         let [x, y, z] = s.position;
         s.wires.push(ohl_line::WirePoint {
@@ -156,15 +139,155 @@ fn the_internal_clearances_say_a_string_without_its_types_shapes() {
             top: "A1".into(),
             wire: "W1".into(),
             length: 3.5,
-            weight: 900.0,
+            weight: 912.0,
             ..Default::default()
         });
-    });
-    let said = run(&m);
+    })
+}
+
+/// The window's rule: 0.5 m in the first weather case.
+fn rule(m: &model::Model) -> ohl_clearance::internal::InternalRule {
+    ohl_clearance::internal::InternalRule {
+        cases: vec![m.cases[0].case.name.clone()],
+        distance: ohl_clearance::rules::Requirement::Fixed(0.5),
+        ..ohl_clearance::internal::InternalRule::blank("invented")
+    }
+}
+
+/// The notes on lost shapes among `notes`.
+fn of_shapes(notes: &[String]) -> Vec<String> {
+    let lost = |n: &&String| n.contains("without the shapes structure type type-02 gives them");
+    notes.iter().filter(lost).cloned().collect()
+}
+
+/// A line saved with a string that lost its type's shapes: said where the
+/// internal clearances are run; on the type's own strings nothing is.
+#[test]
+fn the_internal_clearances_say_a_string_without_its_types_shapes() {
+    let run = |m: &model::Model| {
+        let mut w: crate::internal_clearances::InternalClearancesWindow =
+            crate::check_ui::with_rules(vec![rule(m)]);
+        w.start(m, &egui::Context::default());
+        super::worked_fields::wait(&mut w.job);
+        of_shapes(&w.job.result.take().unwrap().unwrap().report.notes)
+    };
+    assert!(run(&horned("type-shapes-kept")).is_empty());
+    let said = run(&lost("type-shapes-lost"));
     assert_eq!(said.len(), 1, "{said:?}");
     assert!(
         said[0].starts_with("NOT ON THE SAFE SIDE: T2: 1 string(s)")
-            && said[0].contains("S1 (horn)"),
+            && said[0].contains("S1 (horn)")
+            && said[0].contains("To make it safe: the button Take the type's shapes back"),
         "{said:?}"
     );
+}
+
+/// Runs the window's check in `h`: the notes on lost shapes.
+fn checked(h: &mut Harness<'_, App>) -> Vec<String> {
+    let ctx = h.ctx.clone();
+    let r = h.state_mut().ready().unwrap();
+    r.internal_clearances.show(&r.model);
+    r.internal_clearances.rules = vec![rule(&r.model)];
+    // (A run keeps the result before it until it is done.)
+    r.internal_clearances.job.result = None;
+    r.internal_clearances.start(&r.model, &ctx);
+    super::worked_fields::wait(&mut r.internal_clearances.job);
+    let Some(Ok(done)) = &r.internal_clearances.job.result else {
+        panic!("no result");
+    };
+    let said = of_shapes(&done.report.notes);
+    h.run_steps(6);
+    said
+}
+
+const BUTTON: &str = "Take the type's shapes back (1 string(s))";
+
+/// The button beside the note: the string named gets the shapes its type
+/// gives it, nothing else of the line changes, one undo takes it back; on a
+/// route not worked on it is refused as any edit is.
+#[test]
+fn the_types_shapes_are_taken_back_with_a_button() {
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1500.0, 1000.0))
+        .build_eframe(|_| App::with_model(lost("type-shapes-back"), None));
+    h.run();
+    assert_eq!(checked(&mut h).len(), 1);
+    let stored = |h: &mut Harness<'_, App>| {
+        let r = h.state_mut().ready().unwrap();
+        r.model.stored_line().unwrap().clone()
+    };
+    let before = stored(&mut h);
+
+    // The string's route not worked on: nothing changes.
+    let tick = |h: &mut Harness<'_, App>, id: &str| {
+        let r = h.state_mut().ready().unwrap();
+        r.model.tick_routes(&[id.to_owned()].into()).unwrap();
+        h.run_steps(4);
+    };
+    tick(&mut h, "branch");
+    h.get_by_label(BUTTON).click();
+    h.run_steps(4);
+    let r = h.state_mut().ready().unwrap();
+    assert!(r.status.as_ref().unwrap().1, "{:?}", r.status);
+    r.model.route_asked = None;
+    assert_eq!(stored(&mut h), before);
+    tick(&mut h, "main");
+
+    h.get_by_label(BUTTON).click();
+    h.run_steps(4);
+    let after = stored(&mut h);
+    let mut wanted = before.clone();
+    let s = wanted.structures.iter_mut().find(|s| s.id == "T2").unwrap();
+    let r = h.state_mut().ready().unwrap();
+    let of_type = r.model.types.as_ref().unwrap().0.get("type-02").unwrap();
+    let given = of_type.strings.iter().find(|x| x.label == "S1").unwrap();
+    assert_eq!(given.shapes.len(), 1);
+    let own = s.strings.iter_mut().find(|x| x.label == "S1").unwrap();
+    own.shapes.clone_from(&given.shapes);
+    assert_eq!(after, wanted, "its shapes, nothing else");
+    // The button is gone, and what to do next is said.
+    assert!(h.query_by_label(BUTTON).is_none());
+    h.get_by_label("The strings named have their type's shapes: run again.");
+
+    h.state_mut()
+        .ready()
+        .unwrap()
+        .perform(crate::edit::Action::Undo);
+    h.run_steps(4);
+    assert_eq!(stored(&mut h), before, "one undo");
+    h.get_by_label(BUTTON);
+    h.state_mut()
+        .ready()
+        .unwrap()
+        .perform(crate::edit::Action::Redo);
+    h.run_steps(4);
+    assert!(checked(&mut h).is_empty(), "run again: nothing said");
+}
+
+/// The note and its button, for the user guide:
+/// `internal-clearances-shapes-back.png`, with `OHL_SHOTS` naming a folder
+/// (made as `USER=tester`); without it (or a GPU), nothing.
+#[test]
+fn the_types_shapes_button_rendered_for_the_user_guide() {
+    let Some(dir) =
+        ohl_core::env::var_os("OHL_SHOTS").filter(|_| ohl_render::headless_device().is_ok())
+    else {
+        return;
+    };
+    assert_eq!(crate::files::user(), "tester", "made with USER=tester");
+    let size = egui::vec2(1300.0, 1000.0);
+    let mut h = Harness::builder()
+        .with_size(size)
+        .wgpu()
+        .build_eframe(|cc| App::with_model(lost("type-shapes-shot"), cc.wgpu_render_state.clone()));
+    h.run();
+    checked(&mut h);
+    h.input_mut().events.push(egui::Event::PointerGone);
+    h.run_steps(2);
+    let image = h.render().unwrap();
+    let ppp = image.width() as f32 / size.x;
+    let rect = super::tool_shots::window_rect(&h, "Internal clearances").expect("the window");
+    super::tool_shots::crop(&image, rect, ppp)
+        .save(PathBuf::from(dir).join("internal-clearances-shapes-back.png"))
+        .unwrap();
 }

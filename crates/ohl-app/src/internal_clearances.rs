@@ -19,6 +19,7 @@
 
 use eframe::egui;
 use ohl_clearance::internal::{self, InternalReport, InternalRule, StructureBody};
+use ohl_clearance::internal_shapes::{self, Lost, TAKE_BACK};
 use ohl_clearance::rules::{PresetCheck, RuleSet};
 
 use crate::check_help as help;
@@ -49,6 +50,9 @@ pub struct Report {
     /// internal clearance report, O34 part 3), kept from what the check
     /// read.
     pub views: Vec<ohl_clearance::internal_view::InternalView>,
+    /// The strings without the shapes their type gives them, said in the
+    /// notes: [`TAKE_BACK`].
+    pub lost: Vec<Lost>,
 }
 
 /// What the window asks of the app.
@@ -63,6 +67,8 @@ pub struct Out {
     /// The weather case groups' wind study to copy into the structures'
     /// local conditions (one undoable command; [`GroupStudy::command`]).
     pub convert: Option<GroupStudy>,
+    /// The strings to give their type's shapes again ([`shapes_back`]).
+    pub shapes_back: Option<Vec<Lost>>,
     /// A section of the window's user guide page to open ([`guide`]).
     pub guide: Option<&'static str>,
 }
@@ -144,6 +150,92 @@ pub struct InternalClearancesWindow {
     pub common: check_ui::RulesWindow<InternalRule, Report>,
     /// The cases' field of the wind study as typed.
     study_cases_text: Option<String>,
+    /// Those of the last run's strings without their type's shapes that are
+    /// still without, and what they were worked out for: the run, the line,
+    /// the libraries.
+    still_lost: ([u64; 3], Vec<Lost>),
+}
+
+/// Those of `named` (a run's) that are without their type's shapes in the
+/// line as it is now, with the shapes the type gives now.
+fn still_lost(model: &Model, named: &[Lost]) -> Vec<Lost> {
+    let Some((types, insulators)) = model.types.as_ref() else {
+        return Vec::new();
+    };
+    if named.is_empty() {
+        return Vec::new();
+    }
+    let labels: std::collections::HashMap<&str, Vec<&str>> = named
+        .iter()
+        .map(|l| {
+            let labels = l.strings.iter().map(|x| x.0.as_str()).collect();
+            (l.structure.as_str(), labels)
+        })
+        .collect();
+    let reading = ohl_loads::route_types::reading_types(&model.line);
+    let mut now = internal_shapes::lost(&reading, types, insulators, |id| labels.contains_key(id));
+    for l in &mut now {
+        let of = &labels[l.structure.as_str()];
+        l.strings.retain(|x| of.contains(&x.0.as_str()));
+    }
+    now.retain(|l| !l.strings.is_empty());
+    now
+}
+
+/// How many strings `lost` names.
+fn strings_of(lost: &[Lost]) -> usize {
+    lost.iter().map(|l| l.strings.len()).sum()
+}
+
+/// The strings `lost` names given their type's shapes, nothing else of them
+/// changed: what it does in words and one command (none: nothing to do).
+pub(crate) fn shapes_back(
+    model: &Model,
+    lost: &[Lost],
+) -> Result<Option<(String, ohl_session::Command)>, String> {
+    let stored = model
+        .stored_line()
+        .ok_or("the project cannot be edited here")?;
+    let mut commands = Vec::new();
+    let mut named = Vec::new();
+    for l in lost {
+        let Some(mut s) = stored.structure(&l.structure).cloned() else {
+            continue;
+        };
+        let mut given = Vec::new();
+        for (label, shapes) in &l.strings {
+            if let Some(x) = s
+                .strings
+                .iter_mut()
+                .find(|x| x.label == *label && x.shapes.is_empty())
+            {
+                x.shapes.clone_from(shapes);
+                given.push(label.as_str());
+            }
+        }
+        if given.is_empty() {
+            continue;
+        }
+        named.push(format!("{} {}", l.structure, given.join(", ")));
+        commands.push(ohl_session::Command::Put {
+            kind: ohl_session::Kind::Structure,
+            id: s.id.clone(),
+            value: serde_json::to_value(&s).map_err(|e| e.to_string())?,
+            ord: None,
+        });
+    }
+    if commands.is_empty() {
+        return Ok(None);
+    }
+    let more = named.len().saturating_sub(6);
+    named.truncate(6);
+    if more > 0 {
+        named.push(format!("{more} structures more"));
+    }
+    Ok(Some((
+        format!("the type's shapes given again: {}", named.join("; ")),
+        ohl_session::Command::Batch { commands },
+    )))
 }
 
 impl std::ops::Deref for InternalClearancesWindow {
@@ -558,8 +650,10 @@ impl InternalClearancesWindow {
             model.types.as_ref().map_or(&empty, |(_, i)| i),
         );
         // Strings that lost the shapes their type gives them (2026-12-27).
-        let lost_shapes = model.types.as_ref().map_or_else(Vec::new, |(t, i)| {
-            ohl_clearance::internal_shapes::notes(&reading, t, i, &bodies)
+        let lost = model.types.as_ref().map_or_else(Vec::new, |(t, i)| {
+            let with_body: std::collections::HashSet<&str> =
+                bodies.iter().map(|b| b.structure.as_str()).collect();
+            internal_shapes::lost(&reading, t, i, |id| with_body.contains(id))
         });
         drop(reading);
         let filter = ohl_weather::CaseFilter::default();
@@ -614,7 +708,7 @@ impl InternalClearancesWindow {
             notes.extend(local.with_reference());
             notes.extend(ohl_line::bimetallic_notes(local.line(), &library));
             notes.extend(study.notes.iter().cloned());
-            notes.extend(lost_shapes);
+            notes.extend(lost.iter().map(Lost::note));
             for case in &cases {
                 if cancel.is_cancelled() {
                     return Err("cancelled".into());
@@ -709,6 +803,7 @@ impl InternalClearancesWindow {
                 report,
                 rules,
                 views: drawn,
+                lost,
             })
         });
     }
@@ -848,7 +943,7 @@ impl InternalClearancesWindow {
                     check_ui::Tab::Results => {
                         check_ui::results_area(ui, "internal-clearances-window", |ui| {
                             guide = guide.or(help::heading(ui, "Results", anchors::RESULTS));
-                            self.results_ui(ui, &stale, &mut run, &mut out);
+                            self.results_ui(ui, model, &stale, &mut run, &mut out);
                         })
                     }
                 }
@@ -1183,6 +1278,7 @@ impl InternalClearancesWindow {
     fn results_ui(
         &mut self,
         ui: &mut egui::Ui,
+        model: &Model,
         stale: &Option<String>,
         run: &mut bool,
         out: &mut Out,
@@ -1251,7 +1347,40 @@ impl InternalClearancesWindow {
         }
         // The red ones in sight, the others folded (2026-12-27: as in every
         // check window; before, all of them, orange and grey).
-        check_ui::notes_fold(ui, "internal-clearance-rows", &report.report.notes);
+        check_ui::notes_in_sight(ui, "internal-clearance-rows", &report.report.notes);
+        if !report.lost.is_empty() {
+            let key = [
+                self.common.job.generation,
+                model.line_version,
+                model.revisions.libraries,
+            ];
+            if self.still_lost.0 != key {
+                self.still_lost = (key, still_lost(model, &report.lost));
+            }
+            let lost = &self.still_lost.1;
+            let n = strings_of(lost);
+            if n > 0 {
+                let why = model.can_edit().err();
+                let button = egui::Button::new(format!("{TAKE_BACK} ({n} string(s))"));
+                let r = ui
+                    .add_enabled(why.is_none(), button)
+                    .on_hover_text(
+                        "The strings the note names get the shapes their structure type gives \
+                         them; nothing else of them changes. One change: Edit › Undo takes it \
+                         back. Then run again.",
+                    )
+                    .on_disabled_hover_text(why.unwrap_or_default());
+                if r.clicked() {
+                    out.shapes_back = Some(lost.clone());
+                }
+            } else {
+                ui.label(
+                    egui::RichText::new("The strings named have their type's shapes: run again.")
+                        .small(),
+                );
+            }
+        }
+        check_ui::rest_fold(ui, "internal-clearance-rows", &report.report.notes);
         if !report.report.not_checked.is_empty() {
             egui::CollapsingHeader::new(format!(
                 "{} structure(s) not checked",

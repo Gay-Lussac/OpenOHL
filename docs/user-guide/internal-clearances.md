@@ -316,10 +316,20 @@ Not on the safe side, and said in the results each time it applies:
   without the shapes its structure type gives it. Its horns or rings are
   not measured, so the real distances can be smaller (*NOT ON THE SAFE
   SIDE: T2: 1 string(s) of its own without the shapes structure type
-  type-02 gives them: S1 (horn) …*). Give them again: **Back to the type's
-  strings** in the [string's window](tools-general.md#edit-on-a-string)
-  (the other changes of its strings go too), or a library entry with these
-  shapes. Not said, since it may be meant: a string with another library
+  type-02 gives them: S1 (horn) …*). Give them again with the button
+  under the notes of the Results tab, **Take the type's shapes back
+  (*n* string(s))**: exactly the strings the notes name get the shapes
+  their type gives them, and nothing else of them changes. It is one
+  change (one undo), refused like any edit on a route you do not work on;
+  then **Run** again. Else **Back to the type's strings** in the
+  [string's window](tools-general.md#edit-on-a-string) (the other changes
+  of its strings go too), or a library entry with these shapes.
+
+  ![The Results tab with a red note NOT ON THE SAFE SIDE: T2: 1 string(s) of its own without the shapes structure type type-02 gives them: S1 (horn), under the notes the button Take the type's shapes back (1 string(s)), then the table of the parts too near](../images/clearances/internal-clearances-shapes-back.png)
+
+  *The note and its button, on the example line with an invented horn.*
+
+  Not said, since it may be meant: a string with another library
   entry that gives shapes of its own, one with some shapes of its own, and
   one renamed.
 - **A circuit no rule takes** because of its insulation level: *NOT

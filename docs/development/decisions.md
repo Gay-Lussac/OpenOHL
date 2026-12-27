@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (shapes taken back with a button; the Edit window shows what is stored)
+
+Built, in active development (not approved yet). Guide: [Internal
+clearances](../user-guide/internal-clearances.md), [the Edit
+window](../user-guide/structure-screen.md#its-edit-window), [the strings
+window](../user-guide/tools-general.md#edit-on-a-string). No format changes.
+
+- **Take the type's shapes back (*n* string(s))**, a button under the notes
+  of Internal clearances: the strings the notes name get the shapes their
+  structure type gives them, and nothing else changes (not even a library
+  label is given on the way). One undo; refused like any edit on a route not
+  worked on. The note names the button first.
+
 ## 2026-12-27 (shapes of strings: the Edit window, another library entry, lines saved before)
 
 Built, in active development (not approved yet). Guide: [The Strings

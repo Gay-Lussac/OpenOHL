@@ -242,12 +242,12 @@ pub fn check(a: &InternalArgs) -> Result<Checked, String> {
     let reading = ohl_loads::route_types::reading_types(&line);
     let placed = internal::structure_bodies(&reading, &bodies);
     // Strings that lost the shapes their type gives them (2026-12-27).
-    local.extend(ohl_clearance::internal_shapes::notes(
-        &reading,
-        &types,
-        &insulators,
-        &placed,
-    ));
+    let with_body: std::collections::HashSet<&str> =
+        placed.iter().map(|b| b.structure.as_str()).collect();
+    let lost = ohl_clearance::internal_shapes::lost(&reading, &types, &insulators, |id| {
+        with_body.contains(id)
+    });
+    local.extend(lost.iter().map(ohl_clearance::internal_shapes::Lost::note));
     drop(reading);
     let fits = internal::string_fits(&line, &insulators);
     let budget = ohl_core::budget::Budget::new()
