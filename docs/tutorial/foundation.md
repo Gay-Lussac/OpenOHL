@@ -210,7 +210,7 @@ Read it from the top:
 | *Calculated, not checked: no design code asked* | There is a result and no verdict. A design code you pick under **Check by** judges it, with its own factors. |
 | *To settle first: Sliding on the base: no answer* | The first thing that is open. In the wind two legs pull their pads up. Nothing presses on the ground there, so nothing can be said about sliding on it. |
 | *To settle: 3* | All that is open. The third: nobody has confirmed that this ground is the one under the structure. |
-| *NOT ON THE SAFE SIDE here: 6* | Where the answer may be too good, because of what you gave or did not give. |
+| *NOT ON THE SAFE SIDE here: 7* | Where the answer may be too good, because of what you gave or did not give. |
 | *of the structure's loads: 2* | The same, because of how the pylon was calculated. That is put right in OHL-Structure, not here. |
 | *by the methods themselves: 26* | What the methods leave out for every foundation. |
 | *Typical, assumed or not given, to be confirmed on site: 20* | The values a site has to confirm. Here it is all of them: they are invented. |
@@ -231,7 +231,7 @@ below the table.
 A click on a count opens its list. Every note says what is left out and what
 makes it safe. One of them you can settle now.
 
-1. Click *NOT ON THE SAFE SIDE here: 6*. In the list find *no stresses: they
+1. Click *NOT ON THE SAFE SIDE here: 7*. In the list find *no stresses: they
    need the modulus of elasticity of the steel*: the program knows the forces in
    the concrete and not yet the stresses.
 
@@ -247,12 +247,13 @@ answer](../images/tutorial-foundation/notes.png)
 
 3. Go back to **Calculation**. The answer is grey: *Out of date*. It was
    for the foundation as it was before.
-4. Click **Run** again. It says *NOT ON THE SAFE SIDE here: 5*: the note is
+4. Click **Run** again. It says *NOT ON THE SAFE SIDE here: 6*: the note is
    gone, and the bars have their stresses.
 5. On the page **Measures** click **Save**.
 
-The others stay, and that is right. Some need a decision (how the pit is
-filled again), some need the site. On a real job go through every one.
+The others stay, and that is right. Some need a decision (where the bars lap,
+how the pit is filled again), some need the site. On a real job go through
+every one.
 
 ## 9. The other way: micropiles
 

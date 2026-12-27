@@ -26,7 +26,7 @@ use ohl_foundation_model::bodies::Part;
 use ohl_foundation_model::inside::{What, plan_of};
 use ohl_foundation_model::plan::{P, area, cut, outline};
 
-use super::ends::{Held, Needed, SOURCE, assumed};
+use super::ends::{Held, Needed, SOURCE, assumed, in_one_piece};
 use super::{
     Cross, NOT_HELD, Of, PAD_ABOVE, PAD_ABOVE_ENDS, PAD_AROUND, PAD_BELOW, PAD_BELOW_ENDS,
     PAD_SHEAR, PLANE, Stress, rectangle,
@@ -490,6 +490,7 @@ impl Pad<'_> {
                  from there comes out above within the pad's height; safe with bent ends or hooks, \
                  or once a code's length is there",
             ),
+            in_one_piece(self.bars[usize::from(above)].iter().flatten()),
         ]);
         let about = About {
             id: if above {

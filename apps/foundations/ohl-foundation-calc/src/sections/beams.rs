@@ -16,7 +16,7 @@ use ohl_foundation_model::bends::beyond;
 use ohl_foundation_model::bodies::Part;
 use ohl_foundation_model::inside::{What, plan_of};
 
-use super::ends::{Needed, SOURCE, assumed, sheared};
+use super::ends::{Needed, SOURCE, assumed, in_one_piece, sheared};
 use super::{BEAM, BEAM_ENDS, Cross, NOT_HELD, Of, PLANE, Stress, rectangle, si};
 use crate::framed::FORCES;
 use crate::hold::{About, by_first, found, mark};
@@ -311,6 +311,7 @@ impl Beams<'_> {
             "how the footing takes over from the bars, and whether they lie in its pad or its \
              chimney over all that length, is not looked at; safe once the joint is designed",
         ));
+        said.push(in_one_piece(self.bars.iter().flatten()));
         let about = About {
             id: BEAM_ENDS,
             title: "Inside the concrete, beams: their bars held in the footings",

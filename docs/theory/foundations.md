@@ -2243,6 +2243,11 @@ and no limit for it: how much bond a concrete gives, what of a bend or a hook co
 to be are a design code's. The largest bond over the bars, the load cases and the states of the ground is
 the result.
 
+**Laps along the bars.** The bars of a beam, a pad and a block are taken as one piece each, from end to end. Bars come in
+limited lengths, and a longer one is lapped, often where it pulls most. **NOT ON THE SAFE SIDE**, and said with the longest of
+them: the bond a lap needs is not calculated, and a lap can slip or split the concrete before the steel yields. Safe with bars
+in one piece, or with laps shown to hold by a design code.
+
 | Bars | The section | The length beyond |
 |---|---|---|
 | uprights of a chimney, or its starter bars | the chimney's foot | into the pad |

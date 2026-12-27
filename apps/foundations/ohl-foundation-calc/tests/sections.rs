@@ -8,7 +8,7 @@
 use std::f64::consts::{FRAC_PI_4, FRAC_PI_8, PI};
 
 use ohl_foundation_calc::report::{document, summary};
-use ohl_foundation_calc::result::{CaseResult, Kind, MethodResult};
+use ohl_foundation_calc::result::{Assumption, CaseResult, Kind, MethodResult};
 use ohl_foundation_calc::sections::{
     BEAM, BEAM_ENDS, BLOCK, BLOCK_ENDS, BLOCK_HEADS, BLOCK_SHEAR, CHIMNEY, CHIMNEY_ENDS,
     CHIMNEY_HEADS, CHIMNEY_LAP, CHIMNEY_PRESSED, CHIMNEY_SHEAR, PAD_ABOVE, PAD_ABOVE_ENDS,
@@ -411,6 +411,8 @@ fn a_block_is_sheared_below_its_largest_moment() {
         pull / (std::f64::consts::PI * 0.02 * long),
         1e-9,
     );
+    let said = |a: &Assumption| a.here && a.text.contains("nothing is said of laps");
+    assert!(method(&bare, BLOCK_ENDS).assumptions.iter().any(said));
     let more = &method(&bare, BLOCK_ENDS).cases[0];
     assert!(of(more, "τ_b") > of(held, "τ_b"));
     // More than the ground holds: no answer, and why.
@@ -593,6 +595,12 @@ fn the_beams_of_a_frame() {
     let r = run(&into, &[load([20e3, 5e3, -300e3], [0.0; 3])]);
     let c = &r.frame.iter().find(|m| m.id == BEAM_ENDS).unwrap().cases[0];
     near(of(c, "l"), 0.5, 1e-9);
+    let ends = r.frame.iter().find(|m| m.id == BEAM_ENDS).unwrap();
+    let laps = ends
+        .assumptions
+        .iter()
+        .find(|a| a.text.contains("nothing is said of laps"));
+    assert!(laps.unwrap().here);
     near(of(c, "τ_b"), of(c, "F") / (PI * 0.02 * 0.5), 1e-9);
     // The shear up and down and the level one pull on six bars, more on those
     // that are pulled already.
@@ -752,6 +760,13 @@ fn the_bond_of_a_pads_bars() {
     near(of(c, "τ_b"), worst[0], 1e-6);
     near(of(c, "F"), worst[1], 1e-6);
     assert!((of(c, "s") - worst[2]).abs() < 1e-9);
+    // Calculated as one piece each: said, once for all of them.
+    let m = method(&r, PAD_BELOW_ENDS);
+    let laps = |m: &MethodResult| {
+        let of = |a: &&Assumption| a.here && a.text.contains("nothing is said of laps");
+        m.assumptions.iter().filter(of).count()
+    };
+    assert_eq!(laps(m), 1, "{:#?}", m.assumptions);
     // No upper bars, no such method.
     assert!(r.inside[0].methods.iter().all(|m| m.id != PAD_ABOVE_ENDS));
 }

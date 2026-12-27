@@ -23,7 +23,7 @@ use ohl_foundation_model::plan::P;
 
 use super::{Cross, NO_MODULI, NOT_HELD, Of, Stress};
 use crate::hold::mark;
-use crate::methods::{neutral, not_safe, safe};
+use crate::methods::{neutral, not_safe, not_safe_here, safe};
 use crate::plane::Load;
 use crate::result::{Assumption, CaseResult};
 use crate::value;
@@ -173,6 +173,19 @@ impl Held {
             p.governs = k == self.index;
         }
     }
+}
+
+/// Said of `bars` that nothing is said of laps for: they are calculated as
+/// they are drawn, each from end to end.
+pub(super) fn in_one_piece<'s, 'a: 's>(bars: impl Iterator<Item = &'s Cross<'a>>) -> Assumption {
+    let longest = bars.map(|b| b.bar.length).fold(0.0, f64::max);
+    not_safe_here(&format!(
+        "nothing is said of laps: every bar is taken as one piece from end to end, the longest \
+         {longest:.1} m. Bars come in limited lengths, and a longer one is lapped, often where it \
+         pulls most: the bond needed there is not calculated, and a lap can slip, or split the \
+         concrete, before the steel yields; safe with bars in one piece, or with laps shown to hold \
+         by a design code"
+    ))
 }
 
 /// What is said of every one of them; `links`: they take the shear.
