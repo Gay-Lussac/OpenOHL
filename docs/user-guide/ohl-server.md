@@ -118,7 +118,7 @@ start, except a connection string that holds a password:
 | **Address in the invitations** | empty | The name or address the others reach this computer at, without the port (empty: its address on the local network). It is part of every invitation: take one that stays the same. |
 | **Keys file** | empty | Keeps the personal invitations' key and, beside it (`FILE.tls`), the server's certificate, so that invitations still work after a restart. Keep both private. Empty: the file in the app's own folder, shown in grey. |
 | **Backup folder** | empty | Where Operations › Backups writes. Copy it to another computer too. Empty: the folder in the app's own, shown in grey. |
-| **Terrain background** | empty | A background file (`.ohlbg`) made with `ohl network background import`: the web viewer draws its aerial photos and heights under the lines. Only read, only to look at. Missing or damaged: the server runs on without it, and Operations › Settings says why. [The terrain background](server-background.md) |
+| **Terrain background** | empty | A background file (`.ohlbg`): the web viewer draws its aerial photos and heights under the lines. Only read, only to look at. Missing or damaged: the server runs on without it, and Operations › Settings says why. **Make…** makes one from photos and heights on this computer ([the window](server-background.md#make-the-background-in-ohl-server)). [The terrain background](server-background.md) |
 | **First network admin (only while the network has none)** | off | Makes **Admin** the network's first admin (as `ohl network rights bootstrap`, audited); refused once the network has one. Ticked by itself when a look or a start finds none. |
 | **Look at the database** | | Reads the database without starting: its schema and its network admins (below the buttons; red when it cannot, with what to do). |
 | **Host** | | Starts the server (*reading every line…*) and signs in to it. Red under the buttons when it cannot (the database unreachable, a migration refused without a recent backup, an **Admin** the network does not know). |
@@ -135,6 +135,7 @@ mode) asks first:
 |---|---|
 | The sentence, **(?) more**, **User guide ↗** | Says that closing stops the server and lets every user go; **User guide ↗** opens this section. |
 | *Nobody else is connected.* / *N other connection(s):* and their list | Who is let go: each user and what they follow. |
+| *Making the terrain background: N %* | Only while [tiles are made](server-background.md#make-the-background-in-ohl-server): closing stops that too; photo tiles already made are kept. Without a hosted server the window is called **Stop making the terrain background** and its button **Stop and close**. |
 | **Stop the server and close** | Lets every user go (they keep their offline work and join again once a server runs), stops the server and closes the app. |
 | **Cancel** (or Escape, or the window's ✕) | Keeps it running. The question never takes Enter. |
 

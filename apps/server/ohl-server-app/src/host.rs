@@ -11,6 +11,8 @@
 //! without a recent backup; a new network made on an empty database as
 //! `ohl network init` makes it), and, when asked, the first network admin
 //! (only while the network has none, as `ohl network rights bootstrap`).
+//! The terrain background's window ([`crate::tiles`]) reads the lines from
+//! it, as `ohl network background import` does.
 //!
 //! What a server needs to be the same one after a restart — the
 //! invitations' key and its certificate — and its backups are kept in a
@@ -294,6 +296,8 @@ pub struct Hosted {
     /// Its address for the others, as its invitations name it (the app
     /// itself joins on this computer).
     pub address: String,
+    /// The background file it was started with (empty: none).
+    pub background: String,
 }
 
 /// A server starting (every line is read first).
@@ -393,7 +397,11 @@ pub fn start(form: &HostForm) -> Result<(Hosted, JoinHow), String> {
     // The app joins its own server on this computer.
     invitation.address = format!("127.0.0.1:{}", server.local_addr.port());
     Ok((
-        Hosted { server, address },
+        Hosted {
+            server,
+            address,
+            background: form.background.trim().to_owned(),
+        },
         JoinHow {
             invitation,
             user,

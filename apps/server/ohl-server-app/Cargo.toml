@@ -18,6 +18,8 @@ path = "src/main.rs"
 # network's server in this process (feature `network`).
 ohl-server = { workspace = true, features = ["network"] }
 ohl-session.workspace = true
+# Host mode only: a background's tiles made of files on this computer.
+ohl-background.workspace = true
 # Host mode only: the connection string's password file and TLS, the
 # schema looked at before the server starts, the first network admin.
 ohl-store-pg.workspace = true

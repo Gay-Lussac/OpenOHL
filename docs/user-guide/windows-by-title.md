@@ -111,6 +111,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Magnetic field | OHL-Design | Checks › Electrical › Magnetic field… | [magnetic-field](magnetic-field.md) |
 | Make an entry of the library | OHL-Foundations | Measures, Make an entry… at a table | [foundations-app#name-an-entry-in-a-foundation](foundations-app.md#name-an-entry-in-a-foundation) |
 | Make the load cases | OHL-Structure | Loads › Make the load cases… | [structure-made-cases#make-the-load-cases](structure-made-cases.md#make-the-load-cases) |
+| Make the terrain background | OHL-Server | Start page › Terrain background › Make…, or the top bar › Terrain background… (host mode) | [#make-the-background-in-ohl-server](server-background.md#make-the-background-in-ohl-server) |
 | Measurement / note (edit window) | OHL-Design | tool Edit on a kept measurement or note | [tools-general#edit-on-a-kept-measurement-or-a-note](tools-general.md#edit-on-a-kept-measurement-or-a-note) |
 | Measurements panel | OHL-Design | Edit › Tools › Measurements panel | [tools-measure#the-measurements-panel](tools-measure.md#the-measurements-panel) |
 | Measures | OHL-Foundations | Foundation › Edit, New… | [foundations-app#make-or-edit-a-foundation](foundations-app.md#make-or-edit-a-foundation) |

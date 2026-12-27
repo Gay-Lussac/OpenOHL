@@ -18,7 +18,9 @@ named (`--photo-credit`, `--height-credit`).
 ## Make the background
 
 On the server's own computer, beside the running server or before its
-first start:
+first start: with the command below, or in [a window of
+OHL-Server](#make-the-background-in-ohl-server) where that app hosts the
+network. Both do the same.
 
 ```sh
 ohl network background import /var/lib/ohl/country.ohlbg \
@@ -47,6 +49,45 @@ such structures there are.
 `ohl network background show FILE` says what a file holds, level by
 level; `remove FILE --photos` (or `--heights`) empties it.
 
+### Make the background in OHL-Server
+
+![The window with its fields filled in, and what the files give: the room and the time above, the details below](../images/ohl-server/ohl-server-tiles.png)
+
+1. Open it with **Make…** beside *Terrain background* on the start page, or
+   with **Terrain background…** in the top bar while the app hosts. The
+   lines are read from the database named on the start page.
+2. Name the **background file**, add **aerial photos**, **heights** or both.
+3. **Look at the files.** Below the fields it says how much room the tiles
+   take and how long it lasts, then the details. Nothing is written yet. A
+   change of a field asks for another look.
+4. **Run.** The bar shows how far it is and about how long it still takes.
+   The server goes on beside it.
+
+| Field or button | Default | What it does |
+|---|---|---|
+| **Background file**, **Choose…** | the one on the start page | The file the tiles go into (`.ohlbg`). One that is there is added to. |
+| **Aerial photos** | none | As `--photos`. **Add files…**, **Add a folder…** (its files and those one folder down), **Remove**, **Clear**. |
+| **Heights** | none | As `--heights`. They replace the heights already in the file. |
+| **Corridor** | 1 km | Width of the strip in full detail around the lines. **full detail everywhere** goes as far as the files reach, for everybody on the network, and takes far more room and time. |
+| **Beyond it** | 2 m | Outside the corridor: photo pixels of about this size, heights not closer than this. |
+| **Picture quality** | 85 | JPEG quality of the photo tiles. Lower takes less room and shows it. |
+| **Photos by**, **Heights by** | empty | Who made them, shown wherever they are drawn. Empty: as it is in the file. |
+| **Look at the files** | | Reads the files' places and sizes and tries a few pictures. Greyed until there are files and a file name. |
+| **Run** | | Makes the tiles. Greyed where the disk has not the room, or nothing is left to do. |
+| **Stop** | | Ends it after the pictures being read. [What is kept](#stop-and-go-on). |
+| **Close the window** (Escape) | | It goes on. The button in the top bar says how far it is and opens the window again. |
+| **Cancel** | | Closes the window; nothing is written. |
+
+![While it runs: the bar, and Stop](../images/ohl-server/ohl-server-tiles-running.png)
+
+At the end it says what was made and which pictures could not be read. The
+file is then named on the start page if none was. A server that was
+started with this file hands them out from then on (a web page already open:
+once it is loaded again); otherwise start it again. While the app hosts a
+server, the tiles are made by two threads only, to leave the rest of the computer to the
+edits. On a computer with ten cores that takes about three times as long. For a
+whole country, start the app without hosting. Closing the app while tiles are made asks first.
+
 ### Before it runs
 
 It says how many files it reads, how many tiles it makes, **how much
@@ -58,9 +99,9 @@ something else fills the disk meanwhile.
 
 ### Stop, and go on
 
-Ctrl-C stops it at any time. **The photo tiles made are kept**, and the
-same command goes on where it was; so it does after a power cut. The
-same command also adds what is new:
+Ctrl-C (**Stop** in the window) stops it at any time. **The photo tiles made are kept**, and the
+same command goes on where it was; so it does after a power cut. In the
+window, look at the same files again and **Run**. The same command also adds what is new:
 
 - **further pictures or a newer year**: only those are read, and their
   neighbours where a tile lies on both;
@@ -103,9 +144,10 @@ server names the file; nobody connected can. The server only reads it, by
 threads of their own, beside the edits.
 
 - **The file can come later, or change.** The server looks at it every ten
-  seconds and tells everybody connected. A tile already drawn stays as it
-  was until the page is loaded again when the file changed on the same
-  grid (a newer year's pictures).
+  seconds. Another file put in its place is told to everybody connected, and
+  their views are drawn anew. Tiles added to the file that is there (further
+  pictures, a newer year) go to whoever asks from then on; a page already
+  open shows them once it is loaded again.
 - **Missing or damaged, the server runs on without it** and says why, in its
   log and in OHL-Server under **Operations › Settings** (*background*). A
   tile that cannot be read is left out and counted there.
@@ -147,8 +189,8 @@ and how many are on their way.
 
 What a user sees of the lines comes from the network's
 [rights](server.md#rights-on-a-network-phase-7-in-active-development); a
-change of the rights counts at once, a line moved or added after a minute at
-most. A sharp tile a user may not see is answered exactly like one that does
+change of the rights counts at once, a line moved or added within a minute and
+a half. A sharp tile a user may not see is answered exactly like one that does
 not exist, so nobody learns from it that a line runs there. One thing cannot be hidden:
 **a sharp tile near a line they see may be there because of another line.**
 With `--everywhere` the sharp tiles are for everybody.

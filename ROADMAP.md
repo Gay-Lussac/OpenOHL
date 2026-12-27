@@ -15961,7 +15961,8 @@ the files.
    `ohl network serve --background`, by what each user may see, beside the
    edits; [user guide](docs/user-guide/server-background.md#hand-it-out),
    [times](docs/development/performance.md#aerial-photos-handed-out-while-others-edit-2026-12-27).
-   A window in OHL-Server to make the tiles: not built.
+   [A window in OHL-Server](docs/user-guide/server-background.md#make-the-background-in-ohl-server)
+   makes the tiles as the command does (built 2026-12-27).
 3. **OHL-Design** draws the photo over its height model. Not built.
 
 ### O51. One place for "what I work on", and only that is calculated

@@ -264,6 +264,8 @@ pub struct App {
     pub(crate) last_join: Option<JoinHow>,
     /// Why the last start or join failed.
     pub error: Option<String>,
+    /// The terrain background being made (host mode).
+    pub tiles: crate::tiles::Tiles,
     /// The map.
     pub map: MapView,
     /// The window open on top.
@@ -301,6 +303,7 @@ impl App {
             conn: None,
             last_join: None,
             error: None,
+            tiles: crate::tiles::Tiles::default(),
             map: MapView::default(),
             window: None,
             closing: false,
@@ -325,9 +328,15 @@ impl App {
         self.starting = Some(crate::host::starting(self.host_form.clone()));
     }
 
+    /// Whether closing the app ends something: the server it hosts, or tiles
+    /// being made.
+    fn closing_ends_something(&self) -> bool {
+        self.hosted.is_some() || self.tiles.busy()
+    }
+
     /// Asks before closing (host mode: the server stops with the app).
     pub fn request_close(&mut self) {
-        if self.hosted.is_some() && !self.allowed_close {
+        if self.closing_ends_something() && !self.allowed_close {
             self.closing = true;
             if let Some(c) = &mut self.conn {
                 c.ask_sessions();
@@ -529,7 +538,7 @@ impl App {
         }
         self.poll();
         if ctx.input(|i| i.viewport().close_requested())
-            && self.hosted.is_some()
+            && self.closing_ends_something()
             && !self.allowed_close
         {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
@@ -539,6 +548,7 @@ impl App {
             || self.joining.is_some()
             || self.starting.is_some()
             || self.looking.is_some()
+            || self.tiles.busy()
         {
             ctx.request_repaint_after(Duration::from_millis(200));
         }
@@ -553,6 +563,12 @@ impl App {
             egui::CentralPanel::default().show(ui, |ui| self.page_ui(ui));
         }
         self.windows(&ctx);
+        let hosted = self.hosted.as_ref().map(|h| h.background.as_str());
+        if let Some(file) = self.tiles.window(&ctx, &self.host_form, hosted)
+            && self.host_form.background.trim().is_empty()
+        {
+            self.host_form.background = file.display().to_string();
+        }
         self.closing_window(&ctx);
     }
 
@@ -580,6 +596,20 @@ impl App {
             }
             if self.hosted.is_some() && ui.button("Stop the server…").clicked() {
                 self.request_close();
+            }
+            if self.hosted.is_some() || self.tiles.busy() {
+                let making = self.tiles.short();
+                let text = making.unwrap_or_else(|| "Terrain background…".into());
+                if ui
+                    .button(text)
+                    .on_hover_text(
+                        "Make aerial photos and heights on this computer into tiles, beside the \
+                         running server",
+                    )
+                    .clicked()
+                {
+                    self.tiles.open(&self.host_form.background);
+                }
             }
             if self.hosted.is_none() && self.conn.is_some() && ui.button("Disconnect").clicked() {
                 self.conn = None;
@@ -677,6 +707,7 @@ impl App {
             );
             let keys = shown_path(self.host_form.keys_file());
             let backups = shown_path(self.host_form.backup_folder());
+            let mut make_tiles = false;
             let f = &mut self.host_form;
             egui::Grid::new("host-form").num_columns(2).show(ui, |ui| {
                 let row =
@@ -742,16 +773,22 @@ impl App {
                     &backups,
                     &mut f.backup_dir,
                 );
-                row(
+                tw::label(
                     ui,
                     "Terrain background",
-                    "A background file (.ohlbg) on this computer, made with ohl network \
-                     background import: the web viewer draws its aerial photos and heights under \
-                     the lines. Only read; no check uses it. If it is missing or damaged, the \
-                     server runs on without it, and Operations › Settings says why.",
-                    "none",
-                    &mut f.background,
+                    "A background file (.ohlbg) on this computer: the web viewer draws its aerial \
+                     photos and heights under the lines. Make… makes one from files you have, or \
+                     adds to it. The server only reads it; no check uses it. If it is missing or \
+                     damaged, the server runs on without it, and Operations › Settings says why.",
                 );
+                ui.horizontal(|ui| {
+                    ui.add(egui::TextEdit::singleline(&mut f.background).hint_text("none"));
+                    make_tiles = ui
+                        .button("Make…")
+                        .on_hover_text("Aerial photos and heights made into a background file")
+                        .clicked();
+                });
+                ui.end_row();
                 row(
                     ui,
                     "TLS",
@@ -768,6 +805,9 @@ impl App {
                     &mut f.ca_file,
                 );
             });
+            if make_tiles {
+                self.tiles.open(&f.background);
+            }
             ui.checkbox(
                 &mut f.bootstrap,
                 "First network admin (only while the network has none)",
@@ -887,25 +927,36 @@ impl App {
         }
         let mut open = true;
         let mut stop = false;
-        egui::Window::new("Stop the server")
-            .collapsible(false)
-            .resizable(false)
-            .open(&mut open)
-            .show(ctx, |ui| {
-                tw::intro(
-                    ui,
+        let hosting = self.hosted.is_some();
+        egui::Window::new(if hosting {
+            "Stop the server"
+        } else {
+            "Stop making the terrain background"
+        })
+        .collapsible(false)
+        .resizable(false)
+        .open(&mut open)
+        .show(ctx, |ui| {
+            tw::intro(
+                ui,
+                if hosting {
                     "The network's server runs inside this app: closing the app stops it, and \
-                     every user connected is let go.",
-                    "Users keep their offline work; they join again once a server runs. For a \
-                     server that keeps running without this app, use ohl network serve.",
-                    "closing",
-                    || {
-                        crate::help::open_section(
-                            "user-guide/ohl-server",
-                            "the-stop-the-server-window",
-                        )
-                    },
-                );
+                     every user connected is let go."
+                } else {
+                    "The tiles are made inside this app: closing the app stops that."
+                },
+                "Users keep their offline work; they join again once a server runs. For a \
+                 server that keeps running without this app, use ohl network serve.",
+                "closing",
+                || crate::help::open_section("user-guide/ohl-server", "the-stop-the-server-window"),
+            );
+            if let Some(making) = self.tiles.short() {
+                ui.label(format!(
+                    "{making}: closing stops it. Photo tiles already made are kept, and making \
+                     them again goes on from there."
+                ));
+            }
+            if hosting {
                 let others: Vec<String> = self
                     .conn
                     .as_ref()
@@ -930,26 +981,32 @@ impl App {
                             }
                         });
                 }
-                match tw::buttons(
-                    ui,
-                    "Stop the server and close",
-                    true,
-                    None,
-                    tw::Keys::Escape,
-                ) {
-                    Some(tw::Pressed::Action) => stop = true,
-                    Some(tw::Pressed::Cancel) => self.closing = false,
-                    None => {}
-                }
-                if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-                    self.closing = false;
-                }
-            });
+            }
+            match tw::buttons(
+                ui,
+                if hosting {
+                    "Stop the server and close"
+                } else {
+                    "Stop and close"
+                },
+                true,
+                None,
+                tw::Keys::Escape,
+            ) {
+                Some(tw::Pressed::Action) => stop = true,
+                Some(tw::Pressed::Cancel) => self.closing = false,
+                None => {}
+            }
+            if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                self.closing = false;
+            }
+        });
         if !open {
             self.closing = false;
         }
         if stop {
             self.closing = false;
+            self.tiles.stop();
             self.stop_server();
             self.allowed_close = true;
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -993,6 +1050,8 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self) {
+        self.tiles.stop();
         self.stop_server();
+        self.tiles.wait(Duration::from_secs(5));
     }
 }

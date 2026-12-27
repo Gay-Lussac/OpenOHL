@@ -29,5 +29,6 @@ pub mod pages_cf;
 pub mod pages_pins;
 pub mod pages_plugins;
 pub mod pages_routes;
+pub mod tiles;
 
 pub use app::App;

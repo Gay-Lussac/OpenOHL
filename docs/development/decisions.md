@@ -8,6 +8,25 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (a terrain background for the server: a window to make it, and less for the edits' thread)
+
+Built, in active development (not approved yet): what was left of the second step of roadmap O50.
+[Guide](../user-guide/server-background.md#make-the-background-in-ohl-server),
+[times](performance.md#aerial-photos-handed-out-while-others-edit-2026-12-27).
+
+- **The window and the command are one function** (`ohl_background::make`): the files are looked at, what they give is said,
+  and nothing is written before the answer. No file is named to a server by a message: the window is host mode's only, on the
+  computer the files are on.
+- **Beside a hosted server the tiles are made by two threads**, not by all: a third of the speed, and the rest of the computer
+  is left to the edits. A precaution: on ten busy cores one, two and four threads could not be told apart.
+- **The lines in plan are written down once for all users**, in pieces between the edits; whose rights cover what is decided by
+  the threads that read the tiles. Before, each user's lines were gathered in one go: 24 to 30 ms on a country kept as one
+  line, once a minute for each. A line moved or added counts after a minute and a half at most, no longer a minute. A
+  change of the rights counts at once, as before.
+- **Another file in the same place** is noticed though its grid is the same: every reading thread opens it, and everybody
+  connected is told.
+- **Full detail everywhere without any line** made coarse tiles only; now it does what it says.
+
 ## 2026-12-27 (the jump when ice drops, over time: the calculation itself)
 
 Built, in active development (not approved yet). **Decision (2026-12-27):** the solve over time of
