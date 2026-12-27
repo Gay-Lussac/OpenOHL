@@ -53,6 +53,7 @@ pub mod ivey;
 mod methods;
 pub mod movement;
 mod on_piles;
+mod pile_axis;
 mod piled;
 pub mod plane;
 pub mod report;
@@ -263,7 +264,7 @@ fn by_every_method(input: &Input, columns: &[Column], sites: &[Site]) -> Results
             notes.push(note.clone());
         }
     }
-    notes.extend(column::notes(columns, input));
+    notes.extend(column::notes(columns, sites, input));
     for f in &input.loads.failed {
         // (On giving feet the reason is what came of it, not that it was
         // not solved.)
@@ -361,6 +362,12 @@ fn sites<'a>(input: &Input<'a>, columns: &'a [Column]) -> Result<Vec<Site<'a>>, 
             };
             let mut at = site(&column.ground)?;
             at.low = column.low.as_ref().map(site).transpose()?.map(Box::new);
+            // (What they hold does not depend on the water.)
+            let bonds = at.bonds_along(input.ground, foot.position);
+            if let Some(low) = &mut at.low {
+                low.along.clone_from(&bonds);
+            }
+            at.along = bonds;
             Ok(at)
         })
         .collect()

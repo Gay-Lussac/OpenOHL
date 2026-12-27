@@ -22,6 +22,7 @@ use crate::broms;
 use crate::downhill::{self, Falls};
 use crate::footings;
 use crate::movement::HalfSpace;
+use crate::pile_axis::Round;
 use crate::result::Demand;
 use crate::springs::Side;
 use crate::uplift::Part;
@@ -76,6 +77,9 @@ pub struct Site<'a> {
     pub lies: f64,
     /// What of the pad's perimeter those beams take, m.
     pub tied: f64,
+    /// Per row of its piles what the ground holds on each along its axis, N
+    /// (none: the ground is the same beside the foot as below it).
+    pub(crate) along: Option<Vec<Vec<Result<f64, Missing>>>>,
 }
 
 /// The ground under a base.
@@ -326,6 +330,7 @@ impl<'a> Site<'a> {
             hangs: 0.0,
             lies: 0.0,
             tied: 0.0,
+            along: None,
         })
     }
 
@@ -598,6 +603,42 @@ impl<'a> Site<'a> {
     /// the line and along it.
     pub fn mirrored(&self, v: [f64; 2]) -> [f64; 2] {
         [0, 1].map(|i| v[i] * self.outwards[i])
+    }
+
+    /// The way the piles of `row` go here, a unit vector: right, ahead, down.
+    pub fn axis(&self, row: &PileRow) -> [f64; 3] {
+        let [a, b, down] = row.axis();
+        let [a, b] = self.mirrored([a, b]);
+        [a, b, down]
+    }
+
+    /// What the ground holds on each of its piles along its axis; `ground`: that
+    /// of the structure, `foot`: where the foot is in it, m.
+    pub(crate) fn bonds_along(
+        &self,
+        ground: &GroundProfile,
+        foot: [f64; 3],
+    ) -> Option<Vec<Vec<Result<f64, Missing>>>> {
+        if self.piles().is_empty() || !Round::differs(ground) {
+            return None;
+        }
+        let round = self.all_round(ground, foot);
+        let of = |row: &PileRow| {
+            let bond = |at: &[Length; 2]| {
+                round.bond(row, self.mirrored(at.map(Length::si)), self.axis(row))
+            };
+            row.at.iter().map(bond).collect()
+        };
+        Some(self.piles().iter().map(of).collect())
+    }
+
+    /// The structure's `ground` as its piles see it.
+    pub(crate) fn all_round<'g>(&self, ground: &'g GroundProfile, foot: [f64; 3]) -> Round<'g> {
+        Round {
+            ground,
+            foot: [foot[0], foot[1]],
+            depth: self.top + self.depth,
+        }
     }
 
     /// The most the ground holds on the bond length of a pile, N: over the

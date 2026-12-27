@@ -632,7 +632,7 @@ fn ground_nobody_looked_at_is_said_down_to_the_toes() {
     let to = |to: &str| SAND.replace("name = \"Sand\"", &format!("name = \"Sand\"\n{to}"));
     let open = run(PILED, SAND, &load);
     // 1.6 m and 8 m.
-    let toes = "down to 9.6 m, where its deepest pile ends";
+    let toes = "down to 9.6 m, where a pile ends";
     let note = says(&open);
     assert!(
         note.contains(toes) && note.contains("is not given"),
@@ -671,6 +671,176 @@ fn ground_nobody_looked_at_is_said_down_to_the_toes() {
         );
         assert!(!says_so || note.contains(toes), "{note}");
     }
+}
+
+/// One pile under each leg, 0.5 m out of the middle and raked away from the
+/// structure to its side.
+const RAKED: &str = r#"
+    id = "raked"
+    [footing]
+    length = "2 m"
+    width = "2 m"
+    pad_height = "0.6 m"
+    chimney_width = "0.6 m"
+    depth = "1.6 m"
+    above_ground = "0.3 m"
+    contact = "cast_against_ground"
+    [[footing.pile]]
+    at = [["0.5 m", "0 m"]]
+    rake = "20 deg"
+    towards = "90 deg"
+    length = "8 m"
+    bond_length = "6 m"
+    diameter = "150 mm"
+    bar_area = "800 mm2"
+    bar_yield = "500 MPa"
+    elasticity = "200 GPa"
+    [concrete]
+    density = "2400 kg/m3"
+"#;
+
+/// Clay with 50 kPa of bond over gravel with 200 kPa; `clay`, `surface`: more
+/// of the one and of the ground.
+fn clay_over_gravel(surface: &str, clay: &str) -> String {
+    format!(
+        r#"
+        id = "G"
+        origin = "test"
+        {surface}
+        [[layer]]
+        name = "Clay"
+        {clay}
+        weight = "18 kN/m3"
+        friction_angle = "24 deg"
+        subgrade_constant = "5 MN/m3"
+        bond_strength = "50 kPa"
+        [[layer]]
+        name = "Gravel"
+        weight = "20 kN/m3"
+        friction_angle = "35 deg"
+        subgrade_constant = "25 MN/m3"
+        bond_strength = "200 kPa"
+        "#
+    )
+}
+
+/// What the ground holds on a pile of foot `k`, N.
+fn bond(r: &Results, k: usize) -> f64 {
+    let all = &method(r, k, "pile-bond").inputs;
+    let of = all
+        .iter()
+        .find(|v| v.name.ends_with("the ground holds, pulled"));
+    of.unwrap_or_else(|| panic!("{:?}", method(r, k, "pile-bond").missing))
+        .value
+}
+
+/// The same by hand: the clay down to where the axis meets its underside, `to`
+/// along it from the head.
+fn by_hand(to: f64) -> f64 {
+    std::f64::consts::PI * 0.15 * (50e3 * (to - 2.0) + 200e3 * (8.0 - to))
+}
+
+/// Layers as deep below a surface that falls 1 in 5 to the right. A pile raked
+/// downhill gets less deep into them: its bond by hand along its axis. One raked
+/// uphill gets deeper, and that below the foot counts.
+#[test]
+fn a_raked_pile_on_a_slope_is_held_by_the_ground_along_it() {
+    let (sin, cos) = 20f64.to_radians().sin_cos();
+    let load = [all([0.0, 0.0, -300e3])];
+    let deg = 0.2f64.atan().to_degrees();
+    let slope = format!("slope = \"{deg} deg\"");
+    let way = format!("{slope}\nslope_direction = \"90 deg\"");
+    let run = |surface: &str| run(RAKED, &clay_over_gravel(surface, "to = \"4 m\""), &load);
+    let level = run("slope = \"0 deg\"");
+    let falls = run(&way);
+    // 1.6 + s cos − 0.2 (0.5 + s sin) = 4.
+    let downhill = by_hand((2.4 + 0.2 * 0.5) / (cos - 0.2 * sin));
+    let below = by_hand(2.4 / cos);
+    assert!(downhill < 0.99 * below);
+    for (foot, is) in [(0, below), (1, downhill), (2, downhill), (3, below)] {
+        near(bond(&level, foot), below, 1e-9);
+        near(bond(&falls, foot), is, 1e-9);
+    }
+    let m = method(&falls, 1, "pile-bond");
+    let other = m.inputs.iter().find(|v| v.symbol == "R_g,0").unwrap();
+    near(other.value, below, 1e-9);
+    assert!((m.assumptions.iter()).any(|a| a.text.contains("along its own axis")));
+    // It falls to a way nobody gave: the worst for each.
+    let open = run(&slope);
+    (0..4).for_each(|k| near(bond(&open, k), downhill, 1e-9));
+}
+
+/// An underside that falls by itself, and the same between two boreholes: by
+/// hand, between boreholes no more than that and at most a step less.
+#[test]
+fn a_raked_pile_goes_through_the_layers_it_meets() {
+    let (sin, cos) = 20f64.to_radians().sin_cos();
+    let load = [all([0.0, 0.0, -300e3])];
+    let deg = 0.1f64.atan().to_degrees();
+    let falls = format!("to = \"5 m\"\nslope = \"{deg} deg\"\nslope_direction = \"90 deg\"");
+    let planes = run(RAKED, &clay_over_gravel("slope = \"0 deg\"", &falls), &load);
+    let hole = |x: f64, clay: f64| {
+        format!(
+            "[[borehole]]\nname = \"at {x}\"\nat = [{x:?}, 0.0]\nno_water_to = \"20 m\"\nlayer = [{{ \
+             name = \"Clay\", to = \"{clay} m\" }}, {{ name = \"Gravel\", to = \"20 m\" }}]\n"
+        )
+    };
+    let ground = clay_over_gravel("", "") + &hole(-20.0, 3.0) + &hole(20.0, 7.0);
+    let holes = run(RAKED, &ground, &load);
+    // On the right 1.6 + s cos = 5 + 0.1 (3.5 + s sin); on the left the clay
+    // gets thinner the way the pile goes, and that below the foot counts.
+    let right = by_hand((3.4 + 0.35) / (cos - 0.1 * sin));
+    let left = by_hand((3.4 - 0.3) / cos);
+    for (foot, is) in [(1, right), (3, left)] {
+        near(bond(&planes, foot), is, 1e-9);
+        let found = bond(&holes, foot);
+        assert!(
+            found < is * (1.0 + 1e-9) && found > 0.95 * is,
+            "{found} {is}"
+        );
+    }
+    // Clay without a bond strength, met by the pile alone: no answer, as where
+    // it lies below the foot. (The bond length begins 3.48 m deep.)
+    let falls = falls.replace("5 m", "3.3 m");
+    let ground = clay_over_gravel("slope = \"0 deg\"", &falls);
+    let none = ground.replacen("bond_strength = \"50 kPa\"", "", 1);
+    let r = run(RAKED, &none, &load);
+    let missing = |k: usize| method(&r, k, "pile-bond").missing.join("");
+    assert!(
+        missing(1).contains("bond strength on a micropile"),
+        "{}",
+        missing(1)
+    );
+}
+
+/// A pile that ends past the boreholes, and where they end less deep than
+/// below the foot: both said.
+#[test]
+fn where_the_toes_stand_is_looked_at_too() {
+    let hole = |x: f64, end: f64| {
+        format!(
+            "[[borehole]]\nname = \"at {x}\"\nat = [{x:?}, 0.0]\nno_water_to = \"20 m\"\nlayer = [{{ \
+             name = \"Clay\", to = \"3 m\" }}, {{ name = \"Gravel\", to = \"{end} m\" }}]\n"
+        )
+    };
+    let says = |x: f64, ends: [f64; 3], what: &str| {
+        let ground =
+            clay_over_gravel("", "") + &hole(-x, ends[0]) + &hole(3.1, ends[1]) + &hole(x, ends[2]);
+        let r = run(RAKED, &ground, &[all([0.0, 0.0, -300e3])]);
+        r.notes.iter().find(|n| n.contains(what)).cloned()
+    };
+    let deep = [20.0; 3];
+    // The feet stand level with the boreholes' line but 3 m beside it.
+    assert_eq!(says(9.0, deep, "piles end up to"), None);
+    let past = says(4.0, deep, "piles end up to").unwrap();
+    assert!(past.starts_with("NOT ON THE SAFE SIDE"), "{past}");
+    assert_eq!(says(9.0, deep, "a weaker one can lie"), None);
+    // The foot on the right is between the first two; its pile ends past them.
+    let short = says(9.0, [20.0, 20.0, 5.0], "a weaker one can lie").unwrap();
+    assert!(
+        short.contains("ends 5.0 m deep") && short.contains("9.1 m"),
+        "{short}"
+    );
 }
 
 #[test]

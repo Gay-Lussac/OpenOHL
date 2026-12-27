@@ -124,12 +124,25 @@ impl Piled {
         for (k, row) in site.piles().iter().enumerate() {
             let title = row.title(k);
             let tested = row.tested.as_ref();
-            let bond = [tested.and_then(|t| t.pull), tested.and_then(|t| t.push)].map(|t| {
-                t.map(Force::si)
-                    .map_or_else(|| site.bond(row), Ok::<_, Missing>)
-            });
-            let [pull, push] = bond;
-            let (bond, steel, stiff) = ([pull?, push?], steel(row)?, stiffness(row)?);
+            let tested = [tested.and_then(|t| t.pull), tested.and_then(|t| t.push)];
+            // (The lower of that in the layers below the foot's middle and of
+            // that along its own axis.)
+            let below = (tested.contains(&None))
+                .then(|| site.bond(row))
+                .transpose()?;
+            let bonds = (0..row.at.len())
+                .map(|n| {
+                    let Some(below) = below else {
+                        return Ok(tested.map(|t| t.map_or(f64::INFINITY, Force::si)));
+                    };
+                    let along = (site.along.as_ref()).map(|a| a[k][n].clone()).transpose()?;
+                    let holds = along.map_or(below, |a| a.min(below));
+                    Ok(tested.map(|t| t.map_or(holds, Force::si)))
+                })
+                .collect::<Result<Vec<_>, Missing>>()?;
+            let least = |i: usize| bonds.iter().map(|b| b[i]).fold(f64::INFINITY, f64::min);
+            let bond = [least(0), least(1)];
+            let (steel, stiff) = (steel(row)?, stiffness(row)?);
             for (what, symbol, v, unit) in [
                 ("the ground holds, pulled", "R_g,t", bond[0], "N"),
                 ("the ground holds, pushed", "R_g,c", bond[1], "N"),
@@ -145,10 +158,17 @@ impl Piled {
                     unit,
                 ));
             }
-            let [a, b, down] = row.axis();
-            let [a, b] = site.mirrored([a, b]);
+            if let Some(below) = below.filter(|b| bond.iter().any(|of| of < b)) {
+                inputs.push(value(
+                    &format!("a pile of {title}: with the layers below the foot's middle it held"),
+                    "R_g,0",
+                    below,
+                    "N",
+                ));
+            }
+            let [a, b, down] = site.axis(row);
             let long = row.length.si();
-            for (n, at) in row.at.iter().enumerate() {
+            for (n, (at, bond)) in row.at.iter().zip(bonds).enumerate() {
                 let head = site.mirrored(at.map(Length::si));
                 springs.push(Pile {
                     head,
@@ -630,6 +650,13 @@ fn of_pile(site: &Site, of: Of) -> Vec<Assumption> {
                  a load test that holds the load long enough",
             ),
         ];
+        if site.along.is_some() {
+            out.push(safe(
+                "the ground is not the same everywhere: each pile's bond is calculated in the \
+                 layers below the foot's middle and in those it goes through along its own axis, \
+                 as deep below the surface as it is there, and the lower counts",
+            ));
+        }
         out.extend(close(
             site,
             "the source asks for 3 diameters between piles in all cases (5.5.1); closer ones hold \

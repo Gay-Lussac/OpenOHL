@@ -15,9 +15,12 @@ use ohl_foundation_model::boreholes::Between;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::origin::Given;
+use ohl_foundation_model::piles::PileRow;
 use serde::Serialize;
 
 use crate::Input;
+use crate::pile_axis::Toe;
+use crate::site::Site;
 
 /// A foot standing higher than that above its surface is said, m.
 const SAID: f64 = 0.05;
@@ -245,8 +248,9 @@ pub(crate) fn said(columns: &[Column], input: &Input) -> Vec<Under> {
 }
 
 /// What is said of ground that is not the same everywhere.
-pub(crate) fn notes(columns: &[Column], input: &Input) -> Vec<String> {
+pub(crate) fn notes(columns: &[Column], sites: &[Site], input: &Input) -> Vec<String> {
     let mut out = Vec::new();
+    let toes = toes(sites, input);
     let most = columns.iter().map(|c| c.higher).fold(0.0, f64::max);
     let framed = input.foundation.frame.is_some();
     if most >= SAID && framed {
@@ -279,45 +283,74 @@ pub(crate) fn notes(columns: &[Column], input: &Input) -> Vec<String> {
             "each foot has the layers and the water straight below its middle; at the \
              foundation's edge a layer or the water lies up to {across:.2} m higher or lower. NOT \
              ON THE SAFE SIDE where that brings weaker ground nearer; safe with that much added \
-             to the undersides of the weaker layers"
+             to the undersides of the weaker layers{}",
+            match toes.is_empty() {
+                true => "",
+                false => " (of its piles the bond is calculated along their own axis)",
+            }
         ));
     }
     out.extend(of_boreholes(columns, input));
-    out.extend(looked_at(columns, input));
+    // (Farther out than their feet, of which that is said.)
+    let feet = columns
+        .iter()
+        .map(|c| c.between.as_ref().map_or(0.0, |b| b.beside));
+    let feet: Vec<f64> = feet.collect();
+    let out_there = toes.iter().filter(|(k, t)| t.beside > feet[*k] + SAID);
+    let beside = out_there.map(|(_, t)| t.beside).fold(0.0, f64::max);
+    if beside > 0.0 {
+        out.push(format!(
+            "NOT ON THE SAFE SIDE: piles end up to {beside:.1} m beside the boreholes; the ground \
+             of the nearest place between them is carried on level, and it can be weaker there; \
+             safe with boreholes all round the toes"
+        ));
+    }
+    out.extend(looked_at(columns, &toes, input));
     out
 }
 
-/// How deep below the surface the ground counts, m, and by what: the
-/// foundation's depth and once its width, or the toe of its deepest pile.
-fn counts_down_to(input: &Input) -> (f64, &'static str) {
-    let f = input.foundation;
-    let below = f.depth() + 2.0 * half(input);
-    let toes = (f.footing.iter().flat_map(|p| &p.piles))
-        .map(|row| f.depth() + row.length.si() * row.axis()[2]);
-    match toes.fold(0.0, f64::max) {
-        toe if toe > below => (toe, ", where its deepest pile ends"),
-        _ => (below, ", its depth and once its width"),
-    }
+/// How deep `ground` was looked at, m: down to the end of the boreholes round
+/// the place, or to the last underside typed. (A last layer without one ends
+/// nowhere in words of the file: known is what lies over it.)
+pub(crate) fn looked_to(ground: &GroundProfile, between: Option<&Between>) -> f64 {
+    let typed = || ground.layers.iter().rev().find_map(|l| l.to);
+    between.map_or_else(|| typed().map_or(0.0, Length::si), |b| b.looked_to)
+}
+
+/// Where the piles of all feet end; `sites`: the feet, each with the way its
+/// piles are mirrored.
+fn toes(sites: &[Site], input: &Input) -> Vec<(usize, Toe)> {
+    (sites.iter().zip(&input.loads.feet).enumerate())
+        .flat_map(|(k, (site, foot))| {
+            let round = site.all_round(input.ground, foot.position);
+            let toe = move |row: &PileRow, at: &[Length; 2]| {
+                let toe = round.toe(row, site.mirrored(at.map(Length::si)), site.axis(row))?;
+                Some((k, toe))
+            };
+            (site.piles().iter())
+                .flat_map(move |row| row.at.iter().filter_map(move |at| toe(row, at)))
+        })
+        .collect()
 }
 
 /// Said where nobody looked at the ground as deep as it counts: the lowest
-/// layer goes on in the calculation, whatever lies there.
-fn looked_at(columns: &[Column], input: &Input) -> Option<String> {
-    let (counts, by) = counts_down_to(input);
-    let least = |of: &dyn Fn(&Column) -> f64| columns.iter().map(of).fold(f64::INFINITY, f64::min);
-    // (A last layer without an underside ends nowhere in words of the file:
-    // seen for sure is what lies over it.)
-    let (ground, last) = (input.ground, input.ground.layers.last()?);
-    let seen = |c: &Column| match &c.between {
-        Some(b) => b.looked_to,
-        None => (c.ground.layers.iter().rev())
-            .find_map(|l| l.to)
-            .map_or(0.0, Length::si),
-    };
-    let to = least(&seen);
-    if to >= counts {
+/// layer goes on in the calculation, whatever lies there. It counts down to the
+/// foundation's depth and once its width, and to the toes of its piles.
+fn looked_at(columns: &[Column], toes: &[(usize, Toe)], input: &Input) -> Option<String> {
+    let below = input.foundation.depth() + 2.0 * half(input);
+    let under = (columns.iter()).map(|c| {
+        let to = looked_to(&c.ground, c.between.as_ref());
+        (to, below, ", its depth and once its width")
+    });
+    let ends = toes.iter();
+    let ends = ends.map(|(_, t)| (t.looked_to, t.depth, ", where a pile ends"));
+    // (Where the most is missing.)
+    let (to, counts, by) =
+        (under.chain(ends)).max_by(|a, b| (a.1 - a.0).total_cmp(&(b.1 - b.0)))?;
+    if counts - to < 1e-6 {
         return None;
     }
+    let (ground, last) = (input.ground, input.ground.layers.last()?);
     let foundation = format!("the foundation counts on it down to {counts:.1} m{by}");
     let (how, safe) = if !ground.boreholes.is_empty() {
         (

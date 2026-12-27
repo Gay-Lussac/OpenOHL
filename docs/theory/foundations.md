@@ -1774,6 +1774,31 @@ instead.
 over the layers \\(j\\) along the bond length, \\(D_b\\) the drilled hole (equation 5-9, there with
 one layer). The most a pile held in a load test counts instead of it, per direction.
 
+**Along its own axis.** A raked pile ends metres beside its foot, and on a slope or between boreholes it stands in other
+ground there. At the length \\(s\\) from its head, at \\(x(s)\\) in plan, it is
+
+\\[ d(s) = D + s\\cos\\rho + z_s(x(s)) - z_s(x_\\mathrm{foot}) \\]
+
+below the surface, \\(D\\) the depth of the pad's underside, \\(\\rho\\) the rake and \\(z_s\\) [the height of the
+surface](#the-loads-and-the-ground). The layers are those a foot at \\(x(s)\\) would stand in. The bond is added up over them
+in steps of at most 0.25 m, and compared with that in the layers straight below the foot's middle. This is geometry; it needs no
+source of its own.
+
+- *Conservative:* the lower of the two counts, for each pile by itself. One that leans uphill into deeper, better ground gets nothing
+  for it.
+- *Conservative:* between boreholes the lowest of three counts in each step: at its upper end, at its lower end, and straight between.
+- *Conservative:* a slope without the way it falls to: the lowest of 16 ways all round.
+- *Conservative:* what a pile has out of the ground, or in ground [not counted on](#the-loads-and-the-ground), holds nothing.
+- **No answer** where the axis goes through a layer without a bond strength, as where one lies below the foot.
+- **NOT ON THE SAFE SIDE** where a pile ends past the boreholes: the ground of the nearest place between them is carried on level. It is
+  said by how far.
+- **NOT ON THE SAFE SIDE** where the ground gets weaker the way a pile leans: how it bends and buckles, and the ground the group
+  lifts, are still calculated in the layers below the foot's middle. Said with [how much a layer lies higher or
+  lower](#the-loads-and-the-ground) at the pad's edge; safe with that much added to the undersides of the weaker layers. (A pile
+  bends near its head, where it stands under the pad or close beside it.)
+
+Where the ground is level and the same everywhere both are one, and nothing changes.
+
 - *Conservative:* the toe and the ground above the bond length hold nothing.
 - **NOT ON THE SAFE SIDE:** a bond strength that is not from a load test at the site, with the
   same drilling and grouting. The source's ranges for one kind of ground and grouting go up to 1 to 3. Safe

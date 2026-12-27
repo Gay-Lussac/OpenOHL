@@ -439,7 +439,8 @@ the base give how far a footing settles and tilts; `subgrade_at_2m` (modulus of 
 reaction at 2 m depth, growing with the depth in proportion) or instead `subgrade_constant`
 (the same at every depth of the layer), `rock_strength`, and `bond_strength`: the most it holds
 on the grout of a micropile, per area of the drilled hole's side. Only layers the bond length goes through
-need one. It depends on the drilling and grouting as much as on the ground: best from a load
+need one, straight below the foot and [along each pile's own axis](../theory/foundations.md#what-the-ground-holds-on-a-pile),
+which on a slope or between boreholes can meet others. It depends on the drilling and grouting as much as on the ground: best from a load
 test at the site. Every number here is invented.
 
 `stiffness_upper` beside `stiffness` is the highest stiffness to be expected, `stiffness` then the

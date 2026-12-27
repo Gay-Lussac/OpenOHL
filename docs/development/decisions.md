@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (foundations: the bond along a pile's axis)
+
+Built, in active development (not approved yet). Theory: [What the ground holds on a
+pile](../theory/foundations.md#what-the-ground-holds-on-a-pile). No file format changes.
+
+- **Numbers change:** the bond of raked micropiles where the surface or a layer slopes, or between boreholes. Before,
+  every pile had the layers below its foot's middle. Now also those along its own axis, and the lower counts. So no pile
+  holds more than before. Some hold less, and some have no answer: the axis meets a layer without a bond strength. In level
+  ground that is the same everywhere nothing changes.
+- **Not the axis alone:** a pile that leans into better ground would then hold more than before, by layers taken
+  straight between places nobody drilled at.
+
 ## 2026-12-27 (foundations: how deep the ground was looked at)
 
 Built, in active development (not approved yet). Theory: [The loads and the
