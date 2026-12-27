@@ -64,6 +64,32 @@ pub struct Geometry {
     /// The strings that are post insulators, as drawn ([`PostDrawn`];
     /// 2026-11-15).
     pub posts: Vec<PostDrawn>,
+    /// The equipment fixed to it ([`EquipmentDrawn`]; 2026-12-27).
+    pub equipment: Vec<EquipmentDrawn>,
+}
+
+/// A piece of equipment drawn (`[[equipment]]`): a box about its middle, in
+/// the structure's axes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EquipmentDrawn {
+    /// Its name.
+    pub name: String,
+    /// Its middle, m.
+    pub at: [f64; 3],
+    /// Its box, m: right of the line, ahead, up (none: not given, drawn as
+    /// a small cube without its size meaning anything).
+    pub size: Option<[f64; 3]>,
+    /// What it is fixed to where its middle is not there: its joint, or the
+    /// pole's axis beside it.
+    pub held_at: Option<[f64; 3]>,
+}
+
+impl EquipmentDrawn {
+    /// The box drawn: its opposite corners.
+    pub fn corners(&self) -> [[f64; 3]; 2] {
+        let size = self.size.unwrap_or([0.4; 3]);
+        [-0.5, 0.5].map(|s| [0, 1, 2].map(|k| self.at[k] + s * size[k]))
+    }
 }
 
 /// A post insulator drawn (a string with `post`, structure file version
@@ -288,6 +314,21 @@ pub fn geometry_placed(
             });
         }
     }
+    g.equipment = (t.equipment.iter().enumerate())
+        .filter_map(|(k, e)| {
+            let joint = (e.joint.as_deref())
+                .and_then(|j| g.joints.iter().find(|q| q.0 == j))
+                .map(|q| q.1);
+            let at = (e.at.as_ref()).map(si).or(joint)?;
+            let axis = t.pole.is_some().then_some([0.0, 0.0, at[2]]);
+            Some(EquipmentDrawn {
+                name: e.name(k),
+                at,
+                size: e.box_size(),
+                held_at: joint.or(axis).filter(|p| *p != at),
+            })
+        })
+        .collect();
     if t.members.is_empty() {
         // The stick figure (or the body lines), back in local axes.
         if let Ok(lines) = t.stick(None) {
@@ -314,6 +355,7 @@ impl Geometry {
             .chain(self.wires.iter().map(|w| w.1))
             .chain(self.sticks.iter().flatten().copied())
             .chain(self.pole.iter().flatten().copied())
+            .chain(self.equipment.iter().flat_map(|e| e.corners()))
     }
 
     /// Where the point or wire point `label` is.

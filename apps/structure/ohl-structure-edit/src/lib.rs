@@ -27,6 +27,7 @@ pub mod body;
 pub mod clip;
 pub mod connection_edits;
 pub mod edits;
+pub mod equipment;
 pub mod extension_edits;
 pub mod file;
 pub mod generators;
@@ -66,8 +67,8 @@ pub use edits::{
 pub use file::{AfterEdit, Edited, StructureFile};
 pub use generators::{Body, generate};
 pub use geometry::{
-    Geometry, Handle, PostDrawn, RigidLink, compass_radius, exit_vector, geometry, geometry_with,
-    pick, pick_at, polar, position,
+    EquipmentDrawn, Geometry, Handle, PostDrawn, RigidLink, compass_radius, exit_vector, geometry,
+    geometry_with, pick, pick_at, polar, position,
 };
 pub use groups::{Group, groups, set_group, set_group_field, set_group_kind, set_group_section};
 pub use load_cases::{
@@ -77,7 +78,7 @@ pub use load_cases::{
     remove_load_case, set_case_tables, set_load_case_field, set_load_field, store_given_cases,
     take_line_load_cases,
 };
-pub use missing::{Missing, Need, Place, missing, next_level, next_level_of};
+pub use missing::{Missing, Need, Place, equipment_lacks, missing, next_level, next_level_of};
 pub use ohl_files::{
     Brought, NotBrought, NotWritten, WhenTaken, free_name, write_over, write_whole,
 };

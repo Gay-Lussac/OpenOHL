@@ -41,6 +41,8 @@ pub enum Place {
     Extensions,
     /// The joints' details (connections, plates): level 4.
     JointDetails,
+    /// The equipment fixed to it.
+    Equipment,
 }
 
 /// One thing missing, or one piece of advice.
@@ -259,8 +261,52 @@ pub fn missing(t: &StructureType, level: u8) -> Vec<Missing> {
             Place::Pole,
         ));
     }
+    out.extend(equipment(t));
     out.extend(advice(t));
     out
+}
+
+/// What piece `e` of the equipment lacks for its loads (2026-12-27).
+pub fn equipment_lacks(t: &StructureType, e: &ohl_structures::Equipment) -> Vec<String> {
+    let mut lacks = Vec::new();
+    let there = |j: &str| {
+        t.model.is_some()
+            || t.nodes.iter().any(|n| n.id == j)
+            || (t.extensions.iter()).any(|x| x.nodes.iter().any(|n| n.id == j))
+    };
+    match e.joint.as_deref() {
+        Some(j) if !there(j) => lacks.push(format!("joint {j} is not there")),
+        None if t.pole.is_none() => lacks.push("no joint".to_owned()),
+        _ => {}
+    }
+    if e.weight.is_none() {
+        lacks.push("no weight".into());
+    }
+    if e.drag_areas().contains(&None) {
+        lacks.push("no wind area (or box and drag factor)".into());
+    }
+    if e.size.is_none() && !(e.length.is_some() && e.outline.is_some()) {
+        lacks.push("nothing for ice (a box, or the bars of a frame)".into());
+    }
+    if e.plan().is_none() {
+        lacks.push("no area for snow".into());
+    }
+    lacks
+}
+
+fn equipment(t: &StructureType) -> Vec<Missing> {
+    (t.equipment.iter().enumerate())
+        .filter_map(|(k, e)| {
+            let lacks = equipment_lacks(t, e);
+            let reason = format!(
+                "equipment {}: {} — NOT ON THE SAFE SIDE where a load case has them: they are \
+                 left out, so a usage can be too low; give them (Loads \u{203a} Equipment)",
+                e.name(k),
+                lacks.join(", ")
+            );
+            (!lacks.is_empty()).then(|| Missing::advice(reason, None, Place::Equipment))
+        })
+        .collect()
 }
 
 /// The advice for `t` (worth a look, never counted in the level).

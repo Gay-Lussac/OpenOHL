@@ -50,6 +50,9 @@ mod design_state;
 mod design_steps;
 mod detail_tools;
 mod detail_view;
+#[cfg(test)]
+mod equipment_ui_tests;
+mod equipment_window;
 mod export_menu;
 mod extensions_panel;
 mod foundation_tab;

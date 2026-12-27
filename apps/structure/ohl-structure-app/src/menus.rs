@@ -1083,6 +1083,16 @@ impl StructureApp {
         }
         if item(
             ui,
+            "Equipment…",
+            true,
+            "What is fixed to the structure beside its strings (a switch, an antenna, a \
+             platform, a cable end): its weight, wind and ice in every load case",
+            "",
+        ) {
+            self.open_equipment();
+        }
+        if item(
+            ui,
             "Add a load case",
             true,
             "A new load case without loads",

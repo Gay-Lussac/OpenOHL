@@ -801,7 +801,8 @@ fn is_pole(t: &StructureType) -> bool {
 fn not_looked_at(t: &StructureType) -> Vec<&'static str> {
     let mut out = Vec::new();
     if is_pole(t) {
-        out.push("the arms, how they are fixed to the shaft, and the wind on arms and equipment");
+        out.push("the arms, how they are fixed to the shaft, and the wind on them; equipment that is not \
+             given (Loads \u{203a} Equipment)");
         out.push("slip joints, flange joints, holes and door openings");
         out.push(
             "the foundation or embedment (calculated in OHL-Foundations), the base plate and its \

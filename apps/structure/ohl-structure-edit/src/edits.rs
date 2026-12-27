@@ -117,6 +117,9 @@ pub struct Removal {
     /// with them (a capacity naming a point that is gone made the file
     /// unreadable; found 2026-11-16).
     pub capacities: Vec<String>,
+    /// The equipment fixed to the joints going, by name, for the
+    /// confirmation: [`remove`] takes it from the joints.
+    pub equipment: Vec<String>,
     /// The joints the points going were linked to (and that stay): each
     /// falls back from attach once nothing is on it
     /// ([`crate::links::release_joints`]; decided 2026-11-16). Not listed
@@ -135,6 +138,7 @@ impl Removal {
             (&mut self.strings, more.strings),
             (&mut self.connections, more.connections),
             (&mut self.capacities, more.capacities),
+            (&mut self.equipment, more.equipment),
             (&mut self.left, more.left),
         ] {
             for x in add {
@@ -155,6 +159,7 @@ impl Removal {
             ("string", &self.strings),
             ("connection or plate", &self.connections),
             ("allowable load(s) of point", &self.capacities),
+            ("piece(s) of equipment", &self.equipment),
         ]
         .into_iter()
         .filter(|(_, v)| !v.is_empty())
@@ -204,6 +209,10 @@ pub fn removal(t: &StructureType, h: &Handle) -> Removal {
         .filter(|p| r.points.contains(p))
         .collect();
     r.capacities.dedup();
+    r.equipment = (t.equipment.iter().enumerate())
+        .filter(|(_, e)| e.joint.as_ref().is_some_and(|j| r.joints.contains(j)))
+        .map(|(k, e)| e.name(k))
+        .collect();
     r.left = r
         .points
         .iter()
@@ -246,9 +255,9 @@ pub fn connections_of(t: &StructureType, members: &[String], joints: &[String]) 
 }
 
 /// Removes everything in `r` from the file: with the members and joints
-/// their connections and the plates at the joints; a connection onto a
-/// member or plate gone loses its `onto`; a joint whose last point goes
-/// is no longer an attach joint ([`Removal::left`]).
+/// their connections, the plates and the equipment at the joints; a
+/// connection onto a member or plate gone loses its `onto`; a joint whose
+/// last point goes is no longer an attach joint ([`Removal::left`]).
 pub fn remove(doc: &mut DocumentMut, r: &Removal) {
     remove_connections(doc, &r.members, &r.joints);
     for (key, field, gone) in [
@@ -267,6 +276,7 @@ pub fn remove(doc: &mut DocumentMut, r: &Removal) {
         }
     }
     remove_capacities(doc, &r.capacities);
+    crate::equipment::remove_at(doc, &r.joints);
     crate::links::release_joints(doc, &r.left);
 }
 

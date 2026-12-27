@@ -39,11 +39,13 @@ pub enum What {
     LoadCases,
     /// The pole: its outline and what it is made of.
     Pole,
+    /// Equipment fixed to the structure.
+    Equipment,
 }
 
 impl What {
     /// Every one.
-    pub const ALL: [What; 7] = [
+    pub const ALL: [What; 8] = [
         What::Joint,
         What::End,
         What::Member,
@@ -51,6 +53,7 @@ impl What {
         What::Part,
         What::LoadCases,
         What::Pole,
+        What::Equipment,
     ];
 
     /// As the text says it.
@@ -63,6 +66,7 @@ impl What {
             What::Part => "part",
             What::LoadCases => "load_cases",
             What::Pole => "pole",
+            What::Equipment => "equipment",
         }
     }
 }
@@ -263,7 +267,7 @@ impl Clip {
             What::End => format!("{}'s end at {}", self.of, self.at.as_deref().unwrap_or("?")),
             What::Member => format!("member {}'s section and data", self.of),
             What::Plate => format!("plate {}'s thickness and steel", self.of),
-            What::Part | What::LoadCases | What::Pole => self.of.clone(),
+            What::Part | What::LoadCases | What::Pole | What::Equipment => self.of.clone(),
         };
         format!("{what}, from {}", self.source)
     }
@@ -466,6 +470,41 @@ pub fn paste_cases(doc: &mut DocumentMut, c: &Clip) -> Result<CasesPasted, Strin
     crate::raise_version(doc, i64::from(c.structure_version));
     crate::merge_load_cases(doc, &text.to_string())?;
     Ok(out)
+}
+
+/// A copy of the equipment at `which` places of the file's list. None: none
+/// there.
+pub fn copy_equipment(doc: &DocumentMut, t: &StructureType, which: &[usize]) -> Option<Clip> {
+    let all = doc.get("equipment")?.as_array_of_tables()?;
+    let mut rows = toml_edit::ArrayOfTables::new();
+    let mut names = Vec::new();
+    for k in which {
+        if let (Some(x), Some(e)) = (all.get(*k), t.equipment.get(*k)) {
+            rows.push(x.clone());
+            names.push(e.name(*k));
+        }
+    }
+    if names.is_empty() {
+        return None;
+    }
+    let of = format!("equipment {}", names.join(", "));
+    let mut c = clip(t, What::Equipment, &of, None);
+    c.tables.insert("equipment", Item::ArrayOfTables(rows));
+    Some(c)
+}
+
+/// Equipment copy `c` added to that of `doc`; its names there.
+pub fn paste_equipment(doc: &mut DocumentMut, c: &Clip) -> Vec<String> {
+    let mut one = DocumentMut::new();
+    if let Some(rows) = c.tables.get("equipment") {
+        one.insert("equipment", rows.clone());
+    }
+    placed(&mut one);
+    let Some(Item::ArrayOfTables(rows)) = one.remove("equipment") else {
+        return Vec::new();
+    };
+    crate::raise_version(doc, i64::from(c.structure_version));
+    crate::equipment::append(doc, &rows)
 }
 
 /// A copy of the pole described in the file. None: no pole in it.

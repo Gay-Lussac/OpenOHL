@@ -412,6 +412,7 @@ What a reader needs, in the order they need it:
 
 | Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Equipment | Loads › Equipment… | [structure-loads#equipment-fixed-to-the-structure](../user-guide/structure-loads.md#equipment-fixed-to-the-structure) | same | ~17 | — | yes | yes | 2 link(s) | ~0 | — | done (2026-12-27): section with picture, every value named, theory linked, help entry | done (2026-12-27) |
 | Load case editor | Loads menu | [structure-loads#load-case-editor](../user-guide/structure-loads.md#load-case-editor) | same | ~21 | 5 of 5 | yes | yes | 6 link(s) | ~6 | — | done (S2): section to the pattern: picture, every control named, theory linked | done (S2) |
 | Mirror wind | Loads › Load case editor › Mirror wind (a case with loads across the line) | [structure-load-cases#convert-and-mirror-wind](../user-guide/structure-load-cases.md#convert-and-mirror-wind) | same | ~1 | 1 of 1 | yes | no | none | ~1 | — | done (2026-12-21): section to the pattern: picture, every control named | done (2026-12-21) |
 | Load table | Loads menu | [structure-loads#load-table](../user-guide/structure-loads.md#load-table) | same | ~1 | — | yes | no | 2 link(s) | ~1 | — | done (S2): own section, help entry, screenshot, columns (batch S2) | done (S2) |

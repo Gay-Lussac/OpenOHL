@@ -20,8 +20,8 @@ use ohl_structure_edit::{
     Geometry, Handle, StructureFile, compass_radius, pick, pick_at, position,
 };
 use ohl_structure_scene::{
-    ATTACH, BOLT_PIXELS, Members, NEAR_PIXELS, PICKED, POINT, RIGID, SUPPORT, WIRE, bolt_scene,
-    compass_labels, fits, scene,
+    ATTACH, BOLT_PIXELS, EQUIPMENT, Members, NEAR_PIXELS, PICKED, POINT, RIGID, SUPPORT, WIRE,
+    bolt_scene, compass_labels, fits, scene,
 };
 use ohl_ui::view3d::{self, Canvas, Standard};
 
@@ -1034,6 +1034,11 @@ fn labels(
             painter.text(q, align, text, font.clone(), rgb(WIRE));
         }
     }
+    for e in &g.equipment {
+        if let Some((q, align)) = screen(e.at) {
+            painter.text(q, align, &e.name, font.clone(), rgb(EQUIPMENT));
+        }
+    }
     for h in selected {
         if let (Handle::Joint(id) | Handle::Member(id), Some(p)) = (h, position(g, h))
             && let Some((q, align)) = screen(p)
@@ -1068,6 +1073,28 @@ mod tests {
         let without = scene(&g, 0.0, &[], 0.0, &[], &[], &NONE, &[]).0.counts().2;
         let with = scene(&g, 0.0, &[], 0.0, &[], &v, &NONE, &[]).0.counts().2;
         assert_eq!(with - without, 5);
+    }
+
+    /// Equipment is a box: twelve triangles, its corners in the extent; one
+    /// without a size its edges alone.
+    #[test]
+    fn the_equipment_is_a_box() {
+        let piece = |size| Geometry {
+            equipment: vec![ohl_structure_edit::EquipmentDrawn {
+                name: "S1".into(),
+                at: [2.0, 0.0, 8.0],
+                size,
+                held_at: Some([1.0, 0.0, 8.0]),
+            }],
+            ..Geometry::default()
+        };
+        let triangles = |g: &Geometry| scene(g, 0.0, &[], 0.0, &[], &[], &NONE, &[]).0.counts().2;
+        let none = triangles(&Geometry::default());
+        let g = piece(Some([1.0, 2.0, 0.5]));
+        assert_eq!(triangles(&g) - none, 12);
+        let corners: Vec<_> = g.all().collect();
+        assert_eq!(corners, [[1.5, -1.0, 7.75], [2.5, 1.0, 8.25]]);
+        assert_eq!(triangles(&piece(None)), none);
     }
 
     /// A member's hover says how it is drawn: its profile as placed, a

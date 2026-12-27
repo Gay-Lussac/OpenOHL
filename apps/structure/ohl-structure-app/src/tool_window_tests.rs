@@ -54,6 +54,11 @@ fn every_tool_has_its_section() {
         ohl_ui::tool_window::has_heading(&read(page), a),
         "{page}: {a}"
     );
+    let (page, a) = crate::equipment_window::PAGE;
+    assert!(
+        ohl_ui::tool_window::has_heading(&read(page), a),
+        "{page}: {a}"
+    );
     let (page, a) = crate::body_window::PAGE;
     assert!(
         ohl_ui::tool_window::has_heading(&read(page), a),

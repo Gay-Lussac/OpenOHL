@@ -217,6 +217,7 @@ impl StructureApp {
             || self.orient_window.is_some()
             || self.body_window.is_some()
             || self.hand_loads.is_some()
+            || self.equipment.is_some()
             || self.sizing_window.is_some()
             || self.create_window.is_some()
             || self.apply_window.is_some()

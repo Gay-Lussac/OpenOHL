@@ -201,6 +201,65 @@ pulling on one side only, the other points in the other rows.
 Not in it: loads that turn a point (a fixed post insulator's moment), wind
 along the line on the wires, and erection loads, unless typed as forces.
 
+## Equipment fixed to the structure
+
+**Loads › Equipment…** (since 2026-12-27; built, in active development, not
+approved yet): what is fixed to a structure beside its insulator strings and
+wires — a switch, an antenna, a platform, a cable end. Its weight, the wind on
+it, and the ice and snow on it act in **every** load case: those built from the
+line, those of this window's neighbours, and those of a design-code plugin.
+You type the equipment once, in the structure; no load case has to be changed.
+
+![The Equipment window over an invented lattice structure: a table with two pieces, each with its joint, weight, drag times area, box and what it lacks, and below it the form of the piece picked; in the 3D view behind it the two boxes at their joints](../images/structure-app/structure-equipment.png)
+
+The table has a row per piece; click one to change it in the form below. Every
+value typed is written at once and is one undo step. **+ Equipment** adds a
+piece at the joint selected (else at the highest one; on a pole at its top),
+**Duplicate** repeats the row, **Copy** and **Paste** take it to another
+structure, **Delete** removes it. A joint deleted takes its equipment along;
+the confirmation lists it.
+
+| Value | What it is |
+|---|---|
+| **Name** | its name in the results |
+| **Joint**, **Fix it to …** | the joint of a lattice it is fixed to; the button takes the joint selected in the 3D view. On a pole: leave it empty |
+| **Middle [m]** | where its loads act: right of the line, ahead, up. Empty: in its joint. Away from the joint, the distance is a lever, and the moment goes into the joint too. On a pole it says where the piece is |
+| **Box [m]** | the box it is, or that holds it: right × ahead × up. Drawn in 3D; ice settles on it; its sides are the wind areas where none is typed |
+| **weight [kN]** | with its brackets and bolts |
+| **drag factor** | multiplies the wind areas. Empty: the areas typed hold it already |
+| **wind area across**, **along [m²]** | what it shows to a wind across and along the line. Empty: the side of the box, but only where a drag factor is given |
+| **plan area [m²]** | for snow: its area seen from above. Empty: that of the box |
+| **bars, length [m]**, **bar outline [mm]** | for the ice on an open frame, a platform or a lattice mast: the length of all its bars together, and the perimeter of one of them |
+
+**Nothing is assumed for a value left empty.** The column **lacks** says in red
+what a piece's loads need and do not have, the Design steps list it, and the
+results of every case that would have had such a load say **NOT ON THE SAFE
+SIDE**: what is left out, and that giving it makes it safe.
+
+**How it acts.** The weight takes the case's factor on the structure's own
+weight, ice and snow its factor on vertical loads, the wind its pressure on the
+structure at the height of the piece, from its direction, with its factors and
+the local factors of the place ([formulas](../theory/structure-wind.md#equipment-fixed-to-a-structure)).
+Equipment can also *relieve* a part of the structure: a weight on one arm
+balances the wires on the other. So each case is solved with it and without it,
+and the larger usage counts; the results say which one it was. This is
+conservative.
+
+**A load typed by hand** in a load case for the same equipment, as it had to be
+before, keeps acting. Both are then in the case, and the results say so: take
+the typed one out. At a point a string hangs from, a typed load is taken for
+the wire's, and nothing is said.
+
+Not in it:
+
+- The equipment itself, its brackets and their bolts are not checked.
+- A single structure of a line cannot have a piece of its own: make a
+  structure type of its own for it.
+- The line's bill of materials does not list equipment; the structure's
+  quantities name it with its weight, but not in the steel's mass.
+- The export to another analysis program holds its loads case by case, and
+  only with it, not without it.
+
 ## Load table
 
 ![The Load table of the example tower started for a placed structure: the line's forces first, a row per case and point, then the recipes evaluated, with their columns and the Import and Export buttons](../images/structure-app/structure-load-table.png)

@@ -272,6 +272,8 @@ pub struct StructureApp {
     pub orient_window: Option<crate::orient_window::OrientWindow>,
     /// The Loads without a line window ([`crate::hand_loads`]).
     pub hand_loads: Option<crate::hand_loads::HandLoads>,
+    /// The Equipment window ([`crate::equipment_window`]).
+    pub equipment: Option<crate::equipment_window::EquipmentWindow>,
     /// The Body from the attachment points window ([`crate::body_window`]).
     pub body_window: Option<crate::body_window::BodyWindow>,
     /// The Choose the members window ([`crate::sizing_window`]).
@@ -400,6 +402,7 @@ impl StructureApp {
             mirror_window: None,
             orient_window: None,
             hand_loads: None,
+            equipment: None,
             body_window: None,
             sizing_window: None,
             made_window: None,
@@ -855,6 +858,7 @@ impl StructureApp {
             || self.orient_window.is_some()
             || self.body_window.is_some()
             || self.hand_loads.is_some()
+            || self.equipment.is_some()
             || self.sizing_window.is_some()
             || self.made_window.is_some()
             || self.create_window.is_some()
@@ -871,6 +875,7 @@ impl StructureApp {
         self.mirror_window = None;
         self.orient_window = None;
         self.hand_loads = None;
+        self.equipment = None;
         self.made_window = None;
         if self.body_window.take().is_some() {
             self.body.preview.clear();
@@ -1198,6 +1203,10 @@ impl StructureApp {
             self.focus_request = Some(Panel::JointDetails);
             return;
         }
+        if m.place == Place::Equipment {
+            self.open_equipment();
+            return;
+        }
         // Members to create: the window that proposes them all.
         if m.place == Place::CreateMembers {
             self.open_create_window();
@@ -1220,7 +1229,7 @@ impl StructureApp {
                 Sheet::PoleDesign
             }
             (_, Place::Pole) => Sheet::Pole,
-            (_, Place::Extensions | Place::JointDetails) => Sheet::Extensions,
+            (_, Place::Extensions | Place::JointDetails | Place::Equipment) => Sheet::Extensions,
         };
         let panel = Panel::of_sheet(sheet);
         self.sheets.insert(panel, sheet);
@@ -1444,6 +1453,7 @@ impl eframe::App for StructureApp {
         self.orient_window(&ctx);
         self.body_window(&ctx);
         self.hand_loads_window(&ctx);
+        self.equipment_window(&ctx);
         self.sizing_window(&ctx);
         self.follow_made(&ctx);
         self.made_window(&ctx);

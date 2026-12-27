@@ -279,6 +279,21 @@ impl StructureApp {
                     Err(e) => self.say(e, true),
                 }
             }
+            What::Equipment => {
+                if let Some(f) = self.file.as_mut() {
+                    let names = f.edit(&format!("Paste {}", c.words()), |doc, _| {
+                        clip::paste_equipment(doc, &c)
+                    });
+                    let what = c.words();
+                    self.say(
+                        format!(
+                            "{what}: here as {} (one undo step). {NOT_CALCULATED}",
+                            names.join(", ")
+                        ),
+                        false,
+                    );
+                }
+            }
             What::Pole => {
                 let was = self
                     .file
