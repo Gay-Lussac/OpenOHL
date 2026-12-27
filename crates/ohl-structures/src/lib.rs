@@ -34,6 +34,7 @@ pub mod beside;
 pub mod bolts;
 pub mod connections;
 pub mod derive;
+pub mod equipment;
 pub mod extensions;
 pub mod insulators;
 pub mod on_members;
@@ -60,6 +61,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 pub use beside::file_beside;
+pub use equipment::Equipment;
 pub use extensions::{ExtendedBody, Extension, LegChoice, LegExtension, LegLength};
 pub use insulators::{
     AssemblyKind, InsulatorAssembly, InsulatorLibrary, InsulatorLimits, RatingKind,

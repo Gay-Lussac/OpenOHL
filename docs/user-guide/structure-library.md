@@ -708,7 +708,28 @@ drag = 3.0         # drag (force) coefficient
 
 Each band: bottom and top above the ground, projected area, drag coefficient (from the structure's design or the code used; e.g. about 2.8–3.2 for lattice faces, 0.7–1.2 for round poles). The structure loads add pressure × drag × area per band in every load case with wind ([Structure loads](loads.md#structure-loads)).
 
-The bands are in the list of structure loads only, in no check: not in the allowable loads, the finite-element check or the pole check. A pole takes the wind on its shaft, by the shaft's own diameter and drag; the wind on its arms and equipment is in no pole check, with or without bands ([Pole check](../theory/structures-fe.md#pole-check)). In a case with wind the notes of a pole whose type gives bands say so.
+The bands are in the list of structure loads only, in no check: not in the allowable loads, the finite-element check or the pole check. A pole takes the wind on its shaft, by the shaft's own diameter and drag; the wind on its arms is in no pole check, with or without bands; [equipment](#equipment) given on it is ([Pole check](../theory/structures-fe.md#pole-check)). In a case with wind the notes of a pole whose type gives bands say so.
+
+### Equipment
+
+`[[equipment]]` (structure file version 44, 2026-12-27; built, in active development, not approved yet): what is fixed to the structure beside its strings, acting in every load case ([in OHL-Structure](structure-loads.md#equipment-fixed-to-the-structure), [formulas](../theory/structure-wind.md#equipment-fixed-to-a-structure)).
+
+```toml
+[[equipment]]
+label = "S1"                       # a name for the results (optional)
+joint = "J12"                      # the joint it is fixed to (a lattice)
+at = ["1.2 m", "0 m", "9 m"]       # its middle; a pole needs it, else the joint
+weight = "1.5 kN"                  # with its brackets
+drag = 2.0                         # times the areas (left out: they hold it)
+wind_area_across = "0.6 m²"        # for a wind across the line
+wind_area_along = "0.9 m²"         # for a wind along the line
+size = ["0.5 m", "0.8 m", "1.2 m"] # the box: right, ahead, up
+plan_area = "0.4 m²"               # for snow (left out: the box's)
+length = "6 m"                     # an open frame, for ice: all bars together
+outline = "200 mm"                 # an open frame, for ice: around one bar
+```
+
+Give the joint or the place; every other value may be left out, and what a load case then lacks is said **NOT ON THE SAFE SIDE**. A program older than version 44 refuses the file instead of checking the structure without its equipment.
 
 ### Load cases of the structure
 

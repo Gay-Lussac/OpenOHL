@@ -381,8 +381,11 @@ pub const STRUCTURE_FILE_FORMAT: &str = "ohl-structure";
 /// cut wrote before; a file is written at 42 only when a member is cut
 /// ([`CUT_FROM_VERSION`]). Version 43 (2026-12-26) adds a fixed post's ice
 /// diameter (`ice_diameter`: [`TypeString::ice_diameter`]); a file is written
-/// at 43 only when a string gives one ([`ICE_DIAMETER_VERSION`]).
-pub const STRUCTURE_FILE_VERSION: u32 = 43;
+/// at 43 only when a string gives one ([`ICE_DIAMETER_VERSION`]). Version 44
+/// (2026-12-27) adds the equipment fixed to a structure, for the loads it puts
+/// on it (`[[equipment]]`: [`StructureType::equipment`]); a file is written at
+/// 44 only when it has some ([`crate::equipment::EQUIPMENT_VERSION`]).
+pub const STRUCTURE_FILE_VERSION: u32 = 44;
 
 /// The version of a fixed post's `ice_diameter` (2026-12-26): an older
 /// program would leave its ice out without saying so, so it refuses the file
@@ -1687,6 +1690,10 @@ pub struct StructureType {
     /// level 3) or a `[pole]` table ([`InlinePole`], levels 1 to 3).
     #[serde(default)]
     pub pole: Option<PoleRef>,
+    /// Version 44 (2026-12-27): the equipment fixed to it, for the loads it
+    /// puts on it in every load case ([`crate::equipment`]).
+    #[serde(default)]
+    pub equipment: Vec<crate::Equipment>,
     /// Built from a pylon template: its id, the role and the values
     /// ([`crate::templates::recorded`]), to build it again.
     #[serde(default)]
@@ -1869,6 +1876,7 @@ impl LibraryItem for StructureType {
         self.check_strings()?;
         self.check_links()?;
         self.check_extensions()?;
+        self.check_equipment()?;
         if let Some(w) = &self.wind {
             w.check()?;
         }
