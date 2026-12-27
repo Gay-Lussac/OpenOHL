@@ -92,7 +92,7 @@ pub(crate) fn ask(j: &Joined, next: &mut u64, line: &str, op: Op) -> Result<Stri
             op,
             line: line.into(),
         })
-        .unwrap();
+        .map_err(|e| e.to_string())?;
     let got = pump(
         j,
         &mut Vec::new(),
@@ -668,8 +668,10 @@ fn no_user_writes_outside_their_rights_on_branches_over_routes() {
             watched.iter().map(|l| (l.clone(), rows(&url, l))).collect();
         let what = format!("{op:?}");
         let mut answer = ask(&joined[user], &mut n, &on, op.clone());
-        if answer.as_ref().is_err_and(|e| e.contains("not joined")) {
-            // Let go when their rights changed: joining again.
+        let let_go = |e: &String| e.contains("not joined") || e.contains("not connected");
+        if answer.as_ref().is_err_and(let_go) {
+            // Let go when their rights changed (the connection closed by
+            // now, or not yet): joining again.
             drop(joined.remove(user));
             joined.insert(user, rejoin(&server, user));
             answer = ask(&joined[user], &mut n, &on, op);

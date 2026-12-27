@@ -72,7 +72,7 @@ fn put_once(j: &Joined, next: &mut u64, code: &str, ask: BranchAsk) -> Result<Sa
             model: code.into(),
             ask,
         })
-        .unwrap();
+        .map_err(|e| e.to_string())?;
     let got = pump(j, &mut Vec::new(), |x| {
         matches!(x, ServerMsg::OnBranch { id: i, .. } | ServerMsg::Response { id: i, .. }
             if *i == id)
