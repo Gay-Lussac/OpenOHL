@@ -982,6 +982,16 @@ impl ReliefCache {
         self.shaded = None;
     }
 
+    /// Whether tiles of the last frame are still to be read, shaded or put
+    /// on the graphics card.
+    #[cfg(test)]
+    pub(crate) fn waits(&self) -> bool {
+        self.shared.as_ref().is_none_or(|sh| {
+            let q = sh.0.lock().unwrap_or_else(|e| e.into_inner());
+            !(q.asks.is_empty() && q.taken.is_empty())
+        })
+    }
+
     /// Nothing kept (the model changed).
     pub fn forget(&mut self) {
         self.stop();

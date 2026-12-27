@@ -414,6 +414,12 @@ pub(crate) fn thin_px(points: impl Iterator<Item = egui::Pos2>) -> Vec<egui::Pos
 }
 
 impl PlanView {
+    /// [`crate::height_model::ReliefCache::waits`].
+    #[cfg(test)]
+    pub(crate) fn relief_waits(&self) -> bool {
+        self.backgrounds.relief_waits()
+    }
+
     fn fit(&mut self, model: &Model, size: egui::Vec2) {
         let pts: Vec<[f64; 3]> = model.line.structures.iter().map(|s| s.position).collect();
         let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);

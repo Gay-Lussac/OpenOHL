@@ -249,8 +249,8 @@ fn the_3d_view_reads_and_draws_the_tiles() {
     );
 }
 
-/// Runs `h` until the plan's relief has tiles and no more come (60 s at
-/// most).
+/// Runs `h` until the plan's relief has tiles and none of the view is still
+/// to be shaded or put on the graphics card (60 s at most).
 fn relief_settled(h: &mut Harness<'_, App>) {
     let relief = |h: &Harness<'_, App>| {
         h.ctx
@@ -260,18 +260,9 @@ fn relief_settled(h: &mut Harness<'_, App>) {
             .filter(|(_, meta)| meta.name.starts_with("relief-"))
             .count()
     };
-    until(h, "relief tiles shaded", |h| relief(h) > 0);
-    let t0 = std::time::Instant::now();
-    loop {
-        let before = relief(h);
-        h.run_steps(5);
-        std::thread::sleep(std::time::Duration::from_millis(50));
-        h.run_steps(5);
-        if relief(h) == before {
-            break;
-        }
-        assert!(t0.elapsed().as_secs() < 60, "still shading");
-    }
+    until(h, "relief tiles shaded", |h| {
+        relief(h) > 0 && !h.state_mut().ready().unwrap().plan.relief_waits()
+    });
 }
 
 /// The plan view's relief: tiles read and shaded in the background, put
@@ -287,15 +278,18 @@ fn the_plan_shades_the_relief_in_the_background() {
         .plan
         .set_view([700.0, 200.0], 0.2);
     relief_settled(&mut h);
-    // Every tile of the view shaded: an idle frame asks for no other.
-    h.step();
-    h.step();
-    let delay = h
-        .output()
-        .viewport_output
-        .get(&egui::ViewportId::ROOT)
-        .map(|v| v.repaint_delay);
-    assert_eq!(delay, Some(std::time::Duration::MAX));
+    // Every tile of the view shaded: an idle frame asks for no other. (The
+    // reader asks for a frame just after it hands its last tile over: that
+    // one may still come.)
+    until(&mut h, "an idle frame", |h| {
+        let delay = h
+            .output()
+            .viewport_output
+            .get(&egui::ViewportId::ROOT)
+            .map(|v| v.repaint_delay);
+        delay == Some(std::time::Duration::MAX)
+    });
+    assert!(!h.state_mut().ready().unwrap().plan.relief_waits());
 }
 
 /// The user guide's pictures of the height model (`OHL_RENDER_PNG`, made

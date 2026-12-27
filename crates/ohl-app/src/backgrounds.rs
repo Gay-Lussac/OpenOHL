@@ -200,6 +200,12 @@ impl std::fmt::Debug for PlanCache {
 }
 
 impl PlanCache {
+    /// [`crate::height_model::ReliefCache::waits`].
+    #[cfg(test)]
+    pub(crate) fn relief_waits(&self) -> bool {
+        self.relief.waits()
+    }
+
     /// Nothing kept: the tiles read again (the backgrounds changed).
     pub fn forget(&mut self) {
         self.store = None;
