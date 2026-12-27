@@ -36,9 +36,12 @@
 
 use nalgebra::{SMatrix, SVector};
 
-use crate::beam::{GAUSS, M4, MISSED, PER_LENGTH, Piece, element, kept_apart, shapes, solve_band};
+use crate::beam::{
+    GAUSS, M4, MISSED, PER_LENGTH, Piece, cubic, element, kept_apart, shapes, solve_band,
+};
 use crate::fine::Fine;
 use crate::movement;
+use crate::root;
 use crate::springs::{moments, pressed};
 
 /// The movements of the four corners, six each.
@@ -521,6 +524,7 @@ impl Upright {
             (first.moment - last.moment) / long - last.shear,
         ];
         let mut all = first.shear.abs().max(last.shear.abs());
+        let mut from = 0.0;
         for (e, p) in self.parts.iter().enumerate() {
             for (s, w) in GAUSS {
                 let n = shapes(p.h, s);
@@ -528,16 +532,19 @@ impl Upright {
                 let up = p.ground(v);
                 let own = w * p.h * (up - p.weight);
                 left[0] -= own;
-                left[1] -= own * (stations[e].at + s * p.h) / long;
+                left[1] -= own * (from + s * p.h) / long;
                 all += w * p.h * (up + p.weight);
             }
+            from += p.h;
         }
         // (Turned at its ends alone it has no force but the pair of them.)
         all = all.max((first.moment.abs() + last.moment.abs()) / long);
         [left[0].abs().max(left[1].abs()), all]
     }
 
-    /// The beam from node to node, `level`: the level moment at its ends.
+    /// The beam from node to node, and between two where its shear passes zero
+    /// or is itself largest: there lie the largest moments and shears that no
+    /// node has. `level`: the level moment at its ends.
     fn stations(&self, level: [f64; 2]) -> Vec<Station> {
         let long: f64 = self.parts.iter().map(|p| p.h).sum();
         let mut at = 0.0;
@@ -558,6 +565,29 @@ impl Upright {
                 });
             };
             put(at, q[0], end(0), end(1));
+            // The equilibrium of a slice: the shear grows by the weight less
+            // what the ground presses, the moment falls by the shear.
+            let shears = [end(0), -end(2)];
+            let moments = [end(1), -end(3)];
+            let grows = [q[0], q[2]].map(|down| p.weight - p.ground(down));
+            let down = |s: f64| (0..4).map(|i| shapes(p.h, s)[i] * q[i]).sum::<f64>();
+            let shear = |s: f64| cubic(p.h, s, [shears[0], grows[0]], [shears[1], grows[1]]);
+            let moment = |s: f64| cubic(p.h, s, [moments[0], -shears[0]], [moments[1], -shears[1]]);
+            let mut between: Vec<f64> = Vec::new();
+            if shears[0] * shears[1] < 0.0 {
+                between.push(root::between(0.0, 1.0, shear));
+            }
+            // (There it lies as it did before it was loaded.)
+            if p.springs > 0.0 && q[0] * q[2] < 0.0 {
+                between.push(root::between(0.0, 1.0, down));
+            }
+            between.sort_by(f64::total_cmp);
+            for s in between
+                .into_iter()
+                .filter(|s| (1e-6..1.0 - 1e-6).contains(s))
+            {
+                put(at + s * p.h, down(s), shear(s), moment(s));
+            }
             at += p.h;
             if e == last {
                 put(at, q[2], -end(2), -end(3));
@@ -1781,6 +1811,92 @@ mod tests {
         // Pressed again it is the beam on springs it was.
         let (f, _) = u.hold(&SVector::zeros()).unwrap();
         near(f[0], 0.0, 1e-3);
+    }
+
+    /// Its own weight on a beam held at both ends, w a² / 12 there and, the
+    /// other way, w a² / 24 in the middle, where the shear is zero: in one
+    /// element, in three, and with one end let down until the largest moment
+    /// lies off the middle. Then on the ground, one end pressed down: the
+    /// shear is largest where the beam lies as it did before.
+    #[test]
+    fn the_largest_moment_lies_between_two_nodes_too() {
+        let (ei, w, a): (f64, f64, f64) = (2e7, 12e3, 3.0);
+        let beam = |springs| Beam {
+            ends: [0, 1],
+            ahead: false,
+            stiff: 0.0,
+            height: 0.0,
+            beds: vec![Bed {
+                from: 0.0,
+                to: a,
+                springs,
+                weight: w,
+            }],
+            differ: false,
+            bending: [ei; 2],
+            axial: 1.0,
+            twist: 1.0,
+        };
+        let in_parts = |n: f64, springs, ends: [f64; 4]| {
+            let fine = Fine {
+                times: n / FEWEST,
+                near: 1.0,
+            };
+            let mut u = Upright::new(&beam(springs), fine).unwrap();
+            u.hold(&SVector::from(ends)).unwrap();
+            u.stations([0.0; 2])
+        };
+        let most = |all: &[Station], of: fn(&Station) -> f64| {
+            (all.iter())
+                .max_by(|a, b| of(a).total_cmp(&of(b)))
+                .copied()
+                .unwrap()
+        };
+        for (n, let_down) in [
+            (1.0, 0.0),
+            (3.0, 0.0),
+            (1.0, 2e-4),
+            (5.0, 2e-4),
+            (4.0, -1e-4),
+        ] {
+            let all = in_parts(n, 0.0, [0.0, 0.0, let_down, 0.0]);
+            // With one end let down: 6 EI d / a² at the ends, and the shear
+            // 12 EI d / a³ all along.
+            let (more, along) = (
+                6.0 * ei * let_down / (a * a),
+                12.0 * ei * let_down / a.powi(3),
+            );
+            let at_zero = a / 2.0 + along / w;
+            let first = -w * a * a / 12.0 - more;
+            let by_hand = first + w * at_zero * at_zero / 2.0;
+            let s = most(&all, |s| s.moment);
+            near(s.at, at_zero, 1e-6);
+            near(s.moment, by_hand, 1e-6 * w * a * a);
+            near(
+                most(&all, |s| -s.moment).moment,
+                -w * a * a / 12.0 - more.abs(),
+                1e-3,
+            );
+            assert!(all.windows(2).all(|w| w[0].at < w[1].at));
+        }
+        // A long beam on springs, its end pressed down by d and level: v = d
+        // e^(−bx) (cos bx + sin bx) is 0 at bx = 3π/4; the shear there −4 EI
+        // b³ d e^(−3π/4) cos(3π/4), the other way from its end's.
+        let (d, springs) = (1e-4, 4.0 * ei * (12.0 / a).powi(4));
+        let b: f64 = 12.0 / a;
+        let at = 0.75 * std::f64::consts::PI / b;
+        let by_hand = -4.0 * ei * b.powi(3) * d * (-b * at).exp() * (b * at).cos();
+        // (The ground presses all along: its weight is enough.)
+        let mut heavy = beam(springs);
+        heavy.beds[0].weight = 2.0 * springs * d;
+        let mut u = Upright::new(&heavy, Fine::RULE).unwrap();
+        u.hold(&SVector::from([d, 0.0, 0.0, 0.0])).unwrap();
+        let all = u.stations([0.0; 2]);
+        let (one, other) = (most(&all, |s| s.shear), most(&all, |s| -s.shear));
+        let s = if one.at == 0.0 { other } else { one };
+        near(s.at, at, 1e-3);
+        near(s.shear.abs(), by_hand.abs(), 1e-3 * by_hand.abs());
+        assert_eq!(s.presses, heavy.beds[0].weight + springs * s.settles);
     }
 
     /// A pad tipped until it gapes, against the group's own solution on the

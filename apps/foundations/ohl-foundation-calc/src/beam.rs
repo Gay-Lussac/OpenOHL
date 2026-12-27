@@ -362,7 +362,7 @@ pub(crate) fn solve_band<const N: usize>(
 }
 
 /// The cubic through two ends' values and slopes, at `s` from 0 to 1.
-fn cubic(h: f64, s: f64, [a, da]: [f64; 2], [b, db]: [f64; 2]) -> f64 {
+pub(crate) fn cubic(h: f64, s: f64, [a, da]: [f64; 2], [b, db]: [f64; 2]) -> f64 {
     let (s2, s3) = (s * s, s * s * s);
     a * (1.0 - 3.0 * s2 + 2.0 * s3)
         + h * da * (s - 2.0 * s2 + s3)
