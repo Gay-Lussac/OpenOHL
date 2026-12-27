@@ -1552,7 +1552,7 @@ impl StructureApp {
                 for (text, tone) in lines {
                     let plain = match tone {
                         Tone::Warn => ui.visuals().warn_fg_color,
-                        _ => ui.visuals().text_color(),
+                        _ => ui.visuals().strong_text_color(),
                     };
                     let colour = crate::notes::red_or(ui, &text, plain);
                     ui.label(egui::RichText::new(text).strong().color(colour));
