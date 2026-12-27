@@ -311,6 +311,17 @@ Not on the safe side, and said in the results each time it applies:
   is not counted, the conductor measured from its clamp (*NOT ON THE
   SAFE SIDE: T3: 4 string(s) without volumes …*). Give their insulator
   assemblies shapes.
+- **Strings that lost their type's shapes** (since 2026-12-27): a string
+  of a typed structure changed before that date became the structure's own
+  without the shapes its structure type gives it. Its horns or rings are
+  not measured, so the real distances can be smaller (*NOT ON THE SAFE
+  SIDE: T2: 1 string(s) of its own without the shapes structure type
+  type-02 gives them: S1 (horn) …*). Give them again: **Back to the type's
+  strings** in the [string's window](tools-general.md#edit-on-a-string)
+  (the other changes of its strings go too), or a library entry with these
+  shapes. Not said, since it may be meant: a string with another library
+  entry that gives shapes of its own, one with some shapes of its own, and
+  one renamed.
 - **A circuit no rule takes** because of its insulation level: *NOT
   CHECKED, NOT ON THE SAFE SIDE: no internal rule for … (insulation
   high)*. A system's level given wrongly as low is measured against the

@@ -545,10 +545,8 @@ impl InternalClearancesWindow {
         let library = model.library.clone();
         let rules = self.rules.clone();
         // (Each structure's body its route's version of the type.)
-        let mut bodies = ohl_clearance::internal::structure_bodies(
-            &ohl_loads::route_types::reading_types(on.line(&model.line)),
-            &model.bodies,
-        );
+        let reading = ohl_loads::route_types::reading_types(on.line(&model.line));
+        let mut bodies = ohl_clearance::internal::structure_bodies(&reading, &model.bodies);
         if on.reads_targets() {
             bodies.retain(|b| on.checks_at(&b.structure));
         }
@@ -559,6 +557,11 @@ impl InternalClearancesWindow {
             on.line(&model.line),
             model.types.as_ref().map_or(&empty, |(_, i)| i),
         );
+        // Strings that lost the shapes their type gives them (2026-12-27).
+        let lost_shapes = model.types.as_ref().map_or_else(Vec::new, |(t, i)| {
+            ohl_clearance::internal_shapes::notes(&reading, t, i, &bodies)
+        });
+        drop(reading);
         let filter = ohl_weather::CaseFilter::default();
         let kept = on.clone();
         let scoped = move |s: crate::model::Solved| {
@@ -611,6 +614,7 @@ impl InternalClearancesWindow {
             notes.extend(local.with_reference());
             notes.extend(ohl_line::bimetallic_notes(local.line(), &library));
             notes.extend(study.notes.iter().cloned());
+            notes.extend(lost_shapes);
             for case in &cases {
                 if cancel.is_cancelled() {
                     return Err("cancelled".into());

@@ -224,3 +224,78 @@ fn ohl_internal_reports_the_volumes_on_the_strings() {
     assert!(text.contains("shape string S1 tower-side horn"), "{text}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A line saved with a string of T2's own that lost the horn its type gives
+/// it (before 2026-12-27): said NOT ON THE SAFE SIDE; the type's own string:
+/// nothing said of it.
+#[test]
+fn ohl_internal_says_a_string_without_its_types_shapes() {
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-internal-lost-{}", std::process::id())),
+    );
+    let types = dir.join("Structures");
+    std::fs::create_dir_all(&types).unwrap();
+    for e in std::fs::read_dir(example("Structures")).unwrap() {
+        let p = e.unwrap().path();
+        std::fs::copy(&p, types.join(p.file_name().unwrap())).unwrap();
+    }
+    let p = types.join("type-02.ohls");
+    let string =
+        "label = \"S1\"\ntop = \"A1\"\nwire = \"W1\"\nlength = \"3.500 m\"\nweight = \"900.0 N\"\n";
+    let horn = "[[string.shape]]\nname = \"horn\"\nkind = \"sphere\"\nstate = \"electrified\"\n\
+                at_fraction = 1.0\ndiameter = \"0.3 m\"\n";
+    let text = std::fs::read_to_string(&p).unwrap();
+    assert_eq!(text.matches(string).count(), 1);
+    std::fs::write(&p, text.replacen(string, &format!("{string}{horn}"), 1)).unwrap();
+    let text = std::fs::read_to_string(example("synthetic-line-typed.ohl.json")).unwrap();
+    let mut line: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let rules = dir.join("internal.ohlr");
+    std::fs::write(
+        &rules,
+        "format = \"ohl-clearance-rules\"\nversion = 1\nname = \"invented\"\n\
+         [[internal_rule]]\nname = \"invented 0.5 m\"\ncases = [\"everyday\"]\ndistance = \"0.5 m\"\n",
+    )
+    .unwrap();
+    let run = |line: &serde_json::Value| {
+        let file = dir.join("line.ohl.json");
+        std::fs::write(&file, line.to_string()).unwrap();
+        let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
+            .arg("internal")
+            .arg(&file)
+            .arg("--structures")
+            .arg(&types)
+            .arg("--weather")
+            .arg(example("weather-cases.ohlwc"))
+            .arg("--rules")
+            .arg(&rules)
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&out.stdout).into_owned();
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.code().is_some_and(|c| c <= 1), "{text}\n{err}");
+        text
+    };
+    let lost = "NOT ON THE SAFE SIDE: T2: 1 string(s) of its own without the shapes structure \
+                type type-02 gives them: S1 (horn)";
+    let text = run(&line);
+    assert!(
+        !text.contains("without the shapes structure type"),
+        "{text}"
+    );
+    let t2 = line["structures"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|s| s["id"] == "T2")
+        .unwrap();
+    let at = t2["position"].clone();
+    t2["wires"] = serde_json::json!([{
+        "label": "W1", "set": 1,
+        "position": [at[0], at[1], at[2].as_f64().unwrap() + 26.5]
+    }]);
+    t2["strings"] = serde_json::json!([
+        {"label": "S1", "top": "A1", "wire": "W1", "length": 3.5, "weight": 900.0}
+    ]);
+    let text = run(&line);
+    assert!(text.contains(lost), "{text}");
+}

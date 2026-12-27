@@ -140,6 +140,17 @@ String builder). **Said where it applies** (2026-11-08): per structure,
 size (clamps, horns, yokes) not counted, the conductor measured from its
 clamp …*, with the first ten labels.
 
+**NOT ON THE SAFE SIDE — strings without the shapes of their type**
+(2026-12-27). A string of the structure's own stands over its structure
+type's string of the same label, whole. What is left out: the shapes the
+type gives that string, where the structure's own has none (strings changed
+before 2026-12-27 lost them). Why it can be unsafe: a horn or a ring not
+measured may stand nearer than the parts that are. What makes it safe: the
+shapes given again. Said per structure where the string has no shape at
+all, or has the same library entry as the type's string. Not said where the
+string has another entry with shapes of its own, some shapes of its own, or
+another label: these may be meant, and cannot be told from a loss.
+
 **Volumes** are convex solids: spheres, cylinders, cones (truncated or
 not) and boxes, and the points, segments and triangles they are measured
 against. The distance between two convex solids is found with the

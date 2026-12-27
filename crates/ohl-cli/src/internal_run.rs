@@ -137,6 +137,7 @@ pub fn check(a: &InternalArgs) -> Result<Checked, String> {
     )?;
     let mut line = crate::project::load_line(&a.model.file)?;
     let mut bodies = ohl_structures_fe::drawn::Bodies::default();
+    let mut types = ohl_structures::StructureLibrary::default();
     // The insulator library: the volumes on the strings.
     let insulators =
         ohl_structures::InsulatorLibrary::load_dir(&libs.insulators).map_err(|e| e.to_string())?;
@@ -165,6 +166,7 @@ pub fn check(a: &InternalArgs) -> Result<Checked, String> {
             &structures,
             &sections,
         );
+        types = structures;
     } else if ohl_session::libraries::needed(&line) {
         line = line
             .resolve(&Default::default(), &insulators)
@@ -237,7 +239,16 @@ pub fn check(a: &InternalArgs) -> Result<Checked, String> {
             jumpers: j,
         })
         .collect();
-    let placed = internal::structure_bodies(&ohl_loads::route_types::reading_types(&line), &bodies);
+    let reading = ohl_loads::route_types::reading_types(&line);
+    let placed = internal::structure_bodies(&reading, &bodies);
+    // Strings that lost the shapes their type gives them (2026-12-27).
+    local.extend(ohl_clearance::internal_shapes::notes(
+        &reading,
+        &types,
+        &insulators,
+        &placed,
+    ));
+    drop(reading);
     let fits = internal::string_fits(&line, &insulators);
     let budget = ohl_core::budget::Budget::new()
         .time_limit(std::time::Duration::from_secs(a.time_limit.max(1)));

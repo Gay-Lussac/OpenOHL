@@ -9,14 +9,19 @@
 
 use super::strings_deleted_assembly::{assemblies, on_assemblies, project};
 use super::strings_given_here::{applied, opened};
-use super::types_drawings::typed_project_with;
+use super::types_drawings::typed_project_edited;
 use super::*;
 
 use crate::tables::{TableKind, TablePage};
 
 /// The typed example, the string S1 of its type of T2 with a horn.
 fn horned(name: &str) -> model::Model {
-    typed_project_with(name, |dir| {
+    horned_with(name, |_| {})
+}
+
+/// The same, its line changed first by `line`.
+fn horned_with(name: &str, line: impl FnOnce(&mut ohl_line::Line)) -> model::Model {
+    let horn = |dir: &std::path::Path| {
         let p = dir.join("type-02.ohls");
         let text = std::fs::read_to_string(&p).unwrap();
         let string = "label = \"S1\"\ntop = \"A1\"\nwire = \"W1\"\nlength = \"3.500 m\"\nweight = \"900.0 N\"\n";
@@ -24,7 +29,8 @@ fn horned(name: &str) -> model::Model {
         let horn = "[[string.shape]]\nname = \"horn\"\nkind = \"sphere\"\n\
             state = \"electrified\"\nat_fraction = 1.0\ndiameter = \"0.3 m\"\n";
         std::fs::write(&p, text.replacen(string, &format!("{string}{horn}"), 1)).unwrap();
-    })
+    };
+    typed_project_edited(name, horn, line)
 }
 
 /// The shapes of string `label` of `structure`, `line` resolved.
@@ -114,4 +120,51 @@ fn a_string_renamed_in_the_window_keeps_its_own_shapes() {
     let line = applied(&m, f);
     assert!(line.structure("T2").unwrap().string("S11").is_none());
     assert_eq!(shapes(&m, &line, "T2", "P11"), was);
+}
+
+/// A line saved with a string that lost its type's shapes: said where the
+/// internal clearances are run; on the type's own strings nothing is.
+#[test]
+fn the_internal_clearances_say_a_string_without_its_types_shapes() {
+    let run = |m: &model::Model| {
+        let case = m.cases[0].case.name.clone();
+        let mut w: crate::internal_clearances::InternalClearancesWindow =
+            crate::check_ui::with_rules(vec![ohl_clearance::internal::InternalRule {
+                cases: vec![case],
+                distance: ohl_clearance::rules::Requirement::Fixed(0.5),
+                ..ohl_clearance::internal::InternalRule::blank("invented")
+            }]);
+        w.start(m, &egui::Context::default());
+        super::worked_fields::wait(&mut w.job);
+        let notes = w.job.result.take().unwrap().unwrap().report.notes;
+        let lost = |n: &String| n.contains("without the shapes structure type type-02 gives them");
+        notes.into_iter().filter(lost).collect::<Vec<_>>()
+    };
+    assert!(run(&horned("type-shapes-kept")).is_empty());
+    let m = horned_with("type-shapes-lost", |line| {
+        let s = line.structures.iter_mut().find(|s| s.id == "T2").unwrap();
+        let [x, y, z] = s.position;
+        s.wires.push(ohl_line::WirePoint {
+            description: String::new(),
+            label: "W1".into(),
+            position: [x, y, z + 26.5],
+            set: Some(1),
+            weight: 0.0,
+        });
+        s.strings.push(ohl_line::InsulatorString {
+            label: "S1".into(),
+            top: "A1".into(),
+            wire: "W1".into(),
+            length: 3.5,
+            weight: 900.0,
+            ..Default::default()
+        });
+    });
+    let said = run(&m);
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].starts_with("NOT ON THE SAFE SIDE: T2: 1 string(s)")
+            && said[0].contains("S1 (horn)"),
+        "{said:?}"
+    );
 }

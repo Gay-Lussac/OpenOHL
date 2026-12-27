@@ -30,6 +30,11 @@ clearances](../user-guide/internal-clearances.md).
   old entry's go with it, and what makes a string a post with a post entry.
   In the Edit window the old entry's stiffness, cantilever load, ice
   diameter and kind of ratings stood; they go too.
+- **Lines saved before:** a string of a typed structure that has none of
+  the shapes its type gives it is said NOT ON THE SAFE SIDE where the
+  internal clearances are run, in OHL-Design and `ohl internal`. A string
+  with another entry that has shapes, with a shape of its own or with
+  another label is not said: that may be meant.
 
 ## 2026-12-27 (what a pole check takes of its arms)
 
