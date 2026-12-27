@@ -36,8 +36,8 @@ example's rule file (invented factors).*
 2. **The static rise Δ.** *One span alone* (the default): the span's
    iced horizontal tension is held (its neighbours keep their ice and
    hold it through the strings) and the bare wire hangs on the catenary
-   of that tension and its bare weight — the largest rise
-   (conservative). *Every span*: the line is solved in the **bare
+   of that tension and its bare weight — the largest rise at
+   rest. *Every span*: the line is solved in the **bare
    case** too and Δ is the bare position less the iced one — the tension
    drops, the rise is smaller
    ([theory › The static rise](../theory/ice-shedding.md#the-static-rise)).
@@ -116,8 +116,8 @@ to set), **Duplicate**, **Remove**, **Move up**, **Move down**. Each row:
 | **Bare case** | name | the iced case without its ice | *the iced case without its ice*, or a case of the project | gives the bare wire's weight (one span) or the bare line (every span); the default keeps the iced case's temperature and wind | [The static rise](../theory/ice-shedding.md#the-static-rise) |
 | **Calculation** | — | each section's own | initial, creep, load or max sag, by ruling span or finite elements | how the wires are solved for this rule (the shared choice: [The wires' calculation](desktop-app.md#check-windows-setup-and-results)); another calculation solves the cases once more | [Weather cases in the calculations](../theory/sagtension.md#weather-cases-in-the-calculations) |
 | **Method** | — | simplified (static rise × rebound factor) | simplified only | the only method built; a dynamic one would take its place here | [Ice shedding](../theory/ice-shedding.md) |
-| **Spans shedding** | — | one span alone (tension held) | one span alone; every span of the wire (bare case solved) | one span alone: the largest rise (conservative), one solve per iced case; every span: the bare line solved too (one solve more per iced case), a smaller rise and a larger clearance after the jump | [The static rise](../theory/ice-shedding.md#the-static-rise) |
-| **Rebound factor k** | — | 2 | 0 to 10 (above 0 to run) | the jump is k × the rise: k = 1 is the bare wire at rest, a larger k a higher jump and a smaller clearance after it. 2 is an upper bound from mechanics (undamped rebound), not a published factor: give the one of the method you design to | [The jump](../theory/ice-shedding.md#the-jump) |
+| **Spans shedding** | — | one span alone (tension held) | one span alone; every span of the wire (bare case solved) | one span alone: the largest rise at rest, one solve per iced case; every span: the bare line solved too (one solve more per iced case), a smaller rise and a larger clearance shown after the jump — with the factor 2 too large a one, **NOT ON THE SAFE SIDE** ([why](../theory/ice-shedding.md#the-factor-2-is-no-upper-bound)) | [The static rise](../theory/ice-shedding.md#the-static-rise) |
+| **Rebound factor k** | — | 2 | 0 to 10 (above 0 to run) | the jump is k × the rise: k = 1 is the bare wire at rest, a larger k a higher jump and a smaller clearance after it. 2 is a starting value (one mass on a spring, undamped), neither a published factor nor an upper bound: give the one of the method you design to | [The factor 2 is no upper bound](../theory/ice-shedding.md#the-factor-2-is-no-upper-bound) |
 | **Distance** | m | 0 (to set) | **One distance**; **Table by voltage** (rows of voltage and distance: **+ Add row**, **×** to remove one, **Sort by voltage**); **Base + per kV** | the clearance required after the jump: a larger distance, more pairs fail. Its preview at the line's voltages beside it | [The clearance](../theory/ice-shedding.md#the-clearance) |
 | **Pair voltage** | — | the higher of the two | the higher of the two; the sum of both; the voltage between them | the voltage a distance by voltage is read at; earth wires count as 0 kV | [The clearance](../theory/ice-shedding.md#the-clearance) |
 | **Wires that shed** | — | every wire | wire types, electrical systems, circuits (a tick menu) | only the wires in every list ticked shed; the others are still checked against | — |
@@ -135,7 +135,7 @@ the last run), **Run** and **Stop**
 
 ## The results
 
-![The Ice shedding window, Results tab after a run on the example line: the verdict, in red what is not on the safe side (a line above the box counts them: "3 notes in red, scroll"), the other notes folded, the table of every pair with its span, other wire, rule, case, rise, jump, before, after, required, where and verdict, and Save in Performed checks below](../images/analyses/ice-shedding-results.png)
+![The Ice shedding window, Results tab after a run on the example line: the verdict, in red what is not on the safe side (a line above the box counts them: "5 notes in red, scroll"), the other notes folded, the table of every pair with its span, other wire, rule, case, rise, jump, before, after, required, where and verdict, and Save in Performed checks below](../images/analyses/ice-shedding-results.png)
 
 *The Results tab after a run on the example line (every row shown): the
 branch S3 leaves T3 1.2 m from S2's wire, so its first span fails against
@@ -183,8 +183,7 @@ click (*Replace it*).
 From the [theory](../theory/ice-shedding.md):
 
 - **Conservative**: one span alone holds its iced tension — the largest
-  rise; the rebound factor 2 by default is the undamped upper bound; a
-  wire above that sheds as well is kept iced (lowest, closest); a
+  rise at rest; a wire above that sheds as well is kept iced (lowest, closest); a
   bundle is taken as its outer envelope all round.
 - **Simplification**: in an iced case with wind, the rise is taken in the
   vertical, the sideways swing kept as iced (said in the notes); the
@@ -205,10 +204,16 @@ From the [theory](../theory/ice-shedding.md):
   checked** and said, with their number (since 2026-12-24; before, the last
   row's distance was taken, a lower voltage's). Give the table a row up to
   the line's voltage.
-- **The rebound factor 2** is the value used when a rule gives none
-  (the undamped rebound, an upper bound from mechanics, not a published
-  factor); a rule using it says so in the notes
-  ([theory › The jump](../theory/ice-shedding.md#the-jump)).
+- **NOT ON THE SAFE SIDE**: the rebound factor 2, the value used when a
+  rule gives none, is neither a published factor nor an upper bound
+  (corrected 2026-12-27); a rule using it says so in the notes. A span
+  swings in several modes at once and stiffens as it tightens. With
+  **every span shedding** the jump was 2.0 to 5.4 times the rise at rest in
+  our own trial calculations; with **one span alone** at most 2.02 times
+  the rise with the tension held (invented spans, no damping; trials, not a
+  validation). Safer: one span shedding alone, or a factor of your own
+  with its source
+  ([theory › The factor 2 is no upper bound](../theory/ice-shedding.md#the-factor-2-is-no-upper-bound)).
 - No factor and no distance come from a regulation here: the factor is
   the published method's, the distance your regulation's.
 
@@ -249,8 +254,8 @@ cases = ["glaze ice"]       # Iced cases (none: every case with ice)
 # bare = "-5 °C bare"       # Bare case (default: the iced case without its ice)
 # shedding = "all"          # Spans shedding: one (default) or all
 # calculation = "creep-fe"  # Calculation (default: each section's own)
-factor = 2.0                # Rebound factor k (default 2: an upper bound
-                            # from mechanics; give a published one)
+factor = 2.0                # Rebound factor k (default 2, no upper bound:
+                            # give a published one)
 distance = "2 m"            # Distance, or { by_voltage = [[110, "1 m"], [245, "2 m"]] }
 # pair_voltage = "higher"   # Pair voltage: higher (default), sum or difference
 # targets = { circuits = ["North"] }   # Wires that shed (default: every wire)

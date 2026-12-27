@@ -357,12 +357,13 @@ impl IceSheddingWindow {
                             "Simplified method: the static rise from the iced to the bare \
                              position at rest, times the rule's rebound factor, is added to the \
                              iced position. One span shedding alone (the default) holds the \
-                             span's iced tension — the bare wire rises the most (conservative); \
+                             span's iced tension — at rest the bare wire rises the most so; \
                              every span shedding solves the line in the bare case. The other \
                              wires keep their ice. The rebound factor is 2 when the rule gives \
-                             none: the undamped rebound of a load removed at once, an upper bound \
-                             from mechanics, not a published factor (to be decided; said in the \
-                             results); a rule may give its own. NOT ON THE SAFE SIDE: another \
+                             none: the undamped rebound of one mass on a spring, not a published \
+                             factor and no upper bound for a wire (to be decided); a rule may give \
+                             its own. NOT ON THE SAFE SIDE: with every span shedding the jump can \
+                             be well above 2 times the rise, with one span a little; another \
                              line's wires, the jumpers and the structures are not measured \
                              (said in the results). Built, in active development, not approved \
                              yet.",
@@ -808,9 +809,11 @@ fn rule_fields(
         "The jump is k × the static rise; k = 1 is the bare wire at rest, a larger k a higher \
          overshoot and a smaller clearance after the jump.",
         "Spans shedding — one span alone: the iced tension held (the neighbouring iced spans \
-         hold it through the strings), the largest rise: conservative, one solve per iced case. \
+         hold it through the strings), the largest rise at rest, one solve per iced case. \
          Every span: the line solved also in the bare case (one solve more per iced case), the \
-         tension drops and the rise is smaller. Bare case: its loads give the bare wire's \
+         tension drops and the rise at rest is smaller, but the wire overshoots it by more: the \
+         factor 2 is too small there, NOT ON THE SAFE SIDE. Bare case: its loads give the bare \
+         wire's \
          weight (one span) or the bare line (every span); the iced case without its ice keeps \
          its temperature. Pair voltage: the voltage the distance is read at for a distance by \
          voltage. No value is built in: the factor from a published source, the distance from \

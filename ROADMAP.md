@@ -194,11 +194,14 @@ rebound factor, the distance by voltage, the wires), `ohl
 ice-shedding`, Checks › Ice shedding… with the 3D layer of the jumped
 spans and runs saved in Performed checks; see [Ice
 shedding](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/ice-shedding.md).
-One span shedding holds its iced tension (conservative); every span
+One span shedding holds its iced tension (the largest rise at rest); every span
 shedding solves the bare case. No rebound factor was found in the
-reference documents at hand: 2 by default (the undamped rebound, an
-upper bound from mechanics; the value to be decided later, 2026-11-02), a
-rule may give its own.
+reference documents at hand: 2 by default (the undamped rebound of one mass
+on a spring; the value to be decided later, 2026-11-02), a rule may give its
+own. Corrected 2026-12-27: 2 is **no upper bound** for a wire, as this page
+and the results said until then; with every span shedding the jump can be
+well above it (NOT ON THE SAFE SIDE, said in the results; the factor
+unchanged until the solve over time).
 Still open: the dynamic time-domain solve (a second method beside the
 simplified one).*
 > **Decision (2026-12-06):** "Unless it's very critical go ahead with

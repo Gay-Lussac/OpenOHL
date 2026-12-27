@@ -29,19 +29,67 @@ with \\( k \\) the rule's **rebound factor**: \\( k = 1 \\) is the bare
 wire at rest, \\( k > 1 \\) its overshoot. The jump reported is the
 largest \\( k\,\Delta \\) over the span.
 
-**The default factor: 2**. When a load is removed at once from an undamped elastic
-system, it swings about its new rest position with the amplitude of the
-change: its farthest point is twice the static displacement. A wire is
-damped (by the air, its strands, its supports) and its spans exchange
-length, so it rises less: **2 is an upper bound from mechanics, a
-conservative assumption, not a published factor.** A rule may give its
+**The default factor: 2**. When a load is removed at once from one mass on
+an undamped linear spring, it swings about its new rest position with the
+amplitude of the change: its farthest point is twice the static
+displacement. **For a wire, 2 is a starting value: not a published factor,
+and not an upper bound** ([why, and by how much](#the-factor-2-is-no-upper-bound)). A rule may give its
 own `factor`; a published one must be read with its own definition
 (what it multiplies — here the static rise between the iced and the
 bare position at rest, both with the same supports) before it is typed
 in. The repository's examples use the default. **Decision (2026-12-06):**
 "Unless it's very critical go ahead with recommendations" — the default
 2 is kept, and every result of a rule using it says so in its notes
-(*rebound factor 2 — the value used when a rule gives none …*).
+(*rebound factor 2 (the value used when a rule gives none) …*).
+
+### The factor 2 is no upper bound
+
+**Corrected 2026-12-27:** until then this page, the window and the results
+called 2 "an upper bound from mechanics". It is one for a single mass on a
+linear spring. A span differs in two ways, and both can take it higher:
+
+- **It swings in several modes at once.** Undamped, each mode swings
+  between its start and twice its own static share. At mid-span some of
+  these shares point down; such a mode may be back at its start while the
+  others are at their top, and the sum then passes twice the static rise.
+- **It is no linear spring.** Its tension falls as it rises, so it is held
+  back less above its rest position than it was pulled up below it, and it
+  goes farther above than it hung below.
+
+**Trials, not a validation.** To see how much it is, the jump was computed
+over time for invented wires: five equal level spans of 150 to 500 m, bare
+tension 12 to 40 kN, ice 5 to 60 N/m, a wire of 1.6 kg/m and EA = 30 MN,
+strings of 2.5 m, no wind, **no damping** (so on the high side for a real
+wire); each span 16 bars and point masses, the time step made smaller until
+the energy stayed within 0.1 %. In one example 48 bars a span gave a jump
+about 6 % lower than 16. The highest point at mid-span, over the static
+rise:
+
+| Spans shedding | cases | over the rise at rest (the line solved bare) | over the rise with the tension held | above 2 times the rise the rule takes |
+|---|---|---|---|---|
+| one span alone (`one`) | 48 | 1.80 to 2.29 | 0.68 to **2.02** | 2 of 48 |
+| every span (`all`) | 48 | 1.99 to **5.4**, half of them above 2.5 | 0.04 to 1.89 | 47 of 48 |
+
+(`one` takes the rise with the tension held, `all` the rise at rest with
+every span bare.) A second calculation, written apart — a shallow cable
+between fixed ends in ten sine modes, every span shedding, undamped — gave
+2.3 to 3.7 times the rise at rest in six cases; for spans of 300 m at
+25 kN with 20 N/m of ice, 2.60 against the first one's 2.59. The trials say
+nothing of unequal or sloping spans, bundles, wind, or ice falling piece by
+piece.
+
+**NOT ON THE SAFE SIDE with every span shedding**, said in the results.
+*What is left out:* the modes and the stiffening above. *Why it can be
+unsafe:* the jump can be well above twice the rise at rest, so the clearance
+after it is smaller than the one shown. *What makes it safer:* `one`, whose
+larger rise times 2 was above the jump in every trial with every span
+shedding; or a factor of your own, with its source.
+
+**NOT ON THE SAFE SIDE (small) with one span shedding**, said in the
+results: the rise with the tension held, larger than the one at rest, makes
+up for nearly all of it, but not provably for all: 2.02 in the trials. A
+factor of your own, with its source, or a margin on the distance makes it
+safe.
 
 ### Sources
 
@@ -94,8 +142,8 @@ the rise is vertical, \\( \Delta(x) = \delta_{c_i}(x) - \delta_{c_b}(x) \\)
 (for a level parabolic span at mid-span
 \\( \Delta \approx D_i (1 - w_b/w_i) \\), \\( D_i \\) the iced sag).
 
-**Conservative assumption:** the tension held at its iced value is the
-limit of a long section of freely swinging strings. Anything that lets
+**Conservative assumption for the rise at rest:** the tension held at its
+iced value is the limit of a long section of freely swinging strings. Anything that lets
 the tension drop — strings that do not swing freely, a short section, a
 dead-ended span, the neighbours shedding too — makes the bare sag
 larger and the rise smaller. Exact: the section re-balanced with the one
@@ -112,7 +160,9 @@ solved in the bare case as well (each section's tension re-balanced, the
 strings swung, the wire's elasticity — the line's own calculation, or
 the rule's `calculation`), and \\( \Delta(x) \\) is the bare point less
 the iced one at the same fraction of the span in plan (a 3D vector). The
-tension drops, so the rise is smaller than with one span alone.
+tension drops, so the rise at rest is smaller than with one span alone; the
+wire overshoots it by more
+([the factor 2 is no upper bound](#the-factor-2-is-no-upper-bound)).
 
 The **bare case** is the rule's `bare` (a weather case of the model or
 file), else the iced case without its ice (the same temperature and
@@ -200,7 +250,8 @@ numbers:
   wire's bare one).
 - `on_the_example_line`: the synthetic line in glaze ice, a span shedding
   alone rises within 1 % of \\( D_i (1 - w_b/w_i) \\); every span
-  shedding rises less.
+  shedding rises less; the notes on the rebound factor by the spans
+  shedding, and with the factor 2 every jump twice the rise it had with 1.
 
 `ohl ice-shedding` on the example (`crates/ohl-cli/tests/ice_shedding.rs`),
 the window (`ice_shedding::tests` in `crates/ohl-app`).

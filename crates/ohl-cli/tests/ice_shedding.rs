@@ -65,7 +65,7 @@ fn ohl_ice_shedding_writes_every_pair_and_says_which_fail() {
     let margin = |r: &Vec<&str>| r[17].parse::<f64>().unwrap();
     assert!(rows.windows(2).all(|w| margin(&w[0]) <= margin(&w[1])));
     // A span shedding alone rises more than every span shedding (the
-    // tension held: the conservative case), the jump 2 × the rise (the
+    // tension held: the largest rise at rest), the jump 2 × the rise (the
     // default rebound factor: the example gives none).
     let rise = |rule: &str, section: &str, span: &str| -> f64 {
         rows.iter()

@@ -8,6 +8,28 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (ice shedding: the factor 2 is no upper bound)
+
+Built, in active development (not approved yet). Theory: [The factor 2 is no
+upper bound](../theory/ice-shedding.md#the-factor-2-is-no-upper-bound). No
+result and no format changes, only words.
+
+- **Corrected:** the rebound factor 2, used when a rule gives none, was called
+  "an upper bound from mechanics, conservative" (entry of 2026-11-02, the
+  results, the theory, the guide). It is one for a single mass on a linear
+  spring, not for a wire, which swings in several modes at once and stiffens as
+  it tightens. **NOT ON THE SAFE SIDE:** in trial calculations over time
+  (invented spans, no damping; not a validation) the jump was 2.0 to 5.4 times
+  the rise at rest with every span shedding, and up to 2.02 times the rise with
+  the tension held with one span shedding alone.
+- **The results say it,** by the spans shedding: with every span, that the
+  factor is too small and what is safer (one span alone, whose larger rise
+  times 2 was above the jump in each of these trials, or an own factor with
+  its source); with one span, that it may be a little too small. A rule's own factor
+  with every span shedding is told which rise it multiplies.
+- **The factor stays 2** and every number as it was, until the solve over
+  time (roadmap O13) gives the jump itself.
+
 ## 2026-12-27 (marks not printed, and the red of the tables on the sheets)
 
 Built, in active development (not approved yet). Guide: [out of date, not available, too
@@ -26042,6 +26064,7 @@ development, not approved yet)**
   default** (the undamped rebound of a load removed at once — an upper
   bound from mechanics, conservative, not a published factor), a rule's
   `factor` overriding it; the examples and tests use the default.
+  *Corrected 2026-12-27: no upper bound for a wire, see that entry.*
 - Which spans shed: one span alone by default — its iced horizontal
   tension held (a conservative assumption: the largest rise) —, or every
   span of the wire (`shedding = "all"`: the line solved in the bare case,

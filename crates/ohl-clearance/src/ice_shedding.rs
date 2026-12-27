@@ -21,11 +21,13 @@
 //!
 //! k = 1 is the bare position at rest, above 1 the overshoot. The rule's
 //! `factor` defaults to [`DEFAULT_FACTOR`] (2: the undamped rebound of
-//! an elastic system whose load is removed at once — an upper bound from
-//! mechanics, not a published factor; decided 2026-11-02: "keep a logical
-//! rebound factor for now, will be decided later … can be changed as a
-//! parameter"); a rule may give its own (see the theory page,
-//! `docs/theory/ice-shedding.md`).
+//! one mass on a linear spring whose load is removed at once — not a
+//! published factor and, for a wire, **no upper bound**: a span swings in
+//! several modes at once and stiffens as it tightens; corrected
+//! 2026-12-27, said in the results by [`factor_note`]; decided
+//! 2026-11-02: "keep a logical rebound factor for now, will be decided
+//! later … can be changed as a parameter"); a rule may give its own (see
+//! the theory page, `docs/theory/ice-shedding.md`).
 //!
 //! The static rise, by the rule's `shedding`:
 //!
@@ -84,9 +86,9 @@ fn default_factor() -> f64 {
 }
 
 /// The rebound factor when a rule gives none: 2, the undamped rebound of
-/// an elastic system whose load is removed at once (it swings to twice its
-/// static displacement) — an upper bound from mechanics, conservative,
-/// not a published factor; awaiting a decision (2026-11-02).
+/// one mass on a linear spring whose load is removed at once (it swings to
+/// twice its static displacement). Not a published factor and no upper
+/// bound for a wire ([`factor_note`]); awaiting a decision (2026-11-02).
 pub const DEFAULT_FACTOR: f64 = 2.0;
 
 /// Said in every result (decided 2026-12-06): what the jump is not
@@ -97,14 +99,41 @@ pub const NOT_MEASURED_NOTE: &str = "NOT ON THE SAFE SIDE: the jump is measured 
     one of them, and that clearance is not measured: where one is near, check the span's Jump \
     [m] against its distance by hand.";
 
-/// The note on a rule using the default rebound factor (decided
-/// 2026-12-06: kept, said in the results).
-pub fn default_factor_note(rule: &str) -> String {
-    format!(
-        "\"{rule}\": rebound factor {DEFAULT_FACTOR} — the value used when a rule gives none: the \
-         undamped rebound of an elastic wire whose load is removed at once (it swings to twice \
-         its static rise), an upper bound from mechanics, not a published factor"
-    )
+/// The note on a rule's rebound factor: the default one (decided
+/// 2026-12-06: kept, said in the results) is not on the safe side
+/// (corrected 2026-12-27; the trials: `docs/theory/ice-shedding.md`), least
+/// with every span shedding; a factor of the rule's own is told what it
+/// multiplies there. None: a factor of its own with one span shedding.
+pub fn factor_note(rule: &IceSheddingRule) -> Option<String> {
+    let name = &rule.name;
+    match (rule.shedding, rule.factor == DEFAULT_FACTOR) {
+        (Shedding::All, true) => Some(format!(
+            "NOT ON THE SAFE SIDE: \"{name}\": rebound factor {DEFAULT_FACTOR} (the value used \
+             when a rule gives none) is too small with every span shedding. Left out: a span \
+             swings in several modes at once, and it stiffens as it tightens. The jump can be \
+             higher than {DEFAULT_FACTOR} times the rise at rest: 2.0 to 5.4 times it in our own \
+             trial calculations (invented spans, no damping; trials, not a validation). To be \
+             safer: one span shedding alone, whose larger rise times {DEFAULT_FACTOR} was above \
+             the jump in each of these trials; or a factor of your own, with its source"
+        )),
+        (Shedding::All, false) => Some(format!(
+            "\"{name}\": your rebound factor {} multiplies the rise at rest with every span bare. \
+             In our own trial calculations (invented spans, no damping; trials, not a \
+             validation) the jump was 2.0 to 5.4 times that rise: check that your factor's source \
+             means the same rise",
+            rule.factor
+        )),
+        (Shedding::One, true) => Some(format!(
+            "NOT ON THE SAFE SIDE (small): \"{name}\": rebound factor {DEFAULT_FACTOR} (the value \
+             used when a rule gives none) is not a published factor and not proven to be the \
+             most. Left out: a span swings in several modes at once, and it stiffens as it \
+             tightens, so the jump can be a little higher: up to 2.02 times the rise with the \
+             tension held in our own trial calculations (invented spans, no damping; trials, not \
+             a validation). To be safe: a factor of your own, with its source, or a margin on \
+             the distance"
+        )),
+        (Shedding::One, false) => None,
+    }
 }
 
 /// How the jump is found (decided 2026-11-02: the simplified method now; a
@@ -145,7 +174,7 @@ impl Method {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Shedding {
     /// Each span alone, the others keeping their ice: the tension held at
-    /// its iced value (conservative).
+    /// its iced value (the largest static rise).
     #[default]
     One,
     /// Every span of the wire at once: the line solved in the bare case.
@@ -979,9 +1008,7 @@ pub fn check(
             ));
             continue;
         }
-        if rule.factor == DEFAULT_FACTOR {
-            report.notes.push(default_factor_note(&rule.name));
-        }
+        report.notes.extend(factor_note(rule));
         for case in cases[..checked.min(cases.len())]
             .iter()
             .filter(|c| rule.applies(&c.name) && c.has_ice())
@@ -1565,6 +1592,67 @@ mod tests {
         assert!(report.jumped.len() == 16);
         let csv = report.csv(&rules, &line);
         assert_eq!(csv.lines().count(), 1 + 24);
+        // A factor of one's own: every span shedding is told what it
+        // multiplies, one span alone nothing.
+        let on = |name: &str, notes: &[String]| -> Vec<String> {
+            notes
+                .iter()
+                .filter(|n| n.contains(name) && n.contains("rebound factor"))
+                .cloned()
+                .collect()
+        };
+        assert!(on("one, invented", &report.notes).is_empty());
+        let own = on("all, invented", &report.notes);
+        assert_eq!(own.len(), 1, "{own:?}");
+        assert!(own[0].contains("your rebound factor 1 multiplies"));
+        assert!(!own[0].contains("SAFE SIDE"), "{own:?}");
+        // The default 2: said not on the safe side, by the spans shedding
+        // (2026-12-27; before, "an upper bound from mechanics"); every
+        // jump stays 2 × its rise, the rises as with the factor 1.
+        let twice: Vec<IceSheddingRule> = rules
+            .iter()
+            .cloned()
+            .map(|r| IceSheddingRule {
+                factor: DEFAULT_FACTOR,
+                ..r
+            })
+            .collect();
+        let default = check(
+            &line,
+            &library,
+            &twice,
+            &cases,
+            cases.len(),
+            &solved,
+            &Default::default(),
+            None,
+            None,
+            &Budget::new(),
+        )
+        .unwrap();
+        let (one, all) = (
+            on("one, invented", &default.notes),
+            on("all, invented", &default.notes),
+        );
+        assert_eq!((one.len(), all.len()), (1, 1), "{:?}", default.notes);
+        for n in [&one[0], &all[0]] {
+            assert!(n.starts_with("NOT ON THE SAFE SIDE"), "{n}");
+            assert!(!n.contains("upper bound"), "{n}");
+        }
+        assert!(all[0].contains("2.0 to 5.4 times") && all[0].contains("one span shedding alone"));
+        assert!(one[0].contains("(small)") && one[0].contains("2.02 times"));
+        assert!(!one[0].contains("5.4") && !one[0].contains("every span"));
+        for r in &report.rows {
+            let d = default
+                .rows
+                .iter()
+                .find(|d| {
+                    (d.rule, &d.section, d.span) == (r.rule, &r.section, r.span)
+                        && (&d.other, d.other_span) == (&r.other, r.other_span)
+                })
+                .unwrap();
+            assert_eq!((d.rise, d.jump), (r.rise, 2.0 * r.rise));
+        }
         assert!(csv.starts_with(
             "rule,case,bare_case,section,span,from_structure,to_structure,other_section,\
              other_span,other_from_structure,other_to_structure,factor,"

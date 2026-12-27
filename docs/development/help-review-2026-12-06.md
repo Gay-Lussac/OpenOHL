@@ -707,6 +707,8 @@ review.
     notes when the rule gives none. *Done (2026-12-06), as recommended:*
     a rule with the factor 2 says it is the default in the notes (a rule
     file does not keep whether 2 was typed or taken by default).
+    *Corrected 2026-12-27:* 2 is no upper bound for a wire and not on the
+    safe side; the notes say so.
 11. **Plugin check windows (D1).** A plugin's check opens a window only
     for the two checks OpenOHL measures for (the Distance between
     conductors windows, which have their page); the others are listed
