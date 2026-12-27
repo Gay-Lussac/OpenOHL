@@ -709,6 +709,55 @@ pub fn line_solves(line: &Line) -> (usize, usize) {
     )
 }
 
+/// What a case's notes say of the structures `takes` picks that hold a jumper
+/// or a string and that no span passes through (a post support under a
+/// jumper): the rules are relative to a structure's own spans, so none of
+/// them reaches such a structure (measured 2026-12-27). None without such a
+/// structure, or without a rule that changes the ice or the wind.
+///
+/// Expected cost: linear in the structures and the jumpers.
+pub(crate) fn unreached_note(
+    line: &Line,
+    facts: &Facts,
+    case: &LoadCase,
+    takes: impl Fn(&str) -> bool,
+) -> Option<String> {
+    if !case.spans.iter().any(|r| r.ice != 1.0 || r.wind != 1.0) {
+        return None;
+    }
+    let mut on_jumpers: BTreeSet<String> = BTreeSet::new();
+    for j in &line.jumpers {
+        let ends = [&j.from, &j.to].into_iter().filter_map(|e| e.structure());
+        on_jumpers.extend(ends.map(str::to_owned));
+        let supports = j.supports();
+        on_jumpers.extend(supports.iter().map(|c| c.structure_id(j).to_owned()));
+    }
+    let ids: Vec<&str> = line
+        .structures
+        .iter()
+        .filter(|s| facts.wires.get(&s.id).is_none_or(Vec::is_empty))
+        .filter(|s| !s.strings.is_empty() || on_jumpers.contains(s.id.as_str()))
+        .map(|s| s.id.as_str())
+        .filter(|id| takes(id))
+        .collect();
+    let more = match ids.len() {
+        0 => return None,
+        n if n > 10 => format!(" and {} more", n - 10),
+        _ => String::new(),
+    };
+    Some(format!(
+        "NOT ON THE SAFE SIDE on the structures no span passes through ({}{more}): the spans' \
+         rules are relative to a structure's own spans, so none takes effect there. What is left \
+         out: the rules' ice and wind factors on the jumpers, strings and posts these structures \
+         hold (they take the weather case as it is); why it can be unsafe: with a factor above 1 \
+         their loads can be larger than shown, and with unequal factors the jumpers on either \
+         side of such a structure can pull it more to one side; what makes it safe: check these \
+         structures also in a load case without rules whose weather case has the largest ice and \
+         wind of the rules",
+        ids[..ids.len().min(10)].join(", ")
+    ))
+}
+
 /// What a case's notes say of its spans' rules (none without them).
 pub(crate) fn notes(case: &LoadCase, solves: usize, level: Option<u8>) -> Vec<String> {
     if case.spans.is_empty() {

@@ -2662,6 +2662,9 @@ pub fn structure_loads_at(
                 solves * breaks,
                 level.map(|l| l.level().number()),
             ));
+            notes.extend(spans::unreached_note(solving, &facts, case, |id| {
+                sets.takes(id, case.set_name())
+            }));
             if w.ice_thickness.si() == 0.0
                 && w.ice_load.is_none()
                 && case.spans.iter().any(|r| r.ice != 1.0)

@@ -1358,6 +1358,16 @@ changes.
 - **Strings not hung yet** at a stage: the point is turned off by the user, since the line cannot know it.
 - **Results of building stages computed before are to be computed again**, after sending the line's loads again.
 
+## 2026-12-27 (a load case's span rules and the structures no span passes through)
+
+Built, in active development (not approved yet). Guide: [ice and wind on single
+spans](../user-guide/loads.md#version-8-ice-and-wind-on-single-spans-casespans). No result changes.
+
+- **The rules are relative to a structure's own spans,** so on a structure that holds only a jumper none takes effect.
+  Measured: its loads are those without rules, bit for bit. The case's notes say so now, name the structures and mark
+  it NOT ON THE SAFE SIDE, with what makes it safe.
+- **Open:** which spans' factors such a structure should take (its jumpers' other ends' spans would be the nearest).
+
 ## 2026-12-27 (a line without an alignment: the wind on what holds a jumper)
 
 Built, in active development (not approved yet).

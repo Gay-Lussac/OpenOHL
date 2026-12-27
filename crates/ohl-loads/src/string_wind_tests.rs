@@ -325,6 +325,68 @@ fn without_an_alignment_the_structure_gives_the_winds_direction() {
     }
 }
 
+/// A structure P beside T2 that holds only the far end of T2's jumper on its
+/// string: no span passes through it, so a load case's rules, relative to
+/// each structure's own spans, do not reach it — its loads are those without
+/// them, bit for bit — and the case's notes say so, naming it.
+#[test]
+fn a_structure_no_span_passes_through_is_named() {
+    let bare = FIXED.replace("[0, 0, 30]", "[300, 0, 30]");
+    let mut l = line(FIXED, &bare, "", AREA);
+    let other = line(FIXED, JUMPER_END, JUMPER, AREA);
+    let mut p = other.structures[1].clone();
+    p.id = "P".into();
+    p.wires.retain(|w| w.label == "W2");
+    l.structures.push(p);
+    let mut j = other.jumpers[0].clone();
+    j.to = ohl_line::JumperEnd::Wire(ohl_line::SectionPoint::new("P", 2));
+    l.jumpers.push(j);
+    l.validate().unwrap();
+    let of = |line: &Line, factor: f64, pressure: f64| {
+        let mut w = weather();
+        w[0].wind_pressure = ohl_core::units::Stress::from_pascals(pressure);
+        let mut case = LoadCase::from_weather("wind");
+        case.spans = vec![SpanRule {
+            wind: factor,
+            ..SpanRule::default()
+        }];
+        let mut r = structure_loads(line, &library(), &w, &[case], &default_budget()).unwrap();
+        assert!(r[0].failed.is_empty(), "{:?}", r[0].failed);
+        r.remove(0)
+    };
+    let at = |r: &CaseLoads, id: &str| -> Vec<Point> {
+        let of = r.loads.iter().filter(|a| a.structure == id);
+        of.map(|a| a.force).collect()
+    };
+    let (none, rule) = (of(&l, 1.0, WIND), of(&l, 1.5, WIND));
+    let wind = of(&l, 1.0, 1.5 * WIND);
+    assert!(!at(&none, "P").is_empty());
+    assert_eq!(at(&rule, "P"), at(&none, "P"));
+    assert_ne!(at(&wind, "P"), at(&none, "P"));
+    assert_ne!(at(&rule, "T2"), at(&none, "T2"));
+    let said = |r: &CaseLoads| -> Vec<String> {
+        let notes = r
+            .notes
+            .iter()
+            .filter(|n| n.contains("no span passes through"));
+        notes.cloned().collect()
+    };
+    let note = said(&rule);
+    assert_eq!(note.len(), 1, "{note:?}");
+    for words in [
+        "NOT ON THE SAFE SIDE",
+        "(P)",
+        "left out",
+        "unsafe",
+        "makes it safe",
+    ] {
+        assert!(note[0].contains(words), "{words}: {}", note[0]);
+    }
+    assert!(said(&none).is_empty(), "rules that change nothing");
+    // Every structure with a span through it: nothing to say.
+    assert!(said(&of(&other, 1.5, WIND)).is_empty());
+}
+
 /// A string that names an assembly the library does not have (B22 of the
 /// review, 2026-12-24): what it holds is refused, naming the string, the
 /// structure and the assembly; the other section is solved as before, the
