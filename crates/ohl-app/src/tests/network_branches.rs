@@ -180,10 +180,32 @@ fn acting(h: &mut Harness<'static, App>) -> bool {
         .is_some()
 }
 
+/// `label` clicked once it stays where it is. (A window that grows past the
+/// bottom of the screen is moved up a frame later: a click sent in that frame
+/// goes to where the button was.)
+fn press(h: &mut Harness<'static, App>, label: &str) {
+    let place = |h: &Harness<'static, App>| {
+        let shown = h.query_all_by_label(label).last();
+        shown.map(|n| n.rect())
+    };
+    let (mut last, mut same) = (None, 0);
+    until(h, &format!("{label} at rest"), |h| {
+        let now = place(h);
+        same = if now.is_some() && now == last {
+            same + 1
+        } else {
+            0
+        };
+        last = now;
+        same >= 3
+    });
+    h.query_all_by_label(label).last().unwrap().click();
+}
+
 /// `label` clicked: the act is asked for and the frame does not wait for
 /// its answer; then how it ended.
 fn done(h: &mut Harness<'static, App>, label: &str, said: &str) {
-    h.query_all_by_label(label).last().unwrap().click();
+    press(h, label);
     let mut asked = false;
     let longest = until(h, said, |h| {
         let now = acting(h);
@@ -423,7 +445,7 @@ fn a_branch_submitted_approved_and_merged_on_a_network() {
     // The merge shows what it changes, and waits for the approval.
     page(&mut h, &|p| p.show_branch("new road", false));
     until(&mut h, "its merge", |h| enabled(h, "Merge all at once…"));
-    h.get_by_label("Merge all at once…").click();
+    press(&mut h, "Merge all at once…");
     until(&mut h, "what the merge changes", |h| {
         shows(h, "waiting for an approval")
     });
@@ -444,9 +466,9 @@ fn a_branch_submitted_approved_and_merged_on_a_network() {
     .unwrap();
     page(&mut h, &|p| p.show_branch("new road", false));
     h.run_steps(1);
-    h.get_by_label("Ask again").click();
+    press(&mut h, "Ask again");
     until(&mut h, "asked again", |h| enabled(h, "Merge all at once…"));
-    h.get_by_label("Merge all at once…").click();
+    press(&mut h, "Merge all at once…");
     // (Beside the page named Merge.)
     until(&mut h, "what the merge changes", |h| {
         h.query_all_by_label("Merge").count() > 1 && enabled(h, "Merge")
@@ -615,7 +637,7 @@ fn a_file_worked_on_comes_back_as_a_branch_and_is_merged() {
     let file = cluster.scratch().join("work.ohl");
     window(&mut h).export_file = file.display().to_string();
     h.run_steps(2);
-    h.get_by_label("Export").click();
+    press(&mut h, "Export");
     until(&mut h, "the export", |h| {
         let w = window(h);
         assert_eq!(w.error, None);
@@ -643,7 +665,7 @@ fn a_file_worked_on_comes_back_as_a_branch_and_is_merged() {
         crate::network_offline::open(h.state_mut().ready().unwrap(), Step::BringBack);
         window(h).bundle_in = from.display().to_string();
         h.run_steps(2);
-        h.get_by_label("Bring back").click();
+        press(h, "Bring back");
         let mut said = None;
         until(h, "what became of the file", |h| {
             let w = window(h);
@@ -686,7 +708,7 @@ fn a_file_worked_on_comes_back_as_a_branch_and_is_merged() {
     }
 
     // On the Routes page: submitted, approved by the checker, merged.
-    h.get_by_label("Show on the Routes page").click();
+    press(&mut h, "Show on the Routes page");
     until(&mut h, "the branch on the page", |h| {
         enabled(h, "Merge all at once…")
     });
@@ -711,9 +733,9 @@ fn a_file_worked_on_comes_back_as_a_branch_and_is_merged() {
     .unwrap();
     page(&mut h, &|p| p.show_branch(name, false));
     h.run_steps(1);
-    h.get_by_label("Ask again").click();
+    press(&mut h, "Ask again");
     until(&mut h, "asked again", |h| enabled(h, "Merge all at once…"));
-    h.get_by_label("Merge all at once…").click();
+    press(&mut h, "Merge all at once…");
     until(&mut h, "what the merge changes", |h| {
         h.query_all_by_label("Merge").count() > 1 && enabled(h, "Merge")
     });
@@ -810,14 +832,12 @@ fn a_branch_over_a_working_set_is_merged_on_the_routes_page() {
         assert!(!enabled(&h, label), "{label}");
     }
     assert!(!shows(&h, "are not listed until it is updated"));
-    h.get_by_label("Merge into main…").click();
+    press(&mut h, "Merge into main…");
     until(&mut h, "the conflict", |h| {
         shows(h, "object(s) changed on both")
     });
     assert!(!enabled(&h, "Merge"), "a conflict to settle");
-    // (The window grew with the list: where the button is now.)
-    h.run_steps(4);
-    h.get_by_label("All: take offline work's").click();
+    press(&mut h, "All: take offline work's");
     until(&mut h, "the conflict settled", |h| enabled(h, "Merge"));
     assert!(shows(&h, "Into main, whole"));
     picture(&mut h, "versions-network-set-merge");
