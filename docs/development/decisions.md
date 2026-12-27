@@ -23,6 +23,13 @@ clearances](../user-guide/internal-clearances.md).
   so that a new one does not build before it is kept. The lines of the
   structure drawn are written exactly: every Apply moved them by up to half
   a millimetre.
+- **Another library entry chosen** in the Strings table: the old entry's
+  weight, wind area and stiffness stood over the new one's, and the length
+  stayed. They are the new entry's now, as the guide says and the strings
+  window does; what is typed in the same row stands. Ratings equal to the
+  old entry's go with it, and what makes a string a post with a post entry.
+  In the Edit window the old entry's stiffness, cantilever load, ice
+  diameter and kind of ratings stood; they go too.
 
 ## 2026-12-27 (what a pole check takes of its arms)
 

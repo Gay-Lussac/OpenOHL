@@ -84,7 +84,7 @@ pub(super) fn assembly(id: &str, kind: AssemblyKind, volumes: StringVolumes) -> 
 
 pub(super) const POST: &str = "a-post";
 pub(super) const TWIN: &str = "a-suspension";
-const DEAD_END: &str = "a-dead-end";
+pub(super) const DEAD_END: &str = "a-dead-end";
 pub(super) const VEE: &str = "a-vee";
 
 pub(super) fn assemblies() -> [InsulatorAssembly; 4] {

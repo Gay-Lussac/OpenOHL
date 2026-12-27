@@ -310,6 +310,8 @@ impl TableKind {
                     string_cells(x, &c, &format!("{id} {label}"))?;
                     if x.insulator.is_none() && before.insulator.is_some() {
                         library_cell_emptied(model, id, x, before, &c)?;
+                    } else if x.insulator != before.insulator {
+                        another_entry(model, id, x, &before, &c);
                     }
                 }
                 for cells in &page.added {
@@ -1216,37 +1218,15 @@ pub(super) fn reach_target(
     Ok(())
 }
 
-/// The library label of string `x` (its cells read) of `structure` emptied:
-/// all its entry gave it `before` is its own from now on, but for the cells
-/// typed ([`super::kept_values`]). Still with its entry's length, weight,
-/// wind area and stiffness, it has its entry again: the program would give
-/// it that entry for them, and its shapes would count twice.
-///
-/// # Errors
-///
-/// The entry gave what a string cannot have as its own.
-fn library_cell_emptied(
-    model: &Model,
-    structure: &str,
-    x: &mut ohl_line::InsulatorString,
-    before: ohl_line::InsulatorString,
+/// The cells of a string's row typed (`x`: the cells read) stand in `kept`
+/// over what an entry gives or gave it; `own`: what its own ratings were
+/// said to be.
+fn take_typed(
+    kept: &mut ohl_line::InsulatorString,
+    x: &ohl_line::InsulatorString,
     c: &Cells,
-) -> Result<(), String> {
-    let id = before.insulator.as_deref().unwrap_or_default();
-    let Some(a) = model.types.as_ref().and_then(|(_, l)| l.get(id)) else {
-        // Not in the library: it gave nothing.
-        return Ok(());
-    };
-    let s = model.line.structure(structure);
-    let was = s
-        .and_then(|s| s.string(&before.label))
-        .ok_or_else(|| format!("{structure} {}: not in the line as shown", before.label))?;
-    let mut kept = before.clone();
-    super::kept_values::keep(&mut kept, was, a)?;
-    kept.description.clone_from(&x.description);
-    kept.label.clone_from(&x.label);
-    kept.top.clone_from(&x.top);
-    kept.wire.clone_from(&x.wire);
+    own: Option<ohl_structures::RatingKind>,
+) {
     let typed = |name: &str| c.changed(TableKind::Strings.column(name));
     if typed("weight N") {
         kept.weight = x.weight;
@@ -1279,9 +1259,78 @@ fn library_cell_emptied(
     {
         // A rating typed says itself what it is, or it is not stated: never
         // taken for a design value because its entry's are.
-        kept.ratings =
-            ohl_structures::RatingKind::combined(before.ratings, true, kept.ratings, true);
+        kept.ratings = ohl_structures::RatingKind::combined(own, true, kept.ratings, true);
     }
+}
+
+/// String `x` (its cells read) of `structure` takes another library entry
+/// than it had `before`, or its first: weight, wind area, stiffness, length
+/// and clamp are that entry's ([`super::kept_values::replace`]), but for the
+/// cells typed. As in the strings window
+/// (`StringForm::take_from_library`). A label not in the library gives
+/// nothing: the string stays as it is.
+fn another_entry(
+    model: &Model,
+    structure: &str,
+    x: &mut ohl_line::InsulatorString,
+    before: &ohl_line::InsulatorString,
+    c: &Cells,
+) {
+    let entry = |id: &Option<String>| {
+        let (_, library) = model.types.as_ref()?;
+        library.get(id.as_deref()?)
+    };
+    let Some(new) = entry(&x.insulator) else {
+        return;
+    };
+    let read = x.clone();
+    // Not placed yet (a type's string just made the structure's own): in the
+    // direction it has in the line.
+    if x.length <= 0.0
+        && let Some(was) = model
+            .line
+            .structure(structure)
+            .and_then(|s| s.string(&before.label))
+    {
+        (x.angle_deg, x.direction_deg) = (was.angle_deg, was.direction_deg);
+    }
+    super::kept_values::replace(x, entry(&before.insulator), new);
+    let own = x.ratings;
+    take_typed(x, &read, c, own);
+}
+
+/// The library label of string `x` (its cells read) of `structure` emptied:
+/// all its entry gave it `before` is its own from now on, but for the cells
+/// typed ([`super::kept_values`]). Still with its entry's length, weight,
+/// wind area and stiffness, it has its entry again: the program would give
+/// it that entry for them, and its shapes would count twice.
+///
+/// # Errors
+///
+/// The entry gave what a string cannot have as its own.
+fn library_cell_emptied(
+    model: &Model,
+    structure: &str,
+    x: &mut ohl_line::InsulatorString,
+    before: ohl_line::InsulatorString,
+    c: &Cells,
+) -> Result<(), String> {
+    let id = before.insulator.as_deref().unwrap_or_default();
+    let Some(a) = model.types.as_ref().and_then(|(_, l)| l.get(id)) else {
+        // Not in the library: it gave nothing.
+        return Ok(());
+    };
+    let s = model.line.structure(structure);
+    let was = s
+        .and_then(|s| s.string(&before.label))
+        .ok_or_else(|| format!("{structure} {}: not in the line as shown", before.label))?;
+    let mut kept = before.clone();
+    super::kept_values::keep(&mut kept, was, a)?;
+    kept.description.clone_from(&x.description);
+    kept.label.clone_from(&x.label);
+    kept.top.clone_from(&x.top);
+    kept.wire.clone_from(&x.wire);
+    take_typed(&mut kept, x, c, before.ratings);
     // Its length: as it was (another top keeps it), or to the wire point
     // typed.
     let to = |p: [f64; 3], q: [f64; 3]| (0..3).map(|k| (q[k] - p[k]).powi(2)).sum::<f64>().sqrt();

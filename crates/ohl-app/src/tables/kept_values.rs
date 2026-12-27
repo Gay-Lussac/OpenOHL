@@ -5,14 +5,15 @@
 //! What a string keeps when its insulator assembly is deleted (the
 //! Insulator assemblies table) or taken off it ("(given here)" in the
 //! strings window, the library cell emptied in the Strings table):
-//! everything the assembly gave it.
+//! everything the assembly gave it ([`keep`]); and what it has of its own
+//! once it takes another assembly ([`replace`]).
 //!
 //! Every field of a string, an assembly and its volumes is named here,
 //! without `..`: a field added to one of them does not build until somebody
 //! says whether a string keeps it.
 
 use ohl_line::InsulatorString;
-use ohl_structures::{InsulatorAssembly, StringShape, StringVolumes};
+use ohl_structures::{AssemblyKind, InsulatorAssembly, StringShape, StringVolumes};
 
 /// Gives `own`, a string as stored, the values it had from its assembly `a`,
 /// which is deleted or taken off it. `resolved` is the same string as the line had it: its
@@ -101,6 +102,81 @@ pub(crate) fn keep(
     own.ice_diameter = ice_diameter;
     own.ratings = ratings;
     Ok(())
+}
+
+/// `own`, a string as stored, takes assembly `new` where it had `old` (none:
+/// it had no library label, or one not in the library). Length, clamp,
+/// weight, wind area and stiffness are the new one's; so is every rating and
+/// limit of its own that is only what `old` gives, and with an old post goes
+/// what is a post's. Its other values, its shapes among them, are its own
+/// and stand over the new assembly's as they stood over the old one's.
+pub(crate) fn replace(
+    own: &mut InsulatorString,
+    old: Option<&InsulatorAssembly>,
+    new: &InsulatorAssembly,
+) {
+    let InsulatorString {
+        // Its own, whatever its assembly.
+        description: _,
+        label: _,
+        top: _,
+        wire: _,
+        angle_deg: _,
+        direction_deg: _,
+        shapes: _,
+        insulator,
+        length,
+        weight,
+        wind_area,
+        stiffness,
+        strain,
+        compression,
+        max_load,
+        max_swing_deg,
+        max_swing_across_deg,
+        max_swing_along_deg,
+        post,
+        hinged,
+        hinge_friction_nm,
+        cantilever_load,
+        exit_angle_deg,
+        exit_direction_deg,
+        ice_diameter,
+        ratings,
+    } = own;
+    *insulator = Some(new.id.clone());
+    *length = new.length.si();
+    // The library's when the line is resolved (a V's shared by its legs).
+    (*weight, *wind_area, *stiffness) = (0.0, 0.0, None);
+    *strain = new.kind == AssemblyKind::Strain;
+    let drop = |own: &mut Option<f64>, entrys: Option<f64>| {
+        if let (Some(a), Some(b)) = (*own, entrys)
+            && (a - b).abs() <= 1e-9 * b.abs()
+        {
+            *own = None;
+        }
+    };
+    if let Some(old) = old {
+        let limits = old.limits();
+        drop(max_load, limits.max_load);
+        drop(max_swing_deg, limits.max_swing_deg);
+        drop(max_swing_across_deg, limits.max_swing_across_deg);
+        drop(max_swing_along_deg, limits.max_swing_along_deg);
+        drop(compression, old.compression_load.map(|f| f.si()));
+        drop(cantilever_load, old.cantilever_load.map(|f| f.si()));
+        drop(ice_diameter, old.ice_diameter.map(|d| d.si()));
+        if old.kind == AssemblyKind::Post && new.kind != AssemblyKind::Post {
+            (*post, *hinged) = (false, false);
+            *hinge_friction_nm = None;
+            *cantilever_load = None;
+            *exit_angle_deg = None;
+            *exit_direction_deg = None;
+            *ice_diameter = None;
+        }
+    }
+    if max_load.is_none() && compression.is_none() && cantilever_load.is_none() {
+        *ratings = None;
+    }
 }
 
 /// The shapes of a string whose own are `own` and whose assembly had the

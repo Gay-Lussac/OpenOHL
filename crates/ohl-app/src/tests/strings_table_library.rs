@@ -5,7 +5,9 @@
 //! The library label of a string emptied in the Strings table: the string
 //! keeps everything its entry gave it (2026-12-27). Every value INVENTED.
 
-use super::strings_deleted_assembly::{POST, TWIN, assemblies, on_assemblies, placed, project};
+use super::strings_deleted_assembly::{
+    DEAD_END, POST, TWIN, assemblies, on_assemblies, placed, project,
+};
 use super::strings_given_here::{kept, numbers};
 use super::*;
 
@@ -151,4 +153,112 @@ fn a_library_posts_compression_stays_its_entrys() {
         (y.ratings, x.ratings),
         (x.ratings, Some(RatingKind::DesignValue))
     );
+}
+
+/// Another entry chosen in the library cell: weight, wind area, stiffness,
+/// length and clamp are its own, nothing the old entry gave stays; the
+/// string's own values and shapes do. (2026-12-27: the old entry's weight
+/// and wind area stood over the new one's.)
+#[test]
+fn another_library_entry_gives_its_own_values() {
+    let mut library = assemblies();
+    // The suspension entry another in every value a string takes.
+    let a = &mut library[1];
+    a.length = ohl_core::units::Length::from_meters(2.75);
+    a.weight = ohl_core::units::Force::from_newtons(640.0);
+    a.wind_area = ohl_core::units::Area::from_square_meters(0.41);
+    a.axial_stiffness = ohl_core::units::Force::from_newtons(1.7e7);
+    a.max_load = Some(ohl_core::units::Force::from_newtons(88_000.0));
+    let m = project("table-other-entry", &library, |line| {
+        on_assemblies(line);
+        // The post's string with its entry's values as its own, as other
+        // windows leave them.
+        let s = line.structures.iter_mut().find(|s| s.id == "T2").unwrap();
+        let x = s.strings.iter_mut().find(|x| x.label == "S1").unwrap();
+        x.weight = 1235.0;
+        x.wind_area = 0.62;
+        x.stiffness = Some(3.0e7);
+        x.max_load = Some(123_000.0);
+        x.compression = Some(41_000.0);
+        x.cantilever_load = Some(9_100.0);
+        x.ice_diameter = Some(0.22);
+        x.ratings = Some(RatingKind::DesignValue);
+        x.post = true;
+    });
+    let (types, insulators) = m.types.as_ref().unwrap();
+    // As it is in the line once applied, placed.
+    let placed = |mut line: ohl_line::Line| {
+        line.place_strings().unwrap();
+        line.resolve(types, insulators).unwrap()
+    };
+    let key = "T2\tS1";
+    let line = placed(applied(&m, &[(key, "library label", TWIN)]).unwrap());
+    let x = string(&line, key);
+    assert_eq!(x.insulator.as_deref(), Some(TWIN));
+    assert_eq!((x.weight, x.wind_area), (640.0, 0.41));
+    assert_eq!(x.stiffness, Some(1.7e7));
+    assert_eq!((x.max_load, x.compression), (Some(88_000.0), None));
+    assert_eq!(
+        (x.post, x.cantilever_load, x.ice_diameter),
+        (false, None, None)
+    );
+    assert_eq!(x.max_swing_across_deg, Some(52.0));
+    let s = line.structure("T2").unwrap();
+    let long = s.string_length(x).unwrap();
+    assert!((long - 2.75).abs() < 1e-9, "{long}");
+    // Turned as it was.
+    let was = string(&m.line, key);
+    assert!((x.angle_deg - was.angle_deg).abs() < 1e-6);
+
+    // Its own rating and shape stand; a strain entry sets the clamp; what is
+    // typed in the row stands.
+    let key = "T2\tS11";
+    let line = placed(
+        applied(
+            &m,
+            &[(key, "library label", DEAD_END), (key, "weight N", "999")],
+        )
+        .unwrap(),
+    );
+    let x = string(&line, key);
+    assert_eq!((x.strain, x.post, x.weight), (true, false, 999.0));
+    assert_eq!((x.compression, x.shapes.len()), (Some(17_000.0), 1));
+    assert_eq!((x.exit_angle_deg, x.wind_area), (None, 0.62));
+    assert_eq!(x.ratings, Some(RatingKind::FailingLoad));
+
+    // The first entry of a string that had none.
+    let key = "T1\tS1";
+    assert_eq!(string(&m.line, key).insulator, None);
+    let line = placed(applied(&m, &[(key, "library label", TWIN)]).unwrap());
+    assert_eq!(string(&line, key).weight, 640.0);
+}
+
+/// The same on a string its structure type gives: it stays in its direction.
+#[test]
+fn another_entry_of_a_types_string_keeps_its_direction() {
+    let mut m = super::types_drawings::typed_project("table-type-other-entry");
+    let [_, _, dead_end, _] = assemblies();
+    let (_, library) = m.types.as_mut().unwrap();
+    library
+        .insert(std::path::Path::new("a-dead-end.ohli"), dead_end)
+        .unwrap();
+    let (types, library) = m.types.as_ref().unwrap();
+    // A dead end: level, not hanging.
+    let (key, was) = m
+        .line
+        .structures
+        .iter()
+        .flat_map(|s| s.strings.iter().map(move |x| (s, x)))
+        .filter(|(s, x)| x.strain && s.strings_to(&x.wire).count() == 1)
+        .map(|(s, x)| (format!("{}\t{}", s.id, x.label), x.clone()))
+        .next()
+        .unwrap();
+    assert!(was.angle_deg > 45.0, "{was:?}");
+    let mut line = applied(&m, &[(&key, "library label", DEAD_END)]).unwrap();
+    line.place_strings().unwrap();
+    let line = line.resolve(types, library).unwrap();
+    let x = string(&line, &key);
+    let turned = (x.angle_deg - was.angle_deg).abs() + (x.direction_deg - was.direction_deg).abs();
+    assert!(turned < 1e-6, "{x:?} {was:?}");
+    assert_eq!((x.length, x.weight, x.strain), (3.5, 1236.0, true));
 }

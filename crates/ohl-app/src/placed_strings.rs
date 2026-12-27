@@ -188,8 +188,24 @@ fn choose_entry(
         "max_swing",
         "max_swing_across",
         "max_swing_along",
+        // A post's too (2026-12-27: the old entry's ratings stood over the
+        // new one's).
+        "ratings",
+        "cantilever_load",
+        "ice_diameter",
     ] {
         e.remove(k);
+    }
+    if a.kind != AssemblyKind::Post {
+        for k in [
+            "post",
+            "hinged",
+            "hinge_friction_nm",
+            "exit_angle",
+            "exit_direction",
+        ] {
+            e.remove(k);
+        }
     }
     if a.kind == AssemblyKind::Strain {
         e.insert("strain", toml_edit::value(true));
@@ -723,6 +739,56 @@ mod tests {
         assert_eq!(number(v), "26.123456789012");
         let back: f64 = number(1.0 / 3.0).parse().unwrap();
         assert!((back - 1.0 / 3.0).abs() < 1e-12);
+    }
+
+    /// A post's string takes a suspension entry: nothing of the post stays,
+    /// its own shapes do. Another post: the clamp's angle stays, the ratings
+    /// are the new entry's.
+    #[test]
+    fn another_entry_takes_the_old_ones_values_along() {
+        use ohl_structures::LibraryItem as _;
+        let doc: DocumentMut = "format = \"ohl-structure\"\nversion = 43\nid = \"t\"\n\
+             name = \"t\"\nkind = \"other\"\n\
+             [[point]]\nlabel = \"A1\"\npoint = [\"0 m\", \"0 m\", \"20 m\"]\n\
+             [[wire]]\nlabel = \"W1\"\nset = 1\npoint = [\"0 m\", \"0 m\", \"22 m\"]\n\
+             [[string]]\nlabel = \"S1\"\ntop = \"A1\"\nwire = \"W1\"\n\
+             insulator = \"old\"\nweight = \"500 N\"\npost = true\n\
+             cantilever_load = \"9100 N\"\nice_diameter = \"0.2 m\"\n\
+             ratings = \"design_value\"\nexit_angle = \"-12 deg\"\n\
+             [[string.shape]]\nname = \"horn\"\nkind = \"sphere\"\nstate = \"grounded\"\n\
+             at_fraction = 0.5\ndiameter = \"0.3 m\"\n"
+            .parse()
+            .unwrap();
+        let read = |doc: &DocumentMut| {
+            StructureType::parse(std::path::Path::new("t.ohls"), &doc.to_string()).unwrap()
+        };
+        let file = std::path::Path::new("a.ohli");
+        let assembly = |id: &str, kind: &str, length: u8| {
+            let text = format!(
+                "format = \"ohl-insulator\"\nversion = 6\nid = \"{id}\"\nname = \"INVENTED\"\n\
+                 kind = \"{kind}\"\nlength = \"{length} m\"\nweight = \"700 N\"\n"
+            );
+            InsulatorAssembly::parse(file, &text).unwrap()
+        };
+        let mut library = InsulatorLibrary::default();
+        library.insert(file, assembly("old", "post", 2)).unwrap();
+        let took = |kind: &str| {
+            let a = assembly("new", kind, 3);
+            let mut doc = doc.clone();
+            let t = read(&doc);
+            let g = crate::type_workspace::geometry(&t, &library);
+            choose_entry(&mut doc, &t, &g, "S1", &a).unwrap();
+            let t = read(&doc);
+            assert_eq!(t.wires[0].point.unwrap()[2].si(), 23.0);
+            let x = t.strings[0].clone();
+            assert_eq!(x.insulator.as_deref(), Some("new"));
+            assert!(x.weight.is_none() && x.ratings.is_none());
+            assert!(x.cantilever_load.is_none() && x.ice_diameter.is_none());
+            assert_eq!(x.shapes.len(), 1);
+            (x.post, x.exit_angle.is_some())
+        };
+        assert_eq!(took("suspension"), (false, false));
+        assert_eq!(took("post"), (true, true));
     }
 
     /// The bearing: on a structure whose x axis points east, ahead is
