@@ -1489,15 +1489,15 @@ pub fn verdict(ui: &mut egui::Ui, failing: bool, text: &str, clickable: bool) ->
 }
 
 /// The headline of a report, in the colour of its judgement: green only
-/// where every value was compared and holds, the warning's where something
-/// is not checked, red beyond a limit, else the text's.
+/// where every value was compared and holds, red where something is not
+/// checked, as in every check window (2026-12-27; orange before), and beyond
+/// a limit, else the text's.
 pub fn judged(ui: &mut egui::Ui, j: ohl_document::Judgement, text: &str) {
     use ohl_document::Judgement;
     let color = match j {
         Judgement::ValuesOnly => ui.visuals().text_color(),
-        Judgement::NotAllChecked => ui.visuals().warn_fg_color,
         Judgement::Holds => crate::menu::ok_color(ui),
-        Judgement::Over => ui.visuals().error_fg_color,
+        Judgement::NotAllChecked | Judgement::Over => ui.visuals().error_fg_color,
     };
     boxed(ui, color, &format!("{}. {text}", j.words()), false);
 }

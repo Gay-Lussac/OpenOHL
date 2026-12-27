@@ -14,6 +14,7 @@ use eframe::egui;
 use ohl_document::{Block, Document};
 
 use super::{Checks, Kind, ReportsWindow};
+use crate::check_help;
 use crate::library::LibraryKind;
 use crate::model::Model;
 use crate::revision::{Asked, Stamp};
@@ -210,7 +211,11 @@ impl ReportsWindow {
                     ui.horizontal_wrapped(|ui| {
                         ui.label(format!("{}. {}", k + 1, p.kind.name()));
                         let j = p.document.judgement().words();
-                        ui.label(egui::RichText::new(j).small().weak());
+                        let colour = match check_help::tone(j) {
+                            check_help::Tone::Red => ui.visuals().error_fg_color,
+                            _ => ui.visuals().weak_text_color(),
+                        };
+                        ui.colored_label(colour, egui::RichText::new(j).small());
                         if ui
                             .add_enabled(k > 0, egui::Button::new("Up").small())
                             .on_hover_text("Before the report over it")
@@ -227,7 +232,7 @@ impl ReportsWindow {
                         }
                         if let Some(what) = p.out_of_date(model, checks) {
                             ui.colored_label(
-                                ui.visuals().warn_fg_color,
+                                ui.visuals().error_fg_color,
                                 egui::RichText::new(format!(
                                     "Out of date: {what} changed since. Written, it is said NOT \
                                      CHECKED; make it again and add it anew."

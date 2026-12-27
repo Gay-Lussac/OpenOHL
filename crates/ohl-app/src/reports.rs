@@ -1671,7 +1671,7 @@ impl ReportsWindow {
         if self.kind != Kind::Clearances {
             let (words, bad) = last_run_words(self.kind, checks);
             let colour = if bad {
-                ui.visuals().warn_fg_color
+                help::note_colour(ui, &words)
             } else {
                 ui.visuals().weak_text_color()
             };

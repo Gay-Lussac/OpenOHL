@@ -9,51 +9,27 @@
 //! shows such a note another way fails here, whatever draws it.
 
 use egui::Color32;
-use egui::epaint::{Shape, TextShape};
+use ohl_ui::painted;
 
 use super::*;
 
-/// The colour `t` is painted in (a text of several: its first).
-fn colour(t: &TextShape) -> Color32 {
-    let own = t.galley.job.sections.first().map(|s| s.format.color);
-    match t.override_text_color.or(own) {
-        None | Some(Color32::PLACEHOLDER) => t.fallback_color,
-        Some(c) => c,
-    }
-}
-
-/// The texts of `shape`, each with its colour.
-fn texts(shape: &Shape, to: &mut Vec<(String, Color32)>) {
-    match shape {
-        Shape::Vec(v) => v.iter().for_each(|s| texts(s, to)),
-        Shape::Text(t) => to.push((t.galley.job.text.clone(), colour(t))),
-        _ => {}
-    }
-}
-
 /// Whether `text` is a note: not a head line, which has its judgement's
 /// colour and only counts the notes below it, nor a report's, which begins
-/// with its judgement.
+/// with its judgement (one NOT ALL CHECKED is red as a note is).
 fn is_note(text: &str) -> bool {
-    use ohl_document::Judgement::{Holds, NotAllChecked, Over, ValuesOnly};
+    use ohl_document::Judgement::{Holds, Over, ValuesOnly};
     let counted = format!("{} below", ohl_document::NOT_SAFE);
-    let judged = [ValuesOnly, NotAllChecked, Holds, Over]
+    let judged = [ValuesOnly, Holds, Over]
         .iter()
         .any(|j| text.starts_with(&format!("{}. ", j.words())));
     !judged && ohl_document::is_warning(&text.replace(&counted, ""))
 }
 
 /// The notes of the last frame painted in another colour than red.
-fn not_red(h: &Harness<'_, App>) -> Vec<String> {
+fn not_red<S>(h: &Harness<'_, S>) -> Vec<String> {
     let red = h.ctx.global_style().visuals.error_fg_color;
-    let mut all = Vec::new();
-    for s in &h.output().shapes {
-        texts(&s.shape, &mut all);
-    }
-    all.into_iter()
-        .filter(|(t, c)| *c != red && is_note(t))
-        .map(|(t, c)| format!("{c:?}: {t}"))
-        .collect()
+    let all = painted::texts(h.output().shapes.iter().map(|s| &s.shape));
+    painted::not_red(all, red, is_note)
 }
 
 /// Every note painted now is red (`what`: the window, for the message).
@@ -120,7 +96,7 @@ fn the_notes_of_the_check_windows_are_red() {
         let mut h = Harness::builder()
             .with_size(egui::vec2(1300.0, 980.0))
             .build_eframe(|_| App::with_model(check_shots::model_of(shot.name), None));
-        h.run();
+        analysis_windows::settle(&mut h);
         if matches!(shot.name, "distance-between-conductors" | "unequal-wind")
             && !check_shots::check_distance_plugin(&mut h)
         {
@@ -142,7 +118,7 @@ fn the_notes_of_the_analysis_windows_are_red() {
         let mut h = Harness::builder()
             .with_size(egui::vec2(1400.0, 1000.0))
             .build_eframe(|_| App::with_model(model, None));
-        h.run();
+        analysis_windows::settle(&mut h);
         (shot.open)(&mut h);
         h.run_steps(8);
         if tool_shots::window_rect(&h, shot.title).is_none() {
@@ -165,15 +141,8 @@ fn a_note_in_another_colour_is_found() {
             ui.colored_label(c, text);
         });
         h.run();
-        let red = h.ctx.global_style().visuals.error_fg_color;
-        let mut all = Vec::new();
-        for s in &h.output().shapes {
-            texts(&s.shape, &mut all);
-        }
-        assert!(all.len() >= 2, "{all:?}");
-        (all.iter())
-            .filter(|(t, c)| *c != red && is_note(t))
-            .count()
+        assert!(painted::texts(h.output().shapes.iter().map(|s| &s.shape)).len() >= 2);
+        not_red(&h).len()
     };
     let note = "S1: NOT ON THE SAFE SIDE: the jumpers are left out";
     assert_eq!(shown(note, |v| v.warn_fg_color), 1);
@@ -185,4 +154,27 @@ fn a_note_in_another_colour_is_found() {
         shown("NOT ALL CHECKED: see the note", |v| v.warn_fg_color),
         1
     );
+}
+
+/// The head line of a report has the colour of its judgement: one not all
+/// checked is red, as the same words are in a check's window.
+#[test]
+fn the_head_line_of_a_report_not_all_checked_is_red() {
+    use ohl_document::Judgement;
+    for (j, red) in [
+        (Judgement::ValuesOnly, false),
+        (Judgement::NotAllChecked, true),
+        (Judgement::Holds, false),
+        (Judgement::Over, true),
+    ] {
+        let mut h = Harness::builder().build_ui(move |ui| {
+            crate::check_ui::judged(ui, j, "2 notes NOT ON THE SAFE SIDE below")
+        });
+        h.run();
+        let error = h.ctx.global_style().visuals.error_fg_color;
+        let all = painted::texts(h.output().shapes.iter().map(|s| &s.shape));
+        assert!(!all.is_empty());
+        assert_eq!(all.iter().all(|(_, c)| *c == error), red, "{all:?}");
+        assert_eq!(not_red(&h), Vec::<String>::new());
+    }
 }

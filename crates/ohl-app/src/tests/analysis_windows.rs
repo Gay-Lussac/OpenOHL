@@ -227,6 +227,18 @@ fn test_plugin(h: &mut Harness<'_, App>, name: &str) -> bool {
     true
 }
 
+/// Frames until nothing asks for another one at once, 60 s at most. A project
+/// with a point cloud draws again as long as nodes are being read, and on a
+/// busy computer that is more frames than `Harness::run` allows (2026-12-27);
+/// a window that never stops asking still fails, with what asked.
+pub(super) fn settle(h: &mut Harness<'_, App>) {
+    let started = std::time::Instant::now();
+    while let Err(e) = h.try_run() {
+        assert!(started.elapsed().as_secs() < 60, "no rest in 60 s: {e}");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
 /// Runs `h` until `done` (180 s at most).
 pub(super) fn until(h: &mut Harness<'_, App>, done: impl Fn(&mut crate::app::Ready) -> bool) {
     h.run_steps(4);
@@ -550,7 +562,7 @@ fn analysis_windows_rendered_for_review() {
             .with_size(egui::vec2(1400.0, 1000.0))
             .wgpu()
             .build_eframe(|cc| App::with_model(model, cc.wgpu_render_state.clone()));
-        h.run();
+        settle(&mut h);
         (shot.open)(&mut h);
         h.run_steps(8);
         if super::tool_shots::window_rect(&h, shot.title).is_none() {
