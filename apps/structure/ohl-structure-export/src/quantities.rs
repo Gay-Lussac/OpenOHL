@@ -128,7 +128,7 @@ fn esc(s: &str) -> String {
 
 /// The report's section "Weight and quantities" (HTML): whether the counted
 /// mass entered the run (`counted`), the totals per kind, the bill, the joints not defined and
-/// the notes (those NOT ON THE SAFE SIDE marked).
+/// the notes (those NOT ON THE SAFE SIDE or not checked marked).
 pub fn report_section(b: &StructureBom, counted: bool) -> String {
     let mut h = String::from("<h2>Weight and quantities</h2>\n");
     let _ = writeln!(
@@ -216,7 +216,7 @@ pub fn report_section(b: &StructureBom, counted: bool) -> String {
     }
     h.push_str("<ul>");
     for n in &b.notes {
-        let class = if n.contains("NOT ON THE SAFE SIDE") {
+        let class = if ohl_structure_link::state::is_warning(n) {
             "notsafe"
         } else {
             "note"

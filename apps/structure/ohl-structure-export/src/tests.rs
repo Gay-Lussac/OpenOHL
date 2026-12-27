@@ -1845,6 +1845,34 @@ fn bill_of_materials_in_csv_xlsx_and_report() {
     assert!(html.contains("class=\"notsafe\""));
 }
 
+/// Every note of the bill that says one of the words of what is not on the
+/// safe side is marked in the report, a bare NOT CHECKED too, whatever
+/// stands before it (2026-12-27; before, only NOT ON THE SAFE SIDE); the
+/// others are plain.
+#[test]
+fn a_note_of_the_bill_that_is_not_checked_is_marked() {
+    let mut s = shapes();
+    add_quantities(&mut s, SHAPES, &example_library(), &example_bolts());
+    let mut q = s.quantities.clone().unwrap();
+    q.notes = [
+        "joint N1: its bolts NOT CHECKED",
+        "NOT ALL CHECKED: angles alone",
+        "invented: NOT ON THE SAFE SIDE",
+        "the coating is counted",
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    let html = quantities::report_section(&q, false);
+    for (n, class) in q
+        .notes
+        .iter()
+        .zip(["notsafe", "notsafe", "notsafe", "note"])
+    {
+        let line = format!("<li class=\"{class}\">{n}</li>");
+        assert!(html.contains(&line), "{line}");
+    }
+}
+
 /// A member whose reference lies along its axis: its axes with the
 /// default reference (said in the notes), never NaN.
 #[test]

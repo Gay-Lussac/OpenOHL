@@ -26,6 +26,8 @@ roadmap O34 part 13. No calculation and no format changes.
   that of the load cases by a design code is red now, as in the check windows.
 - **Thermal rating, Clearance page:** the notes stood above the head line, which did not count them all. They stand under
   it now, and it counts them, those of the ground too.
+- **The bill in a structure's report** marks a note that says only NOT CHECKED or NOT ALL CHECKED too; before, only NOT
+  ON THE SAFE SIDE.
 - **A test reads the colours the windows paint**, not the source: it opens every check and analysis window, goes
   through its setup and its results, and fails on such a note in another colour.
 
