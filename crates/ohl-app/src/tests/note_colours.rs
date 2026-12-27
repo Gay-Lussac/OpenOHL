@@ -25,6 +25,12 @@ fn is_note(text: &str) -> bool {
     !judged && ohl_document::is_warning(&text.replace(&counted, ""))
 }
 
+/// Every frame the application draws in a test here is read: a note in
+/// another colour than red fails the test that draws it.
+pub(crate) fn watch(ctx: &egui::Context) {
+    ctx.add_plugin(painted::Watch { is_note });
+}
+
 /// The notes of the last frame painted in another colour than red.
 fn not_red<S>(h: &Harness<'_, S>) -> Vec<String> {
     let red = h.ctx.global_style().visuals.error_fg_color;

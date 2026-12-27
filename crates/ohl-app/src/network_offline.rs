@@ -1178,7 +1178,7 @@ fn export_ui(ui: &mut egui::Ui, r: &Ready, w: &mut OfflineWindow) {
         if let Some(s) = stale_text(&e.report) {
             crate::menu::error_label(ui, egui::RichText::new(s).strong());
         }
-        crate::menu::message(ui, export_text(e), None);
+        crate::check_help::said(ui, &export_text(e));
     }
 }
 
@@ -1344,7 +1344,7 @@ fn check_ui(ui: &mut egui::Ui, r: &Ready, w: &mut OfflineWindow) {
             } else {
                 ui.colored_label(crate::menu::ok_color(ui), &report.status);
             }
-            crate::menu::message(ui, report_text(report), None);
+            crate::check_help::said(ui, &report_text(report));
         }
         Some(Err(e)) => {
             ui.separator();
@@ -1468,7 +1468,7 @@ fn bring_back_ui(ui: &mut egui::Ui, r: &Ready, w: &mut OfflineWindow) -> Option<
                     .strong(),
                 );
             }
-            crate::menu::message(ui, branches_text(b), None);
+            crate::check_help::said(ui, &branches_text(b));
             if let Some(first) = b.lines.iter().find_map(|l| l.branch.clone())
                 && ui
                     .button("Show on the Routes page")
@@ -1502,7 +1502,7 @@ fn bring_back_ui(ui: &mut egui::Ui, r: &Ready, w: &mut OfflineWindow) -> Option<
                     .strong(),
                 );
             }
-            crate::menu::message(ui, brought_text(b), None);
+            crate::check_help::said(ui, &brought_text(b));
         }
         Some(Err(e)) => {
             ui.separator();

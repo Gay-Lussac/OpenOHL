@@ -1111,7 +1111,8 @@ impl SpotWindow {
                     .weak(),
                 );
                 for n in &rp.notes {
-                    ui.label(egui::RichText::new(n).small().weak());
+                    let colour = crate::check_help::red_or(ui, n, ui.visuals().weak_text_color());
+                    ui.label(egui::RichText::new(n).small().color(colour));
                 }
             }
         }

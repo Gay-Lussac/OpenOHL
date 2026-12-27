@@ -1570,9 +1570,10 @@ impl TablePage {
             if *error {
                 crate::menu::error_label(ui, t);
             } else if m.contains("warning:") {
-                crate::menu::message(ui, t, Some(ui.visuals().warn_fg_color));
+                crate::menu::message(ui, t, Some(crate::check_help::note_colour(ui, m)));
             } else {
-                ui.colored_label(crate::menu::ok_color(ui), t);
+                let colour = crate::check_help::red_or(ui, m, crate::menu::ok_color(ui));
+                ui.colored_label(colour, t);
             }
         }
     }
@@ -1875,8 +1876,9 @@ impl TablePage {
                     }
                     continue;
                 }
-                let edit = egui::TextEdit::singleline(&mut self.added[k][c])
-                    .text_color(crate::menu::ok_color(ui));
+                let new = crate::menu::ok_color(ui);
+                let colour = crate::check_help::red_or(ui, &self.added[k][c], new);
+                let edit = egui::TextEdit::singleline(&mut self.added[k][c]).text_color(colour);
                 ui.add_sized([col.1, row_height], edit);
             }
         })
@@ -2113,13 +2115,17 @@ impl TablePage {
             }
             return;
         }
+        let warns = ohl_document::is_warning(&text);
         let mut edit = egui::TextEdit::singleline(&mut text);
         // A number (a column with a unit): right-
         // aligned, as the read-only numbers.
         if crate::style::unit_of(&col.3).is_some() {
             edit = edit.horizontal_align(egui::Align::RIGHT);
         }
-        if edited.is_some() {
+        if warns {
+            // What a description says (a default ice case's), in red first.
+            edit = edit.text_color(ui.visuals().error_fg_color);
+        } else if edited.is_some() {
             edit = edit.text_color(ui.visuals().warn_fg_color);
         } else if default {
             edit = edit.text_color(dim);
@@ -2464,10 +2470,7 @@ fn fixed_cell(ui: &mut egui::Ui, cx: &Table<'_>, row: &Row, c: usize, deleted: b
     } else if col.0 == "load cases" && original.starts_with(crate::load_case_sets::UNKNOWN_MARK) {
         // A set naming a case not in the library: not checked in it.
         t = egui::RichText::new(original).color(ui.visuals().error_fg_color);
-    } else if cx.kind == TableKind::Sections
-        && col.0 == BIMETALLIC_COLUMN
-        && original.contains("NOT ON THE SAFE SIDE")
-    {
+    } else if ohl_document::is_warning(original) {
         // Not on the safe side: in red, as every such note (2026-12-27).
         t = egui::RichText::new(original).color(ui.visuals().error_fg_color);
     }

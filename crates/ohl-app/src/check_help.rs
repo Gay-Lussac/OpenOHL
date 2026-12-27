@@ -49,10 +49,22 @@ pub fn tone(note: &str) -> Tone {
 /// place (2026-12-27: orange in some windows, red in others), else the
 /// warning colour.
 pub fn note_colour(ui: &egui::Ui, note: &str) -> egui::Color32 {
-    match tone(note) {
+    red_or(ui, note, ui.visuals().warn_fg_color)
+}
+
+/// The same of a text that is else in the colour `other`.
+pub fn red_or(ui: &egui::Ui, text: &str, other: egui::Color32) -> egui::Color32 {
+    match tone(text) {
         Tone::Red => ui.visuals().error_fg_color,
-        _ => ui.visuals().warn_fg_color,
+        _ => other,
     }
+}
+
+/// A report in a window, each line of it that warns in red (long ones scroll,
+/// as [`crate::menu::message`]).
+pub fn said(ui: &mut egui::Ui, text: &str) {
+    let plain = ui.visuals().text_color();
+    crate::menu::message_by_line(ui, text, |ui, l| red_or(ui, l, plain));
 }
 
 /// Solves per windy case above which the wind choice suggests the swing

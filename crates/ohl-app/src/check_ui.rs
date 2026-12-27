@@ -2632,7 +2632,7 @@ pub fn run_footer(
             }
             if let Some(w) = &why_not {
                 ui.colored_label(
-                    ui.visuals().warn_fg_color,
+                    help::note_colour(ui, w),
                     egui::RichText::new(format!("Before Run: {w}")).small(),
                 );
             } else if let Some(i) = &f.info {

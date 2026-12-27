@@ -29,9 +29,31 @@ pub fn message(
         Some(c) => ui.colored_label(c, text),
         None => ui.label(text),
     };
-    let raw = text.text();
+    let raw = text.text().to_owned();
+    in_box(ui, &raw, |ui| show(ui, text))
+}
+
+/// The same, each line of `text` in the colour `colour` gives it.
+pub fn message_by_line(
+    ui: &mut egui::Ui,
+    text: &str,
+    colour: impl Fn(&egui::Ui, &str) -> egui::Color32,
+) {
+    in_box(ui, text, |ui| {
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            for l in text.lines() {
+                ui.colored_label(colour(ui, l), l);
+            }
+        });
+    });
+}
+
+/// What `show` draws of the text `raw`: in a box that scrolls where it is
+/// long.
+fn in_box<R>(ui: &mut egui::Ui, raw: &str, show: impl FnOnce(&mut egui::Ui) -> R) -> R {
     if raw.len() <= LONG_TEXT.0 && raw.lines().count() <= LONG_TEXT.1 {
-        return show(ui, text);
+        return show(ui);
     }
     let id = egui::Id::new(("message", raw.len(), raw.lines().next().unwrap_or("")));
     egui::Frame::group(ui.style())
@@ -40,7 +62,7 @@ pub fn message(
                 .id_salt(id)
                 .max_height(TEXT_BOX_HEIGHT)
                 .auto_shrink([false, true])
-                .show(ui, |ui| show(ui, text))
+                .show(ui, show)
                 .inner
         })
         .inner

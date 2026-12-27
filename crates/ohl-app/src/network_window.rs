@@ -1130,7 +1130,7 @@ pub fn working_set_window(ctx: &egui::Context, remote: &mut Remote) -> Option<(S
                      what the working set holds (each of its structures with all its wires) and \
                      do not pull in neighbours beyond it — other lines' wires within a \
                      clearance's reach, other lines' sections on a shared tower, the lines \
-                     within the field distance: such a result says NOT ALL CHECKED and what it \
+                     within the field distance: such a result says that not all was checked and what it \
                      left out. The network's own checks, asked of its server, pull them in.",
                 )
                 .small()

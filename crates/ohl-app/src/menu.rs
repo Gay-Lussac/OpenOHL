@@ -65,7 +65,7 @@ pub fn options_menu<R>(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egu
 /// The most of the screen's height a tick menu takes (it scrolls beyond).
 const MENU_HEIGHT: f32 = 0.8;
 
-pub use ohl_ui::messages::{TEXT_BOX_HEIGHT, error_label, message, ok_color};
+pub use ohl_ui::messages::{TEXT_BOX_HEIGHT, error_label, message, message_by_line, ok_color};
 
 /// Asks for page `tab` to be shown (from a window or a page that has no
 /// hold of the dock): the application opens it after the frame.

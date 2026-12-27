@@ -2679,6 +2679,8 @@ impl eframe::App for App {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        #[cfg(test)]
+        crate::tests::note_colours::watch(ui.ctx());
         let _timed = crate::perf::span("app ui");
         // A large line's heavy work spread over the frames.
         crate::frame_work::begin(matches!(
@@ -2944,9 +2946,12 @@ impl App {
         status_bar(ui, ready);
         // The message also as a notice (errors stay until closed); not what
         // the small window about a route not ticked says already.
+        // One that something is not on the safe side or not checked is red and
+        // stays as an error does.
         let said = ready.status.as_ref().filter(|s| !ready.asked_instead(s));
+        let said = said.map(|(t, error)| (t.clone(), *error || ohl_document::is_warning(t)));
         self.notices
-            .observe_with(&said.cloned(), ctx.input(|i| i.time), crate::notices::plain);
+            .observe_with(&said, ctx.input(|i| i.time), crate::notices::plain);
         self.notices.ui(ctx, crate::notices::TICK);
         let mut commands: Vec<crate::menu::Command> = Vec::new();
         egui::Panel::top("top").show(ui, |ui| {
@@ -3815,7 +3820,7 @@ fn status_bar(ui: &mut egui::Ui, ready: &mut Ready) {
                 // hover (an edit's log entry, what was solved).
                 let (short, detail) = crate::notices::shown(text);
                 let t = egui::RichText::new(short).small();
-                let r = if *error {
+                let r = if *error || ohl_document::is_warning(text) {
                     crate::menu::error_label(ui, t)
                 } else {
                     ui.label(t)

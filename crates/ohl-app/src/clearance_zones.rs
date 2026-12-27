@@ -1635,7 +1635,7 @@ impl ZoneWindow {
                 );
                 if let Some(w) = &why {
                     ui.colored_label(
-                        ui.visuals().warn_fg_color,
+                        help::note_colour(ui, w),
                         egui::RichText::new(format!("Before Run: {w}")).small(),
                     );
                 } else if self.report.is_none() {
