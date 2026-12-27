@@ -194,11 +194,18 @@ pub fn until(h: &mut Harness<'static, App>, what: &str, done: impl Fn(&App) -> b
     h.run_steps(3);
 }
 
-/// Clicks the widget labelled `label`.
+/// Clicks the widget labelled `label`, once it is there (60 s at most: a
+/// change of the rights lets the app go, which joins again by itself).
 pub fn click(h: &mut Harness<'static, App>, label: &str) {
+    let started = Instant::now();
+    while h.query_all_by_label(label).next().is_none() {
+        assert!(started.elapsed() < Duration::from_secs(60), "no {label}");
+        h.run_steps(1);
+        std::thread::sleep(Duration::from_millis(15));
+    }
     h.query_all_by_label(label)
         .next()
-        .unwrap_or_else(|| panic!("no {label}"))
+        .expect("just seen")
         .click();
     h.run_steps(3);
 }

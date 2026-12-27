@@ -412,10 +412,11 @@ fn several_reports_are_put_into_one_document() {
     for kind in [Kind::Alignments, Kind::Material] {
         h.state_mut().ready().unwrap().reports.kind = kind;
         h.run();
+        // (This run's answer: the one before stays until it is there.)
+        let before = h.state_mut().ready().unwrap().reports.job.generation;
         h.get_by_label("Run").click();
         run_until(&mut h, |a| {
-            let r = a.ready().unwrap();
-            r.reports.job.result.is_some() && !r.reports.job.running()
+            a.ready().unwrap().reports.job.generation > before
         });
         h.run_steps(10);
         h.get_by_label("Add to the document").click();
