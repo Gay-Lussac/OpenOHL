@@ -27,6 +27,7 @@ mod line;
 mod parts;
 mod steel;
 mod tools;
+mod tutorial;
 
 const PLUGIN: &str = "foundation-check-example";
 const APART: &str = "foundation-check-example/example-apart";
@@ -1738,6 +1739,7 @@ fn the_guides_have_their_headings() {
     for (page, anchor) in [
         crate::app::GUIDE,
         crate::app::OPEN_GUIDE,
+        crate::app::TUTORIAL,
         crate::line::GUIDE,
         ohl_foundation_ui::GUIDE,
         EDIT_GUIDE,

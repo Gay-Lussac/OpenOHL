@@ -43,6 +43,10 @@ pub const GUIDE: (&str, &str) = ("user-guide/foundations-app", "ohl-foundations"
 /// On what is opened, and what is read again.
 pub const OPEN_GUIDE: (&str, &str) = ("user-guide/foundations-app", "the-structure");
 
+/// The tutorial, from an empty window to an answer.
+pub const TUTORIAL: (&str, &str) = ("tutorial/foundation", "a-foundation-from-nothing");
+const TUTORIAL_NAME: &str = "A foundation from nothing (tutorial)";
+
 /// A panel of the window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Panel {
@@ -623,6 +627,15 @@ impl FoundationsApp {
                 {
                     self.message = Some((e, true));
                 }
+                let r = ui.button(format!("{TUTORIAL_NAME}\u{2026}"));
+                let r = r.on_hover_text(
+                    "Step by step with the example pylon: ground, foundation, bars, Run, the answer",
+                );
+                if r.clicked()
+                    && let Err(e) = crate::help::open_section(TUTORIAL)
+                {
+                    self.message = Some((e, true));
+                }
                 let notices = ohl_ui::manual::shipped(ohl_ui::manual::NOTICES);
                 if let Some(Err(e)) = ohl_ui::manual::notices_button(ui, notices, crate::help::open)
                 {
@@ -748,12 +761,15 @@ impl FoundationsApp {
                 "Of a whole line in a table: in OHL-Design, Structures \u{203a} Foundations of every \
                  structure\u{2026}",
             );
-            if ui
-                .link("How it gets the loads: user guide \u{2197}")
-                .clicked()
-                && let Err(e) = crate::help::open_section(OPEN_GUIDE)
-            {
-                self.message = Some((e, true));
+            for (words, page) in [
+                ("How it gets the loads: user guide \u{2197}".to_owned(), OPEN_GUIDE),
+                (format!("New here? {TUTORIAL_NAME} \u{2197}"), TUTORIAL),
+            ] {
+                if ui.link(words).clicked()
+                    && let Err(e) = crate::help::open_section(page)
+                {
+                    self.message = Some((e, true));
+                }
             }
             ui.add_space(12.0);
             for f in self.recent.clone() {

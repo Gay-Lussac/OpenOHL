@@ -472,6 +472,25 @@ Built, in active development (not approved yet). No calculation and no format ch
 - **A new foundation is drawn as soon as the measures of its shape are there**, before its id, weights and origins are.
   Before, nothing was seen until the last field was filled in. It still cannot be run without them.
 
+## 2026-12-27 (foundations: a tutorial, and what doing it showed)
+
+Built, in active development (not approved yet). No calculation and no format changes. Page:
+[A foundation from nothing](../tutorial/foundation.md); roadmap: OHL-Foundations point 14.
+
+- **The test reads the page.** It types the values of the page's tables, clicks what the page names in bold, and looks on the
+  screen for what the page says is there. So a number, a field's name or a step that is no longer the program's fails the
+  test, not the reader. The pictures are made in the same run.
+- **All values are invented and said to be.** The page asks no design code: it names the box where one is picked, and says
+  that a ratio without factors is no pass.
+- **One note is settled on the page, the others stay**, with why: somebody new learns to read a note as something to do.
+- **A layer that does not say how deep it goes is something still needed**, in the words of its field. It was an error in the
+  words of the file ("`to` ... is missing") before anybody could have given it.
+- **What is still needed says of what**: *Weight, Angle of friction (Fill of the pit)*.
+- **The structure stands beside the window of Set boreholes**, not behind it.
+- **The answer of another foundation begins at its top**; each foundation's answer keeps the place it was read at. Before, it
+  opened in the middle of the list read last.
+- **Help and the start page lead to the tutorial.**
+
 ## 2026-12-27 (foundations: a layer's underside dragged)
 
 Built, in active development (not approved yet). No calculation and no format changes. Guide:

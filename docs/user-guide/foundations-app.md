@@ -6,6 +6,8 @@ OHL-Structure (command `ohl-foundations`). It reads the structure and never chan
 
 Status: built, in active development (not approved yet).
 
+**New here?** [A foundation from nothing](../tutorial/foundation.md) goes through all of it once, step by step.
+
 ![OHL-Foundations with an invented pylon on four footings and an invented design code: the files picked, the outcome with what is not judged and what is not on the safe side, the table of verdicts, and the footings in 3D with the picked one marked](../images/foundations-app.png)
 
 ## The structure

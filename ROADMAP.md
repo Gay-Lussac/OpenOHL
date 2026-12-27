@@ -16183,6 +16183,7 @@ view: the same check with another camera gives the same numbers.
       - **Set bars** behind a face clicked in the 3D view, their cover and spacing asked ([guide](docs/user-guide/foundations-app.md#set-bars)). *Built, in active development (not approved yet).*
       - **Set boreholes** by clicks on the ground in the 3D view, on the line's terrain where there is one ([guide](docs/user-guide/foundations-app.md#set-boreholes)). *Built, in active development (not approved yet).*
       - **Drag a layer's underside** in the Section, on a depth step, to be confirmed where it was found ([guide](docs/user-guide/foundations-app.md#drag-a-layers-underside)). *Built, in active development (not approved yet).* Open question: an origin of its own for each depth, with the next change of the ground's format
+      - **A tutorial**, [A foundation from nothing](docs/tutorial/foundation.md), done by a test that reads the page. *Built, in active development (not approved yet).*
       - Open question: another foundation under each leg? Today one type stands under all feet, mirrored, so there is nothing to copy from foot to foot; legs of their own need a change of the format and of the calculation. Recommended: later
 2. [ ] **OHL-Substations** — substations, where lines end: gantries, busbars and equipment; the cables that come in under the ground are [O53](#o53-underground-cables), those inside follow with the substation
 

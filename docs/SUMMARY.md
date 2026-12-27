@@ -25,10 +25,11 @@
 - [9. Loads for the structures](tutorial/09-ohl-structure.md)
 - [10. Saving and versions](tutorial/10-saving.md)
 
-# Tutorial, part 3: your own structure
+# Tutorial, part 3: your own structure and foundation
 
 - [Design a lattice pylon from nothing](tutorial/structure-lattice.md)
 - [Design a pole from nothing](tutorial/structure-pole.md)
+- [A foundation from nothing](tutorial/foundation.md)
 
 # Workflows
 

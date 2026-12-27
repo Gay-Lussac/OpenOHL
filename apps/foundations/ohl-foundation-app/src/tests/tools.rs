@@ -9,7 +9,7 @@ use egui::{Event, Key, Modifiers, PointerButton, Pos2, Vec2, vec2};
 
 use super::*;
 
-fn button(h: &mut Harness<'static, FoundationsApp>, pos: Pos2, pressed: bool) {
+pub(super) fn button(h: &mut Harness<'static, FoundationsApp>, pos: Pos2, pressed: bool) {
     h.event(Event::PointerButton {
         pos,
         button: PointerButton::Primary,
@@ -19,13 +19,13 @@ fn button(h: &mut Harness<'static, FoundationsApp>, pos: Pos2, pressed: bool) {
     h.run_steps(2);
 }
 
-fn go(h: &mut Harness<'static, FoundationsApp>, to: Pos2) {
+pub(super) fn go(h: &mut Harness<'static, FoundationsApp>, to: Pos2) {
     h.event(Event::PointerMoved(to));
     h.run_steps(2);
 }
 
 /// The button pressed at `from` and drawn `by` px away, still down.
-fn draw(h: &mut Harness<'static, FoundationsApp>, from: Pos2, by: Vec2) {
+pub(super) fn draw(h: &mut Harness<'static, FoundationsApp>, from: Pos2, by: Vec2) {
     go(h, from);
     button(h, from, true);
     for k in 1..=4_u8 {
@@ -39,7 +39,7 @@ fn drag(h: &mut Harness<'static, FoundationsApp>, from: Pos2, by: Vec2) {
 }
 
 /// (Quick: held for long it is no click.)
-fn click_at(h: &mut Harness<'static, FoundationsApp>, pos: Pos2) {
+pub(super) fn click_at(h: &mut Harness<'static, FoundationsApp>, pos: Pos2) {
     go(h, pos);
     for pressed in [true, false] {
         h.event(Event::PointerButton {
@@ -53,7 +53,7 @@ fn click_at(h: &mut Harness<'static, FoundationsApp>, pos: Pos2) {
 }
 
 /// Where the handle of `name` is, the pointer near it.
-fn handle(h: &mut Harness<'static, FoundationsApp>, name: &str, section: bool) -> Pos2 {
+pub(super) fn handle(h: &mut Harness<'static, FoundationsApp>, name: &str, section: bool) -> Pos2 {
     let at = |h: &Harness<'static, FoundationsApp>| h.state().panel.handle_at(name, section);
     let first = at(h).unwrap_or_else(|| panic!("no handle {name:?}"));
     // (Those of the foot nearest to the pointer are shown.)
@@ -62,13 +62,13 @@ fn handle(h: &mut Harness<'static, FoundationsApp>, name: &str, section: bool) -
 }
 
 /// A length typed in a field, m.
-fn metres(h: &Harness<'static, FoundationsApp>, label: &str) -> f64 {
+pub(super) fn metres(h: &Harness<'static, FoundationsApp>, label: &str) -> f64 {
     let text = says(h, label, 0);
     let number = text.strip_suffix(" m").unwrap_or_else(|| panic!("{text}"));
     number.parse().unwrap()
 }
 
-fn key(h: &mut Harness<'static, FoundationsApp>, modifiers: Modifiers, key: Key) {
+pub(super) fn key(h: &mut Harness<'static, FoundationsApp>, modifiers: Modifiers, key: Key) {
     h.key_press_modifiers(modifiers, key);
     h.run_steps(3);
 }
