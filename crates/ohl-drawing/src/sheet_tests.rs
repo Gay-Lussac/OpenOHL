@@ -1398,6 +1398,7 @@ fn title_notes_and_appendix_pages() {
         structures: None,
         merge: None,
         out_of_date: Some("T2 moved".into()),
+        notes: None,
     };
     let mut tables = crate::inset::Tables::new();
     tables.insert("report:pairs".into(), Ok(report));

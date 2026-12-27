@@ -26,6 +26,14 @@ sets](../theory/structure-loads.md#in-load-cases-that-name-wire-sets). No format
 - **Results of such cases computed before are to be computed again** where a structure has such a point; all others are
   the same.
 
+## 2026-12-27 (the parts library's notes counted on the sheets)
+
+Built, in active development (not approved yet).
+
+- **The bill of parts on a sheet says how many notes** its parts library left (a type, an assembly or a part not in it),
+  in red under its title: NOT ALL COUNTED, as the checks' notes are since 2026-12-27. The notes are of the whole line and
+  are written out in the bill of parts and in the appendix.
+
 ## 2026-12-27 (what a user may no longer see goes from their computer whole)
 
 Built, in active development (not approved yet): a repair of the tiles kept by OHL-Design (roadmap O50), before anybody used them.

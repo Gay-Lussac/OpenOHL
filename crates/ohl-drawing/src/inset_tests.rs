@@ -59,6 +59,7 @@ fn report(n: usize, out_of_date: Option<&str>) -> SheetTable {
         structures: None,
         merge: None,
         out_of_date: out_of_date.map(str::to_owned),
+        notes: None,
     }
 }
 
@@ -149,24 +150,26 @@ fn a_long_table_continues_on_the_next_sheets() {
     assert!(all[1].place.as_ref().unwrap().continued.is_empty());
 }
 
-/// How many of its check's notes warn is under a report's title, on every
-/// sheet it goes on to; another caption is not.
+/// How many of its notes warn is under a table's title, on every sheet it goes
+/// on to; its caption alone is not.
 #[test]
 fn what_a_table_warns_of_is_under_its_title() {
     let page = page_format("A4").unwrap();
     let base = options(Vec::new(), Tables::new());
     let d = main_route(&base);
     let along = sheets(&d, &base, &page)[0].from + 10.0;
-    let said = |caption: &str| {
+    let said = |words: &str, counted: bool| {
         let mut r = report(60, None);
-        r.table.caption = caption.into();
+        r.table.caption = words.into();
+        r.notes = counted.then(|| words.into());
         let a = table("t", "report:r1", along, [20.0, 20.0, 120.0, 60.0]);
         let o = options(vec![a], BTreeMap::from([("report:r1".to_owned(), Ok(r))]));
         let all = sheets(&d, &o, &page);
-        [0, 1].map(|k| texts(&all[k]).iter().any(|t| t.contains(caption)))
+        [0, 1].map(|k| texts(&all[k]).iter().any(|t| t.contains(words)))
     };
-    assert_eq!(said("2 notes say NOT ON THE SAFE SIDE"), [true, true]);
-    assert_eq!(said("counted by hand"), [false, false]);
+    assert_eq!(said("2 notes say NOT ON THE SAFE SIDE", true), [true, true]);
+    assert_eq!(said("NOT ALL COUNTED: 2 notes", true), [true, true]);
+    assert_eq!(said("counted by hand", false), [false, false]);
 }
 
 /// A table of a report saved before the line changed says so on the
@@ -248,6 +251,7 @@ fn a_table_of_the_sheets_structures_is_on_every_sheet() {
         structures: Some(of),
         merge: Some((1, 2)),
         out_of_date: None,
+        notes: None,
     };
     let o = options(
         vec![table("b", "bom", 0.0, [20.0, 20.0, 120.0, 80.0])],
@@ -407,6 +411,7 @@ fn what_warns_in_a_table_is_red_with_a_bar() {
             structures: None,
             merge: None,
             out_of_date: Some(format!("{said}: the wind")),
+            notes: None,
         };
         let o = options(
             vec![table("t", "report:r1", along, [20.0, 20.0, 120.0, 40.0])],

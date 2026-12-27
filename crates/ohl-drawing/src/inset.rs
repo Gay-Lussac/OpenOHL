@@ -88,6 +88,10 @@ pub struct SheetTable {
     /// Out of date, in words (a report saved before the line changed):
     /// said on the sheet.
     pub out_of_date: Option<String>,
+    /// How many of its notes say that something is not on the safe side, not
+    /// checked or not counted: said under its title on a sheet, which has
+    /// no room for the notes (the appendix has them, as the table's caption).
+    pub notes: Option<String>,
 }
 
 /// The tables for the sheets by source key ([`Source::key`]): the table,
@@ -289,9 +293,9 @@ pub(crate) fn draw(
             .as_ref()
             .map(|w| wrapped(&format!("OUT OF DATE: {w}"), s, width - 4.0))
             .unwrap_or_default();
-        // What the table says of how safe or complete it is (2026-12-27).
-        if is_warning(&table.table.caption) {
-            stale.extend(wrapped(&table.table.caption, s, width - 4.0));
+        // What its notes say of how safe or complete it is (2026-12-27).
+        if let Some(notes) = &table.notes {
+            stale.extend(wrapped(notes, s, width - 4.0));
         }
         let room = ((b[3] - b[1]) / rh - 2.0 - stale.len() as f64).floor();
         let cap = if room >= 1.0 { room as usize } else { 0 };

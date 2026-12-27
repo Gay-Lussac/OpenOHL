@@ -193,6 +193,7 @@ pub fn bill(line: &Line, library: &ohl_cables::Library) -> SheetTable {
         structures: None,
         merge: None,
         out_of_date: None,
+        notes: None,
     }
 }
 
@@ -238,6 +239,7 @@ pub fn bom(line: &Line) -> SheetTable {
         merge: Some((2, 3)),
         // A string not found is said, as the line's bill says it.
         out_of_date: (!notes.is_empty()).then(|| notes.join("; ")),
+        notes: None,
     }
 }
 
@@ -272,6 +274,17 @@ pub fn parts_table(line: &Line, library: &ohl_bom::parts::PartsLibrary) -> Sheet
     }
     let notes: Vec<&str> = bill.notes.iter().map(|n| n.text.as_str()).collect();
     t.caption = notes.join("; ");
+    let said = match notes.len() {
+        0 => None,
+        1 => Some("1 note".to_owned()),
+        n => Some(format!("{n} notes")),
+    }
+    .map(|n| {
+        format!(
+            "NOT ALL COUNTED: {n} on the whole line on what the parts library does not give: \
+             read them in the bill of parts"
+        )
+    });
     SheetTable {
         title: format!(
             "Bill of parts of the sheet's structures ({})",
@@ -281,6 +294,7 @@ pub fn parts_table(line: &Line, library: &ohl_bom::parts::PartsLibrary) -> Sheet
         structures: Some(of),
         merge: Some((2, 4)),
         out_of_date: None,
+        notes: said,
     }
 }
 
@@ -425,6 +439,7 @@ pub fn heights(line: &Line, ground: Option<Ground<'_>>) -> SheetTable {
         structures: Some(h.rows.iter().map(|r| r.id.clone()).collect()),
         merge: None,
         out_of_date: None,
+        notes: None,
     }
 }
 
@@ -697,13 +712,15 @@ pub fn report(r: &CheckReport) -> SheetTable {
         }
         None => generic(r),
     };
-    table.caption = warnings(&r.results);
+    let warns = warnings(&r.results);
+    table.caption.clone_from(&warns);
     SheetTable {
         title,
         table,
         structures: None,
         merge: None,
         out_of_date: None,
+        notes: (!warns.is_empty()).then_some(warns),
     }
 }
 
@@ -1024,12 +1041,20 @@ mod tests {
     /// results keep them.
     #[test]
     fn the_notes_that_warn_are_counted() {
-        let of = |results| report(&saved("ohl.ice-shedding", results)).table.caption;
-        assert_eq!(of(json!({"report": {"rows": [], "notes": ["a note"]}})), "");
+        let of = |results| {
+            let t = report(&saved("ohl.ice-shedding", results));
+            assert_eq!(t.table.caption, t.notes.clone().unwrap_or_default());
+            t.notes
+        };
+        assert_eq!(
+            of(json!({"report": {"rows": [], "notes": ["a note"]}})),
+            None
+        );
         assert_eq!(
             of(json!({"report": {"rows": [], "notes": [
                 "a note", "NOT ON THE SAFE SIDE: one", "S1: NOT ON THE SAFE SIDE, two",
-                "NOT CHECKED: rule 1", "NOT CHECKED: rule 1"]}})),
+                "NOT CHECKED: rule 1", "NOT CHECKED: rule 1"]}}))
+            .unwrap(),
             "2 notes of the check say NOT ON THE SAFE SIDE, 1 note of the check says NOT \
              CHECKED: read them in its report"
         );
@@ -1240,6 +1265,13 @@ mod tests {
             t.table.caption.contains("no structure type"),
             "{}",
             t.table.caption
+        );
+        // Each of them counted for the sheet.
+        let n = ohl_bom::parts::parts_bill(&line, &lib).notes.len();
+        let said = t.notes.unwrap();
+        assert!(
+            n > 1 && said.starts_with(&format!("NOT ALL COUNTED: {n} notes")),
+            "{said}"
         );
         let keys = vec!["parts".to_owned()];
         let made = tables(&keys, &line, None, None, None, Ok(&lib));
