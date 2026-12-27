@@ -79,6 +79,7 @@ mod string_library;
 mod stringing;
 mod strings_colours;
 mod strings_deleted_assembly;
+mod strings_given_here;
 mod strings_picking;
 mod structure_loads_window;
 mod structure_reference;

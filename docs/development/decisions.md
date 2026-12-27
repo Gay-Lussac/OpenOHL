@@ -8,6 +8,28 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (a string's library label taken off: it keeps all its entry gave)
+
+Built, in active development (not approved yet). Guide: [Edit on a
+string](../user-guide/tools-general.md#edit-on-a-string), *library label*.
+
+- **Found in review:** *(given here)* in the strings window only took the
+  label away. When something else was changed with it, the string lost
+  what it had from its entry alone: its ratings and what they are, its
+  limits, a post's ice diameter and its shapes.
+- **Now** all of it becomes the string's own at once, seen in the window
+  and changed there, as when an assembly is deleted. Shapes blocked from
+  swinging or twisting: refused, with the same words.
+- **Nothing changed since:** the string has its entry again when applied.
+  The program gives a string without a label the entry of the same
+  length, weight, wind area and stiffness, and its shapes would count
+  twice, its own and the entry's.
+- **The compression of a library post** stood in the window as the
+  string's own and was stored with it on Apply, without what the rating
+  is: an entry's design values were then read as failing loads (divided
+  by the rule's strength factor once more). Now it stays the entry's, as
+  its limits do.
+
 ## 2026-12-26 (the sun's heat by CIGRE TB 601)
 
 **Decision (2026-12-26):** "Sure and make sure to mention the source clearly", to taking TB 601's own formula. Built, in

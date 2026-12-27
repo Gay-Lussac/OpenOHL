@@ -292,6 +292,25 @@ pub struct StringRow {
     /// What its own ratings are (line file version 27, decided
     /// 2026-12-08): failing loads or design values; none: not stated.
     pub ratings: Option<ohl_structures::RatingKind>,
+    /// "(given here)" chosen in the window: what it took over from its
+    /// library entry.
+    pub given: Option<Box<GivenHere>>,
+}
+
+/// A string whose library label was taken off ("(given here)"): it keeps
+/// all its entry gave ([`StringForm::give_here`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct GivenHere {
+    /// The entry it had.
+    entry: LibraryString,
+    /// The entry is a V's (each leg half of it).
+    v: bool,
+    /// The row before, with the entry.
+    before: StringRow,
+    /// The row just after, the entry's values its own.
+    after: StringRow,
+    /// Its shapes from now on: its own over the entry's.
+    shapes: Vec<ohl_structures::StringShape>,
 }
 
 /// A string's post insulator values in an editor ([`StringRow::post`]):
@@ -887,6 +906,18 @@ pub(crate) fn ratings_ui(ui: &mut egui::Ui, v: &mut Option<ohl_structures::Ratin
             .on_hover_text(TIP);
     });
     changed
+}
+
+/// The compression string `x` may take of its own (a library post's is its
+/// entry's: as its own, with the kind of its ratings left out, a design
+/// value would read as a failing load); a structure type's string: as it
+/// is.
+fn own_compression(model: &Model, structure: &str, x: &ohl_line::InsulatorString) -> Option<f64> {
+    model
+        .stored_line()
+        .and_then(|l| l.structure(structure))
+        .and_then(|s| s.string(&x.label))
+        .map_or(x.compression, |o| o.compression)
 }
 
 /// String `x`'s own limits (as stored; not those its insulator gives,

@@ -17,7 +17,7 @@ use ohl_structures::{
 use std::collections::BTreeSet;
 
 /// A horn off the axis on each string and a yoke for all of them.
-fn volumes(strings: u32, arrangement: Arrangement) -> StringVolumes {
+pub(super) fn volumes(strings: u32, arrangement: Arrangement) -> StringVolumes {
     StringVolumes {
         shapes: vec![
             StringShape {
@@ -44,7 +44,7 @@ fn volumes(strings: u32, arrangement: Arrangement) -> StringVolumes {
 
 /// An assembly giving all its kind can give. Every field is written: a new
 /// one does not build here before it has a value.
-fn assembly(id: &str, kind: AssemblyKind, volumes: StringVolumes) -> InsulatorAssembly {
+pub(super) fn assembly(id: &str, kind: AssemblyKind, volumes: StringVolumes) -> InsulatorAssembly {
     let post = kind == AssemblyKind::Post;
     let swing = |deg: f64| (!post).then(|| Angle::from_degrees(deg));
     let rating = |n: f64| post.then(|| Force::from_newtons(n));
@@ -82,12 +82,12 @@ fn assembly(id: &str, kind: AssemblyKind, volumes: StringVolumes) -> InsulatorAs
     a
 }
 
-const POST: &str = "a-post";
-const TWIN: &str = "a-suspension";
+pub(super) const POST: &str = "a-post";
+pub(super) const TWIN: &str = "a-suspension";
 const DEAD_END: &str = "a-dead-end";
-const VEE: &str = "a-vee";
+pub(super) const VEE: &str = "a-vee";
 
-fn assemblies() -> [InsulatorAssembly; 4] {
+pub(super) fn assemblies() -> [InsulatorAssembly; 4] {
     [
         assembly(POST, AssemblyKind::Post, volumes(1, Arrangement::Across)),
         assembly(
@@ -105,14 +105,14 @@ fn assemblies() -> [InsulatorAssembly; 4] {
 }
 
 /// The string `label` of `s`.
-fn string<'a>(s: &'a mut Structure, label: &str) -> &'a mut InsulatorString {
+pub(super) fn string<'a>(s: &'a mut Structure, label: &str) -> &'a mut InsulatorString {
     s.strings.iter_mut().find(|x| x.label == label).unwrap()
 }
 
 /// The invented line's strings on [`assemblies`]: T2 a fixed post and one
 /// with a horn and a compression of its own; T3 a suspension and a dead end;
 /// T4 a V and a hinged post held by a brace.
-fn on_assemblies(line: &mut ohl_line::Line) {
+pub(super) fn on_assemblies(line: &mut ohl_line::Line) {
     let of = |line: &mut ohl_line::Line, id: &str| -> usize {
         line.structures.iter().position(|s| s.id == id).unwrap()
     };
@@ -184,7 +184,7 @@ fn on_assemblies(line: &mut ohl_line::Line) {
 }
 
 /// The example line changed by `edit`, `library` in a folder of its project.
-fn project(
+pub(super) fn project(
     name: &str,
     library: &[InsulatorAssembly],
     edit: impl FnOnce(&mut ohl_line::Line),
@@ -224,7 +224,7 @@ fn project(
 
 /// A string's fields but its assembly's name and its volumes (compared where
 /// they stand).
-fn fields(x: &InsulatorString) -> serde_json::Map<String, serde_json::Value> {
+pub(super) fn fields(x: &InsulatorString) -> serde_json::Map<String, serde_json::Value> {
     let serde_json::Value::Object(mut m) = serde_json::to_value(x).unwrap() else {
         panic!("not an object");
     };
@@ -235,7 +235,7 @@ fn fields(x: &InsulatorString) -> serde_json::Map<String, serde_json::Value> {
 
 /// Where the shapes of each string stand, the string swung and its
 /// conductor at an angle: "structure string" and the solids.
-fn placed(
+pub(super) fn placed(
     line: &ohl_line::Line,
     library: &ohl_structures::InsulatorLibrary,
 ) -> Vec<(

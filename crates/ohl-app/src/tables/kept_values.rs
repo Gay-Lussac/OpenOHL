@@ -3,7 +3,8 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! What a string keeps when its insulator assembly is deleted (the
-//! Insulator assemblies table): everything the assembly gave it.
+//! Insulator assemblies table) or taken off it ("(given here)" in the
+//! strings window): everything the assembly gave it.
 //!
 //! Every field of a string, an assembly and its volumes is named here,
 //! without `..`: a field added to one of them does not build until somebody
@@ -13,14 +14,14 @@ use ohl_line::InsulatorString;
 use ohl_structures::{InsulatorAssembly, StringShape, StringVolumes};
 
 /// Gives `own`, a string as stored, the values it had from its assembly `a`,
-/// which is deleted. `resolved` is the same string as the line had it: its
+/// which is deleted or taken off it. `resolved` is the same string as the line had it: its
 /// own values over its assembly's, a V's leg with its share of the weight
 /// and the wind area.
 ///
 /// # Errors
 ///
 /// What the assembly gave cannot be held by a string.
-pub(super) fn keep(
+pub(crate) fn keep(
     own: &mut InsulatorString,
     resolved: &InsulatorString,
     a: &InsulatorAssembly,

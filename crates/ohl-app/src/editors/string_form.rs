@@ -161,13 +161,14 @@ impl StringForm {
                     wire: x.wire.clone(),
                     insulator: x.insulator.clone(),
                     weight: x.weight,
-                    compression: x.compression,
+                    compression: own_compression(model, id, x),
                     wind_area: x.wind_area,
                     stiffness: x.stiffness,
                     strain: x.strain,
                     limits: own_limits(model, id, x),
                     post: crate::editors::PostRow::of(model, id, x),
                     ratings: crate::editors::own_ratings(model, id, x),
+                    given: None,
                 }
             })
             .collect();
@@ -352,6 +353,7 @@ impl StringForm {
         let Some(x) = self.strings.get_mut(k) else {
             return;
         };
+        x.take_back();
         x.insulator = Some(a.id.clone());
         (x.weight, x.wind_area, x.stiffness) = (a.weight, a.wind_area, Some(a.stiffness));
         let (top, wire) = (x.top.clone(), x.wire.clone());
@@ -371,6 +373,137 @@ impl StringForm {
             if w.set.is_some() {
                 w.dead_end = a.strain;
             }
+        }
+    }
+
+    /// String `k` has no library label from now on ("(given here)"): all
+    /// its entry gave are its own values, seen in the window and changed
+    /// there. Its shapes with them.
+    ///
+    /// # Errors
+    ///
+    /// The entry gave what a string cannot have as its own (shapes blocked
+    /// from swinging or twisting), or the strings as they are now cannot be
+    /// read: nothing changes.
+    pub fn give_here(&mut self, model: &Model, k: usize) -> Result<(), String> {
+        let Some(id) = self.strings.get(k).and_then(|x| x.insulator.clone()) else {
+            return Ok(());
+        };
+        let Some((structures, library)) = model.types.as_ref() else {
+            self.strings[k].insulator = None;
+            return Ok(());
+        };
+        let Some(a) = library.get(&id) else {
+            // Not in the library: it gives nothing.
+            self.strings[k].insulator = None;
+            return Ok(());
+        };
+        // The string as stored and as the line would have it, the window
+        // applied.
+        let mut line = model.stored_line().unwrap_or(&model.line).clone();
+        let label = &self.strings[k].label;
+        let not_found = || format!("{} {label}: not in the line", self.structure);
+        let s = line
+            .structures
+            .iter_mut()
+            .find(|s| s.id == self.structure)
+            .ok_or_else(not_found)?;
+        self.apply_to(s, model.line.structure(&self.structure));
+        let mut own = s.string(label).ok_or_else(not_found)?.clone();
+        let line = line
+            .resolve_with(structures, library, Some(&model.resolve_cache))
+            .map_err(|e| e.to_string())?;
+        let was = line
+            .structure(&self.structure)
+            .and_then(|s| s.string(label))
+            .ok_or_else(not_found)?;
+        crate::tables::kept_values::keep(&mut own, was, a)?;
+        let limits = own.limits();
+        // Every field named: a new one is shown in the window or kept with
+        // the row, and does not build until that is decided.
+        let InsulatorString {
+            // The window's own, not the entry's.
+            description: _,
+            label: _,
+            top: _,
+            wire: _,
+            length: _,
+            angle_deg: _,
+            direction_deg: _,
+            hinged: _,
+            hinge_friction_nm: _,
+            exit_angle_deg: _,
+            exit_direction_deg: _,
+            // From the wire point's clamp in the window.
+            strain: _,
+            // In `limits`.
+            max_load: _,
+            max_swing_deg: _,
+            max_swing_across_deg: _,
+            max_swing_along_deg: _,
+            insulator,
+            weight,
+            wind_area,
+            stiffness,
+            compression,
+            post,
+            cantilever_load,
+            ice_diameter,
+            ratings,
+            shapes,
+        } = own;
+        let before = self.strings[k].clone();
+        let x = &mut self.strings[k];
+        x.insulator = insulator;
+        (x.weight, x.wind_area, x.stiffness) = (weight, wind_area, stiffness);
+        x.compression = compression;
+        x.limits = limits;
+        x.ratings = ratings;
+        x.post.post = post;
+        x.post.cantilever_load = cantilever_load;
+        x.post.ice_diameter = ice_diameter;
+        // A post is no tension string, whatever the string was before.
+        x.strain &= !post;
+        let after = x.clone();
+        x.given = Some(Box::new(GivenHere {
+            v: a.kind == ohl_structures::AssemblyKind::VString,
+            entry: LibraryString::of(a),
+            before,
+            after,
+            shapes,
+        }));
+        Ok(())
+    }
+
+    /// Row `x` as it is applied: one given here whose length, weight, wind
+    /// area and stiffness are still its entry's has its entry again. The
+    /// program gives a string without a label the entry of those values
+    /// (its shapes would count twice, its own and the entry's); a V's are
+    /// not looked for.
+    fn applied<'a>(&self, x: &'a StringRow) -> std::borrow::Cow<'a, StringRow> {
+        let near = |a: f64, b: f64, step: f64| (a - b).abs() < step;
+        // Within the steps an entry is looked for in.
+        let unchanged = x.given.as_deref().is_some_and(|g| {
+            let e = &g.entry;
+            !g.v && self.is_strain(x) == e.strain
+                && self.length(x).is_some_and(|l| near(l, e.length, 1e-3))
+                && near(x.weight, e.weight, 0.1)
+                && near(x.wind_area, e.wind_area, 1e-4)
+                && x.stiffness.is_none_or(|s| near(s, e.stiffness, 1.0))
+        });
+        let mut x = std::borrow::Cow::Borrowed(x);
+        if unchanged {
+            x.to_mut().take_back();
+        }
+        x
+    }
+
+    /// Whether row `x` is a tension string as applied: one to a set where
+    /// the set is made a dead end, a suspension one where it is made none.
+    fn is_strain(&self, x: &StringRow) -> bool {
+        match self.wires.iter().find(|w| w.label == x.wire) {
+            Some(w) if w.set.is_some() && w.dead_end != w.dead_end_was => w.dead_end,
+            _ => x.strain,
         }
     }
 
@@ -488,13 +621,14 @@ impl StringForm {
                 wire: x.wire.clone(),
                 insulator: x.insulator.clone(),
                 weight: x.weight,
-                compression: x.compression,
+                compression: own_compression(model, &self.structure, x),
                 wind_area: x.wind_area,
                 stiffness: x.stiffness,
                 strain: x.strain,
                 limits: own_limits(model, &self.structure, x),
                 post: crate::editors::PostRow::of(model, &self.structure, x),
                 ratings: crate::editors::own_ratings(model, &self.structure, x),
+                given: None,
             });
             self.opened.0.push(x.label.clone());
         }
@@ -893,12 +1027,8 @@ impl StringForm {
             });
         }
         for x in &self.strings {
-            // A string to a set: a tension string where the set is a dead
-            // end, else a suspension one.
-            let strain = match self.wires.iter().find(|w| w.label == x.wire) {
-                Some(w) if w.set.is_some() && w.dead_end != w.dead_end_was => w.dead_end,
-                _ => x.strain,
-            };
+            let x = &*self.applied(x);
+            let strain = self.is_strain(x);
             s.strings.retain(|y| y.label != x.label);
             s.strings.push(InsulatorString {
                 description: x.description.clone(),
@@ -915,7 +1045,10 @@ impl StringForm {
                 max_swing_deg: x.limits.max_swing_deg,
                 max_swing_across_deg: x.limits.max_swing_across_deg,
                 max_swing_along_deg: x.limits.max_swing_along_deg,
-                shapes: own_shapes.get(&x.label).cloned().unwrap_or_default(),
+                shapes: match &x.given {
+                    Some(g) => g.shapes.clone(),
+                    None => own_shapes.get(&x.label).cloned().unwrap_or_default(),
+                },
                 post: x.post.post,
                 hinged: x.post.post && x.post.hinged,
                 cantilever_load: x.post.cantilever_load.filter(|_| x.post.post),
@@ -1065,6 +1198,67 @@ fn preset_ui(ui: &mut egui::Ui, f: &mut StringForm, model: &Model) {
     });
 }
 
+impl LibraryString {
+    /// What a string takes from assembly `a` (a V's: each leg's half).
+    fn of(a: &ohl_structures::InsulatorAssembly) -> Self {
+        use ohl_structures::AssemblyKind as K;
+        let share = if a.kind == K::VString { 0.5 } else { 1.0 };
+        Self {
+            id: a.id.clone(),
+            length: a.length.si(),
+            weight: a.weight.si() * share,
+            wind_area: a.wind_area.si() * share,
+            stiffness: a.axial_stiffness.si(),
+            strain: a.kind == K::Strain,
+        }
+    }
+}
+
+impl StringRow {
+    /// The library label taken off with "(given here)" is put back: what it
+    /// gave is the entry's again, a value changed since stays.
+    fn take_back(&mut self) {
+        /// `now` as it was `before`, unless changed from `after`.
+        fn back<T: Clone + PartialEq>(now: &mut T, before: &T, after: &T) {
+            if now == after {
+                now.clone_from(before);
+            }
+        }
+        let Some(g) = self.given.take() else {
+            return;
+        };
+        let (b, a) = (&g.before, &g.after);
+        self.insulator.clone_from(&b.insulator);
+        back(&mut self.weight, &b.weight, &a.weight);
+        back(&mut self.wind_area, &b.wind_area, &a.wind_area);
+        back(&mut self.stiffness, &b.stiffness, &a.stiffness);
+        back(&mut self.compression, &b.compression, &a.compression);
+        back(&mut self.ratings, &b.ratings, &a.ratings);
+        back(&mut self.strain, &b.strain, &a.strain);
+        let (now, b_, a_) = (&mut self.limits, &b.limits, &a.limits);
+        back(&mut now.max_load, &b_.max_load, &a_.max_load);
+        back(&mut now.max_swing_deg, &b_.max_swing_deg, &a_.max_swing_deg);
+        back(
+            &mut now.max_swing_across_deg,
+            &b_.max_swing_across_deg,
+            &a_.max_swing_across_deg,
+        );
+        back(
+            &mut now.max_swing_along_deg,
+            &b_.max_swing_along_deg,
+            &a_.max_swing_along_deg,
+        );
+        let (now, b_, a_) = (&mut self.post, &b.post, &a.post);
+        back(&mut now.post, &b_.post, &a_.post);
+        back(
+            &mut now.cantilever_load,
+            &b_.cantilever_load,
+            &a_.cantilever_load,
+        );
+        back(&mut now.ice_diameter, &b_.ice_diameter, &a_.ice_diameter);
+    }
+}
+
 /// An entry of the string library as a string may take it: its name,
 /// whether it is a V's leg, what the string takes.
 type LibraryChoice = (String, bool, LibraryString);
@@ -1078,20 +1272,7 @@ fn library_strings(model: &Model) -> Vec<LibraryChoice> {
             lib.iter()
                 .map(|a| {
                     use ohl_structures::AssemblyKind as K;
-                    let v = a.kind == K::VString;
-                    let share = if v { 0.5 } else { 1.0 };
-                    (
-                        a.name.clone(),
-                        v,
-                        LibraryString {
-                            id: a.id.clone(),
-                            length: a.length.si(),
-                            weight: a.weight.si() * share,
-                            wind_area: a.wind_area.si() * share,
-                            stiffness: a.axial_stiffness.si(),
-                            strain: a.kind == K::Strain,
-                        },
-                    )
+                    (a.name.clone(), a.kind == K::VString, LibraryString::of(a))
                 })
                 .collect()
         })
@@ -1131,6 +1312,8 @@ struct RowAsks {
     want_at: Option<[f64; 3]>,
     /// An entry of the library chosen.
     pick: Option<usize>,
+    /// "(given here)" chosen: no entry, its values its own.
+    given_here: bool,
     /// A wire point renamed: (old, new) for its strings.
     rename: Option<(String, String)>,
 }
@@ -1307,7 +1490,7 @@ fn string_head_ui(
                             let (picked, button) =
                                 crate::object_list::combo(ui, ("string-library", k), &rows, text, None, how);
                             match picked.as_deref() {
-                                Some("") => x.insulator = None,
+                                Some("") => asks.given_here = true,
                                 Some(id) => asks.pick = library.iter().position(|a| a.2.id == id),
                                 None => {}
                             }
@@ -1315,7 +1498,8 @@ fn string_head_ui(
                                 .on_hover_text(
                                     "Its entry among the insulator assemblies (Project › Structures › Insulator assemblies table): its \
                                      length, weight, wind area and stiffness are taken; a tension assembly \
-                                     makes a dead end. Given here: a label is given when applied",
+                                     makes a dead end. Given here: all it gave stays, as this \
+                                     string's own values to change; a label is given when applied",
                                 );
                         });
     }
@@ -1830,6 +2014,7 @@ fn apply_asks(
         want_len,
         want_at,
         pick,
+        given_here,
         rename,
     } = asks;
     // Its strings follow a wire point renamed.
@@ -1847,6 +2032,10 @@ fn apply_asks(
     if let Some(n) = pick {
         let a = library[n].2.clone();
         f.take_from_library(k, &a);
+        f.note = None;
+    }
+    if given_here {
+        f.note = f.give_here(model, k).err();
     }
     // Hung from another point: its length kept.
     if let Some(top) = retop {
