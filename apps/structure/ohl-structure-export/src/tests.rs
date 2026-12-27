@@ -1842,7 +1842,7 @@ fn bill_of_materials_in_csv_xlsx_and_report() {
     let html = quantities::report_section(&q, false);
     assert!(html.contains("<h2>Weight and quantities</h2>"));
     assert!(html.contains("Not every joint is defined"));
-    assert!(html.contains("class=\"notsafe\""));
+    assert!(html.contains("class=\"warns\""));
 }
 
 /// Every note of the bill that says one of the words of what is not on the
@@ -1863,11 +1863,7 @@ fn a_note_of_the_bill_that_is_not_checked_is_marked() {
     .map(str::to_owned)
     .to_vec();
     let html = quantities::report_section(&q, false);
-    for (n, class) in q
-        .notes
-        .iter()
-        .zip(["notsafe", "notsafe", "notsafe", "note"])
-    {
+    for (n, class) in q.notes.iter().zip(["warns", "warns", "warns", "note"]) {
         let line = format!("<li class=\"{class}\">{n}</li>");
         assert!(html.contains(&line), "{line}");
     }

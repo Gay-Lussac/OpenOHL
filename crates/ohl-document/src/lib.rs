@@ -27,7 +27,9 @@ use std::fmt::Write as _;
 /// The warning on every report.
 pub const WARNING: &str = "Pre-alpha software: results must be verified by a qualified engineer.";
 
-/// The style of every page (inline: no external resources).
+/// The style of every page (inline: no external resources). What warns
+/// ([`is_warning`]) is red as in the applications (2026-12-27) and has a bar at
+/// its side: printed in black and white, its words and the bar say it.
 pub const STYLE: &str = "body{font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;\
 font-size:10pt;color:#111;background:#fff;margin:16px auto;max-width:1000px;padding:0 16px}\
 h1{font-size:16pt;margin:0 0 4px}h2{font-size:12pt;margin:18px 0 6px;border-bottom:1px solid #999}\
@@ -36,15 +38,18 @@ table{border-collapse:collapse;margin:4px 0 8px}\
 th,td{border:1px solid #bbb;padding:2px 6px;text-align:left;vertical-align:top}\
 th{background:#eee}td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}\
 .warn{border:2px solid #b00;background:#fee;color:#600;padding:6px 10px;font-weight:bold;margin:8px 0}\
-.notsafe{color:#808}.note{color:#555}ul{margin:4px 0 8px 18px;padding:0}\
+.note{color:#555}ul{margin:4px 0 8px 18px;padding:0}\
 @media print{body{margin:0;max-width:none}h2{break-after:avoid}tr{break-inside:avoid}\
-section{break-before:page}}";
+section{break-before:page}}\
+.notsafe{color:#b00}li.notsafe,p.notsafe{border-left:3px solid #b00;padding-left:6px}";
 
 /// What a [`Document`] adds to [`STYLE`]: flagged rows, preformatted
-/// text, a table's header repeated on every printed page.
+/// text, a table's header repeated on every printed page. A headline NOT ALL
+/// CHECKED is as red as one beyond a limit and has a broken frame, that one an
+/// unbroken one: told apart without colours too.
 const DOCUMENT_STYLE: &str = "tr.flag td{background:#fdd;font-weight:bold}tr.open td{background:#fff4dc}\
 .judged{border:2px solid #777;background:#f4f4f4;padding:6px 10px;margin:8px 0}\
-.judged.open{border-color:#a60;background:#fff4dc}\
+.judged.open{border:2px dashed #b00;background:#fff;color:#b00}\
 .judged.holds{border-color:#070;background:#eaf7ea}\
 .judged.over{border-color:#b00;background:#fee}\
 pre{font-size:8.5pt;background:#f6f6f6;border:1px solid #ddd;padding:6px;white-space:pre-wrap}\
@@ -429,9 +434,9 @@ pub enum Block {
     /// A paragraph.
     Para(String),
     /// The headline: what was found, in a box of its judgement's colour
-    /// with the judgement in words.
+    /// and frame with the judgement in words.
     Verdict(Judgement, String),
-    /// A note, in grey.
+    /// A note, in grey: it explains; what warns is a paragraph or a list.
     Note(String),
     /// A list; items starting with NOT ON THE SAFE SIDE marked.
     List(Vec<String>),
@@ -692,10 +697,11 @@ impl Document {
             match b {
                 Block::Heading(level, text) => {
                     let l = (*level).clamp(2, 4);
-                    let _ = writeln!(h, "<h{l}>{}</h{l}>", esc(text));
+                    let class = marked(text);
+                    let _ = writeln!(h, "<h{l}{class}>{}</h{l}>", esc(text));
                 }
                 Block::Para(text) => {
-                    let _ = writeln!(h, "<p>{}</p>", esc(text));
+                    let _ = writeln!(h, "<p{}>{}</p>", marked(text), esc(text));
                 }
                 Block::Verdict(j, text) => {
                     let _ = writeln!(
@@ -754,14 +760,14 @@ fn contents_html(h: &mut String, parts: &[(String, Judgement, String)]) {
             Judgement::NotAllChecked => " class=\"open\"",
             _ => "",
         };
-        let _ = writeln!(
+        let _ = write!(
             h,
-            "<tr{class}><td class=\"n\">{n}</td><td><a href=\"#part-{n}\">{}</a></td>\
-             <td>{}</td><td>{}</td></tr>",
-            esc(name),
-            esc(j.words()),
-            esc(headline)
+            "<tr{class}><td class=\"n\">{n}</td><td><a href=\"#part-{n}\">{}</a></td>",
+            esc(name)
         );
+        cell_html(h, j.words());
+        cell_html(h, headline);
+        h.push_str("</tr>\n");
     }
     h.push_str("</tbody></table>\n");
 }
@@ -807,6 +813,28 @@ fn notes_html(h: &mut String, notes: &str) {
     h.push_str("</div>\n");
 }
 
+/// The class of an element with `text`: that of what warns, else none.
+fn marked(text: &str) -> &'static str {
+    if is_warning(text) {
+        " class=\"notsafe\""
+    } else {
+        ""
+    }
+}
+
+/// A cell of text into `h`, marked where it warns.
+fn cell_html(h: &mut String, text: &str) {
+    // (Most cells are shorter than the shortest words that warn.)
+    let warns = text.len() >= NOT_CHECKED.len() && is_warning(text);
+    h.push_str(if warns {
+        "<td class=\"notsafe\">"
+    } else {
+        "<td>"
+    });
+    h.push_str(&esc(text));
+    h.push_str("</td>");
+}
+
 /// A table into `h`.
 fn table_html(h: &mut String, t: &Table) {
     h.push_str("<table>");
@@ -835,7 +863,7 @@ fn table_html(h: &mut String, t: &Table) {
             if t.columns.get(k).is_some_and(|c| c.numeric) {
                 let _ = write!(h, "<td class=\"n\">{}</td>", esc(cell));
             } else {
-                let _ = write!(h, "<td>{}</td>", esc(cell));
+                cell_html(h, cell);
             }
         }
         h.push_str("</tr>\n");
@@ -935,6 +963,45 @@ mod tests {
             let after = if want == Over { Over } else { NotAllChecked };
             assert_eq!(d.judgement(), after);
         }
+    }
+
+    /// What warns is red wherever it stands on the page (2026-12-27: amber
+    /// in the headline, purple in a list, plain elsewhere), and said without
+    /// colours: by its words, a bar at its side, and a frame that is broken
+    /// where not all is checked and unbroken where something is beyond.
+    #[test]
+    fn what_warns_is_red_on_the_page_and_said_without_colours() {
+        let mut d = Document::new("x", "y", "z");
+        d.verdict(Judgement::NotAllChecked, "1 span");
+        d.para("NOT CHECKED: a");
+        d.para("plain");
+        d.h3("NOT ON THE SAFE SIDE here: 1");
+        d.note("grey");
+        d.list(vec!["NOT ALL CHECKED: c".into(), "d".into()]);
+        let mut t = Table::new(vec![Column::text("What"), Column::num("m")]);
+        t.row(vec!["NOT CHECKED".into(), "1".into()]);
+        t.row(vec!["checked in full".into(), "2".into()]);
+        d.table(t);
+        let h = d.html();
+        for want in [
+            "<p class=\"judged open\"><strong>NOT ALL CHECKED.</strong> 1 span</p>",
+            "<p class=\"notsafe\">NOT CHECKED: a</p>\n<p>plain</p>",
+            "<h3 class=\"notsafe\">NOT ON THE SAFE SIDE here: 1</h3>\n<p class=\"note\">grey</p>",
+            "<li class=\"notsafe\">NOT ALL CHECKED: c</li>\n<li>d</li>",
+            "<td class=\"notsafe\">NOT CHECKED</td><td class=\"n\">1</td>",
+            "<td>checked in full</td>",
+            ".notsafe{color:#b00}li.notsafe,p.notsafe{border-left:3px solid #b00",
+            ".judged.open{border:2px dashed #b00;",
+            ".judged{border:2px solid",
+            ".judged.over{border-color:#b00;",
+        ] {
+            assert!(h.contains(want), "{want}\n{h}");
+        }
+        let d = Document::several("y", "z", vec![d]);
+        assert!(
+            d.html()
+                .contains("<td class=\"notsafe\">NOT ALL CHECKED</td><td>1 span</td>")
+        );
     }
 
     #[test]

@@ -217,7 +217,7 @@ pub fn report_section(b: &StructureBom, counted: bool) -> String {
     h.push_str("<ul>");
     for n in &b.notes {
         let class = if ohl_structure_link::state::is_warning(n) {
-            "notsafe"
+            "warns"
         } else {
             "note"
         };

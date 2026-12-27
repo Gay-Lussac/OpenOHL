@@ -101,6 +101,18 @@ fn kn(v: f64) -> String {
     format!("{:.2}", v / 1000.0)
 }
 
+/// The class of a line of `text`: that of what warns, else none.
+fn warns(text: &str) -> &'static str {
+    match ohl_structure_link::state::is_warning(text) {
+        true => " class=\"warns\"",
+        false => "",
+    }
+}
+
+/// The page's style. `notsafe` is the class of a usage or a result, violet as
+/// in the application; `warns` a line that says something is not on the safe
+/// side or not checked, red as there, with a bar for a page in black and white
+/// (2026-12-27).
 const STYLE: &str = "body{font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;\
 font-size:10pt;color:#111;background:#fff;margin:16px auto;max-width:1000px;padding:0 16px}\
 h1{font-size:16pt;margin:0 0 4px}h2{font-size:12pt;margin:18px 0 6px;border-bottom:1px solid #999}\
@@ -111,6 +123,7 @@ th{background:#eee}td.n{text-align:right;font-variant-numeric:tabular-nums;white
 .warn{border:2px solid #b00;background:#fee;color:#600;padding:6px 10px;font-weight:bold;margin:8px 0}\
 .over{color:#b00;font-weight:bold}.near{color:#a60}.ok{color:#060}\
 .notsafe{color:#808;font-weight:bold}\
+.warns{color:#b00}li.warns{border-left:3px solid #b00;padding-left:6px}\
 .note{color:#555}ul{margin:4px 0 8px 18px;padding:0}\
 @media print{body{margin:0;max-width:none}h2{break-after:avoid}tr{break-inside:avoid}}";
 
@@ -173,8 +186,9 @@ pub fn report_html(input: &ReportInput) -> String {
         for g in &gaps {
             let _ = writeln!(
                 h,
-                "<tr><th>{}</th><td>{}</td></tr>",
+                "<tr><th>{}</th><td{}>{}</td></tr>",
                 esc(&g.what),
+                warns(&g.words),
                 esc(&g.words)
             );
         }
@@ -345,7 +359,7 @@ pub fn report_html(input: &ReportInput) -> String {
         for f in &s.state.findings {
             let _ = writeln!(
                 h,
-                "<tr><td></td><td class=\"{}\">{}</td><td class=\"n\">{}</td><td>{}</td></tr>",
+                "<tr><td></td><td class=\"{}\">{}</td><td class=\"n\">{}</td><td{}>{}</td></tr>",
                 match f.standing {
                     ohl_structure_link::Standing::Fails => "over",
                     ohl_structure_link::Standing::NotSafe => "notsafe",
@@ -353,6 +367,7 @@ pub fn report_html(input: &ReportInput) -> String {
                 },
                 f.standing.as_str(),
                 f.count,
+                warns(&f.words()),
                 esc(&f.words())
             );
         }
@@ -629,7 +644,7 @@ pub fn report_html(input: &ReportInput) -> String {
     } else {
         h.push_str("<ul>\n");
         for n in notes {
-            let _ = writeln!(h, "<li>{}</li>", esc(&n));
+            let _ = writeln!(h, "<li{}>{}</li>", warns(&n), esc(&n));
         }
         h.push_str("</ul>\n");
     }
