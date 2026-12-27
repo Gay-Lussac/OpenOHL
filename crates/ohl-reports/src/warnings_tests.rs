@@ -138,13 +138,14 @@ fn every_warning_a_report_is_given_is_counted_in_its_head_line() {
     }
     {
         use crate::heights::*;
-        let h = heights(&line, None, None, Some(200.0), "test");
+        let mut h = heights(&line, None, None, Some(200.0), "test");
+        h.solve_notes.clone_from(&given);
         let shown = Shown {
             document: document(&h, t, day),
             verdict: verdict(&h),
             not_safe: not_safe(&h),
         };
-        asked("heights", shown, false);
+        asked("heights", shown, true);
     }
     {
         use crate::clearances::*;

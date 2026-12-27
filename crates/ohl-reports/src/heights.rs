@@ -68,6 +68,10 @@ pub struct Heights {
     /// Sections whose wires are not in it because they did not solve in
     /// that case: id, why.
     pub wires_not_solved: Vec<(String, String)>,
+    /// What the solve of the wires leaves out
+    /// ([`ohl_clearance::solve_notes`]) and what the sections solved say of
+    /// themselves; empty without the wires.
+    pub solve_notes: Vec<String>,
 }
 
 /// A span's wire at its highest above the ground under it.
@@ -160,7 +164,8 @@ pub fn aviation_limit(files: &[(String, ohl_clearance::rules::Aviation)]) -> Opt
 /// Adds to `h` each span's wire at its highest above the ground (of the
 /// sections in `sections`; none: every one), as `solved` in a weather case,
 /// flagged above `h`'s limit; a section without a shape there is named with
-/// why ([`Heights::wires_not_solved`]).
+/// why ([`Heights::wires_not_solved`]), and what the solve leaves out is said
+/// ([`Heights::solve_notes`]).
 ///
 /// Sampled as the ground clearances are: along every piece of the wire's
 /// polyline at each crossing of the ground's triangles
@@ -191,6 +196,18 @@ pub fn add_wires(
         .collect();
     let asked = line.sections.iter().map(|s| s.id.as_str());
     h.wires_not_solved = solved.not_solved(asked.filter(|id| wanted(id)));
+    h.solve_notes = if sections.is_none() {
+        solve_notes(line, solved, &taken)
+    } else {
+        // (Not what other sections and their strings leave out.)
+        let mut part = line.clone();
+        part.sections.retain(|s| wanted(&s.id));
+        let at: std::collections::HashSet<&str> = (part.sections.iter())
+            .flat_map(|s| s.points.iter().map(|p| p.structure.as_str()))
+            .collect();
+        part.structures.retain(|s| at.contains(s.id.as_str()));
+        solve_notes(&part, solved, &taken)
+    };
     let limit = h.limit;
     let made = ohl_construction::parallel(
         &taken,
@@ -208,6 +225,26 @@ pub fn add_wires(
     h.wires = rows;
     h.wire_case = Some(solved.case.name.clone());
     h.wires_without_ground = without;
+}
+
+/// What the wires' solve leaves out for their heights: of `line` as solved,
+/// and of its sections `shapes` in the case of `solved`. A higher pull is the
+/// worse one here: the wire hangs higher.
+fn solve_notes(line: &Line, solved: CaseShapes<'_>, shapes: &[&SectionShape]) -> Vec<String> {
+    use ohl_clearance::solve_notes::{Check, Own, add, of};
+    let mut lifted = ohl_line::solve::LiftedStrings::default();
+    for s in shapes {
+        lifted.add(&solved.case.name, s);
+    }
+    let check = Check {
+        forces: true,
+        ..Check::own(Own::WireHeight)
+    };
+    // (No wire library: the note on the bimetallic model is on the largest
+    // sag; the one on the lowest pull comes with the sections.)
+    let mut out = of(line, None, shapes.iter().copied(), check);
+    add(&mut out, lifted.notes());
+    out
 }
 
 /// One section's spans' wires at their highest above the ground, and how
@@ -317,6 +354,7 @@ pub fn heights(
         wire_case: None,
         wires_without_ground: 0,
         wires_not_solved: Vec::new(),
+        solve_notes: Vec::new(),
     }
 }
 
@@ -371,6 +409,7 @@ pub fn definitions(h: &Heights) -> Vec<String> {
             }
         )
     }))
+    .chain(h.solve_notes.iter().filter(|n| !crate::warns(n)).cloned())
     .collect()
 }
 
@@ -416,14 +455,15 @@ pub fn not_safe(h: &Heights) -> Vec<String> {
         h.wire_case.as_deref().unwrap_or_default(),
         "a wire higher than every one listed, or above the limit, can be among them",
     ));
-    out.extend([
-        wires,
+    out.push(wires);
+    out.extend(h.solve_notes.iter().filter(|n| crate::warns(n)).cloned());
+    out.push(
         "NOT ON THE SAFE SIDE — what is not modelled. Left out: fittings, lightning rods, \
          antennas and lights not modelled as points or members. Why it can be unsafe: they \
          stand above the highest point modelled. What makes it safe: add the highest fitting's \
          height to a structure close to the limit, or model it."
             .into(),
-    ]);
+    );
     if h.ground.is_some() {
         out.push(
             "NOT ON THE SAFE SIDE — the ground under the centre only. Left out: the ground \
@@ -508,7 +548,8 @@ pub fn judged(h: &Heights) -> Judgement {
         && h.rows.iter().all(|r| r.above.is_some())
         && h.wire_case.is_some()
         && h.wires_without_ground == 0
-        && h.wires_not_solved.is_empty();
+        && h.wires_not_solved.is_empty()
+        && !h.solve_notes.iter().any(|n| ohl_document::is_open(n));
     match (h.above() + h.wires_above() > 0, all) {
         (true, _) => Judgement::Over,
         (false, true) => Judgement::Holds,
@@ -775,6 +816,22 @@ mod tests {
         }
         let words = not_safe(&h).join(" ");
         assert!(words.contains("the wires in one weather case"), "{words}");
+        // What the solve leaves out, in the words of a wire that hangs
+        // higher: under the head line; of the sections asked only.
+        assert!(words.contains("a margin on the limit"), "{words}");
+        assert!(words.contains("STRINGS WITHOUT A WIND AREA"), "{words}");
+        assert!(!words.contains("clearance below"), "{words}");
+        let mut one = heights(&line, None, Some(ground), None, "");
+        let only = ["S2".to_owned()];
+        add_wires(&mut one, &line, solved(&shapes), Some(&only), ground, 2);
+        let strings = |h: &Heights| {
+            (h.solve_notes.iter())
+                .find(|n| n.starts_with("STRINGS WITHOUT A WIND AREA"))
+                .cloned()
+                .unwrap()
+        };
+        assert!(strings(&h).contains("T7 S1") || strings(&h).contains("more"));
+        assert!(!strings(&one).contains("T6 ") && !strings(&one).contains("T7 "));
         assert!(!words.contains("the wires are not in it"));
         let html = document(&h, "Example", "2026-12-12").html();
         assert!(html.contains("<h2>Wires</h2>"));

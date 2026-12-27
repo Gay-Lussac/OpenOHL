@@ -946,6 +946,9 @@ fn one(a: &ReportArgs) -> Result<One, String> {
                         t.elapsed()
                     );
                     say_not_solved(&h.wires_not_solved, &c.name);
+                    for n in &h.solve_notes {
+                        println!("note: {n}");
+                    }
                 }
                 _ => println!(
                     "the wires' heights need --weather (a case without wind and ice) and the \

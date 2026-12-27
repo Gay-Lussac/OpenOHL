@@ -975,6 +975,12 @@ makes it safe:
   no ground): a span over a valley can stand higher above the ground
   than its structures; make the report with a weather case and the
   ground, or read the wires' height in the profile.
+- **Structure heights, what the wires' solve leaves out** (with the
+  wires, since 2026-12-26): the structures rigid — one drawn over to the
+  harder pull tightens the wires on its other side, and a wire can then
+  hang higher than computed: keep a margin on the limit; strings without
+  a weight or a wind area; what a section says of its own solve. Of the
+  sections taken only.
 - **Structure heights, what is not modelled**: fittings, lightning rods,
   antennas and lights not modelled stand above the top; add them to a
   structure close to the limit, or model them.

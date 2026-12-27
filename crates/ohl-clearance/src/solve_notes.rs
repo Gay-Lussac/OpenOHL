@@ -119,6 +119,8 @@ pub enum Own {
     Lightning,
     /// How far the wires swing out of the right of way.
     RightOfWay,
+    /// The wires at their highest above the ground.
+    WireHeight,
 }
 
 /// The structures rigid in the solve of the wires, in the words of `own`:
@@ -167,6 +169,14 @@ pub fn rigid_in(line: &Line, own: Own) -> String {
              wire swings out further, and a structure leaning across the line carries its wires \
              out with it: they can reach further out than shown. Safe: a margin to the edge of \
              the right of way"
+        }
+        Own::WireHeight => {
+            "arms and structures giving under the wires' pull. Unsafe: a structure drawn over to \
+             the harder pull tightens the wires on its other side, and structures that spring \
+             back in a case with less pull than when the wires were strung tighten them too: a \
+             wire then hangs higher than computed. Elsewhere it hangs lower, on the safe side \
+             here: which of the two is not known without the structures' flexibility. Safe: a \
+             margin on the limit"
         }
     };
     let level = if line.solver.structures.is_default() {
@@ -863,6 +873,7 @@ mod tests {
             Own::Galloping,
             Own::Lightning,
             Own::RightOfWay,
+            Own::WireHeight,
         ];
         for level in [
             ohl_line::StructuresInSolve::Rigid,
