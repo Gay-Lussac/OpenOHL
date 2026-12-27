@@ -950,15 +950,24 @@ fn passive(site: &Site, z: f64) -> Option<f64> {
 /// The largest share of the ground's passive pressure that `pressure` (Pa,
 /// by depth) takes on the sides, its depth, the pressure there, and the part
 /// of the depth where it is above the passive pressure; none: a strength or
-/// weight is missing.
+/// weight is missing. Looked at from a hundredth of the depth down (at the
+/// surface sand has none), and right above and below each layer's underside,
+/// where both can jump.
 fn against_passive(site: &Site, pressure: impl Fn(f64) -> f64) -> Option<[f64; 4]> {
     let mut out = [0.0; 4];
-    for k in 1..=DEPTHS {
-        let z = site.depth * f64::from(k) / f64::from(DEPTHS);
+    let first = site.depth / f64::from(DEPTHS);
+    let beside = 1e-6 * site.depth;
+    let borders = (site.layers().into_iter())
+        .map(|l| l.1)
+        .filter(|z| *z > first && *z < site.depth)
+        .flat_map(|z| [z - beside, z + beside])
+        .map(|z| (z, 0.0));
+    let evenly = (1..=DEPTHS).map(|k| (first * f64::from(k), 1.0 / f64::from(DEPTHS)));
+    for (z, part) in evenly.chain(borders) {
         let passive = passive(site, z)?;
         let p = pressure(z);
         if p > passive {
-            out[3] += 1.0 / f64::from(DEPTHS);
+            out[3] += part;
         }
         if passive > 0.0 && p / passive > out[0] {
             out = [p / passive, z, p, out[3]];
@@ -1001,7 +1010,8 @@ pub(crate) fn against_ground(
         Some([share, z, p, over]) => {
             r.values.extend([
                 value(
-                    "largest share of the passive pressure on the sides",
+                    "largest share of the passive pressure on the sides (below a hundredth of the \
+                     depth)",
                     "p/p_p",
                     share,
                     "",
@@ -1011,12 +1021,17 @@ pub(crate) fn against_ground(
                 value("part of the depth where it is above 1", "", over, ""),
             ]);
             if share > 1.0 {
+                // (Beside a layer's border alone it is no hundredth.)
+                let where_it_is = if over > 0.0 {
+                    format!("over {:.0} % of the depth", 100.0 * over)
+                } else {
+                    "at the border of two layers".to_owned()
+                };
                 r.notes.push(format!(
-                    "NOT ON THE SAFE SIDE: over {:.0} % of the depth the pressure on the side is \
+                    "NOT ON THE SAFE SIDE: {where_it_is} the pressure on the side is \
                      above the passive pressure (at most {share:.2} times, {z:.2} m deep); the \
                      springs do not know that the ground gives way there, and the rotation is \
-                     larger than given; safe with a larger foundation, or by the failure methods",
-                    100.0 * over
+                     larger than given; safe with a larger foundation, or by the failure methods"
                 ));
             }
         }

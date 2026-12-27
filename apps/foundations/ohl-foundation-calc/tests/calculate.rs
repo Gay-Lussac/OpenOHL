@@ -202,6 +202,33 @@ fn the_lowest_values_of_the_layers_are_taken() {
     assert!(missing[0].contains("Loose sand"), "{missing:?}");
 }
 
+/// Weaker sand from 0.26 m down, between two of the depths looked at (every
+/// 25 mm): the largest share of the passive pressure is right below the
+/// border, by hand with K_p = 3 there.
+#[test]
+fn the_largest_share_of_the_passive_pressure_at_a_layers_border() {
+    let two = SAND.replace(
+        "[[layer]]\n    name = \"Sand\"",
+        r#"[[layer]]
+    name = "Dense sand"
+    to = "0.26 m"
+    weight = "20 kN/m3"
+    weight_saturated = "21 kN/m3"
+    friction_angle = "38 deg"
+    subgrade_at_2m = "60 MN/m3"
+    [[layer]]
+    name = "Sand""#,
+    );
+    let r = Setup::new(BLOCK, &two, &[(10e3, 60e3, 150e3)]).run();
+    let c = &method(&r, "sulzberger").cases[0];
+    let of = |symbol: &str| c.value(symbol).unwrap();
+    near(of("z_p"), 0.26, 1e-4);
+    // 75 MN/m³ at the base 2.5 m deep, turning at two thirds of it.
+    let p = 75e6 * 0.26 / 2.5 * (2.5 * 2.0 / 3.0 - 0.26) * of("tan α");
+    near(of("p"), p, 1e-4);
+    near(of("p/p_p"), p / (3.0 * 20e3 * 0.26), 1e-4);
+}
+
 #[test]
 fn a_block_rotates_by_the_springs_and_gets_a_ratio_only_with_a_limit() {
     let mut s = Setup::new(BLOCK, SAND, &[(10e3, 60e3, 150e3)]);
