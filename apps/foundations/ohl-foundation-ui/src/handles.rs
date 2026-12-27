@@ -194,7 +194,7 @@ fn says(p: &Picked<FoundationType>, m: &Measure) -> String {
 }
 
 /// What cannot be, in words.
-pub(crate) fn wrong(p: &Picked<FoundationType>) -> Vec<String> {
+pub(crate) fn wrong<T: Kept>(p: &Picked<T>) -> Vec<String> {
     p.looked.problems.iter().map(|w| w.text.clone()).collect()
 }
 
@@ -284,6 +284,7 @@ impl FoundationPanel {
                     && !self.is_copying()
                     && !self.is_piling()
                     && !self.is_barring()
+                    && !self.is_boring()
             })
             .and_then(Picked::drawn);
         let Some(f) = of else {
@@ -325,6 +326,12 @@ impl FoundationPanel {
             self.handles.shown[0].clear();
             let ray = |at: Pos2| paper.ray(at);
             self.bars_in_space(ui, host, r, &paper, &ray);
+            return false;
+        }
+        if self.boring.is_some() {
+            self.handles.shown[0].clear();
+            let ray = |at: Pos2| paper.ray(at);
+            self.holes_in_space(ui, host, r, &paper, &ray);
             return false;
         }
         let mut all = placed(self.sizes(host, None), &paper);

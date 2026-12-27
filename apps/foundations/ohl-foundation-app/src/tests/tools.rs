@@ -543,3 +543,139 @@ fn bars_are_set_by_a_click_on_a_face() {
     let now = std::fs::read_to_string(&to).unwrap();
     assert!(now == text && !has(&h, "Below, along the line, "));
 }
+
+const HOLES: &str = "Set boreholes\u{2026}";
+
+/// The two numbers of a place in a field.
+fn place(h: &Harness<'static, FoundationsApp>, label: &str) -> [f64; 2] {
+    let text = says(h, label, 0);
+    let mut all = text.split(',').map(|v| v.trim().parse().unwrap());
+    [all.next().unwrap(), all.next().unwrap()]
+}
+
+/// Boreholes set by clicks on the ground: the depths the layers had go into
+/// the first one, nothing else is given, all of them one step; none of it
+/// left after Escape.
+#[test]
+fn boreholes_are_set_on_the_ground() {
+    if ohl_render::headless_device().is_err() {
+        eprintln!("skipping: no GPU");
+        return;
+    }
+    let dir = folder("holes");
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    click(&mut h, HOLES);
+    assert!(!h.state().panel.is_boring());
+    assert!(has(&h, "Boreholes go into a ground"));
+    pick(&mut h, PICK, "pad-footing");
+    pick(&mut h, PICK, "gravel");
+    edit(&mut h, 1);
+    click(&mut h, HOLES);
+    assert!(h.state().panel.is_boring() && is_disabled(&h, "Apply"));
+    assert!(has(&h, "Click on the ground first"));
+    assert!(has(&h, "go into the first borehole"));
+    click_at(&mut h, egui::pos2(960.0, 640.0));
+    let at = place(&h, "Right, ahead, m, borehole 1");
+    assert!(at[0] < -1.0 && at[1] < -1.0, "{at:?}");
+    assert!(
+        at.iter()
+            .all(|v| (v * 20.0 - (v * 20.0).round()).abs() < 1e-6)
+    );
+    assert_eq!(says(&h, "Topsoil down to, borehole 1", 0), "0.3 m");
+    assert_eq!(says(&h, "No water down to, borehole 1", 0), "4 m");
+    assert_eq!(says(&h, "Name, borehole 1", 0), "");
+    assert!(has(&h, "Still needed: Name, borehole 1"));
+    // A click on it sets no other one there.
+    click_at(&mut h, egui::pos2(960.0, 640.0));
+    typed(&mut h, "Name, borehole 1", 0, "BH-1");
+    typed(&mut h, "Silty gravel down to, borehole 1", 0, "8");
+    assert!(!is_disabled(&h, "Apply"));
+    click_at(&mut h, egui::pos2(1130.0, 720.0));
+    assert!(is_disabled(&h, "Apply"));
+    let other = place(&h, "Right, ahead, m, borehole 2");
+    assert!(other[0] > at[0] && other[1] < at[1], "{other:?}");
+    typed(&mut h, "Name, borehole 2", 0, "BH-2");
+    typed(&mut h, "Topsoil down to, borehole 2", 0, "0.5");
+    typed(&mut h, "Silty gravel down to, borehole 2", 0, "7.5");
+    typed(&mut h, "Groundwater at, borehole 2", 0, "3.8");
+    assert!(!is_disabled(&h, "Apply"));
+    go(&mut h, egui::pos2(800.0, 560.0));
+    screen_shot(&mut h, "foundation-holes");
+    let file = dir.join("Foundations/gravel.ohlgr");
+    let was = std::fs::read(&file).unwrap();
+    click(&mut h, "Apply");
+    assert!(!h.state().panel.is_boring() && !h.state().panel.running());
+    assert_eq!(std::fs::read(&file).unwrap(), was, "not before Save");
+    let to = dir.join("Foundations/bored.ohlgr");
+    h.state_mut().panel.save_page_as(to.clone());
+    h.run_steps(4);
+    let text = std::fs::read_to_string(&to).unwrap();
+    assert!(text.contains("# Ground of a level site"), "{text}");
+    let g = ohl_foundation_model::ground::GroundProfile::parse(&text).unwrap();
+    assert_eq!(g.boreholes_at().unwrap(), [at, other]);
+    assert!(g.boreholes.iter().all(|b| b.surface.is_none()));
+    key(&mut h, Modifiers::COMMAND, Key::Z);
+    assert!(is_disabled(&h, "Undo"), "all of them one step");
+    key(&mut h, Modifiers::COMMAND | Modifiers::SHIFT, Key::Z);
+    // Escape: nothing set.
+    click(&mut h, HOLES);
+    click_at(&mut h, egui::pos2(1000.0, 790.0));
+    assert!(says(&h, "Name, borehole 3", 0).is_empty());
+    key(&mut h, Modifiers::NONE, Key::Escape);
+    assert!(!h.state().panel.is_boring() && !has(&h, "Changes not saved"));
+}
+
+/// On the line's terrain, by coordinates: the place clicked is the one the
+/// calculation has the borehole at.
+#[test]
+fn boreholes_are_set_on_the_lines_terrain() {
+    use ohl_structure_loads::{PlacedFoundation, PlacedTerrain};
+    if ohl_render::headless_device().is_err() {
+        eprintln!("skipping: no GPU");
+        return;
+    }
+    let (at, dir) = at_t2("holes-on-line");
+    let mut v = values_of(20_000.0);
+    // (A bank ahead, 3 m high, 6 to 10 m from the structure.)
+    let bank = |[_, y]: [f64; 2]| Some(((y - 6.0) / 4.0).clamp(0.0, 1.0) * 3.0);
+    v.foundation = Some(PlacedFoundation {
+        foundation_type: Some("pad-2.8".into()),
+        ground: Some("boreholes".into()),
+        confirmed: false,
+        at: [2_600_030.0, 1_200_040.0, 480.0],
+        crs: Some("EPSG:2056".into()),
+        surface: None,
+        right_deg: Some(-30.0),
+        terrain: Some(PlacedTerrain::new(1.0, 40, &[1.0; 81 * 81], bank)),
+    });
+    write(&v, at.line_values.as_ref().unwrap());
+    // (A ground with layers and no depth yet.)
+    let ground = dir.join("Foundations/boreholes.ohlgr");
+    let text = std::fs::read_to_string(&ground).unwrap();
+    let (layers, _) = text.split_once("[[borehole]]").unwrap();
+    std::fs::write(&ground, layers).unwrap();
+    let mut h = open_at(at);
+    until(&mut h, "picked", |h| {
+        boxes(h).iter().any(|b| b == "boreholes")
+    });
+    click(&mut h, HOLES);
+    click(&mut h, "by coordinates");
+    let on = egui::pos2(900.0, 400.0);
+    go(&mut h, on);
+    screen_shot(&mut h, "foundation-holes-line");
+    click_at(&mut h, on);
+    typed(&mut h, "Name, borehole 1", 0, "BH-1");
+    typed(&mut h, "Gravel down to, borehole 1", 0, "9");
+    let place = place(&h, "East, north, m, borehole 1");
+    assert!((place[0] - 2_600_030.0).hypot(place[1] - 1_200_040.0) < 45.0);
+    assert!(!is_disabled(&h, "Apply"));
+    click(&mut h, "Apply");
+    let to = dir.join("Foundations/bored.ohlgr");
+    h.state_mut().panel.save_page_as(to.clone());
+    h.run_steps(4);
+    let text = std::fs::read_to_string(&to).unwrap();
+    assert!(
+        text.contains(&format!("position = [{:?}, {:?}]", place[0], place[1])),
+        "{text}"
+    );
+}

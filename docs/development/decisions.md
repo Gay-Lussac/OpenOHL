@@ -294,6 +294,21 @@ Built, in active development (not approved yet). No calculation and no format ch
 - **A new foundation is drawn as soon as the measures of its shape are there**, before its id, weights and origins are.
   Before, nothing was seen until the last field was filled in. It still cannot be run without them.
 
+## 2026-12-26 (foundations: boreholes on the ground)
+
+Built, in active development (not approved yet). No calculation and no format changes. Guide:
+[Set boreholes](../user-guide/foundations-app.md#set-boreholes); roadmap: OHL-Foundations point 14.
+
+- **A click gives the place and nothing else.** Name, depths and water are asked for, none is proposed. The height of the
+  line's terrain is said beside the pointer, not written: a borehole's height is what its record says, and the result
+  compares the two.
+- **On the line's terrain where there is one**, else on the plane of the ground's file; a borehole in the 3D view stands on
+  the same surface. Where the terrain has a hole nothing can be set.
+- **The depths the layers have go into the first borehole set**, as *Make the depths a borehole* does: with boreholes the
+  file has them there alone. The window says so before the click.
+- **By coordinates only where the line says how the structure stands.** Anything else would be a guess.
+- **The columns are those of the page**, so there is one table to learn.
+
 ## 2026-12-26 (foundations: bars behind a face)
 
 Built, in active development (not approved yet). No calculation and no format changes. Guide:

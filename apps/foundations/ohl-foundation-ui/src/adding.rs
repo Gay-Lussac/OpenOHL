@@ -214,7 +214,7 @@ impl FoundationPanel {
         if self.adding.is_some() || host.feet.is_empty() {
             return;
         }
-        (self.copying, self.piling, self.barring) = (None, None, None);
+        self.close_tools();
         let first = (0..NEW.len()).find(|k| unfit(*k, &host.feet).is_none());
         self.adding = first.map(Adding::new);
     }

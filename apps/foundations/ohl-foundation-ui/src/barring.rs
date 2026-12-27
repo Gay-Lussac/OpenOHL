@@ -433,7 +433,7 @@ impl FoundationPanel {
             self.said = Some((why.to_owned(), true));
             return;
         }
-        (self.adding, self.copying, self.piling) = (None, None, None);
+        self.close_tools();
         self.said = None;
         self.barring = new;
     }

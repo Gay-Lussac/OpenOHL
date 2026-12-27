@@ -47,7 +47,7 @@ pub use ohl_sections::SectionLibrary;
 pub use ohl_structure_link::JointOptions;
 pub use ohl_structure_link::made_cases::MadeCases;
 pub use ohl_structure_loads::{LoadCaseRecipe, LoadTable, PlacedValues};
-pub use on_line::{BY_TERRAIN, on_line, on_terrain};
+pub use on_line::{BY_TERRAIN, on_line, on_terrain, relief_of};
 
 pub use stands::{FootMovements, Giving, OnGiving, Stands};
 

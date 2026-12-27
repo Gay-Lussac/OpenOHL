@@ -16177,7 +16177,8 @@ view: the same check with another camera gives the same numbers.
       - **Start from a copy** of another structure's foundation or of a template file: always a copy with an id of its own; what was tested or reported at the other place is to be confirmed ([guide](docs/user-guide/foundations-app.md#start-from-a-copy)). *Built, in active development (not approved yet).*
       - **Add micropiles** one by one, in a row or in a ring by clicks on the pad's plan, or typed ([guide](docs/user-guide/foundations-app.md#add-micropiles)). *Built, in active development (not approved yet).*
       - **Set bars** behind a face clicked in the 3D view, their cover and spacing asked ([guide](docs/user-guide/foundations-app.md#set-bars)). *Built, in active development (not approved yet).*
-      - Boreholes placed on the terrain and a layer's boundary dragged in the Section. *Planned, not built.*
+      - **Set boreholes** by clicks on the ground in the 3D view, on the line's terrain where there is one ([guide](docs/user-guide/foundations-app.md#set-boreholes)). *Built, in active development (not approved yet).*
+      - A layer's boundary dragged in the Section. *Planned, not built.*
       - Open question: another foundation under each leg? Today one type stands under all feet, mirrored, so there is nothing to copy from foot to foot; legs of their own need a change of the format and of the calculation. Recommended: later
 2. [ ] **OHL-Substations** — substations, where lines end: gantries, busbars and equipment; the cables that come in under the ground are [O53](#o53-underground-cables), those inside follow with the substation
 

@@ -12,6 +12,7 @@ use ohl_foundation_model::bodies::Body;
 use ohl_foundation_model::boreholes::Borehole;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::{GroundProfile, Plane};
+use ohl_foundation_model::relief::Relief;
 
 /// The lowest of `feet`.
 pub(crate) fn lowest(feet: &[[f64; 3]]) -> usize {
@@ -79,6 +80,20 @@ impl<'a> Lie<'a> {
     /// The surface at `at`, m.
     pub fn surface(&self, at: [f64; 2]) -> f64 {
         self.height_of(Plane::Surface, at).unwrap_or(self.middle)
+    }
+
+    /// The line's terrain round the structure (none: not handed over).
+    pub fn relief(&self) -> Option<&'a Relief> {
+        self.ground?.relief.as_ref()
+    }
+
+    /// The same where it stands on the line's terrain `relief` (none: on the
+    /// plane the drawings have); none: the terrain is not known there.
+    pub fn terrain(&self, relief: Option<&Relief>, at: [f64; 2]) -> Option<f64> {
+        match relief {
+            Some(r) => Some(self.surface([0.0; 2]) + r.at(at)?),
+            None => Some(self.surface(at)),
+        }
     }
 
     /// The ground straight down at `at` (as given where that is not known;

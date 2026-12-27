@@ -33,22 +33,25 @@ pub fn on_terrain<'g>(
         true => there,
         false => Cow::Owned(there.at_site(site)),
     };
-    let relief = terrain.and_then(|t| {
-        Relief::new(
-            t.step,
-            t.half,
-            t.apart,
-            t.heights.clone(),
-            t.bridged.clone(),
-        )
-    });
-    match (relief, site) {
+    match (terrain.and_then(relief_of), site) {
         (Some(r), Some(site)) => Cow::Owned(there.on_relief(r, site)),
         _ => there,
     }
 }
 
-/// The same by what a line-values file says of the structure.
+/// The heights of the line's `terrain` round a structure (none: there is no
+/// height in its middle).
+pub fn relief_of(terrain: &PlacedTerrain) -> Option<Relief> {
+    Relief::new(
+        terrain.step,
+        terrain.half,
+        terrain.apart,
+        terrain.heights.clone(),
+        terrain.bridged.clone(),
+    )
+}
+
+/// [`on_terrain`] by what a line-values file says of the structure.
 pub fn on_line<'g>(
     ground: &'g GroundProfile,
     line: Option<&PlacedFoundation>,

@@ -410,6 +410,10 @@ impl FoundationsApp {
             self.view.look_at_foundation();
             self.with_host(FoundationPanel::set_bars);
         }
+        if seen.as_ref().is_some_and(|s| s.holes) {
+            self.view.look_at_ground();
+            self.with_host(FoundationPanel::set_boreholes);
+        }
         self.view.taken = seen
             .and_then(|s| {
                 self.with_host(|panel, host| panel.drag_in_space(ui, host, &s.response, &s.camera))

@@ -9,6 +9,7 @@
 use std::collections::BTreeMap;
 
 use eframe::egui;
+use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::parts::{self, List, Own};
 use ohl_ui::messages::{error_label, message};
 use ohl_ui::rows::Table;
@@ -16,8 +17,8 @@ use ohl_ui::tool_window;
 use toml_edit::{DocumentMut, Value};
 
 use crate::forms::{
-    self, Either, Field, Kind, ORIGINS, Part, Rows, SHAPES, Same, Sub, TO_CONFIRM, UNSHOWN,
-    origin_words, to_confirm,
+    self, BOREHOLE, Either, Field, Kind, ORIGINS, Part, Rows, SHAPES, Same, Sub, TO_CONFIRM,
+    UNSHOWN, origin_words, to_confirm,
 };
 use crate::inside_forms::USUAL_DENSITY;
 use crate::picked::{Kept, Picked, bare, below, option_of};
@@ -195,18 +196,40 @@ pub(crate) fn form_at<T: Kept>(
     parts: &'static [Part],
     way: &str,
 ) -> bool {
+    fields_of(p, |form| {
+        let table = form.p.values.as_ref().and_then(|all| match way {
+            "" => Some(all),
+            way => crate::picked::at(all, way)?.as_table(),
+        });
+        if let Some(t) = table {
+            form.table(ui, parts, t, way);
+        }
+    })
+}
+
+/// The boreholes of `p` from the one numbered `from` on, one a column: whether
+/// anything was changed.
+pub(crate) fn boreholes_from(
+    ui: &mut egui::Ui,
+    p: &mut Picked<GroundProfile>,
+    from: usize,
+) -> bool {
+    fields_of(p, |form| {
+        let rows = form.p.value("borehole").and_then(toml::Value::as_array);
+        if let Some(rows) = rows.filter(|r| r.len() > from) {
+            form.boreholes(ui, BOREHOLE, rows, usize::MAX, Some(from));
+        }
+    })
+}
+
+/// Shows fields of `p` and does what was typed in them: whether anything was.
+fn fields_of<T: Kept>(p: &mut Picked<T>, show: impl FnOnce(&mut Form<'_, T>)) -> bool {
     let mut form = Form {
         state: std::mem::take(&mut p.editing),
         acts: Vec::new(),
         p,
     };
-    let table = form.p.values.as_ref().and_then(|all| match way {
-        "" => Some(all),
-        way => crate::picked::at(all, way)?.as_table(),
-    });
-    if let Some(t) = table {
-        form.table(ui, parts, t, way);
-    }
+    show(&mut form);
     let Form { state, acts, .. } = form;
     p.editing = state;
     let before = p.stamp;
@@ -1002,7 +1025,7 @@ impl<T: Kept> Form<'_, T> {
         let mut asked = None;
         ui.indent(("foundation-rows", &here), |ui| {
             if here == "borehole" {
-                now = self.boreholes(ui, r, rows, now).unwrap_or(now);
+                now = self.boreholes(ui, r.parts, rows, now, None).unwrap_or(now);
                 asked = row_buttons(ui, r, rows.len(), now);
                 return;
             }
@@ -1146,14 +1169,17 @@ impl<T: Kept> Form<'_, T> {
     }
 
     /// The boreholes, one a column: the one picked. Under it the depths of
-    /// the ground's layers, one row each.
+    /// the ground's layers, one row each. `from`: only those from that one on,
+    /// the way their places are given chosen elsewhere.
     fn boreholes(
         &mut self,
         ui: &mut egui::Ui,
-        r: &'static Rows,
+        parts: &'static [Part],
         rows: &[toml::Value],
         now: usize,
+        from: Option<usize>,
     ) -> Option<usize> {
+        let first = from.unwrap_or(0);
         let layers = names_of(self.p.value("layer"));
         if rows.is_empty() {
             let depths = (self.p.value("layer").and_then(toml::Value::as_array))
@@ -1175,13 +1201,17 @@ impl<T: Kept> Form<'_, T> {
         }
         let has = |f: &Field| rows.iter().any(|b| b.get(f.key).is_some());
         let mut all: Vec<Row> = Vec::new();
-        for part in r.parts {
+        for part in parts {
             match part {
                 Part::One(f) => all.push(Row::Key(f)),
                 Part::Either(e) if e.label == "Place" => {
                     let place = below("borehole", e.label);
                     let given = (e.options.iter()).position(|o| o.1.iter().any(&has));
                     let mut by = (given.or(self.state.either.get(&place).copied())).unwrap_or(0);
+                    if from.is_some() {
+                        all.extend(e.options[by].1.iter().map(Row::Key));
+                        continue;
+                    }
                     ui.horizontal(|ui| {
                         tool_window::label(ui, e.label, e.help);
                         for (k, (name, _)) in e.options.iter().enumerate() {
@@ -1234,11 +1264,15 @@ impl<T: Kept> Form<'_, T> {
             .id_salt("foundation-boreholes")
             .show(ui, |ui| {
                 egui::Grid::new("foundation-boreholes")
-                    .num_columns(rows.len() + 1)
+                    .num_columns(rows.len() - first + 1)
                     .spacing([8.0, 4.0])
                     .show(ui, |ui| {
                         ui.label("");
-                        for (k, title) in titles.iter().enumerate() {
+                        for (k, title) in titles.iter().enumerate().skip(first) {
+                            if from.is_some() {
+                                ui.strong(title);
+                                continue;
+                            }
                             let pick = ui.selectable_label(k == now, title);
                             if pick
                                 .on_hover_text("The one the buttons below are for")
@@ -1266,7 +1300,7 @@ impl<T: Kept> Form<'_, T> {
                                     });
                                 }
                             }
-                            for (k, b) in rows.iter().enumerate() {
+                            for (k, b) in rows.iter().enumerate().skip(first) {
                                 match row {
                                     Row::Key(f) => self.cell(ui, f, k, b),
                                     Row::Layer(name) => self.depth(ui, name, k, b),
@@ -1278,8 +1312,11 @@ impl<T: Kept> Form<'_, T> {
             });
         // (What is wrong with one, below all: the columns stay narrow.)
         let of = |way: &str| {
-            let k = way.strip_prefix("borehole.")?.split('.').next()?;
-            titles.get(k.parse::<usize>().ok()?)
+            let mut steps = way.strip_prefix("borehole.")?.splitn(2, '.');
+            let k = steps.next()?.parse::<usize>().ok()?;
+            // (One just set has no layer yet: that is asked for, not wrong.)
+            let asked = from.is_some() && steps.next() == Some("layer");
+            titles.get(k).filter(|_| k >= first && !asked)
         };
         let typed = self.state.unread.iter().map(|(w, u)| (w, &u.why));
         let wrong = self.p.looked.problems.iter().map(|p| (&p.at, &p.text));

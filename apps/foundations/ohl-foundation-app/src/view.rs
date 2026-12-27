@@ -8,7 +8,7 @@
 //! (`ohl_structure_scene`), the foundation as its panel hands it over.
 
 use eframe::{egui, egui_wgpu};
-use ohl_foundation_ui::{ADD_A_FOUNDATION, SET_BARS, STEEL_INSIDE};
+use ohl_foundation_ui::{ADD_A_FOUNDATION, SET_BARS, SET_BOREHOLES, STEEL_INSIDE};
 use ohl_render::{Bounds, Camera, GpuScene, Scene};
 use ohl_structure_edit::{Geometry, compass_radius};
 use ohl_structure_scene::{Members, compass_labels, scene};
@@ -17,6 +17,10 @@ use ohl_ui::view3d::{self, Canvas, Standard};
 
 /// How far under and over the feet Foundation shows, m.
 const ROUND_FEET: [f64; 2] = [5.0, 3.0];
+/// How far to each side the ground is shown boreholes are set on, m, and how
+/// steeply it is looked at at the least, degrees.
+const ROUND_GROUND: f64 = 22.0;
+const FROM_ABOVE: f64 = 40.0;
 
 /// What is drawn.
 pub struct Shown<'a> {
@@ -37,6 +41,7 @@ pub struct Shown<'a> {
 enum Go {
     Whole,
     Foundation,
+    Ground,
 }
 
 /// The view's state.
@@ -60,6 +65,8 @@ pub struct Seen {
     pub add: bool,
     /// Bars are to be set.
     pub bars: bool,
+    /// Boreholes are to be set.
+    pub holes: bool,
     pub response: egui::Response,
     pub camera: Camera,
 }
@@ -94,6 +101,11 @@ impl View {
     /// The feet and what is under them, on the next frame.
     pub fn look_at_foundation(&mut self) {
         self.go = Some(Go::Foundation);
+    }
+
+    /// The ground round the structure, from above, on the next frame.
+    pub fn look_at_ground(&mut self) {
+        self.go = Some(Go::Ground);
     }
 
     /// The view close to `feet`: `half` m to all sides (tests).
@@ -144,6 +156,12 @@ impl View {
                 b.min = [b.min[0] - 1.0, b.min[1] - 1.0, b.min[2] - under];
                 b.max = [b.max[0] + 1.0, b.max[1] + 1.0, b.max[2] + over];
                 self.camera = Some(fit(&b, self.camera, aspect));
+            }
+            Some(Go::Ground) => {
+                let [min, max] = [-ROUND_GROUND, ROUND_GROUND].map(|v| [v, v, shown.foot]);
+                let mut c = fit(&Bounds { min, max }, self.camera, aspect);
+                c.pitch = c.pitch.max(FROM_ABOVE.to_radians());
+                self.camera = Some(c);
             }
             None => {}
         }
@@ -200,24 +218,25 @@ impl View {
             shown.foot,
             shown.ahead,
         );
-        let [add, bars] = self.buttons(ui, rect, steel);
+        let [add, bars, holes] = self.buttons(ui, rect, steel);
         Some(Seen {
             add,
             bars,
+            holes,
             response,
             camera,
         })
     }
 
     /// The buttons over the view's top left; whether a foundation is to be
-    /// added, and whether bars are to be set.
+    /// added, whether bars and whether boreholes are to be set.
     fn buttons(
         &mut self,
         ui: &mut egui::Ui,
         rect: egui::Rect,
         steel: &mut Option<bool>,
-    ) -> [bool; 2] {
-        let mut asked = [false; 2];
+    ) -> [bool; 3] {
+        let mut asked = [false; 3];
         let bar = egui::Rect::from_min_size(
             rect.min + egui::vec2(6.0, 6.0),
             egui::vec2((rect.width() - 12.0).max(0.0), 28.0),
@@ -268,6 +287,10 @@ impl View {
             asked[1] = ui
                 .small_button(format!("{SET_BARS}\u{2026}"))
                 .on_hover_text("Click a face of the concrete, then give its cover and its bars")
+                .clicked();
+            asked[2] = ui
+                .small_button(format!("{SET_BOREHOLES}\u{2026}"))
+                .on_hover_text("Click where they are on the ground, then give their layers")
                 .clicked();
         });
         if self.go.is_some() || self.standard.is_some() {

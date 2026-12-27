@@ -260,6 +260,8 @@ pub struct FoundationPanel {
     pub(crate) piling: Option<crate::piling::Piling>,
     /// Bars about to be set.
     pub(crate) barring: Option<crate::barring::Barring>,
+    /// Boreholes about to be set.
+    pub(crate) boring: Option<crate::boring::Boring>,
     norm: Option<String>,
     /// The files offered, and the checks found, with what went wrong.
     files: [Vec<PathBuf>; 3],
@@ -472,6 +474,12 @@ impl FoundationPanel {
         h.finish()
     }
 
+    /// Whichever tool is open is closed, nothing of it kept.
+    pub(crate) fn close_tools(&mut self) {
+        (self.adding, self.copying, self.piling) = (None, None, None);
+        (self.barring, self.boring) = (None, None);
+    }
+
     /// Everything read again that can have changed.
     fn look(&mut self, host: &Host, ctx: &egui::Context) {
         if self.place != host.place {
@@ -494,8 +502,7 @@ impl FoundationPanel {
             }
             (self.ask, self.carry) = (None, None);
             self.handles = Default::default();
-            (self.adding, self.copying) = (None, None);
-            (self.piling, self.barring) = (None, None);
+            self.close_tools();
             self.chosen = Default::default();
             self.follow_line(host, true);
             self.take_back();

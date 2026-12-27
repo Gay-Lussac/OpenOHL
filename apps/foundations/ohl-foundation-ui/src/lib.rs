@@ -26,6 +26,7 @@
 
 mod adding;
 mod barring;
+mod boring;
 mod brief;
 mod carry;
 mod choose;
@@ -63,6 +64,7 @@ pub use ohl_foundation_calc::report::LoadCases;
 
 pub use adding::{ADD_A_FOUNDATION, ADD_GUIDE};
 pub use barring::{BARS_GUIDE, SET_BARS};
+pub use boring::{HOLES_GUIDE, SET_BOREHOLES};
 pub use brief::{Brief, Governs, Meant, about_words, in_brief, in_brief_and_full, states_on};
 pub use choose::ChoiceAt;
 pub use copying::{COPY_GUIDE, START_FROM_A_COPY};

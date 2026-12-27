@@ -296,7 +296,8 @@ fn ground(s: &mut Scene, d: &Drawn) {
         if at[0].hypot(at[1]) > NEAR * half {
             continue;
         }
-        let surface = d.lie.surface(at);
+        let relief = d.lie.relief().filter(|r| r.at(at).is_some());
+        let surface = (d.lie.terrain(relief, at)).unwrap_or_else(|| d.lie.surface(at));
         let ends: Vec<f64> = b.layers.iter().map(|l| surface - l.to.si()).collect();
         let down = |z: f64| [at[0], at[1], z];
         if let Some(end) = ends.last() {

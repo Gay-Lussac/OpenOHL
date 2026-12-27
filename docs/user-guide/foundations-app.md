@@ -918,6 +918,42 @@ the site: it is orange with these words here, in the Section and in every
 result. A value not given is missing, not zero: a method that needs it is not
 calculated and names it. [Every field](foundations.md#the-ground-ohlgr).
 
+### Set boreholes
+
+![Two boreholes set by clicks on the ground round the tutorial's pylon in the 3D view: the net of the surface, both boreholes with their undersides, and the window with their names, places and depths, a column each](../images/foundations-app-holes.png)
+
+**What it is for.** Boreholes put where they are on the ground, by a click in the 3D view, instead of by the numbers
+of their places.
+
+**How to use it:**
+
+1. Pick a ground, or make a new one, and name its **Layers** on the page **Ground layers**.
+2. Click **Set boreholes…** over the 3D view. A net shows the surface of the ground.
+3. Click where a borehole is. It gets a column in the window.
+4. Type its name and how deep each layer goes; the water, the date and the document too, where they are known.
+5. Click the next one, if you like, then **Apply**.
+
+| Control | What it does |
+|---|---|
+| **Place** | **from the structure**: metres right of the line and ahead of its middle. **by coordinates**: east and north; greyed where no line says how the structure stands. All boreholes of a ground the same way. |
+| The table | As on the page: [Boreholes, one a column](#boreholes-one-a-column). A place can be typed too. |
+| **Take the last one back** | The last one set goes away. |
+| **Apply** (Enter) | Writes all of them into the ground picked. Greyed until each has a name and a layer; its hover says what is missing. |
+| **Cancel** (Escape) | Nothing changes. |
+
+**Good to know:**
+
+- **The net** has 5 m from line to line. It lies on the line's terrain where the structure was opened from a line,
+  else on the plane of the ground's file. It goes 30 m to each side, farther once a borehole stands farther out:
+  type the place of such a one.
+- **A click goes in steps**, those set on the page Measures (5 cm to begin with); with **Alt** held to the mm.
+- **The height of the line's terrain** is said beside the pointer and written nowhere. The height in the borehole's
+  record is yours to type, at all of them or at none.
+- **Depths the layers have already**, and the water's, go into the first borehole you set: with boreholes they stand
+  there.
+- **Nothing is proposed**: no name, no depth, no water. **Undo** takes back all of them in one step.
+- Blue: set here. Brown: there before.
+
 ## The Section
 
 **Section** opens a cut through the foundation as a tab beside the 3D view,
@@ -987,13 +1023,13 @@ Nothing is written into a file before you save.
 **Front**, **Side**, **Top** and **Iso** turn it. Under the structure stand its blocks, pads,
 chimneys, beams, slab, piles, a pole's end with its fill, all from the measures in the
 file. The brown line is the surface of the ground, the blue one the groundwater
-where its depth was given. The ground is drawn level even where the file gives
-it a slope. Beams and a slab need four feet on the corners of a rectangle; else
+where its depth was given; both slope as the file says, or the line's terrain. Beams and a slab need four feet on the corners of a rectangle; else
 they are left out here and the run says why it refuses them.
 
 On the page **Measures** its sizes can be dragged here ([Drag a size](#drag-a-size));
 **Add a foundation…** over the view sets a new one under the feet ([Add a foundation](#add-a-foundation)),
-**Set bars…** puts bars behind a face you click ([Set bars](#set-bars)).
+**Set bars…** puts bars behind a face you click ([Set bars](#set-bars)),
+**Set boreholes…** puts boreholes where you click on the ground ([Set boreholes](#set-boreholes)).
 
 ![An invented pole in the ground: the hole's fill round it, the brown line of the surface, the blue one of the groundwater](../images/foundations-app-pole.png)
 

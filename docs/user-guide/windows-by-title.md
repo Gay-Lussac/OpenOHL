@@ -171,6 +171,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Section | OHL-Foundations | Foundation › Section; View | [foundations-app#the-section](foundations-app.md#the-section) |
 | Sections table | OHL-Design | Tables menu / quick bar | [tables#the-sections-table](tables.md#the-sections-table) |
 | Set bars | OHL-Foundations | Set bars… over the 3D view | [foundations-app#set-bars](foundations-app.md#set-bars) |
+| Set boreholes | OHL-Foundations | Set boreholes… over the 3D view | [foundations-app#set-boreholes](foundations-app.md#set-boreholes) |
 | Sheet preview (window; View › Sheet preview menu) | OHL-Design | Profile sheets › Preview sheet; View › Sheet preview | [profile-sheets#the-sheet-preview-window](profile-sheets.md#the-sheet-preview-window); the menu: [drawings#sheet-preview](drawings.md#sheet-preview) |
 | Situation plans / Phase plan | OHL-Design | Plans & sheets › Situation plans…, Phase plan… | [situation-plans](situation-plans.md), [phase-plan](phase-plan.md) |
 | Solve the clashes | OHL-Structure | Joint details › Solve the clashes | [joint-layout#solve-the-clashes](joint-layout.md#solve-the-clashes) |
