@@ -1464,8 +1464,10 @@ const LAYER: &[Part] = &[
         "Down to",
         Kind::Quantity(&M),
         "goes on",
-        "The depth of its underside below the surface, in the middle of the structure. The last \
-         layer goes on without one. With boreholes it stands with each of them, not here",
+        "The depth of its underside below the surface, in the middle of the structure. Of the last \
+         layer: how deep the ground was looked at. It goes on below that in the calculation, and \
+         the result says so where the foundation counts deeper. With boreholes it stands with \
+         each of them, not here",
     )),
     Part::One(given(open(
         "slope",

@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (foundations: how deep the ground was looked at)
+
+Built, in active development (not approved yet). Theory: [The loads and the
+ground](../theory/foundations.md#the-loads-and-the-ground). No number and no file format changes.
+
+- **Not said before:** with micropiles the note on a borehole that ends too early counted down to the pad's depth and once its
+  width, not to the toes. A pad on piles 12 m deep, with boreholes that end at 6 m, had its ratios without a word.
+- **Without boreholes nothing was said at all**, of no kind of foundation, though the lowest layer goes on in the calculation. Now it is said of
+  pads, frames, slabs, blocks and poles alike.
+- **The last layer's `to`** says how deep the ground was looked at. It could be given before, and no result depends on it. Without
+  it the result says that nobody told. So most grounds typed so far get one note more.
+- **No depth below the toes** is asked for: that is a design code's.
+
 ## 2026-12-27 (load cases naming wire sets take what hangs without a wire)
 
 Built, in active development (not approved yet). Theory: [in load cases that name wire

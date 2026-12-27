@@ -147,8 +147,21 @@ they leave more than one reading open:
   `stiffness_upper` softer in shear; each layer's own pair of values counts beside it.
 - **NOT ON THE SAFE SIDE** outside the boreholes and beside the line between two: the nearest place
   between them carried on level, with the distance said. Safe with a borehole at the foot, or all round.
-- **NOT ON THE SAFE SIDE** below the end of a borehole: its lowest layer goes on. Said where the ground
-  counts deeper (the foundation's depth and once its width). Safe with boreholes that deep.
+
+**How deep the ground was looked at.** The lowest layer goes on for ever in the calculation. **NOT ON THE
+SAFE SIDE** where the ground counts deeper than anybody looked: a weaker layer can lie below, and nothing else would show
+it. It is said for every kind of foundation. The ground counts down to
+
+\\[ D + B \\quad\\text{or, on micropiles if that is deeper,}\\quad D + \\max_i L_i \\cos\\rho_i , \\]
+
+the depth \\(D\\) and once the longer side \\(B\\) (the diameter of a pole's hole or of a round block), or the toe of
+the deepest pile, \\(L\\) long and raked by \\(\\rho\\). It was looked at down to
+
+- the end of the shallowest borehole beside the foot;
+- without boreholes: the underside given for the last layer (`to`). Not given, nobody said how deep, and only what lies
+  above that layer is known.
+
+How far below a foundation or a toe a borehole should go is a design code's to say; the program sets no length for it.
 
 **Cast or filled.** The sides of a block are calculated with the values of the
 ground. NOT ON THE SAFE SIDE where the pit is filled again beside it

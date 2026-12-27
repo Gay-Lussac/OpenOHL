@@ -115,6 +115,49 @@ fn method<'a>(r: &'a Results, id: &str) -> &'a MethodResult {
     r.feet[0].methods.iter().find(|m| m.id == id).unwrap()
 }
 
+/// Nobody looked at the ground as deep as it counts: said of a pole, a block
+/// and a drilled shaft alike, by how deep it was looked at. No number changes
+/// with that.
+#[test]
+fn ground_nobody_looked_at_is_said() {
+    let shaft = BLOCK.replace(
+        "length = \"2 m\"\n    width = \"1.5 m\"",
+        "diameter = \"1.5 m\"",
+    );
+    for (foundation, counts) in [(POLE, 2.5), (BLOCK, 4.5), (&shaft, 4.0)] {
+        let with = |to: &str| {
+            let ground = SAND.replace("name = \"Sand\"", &format!("name = \"Sand\"\n{to}"));
+            Setup::new(foundation, &ground, &[(20e3, 50e3, 80e3)]).run()
+        };
+        let says = |r: &Results| {
+            let mut all = r
+                .notes
+                .iter()
+                .filter(|n| n.contains("a weaker one can lie"));
+            (all.next().cloned(), all.count())
+        };
+        let open = with("");
+        let (note, 0) = says(&open) else {
+            panic!("said twice")
+        };
+        let note = note.unwrap();
+        assert!(note.starts_with("NOT ON THE SAFE SIDE: how deep"), "{note}");
+        assert!(
+            note.contains(&format!("down to {counts:.1} m, its depth")),
+            "{note}"
+        );
+        let less = with(&format!("to = \"{} m\"", counts - 0.5));
+        let note = says(&less).0.unwrap();
+        assert!(
+            note.contains(&format!("given down to {:.1} m", counts - 0.5)),
+            "{note}"
+        );
+        let enough = with(&format!("to = \"{counts} m\""));
+        assert_eq!(says(&enough), (None, 0));
+        assert!(open.feet == less.feet && open.feet == enough.feet);
+    }
+}
+
 fn near(a: f64, b: f64, rel: f64) {
     assert!((a - b).abs() <= rel * b.abs(), "{a} is not {b}");
 }

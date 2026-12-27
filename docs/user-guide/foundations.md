@@ -397,11 +397,16 @@ weight = "17 kN/m3"
 
 [[layer]]                         # the last layer goes on downwards
 name = "Moraine"
+to = "9 m"                        # of the last one: how deep it was looked at
 weight = "20 kN/m3"
 weight_saturated = "21 kN/m3"
 friction_angle = { value = "34 deg", origin = "test", source = "sample 4" }
 cohesion = "5 kPa"
 ```
+
+**How deep the ground was looked at** is the last layer's `to`. The layer goes on below it in the calculation. Where the foundation
+counts on ground below that, or nothing is given, the result says so, [NOT ON THE SAFE
+SIDE](../theory/foundations.md#the-loads-and-the-ground): micropiles count down to the toe of the deepest.
 
 **Layers and water that slope.** `to` and the water's `depth` are depths in the middle of the
 structure. Without more they are the same under every foot, also where the surface slopes. With a

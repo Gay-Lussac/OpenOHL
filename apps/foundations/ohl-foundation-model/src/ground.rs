@@ -35,7 +35,8 @@
 //!
 //! [[layer]]
 //! name = "Topsoil"
-//! to = "0.4 m"                     # depth of its underside; the last: none
+//! to = "0.4 m"                     # depth of its underside; the last: how
+//!                                  # deep it was looked at, it goes on
 //! slope = "3 deg"                  # optional, of its underside, see below
 //! slope_direction = "120 deg"      # it falls to, as the surface's
 //! weight = "17 kN/m3"
@@ -317,7 +318,8 @@ pub struct Water {
 pub struct Layer {
     /// Name.
     pub name: String,
-    /// Depth of its underside; the last layer: none, it goes on.
+    /// Depth of its underside; of the last layer, which goes on: how deep the
+    /// ground was looked at (none: not said).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to: Option<Length>,
     /// The slope of its underside (0: level); none: it goes along with the

@@ -619,6 +619,60 @@ fn a_push_bends_piles_further_and_missing_values_are_named() {
     }
 }
 
+/// The ground counts down to the toes of the piles, not to once the pad's
+/// width below it: said by the deepest, of layers as they are typed and of
+/// boreholes; no number changes with that.
+#[test]
+fn ground_nobody_looked_at_is_said_down_to_the_toes() {
+    let load = [all([10e3, 0.0, -500e3])];
+    let says = |r: &Results| {
+        let note = |n: &&String| n.contains("a weaker one can lie below");
+        r.notes.iter().find(note).cloned().unwrap_or_default()
+    };
+    let to = |to: &str| SAND.replace("name = \"Sand\"", &format!("name = \"Sand\"\n{to}"));
+    let open = run(PILED, SAND, &load);
+    // 1.6 m and 8 m.
+    let toes = "down to 9.6 m, where its deepest pile ends";
+    let note = says(&open);
+    assert!(
+        note.contains(toes) && note.contains("is not given"),
+        "{note}"
+    );
+    // (Enough for the pad, which counts 3.6 m deep.)
+    let short = run(PILED, &to("to = \"9 m\""), &load);
+    let note = says(&short);
+    assert!(
+        note.contains(toes) && note.contains("given down to 9.0 m"),
+        "{note}"
+    );
+    let enough = run(PILED, &to("to = \"9.6 m\""), &load);
+    assert_eq!(says(&enough), "");
+    assert!(open.feet == short.feet && open.feet == enough.feet);
+    // A row that leans ends less deep, and the deepest counts.
+    let leans = PILED.replace(
+        "length = \"8 m\"",
+        "length = \"8 m\"\nrake = \"20 deg\"\ntowards = \"45 deg\"",
+    );
+    let note = says(&run(&leans, SAND, &load));
+    assert!(note.contains("down to 9.1 m"), "{note}");
+    for (end, says_so) in [(6.0, true), (9.5, true), (9.7, false)] {
+        let holes = SAND
+            .replace("slope = \"0 deg\"\n", "")
+            .replace("none_down_to = \"20 m\"", "")
+            + &format!(
+                "[[borehole]]\nname = \"B\"\nat = [0.0, 0.0]\nno_water_to = \"20 m\"\nlayer = [{{ \
+             name = \"Sand\", to = \"{end} m\" }}]"
+            );
+        let note = says(&run(PILED, &holes, &load));
+        assert_eq!(!note.is_empty(), says_so, "{end}: {note}");
+        assert!(
+            !says_so || note.contains(&format!("a borehole ends {end:.1} m deep")),
+            "{note}"
+        );
+        assert!(!says_so || note.contains(toes), "{note}");
+    }
+}
+
 #[test]
 fn a_footing_on_piles_settles_and_tilts_by_their_springs() {
     use ohl_foundation_calc::movement::FOOTING;

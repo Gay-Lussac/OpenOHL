@@ -283,7 +283,66 @@ pub(crate) fn notes(columns: &[Column], input: &Input) -> Vec<String> {
         ));
     }
     out.extend(of_boreholes(columns, input));
+    out.extend(looked_at(columns, input));
     out
+}
+
+/// How deep below the surface the ground counts, m, and by what: the
+/// foundation's depth and once its width, or the toe of its deepest pile.
+fn counts_down_to(input: &Input) -> (f64, &'static str) {
+    let f = input.foundation;
+    let below = f.depth() + 2.0 * half(input);
+    let toes = (f.footing.iter().flat_map(|p| &p.piles))
+        .map(|row| f.depth() + row.length.si() * row.axis()[2]);
+    match toes.fold(0.0, f64::max) {
+        toe if toe > below => (toe, ", where its deepest pile ends"),
+        _ => (below, ", its depth and once its width"),
+    }
+}
+
+/// Said where nobody looked at the ground as deep as it counts: the lowest
+/// layer goes on in the calculation, whatever lies there.
+fn looked_at(columns: &[Column], input: &Input) -> Option<String> {
+    let (counts, by) = counts_down_to(input);
+    let least = |of: &dyn Fn(&Column) -> f64| columns.iter().map(of).fold(f64::INFINITY, f64::min);
+    // (A last layer without an underside ends nowhere in words of the file:
+    // seen for sure is what lies over it.)
+    let (ground, last) = (input.ground, input.ground.layers.last()?);
+    let seen = |c: &Column| match &c.between {
+        Some(b) => b.looked_to,
+        None => (c.ground.layers.iter().rev())
+            .find_map(|l| l.to)
+            .map_or(0.0, Length::si),
+    };
+    let to = least(&seen);
+    if to >= counts {
+        return None;
+    }
+    let foundation = format!("the foundation counts on it down to {counts:.1} m{by}");
+    let (how, safe) = if !ground.boreholes.is_empty() {
+        (
+            format!("a borehole ends {to:.1} m deep, and {foundation}; its lowest layer is"),
+            "boreholes that deep",
+        )
+    } else if last.to.is_some() {
+        (
+            format!("the ground is given down to {to:.1} m, and {foundation}; its lowest layer is"),
+            "the ground looked at that deep",
+        )
+    } else {
+        (
+            format!(
+                "how deep the ground was looked at is not given, and {foundation}; its lowest \
+                 layer ({}), from {to:.1} m on, is",
+                last.name
+            ),
+            "the depth it was looked at given for that layer (page Ground layers, *Down to*: \
+             `to`), as deep as that or deeper",
+        )
+    };
+    Some(format!(
+        "NOT ON THE SAFE SIDE: {how} taken to go on, and a weaker one can lie below; safe with {safe}"
+    ))
 }
 
 /// What is said of ground taken from boreholes.
@@ -312,15 +371,6 @@ fn of_boreholes(columns: &[Column], input: &Input) -> Vec<String> {
              can be weaker or wetter there; safe with a borehole at the foot, or with boreholes \
              all round",
             feet(&|b| b.beside > 0.0)
-        ));
-    }
-    let looked = (all.iter().map(|(_, b)| b.looked_to)).fold(f64::INFINITY, f64::min);
-    let counts = input.foundation.depth() + 2.0 * half(input);
-    if looked < counts {
-        out.push(format!(
-            "NOT ON THE SAFE SIDE: a borehole ends {looked:.1} m deep, and the ground counts down \
-             to {counts:.1} m; its lowest layer is taken to go on, and a weaker one can lie \
-             below; safe with boreholes that deep"
         ));
     }
     let off = all.iter().map(|(_, b)| b.above.abs()).fold(0.0, f64::max);
