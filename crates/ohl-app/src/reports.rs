@@ -1037,7 +1037,7 @@ impl ReportsWindow {
                         others: Vec::new(),
                         layers: None,
                         crs,
-                        not_safe: Vec::new(),
+                        not_safe: ohl_reports::criteria::not_safe(&inputs),
                         notes: Vec::new(),
                     })
                 }

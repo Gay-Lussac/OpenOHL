@@ -331,7 +331,9 @@ where they exist): the clearance rules as a table (to what, vertical,
 radial, weather cases, calculation), the other rules by name, then the
 file **as written**; the load cases (weather case, wire condition,
 factors, broken or removed wires) and the file as written; the settings,
-one row each. Nothing in it is computed.
+one row each. Nothing in it is computed. A rule or load case file that
+is not there or does not read is **NOT CHECKED**, with the reason, under
+the head line, which counts it (since 2026-12-26).
 
 ### Structure heights
 

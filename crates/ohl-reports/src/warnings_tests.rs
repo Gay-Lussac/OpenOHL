@@ -132,7 +132,7 @@ fn every_warning_a_report_is_given_is_counted_in_its_head_line() {
         let shown = Shown {
             document: document(&inp, t, day),
             verdict: verdict(&inp),
-            not_safe: Vec::new(),
+            not_safe: not_safe(&inp),
         };
         asked("criteria", shown, false);
     }

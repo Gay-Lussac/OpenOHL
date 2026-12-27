@@ -892,6 +892,9 @@ fn one(a: &ReportArgs) -> Result<One, String> {
                     .as_ref()
                     .map_or("none".into(), |p| p.display().to_string())
             );
+            for n in ohl_reports::criteria::not_safe(&inputs) {
+                println!("note: {n}");
+            }
             (d, None, None)
         }
         Kind::Heights => {

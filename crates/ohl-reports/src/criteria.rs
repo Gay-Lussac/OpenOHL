@@ -26,6 +26,7 @@ pub struct CriteriaFile {
 }
 
 /// What the criteria report is made from.
+#[derive(Clone, Copy)]
 pub struct Inputs<'a> {
     /// The line.
     pub line: &'a Line,
@@ -120,23 +121,75 @@ fn value_words(v: &serde_json::Value) -> String {
     }
 }
 
-/// What it holds, in one line.
+/// The rule and load case files that could not be read, each with why.
+fn not_read(inputs: &Inputs<'_>) -> Vec<String> {
+    let why = |label: &str, path: &Path, read: &dyn Fn() -> Result<(), String>| {
+        let why = if path.exists() {
+            read().err()?
+        } else {
+            "no such file".to_owned()
+        };
+        Some(format!("{label} — {}: {why}", path.display()))
+    };
+    let rules = inputs.rule_files.iter().filter_map(|f| {
+        why(&f.label, &f.path, &|| {
+            RuleSet::load(&f.path)
+                .map(|_| ())
+                .map_err(|e| e.to_string())
+        })
+    });
+    let loads = inputs.load_cases.and_then(|p| {
+        why("Load cases", p, &|| {
+            ohl_loads::LoadCases::load(p)
+                .map(|_| ())
+                .map_err(|e| e.to_string())
+        })
+    });
+    rules.chain(loads).collect()
+}
+
+/// What of the criteria is not in it: the files that do not read, each a
+/// note.
+///
+/// Expected cost: the rule and load case files read and parsed once.
+pub fn not_safe(inputs: &Inputs<'_>) -> Vec<String> {
+    (not_read(inputs).into_iter())
+        .map(|f| {
+            format!(
+                "NOT CHECKED — {f}. Left out: what this file asks for, which is not in this \
+                 report. Why it can be unsafe: a limit in it can be stricter than every one \
+                 listed, and a check that takes it does not run. What makes it safe: correct the \
+                 file and make the report again."
+            )
+        })
+        .collect()
+}
+
+/// What it holds, in one line, with how many files do not read.
 pub fn verdict(inputs: &Inputs<'_>) -> String {
+    in_words(inputs, not_read(inputs).len())
+}
+
+fn in_words(inputs: &Inputs<'_>, not_read: usize) -> String {
     format!(
-        "{} weather cases, {} rule files, {}",
+        "{} weather cases, {} rule files, {}{}",
         inputs.weather.len(),
         inputs.rule_files.len(),
         if inputs.load_cases.is_some() {
             "load cases"
         } else {
             "no load case file"
+        },
+        match not_read {
+            0 => String::new(),
+            n => format!("; NOT CHECKED: {n} file(s) that do not read"),
         }
     )
 }
 
 /// The criteria report of `inputs`.
 ///
-/// Expected cost: the rule and load case files read and parsed once.
+/// Expected cost: the rule and load case files read and parsed twice.
 pub fn document(inputs: &Inputs<'_>, title: &str, date: &str) -> Document {
     let line = inputs.line;
     let mut d = Document::new("Criteria report", title, date);
@@ -150,7 +203,12 @@ pub fn document(inputs: &Inputs<'_>, title: &str, date: &str) -> Document {
          computed."
             .into(),
     ]);
-    d.verdict(Judgement::ValuesOnly, verdict(inputs));
+    let left_out = not_safe(inputs);
+    let judged = match left_out.len() {
+        0 => Judgement::ValuesOnly,
+        _ => Judgement::NotAllChecked,
+    };
+    crate::head(&mut d, judged, in_words(inputs, left_out.len()), &left_out);
 
     // Weather cases.
     d.h2("Weather cases");
@@ -408,18 +466,42 @@ mod tests {
                 path: ex.join("no-such-rules.ohlr"),
             },
         ];
-        let d = document(
-            &Inputs {
-                line: &line,
-                weather: &cases,
-                weather_source: "weather-cases.ohlwc",
-                rule_files: &files,
-                load_cases: Some(&ex.join("load-cases.ohllc")),
-            },
-            "Example",
-            "2026-12-12",
-        );
+        let load_cases = ex.join("load-cases.ohllc");
+        let inputs = Inputs {
+            line: &line,
+            weather: &cases,
+            weather_source: "weather-cases.ohlwc",
+            rule_files: &files,
+            load_cases: Some(&load_cases),
+        };
+        let d = document(&inputs, "Example", "2026-12-12");
         let h = d.html();
+        // The file that is not there: a note under the head line, which
+        // counts it.
+        let notes = not_safe(&inputs);
+        assert!(notes.len() == 1 && notes[0].contains("no-such-rules.ohlr: no such file"));
+        assert!(verdict(&inputs).contains("NOT CHECKED: 1 file(s)"));
+        assert_eq!(d.judgement(), Judgement::NotAllChecked);
+        let all = Inputs {
+            rule_files: &files[..2],
+            ..inputs
+        };
+        assert!(not_safe(&all).is_empty() && !verdict(&all).contains("NOT CHECKED"));
+        let said = document(&all, "Example", "2026-12-12").judgement();
+        assert_eq!(said, Judgement::ValuesOnly);
+        // Files that are there and do not read (a drawing's, say).
+        let other = ex.join("synthetic-line.ohl.json");
+        let bad = Inputs {
+            rule_files: &[CriteriaFile {
+                label: "String rules".into(),
+                path: other.clone(),
+            }],
+            load_cases: Some(&other),
+            ..inputs
+        };
+        let notes = not_safe(&bad);
+        assert!(notes.len() == 2 && notes.iter().all(|n| crate::warns(n)));
+        assert!(notes[0].contains("String rules — ") && notes[1].contains("Load cases — "));
         for c in &cases {
             assert!(h.contains(&ohl_document::esc(&c.name)), "{}", c.name);
         }
