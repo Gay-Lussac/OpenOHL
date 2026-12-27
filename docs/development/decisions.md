@@ -8,6 +8,23 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (the same red on paper)
+
+Built, in active development (not approved yet). Guide: [the report](../user-guide/reports.md#the-report), roadmap O34
+part 15. No calculation and no format changes; a page written before keeps its colours.
+
+- **Printed pages:** the box NOT ALL CHECKED is red as on the screen (amber until now), and so is every line, heading and
+  table cell that says NOT ON THE SAFE SIDE, NOT CHECKED or NOT ALL CHECKED (purple in lists, plain elsewhere). OHL-Structure's
+  report follows; there the violet class of a usage stays, as in its window.
+- **Said without colours too:** the words stay; the frame of NOT ALL CHECKED is broken, that of a value beyond a limit
+  unbroken; a line that warns has a bar at its left. A browser prints no background colours unless asked, so nothing is
+  said by a background alone.
+- **Kept:** a row flagged *not checked* or *worth a look* is amber with its word in a column. A grey note only explains,
+  so it is not marked.
+- **OHL-Design:** every frame its tests draw is read as in the two other applications. Found and red now: the line
+  *Before Run*, a description in a table's cell, the notes of the structure spotting, the lines of an offline check's
+  report, and what an edit says (its notice stays until it is closed, as an error's does).
+
 ## 2026-12-27 (two borders in the ground all but on each other)
 
 Built, in active development (not approved yet). Theory: [How it is solved](../theory/foundations.md#a-pole-that-bends).

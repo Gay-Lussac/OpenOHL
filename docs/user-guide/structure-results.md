@@ -285,7 +285,8 @@ and its axial force there (its slenderness is in what governs); the
 reactions per case by axis, forces and moments, with their least and
 largest; the joints' coordinates and supports; the pole check per
 case; the notes and flags (incomplete line values, what was left out,
-out of balance); the software and its version, the date, and the
+out of balance), those NOT ON THE SAFE SIDE or not checked in red with a bar
+at their left, which shows in black and white too; the software and its version, the date, and the
 warning *Pre-alpha software: results must be verified by a qualified
 engineer.*
 

@@ -2101,6 +2101,9 @@ of OHL-Design, with a test that reads what the windows paint.
 *Part 14 (2026-12-27), in active development, not approved yet:* the head line
 of a report that is not all checked red; the same rule in OHL-Structure and
 OHL-Foundations, held by a test that reads every frame their tests draw.
+*Part 15 (2026-12-27), in active development, not approved yet:* the same red
+on the printed pages, told apart in black and white too; the test in
+OHL-Design as well.
 *Not now:* RTF files (the printable page opens in word processors),
 printing from inside the application (the web browser prints the page),
 the points of a report imported as survey points.

@@ -196,8 +196,8 @@ file beside the line is not taken in, its text is kept in the project here.
 ![The Reports window, Results tab: the line summary of the synthetic example, its notes, the buttons for the printable page, KML and shapefiles, and the spans' table](../images/reports/reports-summary.png)
 
 At the top, what was made in one line, in a box that says how it is
-judged, in words and by its colour — in the same words on the printed page
-(there *not all checked* is amber) and, as `result:`, on the command line:
+judged, in words and by its colour — in the same words and colours on the
+printed page and, as `result:`, on the command line:
 
 | Box | Meaning |
 |---|---|
@@ -205,6 +205,12 @@ judged, in words and by its colour — in the same words on the printed page
 | **NOT ALL CHECKED** (red, as in the checks' own windows) | Nothing is over, but something was not compared: no limit given, a check not run or out of date, a section that did not solve, a run stopped |
 | **Every value compared is within its limit** (green) | Every value was compared with a limit, and holds |
 | **Beyond a limit** (red) | A value is over its limit, or a check failed |
+
+**Printed in black and white**, the page still tells them apart: by these
+words, and by the frame, broken round *NOT ALL CHECKED* and unbroken round the
+others. A line that says **NOT ON THE SAFE SIDE**, **NOT CHECKED** or **NOT ALL
+CHECKED** is red on the page and has a bar at its left (since 2026-12-27;
+before, the box was amber and these lines purple).
 
 Directly under it, always written, everything that is **NOT CHECKED** or
 **NOT ON THE SAFE SIDE**. The line in the box counts the second kind in its
