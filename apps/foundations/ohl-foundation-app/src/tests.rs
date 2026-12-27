@@ -162,7 +162,13 @@ fn screen_shot(h: &mut Harness<'static, FoundationsApp>, name: &str) {
     }
     // (What was said of a file names this computer's folders.)
     h.state_mut().message = None;
-    h.run_steps(4);
+    // (Without the sign that the plugins are still asked.)
+    let asked = |h: &Harness<'static, FoundationsApp>| {
+        h.query_all_by_role(egui::accesskit::Role::ProgressIndicator)
+            .next()
+            .is_none()
+    };
+    until(h, "nothing going on", asked);
     let dir = PathBuf::from(dir);
     std::fs::create_dir_all(&dir).unwrap();
     let image = h.render().unwrap();

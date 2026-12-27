@@ -250,7 +250,7 @@ fn what_the_concrete_and_its_bars_take_is_said_and_marked() {
     h.run_steps(3);
     click_row(&mut h, "Chimney: its bars held in the pad");
     assert!(has(&h, "bond needed along the straight part beyond"));
-    h.get_by_label_contains("diameter of the bar")
+    h.get_by_label_contains("bond needed along all of it")
         .scroll_to_me();
     h.run_steps(4);
     screen_shot(&mut h, "foundation-ends");
