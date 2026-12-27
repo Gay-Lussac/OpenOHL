@@ -12737,6 +12737,35 @@ or three, L four or more. The phases, in order:
   > with the own (the union), rather than one surface of the larger
   > field? → yes for now: the own run's floors are not kept after it; the
   > union is the larger field's level set, the same region.
+- [ ] **The LiDAR points on the network's server** (planned 2026-12-27).
+  **Decision (2026-12-27):** "And on the server side it would be nice if the
+  database could handle this much data and still be able to let people connect
+  and have data be streamed at a reasonable rate". Today a network's database
+  holds no points. The plan:
+  1. **In the database**, as the blocks and levels of a project file, in parts
+     by flight. Measured with 2 000 blocks of 1 MB among 2.4 million rows, read
+     from memory: written at 90 MB/s, read at 1.1 GB/s by one reader and
+     4.1 GB/s by eight, 2 % more room than the points. A part is taken out in
+     well under a second.
+  2. **Not in the nightly backup**: PostgreSQL's dump packs them at 17 MB/s
+     (some 16 hours for 1 TB). Each part is written once to a file with its
+     hash, and the backup names the parts it needs.
+  3. **Sent by place, level and class**, as stored, coarse first, each on a
+     stream of its own that lets edits and joining go first, with a share for
+     each client; kept on the client's disk by their digest. The same way of
+     asking serves the background's height and photo tiles (O50).
+  4. **Checks run on the user's computer**, which fetches every point within
+     reach once and says how long before the run; on the server where the link
+     is slow or a point in reach is one the user may not see.
+  5. **Rights by place**: a block goes only to who may see its whole square,
+     also when asked for by its digest; a check that lacks one says NOT ALL
+     CHECKED.
+  > **Open questions** (the recommendation after the arrow)
+  > 1. Points in the database, not in files beside it? → yes.
+  > 2. Checks on the user's computer first, on the server for slow links and
+  > hidden points? → yes.
+  > 3. Points seen by who may see the route they lie along, or their region?
+  > → yes, the whole square of a block or nothing.
 - [ ] **Mark up to date through the server** (2026-12-26): with the next
   change of the protocol, not alone. Today the mark on a route whose results
   are out of date goes into the joined copy only, and the guide says so. It
@@ -16083,6 +16112,45 @@ Built 2026-12-17, in active development (not approved yet):
 
 A check reads its points by place and never takes those loaded for the
 view: the same check with another camera gives the same numbers.
+
+**Planned for a network's points at ten times today's density** (some
+1 TB). **Decision (2026-12-27):** "Also for the country model the lidar will
+be denser than the current one and the 95gb should go up to around 1tb";
+"The goal is not to have it today as it's my estimation from a utility
+perspective and the goal would be to have performances still be good with
+this much data"; "I think most of the work is already done and what's left
+is to test on a bigger scale once it comes". So a target for the program;
+the large test waits for such data.
+
+Measured in small on invented points (2 km at 17, 50 and 170 points a m²; a
+country's list of 601 755 blocks with ten times the points in each; a tenth
+of a route at 160 points a m²):
+
+- **Does not grow with the density:** finding the blocks of a route (18 ms),
+  the list of the nodes (1.1 s, in the background), choosing what a frame
+  draws (under 1 ms), the memory of making the ground at one point a 1 m
+  cell. These follow the area, not the points.
+- **Grows with the points because every point is taken**, and stays so: the
+  import, reading for a check, the time of the tree check (0.12 ms of
+  processor a vegetation point at both densities).
+- **Grows without need**, in the order to repair:
+  - [ ] the tree check keeps some 500 bytes for each point found too near:
+    5.4 million took 2.7 GB. Held smaller, with the same results;
+  - [ ] the clearances hold all points of the routes at once (13 bytes each):
+    read stretch by stretch, with the same results;
+  - [ ] the coarsest level of detail has ten times the points, so the 3D
+    view reaches less far with the same number: 124 squares of 256 m
+    instead of 407 from 600 m up. One or two coarser levels more; a change
+    of the file format;
+  - [ ] the points in a file of their own beside the project, so that a copy
+    or a backup of the project stays small; a change of the file format.
+- A ground of every point instead of the lowest of each cell cannot be made
+  this way at that density: 26 million points on half a square kilometre
+  took 12 GB. The clearance rule on the ground-class points takes every one.
+
+Thinning is for the display only: a check takes every point of its classes,
+or its result says NOT ALL CHECKED. The points on a network's server are in
+[O17](#o17-a-database-as-the-models-backbone--the-country-server).
 
 ## Proposed stages (to discuss)
 
