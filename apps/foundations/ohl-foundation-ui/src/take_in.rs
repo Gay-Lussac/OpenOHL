@@ -255,7 +255,9 @@ mod tests {
     /// Typed values made an entry and named: the same foundation as before.
     #[test]
     fn typed_values_become_an_entry() {
-        let dir = std::env::temp_dir().join(format!("ohl-take-in-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-take-in-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("Foundations")).unwrap();
         let from = Path::new(env!("CARGO_MANIFEST_DIR"))

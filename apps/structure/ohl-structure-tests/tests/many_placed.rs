@@ -24,6 +24,8 @@ use ohl_structure_loads::{
     WireAttachment, WireEnd, made_cases_path,
 };
 use ohl_structures::StructureType;
+#[path = "../../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
@@ -266,8 +268,9 @@ struct Table {
 impl Table {
     fn new(name: &str) -> Option<Self> {
         let offer = offer()?;
-        let dir =
-            std::env::temp_dir().join(format!("ohl-line-cases-{name}-{}", std::process::id()));
+        let dir = temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-line-cases-{name}-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::copy(type_02(), dir.join("type-02.ohls")).unwrap();

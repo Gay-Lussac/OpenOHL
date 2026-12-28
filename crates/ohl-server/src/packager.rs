@@ -1346,7 +1346,9 @@ mod tests {
     #[cfg(feature = "offline-checks")]
     #[test]
     fn structure_checks_lay_out_their_folder() {
-        let root = std::env::temp_dir().join(format!("ohl-checks-{}", crate::random_code(8)));
+        let root = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-checks-{}", crate::random_code(8))),
+        );
         let work = root.join("work").join("checks-types");
         let ex = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../examples/synthetic-line/Structures");

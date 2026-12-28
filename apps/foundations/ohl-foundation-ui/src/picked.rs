@@ -706,7 +706,9 @@ mod tests {
     #[test]
     fn a_file_without_names_keeps_its_version() {
         let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/foundations");
-        let to = std::env::temp_dir().join(format!("ohl-kept-{}.ohlfo", std::process::id()));
+        let to = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-kept-{}.ohlfo", std::process::id())),
+        );
         let edit = |p: &mut Picked<FoundationType>, way: &str, v: &str| {
             let change = |d: &mut DocumentMut| match v {
                 "" => {
@@ -776,7 +778,9 @@ mod tests {
     /// library gives another foundation.
     #[test]
     fn a_changed_entry_is_seen() {
-        let dir = std::env::temp_dir().join(format!("ohl-picked-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-picked-{}", std::process::id())),
+        );
         let (own, lib) = (dir.join("Foundations"), dir.join("FoundationParts"));
         for d in [&own, &lib] {
             std::fs::create_dir_all(d).unwrap();

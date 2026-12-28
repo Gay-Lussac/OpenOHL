@@ -690,7 +690,9 @@ mod tests {
     #[ignore = "a measurement"]
     fn how_long_a_run_takes() {
         let (cancel, at) = (CancelToken::new(), At::default());
-        let dir = std::env::temp_dir().join(format!("ohl-foundation-ui-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-foundation-ui-{}", std::process::id())),
+        );
         let example = examples().join("../plugins/examples/foundation-check-example");
         std::fs::create_dir_all(dir.join("Plugins")).unwrap();
         if let Err(e) = ohl_plugins::install(&example, &dir.join("Plugins"), false) {

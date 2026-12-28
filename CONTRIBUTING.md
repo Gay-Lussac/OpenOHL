@@ -49,7 +49,9 @@ engineering use yet. The most valuable contributions right now are:
 - **Tests leave nothing behind.** A folder or file a test makes in the
   temporary folder is handed to `removed_at_end` (`tools/test_temp_dirs.rs`,
   included as the crate's `temp_dirs` module): removed when the test ends,
-  passed or failed.
+  passed or failed. `sh tools/own-temp.sh cargo nextest run -p CRATE` runs
+  tests in a temporary folder of their own and names what they left there;
+  the check before a push runs them that way and fails on it.
 - **Quality before speed.** Speed work may make what is *drawn* coarser,
   never a computed number. A change that makes something faster keeps its
   results the same, and a test says so.

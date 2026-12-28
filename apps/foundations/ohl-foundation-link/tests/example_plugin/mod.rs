@@ -15,7 +15,7 @@ use ohl_foundation_model::inside::Profiles;
 
 #[path = "../../../../../tools/test_temp_dirs.rs"]
 mod test_temp_dirs;
-use test_temp_dirs::removed_at_end;
+pub use test_temp_dirs::removed_at_end;
 
 /// Its name.
 pub const NAME: &str = "foundation-check-example";

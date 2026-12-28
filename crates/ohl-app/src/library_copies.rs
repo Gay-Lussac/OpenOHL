@@ -60,9 +60,43 @@ static EDITED_OUTSIDE: AtomicBool = AtomicBool::new(false);
 /// The name of the folder of the working copies.
 pub const FOLDER: &str = "ohl-design-libraries";
 
+/// Where the working copy of project `file` goes: [`root`]. In the tests
+/// beside the project instead, so that it goes with the test's folder (until
+/// 2026-12-28 all of them shared one folder, where 42 000 copies stayed).
+pub fn root_for(file: &Path) -> PathBuf {
+    #[cfg(test)]
+    {
+        if let Some(d) = beside_a_test_project(file) {
+            return d;
+        }
+        // (A benchmark's own file.)
+        if let Some(of_this_process) = root().parent() {
+            crate::temp_dirs::removed_at_end(of_this_process);
+        }
+    }
+    #[cfg(not(test))]
+    let _ = file;
+    root().to_path_buf()
+}
+
+/// The folder of the copies beside the test's project `file` (none for one
+/// that lies in no folder of its own in the temporary folder).
+#[cfg(test)]
+fn beside_a_test_project(file: &Path) -> Option<PathBuf> {
+    let whole = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    let (dir, temporary) = (whole(file.parent()?), whole(&std::env::temp_dir()));
+    (dir != temporary && dir.starts_with(temporary)).then(|| dir.join(FOLDER))
+}
+
+/// Whether `path` is in a working copy.
+pub fn holds(path: &Path) -> bool {
+    let of_a_test = cfg!(test) && path.iter().any(|n| n == FOLDER);
+    of_a_test || path.starts_with(root())
+}
+
 /// Where the working copies are: OpenOHL's cache folder, the user's own
-/// (where there is none, and in the tests, the temporary folder:
-/// [`older_root`]).
+/// (where there is none, the temporary folder: [`older_root`]; in the tests
+/// [`root_for`]).
 pub fn root() -> &'static Path {
     static ROOT: OnceLock<PathBuf> = OnceLock::new();
     ROOT.get_or_init(|| {
@@ -78,10 +112,15 @@ pub fn root() -> &'static Path {
     })
 }
 
-/// Where they were until 2026-12-24: the system's temporary folder.
+/// Where they were until 2026-12-24: the system's temporary folder (in the
+/// tests, a folder of this process in it: never another program's copies).
 fn older_root() -> PathBuf {
     let t = std::env::temp_dir();
-    std::fs::canonicalize(&t).unwrap_or(t).join(FOLDER)
+    let mut t = std::fs::canonicalize(&t).unwrap_or(t);
+    if cfg!(test) {
+        t.push(format!("ohl-app-copies-{}", std::process::id()));
+    }
+    t.join(FOLDER)
 }
 
 /// Folder `d` made, only its user's to enter.
@@ -530,7 +569,9 @@ mod tests {
 
     /// A folder of its own for a test.
     fn root(name: &str) -> std::path::PathBuf {
-        let d = std::env::temp_dir().join(format!("ohl-copies-{name}-{}", std::process::id()));
+        let d = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-copies-{name}-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d

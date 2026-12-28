@@ -24,7 +24,7 @@ use ohl_structure_loads::{SpanSide, WireAttachment, WireEnd};
 use ohl_structures::{LibraryItem as _, StructureType};
 
 mod example_plugin;
-use example_plugin::{NAME, folder, judged_by};
+use example_plugin::{NAME, folder, judged_by, removed_at_end};
 
 /// A solid pole, 300 mm, 10 m, its feet at z = −1 m; the case written by
 /// hand has `times` 2 kN to the right, 3 kN down and the pole's weight.
@@ -273,7 +273,9 @@ fn cases_of_another_build_of_the_plugin_are_refused() {
     let text = pole(1.0);
     let (mut cases, line) = made(&text);
     cases.made_by.plugin = "invented-code".into();
-    let dir = std::env::temp_dir().join(format!("ohl-foundation-build-{}", std::process::id()));
+    let dir = removed_at_end(
+        std::env::temp_dir().join(format!("ohl-foundation-build-{}", std::process::id())),
+    );
     let sections = SectionLibrary::default();
     let solve = |cases: &MadeCases| {
         let of = Made {

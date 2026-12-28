@@ -7,7 +7,8 @@
 # keeps `main` green). Runs what CI runs, stopping at the first failure:
 # formatting, both clippy runs, the WebAssembly plugins the tests need,
 # clippy on every plugin crate with its tests,
-# every test (plugin and GPU tests required, not skipped), rustdoc, the
+# every test (plugin and GPU tests required, not skipped; none may leave
+# anything in the temporary folder), rustdoc, the
 # book, the documentation links, the book's table of contents (every page
 # once, the manual's parts in order), the words of the programs' texts, the
 # validation benchmarks, every plugin
@@ -192,8 +193,8 @@ ok plugins-built
 TESTED=0
 for d in plugins/*/*; do
     [ -f "$d/Cargo.toml" ] && grep -rqF '#[test]' "$d/src" || continue
-    (cd "$d" && $C fmt --check && CARGO_TARGET_DIR="$OUT" $C test -q > "$OUT/check-plugin-test.log" 2>&1) || {
-        grep -E "FAILED|panicked|^error" "$OUT/check-plugin-test.log" | head -30
+    (cd "$d" && $C fmt --check && CARGO_TARGET_DIR="$OUT" sh "$HERE/tools/own-temp.sh" $C test -q > "$OUT/check-plugin-test.log" 2>&1) || {
+        grep -E "FAILED|panicked|^error|^left behind" "$OUT/check-plugin-test.log" | head -30
         echo "plugin-tests-FAILED $d"
         exit 1
     }
@@ -220,19 +221,21 @@ ok "plugins-clippy-ok ($LINTED crates, all targets)"
 # With cargo-nextest installed, the test programs run side by side
 # (2026-11-17: 899 s instead of about 1,030 s one after another; with the
 # workspace's own code optimised, Cargo.toml [profile.dev], 185 s); it runs
-# no doc tests, so those run after it. Without it, as before.
+# no doc tests, so those run after it. Without it, as before. In a temporary
+# folder of their own: a test that leaves something there fails the check,
+# by name (tools/own-temp.sh, 2026-12-28).
 if $C nextest --version > /dev/null 2>&1; then
-    { OHL_REQUIRE_PLUGIN_TESTS=1 OHL_REQUIRE_GPU_TESTS=1 $C nextest run --workspace --exclude ohl-py \
+    { OHL_REQUIRE_PLUGIN_TESTS=1 OHL_REQUIRE_GPU_TESTS=1 sh "$HERE/tools/own-temp.sh" $C nextest run --workspace --exclude ohl-py \
         --no-fail-fast --status-level fail --final-status-level fail \
-        && $C test -q --doc --workspace --exclude ohl-py; } > "$LOG" 2>&1 || {
-        grep -E "FAIL|panicked|^error" "$LOG" | head -30
+        && sh "$HERE/tools/own-temp.sh" $C test -q --doc --workspace --exclude ohl-py; } > "$LOG" 2>&1 || {
+        grep -E "FAIL|panicked|^error|^left behind" "$LOG" | head -30
         echo "tests-FAILED (all output: $LOG)"
         exit 1
     }
     ok "tests-ok ($(grep -o "[0-9]* tests run: [0-9]* passed" "$LOG" | tail -1), doc tests too)"
 else
-    OHL_REQUIRE_PLUGIN_TESTS=1 OHL_REQUIRE_GPU_TESTS=1 $C test -q --no-fail-fast --workspace --exclude ohl-py > "$LOG" 2>&1 || {
-        grep -E "FAILED|panicked|^error" "$LOG" | head -30
+    OHL_REQUIRE_PLUGIN_TESTS=1 OHL_REQUIRE_GPU_TESTS=1 sh "$HERE/tools/own-temp.sh" $C test -q --no-fail-fast --workspace --exclude ohl-py > "$LOG" 2>&1 || {
+        grep -E "FAILED|panicked|^error|^left behind" "$LOG" | head -30
         echo "tests-FAILED (all output: $LOG)"
         exit 1
     }

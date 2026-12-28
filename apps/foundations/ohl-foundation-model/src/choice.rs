@@ -257,7 +257,9 @@ mod tests {
             instead_of: pad(false),
         };
         let all = Choices::new(vec![one("T2", pad(true)), one("T3", StandsOn::default())]);
-        let dir = std::env::temp_dir().join(format!("ohl-choices-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-choices-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("L.choices.toml");
         assert_eq!(Choices::load(&path), Ok(None));

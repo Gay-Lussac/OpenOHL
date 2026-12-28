@@ -322,7 +322,9 @@ mod tests {
     /// cross-sections beside their folder.
     #[test]
     fn bolts_and_steel_are_found_in_a_projects_folders() {
-        let dir = std::env::temp_dir().join(format!("ohl-parts-found-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-parts-found-{}", std::process::id())),
+        );
         let put = |at: &str, text: &str| {
             let at = dir.join(at);
             std::fs::create_dir_all(at.parent().unwrap()).unwrap();

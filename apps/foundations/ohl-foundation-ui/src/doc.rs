@@ -350,7 +350,9 @@ mod tests {
     use crate::tree;
 
     fn file(tag: &str, text: &str) -> PathBuf {
-        let path = std::env::temp_dir().join(format!("ohl-doc-{tag}-{}", std::process::id()));
+        let path = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-doc-{tag}-{}", std::process::id())),
+        );
         std::fs::write(&path, text).unwrap();
         path
     }

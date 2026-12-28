@@ -454,7 +454,9 @@ mod tests {
             "weight = \"17 kN/m3\"",
             "weight = { value = \"17 kN/m3\", origin = \"test\", source = \"pit 4\" }",
         );
-        let dir = std::env::temp_dir().join(format!("ohl-copy-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-copy-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("tested.ohlfo");
         std::fs::write(&path, text).unwrap();

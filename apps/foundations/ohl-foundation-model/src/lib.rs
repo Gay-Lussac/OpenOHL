@@ -41,4 +41,7 @@ pub mod relief;
 pub mod steel;
 #[cfg(test)]
 mod steel_tests;
+#[cfg(test)]
+#[path = "../../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 pub mod units;

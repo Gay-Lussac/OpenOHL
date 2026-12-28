@@ -27,6 +27,9 @@ pub mod profiles;
 mod sent;
 pub mod stands;
 pub mod steel;
+#[cfg(test)]
+#[path = "../../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 use std::path::Path;
 use std::time::{Duration, Instant};

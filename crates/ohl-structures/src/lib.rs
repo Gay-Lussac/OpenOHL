@@ -55,6 +55,9 @@ mod joint_tests;
 mod light_tests;
 #[cfg(test)]
 mod pole_extension_tests;
+#[cfg(test)]
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 use std::collections::BTreeMap;
 use std::fmt;

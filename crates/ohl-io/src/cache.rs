@@ -133,7 +133,9 @@ mod tests {
     /// asked again, that of its bytes.
     #[test]
     fn the_code_is_the_programs_digest() {
-        let path = std::env::temp_dir().join(format!("ohl-cache-code-{}", std::process::id()));
+        let path = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-cache-code-{}", std::process::id())),
+        );
         std::fs::write(&path, b"abc").unwrap();
         let d = digest_of(&path).unwrap();
         std::fs::remove_file(&path).ok();

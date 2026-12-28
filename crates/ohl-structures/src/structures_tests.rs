@@ -756,7 +756,9 @@ fn strings_hang_from_strings_in_a_type() {
 /// files (or a duplicate id) the error of the first by name.
 #[test]
 fn a_library_read_on_every_core_is_the_library_read_on_one() {
-    let dir = std::env::temp_dir().join(format!("ohl-structures-load-dir-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-structures-load-dir-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let text = |id: &str| {

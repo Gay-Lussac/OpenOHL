@@ -653,7 +653,9 @@ pub(crate) mod tests {
         let fresh = Oidc::new(OidcConfig::new(&idp.issuer, "ohl-server")).unwrap();
         assert!(fresh.verify(&next).is_ok());
         // Keys from a file (no fetching), read again when it changes.
-        let dir = std::env::temp_dir().join(format!("ohl-oidc-{}", crate::random_code(8)));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-oidc-{}", crate::random_code(8))),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("jwks.json");
         std::fs::write(&file, idp.jwks.lock().unwrap().as_bytes()).unwrap();
@@ -719,7 +721,9 @@ pub(crate) mod tests {
     /// A checker of tokens of `https://id.example.org` for `ohl-server`
     /// with the keys `keys`, however old.
     fn checker(name: &str, keys: &[serde_json::Value]) -> (Oidc, PathBuf) {
-        let file = std::env::temp_dir().join(format!("ohl-{name}-{}.json", crate::random_code(8)));
+        let file = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-{name}-{}.json", crate::random_code(8))),
+        );
         std::fs::write(&file, serde_json::json!({"keys": keys}).to_string()).unwrap();
         let mut c = OidcConfig::new("https://id.example.org", "ohl-server");
         c.jwks_file = Some(file.clone());

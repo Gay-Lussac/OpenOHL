@@ -1203,7 +1203,9 @@ mod tests {
 
     /// A folder with a foundation that names entries, without a library.
     fn folder(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("ohl-parts-{tag}-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-parts-{tag}-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("Foundations")).unwrap();
         let from = examples().join("pad-on-named-micropiles.ohlfo");

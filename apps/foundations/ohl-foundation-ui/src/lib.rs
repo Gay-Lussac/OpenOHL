@@ -57,6 +57,9 @@ mod section_steel;
 mod seen;
 mod slope_section;
 mod take_in;
+#[cfg(test)]
+#[path = "../../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 mod times;
 mod tree;
 mod undersides;

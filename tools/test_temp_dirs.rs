@@ -40,7 +40,14 @@ impl Drop for Removed {
                 used.remove(p);
             }
             if p.is_dir() {
-                let _ = std::fs::remove_dir_all(p);
+                // (Again when a thread the test left writes into it
+                // meanwhile: a file added stops the removal.)
+                for _ in 0..100 {
+                    if std::fs::remove_dir_all(p).is_ok() || !p.exists() {
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                }
             } else {
                 // A file, a project file with its journal files.
                 for ext in ["", "-wal", "-shm"] {
@@ -57,7 +64,9 @@ thread_local! {
 
 /// `path` (a folder with everything in it, or a file with its journal
 /// files) removed when this test's thread ends, or the last one's that
-/// handed it in; returned as given. Before it is made.
+/// handed it in; returned as given. Before it is made, and on the test's
+/// own thread: one that nobody waits for may be stopped by the end of the
+/// program before it has removed anything.
 pub fn removed_at_end(path: impl AsRef<Path>) -> PathBuf {
     let path = path.as_ref().to_owned();
     REMOVED.with(|r| {

@@ -24,8 +24,6 @@ use ohl_structure_link::sizing::{self, Settings, SizingInput};
 use ohl_structure_loads::{LoadCaseRecipe, LoadTable};
 use ohl_structures::{LibraryItem, StructureType};
 use ohl_validation::{Calculation, Inputs, Outputs, Registry};
-#[path = "../../../../tools/test_temp_dirs.rs"]
-mod temp_dirs;
 
 /// The truss and its library of a case's inputs (`model`, `sections`).
 fn inputs(i: &Inputs) -> Result<(String, SectionLibrary), String> {
@@ -47,15 +45,35 @@ fn own_table(text: &str, lib: &SectionLibrary) -> (LoadTable, Vec<LoadCaseRecipe
     ohl_structure_export::own_load_table(text, lib).unwrap()
 }
 
+/// A folder in the temporary one, removed when it is let go: the validation
+/// cases run on a thread nobody waits for once it has answered, so what goes
+/// with the end of a thread may be left where the program ends first
+/// (2026-12-28: 188 folders a run).
+struct Folder(PathBuf);
+
+impl std::ops::Deref for Folder {
+    type Target = Path;
+
+    fn deref(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 /// A folder where the bundled plugin is found (the tests run in the
 /// crate's folder, inside the source tree).
-fn dir() -> PathBuf {
-    let d = crate::temp_dirs::removed_at_end(std::env::temp_dir().join(format!(
-        "ohl-member-sizing-{}-{:?}",
-        std::process::id(),
-        std::thread::current().id()
-    )));
-    std::fs::create_dir_all(&d).unwrap();
+fn dir() -> Folder {
+    // One of its own each time: the tests run side by side.
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let name = format!("ohl-member-sizing-{}-{n}", std::process::id());
+    let d = Folder(std::env::temp_dir().join(name));
+    std::fs::create_dir_all(&*d).unwrap();
     d
 }
 
@@ -91,13 +109,8 @@ fn passes(text: &str, lib: &SectionLibrary) -> Result<bool, String> {
 
 /// A folder as [`dir`] with the repository's example bolts (invented)
 /// beside the structure: the bolts a member without bolts is checked with.
-fn dir_with_bolts() -> PathBuf {
-    // One of its own each time: the tests run side by side.
-    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let d = crate::temp_dirs::removed_at_end(
-        std::env::temp_dir().join(format!("ohl-outline-members-{}-{n}", std::process::id())),
-    );
+fn dir_with_bolts() -> Folder {
+    let d = dir();
     std::fs::create_dir_all(d.join("Bolts")).unwrap();
     std::fs::write(
         d.join("Bolts/example-bolts.ohlb"),

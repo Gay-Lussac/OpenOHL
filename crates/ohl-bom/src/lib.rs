@@ -55,6 +55,9 @@ pub mod equipment;
 pub mod parts;
 pub mod parts_status;
 pub mod structure;
+#[cfg(test)]
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;

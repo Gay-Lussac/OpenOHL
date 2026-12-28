@@ -111,7 +111,9 @@ fn many_threads_read_an_item_once() {
 /// nothing: what is read again is the text held.
 #[test]
 fn only_an_item_whose_text_is_held_is_let_go() {
-    let dir = std::env::temp_dir().join(format!("ohl-light-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-light-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let files = ohl_core::files::files_with_extension(&shipped(), "ohls");

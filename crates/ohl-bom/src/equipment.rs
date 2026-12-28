@@ -194,7 +194,9 @@ mod tests {
     fn example(test: &str) -> (Line, OfLine) {
         let ex = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/synthetic-line");
         let line = Line::load(&ex.join("synthetic-line-typed.ohl.json")).unwrap();
-        let dir = std::env::temp_dir().join(format!("ohl-bom-{test}-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-bom-{test}-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let piece = |label: &str, weight: &str| {
             let of = |key: &str, v: &str| match v {

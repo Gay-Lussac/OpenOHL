@@ -17,6 +17,8 @@ use std::path::Path;
 use ohl_structures_fe::pole::{
     Pole, PoleCheck, PoleLoad, PoleLoading, ShaftAnswer, ShaftCode, ShaftInput, check_pole_cases,
 };
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 /// What the core gave, one line per pole and load case: `pole|case|usage|
 /// height|moment|capacity|ground moment|wind moment|amplification|governs`,
@@ -565,7 +567,9 @@ fn the_parameter_file_reaches_a_poles_shaft() {
         return;
     }
     let pole = steel("10 mm", "yield = \"355 MPa\"\ncode = \"sia263-2013\"\n");
-    let dir = std::env::temp_dir().join(format!("ohl-pole-parameters-{}", std::process::id()));
+    let dir = temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-pole-parameters-{}", std::process::id())),
+    );
     let plugins = dir.join(ohl_member_check::BESIDE);
     std::fs::create_dir_all(&plugins).unwrap();
     let plain = one(&pole, top(10e3), Some(&dir)).unwrap();

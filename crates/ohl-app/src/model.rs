@@ -1639,7 +1639,7 @@ pub fn remember_weather(session: &ohl_session::Session, path: &Path) {
     let p = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     let own = p
         .parent()
-        .is_some_and(|d| d.ends_with("weather") && d.starts_with(libraries_root()));
+        .is_some_and(|d| d.ends_with("weather") && crate::library_copies::holds(d));
     let value = match (own, p.file_name()) {
         (true, Some(name)) => name.to_string_lossy().into_owned(),
         _ => p.display().to_string(),
@@ -1776,7 +1776,7 @@ pub fn library_workdir(file: &Path) -> PathBuf {
     let stem = file
         .file_stem()
         .map_or("project".into(), |s| s.to_string_lossy().into_owned());
-    libraries_root().join(format!(
+    crate::library_copies::root_for(file).join(format!(
         "{stem}-{:012x}-{}",
         h.finish() & 0xffff_ffff_ffff,
         std::process::id()
@@ -1829,7 +1829,7 @@ fn project_libraries(
         .ok()
         .flatten()
         .is_some();
-    crate::library_copies::claim(&libraries_root());
+    crate::library_copies::claim(&crate::library_copies::root_for(&sources.file));
     let work = library_workdir(&sources.file);
     let _ = std::fs::remove_dir_all(&work);
     ohl_structure_edit::working_copy::mark(&work)
