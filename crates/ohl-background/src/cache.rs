@@ -723,8 +723,15 @@ impl TileCache {
         Some((area, sets))
     }
 
+    /// Whether the last thing asked did not go for a reason that passes
+    /// (another program holds the file, a full disk): to be tried again.
+    pub fn put_off(&self) -> bool {
+        self.passing
+    }
+
     /// One small step: tiles of a set let go deleted, then towards the
-    /// limit; whether there is more to do.
+    /// limit; whether there is more to do. Not done now, but to be tried
+    /// again: [`Self::put_off`].
     pub fn make_room(&mut self) -> bool {
         let limit = self.limit;
         self.run(|db| {

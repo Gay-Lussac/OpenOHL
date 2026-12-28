@@ -722,6 +722,36 @@ fn the_tiles_kept_are_emptied_and_limited_in_the_settings() {
     );
 }
 
+/// The limit lowered while another program holds the file: the room is made
+/// once it lets go, without another tile having to come.
+#[test]
+fn a_limit_set_while_the_file_is_held_is_kept_afterwards() {
+    let folder = folder("held");
+    server_tiles::FOLDER.with(|f| *f.borrow_mut() = Some(folder.clone()));
+    let mut m = synthetic();
+    let mid = m.line.structures[0].position;
+    let kinds = crate::country_photos_bench::kinds([mid[0] - 8e3, mid[1] + 8e3], 16e3);
+    let photos = crate::country_photos_bench::in_turns();
+    m.server_tiles = crate::country_photos_bench::played(&kinds, |_, _| 0.0, photos);
+    let mut h: Harness<'static, App> = Harness::builder()
+        .with_size(egui::vec2(1500.0, 1000.0))
+        .build_eframe(|_| App::with_model(m, None));
+    assert!(look(&mut h, [mid[0], mid[1]]) > 1);
+    until(&mut h, "tiles kept", |_| kept(&folder).len() > 4);
+    let other = rusqlite::Connection::open(folder.join(ohl_background::cache::FILE)).unwrap();
+    other.execute_batch("BEGIN IMMEDIATE").unwrap();
+    tiles(&mut h).set_limit(1);
+    // (Longer than one try waits for the file.)
+    let held = std::time::Instant::now();
+    until(&mut h, "one try over", |_| {
+        held.elapsed() > std::time::Duration::from_secs(4)
+    });
+    assert!(kept(&folder).len() > 4);
+    other.execute_batch("ROLLBACK").unwrap();
+    until(&mut h, "the limit", |_| kept(&folder).is_empty());
+    tiles(&mut h).set_limit(server_tiles::DISK);
+}
+
 /// The server's background is for the views only: no check, height or
 /// export of terrain reads it. Only what draws it, joins or says so names
 /// it; the copies the checks work on have none of it.

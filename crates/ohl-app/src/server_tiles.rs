@@ -787,6 +787,8 @@ fn disk_thread(
     };
     // (What the last run left over the limit.)
     let mut room = true;
+    // The file was held or the disk full when room was to be made: once more.
+    let mut room_later = false;
     let mut again: Option<Instant> = None;
     let mut wait = LATER;
     me.say(sh);
@@ -795,6 +797,7 @@ fn disk_thread(
             Next::Room => {
                 me.cache.set_limit(sh.lock().limit);
                 room = me.cache.make_room();
+                room_later = !room && me.cache.put_off();
                 false
             }
             Next::Keep(r) => {
@@ -843,7 +846,10 @@ fn disk_thread(
                 me.later.push_back((g, what));
                 again.is_none()
             }
-            Next::Again => true,
+            Next::Again => {
+                room |= room_later;
+                true
+            }
         };
         // (The file was damaged and is a new one: the sets are put into it.)
         let renewed = me.cache.renewed();
@@ -860,6 +866,9 @@ fn disk_thread(
                 _ => LATER,
             };
             again = (!done).then(|| Instant::now() + wait);
+        }
+        if room_later && again.is_none() {
+            again = Some(Instant::now() + LATER);
         }
         me.say(sh);
     }
@@ -1692,7 +1701,14 @@ impl ServerTiles {
                 (w.limit, w.look) = (bytes, true);
                 t.shared.disk.notify_one();
             }
-            None => apart(|c| while c.make_room() {}),
+            None => apart(|c| {
+                until_done(|| {
+                    // (Another one may have been set while this waited.)
+                    c.set_limit(limit());
+                    while c.make_room() {}
+                    !c.put_off()
+                });
+            }),
         }
     }
 
