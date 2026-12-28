@@ -113,8 +113,13 @@ impl LimitOptions {
 
 /// What a clearance limit on `line` leaves out: the thermal calculation's
 /// notes ([`crate::sections::not_safe_notes`]) and those of the wires' solve
-/// ([`ohl_clearance::solve_notes::of`]: the limit is the lowest wire's).
-pub fn line_notes(line: &Line, library: &ohl_cables::Library) -> Vec<String> {
+/// ([`ohl_clearance::solve_notes::of`]: the limit is the lowest wire's), the
+/// jumpers' clamps of `sections` alone when given.
+pub fn line_notes(
+    line: &Line,
+    library: &ohl_cables::Library,
+    sections: Option<&BTreeSet<String>>,
+) -> Vec<String> {
     let mut notes = crate::sections::not_safe_notes(line, library);
     ohl_clearance::solve_notes::add(
         &mut notes,
@@ -122,7 +127,10 @@ pub fn line_notes(line: &Line, library: &ohl_cables::Library) -> Vec<String> {
             line,
             Some(library),
             [],
-            ohl_clearance::solve_notes::Check::below(&[None]),
+            ohl_clearance::solve_notes::Check {
+                sections,
+                ..ohl_clearance::solve_notes::Check::below(&[None])
+            },
         ),
     );
     if !line.jumpers.is_empty() {
@@ -1241,8 +1249,11 @@ mod tests {
     fn strings_without_values_are_said_with_the_limit() {
         use ohl_clearance::solve_notes::{NO_WEIGHT_PREFIX, NO_WIND_AREA_PREFIX};
         let (mut line, library, _) = example();
-        let has =
-            |line: &Line, p: &str| line_notes(line, &library).iter().any(|n| n.starts_with(p));
+        let has = |line: &Line, p: &str| {
+            line_notes(line, &library, None)
+                .iter()
+                .any(|n| n.starts_with(p))
+        };
         for s in line.structures.iter_mut().flat_map(|s| &mut s.strings) {
             (s.weight, s.wind_area) = (900.0, 0.9);
         }

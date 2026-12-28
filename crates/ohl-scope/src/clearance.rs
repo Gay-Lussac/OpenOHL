@@ -539,6 +539,7 @@ fn clearances_under(
         [],
         ohl_clearance::solve_notes::Check {
             every_set: true,
+            sections: Some(&ws_sections),
             ..ohl_clearance::solve_notes::Check::BETWEEN
         },
     ));
@@ -671,6 +672,9 @@ fn clearances_under(
             if m == ws.model {
                 // (This line's own are taken under each set: [`each_under`].)
                 several |= ohl_clearance::solve_notes::one_set_only_of(&part, &near).is_some();
+                notes.extend(ohl_loads::jumper_notes::clearance_note(&part, &|s, _| {
+                    near(s)
+                }));
             } else {
                 // (Each section solved by its own calculation.)
                 notes.extend(ohl_clearance::solve_notes::of_other_line(

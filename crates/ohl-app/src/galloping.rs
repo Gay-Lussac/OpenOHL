@@ -260,11 +260,17 @@ impl GallopingWindow {
                 case.as_str(),
                 &shapes[..],
             )]));
+            let sections = run.looks_at(line);
             notes.extend(ohl_clearance::solve_notes::of(
                 line,
                 Some(&library),
                 &shapes,
-                ohl_clearance::solve_notes::Check::own(ohl_clearance::solve_notes::Own::Galloping),
+                ohl_clearance::solve_notes::Check {
+                    sections: sections.as_ref(),
+                    ..ohl_clearance::solve_notes::Check::own(
+                        ohl_clearance::solve_notes::Own::Galloping,
+                    )
+                },
             ));
             // Exit clause: well under a second for any line.
             let budget = ohl_core::budget::Budget::new()

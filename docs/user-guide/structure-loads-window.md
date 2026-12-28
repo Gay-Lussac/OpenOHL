@@ -192,7 +192,7 @@ name, or the case's own list).
 
 *The example line's loads in the everyday case.*
 
-![The Results, Usage, governing over every case: the run's notes, the red one first; every structure of the example line not checked (grey), its reason in governs (no structure type), with its governing angle, wind span and weight span; the line saying the structure types give no capacity to check against](../images/loads/structure-loads-usage.png)
+![The Results, Usage, governing over every case: the run's notes, the red one first; below Usage, in red, what the load cases say of the clamps whose jumper loads are only estimated, with their cases; every structure of the example line not checked (grey), its reason in governs (no structure type), with its governing angle, wind span and weight span; the line saying the structure types give no capacity to check against](../images/loads/structure-loads-usage.png)
 
 *The usage on the example line: its structures have no type with a
 capacity, so none is checked — said, never shown as passing. A case
@@ -233,6 +233,10 @@ each load case not computed with why and the structures not checked in
 it, in red, and the structures left out with why. A structure that was to be
 computed in a case that could not be computed is **not checked** in the
 governing usage (grey), never a pass.
+
+In a second box, what the load cases say of their loads in red (since
+2026-12-28; before, in the **Loads** view alone): a usage is made of them.
+Over every case, each note once with its cases; for one case, that case's.
 
 ### With routes worked on (Versions › Working on…)
 

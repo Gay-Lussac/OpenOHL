@@ -950,6 +950,9 @@ pub struct LoadsPage {
     /// The last run's notes (Use local conditions, the weather groups no
     /// longer read).
     pub notes: Vec<String>,
+    /// What the last run's load cases say of themselves not on the safe side
+    /// or not checked, each once with its cases: the usage says it too.
+    pub case_warnings: Vec<String>,
     /// On a network's working set (phase 10): the other lines' sections
     /// on shared towers not pulled in here, said with every run; on an
     /// offline working set's file (2026-11-23): the towers shared with
@@ -1503,10 +1506,12 @@ impl LoadsPage {
         };
         if let Some(r) = r {
             self.took = Some(t.elapsed());
-            if let Ok(v) = &r
-                && self.case >= v.len()
-            {
-                self.case = 0;
+            self.case_warnings.clear();
+            if let Ok(v) = &r {
+                self.case_warnings = ohl_reports::structure_loads::case_warnings(v);
+                if self.case >= v.len() {
+                    self.case = 0;
+                }
             }
             self.results = Some(r);
             self.stamp.arrived();
@@ -2307,6 +2312,19 @@ impl LoadsPage {
                 } else {
                     ui.label(egui::RichText::new(w).small());
                 }
+            }
+            // What the load cases of the usage shown say in red (2026-12-28;
+            // before, in the Loads view alone).
+            let said: Vec<(help::Tone, String)> = match self.usage_case {
+                0 => toned(&self.case_warnings),
+                k => (results.get(k - 1))
+                    .map_or_else(Vec::new, |r| toned(&r.notes))
+                    .into_iter()
+                    .filter(|(tone, _)| *tone == help::Tone::Red)
+                    .collect(),
+            };
+            if !said.is_empty() {
+                help::notes(ui, "usage-case-notes", 60.0, &said);
             }
             // This line's cases, then every line's on the shared towers.
             let names: Vec<String> = self.usage.iter().map(|c| c.case.clone()).collect();

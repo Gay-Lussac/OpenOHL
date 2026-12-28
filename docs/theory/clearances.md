@@ -69,6 +69,7 @@ and the server's checks alike:
 | the structures rigid | always | every check that does not take the calculation level, each in its own words ([below](#the-structures-rigid-by-check)) |
 | the bimetallic model | a wire type with a core | every check ([Sag-tension](sagtension.md)) |
 | the lowest tension | a section is past the knee point of its wire, computed with outer strands that take compression | the checks of forces: wire tensions, string checks, structure loads. **NOT ON THE SAFE SIDE** (since 2026-12-25; before, not said): that model gives the largest sag but the lowest tension; safe is the check once more with a bird cage, the worse of the two kept |
+| the jumpers' loads estimated | a clamp hanging on strings carries a jumper, with *An estimate* for the jumpers on the clamps (the default) | every check that measures from or to the wires, the clamps of the structures and sections it looks at named, **NOT ON THE SAFE SIDE** (since 2026-12-28; before, not said): [how much](#the-jumpers-loads-estimated) |
 | a local wind or ice factor below 1 | a span has one | every check, the spans named |
 | an insulator assembly not in the library | a string names one and has no weight or wind area of its own | every check: **NOT CHECKED, NOT ON THE SAFE SIDE**; the sections and jumpers it holds are refused (since 2026-12-24; before, solved without its weight and wind) |
 | a string without a weight, or without a wind area | neither the string nor its assembly gives one: computed with zero | every check, the strings named, **NOT ON THE SAFE SIDE** (since 2026-12-25; before, not said): what is left out, which side it is unsafe for and what makes it safe ([a string without a weight or a wind area](../user-guide/structure-library.md#a-string-without-a-weight-or-a-wind-area)). Not for a weight the solve estimates (a lone string at a dead end) |
@@ -86,6 +87,43 @@ a wire whose creep is given as 25 °C: 22.92 m before creep, 22.01 m after;
 the temperature that keeps 21 m falls from 64.4 to 39.4 °C. A string of
 800 N and 4 m² whose assembly is missing, at 500 Pa: the load on its
 crossarm 20 % smaller across and 15 % smaller downwards.
+
+### The jumpers' loads estimated
+
+With *An estimate* for the jumpers on the clamps (Project › Criteria ›
+Calculation options, the default) a clamp carries its jumper's weight, ice
+and wind only ([jumpers](jumpers.md)). **NOT ON THE SAFE SIDE** for a
+distance to the wires there or to the jumper. *What is left out:* the
+jumper's tension and stiffness. *Why it can be unsafe:* they move a clamp
+that hangs on strings, and with it the wire of its spans and the jumper,
+which can hang lower or higher, swing further out or come nearer to the
+structure. *What makes it safe:* *The jumper's own pull*.
+
+How much the distances themselves change is not what the clamp moves. On the
+invented line of [the jumpers' page](jumpers.md) (Drake 26/7, 500 Pa or
+20 N/m of ice, the worst of six weather cases, the estimate against the
+pull), in cm, rounded up:
+
+| The jumper hangs from | Wire lower | higher | sideways | Jumper lower | higher | sideways | Nearer to the structure |
+|---|---|---|---|---|---|---|---|
+| a suspension clamp, to a fixed point | 3 | 1 | 4 | 6 | 1 | 4 | 4 |
+| the same, through a string | 5 | 1 | 7 | 9 | 1 | 7 | 7 |
+| a string below the conductor's suspension clamp | 3 | 0 | 4 | 3 | 0 | 2 | 4 |
+| two tension strings, spans of 300 m at 20 kN | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+| the same, through a string | 1 | 3 | 2 | 1 | 3 | 2 | 1 |
+| spans of 100 m at 5 kN, through a string | 4 | 8 | 7 | 2 | 8 | 7 | 3 |
+| a slack span, 50 m at 2 kN | 2 | 3 | 1 | 2 | 3 | 1 | 1 |
+| the same, through a string | 12 | 17 | 15 | 6 | 17 | 15 | 7 |
+| a slack span, 50 m at 1 kN | 8 | 9 | 4 | 4 | 9 | 4 | 3 |
+| the same, through a string | 26 | 39 | 30 | 79 | 51 | 58 | 38 |
+| a tap on a span, or on another jumper | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+*Lower*, *higher* and *sideways*: at the place along the wire that moves
+most. *Nearer to the structure*: to an arm above or an
+upright 3 m beside, wire or jumper, the larger. A distance between two
+wires can change by both. The jumpers are 9.2 m long at the tension
+strings, with their estimated bending stiffness and without; the larger is
+given.
 
 ### The structures rigid, by check
 

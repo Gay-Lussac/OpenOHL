@@ -906,8 +906,19 @@ fn the_checks_menu_runs_the_clearance_check() {
         "{:?}",
         rep.notes
     );
+    assert_eq!(jumper_clamps(&rep.notes), 1, "{:?}", rep.notes);
     // Run, in the window's footer (it opened).
     harness.get_by_label("Run");
+}
+
+/// How many of `notes` say that the example's jumper loads its clamps by an
+/// estimate, so that the wires there can hang elsewhere (2026-12-28).
+fn jumper_clamps(notes: &[String]) -> usize {
+    let of = |n: &&String| {
+        n.starts_with("NOT ON THE SAFE SIDE for a distance to the wires and jumpers")
+            && n.contains("T3 set 1 (J-T3-branch)")
+    };
+    notes.iter().filter(of).count()
 }
 
 #[test]
@@ -952,7 +963,13 @@ fn the_checks_menu_opens_the_galloping_window() {
             assert_eq!(rigid.len(), 1, "{:?}", rep.notes);
             assert!(rigid[0].contains("gallops in a larger ellipse"));
             // (What the solve leaves out, only.)
-            let of_the_solve = ["rigid", "knee point", "STRINGS WITHOUT A W"];
+            assert_eq!(jumper_clamps(&rep.notes), 1, "{:?}", rep.notes);
+            let of_the_solve = [
+                "rigid",
+                "knee point",
+                "STRINGS WITHOUT A W",
+                "T3 set 1 (J-T3-branch)",
+            ];
             assert!(
                 rep.notes
                     .iter()

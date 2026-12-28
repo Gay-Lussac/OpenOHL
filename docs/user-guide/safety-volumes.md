@@ -358,6 +358,13 @@ applies:
   margin or tick the wind steps.
 Not said in the results, explained in the theory:
 
+- **The jumpers' loads estimated** (since 2026-12-28; the default): at a
+  clamp hanging on strings with a jumper on it, the wires and the jumper can
+  hang elsewhere than computed: in a trial up to 9 cm at suspension strings,
+  a few centimetres at tension strings of tight spans, up to 79 cm at those of
+  a slack span ([how much](../theory/clearances.md#the-jumpers-loads-estimated)).
+  NOT ON THE SAFE SIDE: said in the results, the clamps named. Safe: *The
+  jumper's own pull* ([Calculation options](calculation-options.md#jumpers-on-the-clamps)).
 - The swing arc is a **rigid swing** about the attachments (a
   simplification; the band margin covers it on the example lines).
 - **The structures** (steel, insulators, fittings) are not part of the

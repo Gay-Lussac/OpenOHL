@@ -640,3 +640,29 @@ fn the_same_input_gives_the_same_mesh() {
         }
     }
 }
+
+/// The jumpers' clamps named with the volumes are those of the sections in
+/// them: of a section alone, or of a jumper's two.
+#[test]
+fn the_sections_held_are_those_of_the_wires_and_of_the_jumpers_clamps() {
+    let (line, ..) = example();
+    let jumper = &line.jumpers[0];
+    let at = |s: &&ohl_line::Section| jumper.points().any(|p| s.points.contains(p));
+    let both: Vec<String> = line
+        .sections
+        .iter()
+        .filter(at)
+        .map(|s| s.id.clone())
+        .collect();
+    assert_eq!(both.len(), 2, "{both:?}");
+    let of = |wires: &[&str]| -> Vec<String> {
+        held_sections(&line, &wires.iter().copied().collect())
+            .into_iter()
+            .collect()
+    };
+    let mut sorted = both.clone();
+    sorted.sort();
+    assert_eq!(of(&[&format!("jumper:{}", jumper.id)]), sorted);
+    assert_eq!(of(&[&both[0]]), [both[0].clone()]);
+    assert!(of(&[]).is_empty());
+}

@@ -157,7 +157,7 @@ reported, at any height.
 
 ### 6. The results and the red marks
 
-![The Results tab after a run on the example line: the red verdict "3 spans below a rule — worst margin −7.33 m", the line "3 spans below a rule; 0 LiDAR points read", in red what is not on the safe side (a line above the box counts them: "4 notes in red, scroll"), Only violations, Search, Group by and Export CSV, the table with the columns Span, Rule, Required, To surface, Margin, Case and wind, Target and Too close, then Notes and Where the time went folded](../images/clearances/vertical-clearances-results.png)
+![The Results tab after a run on the example line: the red verdict "3 spans below a rule — worst margin −7.33 m", the line "3 spans below a rule; 0 LiDAR points read", in red what is not on the safe side (a line above the box counts them: "5 notes in red, scroll"), Only violations, Search, Group by and Export CSV, the table with the columns Span, Rule, Required, To surface, Margin, Case and wind, Target and Too close, then Notes and Where the time went folded](../images/clearances/vertical-clearances-results.png)
 
 *The Results tab on the example line with the invented 12 m rule: three
 spans below it at the maximum temperature, the worst first.*
@@ -449,6 +449,13 @@ Not on the safe side, and said in the results each time it applies:
   force that would keep it hanging; a counterweight of more than that
   force, a tension structure there or less tension makes it safe
   ([what it says](line-file.md#a-suspension-string-the-wire-lifts)).
+- **The jumpers' loads estimated** (since 2026-12-28; the default): at a
+  clamp hanging on strings with a jumper on it, the wires and the jumper can
+  hang elsewhere than computed: in a trial up to 9 cm at suspension strings,
+  a few centimetres at tension strings of tight spans, up to 79 cm at those of
+  a slack span ([how much](../theory/clearances.md#the-jumpers-loads-estimated)).
+  NOT ON THE SAFE SIDE: said in the results, the clamps named. Safe: *The
+  jumper's own pull* ([Calculation options](calculation-options.md#jumpers-on-the-clamps)).
 - **The structures rigid** in the wire solve: a structure that gives under
   the wires' pull lets them hang lower, so a clearance below them can be
   smaller than shown. The clearance checks do not take the calculation

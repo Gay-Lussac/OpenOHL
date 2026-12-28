@@ -291,6 +291,17 @@ impl RunOn {
         }
     }
 
+    /// The sections of `line` (the one solved) the check looks at, checked or
+    /// targets, for the notes on the wires' solve; none: every one.
+    pub fn looks_at(&self, line: &Line) -> Option<BTreeSet<String>> {
+        (self.part.is_some() || self.checked.is_some()).then(|| {
+            let ids = line.sections.iter().map(|s| &s.id);
+            ids.filter(|id| self.exact(id) && self.takes(id))
+                .cloned()
+                .collect()
+        })
+    }
+
     /// Whether section `id`'s solution on the line solved is the whole
     /// line's.
     pub fn exact(&self, id: &str) -> bool {

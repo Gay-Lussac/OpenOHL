@@ -232,7 +232,7 @@ effect:
 
 ### The results
 
-![The Galloping ellipses window, Results tab after a run: the green verdict, under it in red two notes not on the safe side, the other notes folded, the table of pairs with their clearances](../images/analyses/galloping-results.png)
+![The Galloping ellipses window, Results tab after a run: the green verdict, in red what is not on the safe side (a line above the box counts them: "3 notes in red, scroll"), the other notes folded, the table of pairs with their clearances](../images/analyses/galloping-results.png)
 
 *The Results tab after a run on the synthetic example line.*
 
@@ -344,6 +344,13 @@ Not on the safe side, said here and in the theory:
   checked (in the swung plane with wind). A method that sizes the
   ellipse from another case's sag (e.g. the iced wire without wind, or
   at its largest sag) needs that case or `calculation` chosen.
+- **The jumpers' loads estimated** (since 2026-12-28; the default): at a
+  clamp hanging on strings with a jumper on it, the wires and the jumper can
+  hang elsewhere than computed: in a trial up to 9 cm at suspension strings,
+  a few centimetres at tension strings of tight spans, up to 79 cm at those of
+  a slack span ([how much](../theory/clearances.md#the-jumpers-loads-estimated)).
+  NOT ON THE SAFE SIDE: said in the results, the clamps named. Safe: *The
+  jumper's own pull* ([Calculation options](calculation-options.md#jumpers-on-the-clamps)).
 - **The structures rigid**: a wire that hangs lower where a structure
   gives has a larger sag, and a larger ellipse where the method sizes it
   by the sag; two wires can come nearer together or stay further apart,

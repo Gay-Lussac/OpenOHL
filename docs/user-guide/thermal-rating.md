@@ -293,5 +293,11 @@ From the [theory](../theory/thermal.md):
   says what is left out, why it can be unsafe and what makes it safe
   ([theory › Heat balance](../theory/thermal.md#heat-balance),
   [theory › Maximum operating temperature from clearance](../theory/thermal.md#maximum-operating-temperature-from-clearance)).
+- **NOT ON THE SAFE SIDE** for the clearance limit, the **jumpers' loads
+  estimated** (the default; said since 2026-12-28, the clamps named): at a
+  clamp hanging on strings with a jumper on it the wires can hang lower than
+  computed, so the limit can be lower ([how
+  much](../theory/clearances.md#the-jumpers-loads-estimated)). Safe: *The
+  jumper's own pull* ([Calculation options](calculation-options.md#jumpers-on-the-clamps)).
 - **Simplification**: the heat capacity estimated from the wire's
   materials (Step change only).

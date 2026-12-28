@@ -602,6 +602,7 @@ fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
         took,
         ..
     } = search(l, false)?;
+    let on = limits.iter().map(|l| l.section.clone()).collect();
     println!(
         "clearance-limited temperature of {} sections ({}–{} °C, ±{} °C; base case \"{}\"; {:.1?}):",
         limits.len(),
@@ -611,7 +612,7 @@ fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
         base.name,
         took
     );
-    for n in ohl_thermal::limit::line_notes(&line, &library)
+    for n in ohl_thermal::limit::line_notes(&line, &library, Some(&on))
         .into_iter()
         .chain(ohl_thermal::sections::elevation_note(&line, &ambient))
     {
@@ -823,6 +824,7 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
         &ohl_thermal::limit::check_budget(ohl_thermal::sections::ratings(&line, None)),
         &mut |_, _| {},
     )?;
+    let on = checks.iter().map(|c| c.section.clone()).collect();
     println!(
         "clearance at the current of {} sections ({}; the hottest of {} ambient cases; base case \"{}\"; {:.1?}):",
         heats.len(),
@@ -831,7 +833,7 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
         base.name,
         started.elapsed()
     );
-    for n in ohl_thermal::limit::line_notes(&line, &library)
+    for n in ohl_thermal::limit::line_notes(&line, &library, Some(&on))
         .into_iter()
         .chain(ohl_thermal::sections::elevation_note(&line, &ambient))
     {

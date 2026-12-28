@@ -46,6 +46,8 @@ mod system_tests;
 #[cfg(test)]
 mod tests;
 
+use std::collections::BTreeSet;
+
 use ohl_core::budget::Budget;
 use ohl_line::Line;
 use ohl_weather::WeatherCase;
@@ -923,16 +925,41 @@ pub fn run(
     positions.retain_cases(line, filter);
     let mut v = build(&positions, params, budget)?;
     v.notes.extend(safe_side_notes(line, cases, wind, steps));
+    let held = v.volumes.iter().flat_map(|v| &v.sections);
+    let sections = held_sections(line, &held.map(String::as_str).collect());
     crate::solve_notes::add(
         &mut v.notes,
         crate::solve_notes::of(
             line,
             Some(library),
             [],
-            crate::solve_notes::Check::below(&[None]),
+            crate::solve_notes::Check {
+                sections: Some(&sections),
+                ..crate::solve_notes::Check::below(&[None])
+            },
         ),
     );
     Ok(v)
+}
+
+/// The sections of the wires `held` in the volumes ([`Wire::section`]), those
+/// at the clamps of their jumpers among them.
+///
+/// [`Wire::section`]: crate::checks::Wire::section
+fn held_sections(line: &Line, held: &BTreeSet<&str>) -> BTreeSet<String> {
+    let clamps: BTreeSet<_> = (line.jumpers.iter())
+        .filter(|j| held.contains(format!("jumper:{}", j.id).as_str()))
+        .flat_map(|j| j.points())
+        .map(|p| (&p.structure, p.set))
+        .collect();
+    let at = |s: &&ohl_line::Section| {
+        held.contains(s.id.as_str())
+            || (s.points.iter()).any(|p| clamps.contains(&(&p.structure, p.set)))
+    };
+    (line.sections.iter())
+        .filter(at)
+        .map(|s| s.id.clone())
+        .collect()
 }
 
 /// What the volumes do not hold, said with every run (decided 2026-11-12:

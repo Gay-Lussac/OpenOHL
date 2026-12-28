@@ -1440,13 +1440,17 @@ impl PhaseDistanceWindow {
             let started = std::time::Instant::now();
             let mut notes = on.notes();
             notes.extend(local.with_reference());
+            let sections = on.looks_at(local.line());
             notes.extend(ohl_clearance::solve_notes::of(
                 local.line(),
                 Some(&library),
                 [],
-                ohl_clearance::solve_notes::Check::own(
-                    ohl_clearance::solve_notes::Own::ConductorDistance,
-                ),
+                ohl_clearance::solve_notes::Check {
+                    sections: sections.as_ref(),
+                    ..ohl_clearance::solve_notes::Check::own(
+                        ohl_clearance::solve_notes::Own::ConductorDistance,
+                    )
+                },
             ));
             notes.extend(replica_note);
             let mut outside = None;

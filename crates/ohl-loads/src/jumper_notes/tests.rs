@@ -211,3 +211,35 @@ fn the_structure_loads_say_it_once_per_case() {
     through(&mut on, "W4");
     assert_eq!(notes(&on), 1);
 }
+
+/// Of a distance: the clamps of the sections and structures asked for alone,
+/// with what is left out, which way it is unsafe and what makes it safe.
+/// Nothing of what is missing at a jumper's ends: no wire hangs elsewhere for
+/// it between two points fixed to the structure.
+#[test]
+fn a_distance_names_the_clamps_looked_at() {
+    let mut line = line();
+    let of = |l: &Line, on: &dyn Fn(&str, &str) -> bool| clearance_note(l, on);
+    through(&mut line, "W4");
+    assert_eq!(of(&line, &|_, _| true), None);
+    (line.jumpers[0].from, line.jumpers[0].to) = (at(1), at(2));
+    let both = of(&line, &|_, _| true).unwrap();
+    for words in [
+        "NOT ON THE SAFE SIDE for a distance",
+        "Left out: ",
+        "Unsafe: ",
+        "Safe: \"The jumper's own pull\"",
+        "Calculation options). On suspension strings (in a trial ",
+        "): T2 set 1 (J); on tension strings (in a trial ",
+        "): T2 set 2 (J)",
+    ] {
+        assert!(both.contains(words), "{words}: {both}");
+    }
+    let one = of(&line, &|section, _| section == "A").unwrap();
+    assert!(one.contains("Calculation options). On tension"), "{one}");
+    assert!(!one.contains("T2 set 1"), "{one}");
+    assert_eq!(of(&line, &|section, _| section == "B"), None);
+    assert_eq!(of(&line, &|_, structure| structure == "T3"), None);
+    line.solver.jumper_loads = JumperLoads::Pull;
+    assert_eq!(of(&line, &|_, _| true), None);
+}

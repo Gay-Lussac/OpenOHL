@@ -398,11 +398,15 @@ fn the_margin_is_an_input_and_the_jumpers_have_bands() {
     // Every jumper on a band (none at its solved positions only); at a
     // jumper margin of 0 without steps, said not on the safe side
     // (2026-11-12), with a margin not.
+    // (The clamps its load is estimated on: a note of the solve.)
+    let of_bands = |n: &&String| {
+        n.contains("jumper") && !n.starts_with("NOT ON THE SAFE SIDE for a distance to the wires")
+    };
     assert!(
         a.zone
             .notes
             .iter()
-            .filter(|n| n.contains("jumper"))
+            .filter(of_bands)
             .all(|n| n == ohl_clearance::zone::JUMPER_BAND_NOTE)
             && a.zone
                 .notes
@@ -411,7 +415,7 @@ fn the_margin_is_an_input_and_the_jumpers_have_bands() {
         a.zone.notes
     );
     assert!(
-        !b.zone.notes.iter().any(|n| n.contains("jumper")),
+        !b.zone.notes.iter().any(|n| of_bands(&n)),
         "{:?}",
         b.zone.notes
     );

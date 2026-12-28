@@ -127,6 +127,22 @@ Built, in active development (not approved yet). Theory: [jumpers](../theory/jum
   to give instead.
 - **A line without such jumpers** gives the same output as before, byte for byte.
 
+## 2026-12-28 (the jumpers' loads: said with every distance too)
+
+Built, in active development (not approved yet). [Theory](../theory/clearances.md#the-jumpers-loads-estimated). No number changes.
+
+- **Every check that measures from or to the wires** names the clamps whose jumpers' loads are estimated: wire clearances, the
+  distances to the ground, to surfaces and to LiDAR points, trees, internal clearances, the distance between conductors,
+  galloping, ice shedding, safety volumes, lightning shielding, the temperature limit; their reports, the commands and the
+  server's checks. Only the clamps of the sections and structures the check looks at.
+- **What was measured is the distance's change,** not the clamp's: on an invented line up to 9 cm at suspension strings, 3 cm at the
+  tension strings of 300 m at 20 kN, but on a slack span of 50 m at 1 kN 39 cm for the wire and 79 cm for the jumper.
+- **Words of its own:** the wires can hang lower or higher, swing further out or come nearer to the structure. The string check and the
+  structure loads keep theirs, on the clamps' swing and the strings' forces.
+- **A result that is met stays green,** the note counted under its head line, as every other one.
+- **The structures' usage says what its load cases say:** the Usage view and the usage report give the load cases' red notes, each once
+  with its cases. Before, the Loads view alone had them.
+
 ## 2026-12-28 (foundations: the micropiles' heads in the pad)
 
 Built, in active development (not approved yet). [Theory](../theory/foundations.md#the-pad).

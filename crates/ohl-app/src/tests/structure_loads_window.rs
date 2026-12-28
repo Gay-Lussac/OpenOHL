@@ -118,6 +118,41 @@ fn opening_the_window_starts_nothing_and_run_does() {
     assert!(matches!(r.loads.results, Some(Ok(_))));
 }
 
+/// What a load case says in red of its loads is said with the usage made of
+/// them too (2026-12-28: before, in the Loads view alone): over every case
+/// once with its cases, of one case that case's; not the plain notes.
+#[test]
+fn the_usage_says_the_red_notes_of_the_load_cases() {
+    let mut h = app(synthetic_project("loads-window-usage-notes"));
+    open_window(&mut h);
+    run(&mut h);
+    let clamps = "T3 set 1 (J-T3-branch)";
+    let cases = {
+        let r = h.state_mut().ready().unwrap();
+        r.loads.show_usage = true;
+        assert_eq!(r.loads.usage_case, 0);
+        let Some(Ok(results)) = &r.loads.results else {
+            panic!("no results");
+        };
+        let names: Vec<&str> = results.iter().map(|c| c.case.name.as_str()).collect();
+        names.join(", ")
+    };
+    h.run();
+    let shown = |h: &Harness<'_, App>, words: &str| {
+        h.query_all_by_label_contains(clamps)
+            .filter(|n| {
+                let n = n.accesskit_node();
+                (n.label().or(n.value())).is_some_and(|l| l.ends_with(words))
+            })
+            .count()
+    };
+    assert_eq!(shown(&h, &format!("({cases})")), 1, "{cases}");
+    h.state_mut().ready().unwrap().loads.usage_case = 1;
+    h.run();
+    assert_eq!(shown(&h, &format!("({cases})")), 0);
+    assert_eq!(shown(&h, "(J-T3-branch)"), 1);
+}
+
 /// Opened before the library was changed (the reported order), the window
 /// lists the cases as saved after Add the default cases… › Save — no
 /// reopening of the project. Run computes the defaults whose weather

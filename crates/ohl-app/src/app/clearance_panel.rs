@@ -833,6 +833,8 @@ pub(crate) fn start_clearance_check(ctx: &egui::Context, r: &mut Ready) {
             [],
             ohl_clearance::solve_notes::Check {
                 every_set: true,
+                // (The run says the jumpers' clamps: it knows its targets.)
+                sections: Some(&Default::default()),
                 ..ohl_clearance::solve_notes::Check::below(&calcs)
             },
         ));

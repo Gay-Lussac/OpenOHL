@@ -1063,6 +1063,22 @@ impl ThermalWindow {
         self.steps.borrow()
     }
 
+    /// The sections of the Clearance page's result, else those a run would
+    /// take (none: every one): whose jumpers' clamps its notes name.
+    fn clearance_on(&self, model: &Model) -> Option<BTreeSet<String>> {
+        let of = match self.mode {
+            ClearanceMode::Limit => match &self.limits {
+                Some(Ok(l)) => Some(l.iter().map(|l| l.section.clone()).collect()),
+                _ => None,
+            },
+            ClearanceMode::AtCurrent => match self.checks.as_ref().map(|c| &c.result) {
+                Some(Ok(c)) => Some(c.iter().map(|c| c.section.clone()).collect()),
+                _ => None,
+            },
+        };
+        of.or_else(|| self.scope.keeps_on(model))
+    }
+
     /// One curve per wire type, bundle and current among the sections in
     /// `only` that carry a current.
     fn step_curves(
@@ -1975,7 +1991,8 @@ fn results(
     // is not on the safe side (2026-12-24). On the Clearance page under the
     // head line, which counts it (2026-12-27).
     let said = if w.page == Page::Clearance {
-        ohl_thermal::limit::line_notes(&model.line, &model.library)
+        let on = w.clearance_on(model);
+        ohl_thermal::limit::line_notes(&model.line, &model.library, on.as_ref())
     } else {
         ohl_thermal::sections::not_safe_notes(&model.line, &model.library)
     };

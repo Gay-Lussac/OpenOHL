@@ -419,7 +419,13 @@ fn scoped_clearances_equal_the_whole_networks() {
                 scoped.not_all_checked
             );
             // (What the wires' solve leaves out, only.)
-            let of_the_solve = ["rigid", "knee point", "before creep", "STRINGS WITHOUT A W"];
+            let of_the_solve = [
+                "rigid",
+                "knee point",
+                "before creep",
+                "STRINGS WITHOUT A W",
+                "the jumpers' loads on them are estimated",
+            ];
             assert!(
                 scoped
                     .notes

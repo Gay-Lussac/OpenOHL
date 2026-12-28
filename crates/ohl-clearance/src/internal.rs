@@ -1214,12 +1214,16 @@ pub fn check(
     filter: &ohl_weather::CaseFilter,
     budget: &ohl_core::budget::Budget,
 ) -> Result<InternalReport, String> {
+    let at = bodies.iter().map(|b| b.structure.clone()).collect();
     let mut report = InternalReport {
         notes: crate::solve_notes::of(
             line,
             None,
             solved.iter().flat_map(|c| c.sections),
-            crate::solve_notes::Check::own(Own::StructureBody),
+            crate::solve_notes::Check {
+                structures: Some(&at),
+                ..crate::solve_notes::Check::own(Own::StructureBody)
+            },
         ),
         ..InternalReport::default()
     };

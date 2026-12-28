@@ -341,7 +341,7 @@ danger trees*, *Vegetation: questionable trees*.
 - **Run** and **Stop**: the check runs in the background (an hour at
   most); Stop keeps the previous results.
 
-![The Vegetation window, Results tab after a run: the verdict, in red what is not on the safe side (a line above the box counts them: "5 notes in red, scroll"), the files for maps and the table by span](../images/analyses/vegetation-results.png)
+![The Vegetation window, Results tab after a run: the verdict, in red what is not on the safe side (a line above the box counts them: "7 notes in red, scroll"), the files for maps, the table by span and, below, the questionable trees](../images/analyses/vegetation-results.png)
 
 *The Results tab after a run on the synthetic example line with invented trees, a required clearance of 6 m; there is no ground point under some of the firs of S1 span 2: questionable trees.*
 
@@ -427,6 +427,13 @@ Not on the safe side, and said in the results each time it applies:
   checked.
 - **A voltage above a distance table's last row** takes the last row's
   distance: a warning names the spans — extend the table.
+- **The jumpers' loads estimated** (since 2026-12-28; the default): at a
+  clamp hanging on strings with a jumper on it, the wires and the jumper can
+  hang elsewhere than computed: in a trial up to 9 cm at suspension strings,
+  a few centimetres at tension strings of tight spans, up to 79 cm at those of
+  a slack span ([how much](../theory/clearances.md#the-jumpers-loads-estimated)).
+  NOT ON THE SAFE SIDE: said in the results, the clamps named. Safe: *The
+  jumper's own pull* ([Calculation options](calculation-options.md#jumpers-on-the-clamps)).
 - **The structures rigid** in the wire solve: said in every result.
 - **The ground stops the falling trunk** (the default): a rule that
   ignores the ground counts more trees below a steep slope; tick *the

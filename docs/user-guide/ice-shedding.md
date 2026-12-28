@@ -142,7 +142,7 @@ take, before any run), **Run** and **Stop**
 
 ## The results
 
-![The Ice shedding window, Results tab after a run on the example line: the verdict, in red what is not on the safe side (a line above the box counts them: "6 notes in red, scroll"), the other notes folded, the table of every pair with its span, other wire, rule, case, rise, jump, before, after, required, where and verdict, and Save in Performed checks below](../images/analyses/ice-shedding-results.png)
+![The Ice shedding window, Results tab after a run on the example line: the verdict, in red what is not on the safe side (a line above the box counts them: "7 notes in red, scroll"), the other notes folded, the table of every pair with its span, other wire, rule, case, rise, jump, before, after, required, where and verdict, and Save in Performed checks below](../images/analyses/ice-shedding-results.png)
 
 *The Results tab after a run on the example line (every row shown): the
 branch S3 leaves T3 1.2 m from S2's wire, so its first span fails against
@@ -204,6 +204,13 @@ the wire followed over time leaves out is [there](../theory/ice-shedding.md#what
   in the notes of every result. Where one of them is near, check the
   span's *Jump [m]* against it by hand
   ([theory › The clearance](../theory/ice-shedding.md#the-clearance)).
+- **The jumpers' loads estimated** (since 2026-12-28; the default): at a
+  clamp hanging on strings with a jumper on it, the wires and the jumper can
+  hang elsewhere than computed: in a trial up to 9 cm at suspension strings,
+  a few centimetres at tension strings of tight spans, up to 79 cm at those of
+  a slack span ([how much](../theory/clearances.md#the-jumpers-loads-estimated)).
+  NOT ON THE SAFE SIDE: said in the results, the clamps named. Safe: *The
+  jumper's own pull* ([Calculation options](calculation-options.md#jumpers-on-the-clamps)).
 - **NOT ON THE SAFE SIDE**: the wires are solved with the structures
   rigid; said in the notes of every result. A wire that hangs lower where
   a structure gives can jump higher, but two wires can also stay further

@@ -361,6 +361,13 @@ Not on the safe side, and said in the results each time it applies:
   edge the ground is taken level, as without one: *NOT ON THE SAFE SIDE:
   the terrain has no ground at … places*. Load a terrain that reaches as
   far.
+- **The jumpers' loads estimated** (since 2026-12-28; the default): at a
+  clamp hanging on strings with a jumper on it, the wires and the jumper can
+  hang elsewhere than computed: in a trial up to 9 cm at suspension strings,
+  a few centimetres at tension strings of tight spans, up to 79 cm at those of
+  a slack span ([how much](../theory/clearances.md#the-jumpers-loads-estimated)).
+  NOT ON THE SAFE SIDE: said in the results, the clamps named. Safe: *The
+  jumper's own pull* ([Calculation options](calculation-options.md#jumpers-on-the-clamps)).
 - **The structures rigid**: a shielding wire that hangs lower where a
   peak or a structure gives, or moves aside, shields less; a phase that
   hangs lower is shielded better. Which weighs more is not known: *NOT ON

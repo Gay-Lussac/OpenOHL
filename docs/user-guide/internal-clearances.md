@@ -297,6 +297,13 @@ On the safe side ([theory](../theory/internal-clearances.md#distances)):
 
 Not on the safe side, and said in the results each time it applies:
 
+- **The jumpers' loads estimated** (since 2026-12-28; the default): at a
+  clamp hanging on strings with a jumper on it, the wires and the jumper can
+  hang elsewhere than computed: in a trial up to 9 cm at suspension strings,
+  a few centimetres at tension strings of tight spans, up to 79 cm at those of
+  a slack span ([how much](../theory/clearances.md#the-jumpers-loads-estimated)).
+  NOT ON THE SAFE SIDE: said in the results, the clamps named. Safe: *The
+  jumper's own pull* ([Calculation options](calculation-options.md#jumpers-on-the-clamps)).
 - **The structures rigid**: the arms and structures do not give under the
   wires' pull in the solve, whatever calculation level the line asks for; a
   wire, a jumper or a string can come nearer to the body. Said once, with the

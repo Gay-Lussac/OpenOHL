@@ -1635,6 +1635,11 @@ fn run_one(input: &Input) -> Result<Report, String> {
             .map(|s| s.id.clone())
             .collect()
     };
+    // The jumpers' clamps of the sections checked and read.
+    let looked_at: BTreeSet<&str> = solved_sections.iter().map(String::as_str).collect();
+    let on = |id: &str, _: &str| looked_at.is_empty() || looked_at.contains(id);
+    let clamps = ohl_loads::jumper_notes::clearance_note(line, &on);
+    report.notes.extend(clamps);
     let checked = |w: &Wire| match &input.worked {
         None => true,
         Some(worked) => match w.section.strip_prefix("jumper:") {

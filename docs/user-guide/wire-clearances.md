@@ -206,7 +206,7 @@ between a checked wire and another route's is found and listed, a pair
 of two of the other routes' wires is not. Then one row per rule,
 measure and wire pair below its rule, the worst first:
 
-![The Results tab after a run on the example line: the red verdict "16 violations in 5 weather cases (7 wind positions) … NOT ALL CHECKED", under it in red that the rule "Crossed lines" was not checked (no other line given), the ground measured to, in red what is not on the safe side (a line above the box counts them: "3 notes in red, scroll"), Notes folded, Only violations unticked, Search, Group by and Export CSV, the table with the columns Wire, Other wire, Rule, Measure, Required, Found, Margin and Case (Count further right)](../images/clearances/wire-clearances-results.png)
+![The Results tab after a run on the example line: the red verdict "16 violations in 5 weather cases (7 wind positions) … NOT ALL CHECKED", under it in red that the rule "Crossed lines" was not checked (no other line given), the ground measured to, in red what is not on the safe side (a line above the box counts them: "4 notes in red, scroll"), Notes folded, Only violations unticked, Search, Group by and Export CSV, the table with the columns Wire, Other wire, Rule, Measure, Required, Found, Margin and Case (Count further right)](../images/clearances/wire-clearances-results.png)
 
 *The Results tab after a run (the example rule file, invented values),
 with Only violations unticked.*
@@ -453,6 +453,13 @@ time it applies):
   scanned: anything the scan missed is not checked (said in the notes,
   as in the radial window). *Said.*
 - **Rules to other lines** are not run here (said in the notes).
+- **The jumpers' loads estimated** (since 2026-12-28; the default): at a
+  clamp hanging on strings with a jumper on it, the wires and the jumper can
+  hang elsewhere than computed: in a trial up to 9 cm at suspension strings,
+  a few centimetres at tension strings of tight spans, up to 79 cm at those of
+  a slack span ([how much](../theory/clearances.md#the-jumpers-loads-estimated)).
+  NOT ON THE SAFE SIDE: said in the results, the clamps named. Safe: *The
+  jumper's own pull* ([Calculation options](calculation-options.md#jumpers-on-the-clamps)).
 - **The structures rigid** in the wire solve, as in every clearance check
   ([theory](../theory/clearances.md#the-weather-cases-and-the-solve)).
 - The swing arc is a rigid swing about the attachments (a simplification;

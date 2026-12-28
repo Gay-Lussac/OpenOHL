@@ -355,7 +355,8 @@ fn said(inp: &Inputs<'_>) -> Vec<String> {
         not.merge(l.not_checked.clone());
     }
     let mut out = not.notes();
-    let of_line = ohl_thermal::limit::line_notes(inp.line, inp.library);
+    let on = inp.limits.iter().map(|l| l.section.clone()).collect();
+    let of_line = ohl_thermal::limit::line_notes(inp.line, inp.library, Some(&on));
     let height = ohl_thermal::sections::elevation_note(inp.line, inp.ambient);
     let of_limits = inp.limits.iter().flat_map(|l| l.notes.iter().cloned());
     let more =

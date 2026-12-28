@@ -11,6 +11,8 @@
 //!   where the check does not take the line's calculation level;
 //! - the model of the bimetallic wires ([`ohl_line::bimetallic_notes`]:
 //!   the sag; [`lowest_tension`]: the tension, of a check of forces);
+//! - the jumpers' loads on their clamps estimated, for a check that measures
+//!   from or to the wires ([`ohl_loads::jumper_notes::clearance_note`]);
 //! - a local wind or ice factor below 1 ([`low_factors`]);
 //! - a string whose insulator assembly is not in the library
 //!   ([`missing_insulators`]);
@@ -29,7 +31,7 @@
 //! have their own words ([`of_field`]): the field below a wire that hangs
 //! lower is larger.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ohl_line::condition::Condition;
 use ohl_line::solve::SectionShape;
@@ -58,6 +60,11 @@ pub struct Check<'a> {
     /// It checks tensions, strings or loads: a higher tension is the worse
     /// one ([`lowest_tension`]).
     pub forces: bool,
+    /// The sections it looks at, its targets among them (none: those solved,
+    /// else every one).
+    pub sections: Option<&'a BTreeSet<String>>,
+    /// The structures it looks at (none: every one of its sections').
+    pub structures: Option<&'a BTreeSet<String>>,
 }
 
 impl<'a> Check<'a> {
@@ -69,6 +76,8 @@ impl<'a> Check<'a> {
             lowest: Some(calcs),
             every_set: false,
             forces: false,
+            sections: None,
+            structures: None,
         }
     }
 
@@ -79,6 +88,8 @@ impl<'a> Check<'a> {
         lowest: None,
         every_set: false,
         forces: false,
+        sections: None,
+        structures: None,
     };
 
     /// A check of `own`, the structures rigid said in its words.
@@ -97,7 +108,25 @@ impl<'a> Check<'a> {
         lowest: None,
         every_set: false,
         forces: true,
+        sections: None,
+        structures: None,
     };
+
+    /// Whether it measures from or to the wires (a check of forces does not,
+    /// but for one of the wires' heights).
+    fn measures(&self) -> bool {
+        self.rigid || !self.forces
+    }
+
+    /// Whether it looks at section `id` at `structure`; `solved`: the sections
+    /// it gives (none: not known).
+    fn looks_at(&self, solved: &BTreeSet<&str>, id: &str, structure: &str) -> bool {
+        let section = match self.sections {
+            Some(on) => on.contains(id),
+            None => solved.is_empty() || solved.contains(id),
+        };
+        section && self.structures.is_none_or(|on| on.contains(structure))
+    }
 }
 
 /// A check for which the structures rigid in the wires' solve mean something
@@ -214,6 +243,11 @@ pub fn of<'a>(
             Some(own) => rigid_in(line, own),
             None => crate::rigid_structures(line),
         });
+    }
+    if check.measures() {
+        let solved = shapes.iter().map(|s| s.section.as_str()).collect();
+        let on = |id: &str, at: &str| check.looks_at(&solved, id, at);
+        out.extend(ohl_loads::jumper_notes::clearance_note(line, &on));
     }
     if let Some(library) = library {
         out.extend(ohl_line::bimetallic_notes(line, library));
@@ -849,6 +883,54 @@ mod tests {
         let x = &mut line.structures[1].strings[0];
         (x.weight, x.wind_area, x.stiffness) = (800.0, 0.5, Some(5e7));
         assert_eq!(missing_insulators(&line), None);
+    }
+
+    /// A jumper on a clamp hanging on strings, its load estimated: said with
+    /// every check that measures from or to the wires, of the sections and
+    /// structures it looks at; not with one of forces (its own notes say it).
+    #[test]
+    fn the_clamps_with_an_estimated_jumper_are_said() {
+        let mut line = line();
+        let jumper = r#"{"id": "J", "cable": "acsr-drake-26-7", "length": 6.0,
+            "from": {"structure": "T2", "set": 1}, "to": {"structure": "T3", "set": 1}}"#;
+        line.jumpers.push(serde_json::from_str(jumper).unwrap());
+        let said = |check: Check<'_>| {
+            let mut of = of(&line, None, [], check);
+            of.retain(|n| n.contains("T2 set 1 (J)"));
+            of.len()
+        };
+        let (on, off) = (["S"], ["other"]);
+        let [on, off] = [on, off].map(|s| s.map(String::from).into_iter().collect());
+        let (at, away) = (["T2"], ["T3"]);
+        let [at, away] = [at, away].map(|s| s.map(String::from).into_iter().collect());
+        let between = Check::BETWEEN;
+        let with = |sections, structures| Check {
+            sections,
+            structures,
+            ..between
+        };
+        assert_eq!(said(between), 1);
+        assert_eq!(said(Check::below(&[None])), 1);
+        assert_eq!(said(with(Some(&on), None)), 1);
+        assert_eq!(said(with(Some(&off), None)), 0);
+        assert_eq!(said(with(None, Some(&at))), 1);
+        assert_eq!(said(with(None, Some(&away))), 0);
+        assert_eq!(said(Check::FORCES), 0);
+        // The heights of the wires: with a higher pull the worse one, and
+        // measured.
+        let heights = Check {
+            forces: true,
+            ..Check::own(Own::WireHeight)
+        };
+        assert_eq!(said(heights), 1);
+        // Another line's wires, read as targets.
+        let other = |on: &dyn Fn(&str) -> bool| {
+            of_other_line("X", &line, &library(), on, &[None])
+                .iter()
+                .filter(|n| n.starts_with("X: NOT ON THE SAFE SIDE for a distance"))
+                .count()
+        };
+        assert_eq!((other(&|s| s == "S"), other(&|_| false)), (1, 0));
     }
 
     /// A string without a weight or a wind area is taken as zero: said with

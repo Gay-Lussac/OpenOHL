@@ -309,7 +309,7 @@ dimmed. Then the table, worst first
 (*Only violations* on by default; sortable; grouped by case, span or
 rule):
 
-![The Results tab after a run in the span with the invented test plugin: Save in the library, the green verdict "Every pair at z or more (4 pairs)", under it in red two notes not on the safe side, the line with the plugin, the pairs checked and the metres below z, Only violations unticked, then the table with the columns Case, Span, From structure, To structure, Circuit, Other span, Other structures, Other circuit, C, Voltage and d (the rest further right)](../images/clearances/distance-between-conductors-results.png)
+![The Results tab after a run in the span with the invented test plugin: Save in the library, the green verdict "Every pair at z or more (4 pairs)", under it in red what is not on the safe side (a line above the box counts them: "3 notes in red, scroll"), the line with the plugin, the pairs checked and the metres below z, Only violations unticked, then the table with the columns Case, Span, From structure, To structure, Circuit, Other span, Other structures, Other circuit, C, Voltage and d (the rest further right)](../images/clearances/distance-between-conductors-results.png)
 
 *The Results tab in the span, Only violations unticked (an invented test
 plugin and values).*
@@ -355,7 +355,7 @@ for the pairs a saved report keeps (below z or within 1 m of it); a pair
 further above z draws its line on the sections in its case, as before.
 The lines and wires go when the window closes.
 
-![OHL-Design with the Distance between conductors window over the 3D view: the red verdict "4 pairs below z", two notes in red, Show all not met ticked, the table of the four pairs; in the 3D view the clicked pair's two conductors labelled "Example 1 L1 in everyday" and "Example 1 L2 in everyday" with the line "d 11.26 m · z 12.00 m" between them, the other pairs' wires thin in yellow](../images/clearances/distance-between-conductors-not-met.png)
+![OHL-Design with the Distance between conductors window over the 3D view: the red verdict "4 pairs below z", the notes in red, Show all not met ticked, the table of the four pairs; in the 3D view the clicked pair's two conductors labelled "Example 1 L1 in everyday" and "Example 1 L2 in everyday" with the line "d 11.26 m · z 12.00 m" between them, the other pairs' wires thin in yellow](../images/clearances/distance-between-conductors-not-met.png)
 
 *Every pair below z shown, the worst one clicked (the invented test
 plugin with z set to 12 m on the synthetic line).* **Export CSV…**
@@ -433,6 +433,13 @@ each explained in [theory › Distance between conductors](../theory/distance-be
   is not measured, so a closer approach between two steps can be missed.
   The share of each step is always among the levels, so the largest
   difference of wind is; what makes it safe: a smaller step.
+- **The jumpers' loads estimated** (since 2026-12-28; the default): at a
+  clamp hanging on strings with a jumper on it, the wires and the jumper can
+  hang elsewhere than computed: in a trial up to 9 cm at suspension strings,
+  a few centimetres at tension strings of tight spans, up to 79 cm at those of
+  a slack span ([how much](../theory/clearances.md#the-jumpers-loads-estimated)).
+  NOT ON THE SAFE SIDE: said in the results, the clamps named. Safe: *The
+  jumper's own pull* ([Calculation options](calculation-options.md#jumpers-on-the-clamps)).
 - **NOT ON THE SAFE SIDE, the structures rigid:** where structures give
   under the wires' pull, two wires can come nearer together, and a larger
   sag can ask for a larger z; they can also be further apart, which is not

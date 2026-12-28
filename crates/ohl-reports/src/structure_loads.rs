@@ -309,6 +309,42 @@ fn lacks_body_wind(c: &InCase<'_>) -> bool {
             .any(|l| l.point.is_empty() && l.label.starts_with("wind on the structure"))
 }
 
+/// Notes, each with where it is said.
+type Placed<'n> = Vec<(&'n str, Vec<String>)>;
+
+/// Adds note `n`, said at `place`, to `of`.
+fn add<'n>(of: &mut Placed<'n>, n: &'n str, place: String) {
+    match of.iter_mut().find(|o| o.0 == n) {
+        Some(o) => o.1.push(place),
+        None => of.push((n, vec![place])),
+    }
+}
+
+/// `of` in words: each note once, with where.
+fn once(of: Placed<'_>) -> impl Iterator<Item = String> {
+    of.into_iter()
+        .map(|(n, at)| format!("{n} ({})", named(&at)))
+}
+
+/// What the load cases say of themselves not on the safe side or not
+/// checked.
+fn of_cases(cases: &[CaseLoads]) -> Placed<'_> {
+    let mut of = Vec::new();
+    for c in cases {
+        for n in c.notes.iter().flat_map(|n| n.lines()).filter(|n| warns(n)) {
+            add(&mut of, n, c.case.name.clone());
+        }
+    }
+    of
+}
+
+/// What the load cases say of themselves not on the safe side or not checked,
+/// each once with its load cases: with every result made of their loads (the
+/// structures' usage, 2026-12-28).
+pub fn case_warnings(cases: &[CaseLoads]) -> Vec<String> {
+    once(of_cases(cases)).collect()
+}
+
 /// What is not on the safe side: what the run says, and the load cases whose
 /// loads are an envelope.
 pub fn not_safe(inp: &Inputs<'_>, found: &[OfStructure<'_>]) -> Vec<String> {
@@ -317,18 +353,7 @@ pub fn not_safe(inp: &Inputs<'_>, found: &[OfStructure<'_>]) -> Vec<String> {
         return out;
     };
     // What the load cases and the structures' sets say, each once with where.
-    let mut of: Vec<(&str, Vec<String>)> = Vec::new();
-    fn add<'n>(of: &mut Vec<(&'n str, Vec<String>)>, n: &'n str, place: String) {
-        match of.iter_mut().find(|o| o.0 == n) {
-            Some(o) => o.1.push(place),
-            None => of.push((n, vec![place])),
-        }
-    }
-    for c in run.cases {
-        for n in c.notes.iter().flat_map(|n| n.lines()).filter(|n| warns(n)) {
-            add(&mut of, n, c.case.name.clone());
-        }
-    }
+    let mut of = of_cases(run.cases);
     for s in found {
         for c in &s.cases {
             for n in c.sets.iter().filter(|n| warns(n)) {
@@ -348,10 +373,7 @@ pub fn not_safe(inp: &Inputs<'_>, found: &[OfStructure<'_>]) -> Vec<String> {
             }
         }
     }
-    out.extend(
-        of.into_iter()
-            .map(|(n, at)| format!("{n} ({})", named(&at))),
-    );
+    out.extend(once(of));
     // A wind case without the wind on a structure's own body.
     let no_wind: Vec<String> = found
         .iter()

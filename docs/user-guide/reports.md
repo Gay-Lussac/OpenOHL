@@ -883,6 +883,10 @@ components.
 4. **Structures** (Checks › Structure loads): per structure the governing
    load case and what governs in it.
 
+Directly above the tables, what is not on the safe side: with the
+structures, also what their load cases say of the loads (since 2026-12-28),
+each once with its cases.
+
 One row each, the largest usage first; over what is allowed, not checked
 or failed red. The usages are the checks' own. A row of what is not
 checked stands above every usage. No points or lines, so no KML and

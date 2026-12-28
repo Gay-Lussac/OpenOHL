@@ -387,6 +387,11 @@ impl ReportsWindow {
         let failed = runs
             .structures
             .map_or(Vec::new(), |(l, _)| not_computed(&l));
+        // (With what its load cases say in red, as `ohl report usage`.)
+        let notes: Vec<String> = runs.structures.map_or(Vec::new(), |(l, _)| {
+            let of_cases = ohl_reports::structure_loads::case_warnings(l.loads);
+            l.notes.iter().cloned().chain(of_cases).collect()
+        });
         let inp = Inputs {
             line: &model.line,
             wires: last(runs.wires, |r| (&r.report, r.rules.as_slice())),
@@ -399,7 +404,7 @@ impl ReportsWindow {
                         result: Structures {
                             usage,
                             failed: &failed,
-                            notes: l.notes,
+                            notes: &notes,
                         },
                         stale: stale.map(str::to_owned),
                     },
