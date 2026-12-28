@@ -582,8 +582,9 @@ Built, in active development (not approved yet).
   survey's grid where that gives every bit back, its margins as they are. Before, it was kept up to four times
   (for its span, the report, the drawing and the work sites).
 - **Reports, maps and saved runs read the points one at a time** from that list. The danger tree report still
-  makes a table with every point as text, as long as it is being made. The saved run in the project is the same
-  as before, letter for letter.
+  makes a table with every point as text and holds it while the report stands in the window (corrected
+  2026-12-28: some 460 bytes a point, 2.5 GB for 5.4 million). The saved run in the project is the same as
+  before, letter for letter.
 - **The clearances read the points a stretch at a time**: 4 million, checked in every wind position, then let go.
   Before, all points of the routes were held (13 bytes each). Every point is checked against every wire it can
   count for, whichever stretch the rest of the wire lies in; of equal distances the first point's counts, also
