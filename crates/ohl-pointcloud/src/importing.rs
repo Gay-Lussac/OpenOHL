@@ -14,8 +14,9 @@
 //! cloud ([`Store::unfinished`], [`crate::of_spec::open_whole`]).
 //!
 //! An import that stops with an error says so itself and leaves no row; one
-//! whose program ended leaves them, until these files are imported, or until
-//! another import ends `LEFT_HOURS` later.
+//! whose program ended leaves them until these files are imported, however
+//! long that takes: the points missing stay missing, and another import does
+//! not bring them.
 
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -195,8 +196,8 @@ impl Store {
     }
 
     /// The import of `files` into `cloud` has ended, well or with an error it
-    /// says: none of them is waited for any more, nor those an import left
-    /// [`LEFT_HOURS`] ago and before.
+    /// says: none of them is waited for any more. Those another import left
+    /// stay.
     pub(crate) fn end_import(
         &mut self,
         cloud: &CloudInfo,
@@ -206,10 +207,6 @@ impl Store {
         for f in files {
             came(&tx, cloud, f)?;
         }
-        tx.execute(
-            "DELETE FROM pointcloud_importing WHERE cloud = ?1 AND began < datetime('now', ?2)",
-            params![cloud.id, long_ago()],
-        )?;
         tx.commit()?;
         Ok(())
     }

@@ -5114,9 +5114,8 @@ background_credit (kind TEXT PRIMARY KEY, credit TEXT NOT NULL)
   points; an import that ends, well or with an error it says, leaves none.
   While a cloud has a row nothing is computed with it
   (`of_spec::open_whole`, `Model::points_not_whole`). Rows left by a program
-  that was closed go when these files are imported, or with the end of
-  another import three hours after they were written (an import stops after
-  two). No format change, the schema number stays 2: files without the table
+  that was closed go when these files are imported, from the same place, and
+  not otherwise. No format change, the schema number stays 2: files without the table
   read as before, older builds ignore it (they compute with a part of the
   points, as before).
   `pointcloud_withheld` (2026-12-13, O41, optional: made with the first

@@ -87,8 +87,9 @@ So do both exports to LAS, LAZ and COPC. `ohl pointcloud info` says **NOT WHOLE*
 **An import cut off** (its program closed, the computer switched off) leaves
 the project in that state, and the checks go on waiting. Import the same files
 again with **skip duplicates**: the import window works meanwhile. Edits are
-possible again three hours after the import began. Files that are not wanted
-any more are forgotten by any other import ending after those three hours.
+possible again three hours after the import began. Another import does not
+end the wait: the points of the missing files are still missing. They are
+known by their folder and name, so put moved files back first.
 
 **Read again.** Where the points cannot be read again after an import (the
 file locked or moved away), the status bar says **LiDAR points not read** with

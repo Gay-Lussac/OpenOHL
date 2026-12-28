@@ -158,8 +158,8 @@ fn points_withheld_for_an_import_are_a_part_of_it() {
 }
 
 /// An import whose program ended leaves what is not in yet; importing these
-/// files again takes it away, another import only hours later. One that stops
-/// with an error leaves nothing: it says so itself.
+/// files again takes it away, another import never does. One that stops with
+/// an error leaves nothing: it says so itself.
 #[test]
 fn an_import_cut_off_is_known_until_its_files_are_in() {
     let dir = folder("cut");
@@ -196,17 +196,17 @@ fn an_import_cut_off_is_known_until_its_files_are_in() {
     assert_eq!(left(&store), [name(&b)]);
     import(&mut store, &files, Overlap::SkipDuplicates, |_, _, _| {}).unwrap();
     assert_eq!((count(&store), left(&store)), (3300, vec![]));
-    // Left long ago: gone with the end of any import.
+    // Left long ago: still missing after another import, well or not.
     let cloud = store.cloud(Some("c")).unwrap();
     store.begin_import(&cloud, &["lost.las".into()]).unwrap();
     let old = "UPDATE pointcloud_importing SET began = datetime('now', '-4 hours')";
     store.conn.execute_batch(old).unwrap();
     assert!(store.mark(&cloud).unwrap().cut_off);
     import(&mut store, &[c], Overlap::SkipDuplicates, |_, _, _| {}).unwrap();
-    assert!(left(&store).is_empty());
+    assert_eq!(left(&store), ["lost.las"]);
     let none = dir.join("not-there.las");
     import(&mut store, &[none], Overlap::AddAll, |_, _, _| {}).unwrap_err();
-    assert!(left(&store).is_empty());
+    assert_eq!(left(&store), ["lost.las"]);
 }
 
 /// A reader never sees a part of one file: looked at as fast as it can while

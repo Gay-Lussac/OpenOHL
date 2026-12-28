@@ -27,7 +27,8 @@ gave points at a wrong height (5 m too low in the test) without a word.
 - **OHL-Design looks every second** whether the project file was written, and at what it says of imports only then. Looking on every frame
   would keep an idle window drawing.
 - **An import cut off** goes on refusing the checks; importing its files again ends that. Edits are free after three hours, when no import
-  can still run: its files may be lost, and a project must not stay locked for them.
+  can still run: its files may be lost, and a project must not stay locked for them. Another import never ends the wait, however much later:
+  the points are still missing.
 - **One reading, one moment:** every reading of a stored cloud is one transaction of the database. What opens a cloud several times
   compares the state at its begin and end.
 - **Read again** after points that were not read reads the points; it only counted those of before.
