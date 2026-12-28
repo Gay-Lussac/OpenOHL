@@ -48,6 +48,7 @@ fn entry(id: &str, kind: AssemblyKind) -> InsulatorAssembly {
         cantilever_load: post.then(|| Force::from_newtons(10_000.0)),
         compression_load: post.then(|| Force::from_newtons(40_000.0)),
         ice_diameter: None,
+        deflection: None,
         ratings: Some(RatingKind::DesignValue),
         volumes: Default::default(),
     }

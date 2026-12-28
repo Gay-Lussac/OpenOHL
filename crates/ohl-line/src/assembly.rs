@@ -285,6 +285,12 @@ pub struct InsulatorString {
     /// ice on the post, NOT ON THE SAFE SIDE in the cases with ice, said.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ice_diameter: Option<f64>,
+    /// A fixed post's **deflection** (line file version 33, 2026-12-28): how
+    /// far its top moves across it under a load there, from its data sheet —
+    /// a spring at its top ([`mod@crate::post::deflection`]). Its own, else its
+    /// library post's. None: taken rigid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deflection: Option<ohl_structures::insulators::PostDeflection>,
 }
 
 impl InsulatorString {
@@ -752,12 +758,20 @@ impl Structure {
                 if let Err(e) = ohl_structures::insulators::check_ice_diameter(s.ice_diameter) {
                     return bad(&e);
                 }
+                if s.hinged && s.deflection.is_some() {
+                    return bad(ohl_structures::insulators::HINGED_DEFLECTION);
+                }
+                if let Err(e) = ohl_structures::insulators::check_deflection(s.deflection) {
+                    return bad(&e);
+                }
             } else if s.cantilever_load.is_some() {
                 return bad("a cantilever load is for a post insulator");
             } else if s.hinged {
                 return bad("hinged is for a post insulator");
             } else if s.ice_diameter.is_some() {
                 return bad("an ice diameter is for a post insulator");
+            } else if s.deflection.is_some() {
+                return bad("a deflection is for a post insulator");
             }
             if let Some(f) = s.hinge_friction_nm {
                 if !(s.post && s.hinged) {

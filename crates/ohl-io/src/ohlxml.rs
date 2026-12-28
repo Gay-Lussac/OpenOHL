@@ -620,6 +620,7 @@ fn write_structure(out: &mut String, s: &Structure) {
             hinge_friction_nm,
             ratings,
             ice_diameter,
+            deflection,
         } = x;
         out.push_str("    <string");
         attr(out, "label", label);
@@ -650,6 +651,8 @@ fn write_structure(out: &mut String, s: &Structure) {
             ("exit_direction_deg", exit_direction_deg),
             ("hinge_friction_nm", hinge_friction_nm),
             ("ice_diameter", ice_diameter),
+            ("deflection_by", &deflection.map(|d| d.by)),
+            ("deflection_under", &deflection.map(|d| d.under)),
         ] {
             if let Some(v) = v {
                 attr(out, name, &num(*v));
@@ -2251,6 +2254,8 @@ fn read_structure(e: &Element) -> Result<Structure, String> {
                     "hinge_friction_nm",
                     "ratings",
                     "ice_diameter",
+                    "deflection_by",
+                    "deflection_under",
                 ],
                 &["shape"],
             )?;
@@ -2279,6 +2284,16 @@ fn read_structure(e: &Element) -> Result<Structure, String> {
                 exit_direction_deg: optional(x, "exit_direction_deg")?,
                 hinge_friction_nm: optional(x, "hinge_friction_nm")?,
                 ice_diameter: optional(x, "ice_diameter")?,
+                deflection: match (
+                    optional(x, "deflection_by")?,
+                    optional(x, "deflection_under")?,
+                ) {
+                    (None, None) => None,
+                    (Some(by), Some(under)) => {
+                        Some(ohl_structures::insulators::PostDeflection { by, under })
+                    }
+                    _ => return Err("deflection_by and deflection_under go together".into()),
+                },
                 ratings: match owned(x, "ratings") {
                     None => None,
                     Some(t) => Some(ohl_structures::RatingKind::parse(&t).ok_or_else(|| {

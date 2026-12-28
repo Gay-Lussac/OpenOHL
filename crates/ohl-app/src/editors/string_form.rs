@@ -7,6 +7,7 @@
 
 use super::*;
 use crate::tables::kept_values::Gives;
+use ohl_structures::insulators::PostDeflection;
 
 impl StringForm {
     /// A new I-string on structure `id`: the next free set, hanging 3 m
@@ -1149,6 +1150,7 @@ fn string_row(model: &Model, s: &Structure, x: &InsulatorString) -> StringRow {
             exit_direction_deg: own.exit_direction_deg,
             hinge_friction_nm: own.hinge_friction_nm,
             ice_diameter: own.ice_diameter,
+            deflection: own.deflection,
         },
         insulator: own.insulator,
         weight: own.weight,
@@ -1193,7 +1195,8 @@ fn own_string(x: &StringRow, strain: bool) -> InsulatorString {
             || post.exit_angle_deg.is_some()
             || post.exit_direction_deg.is_some()
             || post.hinge_friction_nm.is_some()
-            || post.ice_diameter.is_some());
+            || post.ice_diameter.is_some()
+            || post.deflection.is_some());
     InsulatorString {
         description: x.description.clone(),
         label: x.label.clone(),
@@ -1219,6 +1222,7 @@ fn own_string(x: &StringRow, strain: bool) -> InsulatorString {
         hinge_friction_nm: post.hinge_friction_nm.filter(|_| is_post && post.hinged),
         ratings: x.ratings,
         ice_diameter: post.ice_diameter.filter(|_| is_post && !post.hinged),
+        deflection: post.deflection.filter(|_| is_post && !post.hinged),
         // From its wire point as placed here.
         length: 0.0,
         angle_deg: 0.0,
@@ -1366,6 +1370,7 @@ impl StringRow {
             post,
             cantilever_load,
             ice_diameter,
+            deflection,
             ratings,
             shapes,
         } = own;
@@ -1377,6 +1382,7 @@ impl StringRow {
         (self.post.post, self.post.by_entry) = (post, false);
         self.post.cantilever_load = cantilever_load;
         self.post.ice_diameter = ice_diameter;
+        self.post.deflection = deflection;
     }
 
     /// No limits on its swing.
@@ -1429,6 +1435,7 @@ impl StringRow {
             &a_.cantilever_load,
         );
         back(&mut now.ice_diameter, &b_.ice_diameter, &a_.ice_diameter);
+        back(&mut now.deflection, &b_.deflection, &a_.deflection);
     }
 }
 
@@ -1890,6 +1897,7 @@ fn post_ui(ui: &mut egui::Ui, x: &mut StringRow, gives: Option<&Gives>) {
                 .changed()
         {
             x.post.ice_diameter = None;
+            x.post.deflection = None;
             x.post.hinge_friction_nm = None;
         }
     });
@@ -1938,6 +1946,7 @@ fn post_ui(ui: &mut egui::Ui, x: &mut StringRow, gives: Option<&Gives>) {
     });
     if !p.hinged {
         ice_diameter_ui(ui, &mut p.ice_diameter, gives);
+        deflection_ui(ui, &mut p.deflection, gives);
     }
     ui.horizontal(|ui| {
         let mut exit = p.exit_angle_deg.is_some();
@@ -2008,6 +2017,68 @@ pub const ICE_DIAMETER_HELP: &str = "The diameter over its sheds, from its data 
      weight and the wind on the iced width go to its base. Unticked: its library post's; where \
      that gives none either, no ice on the post (NOT ON THE SAFE SIDE in the cases with ice: the \
      post and the structure can carry more than computed; give the diameter).";
+
+/// A fixed post's deflection: how far (mm) under which load (kN)
+/// (2026-12-28).
+fn deflection_ui(
+    ui: &mut egui::Ui,
+    deflection: &mut Option<PostDeflection>,
+    gives: Option<&Gives>,
+) {
+    let entrys = gives.and_then(|g| Some((g, g.deflection?)));
+    ui.horizontal(|ui| {
+        let mut given = deflection.is_some();
+        if ui
+            .checkbox(&mut given, "deflection")
+            .on_hover_text(DEFLECTION_HELP)
+            .changed()
+        {
+            // (No value to start from but the entry's: 0 is refused until the
+            // data sheet's is typed.)
+            let start = PostDeflection {
+                by: 0.0,
+                under: 1000.0,
+            };
+            *deflection = given.then_some(entrys.map_or(start, |(_, d)| d));
+        }
+        if let Some(d) = deflection {
+            let largest = ohl_structures::insulators::LARGEST_DEFLECTION;
+            let mut mm = d.by * 1000.0;
+            if value(ui, &mut mm, 1.0, " mm")
+                .on_hover_text(DEFLECTION_HELP)
+                .changed()
+            {
+                d.by = (mm / 1000.0).clamp(0.0, largest);
+            }
+            ui.label("under");
+            let mut kn = d.under / 1000.0;
+            if value(ui, &mut kn, 0.1, " kN")
+                .on_hover_text(DEFLECTION_HELP)
+                .changed()
+            {
+                d.under = kn.max(0.001) * 1000.0;
+            }
+        } else if let Some((g, d)) = entrys {
+            entrys_label(
+                ui,
+                &g.id,
+                format!(
+                    "{} mm under {} kN",
+                    (d.by * 1e6).round() / 1000.0,
+                    d.under / 1000.0
+                ),
+            );
+        }
+    });
+}
+
+/// What a fixed post's deflection does (the form's hover).
+pub const DEFLECTION_HELP: &str = "How far its top moves across it under a load there, from its data \
+     sheet: both values. Ticked: its top gives way as a spring, the wire or jumper on it with it; its \
+     ratings and the loads at its base take the larger of that and of a rigid post. Lines with such \
+     a post are solved twice for those. Unticked: its library post's; where that gives none \
+     either, the post is rigid (the wire at its top can be that far from where it is computed: NOT \
+     ON THE SAFE SIDE for clearances there; give the deflection).";
 
 /// What a hinged post's hinge friction does (the form's hover; OHL-Structure
 /// says the same in its post columns).

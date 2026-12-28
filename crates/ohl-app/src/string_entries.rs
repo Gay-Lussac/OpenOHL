@@ -241,6 +241,7 @@ impl Values {
             compression_load: None,
             ratings: self.ratings,
             ice_diameter: None,
+            deflection: None,
             volumes: Default::default(),
         }
     }

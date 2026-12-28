@@ -269,6 +269,7 @@ pub(super) fn insulator_changes(
             compression_load: None,
             ratings: None,
             ice_diameter: None,
+            deflection: None,
             volumes: Default::default(),
         };
         read(&mut a, &c)?;

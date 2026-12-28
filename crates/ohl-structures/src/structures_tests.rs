@@ -395,6 +395,40 @@ fn a_posts_ice_diameter() {
     const { assert!(ICE_DIAMETER_VERSION <= STRUCTURE_FILE_VERSION) };
 }
 
+/// A fixed post's deflection (version 45, 2026-12-28): read with its units
+/// and carried to the placed string; refused on a string, on a hinged post,
+/// at 0 and in metres where millimetres are meant.
+#[test]
+fn a_posts_deflection() {
+    let parse = |text: &str| StructureType::parse(Path::new("t.ohls"), text);
+    let value = |by: &str| format!("deflection = {{ by = \"{by}\", under = \"5 kN\" }}\n");
+    let bent = |by: &str| {
+        POSTS.replacen(
+            "post = true\ncantilever",
+            &format!("post = true\n{}cantilever", value(by)),
+            1,
+        )
+    };
+    let t = parse(&bent("25 mm")).unwrap();
+    let placed = t.place_strings([0.0; 3], 0.0, None, &insulators()).unwrap();
+    let k = placed.strings[0].deflection.unwrap().stiffness();
+    assert!((k / 200_000.0 - 1.0).abs() < 1e-12, "{k}");
+    assert_eq!(placed.strings[1].deflection, None);
+    for refused in [
+        bent("0 mm"),
+        bent("25 m"),
+        POSTS.replacen(
+            "post = true\nhinged = true\n",
+            &format!("post = true\nhinged = true\n{}", value("25 mm")),
+            1,
+        ),
+        format!("{POSTS}{}", value("25 mm")),
+    ] {
+        assert!(parse(&refused).is_err(), "{refused}");
+    }
+    const { assert!(DEFLECTION_VERSION <= STRUCTURE_FILE_VERSION) };
+}
+
 /// Points at a joint follow it; one written along a member is on a
 /// joint inserted there (the member split).
 #[test]

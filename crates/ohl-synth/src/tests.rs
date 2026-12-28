@@ -29,17 +29,19 @@ fn small(seed: u64) -> Country {
 /// weather in a reference state; set back to 29: those of before, checked)
 /// and version 31 (2026-12-23, a structure's foundation and ground; set
 /// back to 30: those of before, checked) and version 32 (2026-12-26, a post
-/// insulator's ice diameter; set back to 31: those of before, checked).
+/// insulator's ice diameter; set back to 31: those of before, checked) and
+/// version 33 (2026-12-28, a post insulator's deflection; set back to 32:
+/// those of before, checked).
 #[test]
 fn hash_per_seed() {
     for (seed, hash) in [
         (
             1,
-            "46045bad3314d4be0c146589bcff8d54e4e900a1f28849df0c9d31494bd0c4da",
+            "ca3638cc851e801bab73e4f90e215431a2cff81ba03874a697d90dd4c3f33158",
         ),
         (
             2,
-            "b0b2ea37a5b89627861093d8f818d45d48f98efa9671d32d0df815ab628acee2",
+            "c4b0f9ae8cd44ce427a505e462a2ceef14fea8423fe856231d2695a1ad245b71",
         ),
     ] {
         let c = small(seed);

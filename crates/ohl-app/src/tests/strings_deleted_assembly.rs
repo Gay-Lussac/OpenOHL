@@ -75,6 +75,10 @@ pub(super) fn assembly(id: &str, kind: AssemblyKind, volumes: StringVolumes) -> 
         cantilever_load: rating(9_100.0),
         compression_load: rating(41_000.0),
         ice_diameter: post.then(|| Length::from_meters(0.22)),
+        deflection: post.then(|| {
+            let (by, under) = (0.025, 5000.0);
+            ohl_structures::insulators::PostDeflection { by, under }.into()
+        }),
         ratings: Some(RatingKind::DesignValue),
         volumes,
     };
@@ -315,6 +319,7 @@ fn a_deleted_assembly_leaves_its_strings_all_it_gave() {
         [
             "cantilever_load",
             "compression",
+            "deflection",
             "ice_diameter",
             "max_load",
             "max_swing_across_deg",

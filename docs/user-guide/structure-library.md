@@ -110,6 +110,7 @@ weight = "450 N"
 post = true
 cantilever_load = "8 kN"             # its rating across it at its top (optional)
 ice_diameter = "220 mm"              # over its sheds, for the ice on it (optional)
+deflection = { by = "25 mm", under = "5 kN" }  # how far its top gives way (optional)
 exit_angle = "-15 deg"               # its clamp holds a jumper 15° down (optional)
 exit_direction = "90 deg"            # …to the right (optional; in plan, type axes)
 
@@ -138,6 +139,7 @@ length = "2.83 m"
 | `cantilever_load` | Its rating across it at its top (a force; default: its library post's; none: not checked). |
 | `ratings` | What its ratings (`max_load`, `compression`, `cantilever_load`) are: `"failing_load"` or `"design_value"` (version 37, 2026-12-08; none: not stated, read as failing loads) — see the limits' table below. |
 | `ice_diameter` | Version 43 (2026-12-26, *built, in active development — not approved yet*), a fixed post's: its diameter over the sheds (a length up to 2 m; default: its library post's), for [the ice on the post itself](../theory/post-insulators.md#the-ice-on-the-post-itself). None: no ice on the post, said **NOT ON THE SAFE SIDE** in the cases with ice. |
+| `deflection` | Version 45 (2026-12-28, *built, in active development — not approved yet*), a fixed post's: how far its top moves across it (`by`, a length up to 1 m) under a load there (`under`, a force), from its data sheet (default: its library post's): [the post gives way](../theory/post-insulators.md#a-post-that-gives-way-its-deflection). None: rigid, **NOT ON THE SAFE SIDE** for the distances at its top. |
 | `exit_angle` | The angle from the horizontal at which its clamp holds a jumper ending at its wire point, −90° to 90° (negative: down; none: level), fixed to the structure. |
 | `exit_direction` | The same clamp's direction in plan, in the type's axes (0 ahead, 90 right; none: towards the jumper's other end). |
 | `hinge_friction_nm` | Version 15, a hinged post's: the moment its hinge holds before the post turns, N·m (a plain number; none: frictionless — [below](#post-insulators-on-a-type)). |
@@ -146,8 +148,8 @@ A post's compression rating is its `compression`, as for a string. The
 type is refused, as a line's strings are, when a post is a strain string,
 stands on a wire point, is fixed and shares its wire point with another
 string (a braced post is a hinged one), or is hinged without a brace; and
-when `hinged`, `cantilever_load`, `ice_diameter` or an exit angle is given
-on a string that is not a post, or `ice_diameter` on a hinged one. A file is written at version 13 only when a string
+when `hinged`, `cantilever_load`, `ice_diameter`, `deflection` or an exit angle is given
+on a string that is not a post, or `ice_diameter` or `deflection` on a hinged one. A file is written at version 13 only when a string
 uses one of these fields (OHL-Structure raises it when it writes one); a
 program older than version 13 refuses such a file instead of dropping the
 post. `angle` defaults to 0 (hanging) for a post as for any string: give
@@ -913,6 +915,8 @@ wind_area = "0.6 m²"         # projected area for wind (not given: 0, said with
 # compression_load = "40 kN"
 # version 8, a post only: its diameter over the sheds, for the ice on it
 # ice_diameter = "220 mm"
+# version 9, a post only: how far its top moves across it under a load there
+# deflection = { by = "25 mm", under = "5 kN" }
 ```
 
 | Kind | Geometry | In the solver |
@@ -920,7 +924,7 @@ wind_area = "0.6 m²"         # projected area for wind (not given: 0, said with
 | `suspension` | clamp `length` below the attachment point | free clamp on a tension-only member (swings) |
 | `suspension` with `legs = 2` | two strings from ±`half_width` (along the structure's local x, across the line) to a clamp below | two tension-only strings to a free clamp; the leeward one goes slack in strong wind (a version 1 attachment; in structure files of version 2 and later each of the two is a string naming the assembly, which gives each half its wind area) |
 | `strain` | clamp `length` from the attachment point, along its conductor | free member of that length: direction and droop follow the conductor tension and the assembly weight |
-| `post` (version 6, 2026-11-14, *built, in active development — not approved yet*) | a **post insulator**: clamp `length` **above** the attachment point (its base), or in the direction its string gives (a horizontal line post) | the clamp **fixed** where the post puts it (rigid); its load to the base point with the moment of its height, its own weight and wind at its middle ([Post insulators](../theory/post-insulators.md)); no legs, half width or swing limits; `cantilever_load` and `compression_load` its ratings, with `max_load` in tension — compared with the post's load by **Checks › String checks…** ([its ratings checked](../theory/post-insulators.md#its-ratings-checked)); mounted on a hinged base (a braced line post) by the line's string (`hinged`), not by the library |
+| `post` (version 6, 2026-11-14, *built, in active development — not approved yet*) | a **post insulator**: clamp `length` **above** the attachment point (its base), or in the direction its string gives (a horizontal line post) | the clamp **fixed** where the post puts it (rigid, or on a spring with its `deflection`); its load to the base point with the moment of its height, its own weight and wind at its middle ([Post insulators](../theory/post-insulators.md)); no legs, half width or swing limits; `cantilever_load` and `compression_load` its ratings, with `max_load` in tension — compared with the post's load by **Checks › String checks…** ([its ratings checked](../theory/post-insulators.md#its-ratings-checked)); mounted on a hinged base (a braced line post) by the line's string (`hinged`), not by the library |
 
 ### The shipped strings
 

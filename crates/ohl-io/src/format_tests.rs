@@ -130,6 +130,11 @@ fn rich_line() -> Line {
         exit_direction_deg: Some(90.0),
         // Line file version 32.
         ice_diameter: Some(0.1 + 0.12),
+        // Line file version 33.
+        deflection: Some(ohl_structures::insulators::PostDeflection {
+            by: 0.1 * 0.3,
+            under: 5000.1,
+        }),
         ..Default::default()
     });
     s.strings.push(ohl_line::InsulatorString {

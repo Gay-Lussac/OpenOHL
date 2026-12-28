@@ -557,6 +557,10 @@
                   <!-- Version 32: a fixed post's diameter over its sheds, m, for the
                        ice on it; absent: no ice on it. -->
                   <xs:attribute name="ice_diameter" type="xs:double"/>
+                  <!-- Version 33: how far a fixed post's top moves across it (m)
+                       under a load there (N); both or neither; absent: rigid. -->
+                  <xs:attribute name="deflection_by" type="xs:double"/>
+                  <xs:attribute name="deflection_under" type="xs:double"/>
                   <!-- Version 27: what its ratings (max_load, compression,
                        cantilever_load) are; absent: not stated, read as failing loads. -->
                   <xs:attribute name="ratings">

@@ -208,8 +208,8 @@ changed changes **every string with its label** (a new length moves their
 wire points); a used entry deleted is confirmed first, and its strings
 keep **everything it gave them** as their own, under a matching or new
 label: weight and wind area (a V's legs half each), stiffness, that they
-are posts, all ratings and what those are, a post's ice diameter, swing
-limits, shapes (of an assembly of several strings: one of each per string).
+are posts, all ratings and what those are, a post's ice diameter and
+deflection, swing limits, shapes (of an assembly of several strings: one of each per string).
 Only shapes blocked from swinging or twisting cannot be a string's own:
 such an entry is not deleted while strings use it; give them another
 assembly first. See [Insulator

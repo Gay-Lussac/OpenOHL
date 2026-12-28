@@ -66,6 +66,11 @@
 //! it and the wind on that ice (`ohl_line::insulator_ice`). A post
 //! insulator's only, for now. Not given: no ice on the post, said NOT ON THE
 //! SAFE SIDE in the cases with ice.
+//!
+//! **A fixed post's deflection** (version 9, 2026-12-28, optional,
+//! `deflection = { by = "25 mm", under = "5 kN" }`): how far its top moves
+//! across it under a load there, from its data sheet (`ohl_line::post`: the
+//! post as a spring at its top). Not given: the post is taken rigid.
 
 use crate::string_volumes::{Arrangement, Freedom, StringShape, StringVolumes};
 use ohl_core::units::{Angle, Area, Force, Length};
@@ -75,7 +80,9 @@ use serde::Deserialize;
 pub const INSULATOR_FILE_EXTENSION: &str = "ohli";
 /// Format identifier.
 pub const INSULATOR_FILE_FORMAT: &str = "ohl-insulator";
-/// Newest format version read: 8 adds a post's ice diameter (`ice_diameter`;
+/// Newest format version read: 9 adds a post's deflection (`deflection`:
+/// [`Deflection`]; 2026-12-28), written only by a post that gives it (else 8
+/// or older); 8 adds a post's ice diameter (`ice_diameter`;
 /// 2026-12-26), written only by a post that gives it (else 7 or older); 7
 /// adds what the ratings are (`ratings`:
 /// [`RatingKind`]; decided 2026-12-08), written only by an assembly that
@@ -89,7 +96,7 @@ pub const INSULATOR_FILE_FORMAT: &str = "ohl-insulator";
 /// versions before still read); 2 adds the optional limits (`max_load`,
 /// `max_swing`, `max_swing_across`, `max_swing_along`,
 /// [`InsulatorLimits`]); version 1 files read as before.
-pub const INSULATOR_FILE_VERSION: u32 = 8;
+pub const INSULATOR_FILE_VERSION: u32 = 9;
 
 /// The version that brought `legs` (written only by an assembly of two
 /// strings).
@@ -106,6 +113,95 @@ pub const POST_VERSION: u32 = 6;
 pub const RATINGS_VERSION: u32 = 7;
 /// The version that brought a post's ice diameter (`ice_diameter`).
 pub const ICE_DIAMETER_VERSION: u32 = 8;
+/// The version that brought a post's deflection (`deflection`).
+pub const DEFLECTION_VERSION: u32 = 9;
+
+/// How far a fixed post insulator's top moves across it under a load there,
+/// from its data sheet (2026-12-28): its values with their units, as files
+/// give them.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Deflection {
+    /// How far its top moves.
+    pub by: Length,
+    /// Under this load across it at its top.
+    pub under: Force,
+}
+
+impl Deflection {
+    /// In SI units.
+    pub fn si(&self) -> PostDeflection {
+        PostDeflection {
+            by: self.by.si(),
+            under: self.under.si(),
+        }
+    }
+
+    /// As a file gives it (an inline table), in SI units.
+    pub fn to_toml(&self) -> String {
+        self.si().to_toml()
+    }
+}
+
+impl From<PostDeflection> for Deflection {
+    fn from(d: PostDeflection) -> Self {
+        Self {
+            by: Length::from_meters(d.by),
+            under: Force::from_si(d.under),
+        }
+    }
+}
+
+/// [`Deflection`] in SI units, as a line holds it.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct PostDeflection {
+    /// How far its top moves, m.
+    pub by: f64,
+    /// Under this load across it at its top, N.
+    pub under: f64,
+}
+
+impl PostDeflection {
+    /// The spring at its top: the load across it per metre it moves, N/m.
+    pub fn stiffness(&self) -> f64 {
+        self.under / self.by
+    }
+
+    /// As a structure or insulator file gives it (an inline table).
+    pub fn to_toml(&self) -> String {
+        format!("{{ by = \"{} m\", under = \"{} N\" }}", self.by, self.under)
+    }
+}
+
+/// A post's deflection above this is refused, m: a value in millimetres
+/// written as metres is.
+pub const LARGEST_DEFLECTION: f64 = 1.0;
+
+/// Why a hinged post takes no deflection.
+pub const HINGED_DEFLECTION: &str = "a deflection is for a fixed post insulator: a hinged one \
+     turns about its base and only pushes or pulls";
+
+/// Refuses a deflection that cannot be one (none: not given): both values
+/// above 0, at most [`LARGEST_DEFLECTION`].
+pub fn check_deflection(d: Option<PostDeflection>) -> Result<(), String> {
+    let Some(d) = d else {
+        return Ok(());
+    };
+    if !(d.by.is_finite() && d.by > 0.0 && d.by <= LARGEST_DEFLECTION) {
+        return Err(format!(
+            "the deflection {} m must be > 0 and at most {LARGEST_DEFLECTION} m",
+            d.by
+        ));
+    }
+    if !(d.under.is_finite() && d.under > 0.0) {
+        return Err(format!(
+            "the load {} N the deflection is given for must be > 0",
+            d.under
+        ));
+    }
+    Ok(())
+}
 
 /// A post's ice diameter above this is refused, m: no insulator is as wide,
 /// a value in millimetres written as metres is.
@@ -281,6 +377,8 @@ struct AssemblyFile {
     ratings: Option<RatingKind>,
     #[serde(default)]
     ice_diameter: Option<Length>,
+    #[serde(default)]
+    deflection: Option<Deflection>,
 }
 
 impl TryFrom<AssemblyFile> for InsulatorAssembly {
@@ -321,6 +419,7 @@ impl TryFrom<AssemblyFile> for InsulatorAssembly {
             compression_load: f.compression_load,
             ratings: f.ratings,
             ice_diameter: f.ice_diameter,
+            deflection: f.deflection,
             volumes: StringVolumes {
                 shapes: f.shape,
                 swing_across: f.swing_across.unwrap_or_default(),
@@ -399,6 +498,10 @@ pub struct InsulatorAssembly {
     /// (`ohl_line::insulator_ice`). None: no ice on it, said.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ice_diameter: Option<Length>,
+    /// A fixed post's **deflection** (version 9, 2026-12-28): how far its top
+    /// moves across it under a load there. None: taken rigid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deflection: Option<Deflection>,
     /// The volumes on its strings, their freedoms, several strings in one
     /// assembly (version 4; none given: [`StringVolumes::is_empty`]).
     #[serde(skip)]
@@ -533,6 +636,10 @@ impl InsulatorAssembly {
             return Err("ice_diameter is for a post insulator (kind = \"post\")".into());
         }
         check_ice_diameter(self.ice_diameter.map(|d| d.si()))?;
+        if self.kind != AssemblyKind::Post && self.deflection.is_some() {
+            return Err("deflection is for a post insulator (kind = \"post\")".into());
+        }
+        check_deflection(self.deflection.map(|d| d.si()))?;
         if self.kind == AssemblyKind::Post
             && (self.max_swing.is_some()
                 || self.max_swing_across.is_some()
@@ -553,7 +660,8 @@ impl InsulatorAssembly {
     }
 
     /// The assembly as an `.ohli` file (what [`Library::load_dir`] reads
-    /// back), values in SI units: version 8 with a post's ice diameter, 7 when
+    /// back), values in SI units: version 9 with a post's deflection, 8 with its
+    /// ice diameter, 7 when
     /// it says what its ratings are, 6 for a post, 5 when one of its shapes is a
     /// torus, else 4 when it gives volumes on the strings, else 3 for two strings to one clamp (`legs = 2`), else 2
     /// when it gives limits, else 1 (the oldest version that holds it, so
@@ -567,7 +675,9 @@ impl InsulatorAssembly {
             AssemblyKind::Strain => "strain",
             AssemblyKind::Post => "post",
         };
-        let version = if self.ice_diameter.is_some() {
+        let version = if self.deflection.is_some() {
+            DEFLECTION_VERSION
+        } else if self.ice_diameter.is_some() {
             ICE_DIAMETER_VERSION
         } else if self.ratings.is_some() {
             RATINGS_VERSION
@@ -619,6 +729,9 @@ impl InsulatorAssembly {
         }
         if let Some(d) = self.ice_diameter {
             out += &format!("ice_diameter = \"{} m\"\n", d.si());
+        }
+        if let Some(d) = self.deflection {
+            out += &format!("deflection = {}\n", d.to_toml());
         }
         out += &self.volumes.to_toml();
         out
@@ -683,6 +796,7 @@ mod tests {
             compression_load: None,
             ratings: Some(RatingKind::DesignValue),
             ice_diameter: None,
+            deflection: None,
             volumes: Default::default(),
         };
         assert!(a.to_toml().contains("version = 7\n"));
@@ -954,5 +1068,40 @@ mod tests {
         }
         let string = post.replace("\"post\"", "\"suspension\"");
         assert!(parse(&format!("{string}ice_diameter = \"220 mm\"")).is_err());
+    }
+
+    /// A post's deflection (2026-12-28): written at version 9 and read back to
+    /// the bit; a post without one keeps its version and its text; on a
+    /// string, one value alone, 0 and metres for millimetres refused.
+    #[test]
+    fn a_posts_deflection_is_read_and_written() {
+        let post = "id = \"P\"\nname = \"P\"\nkind = \"post\"\nlength = \"1.6 m\"\n";
+        let bent = "deflection = { by = \"25 mm\", under = \"5 kN\" }\n";
+        let mut p = parse(&format!("{post}{bent}")).unwrap();
+        let k = p.deflection.unwrap().si().stiffness();
+        assert!((k / 200_000.0 - 1.0).abs() < 1e-12, "{k}");
+        let text = p.to_toml();
+        assert!(text.contains("version = 9\n"), "{text}");
+        assert_eq!(parse(&text).unwrap().deflection, p.deflection);
+        p.deflection = None;
+        let text = p.to_toml();
+        assert!(
+            text.contains("version = 6\n") && !text.contains("deflection"),
+            "{text}"
+        );
+        for bad in [
+            "{ by = \"0 mm\", under = \"5 kN\" }",
+            "{ by = \"25 m\", under = \"5 kN\" }",
+            "{ by = \"25 mm\", under = \"0 kN\" }",
+            "{ by = \"25 mm\" }",
+            "{ by = \"25 mm\", under = \"5 kN\", at = \"1 m\" }",
+        ] {
+            assert!(
+                parse(&format!("{post}deflection = {bad}\n")).is_err(),
+                "{bad}"
+            );
+        }
+        let string = post.replace("\"post\"", "\"suspension\"");
+        assert!(parse(&format!("{string}{bent}")).is_err());
     }
 }

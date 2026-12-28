@@ -338,6 +338,9 @@ pub struct PostRow {
     /// A fixed post's ice diameter, m (none: its library post's; else no
     /// ice on it; 2026-12-26).
     pub ice_diameter: Option<f64>,
+    /// A fixed post's deflection (none: its library post's; else taken
+    /// rigid; 2026-12-28).
+    pub deflection: Option<ohl_structures::insulators::PostDeflection>,
 }
 
 /// Shapes of the strings of a new wire point.

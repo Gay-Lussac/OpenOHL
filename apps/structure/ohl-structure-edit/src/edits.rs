@@ -1090,7 +1090,7 @@ pub fn raise_version(doc: &mut DocumentMut, version: i64) {
 
 /// A string's post fields (structure file version 13): all go when it is
 /// no longer a post.
-pub const POST_KEYS: [&str; 7] = [
+pub const POST_KEYS: [&str; 8] = [
     "post",
     "hinged",
     "cantilever_load",
@@ -1098,6 +1098,7 @@ pub const POST_KEYS: [&str; 7] = [
     "exit_direction",
     "hinge_friction_nm",
     "ice_diameter",
+    "deflection",
 ];
 
 /// String `s` after `change`, in what decides whether it can be a post (its
@@ -1128,6 +1129,7 @@ fn as_changed(
             x.exit_direction = None;
             x.hinge_friction_nm = None;
             x.ice_diameter = None;
+            x.deflection = None;
         }
         StringChange::Post(Some(hinged)) => {
             x.post = true;
@@ -1135,6 +1137,7 @@ fn as_changed(
             x.strain = false;
             if *hinged {
                 x.ice_diameter = None;
+                x.deflection = None;
             } else {
                 x.hinge_friction_nm = None;
             }
@@ -1355,8 +1358,10 @@ pub fn set_string(
             e.remove("strain");
             if hinged {
                 e.insert("hinged", toml_edit::value(true));
-                // A hinged post's ice is not counted yet.
+                // A hinged post's ice is not counted yet; it turns about its
+                // base and does not bend.
                 e.remove("ice_diameter");
+                e.remove("deflection");
             } else {
                 e.remove("hinged");
                 e.remove("hinge_friction_nm");
@@ -1547,10 +1552,16 @@ pub fn assembly_text(
     let ice = (x.ice_diameter)
         .or(a.and_then(|a| a.ice_diameter))
         .filter(|_| post);
+    // Its deflection too (2026-12-28).
+    let bent = (x.deflection)
+        .or(a.and_then(|a| a.deflection))
+        .filter(|_| post);
     let mut text = String::new();
     text.push_str(&format!(
         "format = \"ohl-insulator\"\nversion = {}\n",
-        if ice.is_some() {
+        if bent.is_some() {
+            ohl_structures::insulators::DEFLECTION_VERSION
+        } else if ice.is_some() {
             ohl_structures::insulators::ICE_DIAMETER_VERSION
         } else if post {
             ohl_structures::insulators::POST_VERSION
@@ -1595,6 +1606,9 @@ pub fn assembly_text(
     }
     if let Some(d) = ice {
         text.push_str(&format!("ice_diameter = \"{} m\"\n", d.si()));
+    }
+    if let Some(d) = bent {
+        text.push_str(&format!("deflection = {}\n", d.to_toml()));
     }
     <InsulatorAssembly as ohl_structures::LibraryItem>::parse(
         std::path::Path::new("new.ohli"),

@@ -13,6 +13,7 @@
 //! says whether a string keeps it.
 
 use ohl_line::InsulatorString;
+use ohl_structures::insulators::PostDeflection;
 use ohl_structures::{AssemblyKind, InsulatorAssembly, StringShape, StringVolumes};
 
 /// Gives `own`, a string as stored, the values it had from its assembly `a`,
@@ -51,6 +52,7 @@ pub(crate) fn keep(
         cantilever_load: _,
         compression_load: _,
         ice_diameter: _,
+        deflection: _,
         ratings: _,
         volumes,
     } = a;
@@ -84,6 +86,7 @@ pub(crate) fn keep(
         post,
         cantilever_load,
         ice_diameter,
+        deflection,
         ratings,
     } = resolved.clone();
     own.insulator = None;
@@ -100,6 +103,7 @@ pub(crate) fn keep(
     own.post = post;
     own.cantilever_load = cantilever_load;
     own.ice_diameter = ice_diameter;
+    own.deflection = deflection;
     own.ratings = ratings;
     Ok(())
 }
@@ -142,6 +146,7 @@ pub(crate) fn replace(
         exit_angle_deg,
         exit_direction_deg,
         ice_diameter,
+        deflection,
         ratings,
     } = own;
     *insulator = Some(new.id.clone());
@@ -165,6 +170,9 @@ pub(crate) fn replace(
         drop(compression, old.compression_load.map(|f| f.si()));
         drop(cantilever_load, old.cantilever_load.map(|f| f.si()));
         drop(ice_diameter, old.ice_diameter.map(|d| d.si()));
+        if same_deflection(*deflection, old.deflection.map(|d| d.si())) {
+            *deflection = None;
+        }
         if old.kind == AssemblyKind::Post && new.kind != AssemblyKind::Post {
             (*post, *hinged) = (false, false);
             *hinge_friction_nm = None;
@@ -172,6 +180,7 @@ pub(crate) fn replace(
             *exit_angle_deg = None;
             *exit_direction_deg = None;
             *ice_diameter = None;
+            *deflection = None;
         }
     }
     if max_load.is_none() && compression.is_none() && cantilever_load.is_none() {
@@ -182,6 +191,12 @@ pub(crate) fn replace(
 /// The same value, to the digits a file keeps.
 fn same(a: f64, b: f64) -> bool {
     (a - b).abs() <= 1e-9 * b.abs()
+}
+
+/// [`same`] for a post's deflection, both values given.
+fn same_deflection(a: Option<PostDeflection>, b: Option<PostDeflection>) -> bool {
+    a.zip(b)
+        .is_some_and(|(a, b)| same(a.by, b.by) && same(a.under, b.under))
 }
 
 /// What an assembly gives a string that has none of its own, as the program
@@ -202,6 +217,8 @@ pub(crate) struct Gives {
     pub cantilever_load: Option<f64>,
     /// A post's ice diameter, m.
     pub ice_diameter: Option<f64>,
+    /// A post's deflection.
+    pub deflection: Option<PostDeflection>,
     /// Limits.
     pub limits: ohl_line::StringLimits,
 }
@@ -224,6 +241,7 @@ impl Gives {
             compression: a.compression_load.map(|f| f.si()).filter(|_| post),
             cantilever_load: a.cantilever_load.map(|f| f.si()).filter(|_| post),
             ice_diameter: a.ice_diameter.map(|d| d.si()).filter(|_| post),
+            deflection: a.deflection.map(|d| d.si()).filter(|_| post),
             limits: ohl_line::StringLimits {
                 max_load: l.max_load,
                 max_swing_deg: l.max_swing_deg,
@@ -248,6 +266,9 @@ impl Gives {
         // A type gives none.
         own.stiffness = None;
         own.post &= !self.post;
+        if same_deflection(own.deflection, self.deflection) {
+            own.deflection = None;
+        }
         for (v, entrys) in [
             (&mut own.compression, self.compression),
             (&mut own.cantilever_load, self.cantilever_load),

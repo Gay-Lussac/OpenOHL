@@ -283,6 +283,7 @@ impl Line {
                             compression_load: None,
                             ratings: None,
                             ice_diameter: None,
+                            deflection: None,
                             volumes: Default::default(),
                         });
                         known.insert(key, id.clone());
@@ -672,6 +673,7 @@ fn merge_type(
         hinge_friction_nm: x.hinge_friction_nm,
         ratings: x.ratings,
         ice_diameter: x.ice_diameter,
+        deflection: x.deflection,
         ..Default::default()
     }));
     // Sets replaced by the structure's own wire points, or left out.
@@ -765,6 +767,7 @@ fn library_strings(s: &mut crate::Structure, insulators: &InsulatorLibrary) {
             // none: its ice is not counted yet).
             if !x.hinged {
                 x.ice_diameter = x.ice_diameter.or(i.ice_diameter.map(|d| d.si()));
+                x.deflection = x.deflection.or(i.deflection.map(|d| d.si()));
             }
         }
         // Its limits (not checked): its own over the assembly's.

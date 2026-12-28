@@ -137,6 +137,11 @@ fn shape_table(shape: &StringShape) -> Table {
 fn version(strings: &[InsulatorString]) -> u32 {
     let any = |f: fn(&InsulatorString) -> bool| strings.iter().any(f);
     [
+        // A fixed post's deflection (2026-12-28).
+        (
+            any(|x| x.deflection.is_some()),
+            structures::DEFLECTION_VERSION,
+        ),
         // A fixed post's ice diameter (2026-12-26).
         (
             any(|x| x.ice_diameter.is_some()),
@@ -178,6 +183,7 @@ fn posted(x: &InsulatorString) -> bool {
         || x.hinge_friction_nm.is_some()
         || x.cantilever_load.is_some()
         || x.ice_diameter.is_some()
+        || x.deflection.is_some()
         || x.exit_angle_deg.is_some()
         || x.exit_direction_deg.is_some()
 }
@@ -205,6 +211,7 @@ fn string_table(x: &InsulatorString) -> Table {
         hinge_friction_nm,
         cantilever_load,
         ice_diameter,
+        deflection,
         exit_angle_deg,
         exit_direction_deg,
         ratings,
@@ -268,6 +275,12 @@ fn string_table(x: &InsulatorString) -> Table {
         }
         if let Some(d) = ice_diameter {
             t.insert("ice_diameter", toml_edit::value(format!("{d} m")));
+        }
+        if let Some(d) = deflection {
+            let mut bent = toml_edit::InlineTable::new();
+            bent.insert("by", format!("{} m", d.by).into());
+            bent.insert("under", format!("{} N", d.under).into());
+            t.insert("deflection", toml_edit::value(bent));
         }
     }
     text(&mut t, "description", description);
@@ -613,6 +626,7 @@ impl PlacedEditor {
             hinge_friction_nm,
             ratings,
             ice_diameter,
+            deflection,
         } = x;
         let stiffness = self
             .stiffness
@@ -647,6 +661,7 @@ impl PlacedEditor {
             exit_direction_deg,
             ratings,
             ice_diameter,
+            deflection,
         }
     }
 
@@ -1021,6 +1036,17 @@ mod tests {
         // version 43; without it the document stays version 13 (above).
         let mut iced = line.clone();
         iced.structures[0].strings[0].ice_diameter = Some(0.22);
+        // Its deflection (2026-12-28), to the bit, in one of version 45.
+        let mut bent = iced.clone();
+        let given = Some(ohl_structures::insulators::PostDeflection {
+            by: 0.1 * 0.3,
+            under: 5000.1,
+        });
+        bent.structures[0].strings[0].deflection = given;
+        let p = PlacedEditor::open(&bent, "T1").unwrap();
+        assert!(p.doc.to_string().contains("version = 45"), "{}", p.doc);
+        let s = p.structure(&bent, &InsulatorLibrary::default()).unwrap();
+        assert_eq!(s.strings[0].deflection, given);
         let p = PlacedEditor::open(&iced, "T1").unwrap();
         let text = p.doc.to_string();
         assert!(text.contains("version = 43"), "{text}");
@@ -1126,6 +1152,10 @@ mod tests {
                     post: true,
                     cantilever_load: Some(8_000.0),
                     ice_diameter: Some(0.22),
+                    deflection: Some(ohl_structures::insulators::PostDeflection {
+                        by: 0.025,
+                        under: 5000.0,
+                    }),
                     exit_angle_deg: Some(-15.0),
                     exit_direction_deg: Some(90.0),
                     ..string("P4", "A3", "W4")

@@ -193,6 +193,7 @@ fn choose_entry(
         "ratings",
         "cantilever_load",
         "ice_diameter",
+        "deflection",
     ] {
         e.remove(k);
     }

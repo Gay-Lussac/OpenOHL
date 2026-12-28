@@ -218,7 +218,15 @@ pub const LINE_FILE_FORMAT: &str = "ohl-line";
 /// (`ice_diameter`: [`InsulatorString::ice_diameter`]; 2026-12-26), written
 /// only by a line with a string giving one (else 31 or older: an older
 /// program refuses the file rather than leave the post's ice out unsaid).
-pub const LINE_FILE_VERSION: u32 = 32;
+/// 33 adds a fixed post insulator's deflection (`deflection`:
+/// [`InsulatorString::deflection`]; 2026-12-28), written only by a line with a
+/// string giving one (else 32 or older: an older program refuses the file
+/// rather than take the post as rigid unsaid).
+pub const LINE_FILE_VERSION: u32 = 33;
+
+/// The version before a fixed post's deflection (`deflection`; 2026-12-28):
+/// what a line without one is written as (when a post gives its ice diameter).
+const BEFORE_DEFLECTION_VERSION: u32 = 32;
 
 /// The version before a fixed post's ice diameter (`ice_diameter`;
 /// 2026-12-26): what a line without one is written as (when a structure has a
@@ -4509,7 +4517,8 @@ impl Line {
 
     /// Serialises to pretty JSON at the oldest version that holds the
     /// line, so an older program still reads it (the constants
-    /// `BEFORE_…_VERSION`): 32 with a post's ice diameter, else 31 with a
+    /// `BEFORE_…_VERSION`): 33 with a post's deflection, else 32 with its ice
+    /// diameter, else 31 with a
     /// structure's foundation or ground; of
     /// the older ones, 18 with a structure group,
     /// else 17 with a post insulator, else 16 with an object's tap
@@ -4584,9 +4593,16 @@ impl Line {
             _ if self
                 .structures
                 .iter()
-                .any(|s| s.strings.iter().any(|x| x.ice_diameter.is_some())) =>
+                .any(|s| s.strings.iter().any(|x| x.deflection.is_some())) =>
             {
                 LINE_FILE_VERSION
+            }
+            _ if self
+                .structures
+                .iter()
+                .any(|s| s.strings.iter().any(|x| x.ice_diameter.is_some())) =>
+            {
+                BEFORE_DEFLECTION_VERSION
             }
             _ if self.structures.iter().any(Structure::has_foundation) => {
                 BEFORE_ICE_DIAMETER_VERSION
@@ -5377,7 +5393,7 @@ mod tests {
         let text = line.to_json();
         assert!(text.contains("\"version\": 26,"));
         assert!(text.contains("\"display_temperature_c\": 26.5"));
-        assert_eq!(LINE_FILE_VERSION, 32);
+        assert_eq!(LINE_FILE_VERSION, 33);
         let again = Line::from_json(&text).unwrap();
         assert_eq!(again.sections[0].display_cases, ["hot", "cold"]);
         assert_eq!(again.sections[1].display_temperature_c, Some(26.5));

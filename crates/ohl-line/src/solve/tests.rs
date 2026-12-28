@@ -976,6 +976,7 @@ fn strain_assembly(id: &str, weight: f64) -> ohl_structures::InsulatorAssembly {
         compression_load: None,
         ratings: None,
         ice_diameter: None,
+        deflection: None,
         volumes: Default::default(),
     }
 }

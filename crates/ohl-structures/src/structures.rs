@@ -104,6 +104,8 @@
 //! post = true
 //! cantilever_load = "8 kN"
 //! ice_diameter = "220 mm"    # version 43: over its sheds, for the ice on it
+//! # version 45: how far its top moves across it under a load there
+//! deflection = { by = "25 mm", under = "5 kN" }
 //! ```
 //!
 //! Version 1 files give each string as an `[[attachment]]` (set, phase,
@@ -384,8 +386,16 @@ pub const STRUCTURE_FILE_FORMAT: &str = "ohl-structure";
 /// at 43 only when a string gives one ([`ICE_DIAMETER_VERSION`]). Version 44
 /// (2026-12-27) adds the equipment fixed to a structure, for the loads it puts
 /// on it (`[[equipment]]`: [`StructureType::equipment`]); a file is written at
-/// 44 only when it has some ([`crate::equipment::EQUIPMENT_VERSION`]).
-pub const STRUCTURE_FILE_VERSION: u32 = 44;
+/// 44 only when it has some ([`crate::equipment::EQUIPMENT_VERSION`]). Version
+/// 45 (2026-12-28) adds a fixed post's deflection (`deflection`:
+/// [`TypeString::deflection`]); a file is written at 45 only when a string
+/// gives one ([`DEFLECTION_VERSION`]).
+pub const STRUCTURE_FILE_VERSION: u32 = 45;
+
+/// The version of a fixed post's `deflection` (2026-12-28): an older program
+/// would take the post as rigid, its wire where it is not, so it refuses the
+/// file by its version.
+pub const DEFLECTION_VERSION: u32 = 45;
 
 /// The version of a fixed post's `ice_diameter` (2026-12-26): an older
 /// program would leave its ice out without saying so, so it refuses the file
@@ -1210,6 +1220,11 @@ pub struct TypeString {
     /// no ice on it, said). The line's `ice_diameter`.
     #[serde(default)]
     pub ice_diameter: Option<ohl_core::units::Length>,
+    /// Version 45 (2026-12-28): a fixed post's **deflection**, how far its top
+    /// moves across it under a load there (default: its library post's; none:
+    /// taken rigid). The line's `deflection`.
+    #[serde(default)]
+    pub deflection: Option<crate::insulators::Deflection>,
 }
 
 /// The structure file version of a string's post fields (`post`, `hinged`,
@@ -2116,6 +2131,8 @@ pub struct PlacedString {
     pub ratings: Option<crate::RatingKind>,
     /// A fixed post's ice diameter, m ([`TypeString::ice_diameter`]; its own).
     pub ice_diameter: Option<f64>,
+    /// A fixed post's deflection ([`TypeString::deflection`]; its own).
+    pub deflection: Option<crate::insulators::PostDeflection>,
 }
 
 /// The points, strings and wire points of a placed structure (version 2
@@ -2238,6 +2255,8 @@ pub fn post_problem_among(
             Some("a hinge friction is for a hinged post insulator".into())
         } else if st.ice_diameter.is_some() {
             Some("an ice diameter is for a post insulator".into())
+        } else if st.deflection.is_some() {
+            Some("a deflection is for a post insulator".into())
         } else {
             None
         };
@@ -2296,7 +2315,12 @@ pub fn post_problem_among(
     if st.ice_diameter.is_some() && st.hinged {
         return Some(crate::insulators::HINGED_ICE_DIAMETER.into());
     }
-    crate::insulators::check_ice_diameter(st.ice_diameter.map(|d| d.si())).err()
+    if st.deflection.is_some() && st.hinged {
+        return Some(crate::insulators::HINGED_DEFLECTION.into());
+    }
+    crate::insulators::check_ice_diameter(st.ice_diameter.map(|d| d.si()))
+        .and_then(|()| crate::insulators::check_deflection(st.deflection.map(|d| d.si())))
+        .err()
 }
 
 impl StructureType {
@@ -2754,6 +2778,7 @@ impl StructureType {
                         hinge_friction_nm: s.hinge_friction_nm.filter(|_| s.post && s.hinged),
                         ratings: s.ratings,
                         ice_diameter: s.ice_diameter.map(|d| d.si()),
+                        deflection: s.deflection.map(|d| d.si()),
                     })
                 })
                 .collect::<Result<_, String>>()?,
