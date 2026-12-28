@@ -38,6 +38,14 @@ pub enum CountsWait {
     Counting,
     /// They could not be counted: why.
     Failed(String),
+    /// The points themselves could not be read again after they changed:
+    /// those here are of before.
+    NotRead {
+        /// Why.
+        why: String,
+        /// *Read again* was asked for ([`crate::cloud_reload::frame`]).
+        again: bool,
+    },
 }
 
 impl CountsWait {
@@ -47,6 +55,10 @@ impl CountsWait {
             Self::Indexing => "the index of the project's LiDAR blocks is being made (once)".into(),
             Self::Counting => "the LiDAR points are still being counted by class".into(),
             Self::Failed(e) => format!("the LiDAR points could not be counted by class: {e}"),
+            Self::NotRead { why, .. } => format!(
+                "the LiDAR points shown are of before the last change: they could not be read \
+                 again ({why}); Read again in the status bar"
+            ),
         }
     }
 }
@@ -77,14 +89,15 @@ impl Model {
     }
 
     /// Why no check may run now: the ground of the LiDAR points is not
-    /// there ([`Model::ground_waits`]), or the points per class are not
+    /// there ([`Model::ground_waits`]), or files of an import are not in
+    /// yet ([`Model::points_not_whole`]), or the points per class are not
     /// known yet: what a check says of its withheld points, and how long
     /// it may take, come from them. Nor where the class scheme meant does
     /// not read ([`Model::scheme_failed`]): a rule would look at other
     /// classes than its own. None: nothing is waited for.
     pub fn checks_wait(&self) -> Option<String> {
         self.ground_waits()
-            .or_else(|| self.points_of_before())
+            .or_else(|| self.points_not_whole())
             .or_else(|| {
                 (self.ground_points_changed()).then(|| crate::model::GroundWait::Making.words())
             })
@@ -346,6 +359,20 @@ pub fn status(ui: &mut egui::Ui, model: &mut Model) {
         crate::menu::error_label(ui, egui::RichText::new("class scheme not read").small())
             .on_hover_text(why);
     }
+    if let Some(why) = model.points_not_whole() {
+        ui.separator();
+        crate::menu::error_label(ui, egui::RichText::new("LiDAR points not whole").small())
+            .on_hover_text(why);
+    }
+    if let Some(written) = model.points_written {
+        ui.separator();
+        ui.spinner();
+        ui.label(egui::RichText::new(format!("{}…", written.words())).small())
+            .on_hover_text(
+                "No check, drawing, report or edit runs meanwhile: the points here are of before",
+            );
+        return;
+    }
     let Some(wait) = &model.counts_wait else {
         return;
     };
@@ -373,6 +400,18 @@ pub fn status(ui: &mut egui::Ui, model: &mut Model) {
                 model.counts_wait = Some(CountsWait::Counting);
             }
         }
+        CountsWait::NotRead { why, .. } => {
+            crate::menu::error_label(ui, egui::RichText::new("LiDAR points not read").small())
+                .on_hover_text(hover);
+            if ui
+                .small_button("Read again")
+                .on_hover_text("Reads the project's LiDAR points again")
+                .clicked()
+            {
+                let why = why.clone();
+                model.counts_wait = Some(CountsWait::NotRead { why, again: true });
+            }
+        }
     }
 }
 
@@ -392,7 +431,7 @@ pub fn said_instead(ui: &mut egui::Ui, model: &Model) -> bool {
         return false;
     };
     ui.horizontal_wrapped(|ui| {
-        if matches!(wait, CountsWait::Failed(_)) {
+        if matches!(wait, CountsWait::Failed(_) | CountsWait::NotRead { .. }) {
             crate::menu::error_label(ui, wait.words());
         } else {
             ui.spinner();

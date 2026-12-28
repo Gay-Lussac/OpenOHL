@@ -71,6 +71,7 @@ pub mod codec;
 pub mod copc;
 pub mod dedup;
 pub mod edit;
+pub mod importing;
 pub mod octree;
 pub mod of_spec;
 pub mod overlap;
@@ -407,7 +408,8 @@ impl Every {
 }
 
 /// Opens the point cloud of `spec`: a COPC file (`FILE.copc.laz`), or a
-/// project file's cloud (`FILE.ohl` or `FILE.ohl#name`).
+/// project file's cloud (`FILE.ohl` or `FILE.ohl#name`), as it is: to draw
+/// it. What computes with it opens it by [`of_spec::open_whole`].
 pub fn open_source(spec: &str) -> Result<Box<dyn PointSource + Send>, String> {
     let (file, name) = ohl_lidar::cloud_spec(spec);
     if copc::is_copc(file) {
@@ -443,7 +445,7 @@ pub fn visit_around_with(
     progress: Option<&ReadProgress>,
     visit: &mut dyn FnMut(f64, f64, f64, u8),
 ) -> Result<Stats, String> {
-    let source = open_source(spec)?;
+    let source = of_spec::open_whole(spec)?;
     let corridor = Corridor::new(polylines, reach);
     source.visit_with(Some(&corridor), Some(classes), budget, progress, visit)
 }
@@ -989,6 +991,7 @@ impl Store {
         budget: &Budget,
         mut progress: impl FnMut(u64, u64),
     ) -> Result<Stats, StoreError> {
+        let _one = importing::one_state(&self.conn)?;
         let run = budget.start();
         let mut wanted = [true; 256];
         if let Some(cs) = classes {
@@ -1222,9 +1225,19 @@ impl Store {
         let cloud = self.cloud_for_import(name, crs, class_scheme, chunk_size, scale)?;
         let mut stats = Stats::default();
         let mut done = overlap::Overlapped::default();
+        let files: Vec<String> = tiles.iter().map(|t| t.display().to_string()).collect();
+        self.begin_import(&cloud, &files)?;
         if overlap == overlap::Overlap::Replace && cloud.points > 0 {
-            let feet = overlap::footprints(tiles, moved)?;
-            done.withheld = self.withhold_footprints(&cloud, &feet, budget)?;
+            let withheld = overlap::footprints(tiles, moved)
+                .and_then(|feet| self.withhold_footprints(&cloud, &feet, budget));
+            done.withheld = match withheld {
+                Ok(n) => n,
+                // (It says what it withheld.)
+                Err(e) => {
+                    self.end_import(&cloud, &files)?;
+                    return Err(e);
+                }
+            };
         }
         let skip = overlap == overlap::Overlap::SkipDuplicates;
         for (k, tile) in tiles.iter().enumerate() {
@@ -1251,6 +1264,7 @@ impl Store {
         // its blocks there (of a file of a build before 2026-12-18 made
         // now, once).
         self.index_blocks()?;
+        self.end_import(&cloud, &files)?;
         Ok((self.cloud(Some(name))?, stats, done))
     }
 
@@ -1267,8 +1281,12 @@ impl Store {
         why: StoreError,
     ) -> StoreError {
         let withheld: u64 = done.withheld.values().sum();
+        let files: Vec<String> = tiles.iter().map(|t| t.display().to_string()).collect();
         if k == 0 && withheld == 0 {
-            return why;
+            return match self.end_import(cloud, &files) {
+                Ok(()) => why,
+                Err(e) => err(format!("{why}; {e}")),
+            };
         }
         let name = |t: &PathBuf| {
             t.file_name()
@@ -1299,7 +1317,8 @@ impl Store {
                 )
                 .map(|_| ())
             })
-            .and_then(|()| self.index_blocks().map(|_| ()));
+            .and_then(|()| self.index_blocks().map(|_| ()))
+            .and_then(|()| self.end_import(cloud, &files));
         if let Err(e) = after {
             said += &format!("; the cloud's summary could not be made again: {e}");
         }
@@ -1324,32 +1343,50 @@ impl Store {
         points: impl IntoIterator<Item = LidarPoint>,
         budget: &Budget,
     ) -> Result<(CloudInfo, Stats), StoreError> {
-        let run = budget.start();
         let cloud = self.cloud_for_import(name, crs, class_scheme, chunk_size, scale)?;
         let mut stats = Stats::default();
+        // (Written in parts: not whole until the last is in.)
+        let whole = ["the points given".to_owned()];
+        self.begin_import(&cloud, &whole)?;
+        let written = self.write_points(&cloud, points, budget, &mut stats);
+        self.end_import(&cloud, &whole)?;
+        written?;
+        Ok((self.cloud(Some(name))?, stats))
+    }
+
+    /// The points of [`Store::import_points`], in parts, and what is made
+    /// from them.
+    fn write_points(
+        &mut self,
+        cloud: &CloudInfo,
+        points: impl IntoIterator<Item = LidarPoint>,
+        budget: &Budget,
+        stats: &mut Stats,
+    ) -> Result<(), StoreError> {
+        let run = budget.start();
         let mut pending = HashMap::new();
         let mut held = 0usize;
         for p in points {
-            add_pending(&mut pending, &cloud, &p);
+            add_pending(&mut pending, cloud, &p);
             held += 1;
             stats.points_read += 1;
             if held >= 10_000_000 {
                 run.check()
                     .map_err(|stop| err(format!("stopped: {stop}")))?;
-                self.write_pending(&cloud, std::mem::take(&mut pending), None, None)?;
+                self.write_pending(cloud, std::mem::take(&mut pending), None, None)?;
                 stats.read += 1;
                 held = 0;
             }
         }
-        self.write_pending(&cloud, pending, None, None)?;
+        self.write_pending(cloud, pending, None, None)?;
         stats.read += 1;
-        self.update_summary(&cloud)?;
-        self.build_lod(&cloud, budget, |_, _| {})?;
+        self.update_summary(cloud)?;
+        self.build_lod(cloud, budget, |_, _| {})?;
         // A file imported into opens as one opened before: the index of
         // its blocks there (of a file of a build before 2026-12-18 made
         // now, once).
         self.index_blocks()?;
-        Ok((self.cloud(Some(name))?, stats))
+        Ok(())
     }
 
     /// Moves `cloud` into coordinate system `crs` with `transform` (points
@@ -1382,6 +1419,10 @@ impl Store {
                  moving it into another coordinate system",
                 cloud.name
             )));
+        }
+        // Nor would it be known that files of an import are missing.
+        if let Some(why) = importing::words(&self.unfinished(cloud)?) {
+            return Err(err(why));
         }
         let run = budget.start();
         let temp = format!("{} (moving to {crs})", cloud.name);
@@ -1635,6 +1676,7 @@ impl Store {
                     "INSERT INTO pointcloud_source (cloud, path, points) VALUES (?1, ?2, ?3)",
                     params![cloud.id, tile.display().to_string(), n as i64],
                 )?;
+                importing::came(&tx, cloud, &tile.display().to_string())?;
             }
         }
         tx.commit()?;
@@ -1954,6 +1996,7 @@ impl Store {
         budget: &Budget,
         visit: &mut dyn FnMut(f64, f64, f64, u8),
     ) -> Result<Stats, StoreError> {
+        let _one = importing::one_state(&self.conn)?;
         let run = budget.start();
         let mut wanted = [true; 256];
         if let Some(cs) = classes {
@@ -2031,6 +2074,7 @@ impl Store {
         budget: &Budget,
         visit: &mut dyn FnMut(f64, f64, f64, u8),
     ) -> Result<(Stats, f64), StoreError> {
+        let _one = importing::one_state(&self.conn)?;
         let run = budget.start();
         let (selected, total) = self.blocks_in(cloud, Some(area), &[true; 256])?;
         let n: u64 = selected.iter().map(|s| s.4 as u64).sum();
@@ -2082,7 +2126,9 @@ impl Store {
     }
 
     /// Calls `visit(x, y, z, class)` for the points of `cloud` inside
-    /// `area` (whole cloud without one) of `classes` (all without them).
+    /// `area` (whole cloud without one) of `classes` (all without them), all
+    /// of one state of the file, whatever is written meanwhile
+    /// ([`importing`]).
     /// Blocks outside the area or of other classes are not read; the
     /// others are decompressed in parallel, in batches.
     pub fn visit(
@@ -2107,6 +2153,7 @@ impl Store {
         progress: Option<&ReadProgress>,
         visit: &mut dyn FnMut(f64, f64, f64, u8),
     ) -> Result<Stats, StoreError> {
+        let _one = importing::one_state(&self.conn)?;
         let run = budget.start();
         let mut wanted = [true; 256];
         if let Some(cs) = classes {
@@ -2251,6 +2298,7 @@ impl Store {
         budget: &Budget,
         visit: &mut dyn FnMut(f64, f64, f64, u8),
     ) -> Result<Stats, StoreError> {
+        let _one = importing::one_state(&self.conn)?;
         let run = budget.start();
         let mut wanted = [true; 256];
         if let Some(cs) = classes {
@@ -2351,13 +2399,15 @@ impl Store {
         let mut level_stmt = self
             .conn
             .prepare("SELECT xyz FROM pointcloud_lod WHERE block = ?1 AND level = ?2")?;
+        // (Tests: small batches, to write between two of them.)
+        let batch_points = if cfg!(test) { 2_000 } else { 4_000_000 };
         let mut start = 0;
         while start < selected.len() {
             run.check()
                 .map_err(|stop| err(format!("stopped: {stop}")))?;
             let mut end = start;
             let mut points = 0;
-            while end < selected.len() && (points < 4_000_000 || end == start) {
+            while end < selected.len() && (points < batch_points || end == start) {
                 points += selected[end].1.decoded(selected[end].0.4);
                 end += 1;
             }
@@ -2654,6 +2704,9 @@ fn add_pending(pending: &mut HashMap<(i64, i64, u8), Pending>, cloud: &CloudInfo
 pub struct CloudSource {
     store: Store,
     cloud: CloudInfo,
+    /// The points it was opened for, where they must be all of them
+    /// ([`CloudSource::open_whole`]).
+    whole: Option<importing::Mark>,
 }
 
 impl CloudSource {
@@ -2661,7 +2714,35 @@ impl CloudSource {
     pub fn open(path: &Path, name: Option<&str>) -> Result<Self, StoreError> {
         let store = Store::open(path)?;
         let cloud = store.cloud(name)?;
-        Ok(Self { store, cloud })
+        Ok(Self {
+            store,
+            cloud,
+            whole: None,
+        })
+    }
+
+    /// As [`CloudSource::open`], for what is computed with the points:
+    /// refused while an import into the cloud is not finished, and every
+    /// reading after another one began or ended ([`importing`]).
+    pub fn open_whole(path: &Path, name: Option<&str>) -> Result<Self, String> {
+        let mut source = Self::open(path, name).map_err(|e| e.to_string())?;
+        let mark = source
+            .store
+            .mark(&source.cloud)
+            .map_err(|e| e.to_string())?;
+        mark.whole()?;
+        source.whole = Some(mark);
+        Ok(source)
+    }
+
+    /// What a reading sees until the answer is dropped: one state of the
+    /// file, that of the opening where the points must be whole.
+    fn one_state(&self) -> Result<Option<rusqlite::Transaction<'_>>, String> {
+        let one = importing::one_state(&self.store.conn).map_err(|e| e.to_string())?;
+        if let Some(mark) = &self.whole {
+            mark.same(&self.store.mark(&self.cloud).map_err(|e| e.to_string())?)?;
+        }
+        Ok(one)
     }
 
     /// The cloud.
@@ -2709,6 +2790,7 @@ impl PointSource for CloudSource {
         area: &Corridor,
         classes: &[u8],
     ) -> Result<Option<Box<dyn squares::BySquare>>, String> {
+        let _one = self.one_state()?;
         let all = squares::StoredSquares::new(&self.store, &self.cloud, area, classes)?;
         Ok(all.map(|s| Box::new(s) as Box<dyn squares::BySquare>))
     }
@@ -2720,6 +2802,7 @@ impl PointSource for CloudSource {
         budget: &Budget,
         visit: &mut dyn FnMut(f64, f64, f64, u8),
     ) -> Result<Stats, String> {
+        let _one = self.one_state()?;
         self.store
             .visit(&self.cloud, area, classes, budget, visit)
             .map_err(|e| e.to_string())
@@ -2733,12 +2816,14 @@ impl PointSource for CloudSource {
         progress: Option<&ReadProgress>,
         visit: &mut dyn FnMut(f64, f64, f64, u8),
     ) -> Result<Stats, String> {
+        let _one = self.one_state()?;
         self.store
             .visit_with(&self.cloud, area, classes, budget, progress, visit)
             .map_err(|e| e.to_string())
     }
 
     fn gaps(&self, area: &Corridor, noise: &[u8], budget: &Budget) -> Result<Gaps, String> {
+        let _one = self.one_state()?;
         self.store.gaps(&self.cloud, area, noise, budget)
     }
 
@@ -2757,6 +2842,7 @@ impl PointSource for CloudSource {
         budget: &Budget,
         visit: &mut dyn FnMut(f64, f64, f64, u8),
     ) -> Result<(Stats, f64), String> {
+        let _one = self.one_state()?;
         self.store
             .visit_share(&self.cloud, area, most, budget, visit)
             .map_err(|e| e.to_string())
@@ -2771,6 +2857,7 @@ impl PointSource for CloudSource {
         budget: &Budget,
         visit: &mut dyn FnMut(f64, f64, f64, u8),
     ) -> Result<Stats, String> {
+        let _one = self.one_state()?;
         let share = share.clamp(1e-9, 1.0);
         let level = (0..=LOD_LEVELS)
             .rev()

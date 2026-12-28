@@ -736,6 +736,79 @@ fn points_that_end_beside_the_wires_are_said() {
     );
 }
 
+/// A command that computes with a project's points while another program
+/// imports into it, half of the files in: refused, naming the file not in
+/// (before 2026-12-28: "all checked", a tree in the second file left out);
+/// the same command afterwards finds the tree. What does not read the points
+/// runs.
+#[test]
+fn a_cloud_being_imported_into_is_not_checked() {
+    let d = Dir::new("importing");
+    d.write("l.ohl.json", &line(&[&[0.0, 300.0]], &[0.0]));
+    d.write("w.ohlwc", CASES);
+    d.write(
+        "r.ohlr",
+        &rules(
+            "[[rule]]\nname = \"Trees\"\ntarget = \"points\"\nclasses = [5]\n\
+             radial = \"12 m\"\n",
+        ),
+    );
+    let budget = ohl_core::budget::Budget::new();
+    let mut ground = vec![point(150.0, 0.0, 1.0, 5)];
+    for i in -20..=120 {
+        for j in -25..=25 {
+            ground.push(point(3.0 * f64::from(i), 3.0 * f64::from(j), 0.0, 2));
+        }
+    }
+    let tiles = ["a.las", "b.las"].map(|n| d.0.join(n));
+    ohl_lidar::classify::write_las(&tiles[0], &ground, &budget).unwrap();
+    let tree = [point(150.0, 3.0, 25.0, 5)];
+    ohl_lidar::classify::write_las(&tiles[1], &tree, &budget).unwrap();
+    let rules = ["--rules", "r.ohlr", "--weather", "w.ohlwc"];
+    let zones = [
+        "zones",
+        "l.ohl.json",
+        "--measure",
+        "radial",
+        "--cloud",
+        "c.ohl",
+    ];
+    let checks = || {
+        [
+            d.run(&[&["line", "l.ohl.json", "--pointcloud", "c.ohl"], &rules[..]].concat()),
+            d.run(&[&zones[..], &rules].concat()),
+        ]
+    };
+    let mut during = Vec::new();
+    ohl_pointcloud::Store::open(&d.0.join("c.ohl"))
+        .unwrap()
+        .import_tiles("c", &tiles, "", None, 64.0, 0.001, &budget, |k, _, _| {
+            if k == 0 {
+                during.extend(checks());
+                let copy = ["pointcloud", "export", "c.ohl", "--out", "c.laz"];
+                during.push(run_bare(&d.0, &copy));
+                let (code, text) = run_bare(&d.0, &["pointcloud", "info", "c.ohl"]);
+                assert_eq!(code, 0, "{text}");
+                assert!(
+                    text.contains("NOT WHOLE") && text.contains("b.las"),
+                    "{text}"
+                );
+            }
+        })
+        .unwrap();
+    assert_eq!(during.len(), 3);
+    for (code, text) in &during {
+        assert_ne!(*code, 0, "{text}");
+        assert!(text.contains("b.las of an import not in yet"), "{text}");
+    }
+    assert!(during[..2].iter().all(|(_, t)| t.contains("NOT CHECKED")));
+    assert!(!d.0.join("c.laz").exists());
+    for (code, text) in checks() {
+        assert_eq!(code, 1, "{text}");
+        assert!(!text.contains("not in yet"), "{text}");
+    }
+}
+
 /// A rule for the vehicles on a road (80 coded points) of a voltage that no
 /// wire has checks none of them: said as unchecked, and that the rule does
 /// not apply; one of the wires' 220 kV checks them.

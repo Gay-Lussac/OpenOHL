@@ -101,9 +101,6 @@ impl GroundWait {
     }
 }
 
-/// What is said where the ground is needed while the cloud is read again.
-const CLOUD_READ_AGAIN: &str = "the LiDAR points are still being read again after the import";
-
 /// What one user shows of a project — the ground surface used and the
 /// others shown, the LiDAR classes hidden and the share of points shown.
 /// Remembered on this computer, per project file; never written to the
@@ -1142,10 +1139,16 @@ pub struct Model {
     /// The ground of the LiDAR points that is not there yet, or could not
     /// be made: what needs it waits, and says so ([`Model::ground_waits`]).
     pub ground_wait: Option<GroundWait>,
-    /// The point cloud is being read again after an import
-    /// ([`crate::cloud_reload`]): the points here, and a ground made of
-    /// them, are of before it ([`Model::ground_waits`]).
-    pub cloud_read_again: bool,
+    /// The project's points are being written, or read again after an
+    /// import: those here, and a ground made of them, are of before it
+    /// ([`Model::ground_waits`], [`crate::cloud_watch`]).
+    pub points_written: Option<crate::cloud_watch::PointsWritten>,
+    /// What the project file said of the cloud as the points here were
+    /// read (none: a model without a project's cloud).
+    pub points_seen: Option<crate::cloud_watch::Seen>,
+    /// The imports noticed while the project is open: what is read from the
+    /// files imported ([`Model::scan_times`]) is of before the last one.
+    pub imports: u64,
     /// The terrain surface being read that is to be the ground, or that of
     /// the checks ([`crate::surfaces`]): the ground here is another one, or
     /// the surface as it was before ([`Model::ground_waits`]).
@@ -3187,7 +3190,9 @@ impl Model {
             points_changed: None,
             ground_from_lidar: self.ground_from_lidar,
             ground_wait: self.ground_wait.clone(),
-            cloud_read_again: self.cloud_read_again,
+            points_written: self.points_written,
+            points_seen: self.points_seen.clone(),
+            imports: self.imports,
             surface_read: self.surface_read.clone(),
             ground_tiles: self.ground_tiles.clone(),
             revisions: self.revisions.copy(),
@@ -3417,24 +3422,32 @@ fn load_cases(sources: &Sources) -> Result<Vec<WeatherCase>, String> {
 impl Model {
     /// Why what needs the ground must wait: the ground of the LiDAR points
     /// is still being made, or could not be made ([`Model::ground_wait`]),
-    /// or its points are being read again after an import, or the terrain
-    /// surface that is the ground is being read. None: the ground
-    /// is there and is that of the points now, or the project has none.
+    /// or the terrain surface that is the ground is being read; or points
+    /// are being imported, from the start of the import until they are read
+    /// ([`Model::points_written`]). None: the ground is there and is that of
+    /// the points now, or the project has none.
     ///
     /// Asked by everything that computes with the ground or edits by it
     /// ([`Model::can_edit`], the checks' Run, the drawings): without it
     /// they would take the project for one without a ground.
     pub fn ground_waits(&self) -> Option<String> {
+        self.edits_wait()
+            .or_else(|| self.points_not_whole().filter(|_| self.ground_of_points()))
+    }
+
+    /// [`Model::ground_waits`] but for an import by another program: the
+    /// files missing may be imported.
+    pub(crate) fn edits_wait(&self) -> Option<String> {
+        use crate::cloud_counts::CountsWait::NotRead;
+        let of_points = self.ground_of_points();
         (self.surface_read.as_ref())
             .map(|n| format!("the terrain surface \"{n}\" is still being read"))
             .or_else(|| self.ground_wait.as_ref().map(GroundWait::words))
-            .or_else(|| self.points_of_before().filter(|_| self.ground_of_points()))
-    }
-
-    /// That the points here are of before an import, their reading again
-    /// under way ([`crate::cloud_reload`]).
-    pub fn points_of_before(&self) -> Option<String> {
-        self.cloud_read_again.then(|| CLOUD_READ_AGAIN.to_owned())
+            .or_else(|| self.points_written.map(|w| w.words()))
+            .or_else(|| {
+                let failed = |w: &&_| of_points && matches!(w, NotRead { .. });
+                self.counts_wait.as_ref().filter(failed).map(|w| w.words())
+            })
     }
 
     /// Whether the ground is, or is to be, the one made from the LiDAR
@@ -4865,6 +4878,8 @@ pub struct CloudRead {
     /// The ground asked for is left to be made after the opening
     /// ([`Sources::ground_later`]).
     pub ground_later: bool,
+    /// What the project file said of the cloud before it was read.
+    pub seen: crate::cloud_watch::Seen,
 }
 
 /// A survey file's points and how the class scheme's survey codes sort
@@ -5038,6 +5053,11 @@ pub fn read_cloud(
         }
         None => None,
     };
+    let mut seen = crate::cloud_watch::Seen::now(&sources.file, cloud.as_deref())?;
+    if cloud.is_none() {
+        // (None is read here: one that came just now is another one.)
+        seen.mark = None;
+    }
     let mut points = Vec::new();
     let mut class_counts: Vec<(u8, u64)> = Vec::new();
     let mut counts_wait = None;
@@ -5255,6 +5275,7 @@ pub fn read_cloud(
         scheme_failed,
         ground,
         ground_later,
+        seen,
     })
 }
 
@@ -5585,6 +5606,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         scheme_failed,
         ground: lidar_ground,
         ground_later,
+        seen: points_seen,
     } = read_cloud(
         &sources,
         &line,
@@ -5813,7 +5835,9 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         points_changed: None,
         ground_from_lidar,
         ground_wait: None,
-        cloud_read_again: false,
+        points_written: None,
+        points_seen: Some(points_seen),
+        imports: 0,
         surface_read: None,
         ground_tiles: None,
         revisions: Default::default(),

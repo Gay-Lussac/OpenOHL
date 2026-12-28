@@ -273,6 +273,8 @@ pub struct Job {
     /// (an import; decided 2026-11-14: no longer the whole project opened
     /// again).
     pub refresh: bool,
+    /// The reading again was begun.
+    pub taken: bool,
 }
 
 impl std::fmt::Debug for Job {
@@ -308,6 +310,7 @@ impl Job {
             progress: (String::new(), 0.0),
             done: None,
             refresh,
+            taken: false,
         }
     }
 
@@ -332,7 +335,10 @@ impl Job {
 /// The project file and point clouds of a model (`Err`: why there is no
 /// project to import into).
 fn project_of(model: &Model) -> Result<(PathBuf, Vec<String>), String> {
-    model.can_edit()?;
+    // (Also where files of another import are missing: they may be imported
+    // here.)
+    model.may_write()?;
+    model.edits_wait().map_or(Ok(()), Err)?;
     if model.remote.is_some() {
         return Err(
             "joined on a server: point clouds are imported on the hosting computer, into the \
@@ -846,6 +852,7 @@ pub(crate) fn export(
     let started = std::time::Instant::now();
     let store = ohl_pointcloud::Store::open(file).map_err(|e| e.to_string())?;
     let cloud = store.cloud(name).map_err(|e| e.to_string())?;
+    whole(&store, &cloud)?;
     let budget = ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(7200));
     let stats = store
         .export_las(&cloud, path, classes, area, &budget, |done, total| {
@@ -873,6 +880,13 @@ pub(crate) fn export(
     ))
 }
 
+/// Refused where files of an import are not in the cloud yet: what is
+/// written would be a part of it without a word.
+fn whole(store: &ohl_pointcloud::Store, cloud: &ohl_pointcloud::CloudInfo) -> Result<(), String> {
+    let files = store.unfinished(cloud).map_err(|e| e.to_string())?;
+    ohl_pointcloud::importing::words(&files).map_or(Ok(()), Err)
+}
+
 /// The job's window: progress, then its report (Close).
 pub fn job_window(ctx: &egui::Context, job: &mut Job) -> bool {
     job.poll();
@@ -898,7 +912,7 @@ pub fn job_window(ctx: &egui::Context, job: &mut Job) -> bool {
             Some(Ok(report)) => {
                 crate::menu::message(ui, report.as_str(), None);
                 if job.refresh {
-                    ui.label("What was imported is shown in the views now.");
+                    ui.label("What was imported is read into the views now.");
                 }
                 close = ui.button("Close").clicked();
             }

@@ -2056,7 +2056,7 @@ fn run(
         let Some(spec) = cloud.as_deref().filter(|_| !wanted.is_empty()) else {
             return Ok(None);
         };
-        ohl_pointcloud::open_source(spec)?
+        ohl_pointcloud::of_spec::open_whole(spec)?
             .gaps(&ohl_lidar::Corridor::new(chords, width), noise, &budget)
             .map(Some)
     };

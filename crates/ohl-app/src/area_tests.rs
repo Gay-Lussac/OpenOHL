@@ -461,6 +461,10 @@ fn points_withheld_from_the_window_and_restored() {
         r.model.point_entries.insert(seq, 30);
         r.perform(crate::edit::Action::Undo);
         assert!(r.points_run.is_some(), "the undo in the background");
+        // Nothing is computed from points being written.
+        let why = r.model.checks_wait().expect("the checks wait");
+        assert!(why.contains("still being applied"), "{why}");
+        assert_eq!(r.model.ground_waits(), Some(why));
     }
     wait(&mut h);
     crate::tests::settle(&mut h);

@@ -17,13 +17,16 @@ use std::collections::BTreeSet;
 use eframe::egui;
 
 use crate::app::Ready;
+use crate::cloud_counts::CountsWait;
+use crate::cloud_watch::PointsWritten;
 use crate::model::CloudRead;
 use crate::scene::Layer;
 
 /// The point cloud and what was said reading it.
 pub type Read = (CloudRead, Vec<String>);
 
-/// Starts reading the project's point cloud again (an import done).
+/// Starts reading the project's point cloud again (an import done, or a
+/// reading that failed asked for again).
 pub fn start(ctx: &egui::Context, r: &mut Ready) {
     // One under way read what was there before this import: its answer is
     // not taken (2026-12-28: this one was not begun, and the points of the
@@ -43,17 +46,24 @@ pub fn start(ctx: &egui::Context, r: &mut Ready) {
         })?;
         Ok((read, log))
     });
-    r.model.cloud_read_again = true;
+    r.model.points_written = Some(PointsWritten::Reading);
 }
 
-/// Takes the points read, once they are.
-pub fn frame(r: &mut Ready) {
+/// Takes the points read, once they are; begins the reading *Read again*
+/// asked for.
+pub fn frame(ctx: &egui::Context, r: &mut Ready) {
+    if let Some(CountsWait::NotRead { again, .. }) = &mut r.model.counts_wait
+        && std::mem::take(again)
+    {
+        start(ctx, r);
+        return;
+    }
     let running = r.cloud_reload.running();
     r.cloud_reload.poll();
     if !running || r.cloud_reload.running() {
         return;
     }
-    r.model.cloud_read_again = false;
+    r.model.points_written = None;
     let answer = r.cloud_reload.result.take();
     match answer.unwrap_or_else(|| Err("the work stopped".into())) {
         Ok((read, log)) => apply(r, read, log),
@@ -61,9 +71,11 @@ pub fn frame(r: &mut Ready) {
         // them is out of date, and no check runs on them.
         Err(e) => {
             let m = &mut r.model;
-            m.counts_wait = Some(crate::cloud_counts::CountsWait::Failed(e.clone()));
-            m.revisions.points = crate::revision::fresh();
-            m.revisions.ground_points = crate::revision::fresh();
+            m.counts_wait = Some(CountsWait::NotRead {
+                why: e.clone(),
+                again: false,
+            });
+            m.import_noticed();
             r.status = Some((format!("the imported points were not read: {e}"), true));
         }
     }
@@ -71,7 +83,6 @@ pub fn frame(r: &mut Ready) {
 
 /// Puts `read` in the model and tells the views.
 pub fn apply(r: &mut Ready, read: CloudRead, log: Vec<String>) {
-    use std::hash::{Hash, Hasher};
     let m = &mut r.model;
     // Every class there was or is: drawn again.
     // (Any of them where they are not counted yet.)
@@ -97,11 +108,8 @@ pub fn apply(r: &mut Ready, read: CloudRead, log: Vec<String>) {
     m.log.extend(log);
     // The points are others: what was computed from them is out of date
     // (a new revision, never the one before).
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    (&m.cloud, &m.class_counts, m.cloud_points, n).hash(&mut h);
-    let mark = h.finish() | 1;
-    m.revisions.points = m.revisions.points.wrapping_add(mark);
-    m.revisions.ground_points = m.revisions.ground_points.wrapping_add(mark);
+    m.points_seen = Some(read.seen);
+    m.import_noticed();
     m.points_changed = Some(crate::lidar_edit::PointsChanged {
         classes,
         moved: Vec::new(),

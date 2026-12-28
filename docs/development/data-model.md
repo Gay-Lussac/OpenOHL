@@ -4687,7 +4687,7 @@ are missing (`CREATE TABLE IF NOT EXISTS`):
 | Opened by | Its tables | Schema number |
 |---|---|---|
 | `ohl_session::Session::open` | `ols_meta`, `session_user`, `model_object`, `oplog`, `spatial_index`, `surface`, `vc_blob`, `vc_revision`, `vc_ref`, `edit_grant`, `vc_review`, `vc_review_note`, `vc_change`, `vc_route_revision`, `vc_route_ref`, `vc_snapshot` | `ols_meta` `session_schema` = `8` (`ohl_session::SCHEMA_VERSION`) |
-| `ohl_pointcloud::Store::open` | `pointcloud`, `pointcloud_source`, `pointcloud_block`, `pointcloud_lod` (and `ols_meta`, if missing); the index of the blocks in a store without blocks (2026-12-18; an older file's by `Store::index_blocks` at its first opening in OHL-Design); `pointcloud_note` made by the first note kept (2026-12-07); `pointcloud_withheld` made by the first point withheld (2026-12-13); `pointcloud_digest` and its triggers made by the first digest of a block kept (2026-12-19, `ohl_pointcloud::squares`) | `ols_meta` `pointcloud_schema` = `2` |
+| `ohl_pointcloud::Store::open` | `pointcloud`, `pointcloud_source`, `pointcloud_block`, `pointcloud_lod` (and `ols_meta`, if missing); the index of the blocks in a store without blocks (2026-12-18; an older file's by `Store::index_blocks` at its first opening in OHL-Design); `pointcloud_note` made by the first note kept (2026-12-07); `pointcloud_withheld` made by the first point withheld (2026-12-13); `pointcloud_digest` and its triggers made by the first digest of a block kept (2026-12-19, `ohl_pointcloud::squares`); `pointcloud_importing` made by the first import (2026-12-28) | `ols_meta` `pointcloud_schema` = `2` |
 | `ohl_background::Store::open` | `background_image`, `background_tile`, `background_drawing`, `background_layer` (2026-10-25) | none (tables only added) |
 | `ohl_background::height::HeightStore::open` | `height_model`, `height_tile` (2026-12-15); `height_tile_import` only while an import runs | none (tables only added) |
 | `ohl_background::photo::PhotoStore::open` | `photo_model`, `photo_tile`, `photo_file`, `photo_todo`, `background_credit` (2026-12-27); so far only in a server's background file | none (tables only added) |
@@ -4912,6 +4912,9 @@ pointcloud_digest (block INTEGER PRIMARY KEY, sha BLOB NOT NULL) -- optional (20
                   -- triggers pointcloud_digest_inserted / _written / _deleted on pointcloud_block
 pointcloud_note   (cloud INTEGER NOT NULL REFERENCES pointcloud(id) ON DELETE CASCADE,
                    note TEXT NOT NULL, added TEXT NOT NULL DEFAULT (datetime('now')))
+pointcloud_importing (cloud INTEGER NOT NULL REFERENCES pointcloud(id) ON DELETE CASCADE,
+                   path TEXT NOT NULL,                 -- optional (2026-12-28)
+                   began TEXT NOT NULL DEFAULT (datetime('now')))
 pointcloud_withheld (id INTEGER PRIMARY KEY,           -- optional (2026-12-13, O41)
                    cloud INTEGER NOT NULL REFERENCES pointcloud(id) ON DELETE CASCADE,
                    cx INTEGER NOT NULL, cy INTEGER NOT NULL, class INTEGER NOT NULL,
@@ -5104,6 +5107,18 @@ background_credit (kind TEXT PRIMARY KEY, credit TEXT NOT NULL)
   `id` or `xyz` written, or deleted; they are in the file, so any build
   keeps the table right. No format change, the schema number stays 2;
   files without it read as before.
+  `pointcloud_importing` (2026-12-28, optional: made by the first import,
+  `ohl_pointcloud::importing`): the files of an import that are not in yet.
+  Every file gets its row before anything of the import is written, points
+  withheld for it included, and loses it in the transaction that writes its
+  points; an import that ends, well or with an error it says, leaves none.
+  While a cloud has a row nothing is computed with it
+  (`of_spec::open_whole`, `Model::points_not_whole`). Rows left by a program
+  that was closed go when these files are imported, or with the end of
+  another import three hours after they were written (an import stops after
+  two). No format change, the schema number stays 2: files without the table
+  read as before, older builds ignore it (they compute with a part of the
+  points, as before).
   `pointcloud_withheld` (2026-12-13, O41, optional: made with the first
   point withheld, so files without it read as before and the schema
   number stays 2): the **withheld** points (deleted as withheld, the LAS

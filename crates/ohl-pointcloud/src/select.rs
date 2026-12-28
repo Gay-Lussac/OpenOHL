@@ -879,6 +879,7 @@ impl crate::Store {
         collect: bool,
         watch: Option<&Watch>,
     ) -> Result<(Counts, Vec<Picked>), StoreError> {
+        let _one = crate::importing::one_state(&self.conn)?;
         let cloud = cloud_named(&self.conn, name)?;
         evaluate(&self.conn, &cloud, sel, surfaces, of, collect, watch)
     }

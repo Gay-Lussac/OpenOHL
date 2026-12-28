@@ -740,6 +740,7 @@ impl crate::Store {
         name: &str,
         keys: &[(i64, i64, u8)],
     ) -> Result<Vec<Vec<StoredPoint>>, StoreError> {
+        let _one = crate::importing::one_state(&self.conn)?;
         let cloud = cloud_named(&self.conn, name)?;
         block_points(&self.conn, &cloud, keys, false)
     }
@@ -750,6 +751,7 @@ impl crate::Store {
         name: &str,
         keys: &[(i64, i64, u8)],
     ) -> Result<Vec<Vec<StoredPoint>>, StoreError> {
+        let _one = crate::importing::one_state(&self.conn)?;
         let cloud = cloud_named(&self.conn, name)?;
         block_points(&self.conn, &cloud, keys, true)
     }
@@ -775,6 +777,7 @@ impl crate::Store {
         class: Option<u8>,
         within: f64,
     ) -> Result<Option<(StoredPoint, u64)>, StoreError> {
+        let _one = crate::importing::one_state(&self.conn)?;
         let cloud = cloud_named(&self.conn, name)?;
         find_point(&self.conn, &cloud, at, class, within)
     }

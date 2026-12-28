@@ -49,8 +49,57 @@ heights kept — a datum shift through the two systems' Helmert parameters
 …*; kept in the cloud's notes too), with a warning for each file lying
 far from the line (read anyway), for a coordinate or height system not
 given in the files (below) and for a class scheme not used; *What was
-imported is shown in the views now.* — the points are read again in the
-background, the project staying open. **Close** closes it.
+imported is read into the views now.* — the points are read again in the
+background at once, the project staying open. **Close** closes the window
+(the reading does not wait for it).
+
+### While points are imported
+
+Since 2026-12-28 (built, in active development, not approved yet). From the
+start of the import until its points are read, the points, and a ground made
+of them, are of before it:
+
+- no check, report or drawing runs (**Run** grey with the reason), and the
+  project is not edited; **Undo** and **Redo** wait too. The status bar says
+  *LiDAR points are still being imported into the project…*;
+- every result on the points is **out of date** from the start on, and so are
+  the [times of scan](as-built-wires.md#4-time-of-scan);
+- moving the views, selecting and choosing the routes worked on do not wait.
+
+The same holds while an action on many points
+([Edit LiDAR points](tools-terrain.md#edit-lidar-points)) runs in the
+background.
+
+**Another program importing into the open project** (a second window,
+`ohl pointcloud import`) is noticed within a second or so: the files go in one
+by one, each whole, so the project would hold a part of the points. The
+status bar says **LiDAR points not whole**, with the file still to come on
+hover; the checks wait, and where the ground is made of the points the
+drawings and edits too. When that import ends its points are read by
+themselves. An import begun less than about a second ago is not known yet: a
+check started in that moment is marked out of date as soon as it is.
+
+An `ohl` command that computes with the points refuses meanwhile, status not
+0: *NOT CHECKED: the point cloud is not whole: b.laz of an import not in yet
+…*. It refuses as well where an import began or ended while it was reading.
+So do both exports to LAS, LAZ and COPC. `ohl pointcloud info` says **NOT WHOLE**.
+
+**An import cut off** (its program closed, the computer switched off) leaves
+the project in that state, and the checks go on waiting. Import the same files
+again with **skip duplicates**: the import window works meanwhile. Edits are
+possible again three hours after the import began. Files that are not wanted
+any more are forgotten by any other import ending after those three hours.
+
+**Read again.** Where the points cannot be read again after an import (the
+file locked or moved away), the status bar says **LiDAR points not read** with
+the reason on hover, and everything on the points waits. **Read again** beside
+it reads them again.
+
+**Joined to a server**, points are imported on the hosting computer; a copy
+joined before keeps the points it came with until it joins again. An edit of
+points by somebody else arrives by itself, and the ground made of them is
+waited for ([The ground after the points
+change](terrain.md#the-ground-made-after-the-opening)).
 
 ### The files' coordinate systems
 

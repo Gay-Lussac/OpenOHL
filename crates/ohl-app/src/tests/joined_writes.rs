@@ -25,11 +25,16 @@ pub(super) fn served(
     let file = model.sources.file.clone();
     drop(model);
     prepare(&mut ohl_session::Session::open(&file).unwrap());
+    (serve(&file), file)
+}
+
+/// The project `file` on a server.
+pub(super) fn serve(file: &Path) -> Server {
     let options = Options {
         bind: "127.0.0.1:0".parse().unwrap(),
         ..Default::default()
     };
-    (Server::start(&file, options).unwrap(), file)
+    Server::start(file, options).unwrap()
 }
 
 /// `user` joined to `server` in a window of their own.

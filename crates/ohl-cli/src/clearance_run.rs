@@ -525,7 +525,7 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
     let source: Option<Box<dyn ohl_pointcloud::PointSource>> = match (o.pointcloud, o.lidar) {
         // A project's cloud or a COPC file.
         (Some(spec), _) => {
-            Some(ohl_pointcloud::open_source(spec)? as Box<dyn ohl_pointcloud::PointSource>)
+            Some(ohl_pointcloud::of_spec::open_whole(spec)? as Box<dyn ohl_pointcloud::PointSource>)
         }
         (None, Some(dir)) => Some(Box::new(ohl_pointcloud::TileSource {
             tiles: ohl_lidar::tiles_in(dir).map_err(|e| e.to_string())?,

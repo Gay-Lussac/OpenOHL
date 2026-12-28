@@ -2005,6 +2005,9 @@ fn pointcloud(command: PointcloudCommand) -> ExitCode {
                 let started = std::time::Instant::now();
                 let store = ohl_pointcloud::Store::open(&file).map_err(|e| e.to_string())?;
                 let cloud = store.cloud(name.as_deref()).map_err(|e| e.to_string())?;
+                // (A part of the points would be written without a word.)
+                let missing = store.unfinished(&cloud).map_err(|e| e.to_string())?;
+                ohl_pointcloud::importing::words(&missing).map_or(Ok(()), Err)?;
                 let area = (area.len() == 4).then(|| ([area[0], area[1]], [area[2], area[3]]));
                 // Exit clause: ~1 µs per point for LAZ; 2 h is far beyond.
                 let budget = ohl_core::budget::Budget::new()
@@ -2087,6 +2090,10 @@ fn pointcloud(command: PointcloudCommand) -> ExitCode {
                     );
                     for n in store.notes(&cloud).map_err(|e| e.to_string())? {
                         println!("  note: {n}");
+                    }
+                    let missing = store.unfinished(&cloud).map_err(|e| e.to_string())?;
+                    if let Some(why) = ohl_pointcloud::importing::words(&missing) {
+                        println!("  NOT WHOLE: {why}");
                     }
                     let lod = store.has_lod(&cloud).map_err(|e| e.to_string())?;
                     println!(

@@ -206,6 +206,7 @@ impl Store {
         noise: &[u8],
         budget: &Budget,
     ) -> Result<Gaps, String> {
+        let _one = crate::importing::one_state(&self.conn).map_err(|e| e.to_string())?;
         let run = budget.start();
         let look = Look::at(area);
         let counts = counted(noise);

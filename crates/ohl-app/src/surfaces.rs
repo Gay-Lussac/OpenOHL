@@ -1461,7 +1461,7 @@ fn build_from_lidar(
 ) -> Result<Vec<String>, String> {
     // A project's cloud or a COPC file: only the blocks (nodes) of the
     // classes chosen in the corridor are read.
-    let source = ohl_pointcloud::open_source(cloud)?;
+    let source = ohl_pointcloud::of_spec::open_whole(cloud)?;
     let ground: Vec<u8> = match &build.classes {
         Some(c) => c.iter().copied().collect(),
         None => scheme.codes_with_role("ground"),

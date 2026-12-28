@@ -966,7 +966,8 @@ the ground is made again, on a small line too. From the change on
   ground is there;
 - what needs the ground **waits** for the new one, as at the opening: Run
   grey with the reason, the wire clearance check started by itself
-  afterwards, the project not edited (**Undo** works);
+  afterwards, the project not edited (**Undo** works, but not [while points
+  are imported](lidar-points.md#while-points-are-imported));
 - the views go on drawing the ground of before until the new one comes.
 
 The wait was 2 seconds on a 20 km line with 20 million LiDAR points; it grows

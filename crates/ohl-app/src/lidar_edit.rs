@@ -708,6 +708,9 @@ pub fn start(
     if r.points_run.is_some() {
         return Err(BUSY.into());
     }
+    if let Some(written) = r.model.points_written {
+        return Err(written.words());
+    }
     let mut e = match std::mem::replace(&mut r.model.editing, Err(BUSY.into())) {
         Ok(e) => e,
         Err(why) => {
@@ -740,6 +743,7 @@ pub fn start(
         });
         (e, out)
     });
+    r.model.points_written = Some(crate::cloud_watch::PointsWritten::Applying);
     r.points_run = Some(PointsRun {
         what,
         points,
@@ -800,6 +804,7 @@ fn run_frame(ctx: &egui::Context, r: &mut crate::app::Ready) {
         return;
     }
     let mut run = r.points_run.take().expect("a run");
+    r.model.points_written = None;
     let joined = run.handle.take().expect("a thread").join();
     let Ok((e, out)) = joined else {
         r.model.editing = Err("an action on LiDAR points failed: open the project again".into());
@@ -900,7 +905,10 @@ impl Model {
             // everything on them is out of date, no check runs until they
             // are read again.)
             Err(e) => {
-                self.counts_wait = Some(crate::cloud_counts::CountsWait::Failed(e.to_string()));
+                self.counts_wait = Some(crate::cloud_counts::CountsWait::NotRead {
+                    why: e.to_string(),
+                    again: false,
+                });
                 self.revisions.points = crate::revision::fresh();
                 self.revisions.ground_points = crate::revision::fresh();
                 return;
@@ -1607,9 +1615,14 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
     // ground classes chosen, ground points classified): built from the
     // LiDAR ground classes, once for each revision of the ground points
     // and set of ground classes.
+    // (None is made of a part of the points while they are imported: it is
+    // made once they are read.)
     if r.model.ground.is_some() {
         r.lidar_ground_tried = None;
-    } else if r.model.ground_source.is_empty() && r.model.cloud.is_some() {
+    } else if r.model.points_written != Some(crate::cloud_watch::PointsWritten::Importing)
+        && r.model.ground_source.is_empty()
+        && r.model.cloud.is_some()
+    {
         let tried = (
             r.model.revisions.ground_points,
             r.model.scheme.codes_with_role("ground"),

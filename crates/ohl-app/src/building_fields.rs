@@ -1250,7 +1250,7 @@ fn find(
         })
         .collect();
     let cloud = match cloud {
-        Some(c) => Some(ohl_pointcloud::open_source(c)?),
+        Some(c) => Some(ohl_pointcloud::of_spec::open_whole(c)?),
         None => None,
     };
     let cloud_ref = cloud

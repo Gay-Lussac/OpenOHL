@@ -39,6 +39,7 @@ mod clearance_zones;
 mod clipping_offsets;
 mod cloud_counts;
 mod cloud_reload;
+mod cloud_watch;
 mod codes;
 mod color_tool;
 mod connect;
@@ -259,6 +260,8 @@ mod glyph_tests;
 mod ground_lines_tests;
 #[cfg(test)]
 mod handle_tests;
+#[cfg(test)]
+mod import_waits_tests;
 #[cfg(test)]
 mod lidar_tests;
 #[cfg(test)]

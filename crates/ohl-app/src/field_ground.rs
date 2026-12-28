@@ -168,7 +168,7 @@ impl Source {
                         "ground from the survey: no LiDAR class with the role ground".into(),
                     );
                 }
-                let source = ohl_pointcloud::open_source(&cloud)?;
+                let source = ohl_pointcloud::of_spec::open_whole(&cloud)?;
                 let mut cells = ohl_lidar::LowestPerCell::new(Some(1.0));
                 // Exit clause: ten minutes is far beyond a line's corridor.
                 let budget =

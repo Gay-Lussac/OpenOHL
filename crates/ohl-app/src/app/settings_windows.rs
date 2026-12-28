@@ -927,7 +927,8 @@ pub(super) fn history_window(ctx: &egui::Context, r: &mut Ready) {
 
 /// The Import / Export LAS/LAZ windows and the job they started.
 pub(super) fn survey_io_windows(ctx: &egui::Context, r: &mut Ready) {
-    crate::cloud_reload::frame(r);
+    crate::cloud_watch::frame(ctx, r);
+    crate::cloud_reload::frame(ctx, r);
     if let Some(d) = &mut r.survey_import {
         let mut open = true;
         if let Some(job) = d.ui(ctx, &r.model, &mut open) {
@@ -948,17 +949,27 @@ pub(super) fn survey_io_windows(ctx: &egui::Context, r: &mut Ready) {
             r.survey_export = None;
         }
     }
-    if let Some(job) = &mut r.survey_job
-        && crate::survey_io::job_window(ctx, job)
+    // From the start of an import nothing runs on the points of before.
+    if r.model.points_written.is_none()
+        && (r.survey_job.as_ref()).is_some_and(|j| j.refresh && !j.taken)
     {
+        crate::cloud_watch::begun(r);
+    }
+    if let Some(job) = &mut r.survey_job {
+        let closed = crate::survey_io::job_window(ctx, job);
         // An import ended: the cloud's points read again into the views, the
-        // project left open (decided 2026-11-14). One that failed too: the
-        // files before the one that failed are in, and the points replaced
-        // are withheld.
-        if job.refresh && job.done.is_some() {
+        // project left open (decided 2026-11-14), at once (2026-12-28: once
+        // its window was closed, and until then checks ran on the points of
+        // before). One that failed too: the files before the one that failed
+        // are in, and the points replaced are withheld.
+        let ended = job.refresh && job.done.is_some();
+        if ended && !job.taken {
+            job.taken = true;
             crate::cloud_reload::start(ctx, r);
         }
-        r.survey_job = None;
+        if closed {
+            r.survey_job = None;
+        }
     }
 }
 

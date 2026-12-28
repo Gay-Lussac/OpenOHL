@@ -121,6 +121,19 @@ pub struct WireFitWindow {
     pub(crate) scan: Job<ScanTimes>,
     /// The answer of `scan` given to the model (its generation).
     scan_given: u64,
+    /// The imports noticed when `scan` was asked for ([`Model::imports`]).
+    scan_of: u64,
+}
+
+/// What is put before a time of scan read before an import: it may be that
+/// of other files than the points now.
+const OUT_OF_DATE: &str = "out of date (files imported since): ";
+
+/// Marks a section's time of scan, once.
+pub(crate) fn scan_out_of_date(words: &mut String) {
+    if !words.starts_with(OUT_OF_DATE) {
+        words.insert_str(0, OUT_OF_DATE);
+    }
 }
 
 /// The time of scan per section, in words, and what was not read.
@@ -150,6 +163,7 @@ impl Default for WireFitWindow {
             job: Job::default(),
             scan: Job::default(),
             scan_given: 0,
+            scan_of: 0,
         }
     }
 }
@@ -258,6 +272,9 @@ impl WireFitWindow {
         self.scan_given = self.scan.generation;
         if let Some(Ok(r)) = &self.scan.result {
             model.scan_times = r.sections.iter().cloned().collect();
+            if self.scan_of != model.imports {
+                (model.scan_times.values_mut()).for_each(scan_out_of_date);
+            }
         }
     }
 
@@ -266,6 +283,13 @@ impl WireFitWindow {
     /// its spans, from the files the cloud was imported from, in the
     /// background.
     pub(crate) fn start_scan(&mut self, model: &Model, ctx: &egui::Context) {
+        // (A part of the files while they are imported.)
+        let waits = model.points_written.map(|w| w.words());
+        if let Some(why) = waits.or_else(|| model.points_not_whole()) {
+            self.scan.result = Some(Err(why));
+            return;
+        }
+        self.scan_of = model.imports;
         let Some(spec) = model.cloud.clone() else {
             self.scan.result = Some(Err(check_ui::NO_CLOUD.into()));
             return;
@@ -435,8 +459,7 @@ impl WireFitWindow {
             let (shapes, mut notes) = compared_with(&line, solved, &|id| on.checks(id));
             let mut c = WireCollector::new(wires_of(&line, &shapes, &[]), &classes, params.clone());
             let (file, name) = ohl_lidar::cloud_spec(&spec);
-            let source =
-                ohl_pointcloud::CloudSource::open(file, name).map_err(|e| e.to_string())?;
+            let source = ohl_pointcloud::CloudSource::open_whole(file, name)?;
             let corridor = ohl_lidar::Corridor::along_spans(&on.along(&line), params.lateral + 2.0);
             // Exit clause: ~1 s per 10⁷ points decoded; 10 min is far beyond.
             let budget = ohl_core::budget::Budget::new()
@@ -784,6 +807,15 @@ impl WireFitWindow {
                 crate::menu::error_label(ui, e);
             }
             Some(Ok(r)) => {
+                if self.scan_of != model.imports {
+                    crate::menu::message(
+                        ui,
+                        "Out of date: files were imported since these times were read. A \
+                         section's points may be of another day than said here: read the time \
+                         of scan again.",
+                        Some(ui.visuals().warn_fg_color),
+                    );
+                }
                 egui::Grid::new("wirefit-scan-times")
                     .num_columns(2)
                     .show(ui, |ui| {

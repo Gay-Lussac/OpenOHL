@@ -444,7 +444,7 @@ fn cloud_ground(
     width: f64,
     budget: &Budget,
 ) -> Result<Option<Terrain>, String> {
-    let source = ohl_pointcloud::open_source(spec)?;
+    let source = ohl_pointcloud::of_spec::open_whole(spec)?;
     let corridor = ohl_lidar::Corridor::along_spans(line, width.max(GROUND_CORRIDOR));
     let mut lowest = ohl_lidar::LowestPerCell::new(Some(1.0));
     source.visit(Some(&corridor), Some(classes), budget, &mut |x, y, z, _| {
@@ -759,6 +759,8 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
         read.push((spec, classes.clone()));
     }
     let of: std::collections::BTreeSet<u8> = read.iter().flat_map(|r| r.1.clone()).collect();
+    // (Opened more than once until the end: the same points each time.)
+    let held = ohl_pointcloud::of_spec::Held::of(read.first().map(|r| r.0))?;
     if let Some((spec, _)) = read.first() {
         survey_notes.extend(ohl_pointcloud::of_spec::withheld_note(
             &ohl_pointcloud::of_spec::withheld_of(spec)?,
@@ -872,7 +874,7 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
     // Where the cloud has no points around the wires, as far.
     let noise = scheme.codes_with_role("noise");
     let look_for_gaps = |chords: &[Vec<[f64; 2]>], width: f64| match cloud.as_deref() {
-        Some(spec) => ohl_pointcloud::open_source(spec)?
+        Some(spec) => ohl_pointcloud::of_spec::open_whole(spec)?
             .gaps(&ohl_lidar::Corridor::new(chords, width), &noise, &budget)
             .map(Some),
         None => Ok(None),
@@ -909,6 +911,7 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
         result
     })
     .map_err(stopped)?;
+    held.still()?;
     result.zone.notes.splice(0..0, local);
     // What its [check] asks besides (2026-12-28; before, not said).
     {

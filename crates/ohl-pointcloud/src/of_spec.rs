@@ -11,6 +11,7 @@ use std::path::Path;
 
 use ohl_lidar::ClassScheme;
 
+use crate::importing::Mark;
 use crate::{PointSource, Store};
 
 /// The point clouds in the project file at `path`, by name (none: it has
@@ -31,6 +32,69 @@ pub fn clouds_of(path: &Path) -> Result<Vec<String>, String> {
     crate::clouds_in(&conn)
         .map(|all| all.into_iter().map(|c| c.name).collect())
         .map_err(|e| at(e.to_string()))
+}
+
+/// The mark of the points of the cloud `spec` now ([`crate::importing`];
+/// none: a COPC file, written whole). Opened to read only: a look costs
+/// about a millisecond.
+pub fn mark_of(spec: &str) -> Result<Option<Mark>, String> {
+    let (file, name) = ohl_lidar::cloud_spec(spec);
+    if crate::copc::is_copc(file) {
+        return Ok(None);
+    }
+    let conn = ohl_project_file::open_read_only(file)?;
+    let clouds = crate::clouds_in(&conn).map_err(|e| e.to_string())?;
+    let cloud = match name {
+        Some(n) => clouds.iter().find(|c| c.name == n),
+        None => clouds.first().filter(|_| clouds.len() == 1),
+    };
+    let cloud =
+        cloud.ok_or_else(|| format!("no point cloud, or several and none named: {spec}"))?;
+    crate::importing::mark(&conn, cloud.id)
+        .map(Some)
+        .map_err(|e| e.to_string())
+}
+
+/// As [`crate::open_source`], for what is computed with the points: refused
+/// while an import into the cloud is not finished, in this program or
+/// another, and each reading after one began or ended.
+pub fn open_whole(spec: &str) -> Result<Box<dyn PointSource + Send>, String> {
+    let (file, name) = ohl_lidar::cloud_spec(spec);
+    if crate::copc::is_copc(file) {
+        return crate::open_source(spec);
+    }
+    Ok(Box::new(crate::CloudSource::open_whole(file, name)?))
+}
+
+/// The points of a cloud from the begin of a computation that opens it more
+/// than once until its end.
+pub struct Held {
+    of: Option<(String, Mark)>,
+}
+
+impl Held {
+    /// The cloud `spec` as it is now; refused while an import into it is not
+    /// finished. (No cloud: nothing to hold.)
+    pub fn of(spec: Option<&str>) -> Result<Self, String> {
+        let Some(spec) = spec else {
+            return Ok(Self { of: None });
+        };
+        let mark = mark_of(spec)?;
+        if let Some(m) = &mark {
+            m.whole()?;
+        }
+        Ok(Self {
+            of: mark.map(|m| (spec.to_owned(), m)),
+        })
+    }
+
+    /// Refused where points were imported or changed since.
+    pub fn still(&self) -> Result<(), String> {
+        let Some((spec, mark)) = &self.of else {
+            return Ok(());
+        };
+        mark_of(spec)?.map_or(Ok(()), |now| mark.same(&now))
+    }
 }
 
 /// The withheld points per class of the cloud `spec` ([`crate::open_source`];

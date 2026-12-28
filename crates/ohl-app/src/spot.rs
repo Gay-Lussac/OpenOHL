@@ -1221,7 +1221,7 @@ fn add_obstacles(
         .extend(ohl_lidar::survey::unchecked_note(targets, &wanted));
     rp.notes.extend(survey.and_then(|s| s.left_out_note()));
     if let Some(spec) = cloud.filter(|_| !wanted.is_empty()) {
-        let source = ohl_pointcloud::open_source(spec)?;
+        let source = ohl_pointcloud::of_spec::open_whole(spec)?;
         let centre: Vec<[f64; 2]> = rp.centreline.iter().map(|p| [p[0], p[1]]).collect();
         let corridor = ohl_lidar::Corridor::new(&[centre], width);
         let budget = ohl_core::budget::Budget::new()

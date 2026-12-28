@@ -127,6 +127,10 @@ impl BySquare for StoredSquares {
     }
 }
 
+/// What is said where a block listed is another one, or gone, as its points
+/// are read (its height above the listed one would be wrong).
+const CHANGED: &str = "the point cloud changed while its points were being read: run again";
+
 /// The SHA-256 of a block's encoded points (`xyz`): its digest.
 pub(crate) fn sha(xyz: &[u8]) -> [u8; 32] {
     Sha256::digest(xyz).into()
@@ -148,9 +152,17 @@ impl Reader<'_> {
     fn xyz(&self, block: &Selected) -> Result<Vec<u8>, String> {
         self.store
             .conn
-            .prepare_cached("SELECT xyz FROM pointcloud_block WHERE id = ?1")
-            .and_then(|mut s| s.query_row([block.0], |r| r.get(0)))
-            .map_err(|e| e.to_string())
+            .prepare_cached(
+                "SELECT xyz FROM pointcloud_block WHERE id = ?1 AND cloud = ?2 AND cx = ?3
+                 AND cy = ?4 AND class = ?5 AND count = ?6 AND z0 = ?7",
+            )
+            .and_then(|mut s| {
+                let (id, cx, cy, class, count, z0, _) = block;
+                let of = rusqlite::params![id, self.of.cloud.id, cx, cy, class, *count as i64, z0];
+                s.query_row(of, |r| r.get(0)).optional()
+            })
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| CHANGED.to_owned())
     }
 
     /// The SHA-256 of the encoded points of each of `blocks`: those kept

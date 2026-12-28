@@ -257,6 +257,14 @@ impl Ready {
             Action::Move { id, .. } => Some(id.clone()),
             _ => None,
         };
+        // (What an undo changes of the points would be lost in those being
+        // read, or they in it.)
+        if matches!(action, Action::Undo | Action::Redo)
+            && let Some(written) = self.model.points_written
+        {
+            self.status = Some((written.words(), true));
+            return false;
+        }
         let result = match action {
             Action::PreviewMove { id, position } => {
                 self.model.preview_move(self.case, &id, position);

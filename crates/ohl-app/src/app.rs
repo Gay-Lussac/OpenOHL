@@ -448,6 +448,8 @@ pub struct Ready {
     /// The points per class of a large cloud, read after the opening
     /// ([`crate::cloud_counts`]).
     pub cloud_counts: crate::cloud_counts::Reading,
+    /// Imports by another program looked for ([`crate::cloud_watch`]).
+    pub cloud_watch: crate::cloud_watch::Watch,
     /// The check whose clearance violations the views draw.
     pub marks_from: MarksFrom,
     /// The Clearances window's violations drawn (the window open with a
@@ -716,6 +718,7 @@ impl Ready {
             lidar_ground_for: Default::default(),
             cloud_reload: Default::default(),
             cloud_counts: Default::default(),
+            cloud_watch: Default::default(),
             lidar_ground_again: false,
             points_run: None,
             lidar_window: None,
@@ -1062,6 +1065,7 @@ impl App {
         // the index of the blocks, which the checkpoint would wait for).
         if let State::Ready(r) = &mut self.state {
             r.cloud_counts.stop();
+            r.cloud_watch = Default::default();
         }
         if let State::Ready(r) = &self.state {
             note_joined(r);

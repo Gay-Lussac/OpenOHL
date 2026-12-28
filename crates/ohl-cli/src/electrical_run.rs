@@ -906,7 +906,7 @@ pub(crate) fn project_ground(
     let Some(spec) = crate::zones_run::project_cloud(file)? else {
         return straight();
     };
-    let source = ohl_pointcloud::open_source(&spec)?;
+    let source = ohl_pointcloud::of_spec::open_whole(&spec)?;
     let all: Vec<(String, String)> = ohl_electrical::cross_section::line_spans(line)
         .into_iter()
         .map(|s| (s.from, s.to))
@@ -2367,9 +2367,9 @@ fn preset_from_plugin(c: &FieldCommonArgs, s: &Solved) -> Result<Option<PresetRu
     let wants_cloud = !table.roles.is_empty() || !table.ground_roles.is_empty();
     let cloud = match (&a.cloud, wants_cloud) {
         (_, false) => None,
-        (Some(spec), true) => Some(ohl_pointcloud::open_source(spec)?),
+        (Some(spec), true) => Some(ohl_pointcloud::of_spec::open_whole(spec)?),
         (None, true) => crate::zones_run::project_cloud(file)?
-            .map(|spec| ohl_pointcloud::open_source(&spec))
+            .map(|spec| ohl_pointcloud::of_spec::open_whole(&spec))
             .transpose()?,
     };
     let survey = match terrain {
@@ -2537,9 +2537,9 @@ fn plan_extras(
     let classes: Vec<u8> = plan.cut.classes.iter().map(|k| k.class).collect();
     let cloud = match (&c.plugin.cloud, classes.is_empty()) {
         (_, true) => None,
-        (Some(spec), false) => Some(ohl_pointcloud::open_source(spec)?),
+        (Some(spec), false) => Some(ohl_pointcloud::of_spec::open_whole(spec)?),
         (None, false) => crate::zones_run::project_cloud(file)?
-            .map(|spec| ohl_pointcloud::open_source(&spec))
+            .map(|spec| ohl_pointcloud::of_spec::open_whole(&spec))
             .transpose()?,
     };
     let in_project = |what: &str, name: &str| {

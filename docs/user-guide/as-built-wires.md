@@ -85,6 +85,11 @@ the scan's condition; no weather case is made.
 The notes under the list say which files were not read (moved, deleted)
 and whether the files mix both kinds of GPS time.
 
+**After an import** (since 2026-12-28) the times read before are **out of
+date**, as a section's points may now be of another day: the window says so
+above the list, the Sections table before each time. **Read the time of scan**
+reads them again; it waits while points are imported.
+
 **Where the times come from.** The project's point store keeps no time
 stamps: they are read from the LAS/LAZ files the cloud was imported
 from, where they still are — each file read whole, about 1 minute per

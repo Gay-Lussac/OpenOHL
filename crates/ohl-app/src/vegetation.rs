@@ -1362,7 +1362,7 @@ impl VegetationWindow {
             on.exact_notes(&line, &mut positions.notes);
             let covered = on.along(&line);
             // The points, as whole millimetres from the model's origin.
-            let source = ohl_pointcloud::open_source(&spec)?;
+            let source = ohl_pointcloud::of_spec::open_whole(&spec)?;
             // As far as the check looks from any wire in any position, by
             // the largest distances required at the wires' voltages.
             let width = corridor_width.max(params.read_width(&positions, &covered));

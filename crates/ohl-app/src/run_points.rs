@@ -257,7 +257,7 @@ impl<'a> RunPoints<'a> {
         let budget = Budget::new()
             .time_limit(ohl_clearance::zone::time_limit(stop.count))
             .cancel_token(stop.cancel.clone());
-        ohl_pointcloud::open_source(spec)?.gaps(area, &self.noise, &budget)
+        ohl_pointcloud::of_spec::open_whole(spec)?.gaps(area, &self.noise, &budget)
     }
 
     /// Reads the LiDAR points in `area`, in their order; how many.
@@ -279,7 +279,7 @@ impl<'a> RunPoints<'a> {
                 a.store(0, std::sync::atomic::Ordering::Relaxed);
             }
         }
-        let read = ohl_pointcloud::open_source(spec).and_then(|source| {
+        let read = ohl_pointcloud::of_spec::open_whole(spec).and_then(|source| {
             let grid = source.grid();
             source.visit_with(
                 Some(area),

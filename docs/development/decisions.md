@@ -8,6 +8,31 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (nothing is computed while points are imported)
+
+Built, in active development (not approved yet). Guide:
+[While points are imported](../user-guide/lidar-points.md#while-points-are-imported).
+
+**Before:** an import writes its files one after another. During one, and after it until its window was closed, checks, drawings and edits
+ran on the points of before, and their results stayed current. A check by `ohl`, or in another window, read the files that were in and
+said nothing of the others. One reading was not of one moment either: blocks were listed first and read later, so a block written between
+gave points at a wrong height (5 m too low in the test) without a word.
+
+- **Refused from the start of an import until its points are read:** checks, reports, drawings, edits, undo. The reading begins with the
+  end of the import. An action on many points in the background: the same.
+- **Imports by other programs** are known from the project file: the files not in yet are kept in it (`pointcloud_importing`), before the
+  first point is written or withheld. A file is never seen in part: its points come in one transaction (tested by reading as fast as
+  possible while files are written). Between two files the cloud is a part of itself, and is refused, not computed with a note: which
+  tower a missing tile lies under is not known to a check, and the next minute may bring it.
+- **OHL-Design looks every second** whether the project file was written, and at what it says of imports only then. Looking on every frame
+  would keep an idle window drawing.
+- **An import cut off** goes on refusing the checks; importing its files again ends that. Edits are free after three hours, when no import
+  can still run: its files may be lost, and a project must not stay locked for them.
+- **One reading, one moment:** every reading of a stored cloud is one transaction of the database. What opens a cloud several times
+  compares the state at its begin and end.
+- **Read again** after points that were not read reads the points; it only counted those of before.
+- **The time of scan** (as-built wires) is out of date after an import.
+
 ## 2026-12-28 (what a rule file's `[check]` asks is taken or said)
 
 Built, in active development (not approved yet). [Who takes what](../user-guide/terrain.md#who-takes-what-of-check).

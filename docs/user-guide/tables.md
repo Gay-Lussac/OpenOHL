@@ -332,7 +332,7 @@ section](tools-general.md#edit-on-a-section-a-span).
 | **Description** | — | none | free text | |
 | **Local winds** | — | the case's wind everywhere | spans and factors: `2–4: 1.2; 6: 0.7` | Spans whose wind is the case's times a factor, in every case with wind ([Local winds per span](weather.md#local-winds-per-span), [theory](../theory/wirefe.md#local-winds-per-span)). |
 | **Local ice** | — | the case's ice | as Local winds (`3: 1.5`) | Spans whose ice (and wet snow) is the case's times a factor ([theory](../theory/wirefe.md#local-ice-and-local-conditions)). |
-| **Scanned** | local date and time | not read | derived | When its wires were scanned (2026-12-08): the first and last time stamp of the LiDAR points of the wire classes over its spans, in this computer's local time (its UTC offset said), or *no time stamps* — as last read by **Checks › As-built wires… › 4 Time of scan** ([As-built wires](as-built-wires.md#4-time-of-scan)). To set its **Display [°C]** for the scan's condition; no weather case is made. |
+| **Scanned** | local date and time | not read | derived | When its wires were scanned (2026-12-08): the first and last time stamp of the LiDAR points of the wire classes over its spans, in this computer's local time (its UTC offset said), or *no time stamps* — *out of date (files imported since)* before a time read before an import — as last read by **Checks › As-built wires… › 4 Time of scan** ([As-built wires](as-built-wires.md#4-time-of-scan)). To set its **Display [°C]** for the scan's condition; no weather case is made. |
 
 Points and local winds (or ice) are changed one after the other: the
 spans the factors name are those of the points as they are.

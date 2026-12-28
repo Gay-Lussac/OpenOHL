@@ -114,9 +114,14 @@ pub struct EditTimes {
 impl Model {
     /// Whether the model can be edited now: not while the ground is still
     /// being made from the LiDAR points ([`Model::ground_waits`]; a
-    /// structure placed then would not stand on it).
+    /// structure placed then would not stand on it), nor while points are
+    /// imported. An import cut off (its program closed) stops the checks,
+    /// not the edits: its files may be gone.
     pub fn can_edit(&self) -> Result<(), String> {
         self.may_write()?;
+        if self.import_cut_off() {
+            return self.edits_wait().map_or(Ok(()), Err);
+        }
         self.ground_waits().map_or(Ok(()), Err)
     }
 

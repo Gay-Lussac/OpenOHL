@@ -1170,7 +1170,8 @@ fn imported_points_are_shown_without_reopening() {
         j.poll();
         j.done.is_some()
     });
-    harness.run();
+    // (Its points are being read already, a spinner says so.)
+    harness.run_steps(3);
     harness.get_by_label("Close").click();
     run_until(&mut harness, |a| {
         let r = a.ready().unwrap();
