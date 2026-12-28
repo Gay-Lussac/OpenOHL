@@ -887,6 +887,9 @@ pub(crate) fn project_ground(
         if let Some(name) = session.setting("app.check_surface").ok().flatten() {
             let (points, triangles) = session.surface(&name).map_err(|e| e.to_string())?;
             println!("  ground: the project's surface of the checks {name}");
+            for words in crate::zones_run::missing_points(file, &session, &[&name])? {
+                println!("  WARNING {}", ohl_pointcloud::importing::as_note(&words));
+            }
             return Ok(Some(
                 ohl_terrain::Terrain::from_mesh(points, triangles).map_err(|e| e.to_string())?,
             ));
@@ -936,6 +939,9 @@ pub(crate) fn project_ground(
     )?;
     if cells.points().len() < 3 {
         return straight();
+    }
+    if let Some(n) = source.missing() {
+        println!("  WARNING {n}");
     }
     println!(
         "  ground: {} LiDAR ground cells of 1 m within {reach:.0} m of {} span(s)",
@@ -2542,6 +2548,9 @@ fn plan_extras(
             .map(|spec| ohl_pointcloud::of_spec::open_whole(&spec))
             .transpose()?,
     };
+    if let Some(n) = cloud.as_ref().and_then(|c| c.missing()) {
+        println!("  WARNING {n}");
+    }
     let in_project = |what: &str, name: &str| {
         if project {
             Ok(())

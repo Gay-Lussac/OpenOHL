@@ -89,7 +89,48 @@ the project in that state, and the checks go on waiting. Import the same files
 again with **skip duplicates**: the import window works meanwhile. Edits are
 possible again three hours after the import began. Another import does not
 end the wait: the points of the missing files are still missing. They are
-known by their folder and name, so put moved files back first.
+known by their folder and name, so put moved files back first. If one of
+them stops with an error, those not in stay missing.
+
+#### Files lost for good
+
+Since 2026-12-28 (built, in active development, not approved yet). Files of an
+import cut off that do not exist any more cannot be imported again. The checks
+can go on without them, but only when you say so:
+
+1. **Go on without them…** beside **LiDAR points not whole** in the status
+   bar. It is grey for three hours after the import began: until then it may
+   still be running in another window or program.
+2. The question names every missing file with its folder. **Cancel**, or
+   Escape, changes nothing.
+3. **Go on without them** reads the points again; checks, reports and drawings
+   run.
+
+![The question Go on without LiDAR files: the one file whose import was cut off, with its folder; that importing it again is better; in red that every result on the points then says NOT ALL CHECKED and names the file, for everyone who opens the project, until it is imported; Go on without them and Cancel](../images/terrain/lost-files.png)
+
+The files stay missing, and that is said until they are imported:
+
+- the status bar shows **LiDAR files missing**, with their names on hover;
+- every result on the points, or on a ground built from them, says **NOT ALL
+  CHECKED, NOT ON THE SAFE SIDE** with their names: a tree or a rise of the
+  ground that only these files hold is not found. The checks do not say "every
+  rule met", and `ohl` ends with status 3 where it does so for anything not
+  checked;
+- a [terrain surface](terrain.md) built from the points meanwhile keeps saying
+  so also after the files are in, until it is built again.
+
+An exported drawing does not carry the note: it is in the list of warnings
+after the export only. An exported LAS, LAZ or COPC file does not either; the
+export says it. What changed between two versions of the line is shown without
+it.
+
+Importing the files after all, under the folder and name they had, ends it.
+With a command:
+
+```bash
+ohl pointcloud without project.ohl          # names the files, changes nothing
+ohl pointcloud without project.ohl --yes    # goes on without them
+```
 
 **Read again.** Where the points cannot be read again after an import (the
 file locked or moved away), the status bar says **LiDAR points not read** with

@@ -460,6 +460,7 @@ impl WireFitWindow {
             let mut c = WireCollector::new(wires_of(&line, &shapes, &[]), &classes, params.clone());
             let (file, name) = ohl_lidar::cloud_spec(&spec);
             let source = ohl_pointcloud::CloudSource::open_whole(file, name)?;
+            notes.extend(ohl_pointcloud::PointSource::missing(&source));
             let corridor = ohl_lidar::Corridor::along_spans(&on.along(&line), params.lateral + 2.0);
             // Exit clause: ~1 s per 10⁷ points decoded; 10 min is far beyond.
             let budget = ohl_core::budget::Budget::new()

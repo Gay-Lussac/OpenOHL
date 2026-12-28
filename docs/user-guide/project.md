@@ -272,6 +272,7 @@ ohl pointcloud export project.ohl --out wires.las --classes 14,15 \
 ohl pointcloud export project.ohl --out survey.copc.laz     # COPC
 ohl pointcloud info survey.copc.laz                         # its octree
 ohl pointcloud import survey.copc.laz --into other.ohl      # COPC in
+ohl pointcloud without project.ohl                          # files of an import cut off
 ohl pointcloud octree old-project.ohl                       # levels of detail
 ohl pointcloud index old-project.ohl                        # index and digests
 ohl line project.ohl --pointcloud project.ohl --rules rules.ohlr

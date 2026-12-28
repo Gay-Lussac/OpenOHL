@@ -645,11 +645,16 @@ pub(crate) fn ground_words(model: &Model) -> String {
     if let Some(unread) = crate::check_ground::unread(model) {
         return unread;
     }
-    match &model.check_surface {
+    let mut words = match &model.check_surface {
         Some(n) => format!("surface {n} (the checks' surface)"),
         None if !model.ground_source.is_empty() => model.ground_source.clone(),
         None => "the project's ground".into(),
+    };
+    for note in crate::check_ground::missing_notes(model, [None], false) {
+        words.push_str(" — ");
+        words.push_str(&note);
     }
+    words
 }
 
 /// The height limit as typed: none (empty), or a height, m.

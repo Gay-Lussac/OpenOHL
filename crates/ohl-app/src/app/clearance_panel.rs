@@ -840,6 +840,15 @@ pub(crate) fn start_clearance_check(ctx: &egui::Context, r: &mut Ready) {
         ));
     let cases: Vec<String> = states.iter().map(|s| s.name.clone()).collect();
     r.clearances.start(ctx, |rules| crate::clearance::Input {
+        // The weather cases the rules name that are not there, and the
+        // files of points gone on without.
+        gone: {
+            let mut gone = crate::check_ui::cases_not_in_project(m, &rules);
+            for words in crate::clearance::missing_points(m, &rules) {
+                gone.other(words);
+            }
+            gone
+        },
         // The surfaces the ground rules name (read on the check's thread).
         surfaces: crate::model::NamedSurfaces::of(
             m,
@@ -847,7 +856,6 @@ pub(crate) fn start_clearance_check(ctx: &egui::Context, r: &mut Ready) {
         ),
         line: ohl_line::Line::clone(&m.line),
         library: m.library.clone(),
-        gone: crate::check_ui::cases_not_in_project(m, &rules),
         states,
         solved: None,
         // The LiDAR points of the classes of the rules that apply (the time

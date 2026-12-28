@@ -38,7 +38,7 @@ mod foundations_placed;
 mod free_mouse;
 mod ground_windows;
 mod height_model;
-mod help_shots;
+pub(crate) mod help_shots;
 mod in_place_line;
 mod join_routes;
 mod joined_points;

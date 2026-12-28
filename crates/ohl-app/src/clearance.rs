@@ -25,6 +25,7 @@ use std::sync::atomic::AtomicUsize;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
+use ohl_clearance::rules::Target;
 use ohl_clearance::stretches::PointRules;
 use ohl_clearance::zone::WindState;
 use ohl_clearance::{CaseTargets, Outcome, Rule, RuleSet, Skipped, Wire, WireResult};
@@ -393,7 +394,13 @@ impl Input {
                 other_shapes: false,
                 lifted_only: false,
             }],
-            gone: crate::check_ui::cases_not_in_project(m, &rules),
+            gone: {
+                let mut gone = crate::check_ui::cases_not_in_project(m, &rules);
+                for words in missing_points(m, &rules) {
+                    gone.other(words);
+                }
+                gone
+            },
             solved: Some(vec![(shapes, jumpers)]),
             sections: Vec::new(),
             rules,
@@ -413,6 +420,18 @@ impl Input {
             worked: None,
         }
     }
+}
+
+/// What the `rules` do not find where files of LiDAR points are gone on
+/// without ([`crate::check_ground::missing`]).
+pub(crate) fn missing_points(model: &Model, rules: &[Rule]) -> Vec<String> {
+    let ground = rules.iter().filter(|r| r.target == Target::Ground);
+    let points = |r: &Rule| matches!(r.target, Target::Points { .. });
+    crate::check_ground::missing(
+        model,
+        ground.map(|r| r.surface.as_deref()),
+        model.cloud.is_some() && rules.iter().any(points),
+    )
 }
 
 fn wire_selection(w: &Wire) -> Selection {

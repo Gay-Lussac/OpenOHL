@@ -661,6 +661,27 @@ pub fn cell_of_source(source: &str) -> Option<f64> {
         .find_map(|part| part.trim().strip_suffix(" m cells")?.trim().parse().ok())
 }
 
+/// What stands before the files in [`source_without`].
+const WITHOUT: &str = "; without the points of ";
+
+/// The source of a surface ([`lowest_per_cell_source`]) built while the
+/// points of `files`, lost files of an import, were missing: with their
+/// names ([`without_of_source`] reads them back).
+pub fn source_without(source: String, files: &[String]) -> String {
+    match files {
+        [] => source,
+        // (A name may hold a comma, not a slash.)
+        files => format!("{source}{WITHOUT}{}", files.join(" / ")),
+    }
+}
+
+/// The files whose points were missing as the surface of this source was
+/// built ([`source_without`]).
+pub fn without_of_source(source: &str) -> Vec<String> {
+    let files = source.split_once(WITHOUT).map(|(_, f)| f);
+    files.map_or_else(Vec::new, |f| f.split(" / ").map(str::to_owned).collect())
+}
+
 /// What to keep from the point clouds.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GroundFilter {

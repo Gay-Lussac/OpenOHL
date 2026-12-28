@@ -16,11 +16,16 @@
 //! An import that stops with an error says so itself and leaves no row; one
 //! whose program ended leaves them until these files are imported, however
 //! long that takes: the points missing stay missing, and another import does
-//! not bring them.
+//! not bring them, nor does one of these files that stops with an error.
+//!
+//! Files lost for good: the user can go on without them, by name
+//! ([`Store::go_on_without`]). Their rows stay, marked: everything computed
+//! with the cloud says that their points are missing ([`without_words`]),
+//! until they are imported after all.
 
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::{CloudInfo, Store, StoreError, writing};
+use crate::{CloudInfo, Store, StoreError, err, writing};
 
 /// Hours after which no import can still be under way: those of the desktop
 /// application and of `ohl` stop after two.
@@ -35,6 +40,8 @@ pub struct Mark {
     of: [i64; 3],
     /// The files of an import that are not in yet.
     pub unfinished: Vec<String>,
+    /// The files lost, gone on without ([`Store::go_on_without`]).
+    pub without: Vec<String>,
     /// No import can be under way any more: its program ended before it did.
     pub cut_off: bool,
 }
@@ -43,6 +50,12 @@ impl Mark {
     /// Refused where files of an import are not in yet.
     pub fn whole(&self) -> Result<(), String> {
         words(&self.unfinished).map_or(Ok(()), |w| Err(format!("NOT CHECKED: {w}")))
+    }
+
+    /// That the points of files gone on without are missing, for what is
+    /// computed with the cloud (none: no file is).
+    pub fn note(&self) -> Option<String> {
+        without_note(&self.without)
     }
 
     /// Refused where the points `now` are others.
@@ -71,27 +84,65 @@ fn has_table(conn: &Connection) -> Result<bool, StoreError> {
     Ok(stmt.exists([])?)
 }
 
-fn unfinished(conn: &Connection, cloud: i64) -> Result<Vec<String>, StoreError> {
+/// Whether the table has the column `given_up` (not one of the first day,
+/// before a file was gone on without).
+fn has_given_up(conn: &Connection) -> Result<bool, StoreError> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT 1 FROM pragma_table_info('pointcloud_importing') WHERE name = 'given_up'",
+    )?;
+    Ok(stmt.exists([])?)
+}
+
+/// A file of an import that is not in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Missing {
+    path: String,
+    /// When its import began.
+    began: String,
+    /// Since when it is gone on without (none: it is waited for).
+    given_up: Option<String>,
+}
+
+/// The files of imports into `cloud` that are not in, in their order.
+fn missing(conn: &Connection, cloud: i64) -> Result<Vec<Missing>, StoreError> {
     if !has_table(conn)? {
         return Ok(Vec::new());
     }
-    let mut stmt = conn
-        .prepare_cached("SELECT path FROM pointcloud_importing WHERE cloud = ?1 ORDER BY rowid")?;
-    let paths = stmt.query_map(params![cloud], |r| r.get(0))?;
-    Ok(paths.collect::<Result<_, _>>()?)
+    let mut stmt = conn.prepare_cached(match has_given_up(conn)? {
+        true => {
+            "SELECT path, began, given_up FROM pointcloud_importing WHERE cloud = ?1
+             ORDER BY rowid"
+        }
+        false => {
+            "SELECT path, began, NULL FROM pointcloud_importing WHERE cloud = ?1 ORDER BY rowid"
+        }
+    })?;
+    let rows = stmt.query_map(params![cloud], |r| {
+        Ok(Missing {
+            path: r.get(0)?,
+            began: r.get(1)?,
+            given_up: r.get(2)?,
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// Whether every file of an import still to come is of one that must have
-/// ended.
-fn cut_off(conn: &Connection, cloud: i64) -> Result<bool, StoreError> {
-    if !has_table(conn)? {
+/// The paths of those of `files` waited for, and of those gone on without.
+fn sorted(files: Vec<Missing>) -> (Vec<String>, Vec<String>) {
+    let (without, waited): (Vec<_>, Vec<_>) = files.into_iter().partition(|f| f.given_up.is_some());
+    let paths = |of: Vec<Missing>| of.into_iter().map(|f| f.path).collect();
+    (paths(waited), paths(without))
+}
+
+/// Whether some of `files` are waited for, all of them of an import that
+/// must have ended.
+fn cut_off(conn: &Connection, files: &[Missing]) -> Result<bool, StoreError> {
+    let waited = files.iter().filter(|f| f.given_up.is_none());
+    let Some(last) = waited.map(|f| f.began.as_str()).max() else {
         return Ok(false);
-    }
-    let mut stmt = conn.prepare_cached(
-        "SELECT MAX(began) < datetime('now', ?2) FROM pointcloud_importing WHERE cloud = ?1",
-    )?;
-    let old: Option<bool> = stmt.query_row(params![cloud, long_ago()], |r| r.get(0))?;
-    Ok(old == Some(true))
+    };
+    let mut stmt = conn.prepare_cached("SELECT ?1 < datetime('now', ?2)")?;
+    Ok(stmt.query_row(params![last, long_ago()], |r| r.get(0))?)
 }
 
 /// `LEFT_HOURS` ago, for SQLite.
@@ -111,6 +162,9 @@ pub fn mark(conn: &Connection, cloud: i64) -> Result<Mark, StoreError> {
             .flatten()
             .unwrap_or(0))
     };
+    let files = missing(conn, cloud)?;
+    let cut_off = cut_off(conn, &files)?;
+    let (unfinished, without) = sorted(files);
     Ok(Mark {
         of: [
             last("SELECT points FROM pointcloud WHERE id = ?1")?,
@@ -118,8 +172,9 @@ pub fn mark(conn: &Connection, cloud: i64) -> Result<Mark, StoreError> {
             last("SELECT id FROM pointcloud_block WHERE ?1 = ?1 ORDER BY id DESC LIMIT 1")?,
             last("SELECT MAX(rowid) FROM pointcloud_source WHERE cloud = ?1")?,
         ],
-        unfinished: unfinished(conn, cloud)?,
-        cut_off: cut_off(conn, cloud)?,
+        unfinished,
+        without,
+        cut_off,
     })
 }
 
@@ -138,10 +193,6 @@ pub(crate) fn one_state(
 /// (none: they all are).
 pub fn words(files: &[String]) -> Option<String> {
     let first = files.first()?;
-    let name = |p: &str| {
-        let file = std::path::Path::new(p).file_name();
-        file.map_or_else(|| p.to_owned(), |f| f.to_string_lossy().into_owned())
-    };
     let more = match files.len() {
         1 => String::new(),
         n => format!(" and {} more file(s)", n - 1),
@@ -150,16 +201,143 @@ pub fn words(files: &[String]) -> Option<String> {
         "the point cloud is not whole: {}{more} of an import not in yet. Their points would be \
          left out, which is unsafe where one is nearer to a wire, or the ground higher, than the \
          points there say. Wait until the import has ended; if its program was closed before, \
-         import these files again (points already stored skipped)",
+         import these files again (points already stored skipped), or, where they are lost for \
+         good, go on without them (the status bar of OHL-Design, or `ohl pointcloud without`)",
         name(first)
     ))
+}
+
+/// Where the file `tile` is, there or not, by which it is known again when it
+/// is imported from another folder of work or through a link to its folder.
+pub(crate) fn place(tile: &std::path::Path) -> String {
+    let at = std::path::absolute(tile).unwrap_or_else(|_| tile.to_owned());
+    let folder = at.parent().filter(|_| !cfg!(windows));
+    match (folder.map(std::path::Path::canonicalize), at.file_name()) {
+        (Some(Ok(folder)), Some(name)) => folder.join(name).display().to_string(),
+        _ => at.display().to_string(),
+    }
+}
+
+/// The name of the file at `path`.
+fn name(path: &str) -> String {
+    let file = std::path::Path::new(path).file_name();
+    file.map_or_else(|| path.to_owned(), |f| f.to_string_lossy().into_owned())
+}
+
+/// The files named in what is said of those gone on without; of more, how
+/// many.
+const NAMED: usize = 20;
+
+/// The names of `files`, a comma between them.
+pub fn names(files: &[String]) -> String {
+    let named: Vec<String> = files.iter().take(NAMED).map(|f| name(f)).collect();
+    match files.len().saturating_sub(NAMED) {
+        0 => named.join(", "),
+        n => format!("{} and {n} more", named.join(", ")),
+    }
+}
+
+/// What is left out where `files` are gone on without, why it can be unsafe
+/// and what makes it safe; for a list of what was not checked (none: no file
+/// is).
+pub fn without_words(files: &[String]) -> Option<String> {
+    (!files.is_empty()).then(|| {
+        format!(
+            "the LiDAR points of {} file(s) of an import cut off are missing: {}. Someone chose \
+             to go on without them. Where one of their points is nearer to a wire, or their \
+             ground higher, than what is there, it is not found. Safe: import these files, under \
+             the folder and name they had",
+            files.len(),
+            names(files)
+        )
+    })
+}
+
+/// As [`without_words`], of the terrain surface `surface` built from the
+/// points while those of `files` were missing (they are in now, but not in
+/// the surface).
+pub fn built_without_words(surface: &str, files: &[String]) -> Option<String> {
+    (!files.is_empty()).then(|| {
+        format!(
+            "the LiDAR points of {} file(s) were missing when the terrain surface \"{surface}\" \
+             was built from the point cloud: {}. Where their ground is higher than the surface, a \
+             wire too near it is not found. Safe: build the surface from the points again, with \
+             all files in",
+            files.len(),
+            names(files)
+        )
+    })
+}
+
+/// [`without_words`] or [`built_without_words`] as a note with a result.
+pub fn as_note(words: &str) -> String {
+    format!("{NOTE}{words}")
+}
+
+/// Whether `note` is one of [`as_note`].
+pub fn is_note(note: &str) -> bool {
+    note.strip_prefix(NOTE)
+        .is_some_and(|w| w.starts_with("the LiDAR points of "))
+}
+
+/// How [`as_note`] begins.
+const NOTE: &str = "NOT ALL CHECKED, NOT ON THE SAFE SIDE: ";
+
+/// [`without_words`] as a note.
+pub fn without_note(files: &[String]) -> Option<String> {
+    without_words(files).map(|w| as_note(&w))
 }
 
 impl Store {
     /// The files of an import into `cloud` that are not in yet: it is under
     /// way, in this program or another, or its program ended before it did.
     pub fn unfinished(&self, cloud: &CloudInfo) -> Result<Vec<String>, StoreError> {
-        unfinished(&self.conn, cloud.id)
+        Ok(sorted(missing(&self.conn, cloud.id)?).0)
+    }
+
+    /// The files gone on without ([`Store::go_on_without`]).
+    pub fn without(&self, cloud: &CloudInfo) -> Result<Vec<String>, StoreError> {
+        Ok(sorted(missing(&self.conn, cloud.id)?).1)
+    }
+
+    /// Goes on without `files`, lost for good: all those waited for, as they
+    /// were shown to the one who says so. What is computed with the cloud
+    /// says from now on that their points are missing, until they are
+    /// imported. Refused where they are others by now, and where their
+    /// import may still be under way.
+    pub fn go_on_without(&mut self, cloud: &CloudInfo, files: &[String]) -> Result<(), StoreError> {
+        let tx = writing(&mut self.conn)?;
+        let there = missing(&tx, cloud.id)?;
+        let ended = cut_off(&tx, &there)?;
+        let (waited, _) = sorted(there);
+        if waited.is_empty() {
+            return Err(err(format!(
+                "no file of an import into \"{}\" is missing",
+                cloud.name
+            )));
+        }
+        if waited != files {
+            return Err(err(format!(
+                "other files are missing now: {}: look again",
+                names(&waited)
+            )));
+        }
+        if !ended {
+            return Err(err(format!(
+                "the import of these files may still be under way: going on without them is \
+                 possible {LEFT_HOURS} hours after it began"
+            )));
+        }
+        if !has_given_up(&tx)? {
+            tx.execute_batch("ALTER TABLE pointcloud_importing ADD COLUMN given_up TEXT")?;
+        }
+        tx.execute(
+            "UPDATE pointcloud_importing SET given_up = datetime('now')
+             WHERE cloud = ?1 AND given_up IS NULL",
+            params![cloud.id],
+        )?;
+        tx.commit()?;
+        Ok(())
     }
 
     /// The cloud's [`Mark`] now.
@@ -168,57 +346,105 @@ impl Store {
     }
 
     /// Keeps that `files` are being imported into `cloud`, before anything
-    /// of them is written.
+    /// of them is written. Those of them that were missing before.
     pub(crate) fn begin_import(
         &mut self,
         cloud: &CloudInfo,
         files: &[String],
-    ) -> Result<(), StoreError> {
+    ) -> Result<Vec<Missing>, StoreError> {
         let tx = writing(&mut self.conn)?;
         tx.execute_batch(
             "CREATE TABLE IF NOT EXISTS pointcloud_importing (
                  cloud INTEGER NOT NULL REFERENCES pointcloud(id) ON DELETE CASCADE,
                  path TEXT NOT NULL,
-                 began TEXT NOT NULL DEFAULT (datetime('now')))",
+                 began TEXT NOT NULL DEFAULT (datetime('now')),
+                 given_up TEXT)",
         )?;
+        let mut before = Vec::new();
+        for m in missing(&tx, cloud.id)? {
+            let path = place(std::path::Path::new(&m.path));
+            if files.contains(&path) {
+                came(&tx, cloud, &m.path)?;
+                before.push(Missing { path, ..m });
+            }
+        }
         for f in files {
-            tx.execute(
-                "DELETE FROM pointcloud_importing WHERE cloud = ?1 AND path = ?2",
-                params![cloud.id, f],
-            )?;
             tx.execute(
                 "INSERT INTO pointcloud_importing (cloud, path) VALUES (?1, ?2)",
                 params![cloud.id, f],
             )?;
         }
         tx.commit()?;
-        Ok(())
+        Ok(before)
     }
 
-    /// The import of `files` into `cloud` has ended, well or with an error it
-    /// says: none of them is waited for any more. Those another import left
-    /// stay.
+    /// The import of `files` into `cloud` has ended: none of them is waited
+    /// for any more. Those another import left stay.
     pub(crate) fn end_import(
         &mut self,
         cloud: &CloudInfo,
         files: &[String],
     ) -> Result<(), StoreError> {
+        self.import_stopped(cloud, files, &[])
+    }
+
+    /// The import of `files` into `cloud` stopped with an error, which it
+    /// says: none of them is waited for any more, but those missing `before`
+    /// it that are not in now either ([`Store::begin_import`]): they are
+    /// missing as before.
+    pub(crate) fn import_stopped(
+        &mut self,
+        cloud: &CloudInfo,
+        files: &[String],
+        before: &[Missing],
+    ) -> Result<(), StoreError> {
         let tx = writing(&mut self.conn)?;
         for f in files {
-            came(&tx, cloud, f)?;
+            if came(&tx, cloud, f)? == 0 {
+                continue;
+            }
+            let Some(m) = before.iter().find(|m| &m.path == f) else {
+                continue;
+            };
+            keep(&tx, cloud.id, m)?;
         }
         tx.commit()?;
         Ok(())
     }
+
+    /// The files missing from the cloud `from` are missing from `to`, a copy
+    /// of it, too.
+    pub(crate) fn missing_too(&self, from: &CloudInfo, to: &CloudInfo) -> Result<(), StoreError> {
+        for m in missing(&self.conn, from.id)? {
+            keep(&self.conn, to.id, &m)?;
+        }
+        Ok(())
+    }
 }
 
-/// `file` of an import is in `cloud`, in the transaction that writes it.
-pub(crate) fn came(conn: &Connection, cloud: &CloudInfo, file: &str) -> Result<(), StoreError> {
+/// Writes `m` of the cloud `cloud`.
+fn keep(conn: &Connection, cloud: i64, m: &Missing) -> Result<(), StoreError> {
     conn.execute(
+        "INSERT INTO pointcloud_importing (cloud, path, began) VALUES (?1, ?2, ?3)",
+        params![cloud, m.path, m.began],
+    )?;
+    // (Said before: the table has the column.)
+    if let Some(since) = &m.given_up {
+        conn.execute(
+            "UPDATE pointcloud_importing SET given_up = ?3 WHERE cloud = ?1 AND path = ?2",
+            params![cloud, m.path, since],
+        )?;
+    }
+    Ok(())
+}
+
+/// `file` of an import is in `cloud`, in the transaction that writes it; how
+/// many rows said it was not.
+pub(crate) fn came(conn: &Connection, cloud: &CloudInfo, file: &str) -> Result<usize, StoreError> {
+    Ok(conn.execute(
         "DELETE FROM pointcloud_importing WHERE cloud = ?1 AND path = ?2",
         params![cloud.id, file],
-    )?;
-    Ok(())
+    )?)
 }
 
 #[cfg(test)]

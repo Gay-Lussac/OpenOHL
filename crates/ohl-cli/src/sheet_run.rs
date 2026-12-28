@@ -511,6 +511,9 @@ pub fn sheet_lidar(
         points.len(),
         stats.points_read
     );
+    if let Some(n) = source.missing() {
+        println!("  warning: {n}");
+    }
     Ok((options, points))
 }
 

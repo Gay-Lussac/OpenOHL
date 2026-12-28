@@ -41,8 +41,8 @@ pub const SURVEY_CORRIDOR: f64 = 250.0;
 pub enum Source {
     /// Held by the model, and a note (the checks' surface not read).
     Held(Option<Arc<Terrain>>, Option<String>),
-    /// A surface of the project file.
-    Surface(std::path::PathBuf, String),
+    /// A surface of the project file, and what its LiDAR points are without.
+    Surface(std::path::PathBuf, String, Vec<String>),
     /// The point cloud's ground classes in a corridor of the line.
     Survey {
         cloud: String,
@@ -117,10 +117,17 @@ pub fn ui(ui: &mut egui::Ui, id: &str, model: &Model, g: &mut FieldGround) {
 
 /// The ground of the checks, and what is said where it could not be read.
 fn of_checks(model: &Model) -> Source {
+    let unread = crate::check_ground::unread(model);
+    let missing = crate::check_ground::missing_notes(model, [None], false);
     Source::Held(
         model.ground_for_checks(),
-        crate::check_ground::unread(model),
+        joined(unread.into_iter().chain(missing)),
     )
+}
+
+/// `notes` as one (none: there are none).
+fn joined(notes: impl Iterator<Item = String>) -> Option<String> {
+    notes.reduce(|a, b| format!("{a} — {b}"))
 }
 
 /// The source of `g` in `model`, to read in the background.
@@ -130,9 +137,10 @@ pub fn source(model: &Model, g: &FieldGround) -> Source {
         FieldGround::Surface(n) => {
             // Held already: shared.
             let (held, _) = model.held_surfaces(std::slice::from_ref(n));
+            let missing = crate::check_ground::missing_notes(model, [Some(n.as_str())], false);
             match held.into_iter().next() {
-                Some((_, t)) => Source::Held(Some(t), None),
-                None => Source::Surface(model.sources.file.clone(), n.clone()),
+                Some((_, t)) => Source::Held(Some(t), joined(missing.into_iter())),
+                None => Source::Surface(model.sources.file.clone(), n.clone(), missing),
             }
         }
         FieldGround::Survey(d) => match &model.cloud {
@@ -151,11 +159,14 @@ impl Source {
     pub fn read(self) -> Result<(Option<Arc<Terrain>>, Option<String>), String> {
         match self {
             Source::Held(t, note) => Ok((t, note)),
-            Source::Surface(file, name) => {
+            Source::Surface(file, name, missing) => {
                 let t = crate::surfaces::load(&file, &name)?;
                 Ok((
                     Some(Arc::new(t)),
-                    Some(format!("ground: the terrain surface {name}")),
+                    joined(
+                        std::iter::once(format!("ground: the terrain surface {name}"))
+                            .chain(missing),
+                    ),
                 ))
             }
             Source::Survey {
@@ -190,9 +201,13 @@ impl Source {
                 let t = cells.terrain(Some(50.0)).map_err(|e| e.to_string())?;
                 Ok((
                     Some(Arc::new(t)),
-                    Some(format!(
-                        "ground: the survey's ground points, the lowest per metre ({n} points) along the spans"
-                    )),
+                    joined(
+                        std::iter::once(format!(
+                            "ground: the survey's ground points, the lowest per metre ({n} \
+                             points) along the spans"
+                        ))
+                        .chain(source.missing()),
+                    ),
                 ))
             }
         }

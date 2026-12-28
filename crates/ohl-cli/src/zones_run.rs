@@ -311,6 +311,52 @@ fn stored_surface(session: &ohl_session::Session, name: &str) -> Result<Terrain,
     Terrain::from_mesh(points, triangles).map_err(|e| format!("{name}: {e}"))
 }
 
+/// What the points of the project's cloud and the surfaces built from them
+/// (`surfaces`, by name; `points`: the cloud itself is read) leave out where
+/// files of an import are lost and gone on without, in the words of a list
+/// of what was not checked.
+pub(crate) fn missing_points(
+    file: &Path,
+    s: &ohl_session::Session,
+    surfaces: &[&str],
+) -> Result<Vec<String>, String> {
+    use ohl_pointcloud::importing::{built_without_words, names, without_words};
+    let mut now = Vec::new();
+    for cloud in ohl_pointcloud::of_spec::clouds_of(file)? {
+        let spec = format!("{}#{cloud}", file.display());
+        now.extend(ohl_pointcloud::of_spec::missing_of(&spec)?);
+    }
+    let is_now = |f: &String| now.iter().any(|n| &names(std::slice::from_ref(n)) == f);
+    let (mut lidar, mut out) = (false, Vec::new());
+    for i in s.surfaces().map_err(|e| e.to_string())? {
+        if !surfaces.contains(&i.name.as_str()) || ohl_lidar::cell_of_source(&i.source).is_none() {
+            continue;
+        }
+        lidar = true;
+        let mut then = ohl_lidar::without_of_source(&i.source);
+        then.retain(|f| !is_now(f));
+        out.extend(built_without_words(&i.name, &then));
+    }
+    out.extend(lidar.then(|| without_words(&now)).flatten());
+    Ok(out)
+}
+
+/// The name of the stored surface that is the ground: `surface`, else the
+/// project's surface of the checks, else its active surface (none: no such
+/// setting).
+pub(crate) fn ground_surface(s: &ohl_session::Session, surface: Option<&str>) -> Option<String> {
+    let active = || {
+        s.setting(SURFACES_SETTING)
+            .ok()
+            .flatten()
+            .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+            .and_then(|v| v.get("active")?.as_str().map(str::to_owned))
+    };
+    (surface.map(str::to_owned))
+        .or_else(|| s.setting(CHECK_SURFACE_SETTING).ok().flatten())
+        .or_else(active)
+}
+
 /// A surface stored in the project as the ground: `surface` by name, else
 /// the project's surface of the checks, else its active surface (none:
 /// no such setting); with where it comes from, in words. Also `ohl
@@ -332,18 +378,7 @@ pub(crate) fn stored_ground(
             None => format!("surface {name}"),
         }
     };
-    if let Some(name) = surface {
-        return Ok(Some((stored_surface(s, name)?, named(s, name))));
-    }
-    let check = s.setting(CHECK_SURFACE_SETTING).ok().flatten();
-    let active = || {
-        s.setting(SURFACES_SETTING)
-            .ok()
-            .flatten()
-            .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
-            .and_then(|v| v.get("active")?.as_str().map(str::to_owned))
-    };
-    match check.or_else(active) {
+    match ground_surface(s, surface) {
         Some(name) => Ok(Some((stored_surface(s, &name)?, named(s, &name)))),
         None => Ok(None),
     }
@@ -748,6 +783,34 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
         None
     };
     let cloud = cloud.filter(|_| wants_points);
+    // The files gone on without, of the points read and of the stored
+    // surfaces checked.
+    let mut missing = Vec::new();
+    let mut from_cloud = cloud.clone();
+    if let Some((GroundFrom::Cloud { spec, .. }, _)) = &ground {
+        from_cloud.get_or_insert_with(|| spec.clone());
+    }
+    if let Some(spec) = &from_cloud {
+        let files = ohl_pointcloud::of_spec::missing_of(spec)?;
+        missing.extend(ohl_pointcloud::importing::without_words(&files));
+    }
+    if let Some(s) = &session {
+        let main = match &ground {
+            Some((GroundFrom::Surface(_), _)) if args.terrain.is_none() => {
+                ground_surface(s, args.surface.as_deref())
+            }
+            _ => None,
+        };
+        let mut on: Vec<&str> = (applying.iter().filter(|r| r.ground))
+            .filter_map(|r| r.surface.as_deref())
+            .collect();
+        on.extend(main.as_deref());
+        for words in missing_points(&args.file, s, &on)? {
+            if !missing.contains(&words) {
+                missing.push(words);
+            }
+        }
+    }
     // The withheld points of the classes read (O41): of the point rules and
     // of a ground made from the cloud.
     let mut read: Vec<(&str, Vec<u8>)> = Vec::new();
@@ -921,6 +984,9 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
     }
     if let Some(n) = survey.as_ref().and_then(coded_without_height) {
         result.zone.not_checked.other(n);
+    }
+    for words in missing {
+        result.zone.not_checked.other(words);
     }
     result.zone.not_checked.merge(gone);
     print_report(&result, &scheme);

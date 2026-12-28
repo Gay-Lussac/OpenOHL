@@ -243,7 +243,9 @@ impl LightningWindow {
         let library = model.library.clone();
         let rules = self.rules.clone();
         let ground = model.ground_for_checks();
-        let unread = crate::check_ground::unread(model);
+        let mut ground_notes: Vec<String> =
+            crate::check_ground::unread(model).into_iter().collect();
+        ground_notes.extend(crate::check_ground::missing_notes(model, [None], false));
         let (pairs, spans) = self.work(model);
         let done = Arc::new(AtomicUsize::new(0));
         let cancel = Arc::new(AtomicBool::new(false));
@@ -280,7 +282,7 @@ impl LightningWindow {
             if ground.is_none() {
                 report.notes.insert(0, NO_TERRAIN.into());
             }
-            report.notes.splice(0..0, unread);
+            report.notes.splice(0..0, ground_notes);
             report.notes.splice(0..0, rest);
             report.notes.splice(0..0, gone.notes());
             report.notes.splice(0..0, local.with_reference());

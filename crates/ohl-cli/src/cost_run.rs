@@ -426,6 +426,7 @@ pub fn spot(args: &SpotArgs) -> Result<(), String> {
                 &budget,
                 &mut |x, y, z, c| points.push(([x, y, z], c)),
             )?;
+            rp.notes.extend(source.missing());
             // Withheld points (O41): said, never gone silently.
             if let Some(spec) = &args.pointcloud {
                 rp.notes.extend(ohl_pointcloud::of_spec::withheld_note(

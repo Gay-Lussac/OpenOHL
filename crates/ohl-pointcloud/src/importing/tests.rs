@@ -99,7 +99,7 @@ fn left(store: &Store) -> Vec<String> {
 }
 
 fn name(p: &Path) -> String {
-    p.display().to_string()
+    place(p)
 }
 
 /// Between two files of an import the cloud has the points of the first
@@ -207,6 +207,133 @@ fn an_import_cut_off_is_known_until_its_files_are_in() {
     let none = dir.join("not-there.las");
     import(&mut store, &[none], Overlap::AddAll, |_, _, _| {}).unwrap_err();
     assert_eq!(left(&store), ["lost.las"]);
+}
+
+/// What everything computed with the cloud says of files gone on without.
+fn note(db: &Path) -> Option<String> {
+    let source = crate::of_spec::open_whole(&db.display().to_string()).unwrap();
+    source.missing()
+}
+
+/// Files lost for good are gone on without only when someone says so, of the
+/// files named, and not while their import may still run. The cloud is then
+/// computed with, and says by name what is missing: after another import,
+/// after one of these files that stops with an error, moved into another
+/// coordinate system; until they are imported.
+#[test]
+fn lost_files_are_gone_on_without_by_name_until_they_are_in() {
+    let dir = folder("lost");
+    let db = dir.join("p.ohl");
+    let tiles = ["a.las", "b.las", "c.las"].map(|n| dir.join(n));
+    tile(&dir, "a.las", &field(0.0, 40, 400.0));
+    tile(&dir, "b.las", &field(100.0, 40, 400.0));
+    let mut store = Store::open(&db).unwrap();
+    import(&mut store, &tiles[..1], Overlap::AddAll, |_, _, _| {}).unwrap();
+    // The table as it was made on its first day.
+    store
+        .conn
+        .execute_batch("ALTER TABLE pointcloud_importing DROP COLUMN given_up")
+        .unwrap();
+    let cloud = store.cloud(Some("c")).unwrap();
+    let e = store.go_on_without(&cloud, &[]).unwrap_err().to_string();
+    assert!(e.contains("no file of an import"), "{e}");
+    let lost = [name(&tiles[1]), name(&tiles[2])];
+    store.begin_import(&cloud, &lost).unwrap();
+    // Their import may still run.
+    let e = store.go_on_without(&cloud, &lost).unwrap_err().to_string();
+    assert!(e.contains("may still be under way"), "{e}");
+    let old = "UPDATE pointcloud_importing SET began = datetime('now', '-4 hours')";
+    store.conn.execute_batch(old).unwrap();
+    // Not the files shown.
+    let e = store.go_on_without(&cloud, &lost[..1]).unwrap_err();
+    assert!(e.to_string().contains("other files are missing now"), "{e}");
+    assert_eq!(left(&store), lost);
+    store.go_on_without(&cloud, &lost).unwrap();
+    assert!(left(&store).is_empty());
+    let mark = store.mark(&cloud).unwrap();
+    assert_eq!((&mark.without[..], mark.cut_off), (&lost[..], false));
+    let said = note(&db).unwrap();
+    for words in [
+        "NOT ALL CHECKED, NOT ON THE SAFE SIDE",
+        "b.las, c.las",
+        "Safe: ",
+    ] {
+        assert!(said.contains(words), "{said}");
+    }
+    assert!(is_note(&said));
+    // Another import, and one of these files that stops with an error.
+    let d = tile(&dir, "d.las", &field(200.0, 10, 400.0));
+    import(&mut store, &[d], Overlap::AddAll, |_, _, _| {}).unwrap();
+    assert_eq!(note(&db).as_ref(), Some(&said));
+    import(&mut store, &tiles[2..], Overlap::AddAll, |_, _, _| {}).unwrap_err();
+    assert_eq!(note(&db).as_ref(), Some(&said));
+    // Moved: its copy is without them too.
+    let shift = |p: &mut [[f64; 3]]| {
+        p.iter_mut().for_each(|p| p[0] += 1000.0);
+        Ok(())
+    };
+    let cloud = store.cloud(Some("c")).unwrap();
+    store
+        .reproject_cloud(&cloud, "EPSG:2056", &shift, &Budget::new(), |_, _| {})
+        .unwrap();
+    assert_eq!(note(&db).as_ref(), Some(&said));
+    // One is found again.
+    import(&mut store, &tiles[1..2], Overlap::AddAll, |_, _, _| {}).unwrap();
+    let said = note(&db).unwrap();
+    assert!(
+        said.contains(": c.las.") && !said.contains("b.las"),
+        "{said}"
+    );
+    tile(&dir, "c.las", &field(300.0, 10, 400.0));
+    import(&mut store, &tiles[2..], Overlap::AddAll, |_, _, _| {}).unwrap();
+    assert_eq!(note(&db), None);
+}
+
+/// Importing files again that were missing ends the wait for those that came
+/// in only, where it stops with an error.
+#[test]
+fn an_import_again_that_stops_leaves_the_files_still_missing() {
+    let dir = folder("again");
+    let mut store = Store::open(&dir.join("p.ohl")).unwrap();
+    let a = tile(&dir, "a.las", &field(0.0, 10, 400.0));
+    import(
+        &mut store,
+        std::slice::from_ref(&a),
+        Overlap::AddAll,
+        |_, _, _| {},
+    )
+    .unwrap();
+    let cloud = store.cloud(Some("c")).unwrap();
+    let gone = dir.join("gone.las");
+    store
+        .begin_import(&cloud, &[name(&a), name(&gone)])
+        .unwrap();
+    let both = [a, gone.clone()];
+    import(&mut store, &both, Overlap::SkipDuplicates, |_, _, _| {}).unwrap_err();
+    assert_eq!(left(&store), [name(&gone)]);
+    import(&mut store, &both[1..], Overlap::AddAll, |_, _, _| {}).unwrap_err();
+    assert_eq!(left(&store), [name(&gone)]);
+}
+
+/// A file is the same one through a link to its folder.
+#[cfg(unix)]
+#[test]
+fn a_file_is_known_again_through_a_linked_folder() {
+    let (dir, link) = (folder("linked"), folder("linked-from").join("link"));
+    std::os::unix::fs::symlink(&dir, &link).unwrap();
+    let mut store = Store::open(&dir.join("p.ohl")).unwrap();
+    let a = tile(&dir, "a.las", &field(0.0, 10, 400.0));
+    let add = Overlap::AddAll;
+    import(&mut store, std::slice::from_ref(&a), add, |_, _, _| {}).unwrap();
+    let cloud = store.cloud(Some("c")).unwrap();
+    tile(&dir, "b.las", &field(100.0, 10, 400.0));
+    // (The path as the first builds kept it: as it was given.)
+    store
+        .begin_import(&cloud, &[link.join("b.las").display().to_string()])
+        .unwrap();
+    assert_eq!(left(&store).len(), 1);
+    import(&mut store, &[dir.join("b.las")], add, |_, _, _| {}).unwrap();
+    assert!(left(&store).is_empty());
 }
 
 /// A reader never sees a part of one file: looked at as fast as it can while

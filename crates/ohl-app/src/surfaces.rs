@@ -1304,12 +1304,13 @@ impl SurfacesWindow {
                 // A ground built from LiDAR keeps saying so (the checks
                 // name it, help review 2026-12-06, Q12).
                 let source = if model.ground_source.is_empty() && model.ground_from_lidar {
-                    crate::check_ground::lidar_source(
+                    let source = crate::check_ground::lidar_source(
                         &model.scheme.codes_with_role("ground"),
                         LidarBuild::default().cell,
                         LidarBuild::default().max_edge,
                         true,
-                    )
+                    );
+                    source_without(source, model.points_missing())
                 } else if model.ground_source.is_empty() {
                     "the ground shown".to_owned()
                 } else {
@@ -1444,6 +1445,14 @@ fn keep(
     Ok(vec![name])
 }
 
+/// The source of a surface built from LiDAR, with the names of the `files`
+/// whose points are missing.
+fn source_without(source: String, files: &[String]) -> String {
+    let name = |f: &String| ohl_pointcloud::importing::names(std::slice::from_ref(f));
+    let names: Vec<String> = files.iter().map(name).collect();
+    ohl_lidar::source_without(source, &names)
+}
+
 /// The ground classes of the point cloud (lowest point per cell),
 /// triangulated, kept in the project. Exit clause: 10 minutes of decoding.
 /// Its stages and the points read (of `total`, when known) said in
@@ -1505,9 +1514,25 @@ fn build_from_lidar(
         .map_err(|e| e.to_string())?;
     let source =
         crate::check_ground::lidar_source(&ground, cell, build.max_edge, corridor.is_some());
+    let source = source_without(source, &ohl_pointcloud::of_spec::missing_of(cloud)?);
     progress.keeping().map_err(|e| e.to_string())?;
     progress.stage(STORING, "", None);
     keep(project, user, build.name.trim(), &source, &t)
+}
+
+/// The surface `name` built from every ground point of the project `file`
+/// (tests).
+#[cfg(test)]
+pub(crate) fn build_whole(file: &Path, name: &str) -> Result<Vec<String>, String> {
+    let build = LidarBuild {
+        name: name.into(),
+        ..LidarBuild::default()
+    };
+    let (cloud, scheme) = (file.display().to_string(), ohl_lidar::ClassScheme::asprs());
+    let progress = Progress::default();
+    build_from_lidar(
+        &cloud, &scheme, None, &build, None, file, "tester", &progress,
+    )
 }
 
 #[cfg(test)]

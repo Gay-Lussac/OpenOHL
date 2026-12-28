@@ -707,6 +707,7 @@ impl ThermalWindow {
                 .filter(|r| r.target == Target::Ground)
                 .map(|r| (r.name.as_str(), r.surface.as_deref())),
         );
+        let missing = crate::clearance::missing_points(model, &rules);
         // At the current: the temperatures first (microseconds each).
         let temps: Vec<(String, f64)> = match mode {
             ClearanceMode::Limit => Vec::new(),
@@ -801,7 +802,7 @@ impl ThermalWindow {
                     ClearanceMode::Limit => {
                         let budget = ohl_thermal::limit::default_budget(&options, sections)
                             .cancel_token(token.clone());
-                        let found = ohl_thermal::limit::clearance_limits_of(
+                        let mut found = ohl_thermal::limit::clearance_limits_of(
                             &line,
                             &library,
                             &base,
@@ -812,6 +813,9 @@ impl ThermalWindow {
                             &budget,
                             &mut progress,
                         );
+                        for l in found.iter_mut().flatten() {
+                            missing.iter().for_each(|w| l.not_checked.other(w));
+                        }
                         // Each clearance found with its cross-section, for
                         // the report: one more solve of its section.
                         // (Without them the limits stand.)
@@ -840,7 +844,7 @@ impl ThermalWindow {
                         }
                         let budget =
                             ohl_thermal::limit::check_budget(sections).cancel_token(token.clone());
-                        Answer::Checks(ohl_thermal::limit::clearance_at(
+                        let mut found = ohl_thermal::limit::clearance_at(
                             &line,
                             &library,
                             &base,
@@ -849,7 +853,11 @@ impl ThermalWindow {
                             &temps,
                             &budget,
                             &mut progress,
-                        ))
+                        );
+                        for c in found.iter_mut().flatten() {
+                            missing.iter().for_each(|w| c.not_checked.other(w));
+                        }
+                        Answer::Checks(found)
                     }
                 }
             };

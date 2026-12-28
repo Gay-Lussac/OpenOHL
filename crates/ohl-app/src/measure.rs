@@ -322,6 +322,7 @@ fn ground_notes(model: &Model) -> Vec<String> {
     if let Some(c) = g.lidar_cell {
         out.push(crate::check_ground::lidar_note(c));
     }
+    out.extend(crate::check_ground::missing_notes(model, [None], false));
     out
 }
 

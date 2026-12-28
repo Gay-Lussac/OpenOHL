@@ -1238,6 +1238,7 @@ fn add_obstacles(
                 }
             },
         )?;
+        rp.notes.extend(source.missing());
         // Withheld points (O41): said, never gone silently.
         rp.notes.extend(crate::lidar_edit::withheld_note(
             &crate::lidar_edit::withheld_of(spec)?,

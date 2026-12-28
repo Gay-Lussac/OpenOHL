@@ -3829,7 +3829,7 @@ fn status_bar(ui: &mut egui::Ui, ready: &mut Ready) {
                 }
                 None => {}
             }
-            crate::cloud_counts::status(ui, &mut ready.model);
+            crate::cloud_counts::status(ui, ready);
             if ready.hotbar.tool().measuring()
                 && let Some(text) = ready.measuring.readout()
             {

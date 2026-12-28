@@ -89,6 +89,14 @@ impl Model {
         ohl_pointcloud::importing::words(self.points_seen.as_ref()?.unfinished())
     }
 
+    /// The files of an import cut off that are lost, gone on without
+    /// ([`ohl_pointcloud::Store::go_on_without`]): every result on the points
+    /// says so ([`crate::check_ground::missing`]).
+    pub fn points_missing(&self) -> &[String] {
+        let mark = self.points_seen.as_ref().and_then(|s| s.mark.as_ref());
+        mark.map_or(&[], |m| &m.without)
+    }
+
     /// Whether the import whose files are missing has ended for certain, its
     /// program closed.
     pub(crate) fn import_cut_off(&self) -> bool {
@@ -204,6 +212,96 @@ fn written(file: &Path) -> Written {
 pub struct Watch {
     looking: Option<Looking>,
     last: Option<Seen>,
+    /// The lost files *Go on without them…* asks about (none: it does not).
+    pub lost: Option<Lost>,
+}
+
+/// The question whether to go on without files of an import cut off.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Lost {
+    /// The files, as shown.
+    pub files: Vec<String>,
+    /// Why it was not done, when asked for.
+    pub failed: Option<String>,
+}
+
+/// The title of the question.
+pub const LOST: &str = "Go on without LiDAR files";
+
+/// The question about lost files, while it is asked: which they are and what
+/// follows; done only on its button.
+pub fn lost_files_window(ctx: &egui::Context, r: &mut Ready) {
+    use ohl_ui::tool_window::{self, Keys, Pressed};
+    let Some(lost) = &r.cloud_watch.lost else {
+        return;
+    };
+    let mut pressed = None;
+    egui::Window::new(LOST)
+        .collapsible(false)
+        .resizable(false)
+        .order(egui::Order::Foreground)
+        .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+        .show(ctx, |ui| {
+            ui.set_max_width(520.0);
+            let (page, anchor) = crate::guides::LOST_FILES;
+            let what = format!(
+                "The import of {} file(s) was cut off. Their points are not in the project:",
+                lost.files.len()
+            );
+            tool_window::intro(ui, &what, "", LOST, || {
+                crate::help::open_section(page, anchor).map(|_| ())
+            });
+            egui::ScrollArea::vertical()
+                .id_salt("lost-files")
+                .max_height(180.0)
+                .show(ui, |ui| {
+                    for f in &lost.files {
+                        ui.label(f);
+                    }
+                });
+            ui.label(
+                "If you still have them, import them again: nothing is missing then. If they are \
+                 lost for good, the checks can go on without them.",
+            );
+            crate::menu::error_label(
+                ui,
+                "From then on every result on the points says NOT ALL CHECKED and names these \
+                 files, for everyone who opens the project, until they are imported.",
+            );
+            if let Some(e) = &lost.failed {
+                crate::menu::error_label(ui, e);
+            }
+            pressed = tool_window::buttons(ui, "Go on without them", true, None, Keys::Escape);
+        });
+    if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+        pressed = Some(Pressed::Cancel);
+    }
+    match pressed {
+        Some(Pressed::Action) => {
+            let files = lost.files.clone();
+            let done = go_on_without(&r.model, &files);
+            match done {
+                Ok(()) => {
+                    r.cloud_watch.lost = None;
+                    crate::cloud_reload::start(ctx, r);
+                }
+                Err(e) => r.cloud_watch.lost.as_mut().expect("asked").failed = Some(e),
+            }
+        }
+        Some(Pressed::Cancel) => r.cloud_watch.lost = None,
+        None => {}
+    }
+}
+
+/// Writes into the project that `files` are gone on without.
+fn go_on_without(model: &Model, files: &[String]) -> Result<(), String> {
+    let spec = model.cloud.as_deref().map(ohl_lidar::cloud_spec);
+    let (file, name) = spec.unwrap_or((&model.sources.file, None));
+    let mut store = ohl_pointcloud::Store::open(file).map_err(|e| e.to_string())?;
+    let cloud = store.cloud(name).map_err(|e| e.to_string())?;
+    store
+        .go_on_without(&cloud, files)
+        .map_err(|e| e.to_string())
 }
 
 /// Every frame: takes what was seen of the project's file; an import by

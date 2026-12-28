@@ -4914,7 +4914,8 @@ pointcloud_note   (cloud INTEGER NOT NULL REFERENCES pointcloud(id) ON DELETE CA
                    note TEXT NOT NULL, added TEXT NOT NULL DEFAULT (datetime('now')))
 pointcloud_importing (cloud INTEGER NOT NULL REFERENCES pointcloud(id) ON DELETE CASCADE,
                    path TEXT NOT NULL,                 -- optional (2026-12-28)
-                   began TEXT NOT NULL DEFAULT (datetime('now')))
+                   began TEXT NOT NULL DEFAULT (datetime('now')),
+                   given_up TEXT)                      -- gone on without since; none: waited for
 pointcloud_withheld (id INTEGER PRIMARY KEY,           -- optional (2026-12-13, O41)
                    cloud INTEGER NOT NULL REFERENCES pointcloud(id) ON DELETE CASCADE,
                    cx INTEGER NOT NULL, cy INTEGER NOT NULL, class INTEGER NOT NULL,
@@ -5111,11 +5112,21 @@ background_credit (kind TEXT PRIMARY KEY, credit TEXT NOT NULL)
   `ohl_pointcloud::importing`): the files of an import that are not in yet.
   Every file gets its row before anything of the import is written, points
   withheld for it included, and loses it in the transaction that writes its
-  points; an import that ends, well or with an error it says, leaves none.
-  While a cloud has a row nothing is computed with it
+  points; an import that ends, well or with an error it says, leaves none
+  but those of files that were missing before it and are not in.
+  While a cloud has a row without `given_up` nothing is computed with it
   (`of_spec::open_whole`, `Model::points_not_whole`). Rows left by a program
-  that was closed go when these files are imported, from the same place, and
-  not otherwise. No format change, the schema number stays 2: files without the table
+  that was closed go when these files are imported, from the same place
+  (`path` is absolute), and not otherwise. `given_up` (the column added to a
+  table without it when first needed) is when the user chose to go on without
+  the file, lost for good (`Store::go_on_without`: all files waited for, as
+  they were shown, three hours after their import began at the earliest). The
+  cloud is then computed with, and every result says NOT ALL CHECKED with the
+  files' names (`PointSource::missing`, `check_ground::missing`). A build that
+  does not know the column still refuses. The rows go with a cloud moved into
+  another coordinate system. A surface built from the points meanwhile has the
+  names in its source: "LiDAR classes 2, …; without the points of a.las /
+  b.las" (`ohl_lidar::source_without`). No format change, the schema number stays 2: files without the table
   read as before, older builds ignore it (they compute with a part of the
   points, as before).
   `pointcloud_withheld` (2026-12-13, O41, optional: made with the first

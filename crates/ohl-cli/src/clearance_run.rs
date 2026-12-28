@@ -197,6 +197,9 @@ pub struct Prepared {
     other_voltages: Vec<Option<Potential>>,
     /// Survey points of the rules' classes without a height, not checked.
     without_height: Option<String>,
+    /// What the LiDAR points and the surfaces built from them leave out:
+    /// files of an import gone on without.
+    missing: Vec<String>,
     /// The weather cases the rules name that the weather case file does not
     /// have ([`Prepared::see_cases`]).
     gone: NotChecked,
@@ -220,6 +223,12 @@ impl Prepared {
             &self.rules,
             project.iter().map(|c| c.name.as_str()),
         );
+    }
+
+    /// What the LiDAR points and the surfaces built from them leave out:
+    /// files of an import gone on without.
+    pub fn missing(&self) -> &[String] {
+        &self.missing
     }
 
     /// Whether the ground and the points are read from a point cloud.
@@ -589,6 +598,23 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
         }
     }
 
+    // The files gone on without, of the points read and of the stored
+    // surfaces the rules name.
+    let mut missing = Vec::new();
+    if let Some(spec) = o.pointcloud.filter(|_| o.terrain.is_none()) {
+        let files = ohl_pointcloud::of_spec::missing_of(spec)?;
+        missing.extend(ohl_pointcloud::importing::without_words(&files));
+    }
+    let named: Vec<&str> = rules.iter().filter_map(|r| r.surface.as_deref()).collect();
+    if let Some(file) = o.project.filter(|_| !named.is_empty()) {
+        let session = crate::project::open_read_only(file)?;
+        for words in crate::zones_run::missing_points(file, &session, &named)? {
+            if !missing.contains(&words) {
+                missing.push(words);
+            }
+        }
+    }
+
     let origin = line.structures.first().map_or([0.0; 3], |s| s.position);
     let mut points: Vec<MmPoint> = Vec::new();
     let started = std::time::Instant::now();
@@ -765,6 +791,7 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
         voltages,
         other_voltages,
         without_height,
+        missing,
         gone: NotChecked::default(),
         scope: None,
         again: None,
@@ -839,6 +866,9 @@ pub fn not_checked<'a>(p: &Prepared, all: impl Iterator<Item = &'a CaseWires>) -
     }
     if let Some(n) = &p.without_height {
         out.other(n.clone());
+    }
+    for words in &p.missing {
+        out.other(words.clone());
     }
     out.merge(p.gone.clone());
     out

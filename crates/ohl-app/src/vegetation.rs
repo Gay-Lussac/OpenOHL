@@ -1303,7 +1303,9 @@ impl VegetationWindow {
             .into_owned();
         let library = model.library.clone();
         let ground = model.ground_for_checks();
-        let unread = crate::check_ground::unread(model);
+        let mut ground_notes: Vec<String> =
+            crate::check_ground::unread(model).into_iter().collect();
+        ground_notes.extend(crate::check_ground::missing_notes(model, [None], true));
         let settings = self.settings.clone();
         let mut params = settings.params();
         params.structures = line.solver.structures;
@@ -1458,7 +1460,7 @@ impl VegetationWindow {
             )?;
             drop(points);
             notes.extend(check.too_tall_note().map(|n| format!("warning: {n}")));
-            notes.extend(unread);
+            notes.extend(ground_notes);
             if params.fall_in && ground.is_none() {
                 notes.push("no ground surface: no fall-in check".into());
             } else if check.without_ground > 0 {

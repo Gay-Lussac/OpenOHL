@@ -1075,6 +1075,9 @@ pub fn classify(a: ClassifyArgs) -> Result<(), String> {
                 })
             },
         )?;
+        if let Some(n) = ohl_pointcloud::PointSource::missing(&src) {
+            println!("{n}");
+        }
         (src.cloud().crs.clone(), src.cloud().class_scheme.clone())
     } else {
         let tiles = ohl_lidar::tiles_in(Path::new(&a.input)).map_err(|e| e.to_string())?;
@@ -1505,6 +1508,10 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
     if let Some(n) = &scan_ends {
         println!("  {n}");
     }
+    let missing = source.missing();
+    if let Some(n) = &missing {
+        println!("  {n}");
+    }
     let count = |k: PositionKind| positions.positions.iter().filter(|p| p.kind == k).count();
     println!(
         "positions: {} spans, {} cases — {} as the case, {} left, {} right, {} swing arcs{}, {} wind steps, {} with unbalanced ice ({:.1?})",
@@ -1567,6 +1574,7 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
     ));
     said.extend(blowouts_only);
     said.extend(scan_ends);
+    said.extend(missing);
     said.extend(positions.notes.iter().cloned());
     said.extend(check.warnings().iter().cloned());
     said.extend(check.too_tall_note());
@@ -1835,6 +1843,10 @@ pub fn fit_wires(a: FitArgs) -> Result<(), String> {
         stats.points_visited,
         started.elapsed()
     );
+    if let Some(n) = source.missing() {
+        println!("  {n}");
+        not_checked_row(&mut rows, &n);
+    }
     // Exit clause per span: ~10 iterations usual.
     let fits = collector.fit(&Budget::new().max_iterations(500));
     println!(

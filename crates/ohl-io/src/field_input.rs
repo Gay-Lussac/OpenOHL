@@ -151,6 +151,7 @@ pub fn gather_classes(
             if over {
                 return Err(too_many());
             }
+            out.notes.extend(source.missing());
             out.ground = cells.points().iter().flatten().copied().collect();
             out.notes.push(format!(
                 "{} points of {} and {} ground cells of {} m ({}) from {}, within {} m of the spans",

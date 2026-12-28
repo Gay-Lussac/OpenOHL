@@ -260,6 +260,147 @@ fn an_import_cut_off_stops_the_checks_until_its_files_are_in() {
     assert_eq!(load(&file).checks_wait(), None);
 }
 
+/// Runs the wire clearances with a rule to the points and one to the ground;
+/// the words of its verdict and what it did not check.
+fn checked(h: &mut Harness<'_, App>) -> Vec<String> {
+    let ctx = h.ctx.clone();
+    let r = h.state_mut().ready().unwrap();
+    let mut rules = ohl_clearance::RuleSet::ground(5.0).rules;
+    let points =
+        "[[rule]]\nname = \"Trees\"\ntarget = \"points\"\nclasses = [5]\nradial = \"5 m\"\n";
+    rules.extend(ohl_clearance::RuleSet::parse(points).unwrap().rules);
+    r.clearances.rules = Some(Ok(rules));
+    crate::app::start_clearance_check(&ctx, r);
+    assert!(r.clearances.running(), "{:?}", r.model.checks_wait());
+    until(h, "the check", &mut |r| !r.clearances.running());
+    let r = h.state_mut().ready().unwrap();
+    let report = r.clearances.report.as_ref().unwrap().as_ref().unwrap();
+    report.not_all_checked.clone()
+}
+
+/// Files of an import cut off that are lost: gone on without only by the
+/// button in the status bar and its question, which names them; from then on
+/// every result on the points says so, until they are imported.
+#[test]
+fn lost_files_are_gone_on_without_by_name() {
+    let (file, at) = project_with_cloud("lost-files", 30);
+    let more = files(&file, at);
+    let write = |sql: &str| {
+        let conn = rusqlite::Connection::open(&file).unwrap();
+        conn.busy_timeout(Duration::from_secs(20)).unwrap();
+        conn.execute_batch(sql).unwrap();
+    };
+    let gone = more[1].display();
+    write(&format!(
+        "INSERT INTO pointcloud_importing (cloud, path) SELECT id, '{gone}' FROM pointcloud"
+    ));
+    let mut h = harness(load(&file), crate::tests::gpu());
+    h.run_steps(3);
+    // Its import may still run: the button is grey.
+    let ask = "Go on without them…";
+    h.get_by_label(ask).click();
+    h.run_steps(3);
+    assert!(h.state_mut().ready().unwrap().cloud_watch.lost.is_none());
+    write("UPDATE pointcloud_importing SET began = datetime('now', '-4 hours')");
+    until(&mut h, "it has ended", &mut |r| r.model.import_cut_off());
+    let name = more[1].file_name().unwrap().to_str().unwrap().to_owned();
+    // Cancel: nothing is done.
+    for action in ["Cancel", "Go on without them"] {
+        assert!(h.state_mut().ready().unwrap().model.checks_wait().is_some());
+        h.step();
+        h.get_by_label(ask).click();
+        h.run_steps(3);
+        assert!(h.query_by_label(&gone.to_string()).is_some(), "named");
+        if action == "Cancel" && crate::tests::gpu() {
+            // (The place it is in on the picture: none of this computer.)
+            let lost = h.state_mut().ready().unwrap().cloud_watch.lost.as_mut();
+            lost.unwrap().files = vec!["/survey/2026/tile-0412.laz".into()];
+            h.run_steps(3);
+            let rect = crate::tests::help_shots::window_rect(&h, crate::cloud_watch::LOST);
+            crate::tests::names_taken::picture(&mut h, "lost-files", rect.expand(8.0));
+        }
+        h.get_by_label(action).click();
+        h.run_steps(3);
+        assert!(h.state_mut().ready().unwrap().cloud_watch.lost.is_none());
+    }
+    until(&mut h, "the points", &mut settled);
+    assert_eq!(
+        h.state_mut().ready().unwrap().model.points_missing(),
+        [gone.to_string()]
+    );
+    assert!(h.query_by_label("LiDAR files missing").is_some());
+    let said = checked(&mut h);
+    let mine: Vec<_> = said.iter().filter(|n| n.contains(&name)).collect();
+    assert_eq!(mine.len(), 1, "{said:?}");
+    assert!(mine[0].contains("NOT ON THE SAFE SIDE: the LiDAR points of 1 file(s)"));
+    let m = &h.state_mut().ready().unwrap().model;
+    // On the ground of the points too, not on a surface surveyed.
+    let ground = |m: &crate::model::Model| crate::check_ground::missing(m, [None], false);
+    assert_eq!(ground(m).len(), 1);
+    assert!(crate::reports::ground_words(m).contains(&name));
+    assert!(crate::check_ground::missing(m, [], false).is_empty());
+    let surface = crate::field_ground::FieldGround::Checks;
+    let read = crate::field_ground::source(m, &surface).read().unwrap().1;
+    assert!(read.is_some_and(|n| n.contains(&name)));
+    // Opened anew: the same.
+    let anew = load(&file);
+    assert_eq!(anew.checks_wait(), None);
+    assert_eq!(anew.points_missing().len(), 1);
+    drop(anew);
+    // Imported after all, by another program.
+    let add = ohl_pointcloud::overlap::Overlap::AddAll;
+    let import = crate::survey_io::import_converting;
+    import(&file, &more[1..], "c", "", 64.0, None, add, &|_, _| {}).unwrap();
+    until(&mut h, "its points", &mut |r| {
+        r.model.points_missing().is_empty() && settled(r)
+    });
+    let said = checked(&mut h);
+    assert!(said.iter().all(|n| !n.contains(&name)), "{said:?}");
+}
+
+/// A surface built from the points while files were missing says so also
+/// once they are in: it has not got them.
+#[test]
+fn a_surface_built_without_lost_files_keeps_saying_so() {
+    let (file, at) = project_with_cloud("lost-surface", 30);
+    let more = files(&file, at);
+    let path = more[0].display().to_string();
+    {
+        let conn = rusqlite::Connection::open(&file).unwrap();
+        conn.execute_batch(&format!(
+            "INSERT INTO pointcloud_importing (cloud, path, began)
+             SELECT id, '{path}', datetime('now', '-4 hours') FROM pointcloud"
+        ))
+        .unwrap();
+    }
+    let mut store = ohl_pointcloud::Store::open(&file).unwrap();
+    let cloud = store.cloud(None).unwrap();
+    store.go_on_without(&cloud, &[path]).unwrap();
+    drop(store);
+    let built = crate::surfaces::build_whole(&file, "from-points");
+    assert_eq!(built, Ok(vec!["from-points".to_owned()]));
+    let on =
+        |m: &crate::model::Model| crate::check_ground::missing(m, [Some("from-points")], false);
+    let said = on(&load(&file));
+    assert_eq!(said.len(), 1);
+    assert!(said[0].contains("of an import cut off are missing: more-0.las."));
+    let skip = ohl_pointcloud::overlap::Overlap::SkipDuplicates;
+    let import = crate::survey_io::import_converting;
+    import(&file, &more[..1], "c", "", 64.0, None, skip, &|_, _| {}).unwrap();
+    let said = on(&load(&file));
+    assert_eq!(said.len(), 1);
+    assert!(
+        said[0].contains("was built from the point cloud: more-0.las."),
+        "{said:?}"
+    );
+    assert_eq!(
+        crate::surfaces::build_whole(&file, "again"),
+        Ok(vec!["again".to_owned()])
+    );
+    let m = load(&file);
+    assert!(crate::check_ground::missing(&m, [Some("again")], true).is_empty());
+}
+
 /// *Read again* after a reading that failed reads the points, not only how
 /// many there are.
 #[test]

@@ -705,7 +705,7 @@ impl ZoneWindow {
         let cases: Vec<ohl_weather::WeatherCase> =
             model.cases.iter().map(|c| c.case.clone()).collect();
         let rules = self.rules.clone();
-        let gone = crate::check_ui::cases_not_in_project(model, &rules);
+        let mut gone = crate::check_ui::cases_not_in_project(model, &rules);
         let states = zone::wind_states(&cases, |n| rules.iter().any(|r| r.applies(n)), &self.wind);
         // The swing arc with its bands' margins (2026-10-21).
         let arc = self.wind.arc.then_some(self.wind.margins());
@@ -781,6 +781,15 @@ impl ZoneWindow {
         // that apply: read with the LiDAR points, one rule set for both;
         // those no rule checks are said. (The LiDAR points checked: with
         // the time the run took.)
+        // The files of points gone on without.
+        let grounds = of_run.iter().filter(|r| r.ground);
+        for words in crate::check_ground::missing(
+            model,
+            grounds.map(|r| r.surface.as_deref()),
+            cloud.is_some() && !classes.is_empty(),
+        ) {
+            gone.other(words);
+        }
         let survey = crate::run_points::coded(model.survey.as_deref(), &classes);
         let withheld = cloud.as_ref().map_or(&[][..], |_| &model.withheld_counts);
         let mut point_notes = crate::run_points::counted(None, survey.len());

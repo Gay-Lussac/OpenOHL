@@ -555,7 +555,7 @@ pub(crate) fn search(l: &LimitArgs, draw: bool) -> Result<Searched, String> {
     let started = std::time::Instant::now();
     let rated = ohl_thermal::sections::ratings(&line, None);
     let budget = ohl_thermal::limit::default_budget(&options, rated);
-    let limits = ohl_thermal::limit::clearance_limits(
+    let mut limits = ohl_thermal::limit::clearance_limits(
         &line,
         &library,
         &base,
@@ -566,6 +566,11 @@ pub(crate) fn search(l: &LimitArgs, draw: bool) -> Result<Searched, String> {
         &mut |_, _| {},
     )?;
     let took = started.elapsed();
+    for l in &mut limits {
+        for words in prepared.missing() {
+            l.not_checked.other(words.clone());
+        }
+    }
     let drawn = if draw {
         ohl_reports::thermal_limit::drawn(
             &line,
@@ -846,6 +851,9 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
     let mut not_checked = NotChecked::default();
     for k in &checks {
         not_checked.merge(k.not_checked.clone());
+    }
+    for words in prepared.missing() {
+        not_checked.other(words.clone());
     }
     print_not_checked(&not_checked);
     let mut csv = "section,cable,current_a,bundle,temperature_c,ambient_case,status,rule,span,from_structure,to_structure,measure,clearance_m,required_m,margin_m\n".to_owned();

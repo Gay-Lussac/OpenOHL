@@ -97,6 +97,12 @@ impl Held {
     }
 }
 
+/// The files of an import into the cloud `spec` that are lost, gone on
+/// without ([`Store::go_on_without`]; a COPC file has none).
+pub fn missing_of(spec: &str) -> Result<Vec<String>, String> {
+    Ok(mark_of(spec)?.map_or_else(Vec::new, |m| m.without))
+}
+
 /// The withheld points per class of the cloud `spec` ([`crate::open_source`];
 /// a COPC file has none).
 pub fn withheld_of(spec: &str) -> Result<Vec<(u8, u64)>, String> {

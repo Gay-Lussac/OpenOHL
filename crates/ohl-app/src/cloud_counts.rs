@@ -353,7 +353,8 @@ pub fn frame(ctx: &egui::Context, r: &mut Ready) {
 
 /// The status bar's part: what is being read, or why it could not be, with
 /// *Read again*.
-pub fn status(ui: &mut egui::Ui, model: &mut Model) {
+pub fn status(ui: &mut egui::Ui, r: &mut Ready) {
+    let model = &mut r.model;
     if let Some(why) = model.scheme_not_read() {
         ui.separator();
         crate::menu::error_label(ui, egui::RichText::new("class scheme not read").small())
@@ -363,6 +364,32 @@ pub fn status(ui: &mut egui::Ui, model: &mut Model) {
         ui.separator();
         crate::menu::error_label(ui, egui::RichText::new("LiDAR points not whole").small())
             .on_hover_text(why);
+        if ui
+            .add_enabled(
+                model.import_cut_off(),
+                egui::Button::new("Go on without them…").small(),
+            )
+            .on_hover_text(
+                "Files of an import cut off that are lost for good: names them and asks before \
+                 anything is done",
+            )
+            .on_disabled_hover_text(
+                "Possible three hours after the import began: until then it may still be under \
+                 way in another window or another program",
+            )
+            .clicked()
+        {
+            let seen = model.points_seen.as_ref().and_then(|s| s.mark.as_ref());
+            r.cloud_watch.lost = seen.map(|m| crate::cloud_watch::Lost {
+                files: m.unfinished.clone(),
+                failed: None,
+            });
+        }
+    }
+    if let Some(note) = ohl_pointcloud::importing::without_note(model.points_missing()) {
+        ui.separator();
+        crate::menu::error_label(ui, egui::RichText::new("LiDAR files missing").small())
+            .on_hover_text(note);
     }
     if let Some(written) = model.points_written {
         ui.separator();

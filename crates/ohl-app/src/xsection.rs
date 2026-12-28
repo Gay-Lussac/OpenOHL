@@ -687,6 +687,14 @@ fn slab_with(
         out.ground_from = "the LiDAR ground (lowest point every 0.5 m)".into();
         out.ground_lidar = true;
     }
+    // (The words of the drawing, short; the whole in the status bar.)
+    let missing = model.points_missing();
+    if !missing.is_empty() && !crate::check_ground::missing_shown(model, true).is_empty() {
+        out.ground_from += &format!(
+            " — NOT ALL CHECKED: without the LiDAR points of {}",
+            ohl_pointcloud::importing::names(missing)
+        );
+    }
     out
 }
 

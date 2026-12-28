@@ -347,7 +347,18 @@ fn ground(a: &ReportArgs) -> Result<Option<(ohl_terrain::Terrain, String)>, Stri
         return Ok(None);
     }
     let session = crate::project::open_read_only(&a.model.file)?;
-    crate::zones_run::stored_ground(&session, a.surface.as_deref())
+    let ground = crate::zones_run::stored_ground(&session, a.surface.as_deref())?;
+    let Some((terrain, mut from)) = ground else {
+        return Ok(None);
+    };
+    // Files of an import gone on without: said with the ground.
+    let name = crate::zones_run::ground_surface(&session, a.surface.as_deref());
+    let on: Vec<&str> = name.as_deref().into_iter().collect();
+    for words in crate::zones_run::missing_points(&a.model.file, &session, &on)? {
+        from.push_str(" — ");
+        from.push_str(&ohl_pointcloud::importing::as_note(&words));
+    }
+    Ok(Some((terrain, from)))
 }
 
 /// The options that only some reports take: whether each is given, and the

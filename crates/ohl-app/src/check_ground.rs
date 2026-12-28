@@ -147,6 +147,73 @@ pub fn of_checks(model: &Model) -> Ground {
     }
 }
 
+/// What the results on the grounds `on` (each the name of a surface; none:
+/// the checks' ground) and, with `points`, on the LiDAR points leave out
+/// where files of an import are lost and gone on without
+/// ([`Model::points_missing`]), in the words of a list of what was not
+/// checked: the files not in the cloud, and those that were not as one of
+/// the surfaces was built. Empty: nothing.
+pub fn missing<'a>(
+    model: &Model,
+    on: impl IntoIterator<Item = Option<&'a str>>,
+    points: bool,
+) -> Vec<String> {
+    use ohl_pointcloud::importing::{built_without_words, names, without_words};
+    let now = model.points_missing();
+    let is_now = |f: &String| {
+        now.iter()
+            .any(|n| names(std::slice::from_ref(n)) == f.as_str())
+    };
+    let mut lidar = points;
+    let mut built = Vec::new();
+    for own in on {
+        let stored = own
+            .or(model.check_surface.as_deref())
+            .or_else(|| model.ground_source.strip_prefix("surface "));
+        let Some(name) = stored else {
+            lidar |= model.ground_from_lidar && model.ground_source.is_empty();
+            continue;
+        };
+        let Some(source) = crate::surfaces::source_of(model, name) else {
+            continue;
+        };
+        if lidar_cell_of_source(&source).is_none() {
+            continue;
+        }
+        // (What is missing now was when it was built, or its place is gone
+        // since: the surface has not got it either.)
+        lidar = true;
+        let mut then = ohl_lidar::without_of_source(&source);
+        then.retain(|f| !is_now(f));
+        built.extend(built_without_words(name, &then));
+    }
+    built.dedup();
+    let now = lidar.then(|| without_words(now)).flatten();
+    now.into_iter().chain(built).collect()
+}
+
+/// [`missing`] as notes with a result.
+pub fn missing_notes<'a>(
+    model: &Model,
+    on: impl IntoIterator<Item = Option<&'a str>>,
+    points: bool,
+) -> Vec<String> {
+    let words = missing(model, on, points);
+    words
+        .iter()
+        .map(|w| ohl_pointcloud::importing::as_note(w))
+        .collect()
+}
+
+/// [`missing_notes`] of what is drawn: on the ground shown and the checks'
+/// and, with `points`, the LiDAR points.
+pub fn missing_shown(model: &Model, points: bool) -> Vec<String> {
+    let shown = model.ground_source.strip_prefix("surface ");
+    let from_points = model.ground_from_lidar && model.ground_source.is_empty();
+    let on = std::iter::once(None).chain(shown.map(Some));
+    missing_notes(model, on, points || from_points)
+}
+
 /// The lines naming the ground of a check's ground rules — `rules`: each
 /// rule's name and its own surface (none: the checks' ground) — and the
 /// NOT ON THE SAFE SIDE note when one is built from LiDAR. Empty without
@@ -195,12 +262,14 @@ pub fn notes<'a>(
     out
 }
 
-/// Whether a line of a check's notes names its ground ([`notes`]): shown
+/// Whether a line of a check's notes names its ground ([`notes`]), or the
+/// files its points are without ([`missing_notes`]): shown
 /// above the results, not only in the folded notes.
 pub fn is_ground_line(note: &str) -> bool {
     note.starts_with(&format!("{PREFIX}:"))
         || note.starts_with(&format!("{PREFIX} of rule"))
         || note.starts_with(&format!("{PREFIX} — NOT ON THE SAFE SIDE"))
+        || ohl_pointcloud::importing::is_note(note)
 }
 
 /// Shows the lines of `notes` that name the ground, small; the NOT ON THE

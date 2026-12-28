@@ -8,6 +8,28 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (lost files of an import: gone on without, by name)
+
+Built, in active development (not approved yet). Guide:
+[Files lost for good](../user-guide/lidar-points.md#files-lost-for-good).
+
+**Before:** an import cut off stops the checks until its files are imported. Where these files do not exist any more, a project could never be
+checked again.
+
+- **Only the user says it**, after the files are named: a button and a question in the status bar, `ohl pointcloud without FILE --yes`. Never
+  by itself and never by time. Not in the first three hours: the import may still be running.
+- **It is no end of the matter.** The files stay in the project as missing, and every result on the points, or on a ground made of them, says
+  NOT ALL CHECKED, NOT ON THE SAFE SIDE with their names, until they are imported. In the checks with a list of what was not checked it is one
+  of that list, so no verdict says "every rule met" and `ohl` ends with status 3.
+- **Kept beside the missing files** (`given_up` in `pointcloud_importing`), not as a note of the cloud: importing a file takes its row away,
+  and the warning with it. A build that does not know the column goes on refusing.
+- **A surface built meanwhile** has the names in its source. The files being in later does not put them into it.
+- **An import again that stops with an error** left the files it did not bring as if nothing were missing: the checks ran and nothing was
+  said. They stay missing now.
+- **The files are known by their full path**, also when `ohl` is given a relative one or a folder is reached through a link.
+- **Left out:** the sheets of a drawing do not carry the note, the list of warnings after the export does. An exported point cloud does not
+  carry it, nor does the comparison of two versions, which has no place for a note.
+
 ## 2026-12-28 (the jumpers' loads: said with the fields, the tensions and a measurement)
 
 Built, in active development (not approved yet).

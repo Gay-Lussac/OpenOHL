@@ -809,6 +809,115 @@ fn a_cloud_being_imported_into_is_not_checked() {
     }
 }
 
+/// Files of an import cut off that are lost: only `--yes` goes on without
+/// them; then every result on the points says so, by name, status 3 and never
+/// "all checked", until they are imported.
+#[test]
+fn lost_files_are_named_with_every_result_until_they_are_in() {
+    let d = Dir::new("lost-files");
+    d.write("l.ohl.json", &line(&[&[0.0, 300.0]], &[0.0]));
+    d.write("w.ohlwc", CASES);
+    d.write(
+        "r.ohlr",
+        &rules(
+            "[[rule]]\nname = \"Trees\"\ntarget = \"points\"\nclasses = [5]\n\
+             radial = \"12 m\"\n",
+        ),
+    );
+    let budget = ohl_core::budget::Budget::new();
+    let mut ground = vec![point(150.0, 0.0, 1.0, 5)];
+    for i in -20..=120 {
+        for j in -25..=25 {
+            ground.push(point(3.0 * f64::from(i), 3.0 * f64::from(j), 0.0, 2));
+        }
+    }
+    ohl_lidar::classify::write_las(&d.0.join("a.las"), &ground, &budget).unwrap();
+    let tree = [point(150.0, 3.0, 25.0, 5)];
+    ohl_lidar::classify::write_las(&d.0.join("b.las"), &tree, &budget).unwrap();
+    let import = |file: &str| run_bare(&d.0, &["pointcloud", "import", file, "--into", "c.ohl"]);
+    let (code, text) = import("a.las");
+    assert_eq!(code, 0, "{text}");
+    let lost = std::path::absolute(d.0.join("b.las")).unwrap();
+    ohl_project_file::open(&d.0.join("c.ohl"))
+        .unwrap()
+        .execute(
+            "INSERT INTO pointcloud_importing (cloud, path, began)
+             SELECT id, ?1, datetime('now', '-4 hours') FROM pointcloud",
+            [lost.display().to_string()],
+        )
+        .unwrap();
+    let rules = ["--rules", "r.ohlr", "--weather", "w.ohlwc"];
+    let still = ["--case", "still"];
+    let results = || {
+        let run = |args: &[&str]| d.run(args);
+        let zones = ["zones", "l.ohl.json", "--measure", "radial", "--cloud"];
+        let limit = [
+            "thermal",
+            "clearance-limit",
+            "l.ohl.json",
+            "--max-temp",
+            "20",
+        ];
+        let cloud = ["--pointcloud", "c.ohl"];
+        [
+            run(&[&["line", "l.ohl.json"], &cloud[..], &rules].concat()),
+            run(&[&zones[..], &["c.ohl"], &rules].concat()),
+            run(&[&limit[..], &still, &cloud, &rules].concat()),
+            run(&[
+                &["lidar", "vegetation", "l.ohl.json", "--clearance", "5"],
+                &cloud[..],
+                &["--weather", "w.ohlwc"],
+                &still,
+            ]
+            .concat()),
+        ]
+    };
+    for (code, text) in results() {
+        assert_ne!(code, 0, "{text}");
+        assert!(text.contains("b.las of an import not in yet"), "{text}");
+    }
+    // Asked without --yes: named, nothing done.
+    let without = ["pointcloud", "without", "c.ohl"];
+    let (code, text) = run_bare(&d.0, &without);
+    assert_eq!(code, 0, "{text}");
+    assert!(
+        text.contains("b.las") && text.contains("nothing changed"),
+        "{text}"
+    );
+    assert_ne!(results()[0].0, 0);
+    let (code, text) = run_bare(&d.0, &[&without[..], &["--yes"]].concat());
+    assert_eq!(code, 0, "{text}");
+    assert!(
+        text.contains("b.las") && text.contains("gone on without"),
+        "{text}"
+    );
+    for (k, (code, text)) in results().into_iter().enumerate() {
+        // (The tree check has no status of its own for it.)
+        assert_eq!(code, if k == 3 { 0 } else { 3 }, "{text}");
+        assert!(
+            text.contains("NOT ON THE SAFE SIDE: the LiDAR points of 1 file(s)"),
+            "{text}"
+        );
+        assert!(text.contains("missing: b.las."), "{text}");
+        assert!(!text.contains("all checked"), "{text}");
+    }
+    for args in [
+        &["info", "c.ohl"][..],
+        &["export", "c.ohl", "--out", "c.laz"],
+    ] {
+        let (code, text) = run_bare(&d.0, &[&["pointcloud"], args].concat());
+        assert_eq!(code, 0, "{text}");
+        assert!(text.contains("missing: b.las."), "{text}");
+    }
+    // They are found again: the tree is, too.
+    let (code, text) = import("b.las");
+    assert_eq!(code, 0, "{text}");
+    for (code, text) in &results()[..2] {
+        assert_eq!(*code, 1, "{text}");
+        assert!(!text.contains("missing: "), "{text}");
+    }
+}
+
 /// A rule for the vehicles on a road (80 coded points) of a voltage that no
 /// wire has checks none of them: said as unchecked, and that the rule does
 /// not apply; one of the wires' 220 kV checks them.

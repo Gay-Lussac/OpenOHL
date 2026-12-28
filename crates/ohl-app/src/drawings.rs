@@ -1162,6 +1162,9 @@ pub struct Input {
     pub cases: Vec<(String, Vec<SectionShape>, Vec<JumperShape>)>,
     /// Ground surface.
     pub ground: Option<Arc<Terrain>>,
+    /// What the ground and the LiDAR points drawn are without: files of an
+    /// import gone on without.
+    pub missing: Vec<String>,
     /// Drawing options (without the station range: set per route).
     pub options: ohl_drawing::Options,
     /// Station range.
@@ -1775,6 +1778,7 @@ impl Input {
             bodies: model.bodies.clone(),
             routes,
             ground: model.ground.clone(),
+            missing: crate::check_ground::missing_shown(model, options.draws_lidar()),
             still: still_shapes(model, case, &options)?,
             options,
             versions,
@@ -2132,7 +2136,7 @@ fn run_plans_kept(
     };
     let mut notes = Vec::new();
     let options = input.route_options();
-    let (mut files, mut warnings) = (0, Vec::new());
+    let (mut files, mut warnings) = (0, input.missing.clone());
     // The phase plans of alignments drawn together first; the others
     // each its own as before.
     let grouped: Vec<&PhaseGroup> = if req.kind == PlanKind::Phase {
@@ -2496,7 +2500,7 @@ fn run_kept(
     let started = std::time::Instant::now();
     let budget =
         ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(30 * 60));
-    let (mut files, mut warnings) = (0, Vec::new());
+    let (mut files, mut warnings) = (0, input.missing.clone());
     let n = input.routes.len();
     let options = input.route_options();
     let export = input.common_export(&options)?;

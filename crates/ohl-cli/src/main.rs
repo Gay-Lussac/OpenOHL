@@ -4,7 +4,7 @@
 
 //! `ohl` — the OpenOHL command-line interface.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand, ValueEnum};
@@ -1330,6 +1330,20 @@ enum PointcloudCommand {
         /// Project file (.ohl) or COPC file.
         file: PathBuf,
     },
+    /// Go on without the files of an import cut off that are lost for good:
+    /// names them; only with --yes the checks go on, and every result on
+    /// the points then says NOT ALL CHECKED and names the files, until they
+    /// are imported. Possible three hours after the import began.
+    Without {
+        /// Project file (.ohl).
+        file: PathBuf,
+        /// Point cloud (default: the only one).
+        #[arg(long)]
+        name: Option<String>,
+        /// Go on without the files named.
+        #[arg(long)]
+        yes: bool,
+    },
     /// Find duplicate points of a project's point cloud (decided
     /// 2026-12-08): exact (same coordinates and class: the first imported
     /// kept, the copies withheld — kept in the project, restorable),
@@ -2038,6 +2052,10 @@ fn pointcloud(command: PointcloudCommand) -> ExitCode {
                     out.display(),
                     started.elapsed()
                 );
+                let missing = store.without(&cloud).map_err(|e| e.to_string())?;
+                if let Some(n) = ohl_pointcloud::importing::without_note(&missing) {
+                    println!("  {n}");
+                }
             }
             PointcloudCommand::Info { file } if ohl_pointcloud::copc::is_copc(&file) => {
                 let f = ohl_pointcloud::copc::CopcFile::open(&file)?;
@@ -2094,6 +2112,16 @@ fn pointcloud(command: PointcloudCommand) -> ExitCode {
                     let missing = store.unfinished(&cloud).map_err(|e| e.to_string())?;
                     if let Some(why) = ohl_pointcloud::importing::words(&missing) {
                         println!("  NOT WHOLE: {why}");
+                        for f in &missing {
+                            println!("    {f}");
+                        }
+                    }
+                    let without = store.without(&cloud).map_err(|e| e.to_string())?;
+                    if let Some(n) = ohl_pointcloud::importing::without_note(&without) {
+                        println!("  {n}");
+                        for f in &without {
+                            println!("    {f}");
+                        }
                     }
                     let lod = store.has_lod(&cloud).map_err(|e| e.to_string())?;
                     println!(
@@ -2133,6 +2161,9 @@ fn pointcloud(command: PointcloudCommand) -> ExitCode {
                 user,
                 examples,
             } => pointcloud_dedup::run(&file, name.as_deref(), report_only, user, examples)?,
+            PointcloudCommand::Without { file, name, yes } => {
+                without_files(&file, name.as_deref(), yes)?;
+            }
             PointcloudCommand::Octree { file, name } => {
                 let mut store = ohl_pointcloud::Store::open(&file).map_err(|e| e.to_string())?;
                 let clouds: Vec<_> = store
@@ -2223,6 +2254,41 @@ fn pointcloud(command: PointcloudCommand) -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// `ohl pointcloud without`: names the files of an import cut off that are
+/// not in the cloud and, with `yes`, goes on without them.
+fn without_files(file: &Path, name: Option<&str>, yes: bool) -> Result<(), String> {
+    if !file.is_file() {
+        return Err(format!("{} is not there", file.display()));
+    }
+    let mut store = ohl_pointcloud::Store::open(file).map_err(|e| e.to_string())?;
+    let cloud = store.cloud(name).map_err(|e| e.to_string())?;
+    let files = store.unfinished(&cloud).map_err(|e| e.to_string())?;
+    if files.is_empty() {
+        println!("\"{}\": no file of an import is waited for", cloud.name);
+        return Ok(());
+    }
+    println!("\"{}\": of an import, not in the project:", cloud.name);
+    for f in &files {
+        println!("  {f}");
+    }
+    if !yes {
+        println!(
+            "nothing changed. If you still have them, import them again. If they are lost for \
+             good, --yes goes on without them: every result on the points then says NOT ALL \
+             CHECKED and names them, until they are imported"
+        );
+        return Ok(());
+    }
+    store
+        .go_on_without(&cloud, &files)
+        .map_err(|e| e.to_string())?;
+    println!(
+        "gone on without them. Every result on the points says NOT ALL CHECKED and names them, \
+         until they are imported"
+    );
+    Ok(())
 }
 
 fn crs(command: CrsCommand) -> Result<(), String> {

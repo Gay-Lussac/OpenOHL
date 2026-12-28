@@ -72,6 +72,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Foundations of every structure | OHL-Design | Project › Structures › Foundations of every structure… | [foundations-of-a-line#open-the-table-from-ohl-design](foundations-of-a-line.md#open-the-table-from-ohl-design) |
 | Galloping ellipses | OHL-Design | Checks › Galloping ellipses… | [galloping](galloping.md) |
 | Generators | OHL-Structure | Body menu | [structure-body#generators](structure-body.md#generators) |
+| Go on without LiDAR files | OHL-Design | status bar, LiDAR points not whole › Go on without them… | [lidar-points#files-lost-for-good](lidar-points.md#files-lost-for-good) |
 | Go to structure | OHL-Design | G | [tools-general#go-to-structure](tools-general.md#go-to-structure) |
 | Ground layers | OHL-Foundations | Foundation › Edit, New… | [foundations-app#make-or-edit-a-ground](foundations-app.md#make-or-edit-a-ground) |
 | Host this project | OHL-Design | File › Host… | [server#the-host-this-project-window](server.md#the-host-this-project-window) (new) |

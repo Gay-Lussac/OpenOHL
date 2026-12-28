@@ -47,6 +47,8 @@
 //! pointcloud_withheld(id, cloud, cx, cy, class, count, z0,
 //!                  xyz, intensity, returns,  UNIQUE(cloud, cx, cy, class))
 //!                                             -- optional: made with the first point withheld
+//! pointcloud_importing(cloud, path, began, given_up)
+//!                                             -- optional: made by the first import
 //! ```
 //!
 //! `pointcloud_withheld` (2026-12-13, O41) holds the withheld points
@@ -253,6 +255,12 @@ pub trait PointSource {
     fn describe(&self) -> String;
     /// The class scheme of the points (`.ohlc` text), if known.
     fn class_scheme(&self) -> Option<String>;
+    /// That points of the source are known to be missing, for every result
+    /// on them ([`importing::without_note`]; of a stored cloud opened by
+    /// [`of_spec::open_whole`]).
+    fn missing(&self) -> Option<String> {
+        None
+    }
     /// The grid its coordinates lie on, when it has one (who holds many
     /// points can hold them smaller; to be looked at, not relied on).
     fn grid(&self) -> Option<Grid> {
@@ -1225,8 +1233,8 @@ impl Store {
         let cloud = self.cloud_for_import(name, crs, class_scheme, chunk_size, scale)?;
         let mut stats = Stats::default();
         let mut done = overlap::Overlapped::default();
-        let files: Vec<String> = tiles.iter().map(|t| t.display().to_string()).collect();
-        self.begin_import(&cloud, &files)?;
+        let files: Vec<String> = tiles.iter().map(|t| importing::place(t)).collect();
+        let before = self.begin_import(&cloud, &files)?;
         if overlap == overlap::Overlap::Replace && cloud.points > 0 {
             let withheld = overlap::footprints(tiles, moved)
                 .and_then(|feet| self.withhold_footprints(&cloud, &feet, budget));
@@ -1234,7 +1242,7 @@ impl Store {
                 Ok(n) => n,
                 // (It says what it withheld.)
                 Err(e) => {
-                    self.end_import(&cloud, &files)?;
+                    self.import_stopped(&cloud, &files, &before)?;
                     return Err(e);
                 }
             };
@@ -1252,7 +1260,7 @@ impl Store {
             });
             let n = match taken {
                 Ok(n) => n,
-                Err(e) => return Err(self.stopped_midway(&cloud, tiles, k, &done, e)),
+                Err(e) => return Err(self.stopped_midway(&cloud, tiles, k, &before, &done, e)),
             };
             stats.read += 1;
             stats.points_read += n;
@@ -1277,13 +1285,14 @@ impl Store {
         cloud: &CloudInfo,
         tiles: &[PathBuf],
         k: usize,
+        before: &[importing::Missing],
         done: &overlap::Overlapped,
         why: StoreError,
     ) -> StoreError {
         let withheld: u64 = done.withheld.values().sum();
-        let files: Vec<String> = tiles.iter().map(|t| t.display().to_string()).collect();
+        let files: Vec<String> = tiles.iter().map(|t| importing::place(t)).collect();
         if k == 0 && withheld == 0 {
-            return match self.end_import(cloud, &files) {
+            return match self.import_stopped(cloud, &files, before) {
                 Ok(()) => why,
                 Err(e) => err(format!("{why}; {e}")),
             };
@@ -1318,7 +1327,7 @@ impl Store {
                 .map(|_| ())
             })
             .and_then(|()| self.index_blocks().map(|_| ()))
-            .and_then(|()| self.end_import(cloud, &files));
+            .and_then(|()| self.import_stopped(cloud, &files, before));
         if let Err(e) = after {
             said += &format!("; the cloud's summary could not be made again: {e}");
         }
@@ -1517,6 +1526,7 @@ impl Store {
                     params![target.id, cloud.id],
                 )?;
             }
+            self.missing_too(cloud, &target)?;
             self.update_summary(&target)?;
             self.build_lod(&target, budget, |_, _| {})?;
             Ok(())
@@ -1676,7 +1686,7 @@ impl Store {
                     "INSERT INTO pointcloud_source (cloud, path, points) VALUES (?1, ?2, ?3)",
                     params![cloud.id, tile.display().to_string(), n as i64],
                 )?;
-                importing::came(&tx, cloud, &tile.display().to_string())?;
+                importing::came(&tx, cloud, &importing::place(tile))?;
             }
         }
         tx.commit()?;
@@ -2772,6 +2782,10 @@ impl PointSource for CloudSource {
                 self.cloud.name, self.cloud.points
             ),
         }
+    }
+
+    fn missing(&self) -> Option<String> {
+        self.whole.as_ref()?.note()
     }
 
     fn grid(&self) -> Option<Grid> {
