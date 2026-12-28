@@ -120,7 +120,10 @@ soil resistivity homogeneous (100 Ω·m when not given, said with every
 result); the earth wires continuously earthed; the subconductors of a
 bundle carrying equal currents; each span's wires parallel at their mean
 height; the ground straight between the structures' feet in the window
-(the command line takes a terrain).
+(the command line takes a terrain); the jumpers' loads on clamps that hang on
+strings estimated (the default; the notes name the clamps, less than 0.1 %, on a
+slack span 0.3 %; [Calculation
+options](calculation-options.md#jumpers-on-the-clamps)).
 
 ## Without the window
 

@@ -38,11 +38,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use ohl_line::condition::{Condition, Method};
 use ohl_line::solve::SectionShape;
 use ohl_line::{Line, Section};
-use ohl_loads::jumper_notes::wire_note;
 
 use crate::calculation::Calc;
 
-pub use ohl_loads::jumper_notes::Computed;
+pub use ohl_loads::jumper_notes::{Computed, wire_note};
 
 /// The most sections or strings a note names (the others: counted).
 const NAMED: usize = 8;

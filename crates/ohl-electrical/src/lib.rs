@@ -118,5 +118,13 @@ pub fn run(
                 .into(),
         );
     }
+    // The clamps whose jumpers' loads are estimated (2026-12-28).
+    let solved: std::collections::HashSet<&str> =
+        shapes.iter().map(|s| s.section.as_str()).collect();
+    notes.extend(ohl_clearance::solve_notes::wire_note(
+        line,
+        ohl_clearance::solve_notes::Computed::Parameters,
+        &|section, _| solved.contains(section),
+    ));
     parameters::line_parameters(spans, settings.earth_return, notes)
 }

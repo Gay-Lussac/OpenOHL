@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (the jumpers' loads: said with the wires listed, the weight spans and the line parameters)
+
+Built, in active development (not approved yet).
+[Theory](../theory/clearances.md#what-it-changes-of-the-fields-the-tensions-and-a-measurement). No number changes.
+
+- **The clamps whose jumpers' loads are estimated are named** by `ohl line` and the line summary (the wires can hang lower or pull
+  harder) and by the wind and weight spans in words of their own: the largest weight span can be larger, with more load on the
+  structure, the least smaller, with its strings lifted sooner. Before, that report repeated the words of the structure loads.
+- **Measured on an invented line:** a weight span up to 14 m larger where a string with a jumper hangs from the conductor's clamp, up to
+  13 m smaller at tension strings; the sag up to 10 % larger on a slack span. On a line modelled from open data 4 m, 3 m and 1.4 %.
+- **The line parameters have no safe side:** there it is a simplification, either way, less than 0.1 % (0.3 % on a slack span).
+
 ## 2026-12-28 (lost files of an import: gone on without, by name)
 
 Built, in active development (not approved yet). Guide:

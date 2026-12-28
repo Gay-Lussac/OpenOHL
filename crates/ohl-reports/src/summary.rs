@@ -286,7 +286,8 @@ pub struct LineSummary {
     /// Sections of the summary not solved in that case: id, why.
     pub not_solved: Vec<(String, String)>,
     /// What is said of the suspension strings the wire lifts in that case
-    /// ([`ohl_line::solve::LiftedStrings`]).
+    /// ([`ohl_line::solve::LiftedStrings`]), and of the clamps whose jumpers'
+    /// loads are estimated ([`ohl_loads::jumper_notes`]).
     pub lifted: Vec<String>,
     /// The circuits.
     pub circuits: Vec<CircuitRow>,
@@ -408,7 +409,14 @@ pub fn summary(inputs: &Inputs<'_>, options: SummaryOptions, run: &Run<'_>) -> L
             }
         }
     }
-    let lifted = lifted.notes();
+    let mut lifted = lifted.notes();
+    if inputs.case.is_some() {
+        // (The clamps whose jumpers' loads are estimated: where the points
+        // hang.)
+        let of = ohl_loads::jumper_notes::Computed::Wires;
+        let on = |s: &str, _: &str| wanted.contains(s);
+        lifted.extend(ohl_loads::jumper_notes::wire_note(line, of, &on));
+    }
     if let Some(c) = inputs.case {
         not_solved = c.not_solved(sections.iter().map(|s| s.id.as_str()));
         let shapes: std::collections::HashMap<&str, &SectionShape> =
@@ -1125,6 +1133,12 @@ mod tests {
             },
         );
         assert_eq!(s.not_solved, failed);
+        let clamps = "the sags, heights and tensions of the wires and jumpers at the clamps below";
+        assert!(
+            (not_safe(&s).iter()).any(|n| n.contains(clamps) && n.contains("T3 set 1")),
+            "{:?}",
+            s.lifted
+        );
         assert_eq!(judged(&s), Judgement::NotAllChecked);
         let words = &not_safe(&s)[0];
         assert!(

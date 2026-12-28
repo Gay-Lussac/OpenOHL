@@ -69,7 +69,7 @@ and the server's checks alike:
 | the structures rigid | always | every check that does not take the calculation level, each in its own words ([below](#the-structures-rigid-by-check)) |
 | the bimetallic model | a wire type with a core | every check ([Sag-tension](sagtension.md)) |
 | the lowest tension | a section is past the knee point of its wire, computed with outer strands that take compression | the checks of forces: wire tensions, string checks, structure loads. **NOT ON THE SAFE SIDE** (since 2026-12-25; before, not said): that model gives the largest sag but the lowest tension; safe is the check once more with a bird cage, the worse of the two kept |
-| the jumpers' loads estimated | a clamp hanging on strings carries a jumper, with *An estimate* for the jumpers on the clamps (the default) | every check that measures from or to the wires, the clamps of the structures and sections it looks at named, **NOT ON THE SAFE SIDE** (since 2026-12-28; before, not said): [how much](#the-jumpers-loads-estimated). The fields, the wire tensions, sag to limits and the measuring tools say it in [words of their own](#what-it-changes-of-the-fields-the-tensions-and-a-measurement) |
+| the jumpers' loads estimated | a clamp hanging on strings carries a jumper, with *An estimate* for the jumpers on the clamps (the default) | every check that measures from or to the wires, the clamps of the structures and sections it looks at named, **NOT ON THE SAFE SIDE** (since 2026-12-28; before, not said): [how much](#the-jumpers-loads-estimated). The fields, the wire tensions, sag to limits, the measuring tools and the reports of the wires say it in [words of their own](#what-it-changes-of-the-fields-the-tensions-and-a-measurement) |
 | a local wind or ice factor below 1 | a span has one | every check, the spans named |
 | an insulator assembly not in the library | a string names one and has no weight or wind area of its own | every check: **NOT CHECKED, NOT ON THE SAFE SIDE**; the sections and jumpers it holds are refused (since 2026-12-24; before, solved without its weight and wind) |
 | a string without a weight, or without a wind area | neither the string nor its assembly gives one: computed with zero | every check, the strings named, **NOT ON THE SAFE SIDE** (since 2026-12-25; before, not said): what is left out, which side it is unsafe for and what makes it safe ([a string without a weight or a wind area](../user-guide/structure-library.md#a-string-without-a-weight-or-a-wind-area)). Not for a weight the solve estimates (a lone string at a dead end) |
@@ -129,7 +129,7 @@ given.
 
 The same clamps are named, **NOT ON THE SAFE SIDE**, each time with what is
 left out (the jumper's tension and stiffness), but the unsafe side is another
-one:
+one (the line parameters have none: a **Simplification** there, either way):
 
 | Result | What can be unsafe | Which clamps |
 |---|---|---|
@@ -138,6 +138,9 @@ one:
 | the [wire tensions](wire-tensions.md) | a wire can pull harder than computed | those at the spans a rule checks |
 | [sag to limits](sagtension.md#sag-to-limits-on-the-line) | strung as found, a wire can pull harder than the rules allow | those of the sections sagged |
 | the [temperature limit](thermal.md#maximum-operating-temperature-from-clearance) | a wire can hang lower, or nearer to what it crosses, than in the trials: the real limit is lower | those of the sections searched |
+| the wires as solved, listed (`ohl line`, the [line summary](../user-guide/reports.md)) | the wire or jumper can hang lower, higher or further to a side, or pull harder, than shown | every one; those of the sections of the summary |
+| the [wind and weight spans](../user-guide/reports.md#wind-and-weight-spans) | the largest weight span can be larger, with more load on the structure, and the least smaller, with its strings lifted sooner; also what the ends of a jumper through a string or post lack | those of the sections taken |
+| the [line parameters](line-parameters.md) | a little larger or smaller than shown | those of the sections solved |
 | a [measurement](measurements.md) | the wire or jumper can hang lower, higher or further to a side than where it was measured, and a distance to it be smaller | those at the ends of the spans picked, and those a jumper picked hangs on |
 
 *What makes it safe:* *The jumper's own pull*. Not enough for two of them:
@@ -175,6 +178,29 @@ data (78 structures, 533 jumpers, the same six weather cases) the
 tension rises by at most 0.35 % on a span between tension strings and by 0.03 % in a section
 with suspension strings. Strung as **sag to limits** finds it, a
 wire pulls up to 0.8 % above the limit on the slack span and 0.01 % at 300 m.
+
+The reports of the wires as solved (same line, the worst of the six cases; the
+sag in %, the weight spans in metres at the structure of the jumper, the line
+parameters per kilometre and in total, in % either way):
+
+| The jumper hangs from | Sag, larger by | Largest weight span, larger by | Least weight span, smaller by | Line parameters |
+|---|---|---|---|---|
+| a suspension clamp, to a fixed point | 0 | 0.4 m | 0 | 0 |
+| the same, through a string | 0 | 1.9 m | 0.1 m | 0 |
+| a string below the conductor's suspension clamp | 0 | 13.6 m | 0 | 0 |
+| two tension strings, spans of 300 m at 20 kN | 0 | 0 | 0 | 0 |
+| the same, through a string | 0.2 | 1.6 m | 12.2 m | 0 |
+| spans of 100 m at 5 kN, through a string | 2.1 | 1.4 m | 11.0 m | 0 |
+| a slack span, 50 m at 2 kN, through a string | 9.2 | 1.2 m | 9.4 m | 0.1 |
+| a slack span, 50 m at 1 kN, through a string | 9.7 | 0.7 m | 5.8 m | 0.2 |
+| a tap on a span, or on another jumper | 0 | 0 | 0 | 0 |
+
+A weight span is the load on the clamp over the wire's load per metre: 13.6 m
+are 217 N of this wire. The unbalance of the phases changes by 0.3 % of itself.
+The wind spans do not change. On the line modelled from open data the sag grows
+by at most 1.4 % (5 cm) on a span between tension strings and 0.1 % in a section
+with suspension strings, a weight span by 4.2 m or falls by 2.6 m, and the line
+parameters change by less than 0.1 %.
 
 ### The structures rigid, by check
 

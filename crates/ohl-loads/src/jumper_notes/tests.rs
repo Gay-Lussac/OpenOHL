@@ -259,18 +259,29 @@ fn every_result_says_it_in_its_own_words() {
         (Computed::Tension, "a wire can pull harder than computed"),
         (Computed::Stringing, "harder than the rules allow"),
         (Computed::TemperatureLimit, "the real limit be lower"),
+        (Computed::Wires, "the sags, heights and tensions"),
+        (
+            Computed::Spans,
+            "the least smaller, with its strings lifted",
+        ),
+        (
+            Computed::Parameters,
+            "Simplification, either way, of the line parameters",
+        ),
     ] {
         let n = wire_note(&line, of, &|_, _| true).unwrap();
-        for w in [
+        // (The line parameters have no safe side.)
+        let marks = match of {
+            Computed::Parameters => ["Simplification, either way, of ", "Effect: ", "Exact: "],
+            _ => ["NOT ON THE SAFE SIDE for ", "Unsafe: ", "Safe: "],
+        };
+        for w in marks.into_iter().chain([
             words,
-            "NOT ON THE SAFE SIDE for ",
             "Left out: ",
-            "Unsafe: ",
-            "Safe: ",
             "\"The jumper's own pull\" (Project › Criteria › Calculation options)",
             "): T2 set 1 (J); on tension strings (in a trial ",
             "): T2 set 2 (J)",
-        ] {
+        ]) {
             assert!(n.contains(w), "{w}: {n}");
         }
         assert!(!said.contains(&n), "{n}");
@@ -317,4 +328,28 @@ fn a_measurement_names_the_clamps_where_it_was_made() {
     assert_eq!(of(&[("S", ["T2", "T3"])], &["K"]), [1, 3]);
     assert_eq!(of(&[], &["gone"]), [0; 0]);
     assert_eq!(of(&[], &[]), [0; 0]);
+}
+
+/// The weight spans also lack what the ends of a jumper through a string do
+/// not carry, on fixed points too; those of the sections taken only.
+#[test]
+fn the_weight_spans_say_what_the_ends_lack() {
+    let mut line = line();
+    (line.jumpers[0].from, line.jumpers[0].to) = (at(1), at(2));
+    let all = |line: &Line| super::span_note(line, &|_| true);
+    let clamps = all(&line).unwrap();
+    assert!(
+        clamps.contains("the weight spans at the clamps below"),
+        "{clamps}"
+    );
+    assert!(!clamps.contains("two ends"), "{clamps}");
+    through(&mut line, "C");
+    let both = all(&line).unwrap();
+    assert!(
+        both.starts_with(&clamps) && both.contains("two ends"),
+        "{both}"
+    );
+    assert_eq!(super::span_note(&line, &|_| false), None);
+    line.solver.jumper_loads = JumperLoads::Pull;
+    assert_eq!(all(&line), None);
 }

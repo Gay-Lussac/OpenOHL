@@ -977,6 +977,12 @@ makes it safe:
   sloping or uneven ground the wire comes nearest the ground away from
   its lowest point and away from straight under it. Take the clearances
   from Checks › Ground clearances.
+- **Line summary, the jumpers' loads estimated** (the default; the clamps
+  named, since 2026-12-28): at a clamp on strings with a jumper on it the
+  wires can hang lower or pull harder than shown ([how
+  much](../theory/clearances.md#what-it-changes-of-the-fields-the-tensions-and-a-measurement)).
+  Choose *The jumper's own pull* ([Calculation
+  options](calculation-options.md#jumpers-on-the-clamps)).
 - **Line summary, sheave friction** (sagging data): the sheaves are
   taken frictionless; sag on control spans near both ends of the
   section and check the sags after clipping in.
@@ -1017,7 +1023,11 @@ makes it safe:
   ticked, every wire whole; the least weight span is often the one of the
   coldest case, the largest the one with the most ice: take every case. A
   section not solved is missing in its structures' weight spans: named,
-  NOT CHECKED.
+  NOT CHECKED. With the jumpers' loads **estimated** (the default) the
+  largest weight span at a clamp with a jumper on it can be larger, the
+  least smaller, by up to 14 m in trials; the clamps are named (since
+  2026-12-28 in the words of the weight spans; before, in those of the
+  structure loads). Choose *The jumper's own pull*.
 - **Departure angles and blowout**: only the cases ticked, no broken
   wire; an angle is compared only with the limits of the project's rule
   files (none: NOT CHECKED; write what the clamp's or the string's maker

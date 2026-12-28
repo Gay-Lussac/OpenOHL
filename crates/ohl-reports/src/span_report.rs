@@ -289,6 +289,14 @@ pub fn wind_weight(inp: &Inputs<'_>, run: &Run<'_>) -> WindWeight {
             ohl_clearance::solve_notes::Check::FORCES,
         ),
     );
+    // The jumpers' estimated loads in the words of the weight spans, in place
+    // of those of the structure loads.
+    let estimate = ohl_loads::jumper_notes::estimate_note(&line, &|_| true);
+    let taken = |s: &str| inp.sections.is_none_or(|on| on.contains(s));
+    ohl_clearance::solve_notes::add(
+        &mut out.notes,
+        ohl_loads::jumper_notes::span_note(&line, &taken),
+    );
     for m in made {
         match m {
             None => out.stopped = true,
@@ -296,6 +304,7 @@ pub fn wind_weight(inp: &Inputs<'_>, run: &Run<'_>) -> WindWeight {
             Some(Ok((rows, failed, notes))) => {
                 out.rows.extend(rows);
                 out.failed.extend(failed);
+                let notes = (notes.into_iter()).filter(|n| Some(n) != estimate.as_ref());
                 ohl_clearance::solve_notes::add(&mut out.notes, notes);
             }
         }
@@ -623,6 +632,23 @@ mod tests {
         )
         .unwrap();
         (line, w, loads)
+    }
+
+    /// The clamps with an estimated jumper, in the words of the weight spans
+    /// and not again in those of the structure loads.
+    #[test]
+    fn the_estimated_jumpers_are_said_once() {
+        let (_, w, _) = made();
+        let said: Vec<&String> = (w.notes.iter())
+            .filter(|n| n.contains("loads on the") && n.contains("are estimated"))
+            .collect();
+        assert_eq!(said.len(), 1, "{said:#?}");
+        assert!(
+            said[0].contains("the weight spans at the clamps below")
+                && said[0].contains("T3 set 1 (J-T3-branch)"),
+            "{said:?}"
+        );
+        assert!(not_safe(&w).contains(said[0]));
     }
 
     /// Back, ahead and what no span carries add up to the whole, the wind

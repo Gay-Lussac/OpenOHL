@@ -2724,6 +2724,11 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
             [],
             ohl_clearance::solve_notes::Check::FORCES,
         );
+        out.extend(ohl_clearance::solve_notes::wire_note(
+            &line,
+            ohl_clearance::solve_notes::Computed::Wires,
+            &|_, _| true,
+        ));
         if !all_rules.is_empty() {
             ohl_clearance::solve_notes::add(
                 &mut out,

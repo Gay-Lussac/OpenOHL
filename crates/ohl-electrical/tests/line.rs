@@ -423,3 +423,33 @@ fn soil_resistivity_measured_at_the_structures() {
     zero.structures[0].soil_resistivity_ohm_m = Some(0.0);
     assert!(zero.validate().is_err());
 }
+
+/// The clamps with an estimated jumper are named, of the sections solved
+/// only; with the jumpers' own pull none is.
+#[test]
+fn the_clamps_with_an_estimated_jumper_are_said() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/synthetic-line");
+    let mut line =
+        Line::from_json(&std::fs::read_to_string(dir.join("synthetic-line.ohl.json")).unwrap())
+            .unwrap();
+    let library = ohl_cables::Library::load(&dir.join("../../libraries/cables")).unwrap();
+    let solved = shapes(&line, &library, 40.0);
+    let said = |line: &Line, solved: &[ohl_line::solve::SectionShape]| {
+        let p = ohl_electrical::run(
+            line,
+            &library,
+            solved,
+            Temperature::from_celsius(40.0),
+            None,
+        );
+        (p.notes.into_iter()).find(|n| n.contains("the line parameters of the spans at the clamps"))
+    };
+    let n = said(&line, &solved).unwrap();
+    assert!(
+        n.starts_with("Simplification, either way") && n.contains("J-T3-branch"),
+        "{n}"
+    );
+    assert_eq!(said(&line, &[]), None);
+    line.solver.jumper_loads = ohl_line::JumperLoads::Pull;
+    assert_eq!(said(&line, &solved), None);
+}

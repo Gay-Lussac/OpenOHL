@@ -13,7 +13,7 @@
 //! missing at its ends. [`estimate_note`] says both, for the string check and
 //! the structure loads; [`wire_note`] what the clamps' place means for what is
 //! computed from the wires there ([`Computed`]: a distance, a field, a tension),
-//! [`measured_note`] for a measurement. [`fixed_point_note`]: a jumper held by a
+//! [`span_note`] for the weight spans, [`measured_note`] for a measurement. [`fixed_point_note`]: a jumper held by a
 //! string given by coordinates, which hangs on no structure.
 //!
 //! Words only: no number is changed by them.
@@ -174,6 +174,12 @@ pub enum Computed {
     /// The highest temperature found that keeps the clearances: as
     /// [`Computed::Stringing`].
     TemperatureLimit,
+    /// The wires as solved, listed: their sags, heights and tensions.
+    Wires,
+    /// The wind and weight spans ([`span_note`]).
+    Spans,
+    /// The parameters of the line (impedances, capacitances).
+    Parameters,
 }
 
 /// What makes a result safe, in words.
@@ -259,12 +265,45 @@ impl Computed {
                 suspension: SUSPENSION_OFF,
                 tension: TENSION_OFF,
             },
+            Self::Wires => Words {
+                of: "the sags, heights and tensions of the wires and jumpers at the clamps below",
+                unsafe_for: "they can hang lower, higher or further to a side, or pull harder, \
+                             than shown",
+                suspension: "the wire up to 5 cm lower, its sag and its tension less than 0.1 % \
+                             larger",
+                tension: "the wire up to 3 cm lower and its tension 0.4 % larger at 20 kN; on a \
+                          slack span of 1 kN 26 cm lower, its sag 10 % larger and its tension 1 %",
+            },
+            Self::Spans => Words {
+                of: "the weight spans at the clamps below",
+                unsafe_for: "the largest can be larger than shown, with more load on the \
+                             structure, and the least smaller, with its strings lifted sooner",
+                suspension: "the largest up to 14 m larger, the least 0.1 m smaller",
+                tension: "the largest up to 2 m larger, the least 13 m smaller",
+            },
+            Self::Parameters => Words {
+                of: "the line parameters of the spans at the clamps below",
+                unsafe_for: "they can be a little larger or smaller than shown",
+                suspension: "less than 0.1 % either way, the unbalance 0.3 %",
+                tension: "less than 0.1 % either way at 20 kN, 0.3 % on a slack span of 1 kN",
+            },
+        }
+    }
+
+    /// The words before what it is, why it matters and what helps: the line
+    /// parameters have no safe side (a simplification, either way), all
+    /// others have.
+    fn marks(self) -> [&'static str; 3] {
+        match self {
+            Self::Parameters => ["Simplification, either way, of", "Effect", "Exact"],
+            _ => ["NOT ON THE SAFE SIDE for", "Unsafe", "Safe"],
         }
     }
 
     /// The note on the clamps `of`; none without one.
     fn note(self, of: Clamps<'_>) -> Option<String> {
         let words = self.words();
+        let [mark, why, helps] = self.marks();
         let kinds = [
             ("on suspension strings", words.suspension, of.suspension),
             ("on tension strings", words.tension, of.tension),
@@ -275,9 +314,9 @@ impl Computed {
             .collect();
         (!hanging.is_empty()).then(|| {
             format!(
-                "NOT ON THE SAFE SIDE for {}: the jumpers' loads on them are estimated. Left out: \
+                "{mark} {}: the jumpers' loads on them are estimated. Left out: \
                  the jumper's tension and stiffness, which move a clamp hanging on strings, the \
-                 wire of its spans and the jumper. Unsafe: {}. Safe: {}. {}{}",
+                 wire of its spans and the jumper. {why}: {}. {helps}: {}. {}{}",
                 words.of,
                 words.unsafe_for,
                 self.safe(),
@@ -289,7 +328,7 @@ impl Computed {
 }
 
 /// What the estimate of the jumpers' loads leaves out of `result`, NOT ON THE
-/// SAFE SIDE, in one note: the clamps on strings that carry a jumper, those of
+/// SAFE SIDE (of the line parameters: a simplification), in one note: the clamps on strings that carry a jumper, those of
 /// a section at a structure `on` holds for (its id, the structure's). None: no
 /// such clamp, or the line takes the jumpers' own pull (a result found by
 /// solving each section alone does not: said then too). With parameters per
@@ -365,6 +404,44 @@ fn held_on_their_way<'a>(line: &'a Line, at: &dyn Fn(&str) -> bool) -> Vec<&'a s
         .collect()
 }
 
+/// What the ends of the jumpers [`held_on_their_way`] lack, in words, with
+/// their ids; none without one.
+fn held_part(line: &Line, at: &dyn Fn(&str) -> bool) -> Option<String> {
+    let held = held_on_their_way(line, at);
+    (!held.is_empty()).then(|| {
+        format!(
+            "what a string or post on a jumper's way does not take of its weight, ice and wind \
+             is missing at the jumper's two ends (in a trial 40 N of a string with 400 N of wind \
+             on it; of a slack string all it should hold): {}",
+            list(held.into_iter().map(str::to_owned).collect())
+        )
+    })
+}
+
+/// [`wire_note`] of the wind and weight spans ([`Computed::Spans`]) at the
+/// wire points of the sections `on` holds for: a weight span is the load on
+/// its clamp, so also what the ends of a jumper through a string or post
+/// lack, where they are fixed to the structure too.
+///
+/// Expected cost: as [`wire_note`], twice.
+pub fn span_note(line: &Line, on: &dyn Fn(&str) -> bool) -> Option<String> {
+    let clamps = wire_note(line, Computed::Spans, &|section, _| on(section));
+    let line = &*crate::jumper_sets::with_loads(line, JumperLoads::Estimate)?;
+    let at: HashSet<&str> = (line.sections.iter())
+        .filter(|s| on(&s.id))
+        .flat_map(|s| s.points.iter().map(|p| p.structure.as_str()))
+        .collect();
+    match (clamps, held_part(line, &|s| at.contains(s))) {
+        (Some(note), Some(held)) => Some(format!("{note}. Also: {held}")),
+        (None, Some(held)) => Some(format!(
+            "NOT ON THE SAFE SIDE for the weight spans where the jumpers' loads on their clamps \
+             are estimated: {held}. Unsafe: {}. Safe: {OWN_PULL}",
+            Computed::Spans.words().unsafe_for
+        )),
+        (note, None) => note,
+    }
+}
+
 /// What the estimate of the jumpers' loads leaves out at the structures `at`
 /// holds for, NOT ON THE SAFE SIDE, in one note: the clamps on strings that
 /// carry a jumper, the jumpers whose ends lack what a string or post on their
@@ -403,15 +480,7 @@ pub fn estimate_note(line: &Line, at: &dyn Fn(&str) -> bool) -> Option<String> {
     }
     // (The ends' loads are complete with the difference between the solved
     // jumper and the estimate added to them: this part goes then.)
-    let held = held_on_their_way(line, at);
-    if !held.is_empty() {
-        parts.push(format!(
-            "what a string or post on a jumper's way does not take of its weight, ice and wind \
-             is missing at the jumper's two ends (in a trial 40 N of a string with 400 N of wind \
-             on it; of a slack string all it should hold): {}",
-            list(held.into_iter().map(str::to_owned).collect())
-        ));
-    }
+    parts.extend(held_part(line, at));
     (!parts.is_empty()).then(|| {
         format!(
             "NOT ON THE SAFE SIDE where the jumpers' loads on their clamps are estimated; on the \

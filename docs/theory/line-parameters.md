@@ -224,7 +224,12 @@ measured square to them — not taken); a jumper is counted at the
 horizontal length of the string it bridges, though it is longer (**low**
 by the difference, a metre or two per strain structure); the solved
 wire's pieces are straight (shorter than the curve by less than
-\\( 10^{-6} \\)).
+\\( 10^{-6} \\)); with *An estimate* for the jumpers' loads on the clamps (the
+default) a clamp on strings with a jumper hangs a little elsewhere: the values
+change by less than 0.1 %, by 0.3 % on a slack span ([how
+much](clearances.md#what-it-changes-of-the-fields-the-tensions-and-a-measurement)),
+the clamps named in the notes since 2026-12-28; exact with *The jumper's own
+pull*.
 
 A **circuit** is the phases of one system with one circuit name (or none);
 its **stretches** are consecutive spans with the same sections (between
