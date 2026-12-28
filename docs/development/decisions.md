@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (the room of the server's tiles kept on the computer)
+
+Built, in active development (not approved yet): roadmap O50, the end of its third step.
+[Guide](../user-guide/server-background.md#the-tiles-kept-on-this-computer).
+
+- **5 GB at most, to be set from 0.1 to 1000 GB**, for all servers together: one file, one limit. A value passed while dragging
+  deletes nothing; the one let go of does.
+- **Empty asks once more**, for working sets exported before lose their photos with it. It goes before everything else that
+  waits for the file, and like every delete it is tried until it is done. On a full disk, where not even a delete can be written, the
+  file itself is deleted and a new one made.
+- **What is wrong with the file is said there and nowhere else:** the views go on with what the server sends.
+- **Credit on exports: nothing to write yet.** No sheet, table or picture the programs write draws the server's photos or heights;
+  a test holds that only the views name them. Whoever adds them to a sheet adds the credit with them.
+
 ## 2026-12-28 (ice shedding: what the results did not say)
 
 Built, in active development (not approved yet). No distance, rise or jump of the simplified method changes, to the last digit.

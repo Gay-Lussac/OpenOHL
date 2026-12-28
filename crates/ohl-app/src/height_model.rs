@@ -320,7 +320,7 @@ pub struct State {
 }
 
 /// Bytes in words.
-fn bytes_words(b: u64) -> String {
+pub(crate) fn bytes_words(b: u64) -> String {
     let b = b as f64;
     if b >= 1e9 {
         format!("{:.1} GB", b / 1e9)

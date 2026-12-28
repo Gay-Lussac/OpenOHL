@@ -606,7 +606,7 @@ const SHOTS: &[Shot] = &[
     Shot {
         name: "backgrounds-menu",
         title: "Orthophotos and maps (plan view)",
-        project: super::backgrounds_lines::project_with_backgrounds,
+        project: with_a_server,
         open: |h| {
             line_menu(h, "Terrain");
             h.get_by_label("Backgrounds ⏵").hover();
@@ -967,4 +967,14 @@ fn ground_windows_rendered_for_review() {
         )
         .unwrap();
     }
+}
+
+/// A project with backgrounds, joined on a server that has photos and
+/// heights (invented).
+fn with_a_server(name: &str) -> crate::model::Model {
+    let mut m = super::backgrounds_lines::project_with_backgrounds(name);
+    let kinds = crate::country_photos_bench::kinds([-8e3, 8e3], 16e3);
+    let photos = crate::country_photos_bench::in_turns();
+    m.server_tiles = crate::country_photos_bench::played(&kinds, |_, _| 0.0, photos);
+    m
 }

@@ -15907,7 +15907,7 @@ measured and documented ([decision log](https://github.com/Gay-Lussac/OpenOHL/bl
    **Recommendation:** nothing to do now.
 > **Comment:**
 
-### O50. A terrain and orthophoto background for the server (built but for credits on exports and a setting)
+### O50. A terrain and orthophoto background for the server (built)
 **Decision (2026-12-11):** "okay let's not do it now but add it to the
 roadmap." — a plan only; nothing is downloaded or built until it is taken up.
 
@@ -15998,8 +15998,9 @@ the files.
    the computer, up to 5 GB, the photo under the plan view and over the
    ground of the 3D view, on the project's height model or the server's heights;
    [user guide](docs/user-guide/server-background.md#in-ohl-design),
-   [times](docs/development/performance.md#the-servers-photos-in-the-views-2026-12-27). Not built yet: the
-   credit on exported pages, the size of what is kept in Settings.
+   [times](docs/development/performance.md#the-servers-photos-in-the-views-2026-12-27). How much is
+   kept is set, and emptied, in Calculation options. No page or picture the programs write has the
+   server's photos in it; one that will must carry their credit.
 
 ### O51. One place for "what I work on", and only that is calculated
 **Decision (2026-12-16):** "the 'working on' tab should allow to pick

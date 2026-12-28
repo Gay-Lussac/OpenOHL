@@ -384,3 +384,30 @@ fn a_change_that_cannot_be_written_is_said_and_goes_later() {
     assert!(late.set(&ann, "photo", "s1", "").is_some());
     assert_eq!(late.state(), (true, None));
 }
+
+/// Emptied where the disk has no room for a change: the file goes and a new
+/// one takes its place, which keeps tiles again.
+#[test]
+fn a_full_disk_is_emptied_by_a_new_file() {
+    let dir = folder("full");
+    let mut c = TileCache::open(&dir, ROOM);
+    let ann = owner("ann");
+    let set = c.set(&ann, "photo", "s1", "").unwrap();
+    keep(&mut c, set, (0, 1, 1), &bytes(1, 200_000));
+    let before = on_disk(&dir);
+    assert_eq!(before, c.on_disk());
+    // (No page more than there are: as SQLite says it of a full disk.)
+    let db = c.db.as_ref().unwrap();
+    let pages: i64 = db.query_row("PRAGMA page_count", [], |r| r.get(0)).unwrap();
+    db.query_row(&format!("PRAGMA max_page_count = {pages}"), [], |_| Ok(()))
+        .unwrap();
+    keep(&mut c, set, (0, 2, 2), &bytes(2, 200_000));
+    assert_eq!(c.state(), (true, Some("the disk is full")));
+    assert!(c.full);
+    assert!(c.anew() && c.renewed());
+    assert_eq!(c.state(), (true, None));
+    assert!(c.on_disk() < before / 2);
+    let set = c.set(&ann, "photo", "s1", "").unwrap();
+    keep(&mut c, set, (0, 1, 1), b"tile");
+    assert!(c.read(set, (0, 1, 1)).is_some());
+}

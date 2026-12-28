@@ -674,6 +674,9 @@ pub(super) fn solver_window(ctx: &egui::Context, r: &mut Ready) {
             crate::memory_limit::ui(ui);
             crate::memory_limit::views_ui(ui, &r.model, r.view3d.stream_stats());
             crate::memory_limit::cuts_ui(ui);
+            ui.separator();
+            ui.strong("Disk (every project, this computer)");
+            r.model.server_tiles.kept_ui(ui);
             });
             ui.separator();
             if let Err(why) = r.model.can_edit() {

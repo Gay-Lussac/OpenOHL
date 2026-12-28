@@ -104,7 +104,7 @@ removed.*
 
 ## The Backgrounds menu
 
-![The Project › Terrain › Backgrounds menu: Remove backgrounds, the orthophoto layers with their kind and the drawings, each ticked, and Backgrounds: user guide](../images/terrain/backgrounds-menu.png)
+![The Project › Terrain › Backgrounds menu: Remove backgrounds, the orthophoto layers with their kind and the drawings, each ticked, the server's aerial photos in the plan view, ticked, and on the ground of the 3D view, not ticked, the server's tiles kept on this computer, and Backgrounds: user guide](../images/terrain/backgrounds-menu.png)
 
 **Project › Terrain › Backgrounds** (a menu of ticks: it stays open while
 you tick):
@@ -119,6 +119,7 @@ you tick):
 | a tick per drawing | The drawing on or off. |
 | **Server's aerial photos (plan)** | The photos of the network's server joined, on or off; greyed out without any ([The terrain background of a network's server](server-background.md#in-ohl-design)). |
 | **Server's photos on the ground (3D)** | The same photos over the ground of the 3D view, on or off; there when the server has heights or the project a height model. |
+| **Server's tiles kept on this computer** | How much of the disk they may take, what they take now, **Empty** ([The tiles kept on this computer](server-background.md#the-tiles-kept-on-this-computer)). |
 | **Backgrounds: user guide ↗** | This section. |
 
 What is shown is yours (remembered on this computer, like the other view

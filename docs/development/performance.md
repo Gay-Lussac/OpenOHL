@@ -6879,7 +6879,9 @@ Apple M1 Max, window of 1500 × 950 points at 2 pixels a point, other programs r
 
 - **The plan view:** no clear change. **The 3D view:** about 1 ms a frame more, half of it the graphics card's (0.4 to 0.9 ms), half choosing and
   fetching squares; 41 to 95 squares drawn, at most 166 MB of the graphics card's memory (of a budget of 160 MiB, 168 MB). Cold and warm are alike: no frame waits.
-- **The longest frames** (1 to 4 of 540, 23 to 30 ms) are there without the photos too: 22 ms of each are spent outside the views, before they are drawn.
+- **The longest frames** (1 to 4 of 540, 23 to 30 ms) are there without the photos too: 22 ms of each are spent outside the views, before they are drawn: every 5 s the program looks for
+  library files saved into the working copies that earlier runs left. That is one listing of their folder, and on the measuring computer the tests had
+  left 33 500 copies in the temporary folder they use (the listing alone: 22.5 ms). The program itself has a folder of its own, where copies left go after a day.
   The one of 64 ms spent 59 ms in the Model panel, not in the photos' part (1.0 ms); why the panel took that long once was not looked into.
 - **Until the picture is sharp** after a jump: up to 1.8 s in the 3D view, 0.1 s in the plan view; 0.2 s at the end of a flight.
 - **Not measured:** a small integrated graphics chip, and a server far away. With an earlier build and the machine under a load of 24, the flight at 0.6 km had a

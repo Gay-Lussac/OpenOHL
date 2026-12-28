@@ -73,10 +73,57 @@ const LONGEST: Duration = Duration::from_secs(60);
 /// Threads decoding tiles.
 const DECODERS: usize = 2;
 
-/// What the cache on the disk holds at most, bytes.
+/// What the cache on the disk holds at most, bytes, unless set otherwise.
 pub const DISK: u64 = 5_000_000_000;
 
+/// The limit in force.
+#[cfg(not(test))]
 static LIMIT: AtomicU64 = AtomicU64::new(DISK);
+
+#[cfg(test)]
+thread_local! {
+    /// As above; each test's own (its window's thread).
+    static LIMIT: std::cell::Cell<u64> = const { std::cell::Cell::new(DISK) };
+}
+
+fn limit() -> u64 {
+    #[cfg(test)]
+    return LIMIT.get();
+    #[cfg(not(test))]
+    LIMIT.load(Ordering::Relaxed)
+}
+
+fn limit_to(bytes: u64) {
+    #[cfg(test)]
+    LIMIT.set(bytes);
+    #[cfg(not(test))]
+    LIMIT.store(bytes, Ordering::Relaxed);
+}
+
+/// Its key in the application's storage, GB (none: [`DISK`]).
+const LIMIT_KEY: &str = "views.server_tiles_gb";
+
+/// What may be set, GB.
+const LIMITS: std::ops::RangeInclusive<f64> = 0.1..=1000.0;
+
+/// The limit set before, from the application's storage.
+pub fn load(storage: &dyn eframe::Storage) {
+    let gb = storage
+        .get_string(LIMIT_KEY)
+        .and_then(|v| v.parse::<f64>().ok())
+        .filter(|v| LIMITS.contains(v));
+    limit_to(gb.map_or(DISK, |g| (g * 1e9) as u64));
+}
+
+/// Writes the limit in force.
+pub fn save(storage: &mut dyn eframe::Storage) {
+    // (The default is not written: it may change.)
+    let gb = match limit() {
+        DISK => String::new(),
+        b => (b as f64 / 1e9).to_string(),
+    };
+    storage.set_string(LIMIT_KEY, gb);
+}
 
 #[cfg(test)]
 thread_local! {
@@ -93,6 +140,62 @@ pub fn folder() -> Option<PathBuf> {
     ohl_io::cache::dir().map(|d| d.join("server-tiles"))
 }
 
+/// Jobs of [`apart`] that run.
+static APART: AtomicU64 = AtomicU64::new(0);
+
+/// Does `job` with what is kept, on a thread of its own: no project has it
+/// open.
+fn apart(job: impl FnOnce(&mut TileCache) + Send + 'static) {
+    let Some(d) = folder().filter(|_| kept_before()) else {
+        return;
+    };
+    APART.fetch_add(1, Ordering::Relaxed);
+    std::thread::spawn(move || {
+        job(&mut open_cache(Some(d)));
+        APART.fetch_sub(1, Ordering::Relaxed);
+    });
+}
+
+/// What is kept takes on the disk, bytes: looked at on a thread, again
+/// every 2 s while it is shown. None: not yet, or nowhere.
+fn room_now(ctx: &egui::Context) -> Option<u64> {
+    const EVERY: Duration = Duration::from_secs(2);
+    static SAID: Mutex<(Option<Instant>, Option<u64>)> = Mutex::new((None, None));
+    let d = folder()?;
+    // (A test's folder is its own.)
+    if cfg!(test) {
+        return Some(cache::on_disk(&d));
+    }
+    ctx.request_repaint_after(EVERY);
+    let lock = || {
+        SAID.lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    };
+    let mut said = lock();
+    if said.0.is_none_or(|at| at.elapsed() >= EVERY) {
+        said.0 = Some(Instant::now());
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let now = cache::on_disk(&d);
+            lock().1 = Some(now);
+            ctx.request_repaint();
+        });
+    }
+    said.1
+}
+
+/// What the limit does (the setting's help).
+const LIMIT_HELP: &str = "The aerial photos and heights of a server joined that were looked at \
+    are kept on this computer, so that the next look needs no sending: the server only says \
+    whether they are still the right ones. Beyond the limit the least recently used go. Lower: \
+    less of the disk, and more is sent again. Higher: larger areas stay. \
+    Never fewer on the view, only later. Kept for every project on this computer.";
+
+/// What Empty does.
+const EMPTY_HELP: &str = "Deletes every tile kept on this computer, of every server and user. \
+    Joined to a server, the views fetch theirs again. Working sets exported for offline work \
+    before show no photos any more until they are exported again. No project is changed.";
+
 /// Whether there are tiles kept from before.
 fn kept_before() -> bool {
     folder().is_some_and(|d| d.join(cache::FILE).exists())
@@ -100,7 +203,7 @@ fn kept_before() -> bool {
 
 fn open_cache(folder: Option<PathBuf>) -> TileCache {
     match folder {
-        Some(d) => TileCache::open(&d, LIMIT.load(Ordering::Relaxed)),
+        Some(d) => TileCache::open(&d, limit()),
         None => TileCache::none("this computer has no folder for it"),
     }
 }
@@ -142,7 +245,7 @@ pub fn join_refused(folder: Option<&Path>, invitation: &Invitation, user: &str, 
     {
         let who = (d.to_owned(), owner(invitation, user));
         leaving().push(who.clone());
-        let mut cache = TileCache::open(d, LIMIT.load(Ordering::Relaxed));
+        let mut cache = TileCache::open(d, limit());
         let mut forget = move || {
             let done = cache.forget(&who.1);
             if done {
@@ -280,6 +383,40 @@ enum Disk {
     LookUp(Vec<Spot>),
     Read(Spot),
     Delete(Spot),
+    /// All of it, of every server and user.
+    Empty,
+}
+
+/// What there is to say of the tiles kept.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct Said {
+    /// Whether any can be kept now.
+    keeps: bool,
+    /// Why not, or what happened.
+    why: Option<String>,
+    /// All is to be deleted, and not yet.
+    emptying: bool,
+}
+
+impl Said {
+    /// In words; none: all as usual.
+    fn words(&self) -> Option<String> {
+        let why = self.why.as_deref();
+        Some(match (self.emptying, self.keeps, why) {
+            (true, _, None) => "Being emptied.".into(),
+            (true, _, Some(why)) => format!(
+                "Not emptied yet: {why}. It is tried again until it is done, and nothing of it \
+                 is read meanwhile."
+            ),
+            (_, false, why) => format!(
+                "Nothing can be kept now: {}. The photos are drawn as the server sends them, and \
+                 sent again the next time.",
+                why.unwrap_or("the file is not open")
+            ),
+            (_, true, Some(why)) => format!("The tiles kept: {why}."),
+            (_, true, None) => return None,
+        })
+    }
 }
 
 /// A tile's bytes to decode.
@@ -317,6 +454,10 @@ struct Work {
     keep: VecDeque<Raw>,
     keep_bytes: usize,
     limit: u64,
+    /// The limit is another one: the room is looked at.
+    look: bool,
+    /// None: the disk's thread is just starting.
+    said: Option<Said>,
     /// Places the server has none at: nothing below one is written.
     none: HashSet<Spot>,
 }
@@ -362,6 +503,11 @@ impl Shared {
             w.keep.retain(|r| !is_in(r.key, *key));
             w.keep_bytes = w.keep.iter().map(|r| r.bytes.len()).sum();
         }
+        if let Disk::Empty = &what {
+            w.keep.clear();
+            w.keep_bytes = 0;
+            w.said.get_or_insert_default().emptying = true;
+        }
         w.disk.push_back((generation, what));
         drop(w);
         self.disk.notify_one();
@@ -384,6 +530,7 @@ fn next(sh: &Shared, room: &mut bool, again: Option<Instant>) -> Option<Next> {
         if w.quit {
             return None;
         }
+        *room |= std::mem::take(&mut w.look);
         let wait = again.map(|t| t.saturating_duration_since(Instant::now()));
         if wait.is_some_and(|w| w.is_zero()) {
             return Some(Next::Again);
@@ -487,6 +634,7 @@ impl Disks {
             let done = match &what {
                 Disk::Told(owner, kinds) => self.told(g, owner, kinds),
                 Disk::Export(revision) => self.export(g, revision),
+                Disk::Empty => self.empty(g),
                 _ => self.delete(g, &keys),
             };
             if !done {
@@ -510,6 +658,41 @@ impl Disks {
                 None => true,
             }
         })
+    }
+
+    /// All deleted; whether that went. The sets are put into the file
+    /// again; without the server nothing can be drawn any more.
+    fn empty(&mut self, g: u64) -> bool {
+        if !self.cache.empty() {
+            return false;
+        }
+        self.sets = [None; 2];
+        let told = |l: &(u64, Disk)| matches!(l.1, Disk::Told(..) | Disk::Export(_));
+        if !self.later.iter().any(told) {
+            match self.last.clone() {
+                Some((g, o, kinds)) => {
+                    self.later.push_front((g, Disk::Told(o, Box::new(kinds))));
+                }
+                None => self.tell(g, Told::Export(None)),
+            }
+        }
+        true
+    }
+
+    /// Says what there is to say, for Settings.
+    fn say(&self, sh: &Shared) {
+        let (keeps, why) = self.cache.state();
+        let mut w = sh.lock();
+        let all = |(_, d): &(u64, Disk)| matches!(d, Disk::Empty);
+        let said = Said {
+            keeps,
+            why: why.map(str::to_owned),
+            emptying: self.later.iter().any(all) || w.disk.iter().any(all),
+        };
+        if w.said.as_ref() != Some(&said) {
+            w.said = Some(said);
+            self.ctx.request_repaint();
+        }
     }
 
     /// The server's sets are `kinds` now; whether the cache knows it.
@@ -606,6 +789,7 @@ fn disk_thread(
     let mut room = true;
     let mut again: Option<Instant> = None;
     let mut wait = LATER;
+    me.say(sh);
     while let Some(n) = next(sh, &mut room, again) {
         let try_now = match n {
             Next::Room => {
@@ -647,6 +831,13 @@ fn disk_thread(
                 }
                 false
             }
+            Next::Ask(g, Disk::Empty) => {
+                // (First of all, and at once: it takes with it what was to go.)
+                let goes = |(_, d): &(u64, Disk)| matches!(d, Disk::Delete(_) | Disk::Empty);
+                me.later.retain(|l| !goes(l));
+                me.later.push_front((g, Disk::Empty));
+                true
+            }
             Next::Ask(g, what) => {
                 room |= matches!(what, Disk::Told(..));
                 me.later.push_back((g, what));
@@ -670,6 +861,7 @@ fn disk_thread(
             };
             again = (!done).then(|| Instant::now() + wait);
         }
+        me.say(sh);
     }
     // (Closed meanwhile: once more.)
     me.settle();
@@ -754,7 +946,7 @@ struct Threads {
 impl Threads {
     fn start(ctx: &egui::Context) -> Self {
         let shared = Arc::new(Shared::default());
-        shared.lock().limit = LIMIT.load(Ordering::Relaxed);
+        shared.lock().limit = limit();
         let (send, told) = channel();
         let folder = folder();
         let (sh, s, c) = (shared.clone(), send.clone(), ctx.clone());
@@ -1247,7 +1439,10 @@ impl Inner {
             ask.send(items).unwrap();
         }
         self.played = Some((ask, got));
-        ctx.request_repaint_after(Duration::from_millis(30));
+        // (At rest with nothing asked for: a picture is then taken.)
+        if !self.asked.is_empty() || self.not_before.is_some_and(|t| Instant::now() < t) {
+            ctx.request_repaint_after(Duration::from_millis(30));
+        }
     }
 
     /// The pieces and tiles not used lately let go, over their limits.
@@ -1485,6 +1680,112 @@ impl ServerTiles {
                 .tiles
                 .values()
                 .any(|t| matches!(t.state, State::Looking | State::Making) && t.used + 2 > me.clock)
+    }
+
+    /// Holds `bytes` at most from now on; what is over goes, the least used
+    /// first.
+    pub(crate) fn set_limit(&self, bytes: u64) {
+        limit_to(bytes);
+        match &self.lock().threads {
+            Some(t) => {
+                let mut w = t.shared.lock();
+                (w.limit, w.look) = (bytes, true);
+                t.shared.disk.notify_one();
+            }
+            None => apart(|c| while c.make_room() {}),
+        }
+    }
+
+    /// Everything kept deleted, of every server and user: now, or as soon as
+    /// the file can be written.
+    pub(crate) fn empty(&self) {
+        let me = self.lock();
+        if me.threads.is_some() {
+            me.ask_disk(Disk::Empty);
+        } else {
+            apart(|c| until_done(|| c.empty()));
+        }
+    }
+
+    /// The setting, in Calculation options and under Project › Terrain ›
+    /// Backgrounds: the most kept, what it takes now, Empty, and what there
+    /// is to say of it.
+    pub fn kept_ui(&self, ui: &mut egui::Ui) {
+        let (draft, sure) = (
+            egui::Id::new("server-tiles-gb"),
+            egui::Id::new("server-tiles-sure"),
+        );
+        let set = limit();
+        let typed = ui.data(|d| d.get_temp::<f64>(draft));
+        let mut gb = typed.unwrap_or(set as f64 / 1e9);
+        let mut said = self
+            .lock()
+            .threads
+            .as_ref()
+            .and_then(|t| t.shared.lock().said.clone())
+            .unwrap_or(Said {
+                keeps: true,
+                ..Said::default()
+            });
+        said.emptying |= APART.load(Ordering::Relaxed) > 0;
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Server's photos and heights kept, at most");
+            let value = egui::DragValue::new(&mut gb)
+                .range(LIMITS)
+                .speed(0.1)
+                .max_decimals(1)
+                .update_while_editing(false)
+                .suffix(" GB");
+            let r = crate::style::field(ui, value).on_hover_text(LIMIT_HELP);
+            // (Taken when the mouse lets go: nothing is deleted for a value
+            // passed on the way.)
+            if r.changed() || typed.is_some() {
+                if r.dragged() {
+                    ui.data_mut(|d| d.insert_temp(draft, gb));
+                } else {
+                    ui.data_mut(|d| d.remove_temp::<f64>(draft));
+                    self.set_limit((gb * 1e9) as u64);
+                }
+            }
+            if set != DISK
+                && ui
+                    .small_button("Default")
+                    .on_hover_text(format!("{:.0} GB", DISK as f64 / 1e9))
+                    .clicked()
+            {
+                self.set_limit(DISK);
+            }
+            if ui.data(|d| d.get_temp::<bool>(sure)).is_none() {
+                let empty = ui.add_enabled(!said.emptying, egui::Button::new("Empty").small());
+                if empty.on_hover_text(EMPTY_HELP).clicked() {
+                    ui.data_mut(|d| d.insert_temp(sure, true));
+                }
+            } else {
+                let yes = ui.small_button("Empty: sure").on_hover_text(EMPTY_HELP);
+                if yes.clicked() {
+                    self.empty();
+                }
+                if ui.small_button("Keep").clicked() || yes.clicked() {
+                    ui.data_mut(|d| d.remove_temp::<bool>(sure));
+                }
+            }
+        });
+        let now = match room_now(ui.ctx()) {
+            Some(b) => format!("Now {}. ", crate::height_model::bytes_words(b)),
+            None => String::new(),
+        };
+        ui.label(
+            egui::RichText::new(format!(
+                "{now}What goes is fetched from the server again when it is looked at. \
+                 Pictures only: never a result."
+            ))
+            .small()
+            .weak(),
+        );
+        if let Some(words) = said.words() {
+            let words = egui::RichText::new(words).small();
+            ui.label(words.color(ui.visuals().warn_fg_color));
+        }
     }
 
     /// What came and went.
@@ -1760,6 +2061,10 @@ pub fn menu_row(ui: &mut egui::Ui, r: &mut crate::app::Ready) {
                 .on_disabled_hover_text(hover);
         });
     }
+    crate::menu::options_menu(ui, "Server's tiles kept on this computer", |ui| {
+        ui.set_max_width(380.0);
+        r.model.server_tiles.kept_ui(ui);
+    });
 }
 
 /// Shows or hides `layer`.

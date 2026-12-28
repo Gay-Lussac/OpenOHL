@@ -457,6 +457,16 @@ fn without_the_server_the_photos_kept_are_drawn_in_the_exports_area() {
     let mut h = offline("not noted here");
     assert_eq!(look(&mut h, here), 0);
     assert!(tiles(&mut h).said(What::Photos, "").is_err());
+
+    // All deleted in the settings: nothing without the server any more.
+    let mut h = offline("r1");
+    assert!(look(&mut h, here) > 1);
+    tiles(&mut h).empty();
+    until(&mut h, "none drawn", |h| {
+        h.state_mut().ready().unwrap().plan.photos_drawn() == 0
+    });
+    assert!(kept(&folder).is_empty());
+    assert!(tiles(&mut h).said(What::Photos, "").is_err());
 }
 
 /// In the 3D view over the server's heights, here far above the project's
@@ -637,12 +647,87 @@ fn the_guides_picture_of_the_3d_view() {
         .unwrap();
 }
 
+/// Calculation options: what is kept takes, Empty asked twice, tried until
+/// it goes, the views fetching again; a lower limit taken at once and kept
+/// between runs.
+#[test]
+fn the_tiles_kept_are_emptied_and_limited_in_the_settings() {
+    let folder = folder("settings");
+    server_tiles::FOLDER.with(|f| *f.borrow_mut() = Some(folder.clone()));
+    let mut m = synthetic();
+    let mid = m.line.structures[0].position;
+    let kinds = crate::country_photos_bench::kinds([mid[0] - 8e3, mid[1] + 8e3], 16e3);
+    let photos = crate::country_photos_bench::in_turns();
+    m.server_tiles = crate::country_photos_bench::played(&kinds, |_, _| 0.0, photos);
+    let mut h: Harness<'static, App> = Harness::builder()
+        .with_size(egui::vec2(1500.0, 1000.0))
+        .build_eframe(|_| App::with_model(m, None));
+    let place = |k: f64| [mid[0] + 1500.0 * k, mid[1]];
+    assert!(look(&mut h, place(0.0)) > 1);
+    let some = |h: &mut Harness<'static, App>| {
+        until(h, "tiles kept", |_| kept(&folder).len() > 4);
+    };
+    some(&mut h);
+    let r = h.state_mut().ready().unwrap();
+    r.solver_window = Some(r.model.line.solver);
+    h.run_steps(3);
+    h.get_by_label("Disk (every project, this computer)");
+    assert!(h.query_by_label_contains("Nothing can be kept").is_none());
+
+    // Another program holds the file: said, and done once it lets go.
+    let other = rusqlite::Connection::open(folder.join(ohl_background::cache::FILE)).unwrap();
+    other.execute_batch("BEGIN IMMEDIATE").unwrap();
+    h.get_by_label("Empty").click_accesskit();
+    h.run_steps(2);
+    h.get_by_label("Empty: sure").click_accesskit();
+    h.run_steps(2);
+    assert!(h.query_by_label("Empty: sure").is_none());
+    until(&mut h, "said", |h| {
+        h.query_by_label_contains("Not emptied yet: another program holds the file")
+            .is_some()
+    });
+    assert!(!kept(&folder).is_empty());
+    other.execute_batch("ROLLBACK").unwrap();
+    until(&mut h, "emptied", |h| {
+        kept(&folder).is_empty() && h.query_by_label_contains("Not emptied").is_none()
+    });
+
+    // The next places are fetched and kept as before.
+    assert!(look(&mut h, place(2.0)) > 1);
+    some(&mut h);
+    let room = || ohl_background::cache::on_disk(&folder);
+    let all = kept(&folder).len();
+    tiles(&mut h).set_limit(1);
+    until(&mut h, "the limit", |_| kept(&folder).len() < all.min(4));
+    assert!(room() > 0);
+
+    // Kept between runs; the default is not written.
+    let mut storage = super::window::Memory::default();
+    tiles(&mut h).set_limit(2_500_000_000);
+    server_tiles::save(&mut storage);
+    tiles(&mut h).set_limit(server_tiles::DISK);
+    server_tiles::load(&storage);
+    let mut again = super::window::Memory::default();
+    server_tiles::save(&mut again);
+    let key = "views.server_tiles_gb";
+    assert_eq!(
+        eframe::Storage::get_string(&again, key).as_deref(),
+        Some("2.5")
+    );
+    tiles(&mut h).set_limit(server_tiles::DISK);
+    server_tiles::save(&mut again);
+    assert_eq!(
+        eframe::Storage::get_string(&again, key).as_deref(),
+        Some("")
+    );
+}
+
 /// The server's background is for the views only: no check, height or
 /// export of terrain reads it. Only what draws it, joins or says so names
 /// it; the copies the checks work on have none of it.
 #[test]
 fn nothing_but_the_views_reads_the_servers_background() {
-    const MAY: [&str; 16] = [
+    const MAY: [&str; 17] = [
         "app.rs",
         "backgrounds.rs",
         "country_photos_bench.rs",
@@ -656,6 +741,7 @@ fn nothing_but_the_views_reads_the_servers_background() {
         "server_ground.rs",
         "server_tiles.rs",
         "tests.rs",
+        "tests/ground_windows.rs",
         "tests/server_tiles.rs",
         "view3d.rs",
         "app/settings_windows.rs",

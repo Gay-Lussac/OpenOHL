@@ -112,6 +112,8 @@ pub struct TileCache {
     passing: bool,
     /// A new file took the place of the one before.
     renewed: bool,
+    /// The last change found no room on the disk.
+    full: bool,
 }
 
 impl std::fmt::Debug for TileCache {
@@ -219,6 +221,28 @@ fn damaged(e: &rusqlite::Error) -> bool {
     )
 }
 
+/// `e` as it is said in Settings.
+fn words(e: &rusqlite::Error) -> String {
+    match e.sqlite_error_code() {
+        Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked) => {
+            "another program holds the file".into()
+        }
+        Some(ErrorCode::DiskFull) => "the disk is full".into(),
+        _ => e.to_string(),
+    }
+}
+
+/// What the tiles kept in folder `dir` take on the disk, bytes, with what
+/// was put aside.
+pub fn on_disk(dir: &Path) -> u64 {
+    [FILE, ASIDE]
+        .into_iter()
+        .flat_map(|f| with_its_logs(&dir.join(f)))
+        .filter_map(|f| std::fs::metadata(f).ok())
+        .map(|m| m.len())
+        .sum()
+}
+
 impl TileCache {
     /// The cache in folder `dir`, holding `limit` bytes at most. Never an
     /// error: see [`Self::state`].
@@ -231,6 +255,7 @@ impl TileCache {
             why: None,
             passing: false,
             renewed: false,
+            full: false,
         };
         // What was put aside before, if ours: what it held is here again or
         // was not needed.
@@ -252,6 +277,7 @@ impl TileCache {
             why: Some(why.to_owned()),
             passing: false,
             renewed: false,
+            full: false,
         }
     }
 
@@ -291,7 +317,7 @@ impl TileCache {
                 }
                 Ok(Err(e)) if again && damaged(&e) => self.put_aside(),
                 Ok(Err(e)) => {
-                    self.why = Some(e.to_string());
+                    self.why = Some(words(&e));
                     return;
                 }
                 Err(e) => {
@@ -336,7 +362,8 @@ impl TileCache {
                     self.connect();
                     self.why = self.why.take().or(why);
                 } else {
-                    self.why = Some(e.to_string());
+                    self.full = e.sqlite_error_code() == Some(ErrorCode::DiskFull);
+                    self.why = Some(words(&e));
                     self.passing = true;
                 }
                 T::default()
@@ -384,12 +411,7 @@ impl TileCache {
 
     /// Its files' size on the disk, bytes, with what was put aside.
     pub fn on_disk(&self) -> u64 {
-        let all = with_its_logs(&self.file())
-            .into_iter()
-            .chain(with_its_logs(&self.aside()));
-        all.filter_map(|f| std::fs::metadata(f).ok())
-            .map(|m| m.len())
-            .sum()
+        on_disk(&self.dir)
     }
 
     /// Holds `limit` bytes at most from now on ([`Self::make_room`]).
@@ -622,6 +644,10 @@ impl TileCache {
                  DELETE FROM export; DELETE FROM owner;",
             )
         });
+        if !done && std::mem::take(&mut self.full) {
+            // (No room even to write down what goes.)
+            return self.anew();
+        }
         self.run(|db| {
             // (A row a page given back.)
             let mut s = db.prepare("PRAGMA incremental_vacuum")?;
@@ -630,6 +656,16 @@ impl TileCache {
             db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
         });
         done
+    }
+
+    /// The file itself deleted, an empty one made. Whether there is one.
+    fn anew(&mut self) -> bool {
+        self.db = None;
+        let file = self.file();
+        self.remove(&file);
+        self.connect();
+        self.renewed = true;
+        self.db.is_some()
     }
 
     /// `owner` exported the working set whose export's own revision is

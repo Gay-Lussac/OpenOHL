@@ -226,7 +226,7 @@ chip, which was not measured. Switch it on where the view stays fluid. The photo
 
 **What you looked at is kept on this computer**, in OpenOHL's own cache
 folder, readable by you only, never in the project, an export or a package:
-up to 5 GB, the tiles used least recently go first. The server is still asked for every tile
+up to 5 GB unless [set otherwise](#the-tiles-kept-on-this-computer), the tiles used least recently go first. The server is still asked for every tile
 and says whether the one kept here is still the right one; it is then not sent again.
 
 - **A tile you may no longer see** is deleted here as soon as the view asks for it,
@@ -245,6 +245,29 @@ and says whether the one kept here is still the right one; it is then not sent a
   another computer, has none.
 - **A damaged file** of tiles is put aside and a new one made. Two running
   copies of OHL-Design share the file.
+- **No sheet, table or picture that the programs write has them:** plans and sheets draw the
+  project's own [orthophotos and maps](backgrounds.md) only.
+
+#### The tiles kept on this computer
+
+**Project › Terrain › Backgrounds › Server's tiles kept on this computer**, and the same at the end of
+[Calculation options](calculation-options.md#disk-every-project-this-computer):
+
+| Control | Unit | Default | Allowed | What it does |
+|---|---|---|---|---|
+| **Server's photos and heights kept, at most** | GB | 5 | 0.1 to 1000 | The room they may take, for every server and project together. Beyond it the least recently used go. Lower: less of the disk, and more is sent again when you look at it. Higher: larger areas stay. Taken when you let go of the mouse or press Enter; kept for every project on this computer. |
+| **Default** (shown when another is set) | | | | Back to 5 GB. |
+| **Empty**, then **Empty: sure** or **Keep** | | | | Deletes every tile kept, of every server and user. Joined to a server, the views fetch theirs again. A working set exported before shows no photos any more until you export it again. No project is changed. |
+
+Below stands what they take now (looked at every 2 seconds while this is shown), and, in the colour of
+warnings, what there is to say:
+
+| It says | What it means |
+|---|---|
+| *Nothing can be kept now: …* | The file cannot be opened or made (another program holds it, no right to the folder). The photos are drawn as the server sends them, and sent again the next time. |
+| *The tiles kept: the file was damaged or not ours: it was put aside, a new one made.* | Nothing to do. The file put aside is deleted at a later start, or by **Empty**. |
+| *The tiles kept: no more tiles are kept: the disk has less than 5 GB left.* | What is there stays and is used; new ones are drawn only. Free some of the disk, or empty them. |
+| *Not emptied yet: …* | Another program holds the file. It is tried again until it is done. |
 
 ### Who sees what
 

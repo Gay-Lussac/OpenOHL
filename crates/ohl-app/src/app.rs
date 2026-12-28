@@ -2660,6 +2660,7 @@ impl eframe::App for App {
         }
         self.quickbar.save(storage);
         crate::memory_limit::save(storage);
+        crate::server_tiles::save(storage);
         ohl_io::cut_file::save();
         crate::calc_level::save(storage);
         self.lod.save(storage);
@@ -2892,13 +2893,22 @@ impl App {
         crate::case_ticks::follow(ready);
         // The line worked on and its uncommitted changes: counted
         // again only when the project changed.
-        ready.line_status.refresh(&ready.model);
+        {
+            let _t = crate::perf::span("hooks: line status");
+            ready.line_status.refresh(&ready.model);
+        }
         {
             let _t = crate::perf::span("hooks: solving");
             ready.solving_frame(ui.ctx());
         }
-        ready.library_copies_frame();
-        crate::left_behind::frame(ready);
+        {
+            let _t = crate::perf::span("hooks: library copies");
+            ready.library_copies_frame();
+        }
+        {
+            let _t = crate::perf::span("hooks: left behind");
+            crate::left_behind::frame(ready);
+        }
         ready.structure_apps_frame(ui.ctx());
         if ready
             .types_looked

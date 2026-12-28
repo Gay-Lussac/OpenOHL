@@ -463,6 +463,7 @@ fn main() -> std::process::ExitCode {
             log::info!("controls: {}", app.controls.name);
             if let Some(st) = cc.storage {
                 memory_limit::load(st);
+                server_tiles::load(st);
                 calc_level::load(st);
             }
             if let Some(s) = cc.storage.and_then(selection::Snaps::load) {
