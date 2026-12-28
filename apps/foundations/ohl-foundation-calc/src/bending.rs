@@ -24,9 +24,12 @@ use crate::methods::{
     Method, SOFTER_CLAY, SOFTER_SAND, both, cases, neutral, not_safe, not_safe_here, safe,
 };
 use crate::piled::{self, Piled, carries, not_held};
-use crate::result::{Assumption, CaseResult, Kind, MethodResult, Value};
+use crate::result::{Assumption, CaseResult, Kind, MethodResult, OnBase, Value};
 use crate::site::Site;
 use crate::{Input, value};
+
+/// The method's id.
+pub(crate) const ID: &str = "pile-bending";
 
 /// Rounds until springs, shares and pushes have settled, at most.
 const ROUNDS: usize = 2000;
@@ -678,7 +681,7 @@ pub fn method(site: &Site, input: &Input) -> MethodResult {
     taken.extend(crate::methods::beside_on_a_slope(site));
     taken.extend(piled::shared(site, None));
     Method {
-        id: "pile-bending",
+        id: ID,
         title: "Piles: axial force and bending together",
         source: "FHWA NHI-05-039, Micropile Design and Construction (2005), 5.18.2, 5.19.2, \
                  equations 5-4, 5-6 and 5-26 without the factors of its allowable stresses; the \
@@ -742,12 +745,14 @@ fn one(
     load: &FootLoad,
     r: &mut CaseResult,
 ) {
+    let above = site.over_the_pad().unwrap_or(0.0);
     let at = p.load(site, load);
     let left = shadows(heads, towards(&at));
     let mut worst: Option<(Worst, Way, Bent)> = None;
     for way in &across.ways {
         match across.bent(p.group(), &at, &left, *way) {
             Ok(b) => {
+                r.base.push(on_base(p, &b, load, above));
                 if let Some(w) = across.worst(&b, &left)
                     && worst.as_ref().is_none_or(|(o, ..)| w.ratio > o.ratio)
                 {
@@ -756,13 +761,15 @@ fn one(
             }
             Err(e @ (Falls::GivesWay | Falls::NotSettled)) => {
                 let why = if matches!(e, Falls::GivesWay) {
-                    "no equilibrium with {}: the ground beside the piles gives way, or they buckle"
+                    "no equilibrium{}: the ground beside the piles gives way, or they buckle"
                 } else {
-                    "the calculation did not settle within its rounds with {}: taken as not held, \
+                    "the calculation did not settle within its rounds{}: taken as not held, \
                      on the safe side"
                 };
                 r.no_resistance = true;
-                let why = why.replace("{}", &said(*way, across));
+                let of = said(*way, across);
+                let with = if of.is_empty() { "" } else { " with " };
+                let why = why.replace("{}", &format!("{with}{of}"));
                 r.notes.push(format!("NOT CALCULATED: {why}"));
                 return;
             }
@@ -833,12 +840,25 @@ fn one(
             .push(format!("the worst of the ways calculated: {of}"));
     }
     if p.group().bed.is_some() {
-        without_pad(p, across, &at, &left, r);
+        without_pad(p, across, (&at, load, above), &left, r);
     }
 }
 
+/// What the pad has below and on it, with what the piles' heads hold across
+/// their axes.
+fn on_base(p: &Piled, b: &Bent, load: &FootLoad, over: f64) -> OnBase {
+    let heads: Vec<[Head; 2]> = b.piles.iter().map(|(_, h)| *h).collect();
+    p.on_base(&b.shares, Some(&heads), load, over)
+}
+
 /// The ratio with a pad that carries nothing.
-fn without_pad(p: &Piled, across: &Across, at: &Load, left: &[f64], r: &mut CaseResult) {
+fn without_pad(
+    p: &Piled,
+    across: &Across,
+    (at, load, above): (&Load, &FootLoad, f64),
+    left: &[f64],
+    r: &mut CaseResult,
+) {
     let group = Group {
         bed: None,
         ..p.group().clone()
@@ -846,7 +866,10 @@ fn without_pad(p: &Piled, across: &Across, at: &Load, left: &[f64], r: &mut Case
     let mut most = 0.0;
     for way in &across.ways {
         match across.bent(&group, at, left, *way) {
-            Ok(b) => most = f64::max(most, across.worst(&b, left).map_or(0.0, |w| w.ratio)),
+            Ok(b) => {
+                r.base.push(on_base(p, &b, load, above));
+                most = f64::max(most, across.worst(&b, left).map_or(0.0, |w| w.ratio));
+            }
             Err(_) => {
                 r.notes.push(
                     "NOT ON THE SAFE SIDE: without the ground under the pad the piles do not hold \

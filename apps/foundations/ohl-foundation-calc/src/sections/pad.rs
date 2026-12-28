@@ -25,6 +25,7 @@ use ohl_foundation_model::bends::beyond;
 use ohl_foundation_model::bodies::Part;
 use ohl_foundation_model::inside::{What, plan_of};
 use ohl_foundation_model::laps::Laps;
+use ohl_foundation_model::piles::PileHead;
 use ohl_foundation_model::plan::{P, area, cut, outline};
 
 use super::ends::{Held, Needed, SOURCE, along_laps, assumed, assumed_of_laps, in_pieces};
@@ -32,11 +33,19 @@ use super::{
     Cross, NOT_HELD, Of, PAD_ABOVE, PAD_ABOVE_ENDS, PAD_ABOVE_LAPS, PAD_AROUND, PAD_BELOW,
     PAD_BELOW_ENDS, PAD_BELOW_LAPS, PAD_SHEAR, PLANE, Stress, rectangle,
 };
+use crate::bending;
 use crate::hold::{About, Found, found, mark};
-use crate::methods::{neutral, not_safe, safe};
+use crate::methods::{neutral, not_safe, not_safe_here, safe};
 use crate::plane::{Load, Section, second};
-use crate::result::{CaseResult, FootResult, MethodResult, OnBase, SectionForces, Value};
+use crate::result::{
+    Assumption, CaseResult, FootResult, MethodResult, OnBase, SectionForces, Value,
+};
 use crate::value;
+
+/// Said of a load case the piles do not hold by bending.
+const HEADS_OPEN: &str = "NOT ON THE SAFE SIDE: the piles have no answer in this load case where they \
+                          bend, so the moments at their heads are not in the pad, or not all; safe \
+                          once \"Piles: axial force and bending together\" has one";
 
 /// So many sections from the chimney's face to the pad's edge are given.
 const PLACES: usize = 5;
@@ -203,12 +212,24 @@ struct Bent<'b> {
     side: usize,
     on: &'b OnBase,
     up: Up,
+    /// Which face the heads of its piles stretch, above 0 the lower one:
+    /// those that relieve it are left out.
+    turns: f64,
     /// The bending moment on the pad's whole width, above 0 where it pulls
     /// the lower bars, N·m, and the shear force, N.
     moment: f64,
     shear: f64,
     /// The pull in it by the friction beyond it, N.
     pull: f64,
+}
+
+/// The moment in the section square to `axis`, `s` from the middle, by the
+/// heads of the piles beyond it: those that stretch the face `turns`.
+fn by_heads(on: &OnBase, turns: f64, (axis, sign): (usize, f64), s: f64) -> f64 {
+    (on.piles.iter())
+        .filter(|p| sign * p.at[axis] > s)
+        .map(|p| turns * (turns * sign * p.turns[axis]).max(0.0))
+        .sum()
 }
 
 impl Pad<'_> {
@@ -235,7 +256,15 @@ impl Pad<'_> {
 
     /// Shear force and bending moment in the section square to `axis`, `s`
     /// from the middle, by what is beyond it.
-    fn beyond(&self, on: &OnBase, up: &Up, (axis, sign): (usize, f64), s: f64) -> [f64; 2] {
+    /// `turns`: which face the moments of the piles' heads stretch.
+    fn beyond(
+        &self,
+        on: &OnBase,
+        up: &Up,
+        turns: f64,
+        (axis, sign): (usize, f64),
+        s: f64,
+    ) -> [f64; 2] {
         let off = |p: P| sign * p[axis] - s;
         let [mut v, mut m] = match up {
             Up::Ground(plane, pressed) => {
@@ -246,36 +275,53 @@ impl Pad<'_> {
             }
             Up::Edges(q) => on_edges(&rectangle(self.half), |p| at(*q, p), off),
         };
-        for (p, n) in &on.piles {
-            if off(*p) > 0.0 {
-                v += n;
-                m += n * off(*p);
-            }
+        for p in on.piles.iter().filter(|p| off(p.at) > 0.0) {
+            v += p.up;
+            m += p.up * off(p.at);
         }
+        m += by_heads(on, turns, (axis, sign), s);
         let c = self.half[axis] - s;
         let weight = on.over * c * 2.0 * self.half[1 - axis];
         [v - weight, m - weight * c / 2.0]
     }
 
-    /// All its sections beside the chimney, in every state of the load case.
+    /// The pull in the section square to `axis`, `s` beyond the chimney's
+    /// face, by what holds the horizontal force beyond it: the friction there,
+    /// the same all over the base and gone at the edge, or its piles.
+    fn pull(&self, on: &OnBase, (axis, sign): (usize, f64), s: f64) -> f64 {
+        let long = self.half[axis] - self.face[axis];
+        let rubs = on.load.horizontal() * (long - s) / (2.0 * self.half[axis]);
+        let from = self.face[axis] + s;
+        let its = on.piles.iter().filter(|p| sign * p.at[axis] > from);
+        rubs.max(its.map(|p| sign * p.aside[axis]).sum())
+    }
+
+    /// All its sections beside the chimney, in every state of the load case,
+    /// and with piles held in the pad for each of its faces.
     fn states(&self, k: usize) -> Vec<Bent<'_>> {
         let base = (self.found.methods.iter())
             .filter_map(|m| m.cases.get(k))
             .flat_map(|c| &c.base);
         base.flat_map(|on| {
             let up = self.up(on);
-            (SIDES.iter().enumerate()).map(move |(side, &(axis, sign, _))| {
+            let held = on.piles.iter().any(|p| p.turns != [0.0; 2]);
+            let faces: &[f64] = if held { &[1.0, -1.0] } else { &[1.0] };
+            faces.iter().flat_map(move |&turns| {
                 let up = up.clone();
-                let [shear, moment] = self.beyond(on, &up, (axis, sign), self.face[axis]);
-                let share = (self.half[axis] - self.face[axis]) / (2.0 * self.half[axis]);
-                Bent {
-                    side,
-                    on,
-                    up,
-                    moment,
-                    shear,
-                    pull: share * on.load.horizontal(),
-                }
+                (SIDES.iter().enumerate()).map(move |(side, &(axis, sign, _))| {
+                    let up = up.clone();
+                    let [shear, moment] =
+                        self.beyond(on, &up, turns, (axis, sign), self.face[axis]);
+                    Bent {
+                        side,
+                        on,
+                        up,
+                        turns,
+                        moment,
+                        shear,
+                        pull: self.pull(on, (axis, sign), 0.0),
+                    }
+                })
             })
         })
         .collect()
@@ -308,6 +354,7 @@ impl Pad<'_> {
                 self.inputs(),
                 self.of.cases(self.foot, |r, k, _| {
                     f(r, k);
+                    r.notes.extend(self.not_bent(k).map(str::to_owned));
                     if r.values.is_empty() && r.open.is_none() {
                         let why = (self.found.methods.iter())
                             .filter_map(|m| m.cases.get(k)?.open.as_deref())
@@ -334,7 +381,7 @@ impl Pad<'_> {
         out
     }
 
-    fn assumed(&self) -> Vec<crate::result::Assumption> {
+    fn assumed(&self) -> Vec<Assumption> {
         let mut out = vec![
             safe(
                 "the ground presses as a plane with the resultant the ground's method finds, and \
@@ -356,17 +403,60 @@ impl Pad<'_> {
                  piles or a frame each way they share the load; the worst counts",
             ),
         ];
-        if !self.found.methods.iter().all(|m| {
-            m.cases
-                .iter()
-                .all(|c| c.base.iter().all(|b| b.piles.is_empty()))
-        }) {
-            out.push(not_safe(
-                "of the piles only what they push and pull straight up bends the pad; the moment \
-                 at a head set in it is not in it; safe once it is added",
-            ));
+        let piles = self.of.input.foundation.footing.as_ref();
+        if piles.is_some_and(|f| !f.piles.is_empty()) {
+            out.extend(self.heads());
         }
         out
+    }
+
+    /// The piles as they bend: where the moments at their heads are from.
+    fn piles_bent(&self) -> Option<&MethodResult> {
+        self.found.methods.iter().find(|m| m.id == bending::ID)
+    }
+
+    /// Whether a head can hand a moment over: not all are said to turn freely.
+    fn held(&self) -> bool {
+        let footing = self.of.input.foundation.footing.as_ref();
+        footing.is_some_and(|f| f.piles.iter().any(|p| p.head != Some(PileHead::Hinged)))
+    }
+
+    /// What is said of the piles' heads in the pad.
+    fn heads(&self) -> Vec<Assumption> {
+        let why = match self.piles_bent() {
+            Some(m) if m.missing.is_empty() => {
+                return vec![
+                    safe(
+                        "the piles push and pull the pad with what they take along and across \
+                         their axes, and a head held in it hands its moment over, as \"Piles: \
+                         axial force and bending together\" finds them in each of its ways; a \
+                         moment counts for the face it stretches and is left out where it would \
+                         relieve the other",
+                    ),
+                    neutral(
+                        "a pile is a point in the pad: its force and its moment go in at the middle \
+                         of its head. The bars round the head that take them there are not \
+                         calculated",
+                    ),
+                ];
+            }
+            Some(m) => m.missing.join("; "),
+            None => "not calculated".to_owned(),
+        };
+        if !self.held() {
+            return Vec::new();
+        }
+        vec![not_safe_here(&format!(
+            "of the piles only what they push and pull along their axes bends the pad: what their \
+             heads hand over by bending is not known ({why}), and a moment there stretches the \
+             pad's bars further; safe with those values given, or with heads that turn freely"
+        ))]
+    }
+
+    /// Said in the case `k` where the piles do not hold it by bending.
+    fn not_bent(&self, k: usize) -> Option<&'static str> {
+        let c = self.piles_bent()?.cases.get(k)?;
+        (self.held() && (c.no_resistance || c.open.is_some())).then_some(HEADS_OPEN)
     }
 
     fn bent(&self, above: bool) -> MethodResult {
@@ -446,7 +536,16 @@ impl Pad<'_> {
                     sign * b.moment,
                     "N·m",
                 ),
-                value("pull in it by the friction below", "N", b.pull, "N"),
+                value(
+                    if b.on.piles.is_empty() {
+                        "pull in it by the friction below"
+                    } else {
+                        "pull in it by what holds it sideways"
+                    },
+                    "N",
+                    b.pull,
+                    "N",
+                ),
                 value(
                     "width that takes it",
                     "b",
@@ -454,6 +553,20 @@ impl Pad<'_> {
                     "m",
                 ),
             ]);
+            // (Counted, then left out: what stretches the other face.)
+            let by = |turns| sign * by_heads(b.on, turns, (axis, out), self.face[axis]);
+            for (what, symbol, v) in [
+                ("of it by the heads of the piles", "M_h", by(b.turns)),
+                (
+                    "the heads of the piles take off it, not counted",
+                    "M_r",
+                    -by(-b.turns),
+                ),
+            ] {
+                if v != 0.0 {
+                    r.values.push(value(what, symbol, v, "N·m"));
+                }
+            }
             r.values.extend(s.most_value());
             r.notes.push(format!("largest {place}"));
             if matches!(b.up, Up::Edges(_)) {
@@ -464,10 +577,10 @@ impl Pad<'_> {
                 .map(|i| {
                     let at = long * i as f64 / (PLACES - 1) as f64;
                     let [shear, moment] =
-                        self.beyond(b.on, &b.up, (axis, out), self.face[axis] + at);
+                        self.beyond(b.on, &b.up, b.turns, (axis, out), self.face[axis] + at);
                     SectionForces {
                         at,
-                        axial: b.pull * (1.0 - at / long),
+                        axial: self.pull(b.on, (axis, out), at),
                         shear,
                         moment,
                     }
@@ -623,12 +736,13 @@ impl Pad<'_> {
             let places = if far > 0.0 { PLACES } else { 1 };
             for i in 0..places {
                 let s = far * i as f64 / (PLACES - 1) as f64;
-                let [shear, moment] = self.beyond(b.on, &b.up, (axis, out), self.face[axis] + s);
+                let [shear, moment] =
+                    self.beyond(b.on, &b.up, b.turns, (axis, out), self.face[axis] + s);
                 let m = sign * moment;
                 if m <= 0.0 {
                     continue;
                 }
-                let pull = b.pull * (1.0 - s / long);
+                let pull = self.pull(b.on, (axis, out), s);
                 let by_friction = if above { 0.0 } else { pull * self.high / 2.0 };
                 let mut left = left(b.side, s);
                 left.resize(all.len(), None);

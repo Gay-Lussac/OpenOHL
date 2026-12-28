@@ -15,7 +15,8 @@
 
 use nalgebra::{SMatrix, SVector};
 
-use crate::beam::HeadStiffness;
+use crate::beam::{Head, HeadStiffness};
+use crate::result::OnHead;
 use crate::springs::{NOT_SETTLED, moments, pressed};
 
 /// Shift right and ahead, settlement, rotations about x, y and the upright.
@@ -102,6 +103,23 @@ impl Pile {
     pub fn moved(&self, pad: &[f64; 6]) -> [[f64; 2]; 2] {
         let q = V::from(*pad);
         self.ways().map(|w| w.map(|g| g.dot(&q)))
+    }
+
+    /// What its head does to the pad with `push` along its axis and `heads`
+    /// across it, in the two ways of [`Self::moved`].
+    pub fn on_pad(&self, push: f64, heads: Option<&[Head; 2]>) -> OnHead {
+        let mut held = self.along() * push;
+        let mut turned = V::zeros();
+        for ([shift, lean], head) in self.ways().iter().zip(heads.into_iter().flatten()) {
+            held += shift * head.force;
+            turned += lean * head.moment;
+        }
+        OnHead {
+            at: self.head,
+            up: held[2],
+            aside: [-held[0], -held[1]],
+            turns: [turned[4], -turned[3]],
+        }
     }
 
     fn spring(&self, movement: f64) -> f64 {

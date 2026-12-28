@@ -8,6 +8,26 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (foundations: the micropiles' heads in the pad)
+
+Built, in active development (not approved yet). [Theory](../theory/foundations.md#the-pad).
+
+- **What was left out:** a pad on micropiles had only what the piles push and pull straight up. A head held in the pad hands it a
+  moment too, and raked piles pull it apart. The results said so as NOT ON THE SAFE SIDE.
+- **Now they are in it,** with the piles' forces and moments as [where they bend](../theory/foundations.md#axial-force-and-bending-together)
+  finds them: in each of its ways, with the water high and low, with the ground under the pad and without. Nothing is calculated a
+  second time.
+- **A head's moment counts for the face it stretches,** and is left out where it would relieve the other: the safe side. The
+  result gives how much was left out.
+- **What it costs:** held heads tip the pad the way the load does, so the piles on that side push more, while their moments relieve the
+  bars there. Without that relief the stress in the example's lower bars goes up by 3 % and in the upper ones by 9 %; with upright
+  piles and more than twice the horizontal force by 15 % and 21 %. With it what is left in the example is the raked piles' pull: 4 % in the upper bars.
+- **Without the values the piles bend by,** the pad has only what they take along their axes: NOT ON THE SAFE SIDE, with what is missing.
+- **Still open,** and said: the bars round a head that take its moment there.
+- No file format and no plugin interface changes.
+
+> **Open question:** should the relief count, with heads said to be held? It needs the bars round the head shown first.
+
 ## 2026-12-28 (internal clearances: the equipment they leave out is said)
 
 Built, in active development (not approved yet): a first part of roadmap O21's open point on the boxes of the equipment.

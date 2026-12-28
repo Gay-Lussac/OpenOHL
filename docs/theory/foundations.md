@@ -2167,10 +2167,26 @@ resultant \\(N\\) at \\(d\\) from the pressed edge the plane reaches \\(3d\\), t
 - **Pulled up or tipped more than the weights and the base hold**, the rest is held by the ground
   along the footing's sides. It is put along the pad's edges as a line load that goes straight from side
   to side. *Conservative:* nowhere does it bend the pad more.
-- **Piles** push and pull the pad where they stand. **NOT ON THE SAFE SIDE:** the moment at a head set
-  in the pad is not in it. Safe once it is added.
-- **Friction below** pulls the part beyond the section, at the underside. *Conservative:* counted for
-  the lower bars, not where it would help the upper ones.
+- **Piles** push and pull the pad where they stand, with what they take along their axes and across them
+  ([where they bend](#axial-force-and-bending-together)), in every way they are looked at: grout whole or gone, heads that
+  turn with the pad or freely.
+- **A head held in the pad hands its moment over.** It is the moment of the head's push off its middle: one that pushes up
+  with \\(P\\) and turns the pad with \\(T\\) presses at \\(T/P\\) beyond it. Beyond a section at \\(s\\), out along \\(x\\),
+
+\\[ M_{piles} = \sum_{x_i > s} \left( P_i\,(x_i - s) + \max(T_i, 0) \right) \\]
+
+  for the lower bars, and with \\(\min(T_i, 0)\\) for the upper ones. *Conservative:* a head's moment counts for the face it
+  stretches and never relieves the other. This costs steel: heads held in the pad tip it the same way as the load, so the piles on
+  that side push more, and it is there that their moments relieve the lower bars. Statics alone would give no more than with
+  heads that turn freely. What is left out is given beside the moment (\\(M_r\\)), as it is only there once the bars round
+  the heads take it.
+- **NOT ON THE SAFE SIDE here,** and said with what is missing: where the piles cannot be bent for want of a value (the
+  steel's yield strength, the ground's stiffness across them), the pad has only what they take along their axes. Safe with those
+  values, or with heads that turn freely.
+- **What holds the footing sideways** pulls the part beyond the section, at the underside: the friction below, the same all
+  over the base, or with piles what those beyond the section push outwards, if that is more. Raked piles pull a pad
+  apart so even under a load straight up. *Conservative:* counted for the lower bars, not where it would help
+  the upper ones.
 
 **The width that takes it.** The moment of the pad's whole width is taken by a strip as wide as the
 chimney and the pad's height on both sides, with the bars in it. *Conservative:* the bars under the

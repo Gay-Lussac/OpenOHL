@@ -13,6 +13,7 @@ use ohl_foundation_model::loads::FootLoad;
 use ohl_foundation_model::origin::Missing;
 use ohl_foundation_model::piles::{PileRow, Section};
 
+use crate::beam::Head;
 use crate::bending;
 use crate::footings::{self, Held, SAME, over};
 use crate::group::{Base, Bed, Group, Load, Pile, Shares};
@@ -278,16 +279,23 @@ impl Piled {
         self.group.solve(&self.load(site, load), base)
     }
 
-    /// What the pad has below and on it.
-    fn on_base(&self, s: &Shares, load: &FootLoad, over: f64) -> OnBase {
+    /// What the pad has below and on it; `heads`: what the piles take across
+    /// their axes, where they bend.
+    pub fn on_base(
+        &self,
+        s: &Shares,
+        heads: Option<&[[Head; 2]]>,
+        load: &FootLoad,
+        over: f64,
+    ) -> OnBase {
         OnBase {
             load: *load,
             leans: [0.0; 2],
             down: s.pad,
             moment: s.pad_off.map(|off| off * s.pad),
             over,
-            piles: (self.group.piles.iter().zip(&s.piles))
-                .map(|(p, n)| (p.head, n * p.axis[2]))
+            piles: (self.group.piles.iter().zip(&s.piles).enumerate())
+                .map(|(k, (p, n))| p.on_pad(*n, heads.map(|h| &h[k])))
                 .collect(),
         }
     }
@@ -852,7 +860,8 @@ fn along(site: &Site, input: &Input, of: Of) -> MethodResult {
                             p.alone(site, load).ok(),
                         ];
                         let over = site.over_the_pad().unwrap_or(0.0);
-                        (r.base).extend(all.iter().flatten().map(|s| p.on_base(s, load, over)));
+                        (r.base)
+                            .extend(all.iter().flatten().map(|s| p.on_base(s, None, load, over)));
                     }
                     if of == Of::Steel && slides.left != [0.0; 2] {
                         r.notes.push(BENDS.into());

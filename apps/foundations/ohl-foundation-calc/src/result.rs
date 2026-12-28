@@ -204,8 +204,23 @@ pub struct OnBase {
     pub moment: [f64; 2],
     /// The weight of the pad and of the ground on it, less the water's, Pa.
     pub over: f64,
-    /// Its piles: where, and what each pushes up with, N (a pull: below 0).
-    pub piles: Vec<(P, f64)>,
+    /// Its piles.
+    pub piles: Vec<OnHead>,
+}
+
+/// What the head of a pile does to the pad it is in.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct OnHead {
+    /// Where, from the pad's middle: right of the line and along it.
+    pub at: P,
+    /// What it pushes up with, N (a pull: below 0).
+    pub up: f64,
+    /// What it pushes the pad with right and along the line, N, at the
+    /// underside.
+    pub aside: [f64; 2],
+    /// How far it presses off its middle, right and along the line, times what
+    /// it presses with: the moment a head held in the pad hands over, N·m.
+    pub turns: [f64; 2],
 }
 
 /// A beam where it is bent most, in one state of its frame.

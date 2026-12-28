@@ -8,7 +8,7 @@
 use std::f64::consts::{FRAC_PI_4, FRAC_PI_8, PI};
 
 use ohl_foundation_calc::report::{document, summary};
-use ohl_foundation_calc::result::{Assumption, CaseResult, Kind, MethodResult};
+use ohl_foundation_calc::result::{Assumption, CaseResult, Kind, MethodResult, OnBase, OnHead};
 use ohl_foundation_calc::sections::{
     BEAM, BEAM_ENDS, BEAM_LAPS, BLOCK, BLOCK_ENDS, BLOCK_HEADS, BLOCK_LAPS, BLOCK_SHEAR, CHIMNEY,
     CHIMNEY_ENDS, CHIMNEY_HEADS, CHIMNEY_LAP, CHIMNEY_PRESSED, CHIMNEY_SHEAR, PAD_ABOVE,
@@ -449,14 +449,9 @@ fn without_moduli_there_are_forces_only() {
     );
 }
 
-/// Four piles 1 m from the middle, the pad counted on for nothing: each has a
-/// quarter of the push and of the footing's weight, two of them 0.65 m beyond
-/// the chimney's face.
-#[test]
-fn a_pad_on_piles() {
-    let piled = PAD.replace(
-        "[footing.chimney_bars]",
-        r#"pad_carries = false
+/// [`PAD`] counted on for nothing, on four piles 1 m from the middle each way.
+fn piled(more: &str) -> String {
+    let piles = r#"pad_carries = false
     [[footing.pile]]
     at = [["1 m", "1 m"], ["-1 m", "1 m"], ["-1 m", "-1 m"], ["1 m", "-1 m"]]
     length = "8 m"
@@ -464,14 +459,133 @@ fn a_pad_on_piles() {
     diameter = "150 mm"
     bar_area = "800 mm2"
     bar_yield = "500 MPa"
+    casing = { diameter = "140 mm", wall = "8 mm", length = "2 m", yield = "240 MPa", threaded = true }
     elasticity = "200 GPa"
-    [footing.chimney_bars]"#,
-    );
-    let r = run(&piled, &[load([0.0, 0.0, -900e3], [0.0; 3])]);
+    MORE
+    [footing.chimney_bars]"#;
+    PAD.replace("[footing.chimney_bars]", &piles.replace("MORE", more))
+}
+
+/// Each has a quarter of the push and of the footing's weight, two of them
+/// 0.65 m beyond the chimney's face; pushed straight down no head turns.
+#[test]
+fn a_pad_on_piles() {
+    let r = run(&piled(""), &[load([0.0, 0.0, -900e3], [0.0; 3])]);
     let (over, all) = weights();
     let c = &method(&r, PAD_BELOW).cases[0];
     let moment = 2.0 * (900e3 + all) / 4.0 * 0.65 - over * 3.0 * 1.15 * 1.15 / 2.0;
-    near(of(c, "M"), moment, 1e-6);
+    near(of(c, "M"), moment, 1e-4);
+}
+
+/// Pushed sideways the heads hand their moments to the pad. All that the piles
+/// hold is in equilibrium with the load, the heads' moments with it; the pad's
+/// bars get what the heads add and nothing off for what they relieve. Heads
+/// that turn freely add nothing.
+#[test]
+fn heads_held_in_the_pad_bend_it() {
+    let bent = |r: &Results| -> Vec<OnBase> {
+        let m = (r.feet[0].methods.iter()).find(|m| m.id == "pile-bending");
+        let m = m.unwrap();
+        assert!(m.missing.is_empty() && !m.cases[0].no_resistance, "{m:?}");
+        m.cases[0].base.clone()
+    };
+    let wind = [load([12e3, 0.0, -900e3], [0.0; 3])];
+    let (over, all) = weights();
+    let fixed = run(&piled("head = \"fixed\""), &wind);
+    let states = bent(&fixed);
+    assert!(!states.is_empty());
+    let mut most = [0.0_f64; 2];
+    for b in &states {
+        // 12 kN at 0.3 m above the ground, 2.8 m above the pad's underside.
+        let sum = |f: &dyn Fn(&OnHead) -> f64| b.piles.iter().map(f).sum::<f64>();
+        near(sum(&|p| p.up), 900e3 + all, 1e-3);
+        near(sum(&|p| p.up * p.at[0] + p.turns[0]), 12e3 * 2.8, 1e-3);
+        near(sum(&|p| p.aside[0]), -12e3, 1e-3);
+        assert!(sum(&|p| p.turns[1].abs()) < 1.0);
+        let weight = over * 3.0 * 1.15 * 1.15 / 2.0;
+        for (k, side) in [1.0, -1.0].into_iter().enumerate() {
+            let beyond = b.piles.iter().filter(|p| side * p.at[0] > 0.35);
+            let up: f64 = beyond.clone().map(|p| p.up * 0.65).sum();
+            let turns: f64 = beyond.map(|p| side * p.turns[0]).sum();
+            most[k] = most[k].max(up + turns.max(0.0) - weight);
+        }
+    }
+    let c = &method(&fixed, PAD_BELOW).cases[0];
+    near(of(c, "M"), most[0].max(most[1]), 1e-6);
+    // Under the side it tips to the heads relieve the lower bars: given, and not
+    // counted. With them the bars would have no more than with free heads, for
+    // the piles push more there only to hold these moments.
+    let relief = of(c, "M_r");
+    assert!(c.value("M_h").is_none() && relief > 0.0);
+    let free = run(&piled("head = \"hinged\""), &wind);
+    let turned = |b: &OnBase| b.piles.iter().any(|p| p.turns[0].abs() > 1.0);
+    assert!(states.iter().all(turned) && !bent(&free).iter().any(turned));
+    let m = of(&method(&free, PAD_BELOW).cases[0], "M");
+    assert!(of(c, "M") > m && of(c, "M") - relief < m * (1.0 + 1e-3));
+    // Not said: both are looked at, so no less than either.
+    let open = run(&piled(""), &wind);
+    let m = |r: &Results| of(&method(r, PAD_BELOW).cases[0], "M");
+    assert!(m(&open) >= m(&fixed).max(m(&free)) * (1.0 - 1e-9));
+    let says = |r: &Results, words: &str| {
+        let all = &method(r, PAD_BELOW).assumptions;
+        all.iter().any(|a| a.text.contains(words))
+    };
+    assert!(says(&open, "hands its moment over") && !says(&open, "is not known"));
+    // Without what the bending needs it is said, and why.
+    let bare = piled("").replace("bar_yield = \"500 MPa\"", "");
+    let r = run(&bare, &wind);
+    assert!(says(
+        &r,
+        "what their heads hand over by bending is not known"
+    ));
+}
+
+/// Raked piles pull a pad apart that is lifted: outwards on every side, more
+/// than the friction of a load straight up, which is none.
+#[test]
+fn raked_piles_pull_the_pad_apart() {
+    let raked = |k: usize, at: &str| {
+        let towards = [45, 135, 225, 315][k];
+        format!(
+            r#"[[footing.pile]]
+    at = [[{at}]]
+    rake = "15 deg"
+    towards = "{towards} deg"
+    length = "8 m"
+    bond_length = "6 m"
+    diameter = "150 mm"
+    bar_area = "800 mm2"
+    bar_yield = "500 MPa"
+    elasticity = "200 GPa"
+    "#
+        )
+    };
+    let all: String = [
+        "\"1 m\", \"1 m\"",
+        "\"1 m\", \"-1 m\"",
+        "\"-1 m\", \"-1 m\"",
+        "\"-1 m\", \"1 m\"",
+    ]
+    .iter()
+    .enumerate()
+    .map(|(k, at)| raked(k, at))
+    .collect();
+    let with = format!("pad_carries = false\n    {all}[footing.chimney_bars]");
+    let text = PAD.replace("[footing.chimney_bars]", &with);
+    let r = run(&text, &[load([0.0, 0.0, 600e3], [0.0; 3])]);
+    let axial = r.feet[0].methods.iter().find(|m| m.id == "pile-bond");
+    let base = &axial.unwrap().cases[0].base[0];
+    // Two of four piles beyond the section, each outwards by tan 15° · sin 45°
+    // of what it pulls down with.
+    let part = 15_f64.to_radians().tan() * FRAC_PI_4.sin();
+    for p in &base.piles {
+        assert!(p.up < 0.0);
+        near(p.aside[0] * p.at[0].signum(), -p.up * part, 1e-6);
+    }
+    let c = &method(&r, PAD_ABOVE).cases[0];
+    let least = base.piles.iter().map(|p| -p.up * part).sum::<f64>() / 2.0;
+    // (Where they bend, their heads hold a little of it across their axes.)
+    assert!(of(c, "N") >= 0.9 * least, "{} {least}", of(c, "N"));
 }
 
 /// A foot at its resistance pulls more than any judged case: it governs what
