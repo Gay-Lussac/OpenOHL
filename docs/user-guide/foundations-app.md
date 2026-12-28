@@ -114,7 +114,7 @@ structure to be open from there.
 
 | Line | What it says |
 |---|---|
-| **The outcome** | The design code's: **KEPT, every clause judged**, **NOT KEPT**, or **NOT JUDGED: something is open, no pass**. Where [the steel inside](#the-steel-inside) is defined and the design code has no rule for some of it, the line names those parts: *KEPT for the ground, every clause judged; not judged by this code: the leg's hold in the concrete, …* ([more](#judged-by-a-design-code)). What a code has no rule for never makes the outcome worse; what it judges and finds too weak does. Without a design code: **Calculated, not checked**. |
+| **The outcome** | The design code's: **KEPT, every clause judged**, **NOT KEPT**, or **NOT JUDGED: something is open, no pass**. Where [the steel inside](#the-steel-inside) is defined and the design code has no rule for some of it, the line names those parts: *KEPT for the ground, every clause judged; not judged by this code: the leg's hold in the concrete, …* ([more](#judged-by-a-design-code)). What a code has no rule for inside the concrete never makes the outcome worse; what it judges and finds too weak does. **The ground and the micropiles are another matter:** a code that judges only the concrete, or not every way they can fail, is named with them and comes to *NOT JUDGED*. Without a design code: **Calculated, not checked**. |
 | **To settle first: …** | The first thing that keeps it from passing, where it is said, and what to do about it. *Nothing is left to settle*: only the notes counted below are there. |
 | **To settle: n** | All of them: a clause not judged, a load without an answer, a value or a load case that is missing, a ground not confirmed for this structure. |
 | **NOT ON THE SAFE SIDE here: n** | In red, as every line with these words in this window. What makes the answer too favourable because of this foundation, its ground or the check, and what makes it safe. |
@@ -779,6 +779,8 @@ bolts and bars, as they do the ground's.
   rule for, the beams between footings like the others. Where a code judges only some of a part, what is
   left stands behind it: *the bars of the chimney (its upright bars)*. Such a part is **not shown to
   hold**.
+- **The ground or the micropiles named there** make it *NOT JUDGED*, no pass: the code looks at the concrete alone, or leaves
+  out a way they can fail (*Sliding on the base*, *Piles: steel and grout*). Look at them by another code, or by hand.
 - **Beams left out** are also said **NOT ON THE SAFE SIDE**: how the footings share the loads is only
   right with beams that hold. Safe once somebody has shown that they do.
 - **On a slope** the push of the ground uphill is in what chimney, pad, block and beams take, with the code's

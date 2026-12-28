@@ -11,6 +11,10 @@
 //! title or its words name that method, by its title or its id, and its
 //! situation asked for the method by name: the interface has no other place
 //! to say it, and a guess would pass over what a plugin did not look at.
+//!
+//! **The ground and the micropiles** ([`ground`]): a code may look at the
+//! concrete alone. What of them it gives no verdict on is named in the same
+//! place, and there it is no pass either: nothing holds without its ground.
 
 use ohl_foundation_calc::result::{Kind, MethodResult, Results};
 use ohl_foundation_calc::sections::{BEAM, TITLE};
@@ -74,6 +78,105 @@ fn has_title<'a>(text: &str, name: &str, titles: impl Iterator<Item = &'a str>) 
 /// What the slope as a whole is called, which no design code has to judge: it
 /// is calculated only where it was asked for.
 pub(crate) const SLOPE: &str = "the slope as a whole, with the foundation on it or beside it";
+
+/// The ground, where a code judges nothing of it, or not all.
+pub(crate) const GROUND: &str = "the ground under and beside the foundation";
+
+/// The micropiles, the same.
+pub(crate) const PILES: &str = "the micropiles, their steel and the ground round them";
+
+/// Whether a verdict in `verdicts` on the place `on` names `m`, by its title
+/// or its id. `titles`: of all methods it could mean.
+fn names(
+    verdicts: &[&Verdict],
+    on: &dyn Fn(&Place) -> bool,
+    m: &MethodResult,
+    titles: &[&str],
+) -> bool {
+    verdicts.iter().filter(|v| on(&v.place)).any(|v| {
+        [&v.title, &v.words]
+            .iter()
+            .any(|t| has_title(t, m.title, titles.iter().copied()) || has(t, m.id))
+    })
+}
+
+/// What of the ground and the micropiles no verdict stands for, in words;
+/// `r`: the calculation without a factor, `pad`: it is a footing or a slab.
+///
+/// Of a footing each method is another way to fail and needs a verdict of its
+/// own; those of a pole or a block are several answers to one question, and
+/// one is enough. The verdicts of a situation stand for every method it asks
+/// for (so the interface has it, and what they leave out of its results is
+/// said by the check), but:
+///
+/// - where it asks for parts inside the concrete or for the slope too, only
+///   for those they name;
+/// - where it limits the rotation they are on that, unless one names a method
+///   that says when the ground fails.
+///
+/// (The ground under a frame's beams has a rule of its own in the check.)
+pub(crate) fn ground(r: &Results, pad: bool, done: &[Done], verdicts: &[Verdict]) -> Vec<String> {
+    let is = |m: &&MethodResult| m.kind == Kind::Failure && m.id != slope::ID;
+    let whole = r.whole.iter().filter(is).map(|m| (None, m));
+    let all: Vec<(Option<&str>, &MethodResult)> = (r.feet.iter())
+        .flat_map(|f| {
+            let its = f.methods.iter().filter(is);
+            its.map(|m| (Some(f.foot.as_str()), m))
+        })
+        .chain(whole)
+        .collect();
+    let titles: Vec<&str> = all.iter().map(|(_, m)| m.title).collect();
+    let stands = |foot: Option<&str>, m: &MethodResult| {
+        let on = |p: &Place| match (p, foot) {
+            (Place::Foot(at), Some(foot)) => at == foot,
+            (Place::EveryFoot, Some(_)) | (Place::WholeStructure, None) => true,
+            _ => false,
+        };
+        done.iter().enumerate().any(|(k, (s, r))| {
+            if !s.methods.is_empty() && !s.methods.iter().any(|id| id == m.id) {
+                return false;
+            }
+            let its: Vec<&Verdict> = (verdicts.iter())
+                .filter(|v| v.situation.is_some_and(|s| s as usize == k))
+                .collect();
+            if s.methods.iter().any(|id| is_inside(id) || id == slope::ID) {
+                names(&its, &on, m, &titles)
+            } else if s.rotation_limit.is_some() {
+                let here = all.iter().filter(|(f, _)| *f == foot);
+                here.into_iter().any(|(_, m)| names(&its, &on, m, &titles))
+            } else {
+                // (Not calculated, or no verdict on a foot: said by the check.)
+                r.is_none() || !its.is_empty()
+            }
+        })
+    };
+    let mut out = Vec::new();
+    for (called, piles) in [(GROUND, false), (PILES, true)] {
+        let of: Vec<_> = (all.iter())
+            .filter(|(_, m)| m.id.starts_with("pile-") == piles)
+            .collect();
+        let mut left: Vec<&str> = Vec::new();
+        for (foot, m) in &of {
+            let judged = if pad {
+                stands(*foot, m)
+            } else {
+                of.iter().any(|(f, m)| f == foot && stands(*f, m))
+            };
+            if !judged && !left.contains(&m.title) {
+                left.push(m.title);
+            }
+        }
+        if left.is_empty() {
+            continue;
+        }
+        out.push(if of.iter().all(|(_, m)| left.contains(&m.title)) {
+            called.to_owned()
+        } else {
+            format!("{called} ({})", left.join("; "))
+        });
+    }
+    out
+}
 
 /// A part: what it is called, and the methods that are of it.
 struct Part {
@@ -432,6 +535,87 @@ friction_angle = "33 deg"
         // A situation without results judges nothing.
         let v = [says(Place::EveryFoot, &all)];
         assert_eq!(judged(&f, &r, &[(&s, None)], &v).1, none);
+    }
+
+    /// Of a footing every way to fail needs a verdict: one on the situation
+    /// that asks for it; where that one asks for more than the ground, or
+    /// limits the rotation, one that names it.
+    #[test]
+    fn the_ground_needs_its_verdicts() {
+        let f = FoundationType::parse(PAD).unwrap();
+        let r = results(&f);
+        let left = |s: &Situation, v: &[Verdict]| ground(&r, true, &[(s, Some(&r))], v);
+        let both = [
+            says(Place::EveryFoot, "all is well"),
+            says(Place::WholeStructure, "all is well"),
+        ];
+        assert!(left(&asks(&[]), &both).is_empty());
+        // The concrete alone, one way to fail alone, nothing at all.
+        assert_eq!(left(&asks(&CHIMNEY), &both), [GROUND]);
+        assert_eq!(ground(&r, true, &[], &[]), [GROUND]);
+        let one = left(&asks(&["footing-bearing"]), &both);
+        let titles = "(Pulled up: weight and friction on upright sides; Sliding on the base; \
+                      Tipping over of the single footing; The structure as a whole, tipping over \
+                      its feet)";
+        assert_eq!(one, [format!("{GROUND} {titles}")]);
+        // Asked for with the concrete, and named by nobody or by id.
+        let all = [
+            "uplift",
+            "footing-bearing",
+            "footing-sliding",
+            "footing-tipping",
+            "whole-uplift",
+        ];
+        let mixed = asks(&[&all[..], &CHIMNEY].concat());
+        let chimney = says(Place::EveryFoot, "section-chimney is well");
+        assert_eq!(left(&mixed, &[chimney]), [GROUND]);
+        let named = [
+            says(Place::EveryFoot, &all.join(", ")),
+            says(Place::WholeStructure, all[4]),
+        ];
+        assert!(left(&mixed, &named).is_empty());
+        assert_eq!(left(&mixed, &named[..1]).len(), 1);
+        // A limit on the rotation says nothing of when the ground fails.
+        let turns = Situation {
+            rotation_limit: Some(0.01),
+            ..asks(&[])
+        };
+        assert_eq!(left(&turns, &both), [GROUND]);
+        // One of a pole's answers is enough, at every foot it stands on.
+        let one = left_of_one(&["footing-bearing"], &r, &both);
+        assert!(one.is_empty(), "{one:?}");
+    }
+
+    /// The same results taken as those of a pole or a block.
+    fn left_of_one(methods: &[&str], r: &Results, v: &[Verdict]) -> Vec<String> {
+        let mut r = r.clone();
+        r.whole = None;
+        ground(&r, false, &[(&asks(methods), Some(&r))], v)
+    }
+
+    /// The micropiles are named apart: their hold in the ground says nothing
+    /// of their steel.
+    #[test]
+    fn the_micropiles_need_their_verdicts() {
+        let text = include_str!("../../../../examples/foundations/pad-on-micropiles.ohlfo");
+        let f = FoundationType::parse(text).unwrap();
+        let r = results(&f);
+        let left = |methods: &[&str]| {
+            let v = [
+                says(Place::EveryFoot, ""),
+                says(Place::WholeStructure, "all is well"),
+            ];
+            ground(&r, true, &[(&asks(methods), Some(&r))], &v)
+        };
+        assert!(left(&[]).is_empty());
+        let bond = left(&["pile-bond"]);
+        let piles = bond.last().unwrap();
+        assert!(piles.starts_with(&format!("{PILES} (")), "{bond:?}");
+        for title in ["steel and grout", "buckling", "bending together"] {
+            assert!(piles.contains(title), "{piles}");
+        }
+        assert!(!piles.contains("what the ground holds"), "{piles}");
+        assert_eq!(left(&CHIMNEY).last().unwrap(), PILES);
     }
 
     /// A slab is one foundation with a chimney under each leg: a verdict

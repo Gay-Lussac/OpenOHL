@@ -257,13 +257,14 @@ your plugin folder. A file `Plugins/<plugin>.toml` holds its settings, if it has
 - **NOT JUDGED**: nothing is broken, but something could not be judged. **This is no
   pass.** The lines under *To settle* say what, each different thing once with its feet and load cases, and what to do: a load case without a result or with loads
   missing, a load case the norm asks for and does not find, a value of the ground nobody
-  gave.
+  gave, the ground or the micropiles where the norm judges only the concrete, or not every way they can fail.
 
 **What is inside the concrete** (the leg's hold, chimney, pad, block, the beams between footings, how a slab bends): a norm
 may judge it, with its factors on the loads as for the ground. One rule for all of these parts: each one
 the norm does not judge is named in the outcome's own line, *not judged by this code: …*, and is not shown
 to hold. (How a slab bends is not calculated, so it is always named.) If it judges none, the line says *KEPT for the ground, …*. The invented `example-apart` judges
-them (its clauses E 7 to E 10), `example-whole` and `example-back-on` do not, to show both.
+them (its clauses E 7 to E 10), `example-whole` and `example-back-on` do not, `example-concrete` judges nothing else, to show
+all three.
 
 The report shows each **situation** of the norm with its own calculation: the factors on
 the loads, every value of the ground before and after its factor with the clause, and the

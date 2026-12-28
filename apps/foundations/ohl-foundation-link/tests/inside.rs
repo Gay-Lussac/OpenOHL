@@ -269,6 +269,30 @@ fn every_part_is_kept_or_not_by_itself() {
     assert!(c.inside.is_empty() && outcome(&c).starts_with("KEPT for the ground"));
 }
 
+/// A code for the concrete alone keeps all its clauses and is no pass: nobody
+/// judged the ground, nor the piles where there are some.
+#[test]
+fn a_code_for_the_concrete_alone_is_no_pass() {
+    let Some(dir) = folder("inside-alone") else {
+        return;
+    };
+    let ground = "the ground under and beside the foundation";
+    let c = Site::new(&wide()).check(&dir, "example-concrete", &loads(PULLED), &[]);
+    assert!(c.verdicts.iter().all(|v| v.kept == Some(true)));
+    assert_eq!((c.inside.len(), c.outcome), (3, Outcome::NotJudged));
+    assert_eq!(c.beside, [ground]);
+    assert_eq!(c.not_judged.len(), 1, "{:?}", c.not_judged);
+    let said = "NOT JUDGED: something is open, no pass; not judged by this code: the ground under";
+    assert!(outcome(&c).starts_with(said), "{}", outcome(&c));
+    // A pole's block, whose methods are several answers to one question.
+    let block = Site::new(&example("block-with-anchor-bolts.ohlfo"));
+    let c = block.check(&dir, "example-concrete", &pole(), &[]);
+    assert_ne!(c.outcome, Outcome::Kept);
+    assert_eq!(c.beside[0], ground);
+    let c = block.check(&dir, "example-apart", &pole(), &[]);
+    assert!(!c.beside.iter().any(|b| b.contains("the ground")));
+}
+
 /// The rest of a foundation that is judged stays judged where a value a part
 /// needs is missing; the part stands open, with why.
 #[test]

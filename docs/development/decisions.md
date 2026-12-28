@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (foundations: a design code that leaves out the ground)
+
+Built, in active development (not approved yet). [Guide](../user-guide/foundations-app.md#the-answer), [for
+plugins](plugins.md#foundation-check-inside-the-concrete).
+
+- **What could happen:** a design code that judges the concrete alone, and keeps all its clauses, came to *KEPT* over a footing
+  nobody had looked at in the ground. The program spoke up only for a load above a method's resistance.
+- **Now the program names it, for every plugin:** *the ground under and beside the foundation*, and *the micropiles, their steel and
+  the ground round them*, whole or with the methods left out. It is *NOT JUDGED*, no pass.
+- **What is inside the concrete stays as it was:** named with the outcome, never green, and *KEPT for the ground* where the ground is. A
+  file that says more is no worse for it.
+- **A limit on the rotation alone** does not judge when the ground fails.
+- No plugin interface changes. No bundled plugin judges foundations.
+
 ## 2026-12-27 (the server's photos over the ground of the 3D view)
 
 Built, in active development (not approved yet): roadmap O50, the second half of its third step.

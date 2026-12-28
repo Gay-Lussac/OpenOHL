@@ -27,7 +27,9 @@
 //!   the loads of E 1 in the ground of E 2: F at least 1.07. Only where the
 //!   program says that the user asked for it (the word `slope_method`).
 //!
-//! The other two methods say nothing of what is inside the concrete: the
+//! `example-concrete` has E 7 to E 10 alone and says nothing of the ground: the
+//! program names that with the outcome, which is then no pass. `example-whole`
+//! and `example-back-on` say nothing of what is inside the concrete: the
 //! program then names those parts with the outcome, as it does for any code.
 //! **A verdict stands for a method of the calculator only where its title or
 //! its words name it** (its title or id), so there is one verdict per method
@@ -53,6 +55,9 @@ const APART: &str = "example-apart";
 const WHOLE: &str = "example-whole";
 /// The same, on loads with their own code's factor on again.
 const BACK_ON: &str = "example-back-on";
+
+/// What is inside the concrete alone.
+const CONCRETE: &str = "example-concrete";
 
 const LOADS: f64 = 1.23;
 const FRICTION: f64 = 1.17;
@@ -135,6 +140,7 @@ impl Check for Example {
                 BACK_ON,
                 "Example rules, the load cases' own factor on again",
             ),
+            (CONCRETE, "Example rules, the concrete and its steel alone"),
         ]
         .map(|(name, title)| FoundationMethod {
             name: name.into(),
@@ -146,11 +152,11 @@ impl Check for Example {
 
     fn basis(method: String, subject: Subject) -> Result<BasisGiven, String> {
         let weight = match method.as_str() {
-            APART => 1.0,
+            APART | CONCRETE => 1.0,
             WHOLE | BACK_ON => LOADS,
             m => {
                 return Err(format!(
-                    "no method {m} (it gives: {APART}, {WHOLE}, {BACK_ON})"
+                    "no method {m} (it gives: {APART}, {WHOLE}, {BACK_ON}, {CONCRETE})"
                 ));
             }
         };
@@ -189,7 +195,7 @@ impl Check for Example {
         };
         let mut situations = Vec::new();
         // (Without a load case there is nothing to calculate.)
-        if !subject.cases.is_empty() {
+        if !subject.cases.is_empty() && method != CONCRETE {
             situations.push(Situation {
                 name: "failure of the ground".into(),
                 purpose: "E 3 (invented)".into(),
@@ -212,7 +218,8 @@ impl Check for Example {
             }
         }
         let inside = inside_methods(&subject);
-        if method == APART && !subject.cases.is_empty() && !inside.is_empty() {
+        let concrete = [APART, CONCRETE].contains(&method.as_str());
+        if concrete && !subject.cases.is_empty() && !inside.is_empty() {
             situations.push(Situation {
                 name: "inside the concrete".into(),
                 purpose: "E 7 to E 9 (invented)".into(),
@@ -255,8 +262,11 @@ impl Check for Example {
         basis: BasisGiven,
         results: Vec<SituationResult>,
     ) -> Result<Vec<Verdict>, String> {
-        let mut out = vec![depth(&subject)?];
-        if method == APART {
+        let mut out = Vec::new();
+        if method != CONCRETE {
+            out.push(depth(&subject)?);
+        }
+        if [APART, CONCRETE].contains(&method.as_str()) {
             out.extend(cover(&subject));
         }
         for r in &results {

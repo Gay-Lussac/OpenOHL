@@ -696,7 +696,7 @@ fn a_norm_that_is_not_there_is_named() {
     let other = format!("{NAME}/other");
     assert!(e(&other).contains(
         "no method \"other\" (it gives: example-apart, example-whole, \
-                                example-back-on)"
+                                example-back-on, example-concrete)"
     ));
 }
 

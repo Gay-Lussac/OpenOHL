@@ -1388,7 +1388,15 @@ further optional export carries them:
   method it is of**, by its title or its id, in its title or its words, one
   verdict or more per foot (the beams: the whole structure): the interface
   has no field for it, and a method no verdict names is listed as *not
-  judged by this code*. Under a slab the legs share one foot, and the leg
+  judged by this code*. **The ground and the micropiles** (2026-12-28, no
+  change of the interface): a check that leaves out a failure method of
+  theirs that the calculator has is named the same way, and comes to *not
+  judged*, whatever its verdicts say. Of a footing each method counts, of a
+  pole or a block one is enough. The verdicts of a situation stand for all
+  the methods it asks for; in one that asks for methods inside the concrete
+  or for the slope too, only for those they name; in one with a largest
+  rotation, only if one of them names a failure method of the ground. The example's
+  `example-concrete` shows it. Under a slab the legs share one foot, and the leg
   stands behind the title, after a comma. A foot at its resistance comes as
   a further case of its load case, with a note.
 - `structure-load-values` (2026-12-22, `code.wit`, additive: found by its

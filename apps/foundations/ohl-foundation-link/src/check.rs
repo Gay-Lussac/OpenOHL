@@ -28,6 +28,9 @@
 //! outcome ([`Checked::beside`]). What a situation asks for of it by name is
 //! calculated with that situation's factors, like the ground.
 //!
+//! **The ground and the micropiles** a code can leave out too, one for the
+//! concrete alone: they are named in the same place, and then it is no pass.
+//!
 //! **The slope as a whole** is calculated where the user asks for it, and then
 //! a plugin is told so (`slope_method`). One that asks for it gets it with its
 //! factors; without a verdict on it, it is named with the outcome, and one
@@ -364,10 +367,11 @@ pub struct Checked {
     /// words.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub inside: Vec<String>,
-    /// The parts inside the concrete (the leg's hold, chimney, pad, block,
-    /// beams) no verdict of this code stands for, in words. It leaves the
-    /// outcome as it is (a file that says more is not worse for it) and is
-    /// said with it, always.
+    /// The parts no verdict of this code stands for, in words, said with the
+    /// outcome, always. Those inside the concrete (the leg's hold, chimney,
+    /// pad, block, beams) leave it as it is: a file that says more is not
+    /// worse for it. The ground and the micropiles are in
+    /// [`Self::not_judged`] too, and with them it is no pass.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub beside: Vec<String>,
     /// What the check leaves out that makes it too favourable.
@@ -413,6 +417,9 @@ pub fn check(
     structure: Option<&Structure>,
     inside: Inside,
 ) -> Checked {
+    let pad = is_pad(input.foundation);
+    let mut beside = parts::ground(results, pad, &[], &[]);
+    beside.extend(parts::judged(input.foundation, results, &[], &[]).1);
     let mut out = Checked {
         plugin: norm.plugin.clone(),
         version: norm.version.clone(),
@@ -422,7 +429,7 @@ pub fn check(
         verdicts: Vec::new(),
         not_judged: Vec::new(),
         inside: Vec::new(),
-        beside: parts::judged(input.foundation, results, &[], &[]).1,
+        beside,
         not_safe: Vec::new(),
         situations: Vec::new(),
         loads: input.loads.clone(),
@@ -549,7 +556,7 @@ fn judge(
         .foundation_verdicts(&norm.dir, name, &subject, &basis, &calculated)
         .map_err(|e| e.to_string())?
         .ok_or_else(gone)?;
-    let pad = input.foundation.footing.is_some() || input.foundation.slab.is_some();
+    let pad = is_pad(input.foundation);
     for (k, (s, done)) in basis.situations.iter().zip(&out.situations).enumerate() {
         if let Some(r) = &done.results {
             let on: Vec<&wit::Verdict> = (verdicts.iter())
@@ -585,6 +592,13 @@ fn judge(
         .zip(out.situations.iter().map(|d| d.results.as_ref()))
         .collect();
     (out.inside, out.beside) = parts::judged(input.foundation, results, &done, &verdicts);
+    // The ground is no part a code may leave to the reader: no pass without.
+    let ground = parts::ground(results, pad, &done, &verdicts);
+    for what in &ground {
+        let words = format!("{what}: no verdict of this code");
+        (out.not_judged).push(NotJudged::new(Lack::NoVerdict, words));
+    }
+    out.beside.splice(0..0, ground);
     if let Some(s) = &results.slope {
         if out.beside.iter().any(|b| b == parts::SLOPE) {
             out.not_judged.extend(slope_against(s, input.loads));
@@ -599,6 +613,12 @@ fn judge(
         .collect();
     out.loads = loads.clone();
     Ok(())
+}
+
+/// Whether each method is another way for `f` to fail (a footing, a slab), and
+/// not another answer to one question (a pole, a block).
+fn is_pad(f: &FoundationType) -> bool {
+    f.footing.is_some() || f.slab.is_some()
 }
 
 /// What the slope as a whole says against a foundation where no verdict of the
@@ -1172,7 +1192,7 @@ fn situation(
         if !all.from_uphill.is_empty() {
             out.notes.push(PUSH_FACTOR.to_owned());
         }
-        let pad = foundation.footing.is_some() || foundation.slab.is_some();
+        let pad = is_pad(&foundation);
         beside = beside_what_is_asked(s, &all, pad);
         if s.methods.iter().any(|m| parts::is_inside(m)) {
             let of = at_limit(inside.at_limit, input.loads, &cases)?;
