@@ -110,6 +110,15 @@ impl Equipment {
         }
     }
 
+    /// Its name where it is named beside other parts of a structure:
+    /// `equipment Antenna`; without a name of its own `equipment 2`.
+    pub fn called(&self, k: usize) -> String {
+        match self.label.as_deref().is_some_and(|l| !l.trim().is_empty()) {
+            true => format!("equipment {}", self.name(k)),
+            false => self.name(k),
+        }
+    }
+
     /// Its box, m: right of the line, ahead, up.
     pub fn box_size(&self) -> Option<[f64; 3]> {
         self.size.map(|s| s.map(|v| v.si()))
@@ -298,7 +307,10 @@ mod tests {
         // factor is not known.
         let t = read("joint = \"J\"\nwind_area_across = \"0.5 m²\"\n").unwrap();
         let e = &t.equipment[0];
-        assert_eq!(e.name(0), "equipment 1");
+        assert_eq!(
+            (e.name(0), e.called(1)),
+            ("equipment 1".into(), "equipment 2".into())
+        );
         assert_eq!(e.drag_areas(), [Some(0.5), None]);
         assert_eq!(t.equipment_place(e), Some([1.0, 0.0, 10.0]));
         let t = read("joint = \"J\"\nsize = [\"0.5 m\", \"0.8 m\", \"1 m\"]\n").unwrap();

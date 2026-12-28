@@ -224,34 +224,36 @@ pub fn summary_layers(s: &LineSummary) -> Vec<ReportLayer> {
 /// The structure heights' layer.
 pub fn heights_layers(h: &Heights) -> Vec<ReportLayer> {
     use Kind::{Number, Text};
-    let mut l = ReportLayer::new(
-        "heights",
-        vec![
-            ("id", Text),
-            ("type", Text),
-            ("extension", Text),
-            ("ground_m", Number),
-            ("top_m", Number),
-            ("height_m", Number),
-            ("limit_m", Number),
-            ("above", Text),
-        ],
-    );
+    let named = crate::heights::names_the_highest(h);
+    let mut columns = vec![
+        ("id", Text),
+        ("type", Text),
+        ("extension", Text),
+        ("ground_m", Number),
+        ("top_m", Number),
+        ("height_m", Number),
+        ("limit_m", Number),
+        ("above", Text),
+    ];
+    if named {
+        columns.push(("highest", Text));
+    }
+    let mut l = ReportLayer::new("heights", columns);
     for r in &h.rows {
-        l.push(
-            Geometry::Point(r.position),
-            vec![
-                r.id.as_str().into(),
-                r.structure_type.as_str().into(),
-                r.extension.as_str().into(),
-                r.ground.into(),
-                r.top.into(),
-                r.height.into(),
-                h.limit.into(),
-                flag_words(r.above).into(),
-            ],
-            r.above == Some(true),
-        );
+        let mut cells: Vec<Cell> = vec![
+            r.id.as_str().into(),
+            r.structure_type.as_str().into(),
+            r.extension.as_str().into(),
+            r.ground.into(),
+            r.top.into(),
+            r.height.into(),
+            h.limit.into(),
+            flag_words(r.above).into(),
+        ];
+        if named {
+            cells.push(r.highest.as_deref().unwrap_or("structure").into());
+        }
+        l.push(Geometry::Point(r.position), cells, r.above == Some(true));
     }
     if h.wire_case.is_none() {
         return vec![l];

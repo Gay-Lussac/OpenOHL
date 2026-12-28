@@ -321,6 +321,56 @@ fn the_internal_clearances_take_the_routes_own_version() {
     );
 }
 
+/// The report Structure heights counts it: a mast above the tower, on the
+/// turned tower and on the one of an extension 3 m taller.
+#[test]
+fn the_heights_count_it() {
+    let mast = "[[equipment]]\nlabel = \"Mast\"\nat = [\"0 m\", \"0 m\", \"60 m\"]\n\
+                size = [\"0.2 m\", \"0.2 m\", \"4 m\"]\n";
+    let rows = |name: &str, more: &str| {
+        let m = typed_project_edited(
+            name,
+            |structures| {
+                if !more.is_empty() {
+                    with_pieces(&structures.join("type-02.ohls"), more);
+                }
+            },
+            |line| {
+                let s = line.structures.iter_mut().find(|s| s.id == "T2");
+                s.unwrap().orientation_deg = 30.0;
+            },
+        );
+        let mut w = crate::reports::ReportsWindow::default();
+        w.show(&m, 0);
+        (w.kind, w.no_wires) = (crate::reports::Kind::Heights, true);
+        w.start(&m, &egui::Context::default(), &Default::default());
+        super::worked_fields::wait(&mut w.job);
+        let made = w.job.result.take().unwrap().unwrap();
+        let of = |id: &str| {
+            made.table
+                .rows
+                .iter()
+                .find(|r| r.0[0] == id)
+                .unwrap()
+                .0
+                .clone()
+        };
+        (
+            m.line.structure("T2").unwrap().position[2],
+            of("T1"),
+            of("T2"),
+        )
+    };
+    let (_, t1, bare) = rows("equipment-heights-none", "");
+    let (base, same, with) = rows("equipment-heights", mast);
+    assert_eq!((bare.len(), with.len()), (10, 11));
+    assert_eq!(
+        (with[7].as_str(), with[8].as_str()),
+        (&*format!("{:.2}", base + 62.0), "equipment Mast")
+    );
+    assert_eq!((same[8].as_str(), &same[7]), ("structure", &t1[7]));
+}
+
 /// The window's *Show: Equipment*: at once, per item and per structure, of a
 /// route, and again after an edit of the line.
 #[test]

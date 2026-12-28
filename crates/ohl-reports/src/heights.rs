@@ -14,6 +14,7 @@
 use ohl_document::{Column, Document, Flag, Judgement, Table};
 use ohl_line::solve::SectionShape;
 use ohl_line::{Line, Point, Structure};
+use ohl_structures::StructureLibrary;
 
 use crate::summary::CaseShapes;
 use crate::{Ground, fmt, opt};
@@ -32,8 +33,12 @@ pub struct HeightRow {
     /// The ground under its centre (none: no ground there).
     pub ground: Option<f64>,
     /// Its highest point modelled: its points, members and wire points
-    /// (none modelled: its base).
+    /// (none modelled: its base), or that of its equipment
+    /// ([`add_equipment`]).
     pub top: f64,
+    /// The piece of equipment that is its highest point (none: a part of the
+    /// structure itself).
+    pub highest: Option<String>,
     /// Its height: the top above the lower of its base and the ground
     /// under its centre.
     pub height: f64,
@@ -72,6 +77,11 @@ pub struct Heights {
     /// ([`ohl_clearance::solve_notes`]) and what the sections solved say of
     /// themselves; empty without the wires.
     pub solve_notes: Vec<String>,
+    /// How many of the structures have equipment, counted in their highest
+    /// points ([`add_equipment`]).
+    pub equipped: usize,
+    /// What is not known of that equipment.
+    pub equipment_notes: Vec<String>,
 }
 
 /// A span's wire at its highest above the ground under it.
@@ -308,6 +318,129 @@ pub fn top_of(s: &Structure) -> f64 {
         .fold(s.position[2], f64::max)
 }
 
+/// What a height is taken from: the lower of the base and the ground under
+/// the centre.
+fn foot(base: Point, ground: Option<f64>) -> f64 {
+    ground.map_or(base[2], |g| g.min(base[2]))
+}
+
+/// The equipment of one kind on the structures, for a note.
+#[derive(Default)]
+struct Pieces {
+    structures: usize,
+    shown: Vec<String>,
+}
+
+impl Pieces {
+    fn add(&mut self, structure: &str, names: &[String]) {
+        if names.is_empty() {
+            return;
+        }
+        self.structures += 1;
+        if self.shown.len() < 10 {
+            (self.shown).push(format!("{structure} ({})", names.join(", ")));
+        }
+    }
+
+    /// "3 structure(s): T1 (Antenna), T2 (Antenna), T4 (Switch)".
+    fn words(&self) -> Option<String> {
+        let more = self.structures - self.shown.len();
+        (self.structures > 0).then(|| {
+            format!(
+                "{} structure(s): {}{}",
+                self.structures,
+                self.shown.join(", "),
+                match more {
+                    0 => String::new(),
+                    n => format!(" and {n} more"),
+                }
+            )
+        })
+    }
+}
+
+/// Counts the equipment fixed to the structures of `h` (`[[equipment]]` of
+/// their types in `types`) in their highest points: the top of a piece's
+/// box, of a piece without a size its middle (said), a piece at a joint
+/// that is not one of its type's own not at all (NOT CHECKED). `line`: each
+/// structure under the id its type is read by
+/// (`ohl_loads::route_types::reading_types`). Without equipment nothing
+/// changes.
+///
+/// Expected cost: linear in the structures; two look-ups each.
+pub fn add_equipment(h: &mut Heights, line: &Line, types: &StructureLibrary) {
+    if types.iter().all(|t| t.equipment.is_empty()) {
+        return;
+    }
+    let limit = h.limit;
+    let of: std::collections::HashMap<&str, &Structure> =
+        (line.structures.iter().map(|s| (s.id.as_str(), s))).collect();
+    let (mut lost, mut sizeless) = (Pieces::default(), Pieces::default());
+    let mut equipped = 0;
+    for row in &mut h.rows {
+        let Some(s) = of.get(row.id.as_str()) else {
+            continue;
+        };
+        let Some(t) = s.structure_type.as_deref().and_then(|t| types.get(t)) else {
+            continue;
+        };
+        if t.equipment.is_empty() {
+            continue;
+        }
+        equipped += 1;
+        // (An extension its type does not have: said where it is read.)
+        let lift = (t.lift(s.extension.as_deref())).unwrap_or(-t.foot_level());
+        let feet = ohl_line::links::feet(s)[2] + lift;
+        let (mut no_place, mut no_size) = (Vec::new(), Vec::new());
+        for (k, e) in t.equipment.iter().enumerate() {
+            let Some(at) = t.equipment_place(e) else {
+                no_place.push(e.name(k));
+                continue;
+            };
+            let half = match e.box_size() {
+                Some(size) => size[2] / 2.0,
+                None => {
+                    no_size.push(e.name(k));
+                    0.0
+                }
+            };
+            let top = feet + at[2] + half;
+            if top > row.top {
+                row.top = top;
+                row.height = top - foot(row.position, row.ground);
+                row.highest = Some(e.called(k));
+                row.above = limit.map(|l| row.height > l);
+            }
+        }
+        lost.add(&s.id, &no_place);
+        sizeless.add(&s.id, &no_size);
+    }
+    h.equipped = equipped;
+    h.equipment_notes = [
+        lost.words().map(|on| {
+            format!(
+                "{}: equipment whose place is not known, on {on}. It is fixed to a joint that is \
+                 not one of its structure type's own, so it is not in the heights. Why it can be \
+                 unsafe: it can stand above the highest point listed, and above the limit. To make \
+                 it safe: type its middle in OHL-Structure (Loads › Equipment…), then make the \
+                 report again",
+                ohl_clearance::not_checked::MARK
+            )
+        }),
+        sizeless.words().map(|on| {
+            format!(
+                "NOT ON THE SAFE SIDE: equipment without a size, on {on}. It counts to its middle \
+                 only. Left out: what of it stands above its middle. Why it can be unsafe: the \
+                 structure can be higher than listed, and above the limit. To make it safe: give \
+                 its size in OHL-Structure (Loads › Equipment…), then make the report again"
+            )
+        }),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+}
+
 /// The heights of the structures of `line` whose ids are in `ids` (none:
 /// every structure), flagged above `limit` (m; none: not checked).
 ///
@@ -329,8 +462,7 @@ pub fn heights(
         .map(|s| {
             let g = ground.and_then(|g| g.at(s.position));
             let top = top_of(s);
-            let foot = g.map_or(s.position[2], |g| g.min(s.position[2]));
-            let height = top - foot;
+            let height = top - foot(s.position, g);
             HeightRow {
                 id: s.id.clone(),
                 structure_type: s.structure_type.clone().unwrap_or_default(),
@@ -338,6 +470,7 @@ pub fn heights(
                 position: s.position,
                 ground: g,
                 top,
+                highest: None,
                 height,
                 above: limit.map(|l| height > l),
             }
@@ -355,15 +488,25 @@ pub fn heights(
         wires_without_ground: 0,
         wires_not_solved: Vec::new(),
         solve_notes: Vec::new(),
+        equipped: 0,
+        equipment_notes: Vec::new(),
     }
 }
 
 /// How the heights are defined (said in every report).
 pub fn definitions(h: &Heights) -> Vec<String> {
     vec![
-        "Top: the highest point modelled of the structure — its points, the points of its \
-         members and its wire points, as drawn (no deflection)."
-            .into(),
+        format!(
+            "Top: the highest point modelled of the structure — its points, the points of its \
+             members and its wire points, as drawn (no deflection).{}",
+            match h.equipped {
+                0 => String::new(),
+                n => format!(
+                    " The boxes of the equipment fixed to {n} of the structures count too; where \
+                     one is the highest, it is named."
+                ),
+            }
+        ),
         match &h.ground {
             Some(g) => format!(
                 "Height: the top above the lower of the structure's base and the ground under \
@@ -456,12 +599,14 @@ pub fn not_safe(h: &Heights) -> Vec<String> {
         "a wire higher than every one listed, or above the limit, can be among them",
     ));
     out.push(wires);
+    out.extend(h.equipment_notes.iter().cloned());
     out.extend(h.solve_notes.iter().filter(|n| crate::warns(n)).cloned());
     out.push(
         "NOT ON THE SAFE SIDE — what is not modelled. Left out: fittings, lightning rods, \
-         antennas and lights not modelled as points or members. Why it can be unsafe: they \
-         stand above the highest point modelled. What makes it safe: add the highest fitting's \
-         height to a structure close to the limit, or model it."
+         antennas and lights not modelled as points, members or equipment. Why it can be \
+         unsafe: they stand above the highest point modelled. What makes it safe: add the \
+         highest fitting's height to a structure close to the limit, or model it (OHL-Structure, \
+         Loads › Equipment…)."
             .into(),
     );
     if h.ground.is_some() {
@@ -549,7 +694,7 @@ pub fn judged(h: &Heights) -> Judgement {
         && h.wire_case.is_some()
         && h.wires_without_ground == 0
         && h.wires_not_solved.is_empty()
-        && !h.solve_notes.iter().any(|n| ohl_document::is_open(n));
+        && !(h.solve_notes.iter().chain(&h.equipment_notes)).any(|n| ohl_document::is_open(n));
     match (h.above() + h.wires_above() > 0, all) {
         (true, _) => Judgement::Over,
         (false, true) => Judgement::Holds,
@@ -600,9 +745,16 @@ pub fn wires_table(h: &Heights) -> Table {
     t
 }
 
+/// Whether a piece of equipment is a structure's highest point: then the
+/// tables have a column with its name.
+pub fn names_the_highest(h: &Heights) -> bool {
+    h.rows.iter().any(|r| r.highest.is_some())
+}
+
 /// The heights' table (rows above the limit flagged).
 pub fn table(h: &Heights) -> Table {
-    let mut t = Table::new(vec![
+    let named = names_the_highest(h);
+    let mut columns = vec![
         Column::text("Structure"),
         Column::text("Type"),
         Column::text("Extension"),
@@ -613,22 +765,30 @@ pub fn table(h: &Heights) -> Table {
         Column::num("Top z (m)"),
         Column::num("Height (m)"),
         Column::text("Above the limit"),
-    ])
-    .saying();
+    ];
+    if named {
+        columns.insert(8, Column::text("Highest part"));
+    }
+    let mut t = Table::new(columns).saying();
     for r in &h.rows {
+        let mut cells = vec![
+            r.id.clone(),
+            r.structure_type.clone(),
+            r.extension.clone(),
+            fmt(r.position[0], 3),
+            fmt(r.position[1], 3),
+            fmt(r.position[2], 2),
+            opt(r.ground, 2),
+            fmt(r.top, 2),
+            fmt(r.height, 2),
+            flag_words(r.above).into(),
+        ];
+        if named {
+            let part = r.highest.clone().unwrap_or_else(|| "structure".into());
+            cells.insert(8, part);
+        }
         t.row_flagged(
-            vec![
-                r.id.clone(),
-                r.structure_type.clone(),
-                r.extension.clone(),
-                fmt(r.position[0], 3),
-                fmt(r.position[1], 3),
-                fmt(r.position[2], 2),
-                opt(r.ground, 2),
-                fmt(r.top, 2),
-                fmt(r.height, 2),
-                flag_words(r.above).into(),
-            ],
+            cells,
             // (Without a limit there is nothing to check.)
             Flag::of(
                 r.above == Some(true),
@@ -652,6 +812,87 @@ pub fn flag_words(above: Option<bool>) -> &'static str {
 mod tests {
     use super::*;
     use crate::tests::{example, survey};
+    use ohl_structures::LibraryItem as _;
+
+    /// Equipment on a structure, by hand: its base at 505 m, the type raised
+    /// by 3 m; a box 2 m high about 60 m (its top at 505 + 3 + 61 = 569 m)
+    /// is the highest point, one at 5 m is not.
+    #[test]
+    fn equipment_counts_in_the_highest_point() {
+        let types = |pieces: &str| {
+            let text = format!(
+                "format = \"ohl-structure\"\nversion = 44\nid = \"T\"\nname = \"t\"\n\
+                 kind = \"lattice\"\n[[node]]\nid = \"J\"\npoint = [\"0 m\", \"0 m\", \"15 m\"]\n\
+                 [[extension]]\nname = \"+3\"\ndz = \"3 m\"\n{pieces}"
+            );
+            let path = std::path::PathBuf::from("t.ohls");
+            let mut types = StructureLibrary::default();
+            let t = ohl_structures::StructureType::parse(&path, &text).unwrap();
+            types.insert(&path, t).unwrap();
+            types
+        };
+        let (mut line, _, _) = example();
+        let s = line.structures.iter_mut().find(|s| s.id == "T2").unwrap();
+        assert_eq!(s.position[2], 505.0);
+        s.structure_type = Some("T".into());
+        s.extension = Some("+3".into());
+        let made = |pieces: &str, limit: f64| {
+            let mut h = heights(&line, None, None, Some(limit), "given");
+            let before = h.clone();
+            add_equipment(&mut h, &line, &types(pieces));
+            (before, h)
+        };
+        let row = |h: &Heights| h.rows.iter().find(|r| r.id == "T2").unwrap().clone();
+        let box_at = |z: f64| {
+            format!(
+                "[[equipment]]\nlabel = \"Antenna\"\nat = [\"0 m\", \"0 m\", \"{z} m\"]\n\
+                 size = [\"1 m\", \"1 m\", \"2 m\"]\n"
+            )
+        };
+        // None: nothing changes, not a word.
+        let (before, h) = made("", 63.0);
+        assert_eq!(before, h);
+        // The highest: flagged, named; the others as before.
+        let (before, h) = made(&box_at(60.0), 63.0);
+        let r = row(&h);
+        assert!(
+            (r.top - 569.0).abs() < 1e-9 && (r.height - 64.0).abs() < 1e-9,
+            "{r:?}"
+        );
+        assert_eq!((row(&before).above, r.above), (Some(false), Some(true)));
+        assert_eq!(r.highest.as_deref(), Some("equipment Antenna"));
+        assert_eq!((h.above(), judged(&h)), (1, Judgement::Over));
+        assert!(h.equipment_notes.is_empty() && definitions(&h)[0].contains("fixed to 1 of"));
+        let t = table(&h);
+        assert_eq!(t.columns.len(), table(&before).columns.len() + 1);
+        let parts: Vec<&str> = t.rows.iter().map(|r| r.0[8].as_str()).collect();
+        assert_eq!(
+            parts.iter().filter(|p| **p == "structure").count(),
+            parts.len() - 1
+        );
+        let layer = &crate::gis::heights_layers(&h)[0].layer;
+        assert_eq!(layer.columns.last().unwrap().0, "highest");
+        // Lower than the structure: its own top stays, no column.
+        let (before, h) = made(&box_at(5.0), 63.0);
+        assert_eq!(row(&before), row(&h));
+        assert_eq!(table(&before), table(&h));
+        // Without a size: to its middle, said.
+        let bare = "[[equipment]]\nlabel = \"Rod\"\nat = [\"0 m\", \"0 m\", \"60 m\"]\n";
+        let (_, h) = made(bare, 1000.0);
+        assert!((row(&h).top - 568.0).abs() < 1e-9);
+        let said = not_safe(&h).join("\n");
+        assert!(
+            said.contains("without a size, on 1 structure(s): T2 (Rod)."),
+            "{said}"
+        );
+        // At a joint of a separate model: not in it, never a pass.
+        let lost = "[[equipment]]\njoint = \"K\"\nsize = [\"1 m\", \"1 m\", \"2 m\"]\n";
+        let (before, h) = made(lost, 1000.0);
+        assert_eq!(row(&before), row(&h));
+        assert!(h.equipment_notes[0].starts_with("NOT CHECKED, NOT ON THE SAFE SIDE: equipment"));
+        assert!(h.equipment_notes[0].contains("T2 (equipment 1)"));
+        assert_eq!(judged(&h), Judgement::NotAllChecked);
+    }
 
     #[test]
     fn the_heights_are_flagged_above_a_given_limit_only() {

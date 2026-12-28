@@ -4376,6 +4376,8 @@ Open:
    and say what that leaves out. It needs a new version of the file.
 4. The equipment's fixing: its brackets and bolts, the local bending of the
    member that holds it.
+5. The equipment in the heights table on the plan sheets: it leaves it out and
+   says so (since 2026-12-28); the report *Structure heights* counts it.
 
 ### O44. Automatic joint layout
 From the plan of 2026-11-18 (asked: "a plan for an automatic setting on

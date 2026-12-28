@@ -21,6 +21,7 @@ ohl-io.workspace = true
 ohl-line.workspace = true
 ohl-loads.workspace = true
 ohl-session.workspace = true
+ohl-structures.workspace = true
 ohl-structures-fe.workspace = true
 ohl-terrain.workspace = true
 ohl-thermal.workspace = true
@@ -31,7 +32,6 @@ toml.workspace = true
 zip = { version = "9.0.5", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]
-ohl-structures.workspace = true
 ohl-synth.workspace = true
 
 [lints]

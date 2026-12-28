@@ -88,7 +88,7 @@ pub fn tables(
         let made = match Source::parse(key) {
             None => Err(format!("unknown source \"{key}\"")),
             Some(Source::Bom) => Ok(bom(line, equipment)),
-            Some(Source::Heights) => Ok(heights(line, ground)),
+            Some(Source::Heights) => Ok(heights(line, ground, equipment)),
             Some(Source::Parts) => parts
                 .map(|lib| parts_table(line, lib))
                 .map_err(str::to_owned),
@@ -432,8 +432,13 @@ pub fn materials(line: &Line) -> ohl_drawing::materials::Materials {
         .collect()
 }
 
-/// The heights of the structures (above `ground`, else their bases).
-pub fn heights(line: &Line, ground: Option<Ground<'_>>) -> SheetTable {
+/// The heights of the structures (above `ground`, else their bases); that the
+/// `equipment` on them is not counted here is said where there is some.
+pub fn heights(
+    line: &Line,
+    ground: Option<Ground<'_>>,
+    equipment: &ohl_bom::equipment::OfLine,
+) -> SheetTable {
     let h = crate::heights::heights(line, None, ground, None, "");
     let mut t = Table::new(vec![
         Column::text("Structure"),
@@ -456,6 +461,16 @@ pub fn heights(line: &Line, ground: Option<Ground<'_>>) -> SheetTable {
             crate::fmt(r.height, 2),
         ]);
     }
+    // (On a sheet the short one, in the appendix the caption.)
+    let left_out = !equipment.is_empty();
+    if left_out {
+        t.caption = "NOT ON THE SAFE SIDE: the equipment on the structures is not in these \
+                     heights. Left out: what of it stands above the highest point of the \
+                     structure itself. Why it can be unsafe: a structure can be higher than \
+                     listed. To make it safe: take the heights of Plans & sheets › Reports… › \
+                     Structure heights, which counts it"
+            .into();
+    }
     SheetTable {
         title: match &h.ground {
             Some(g) => format!("Heights of the sheet's structures above the ground ({g})"),
@@ -465,7 +480,11 @@ pub fn heights(line: &Line, ground: Option<Ground<'_>>) -> SheetTable {
         structures: Some(h.rows.iter().map(|r| r.id.clone()).collect()),
         merge: None,
         out_of_date: None,
-        notes: None,
+        notes: left_out.then(|| {
+            "NOT ON THE SAFE SIDE: the equipment on the structures is not counted: read the \
+             report Structure heights"
+                .to_owned()
+        }),
     }
 }
 

@@ -352,6 +352,17 @@ the two heights). With a limit, those above it are flagged (red,
 *above*), and the count is said; without, *unchecked*. Its GIS layer
 `heights` holds the top, the height, the limit and the flag.
 
+**Equipment** fixed to a structure (`[[equipment]]` of its type,
+[Structure loads](structure-loads.md)) counts since 2026-12-28 (built, in
+active development, not approved yet): the top of its box, raised with the
+extension. Where a piece is the highest point, the column **Highest part**
+(GIS: `highest`) names it, *equipment Antenna*; the other structures say
+*structure* there, and without such a piece there is no column. A piece
+without a size counts to its middle, said as **not on the safe side**. One at
+a joint that is not its structure type's own has no known place: **NOT
+CHECKED**, named with its structure. On the plan sheets the table *Heights of
+the sheet's structures* does not count the equipment, and says so.
+
 **Wires** (ticked, with a ground surface): per span the wire at its
 highest above the ground under it — a span over a valley can stand
 higher than the structures at its ends — with where (x, y, the wire's
@@ -1007,7 +1018,10 @@ makes it safe:
   sections taken only.
 - **Structure heights, what is not modelled**: fittings, lightning rods,
   antennas and lights not modelled stand above the top; add them to a
-  structure close to the limit, or model them.
+  structure close to the limit, or model them (OHL-Structure, **Loads ›
+  Equipment…**).
+- **Structure heights, equipment without a size** (since 2026-12-28): it
+  counts to its middle, what stands above that is left out; give its size.
 - **Structure heights, the ground under the centre only**: on a slope
   the ground beside the structure lies lower; for a structure close to
   the limit take the height from the lowest ground at its feet.

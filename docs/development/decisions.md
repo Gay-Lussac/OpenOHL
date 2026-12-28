@@ -8,6 +8,15 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (structure heights: with the equipment)
+
+Built, in active development (not approved yet): roadmap O21.
+
+- **Structure heights** ([guide](../user-guide/reports.md#structure-heights)) count a box of equipment in the highest point and name it
+  there. A piece without a size counts to its middle, said; one without a known place is NOT CHECKED. The column with the name comes only
+  where a piece is the highest, so that the table of a line without equipment is as before. The heights table on the plan sheets does
+  not count the equipment and says so: a sheet reads the line, not the structure types.
+
 ## 2026-12-28 (galloping: the structures not measured to, said)
 
 Built, in active development (not approved yet): roadmap O21.

@@ -26,16 +26,6 @@ use ohl_structures::{StructureLibrary, StructureType};
 
 use crate::internal::{BodyMember, StructureBody, first_ten};
 
-/// The name of piece `k` (from 0) of `t` in the results: `equipment Antenna`,
-/// without a name of its own `equipment 2`.
-fn name(t: &StructureType, k: usize) -> String {
-    let e = &t.equipment[k];
-    match e.label.as_deref().is_some_and(|l| !l.trim().is_empty()) {
-        true => format!("equipment {}", e.name(k)),
-        false => e.name(k),
-    }
-}
-
 /// The equipment of a structure type, in its own axes.
 #[derive(Default)]
 struct OfType {
@@ -52,7 +42,7 @@ impl OfType {
     fn of(t: &StructureType) -> Self {
         let mut out = Self::default();
         for (k, e) in t.equipment.iter().enumerate() {
-            let id = Some(name(t, k));
+            let id = Some(e.called(k));
             let Some(at) = t.equipment_place(e) else {
                 out.lost.push(e.name(k));
                 continue;
