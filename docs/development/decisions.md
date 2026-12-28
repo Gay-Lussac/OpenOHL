@@ -8,6 +8,24 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (internal clearances: measured to the equipment)
+
+Built, in active development (not approved yet): roadmap O21.
+[Guide](../user-guide/internal-clearances.md#the-equipment-on-a-structure),
+[theory](../theory/internal-clearances.md#distances).
+
+- **A box is measured to as a member is:** to its surface, where the 3D view draws it (turned, on its extension, of the version the
+  route reads), in the window, `ohl internal` and the reports of both. The result names the piece.
+- **Taken as earthed, not guessed:** the structure type does not say whether a piece is live or insulating. NOT ON THE SAFE SIDE for a
+  live one, whose own distances nobody measures: said once for the line.
+- **The rod that holds it counts too,** to its centre line, though nobody draws the real bracket: something stands there, and leaving
+  it out would not be on the safe side.
+- **Without a size** the middle and the rod stand for the piece, said. **Without a known place** it is NOT CHECKED: the result is no
+  longer green, and `ohl internal` ends with status 3 where nothing fails.
+- **Results change** only where a structure has equipment: a distance can get smaller, never larger.
+- **What it costs:** next to nothing. An invented line of 4 000 structures, each with a box and a piece without a size (release build,
+  median of 5): the pieces placed in 1.6 ms, the check 3.3 s with and without them. With 500 structures 0.2 ms and 20 ms.
+
 ## 2026-12-28 (parameters per route: a jumper drawn, a remark and an empty post that still took the line's)
 
 Built, in active development (not approved yet). [Theory](../theory/route-parameters.md). No file format changes. A line without parameters

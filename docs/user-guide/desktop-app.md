@@ -152,10 +152,9 @@ pole's axis, that holds it.
   boxes too.
 - **Not drawn:** a piece fixed to a joint of a separate `model` file, unless its middle is typed;
   and nothing of it in the plan, the profile or the plotted drawings.
-- **No check of the line looks at the boxes. NOT ON THE SAFE SIDE** for the
-  [internal clearances](#internal-clearances): a wire or a jumper can come closer to a box than to
-  the structure's members. The check's results say so, with the structures (since 2026-12-28). To be
-  safe, measure from the wire to the box in the 3D view, in the weather cases that swing it there.
+- **The [internal clearances](internal-clearances.md#the-equipment-on-a-structure)** measure to the
+  boxes, as earthed solids (since 2026-12-28), and say what is not known of them. No other check of
+  the line looks at them.
 
 ### The Level of detail page
 

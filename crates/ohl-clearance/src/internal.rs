@@ -52,6 +52,10 @@
 //! against a point, else by the chords of its circle — never more than
 //! the exact distance, at most 0.5 mm less (conservative).
 //!
+//! The **equipment** fixed to a structure (its type's `[[equipment]]`,
+//! 2026-12-28) is measured to as the members are, as earthed solids
+//! ([`crate::internal_equipment`]).
+//!
 //! Earthed wires (earth wires: no potential) are not electrified and not
 //! checked. A structure without a body (level 1) is listed as not checked.
 //!
@@ -413,6 +417,16 @@ pub struct StructureBody {
     pub structure: String,
     /// Its members (a pole as one member).
     pub members: Vec<BodyMember>,
+    /// The equipment fixed to it ([`crate::internal_equipment::place`]):
+    /// the solids and rods of its pieces, each under its piece's name.
+    pub equipment: Vec<BodyMember>,
+}
+
+impl StructureBody {
+    /// The members, then the equipment, each with whether it is equipment.
+    pub(crate) fn parts(&self) -> impl Iterator<Item = (&BodyMember, bool)> {
+        (self.members.iter().map(|m| (m, false))).chain(self.equipment.iter().map(|e| (e, true)))
+    }
 }
 
 /// The bodies of the structures of `line` at levels 2 and 3 as placed in
@@ -463,6 +477,7 @@ pub fn structure_bodies(
         out.push(StructureBody {
             structure: st.id.clone(),
             members,
+            equipment: Vec::new(),
         });
     }
     out
@@ -536,8 +551,10 @@ pub struct InternalRow {
     /// The part.
     pub part: Part,
     /// The nearest member's id (none: a body polyline, or a grounded
-    /// shape is nearer).
+    /// shape is nearer); of equipment its piece's name.
     pub member: Option<String>,
+    /// The nearest is equipment fixed to the structure (2026-12-28).
+    pub equipment: bool,
     /// The nearest grounded shape, when one is nearer than every member:
     /// "string A1 top horn".
     pub grounded: Option<String>,
@@ -563,7 +580,7 @@ impl InternalRow {
     }
 
     /// What it is nearest, in words: the member's id, "shape string A1
-    /// horn", "pole"; empty: a body polyline.
+    /// horn", "pole", "equipment Antenna"; empty: a body polyline.
     pub fn against(&self) -> String {
         match (&self.grounded, &self.member) {
             (Some(g), _) => format!("shape {g}"),
@@ -679,16 +696,17 @@ impl Aabb {
 /// A member ready to measure: its box, and each triangle's or segment's.
 struct Prepared<'a> {
     member: &'a BodyMember,
+    /// A piece of equipment.
+    equipment: bool,
     bounds: Aabb,
     triangles: Vec<Aabb>,
     segments: Vec<Aabb>,
 }
 
 fn prepare(body: &StructureBody) -> Vec<Prepared<'_>> {
-    body.members
-        .iter()
-        .filter(|m| !m.line.is_empty() || !m.solid.is_empty())
-        .map(|m| {
+    (body.parts())
+        .filter(|(m, _)| !m.line.is_empty() || !m.solid.is_empty())
+        .map(|(m, equipment)| {
             let triangles: Vec<Aabb> = m.solid.iter().map(|t| Aabb::of(*t)).collect();
             let segments: Vec<Aabb> = if m.line.len() == 1 {
                 vec![Aabb::of([m.line[0]])]
@@ -702,6 +720,7 @@ fn prepare(body: &StructureBody) -> Vec<Prepared<'_>> {
             };
             Prepared {
                 member: m,
+                equipment,
                 bounds,
                 triangles,
                 segments,
@@ -747,10 +766,20 @@ fn reach_short(
 /// What the results say when [`reach_short`] (decided 2026-12-06): the
 /// structure, how far its members reach from a clamp in plan and the
 /// reach that covers them (rounded up to 0.1 m).
-fn reach_note(structure: &str, far: f64, required: f64, rule: &InternalRule) -> String {
+fn reach_note(
+    structure: &str,
+    members: &[Prepared],
+    far: f64,
+    required: f64,
+    rule: &InternalRule,
+) -> String {
+    let what = match members.iter().any(|m| m.equipment) {
+        true => "members or equipment",
+        false => "members",
+    };
     let cover = ((far + required) * 10.0 - 1e-6).ceil() / 10.0;
     format!(
-        "NOT ON THE SAFE SIDE: {structure}: members up to {far:.2} m from a conductor's clamp \
+        "NOT ON THE SAFE SIDE: {structure}: {what} up to {far:.2} m from a conductor's clamp \
          in plan, which with the required {required:.2} m is more than the reach of \"{}\" \
          ({} m): the conductor beyond the reach is not checked, so it can come nearer to those \
          members than required without being reported; a reach of at least {cover:.1} m covers \
@@ -1255,14 +1284,15 @@ pub fn check(
                 .push((st.id.clone(), "level 1: no body".into())),
             Some(b) => {
                 let prepared = prepare(b);
-                if prepared.is_empty() {
+                // (Equipment alone is no body.)
+                if prepared.iter().all(|m| m.equipment) {
                     report
                         .not_checked
                         .push((st.id.clone(), "its body has no member".into()));
                     continue;
                 }
-                let lines = prepared
-                    .iter()
+                let members = prepared.iter().filter(|m| !m.equipment);
+                let lines = (members.clone())
                     .filter(|m| m.member.solid.is_empty())
                     .count();
                 if lines > 0 {
@@ -1271,7 +1301,7 @@ pub fn check(
                          centre lines, their size not counted, so the real distances can be \
                          smaller; give their sections a profile",
                         st.id,
-                        prepared.len()
+                        members.count()
                     ));
                 }
                 checked.push((st.id.as_str(), prepared));
@@ -1415,12 +1445,12 @@ pub fn check(
                         *x = x.max(apart);
                     }
                     let (d, at, on, target) = found;
-                    let (member, shape, to_surface) = match target {
+                    let (member, equipment, shape, to_surface) = match target {
                         Target::Member(m) => {
-                            let m = members[m].member;
-                            (m.id.clone(), None, !m.solid.is_empty())
+                            let (m, equipment) = (members[m].member, members[m].equipment);
+                            (m.id.clone(), equipment, None, !m.solid.is_empty())
                         }
-                        Target::Shape(g) => (None, Some(grounded[g].name.clone()), true),
+                        Target::Shape(g) => (None, false, Some(grounded[g].name.clone()), true),
                     };
                     report.rows.push(InternalRow {
                         rule: k,
@@ -1428,6 +1458,7 @@ pub fn check(
                         structure: (*structure).to_owned(),
                         part,
                         member,
+                        equipment,
                         grounded: shape,
                         distance: d - piece.allowance,
                         required,
@@ -1457,9 +1488,13 @@ pub fn check(
     // 2026-12-06): per structure, in the line's order, and rule.
     short_reach.sort_by_key(|x| (x.1, x.0));
     for (k, c, far, required) in short_reach {
-        report
-            .notes
-            .push(reach_note(checked[c].0, far, required, &rules[k]));
+        report.notes.push(reach_note(
+            checked[c].0,
+            &checked[c].1,
+            far,
+            required,
+            &rules[k],
+        ));
     }
     // The suspension strings the wire lifts (2026-12-17), one note.
     report.notes.extend(ohl_line::solve::lifted_notes(
@@ -1756,6 +1791,7 @@ mod tests {
     fn nearest_on_a_synthetic_body() {
         let body = StructureBody {
             structure: "T".into(),
+            equipment: Vec::new(),
             members: vec![
                 BodyMember {
                     id: Some("leg".into()),
@@ -1849,6 +1885,7 @@ mod tests {
             .collect();
         let bodies = vec![StructureBody {
             structure: sid.clone(),
+            equipment: Vec::new(),
             members,
         }];
         let jumpers: Vec<JumperShape> = Vec::new();
@@ -2071,6 +2108,7 @@ mod tests {
             .collect();
         let bodies = vec![StructureBody {
             structure: sid.clone(),
+            equipment: Vec::new(),
             members,
         }];
         let rules = vec![InternalRule {
@@ -2226,6 +2264,7 @@ mod tests {
         );
         vec![StructureBody {
             structure: "T3".into(),
+            equipment: Vec::new(),
             members: vec![BodyMember {
                 id: Some("post".into()),
                 line: vec![[at[0], at[1], lo[2]], [at[0], at[1], hi[2]]],
@@ -2473,6 +2512,7 @@ mod tests {
         assert!(far >= 10.0 && far + 1.0 < DEFAULT_REACH, "{far}");
         let bodies = vec![StructureBody {
             structure: sid.clone(),
+            equipment: Vec::new(),
             members,
         }];
         let jumpers: Vec<JumperShape> = Vec::new();
@@ -2584,6 +2624,7 @@ mod tests {
         });
         let bodies = vec![StructureBody {
             structure: "T2".into(),
+            equipment: Vec::new(),
             members,
         }];
         let still = WeatherCase::still("still", Temperature::from_celsius(10.0));

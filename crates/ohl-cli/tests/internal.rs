@@ -300,11 +300,11 @@ fn ohl_internal_says_a_string_without_its_types_shapes() {
     assert!(text.contains(lost), "{text}");
 }
 
-/// A type with equipment: NOT ON THE SAFE SIDE in the result of the command
-/// and of its report, once, naming the structures of the type. The table is
-/// the same, and without equipment nothing is said of it.
+/// A type with equipment: the command and its report measure to its box and
+/// name it, and say once what is not known of it, with the structures of the
+/// type. Without equipment nothing is said of it.
 #[test]
-fn ohl_internal_says_the_equipment_it_does_not_measure_to() {
+fn ohl_internal_measures_to_the_equipment() {
     let dir = crate::temp_dirs::removed_at_end(
         std::env::temp_dir().join(format!("ohl-internal-equipment-{}", std::process::id())),
     );
@@ -321,13 +321,26 @@ fn ohl_internal_says_the_equipment_it_does_not_measure_to() {
          [[internal_rule]]\nname = \"invented 0.5 m\"\ncases = [\"everyday\"]\ndistance = \"0.5 m\"\n",
     )
     .unwrap();
+    // A jumper between the suspension strings of T2, its load estimated.
+    let line = std::fs::read_to_string(example("synthetic-line-typed.ohl.json")).unwrap();
+    let mut line: serde_json::Value = serde_json::from_str(&line).unwrap();
+    for end in ["from", "to"] {
+        line["jumpers"][0][end]["structure"] = "T2".into();
+    }
+    line["jumpers"][0]["from"]["set"] = 11.into();
+    // (It joins them: one phase.)
+    line["sections"][1]["phase_label"] = line["sections"][0]["phase_label"].clone();
+    let file = dir.join("l.ohl.json");
+    std::fs::write(&file, line.to_string()).unwrap();
     let run = |command: &[&str], out: &str| {
         let out = dir.join(out);
         let done = Command::new(env!("CARGO_BIN_EXE_ohl"))
             .args(command)
-            .arg(example("synthetic-line-typed.ohl.json"))
+            .arg(&file)
             .arg("--structures")
             .arg(&types)
+            .arg("--library")
+            .arg(example("../../libraries/cables"))
             .arg("--weather")
             .arg(example("weather-cases.ohlwc"))
             .arg("--rules")
@@ -348,28 +361,53 @@ fn ohl_internal_says_the_equipment_it_does_not_measure_to() {
     let check = || run(&["internal"], "i.csv");
     let report = || run(&["report", "internal"], "r.html").1;
     let (text, table) = check();
-    assert!(!text.contains("the equipment fixed to"), "{text}");
-    assert!(!report().contains("the equipment fixed to"));
+    assert!(!text.contains("equipment "), "{text}");
+    assert!(!report().contains("equipment "));
 
     let p = types.join("type-02.ohls");
     let own = std::fs::read_to_string(&p).unwrap();
     let version = own.lines().find(|l| l.starts_with("version = ")).unwrap();
     let own = own.replacen(version, "version = 44", 1);
-    let piece = "[[equipment]]\nlabel = \"Antenna\"\nat = [\"3 m\", \"0 m\", \"12 m\"]\n\
-                 size = [\"1 m\", \"2 m\", \"4 m\"]\n";
+    // Just below the wire points, 26.5 m up: nearer to the wires than any
+    // member is.
+    let piece = "[[equipment]]\nlabel = \"Antenna\"\nat = [\"6 m\", \"3 m\", \"25 m\"]\n\
+                 size = [\"1 m\", \"2 m\", \"1 m\"]\n";
     std::fs::write(&p, format!("{own}\n{piece}")).unwrap();
-    let said = "NOT ON THE SAFE SIDE: the equipment fixed to 2 structure(s) is not measured to: \
-                type type-02 (Antenna) on T2, T4. Left out: its boxes";
-    let (with, same) = check();
+    let said = "NOT ON THE SAFE SIDE: the equipment on 2 structure(s) is measured to as earthed \
+                solids, as the members are: type type-02 (Antenna) on T2, T4. Left out: ";
+    let (with, boxed) = check();
     assert_eq!(with.matches(said).count(), 1, "{with}");
-    assert_eq!(same, table);
-    // Nothing else of what the command says has changed.
-    let others = |t: &str| -> Vec<String> {
-        t.lines()
-            .filter(|l| !l.contains("the equipment fixed to"))
-            .map(str::to_owned)
+    // Beside the note on the clamps whose jumpers are only estimated.
+    let jumpers = "the jumpers' loads on them are estimated";
+    assert_eq!(text.matches(jumpers).count(), 1, "{text}");
+    assert_eq!(with.matches(jumpers).count(), 1, "{with}");
+    // A row less far than before, to the box's surface; never one farther.
+    let rows = |t: &str| -> std::collections::BTreeMap<String, (f64, String)> {
+        (t.lines().skip(1))
+            .map(|l| {
+                let c: Vec<&str> = l.split(',').collect();
+                (
+                    c[..4].join(","),
+                    (c[5].parse().unwrap(), format!("{},{}", c[4], c[8])),
+                )
+            })
             .collect()
     };
-    assert_eq!(others(&with), others(&text));
-    assert!(report().contains("the equipment fixed to 2 structure(s) is not measured to"));
+    let (before, after) = (rows(&table), rows(&boxed));
+    assert!(before.keys().eq(after.keys()));
+    let mut nearer = 0;
+    for (k, (d, to)) in &after {
+        assert!(*d <= before[k].0, "{k}");
+        if to == "equipment Antenna,surface" {
+            assert!(*d < before[k].0, "{k}");
+            nearer += 1;
+        } else {
+            assert_eq!((d, to), (&before[k].0, &before[k].1), "{k}");
+        }
+    }
+    assert!(nearer > 0, "{boxed}");
+    let page = report();
+    assert!(page.contains("the equipment on 2 structure(s) is measured to"));
+    assert!(page.contains("equipment Antenna"));
+    assert!(page.contains("loads on them are estimated"));
 }

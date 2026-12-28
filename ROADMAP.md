@@ -4370,9 +4370,10 @@ Open:
    line file would hold it.
 2. A price of its own for a piece in the cost file, and equipment in the parts'
    exchange file: both need a new version of the file.
-3. The internal clearances of OHL-Design against the boxes. Until then the
-   check leaves them out, which is not on the safe side; its results say so,
-   with the structures (since 2026-12-28).
+3. Whether a piece is live, earthed or insulating: the structure file does
+   not say it, so the internal clearances take every piece as earthed (since
+   2026-12-28, [user guide](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/internal-clearances.md#the-equipment-on-a-structure))
+   and say what that leaves out. It needs a new version of the file.
 4. The equipment's fixing: its brackets and bolts, the local bending of the
    member that holds it.
 

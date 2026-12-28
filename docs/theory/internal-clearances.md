@@ -153,14 +153,32 @@ all, or has the same library entry as the type's string. Not said where the
 string has another entry with shapes of its own, some shapes of its own, or
 another label: these may be meant, and cannot be told from a loss.
 
-**NOT ON THE SAFE SIDE — the equipment fixed to a structure**
-(2026-12-28). What is left out: the boxes of the
-[equipment](structure-wind.md#equipment-fixed-to-a-structure) of the
-structure's type. Why it can be unsafe: a box stands out from the body, so a
-wire, a jumper or a live shape can be nearer to it than to any member. What
-makes it safe: the distance from the wire to the box measured in the 3D view,
-in the weather cases that swing the wire there. Said once for the line, by
-structure type, of the structures checked.
+**The equipment fixed to a structure** (2026-12-28; built, in active
+development, not approved yet). Each piece of the structure type's
+[equipment](structure-wind.md#equipment-fixed-to-a-structure) is one more
+target, earthed as a member is: its box, twelve triangles about its middle
+\\(m\\), square to the structure's axes, and a segment from \\(m\\) to its
+joint, or to the pole's axis at the height of \\(m\\). A corner \\(c\\) of the
+type stands at \\( f + R(\varphi)\,(c + (0, 0, \Delta z)) \\): \\(f\\) the
+structure's feet, \\(R\\) its turn \\(\varphi\\) about the vertical,
+\\(\Delta z\\) its extension's height less the level of the feet, as the
+points of the type are placed. The distance is that to a member's triangles
+and centre lines above; where the rule grows with the altitude, a box above
+the members raises the highest point (conservative).
+
+**NOT ON THE SAFE SIDE — what is not known of the equipment.** Said once for
+the line, by structure type:
+
+- *Whether a piece is live.* What is left out: a live piece's own distances
+  to the structure and to other wires. Why it can be unsafe: they can be too
+  small without being found. What makes it safe: these distances by hand.
+- *The size of what holds it.* Its bracket is a segment here; its real
+  surface is nearer by about half its width. What makes it safe: that much
+  more distance where a row is to the piece's centre line.
+- *A piece without a size* has no surface: its middle and its segment stand
+  for it, and its surface is nearer. What makes it safe: its size.
+- *A piece at a joint that is not one of the type's own* has no known place:
+  not measured to, *NOT CHECKED*. What makes it safe: its middle typed.
 
 **Volumes** are convex solids: spheres, cylinders, cones (truncated or
 not) and boxes, and the points, segments and triangles they are measured

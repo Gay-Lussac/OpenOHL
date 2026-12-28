@@ -240,7 +240,7 @@ pub fn check(a: &InternalArgs) -> Result<Checked, String> {
         })
         .collect();
     let reading = ohl_loads::route_types::reading_types(&line);
-    let placed = internal::structure_bodies(&reading, &bodies);
+    let mut placed = internal::structure_bodies(&reading, &bodies);
     // Strings that lost the shapes their type gives them (2026-12-27).
     let with_body: std::collections::HashSet<&str> =
         placed.iter().map(|b| b.structure.as_str()).collect();
@@ -248,11 +248,12 @@ pub fn check(a: &InternalArgs) -> Result<Checked, String> {
         with_body.contains(id)
     });
     local.extend(lost.iter().map(ohl_clearance::internal_shapes::Lost::note));
-    // The equipment on them: not measured to (2026-12-28).
-    local.extend(ohl_clearance::internal_equipment::left_out(
+    drop(with_body);
+    // The equipment on them, measured to as the members (2026-12-28).
+    local.extend(ohl_clearance::internal_equipment::place(
+        &mut placed,
         &reading,
-        |id| with_body.contains(id),
-        |id| (types.get(id)).map_or_else(Vec::new, ohl_clearance::internal_equipment::names),
+        &types,
     ));
     drop(reading);
     let fits = internal::string_fits(&line, &insulators);

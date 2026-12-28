@@ -236,12 +236,12 @@ first:
 |---|---|---|---|
 | **Structure** | — | the structure checked | — |
 | **Part** | — | the live part: a span's conductor (subconductor), a jumper (`jumper J1, other shape`: nearer in the shape the views do not draw), a string's live end, a live shape | [What is measured](../theory/internal-clearances.md#what-is-measured) |
-| **Member or shape** | — | the member nearest, or the grounded shape (`shape string S1 top fitting`) | [Distances](../theory/internal-clearances.md#distances) |
+| **Member or shape** | — | the member nearest, the grounded shape (`shape string S1 top fitting`), or the piece of [equipment](#the-equipment-on-a-structure) (`equipment Antenna`) | [Distances](../theory/internal-clearances.md#distances) |
 | **Rule** | — | the rule, with its insulation condition (`Phase to steel (insulation low)`) | [Rules](../theory/internal-clearances.md#rules) |
 | **Case** | — | the weather case (`… (wind study 450 Pa)` for a structure's own wind) | [Wind study at a structure](../theory/internal-clearances.md#wind-study-at-a-structure) |
 | **Distance [m]** | m | the smallest distance found, to the wire's surface (less its polyline's bound) | [Distances](../theory/internal-clearances.md#distances) |
 | **Required [m]** | m | the rule's distance at the part's voltage (with wind, altitude) | [Rules](../theory/internal-clearances.md#rules) |
-| **To** | — | *surface*, or *centre line* where the member's section has no profile (not on the safe side) | [Distances](../theory/internal-clearances.md#distances) |
+| **To** | — | *surface*, or *centre line* where the member's section has no profile, or at the rod or the middle of a piece of equipment (not on the safe side) | [Distances](../theory/internal-clearances.md#distances) |
 | **Verdict** | — | met, or too near (red) | — |
 
 **Only violations**, **Search**, **Group by** (structure, rule, case),
@@ -339,17 +339,19 @@ Not on the safe side, and said in the results each time it applies:
   Not said, since it may be meant: a string with another library
   entry that gives shapes of its own, one with some shapes of its own, and
   one renamed.
-- **The equipment fixed to a structure** (since 2026-12-28): the
-  [boxes](desktop-app.md#equipment-on-the-structures) of its structure type
-  are left out; the distances are to the members and the shapes on the
-  strings only. A wire, a jumper or a string's live part can be nearer to a
-  box than to any member. Said once, by structure type, with the pieces and
-  the structures (*NOT ON THE SAFE SIDE: the equipment fixed to 2
-  structure(s) is not measured to: type type-02 (Antenna) on T2, T4 …*; ten
-  of each named, the others counted). To make it safe, measure from the wire
-  to the box in the 3D view, in the weather cases that swing it there, and
-  keep the rule's distance there too. The views of the report do not draw
-  the boxes.
+- **The equipment fixed to a structure** (since 2026-12-28) is measured to
+  ([below](#the-equipment-on-a-structure)); what is not known of it is said
+  once, by structure type, with the pieces and the structures (ten of each
+  named, the others counted):
+  - whether a piece is **live**: each is taken as earthed, as a member. The
+    distances of a live piece itself are not looked at: check them by hand;
+  - the size of **what holds it**, a thin rod in the check: keep half the
+    bracket's width more where a row is to the *centre line* of a piece;
+  - a piece **without a size**: measured to its middle and its rod, so its
+    surface is nearer than shown. Give its size;
+  - a piece at a joint **whose place is not known** (a joint of a separate
+    model, or of an extension): *NOT CHECKED*, and the result is not green.
+    Type its middle.
 - **A circuit no rule takes** because of its insulation level: *NOT
   CHECKED, NOT ON THE SAFE SIDE: no internal rule for … (insulation
   high)*. A system's level given wrongly as low is measured against the
@@ -381,6 +383,26 @@ Not on the safe side, and said in the results each time it applies:
 - The way the shapes sit on a solved string is approximate (no twist or
   bending of the string; the strings of a double assembly parallel):
   [theory](../theory/internal-clearances.md#placing-the-volumes-on-a-solved-string).
+
+## The equipment on a structure
+
+*Built 2026-12-28, in active development (not approved yet).* The
+[equipment](structure-loads.md#equipment-fixed-to-the-structure) of a
+structure type (an antenna, a switch, a platform) is measured to like the
+members: every live part of the rule against each piece's box, to its
+surface. The box stands where [the 3D view](desktop-app.md#equipment-on-the-structures)
+draws it: turned with the structure, raised with its extension, of the
+version of the type the structure's route reads. The rod from its middle to
+its joint, or to the pole's axis, is measured to too, to its centre line.
+
+- **In the table** the column *Member or shape* gives the piece's name:
+  *equipment Antenna*; one without a name of its own *equipment 2*, its place
+  in the type's list.
+- **The box as given** counts whole: where the piece is smaller than its box,
+  the distance shown is smaller than the real one (conservative).
+- **The report's views** draw its edges, orange where it is the nearest; a
+  piece without a size and a rod is a small cross.
+- **A structure below detail 2** stays not checked, its equipment too.
 
 ## A structure below detail 2
 

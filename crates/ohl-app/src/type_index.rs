@@ -184,13 +184,6 @@ impl TypeIndex {
         self.equipped.get(versions.type_of(st)?)
     }
 
-    /// The names of the pieces on the type with the id `id`, as it is read.
-    pub fn equipment_names(&self, id: &str) -> Vec<String> {
-        (self.equipped.get(id)).map_or_else(Vec::new, |e| {
-            e.pieces.iter().map(|p| p.name.clone()).collect()
-        })
-    }
-
     /// The same where `st` stands.
     pub fn placed(&self, versions: &TypeVersions, st: &Structure) -> Option<Placed<'_>> {
         let of = self.equipped(versions, st)?;

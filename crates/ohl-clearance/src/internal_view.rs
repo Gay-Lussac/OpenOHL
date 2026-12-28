@@ -36,8 +36,8 @@ pub struct InternalView {
     pub along: [f64; 2],
     /// The box's half size round the part's point, m.
     pub half: f64,
-    /// The structure's members inside the box (each piece clipped to it);
-    /// the nearest member's pieces flagged.
+    /// The structure's members and the edges of its equipment inside the box
+    /// (each piece clipped to it); the nearest one's pieces flagged.
     pub members: Vec<([P3; 2], bool)>,
     /// The line's wires inside the box in the row's case (polylines
     /// clipped to it); the part's own flagged.
@@ -271,10 +271,18 @@ pub fn views(
         }
         let mut members = Vec::new();
         if let Some(body) = bodies.iter().find(|b| b.structure == row.structure) {
-            for m in &body.members {
-                let nearest = row.grounded.is_none() && m.id.is_some() && m.id == row.member;
-                for w in m.line.windows(2) {
-                    if let Some(s) = clip_seg(&w[0], &w[1]) {
+            for (m, equipment) in body.parts() {
+                let nearest = row.grounded.is_none()
+                    && m.id.is_some()
+                    && (&m.id, equipment) == (&row.member, row.equipment);
+                let line = match m.line[..] {
+                    // (A piece of equipment without a size or a rod, a point:
+                    // a small cross.)
+                    [p] => cross(p),
+                    _ => m.line.windows(2).map(|w| [w[0], w[1]]).collect(),
+                };
+                for [a, b] in &line {
+                    if let Some(s) = clip_seg(a, b) {
                         members.push((s, nearest));
                     }
                 }
@@ -291,6 +299,16 @@ pub fn views(
         });
     }
     out
+}
+
+/// A cross 0.2 m wide about `p`, square to the axes.
+fn cross(p: P3) -> Vec<[P3; 2]> {
+    let end = |k: usize, by: f64| {
+        let mut q = p;
+        q[k] += by;
+        q
+    };
+    (0..3).map(|k| [end(k, -0.1), end(k, 0.1)]).collect()
 }
 
 /// The case's spans and jumpers with their boxes in plan: (box, the

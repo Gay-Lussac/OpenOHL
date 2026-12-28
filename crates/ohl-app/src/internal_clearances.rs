@@ -656,13 +656,14 @@ impl InternalClearancesWindow {
         let lost = model.types.as_ref().map_or_else(Vec::new, |(t, i)| {
             internal_shapes::lost(&reading, t, i, |id| with_body.contains(id))
         });
-        // The equipment on them: not measured to (2026-12-28).
-        let equipment = internal_equipment::left_out(
-            &reading,
-            |id| with_body.contains(id),
-            |id| model.type_index.equipment_names(id),
-        );
         drop(with_body);
+        // The equipment on them, measured to as the members (2026-12-28).
+        let equipment = match &model.types {
+            Some((types, _)) if model.type_index.has_equipment() => {
+                internal_equipment::place(&mut bodies, &reading, types)
+            }
+            _ => Vec::new(),
+        };
         drop(reading);
         let filter = ohl_weather::CaseFilter::default();
         let kept = on.clone();

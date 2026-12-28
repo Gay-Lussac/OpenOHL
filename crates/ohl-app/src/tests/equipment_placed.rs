@@ -208,36 +208,117 @@ fn clicked_and_named() {
     }
 }
 
-/// The internal clearances say, once and by type, at which structures they do
-/// not measure to the equipment; without equipment nothing is said of it.
-#[test]
-fn the_internal_clearances_say_it_is_not_measured_to() {
-    let run = |m: &model::Model| -> Vec<String> {
-        let rule = ohl_clearance::internal::InternalRule {
-            cases: vec![m.cases[0].case.name.clone()],
-            distance: ohl_clearance::rules::Requirement::Fixed(0.5),
-            ..ohl_clearance::internal::InternalRule::blank("invented")
-        };
-        let mut w: crate::internal_clearances::InternalClearancesWindow =
-            crate::check_ui::with_rules(vec![rule]);
-        w.start(m, &egui::Context::default());
-        super::worked_fields::wait(&mut w.job);
-        let notes = w.job.result.take().unwrap().unwrap().report.notes;
-        (notes.into_iter())
-            .filter(|n| n.contains("equipment"))
-            .collect()
+/// The internal clearances of `m`, required 0.5 m in its first case.
+fn internal(m: &model::Model) -> ohl_clearance::internal::InternalReport {
+    let rule = ohl_clearance::internal::InternalRule {
+        cases: vec![m.cases[0].case.name.clone()],
+        distance: ohl_clearance::rules::Requirement::Fixed(0.5),
+        ..ohl_clearance::internal::InternalRule::blank("invented")
     };
-    let said = run(&project("equipment-internal"));
-    assert_eq!(said.len(), 1, "{said:?}");
+    let mut w: crate::internal_clearances::InternalClearancesWindow =
+        crate::check_ui::with_rules(vec![rule]);
+    w.start(m, &egui::Context::default());
+    super::worked_fields::wait(&mut w.job);
+    w.job.result.take().unwrap().unwrap().report
+}
+
+/// The notes of `r` on equipment.
+fn on_equipment(r: &ohl_clearance::internal::InternalReport) -> Vec<&String> {
+    r.notes.iter().filter(|n| n.contains("equipment")).collect()
+}
+
+/// The internal clearances take the equipment and say, once and by type, what
+/// is not known of it; without equipment nothing is said of it.
+#[test]
+fn the_internal_clearances_take_it() {
+    let r = internal(&project("equipment-internal"));
+    let said = on_equipment(&r);
+    let types = "type ext-02 (Antenna, Switch) on T4; type type-02 (Antenna, Switch) on T2. Left";
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert!(said[0].contains(types), "{said:?}");
     assert!(
-        said[0].starts_with(
-            "NOT ON THE SAFE SIDE: the equipment fixed to 2 structure(s) is not measured to: \
-             type ext-02 (Antenna, Switch) on T4; type type-02 (Antenna, Switch) on T2. Left out:"
-        ),
+        said[1].contains("without a size on 2 structure(s): type ext-02 (Switch) on T4;"),
         "{said:?}"
     );
-    let without = typed_project_edited("equipment-internal-none", |_| {}, |_| {});
-    assert_eq!(run(&without), Vec::<String>::new());
+    let r = internal(&typed_project_edited(
+        "equipment-internal-none",
+        |_| {},
+        |_| {},
+    ));
+    assert!(on_equipment(&r).is_empty());
+    assert!(r.rows.iter().all(|x| !x.equipment));
+}
+
+/// A structure on a route that reads a version of its own of the structure
+/// type: that version's equipment is measured to and named, not the model's.
+#[test]
+fn the_internal_clearances_take_the_routes_own_version() {
+    use ohl_line::route_libraries::{RouteLibraries, RouteLibrary};
+    const VERSION: &str = "type-02__aaaabbbbcccc";
+    // 1 m below a wire point at 26.5 m, 6 m to the right.
+    let piece = |label: &str| {
+        format!(
+            "[[equipment]]\nlabel = \"{label}\"\nat = [\"6 m\", \"3 m\", \"25 m\"]\n\
+             size = [\"1 m\", \"2 m\", \"1 m\"]\n"
+        )
+    };
+    let mut m = typed_project_edited(
+        "equipment-internal-version",
+        |structures| {
+            let plain = std::fs::read_to_string(structures.join("type-02.ohls")).unwrap();
+            let of_route = structures.join(format!("{VERSION}.ohls"));
+            let renamed = plain.replacen("id = \"type-02\"", &format!("id = \"{VERSION}\""), 1);
+            assert_ne!(plain, renamed);
+            std::fs::write(&of_route, renamed).unwrap();
+            with_pieces(&of_route, &piece("Of the route"));
+            with_pieces(&structures.join("type-02.ohls"), &piece("Of the model"));
+        },
+        |_| {},
+    );
+    let measured = |m: &model::Model| {
+        let r = internal(m);
+        let mut to: Vec<String> = (r.rows.iter().filter(|x| x.equipment))
+            .map(|x| format!("{} {}", x.structure, x.against()))
+            .collect();
+        to.sort();
+        to.dedup();
+        (
+            to,
+            on_equipment(&r).into_iter().cloned().collect::<Vec<_>>(),
+        )
+    };
+    let (to, said) = measured(&m);
+    assert_eq!(
+        to,
+        ["T2 equipment Of the model", "T4 equipment Of the model"]
+    );
+    assert!(
+        said[0].contains("type type-02 (Of the model) on T2, T4. "),
+        "{said:?}"
+    );
+    let every: Vec<String> = m.line.routes.iter().map(|r| r.id.clone()).collect();
+    m.line.route_libraries = std::sync::Arc::new(RouteLibraries {
+        sets: vec![RouteLibrary {
+            routes: every,
+            entries: [(
+                "structures".to_owned(),
+                [("type-02".to_owned(), VERSION.to_owned())].into(),
+            )]
+            .into(),
+            words: String::new(),
+        }],
+        ..RouteLibraries::default()
+    });
+    let (to, said) = measured(&m);
+    assert_eq!(
+        to,
+        ["T2 equipment Of the route", "T4 equipment Of the route"]
+    );
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].contains(&format!("type {VERSION} (Of the route) on T2, T4. ")),
+        "{said:?}"
+    );
 }
 
 /// The window's *Show: Equipment*: at once, per item and per structure, of a

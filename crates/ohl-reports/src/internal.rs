@@ -218,7 +218,11 @@ pub fn not_safe(inp: &Inputs<'_>) -> Vec<String> {
         .filter(|n| crate::warns(n))
         .cloned()
         .collect();
-    let centre = r.rows.iter().filter(|x| !x.to_surface).count();
+    let centre = r
+        .rows
+        .iter()
+        .filter(|x| !x.to_surface && !x.equipment)
+        .count();
     if centre > 0 {
         out.push(format!(
             "NOT ON THE SAFE SIDE — {centre} row(s) measured to a member's centre line. Left \
@@ -342,6 +346,7 @@ pub fn document(inp: &Inputs<'_>, title: &str, date: &str) -> Document {
 fn caption(row: &InternalRow) -> String {
     let against = match row.against() {
         a if a.is_empty() => "the structure's body".to_owned(),
+        a if row.equipment => a,
         a => format!("member {a}"),
     };
     format!(
@@ -504,6 +509,7 @@ mod tests {
                 span: 0,
             },
             member: Some("M7".into()),
+            equipment: false,
             grounded: None,
             distance,
             required: 1.5,

@@ -175,6 +175,37 @@ impl Equipment {
     }
 }
 
+/// Corner `n` of the box between the opposite corners `ends` (the lower one
+/// first): bit k says which end along axis k.
+fn corner(ends: &[[f64; 3]; 2], n: usize) -> [f64; 3] {
+    [0, 1, 2].map(|k| ends[(n >> k) & 1][k])
+}
+
+/// The box of `size` about `middle`: its opposite corners, the lower first.
+pub fn box_ends(middle: [f64; 3], size: [f64; 3]) -> [[f64; 3]; 2] {
+    [-0.5, 0.5].map(|s| [0, 1, 2].map(|k| middle[k] + s * size[k]))
+}
+
+/// The twelve edges of the box between `ends` as one line (four of them
+/// twice).
+pub fn box_edges(ends: &[[f64; 3]; 2]) -> [[f64; 3]; 16] {
+    [0, 1, 3, 2, 0, 4, 5, 1, 5, 7, 3, 7, 6, 2, 6, 4].map(|n| corner(ends, n))
+}
+
+/// The faces of the box between `ends`: the axis across each, its corners
+/// counter-clockwise seen from outside.
+pub fn box_faces(ends: &[[f64; 3]; 2]) -> [(usize, [[f64; 3]; 4]); 6] {
+    [0, 1, 2, 3, 4, 5].map(|f| {
+        let k = f % 3;
+        let (u, v) = (1 << ((k + 1) % 3), 1 << ((k + 2) % 3));
+        let round = match f / 3 {
+            0 => [0, v, u | v, u],
+            _ => [0, u, u | v, v].map(|n| n | 1 << k),
+        };
+        (k, round.map(|n| corner(ends, n)))
+    })
+}
+
 impl StructureType {
     /// The equipment as read: each piece in itself possible. (A joint the
     /// structure does not have is said by every result: a body built again
