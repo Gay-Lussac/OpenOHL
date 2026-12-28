@@ -12806,6 +12806,12 @@ or three, L four or more. The phases, in order:
   web viewer changes nothing. The copy of a network's working set is told
   which of its routes are out of date.
   [Guide](docs/user-guide/shared-towers.md#what-is-allowed-results-out-of-date).
+- [ ] **An edit with many working sets joined** (measured 2026-12-28, not
+  built): each working set a change touches is worked out again whole, while
+  everybody waits: on a country of 12 000 structures about 0.08 s for a set of
+  one route, 1.4 s where 7 sets of 20 routes are touched. To do: work out
+  again only what the change can reach, checked against the whole working out.
+  [Measured](docs/development/performance.md#fifty-working-sets-on-one-country-telling-them-what-is-out-of-date-2026-12-28).
 - [ ] **One model per line: the network's design** (decided 2026-11-25:
   "a line with an y connection that's 2 routes should be made into one
   model … Only separated "lines" should be put in the country server

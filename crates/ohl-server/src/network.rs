@@ -694,6 +694,11 @@ struct Stats {
     replica_ms: Vec<f64>,
     /// Phase 6: the working sets fed after a change, ms (per change).
     rows_ms: Vec<f64>,
+    /// The working sets worked out again at each of these.
+    rows_sets: Vec<f64>,
+    /// Protocol 5: the working sets told which of their routes are out of
+    /// date, after a change or at a join, µs.
+    told_us: Vec<f64>,
     /// Phase 6: tiles made by the idle solve, their seconds, when the
     /// first pass started and ended (seconds after the start).
     idle_built: usize,
@@ -2373,6 +2378,7 @@ impl NetHost {
             return;
         }
         let mut out = Vec::new();
+        let mut again = 0u32;
         for id in ids {
             // Taken out while its rows are worked out (put back below).
             let Some(mut ws) = self.clients.get_mut(&id).and_then(|c| c.ws.take()) else {
@@ -2393,6 +2399,7 @@ impl NetHost {
                 }
                 continue;
             }
+            again += 1;
             let (new, mut rows) = {
                 let m = self.models.get_mut(code).expect("checked");
                 let new = m.session.extent_within(&ws.spec.picks, ws.perimeter);
@@ -2460,6 +2467,7 @@ impl NetHost {
                 }))),
             );
         }
+        keep(&mut self.stats.rows_sets, f64::from(again));
         keep(
             &mut self.stats.rows_ms,
             started.elapsed().as_secs_f64() * 1e3,
@@ -3630,6 +3638,16 @@ impl NetHost {
     /// whose own of them changed since it was told: those of its set it
     /// may see, each with its last notice in words it may see.
     fn tell_out_of_date(&mut self, code: &str, only: Option<u64>) {
+        let started = Instant::now();
+        self.tell_who_changed(code, only);
+        keep(
+            &mut self.stats.told_us,
+            started.elapsed().as_secs_f64() * 1e6,
+        );
+    }
+
+    /// [`NetHost::tell_out_of_date`].
+    fn tell_who_changed(&mut self, code: &str, only: Option<u64>) {
         let ids: Vec<u64> = self
             .clients
             .iter()
@@ -4916,6 +4934,8 @@ impl NetHost {
                     "export_plan_ms": self.stats.export_plan_ms,
                     "bundle_plan_ms": self.stats.bundle_plan_ms,
                 });
+                stats["rows_sets"] = serde_json::json!(self.stats.rows_sets);
+                stats["told_us"] = serde_json::json!(self.stats.told_us);
                 stats["lines_awake"] = (self.models.values())
                     .map(|m| m.session.lines_awake())
                     .sum::<usize>()

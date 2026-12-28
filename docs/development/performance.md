@@ -6886,3 +6886,36 @@ Apple M1 Max, window of 1500 × 950 points at 2 pixels a point, other programs r
 - **Until the picture is sharp** after a jump: up to 1.8 s in the 3D view, 0.1 s in the plan view; 0.2 s at the end of a flight.
 - **Not measured:** a small integrated graphics chip, and a server far away. With an earlier build and the machine under a load of 24, the flight at 0.6 km had a
   median of 5.7 ms without and 9.0 ms with the photos.
+
+## Fifty working sets on one country: telling them what is out of date (2026-12-28)
+
+After each change the network's server tells the copies joined with a working set which of their routes have results out of date
+([guide](../user-guide/shared-towers.md#what-is-allowed-results-out-of-date)), and gives each copy the rows that changed. Both are done by the one thread that answers everybody,
+so their time is a wait for all. Measured on the synthetic country of 12 000 structures as one model, 50 designers joined, each with a working set of
+its own; 20 changes noted on every route out of date. The country has 147 routes: of 1 000 routes out of date the others are invented names.
+One structure is moved 15 times by the first designer: one on their route only (the edit marks no route), then one that another
+route shares (the edit marks that route).
+
+```bash
+cargo test --profile bench-fast -p ohl-server --features network --lib what_telling -- --ignored --nocapture
+```
+
+Apple M1 Max, PostgreSQL on the same computer, other builds running (load 10 to 24). Median / largest, ms:
+
+| A working set of | Routes out of date | Telling: the first to join | Telling: each other join | Telling: an edit that marks none | Telling: an edit that marks one | The whole edit, marking none | The whole edit, marking one |
+|---|---|---|---|---|---|---|---|
+| 1 route | 1 | 0.4 | 0.004 / 0.1 | 0.009 / 0.011 | 0.3 / 0.9 | 104 / 149 | 119 / 231 |
+| 1 route | 100 | 0.7 | 0.02 / 0.03 | 0.010 / 0.013 | 0.7 / 0.9 | 89 / 101 | 111 / 132 |
+| 1 route | 1 000 | 115 (3.8 in the run before) | 0.04 / 0.06 | 0.011 / 0.014 | 33 / 114 (4.2 / 7.1 in the run before) | 98 / 563 | 630 / 1 154 (128 / 141 in the run before) |
+| 20 routes | 1 | 0.4 | 0.007 / 0.04 | 0.043 / 0.045 | 4.8 / 5.2 | 1 420 / 1 434 | 2 625 / 2 638 |
+| 20 routes | 100 | 0.8 | 0.06 / 0.08 | 0.042 / 0.047 | 6.0 / 50 | 1 420 / 1 438 | 2 629 / 5 745 |
+| 20 routes | 1 000 | 49 | 0.11 / 0.13 | 0.040 / 0.044 | 9.9 / 80 | 1 416 / 1 435 | 3 129 / 5 309 |
+
+- **Telling costs next to nothing at an ordinary edit** (under 0.05 ms): the notes are read again only after a change that may have altered them.
+  An edit that marks a route reads them all again: up to 10 ms at the median in most rows, more with 1 000 routes out of date and a busy computer.
+- **The edit itself is slow, for another reason:** each working set that a change touches is worked out again whole. That is 72 to 82 ms for one set of one
+  route, and 200 to 270 ms for each set of 20 routes. With 20 routes each, the moved structure touches 7 of the 50 sets (13 for the shared one), and
+  everybody waits 1.4 s (2.6 s). Sets a change does not touch add nothing that can be measured: with one designer joined, a set of one route takes the same time.
+  Which step of the working out takes the time was not measured.
+- **Read with care:** the two runs differ widely where other programs were busy (the row with 1 000 routes shows both). The first run's
+  edits at the first row took ten times as long and are not shown.

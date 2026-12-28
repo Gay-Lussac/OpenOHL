@@ -483,6 +483,164 @@ mod on_a_network {
         server.stop();
     }
 
+    /// On the synthetic country (12 000 pylons), 50 users of one route
+    /// each: what telling their working sets costs the authority, at a
+    /// join, at an edit that marks a route and at one that marks none, with
+    /// 1, 100 and 1 000 routes out of date (20 notices each; the country
+    /// has fewer routes: the rest are invented ids). By hand.
+    #[test]
+    #[ignore = "a measurement, in release"]
+    fn what_telling_fifty_working_sets_costs() {
+        const USERS: usize = 50;
+        for (each, name) in [(1, "tell-one"), (20, "tell-twenty")] {
+            let Some((cluster, url)) = one_model(name, 12_000) else {
+                return;
+            };
+            let dir = cluster.scratch().join("tell");
+            std::fs::create_dir_all(&dir).unwrap();
+            let m = model(&url, "CH");
+            // u0's route has a tower shared with another user's.
+            let (shared, on, at) = m
+                .structures
+                .iter()
+                .find(|(_, (r, _))| r.len() == 2)
+                .map(|(id, (r, p))| (id.clone(), r.clone(), *p))
+                .unwrap();
+            let (own, at_own) = m
+                .structures
+                .iter()
+                .find(|(_, (r, _))| *r == [on[0].clone()])
+                .map(|(id, (_, p))| (id.clone(), *p))
+                .unwrap();
+            let mut routes = vec![on[0].clone(), on[1].clone()];
+            routes.extend(m.routes.iter().filter(|r| !on.contains(r)).cloned());
+            let of = |u: usize| -> Vec<String> {
+                (0..each)
+                    .map(|k| routes[(u + k * 7) % routes.len()].clone())
+                    .collect()
+            };
+            {
+                let net = Network::connect(&url).unwrap();
+                for u in 0..USERS {
+                    let mine = of(u);
+                    add_user(&net, &format!("u{u}"), "designer", route_scope(&mine[0]));
+                    for r in &mine[1..] {
+                        give(&url, &format!("u{u}"), "designer", route_scope(r));
+                    }
+                }
+            }
+            for marked in [1usize, 100, 1000] {
+                {
+                    let net = Network::connect_writer(&url).unwrap();
+                    let s = Session::open_on(Box::new(net.store("CH").unwrap()), "CH").unwrap();
+                    for r in s.stale_routes().unwrap().keys() {
+                        s.take_mark_off(r).unwrap();
+                    }
+                    // (Not u0's and u1's own first: marked by the edit.)
+                    let ids: Vec<String> = routes[2..]
+                        .iter()
+                        .cloned()
+                        .chain((0..).map(|k| format!("R-{k}")))
+                        .take(marked)
+                        .collect();
+                    for _ in 0..20 {
+                        s.mark_stale("admin", &ids, &format!("{shared} moved 0.80 m"))
+                            .unwrap();
+                    }
+                }
+                cluster.wait_for_locks_gone("net");
+                let mut o = local("abcd2345");
+                o.max_per_address = 1000;
+                let server = Server::start_network(o, net_options(&url)).unwrap();
+                let stats = || -> serde_json::Value {
+                    serde_json::from_str(&server.probe(crate::network::Probe::Stats).unwrap())
+                        .unwrap()
+                };
+                let of_stat = |s: &serde_json::Value, k: &str| -> Vec<f64> {
+                    (s[k].as_array().unwrap().iter())
+                        .map(|x| x.as_f64().unwrap())
+                        .collect()
+                };
+                let mut all: Vec<Net> = (0..USERS)
+                    .map(|u| {
+                        let spec = WorkingSetSpec {
+                            name: String::new(),
+                            model: "CH".into(),
+                            picks: (of(u).into_iter())
+                                .map(|route| Pick::Route { route })
+                                .collect(),
+                        };
+                        let who = format!("u{u}");
+                        let how = NetJoin {
+                            working_set: Some(spec),
+                            file: Some(dir.join(format!("{who}.ohl"))),
+                            ..NetJoin::default()
+                        };
+                        let j = join_network(&server.invitation_for(&who), &who, &how, &mut |_| {})
+                            .unwrap();
+                        Net {
+                            j,
+                            next: 0,
+                            told: None,
+                        }
+                    })
+                    .collect();
+                let joins = of_stat(&stats(), "told_us");
+                let summary = |v: &[f64]| {
+                    let mut v = v.to_vec();
+                    v.sort_by(f64::total_cmp);
+                    format!("{:.0} / {:.0} µs", v[v.len() / 2], v[v.len() - 1])
+                };
+                println!(
+                    "{each} route(s) a set, {marked} out of date: join first {:.0} µs, the \
+                     others (median / largest) {}",
+                    joins[0],
+                    summary(&joins[1..])
+                );
+                let mut step = 0.0;
+                for (sets, what, id, p) in [
+                    (USERS, "none", &own, at_own),
+                    (USERS, "one", &shared, at),
+                    (1, "none", &own, at_own),
+                ] {
+                    all.truncate(sets);
+                    while stats()["clients"].as_u64().unwrap() > sets as u64 {
+                        std::thread::sleep(std::time::Duration::from_millis(50));
+                    }
+                    let before = stats();
+                    let mut asked = Vec::new();
+                    for _ in 0..15 {
+                        step += 0.01;
+                        let op = moved(id, [p[0] + step, p[1], p[2]]);
+                        let t = std::time::Instant::now();
+                        all[0].ask(op, "main").unwrap();
+                        asked.push(t.elapsed().as_secs_f64() * 1e6);
+                    }
+                    let after = stats();
+                    let new = |k: &str, by: f64| {
+                        let had = of_stat(&before, k).len();
+                        let v: Vec<f64> =
+                            of_stat(&after, k)[had..].iter().map(|x| x * by).collect();
+                        assert_eq!(v.len(), 15, "{k}");
+                        v
+                    };
+                    let sets_again = new("rows_sets", 1.0);
+                    println!(
+                        "  {sets} joined, an edit marking {what}: told {}, the whole edit {}, \
+                         of it the rows {} ({} sets worked out again), seen by its user {}",
+                        summary(&new("told_us", 1.0)),
+                        summary(&new("applied_ms", 1e3)),
+                        summary(&new("rows_ms", 1e3)),
+                        sets_again.iter().fold(0.0f64, |a, b| a.max(*b)),
+                        summary(&asked)
+                    );
+                }
+                drop(all);
+                server.stop();
+            }
+        }
+    }
+
     /// What a copy holds of what it was told, apart from its own marks.
     #[test]
     fn a_copy_keeps_the_servers_marks_apart_from_its_own() {
