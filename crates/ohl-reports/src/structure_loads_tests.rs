@@ -428,6 +428,57 @@ fn an_envelope_is_said_and_each_solve_listed() {
     assert!((of(each) - of(&r.table)).abs() < 0.0051);
 }
 
+/// At calculation level 3 the breaks of a structure whose loads are under another
+/// route's parameters are listed as every other's; where the run does not hold
+/// them (that set at another level) it is said, NOT ALL CHECKED.
+#[test]
+fn each_solve_of_another_set_is_listed() {
+    let (mut line, library, weather) = example();
+    line.structure_groups.clear();
+    let section = &line.sections[0].id;
+    let cases = LoadCases::parse(&format!(
+        "format = \"ohl-load-cases\"\nversion = 3\n[[case]]\nname = \"broken\"\n\
+         weather = \"everyday\"\n[case.broken]\nsection = \"{section}\"\nspan = \"every\"\n"
+    ))
+    .unwrap();
+    let mut c = loads_of(&line, &library, &weather, &cases.cases);
+    let each = c.0[0].broken_each.clone();
+    c.0[0].level = Some(ohl_loads::FlexibleLoads {
+        level: 3,
+        rigid: Vec::new(),
+        flexible: Vec::new(),
+        rigid_each: each.clone(),
+        flexible_each: each,
+        moves: Vec::new(),
+        rigid_structures: Vec::new(),
+        passes: 1,
+        elapsed: Default::default(),
+        failed: None,
+        full_failed: Vec::new(),
+    });
+    let id = line.sections[0].points[1].structure.clone();
+    let of = c.1[0].structures.iter_mut().find(|s| s.structure == id);
+    of.unwrap().under = Some("route B's parameters".into());
+    let solves = |c: &(Vec<CaseLoads>, Vec<CaseUsage>)| {
+        let r = report(&inputs(&line, c), "Example", "2026-12-28");
+        let each = &r.others.iter().find(|o| o.0 == "each solve").unwrap().1;
+        let rows = each.rows.iter().filter(|r| r.0[0] == id).count();
+        let said = |n: &String| n.starts_with("NOT ALL CHECKED") && n.contains("each solve");
+        (rows, r.not_safe.iter().any(said))
+    };
+    let level = c.0[0].level.as_ref().unwrap();
+    let held: usize = (level.rigid_each.iter().chain(&level.flexible_each))
+        .map(|b| b.loads.iter().filter(|l| l.structure == id).count())
+        .sum();
+    assert!(held > 0);
+    assert_eq!(solves(&c), (held, false));
+    let level = c.0[0].level.as_mut().unwrap();
+    for b in level.rigid_each.iter_mut().chain(&mut level.flexible_each) {
+        b.loads.retain(|l| l.structure != id);
+    }
+    assert_eq!(solves(&c), (0, true));
+}
+
 /// More load cases than drawings: every structure's with its largest load
 /// first, said; the tables whole.
 #[test]

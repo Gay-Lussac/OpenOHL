@@ -19,7 +19,7 @@ fn ex() -> PathBuf {
 /// and three more: still air at the maximum temperature, a broken
 /// conductor in every span of S1 under glaze ice, and rime ice with
 /// wind.
-fn example() -> (
+pub(crate) fn example() -> (
     Line,
     ohl_cables::Library,
     ohl_structures::StructureLibrary,

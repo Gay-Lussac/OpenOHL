@@ -1925,6 +1925,23 @@ pub struct PointMove {
 }
 
 impl FlexibleLoads {
+    /// Nothing solved at calculation level `level`.
+    pub(crate) fn none(level: u8) -> Self {
+        Self {
+            level,
+            rigid: Vec::new(),
+            flexible: Vec::new(),
+            rigid_each: Vec::new(),
+            flexible_each: Vec::new(),
+            moves: Vec::new(),
+            rigid_structures: Vec::new(),
+            passes: 0,
+            elapsed: Default::default(),
+            failed: None,
+            full_failed: Vec::new(),
+        }
+    }
+
     /// The largest move of a point of structure `structure`, m (none: it
     /// was rigid or did not move).
     pub fn largest_move(&self, structure: &str) -> Option<&PointMove> {
@@ -4596,6 +4613,8 @@ mod default_tests;
 
 #[cfg(test)]
 mod each_set_tests;
+#[cfg(test)]
+mod route_jumper_tests;
 
 #[cfg(test)]
 mod not_safe_tests;

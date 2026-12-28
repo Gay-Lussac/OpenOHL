@@ -295,11 +295,15 @@ fn solves(c: &CaseLoads) -> Vec<(String, &[AttachmentLoad])> {
         .collect()
 }
 
-/// Whether each solve of `c` is there for a structure whose loads are under
-/// the set `under`: the breaks at calculation level 3 and 4 are held under
-/// the sections' own parameters only.
-fn solves_there(c: &CaseLoads, under: Option<&str>) -> bool {
-    under.is_none() || c.level.as_ref().is_none_or(|l| l.rigid_each.is_empty())
+/// Whether the solves of `c` hold structure `id`, whose loads are under the set
+/// `under`: not where that set was computed at another calculation level.
+fn solves_there(c: &CaseLoads, id: &str, under: Option<&str>) -> bool {
+    under.is_none()
+        || !c
+            .loads
+            .iter()
+            .any(|l| l.structure == id && !l.point.is_empty())
+        || (solves(c).iter()).any(|(_, loads)| loads.iter().any(|l| l.structure == id))
 }
 
 /// Whether the load case has wind on the structures and `c` no such load.
@@ -431,17 +435,17 @@ pub fn not_safe(inp: &Inputs<'_>, found: &[OfStructure<'_>]) -> Vec<String> {
     let gone: Vec<String> = found
         .iter()
         .filter(|s| {
-            s.cases
-                .iter()
-                .any(|c| solves(c.case).len() > 1 && !solves_there(c.case, c.under))
+            s.cases.iter().any(|c| {
+                solves(c.case).len() > 1 && !solves_there(c.case, &s.structure.id, c.under)
+            })
         })
         .map(|s| s.structure.id.clone())
         .collect();
     if !gone.is_empty() {
         out.push(format!(
-            "NOT ALL CHECKED — the table \"each solve\" does not list {}: at calculation levels 3 \
-             and 4 the single breaks under another parameter set are not kept. Safe: their usage, \
-             in which every break is a load of its own.",
+            "NOT ALL CHECKED — the table \"each solve\" does not list {}: the parameter set their \
+             loads are of is computed at another calculation level. Safe: their usage, in which \
+             every solve is a load of its own.",
             named(&gone)
         ));
     }
@@ -691,7 +695,7 @@ pub fn solves_table(inp: &Inputs<'_>, found: &[OfStructure<'_>]) -> Table {
     for s in found {
         for c in &s.cases {
             let each = solves(c.case);
-            if each.len() < 2 || !solves_there(c.case, c.under) {
+            if each.len() < 2 {
                 continue;
             }
             for (name, loads) in each {

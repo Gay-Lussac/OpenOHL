@@ -13,7 +13,7 @@
 use std::collections::BTreeSet;
 
 use crate::capacity::{CaseUsage, StructureUsage, marks};
-use crate::{AttachmentLoad, CaseLoads};
+use crate::{AttachmentLoad, BrokenLoads, CaseLoads, FlexibleLoads};
 
 /// The structure loads' envelope over the parameter sets (C3's question
 /// 10, the safe side): per set a section may be under but is not drawn
@@ -265,6 +265,18 @@ pub fn keep_worst(
                 c.missing.push(m.clone());
             }
         }
+        // The solve with the structures' flexibility failed under this set:
+        // its loads there, compared above, are those of rigid structures.
+        if let (Some(l), Some(why)) = (
+            c.level.as_mut(),
+            t.level.as_ref().and_then(|l| l.failed.as_ref()),
+        ) {
+            let why = format!("under {words}: {why}");
+            l.failed = Some(match l.failed.take() {
+                Some(own) => format!("{own}; {why}"),
+                None => why,
+            });
+        }
         let from: BTreeSet<&str> = taken
             .iter()
             .filter(|(case, _)| *case == c.case.name)
@@ -274,14 +286,13 @@ pub fn keep_worst(
             continue;
         }
         swap_loads(&mut c.loads, &t.loads, &from);
-        for b in &mut c.broken_each {
-            if let Some(tb) = t.broken_each.iter().find(|x| x.span == b.span) {
-                swap_loads(&mut b.loads, &tb.loads, &from);
-            }
-        }
-        if let (Some(l), Some(tl)) = (c.level.as_mut(), t.level.as_ref()) {
-            swap_loads(&mut l.rigid, &tl.rigid, &from);
-            swap_loads(&mut l.flexible, &tl.flexible, &from);
+        match (c.level.as_mut(), t.level.as_ref()) {
+            (None, None) => swap_each(&mut c.broken_each, &t.broken_each, &from),
+            (Some(l), Some(t)) => swap_level(l, t, &from),
+            // (The sets are of different calculation levels: its solves are
+            // none of this case's, and theirs are not its loads'.)
+            (None, Some(_)) => swap_each(&mut c.broken_each, &[], &from),
+            (Some(l), None) => swap_level(l, &FlexibleLoads::none(l.level), &from),
         }
         c.notes.push(format!(
             "Parameters per route: the loads of {} structure(s) under {words}, where they are the \
@@ -364,6 +375,45 @@ pub(crate) fn left_out(ours: &mut StructureUsage, theirs: StructureUsage) {
     }
 }
 
+/// [`swap_loads`] of each break: one the other set alone has (a solve that did
+/// not converge here) is added with the loads at `from`.
+fn swap_each(mine: &mut Vec<BrokenLoads>, theirs: &[BrokenLoads], from: &BTreeSet<&str>) {
+    for b in mine.iter_mut() {
+        let t = theirs.iter().find(|t| t.span == b.span);
+        swap_loads(&mut b.loads, t.map_or(&[], |t| &t.loads), from);
+    }
+    for t in theirs {
+        if !mine.iter().any(|b| b.span == t.span) {
+            let mut b = BrokenLoads {
+                span: t.span,
+                loads: Vec::new(),
+            };
+            swap_loads(&mut b.loads, &t.loads, from);
+            mine.push(b);
+        }
+    }
+    mine.sort_by_key(|b| b.span);
+}
+
+/// What `mine` holds of the structures `from` at calculation level 3 or 4 (both
+/// solves, each break's, the moves, what was taken rigid or failed) taken from
+/// `theirs`: beside loads of one set nothing of the other.
+fn swap_level(mine: &mut FlexibleLoads, theirs: &FlexibleLoads, from: &BTreeSet<&str>) {
+    swap_loads(&mut mine.rigid, &theirs.rigid, from);
+    swap_loads(&mut mine.flexible, &theirs.flexible, from);
+    swap_each(&mut mine.rigid_each, &theirs.rigid_each, from);
+    swap_each(&mut mine.flexible_each, &theirs.flexible_each, from);
+    swap(&mut mine.moves, &theirs.moves, from, |m| &m.structure);
+    let first: fn(&(String, String)) -> &str = |x| &x.0;
+    swap(
+        &mut mine.rigid_structures,
+        &theirs.rigid_structures,
+        from,
+        first,
+    );
+    swap(&mut mine.full_failed, &theirs.full_failed, from, first);
+}
+
 /// `mine` with the loads at structures `from` taken from `theirs` (in
 /// place of the first of each structure's).
 pub(crate) fn swap_loads(
@@ -371,10 +421,15 @@ pub(crate) fn swap_loads(
     theirs: &[AttachmentLoad],
     from: &BTreeSet<&str>,
 ) {
+    swap(mine, theirs, from, |l| &l.structure);
+}
+
+/// [`swap_loads`] of anything at a structure (`at`).
+fn swap<T: Clone>(mine: &mut Vec<T>, theirs: &[T], from: &BTreeSet<&str>, at: impl Fn(&T) -> &str) {
     let mut out = Vec::with_capacity(mine.len());
     let mut done: BTreeSet<&str> = Default::default();
     for l in mine.drain(..) {
-        let s = l.structure.as_str();
+        let s = at(&l);
         if !from.contains(s) {
             out.push(l);
             continue;
@@ -382,12 +437,12 @@ pub(crate) fn swap_loads(
         if let Some(&s) = from.get(s)
             && done.insert(s)
         {
-            out.extend(theirs.iter().filter(|t| t.structure == s).cloned());
+            out.extend(theirs.iter().filter(|t| at(t) == s).cloned());
         }
     }
     for &s in from {
         if !done.contains(s) {
-            out.extend(theirs.iter().filter(|t| t.structure == s).cloned());
+            out.extend(theirs.iter().filter(|t| at(t) == s).cloned());
         }
     }
     *mine = out;

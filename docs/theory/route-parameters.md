@@ -368,6 +368,13 @@ modelled for), the envelope may miss the mixed state.
   preferring line, a section on no route is taken under the preferred set
   as well (only where the usage is larger is it kept).
 
+  **At calculation levels 3 and 4** everything kept of a structure is of the
+  set kept: the loads of both solves (rigid and flexible), of every single
+  broken wire of each, the points' moves, the solves that failed (since
+  2026-12-28; before, the single breaks and the moves shown beside the kept
+  loads were those of the other set; no usage was wrong, each being worked out
+  before the loads are put together).
+
   **Each section under a set of its own** (since 2026-12-25,
   `ohl_loads::each_set`). Where several such sections hang at one structure,
   their loads add up, and each can pull hardest under a different route's

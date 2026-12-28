@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (parameters per route at calculation levels 3 and 4: the single breaks are of the set kept)
+
+Built, in active development (not approved yet). [Theory](../theory/route-parameters.md). No file format changes.
+
+- **What was wrong:** where a structure's loads are kept from another route's parameters, its single broken wires, the moves of its points
+  and its solves that failed stayed those of the set not kept. On an invented line (projected area against cross-flow law, 800 Pa from
+  45°, a wire broken in every span) T4 stood beside 3.48 kN across the line in place of 4.88 kN, and 14.6 kN along it in place of 16.6 kN.
+- **What it touched:** the largest move and the largest change against rigid, in the Structure loads window and in `ohl line` (on
+  that line T4's move 51 mm in place of 59 mm). No usage was wrong, nor a load given, nor what OHL-Structure gets: each is worked out per set.
+- **The report's table "each solve"** left those structures out and said NOT ALL CHECKED. It lists them now; the remark stays
+  only where the routes' parameters ask for different calculation levels.
+- **A solve that fails under one of the sets only** is now said with that set.
+
 ## 2026-12-28 (nothing is computed while points are imported)
 
 Built, in active development (not approved yet). Guide:
