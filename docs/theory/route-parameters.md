@@ -389,6 +389,17 @@ modelled for), the envelope may miss the mixed state.
   says which one it is built by.) What a jumper puts on a section's clamp is
   solved with the section, under the section's set.
 
+  **The case "Each section's own case"** draws each jumper under the set of the
+  section at its first end, as every weather case does (since 2026-12-28;
+  before, under the line's own).
+
+  **A hinged post holding nothing** (its wire not strung yet) with more braces
+  than hold it: a post or brace without a stiffness of its own takes that of
+  its structure's routes (since 2026-12-28; before, the line's). It only shares
+  the load between the members, and only where others have a stiffness of
+  their own; the sum is the same. **Simplification:** a structure on routes of several sets
+  takes the line's own if it is one of them, else the first.
+
   **Each section under a set of its own** (since 2026-12-25,
   `ohl_loads::each_set`). Where several such sections hang at one structure,
   their loads add up, and each can pull hardest under a different route's

@@ -8,6 +8,21 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (parameters per route: a jumper drawn, a remark and an empty post that still took the line's)
+
+Built, in active development (not approved yet). [Theory](../theory/route-parameters.md). No file format changes. A line without parameters
+per route: the same results.
+
+- **The case "Each section's own case"** solved its jumpers with the line's own criteria; every weather case draws a jumper under the parameters
+  of the section at its first end. It does so too now. On the example line, its route given a jumper of a fifth of the stiffness and
+  another law for oblique wind, the jumper is drawn with 147 N in place of 131 N and 8 mm less sag. The case is a drawing, with its distances to the
+  ground: the reference state kept with the line and OHL-Structure take nothing of these jumpers.
+- **The remark on the moment in a post's clamp** (NOT ON THE SAFE SIDE with estimated jumper forces) in the string check followed the line's
+  option only: missing where the route takes the estimate and the line does not. It names the jumpers of the routes that take it.
+- **A hinged post holding nothing** with more braces than it needs, some with a stiffness of their own: the others take the stiffness of their
+  structure's route. On an invented post the point of one brace gets 733 N in place of 456 N, the others less; the sum is the same. Loads of
+  a post with its wire do not change.
+
 ## 2026-12-28 (the danger tree report writes a point's row when it is read)
 
 Built, in active development (not approved yet).

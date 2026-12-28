@@ -669,3 +669,76 @@ fn the_strings_alone_with_a_cases_own_wind_and_without_an_assembly() {
     (x.insulator, x.stiffness, x.weight) = (Some("not-there".into()), None, 0.0);
     assert!(alone(&line).unknown.contains("T2"));
 }
+
+/// A hinged post holding nothing on more braces than it needs, one with a
+/// stiffness of its own: the others take that of their structure's route, not
+/// the line's; so does what the strings leave alone.
+#[test]
+fn an_empty_post_takes_its_routes_stiffness() {
+    let brace = |l: &str, top: &str, more: &str| {
+        s(l, top, "W5", 170.0, more).replace(r#", "stiffness": 5e7"#, "")
+    };
+    let mut line = line(
+        &t2(
+            &[
+                p("A1", [300.0, 0.0, 33.0]),
+                p("P1", [300.0, 5.5, 30.0]),
+                p("P2", [300.0, 5.5, 31.5]),
+                p("P3", [301.5, 5.5, 31.5]),
+                p("P4", [298.5, 5.0, 31.5]),
+            ],
+            &[
+                s("S1", "A1", "W1", 810.0, ""),
+                brace("B1", "P1", HINGED),
+                s("B2", "P2", "W5", 170.0, ""),
+                brace("B3", "P3", ""),
+                brace("B4", "P4", ""),
+            ],
+            &[
+                w("W1", [300.0, 0.0, 30.0], Some(1), 0.0),
+                w("W5", [300.0, 4.0, 30.0], Some(5), 330.0),
+            ],
+        ),
+        r#""routes": [{"id": "main"}, {"id": "branch"}],"#,
+        "",
+    );
+    let mut own = line.parameters();
+    own.defaults.insulator_stiffness *= 0.25;
+    line.routes[1].parameters = Some(own.clone());
+    let everywhere = |route: &str| {
+        let mut l = line.clone();
+        (l.structures.iter_mut()).for_each(|s| s.routes = vec![route.to_owned()]);
+        l
+    };
+    let near = |a: &BTreeMap<String, [f64; 3]>, b: &BTreeMap<String, [f64; 3]>| {
+        a.len() == b.len()
+            && (a.iter().zip(b)).all(|((p, x), (q, y))| {
+                p == q && x.iter().zip(y).all(|(x, y)| (x - y).abs() < 1e-6)
+            })
+    };
+    for name in ["still", "wind"] {
+        let case = LoadCase {
+            name: name.into(),
+            ..LoadCase::from_weather(name)
+        };
+        let loads = |l: &Line| {
+            let alone = strings_alone(l, &library(), &weather(), std::slice::from_ref(&case));
+            [run(l, &case).loads, alone[0].clone().unwrap().loads].map(|l| at_points(&l))
+        };
+        let (main, branch) = (everywhere("main"), everywhere("branch"));
+        let (shown, right) = (loads(&branch), loads(&line.with_parameters(&own)));
+        let lines = loads(&main);
+        println!(
+            "{name}: {:.0?}\nits route's {:.0?}\nthe line's {:.0?}",
+            shown[0], right[0], lines[0]
+        );
+        for k in [0, 1] {
+            assert!(near(&shown[k], &right[k]), "{name} {k}");
+            assert!(!near(&shown[k], &lines[k]), "{name} {k}");
+        }
+        assert!(near(
+            &lines[0],
+            &loads(&line.with_parameters(&line.parameters()))[0]
+        ));
+    }
+}

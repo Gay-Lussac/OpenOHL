@@ -221,6 +221,8 @@ fn add_left(
     if has.is_empty() {
         return;
     }
+    // (Found with the first hinged post holding nothing.)
+    let of_routes = std::cell::OnceCell::new();
     for structure in &line.structures {
         let Some((_, has)) = has.get(structure.id.as_str()) else {
             continue;
@@ -240,7 +242,10 @@ fn add_left(
         }
         for k in 0..structure.strings.len() {
             if left[k] && structure.strings[k].post {
-                free_post(sums, structure, k, w, &mut left, &mut weights);
+                let of_routes = of_routes.get_or_init(|| stiffness_of_routes(line));
+                let stiffness = (of_routes.get(&structure.id).copied())
+                    .unwrap_or(line.defaults.insulator_stiffness);
+                free_post(sums, structure, k, w, stiffness, &mut left, &mut weights);
             }
         }
         let mut forces: HashMap<&str, Vector3<f64>> = HashMap::new();
@@ -339,14 +344,33 @@ fn all_alone(
     })
 }
 
+/// Per structure none of whose routes takes the line's own parameters, the
+/// stiffness these take for a string without one of its own (2026-12-28; before,
+/// the line's): the first set's. It shares the load between more members than
+/// hold the post, where some have a stiffness of their own.
+fn stiffness_of_routes(line: &Line) -> HashMap<String, f64> {
+    if !line.has_route_parameters() {
+        return HashMap::new();
+    }
+    let sets = line.parameter_sets();
+    let set_of = |r: &String| sets.sets.iter().position(|(_, on)| on.contains(r));
+    (line.structure_routes().into_iter())
+        .filter_map(|(id, routes)| {
+            let set = routes.iter().filter_map(set_of).min().filter(|&i| i > 0)?;
+            Some((id, sets.sets[set].0.defaults.insulator_stiffness))
+        })
+        .collect()
+}
+
 /// The hinged post `k` of `structure` with its assembly, as it hangs with
-/// nothing at its top; where no balance is found its members are left to be
+/// nothing at its top, `stiffness` that of a member without one of its own; where no balance is found its members are left to be
 /// taken as drawn.
 fn free_post(
     sums: &mut Sums,
     structure: &Structure,
     k: usize,
     w: &WeatherCase,
+    stiffness: f64,
     left: &mut [bool],
     weights: &mut [bool],
 ) {
@@ -369,7 +393,6 @@ fn free_post(
     };
     let wind =
         ohl_line::post::own_load(sums.line, structure, &unit, w).map_or([0.0; 3], |(_, f)| f);
-    let stiffness = sums.line.defaults.insulator_stiffness;
     let Ok((members, _)) = ohl_line::post::hinged_post_loads(
         structure, &post.wire, [0.0; 3], [0.0; 3], None, wind, stiffness,
     ) else {
