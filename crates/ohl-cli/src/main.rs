@@ -2915,6 +2915,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
             let at = ohl_line::links::feet(st);
             Some(b.placed_pole_rings(at, st.orientation_deg)).filter(|r| !r.is_empty())
         };
+        let equipment = ohl_bom::equipment::OfLine::read(&line, &types, |s| versions.type_of(s));
         // A plan set's one PDF: the sheets of every drawing, in order.
         let mut set_pages: Vec<ohl_drawing::model::Drawing> = Vec::new();
         for spec in legacy.iter().chain(drawing_specs) {
@@ -2953,6 +2954,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                     &sheet_fields.pages.appendix,
                     &library,
                     parts.as_ref().map_err(String::as_str),
+                    &equipment,
                 ),
             )?;
             let options = ohl_drawing::Options {

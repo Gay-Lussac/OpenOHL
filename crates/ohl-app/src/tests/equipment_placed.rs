@@ -3,9 +3,10 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The equipment fixed to the structures of a line: drawn in 3D, clicked,
-//! and named. The pieces are INVENTED.
+//! named and in the bill of materials. The pieces are INVENTED.
 
 use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
 
 use super::types_drawings::typed_project_edited;
 use super::*;
@@ -207,6 +208,47 @@ fn clicked_and_named() {
     }
 }
 
+/// The window's *Show: Equipment*: at once, per item and per structure, of a
+/// route, and again after an edit of the line.
+#[test]
+fn the_window_lists_it() {
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1500.0, 1000.0))
+        .build_eframe(|_| App::with_model(project("equipment-bill"), None));
+    h.run_steps(4);
+    let r = h.state_mut().ready().unwrap();
+    r.parts.open(&r.model);
+    h.run_steps(3);
+    h.get_by_label("Equipment").click();
+    h.run_steps(3);
+    let has = |h: &Harness<'static, App>, text: &str| {
+        h.query_all_by_label_contains(text).next().is_some()
+    };
+    assert!(has(&h, "4 pieces, 3 kN together without those"));
+    assert!(has(&h, "equipment without a weight") && has(&h, "Antenna"));
+    let r = h.state_mut().ready().unwrap();
+    let (rows, _) = r.parts.equipment.counted(&r.model, None, false);
+    assert_eq!(rows.len(), 2);
+    assert_eq!((rows[0].count, rows[0].structures.len()), (2, 2));
+    let (rows, _) = r.parts.equipment.counted(&r.model, None, true);
+    assert_eq!(rows.len(), 4);
+    let on: Vec<&str> = rows.iter().map(|c| c.structures[0].as_str()).collect();
+    assert_eq!(on, ["T2", "T2", "T4", "T4"]);
+    // (T2 and T4 stand on the main route only.)
+    let (rows, _) = r.parts.equipment.counted(&r.model, Some("main"), false);
+    assert_eq!(rows.len(), 2);
+    let (rows, said) = r.parts.equipment.counted(&r.model, Some("branch"), false);
+    assert!(rows.is_empty() && said.is_empty());
+    // Another type on T4: counted again, nothing to run.
+    let mut form = crate::editors::StructureForm::of(&r.model, "T4").unwrap();
+    form.structure_type = Some("type-01".into());
+    form.extension = None;
+    let (what, command) = form.command(r.model.stored_line()).unwrap();
+    assert!(r.perform(crate::edit::Action::Command { what, command }));
+    let (rows, _) = r.parts.equipment.counted(&r.model, None, false);
+    assert_eq!(rows[0].structures, ["T2"]);
+}
+
 /// `n` lattice towers `spacing` m apart, with a piece of equipment each
 /// (`some`) or none.
 fn towers(n: u32, spacing: f64, some: bool) -> model::Model {
@@ -264,7 +306,7 @@ fn equipment_benchmark() {
 }
 
 /// Pictures for the guide (`OHL_RENDER_PNG`, USER=tester, a GPU): the example
-/// tower with its two pieces.
+/// tower with its two pieces, and the bill.
 #[test]
 fn pictures_of_the_equipment() {
     let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG").filter(|_| crate::bench::gpu()) else {
@@ -300,4 +342,16 @@ fn pictures_of_the_equipment() {
     }
     assert_eq!(h.state_mut().ready().unwrap().view3d.pending(), 0);
     save(&h.render().unwrap(), "equipment-in-3d");
+    let r = h.state_mut().ready().unwrap();
+    r.parts.open(&r.model);
+    r.parts.show = crate::parts_bill::Show::Equipment;
+    h.run_steps(4);
+    let title = "Bill of materials: parts";
+    let rect = crate::tests::tool_shots::window_rect(&h, title).unwrap();
+    let image = h.render().unwrap();
+    let ppp = image.width() as f32 / 1500.0;
+    save(
+        &crate::tests::tool_shots::crop(&image, rect, ppp),
+        "bom-equipment",
+    );
 }

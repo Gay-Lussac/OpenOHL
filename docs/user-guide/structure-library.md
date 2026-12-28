@@ -730,7 +730,7 @@ outline = "200 mm"                 # an open frame, for ice: around one bar
 height_factor = 1.15               # the wind's pressure at its height over the case's
 ```
 
-Give the joint or the place; every other value may be left out, and what a load case then lacks is said **NOT ON THE SAFE SIDE**. A program older than version 44 refuses the file instead of checking the structure without its equipment.
+Give the joint or the place; every other value may be left out, and what a load case then lacks is said **NOT ON THE SAFE SIDE**. OHL-Design draws the boxes on the line's structures in [its 3D view](desktop-app.md#equipment-on-the-structures) and counts the pieces in the [bill of materials](bom-and-cost.md#equipment). A program older than version 44 refuses the file instead of checking the structure without its equipment.
 
 ### Load cases of the structure
 

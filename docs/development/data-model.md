@@ -1621,6 +1621,18 @@ section). Serialized only when present (the JSON otherwise as before).
 `Bom::wires_csv` has two more columns (`order_length_per_wire_m,
 order_length_m`), `DrumProposal::csv` its own (`ohl bom --drums-csv`).
 
+**Equipment in the bill** (2026-12-27, no version of a file raised):
+`Bom::with_equipment(line, on)` adds `Bom::equipment: [EquipmentCount { item,
+weight_n?, count, structures }]` (serialized only when there is some) and what
+`ohl_bom::equipment::notes` says of it. `on` is `ohl_bom::equipment::OfLine`,
+the pieces (`Piece { name, named, weight? }`) of each structure's type: read
+from the library by `OfLine::read`, in OHL-Design from `TypeIndex::on_line`.
+`CostEstimate` gets lines of category `equipment` (unit `pcs`, never a price:
+in `missing`). `ohl_reports::sheet_tables::{tables, bill, bom}` take the same
+`OfLine`. Not in the parts' bill, its exchange file or its comparison.
+`TypeIndex` also holds what is drawn of the types with equipment (`placed`:
+box, faces and rod where a structure stands), so no type is read for it.
+
 **Cost file version 3** (`.ohlcost`, 2026-12-02): `[order]` gains
 `jumper_overlap` (length ≥ 0, also per `[[order.cable]]`, which replaces
 it; `Order::jumper_overlap(cable)`; none by default) and

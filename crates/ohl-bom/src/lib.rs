@@ -29,7 +29,10 @@
 //!   overlap_m`], 2026-12-02);
 //! - **hardware** by rule ([`cost::Hardware`]): spacers every so many
 //!   metres on bundles, dampers per subconductor and span;
-//! - **spans** between structures (stringing labour).
+//! - **spans** between structures (stringing labour);
+//! - the **equipment** fixed to the structures, by name and weight
+//!   ([`equipment`], added by [`Bom::with_equipment`]: the line alone does
+//!   not hold it).
 //!
 //! [`CostEstimate::new`] prices it with a cost file ([`cost::CostData`]);
 //! items without a price are listed. Both are plain data (serde), written
@@ -48,6 +51,7 @@
 
 pub mod cost;
 pub mod drums;
+pub mod equipment;
 pub mod parts;
 pub mod parts_status;
 pub mod structure;
@@ -226,6 +230,9 @@ pub struct Bom {
     pub jumpers: Vec<JumperLength>,
     /// Hardware.
     pub hardware: Vec<HardwareCount>,
+    /// The equipment fixed to the structures ([`Bom::with_equipment`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub equipment: Vec<equipment::EquipmentCount>,
     /// Spans between two structures.
     pub spans: usize,
     /// What was estimated or left out.
@@ -695,6 +702,7 @@ fn bill_read(
         sections,
         jumpers,
         hardware: hw,
+        equipment: Vec::new(),
         spans: spans.len(),
         notes,
         allowances,
@@ -737,6 +745,15 @@ fn opt_m(x: Option<f64>) -> String {
 }
 
 impl Bom {
+    /// With the equipment `on` the structures of `line`, and what is said of
+    /// it.
+    #[must_use]
+    pub fn with_equipment(mut self, line: &Line, on: &equipment::OfLine) -> Self {
+        self.equipment = on.count(&line.structures);
+        self.notes.extend(equipment::notes(&self.equipment));
+        self
+    }
+
     /// What the lengths are: [`CUT_LENGTHS_NOTE`] without a stringing
     /// allowance, else [`ORDER_LENGTHS_NOTE`].
     pub fn lengths_note(&self) -> &'static str {
@@ -989,7 +1006,7 @@ impl Bom {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct CostLine {
     /// `"structures"`, `"foundations"`, `"erection"`, `"insulators"`,
-    /// `"wire"`, `"stringing"`, `"hardware"` or `"fixed"`.
+    /// `"wire"`, `"stringing"`, `"hardware"`, `"equipment"` or `"fixed"`.
     pub category: String,
     /// What it is.
     pub item: String,
@@ -1125,6 +1142,10 @@ impl CostEstimate {
                 _ => None,
             });
             add("hardware", h.item.clone(), h.count as f64, "pcs", p, true);
+        }
+        // (A cost file has no price for it: listed among those without one.)
+        for e in &bom.equipment {
+            add("equipment", e.words(), e.count as f64, "pcs", None, true);
         }
         if let Some(p) = cost.and_then(|c| c.labour.per_span) {
             add(

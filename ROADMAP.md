@@ -4359,12 +4359,17 @@ carries pieces of equipment (`[[equipment]]`, structure file version 44), in
 every load case and every check, edited and drawn in OHL-Structure
 ([user guide](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/structure-loads.md#equipment-fixed-to-the-structure),
 [theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/structure-wind.md#equipment-fixed-to-a-structure)).
+OHL-Design draws the boxes in its 3D view and counts the pieces in the
+[bill of materials](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/bom-and-cost.md#equipment).
 Open:
 1. A piece on one structure of the line only, without a type of its own: the
    line file would hold it.
-2. The box drawn in OHL-Design's 3D view, and equipment in the line's bill of
-   materials.
-3. The equipment's fixing: its brackets and bolts, the local bending of the
+2. A price of its own for a piece in the cost file, and equipment in the parts'
+   exchange file: both need a new version of the file.
+3. The internal clearances of OHL-Design against the boxes. Until then the
+   check leaves them out, which is not on the safe side; the guide says so,
+   the check's results do not.
+4. The equipment's fixing: its brackets and bolts, the local bending of the
    member that holds it.
 
 ### O44. Automatic joint layout

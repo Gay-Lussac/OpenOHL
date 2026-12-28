@@ -252,13 +252,18 @@ before, keeps acting. Both are then in the case, and the results say so: take
 the typed one out. At a point a string hangs from, a typed load is taken for
 the wire's, and nothing is said.
 
+**On the line.** OHL-Design draws the same boxes on every structure of the type
+in [its 3D view](desktop-app.md#equipment-on-the-structures), and lists them in its
+[bill of materials](bom-and-cost.md#equipment).
+
 Not in it:
 
 - The equipment itself, its brackets and their bolts are not checked.
 - A single structure of a line cannot have a piece of its own: make a
   structure type of its own for it.
-- The line's bill of materials does not list equipment; the structure's
-  quantities name it with its weight, but not in the steel's mass.
+- Its weight is not in the steel's mass: the structure's quantities and the
+  line's [bill of materials](bom-and-cost.md#equipment) name it apart. No cost
+  file has a price for it.
 - The export to another analysis program holds its loads case by case, and
   only with it, not without it.
 

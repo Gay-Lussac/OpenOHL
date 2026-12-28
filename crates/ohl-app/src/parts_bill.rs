@@ -62,15 +62,29 @@ const FOUNDATIONS_HELP: &str = "The concrete, formwork and steel of the foundati
 stand on, from the foundations' files (no parts library needed). Not in the exchange file and not \
 compared with another line.";
 
+/// The bills of the window.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Show {
+    /// The parts, from the parts library.
+    #[default]
+    Parts,
+    /// The foundations ([`crate::foundation_bill`]).
+    Foundations,
+    /// The equipment ([`crate::equipment_bill`]).
+    Equipment,
+}
+
 /// The Bill of materials: parts window.
 #[derive(Default)]
 pub struct PartsWindow {
     /// Shown.
     pub open: bool,
-    /// The foundations' bill shown in place of the parts'.
-    pub show_foundations: bool,
+    /// Which bill is shown.
+    pub show: Show,
     /// The foundations' bill.
     pub foundations: crate::foundation_bill::FoundationBill,
+    /// The equipment's.
+    pub equipment: crate::equipment_bill::EquipmentBill,
     /// The line's bill (or why there is none).
     pub result: Option<Result<PartsBill, String>>,
     /// Where the library was read from, in words.
@@ -367,9 +381,13 @@ impl PartsWindow {
             |ui| {
                 go = crate::check_ui::results_area(ui, "parts-window", |ui| self.ui(ui, model));
                 help::footer(ui, "parts-window", |ui| {
-                    if self.show_foundations {
-                        self.foundations.footer(ui, model);
-                        return;
+                    match self.show {
+                        Show::Foundations => return self.foundations.footer(ui, model),
+                        Show::Equipment => {
+                            ui.weak("Counted at once from the line as it is: nothing to run");
+                            return;
+                        }
+                        Show::Parts => {}
                     }
                     let f = crate::check_ui::RunFooter {
                         running: None,
@@ -596,19 +614,21 @@ impl PartsWindow {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, model: &Model) -> Option<Vec<Selection>> {
-        let guide = if self.show_foundations {
-            crate::foundation_bill::HELP
-        } else {
-            HELP
+        let guide = match self.show {
+            Show::Parts => HELP,
+            Show::Foundations => crate::foundation_bill::HELP,
+            Show::Equipment => crate::equipment_bill::HELP,
         };
         crate::help::guide_button(ui, "Bill of materials", guide);
         ui.horizontal(|ui| {
             ui.label("Show:");
-            ui.radio_value(&mut self.show_foundations, false, "Parts");
-            ui.radio_value(&mut self.show_foundations, true, "Foundations")
+            ui.radio_value(&mut self.show, Show::Parts, "Parts");
+            ui.radio_value(&mut self.show, Show::Foundations, "Foundations")
                 .on_hover_text(FOUNDATIONS_HELP);
+            ui.radio_value(&mut self.show, Show::Equipment, "Equipment")
+                .on_hover_text(crate::equipment_bill::HOW);
         });
-        if self.show_foundations {
+        if self.show != Show::Parts {
             ui.horizontal(|ui| {
                 self.route_ui(ui, model);
                 ui.separator();
@@ -617,7 +637,12 @@ impl PartsWindow {
             });
             ui.separator();
             let route = self.route.clone();
-            return (self.foundations).ui(ui, model, route.as_deref(), self.per_structure);
+            let (route, each) = (route.as_deref(), self.per_structure);
+            return if self.show == Show::Equipment {
+                self.equipment.ui(ui, model, route, each)
+            } else {
+                self.foundations.ui(ui, model, route, each)
+            };
         }
         self.choices(ui, model);
         ui.separator();

@@ -20,7 +20,9 @@
 //! no type for it.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
+use ohl_bom::equipment::Piece;
 use ohl_line::Structure;
 use ohl_loads::route_types::TypeVersions;
 use ohl_structure_edit::geometry::EquipmentDrawn;
@@ -38,13 +40,15 @@ pub struct TypeIndex {
 
 /// The equipment of one structure type, as given.
 #[derive(Debug)]
-struct Equipped {
+pub struct Equipped {
     /// Each piece where it stands in the type's axes, as OHL-Structure
     /// draws it (one at a joint of a separate model is not known here).
     drawn: Vec<EquipmentDrawn>,
     /// The corners of a box all of it lies in, and of one that holds the
     /// boxes drawn with faces (none has a size: no corner).
     reach: [Vec<[f64; 3]>; 2],
+    /// Each piece, for the bill of materials.
+    pub pieces: Arc<[Piece]>,
     /// How far each extension raises it, m, and the type without one.
     lifts: BTreeMap<Option<String>, f64>,
 }
@@ -71,6 +75,7 @@ impl Equipped {
         Self {
             reach: [within(false), within(true)],
             drawn,
+            pieces: ohl_bom::equipment::pieces(t).into(),
             lifts: on
                 .filter_map(|e| Some((e.clone(), t.lift(e.as_deref()).ok()?)))
                 .collect(),
@@ -172,7 +177,7 @@ impl TypeIndex {
     }
 
     /// The equipment of the type `st` stands as.
-    fn equipped(&self, versions: &TypeVersions, st: &Structure) -> Option<&Equipped> {
+    pub fn equipped(&self, versions: &TypeVersions, st: &Structure) -> Option<&Equipped> {
         if self.equipped.is_empty() {
             return None;
         }
@@ -189,6 +194,15 @@ impl TypeIndex {
             turned: st.orientation_deg,
             lift: lift.copied().unwrap_or(0.0),
         })
+    }
+
+    /// The equipment on the structures of `line`, for its bill.
+    pub fn on_line(&self, line: &ohl_line::Line) -> ohl_bom::equipment::OfLine {
+        if self.equipped.is_empty() {
+            return Default::default();
+        }
+        let versions = TypeVersions::of(line);
+        ohl_bom::equipment::OfLine::new(line, |s| Some(self.equipped(&versions, s)?.pieces.clone()))
     }
 
     /// The row of type `id`.

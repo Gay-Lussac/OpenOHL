@@ -712,16 +712,17 @@ pub fn plan_backgrounds(
 /// as the drawings read them, and the tables they place (item 2) and a
 /// set's `appendix` takes (item 3), made from `line` as read, the
 /// project's check reports, `ground` (none: the structures' heights above
-/// their bases), the wire `library` and the parts library `parts` (or why
-/// there is none); a line file has no annotations and no reports.
+/// their bases), the wire `library`, the parts library `parts` (or why
+/// there is none) and the `equipment` on the structures; a line file has no annotations and no reports.
 pub fn sheet_annotations(
     file: &Path,
     line: &ohl_line::Line,
     ground: Option<&ohl_terrain::Terrain>,
-    (appendix, library, parts): (
+    (appendix, library, parts, equipment): (
         &[String],
         &ohl_cables::Library,
         Result<&ohl_bom::parts::PartsLibrary, &str>,
+        &ohl_bom::equipment::OfLine,
     ),
 ) -> Result<
     (
@@ -758,6 +759,7 @@ pub fn sheet_annotations(
             }),
             Some(library),
             parts,
+            equipment,
         );
         println!(
             "  tables on the sheets: {} source{} read ({:.0?})",

@@ -120,6 +120,21 @@ Built, in active development (not approved yet): roadmap O17, *Mark up to date t
 - **A mark about one's own check stays on that computer**: a check run on the server that has gone stale is told to who ran it.
 - **The web viewer** changes nothing, this neither.
 
+## 2026-12-27 (equipment in OHL-Design's 3D view and in the line's bill)
+
+Built, in active development (not approved yet): the rest of roadmap O21's second open point.
+[3D view](../user-guide/desktop-app.md#equipment-on-the-structures), [bill](../user-guide/bom-and-cost.md#equipment).
+
+- **One drawing for both programs:** the box, its faces and its colour come from one place, which OHL-Structure uses too.
+- **No type is read for it.** The equipment is kept in the list of the types made when a project opens. Where no type has any,
+  one question per layer is all it costs. Measured on 20 000 lattice towers: 2.8 ms to list them for the view without equipment, 7 ms with
+  two pieces on every one; no difference in the time of a frame.
+- **Counted by name and weight**, on the line, on the sheets and in **Bill of materials › Parts…**, always of the line as it is. A
+  piece without a weight is said, never counted as 0. The weight stays out of the steel's mass.
+- **No price, and not in the exchange file:** both would need a new version of their file. The items stand among those without a price.
+- **Not looked at by the line's checks**: not on the safe side for the internal clearances, where a wire can come closer to a box
+  than to the members. The guide says so and what to do; the check itself does not say it yet (open point in the roadmap).
+
 ## 2026-12-27 (foundations: the bond along a pile's axis, laps, how a slab bends)
 
 Built, in active development (not approved yet). Theory: [What the ground holds on a

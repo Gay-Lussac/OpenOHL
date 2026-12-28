@@ -12,6 +12,7 @@ The **bill of materials** lists what a line is built from: structures by type an
 | Jumpers | Their cut length if given, else the chord between the clamps plus the parabolic slack \\( 8 d^2 / 3 c \\) for the sag \\( d \\) over the chord \\( c \\); times the jumper's bundle. |
 | Spacers | Bundles only: along each span one spacer every `spacer_interval` (\\( \lceil L / s \rceil - 1 \\) per span). |
 | Dampers | `dampers_per_span` per subconductor and span, every section. |
+| Equipment | The pieces fixed to the structures ([`[[equipment]]`](structure-library.md#equipment) of their types), by name and weight; a piece without a name as *equipment 1 of type …*. Its weight is in no structure's steel mass, and a cost file has no price for it ([Equipment](#equipment)). |
 | Spans | Spans between two structures (pairs of structures next to each other in a section), for the stringing labour. |
 
 The wire lengths are cut lengths: no sag or waste allowance is added to them. A stringing allowance given in the cost file ([`[order]`](#order-lengths-and-drums)) is shown as its own **order length** beside them; the cut lengths never change.
@@ -137,7 +138,7 @@ than the wire).
 
 ### What it says, and how
 
-Plans & sheets › **Bill of materials › Wires…** opens a window with the wires' part of the bill — the categories `wire` and `stringing` — its total and its items without a price. Structures, insulators and hardware are counted by `ohl bom` only: the application does not offer them yet (what the structures and insulator assemblies are built from, part by part: **Bill of materials › Parts…**, [Parts](#parts)). The project's first `.ohlcost` file (copied in from next to the project when it opens), or the first next to a line file, is used; **Choose…** picks another, **No prices** shows quantities only. It is computed in the background from the line as it is (the model is not changed); **Run** (the window's footer, bottom left) after edits. **Export CSV…** writes the table.
+Plans & sheets › **Bill of materials › Wires…** opens a window with the wires' part of the bill — the categories `wire` and `stringing` — its total and its items without a price. Structures, insulators and hardware are counted by `ohl bom` only, equipment there and in **Bill of materials › Parts…** ([Equipment](#equipment)): this window does not offer them (what the structures and insulator assemblies are built from, part by part: **Bill of materials › Parts…**, [Parts](#parts)). The project's first `.ohlcost` file (copied in from next to the project when it opens), or the first next to a line file, is used; **Choose…** picks another, **No prices** shows quantities only. It is computed in the background from the line as it is (the model is not changed); **Run** (the window's footer, bottom left) after edits. **Export CSV…** writes the table.
 
 The table shows the **total length** per wire type and role. **Options › Lengths per section** (a tick; the menu stays open) shows the [wire lengths per section](#wire-lengths-per-section) instead: one row per section and jumper with its first and last structure, wire type, role, spans, wires, the cut length per wire and the section's total, the temperature and the method. Sort by any column and **Group by** *Wire type* (or *Role*) to see which sections go onto the same drums; the totals per wire type and role stay under the table. A row clicked selects the section's spans (or the jumper) and brings the views to it. The table's **Export CSV…** writes the rows shown; **Full report (CSV)…** writes every section and jumper and the totals, as `ohl bom --wires-csv` does. Untick to go back to the totals.
 
@@ -273,7 +274,7 @@ out of the library on purpose, and said.*
 | Control | Default | What it does — and what it changes |
 |---|---|---|
 | **Bill of materials: user guide ↗** | — | Opens this section. |
-| **Show: Parts, Foundations** | Parts | The bill of the parts, or [of the foundations](#foundations). |
+| **Show: Parts, Foundations, Equipment** | Parts | The bill of the parts, [of the foundations](#foundations) or [of the equipment](#equipment). |
 | **Parts library:** *files* | the project's own, else the `.ohlparts` files next to the line | Where the parts come from (*(the project's)* or *(next to the line)*). Without one the window says how to make one. |
 | **Parts library…** | — | Opens Project › Structures › [Parts library](library-editors.md#the-parts-library) to edit it; saved, the window says the bill is out of date. |
 | **Bill of:** | the whole line | A route instead: the structures on it (a structure on several routes is in each route's bill, once in the line's). The notes kept are those of its structures and the library's. |
@@ -318,7 +319,7 @@ the entry.
 
 | Control | Default | What it does |
 |---|---|---|
-| **Show: Parts, Foundations** | Parts | Which bill the window shows. |
+| **Show: Parts, Foundations, Equipment** | Parts | Which bill the window shows. |
 | **Bill of:** | the whole line | A route instead, as for the parts. Nothing is counted again for it. |
 | **Per structure** | off | One row per structure; else one per item over all of them. |
 | **Run** | — | Counts the foundations of the whole line from their files. The line is not solved and not changed. 5000 foundations take well under a second. |
@@ -356,6 +357,45 @@ Never counted: excavation, blinding concrete, fill, waste, and micropiles with
 their steel and grout. The comparison with another line, the exchange file and
 `ohl parts` hold no foundations. Whether a foundation holds its structure,
 only [OHL-Foundations](foundations-app.md) says.
+
+### Equipment
+
+*Built, in active development (not approved yet).* **Show: Equipment** at the
+top of the window lists what is fixed to the structures beside their strings: a
+switch, an antenna, a platform. It is typed in the structure's type, in
+OHL-Structure ([Loads › Equipment…](structure-loads.md#equipment-fixed-to-the-structure)).
+No parts library is needed, and there is nothing to run: the table is always of
+the line as it is.
+
+![The window Bill of materials: parts showing the equipment of an invented line: two antennas of 1.5 kN and two switches without a weight, with the pieces, the weight together and the structures; under the table all of it together and what has no weight](../images/structures/bom-equipment.png)
+
+*The example line with two invented pieces on one of its structure types.*
+
+| Control | Default | What it does |
+|---|---|---|
+| **Show: Parts, Foundations, Equipment** | Parts | Which bill the window shows. |
+| **Bill of:** | the whole line | A route instead, as for the parts. |
+| **Per structure** | off | One row per structure and piece; else one per name and weight over all of them. |
+| **Export CSV…** | — | The rows shown. |
+| a **row** | — | Selects its structures and brings the views to them. |
+
+| Column | Unit | What |
+|---|---|---|
+| **Structure** (per structure) | — | The structure it is on. |
+| **Equipment** | — | Its name. A piece without one is called after its place in the list of its type: *equipment 2 of type …*. |
+| **Weight of one [kN]** | kN | With its brackets, as typed; `-`: not given, never taken as 0. |
+| **Pieces** | — | How many. Pieces of one name but of different weights stand in rows of their own. |
+| **Weight together [kN]** | kN | Pieces × weight of one. |
+| **Structures** | — | How many structures have it; hover for their names. |
+
+Under the table: all pieces and their weight together, and the names of those
+without a weight. This weight is not in the mass of any structure's steel.
+
+`ohl bom` lists the same rows under `equipment`, without a price: they stand
+under *No price in the cost file*. A cost file cannot price them one by one; an
+amount for them goes into a `[[fixed]]` item. The tables of the [plan and
+profile sheets](profile-sheets.md) list equipment too. The comparison with
+another line, the exchange file and `ohl parts` do not hold it.
 
 ### Compared with another line: what to order, dismantle and re-use
 
@@ -501,7 +541,7 @@ ohl bom examples/synthetic-line/synthetic-line-typed.ohl.json \
 
 The text printed also has the order lengths (with an allowance) and the [drum proposal](#the-drum-proposal) (with a maximum length).
 
-The CSV columns: `category,item,quantity,unit,unit_price,amount,currency`, one row per line of the table and a `total` row when priced (the order lengths are not in it: they are in `--wires-csv` and the JSON). Categories: `structures`, `foundations`, `erection`, `insulators`, `wire`, `stringing`, `hardware`, `fixed`. The JSON holds the whole bill (also the cut length of every span of every section) and the estimate; each of its `sections` has `section`, `cable`, `role`, `from`, `to`, `bundle`, `spans_m`, `temperature`, `method`, `length_per_wire_m` and `length_m`, each of its `jumpers` `jumper`, `cable`, `from`, `to`, `bundle`, `method`, `length_per_wire_m` and `length_m` (`role`, `from`, `to`, the two lengths and `jumpers` added 2026-12-02). With an allowance, the sections and jumpers also have `order_length_per_wire_m` and `order_length_m`, `cables` `order_length_m`, the estimate's `wire` and `stringing` lines `order_quantity`, and the bill `allowances` (per wire type `tail_m`, `percent`); with a maximum length, the bill has `drums`: `limits` (`cable`, `max_length_m`, `source`, `replaced_m`, `lengths`), `drums` (`number`, `cable`, `max_length_m`, `pieces` — `kind`, `id`, `wire`, `piece`, `pieces`, `length_m` —, `used_m`, `spare_m`), `joints` and `without_limit`. Without them these fields are left out (the JSON as before). With `jumper_overlap` (2026-12-02), a jumper has `overlap_m`, `pieces` (2) and `piece_length_m`, and the bill `jumper_overlaps` (per wire type, m); a drum's piece of a chain has `sections`, `through` and `jumpers`, a jumper's half `halves: true`, and the drum proposal `cuts`.
+The CSV columns: `category,item,quantity,unit,unit_price,amount,currency`, one row per line of the table and a `total` row when priced (the order lengths are not in it: they are in `--wires-csv` and the JSON). Categories: `structures`, `foundations`, `erection`, `insulators`, `wire`, `stringing`, `hardware`, `equipment`, `fixed`. The JSON holds the whole bill (also the cut length of every span of every section) and the estimate; each of its `sections` has `section`, `cable`, `role`, `from`, `to`, `bundle`, `spans_m`, `temperature`, `method`, `length_per_wire_m` and `length_m`, each of its `jumpers` `jumper`, `cable`, `from`, `to`, `bundle`, `method`, `length_per_wire_m` and `length_m` (`role`, `from`, `to`, the two lengths and `jumpers` added 2026-12-02). With an allowance, the sections and jumpers also have `order_length_per_wire_m` and `order_length_m`, `cables` `order_length_m`, the estimate's `wire` and `stringing` lines `order_quantity`, and the bill `allowances` (per wire type `tail_m`, `percent`); with a maximum length, the bill has `drums`: `limits` (`cable`, `max_length_m`, `source`, `replaced_m`, `lengths`), `drums` (`number`, `cable`, `max_length_m`, `pieces` — `kind`, `id`, `wire`, `piece`, `pieces`, `length_m` —, `used_m`, `spare_m`), `joints` and `without_limit`. Without them these fields are left out (the JSON as before). With `jumper_overlap` (2026-12-02), a jumper has `overlap_m`, `pieces` (2) and `piece_length_m`, and the bill `jumper_overlaps` (per wire type, m); a drum's piece of a chain has `sections`, `through` and `jumpers`, a jumper's half `halves: true`, and the drum proposal `cuts`.
 
 `--wires-csv` writes the wire lengths per section: `kind,id,from_structure,to_structure,cable,role,spans,wires,length_per_wire_m,length_m,temperature_c,method,estimate,order_length_per_wire_m,order_length_m,jumper_overlap_m,pieces,piece_length_m` — a `section` row per section (`estimate` `yes` for chords), a `jumper` row per jumper (no spans, no temperature), then a `total` row per wire type and role (its sections' spans; `estimate` `yes` if one of its sections is). The two order lengths (added 2026-12-02) are empty without an allowance; the last three (added 2026-12-02: a jumper's overlap, `2` pieces per wire and each piece's length) are empty without `jumper_overlap` (and on section and total rows). Lengths in metres, unrounded.
 

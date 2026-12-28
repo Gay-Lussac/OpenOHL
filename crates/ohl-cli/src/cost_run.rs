@@ -198,6 +198,7 @@ fn cables(library: Option<&PathBuf>) -> Result<ohl_cables::Library, String> {
 /// `ohl bom`.
 pub fn bom(args: &BomArgs) -> Result<(), String> {
     let mut line = crate::project::load_line(&args.file)?;
+    let mut equipment = ohl_bom::equipment::OfLine::default();
     if ohl_session::libraries::needed(&line) {
         let (types, ins) = libraries(
             &args.file,
@@ -205,6 +206,8 @@ pub fn bom(args: &BomArgs) -> Result<(), String> {
             args.insulators.as_ref(),
         )?;
         line = line.resolve(&types, &ins).map_err(|e| e.to_string())?;
+        let versions = ohl_loads::route_types::TypeVersions::of(&line);
+        equipment = ohl_bom::equipment::OfLine::read(&line, &types, |s| versions.type_of(s));
     }
     let library = cables(args.library.as_ref())?;
     let cost = args
@@ -217,7 +220,8 @@ pub fn bom(args: &BomArgs) -> Result<(), String> {
         .map(|c| c.hardware.clone())
         .unwrap_or_default();
     let order = cost.as_ref().map(|c| c.order.clone()).unwrap_or_default();
-    let bom = ohl_bom::bill_of_materials_ordered(&line, &library, &hardware, &order);
+    let bom = ohl_bom::bill_of_materials_ordered(&line, &library, &hardware, &order)
+        .with_equipment(&line, &equipment);
     let estimate = ohl_bom::CostEstimate::new(bom, cost.as_ref());
     print!("{}", estimate.text());
     if let Some(path) = &args.csv {

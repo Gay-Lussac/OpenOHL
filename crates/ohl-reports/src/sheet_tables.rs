@@ -66,8 +66,9 @@ pub fn offered_appendix(session: Option<&Session>) -> Vec<(String, String)> {
 /// saved), the check reports of `session` (none: a line file), the
 /// ground `ground` (none: heights above the structures' bases), the
 /// wire library `library` (the bill in full's wire lengths; none: that
-/// bill not made, said) and the parts library `parts` (the bill of
-/// parts; else why there is none); a source that cannot be made says why.
+/// bill not made, said), the parts library `parts` (the bill of
+/// parts; else why there is none) and the `equipment` on the structures; a
+/// source that cannot be made says why.
 ///
 /// Expected cost: the line's state fingerprinted once when a report is
 /// asked for (one hash per object), a report's rows read; the bill and the
@@ -79,19 +80,20 @@ pub fn tables(
     ground: Option<Ground<'_>>,
     library: Option<&ohl_cables::Library>,
     parts: Result<&ohl_bom::parts::PartsLibrary, &str>,
+    equipment: &ohl_bom::equipment::OfLine,
 ) -> Tables {
     let mut now = None;
     let mut out = Tables::new();
     for key in keys {
         let made = match Source::parse(key) {
             None => Err(format!("unknown source \"{key}\"")),
-            Some(Source::Bom) => Ok(bom(line)),
+            Some(Source::Bom) => Ok(bom(line, equipment)),
             Some(Source::Heights) => Ok(heights(line, ground)),
             Some(Source::Parts) => parts
                 .map(|lib| parts_table(line, lib))
                 .map_err(str::to_owned),
             Some(Source::Bill) => library
-                .map(|l| bill(line, l))
+                .map(|l| bill(line, l, equipment))
                 .ok_or_else(|| "no wire library to count the wires' lengths with".into()),
             Some(Source::Report(name)) => match session {
                 None => Err("check reports are kept in a project, not in a line file".into()),
@@ -126,13 +128,18 @@ pub fn tables(
 /// counts it without a cost file ([`ohl_bom::bill_of_materials`]): the
 /// structures by type and extension, the insulator assemblies, the wire
 /// lengths by cable and role (cut lengths, every subconductor), the
-/// spans; what was estimated or left out said, and the hardware (counted
+/// `equipment` on the structures, the spans; what was estimated or left out said, and the hardware (counted
 /// with a cost file only) said as left out.
 ///
 /// Expected cost: one still-air solve per section (a few milliseconds
 /// each).
-pub fn bill(line: &Line, library: &ohl_cables::Library) -> SheetTable {
-    let b = ohl_bom::bill_of_materials(line, library, &ohl_bom::cost::Hardware::default());
+pub fn bill(
+    line: &Line,
+    library: &ohl_cables::Library,
+    equipment: &ohl_bom::equipment::OfLine,
+) -> SheetTable {
+    let b = ohl_bom::bill_of_materials(line, library, &ohl_bom::cost::Hardware::default())
+        .with_equipment(line, equipment);
     let mut t = Table::new(vec![
         Column::text("Part"),
         Column::text("Item"),
@@ -172,6 +179,15 @@ pub fn bill(line: &Line, library: &ohl_cables::Library) -> SheetTable {
             format!("{} counted", c.items),
         ]);
     }
+    for e in &b.equipment {
+        t.row(vec![
+            "equipment".into(),
+            e.words(),
+            e.count.to_string(),
+            "pcs".into(),
+            e.structures.join(", "),
+        ]);
+    }
     t.row(vec![
         "spans".into(),
         String::new(),
@@ -198,8 +214,9 @@ pub fn bill(line: &Line, library: &ohl_cables::Library) -> SheetTable {
 }
 
 /// The bill of materials of the structures, a row per structure and
-/// part: merged on a sheet over the structures it holds.
-pub fn bom(line: &Line) -> SheetTable {
+/// part, the `equipment` fixed to them too: merged on a sheet over the
+/// structures it holds.
+pub fn bom(line: &Line, equipment: &ohl_bom::equipment::OfLine) -> SheetTable {
     let mut notes = Vec::new();
     let parts = ohl_bom::structure_parts(line, &mut notes);
     let mut t = Table::new(vec![
@@ -227,6 +244,15 @@ pub fn bom(line: &Line) -> SheetTable {
                 "insulator assembly".into(),
                 i.id.clone(),
                 i.count.to_string(),
+                p.structure.clone(),
+            ]);
+            of.push(p.structure.clone());
+        }
+        for e in equipment.count(line.structure(&p.structure)) {
+            t.row(vec![
+                "equipment".into(),
+                e.words(),
+                e.count.to_string(),
                 p.structure.clone(),
             ]);
             of.push(p.structure.clone());
@@ -1093,6 +1119,7 @@ mod tests {
             None,
             None,
             Err("no parts library"),
+            &Default::default(),
         );
         assert_eq!(t["report:r1"].as_ref().unwrap().out_of_date, None);
         let gone = t["report:gone"].as_ref().unwrap_err();
@@ -1125,6 +1152,7 @@ mod tests {
             None,
             None,
             Err("no parts library"),
+            &Default::default(),
         );
         let stale = t["report:r1"]
             .as_ref()
@@ -1141,12 +1169,56 @@ mod tests {
             None,
             None,
             Err("no parts library"),
+            &Default::default(),
         );
         assert!(t["report:r1"].is_err());
         let offered: Vec<String> = offered(Some(&s)).into_iter().map(|o| o.0).collect();
         assert_eq!(offered, ["bom", "parts", "heights", "report:r1"]);
         drop(s);
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// The equipment on the structures, in the table of the sheet's
+    /// structures (a row on each) and in the bill in full (added up, its
+    /// weight said).
+    #[test]
+    fn equipment_on_the_sheets() {
+        use ohl_bom::equipment::{OfLine, Piece};
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let line =
+            Line::load(&root.join("examples/synthetic-line/synthetic-line.ohl.json")).unwrap();
+        let library = ohl_cables::Library::load(&root.join("libraries/cables")).unwrap();
+        let on = OfLine::new(&line, |s| {
+            let piece = Piece {
+                name: "Switch".into(),
+                named: true,
+                weight: Some(2000.0),
+            };
+            ["T2", "T4"]
+                .contains(&s.id.as_str())
+                .then(|| [piece].into())
+        });
+        let rows = |t: &SheetTable| -> Vec<Vec<String>> {
+            let all = t.table.rows.iter().map(|(r, _)| r.clone());
+            all.filter(|r| r[0] == "equipment").collect()
+        };
+        let sheet = bom(&line, &on);
+        assert_eq!(
+            rows(&sheet),
+            ["T2", "T4"].map(|s| ["equipment", "Switch, 2 kN each", "1", s].map(str::to_owned))
+        );
+        assert_eq!(
+            sheet.structures.as_ref().unwrap().len(),
+            sheet.table.rows.len()
+        );
+        let full = bill(&line, &library, &on);
+        assert_eq!(
+            rows(&full),
+            [["equipment", "Switch, 2 kN each", "2", "pcs", "T2, T4"].map(str::to_owned)]
+        );
+        assert!(full.table.caption.contains("2 pieces, 4 kN together"));
+        let without = bill(&line, &library, &OfLine::default());
+        assert!(rows(&without).is_empty() && !without.table.caption.contains("equipment"));
     }
 
     /// The material lists: one per structure of the line, each assembly
@@ -1160,7 +1232,7 @@ mod tests {
         .unwrap();
         let m = materials(&line);
         assert_eq!(m.len(), line.structures.len());
-        let bom = bom(&line);
+        let bom = bom(&line, &Default::default());
         let strung: usize = m
             .values()
             .flat_map(|x| &x.assemblies)
@@ -1274,9 +1346,18 @@ mod tests {
             "{said}"
         );
         let keys = vec!["parts".to_owned()];
-        let made = tables(&keys, &line, None, None, None, Ok(&lib));
+        let none = ohl_bom::equipment::OfLine::default();
+        let made = tables(&keys, &line, None, None, None, Ok(&lib), &none);
         assert!(made["parts"].is_ok());
-        let made = tables(&keys, &line, None, None, None, Err("no parts library"));
+        let made = tables(
+            &keys,
+            &line,
+            None,
+            None,
+            None,
+            Err("no parts library"),
+            &none,
+        );
         assert_eq!(made["parts"].as_ref().unwrap_err(), "no parts library");
     }
 

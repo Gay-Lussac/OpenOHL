@@ -52,6 +52,7 @@ mod drawings;
 mod edit;
 mod editors;
 mod electric_field;
+mod equipment_bill;
 mod export_form;
 mod field_common;
 mod field_envelope;

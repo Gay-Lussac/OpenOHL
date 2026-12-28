@@ -1263,6 +1263,7 @@ pub fn sheet_tables(
         }),
         Some(&model.library),
         parts.as_ref().map_err(String::as_str),
+        &model.type_index.on_line(&model.line),
     )
 }
 

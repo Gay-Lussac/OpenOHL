@@ -657,7 +657,7 @@ shared like any edit.
 
 | Table | Its rows | On which sheets |
 |---|---|---|
-| **Bill of materials of the sheet's structures** | per structure type (and extension) and per insulator assembly of the structures the sheet holds: the count and which structures; alike rows added up | on **every sheet** of the route, each with its own structures |
+| **Bill of materials of the sheet's structures** | per structure type (and extension), per insulator assembly and per piece of [equipment](bom-and-cost.md#equipment) of the structures the sheet holds: the count and which structures; alike rows added up | on **every sheet** of the route, each with its own structures |
 | **Bill of parts of the sheet's structures** (built 2026-12-13, in active development, not approved yet) | per part of the structures the sheet holds, from the project's [parts library](bom-and-cost.md#parts) (their types, extensions and insulator assemblies opened down to parts): the quantity in its unit and which structures; alike rows added up; how many notes on what the library does not give, under its title; no parts library: said instead of the table | on every sheet, each with its own |
 | **Heights of the sheet's structures** | per structure the sheet holds: its type, the ground under it, its top and its height above the ground (as the [Structure heights report](reports.md) computes them; without a ground surface above its base, said in the title) | on every sheet, each with its own |
 | **Check report "name"** — one per report saved on the branch | the report's rows over the whole line, in the columns of the check's own results table ([below](#a-check-reports-columns)); a plugin's check the first eight plain fields (by name) of the longest list in its results, else its result in one line. The title says the check, the report's name, its status, date and author | on the sheet it was placed on, **continued on the next sheets** |
@@ -964,7 +964,8 @@ set's first sheet, in the template's frame and title block:
   in the order ticked, each whole and continued over as many pages as it
   needs ("continued on sheet A2"). Offered: the **bill of materials of the
   line in full** (the structures by type, the insulator assemblies, the
-  wires' cut lengths by cable and role, every subconductor, the spans — as
+  wires' cut lengths by cable and role, every subconductor, the
+  [equipment](bom-and-cost.md#equipment) on the structures, the spans — as
   Lines › Bill of materials counts them without a cost file; the
   hardware, counted only with a cost file, is said as left out), the
   **bill of materials of the structures** and **their heights** (over

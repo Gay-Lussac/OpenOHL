@@ -717,7 +717,7 @@ fn pictures_of_the_foundations() {
     let ctx = h.ctx.clone();
     let r = h.state_mut().ready().unwrap();
     r.parts.open(&r.model);
-    r.parts.show_foundations = true;
+    r.parts.show = crate::parts_bill::Show::Foundations;
     r.parts.foundations.run(&r.model, &ctx);
     until(&mut h, |r| r.parts.foundations.job.generation == 1);
     let title = "Bill of materials: parts";
