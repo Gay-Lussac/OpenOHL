@@ -19,7 +19,8 @@ use crate::{AttachmentLoad, BrokenLoads, CaseLoads, FlexibleLoads};
 /// 10, the safe side): per set a section may be under but is not drawn
 /// with, the set in words, the line preferring it
 /// ([`ohl_line::Line::preferring`]) and the structures where a section
-/// taken otherwise there hangs — computed again under it, the worst
+/// taken otherwise there hangs, or a jumper so taken puts a load of its own
+/// (`jumper_sets`) — computed again under it, the worst
 /// kept ([`keep_worst`]). None: one set for every section.
 pub fn load_variants(line: &ohl_line::Line) -> Vec<(String, ohl_line::Line, BTreeSet<String>)> {
     if !line.has_route_parameters() {
@@ -40,6 +41,8 @@ pub fn load_variants(line: &ohl_line::Line) -> Vec<(String, ohl_line::Line, BTre
             .map(|(k, s)| (line.structures[k].id.clone(), s))
             .collect()
     };
+    let of_jumpers = crate::jumper_sets::of(line, &sets);
+    let loading = crate::each_set::jumpers_loading(line);
     for i in 0..sets.sets.len() {
         let library = sets.sets[i].0.library;
         let structures: Vec<&String> = versions
@@ -49,6 +52,7 @@ pub fn load_variants(line: &ohl_line::Line) -> Vec<(String, ohl_line::Line, BTre
             .collect();
         if structures.is_empty()
             && !(0..line.sections.len()).any(|k| sets.own[k].contains(&i) && sets.governing(k) != i)
+            && !(of_jumpers.iter()).any(|own| own.contains(&i) && own[0] != i)
         {
             continue;
         }
@@ -58,6 +62,17 @@ pub fn load_variants(line: &ohl_line::Line) -> Vec<(String, ohl_line::Line, BTre
             .filter(|&k| theirs.sets[theirs.governing(k)].0 != sets.sets[sets.governing(k)].0)
             .flat_map(|k| crate::section_structures(line, &line.sections[k].id))
             .collect();
+        // The jumpers taken otherwise there, by id.
+        let otherwise: BTreeSet<&str> = (line.jumpers.iter().zip(&of_jumpers))
+            .zip(crate::jumper_sets::of(&variant, &theirs))
+            .filter(|((_, a), b)| sets.sets[a[0]].0 != theirs.sets[b[0]].0)
+            .map(|((j, _), _)| j.id.as_str())
+            .collect();
+        at.extend(
+            (loading.iter())
+                .filter(|(_, js)| js.iter().any(|j| otherwise.contains(j)))
+                .map(|(s, _)| (*s).to_owned()),
+        );
         at.extend(structures.into_iter().cloned());
         if !at.is_empty() {
             out.push((sets.words(i), variant, at));
@@ -115,8 +130,17 @@ fn parameters_loads_note(line: &ohl_line::Line, flexible: bool) -> Option<String
         return Some(head);
     }
     let again: Vec<String> = again.into_iter().collect();
+    let of_jumpers = crate::jumper_sets::of(line, &sets);
+    let between = (crate::each_set::jumpers_loading(line).values().flatten()).any(|id| {
+        (line.jumpers.iter().zip(&of_jumpers)).any(|(j, own)| j.id == **id && own.len() > 1)
+    });
+    let or_jumper = if between {
+        ", or a jumper between such routes puts a load of its own,"
+    } else {
+        ""
+    };
     let mut out = format!(
-        "{head} {} structure(s) where a section on routes of different parameters hangs \
+        "{head} {} structure(s) where a section on routes of different parameters hangs{or_jumper} \
          computed again under each other set of their sections (every such section under \
          it), the worse kept with its loads and named in the structure's notes (the \
          safe side): {}.",

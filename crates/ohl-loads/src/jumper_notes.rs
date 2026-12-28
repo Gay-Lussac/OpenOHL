@@ -148,6 +148,7 @@ fn named(of: BTreeMap<(&str, u32), Vec<&str>>) -> String {
 ///
 /// Expected cost: one walk through the sections and the jumpers.
 pub fn clearance_note(line: &Line, on: &dyn Fn(&str, &str) -> bool) -> Option<String> {
+    let line = &*crate::jumper_sets::with_loads(line, JumperLoads::Estimate)?;
     let Clamps {
         suspension,
         tension,
@@ -191,13 +192,15 @@ fn held_on_their_way<'a>(line: &'a Line, at: &dyn Fn(&str) -> bool) -> Vec<&'a s
 /// holds for, NOT ON THE SAFE SIDE, in one note: the clamps on strings that
 /// carry a jumper, the jumpers whose ends lack what a string or post on their
 /// way does not take. None: no such jumper, or the line takes the jumpers' own
-/// pull.
+/// pull. With parameters per route: the jumpers on routes that take the
+/// estimate.
 ///
 /// The sizes are those of the trial in the theory (invented line, 500 Pa).
 ///
 /// Expected cost: one walk through the sections and the jumpers.
 pub fn estimate_note(line: &Line, at: &dyn Fn(&str) -> bool) -> Option<String> {
     let mut parts = Vec::new();
+    let line = &*crate::jumper_sets::with_loads(line, JumperLoads::Estimate)?;
     let Clamps {
         suspension,
         tension,

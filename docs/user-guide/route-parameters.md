@@ -81,7 +81,11 @@ first, then the routes' in their order), and:
   routes (every such section under it), and keep the **larger usage**,
   with its loads; the structure's notes name the set that governs it
   ("Parameters per route: under route B's parameters — the larger
-  usage, kept") and say the other's usage. Where several such sections
+  usage, kept") and say the other's usage. A **jumper's own load** (on a
+  string that holds it, a post or a point without a section) is taken with the
+  parameters of its route, and with **each** of the two where it joins wires of
+  two routes, the worse kept and named (since 2026-12-28; before, the
+  line's: compute the loads of such lines again). Where several such sections
   hang at one structure, each is also taken **under a set of its own**, in every
   combination ("under the line's parameters (S1) and route B's parameters
   (S2)", since 2026-12-25), and the worst is kept in the same way. At most 64

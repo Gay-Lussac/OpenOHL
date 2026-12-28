@@ -125,6 +125,7 @@ pub mod each_set;
 pub mod equipment;
 mod feet;
 pub mod jumper_notes;
+mod jumper_sets;
 // The structures' stiffness for the line's coupled solve (in active
 // development: the structure loads, and the checks through
 // `check_level`).
@@ -2464,8 +2465,9 @@ pub fn structure_loads_at(
     // The jumpers' own pull on their clamps with a bending stiffness only
     // estimated (k · EI_max, conservative for the swing, not for the
     // pull): said with every case (2026-11-08).
-    if line.solver.jumper_loads == ohl_line::JumperLoads::Pull {
-        let estimated: Vec<&str> = line
+    // (Of the jumpers on routes that take it.)
+    if let Some(pull) = jumper_sets::with_loads(&line, ohl_line::JumperLoads::Pull) {
+        let estimated: Vec<&str> = pull
             .jumpers
             .iter()
             .filter(|j| j.bending_stiffness.is_none() && j.tension.is_none())
@@ -2486,7 +2488,8 @@ pub fn structure_loads_at(
     }
     // A post's clamp: the jumpers' moment the rod's, their forces
     // estimated (2026-11-14).
-    set_notes.extend(ohl_line::post::moment_with_estimate_note(&line));
+    let estimate = jumper_sets::with_loads(&line, ohl_line::JumperLoads::Estimate);
+    set_notes.extend(estimate.and_then(|l| ohl_line::post::moment_with_estimate_note(&l)));
     // What the estimate of the jumpers' loads leaves out; a jumper held from
     // a point of no structure (2026-12-28).
     set_notes.extend(jumper_notes::estimate_note(&line, &|_| true));
@@ -3735,8 +3738,17 @@ fn loads_of_open(
     // string's force towards the clamp, half its weight and wind). On a
     // fixed post (2026-12-26): the jumper's force on the post's top, at the
     // post's base with its lever (its own weight and wind are added above).
-    for j in line.jumpers.iter().filter(|j| !j.supports().is_empty()) {
-        let shape = match ohl_line::jumper::solve_one_jumper(line, library, w, &solved, j) {
+    let jumpers = jumper_sets::lines(line);
+    let mut supported: Vec<(usize, &Line)> = (jumpers.iter())
+        .flat_map(|(under, on)| on.iter().map(|&k| (k, &**under)))
+        .filter(|(k, _)| !line.jumpers[*k].supports().is_empty())
+        .collect();
+    supported.sort_by_key(|(k, _)| *k);
+    for (k, under) in supported {
+        // (Solved under its routes' parameters.)
+        let j = &under.jumpers[k];
+        let solve = || ohl_line::jumper::solve_one_jumper(under, library, w, &solved, j);
+        let shape = match ohl_line::lookups::indexed(under, Some(library), solve) {
             Ok(shape) => shape,
             Err(e) => {
                 failed.push(format!("jumper {}: {e}", j.id));
@@ -3825,16 +3837,20 @@ fn loads_of_open(
                 .filter_map(|e| e.point())
                 .any(|p| !section_point(p) || fixed_post(p).is_some())
     };
-    if line.jumpers.iter().any(takes) {
-        let shapes = ohl_line::jumper::solve_jumpers(line, library, w, &solved);
+    for (under, on) in &jumpers {
+        let under = &**under;
+        if !on.iter().any(|&k| takes(&under.jumpers[k])) {
+            continue;
+        }
+        let shapes = ohl_line::jumper::solve_jumpers(under, library, w, &solved);
         // As the sections take them on their clamps: estimated, or the
         // jumpers' own pull ([`ohl_line::post::jumper_end_force`]).
-        let estimate = ohl_line::jumper::end_loads(line, w, |id| library.get(id));
+        let estimate = ohl_line::jumper::end_loads(under, w, |id| library.get(id));
         // The hinged posts holding jumpers only: every jumper's pull and
         // moment there summed, one solve of the post (2026-11-15).
         let mut on_hinged: BTreeMap<(String, String), HingedTop> = BTreeMap::new();
-        for (j, shape) in line.jumpers.iter().zip(shapes) {
-            if !takes(j) {
+        for (number, (j, shape)) in under.jumpers.iter().zip(shapes).enumerate() {
+            if on.binary_search(&number).is_err() || !takes(j) {
                 continue;
             }
             let shape = match shape {
@@ -3858,7 +3874,7 @@ fn loads_of_open(
                 let Some(point) = end.point() else {
                     continue;
                 };
-                let force = ohl_line::post::jumper_end_force(line, j, &shape, k, &estimate);
+                let force = ohl_line::post::jumper_end_force(under, j, &shape, k, &estimate);
                 if let Some((_, wire, post)) = fixed_post(point) {
                     let place = || Place {
                         structure: &point.structure,
@@ -3993,7 +4009,7 @@ fn loads_of_open(
                 top.moment,
                 top.pivot.as_ref(),
                 wind,
-                line.defaults.insulator_stiffness,
+                under.defaults.insulator_stiffness,
             ) {
                 Ok((members, (base, base_at, force, moment))) => {
                     for m in members {

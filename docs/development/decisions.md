@@ -8,6 +8,25 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (a jumper's own load is under the parameters of its route)
+
+Built, in active development (not approved yet). [Guide](../user-guide/route-parameters.md),
+[theory](../theory/route-parameters.md). No file format changes. A line without parameters per route: the same results.
+
+- **What was wrong:** what a jumper puts on a string that holds it, a post or a point without a section was computed with the line's own
+  criteria, also on a route with others. It could be **not on the safe side**, or too large. On an invented line whose route takes the
+  jumpers' own pull and a softer jumper, a point carried 29 N in place of 276 N in still air and 47 N in place of 328 N with wind; the string that
+  holds the jumper 371 N in place of 234 N. Loads sent to OHL-Structure and to the foundations came from the same place.
+- **A jumper between two routes** is taken under the parameters of each, the worse kept and named. On an invented line its string
+  carries 371 N by one route and 241 N by the other. OHL-Structure gets a load case for each.
+- **Which routes:** those of the sections at the jumper's two ends. Jumpers that hang on each other are taken together; one on no
+  section takes the routes of its structures.
+- **Where a section hangs at the same tower** that can also be under two sets, every combination is taken. Several such jumpers of one
+  section take one set at a time: NOT ON THE SAFE SIDE, said.
+- **The remarks on the jumpers' loads** (estimated, or their own pull with an estimated stiffness) now name the jumpers of the routes that
+  take that option; before, they followed the line's own option only.
+- **Compute the loads again** on lines whose routes have parameters of their own and jumpers with a load of their own.
+
 ## 2026-12-28 (parameters per route at calculation levels 3 and 4: the single breaks are of the set kept)
 
 Built, in active development (not approved yet). [Theory](../theory/route-parameters.md). No file format changes.

@@ -375,6 +375,20 @@ modelled for), the envelope may miss the mixed state.
   loads were those of the other set; no usage was wrong, each being worked out
   before the loads are put together).
 
+  **A jumper's own load** (since 2026-12-28, `ohl_loads::jumper_sets`): what its
+  support strings, a post or a point no section ends at take of it, with the
+  criteria of the routes of **the sections at its two ends** (the jumper's
+  stiffness and exit angle, the estimate or its own pull, the law of an oblique
+  wind, the strings' stiffness). Before, the line's own criteria were
+  taken whatever the route, too small or too large. With sections on routes of
+  different parameters at its two ends, or jumpers hanging on each other across
+  such routes, the loads are computed under **each** of the sets and the worse
+  is kept and named, as for a section. A jumper that ends on no section takes
+  the routes of the structures it ends at. (Conservative assumption: the
+  jumper is under one route's criteria as a whole, the worse of them; nobody
+  says which one it is built by.) What a jumper puts on a section's clamp is
+  solved with the section, under the section's set.
+
   **Each section under a set of its own** (since 2026-12-25,
   `ohl_loads::each_set`). Where several such sections hang at one structure,
   their loads add up, and each can pull hardest under a different route's
@@ -417,7 +431,8 @@ modelled for), the envelope may miss the mixed state.
   > at the same time, where the two cannot be taken apart: sections joined by a
   > common assembly or one hanging wire point (not two ending on a point fixed to
   > the structure), a spacer or a jumper that pulls on them; at one structure
-  > also those joined by a jumper whose own load it carries; every section at
+  > also those joined by a jumper whose own load it carries, and several such
+  > jumpers of one section; every section at
   > **calculation levels 3 and 4**, where each wire moves the structure and with
   > it the others; a structure whose type or insulators are in different versions
   > in the routes' libraries. These take one set at a time, all of them the same.

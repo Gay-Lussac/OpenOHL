@@ -41,20 +41,45 @@ use crate::{
 /// those with every section under one set at a time are among them.
 pub const MAX_STATES: usize = 64;
 
-/// The sections (their numbers) on routes of different parameters, by the
-/// structure they hang at.
-fn several_at<'a>(line: &'a Line, sets: &ParameterSets) -> BTreeMap<&'a str, Vec<usize>> {
-    let mut out: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+/// What at a structure may be under several sets.
+#[derive(Debug, Default)]
+struct Several<'a> {
+    /// The sections (their numbers) on routes of different parameters.
+    sections: Vec<usize>,
+    /// The jumpers with a load of their own there, between routes of
+    /// different parameters, with their sets ([`crate::jumper_sets`]).
+    jumpers: BTreeMap<&'a str, Vec<usize>>,
+}
+
+/// The structures with more than one section or jumper that may be under
+/// several sets.
+fn several_at<'a>(line: &'a Line, sets: &ParameterSets) -> BTreeMap<&'a str, Several<'a>> {
+    let mut out: BTreeMap<&str, Several> = BTreeMap::new();
     for (k, s) in line.sections.iter().enumerate() {
         if sets.own[k].len() < 2 {
             continue;
         }
         let at: BTreeSet<&str> = s.points.iter().map(|p| p.structure.as_str()).collect();
         for t in at {
-            out.entry(t).or_default().push(k);
+            out.entry(t).or_default().sections.push(k);
         }
     }
-    out.retain(|_, ks| ks.len() > 1);
+    let of_jumper = crate::jumper_sets::of(line, sets);
+    let between: HashMap<&str, Vec<usize>> = (line.jumpers.iter().zip(of_jumper))
+        .filter(|(_, own)| own.len() > 1)
+        .map(|(j, own)| (j.id.as_str(), own))
+        .collect();
+    if !between.is_empty() {
+        for (s, js) in jumpers_loading(line) {
+            for j in js {
+                if let Some(own) = between.get(j) {
+                    let of = out.entry(s).or_default();
+                    of.jumpers.insert(j, own.clone());
+                }
+            }
+        }
+    }
+    out.retain(|_, s| s.sections.len() + s.jumpers.len() > 1);
     out
 }
 
@@ -72,7 +97,8 @@ fn of_several_versions(line: &Line) -> BTreeSet<&str> {
 }
 
 /// The structures of `line` where several sections on routes of different
-/// parameters hang and their loads can be taken apart. None on a line of one
+/// parameters hang (or jumpers between such routes put a load of their own) and
+/// their loads can be taken apart. None on a line of one
 /// set.
 pub fn structures(line: &Line) -> BTreeSet<String> {
     if !line.has_route_parameters() {
@@ -87,13 +113,13 @@ pub fn structures(line: &Line) -> BTreeSet<String> {
 }
 
 /// Joins `a` and `b` in the union-find `parent`.
-fn join(parent: &mut [usize], a: usize, b: usize) {
+pub(crate) fn join(parent: &mut [usize], a: usize, b: usize) {
     let (a, b) = (root(parent, a), root(parent, b));
     parent[a.max(b)] = a.min(b);
 }
 
 /// The root of `k` in the union-find `parent`.
-fn root(parent: &[usize], mut k: usize) -> usize {
+pub(crate) fn root(parent: &[usize], mut k: usize) -> usize {
     while parent[k] != k {
         k = parent[k];
     }
@@ -248,7 +274,7 @@ impl<'a> Together<'a> {
 /// The jumpers of `line` with a load of their own at a structure, by the
 /// structure: their support clamps', and that of an end where no section ends
 /// or on a fixed post's clamp.
-fn jumpers_loading(line: &Line) -> HashMap<&str, Vec<&str>> {
+pub(crate) fn jumpers_loading(line: &Line) -> HashMap<&str, Vec<&str>> {
     let points: std::collections::HashSet<&ohl_line::SectionPoint> =
         line.sections.iter().flat_map(|s| &s.points).collect();
     let mut out: HashMap<&str, Vec<&str>> = HashMap::new();
@@ -291,7 +317,38 @@ pub fn notes(line: &Line, on: &dyn Fn(&str) -> bool, flexible: bool) -> Vec<Stri
     let mut apart = Vec::new();
     // Per reason, the structures.
     let mut whole: BTreeMap<&str, Vec<String>> = BTreeMap::new();
-    for (s, ks) in at {
+    // Some are jumpers.
+    let mut with_jumpers = false;
+    for (s, several) in at {
+        let ks = &several.sections;
+        let here: Vec<LoadSource> = (ks.iter())
+            .map(|&k| LoadSource::Section(line.sections[k].id.clone()))
+            .chain(
+                (jumpers.get(s).into_iter().flatten())
+                    .map(|j| LoadSource::Jumpers(vec![(*j).to_owned()])),
+            )
+            .collect();
+        // How many of a unit can be under a set of their own; a jumper with
+        // a section of the same sets counts with it.
+        let differ = |unit: &Vec<usize>| {
+            let with = |own: &Vec<usize>| {
+                (unit.iter().filter_map(|&k| ks.get(k))).any(|&s| sets.own[s] == *own)
+            };
+            let own = |k: usize| match &here[k] {
+                LoadSource::Jumpers(j) => several.jumpers.get(j[0].as_str()),
+                _ => None,
+            };
+            (unit.iter())
+                .filter(|&&k| k < ks.len() || own(k).is_some_and(|own| !with(own)))
+                .count()
+        };
+        let units = together.units(&here.iter().collect::<Vec<_>>());
+        let units_of = units.iter().filter(|u| differ(u) > 0).count();
+        let joined = units.iter().any(|u| differ(u) > 1);
+        if units_of < 2 && !joined {
+            continue;
+        }
+        with_jumpers |= !several.jumpers.is_empty();
         if flexible {
             let why = "at calculation levels 3 and 4 every wire of a structure moves it, and \
                        with it the others";
@@ -304,28 +361,24 @@ pub fn notes(line: &Line, on: &dyn Fn(&str) -> bool, flexible: bool) -> Vec<Stri
             whole.entry(why).or_default().push(s.to_owned());
             continue;
         }
-        let here: Vec<LoadSource> = (ks.iter())
-            .map(|&k| LoadSource::Section(line.sections[k].id.clone()))
-            .chain(
-                (jumpers.get(s).into_iter().flatten())
-                    .map(|j| LoadSource::Jumpers(vec![(*j).to_owned()])),
-            )
-            .collect();
-        let sections = |unit: &Vec<usize>| unit.iter().filter(|&&k| k < ks.len()).count();
-        let units = together.units(&here.iter().collect::<Vec<_>>());
-        if units.iter().filter(|u| sections(u) > 0).count() > 1 {
+        if units_of > 1 {
             apart.push(s.to_owned());
         }
-        if units.iter().any(|u| sections(u) > 1) {
+        if joined {
             let why = "some of them are joined by an assembly, a spacer or a jumper, and hang \
                        otherwise with each other's set";
             whole.entry(why).or_default().push(s.to_owned());
         }
     }
     let mut out = Vec::new();
+    let or_jumpers = if with_jumpers {
+        " or jumpers between such routes"
+    } else {
+        ""
+    };
     if !apart.is_empty() {
         out.push(format!(
-            "At {} structure(s) several such sections hang ({}): each also under a set of its own, \
+            "At {} structure(s) several such sections{or_jumpers} hang ({}): each also under a set of its own, \
              in every combination (at most {MAX_STATES} per load case), the worst kept (the safe \
              side).",
             apart.len(),
@@ -337,7 +390,8 @@ pub fn notes(line: &Line, on: &dyn Fn(&str) -> bool, flexible: bool) -> Vec<Stri
             .map(|(why, at)| format!("at {} structure(s) ({}): {why}", at.len(), list(at)))
             .collect();
         out.push(format!(
-            "NOT ON THE SAFE SIDE: several sections on routes of different parameters hang {} — \
+            "NOT ON THE SAFE SIDE: several sections on routes of different parameters{or_jumpers} \
+             hang {} — \
              these take one set at a time, all of them the same; what is left out: one of them \
              under one route's parameters and another under another's at the same time; why it can \
              be unsafe: their wires may each pull hardest under a different route's parameters, \
@@ -561,6 +615,9 @@ pub(crate) fn states_read(
         .collect();
     let naming = Naming {
         sets: &sets,
+        jumpers: (line.jumpers.iter().map(|j| j.id.as_str()))
+            .zip(crate::jumper_sets::of(line, &sets))
+            .collect(),
         index: &index,
         of_run: (runs.iter())
             .map(|r| (0..sets.sets.len()).find(|&i| sets.words(i) == r.words))
@@ -788,6 +845,8 @@ struct Naming<'a> {
     sets: &'a ParameterSets,
     /// The sections' numbers by id.
     index: &'a HashMap<&'a str, usize>,
+    /// The sets each jumper may be under, by id.
+    jumpers: HashMap<&'a str, Vec<usize>>,
     /// The set of each run.
     of_run: Vec<Option<usize>>,
 }
@@ -815,7 +874,20 @@ impl Naming<'_> {
                 }
             }
             if named.is_empty() {
-                // (A jumper between two sections of one set each.)
+                // A jumper between sections of one set each: it alone changes.
+                for s in &sources {
+                    let LoadSource::Jumpers(js) = s else { continue };
+                    for j in js {
+                        if let Some(own) = self.jumpers.get(j.as_str())
+                            && own.len() > 1
+                        {
+                            let set = run.filter(|i| own.contains(i)).unwrap_or(own[0]);
+                            named.push((set, format!("jumper {j}")));
+                        }
+                    }
+                }
+            }
+            if named.is_empty() {
                 let names: Vec<_> = sources.iter().map(|s| s.name()).collect();
                 named.push((run.unwrap_or(0), names.join(", ")));
             }

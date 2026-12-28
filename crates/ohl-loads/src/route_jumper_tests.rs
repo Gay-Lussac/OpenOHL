@@ -3,13 +3,21 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! What the routes' own parameters do to the loads beside the sections'
-//! (2026-12-28): the breaks shown at calculation level 3 are those of the set
-//! kept. Every line and value here is INVENTED.
+//! (2026-12-28): the breaks shown at calculation level 3 of the set kept, a
+//! jumper's own load under its route's parameters, a jumper between two
+//! routes under both. Every line and value here is INVENTED.
+
+use std::path::{Path, PathBuf};
 
 use ohl_weather::ObliqueLaw;
 
 use super::*;
 use crate::parameter_sets::{keep_worst, load_variants};
+
+fn library() -> ohl_cables::Library {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    ohl_cables::Library::load(&root.join("libraries/cables")).unwrap()
+}
 
 fn weather() -> Vec<WeatherCase> {
     ohl_weather::WeatherCases::parse(
@@ -19,6 +27,20 @@ fn weather() -> Vec<WeatherCase> {
     )
     .unwrap()
     .cases
+}
+
+fn cases() -> Vec<LoadCase> {
+    ["calm", "oblique"]
+        .map(|name| LoadCase {
+            name: name.into(),
+            ..LoadCase::from_weather(name)
+        })
+        .to_vec()
+}
+
+fn loads(line: &Line) -> Vec<CaseLoads> {
+    let budget = ohl_wirefe::default_fe_budget();
+    structure_loads(line, &library(), &weather(), &cases(), &budget).unwrap()
 }
 
 fn at<'a>(loads: &'a [AttachmentLoad], s: &str) -> Vec<&'a AttachmentLoad> {
@@ -113,4 +135,253 @@ fn the_breaks_of_a_flexible_structure_are_of_the_set_kept() {
         wrong += usize::from(shown(&kept) != shown(of));
     }
     assert_eq!(wrong, 0);
+}
+
+/// The example line with its jumper at T3 held by a string of its own, and a
+/// second one from S3's clamp to a wire point fixed to T3; "main" and "branch"
+/// its routes, "branch" with the parameters `p` makes of the line's.
+fn held(p: impl Fn(&mut ohl_line::parameters::Parameters)) -> Line {
+    let file: PathBuf = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/synthetic-line/synthetic-line.ohl.json");
+    let mut line = Line::load(&file).unwrap();
+    crate::tests::hold_the_jumper(&mut line, &library());
+    let mut own = line.parameters();
+    p(&mut own);
+    if line.routes.len() < 2 {
+        let mut r = line.routes[0].clone();
+        r.id = "branch".into();
+        line.routes.push(r);
+    }
+    line.routes[1].parameters = Some(own);
+    let t3 = line.structures.iter_mut().find(|s| s.id == "T3").unwrap();
+    let from = line.jumpers[0].from.point().unwrap().clone();
+    let clamp = t3.wire_at_set(from.set).unwrap().position;
+    t3.wires.push(ohl_line::WirePoint {
+        description: Default::default(),
+        label: "FIX".into(),
+        position: [clamp[0], clamp[1] + 3.0, clamp[2] - 1.0],
+        set: Some(90),
+        weight: 0.0,
+    });
+    let mut second = line.jumpers[0].clone();
+    second.id = "J-fixed".into();
+    second.set_supports(Vec::new());
+    second.length = None;
+    second.sag = Some(0.8);
+    second.to = ohl_line::JumperEnd::Wire(ohl_line::SectionPoint::new("T3", 90));
+    line.jumpers.push(second);
+    line.validate().unwrap();
+    line
+}
+
+fn on_routes(line: &mut Line, of: impl Fn(&str) -> Vec<&'static str>) {
+    let ids: Vec<String> = line.routes.iter().map(|r| r.id.clone()).collect();
+    for s in &mut line.structures {
+        s.routes = (of(&s.id).into_iter())
+            .map(|r| ids[usize::from(r == "branch")].clone())
+            .collect();
+    }
+}
+
+/// Every structure on the route with its own parameters: the loads are those of
+/// the line with these parameters, the jumpers' own ones too (before, these
+/// took the line's).
+#[test]
+fn a_jumpers_own_load_is_under_its_routes_parameters() {
+    let mut line = held(|p| {
+        p.solver.wind.law = ObliqueLaw::CrossFlow;
+        p.defaults.jumper_stiffness_factor *= 0.2;
+        p.solver.jumper_loads = ohl_line::JumperLoads::Pull;
+    });
+    on_routes(&mut line, |_| vec!["branch"]);
+    let p = line.routes[1].parameters.clone().unwrap();
+    let (own, right) = (loads(&line), loads(&line.with_parameters(&p)));
+    let wrong = loads(&line.with_parameters(&line.parameters()));
+    let mut most = 0.0f64;
+    for ((a, b), c) in own.iter().zip(&right).zip(&wrong) {
+        assert_eq!(a.loads.len(), b.loads.len());
+        for ((x, y), z) in a.loads.iter().zip(&b.loads).zip(&c.loads) {
+            if ["JS", "FIX"].contains(&x.point.as_str()) {
+                println!(
+                    "{} {} {}: {:.0?} N; the route's {:.0?} N; the line's {:.0?} N",
+                    a.case.name, x.structure, x.point, x.factored, y.factored, z.factored
+                );
+            }
+        }
+        for (x, y) in a.loads.iter().zip(&b.loads) {
+            for k in 0..3 {
+                most = most.max((x.factored[k] - y.factored[k]).abs());
+            }
+        }
+    }
+    assert!(most < 1e-6, "{most} N");
+    // What the run says of the jumpers' pull is of the route's option.
+    let said = |c: &[CaseLoads]| {
+        (c[0].notes.iter())
+            .filter(|n| n.contains("jumper"))
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(said(&own), said(&right));
+}
+
+/// T3 on both routes, S1 on the first and S3 on the second, the jumper between
+/// them: its loads under each route's parameters, the worst kept and named.
+#[test]
+fn a_jumper_between_two_routes_is_taken_under_both() {
+    let mut line = held(|p| p.defaults.jumper_stiffness_factor *= 0.2);
+    on_routes(&mut line, |s| match s {
+        "T3" => vec!["main", "branch"],
+        "T6" | "T7" => vec!["branch"],
+        _ => vec!["main"],
+    });
+    let p = line.routes[1].parameters.clone().unwrap();
+    let string = |c: &[CaseLoads]| {
+        let l = c[1].loads.iter().find(|l| l.point == "JS").unwrap();
+        l.factored
+    };
+    let near = |a: [f64; 3], b: [f64; 3]| (0..3).all(|k| (a[k] - b[k]).abs() < 1e-3);
+    let mut own = loads(&line);
+    let (first, second) = (
+        string(&loads(&line.with_parameters(&line.parameters()))),
+        string(&loads(&line.with_parameters(&p))),
+    );
+    println!("JS under the first {first:.1?} N, under the second {second:.1?} N");
+    assert!(!near(first, second));
+    let variants = load_variants(&line);
+    assert_eq!(variants.len(), 1, "one more set");
+    let (words, variant, on) = &variants[0];
+    assert!(on.contains("T3") && on.len() == 1, "{on:?}");
+    let theirs = loads(variant);
+    assert!(near(string(&own), first), "{:?}", string(&own));
+    assert!(near(string(&theirs), second), "{:?}", string(&theirs));
+    // No usage known: the larger load of the two, and a larger component of
+    // the other said.
+    let types = ohl_structures::StructureLibrary::default();
+    let usage = |l: &Line, c: &[CaseLoads]| capacity::usage(l, &types, &library(), &weather(), c);
+    let (mut worst, other) = (usage(&line, &own), usage(variant, &theirs));
+    keep_worst(&mut own, &mut worst, &theirs, other, on, words);
+    let t3 = (worst[1].structures.iter()).find(|s| s.structure == "T3");
+    let t3 = t3.unwrap();
+    assert!(
+        (t3.notes.iter()).any(|n| n.contains("Parameters per route: ")),
+        "{:?}",
+        t3.notes
+    );
+    let note = crate::parameter_sets::loads_note(&line, false).unwrap();
+    assert!(note.contains("a jumper between"), "{note}");
+}
+
+/// Two jumpers between the same two routes at one tower: joined by the section
+/// they both hang from, so one set at a time, and said; one alone: every state
+/// is one of the two solves, nothing left out.
+#[test]
+fn two_jumpers_between_two_routes_are_said() {
+    let mut line = held(|p| p.defaults.jumper_stiffness_factor *= 0.2);
+    line.jumpers.retain(|j| j.id != "J-fixed");
+    on_routes(&mut line, |s| match s {
+        "T3" => vec!["main", "branch"],
+        "T6" | "T7" => vec!["branch"],
+        _ => vec!["main"],
+    });
+    let notes = |line: &Line| crate::each_set::notes(line, &|_| true, false);
+    assert_eq!(notes(&line), Vec::<String>::new());
+    // (From S2 to the clamp of S3, held by the same string.)
+    let mut second = line.jumpers[0].clone();
+    second.id = "J2".into();
+    second.to = ohl_line::JumperEnd::Wire(ohl_line::SectionPoint::new("T3", 11));
+    line.jumpers.push(second);
+    let said = notes(&line);
+    assert!(said.len() == 1, "{said:?}");
+    for words in [
+        "NOT ON THE SAFE SIDE",
+        "jumpers between such routes",
+        "(T3)",
+    ] {
+        assert!(said[0].contains(words), "{said:?}");
+    }
+}
+
+/// Beside the jumper between the two routes, a section of T3 that can be under
+/// both: every combination is taken, the jumper under one set and the section
+/// under the other among them, named.
+#[test]
+fn a_jumper_and_a_section_each_under_its_own_set() {
+    let mut line = held(|p| {
+        p.defaults.jumper_stiffness_factor *= 0.2;
+        p.solver.wind.law = ObliqueLaw::CrossFlow;
+    });
+    line.jumpers.retain(|j| j.id != "J-fixed");
+    let tension = line.sections[0].stringing.clone();
+    let s2 = line.sections.iter_mut().find(|s| s.id == "S2").unwrap();
+    s2.stringing = tension;
+    s2.points
+        .retain(|p| ["T3", "T4"].contains(&p.structure.as_str()));
+    line.validate().unwrap();
+    on_routes(&mut line, |s| match s {
+        "T3" | "T4" => vec!["main", "branch"],
+        "T6" | "T7" => vec!["branch"],
+        _ => vec!["main"],
+    });
+    assert!(crate::each_set::structures(&line).contains("T3"));
+    let notes = crate::each_set::notes(&line, &|s| s == "T3", false);
+    assert!(
+        notes.len() == 1 && !notes[0].contains("NOT ON THE SAFE SIDE"),
+        "{notes:?}"
+    );
+    let own = loads(&line);
+    let variants = load_variants(&line);
+    let (words, variant, at) = &variants[0];
+    let theirs = loads(variant);
+    let run = crate::each_set::Run {
+        words,
+        at,
+        loads: theirs.iter().collect(),
+    };
+    let states = crate::each_set::states(&line, &own.iter().collect::<Vec<_>>(), &[run]);
+    let of = |c: &CaseLoads, point: &str| {
+        let l = c.loads.iter();
+        let mut l = l.filter(|l| l.structure == "T3" && l.point == point);
+        l.next().unwrap().factored
+    };
+    let s2 = {
+        let l = own[1].loads.iter();
+        let mut l = l.filter(|l| l.structure == "T3" && l.sections == ["S2"]);
+        l.next().unwrap().point.clone()
+    };
+    let near = |a: [f64; 3], b: [f64; 3]| (0..3).all(|k| (a[k] - b[k]).abs() < 1e-6);
+    let mixed: Vec<_> = states.at("oblique", "T3").collect();
+    assert_eq!(mixed.len(), 2);
+    for (words, c) in mixed {
+        println!("{words}: {:.0?}, {:.0?}", of(c, "JS"), of(c, &s2));
+        let jumper_theirs = near(of(c, "JS"), of(&theirs[1], "JS"));
+        assert_ne!(jumper_theirs, near(of(c, "JS"), of(&own[1], "JS")));
+        assert_eq!(near(of(c, &s2), of(&own[1], &s2)), jumper_theirs);
+        assert_eq!(near(of(c, &s2), of(&theirs[1], &s2)), !jumper_theirs);
+        assert!(
+            words.contains("jumper J-T3-branch") && words.contains("S2"),
+            "{words}"
+        );
+    }
+}
+
+/// The remarks on estimated loads name the jumpers of the routes that take the
+/// estimate, whatever the line's own option; none where no route does.
+#[test]
+fn the_remarks_follow_the_routes_option() {
+    use ohl_line::JumperLoads::{Estimate, Pull};
+    let mut line = held(|p| p.solver.jumper_loads = Estimate);
+    line.solver.jumper_loads = Pull;
+    let notes = |line: &Line| {
+        [
+            crate::jumper_notes::estimate_note(line, &|_| true),
+            crate::jumper_notes::clearance_note(line, &|_, _| true),
+        ]
+    };
+    on_routes(&mut line, |_| vec!["branch"]);
+    let right = notes(&line.with_parameters(&line.routes[1].parameters.clone().unwrap()));
+    assert!(right[0].is_some());
+    assert_eq!(notes(&line), right);
+    on_routes(&mut line, |_| vec!["main"]);
+    assert_eq!(notes(&line), [None, None]);
 }
