@@ -8,6 +8,25 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (parameters per route: the clearance checks hang a jumper as its route's parameters do)
+
+Built, in active development (not approved yet). [Theory with the measured distances](../theory/route-parameters.md). No file format changes. A
+line without parameters per route: the same results to the last bit.
+
+- **What was wrong.** On a line with parameters per route the sections were solved under their own route's parameters, but every jumper under the
+  line's: in the wire clearances, the clearance zones and the safety volumes of OHL-Design (not the case shown alone, nor the internal
+  clearances there; the vegetation and the danger trees take no jumpers), in every check, field and table of the command `ohl` with jumpers, and in the checks and
+  fields on a network. Both the angle a jumper leaves its clamps at and its stiffness are such parameters, and so is the law for oblique wind.
+- **In which direction.** Either. On the example line, a route's jumpers leaving at 90° where the line's leave at 30°: to the ground 24.62 m
+  where it is 24.24 m, to a wire below 6.23 m where it is 6.01 m, to a tower member 0.57 m where it is 0.38 m. These were **not on the safe
+  side**. With 0° on the route the distances were up to 0.25 m too small. A long jumper (18 m) of less stiffness and another wind law hung up to
+  0.92 m lower than checked. Such lines have to be checked again.
+- **Now** one function gives where a jumper hangs, for all of them (`ohl_loads::jumper_sets::Drawn`), the falling wind and the second shape in
+  still air included; the check of two wires each under a set of its own takes the same set for a jumper.
+- **A jumper between two routes** was checked under both, and still is: it joins the two sections, and each is checked again under the other's.
+  The shape said to be under the first end's parameters was that of the line's; it is the right one now.
+- **What it costs:** nothing on a line without parameters per route; else the jumpers are solved once per set they hang under.
+
 ## 2026-12-29 (files for maps and `ohl lidar vegetation`: written and read a piece at a time)
 
 Built, in active development (not approved yet).

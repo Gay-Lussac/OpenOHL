@@ -1097,7 +1097,7 @@ pub fn check(
             .collect::<Result<_, _>>()
             .map_err(|e| format!("{}: {e}", other.name))?;
         let jumpers: Vec<JumperShape> =
-            ohl_line::jumper::solve_jumpers(other, library, case, &shapes)
+            ohl_loads::jumper_sets::solve_jumpers(other, library, case, &shapes)
                 .into_iter()
                 .collect::<Result<_, _>>()
                 .map_err(|e| format!("{}: {e}", other.name))?;

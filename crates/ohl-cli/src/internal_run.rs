@@ -215,9 +215,13 @@ pub fn check(a: &InternalArgs) -> Result<Checked, String> {
             }
         }
         let mut jumpers = Vec::new();
-        for (j, r) in line.jumpers.iter().zip(ohl_line::jumper::solve_jumpers(
-            &line, &library, case, &shapes,
-        )) {
+        for (j, r) in line
+            .jumpers
+            .iter()
+            .zip(ohl_loads::jumper_sets::solve_jumpers(
+                &line, &library, case, &shapes,
+            ))
+        {
             match r {
                 Ok(s) => jumpers.push(s),
                 Err(e) => not_solved.push(format!(

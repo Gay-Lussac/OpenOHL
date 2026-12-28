@@ -952,7 +952,9 @@ pub fn solve_states(
         sections_of.lock().expect("not poisoned")[k] = Some(solved);
     });
     let sections_of = sections_of.into_inner().expect("not poisoned");
-    // The jumpers of each distinct solve on its line solve's sections.
+    // The jumpers of each distinct solve on its line solve's sections, each
+    // under its route's parameters (2026-12-29; before, the line's own).
+    let drawn = ohl_loads::jumper_sets::Drawn::of(line);
     let results: Mutex<Vec<Option<StateSolve>>> = Mutex::new(vec![None; unique.len()]);
     spread(unique.len(), &|k| {
         let (s, l) = unique[k];
@@ -969,7 +971,8 @@ pub fn solve_states(
                 falling_from: state.top(),
                 still_shapes: state.top().is_none() && state.pressure == 0.0,
             };
-            ohl_line::jumper::solve_jumpers_on(line, library, &state.case, &ok, path)
+            drawn
+                .solve(library, &state.case, &ok, path)
                 .into_iter()
                 .map(|r| r.map_err(|e| e.to_string()))
                 .collect()
@@ -1035,7 +1038,7 @@ pub fn solve_states(
         out.shapes.push(shapes);
     }
     if jumpers && !line.jumpers.is_empty() {
-        swaps_between_levels(line, library, states, &mut out, budget)?;
+        swaps_between_levels(line, &drawn, library, states, &mut out, budget)?;
     }
     Ok(out)
 }
@@ -1047,6 +1050,7 @@ pub fn solve_states(
 /// of the band — checked with the steps), said in `out.notes`.
 fn swaps_between_levels(
     line: &Line,
+    drawn: &ohl_loads::jumper_sets::Drawn<'_>,
     library: &ohl_cables::Library,
     states: &[WindState],
     out: &mut Solved,
@@ -1112,7 +1116,7 @@ fn swaps_between_levels(
                 jumpers: &out.jumpers[k],
             };
             Ok(crate::jumper_swaps::cross_swaps(
-                line,
+                drawn,
                 library,
                 side,
                 &at(lo),

@@ -75,7 +75,11 @@ first, then the routes' in their order), and:
   2026-12-25; the weather case then says which wire is under which): the two
   can come nearest to each other there. On the command line such a result is
   named as a pair of cases is, "ice × ice, under route B's parameters": the
-  first wire as drawn, the second under B's;
+  first wire as drawn, the second under B's. The **jumpers** hang under their own
+  route's parameters too (since 2026-12-29; before, under the line's in the
+  wire clearances, the clearance zones, the safety volumes and in the checks of
+  the command line: **run these checks again** on a line whose routes carry another angle or
+  stiffness for the jumpers, or another law for the oblique wind);
 - the **structure loads** (Compute structure loads) compute each
   structure where such a section hangs again under each other set of its
   routes (every such section under it), and keep the **larger usage**,

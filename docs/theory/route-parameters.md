@@ -393,6 +393,32 @@ modelled for), the envelope may miss the mixed state.
   section at its first end, as every weather case does (since 2026-12-28;
   before, under the line's own).
 
+  **Where a jumper hangs in the checks** (since 2026-12-29,
+  `ohl_loads::jumper_sets::Drawn`; one function for every check and drawing
+  outside the line's own solve). Under the set of the section at its first end;
+  where no section is there, of the one at its other end, else of the routes of
+  the structures it ends at. Of the set come the angle it leaves its clamps at,
+  its stiffness, the law of an oblique wind and the strings' stiffness, in still
+  air and wind, as the wind falls again and in its second shape. A
+  jumper between two routes joins their two sections, and each of these takes
+  both sets: the jumper is checked under both, whichever end is its first.
+  Before, the clearance checks solved **every** jumper under the line's own
+  criteria, whatever its route. The sections were right.
+
+  *Measured* on the invented example line (the jumper at T3, sag 1.5 m; the line's jumpers
+  leave their clamps at 30°, the route's at another angle):
+
+  | The route's angle | Case | To the ground: before → now | To a wire below: before → now |
+  |---|---|---|---|
+  | 90° | still air | 24.62 → 24.24 m | 6.23 → 6.01 m |
+  | 90° | 900 Pa from 45° | 25.08 → 24.76 m | 6.59 → 6.37 m |
+  | 0° | still air | 24.62 → 24.87 m | 6.23 → 6.36 m |
+  | 0° | 900 Pa from 45° | 25.08 → 25.32 m | 6.59 → 6.77 m |
+
+  To a member of the tower (another jumper, 7 m long, 90°, still air): 0.57 → 0.38 m. The
+  distances were too large, **not on the safe side**, where the route's jumpers hang lower or
+  further out than the line's, and too small where they hang higher.
+
   **A hinged post holding nothing** (its wire not strung yet) with more braces
   than hold it: a post or brace without a stiffness of its own takes that of
   its structure's routes (since 2026-12-28; before, the line's). It only shares

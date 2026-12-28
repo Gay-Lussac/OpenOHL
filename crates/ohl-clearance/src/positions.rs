@@ -2627,10 +2627,12 @@ pub(crate) fn jumper_paths(
 impl Solves {
     /// Solves the jobs whose key was not solved yet (in parallel): the
     /// sections of each line solve once, then the jumpers of each job's
-    /// key on them; the solve of each job (index in `made`).
+    /// key on them, as `drawn` has them (`line`'s, each under its route's
+    /// parameters); the solve of each job (index in `made`).
     fn run(
         &mut self,
         line: &Line,
+        drawn: &ohl_loads::jumper_sets::Drawn<'_>,
         library: &ohl_cables::Library,
         jobs: &[Job],
         jumpers: bool,
@@ -2684,13 +2686,8 @@ impl Solves {
             };
             let mut solved_jumpers = Vec::new();
             if jumpers && !line.jumpers.is_empty() {
-                let results = ohl_line::jumper::solve_jumpers_on(
-                    line,
-                    library,
-                    &job.solve,
-                    &sections.shapes,
-                    wind_path(&job.solve, job.top),
-                );
+                let path = wind_path(&job.solve, job.top);
+                let results = drawn.solve(library, &job.solve, &sections.shapes, path);
                 for (def, r) in line.jumpers.iter().zip(results) {
                     match r {
                         Ok(j) => solved_jumpers.push(j),
@@ -2988,7 +2985,7 @@ impl StillShapes {
 /// case's jobs `list` ([`crate::jumper_swaps::cross_swaps`]; still air
 /// below both sides' first pressure), the pairs in parallel.
 fn cross_of<'a>(
-    line: &Line,
+    drawn: &ohl_loads::jumper_sets::Drawn<'_>,
     library: &ohl_cables::Library,
     jobs: &[Job],
     list: &[usize],
@@ -3028,7 +3025,7 @@ fn cross_of<'a>(
             jumpers: &solve_of(i).jumpers,
         };
         Ok(crate::jumper_swaps::cross_swaps(
-            line,
+            drawn,
             library,
             side,
             &of(lo),
@@ -3215,7 +3212,10 @@ pub fn solve_positions(
         fallen_only: false,
     };
     let mut solves = Solves::default();
-    let of_job = solves.run(line, library, &jobs, options.jumpers, budget)?;
+    // (The jumpers under their routes' parameters since 2026-12-29; before,
+    // under the line's own.)
+    let drawn = ohl_loads::jumper_sets::Drawn::of(line);
+    let of_job = solves.run(line, &drawn, library, &jobs, options.jumpers, budget)?;
     let mut out = Positions {
         cases: cases.iter().map(|c| c.name.clone()).collect(),
         directions: cases.iter().map(WeatherCase::oblique).collect(),
@@ -3350,7 +3350,7 @@ pub fn solve_positions(
             }
             // Neighbouring solved pressures whose jumper shapes do not
             // lead to each other.
-            swaps.extend(cross_of(line, library, &jobs, list, &solve_of, budget)?);
+            swaps.extend(cross_of(&drawn, library, &jobs, list, &solve_of, budget)?);
             let wanted = crate::jumper_swaps::swap_pressures(&solved, &swaps);
             if !wanted.is_empty() {
                 let case = &cases[c];
@@ -3607,7 +3607,7 @@ pub fn solve_positions(
                 }
             }
         }
-        let of_more = solves.run(line, library, &more, options.jumpers, budget)?;
+        let of_more = solves.run(line, &drawn, library, &more, options.jumpers, budget)?;
         for (j, job) in more.iter().enumerate() {
             let Some((_, spans)) = unheld.iter().find(|(c, _)| *c == job.case) else {
                 continue;

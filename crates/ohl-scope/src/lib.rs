@@ -336,7 +336,7 @@ pub(crate) fn solve_wires(
     }
     let mut js = Vec::new();
     let mut still = ohl_clearance::positions::StillShapes::default();
-    for (k, r) in ohl_line::jumper::solve_jumpers(part, library, case, &shapes)
+    for (k, r) in ohl_loads::jumper_sets::solve_jumpers(part, library, case, &shapes)
         .into_iter()
         .enumerate()
     {

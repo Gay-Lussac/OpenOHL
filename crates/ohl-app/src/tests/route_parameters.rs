@@ -527,3 +527,153 @@ fn two_wires_are_checked_each_under_its_own_set() {
     let one = run(&m, &WindSteps::default());
     assert!(one.findings.iter().all(|f| !f.rule.contains("own")));
 }
+
+/// The example's jumper by the wire clearances in still air and in a wind
+/// from 45°, to the ground and to the wire under it: per rule and case the
+/// lowest distance of each finding with the jumper, by the rule's whole name.
+fn jumper_findings(line: &ohl_line::Line) -> Vec<(String, String, f64)> {
+    let mut m = synthetic();
+    m.line = line.clone().into();
+    let still =
+        ohl_weather::WeatherCase::still("still", ohl_core::units::Temperature::from_celsius(5.0));
+    let mut wind = still.clone();
+    wind.name = "oblique".into();
+    wind.wind_pressure = ohl_core::units::Stress::from_pascals(900.0);
+    wind.wind_direction = Some(ohl_weather::WindDirection::Angle(45.0));
+    let rules = ohl_clearance::RuleSet::parse(
+        "[[rule]]\nname = \"ground\"\ntarget = \"ground\"\nvertical = 100\n\
+         [[rule]]\nname = \"wires\"\ntarget = \"same_line\"\nradial = 30\n\
+         include_same_phase = true\n",
+    )
+    .unwrap()
+    .rules;
+    let steps = ohl_clearance::rules::WindSteps::default();
+    // (A case at a time: a finding is the lowest of all its positions.)
+    let runs = [still, wind].map(|case| {
+        crate::clearance::run(&crate::clearance::Input {
+            solved: None,
+            states: ohl_clearance::zone::wind_states(&[case], |_| true, &steps),
+            ..super::clearances::clearance_input(&m, rules.clone())
+        })
+        .unwrap()
+    });
+    let is = |s: &Selection| s.describe().contains("J-T3-branch");
+    let mut lowest: std::collections::BTreeMap<(String, String), f64> = Default::default();
+    let low = |s: &Selection| matches!(s, Selection::Span { section, .. } if section == "S4");
+    for (r, f) in (runs.iter()).flat_map(|r| r.findings.iter().map(move |f| (r, f))) {
+        let pair = |a: &Selection, b: &Selection| is(a) && low(b) || is(b) && low(a);
+        if (f.other.as_ref()).map_or(is(&f.wire), |o| pair(&f.wire, o)) {
+            let at = r.states[f.state].name.clone();
+            let d = lowest.entry((f.rule.clone(), at)).or_insert(f64::INFINITY);
+            *d = d.min(f.distance);
+        }
+    }
+    lowest.into_iter().map(|((r, c), d)| (r, c, d)).collect()
+}
+
+/// The example whose jumpers leave their clamps at `angle` on route "branch",
+/// that of the structures `on`, and with a wire of the branch (INVENTED) 5 m
+/// under the jumper at T3.
+fn leaving_at(angle: f64, on: &[&str]) -> ohl_line::Line {
+    let mut line = synthetic().line.into_inner();
+    for (id, at) in [("T3", [640.0, -4.0, 517.0]), ("T6", [640.0, 280.0, 523.0])] {
+        let s = line.structures.iter_mut().find(|s| s.id == id).unwrap();
+        s.wires.push(ohl_line::WirePoint {
+            description: Default::default(),
+            label: "LOW".into(),
+            position: at,
+            set: Some(50),
+            weight: 0.0,
+        });
+    }
+    let mut low = line.sections[2].clone();
+    low.id = "S4".into();
+    low.points = ["T3", "T6"]
+        .map(|s| ohl_line::SectionPoint::new(s, 50))
+        .to_vec();
+    line.sections.push(low);
+    let mut p = line.parameters();
+    p.defaults.jumper_exit_angle_deg = angle;
+    line.routes[1].parameters = Some(p);
+    let ids: Vec<String> = line.routes.iter().map(|r| r.id.clone()).collect();
+    for s in &mut line.structures {
+        s.routes = match (s.id.as_str(), on.len()) {
+            // Both routes meet at T3.
+            ("T3", ..7) => ids.clone(),
+            (id, _) => vec![ids[usize::from(on.contains(&id))].clone()],
+        };
+    }
+    line.validate().unwrap();
+    line
+}
+
+/// The wire clearances take a jumper as its route's parameters hang it
+/// (2026-12-29; before, as the line's): the distances of the line with these
+/// parameters on every route, to the ground and to the other wires.
+#[test]
+fn a_routes_jumper_is_as_near_as_its_parameters_hang_it() {
+    let mut wrong = Vec::new();
+    for by in [0.0, 90.0] {
+        let line = leaving_at(by, &["T1", "T2", "T3", "T4", "T5", "T6", "T7"]);
+        let own = line.with_parameters(line.routes[1].parameters.as_ref().unwrap());
+        let found = jumper_findings(&line);
+        let right = jumper_findings(&own);
+        let before = jumper_findings(&line.with_parameters(&line.parameters()));
+        assert!(found.len() >= 4, "{found:?}");
+        assert_eq!(found.len(), right.len());
+        for ((f, r), b) in found.iter().zip(&right).zip(&before) {
+            println!(
+                "leaving at {by}°: {} \"{}\": {:.3} m; by the route's parameters {:.3} m, by \
+                 the line's {:.3} m",
+                f.0, f.1, f.2, r.2, b.2
+            );
+            assert_eq!((&f.0, &f.1), (&r.0, &r.1));
+            if (f.2 - r.2).abs() > 1e-9 {
+                wrong.push(format!("{by} {f:?} not {}", r.2));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// A jumper between two routes, one of parameters of its own: drawn either way
+/// round, the wire clearances find the nearer of its two shapes (it joins the
+/// two sections, which are then checked again under each other's set).
+#[test]
+fn a_jumper_between_two_routes_is_checked_both_ways_round() {
+    let mut line = leaving_at(90.0, &["T6", "T7"]);
+    let p = line.routes[1].parameters.clone().unwrap();
+    let worst = |line: &ohl_line::Line| {
+        let found = jumper_findings(line);
+        [
+            ("ground", "still"),
+            ("ground", "oblique"),
+            ("wires", "still"),
+        ]
+        .map(|(rule, case)| {
+            (found.iter())
+                .filter(|f| f.0.starts_with(rule) && f.1 == case)
+                .map(|f| f.2)
+                .fold(f64::INFINITY, f64::min)
+        })
+    };
+    for turned in [false, true] {
+        if turned {
+            // (The wind is taken across the section at its first end.)
+            let j = &mut line.jumpers[0];
+            std::mem::swap(&mut j.from, &mut j.to);
+        }
+        let a = worst(&line.with_parameters(&p));
+        let b = worst(&line.with_parameters(&line.parameters()));
+        let got = worst(&line);
+        println!("turned {turned}: {got:.3?} m; one route's {a:.3?} m, the other's {b:.3?} m");
+        for k in 0..got.len() {
+            let nearer = a[k].min(b[k]);
+            assert!(
+                (got[k] - nearer).abs() < 1e-6,
+                "{} m, not {nearer} m",
+                got[k]
+            );
+        }
+    }
+}

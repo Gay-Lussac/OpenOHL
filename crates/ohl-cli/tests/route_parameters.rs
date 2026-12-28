@@ -320,3 +320,151 @@ fn two_wires_each_under_its_own_set() {
     // The two that the jumper at T3 joins are said.
     assert!(said.contains("Left out: the two joined"), "{said}");
 }
+
+/// The example `from`, changed by `edit`, as two files: every structure on
+/// route "branch" with the parameters `change` makes of the line's, and the
+/// same with these as the line's own.
+fn own_and_route(
+    dir: &Path,
+    from: &str,
+    name: &str,
+    edit: &dyn Fn(&mut serde_json::Value),
+    change: &dyn Fn(&mut ohl_line::parameters::Parameters),
+) -> [PathBuf; 2] {
+    let read = |name: &str| std::fs::read_to_string(common::example(name)).unwrap();
+    let mut p = ohl_line::Line::from_json(&read("synthetic-line.ohl.json"))
+        .unwrap()
+        .parameters();
+    change(&mut p);
+    let mut own: serde_json::Value = serde_json::from_str(&read(from)).unwrap();
+    edit(&mut own);
+    for s in own["structures"].as_array_mut().unwrap() {
+        s["routes"] = serde_json::json!(["branch"]);
+    }
+    let mut on_route = own.clone();
+    own["defaults"] = serde_json::to_value(p.defaults).unwrap();
+    own["solver"] = serde_json::to_value(p.solver).unwrap();
+    on_route["routes"][1]["parameters"] = serde_json::to_value(&p).unwrap();
+    [("own", own), ("route", on_route)].map(|(which, v)| {
+        let file = dir.join(format!("{which}-{name}.ohl.json"));
+        std::fs::write(&file, v.to_string()).unwrap();
+        file
+    })
+}
+
+/// `ohl line --rules` takes a jumper as its route's parameters hang it
+/// (2026-12-29; before, as the line's): to the ground.
+#[test]
+fn the_wire_clearances_take_a_routes_jumper_as_it_hangs() {
+    let dir = folder("jumper");
+    std::fs::write(
+        dir.join("rules.ohlr"),
+        "format = \"ohl-clearance-rules\"\nversion = 1\nname = \"invented\"\n\
+         [[rule]]\nname = \"ground\"\ntarget = \"ground\"\nvertical = \"100 m\"\n",
+    )
+    .unwrap();
+    let files = own_and_route(&dir, "synthetic-line.ohl.json", "", &|_| (), &|p| {
+        p.defaults.jumper_exit_angle_deg = 90.0;
+    });
+    let [own, route] = files.map(|file| {
+        let csv = file.with_extension("csv");
+        let (_, out, err) = common::ohl_status(&[
+            "line".as_ref(),
+            file.as_os_str(),
+            "--weather".as_ref(),
+            dir.join("cases.ohlwc").as_os_str(),
+            "--case".as_ref(),
+            "oblique".as_ref(),
+            "--rules".as_ref(),
+            dir.join("rules.ohlr").as_os_str(),
+            "--terrain".as_ref(),
+            common::example("synthetic-survey.csv").as_os_str(),
+            "--clearance-csv".as_ref(),
+            csv.as_os_str(),
+        ]);
+        assert!(!err.contains("error:"), "{out}{err}");
+        let table = std::fs::read_to_string(&csv).unwrap();
+        let at = column(&table, 11, &|r| r[3].starts_with("jumper:"));
+        assert_eq!(at.len(), 1, "{table}");
+        at[0]
+    });
+    println!("ohl line, jumper to the ground: {route} m; by the route's parameters {own} m");
+    assert!((route - own).abs() < 1e-6, "{route} m, not {own} m");
+}
+
+/// `ohl internal` too: a jumper at T4 of the typed example line, from the
+/// end of a section to a wire point fixed to the tower, to its members.
+#[test]
+fn the_internal_clearances_take_a_routes_jumper_as_it_hangs() {
+    let dir = folder("internal");
+    std::fs::write(
+        dir.join("rules.ohlr"),
+        "format = \"ohl-clearance-rules\"\nversion = 1\nname = \"invented\"\n\
+         [[internal_rule]]\nname = \"r\"\ncases = [\"oblique\", \"everyday\"]\n\
+         distance = \"9 m\"\n",
+    )
+    .unwrap();
+    let still = "[[case]]\nname = \"everyday\"\ntemperature = \"5 °C\"\n";
+    let cases = std::fs::read_to_string(dir.join("cases.ohlwc")).unwrap() + still;
+    std::fs::write(dir.join("cases.ohlwc"), cases).unwrap();
+    // A section ending at T4 and a jumper from its end to a point fixed to
+    // the tower.
+    let edit = |v: &mut serde_json::Value| {
+        v["structures"][3]["wires"] = serde_json::json!([
+            {"label": "END", "set": 51, "position": [938.0, 49.0, 534.0]},
+            {"label": "FIX", "set": 90, "position": [934.0, 50.5, 534.0]},
+        ]);
+        v["structures"][4]["wires"] = serde_json::json!([
+            {"label": "END", "set": 51, "position": [1248.0, 104.0, 528.0]}
+        ]);
+        let mut s = v["sections"][0].clone();
+        s.as_object_mut().unwrap().remove("span_points");
+        s["id"] = "S4".into();
+        s["points"] = serde_json::json!([
+            {"structure": "T4", "set": 51}, {"structure": "T5", "set": 51}
+        ]);
+        v["sections"].as_array_mut().unwrap().push(s);
+        let mut j = v["jumpers"][0].clone();
+        j.as_object_mut().unwrap().remove("sag");
+        j["length"] = 7.0.into();
+        j["id"] = "J-T4".into();
+        j["from"] = serde_json::json!({"structure": "T4", "set": 51});
+        j["to"] = serde_json::json!({"structure": "T4", "set": 90});
+        v["jumpers"].as_array_mut().unwrap().push(j);
+    };
+    let mut wrong = 0;
+    for by in [0.0, 90.0] {
+        let name = by.to_string();
+        let files = own_and_route(&dir, "synthetic-line-typed.ohl.json", &name, &edit, &|p| {
+            p.defaults.jumper_exit_angle_deg = by;
+        });
+        let [own, route] = files.map(|file| {
+            let csv = file.with_extension("csv");
+            let (_, out, err) = common::ohl_status(&[
+                "internal".as_ref(),
+                file.as_os_str(),
+                "--structures".as_ref(),
+                common::example("Structures").as_os_str(),
+                "--weather".as_ref(),
+                dir.join("cases.ohlwc").as_os_str(),
+                "--rules".as_ref(),
+                dir.join("rules.ohlr").as_os_str(),
+                "--csv".as_ref(),
+                csv.as_os_str(),
+            ]);
+            assert!(!err.contains("error:"), "{out}{err}");
+            let table = std::fs::read_to_string(&csv).unwrap();
+            let rows: Vec<String> = (table.lines().filter(|r| r.contains("J-T4")))
+                .map(str::to_owned)
+                .collect();
+            assert!(!rows.is_empty(), "{table}");
+            rows
+        });
+        assert_eq!(own.len(), route.len());
+        for (a, b) in route.iter().zip(&own) {
+            println!("ohl internal, leaving at {by}°: {a}\n  by the route's parameters: {b}");
+            wrong += usize::from(a != b);
+        }
+    }
+    assert_eq!(wrong, 0);
+}

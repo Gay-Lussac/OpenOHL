@@ -30,7 +30,7 @@ pub fn jumpers(
     case: &WeatherCase,
     shapes: &[SectionShape],
 ) -> (Vec<JumperShape>, Failed) {
-    let results = ohl_line::jumper::solve_jumpers(line, library, case, shapes);
+    let results = ohl_loads::jumper_sets::solve_jumpers(line, library, case, shapes);
     split(line.jumpers.iter().map(|j| &j.id).zip(results))
 }
 

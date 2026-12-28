@@ -392,3 +392,97 @@ fn the_remarks_follow_the_routes_option() {
     // route asks for.)
     assert!(wire_note(&line, Computed::Stringing, &|_, _| true).is_some());
 }
+
+/// The jumpers solved for a check hang under their own route's parameters
+/// (2026-12-29; before, every check beside the drawing solved them under the
+/// line's): two at one clamp of a route, one of another route, along the wind
+/// as it rises and as it falls, to the bit as all the line's jumpers under that
+/// set give them. On a line of one set nothing but the plain solve.
+#[test]
+fn a_checks_jumpers_hang_under_their_routes_parameters() {
+    use crate::jumper_sets::Drawn;
+    use ohl_line::jumper::{JumperShape, WindPath, solve_jumpers_on};
+    use ohl_line::solve::{SectionShape, solve_line};
+    let mut line = held(|p| {
+        p.solver.wind.law = ObliqueLaw::CrossFlow;
+        p.defaults.jumper_stiffness_factor *= 0.2;
+    });
+    on_routes(&mut line, |s| match s {
+        "T3" | "T6" | "T7" => vec!["branch"],
+        _ => vec!["main"],
+    });
+    // One of the other route's, at T2.
+    let mut third = line.jumpers[1].clone();
+    third.id = "J-main".into();
+    let t2 = line.structures.iter_mut().find(|s| s.id == "T2").unwrap();
+    let clamp = t2.wire_at_set(1).unwrap().position;
+    t2.wires.push(ohl_line::WirePoint {
+        description: Default::default(),
+        label: "FIX".into(),
+        position: [clamp[0] + 3.0, clamp[1], clamp[2] - 1.0],
+        set: Some(90),
+        weight: 0.0,
+    });
+    third.from = ohl_line::JumperEnd::Wire(ohl_line::SectionPoint::new("T2", 1));
+    third.to = ohl_line::JumperEnd::Wire(ohl_line::SectionPoint::new("T2", 90));
+    line.jumpers.push(third);
+    line.validate().unwrap();
+    let library = library();
+    let sets = line.parameter_sets();
+    let drawn = crate::jumper_sets::drawn_under(&line, &sets);
+    assert_eq!(drawn[0], drawn[1]);
+    assert_ne!(drawn[0], drawn[2]);
+    let apart = |a: &JumperShape, b: &JumperShape| {
+        (a.points.iter().zip(&b.points))
+            .map(|(a, b)| (0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f64>().sqrt())
+            .fold(0.0, f64::max)
+    };
+    let mut most = 0.0f64;
+    for case in weather() {
+        let shapes: Vec<SectionShape> = solve_line(&line, &library, &case)
+            .into_iter()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        for path in [
+            WindPath::default(),
+            WindPath {
+                falling_from: Some(1200.0),
+                still_shapes: false,
+            },
+        ] {
+            let got = Drawn::of(&line).solve(&library, &case, &shapes, path);
+            let line_own = solve_jumpers_on(&line, &library, &case, &shapes, path);
+            assert_eq!(got.len(), line.jumpers.len());
+            for (k, j) in got.iter().enumerate() {
+                let under = line.preferring(&sets, drawn[k]);
+                let right = solve_jumpers_on(&under, &library, &case, &shapes, path);
+                assert_eq!(format!("{j:?}"), format!("{:?}", right[k]), "{k}");
+                let off = apart(j.as_ref().unwrap(), line_own[k].as_ref().unwrap());
+                println!(
+                    "{} {}: {off:.3} m from the line's",
+                    case.name, line.jumpers[k].id
+                );
+                most = most.max(off);
+            }
+        }
+    }
+    assert!(most > 0.05, "{most} m");
+    // One set: the line's own solve, to the bit.
+    line.routes[1].parameters = None;
+    let case = &weather()[1];
+    let shapes: Vec<SectionShape> = solve_line(&line, &library, case)
+        .into_iter()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let plain = ohl_line::jumper::solve_jumpers(&line, &library, case, &shapes);
+    let got = crate::jumper_sets::solve_jumpers(&line, &library, case, &shapes);
+    assert_eq!(format!("{got:?}"), format!("{plain:?}"));
+    let started = std::time::Instant::now();
+    for _ in 0..1000 {
+        std::hint::black_box(Drawn::of(&line));
+    }
+    println!(
+        "made ready on a line of one set: {:?} each",
+        started.elapsed() / 1000
+    );
+}

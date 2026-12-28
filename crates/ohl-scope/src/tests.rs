@@ -1848,3 +1848,33 @@ fn twins_standing_otherwise_are_told_apart() {
     let less = otherwise(&|b| drop(b.points.remove(0))).expect("told");
     assert!(less.contains(&a.points[0].label), "{less}");
 }
+
+/// A jumper on a route with parameters of its own (2026-12-29; before, solved
+/// under the line's): the wires of the network's checks and of its fields are
+/// those of the line with these parameters.
+#[test]
+fn a_routes_jumper_hangs_under_its_parameters_on_the_network() {
+    let net = two_shaped("route-jumper");
+    let mut line = net.line("A").clone();
+    line.jumpers[0].bending_stiffness = None;
+    let mut p = line.parameters();
+    p.defaults.jumper_stiffness_factor *= 0.3;
+    line.routes[1].parameters = Some(p.clone());
+    let ids: Vec<String> = line.routes.iter().map(|r| r.id.clone()).collect();
+    for s in &mut line.structures {
+        s.routes = vec![ids[1].clone()];
+    }
+    let still = WeatherCase::still("still", ohl_core::units::Temperature::from_celsius(5.0));
+    let sections: BTreeSet<String> = line.sections.iter().map(|s| s.id.clone()).collect();
+    let library = net.library.clone();
+    let of = |line: &Line| {
+        let wires = crate::solve_wires(line, &library, &still, &sections, None).wires;
+        let fields = crate::fields::solved(line, &library, &still);
+        (format!("{wires:?}"), format!("{fields:?}"))
+    };
+    let (got, right) = (of(&line), of(&line.with_parameters(&p)));
+    let before = of(&line.with_parameters(&line.parameters()));
+    assert_ne!(right.0, before.0);
+    assert!(got.0 == right.0, "the wires of the checks");
+    assert!(got.1 == right.1, "the wires of the fields");
+}

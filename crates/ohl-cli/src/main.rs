@@ -4072,7 +4072,9 @@ fn solve_jumpers_report(
         for (jumper, result) in line
             .jumpers
             .iter()
-            .zip(ohl_line::jumper::solve_jumpers(line, library, case, shapes))
+            .zip(ohl_loads::jumper_sets::solve_jumpers(
+                line, library, case, shapes,
+            ))
         {
             match result {
                 Ok(shape) => {

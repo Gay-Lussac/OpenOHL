@@ -132,16 +132,13 @@ impl EachUnder {
         if sets.several().is_empty() {
             return None;
         }
-        let index = ohl_line::index::LineIndex::of(line);
         let mut of = HashMap::new();
         for (k, s) in line.sections.iter().enumerate() {
             of.insert(s.id.clone(), (k, sets.governing(k)));
         }
-        for (n, j) in line.jumpers.iter().enumerate() {
-            // As the solve takes it: the set of the section at its first end.
-            let set = (index.jumper_section(line, j))
-                .and_then(|s| of.get(&s.id))
-                .map_or(0, |(_, set)| *set);
+        // As every solve takes them ([`ohl_loads::jumper_sets::Drawn`]).
+        let hangs = ohl_loads::jumper_sets::drawn_under(line, &sets);
+        for ((n, j), set) in line.jumpers.iter().enumerate().zip(hangs) {
             of.insert(format!("jumper:{}", j.id), (line.sections.len() + n, set));
         }
         Some(Self {
@@ -652,6 +649,162 @@ mod tests {
         let said = EachUnder::of(&line).unwrap().left_out().unwrap();
         assert!(said.starts_with("NOT ON THE SAFE SIDE"), "{said}");
         assert!(said.contains("S1, S3") && !said.contains("S2"), "{said}");
+    }
+
+    /// The line's jumper of two shapes on route "branch", which has the wind
+    /// at an angle and the jumpers' stiffness of its own; `everywhere`: every
+    /// structure on it, else T6, T7 and, with the other route, T3.
+    fn jumper_line(everywhere: bool) -> Line {
+        let mut line = line();
+        let j = &mut line.jumpers[0];
+        (j.sag, j.length) = (None, Some(18.0));
+        j.bending_stiffness = None;
+        j.angle_from_deg = Some(-80.0);
+        line.solver.wind.law = ohl_weather::ObliqueLaw::Projected;
+        let mut p = line.parameters();
+        p.solver.wind.law = ohl_weather::ObliqueLaw::CrossFlow;
+        p.defaults.jumper_stiffness_factor *= 0.3;
+        line.routes[1].parameters = Some(p);
+        let ids: Vec<String> = line.routes.iter().map(|r| r.id.clone()).collect();
+        for s in &mut line.structures {
+            s.routes = match s.id.as_str() {
+                "T3" if !everywhere => ids.clone(),
+                id => {
+                    let on = everywhere || ["T6", "T7"].contains(&id);
+                    vec![ids[usize::from(on)].clone()]
+                }
+            };
+        }
+        line
+    }
+
+    fn oblique() -> ohl_weather::WeatherCase {
+        let mut case = ohl_weather::WeatherCase::still(
+            "oblique",
+            ohl_core::units::Temperature::from_celsius(5.0),
+        );
+        case.wind_pressure = ohl_core::units::Stress::from_pascals(900.0);
+        case.wind_direction = Some(ohl_weather::WindDirection::Angle(45.0));
+        case
+    }
+
+    /// A jumper on a route with parameters of its own hangs under them in the
+    /// clearance checks (2026-12-29; before, under the line's): at every wind
+    /// position of the wire clearances and of the zones, its shapes between
+    /// two pressures and as the wind falls included, and in the positions of
+    /// the safety volumes, to the bit as the line with
+    /// that route's parameters has it.
+    #[test]
+    fn a_routes_jumper_is_checked_under_its_parameters() {
+        // The other way round, the route has the parameters whose jumper
+        // changes its shape between two pressures of the band.
+        let mut other = jumper_line(true);
+        let p = other.routes[1].parameters.take().unwrap();
+        other.routes[1].parameters = Some(other.parameters());
+        other.set_parameters(&p);
+        assert!(!as_its_route_has_it(&jumper_line(true)));
+        assert!(as_its_route_has_it(&other));
+    }
+
+    /// Checks the jumper of `line` against the line with its route's
+    /// parameters; whether it changes its shape between two pressures.
+    fn as_its_route_has_it(line: &Line) -> bool {
+        let own = line.with_parameters(line.routes[1].parameters.as_ref().unwrap());
+        let wrong = line.with_parameters(&line.parameters());
+        let library = ohl_cables::Library::load(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libraries/cables"),
+        )
+        .unwrap();
+        let budget = ohl_core::budget::Budget::new;
+        let steps = crate::rules::WindSteps {
+            stepped: true,
+            step: 150.0,
+            arc: true,
+            ..Default::default()
+        };
+        let states = crate::zone::wind_states(&[oblique()], |_| true, &steps);
+        let zone = |line: &Line| {
+            crate::zone::solve_states(
+                line,
+                &library,
+                &states,
+                &[],
+                true,
+                &budget(),
+                &Default::default(),
+            )
+            .unwrap()
+        };
+        let (a, b, c) = (zone(line), zone(&own), zone(&wrong));
+        println!(
+            "zone: {:?}; the route's {:?}; the line's {:?}",
+            a.notes, b.notes, c.notes
+        );
+        let low = |s: &crate::zone::Solved, k: usize| {
+            (s.jumpers[k].iter().flat_map(|j| &j.points))
+                .map(|p| p[2])
+                .fold(f64::INFINITY, f64::min)
+        };
+        for (k, state) in states.iter().enumerate() {
+            println!(
+                "{}: lowest {:.3} m; the route's {:.3} m; the line's {:.3} m",
+                state.describe(),
+                low(&a, k),
+                low(&b, k),
+                low(&c, k)
+            );
+        }
+        assert_ne!(format!("{b:?}"), format!("{c:?}"));
+        let positions = |line: &Line| {
+            let options = crate::positions::PositionOptions {
+                swing_arc: true,
+                wind_steps: Some(steps),
+                jumpers: true,
+                ..Default::default()
+            };
+            crate::positions::solve_positions(line, &library, &[oblique()], options, &budget())
+                .unwrap()
+        };
+        let (d, e, f) = (positions(line), positions(&own), positions(&wrong));
+        println!("positions: {:?}\n the route's {:?}", d.notes, e.notes);
+        assert_ne!(format!("{e:?}"), format!("{f:?}"));
+        let mut wrong = Vec::new();
+        if format!("{a:?}") != format!("{b:?}") {
+            wrong.push("the wind positions");
+        }
+        if format!("{:?}", (&d.positions, &d.notes)) != format!("{:?}", (&e.positions, &e.notes)) {
+            wrong.push("the positions");
+        }
+        assert!(wrong.is_empty(), "{wrong:?}");
+        b.notes.iter().any(|n| n.contains("shape jumps"))
+    }
+
+    /// A jumper between two routes, whichever way round it is drawn: it hangs
+    /// under the set of the section at its first end, and is checked again,
+    /// with the sections it joins, under the other's. Where it is taken as
+    /// drawn is the set the solve has it under.
+    #[test]
+    fn a_jumper_between_two_routes_is_checked_under_both() {
+        let mut line = jumper_line(false);
+        let sets = line.parameter_sets();
+        let id = format!("jumper:{}", line.jumpers[0].id);
+        let mut seen = BTreeSet::new();
+        for turned in [false, true] {
+            if turned {
+                let j = &mut line.jumpers[0];
+                std::mem::swap(&mut j.from, &mut j.to);
+            }
+            let drawn = ohl_loads::jumper_sets::drawn_under(&line, &sets)[0];
+            seen.insert(drawn);
+            let solved = ohl_loads::jumper_sets::Drawn::of(&line);
+            let (under, _) = solved.lines().next().unwrap();
+            assert_eq!(under.parameters(), sets.sets[drawn].0);
+            let each = EachUnder::of(&line).unwrap();
+            assert_eq!(each.drawn(&[wire(&id, 0.0)])[0].under.unwrap().set, drawn);
+            let again = again(&line);
+            assert!(again.iter().any(|a| a.set != drawn && a.takes(&id)));
+        }
+        assert_eq!(seen.len(), 2);
     }
 
     /// A line of one set: nothing is made, nothing more is run; nor for rules

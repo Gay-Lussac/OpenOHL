@@ -14,12 +14,19 @@
 //! other one, under that ([`crate::parameter_sets::load_variants`]), the worst
 //! kept. (What a jumper puts on a section's clamp is solved with the section,
 //! under the section's set.)
+//!
+//! **Where it hangs** ([`Drawn`]) is under one of them, that of the section at
+//! its first end: the one place every check and drawing outside the line's own
+//! solve takes it from.
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+use ohl_line::jumper::{JumperShape, WindPath};
 use ohl_line::parameters::ParameterSets;
-use ohl_line::{JumperEnd, JumperLoads, Line, SectionPoint, Tap};
+use ohl_line::solve::SectionShape;
+use ohl_line::{JumperEnd, JumperLoads, Line, LineError, SectionPoint, Tap};
+use ohl_weather::WeatherCase;
 
 use crate::each_set::{join, root};
 
@@ -110,36 +117,117 @@ pub(crate) fn lines(line: &Line) -> Vec<(Cow<'_, Line>, Vec<usize>)> {
     under(line, &sets, first)
 }
 
-/// The jumpers of `line` by the set they are **drawn** under, as every weather
-/// case draws them ([`ohl_line::incremental::SolvedLine`]): that of the section
-/// at their first end. The same pairs as [`lines`].
+/// Per jumper of `line` the set (its number in `sets`) it hangs under, as
+/// every weather case draws it: that of the section at its first end, else at
+/// its other end, else the first of the routes of the structures it ends at.
+///
+/// Expected cost: a pass over the line.
+pub fn drawn_under(line: &Line, sets: &ParameterSets) -> Vec<usize> {
+    if sets.is_trivial() || line.jumpers.is_empty() {
+        return vec![0; line.jumpers.len()];
+    }
+    let index = ohl_line::index::LineIndex::of(line);
+    let mut number: HashMap<&str, usize> = HashMap::new();
+    for (k, s) in line.sections.iter().enumerate() {
+        number.entry(&s.id).or_insert(k);
+    }
+    let own = std::cell::OnceCell::new();
+    (line.jumpers.iter().enumerate())
+        .map(|(k, j)| {
+            let section = index.jumper_section(line, j);
+            match section.and_then(|s| number.get(s.id.as_str())) {
+                Some(&s) => sets.governing(s),
+                None => own.get_or_init(|| of(line, sets))[k][0],
+            }
+        })
+        .collect()
+}
+
+/// The jumpers of `line` by the set they are **drawn** under
+/// ([`drawn_under`]). The same pairs as [`lines`].
 pub(crate) fn drawn(line: &Line) -> Vec<(Cow<'_, Line>, Vec<usize>)> {
     let sets = (!line.jumpers.is_empty() && line.has_route_parameters())
         .then(|| line.parameter_sets())
         .filter(|s| !s.is_trivial());
-    let Some(sets) = sets else {
-        return vec![(Cow::Borrowed(line), (0..line.jumpers.len()).collect())];
-    };
-    let mut index: HashMap<&str, usize> = HashMap::new();
-    let mut holding: HashMap<&SectionPoint, usize> = HashMap::new();
-    for (k, s) in line.sections.iter().enumerate() {
-        index.entry(&s.id).or_insert(k);
-        for p in &s.points {
-            holding.entry(p).or_insert(k);
+    match sets {
+        Some(sets) => under(line, &sets, drawn_under(line, &sets).into_iter()),
+        None => vec![(Cow::Borrowed(line), (0..line.jumpers.len()).collect())],
+    }
+}
+
+/// The jumpers of a line ready to be solved on its solved sections, each under
+/// the parameters it is drawn with ([`drawn_under`]): what a check or a drawing
+/// solves them by (2026-12-29; before, the checks beside the drawing took the
+/// line's own parameters for every jumper). A line whose routes carry no
+/// parameters of their own: [`ohl_line::jumper::solve_jumpers_on`] of the line
+/// itself, the same to the bit.
+///
+/// Made once for all the solves of a run: it copies the line once per set.
+pub struct Drawn<'l> {
+    /// Per set the line to solve on (with every jumper: what the others put on
+    /// the clamps is in a jumper's own cut) and the numbers of its jumpers.
+    lines: Vec<(Cow<'l, Line>, Vec<usize>)>,
+    jumpers: usize,
+}
+
+impl<'l> Drawn<'l> {
+    /// Of `line`.
+    ///
+    /// Expected cost: none when no route carries parameters; else the sets of
+    /// the line once, a pass over its jumpers and a copy of it per set.
+    pub fn of(line: &'l Line) -> Self {
+        Self {
+            lines: drawn(line),
+            jumpers: line.jumpers.len(),
         }
     }
-    // On no section: the first set that is solved.
-    let none = (0..line.sections.len()).map(|k| sets.governing(k)).min();
-    let set = |j: &ohl_line::Jumper| {
-        let section = match &j.from {
-            JumperEnd::Wire(p) => holding.get(p).copied(),
-            JumperEnd::Tap { tap } => (line.tap_section(tap, 0))
-                .and_then(|s| index.get(s.id.as_str()))
-                .copied(),
-        };
-        section.map_or(none.unwrap_or(0), |k| sets.governing(k))
-    };
-    under(line, &sets, line.jumpers.iter().map(set))
+
+    /// Per set the line to solve on and the numbers of the jumpers drawn under
+    /// that set.
+    pub fn lines(&self) -> impl Iterator<Item = (&Line, &[usize])> {
+        self.lines.iter().map(|(l, on)| (&**l, on.as_slice()))
+    }
+
+    /// Every jumper solved in `case` on the sections' `shapes` (each under its
+    /// own governing set, as every line solve gives them) along `path`, in the
+    /// line's order.
+    ///
+    /// Expected cost: that of [`ohl_line::jumper::solve_jumpers_on`], once per
+    /// set some of the jumpers are drawn under.
+    pub fn solve(
+        &self,
+        library: &ohl_cables::Library,
+        case: &WeatherCase,
+        shapes: &[SectionShape],
+        path: WindPath,
+    ) -> Vec<Result<JumperShape, LineError>> {
+        let solve = |l: &Line| ohl_line::jumper::solve_jumpers_on(l, library, case, shapes, path);
+        if let [(one, _)] = self.lines.as_slice() {
+            return solve(one);
+        }
+        let mut out: Vec<Option<Result<JumperShape, LineError>>> = vec![None; self.jumpers];
+        for (l, on) in &self.lines {
+            let mut solved: Vec<_> = solve(l).into_iter().map(Some).collect();
+            for &k in on {
+                out[k] = solved[k].take();
+            }
+        }
+        (out.into_iter())
+            .map(|r| r.unwrap_or_else(|| Err(LineError::Invalid("not solved".into()))))
+            .collect()
+    }
+}
+
+/// Every jumper of `line` solved in `case` on the sections' `shapes`, each
+/// under the parameters of its route ([`Drawn`]): what
+/// [`ohl_line::jumper::solve_jumpers`] is on a line whose routes carry none.
+pub fn solve_jumpers(
+    line: &Line,
+    library: &ohl_cables::Library,
+    case: &WeatherCase,
+    shapes: &[SectionShape],
+) -> Vec<Result<JumperShape, LineError>> {
+    Drawn::of(line).solve(library, case, shapes, WindPath::default())
 }
 
 /// The jumpers of `line` by the set `of_each` gives each: the line to solve
