@@ -6926,10 +6926,32 @@ Apple M1 Max, window of 1500 × 950 points at 2 pixels a point, other programs r
 - **The longest frames** (1 to 4 of 540, 23 to 30 ms) are there without the photos too: 22 ms of each are spent outside the views, before they are drawn: every 5 s the program looks for
   library files saved into the working copies that earlier runs left. That is one listing of their folder, and on the measuring computer the tests had
   left 33 500 copies in the temporary folder they use (the listing alone: 22.5 ms). The program itself has a folder of its own, where copies left go after a day.
-  The one of 64 ms spent 59 ms in the Model panel, not in the photos' part (1.0 ms); why the panel took that long once was not looked into.
+  Since 2026-12-28 each test's copies lie in the test's own folder, so this listing is short in the tests too.
+  The one of 64 ms spent 59 ms in the Model panel, not in the photos' part (1.0 ms): [looked into below](#single-long-frames-with-the-model-panel-open-and-closed-2026-12-28).
 - **Until the picture is sharp** after a jump: up to 1.8 s in the 3D view, 0.1 s in the plan view; 0.2 s at the end of a flight.
 - **Not measured:** a small integrated graphics chip, and a server far away. With an earlier build and the machine under a load of 24, the flight at 0.6 km had a
   median of 5.7 ms without and 9.0 ms with the photos.
+
+### Single long frames, with the Model panel open and closed (2026-12-28)
+
+The same benchmark (`OHL_BENCH_ONLY`, `OHL_BENCH_ROUNDS=4`, and `OHL_BENCH_CLOSED=1` for the panel closed), the panel's parts timed one by one.
+Median / 99th percentile / longest of 720 frames, ms:
+
+| | off | cold | warm |
+|---|---|---|---|
+| 3D, flying at 0.6 km, panel open | 1.7 / 2.0 / 3.5 | 2.9 / 4.3 / 27.9 | 2.9 / 4.2 / 24.9 |
+| 3D, flying at 0.6 km, panel closed | 1.6 / 2.0 / 2.1 | 2.7 / 4.1 / 5.0 | 2.7 / 4.2 / 26.3 |
+| plan, 400 m wide, panel open | 1.6 / 6.5 / 24.0 | 1.6 / 2.4 / 2.6 | 1.6 / 2.2 / 22.5 |
+| plan, 400 m wide, panel closed | 1.3 / 1.8 / 21.3 | 1.4 / 2.4 / 6.1 | 1.4 / 2.1 / 21.7 |
+
+- **Not the panel's own work.** One frame in some hundreds to some thousands takes 15 to 28 ms. With the panel open the time often falls into its list of layers, which only
+  draws headers and ticks; with the panel closed the same frame is there, its time in another part. The panel's parts that read the model (the part worked on, the failures,
+  the warnings, the strings) were never slow.
+- **One request for memory.** In two such frames, all but about 3 ms was one ordinary request for 35 kB, at work on a core the whole time and without a page read. The stacks
+  sampled over a whole run show that request, in the interface library, in a call by which macOS settles its account of the memory the program has freed
+  (`mach_vm_reclaim_update_kernel_accounting`). It meets whichever request comes at that moment. That this explains the other single frames too is likely, not shown.
+- **Longer ones, up to 112 ms,** were seen only in runs while other programs loaded the machine; their time was spread over all parts and the graphics card.
+- **Nothing was changed for it.** It would take another memory allocator for the whole program, or fewer large lists made anew in each frame. Neither was tried.
 
 ## Fifty working sets on one country: telling them what is out of date (2026-12-28)
 

@@ -17,6 +17,7 @@
 //! # OHL_BENCH_ROUTE=ID    the route worked on and flown along (default: the longest)
 //! # OHL_BENCH_ROUNDS=N    how often each run is made (default 3)
 //! # OHL_BENCH_ONLY=TEXT   the runs whose name holds it
+//! # OHL_BENCH_CLOSED=1    with the Model panel closed
 //! # OHL_BENCH_SHOTS=DIR   a picture at the end of each run, as PNG
 //! ```
 
@@ -262,6 +263,10 @@ fn country_photos_benchmark() {
     let device = state.take().expect("a GPU").device.clone();
     crate::perf::enable(true);
     println!("opened to all drawn: {:.1} s", settle(&mut h));
+    if var("OHL_BENCH_CLOSED").is_some() {
+        h.state_mut().close_tab(Tab::Model);
+        println!("the Model panel closed");
+    }
 
     let length: f64 = way
         .windows(2)
@@ -383,10 +388,11 @@ fn country_photos_benchmark() {
             t.sort_by(f64::total_cmp);
             let over = |ms: f64| t.iter().filter(|v| **v > ms).count();
             println!(
-                "  {what:<5} median {:>5.1}  p95 {:>5.1}  longest {:>6.1} ms; over 16.7 ms {} of \
+                "  {what:<5} median {:>5.1}  p95 {:>5.1}  p99 {:>5.1}  longest {:>6.1} ms; over 16.7 ms {} of \
                  {}, over 33 ms {}{}",
                 median(t.iter().copied()),
                 t[t.len() * 95 / 100],
+                t[t.len() * 99 / 100],
                 t[t.len() - 1],
                 over(16.7),
                 t.len(),
@@ -413,7 +419,7 @@ fn country_photos_benchmark() {
                 p.sort_by(|a, b| b.1.total_cmp(&a.1));
                 let p: Vec<String> = p
                     .iter()
-                    .take(6)
+                    .take(8)
                     .map(|(n, t)| format!("{n} {t:.1}"))
                     .collect();
                 println!(

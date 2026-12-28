@@ -1291,6 +1291,7 @@ pub(super) fn model_panel(
     groups: &mut crate::scene::LayerGroups,
 ) {
     egui::ScrollArea::vertical().show(ui, |ui| {
+        let timed = crate::perf::span("model: layers");
         ui.label(egui::RichText::new("Layers").strong());
         // In their groups, each foldable (kept between runs).
         groups.ui(ui, &mut r.visible);
@@ -1302,6 +1303,8 @@ pub(super) fn model_panel(
             );
         }
         ui.separator();
+        drop(timed);
+        let timed = crate::perf::span("model: worked part");
         // Only the routes worked on are calculated: the failures and
         // warnings below are theirs.
         if let Some(part) = r.model.worked_part() {
@@ -1316,6 +1319,8 @@ pub(super) fn model_panel(
                 .weak(),
             );
         }
+        drop(timed);
+        let timed = crate::perf::span("model: view words");
         // On a large line only what the views have shown is.
         if let Some(said) = r.model.view_words(r.case) {
             ui.label(
@@ -1327,6 +1332,8 @@ pub(super) fn model_panel(
             )
             .on_hover_text(crate::view_solves::HELP);
         }
+        drop(timed);
+        let timed = crate::perf::span("model: cases up");
         // Failures by weather case (the cases are chosen with Display
         // weather cases).
         // Each one a link: that weather case is shown and the views go to
@@ -1347,6 +1354,8 @@ pub(super) fn model_panel(
                     .weak(),
             );
         }
+        drop(timed);
+        let timed = crate::perf::span("model: failures");
         for (k, c) in r.model.cases.iter().enumerate() {
             if c.failed.is_empty() {
                 continue;
@@ -1375,6 +1384,8 @@ pub(super) fn model_panel(
                 }
             });
         }
+        drop(timed);
+        let timed = crate::perf::span("model: warnings");
         // Warnings of the solved sections (2026-10-22: a state beyond the
         // stress-strain curves' range; strings beyond their compression),
         // each a link like the failures; a long list scrolls.
@@ -1419,12 +1430,16 @@ pub(super) fn model_panel(
         if let Some((k, id)) = clicked {
             r.go_to_failure(k, &id);
         }
+        drop(timed);
+        let timed = crate::perf::span("model: strings");
         left_out_ui(ui, r.model.library.skipped());
         // Of every weather case: the strings taken as zero.
         for n in r.model.panel_facts().strings_without_values(&r.model.line) {
             let colour = crate::check_help::note_colour(ui, n);
             ui.colored_label(colour, egui::RichText::new(n).small());
         }
+        drop(timed);
+        let _timed = crate::perf::span("model: loaded");
         ui.separator();
         // The file's name, its path on hover (never printed: as OHL-Structure's
         // header).
