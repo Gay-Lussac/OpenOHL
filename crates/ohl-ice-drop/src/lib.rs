@@ -11,10 +11,14 @@ pub mod chain;
 pub mod follow;
 mod jump;
 pub mod law;
+mod near;
 mod notes;
 mod section;
 
 pub use follow::NoResult;
-pub use jump::{Damping, Jump, Options, Proof, SpanJump, StringPeak, StringPull, jump, jump_of};
+pub use jump::{
+    Damping, Jump, Options, Proof, SpanJump, StringPeak, StringPull, jump, jump_beside, jump_of,
+};
+pub use near::{Beside, Distance, Nearest};
 pub use notes::LEFT_OUT;
-pub use section::{Places, Prepared, START_OFF, Stretch, prepare};
+pub use section::{ObjectIce, Places, Prepared, START_OFF, Stretch, prepare};

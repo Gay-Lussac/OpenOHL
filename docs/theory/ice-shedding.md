@@ -8,10 +8,9 @@ shedding… in OHL-Design and `ohl ice-shedding` (`crates/ohl-clearance`:
 `ice_shedding`). How to use it, the window setting by
 setting: [Ice shedding](../user-guide/ice-shedding.md).
 
-The method built is the **simplified** one. A **dynamic time-domain solve** of the
-section with the ice removed (in one span or several) is not built; the
-rule's `method` field leaves room for it as a second method beside this
-one.
+Two methods: the **simplified** one, the default, which this page
+describes, and the wire **[followed over time](#followed-over-time)**
+(2026-12-27), which a rule asks for with `method = "dynamic"`.
 
 ## The jump
 
@@ -224,6 +223,76 @@ Cost: per span and other wire, the segment pairs of the two polylines
 (boxes leave out those farther than the closest found); one step of the
 exit clause (`Budget`) per pair. The neighbouring spans about triple the
 pairs (each measured before and after the jump).
+
+## Followed over time
+
+*Built 2026-12-27, in active development (not approved yet).* With
+`method = "dynamic"` a section is made of point masses joined by straight
+elastic bars, hung where the line's own solve with the ice puts it. The
+ice's weight and mass vanish at once in the spans that shed, and the masses
+are followed in small time steps. There is no rebound factor.
+
+**Which spans shed.** For each section: every span alone, then every span at
+once. The worst is taken for each distance, each height and each pull, and
+the result names the spans that shed and the moment. The time grows with the
+square of the number of spans.
+
+**Objects on the spans** (marker balls, weights, dampers) keep their weight,
+their wind and their mass. Whether the ice on them falls with the wire's or
+stays is not known, and neither is always the worse: on one invented section
+with balls of 0.6 m, ice that stays brought a span up to 29 % higher, and ice
+that falls up to 59 % (each time a span beside the one that shed). So both are
+calculated, and the worse is taken.
+
+**The distance** to another wire is the least at any moment:
+
+\\[ d = \frac{d_1 + d_2 - p}{2} - \Delta - r_1 - r_2 \\]
+
+with \\( d_1, d_2 \\) the distances of the wires' axes at two looks a few time
+steps apart, \\( p \\) the way the wire goes between them, \\( \Delta \\) what a
+division of the wire twice as fine still changed, and \\( r_1, r_2 \\) the
+outer radii: bare for a span that shed, iced else.
+**Conservative**: between two looks the wire cannot have been closer than the
+first term, and \\( \Delta \\) is taken off whichever way it changed.
+
+**It proves itself, or gives no result**: the start within 0.1 % of the sag
+from the line's own solve, the energy kept within 0.1 %, the greatest height
+within 1 % with half as many bars (2.5 % with 256 bars, the finest). A
+section it does not take (ruling span, spacers, posts, lifted or shared
+strings, gap-type conductors, a load spread along a part of a span, a jumper
+on a span), or one that does not prove itself, is **NOT CHECKED**: the
+result names the spans and the reason, and the check is NOT ALL CHECKED.
+
+**Conservative assumption:** no damping, unless the rule gives a value and
+its source: air and strands that rub would take some of the swing away.
+
+**A wire also swings aside**, even without wind: at an angle structure its
+string hangs out of the vertical, and undamped the swing passes from up and
+down to sideways. On the example line in glaze ice without wind, span 2 of S2
+alone comes up to 4.0 m aside and within 7.9 m of the wire beside it, 55 s
+after the drop. The simplified method moves a wire up only and gives 11.3 m.
+So **the simplified method is NOT ON THE SAFE SIDE for wires side by side**:
+what it leaves out is this swing, the wires can come closer than it shows,
+and a margin on the distance or this method makes it safe.
+
+**NOT ON THE SAFE SIDE** (each said in the results):
+
+- The ice of a span falls all at the same moment. Left out: ice that falls
+  in pieces, runs off along the span, or falls from some spans and not from
+  others sets other swings going, and one place can come higher. To be safe:
+  a margin on the distance.
+- One wire moves at a time; the others hang at rest with their ice (for a
+  wire above, conservative). Left out: a wire below that sheds at the same
+  moment jumps towards the one that moves. To be safe: a margin.
+- The structures do not move, and the wind is steady. Left out: an arm that
+  springs back, a gust while the wire is up. To be safe: a margin, a case
+  with more wind.
+- The other wires of the span and of the two neighbouring spans only are
+  measured, as with the simplified method.
+- Every span shedding at once can only be followed for a short time: without
+  damping the swings pass from one span to another, and no calculation
+  follows that for long. Each span alone, calculated too, came higher for
+  nearly every span in our trials.
 
 ## Validation
 

@@ -146,11 +146,6 @@ fn a_refused_section_says_why_and_what_to_do() {
             other => panic!("{other:?}"),
         };
     let none = Options::default();
-    let m = why(&line, "S1", &none);
-    assert!(
-        m.contains("section S1") && m.contains("objects") && m.contains("simplified"),
-        "{m}"
-    );
     let s = line.sections.iter_mut().find(|s| s.id == "S2").unwrap();
     s.calculation = Calculation::INITIAL_RS;
     let m = why(&line, "S2", &none);
@@ -188,7 +183,7 @@ fn the_time_limit_and_stop_end_it() {
         cable,
         &iced,
         &after,
-        Stretch::AsSolved,
+        &Options::default(),
         &Budget::new(),
     )
     .unwrap();
@@ -309,7 +304,7 @@ fn table_of_the_stretch_and_the_dead_ends() {
                     let options = Options {
                         stretch,
                         held_ends,
-                        damping: None,
+                        ..Options::default()
                     };
                     let head = format!(
                         "{id} {:.0} kN {} {load} N/m shed {} {stretch:?} held {held_ends}",

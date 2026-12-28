@@ -8,6 +8,7 @@
 use ohl_core::budget::{Budget, Stop};
 
 use crate::chain::{Chain, ChainError, Motion, Seen, V3};
+use crate::near::{Beside, Nearest, Watch};
 
 /// Bars in the longest span at first; doubled from one run to the next.
 pub const FIRST_BARS: usize = 32;
@@ -77,6 +78,11 @@ pub struct Followed {
     pub rise_more: Vec<f64>,
     /// How much each pull changed from bars twice as long, N.
     pub pull_more: Vec<f64>,
+    /// The nearest its spans came to what stands beside them, in the order
+    /// asked.
+    pub nearest: Vec<Nearest>,
+    /// How much each of these distances changed from bars twice as long, m.
+    pub nearest_more: Vec<f64>,
     /// How much the greatest rise changed from bars twice as long, as a
     /// share of it.
     pub change: f64,
@@ -183,16 +189,30 @@ pub fn follow(
     times: &[f64],
     budget: &Budget,
 ) -> Result<Followed, NoResult> {
+    follow_beside(make, share, times, &[], budget)
+}
+
+/// [`follow`], and the nearest the spans (the groups of [`Ready::rises`])
+/// come to what stands `beside` them. These distances are not asked to
+/// prove themselves: how much each changed is given
+/// ([`Followed::nearest_more`]), to be taken off it.
+pub fn follow_beside(
+    make: impl Fn(usize) -> Result<Ready, NoResult>,
+    share: f64,
+    times: &[f64],
+    beside: &[Beside<'_>],
+    budget: &Budget,
+) -> Result<Followed, NoResult> {
     let mut runs = 0;
     let mut bars = FIRST_BARS;
     let mut count = times.len();
-    let mut before: Option<(Ready, Vec<Seen>)> = None;
+    let mut before: Option<(Ready, Vec<Seen>, Vec<Vec<Nearest>>)> = None;
     let mut best: Option<Followed> = None;
     let mut last = (0.0, 0.0);
     while bars <= MOST_BARS {
         let ready = make(bars)?;
         let mut step = 0;
-        let moved = loop {
+        let (moved, nearest) = loop {
             let motion = Motion {
                 marks: times[..count].iter().map(|p| p * ready.period).collect(),
                 step: STEPS[step],
@@ -200,16 +220,23 @@ pub fn follow(
                 over: PULLS_OVER,
             };
             runs += 1;
-            let moved = ready.chain.let_go(&ready.start, &motion, budget)?;
+            let mut watch = Watch::new(beside, &ready.rises, &ready.start, &motion.marks);
+            let moved =
+                ready
+                    .chain
+                    .let_go_watched(&ready.start, &motion, budget, &mut |time, at| {
+                        watch.look(time, at);
+                    })?;
+            let nearest = watch.done();
             // Four times shorter for the first two times, sixteen for the
             // first alone; a longer one that does not keep it drops out.
             let of = if step == 0 { count.min(2) - 1 } else { 0 };
             if step + 1 == STEPS.len() || moved.seen[of].energy_error <= ENERGY_KEPT {
-                break moved;
+                break (moved, nearest);
             }
             step += 1;
         };
-        if let Some((coarse, seen)) = &before {
+        if let Some((coarse, seen, were)) = &before {
             let mut proven = 0;
             for (k, (old, new)) in seen.iter().zip(&moved.seen).enumerate() {
                 let (rise, pull) = (rises(&ready, new), pulls(&ready, new));
@@ -243,6 +270,12 @@ pub fn follow(
                     bars,
                     time_step: moved.time_step,
                     rise_more: differences(&rises(coarse, old), &rise),
+                    nearest_more: nearest[k]
+                        .iter()
+                        .zip(&were[k])
+                        .map(|(a, b)| (a.distance - b.distance).abs())
+                        .collect(),
+                    nearest: nearest[k].clone(),
                     pull_more: differences(&pulls(coarse, old), &pull),
                     change,
                     pull_change,
@@ -260,7 +293,7 @@ pub fn follow(
             // finer division takes goes with the square of its bars.
             count = count.min(proven + 1);
         }
-        before = Some((ready, moved.seen));
+        before = Some((ready, moved.seen, nearest));
         bars *= 2;
     }
     best.ok_or_else(|| {

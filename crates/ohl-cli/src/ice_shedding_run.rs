@@ -3,17 +3,21 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! `ohl ice-shedding`: the conductor jump when the ice drops
-//! ([`ohl_clearance::ice_shedding`], roadmap O13, the simplified method)
-//! by the `[[ice_shedding_rule]]` tables of a rule file — per iced case of
-//! a rule, every span of every wire it names jumps by the rule's rebound
-//! factor × its static rise, against each other wire of its span: the
-//! clearance before and after, the required, pass or fail, the smallest
-//! margin first; CSV with `--csv`.
+//! ([`ohl_clearance::ice_shedding`], roadmap O13) by the
+//! `[[ice_shedding_rule]]` tables of a rule file — per iced case of a rule,
+//! every span of every wire it names jumps, by the rule's rebound factor ×
+//! its static rise or followed over time (`method = "dynamic"`: an estimate
+//! of the time before it starts, then how far it has got), against each
+//! other wire of its span: the clearance before and after, the required,
+//! pass or fail, the smallest margin first; CSV with `--csv`.
 
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use clap::Args;
-use ohl_clearance::ice_shedding;
+use ohl_clearance::ice_shedding::over_time::{self, Progress, SectionJump, time_words};
+use ohl_clearance::ice_shedding::{self, IceSheddingReport, IceSheddingRule};
 use ohl_clearance::rules::RuleSet;
 
 use crate::analysis_run::{CaseArgs, ModelArgs, cases, load};
@@ -91,20 +95,18 @@ pub fn run(a: &IceSheddingArgs) -> Result<Verdict, String> {
         .zip(&shapes)
         .map(|((c, k), s)| (c, *k, s.as_slice()))
         .collect();
-    // Exit clause: a few seconds for a long line.
-    let budget = ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(600));
-    let report = ice_shedding::check(
-        &line,
-        &library,
+    let ask = ice_shedding::Ask {
+        line: &line,
+        library: &library,
         rules,
-        &all,
+        cases: &all,
         checked,
-        &solved,
-        &Default::default(),
-        None,
-        None,
-        &budget,
-    )?;
+        solved: &solved,
+        filter: &Default::default(),
+        keep: None,
+        targets: None,
+    };
+    let report = check(&ask)?;
     notes.extend(crate::analysis_run::cases_gone(&a.cases, rules)?);
     notes.extend(local);
     notes.extend(report.notes.iter().cloned());
@@ -138,8 +140,20 @@ pub fn run(a: &IceSheddingArgs) -> Result<Verdict, String> {
             r.before,
             r.after,
             r.required,
-            if r.passes() { "pass" } else { "FAIL" }
+            match (r.passes(), &r.over_time) {
+                (true, None) => "pass".to_owned(),
+                (false, None) => "FAIL".to_owned(),
+                (pass, Some(w)) => format!(
+                    "{} ({} shedding, after {:.1} s)",
+                    if pass { "pass" } else { "FAIL" },
+                    w.shed.words(),
+                    w.time
+                ),
+            }
         );
+    }
+    for s in &report.over_time {
+        section(s, rules);
     }
     let failed = report.failures().count();
     let left_out = ohl_clearance::not_checked::left_out(&notes);
@@ -154,4 +168,105 @@ pub fn run(a: &IceSheddingArgs) -> Result<Verdict, String> {
         println!("written: {}", path.display());
     }
     Ok(Verdict::of(failed, left_out))
+}
+
+/// Checks, and tells on the way how far the jumps over time have got: before
+/// the first how many there are and about how long they take.
+fn check(ask: &ice_shedding::Ask<'_>) -> Result<IceSheddingReport, String> {
+    // Exit clause: a few seconds for a long line with the simplified method;
+    // over time, some times what is expected.
+    let mut limit = std::time::Duration::from_secs(600);
+    if let Some(p) = over_time::planned(ask) {
+        limit = p.time_limit();
+        eprintln!(
+            "{}; stops after {}",
+            p.words(),
+            time_words(limit.as_secs_f64())
+        );
+    }
+    let budget = ohl_core::budget::Budget::new().time_limit(limit);
+    let progress = Progress::default();
+    let ended = AtomicBool::new(false);
+    std::thread::scope(|s| {
+        let teller = s.spawn(|| {
+            let mut told = std::time::Instant::now();
+            while !ended.load(Ordering::Acquire) {
+                std::thread::park_timeout(std::time::Duration::from_millis(200));
+                if told.elapsed() >= TELL_EVERY
+                    && let Some(now) = progress.now()
+                {
+                    eprintln!("progress: {}", now.words());
+                    told = std::time::Instant::now();
+                }
+            }
+        });
+        let report = catch_unwind(AssertUnwindSafe(|| {
+            ice_shedding::check_told(ask, &progress, &budget)
+        }));
+        ended.store(true, Ordering::Release);
+        teller.thread().unpark();
+        report.unwrap_or_else(|e| resume_unwind(e))
+    })
+}
+
+/// How often it is told how far the jumps over time have got.
+const TELL_EVERY: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// The heights and pulls of a section followed over time.
+fn section(s: &SectionJump, rules: &[IceSheddingRule]) {
+    if s.spans.is_empty() {
+        return;
+    }
+    println!(
+        "\n{} followed over time, \"{}\", {}: the largest of {} jumps",
+        s.section,
+        rules[s.rule].name,
+        s.case,
+        s.calculated
+            .iter()
+            .filter(|c| c.no_result.is_none())
+            .count()
+    );
+    let kn = |n: f64| format!("{:.1} kN", n / 1000.0);
+    let shed = |m: &over_time::Most| {
+        format!(
+            "{} shedding, after {:.1} s",
+            m.when.shed.words(),
+            m.when.time
+        )
+    };
+    for m in &s.spans {
+        println!(
+            "  span {}: up to {:.2} m higher ({}), {:.2} m aside; pull {} with the ice, {}",
+            m.span + 1,
+            m.rise.value,
+            shed(&m.rise),
+            m.sideways.value,
+            kn(m.pull_iced),
+            match &m.pull {
+                Some(p) => format!("up to {} ({})", kn(p.value), shed(p)),
+                None => "no largest pull shown".into(),
+            }
+        );
+    }
+    for m in &s.strings {
+        println!(
+            "  string {} {}{}: {} with the ice, {}",
+            m.structure,
+            m.label,
+            if m.dead_end { " (dead end)" } else { "" },
+            kn(m.iced),
+            match (&m.pull, m.force) {
+                (Some(p), Some(f)) => format!(
+                    "up to {} ({}): {}, {}, {} east, north, up on the structure",
+                    kn(p.value),
+                    shed(p),
+                    kn(f[0]),
+                    kn(f[1]),
+                    kn(f[2])
+                ),
+                _ => "no largest pull shown".into(),
+            }
+        );
+    }
 }

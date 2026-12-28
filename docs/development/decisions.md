@@ -8,6 +8,31 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (the jump when ice drops, over time: a rule asks for it)
+
+Built, in active development (not approved yet). Second part of four of the solve over time of
+[roadmap O13](https://github.com/Gay-Lussac/OpenOHL/blob/main/ROADMAP.md): `method = "dynamic"` in an `[[ice_shedding_rule]]`, and
+in `ohl ice-shedding`. A rule without that line gives what it gave before, to the last digit, and its file and its saved runs are written as before.
+
+- **Each span alone and every span at once, always.** The rule's `shedding` does not choose: neither holds the other. Measured on
+  nine sections of 4, 8 and 16 spans: one span alone came higher for 83 of 84 spans and nearer for 316 of 320 distances, every
+  span at once for the rest. For each distance, height and pull the worst is taken, and the result names the spans that shed and the moment.
+- **Nothing left out in silence.** A calculation without a result (a section it does not take, one that did not prove itself, the time
+  limit) leaves a note NOT CHECKED with the spans and the reason; the check is NOT ALL CHECKED (exit status 3 when nothing fails).
+- **The distance is the least at any moment**, less what the wire can move between two looks and less what a division twice as fine still
+  changed. Conservative.
+- **Objects on the spans** (marker balls, weights, dampers) are taken with their weight, wind and mass. Measured on one invented section
+  with balls of 0.6 m: ice that stays on them brought a span up to 29 % higher than ice that falls, and the other way round up to 59 %. Neither is always the worse, so
+  both are calculated. A load spread along a part of a span, spacers, posts and lifted strings stay refused with their reason.
+- **The pulls:** shown only where they proved themselves in every calculation of the section; else the heights and distances alone, and the result
+  says so.
+- **The time is told before the start**, and how far it has got on the way. The time limit is five times the longest time expected (at least 10
+  minutes) and holds inside a calculation, as Stop does. What is calculated by then stays.
+- **Found on the way:** the wires also swing aside, without wind too. On the example line in glaze ice, span 2 of S2 comes within 7.9 m
+  of the wire beside it, 55 s after the drop and undamped; the simplified method, which moves a wire up only, gives 11.3 m. The
+  simplified method is therefore NOT ON THE SAFE SIDE for wires side by side: said on the theory page, its results unchanged.
+- **A damping of one's own** may stand in the rule, with its source. None by default.
+
 ## 2026-12-28 (foundations: a design code that leaves out the ground)
 
 Built, in active development (not approved yet). [Guide](../user-guide/foundations-app.md#the-answer), [for
@@ -242,7 +267,8 @@ of its own (`ohl-ice-drop`). No rule, command or window uses it yet, and no resu
   (conservative): each change was about half of the one before, so what is still missing is about as large.
 - **How long it is followed:** 10 times the slowest swing where that proves itself, else 5, 2.5 or 1.25. Measured: where every span
   sheds at once and nothing damps, small differences grow, one span gathers the others' swing, and no division settles that.
-  NOT ON THE SAFE SIDE, said in the result with what makes it safe: one span shedding alone came as high or higher in every trial.
+  NOT ON THE SAFE SIDE, said in the result with what makes it safe: one span shedding alone came as high or higher in every trial
+  (corrected by the entry above: for nearly every span, not every one).
 - **No damping**, unless the user gives a value and its source. Conservative.
 - **The pulls are means over 0.02 s:** a slack wire tightens with a jerk whose peak depends on the division. Where the pulls do not
   settle and the height does, the height is shown and the pulls are not.

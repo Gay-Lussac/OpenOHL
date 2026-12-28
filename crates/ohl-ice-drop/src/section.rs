@@ -13,6 +13,9 @@
 //! - What else hangs on a clamp (a jumper, a counterweight) is what the
 //!   solve needs there for its balance: a steady force, and its weight's
 //!   mass.
+//! - A point on a span with an object (a marker ball, a weight, a damper)
+//!   puts its weight, its wind and its mass on the two masses beside it, by
+//!   the lever: each hangs where the wire with the object there hangs.
 //! - After the drop the spans named carry the load of the solve after it.
 
 use ohl_cables::Cable;
@@ -24,9 +27,11 @@ use ohl_line::solve::{
     SectionShape, SpanCases, final_state, solve_section_span_cases, strung_cable,
 };
 use ohl_line::{Line, Section};
+use ohl_weather::WeatherCase;
 
 use crate::chain::{Bar, Chain, Node, V3, dot, norm, sub};
 use crate::follow::{FIRST_BARS, MOST_BARS, NoResult, Ready};
+use crate::jump::Options;
 use crate::law::Law;
 
 /// How far the chain at rest may hang from the program's solve, as a share
@@ -50,6 +55,17 @@ pub enum Stretch {
     OuterSlack,
     /// One straight line: the final modulus of the whole wire.
     FinalModulus,
+}
+
+/// What the ice on the objects of a span that sheds does (marker balls,
+/// weights, dampers).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ObjectIce {
+    /// It falls with the wire's.
+    #[default]
+    Falls,
+    /// It stays on them.
+    Stays,
 }
 
 /// A string as a bar.
@@ -86,19 +102,67 @@ struct Hold {
 /// One span, per subconductor.
 #[derive(Debug, Clone, PartialEq)]
 struct Wire {
-    /// The wire with its ice, evenly spaced along it.
+    /// The wire with its ice, evenly spaced along each of its pieces.
     points: Vec<V3>,
+    /// Where its pieces begin (from one point with an object to the next):
+    /// the place in `points`, and the share of the wire.
+    pieces: Vec<(usize, f64)>,
+    /// The objects on it.
+    objects: Vec<Object>,
     /// Its pull on its first clamp, N.
     first: V3,
-    /// Its whole load with the ice, N.
+    /// The wire's own load with the ice, N.
     iced: V3,
-    /// Its whole load after the drop, N.
+    /// The wire's own load after the drop, N.
     after: V3,
     /// Its mass after the drop, kg.
     mass: f64,
     law: Law,
     sag: f64,
     shed: bool,
+}
+
+/// An object on a span, per subconductor.
+#[derive(Debug, Clone, PartialEq)]
+struct Object {
+    /// The share of the wire it is at.
+    at: f64,
+    /// Its force on the wire with the ice, N.
+    iced: V3,
+    /// Its force on the wire after the drop, N.
+    after: V3,
+    /// The same if its ice falls, as in the solve after the drop.
+    fallen: V3,
+    /// Its mass after the drop, kg.
+    mass: f64,
+}
+
+impl Wire {
+    /// The load of the wire and of what is on it, N: with the ice, after
+    /// the drop.
+    fn whole(&self) -> [V3; 2] {
+        self.objects
+            .iter()
+            .fold([self.iced, self.after], |[i, a], o| {
+                [add(i, o.iced), add(a, o.after)]
+            })
+    }
+
+    /// The place a share `t` along it.
+    fn along(&self, t: f64) -> V3 {
+        let k = self.pieces.iter().rposition(|p| p.1 <= t).unwrap_or(0);
+        let (first, from) = self.pieces[k];
+        let (last, to) = self
+            .pieces
+            .get(k + 1)
+            .copied()
+            .unwrap_or((self.points.len() - 1, 1.0));
+        along(&self.points[first..=last], (t - from) / (to - from))
+    }
+}
+
+fn add(a: V3, b: V3) -> V3 {
+    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 }
 
 /// A section ready to be made into chains.
@@ -120,6 +184,8 @@ pub struct Prepared {
     pub stretched: bool,
     /// The wire has stress-strain curves.
     pub curved: bool,
+    /// Objects on spans that shed carry ice of their own.
+    pub iced_objects: bool,
 }
 
 /// Where things are in a chain made from a section.
@@ -162,10 +228,22 @@ fn check(line: &Line, section: &Section, cable: &Cable) -> Result<(), NoResult> 
             SIMPLIFIED,
         );
     }
-    if !section.span_points.is_empty() || !section.spreads.is_empty() {
+    if !section.spreads.is_empty() {
         return refused(
             section,
-            "it has points or objects on its spans, which are not in this calculation yet",
+            "it has a load spread along a part of a span, which is not in this calculation yet",
+            SIMPLIFIED,
+        );
+    }
+    let taps = |end: &ohl_line::JumperEnd| {
+        end.as_tap()
+            .is_some_and(|t| matches!(t, ohl_line::Tap::Span(p) if p.section == section.id))
+    };
+    if line.jumpers.iter().any(|j| taps(&j.from) || taps(&j.to)) {
+        return refused(
+            section,
+            "a jumper hangs on one of its spans, away from a structure, and that is not in this \
+             calculation yet",
             SIMPLIFIED,
         );
     }
@@ -275,15 +353,17 @@ fn wire_law(
 /// Solves `section` with the ice (`iced`) and after the drop (`after`), and
 /// takes from both what its chains need. `cable`: the wire as in the
 /// library. The two may differ in the ice of the spans that shed only.
+/// Of `options`: what the wire does when stretched, and the objects' ice.
 pub fn prepare(
     line: &Line,
     section: &Section,
     cable: &Cable,
     iced: &SpanCases,
     after: &SpanCases,
-    stretch: Stretch,
+    options: &Options,
     budget: &Budget,
 ) -> Result<Prepared, NoResult> {
+    let stretch = options.stretch;
     let alone = line.for_section_alone(section);
     let line = alone.as_deref().unwrap_or(line);
     let applied = line.bimetallic.apply(cable);
@@ -310,7 +390,7 @@ pub fn prepare(
     let bundle = f64::from(section.bundle.max(1));
     let origin = before.clamps[0];
     let per = |f: V3| [f[0] / bundle, f[1] / bundle, f[2] / bundle];
-    let (mut stretched, mut curved) = (false, false);
+    let (mut stretched, mut curved, mut iced_objects) = (false, false, false);
     let mut wires = Vec::with_capacity(before.spans.len());
     for (k, (s, b)) in before.spans.iter().zip(&bare.spans).enumerate() {
         let total = |s: &ohl_line::solve::SpanShape| {
@@ -340,8 +420,25 @@ pub fn prepare(
         let points: Vec<V3> = s.points.iter().map(|&q| sub(q, origin)).collect();
         let long: f64 = points.windows(2).map(|w| norm(sub(w[1], w[0]))).sum();
         let own_mass = wire.mass_per_length.si() * long / (1.0 + law.strain(middle).unwrap_or(0.0));
+        let shed = iced.of(k) != after.of(k);
+        let (pieces, objects) = objects(
+            section,
+            &wire,
+            k,
+            [iced.of(k), after.of(k)],
+            shed && options.objects == ObjectIce::Stays,
+            &before,
+        )?;
+        iced_objects |= shed && objects.iter().any(|o| o.ice);
+        let objects: Vec<Object> = objects.into_iter().map(|o| o.object).collect();
+        // What is left is the wire's own.
+        let (load, load_after) = objects.iter().fold((load, load_after), |(i, a), o| {
+            (sub(i, o.iced), sub(a, o.fallen))
+        });
         wires.push(Wire {
             points,
+            pieces,
+            objects,
             first,
             iced: load,
             after: load_after,
@@ -349,7 +446,7 @@ pub fn prepare(
             mass: own_mass.max(-load_after[2] / STANDARD_GRAVITY),
             law,
             sag: s.sag,
-            shed: iced.of(k) != after.of(k),
+            shed,
         });
     }
     let holds = (0..section.points.len())
@@ -365,7 +462,123 @@ pub fn prepare(
         after: bare,
         stretched,
         curved,
+        iced_objects,
     })
+}
+
+/// The first point and the way along the wire of each piece.
+type Pieces = Vec<(usize, f64)>;
+
+/// An object found on a span.
+struct Found {
+    object: Object,
+    /// Its ice weighs something.
+    ice: bool,
+}
+
+/// The pieces of span `k` between the points on it, and the objects at
+/// them (`shape`: the solve with the ice; `cases`: the span's with the ice
+/// and after the drop; `stays`: the objects keep their ice). An object at a
+/// clamp is not one of them: the clamp holds it, as the solve does.
+fn objects(
+    section: &Section,
+    wire: &Cable,
+    k: usize,
+    cases: [&WeatherCase; 2],
+    stays: bool,
+    shape: &SectionShape,
+) -> Result<(Pieces, Vec<Found>), NoResult> {
+    let points = &shape.spans[k].points;
+    let mut sums = vec![0.0];
+    for w in points.windows(2) {
+        sums.push(sums[sums.len() - 1] + norm(sub(w[1], w[0])));
+    }
+    let last = points.len() - 1;
+    let mut pieces = vec![(0, 0.0)];
+    let mut out = Vec::new();
+    let here = |c: &WeatherCase| {
+        let c = c
+            .with_wind_factor(section.wind_factor(k))
+            .with_ice_factor(section.ice_factor(k));
+        match section.case_span(k) {
+            Some(x) => c
+                .with_wind_factor(x.wind)
+                .with_ice_load_factor(x.ice, wire.diameter),
+            None => c,
+        }
+    };
+    let [iced, bare] = cases.map(here);
+    let kept = WeatherCase {
+        ice_thickness: iced.ice_thickness,
+        ice_load: iced.ice_load,
+        ice_density: iced.ice_density,
+        ..bare.clone()
+    };
+    let chord = sub(points[last], points[0]);
+    let plan = chord[0].hypot(chord[1]);
+    let ahead = [chord[0] / plan, chord[1] / plan, 0.0];
+    let left = [-ahead[1], ahead[0], 0.0];
+    let bundle = f64::from(section.bundle.max(1));
+    for p in section.span_points.iter().filter(|p| p.span == k) {
+        let place = shape.span_points.iter().find(|q| q.0 == p.label);
+        let near = place.and_then(|(_, at)| {
+            (0..=last)
+                .map(|i| (i, norm(sub(points[i], *at))))
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .filter(|n| n.1 < 1e-6)
+        });
+        let Some((i, _)) = near else {
+            return Err(NoResult::NotProven(format!(
+                "section {}: span {}: the point {} is not on the wire as solved. {SIMPLIFIED}, and \
+                 tell us of it",
+                section.id,
+                k + 1,
+                p.label
+            )));
+        };
+        if i == 0 || i == last {
+            continue;
+        }
+        let at = sums[i] / sums[last];
+        if !pieces.iter().any(|p| p.0 == i) {
+            pieces.push((i, at));
+        }
+        let Some(o) = &p.object else { continue };
+        let force = |c: &WeatherCase| {
+            let [down, across] = o.bundle_forces(c, wire.diameter.si(), section.bundle);
+            if across != 0.0 && c.oblique().is_some() {
+                return refused(
+                    section,
+                    &format!(
+                        "the wind blows at an angle on the object at the point {}, and that is \
+                         not in this calculation yet",
+                        p.label
+                    ),
+                    SIMPLIFIED,
+                );
+            }
+            let across = across * c.wind_from.to_left() - o.force_across;
+            Ok([
+                (left[0] * across + ahead[0] * o.force_along) / bundle,
+                (left[1] * across + ahead[1] * o.force_along) / bundle,
+                -down / bundle,
+            ])
+        };
+        let (iced, fallen) = (force(&iced)?, force(&bare)?);
+        let after = if stays { force(&kept)? } else { fallen };
+        out.push(Found {
+            object: Object {
+                at,
+                iced,
+                after,
+                fallen,
+                mass: -after[2] / STANDARD_GRAVITY,
+            },
+            ice: iced[2] < fallen[2],
+        });
+    }
+    pieces.sort_by_key(|p| p.0);
+    Ok((pieces, out))
 }
 
 /// What holds the wire at point `k`.
@@ -532,6 +745,11 @@ impl Prepared {
         ]
     }
 
+    /// A place of the line as the chains give places.
+    pub(crate) fn back_in_place(&self, at: V3) -> V3 {
+        sub(at, self.origin)
+    }
+
     /// The slowest period of the wires and strings, s: a span swinging as a
     /// taut string, 2 L √(m / T), with the least pull it has at rest before
     /// or after the drop; a string's as a pendulum.
@@ -549,9 +767,10 @@ impl Prepared {
             .iter()
             .zip(self.iced.spans.iter().zip(&self.after.spans))
             .flat_map(|(w, (a, b))| {
+                let [iced, after] = w.whole();
                 [
-                    span(w, w.iced, a.horizontal_tension),
-                    span(w, w.after, b.horizontal_tension),
+                    span(w, iced, a.horizontal_tension),
+                    span(w, after, b.horizontal_tension),
                 ]
             })
             .chain(strings)
@@ -656,14 +875,24 @@ impl Prepared {
             // The clamp at its end comes after the wire: its first node is
             // the first free one of the next hold.
             for b in 0..n {
-                let here = along(&w.points, b as f64 * each);
-                let there = along(&w.points, (b + 1) as f64 * each);
+                let here = w.along(b as f64 * each);
+                let there = w.along((b + 1) as f64 * each);
                 let gone = (b as f64 + 0.5) * each;
-                let pull = norm([
+                let mut pull = [
                     w.first[0] - w.iced[0] * gone,
                     w.first[1] - w.iced[1] * gone,
                     w.first[2] - w.iced[2] * gone,
-                ]);
+                ];
+                for o in &w.objects {
+                    let (at, there) = beside(o.at, n);
+                    let before = match at.cmp(&b) {
+                        std::cmp::Ordering::Less => 1.0,
+                        std::cmp::Ordering::Equal => 1.0 - there,
+                        std::cmp::Ordering::Greater => 0.0,
+                    };
+                    pull = sub(pull, share(o.iced, before));
+                }
+                let pull = norm(pull);
                 let strain = w.law.strain(pull).ok_or_else(|| {
                     NoResult::Refused(format!(
                         "section {}: the wire's stress-strain curve does not reach {:.1} kN",
@@ -706,6 +935,17 @@ impl Prepared {
                 *ice += (w.iced[a] - w.after[a]) * each / 2.0;
             }
             node.mass += w.mass * each / 2.0;
+            for o in &w.objects {
+                let (at, there) = beside(o.at, divided[k]);
+                for (n, part) in [(spans[k][at], 1.0 - there), (spans[k][at + 1], there)] {
+                    let node = &mut chain.nodes[n];
+                    for (a, ice) in iced[n].iter_mut().enumerate() {
+                        node.load[a] += o.after[a] * part;
+                        *ice += (o.iced[a] - o.after[a]) * part;
+                    }
+                    node.mass += o.mass * part;
+                }
+            }
         }
         // The strings' ends on the structure, last in the list.
         for (bar, at) in tops {
@@ -788,6 +1028,15 @@ impl Prepared {
             })
             .collect()
     }
+}
+
+/// The bar of `n` a share `t` of the wire is on, and the share of the bar:
+/// what hangs there is held by the bar's two ends by the lever, so that
+/// they hang where the wire with that weight does.
+fn beside(t: f64, n: usize) -> (usize, f64) {
+    let x = t * n as f64;
+    let bar = (x.floor() as usize).min(n - 1);
+    (bar, x - bar as f64)
 }
 
 /// The distance of `p` from the segment `a`–`b`.

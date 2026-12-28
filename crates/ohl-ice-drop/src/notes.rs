@@ -7,7 +7,7 @@
 
 use crate::follow::{PERIODS, PULLS_OVER, SAME};
 use crate::jump::{Options, Proof, SpanJump};
-use crate::section::{Prepared, Stretch};
+use crate::section::{ObjectIce, Prepared, Stretch};
 
 /// Said of every jump.
 pub const LEFT_OUT: [&str; 5] = [
@@ -72,6 +72,16 @@ pub(crate) fn notes(
                 .into(),
         );
     }
+    if prepared.iced_objects {
+        out.push(match options.objects {
+            ObjectIce::Falls => "The ice on the objects of a span that sheds (marker balls, \
+                                 weights, dampers) falls with the wire's."
+                .into(),
+            ObjectIce::Stays => "The ice on the objects of a span that sheds (marker balls, \
+                                 weights, dampers) stays on them."
+                .into(),
+        });
+    }
     if prepared.stretched {
         out.push(format!(
             "This ice pulls the wire past what it has carried before: it keeps a longer length \
@@ -103,8 +113,8 @@ pub(crate) fn notes(
             "NOT ON THE SAFE SIDE: followed for {:.0} s, {} times the slowest swing. Left out: \
              where several spans shed at once without damping, their swings pass from one span to \
              another later on, and one can come higher; no calculation follows that for long. To \
-             be safe: also calculate each span shedding alone, which came as high or higher in \
-             all our trials.",
+             be safe: also calculate each span shedding alone, which came higher for \
+             nearly every span in our trials.",
             proof.seconds, proof.periods
         ));
     }

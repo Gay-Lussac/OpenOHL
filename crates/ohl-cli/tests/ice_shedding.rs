@@ -114,3 +114,62 @@ fn ohl_ice_shedding_writes_every_pair_and_says_which_fail() {
     assert!(String::from_utf8_lossy(&out.stderr).contains("no [[ice_shedding_rule]]"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// `method = "dynamic"`: the time it takes told before, the spans that shed
+/// and the moment with each row, the heights and pulls below; the columns of
+/// the CSV as before, and two more. A section it does not take: NOT ALL
+/// CHECKED, status 3, though no row fails.
+#[test]
+fn ohl_ice_shedding_over_time() {
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-ice-over-time-{}", std::process::id())),
+    );
+    std::fs::create_dir_all(&dir).unwrap();
+    let (file, csv) = (dir.join("d.ohlr"), dir.join("d.csv"));
+    let rules = |more: &str| {
+        std::fs::write(
+            &file,
+            format!(
+                "format = \"ohl-clearance-rules\"\nversion = 1\n[[ice_shedding_rule]]\n\
+                 name = \"d\"\ncases = [\"glaze ice\"]\nmethod = \"dynamic\"\n\
+                 distance = \"0.01 m\"\ntargets = {{ circuits = [\"Branch\"] }}\n{more}"
+            ),
+        )
+        .unwrap();
+        run(&file, Some(&csv))
+    };
+    let out = rules("");
+    let text = String::from_utf8_lossy(&out.stdout);
+    let told = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(0), "{text}\n{told}");
+    assert!(
+        told.contains("3 jumps over time (each span alone, and every span) in 1 section: about"),
+        "{told}"
+    );
+    assert!(
+        text.contains("S3 followed over time") && text.contains("m higher"),
+        "{text}"
+    );
+    assert!(text.contains("on the structure"), "{text}");
+    let table = std::fs::read_to_string(&csv).unwrap();
+    assert!(table.lines().next().unwrap().ends_with(",shed,time_s"));
+    let rows: Vec<Vec<&str>> = table
+        .lines()
+        .skip(1)
+        .map(|r| r.split(',').collect())
+        .collect();
+    assert!(!rows.is_empty());
+    for r in &rows {
+        assert_eq!((r.len(), r[3], r[11]), (28, "S3", ""), "{table}");
+        assert!(r[26].contains("span"), "{table}");
+    }
+    let out = rules("calculation = \"initial_rs\"\n");
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(out.status.code(), Some(3), "{text}");
+    assert!(
+        text.contains("section S3") && text.contains("ruling span"),
+        "{text}"
+    );
+    assert!(text.contains("NOT ALL CHECKED"), "{text}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

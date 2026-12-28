@@ -4418,6 +4418,7 @@ dependencies = [
  "ohl-core",
  "ohl-document",
  "ohl-files",
+ "ohl-ice-drop",
  "ohl-line",
  "ohl-sections",
  "ohl-structures",
@@ -4426,6 +4427,7 @@ dependencies = [
  "ohl-weather",
  "ohl-wirefe",
  "serde",
+ "serde_json",
  "toml 0.9.12+spec-1.1.0",
 ]
 

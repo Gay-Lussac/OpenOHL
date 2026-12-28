@@ -7,9 +7,11 @@
 //! Ice shedding… and `ohl ice-shedding`. Built, in active development,
 //! not approved yet.
 //!
-//! The **simplified method** ([`Method::Simplified`], the only one so
-//! far; a dynamic time-domain solve may come beside it as another
-//! method): when the ice falls off a wire, the wire rises from its iced
+//! The **dynamic method** ([`Method::Dynamic`], 2026-12-27) follows the wire
+//! over time instead ([`over_time`]). A rule asks for it; without that
+//! word nothing of what follows changes.
+//!
+//! The **simplified method** ([`Method::Simplified`], the default): when the ice falls off a wire, the wire rises from its iced
 //! position towards its bare one and overshoots it. The static rise
 //! Δ(x) — the bare position less the iced one at each point x of the
 //! span — times the rule's **rebound factor** k gives the jumped
@@ -81,6 +83,8 @@ use crate::geometry::{P3, closest_between_segments, distance};
 use crate::rules::{PairVoltage, RawRequirement, Requirement};
 use crate::tension::TensionTargets;
 
+pub mod over_time;
+
 fn default_factor() -> f64 {
     DEFAULT_FACTOR
 }
@@ -136,14 +140,18 @@ pub fn factor_note(rule: &IceSheddingRule) -> Option<String> {
     }
 }
 
-/// How the jump is found (decided 2026-11-02: the simplified method now; a
-/// dynamic time-domain solve may come later beside it).
+/// How the jump is found (decided 2026-11-02: the simplified method first;
+/// the dynamic one beside it since 2026-12-27).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Method {
     /// The static rise between the iced and the bare wire times a
     /// rebound factor.
     #[default]
     Simplified,
+    /// The wire followed over time from the moment the ice falls
+    /// ([`over_time`]): each span of a section alone and every span at
+    /// once, the worst taken; the rebound factor is not used.
+    Dynamic,
 }
 
 impl Method {
@@ -151,6 +159,7 @@ impl Method {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Simplified => "simplified",
+            Self::Dynamic => "dynamic",
         }
     }
 
@@ -158,7 +167,8 @@ impl Method {
     pub fn parse(text: &str) -> Result<Self, String> {
         match text {
             "simplified" => Ok(Self::Simplified),
-            other => Err(format!("method \"{other}\": use simplified")),
+            "dynamic" => Ok(Self::Dynamic),
+            other => Err(format!("method \"{other}\": use simplified or dynamic")),
         }
     }
 
@@ -166,6 +176,7 @@ impl Method {
     pub fn describe(self) -> &'static str {
         match self {
             Self::Simplified => "simplified (static rise × rebound factor)",
+            Self::Dynamic => "dynamic (the wire followed over time)",
         }
     }
 }
@@ -223,11 +234,14 @@ pub struct IceSheddingRule {
     pub calculation: Calc,
     /// How the jump is found.
     pub method: Method,
-    /// Which spans shed.
+    /// Which spans shed (the dynamic method always takes both).
     pub shedding: Shedding,
     /// The rebound factor k (above 0; [`DEFAULT_FACTOR`] when the rule
-    /// gives none).
+    /// gives none; the dynamic method has none).
     pub factor: f64,
+    /// A damping of your own with its source, for the dynamic method (none:
+    /// no damping, the jump the highest).
+    pub damping: Option<over_time::Damping>,
     /// The clearance to keep between the jumped wire and each other wire.
     pub distance: Requirement,
     /// The voltage of a pair, for a distance by voltage.
@@ -248,6 +262,7 @@ impl IceSheddingRule {
             method: Method::Simplified,
             shedding: Shedding::One,
             factor: DEFAULT_FACTOR,
+            damping: None,
             distance: Requirement::Fixed(0.0),
             pair_voltage: PairVoltage::Higher,
             targets: TensionTargets::default(),
@@ -264,6 +279,18 @@ impl IceSheddingRule {
     pub fn problem(&self) -> Option<String> {
         if !(self.factor.is_finite() && self.factor > 0.0) {
             return Some(format!("\"{}\": a rebound factor above 0", self.name));
+        }
+        if let Some(d) = &self.damping {
+            if self.method != Method::Dynamic {
+                return Some(format!(
+                    "\"{}\": a damping is for method = \"dynamic\" only: take it out, or ask \
+                     for that method",
+                    self.name
+                ));
+            }
+            if let Some(e) = over_time::damping_problem(d) {
+                return Some(format!("\"{}\": {e}", self.name));
+            }
         }
         if let Some(e) = self.distance.problem() {
             return Some(format!("\"{}\": {e}", self.name));
@@ -320,7 +347,17 @@ impl IceSheddingRule {
         if self.shedding != Shedding::One {
             let _ = writeln!(t, "shedding = \"{}\"", self.shedding.as_str());
         }
-        let _ = writeln!(t, "factor = {:?}", self.factor);
+        if self.method == Method::Simplified || self.factor != DEFAULT_FACTOR {
+            let _ = writeln!(t, "factor = {:?}", self.factor);
+        }
+        if let Some(d) = &self.damping {
+            let _ = writeln!(
+                t,
+                "damping = {{ percent = {:?}, source = {} }}",
+                over_time::percent(d.share),
+                q(&d.source)
+            );
+        }
         let _ = writeln!(t, "distance = {}", self.distance.to_toml());
         match self.pair_voltage {
             PairVoltage::Higher => {}
@@ -361,11 +398,22 @@ pub(crate) struct RawIceSheddingRule {
     shedding: Option<String>,
     #[serde(default = "default_factor")]
     factor: f64,
+    #[serde(default)]
+    damping: Option<RawDamping>,
     distance: RawRequirement,
     #[serde(default)]
     pair_voltage: Option<String>,
     #[serde(default)]
     targets: Option<RawTargets>,
+}
+
+/// `damping = { percent = …, source = "…" }`: percent of the critical
+/// damping at the slowest swing.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawDamping {
+    percent: f64,
+    source: String,
 }
 
 #[derive(serde::Deserialize, Default)]
@@ -410,6 +458,10 @@ impl RawIceSheddingRule {
             method,
             shedding,
             factor: self.factor,
+            damping: self.damping.map(|d| over_time::Damping {
+                share: d.percent / 100.0,
+                source: d.source,
+            }),
             distance,
             pair_voltage,
             targets: TensionTargets {
@@ -627,11 +679,13 @@ pub struct IceSheddingRow {
     pub other_span: usize,
     /// The largest static rise (iced to bare at rest), m.
     pub rise: f64,
-    /// The largest jump: factor × rise, m.
+    /// The largest jump: factor × rise, m (followed over time: the
+    /// greatest height the span came above its iced place).
     pub jump: f64,
     /// The clearance with both wires iced, m.
     pub before: f64,
-    /// The clearance with the wire jumped, m.
+    /// The clearance with the wire jumped, m (followed over time: the
+    /// least at any moment).
     pub after: f64,
     /// Required, m.
     pub required: f64,
@@ -641,6 +695,10 @@ pub struct IceSheddingRow {
     pub at: f64,
     /// The closest points: on the jumped wire, on the other.
     pub points: [P3; 2],
+    /// Followed over time: which spans shed when it came closest, and when
+    /// (none: the simplified method).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub over_time: Option<over_time::When>,
 }
 
 impl IceSheddingRow {
@@ -666,7 +724,8 @@ pub struct JumpedSpan {
     pub section: String,
     /// The span, from 0.
     pub span: usize,
-    /// The jumped polyline.
+    /// The jumped polyline (followed over time: the greatest height of each
+    /// place, over the place it had with its ice).
     pub points: Vec<P3>,
     /// A clearance of it below the requirement.
     pub short: bool,
@@ -681,6 +740,10 @@ pub struct IceSheddingReport {
     pub jumped: Vec<JumpedSpan>,
     /// What was assumed, not checked, and why.
     pub notes: Vec<String>,
+    /// The sections followed over time (the dynamic method): heights and
+    /// pulls.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub over_time: Vec<over_time::SectionJump>,
 }
 
 impl IceSheddingReport {
@@ -697,14 +760,17 @@ impl IceSheddingReport {
         let mut out = String::from(
             "rule,case,bare_case,section,span,from_structure,to_structure,other_section,\
              other_span,other_from_structure,other_to_structure,factor,rise_m,jump_m,\
-             before_m,after_m,required_m,margin_m,status,at_fraction,x,y,z,other_x,other_y,other_z\n",
+             before_m,after_m,required_m,margin_m,status,at_fraction,x,y,z,other_x,other_y,other_z",
         );
+        // Two columns more where a wire was followed over time.
+        let timed = self.rows.iter().any(|r| r.over_time.is_some());
+        out.push_str(if timed { ",shed,time_s\n" } else { "\n" });
         let q = ohl_core::text::csv_field;
         for r in &self.rows {
             let rule = &rules[r.rule];
             let [from, to] = line.span_structures(&r.section, r.span);
             let [other_from, other_to] = line.span_structures(&r.other, r.other_span);
-            let _ = writeln!(
+            let _ = write!(
                 out,
                 "{},{},{},{},{},{},{},{},{},{},{},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3}",
                 ohl_core::text::csv_field(&rule.name),
@@ -718,7 +784,11 @@ impl IceSheddingReport {
                 r.other_span + 1,
                 q(&other_from),
                 q(&other_to),
-                rule.factor,
+                if r.over_time.is_some() {
+                    String::new()
+                } else {
+                    rule.factor.to_string()
+                },
                 r.rise,
                 r.jump,
                 r.before,
@@ -734,6 +804,14 @@ impl IceSheddingReport {
                 r.points[1][1],
                 r.points[1][2],
             );
+            match &r.over_time {
+                Some(w) => {
+                    let _ = write!(out, ",{},{:.2}", q(&w.shed.words()), w.time);
+                }
+                None if timed => out.push_str(",,"),
+                None => {}
+            }
+            out.push('\n');
         }
         out
     }
@@ -769,6 +847,50 @@ pub fn check_spans(
     check_pairs(rule, rule_def, jumping, others, &|_, _| true, run)
 }
 
+/// The wires of a line in one case by the structures they hang between.
+struct Around<'a> {
+    others: &'a [Wire],
+    keys: Vec<Option<[String; 2]>>,
+    /// By structure, the places in `others`.
+    at: HashMap<String, Vec<usize>>,
+}
+
+impl<'a> Around<'a> {
+    fn of(others: &'a [Wire]) -> Self {
+        let keys: Vec<Option<[String; 2]>> = others.iter().map(Wire::structures).collect();
+        let mut at: HashMap<String, Vec<usize>> = HashMap::new();
+        for (n, k) in keys.iter().enumerate() {
+            for s in k.iter().flatten() {
+                let ks = at.entry(s.clone()).or_default();
+                if ks.last() != Some(&n) {
+                    ks.push(n);
+                }
+            }
+        }
+        Self { others, keys, at }
+    }
+
+    /// The other sections' wires of `wire`'s span and of the neighbouring
+    /// ones (one structure shared: true), in the order given. None: it
+    /// hangs between no two structures.
+    fn beside(&self, wire: &Wire) -> Option<Vec<(usize, bool)>> {
+        let key = wire.structures()?;
+        // Those sharing a structure with it, in the order given.
+        let near: BTreeSet<usize> = key
+            .iter()
+            .flat_map(|s| self.at.get(s).into_iter().flatten().copied())
+            .collect();
+        let beside = near.into_iter().filter_map(|n| {
+            let k = self.keys[n].as_ref()?;
+            // The same span, or a neighbouring one (one structure shared).
+            let same = *k == key;
+            let next = !same && k.iter().any(|s| key.contains(s));
+            ((same || next) && self.others[n].section != wire.section).then_some((n, next))
+        });
+        Some(beside.collect())
+    }
+}
+
 /// [`check_spans`] of the pairs `pairs` takes (the jumping section, the
 /// other's).
 fn check_pairs(
@@ -779,23 +901,13 @@ fn check_pairs(
     pairs: &dyn Fn(&str, &str) -> bool,
     run: &mut ohl_core::budget::Run<'_>,
 ) -> Result<Checked, String> {
-    let keys: Vec<Option<[String; 2]>> = others.iter().map(Wire::structures).collect();
-    // The other wires by the structures they hang between.
-    let mut at: HashMap<&str, Vec<usize>> = HashMap::new();
-    for (n, k) in keys.iter().enumerate() {
-        for s in k.iter().flatten() {
-            let ks = at.entry(s).or_default();
-            if ks.last() != Some(&n) {
-                ks.push(n);
-            }
-        }
-    }
+    let around = Around::of(others);
     let mut rows = Vec::new();
     let mut drawn = Vec::new();
     let mut unchanged = [0, 0];
     let mut beyond = Vec::new();
     for j in jumping {
-        let Some(key) = j.wire.structures() else {
+        let Some(near) = around.beside(&j.wire) else {
             continue;
         };
         let jumped = j.jumped(rule_def.factor);
@@ -805,20 +917,9 @@ fn check_pairs(
             ..j.wire.clone()
         };
         let mut short = false;
-        // Those sharing a structure with it, in the order given.
-        let near: BTreeSet<usize> = key
-            .iter()
-            .flat_map(|s| at.get(s.as_str()).into_iter().flatten().copied())
-            .collect();
-        for (o, k) in near.iter().map(|&n| (&others[n], &keys[n])) {
-            let Some(k) = k else {
-                continue;
-            };
-            // The same span, or a neighbouring one (one structure shared).
-            let same = k == &key;
-            let next = !same && k.iter().any(|s| key.contains(s));
-            if !(same || next) || o.section == j.wire.section || !pairs(&j.wire.section, &o.section)
-            {
+        for (n, next) in near {
+            let o = &others[n];
+            if !pairs(&j.wire.section, &o.section) {
                 continue;
             }
             run.step()
@@ -855,6 +956,7 @@ fn check_pairs(
                 kv,
                 at: after.2,
                 points: after.1,
+                over_time: None,
             };
             // A neighbouring span's wire the jump does not bring closer
             // (by less than NEXT_CLOSER): its closest place is the wires'
@@ -913,7 +1015,8 @@ pub fn solves(
         {
             any = true;
             push(c.clone(), r.calculation);
-            if r.shedding == Shedding::All {
+            // (The dynamic method solves the wires after the drop itself.)
+            if r.shedding == Shedding::All && r.method == Method::Simplified {
                 match r.bare_case(c, cases) {
                     Ok(b) => push(b, r.calculation),
                     Err(e) => notes.push(e),
@@ -959,6 +1062,10 @@ fn not_solved(label: &str) -> String {
 /// are compared with the sections of `keep` only (the wires of routes not
 /// worked on: what happens between two of them is not asked). Exit
 /// clause: `budget`.
+///
+/// The rules of the dynamic method come last ([`over_time`]): where the
+/// time limit ends them, what is not calculated is said to be not checked,
+/// and the rest stays.
 #[allow(clippy::too_many_arguments)]
 pub fn check(
     line: &Line,
@@ -972,16 +1079,97 @@ pub fn check(
     targets: Option<&BTreeSet<String>>,
     budget: &Budget,
 ) -> Result<IceSheddingReport, String> {
-    let kept = |id: &str| keep.is_none_or(|k| k.contains(id));
-    let target = |id: &str| targets.is_some_and(|t| t.contains(id));
-    let mut report = IceSheddingReport::default();
-    let mut run = budget.start();
-    let find = |name: &str, calc: Calc| {
-        solved
+    let ask = Ask {
+        line,
+        library,
+        rules,
+        cases,
+        checked,
+        solved,
+        filter,
+        keep,
+        targets,
+    };
+    check_told(&ask, &over_time::Progress::default(), budget)
+}
+
+/// What [`check`] is asked: see there.
+#[derive(Clone, Copy)]
+pub struct Ask<'a> {
+    /// The line.
+    pub line: &'a Line,
+    /// Its wire types.
+    pub library: &'a ohl_cables::Library,
+    /// The rules.
+    pub rules: &'a [IceSheddingRule],
+    /// The weather cases.
+    pub cases: &'a [WeatherCase],
+    /// How many of them, from the first, are checked as iced cases.
+    pub checked: usize,
+    /// Those of [`solves`], solved.
+    pub solved: &'a [Solved<'a>],
+    /// The structure and section overrides.
+    pub filter: &'a ohl_weather::CaseFilter,
+    /// The sections that may shed (none: all).
+    pub keep: Option<&'a BTreeSet<String>>,
+    /// Those that shed too, against the sections of `keep` only.
+    pub targets: Option<&'a BTreeSet<String>>,
+}
+
+impl<'a> Ask<'a> {
+    fn kept(&self, id: &str) -> bool {
+        self.keep.is_none_or(|k| k.contains(id))
+    }
+
+    fn target(&self, id: &str) -> bool {
+        self.targets.is_some_and(|t| t.contains(id))
+    }
+
+    /// The sections of case `name` as solved with calculation `calc`.
+    fn find(&self, name: &str, calc: Calc) -> Option<&'a [SectionShape]> {
+        self.solved
             .iter()
             .find(|(c, k, _)| c.name == name && *k == calc)
-            .map(|(c, _, s)| (*c, *s))
-    };
+            .map(|(_, _, s)| *s)
+    }
+
+    /// The iced cases of `rule`.
+    fn iced_cases(&self, rule: &IceSheddingRule) -> impl Iterator<Item = &'a WeatherCase> {
+        self.cases[..self.checked.min(self.cases.len())]
+            .iter()
+            .filter(|c| rule.applies(&c.name) && c.has_ice())
+    }
+}
+
+/// [`check`], telling `progress` how far the jumps over time have got.
+pub fn check_told(
+    ask: &Ask<'_>,
+    progress: &over_time::Progress,
+    budget: &Budget,
+) -> Result<IceSheddingReport, String> {
+    let mut report = simplified(ask, budget)?;
+    over_time::check(ask, &mut report, progress, budget)?;
+    report
+        .rows
+        .sort_by(|a, b| a.margin().total_cmp(&b.margin()));
+    Ok(report)
+}
+
+/// The notes of every method, and the rules of the simplified one.
+fn simplified(ask: &Ask<'_>, budget: &Budget) -> Result<IceSheddingReport, String> {
+    let Ask {
+        line,
+        library,
+        rules,
+        cases,
+        solved,
+        filter,
+        ..
+    } = *ask;
+    let kept = |id: &str| ask.kept(id);
+    let target = |id: &str| ask.target(id);
+    let mut report = IceSheddingReport::default();
+    let mut run = budget.start();
     let mut sections: HashMap<&str, &ohl_line::Section> = HashMap::new();
     for s in &line.sections {
         sections.entry(s.id.as_str()).or_insert(s);
@@ -1008,13 +1196,13 @@ pub fn check(
             ));
             continue;
         }
+        if rule.method == Method::Dynamic {
+            continue;
+        }
         report.notes.extend(factor_note(rule));
-        for case in cases[..checked.min(cases.len())]
-            .iter()
-            .filter(|c| rule.applies(&c.name) && c.has_ice())
-        {
+        for case in ask.iced_cases(rule) {
             let label = crate::calculation::label(&case.name, rule.calculation);
-            let Some((_, iced)) = find(&case.name, rule.calculation) else {
+            let Some(iced) = ask.find(&case.name, rule.calculation) else {
                 report.notes.push(not_solved(&label));
                 continue;
             };
@@ -1033,8 +1221,8 @@ pub fn check(
             }
             let bare = match rule.shedding {
                 Shedding::One => None,
-                Shedding::All => match find(&bare_case.name, rule.calculation) {
-                    Some((_, s)) => Some(s),
+                Shedding::All => match ask.find(&bare_case.name, rule.calculation) {
+                    Some(s) => Some(s),
                     None => {
                         report.notes.push(not_solved(&crate::calculation::label(
                             &bare_case.name,
@@ -1164,9 +1352,6 @@ pub fn check(
             report.jumped.extend(drawn);
         }
     }
-    report
-        .rows
-        .sort_by(|a, b| a.margin().total_cmp(&b.margin()));
     Ok(report)
 }
 
@@ -1470,7 +1655,11 @@ mod tests {
             "factor = 1.0",
             "factor = 1.0\ndistance = \"0 m\"",
             "factor = 1.0\ndistance = \"1 m\"\nshedding = \"some\"",
-            "factor = 1.0\ndistance = \"1 m\"\nmethod = \"dynamic\"",
+            "factor = 1.0\ndistance = \"1 m\"\nmethod = \"by hand\"",
+            "distance = \"1 m\"\ndamping = { percent = 1.0, source = \"a book\" }",
+            "distance = \"1 m\"\nmethod = \"dynamic\"\ndamping = { percent = 1.0, source = \" \" }",
+            "distance = \"1 m\"\nmethod = \"dynamic\"\ndamping = { percent = 100.0, source = \"a book\" }",
+            "distance = \"1 m\"\nmethod = \"dynamic\"\ndamping = { percent = 1.0 }",
         ] {
             let r = RuleSet::parse(&format!(
                 "format = \"ohl-clearance-rules\"\nversion = 1\n[[ice_shedding_rule]]\nname = \"x\"\n{bad}\n"

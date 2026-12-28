@@ -2360,8 +2360,8 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   `cases` (the iced cases, patterns; none: every case with ice), `bare`
   (a weather case's name; none: each iced case without its ice,
   `WeatherCase::without_ice`), `calculation` (as the tension rules'),
-  `method` (`simplified`, the default and only one so far:
-  `ice_shedding::Method`), `shedding` (`one`, the default: each span
+  `method` (`simplified`, the default, or since 2026-12-27 `dynamic`, the
+  wire followed over time: `ice_shedding::Method`; below), `shedding` (`one`, the default: each span
   alone, its iced tension held; `all`: every span of the wire, the bare
   case solved — `ice_shedding::Shedding`), `factor` (the rebound factor,
   > 0; `ice_shedding::DEFAULT_FACTOR` = 2 when not given, since
@@ -2398,6 +2398,36 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   keeps the window's rules in `<model>.ice-shedding-rules.ohlr`; the 3D
   layer `Layer::IceShedding` (`ice_shedding::scene`); the panel
   `Panel::IceShedding`.
+- **Ice shedding followed over time** (2026-12-27, additive; roadmap O13):
+  `method = "dynamic"` in an `[[ice_shedding_rule]]`
+  (`Method::Dynamic`, `ohl_clearance::ice_shedding::over_time`, by the
+  crate `ohl-ice-drop`), and optional with it only `damping = { percent,
+  source }` (`IceSheddingRule::damping: Option<Damping { share, source }>`,
+  a share of the critical damping at the slowest swing, 0 to below 100 %,
+  the source required). The keys are new: the files without them read, and
+  are written, as before; an earlier version refuses a file that holds them
+  (`method "dynamic": use simplified`). `factor` is not used with it (nor
+  written when it is the default), `shedding` neither: each span of a
+  section alone and every span at once are always calculated, twice where
+  the objects on a span carry ice (it falls, it stays). What a check is
+  asked is `ice_shedding::Ask`; `check` as before,
+  `check_told(&Ask, &over_time::Progress, &Budget)` tells how far it has
+  got, `over_time::planned(&Ask) -> Option<Planned { sections,
+  calculations, seconds: [from, to] }>` how much there is to do. In the
+  report, all left out when empty, so that a saved run of the simplified
+  method is written as before and an older one is read:
+  `IceSheddingRow::over_time: Option<When { shed: Shed { spans, every,
+  objects_keep_ice }, time }>` (which calculation came closest, and when; `rise`
+  the span's at rest and `jump` its greatest height in that one, `after`
+  the least at any moment), and `IceSheddingReport::over_time:
+  Vec<SectionJump { rule, case, section, spans: [SpanMost { span, rise,
+  sideways, pull_iced, pull? }], strings: [StringMost { structure, label,
+  dead_end, iced, pull?, force? }], calculated: [Calculated { shed,
+  no_result?, seconds, bars, change, distance_change }] }>`, each largest a
+  `Most { value, when }`. A `JumpedSpan` holds the greatest height of each
+  place. The CSV then ends with two columns more, `shed, time_s`, and
+  `factor` is empty in these rows. What has no result is a note `NOT
+  CHECKED` (`not_checked::MARK`): the check is NOT ALL CHECKED.
 - **Tension rules: other limits, sag to limits** (2026-11-11, roadmap
   O22 item 3): a `[[tension_rule]]` may give, in place of `factor`,
   `tension` (a force) or `catenary_constant` (a length: H over the bare
@@ -6142,7 +6172,7 @@ shedding", 2026-11-02; `ohl-app` `ice_shedding`) keeps as `parameters`:
 of a rule file (`RuleSet::to_toml`, `[[ice_shedding_rule]]` tables) and,
 since 2026-12-24, `scope` and `local` as the vegetation's. Its
 `results`: `report` — the `IceSheddingReport` as serde writes it (rows,
-jumped spans, notes). Opened again, it is out of date when the line state
+jumped spans, notes; followed over time, `over_time` too). Opened again, it is out of date when the line state
 or the calculation option differs from now.
 
 ### Commands (the only way to change a project)

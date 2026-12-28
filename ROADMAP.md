@@ -208,10 +208,14 @@ Still open: the rest of the solve over time (below).*
 calculation of the solve over time, by itself (crate `ohl-ice-drop`): a
 section as point masses joined by elastic bars, started where the line's
 own solve puts it, with its own checks of energy and division; a section
-that does not pass them gets no number. Still open: the method in the rule
-and in `ohl ice-shedding`, points and objects on spans (refused so far),
-the window with the 3D envelope, its theory and guide pages, and then the
-factor of the simplified method.*
+that does not pass them gets no number. Second part, the same day: a rule
+asks for it with `method = "dynamic"`, in `ohl ice-shedding` too. Each span
+of a section shedding alone and every span at once are calculated, and the
+worst is taken for each distance; points and objects on the spans are
+taken; what has no result leaves the check NOT ALL CHECKED. The simplified
+method stays the default. Still open: choosing it in the window, with the
+estimate, the progress and the 3D envelope; its full theory and guide
+pages; and then the factor of the simplified method.*
 > **Decision (2026-12-06):** "Unless it's very critical go ahead with
 > recommendations" — on the help review's questions 9 and 10.
 

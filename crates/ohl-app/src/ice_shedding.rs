@@ -209,22 +209,26 @@ impl IceSheddingWindow {
                 .zip(&shapes)
                 .map(|((c, k), s)| (c, *k, s.as_slice()))
                 .collect();
-            // Exit clause: seconds for a long line.
-            let budget = ohl_core::budget::Budget::new()
-                .time_limit(std::time::Duration::from_secs(600))
-                .cancel_token(cancel.clone());
-            let mut report = engine::check(
+            let ask = engine::Ask {
                 line,
-                &library,
-                &rules,
-                &cases,
-                cases.len(),
-                &solved,
-                &Default::default(),
-                on.checked(),
-                targets.as_ref(),
-                &budget,
-            )?;
+                library: &library,
+                rules: &rules,
+                cases: &cases,
+                checked: cases.len(),
+                solved: &solved,
+                filter: &Default::default(),
+                keep: on.checked(),
+                targets: targets.as_ref(),
+            };
+            // Exit clause: seconds for a long line; for the jumps over time
+            // some times what is expected.
+            let limit = engine::over_time::planned(&ask)
+                .map_or(std::time::Duration::from_secs(600), |p| p.time_limit());
+            let budget = ohl_core::budget::Budget::new()
+                .time_limit(limit)
+                .cancel_token(cancel.clone());
+            let mut report =
+                engine::check_told(&ask, &engine::over_time::Progress::default(), &budget)?;
             report.notes.splice(0..0, notes);
             local.finish(LOCAL.1, started.elapsed());
             Ok(Arc::new(Report { report, rules }))
@@ -567,7 +571,10 @@ impl IceSheddingWindow {
                 Col::text("Rule"),
                 Col::text("Case"),
                 Col::num("Rise [m]").tip("The largest static rise, iced to bare at rest"),
-                Col::num("Jump [m]").tip("The rule's rebound factor × the rise"),
+                Col::num("Jump [m]").tip(
+                    "The rule's rebound factor × the rise; followed over time, the greatest \
+                     height",
+                ),
                 Col::num("Before [m]").tip("The clearance with both wires iced"),
                 Col::num("After [m]").tip("The clearance with the wire jumped"),
                 Col::num("Required [m]"),
@@ -610,10 +617,14 @@ impl IceSheddingWindow {
 /// cases glaze ice; every wire".
 pub fn rule_text(r: &IceSheddingRule) -> String {
     format!(
-        "{}: rebound factor {}, {}, distance {}, {}; {}",
+        "{}: {}, distance {}, {}; {}",
         r.name,
-        r.factor,
-        r.shedding.describe(),
+        match r.method {
+            Method::Simplified => {
+                format!("rebound factor {}, {}", r.factor, r.shedding.describe())
+            }
+            Method::Dynamic => "followed over time, each span alone and every span".into(),
+        },
         crate::rule_table::distance_words(&r.distance),
         cases_words(r),
         r.targets.describe()
@@ -649,7 +660,12 @@ impl check_ui::RuleRow for IceSheddingRule {
 
     fn summary(&self, _: &[f64]) -> check_ui::Summary {
         check_ui::Summary {
-            target: format!("jump × {}, {}", self.factor, self.shedding.as_str()),
+            target: match self.method {
+                Method::Simplified => {
+                    format!("jump × {}, {}", self.factor, self.shedding.as_str())
+                }
+                Method::Dynamic => "jump over time".into(),
+            },
             voltages: "-".into(),
             cases: cases_words(self),
             distance: crate::rule_table::distance_words(&self.distance),
@@ -729,37 +745,41 @@ fn rule_fields(
                         .changed();
                 });
             ui.end_row();
-            ui.label("Spans shedding");
-            ui.horizontal(|ui| {
-                for s in [Shedding::One, Shedding::All] {
-                    changed |= ui
-                        .selectable_value(&mut r.shedding, s, s.describe())
-                        .changed();
-                }
-            });
-            ui.end_row();
-            ui.label("Rebound factor k");
-            ui.horizontal(|ui| {
-                let mut f = r.factor;
-                let resp = crate::style::field(
-                    ui,
-                    egui::DragValue::new(&mut f)
-                        .range(0.0..=10.0)
-                        .speed(0.01)
-                        .max_decimals(3),
-                );
-                if resp.changed() {
-                    r.factor = f;
-                }
-                changed |= resp.drag_stopped() || resp.lost_focus();
-                if r.factor <= 0.0 {
-                    ui.label(
-                        egui::RichText::new("a factor above 0 (2 by default)")
-                            .color(ui.visuals().warn_fg_color),
+            // (Followed over time, each span alone and every span are always
+            // calculated, and no factor is used.)
+            if r.method == Method::Simplified {
+                ui.label("Spans shedding");
+                ui.horizontal(|ui| {
+                    for s in [Shedding::One, Shedding::All] {
+                        changed |= ui
+                            .selectable_value(&mut r.shedding, s, s.describe())
+                            .changed();
+                    }
+                });
+                ui.end_row();
+                ui.label("Rebound factor k");
+                ui.horizontal(|ui| {
+                    let mut f = r.factor;
+                    let resp = crate::style::field(
+                        ui,
+                        egui::DragValue::new(&mut f)
+                            .range(0.0..=10.0)
+                            .speed(0.01)
+                            .max_decimals(3),
                     );
-                }
-            });
-            ui.end_row();
+                    if resp.changed() {
+                        r.factor = f;
+                    }
+                    changed |= resp.drag_stopped() || resp.lost_focus();
+                    if r.factor <= 0.0 {
+                        ui.label(
+                            egui::RichText::new("a factor above 0 (2 by default)")
+                                .color(ui.visuals().warn_fg_color),
+                        );
+                    }
+                });
+                ui.end_row();
+            }
             ui.label("Distance");
             changed |= crate::requirement_ui::requirement_ui(
                 ui,

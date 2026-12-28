@@ -11,8 +11,9 @@ use ohl_line::solve::SpanCases;
 use ohl_line::{Line, Section};
 
 use crate::chain::V3;
-use crate::follow::{Followed, NoResult, PERIODS, follow};
-use crate::section::{Places, Prepared, Stretch, prepare};
+use crate::follow::{Followed, NoResult, PERIODS, follow_beside};
+use crate::near::{Beside, Nearest};
+use crate::section::{ObjectIce, Places, Prepared, Stretch, prepare};
 
 /// A damping of the user's own.
 #[derive(Debug, Clone, PartialEq)]
@@ -31,6 +32,8 @@ pub struct Options {
     pub damping: Option<Damping>,
     /// What the wire does when stretched.
     pub stretch: Stretch,
+    /// What the ice on the objects of a span that sheds does.
+    pub objects: ObjectIce,
     /// The clamps of dead ends held where they are.
     pub held_ends: bool,
 }
@@ -48,8 +51,9 @@ pub struct SpanJump {
     /// rise and the pulls hold the change from half as many bars on top
     /// ([`Followed::rise_more`]).
     pub highest: Vec<(f64, f64)>,
-    /// The farthest each came from where it was, in plan, m.
-    pub sideways: Vec<f64>,
+    /// The farthest each came from where it was, in plan, m, and when, s
+    /// after the drop: as calculated, without the change on top.
+    pub sideways: Vec<(f64, f64)>,
     /// The greatest rise, m.
     pub rise: f64,
     /// Where: the share of the span's wire.
@@ -110,6 +114,8 @@ pub struct Proof {
     pub energy: f64,
     /// The time step, s.
     pub step: f64,
+    /// How much a distance asked changed at most, m.
+    pub nearest_change: f64,
     /// How long it was followed, s.
     pub seconds: f64,
     /// The same in slowest periods.
@@ -134,6 +140,11 @@ pub struct Jump {
     pub strings: Vec<StringPull>,
     /// The calculation's own checks.
     pub proof: Proof,
+    /// The nearest its spans came to what was asked, in the order asked,
+    /// in the line's places. The distances are less what the wire can move
+    /// between two looks, and less what a division twice as fine still
+    /// changed.
+    pub nearest: Vec<Nearest>,
     /// What to know of the result.
     pub notes: Vec<String>,
 }
@@ -153,12 +164,24 @@ pub fn jump(
     options: &Options,
     budget: &Budget,
 ) -> Result<Jump, NoResult> {
-    let prepared = prepare(line, section, cable, iced, after, options.stretch, budget)?;
+    let prepared = prepare(line, section, cable, iced, after, options, budget)?;
     jump_of(&prepared, options, budget)
 }
 
 /// The jump of a prepared section.
 pub fn jump_of(prepared: &Prepared, options: &Options, budget: &Budget) -> Result<Jump, NoResult> {
+    jump_beside(prepared, options, &[], budget)
+}
+
+/// The jump of a prepared section, and the nearest its spans come to what
+/// stands `beside` them (the wires at rest around it; the places as the
+/// line gives them).
+pub fn jump_beside(
+    prepared: &Prepared,
+    options: &Options,
+    beside: &[Beside<'_>],
+    budget: &Budget,
+) -> Result<Jump, NoResult> {
     let share = match &options.damping {
         None => 0.0,
         Some(d) if !(d.share >= 0.0 && d.share < 1.0) => {
@@ -188,7 +211,25 @@ pub fn jump_of(prepared: &Prepared, options: &Options, budget: &Budget) -> Resul
             .chain(bars, options.held_ends, budget)
             .map(|p| p.ready)
     };
-    let followed = follow(make, share, &PERIODS, budget)?;
+    // The chain's places are the line's less the origin.
+    let measured: Vec<_> = beside
+        .iter()
+        .map(|b| {
+            move |i, j| {
+                let (d, [on, there]) = (b.distance)(prepared.place(i), prepared.place(j));
+                (d, [on, there].map(|p| prepared.back_in_place(p)))
+            }
+        })
+        .collect();
+    let beside: Vec<Beside<'_>> = beside
+        .iter()
+        .zip(&measured)
+        .map(|(b, distance)| Beside {
+            span: b.span,
+            distance,
+        })
+        .collect();
+    let followed = follow_beside(make, share, &PERIODS, &beside, budget)?;
     let places = prepared.chain(followed.bars, options.held_ends, budget)?;
     Ok(result(prepared, options, &followed, &places))
 }
@@ -240,7 +281,10 @@ fn result(prepared: &Prepared, options: &Options, run: &Followed, places: &Place
                         (prepared.place([0.0, 0.0, z])[2], h.time)
                     })
                     .collect(),
-                sideways: nodes.iter().map(|&n| moved.sideways[n].value).collect(),
+                sideways: nodes
+                    .iter()
+                    .map(|&n| (moved.sideways[n].value, moved.sideways[n].time))
+                    .collect(),
                 rise: rise + run.rise_more[k],
                 rise_at: i as f64 / (nodes.len() - 1) as f64,
                 rise_time: moved.highest[nodes[i]].time,
@@ -281,6 +325,7 @@ fn result(prepared: &Prepared, options: &Options, run: &Followed, places: &Place
         bars: run.bars,
         change: run.change,
         pull_change: run.pull_change,
+        nearest_change: run.nearest_more.iter().copied().fold(0.0, f64::max),
         energy: moved.energy_error,
         step: run.time_step,
         seconds: moved.seconds,
@@ -292,6 +337,16 @@ fn result(prepared: &Prepared, options: &Options, run: &Followed, places: &Place
     Jump {
         section: prepared.iced.section.clone(),
         notes: crate::notes::notes(prepared, options, &spans, &proof),
+        nearest: run
+            .nearest
+            .iter()
+            .zip(&run.nearest_more)
+            .map(|(n, more)| Nearest {
+                distance: (n.distance - more).max(0.0),
+                places: n.places.map(|p| prepared.place(p)),
+                ..*n
+            })
+            .collect(),
         spans,
         strings,
         proof,
