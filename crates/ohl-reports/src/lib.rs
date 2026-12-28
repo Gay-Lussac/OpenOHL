@@ -83,7 +83,7 @@ pub mod wire_curves;
 pub mod wire_data;
 
 pub use ohl_construction::chart::Run;
-pub use ohl_document::{Document, Judgement, Table, WARNING};
+pub use ohl_document::{Document, Judgement, Sheet, Table, WARNING};
 
 /// The ground the reports read heights from: a terrain surface and where
 /// it comes from, in words.
@@ -112,9 +112,9 @@ pub struct Report {
     pub table: ohl_document::Table,
     /// Its other tables, each with its name (`every case`: a file's name
     /// too).
-    pub others: Vec<(&'static str, ohl_document::Table)>,
+    pub others: Vec<(&'static str, Sheet)>,
     /// Its points and lines (none: it has no geometry).
-    pub layers: Option<Vec<gis::ReportLayer>>,
+    pub layers: Option<gis::Layers>,
     /// What it holds, in one line (how it is judged: the document's,
     /// [`Document::judgement`]).
     pub verdict: String,

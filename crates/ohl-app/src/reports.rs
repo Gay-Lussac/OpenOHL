@@ -16,15 +16,16 @@
 //! the footer with what it computes and about how long, a progress bar
 //! and Stop while it runs). The line is not changed.
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use eframe::egui;
 use ohl_clearance::zone::{Measure, ZoneCheckResult};
-use ohl_document::{Document, Flag, Table};
+use ohl_document::{Document, Flag, Reading, Sheet, Table};
 use ohl_reports::criteria::CriteriaFile;
-use ohl_reports::gis::ReportLayer;
+use ohl_reports::gis::Layers;
 use ohl_reports::summary::{CaseShapes, SummaryOptions};
 use ohl_reports::{Ground, Run};
 
@@ -32,6 +33,7 @@ use crate::check_help as help;
 use crate::check_ui::{self, Cell, Col};
 use crate::job::Job;
 use crate::model::Model;
+use crate::result_rows::ReadRows;
 use crate::run_on::{Reads, RunOn};
 
 mod columns;
@@ -461,9 +463,9 @@ pub struct Made {
     /// the structures; criteria: the weather cases).
     pub table: Table,
     /// Its other tables, each with its name.
-    pub others: Vec<(&'static str, Table)>,
+    pub others: Vec<(&'static str, Sheet)>,
     /// Its points and lines (none: the criteria).
-    pub layers: Option<Vec<ReportLayer>>,
+    pub layers: Option<Layers>,
     /// The line's coordinate system.
     pub crs: String,
     /// What it holds, in one line (how it is judged: [`Made::judged`]).
@@ -546,7 +548,7 @@ pub struct ReportsWindow {
     done: Arc<AtomicUsize>,
     /// Sections in the run under way.
     total: usize,
-    rows: check_ui::CachedRows<(u64, usize, BTreeSet<String>)>,
+    rows: check_ui::Stamp<(u64, usize, BTreeSet<String>)>,
     /// The table shown in the results (0: the main one, k: its k-th
     /// other).
     shown: usize,
@@ -1097,7 +1099,7 @@ impl ReportsWindow {
                         verdict: ohl_reports::heights::verdict(&h),
                         table: ohl_reports::heights::table(&h),
                         others: Vec::new(),
-                        layers: Some(ohl_reports::gis::heights_layers(&h)),
+                        layers: Some(ohl_reports::gis::heights_layers(&h).into()),
                         not_safe: ohl_reports::heights::not_safe(&h),
                         notes: ohl_reports::heights::definitions(&h),
                         document: ohl_reports::heights::document(&h, &title, &date),
@@ -1173,7 +1175,7 @@ impl ReportsWindow {
                             ohl_reports::summary::sections_table(&s)
                         },
                         others: Vec::new(),
-                        layers: Some(ohl_reports::gis::summary_layers(&s)),
+                        layers: Some(ohl_reports::gis::summary_layers(&s).into()),
                         not_safe: ohl_reports::summary::not_safe(&s),
                         notes,
                         document: ohl_reports::summary::document(&s, &title, &date),
@@ -1234,7 +1236,7 @@ impl ReportsWindow {
                 verdict: ohl_reports::clearances::verdict(&inp),
                 table: ohl_reports::clearances::table(&rows),
                 others: Vec::new(),
-                layers: Some(ohl_reports::gis::clearance_layers(&rows)),
+                layers: Some(ohl_reports::gis::clearance_layers(&rows).into()),
                 not_safe,
                 notes,
                 document,
@@ -1288,7 +1290,7 @@ impl ReportsWindow {
                 verdict: ohl_reports::wire_clearances::verdict(&inp),
                 table: ohl_reports::wire_clearances::table(&rows),
                 others: Vec::new(),
-                layers: Some(ohl_reports::gis::wire_clearance_layers(&rows)),
+                layers: Some(ohl_reports::gis::wire_clearance_layers(&rows).into()),
                 not_safe,
                 notes,
                 document,
@@ -1331,7 +1333,7 @@ impl ReportsWindow {
                 verdict: ohl_reports::internal::verdict(&inp),
                 table: ohl_reports::internal::table(&inp, &drawings),
                 others: Vec::new(),
-                layers: Some(ohl_reports::gis::internal_layers(&inp)),
+                layers: Some(ohl_reports::gis::internal_layers(&inp).into()),
                 not_safe,
                 notes,
                 document,
@@ -1933,7 +1935,6 @@ impl ReportsWindow {
         });
         ui.horizontal(|ui| chosen = columns::menu(ui, &m.document, &mut left));
         // (Another report's table, or none of that number: the main one.)
-        let table = |k: usize| k.checked_sub(1).map_or(&m.table, |k| &m.others[k].1);
         if self.shown > m.others.len() {
             self.shown = 0;
         }
@@ -1944,21 +1945,19 @@ impl ReportsWindow {
                     .on_hover_text("The report's main table");
                 for (k, (name, t)) in m.others.iter().enumerate() {
                     ui.radio_value(&mut self.shown, k + 1, *name)
-                        .on_hover_text(check_ui::count(t.rows.len(), "row"));
+                        .on_hover_text(check_ui::count(t.len(), "row"));
                 }
             });
         }
-        let table = table(self.shown);
-        let rows = self
-            .rows
-            .get_or_build((self.job.generation, self.shown, left.clone()), || {
-                table_rows(&table.without(&left))
-            });
-        let (flag, columns) = table.head_without(&left);
-        let flag = flag.then(|| Col::text(ohl_document::FLAG_COLUMN));
+        let stamp = (self.rows).of((self.job.generation, self.shown, left.clone()));
+        let rows = TableRows(match self.shown.checked_sub(1) {
+            None => m.table.reading(&left),
+            Some(k) => m.others[k].1.reading(&left),
+        });
+        let flag = (rows.0.flag_column).then(|| Col::text(ohl_document::FLAG_COLUMN));
         let cols: Vec<Col> = flag
             .into_iter()
-            .chain(columns.into_iter().map(|c| {
+            .chain(rows.0.columns.iter().map(|c| {
                 if c.numeric {
                     Col::num(c.name.clone())
                 } else {
@@ -1970,7 +1969,7 @@ impl ReportsWindow {
         // is sorted by are not another's.
         let id = format!("report-table-{}-{}", kind.stem(), self.shown);
         check_ui::ResultTable::new(&id, cols)
-            .rows_kept(rows)
+            .rows_read(&rows, stamp)
             .no_filter()
             .csv("report.csv")
             .ui(ui);
@@ -2009,8 +2008,8 @@ struct Page {
 fn export_bytes(m: &Made, what: Export, page: &Page) -> Result<(String, Vec<u8>), String> {
     let stem = m.kind.stem();
     let layers = || {
-        m.layers
-            .as_deref()
+        (m.layers.as_ref())
+            .map(Layers::get)
             .ok_or("this report has no points or lines")
     };
     Ok(match what {
@@ -2025,7 +2024,7 @@ fn export_bytes(m: &Made, what: Export, page: &Page) -> Result<(String, Vec<u8>)
         Export::Kml => (
             format!("{stem}.kml"),
             ohl_reports::gis::kml(
-                layers()?,
+                &layers()?,
                 &m.crs,
                 &m.document.title,
                 &format!("{} — {}", m.document.what, m.document.date),
@@ -2034,7 +2033,7 @@ fn export_bytes(m: &Made, what: Export, page: &Page) -> Result<(String, Vec<u8>)
         ),
         Export::Shapefiles => (
             format!("{stem}-shapefiles.zip"),
-            ohl_reports::gis::shapefiles(layers()?, &m.crs)?,
+            ohl_reports::gis::shapefiles(&layers()?, &m.crs)?,
         ),
     })
 }
@@ -2306,31 +2305,135 @@ fn last_run_words(kind: Kind, checks: &Checks<'_>) -> (String, bool) {
 }
 
 /// The rows of a document's table (numbers kept as written), each with its
-/// flag in words first where no column says it.
-fn table_rows(t: &Table) -> Vec<check_ui::Row> {
-    let say = t.wants_flag_column();
-    t.rows
-        .iter()
-        .map(|(cells, flag)| {
-            let said = say.then(|| Cell::text(flag.words()));
-            let shown = cells
-                .iter()
-                .zip(&t.columns)
-                .map(|(c, col)| match c.parse::<f64>() {
-                    Ok(v) if col.numeric => {
-                        Cell::num(Some(v), c.split_once('.').map_or(0, |(_, d)| d.len()))
+/// flag in words first where no column says it, made one at a time.
+struct TableRows<'a>(Reading<'a>);
+
+impl TableRows<'_> {
+    /// The cell of a row holding `text` in column `c` of the table.
+    fn of_table(&self, text: Cow<'_, str>, c: usize, flag: Flag) -> Cell {
+        let cell = match text.parse::<f64>() {
+            Ok(v) if self.0.columns[c].numeric => {
+                Cell::num(Some(v), text.split_once('.').map_or(0, |(_, d)| d.len()))
+            }
+            _ => Cell::text(text),
+        };
+        cell.bad(flag == Flag::Beyond).open(flag.is_set())
+    }
+
+    /// A row's flag in words.
+    fn of_flag(flag: Flag) -> Cell {
+        Cell::text(flag.words())
+            .bad(flag == Flag::Beyond)
+            .open(flag.is_set())
+    }
+}
+
+impl ReadRows for TableRows<'_> {
+    fn count(&self) -> usize {
+        self.0.len()
+    }
+
+    fn row(&self, k: usize) -> check_ui::Row {
+        let flag = self.0.flag(k);
+        let said = self.0.flag_column.then(|| Self::of_flag(flag));
+        let texts = self.0.cells(k).into_iter().enumerate();
+        let cells = said
+            .into_iter()
+            .chain(texts.map(|(c, text)| self.of_table(text, c, flag)));
+        check_ui::Row::new(cells.collect(), flag.is_set())
+    }
+
+    fn cell(&self, k: usize, column: usize) -> Option<Cell> {
+        let flag = self.0.flag(k);
+        if self.0.flag_column && column == 0 {
+            return Some(Self::of_flag(flag));
+        }
+        let c = column - usize::from(self.0.flag_column);
+        Some(self.of_table(self.0.cell(k, c)?, c, flag))
+    }
+
+    fn violation(&self, k: usize) -> bool {
+        self.0.flag(k).is_set()
+    }
+}
+
+/// Asserts that every table of the report is read as when its rows were all
+/// made and held (before 2026-12-28): each cell's text, sorting key and
+/// colour, whole and without a column; what *Only violations*, a search and
+/// a sort by every column show; and *Export CSV…*.
+#[cfg(test)]
+pub fn assert_read_as_held(m: &Made) {
+    use crate::result_rows::{Order, RowsOf, csv_to};
+    fn held_rows(t: &Table) -> Vec<check_ui::Row> {
+        let say = t.wants_flag_column();
+        t.rows
+            .iter()
+            .map(|(cells, flag)| {
+                let said = say.then(|| Cell::text(flag.words()));
+                let shown = cells
+                    .iter()
+                    .zip(&t.columns)
+                    .map(|(c, col)| match c.parse::<f64>() {
+                        Ok(v) if col.numeric => {
+                            Cell::num(Some(v), c.split_once('.').map_or(0, |(_, d)| d.len()))
+                        }
+                        _ => Cell::text(c),
+                    });
+                check_ui::Row::new(
+                    said.into_iter()
+                        .chain(shown)
+                        .map(|c| c.bad(*flag == Flag::Beyond).open(flag.is_set()))
+                        .collect(),
+                    flag.is_set(),
+                )
+            })
+            .collect()
+    }
+    let text = |rows: &RowsOf<'_>, order: &Order| {
+        let mut out = Vec::new();
+        csv_to(rows, order, &["a", "b"], &[], &mut out).unwrap();
+        String::from_utf8(out).unwrap()
+    };
+    let main = Sheet::Held(m.table.clone());
+    for sheet in std::iter::once(&main).chain(m.others.iter().map(|o| &o.1)) {
+        // (All its text, as the table held it.)
+        let whole = sheet.reading(&BTreeSet::new());
+        let mut table = Table::new(whole.columns.iter().map(|c| (*c).clone()).collect());
+        table.says = sheet.held().is_some_and(|t| t.says);
+        for k in 0..whole.len() {
+            let cells = (0..whole.columns.len()).filter_map(|c| whole.cell(k, c));
+            table.row_flagged(cells.map(|c| c.into_owned()).collect(), whole.flag(k));
+        }
+        let second: BTreeSet<String> = (table.columns.get(1).iter())
+            .map(|c| c.name.clone())
+            .collect();
+        for left in [BTreeSet::new(), second] {
+            let held = held_rows(&table.without(&left));
+            let read = TableRows(sheet.reading(&left));
+            assert_eq!(read.count(), held.len());
+            for (k, want) in held.iter().enumerate() {
+                let own = read.row(k);
+                assert_eq!(format!("{own:?}"), format!("{want:?}"));
+            }
+            let columns = held.first().map_or(0, |r| r.cells.len());
+            let word = held.last().and_then(|r| r.cells.last());
+            let word = word.map_or(String::new(), |c| c.text.to_lowercase());
+            let (held, read) = (RowsOf::Held(held.into()), RowsOf::Read(&read));
+            assert_eq!(held.violations(), read.violations());
+            for only in [false, true] {
+                for search in ["", "1", word.as_str()] {
+                    let (a, b) = (held.kept(only, search), read.kept(only, search));
+                    assert_eq!(a, b);
+                    for (c, up) in (0..columns).flat_map(|c| [(c, true), (c, false)]) {
+                        let (a, b) = (a.clone(), b.clone());
+                        let (a, b) = (held.sorted(a, c, up), read.sorted(b, c, up));
+                        assert_eq!(a, b, "column {c}");
+                        assert_eq!(text(&held, &a), text(&read, &b));
                     }
-                    _ => Cell::text(c),
-                });
-            check_ui::Row::new(
-                said.into_iter()
-                    .chain(shown)
-                    .map(|c| c.bad(*flag == Flag::Beyond).open(flag.is_set()))
-                    .collect(),
-                flag.is_set(),
-            )
-        })
-        .collect()
+                }
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -2383,7 +2486,7 @@ mod tests {
             let m = w.job.result.as_ref().unwrap().as_ref().unwrap();
             assert_eq!(m.kind, kind);
             assert!(!m.table.rows.is_empty(), "{kind:?}");
-            assert_eq!(table_rows(&m.table).len(), m.table.rows.len());
+            assert_read_as_held(m);
             let (name, html) = export_bytes(m, Export::Html, &Page::default()).unwrap();
             assert!(name.ends_with(".html") && !html.is_empty());
             match kind {

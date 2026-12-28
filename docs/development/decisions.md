@@ -8,6 +8,22 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (the danger tree report writes a point's row when it is read)
+
+Built, in active development (not approved yet).
+[Measured](performance.md#the-danger-tree-reports-table-of-points-2026-12-28), roadmap O52.
+
+- **What was wrong:** the table *points* held every point as text, the layers for KML and shapefiles held it again, and the
+  window kept two forms of the table while it was shown: together some 2 500 bytes a point, 12 GB for 4.6 million.
+- **Now nothing of a point is held as text.** The report keeps the run's own packed list, the sites and the names of the spans; a
+  row is written from them when it is shown, searched, sorted by or saved, the CSV a few thousand rows at a time, the layers when
+  a KML or a shapefile is asked for.
+- **Letter for letter the same**: every cell, its colour, the order of every sort, what a search finds, the columns left out and
+  the CSV. Tests compare them with the table as it was made before, on every report of the window.
+- **Every report's tables are read this way in the window** (the other reports still hold their rows, once instead of three
+  times).
+- **Still whole in memory:** a KML or a shapefile while it is written.
+
 ## 2026-12-28 (foundations: water by foot under a frame)
 
 Built, in active development (not approved yet). [Theory](../theory/foundations.md#footings-tied-by-beams).
@@ -766,9 +782,8 @@ Built, in active development (not approved yet).
 - **A point found too near by the tree check is kept once, packed**: its coordinates as whole steps of the
   survey's grid where that gives every bit back, its margins as they are. Before, it was kept up to four times
   (for its span, the report, the drawing and the work sites).
-- **Reports, maps and saved runs read the points one at a time** from that list. The danger tree report still
-  makes a table with every point as text and holds it while the report stands in the window (corrected
-  2026-12-28: some 460 bytes a point, 2.5 GB for 5.4 million). The saved run in the project is the same as
+- **Reports, maps and saved runs read the points one at a time** from that list. The danger tree report
+  made a table with every point as text and held it while the report stood in the window (until 2026-12-28). The saved run in the project is the same as
   before, letter for letter.
 - **The clearances read the points a stretch at a time**: 4 million, checked in every wind position, then let go.
   Before, all points of the routes were held (13 bytes each). Every point is checked against every wire it can

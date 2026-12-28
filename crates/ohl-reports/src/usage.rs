@@ -712,7 +712,7 @@ pub fn report(inp: &Inputs<'_>, u: &Usage, title: &str, date: &str) -> Report {
         } else {
             d.table(t.clone());
         }
-        others.push((name, t));
+        others.push((name, t.into()));
     }
     let mut notes = definitions(inp);
     notes.extend(u.notes.iter().cloned());
@@ -870,7 +870,7 @@ mod tests {
         }
         let made = report(&inp, &u, "Example", "2026-12-25");
         assert_eq!(made.table.rows.len(), u.rows.len());
-        assert_eq!(made.others[2].1.rows.len(), 0);
+        assert_eq!(made.others[2].1.len(), 0);
     }
 
     /// A structure over in one case and not computed in another stays over;

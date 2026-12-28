@@ -303,11 +303,26 @@ pub fn save_bytes(name: &str, bytes: &[u8]) -> Option<(String, bool)> {
 
 /// Saves `text` to a CSV file chosen by the user.
 pub fn save_csv(name: &str, text: &str) {
+    save_csv_with(name, |out| out.write_all(text.as_bytes()));
+}
+
+/// Saves what `write` writes, a piece at a time, to a CSV file chosen by
+/// the user.
+pub fn save_csv_with(
+    name: &str,
+    write: impl FnOnce(&mut dyn std::io::Write) -> std::io::Result<()>,
+) {
+    let to = |path: &std::path::Path| {
+        use std::io::Write as _;
+        let mut out = std::io::BufWriter::new(std::fs::File::create(path)?);
+        write(&mut out)?;
+        out.flush()
+    };
     if let Some(path) = rfd::FileDialog::new()
         .add_filter("CSV", &["csv"])
         .set_file_name(name)
         .save_file()
-        && let Err(e) = std::fs::write(&path, text)
+        && let Err(e) = to(&path)
     {
         log::warn!("{}: {e}", path.display());
     }

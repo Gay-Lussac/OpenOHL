@@ -78,6 +78,7 @@ fn the_report_holds_the_checks_pairs_as_they_are() {
     assert!(!html.contains("http"), "no external resources");
     assert!(html.contains("NOT ON THE SAFE SIDE"), "structures rigid");
     let layers = made.layers.unwrap();
+    let layers = layers.get();
     assert_eq!(layers[0].layer.features.len(), found.len());
     assert!(layers[0].flagged.iter().all(|f| *f));
 }
@@ -96,7 +97,7 @@ fn what_is_left_out_is_never_a_pass() {
     let made = of(&line, &cases, None);
     assert_eq!(made.document.judgement(), Judgement::Holds);
     assert_eq!(made.table.rows.len(), methods);
-    assert_eq!(made.others[0].1.rows.len(), found.len());
+    assert_eq!(made.others[0].1.len(), found.len());
     assert_eq!(made.document.html().matches("<svg ").count(), methods);
     // What a drawing leaves out stands under it; of a part of the line more.
     assert!(made.document.html().contains("Not drawn: jumpers."));

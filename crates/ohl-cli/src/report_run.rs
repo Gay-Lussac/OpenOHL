@@ -314,6 +314,22 @@ fn write(path: &Option<PathBuf>, bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
+/// Writes what `write` writes, a piece at a time, to `path`, said.
+fn write_with(
+    path: &Path,
+    write: impl FnOnce(&mut dyn std::io::Write) -> std::io::Result<()>,
+) -> Result<(), String> {
+    use std::io::Write as _;
+    let all = || {
+        let mut out = std::io::BufWriter::new(std::fs::File::create(path)?);
+        write(&mut out)?;
+        out.flush()
+    };
+    all().map_err(|e: std::io::Error| format!("{}: {e}", path.display()))?;
+    println!("wrote {}", path.display());
+    Ok(())
+}
+
 /// The files next to `file` ending in `.ext`, sorted.
 fn next_to(file: &Path, ext: &str) -> Vec<PathBuf> {
     let dir = ohl_core::files::dir_of(file);
@@ -610,11 +626,10 @@ fn leave_out(names: &[String], all: &mut [One]) -> Result<(), String> {
     }
     for r in all {
         r.document.leave_out(&set);
-        for t in r
-            .table
-            .iter_mut()
-            .chain(r.others.iter_mut().map(|o| &mut o.1))
-        {
+        if let Some(t) = &mut r.table {
+            *t = t.without(&set);
+        }
+        for (_, t) in &mut r.others {
             *t = t.without(&set);
         }
     }
@@ -626,11 +641,11 @@ struct One {
     title: String,
     crs: String,
     document: ohl_reports::Document,
-    layers: Option<Vec<gis::ReportLayer>>,
+    layers: Option<gis::Layers>,
     /// Its main table.
     table: Option<ohl_reports::Table>,
     /// Its other tables, by name.
-    others: Vec<(String, ohl_reports::Table)>,
+    others: Vec<(String, ohl_reports::Sheet)>,
     /// The project's notes for its first page.
     notes: String,
 }
@@ -726,7 +741,7 @@ fn one(a: &ReportArgs) -> Result<One, String> {
             );
             (
                 ohl_reports::clearances::document(&inp, &title, &date),
-                Some(gis::clearance_layers(&rows)),
+                Some(gis::clearance_layers(&rows).into()),
                 Some(ohl_reports::clearances::table(&rows)),
             )
         }
@@ -822,7 +837,7 @@ fn one(a: &ReportArgs) -> Result<One, String> {
             }
             (
                 ohl_reports::wire_clearances::document(&inp, &title, &date),
-                Some(gis::wire_clearance_layers(&rows)),
+                Some(gis::wire_clearance_layers(&rows).into()),
                 Some(ohl_reports::wire_clearances::table(&rows)),
             )
         }
@@ -860,7 +875,7 @@ fn one(a: &ReportArgs) -> Result<One, String> {
             );
             (
                 ohl_reports::internal::document(&inp, &title, &date),
-                Some(gis::internal_layers(&inp)),
+                Some(gis::internal_layers(&inp).into()),
                 Some(ohl_reports::internal::table(&inp, &drawings)),
             )
         }
@@ -987,7 +1002,7 @@ fn one(a: &ReportArgs) -> Result<One, String> {
             let csv = ohl_reports::heights::table(&h);
             (
                 ohl_reports::heights::document(&h, &title, &date),
-                Some(gis::heights_layers(&h)),
+                Some(gis::heights_layers(&h).into()),
                 Some(csv),
             )
         }
@@ -1089,7 +1104,7 @@ fn one(a: &ReportArgs) -> Result<One, String> {
             };
             (
                 ohl_reports::summary::document(&s, &title, &date),
-                Some(gis::summary_layers(&s)),
+                Some(gis::summary_layers(&s).into()),
                 Some(csv),
             )
         }
@@ -1147,7 +1162,7 @@ fn written(a: &ReportArgs, r: One) -> Result<(), String> {
         let stem = path.file_stem().unwrap_or_default().to_string_lossy();
         for (name, t) in &r.others {
             let beside = path.with_file_name(format!("{stem}-{name}.csv"));
-            write(&Some(beside), t.csv().as_bytes())?;
+            write_with(&beside, |out| t.csv_to(out))?;
         }
     }
     match &r.layers {
@@ -1156,11 +1171,11 @@ fn written(a: &ReportArgs, r: One) -> Result<(), String> {
                 let what = format!("{} — {}", r.document.what, r.document.date);
                 write(
                     &a.kml,
-                    gis::kml(layers, &r.crs, &r.title, &what)?.as_bytes(),
+                    gis::kml(&layers.get(), &r.crs, &r.title, &what)?.as_bytes(),
                 )?;
             }
             if a.shapefile.is_some() {
-                write(&a.shapefile, &gis::shapefiles(layers, &r.crs)?)?;
+                write(&a.shapefile, &gis::shapefiles(&layers.get(), &r.crs)?)?;
             }
         }
         None if a.kml.is_some() || a.shapefile.is_some() => {

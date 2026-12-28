@@ -280,7 +280,7 @@ pub fn report(a: &AlignmentPoints, title: &str, date: &str) -> Report {
         document: d,
         table: table(a),
         others: Vec::new(),
-        layers: Some(gis::alignment_layers(a)),
+        layers: Some(gis::alignment_layers(a).into()),
         verdict: verdict(a),
         not_safe: Vec::new(),
         notes,
@@ -328,6 +328,6 @@ mod tests {
         let r = report(&a, "Example", "2026-12-25");
         assert_eq!(r.table.rows.len(), 6);
         assert!(r.document.html().contains("10.00° L"));
-        assert_eq!(r.layers.unwrap().len(), 2);
+        assert_eq!(r.layers.unwrap().get().len(), 2);
     }
 }

@@ -975,7 +975,7 @@ pub fn report(inp: &Inputs<'_>, w: &WireData, title: &str, date: &str) -> Report
     Report {
         document: d,
         table: table(w),
-        others: vec![("curves", curves_table(w))],
+        others: vec![("curves", curves_table(w).into())],
         layers: None,
         verdict: words,
         not_safe,

@@ -134,6 +134,7 @@ fn solved_reports(h: &mut Harness<'_, App>) {
             let m = r.reports.job.result.as_ref().unwrap().as_ref().unwrap();
             assert_eq!(m.kind, kind);
             assert!(!m.table.rows.is_empty());
+            crate::reports::assert_read_as_held(m);
             // Its printable page, for the guide's cross-sections.
             if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG") {
                 let page = std::path::PathBuf::from(dir).join(format!("{picture}.html"));
@@ -156,7 +157,7 @@ fn solved_reports(h: &mut Harness<'_, App>) {
             if kind == Kind::Galloping {
                 // Every pair of the run, each once.
                 let own = r.galloping.job.result.as_ref().unwrap().as_ref().unwrap();
-                assert_eq!(m.others[0].1.rows.len(), own.rows.len());
+                assert_eq!(m.others[0].1.len(), own.rows.len());
                 assert!(m.document.html().contains("<svg "));
             }
             if kind == Kind::ThermalLimit {
@@ -438,8 +439,9 @@ fn danger_trees_from_the_last_run() {
             let worst = format!("{:.2}", s.worst(&findings));
             assert!(row.0[5] == worst || row.0[6] == worst, "{row:?} {worst}");
         }
-        assert_eq!(m.others[0].1.rows.len(), findings.listed().len());
-        assert_eq!(m.others[1].1.rows.len(), own.questionable.len());
+        assert_eq!(m.others[0].1.len(), findings.listed().len());
+        assert_eq!(m.others[1].1.len(), own.questionable.len());
+        crate::reports::assert_read_as_held(m);
         let html = m.document.html();
         assert_eq!(html.matches("<svg ").count(), sites.sites.len());
         if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG") {
@@ -452,7 +454,9 @@ fn danger_trees_from_the_last_run() {
     let page = |h: &mut Harness<'_, App>| {
         let r = h.state_mut().ready().unwrap();
         let m = r.reports.job.result.as_ref().unwrap().as_ref().unwrap();
-        m.document.html()
+        let mut points = Vec::new();
+        m.others[0].1.csv_to(&mut points).unwrap();
+        (m.document.html(), String::from_utf8(points).unwrap())
     };
     let kept = page(&mut h);
     {
@@ -463,6 +467,61 @@ fn danger_trees_from_the_last_run() {
     h.run();
     run_report(&mut h);
     assert_eq!(page(&mut h), kept);
+    // The table of every point shown: every row of it, those in view
+    // written, one searched for found.
+    let points = kept.1.lines().count() - 1;
+    h.get_by_label("points").click();
+    h.run();
+    h.get_by_label(&format!("{points} of {points} rows shown"));
+    shot(&mut h, "reports-danger-trees-points.png");
+    h.get_by_label("main").click();
+    h.run();
+    // The run saved in the performed checks and opened from there again:
+    // the same points in the same rows. (It keeps the margins to the
+    // millimetre: rounded again to two decimals, the last may differ.)
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.vegetation.open = true;
+        r.vegetation.set_save_name("trees 1");
+    }
+    h.run_steps(2);
+    h.get_by_label("Save in Performed checks").click_accesskit();
+    h.run_steps(3);
+    {
+        let r = h.state_mut().ready().unwrap();
+        let saved = r.model.session().unwrap().report("trees 1").expect("saved");
+        r.vegetation = Default::default();
+        r.check_library_out(crate::check_library::Out {
+            open: Some(saved),
+            ..Default::default()
+        });
+    }
+    h.run_steps(3);
+    h.state_mut().ready().unwrap().vegetation.open = false;
+    h.run();
+    run_report(&mut h);
+    let again = page(&mut h);
+    let rows = |text: &str| -> Vec<Vec<String>> {
+        let split = |l: &str| l.split(',').map(str::to_owned).collect();
+        text.lines().map(split).collect()
+    };
+    let (again, kept) = (rows(&again.1), rows(&kept.1));
+    assert_eq!(again.len(), kept.len());
+    for (a, b) in again.iter().zip(&kept) {
+        assert_eq!(a.len(), b.len());
+        for (a, b) in a.iter().zip(b) {
+            let near = match (a.parse::<f64>(), b.parse::<f64>()) {
+                (Ok(a), Ok(b)) => (a - b).abs() < 0.0101,
+                _ => a == b,
+            };
+            assert!(near, "{a} {b}");
+        }
+    }
+    {
+        let r = h.state_mut().ready().unwrap();
+        let m = r.reports.job.result.as_ref().unwrap().as_ref().unwrap();
+        crate::reports::assert_read_as_held(m);
+    }
     // Another setting in the check's window: its run is out of date, and
     // so is the report's.
     h.state_mut().ready().unwrap().vegetation.settings.buffer += 1.0;

@@ -3264,6 +3264,33 @@ along a tenth of it. The memory is the program's highest, of which about
   section's temperatures then go over the points along that section, not
   over all of them.
 
+## The danger tree report's table of points (2026-12-28)
+
+Built, in active development (not approved yet). The report's table
+*points* has a row for every point found too near. It was held as text,
+its layers beside it, and the window made two more forms of it when it was
+shown. Now a row is written when it is read
+([what was decided](decisions.md)). The CSV files written before and after
+are the same byte for byte.
+
+The two invented surveys [above](#the-memory-of-the-tree-check-and-the-clearances-to-points-2026-12-27),
+one route worked on: 4.6 million rows at 16 points a m², as many along a
+tenth of the route at 160. The memory is the whole program's; some 2.2 GB
+is there before the report is made. A time is that of the first frame, in
+which the window stands still; every frame after it took 3 to 20 ms.
+
+| | 16: before | after | 160: before | after |
+|---|---|---|---|---|
+| The report made | 8.7 s, 5 935 MB | 2.3 s, 2 493 MB | 9.2 s, 6 049 MB | 2.5 s, 2 417 MB |
+| *points* shown | 6.7 s, 13 926 MB | 0.02 s, 2 493 MB | 6.6 s, 13 863 MB | 0.02 s, 2 417 MB |
+| Sorted by a number | 2.3 s | 0.4 s | 2.4 s | 0.5 s |
+| Sorted by the span | 2.3 s | 0.5 s | 2.5 s | 0.5 s |
+| Searched | 2.2 s | 2.2 s | 2.1 s | 2.0 s |
+| The CSV written | 2.8 s, 14 745 MB | 2.4 s, 2 558 MB | 2.7 s, 14 676 MB | 2.5 s, 2 474 MB |
+
+A search writes every row once, on every core: it is the one step that
+takes as long as before.
+
 ## OHL-Server, the Routes and Branches pages (2026-12-24)
 
 The two pages (ROADMAP R6b, C9) on the 12 000-pylon synthetic country

@@ -629,10 +629,10 @@ pub fn report(inp: &Inputs<'_>, title: &str, date: &str) -> Report {
     }
     Report {
         document: d,
-        layers: Some(gis::galloping_layers(&rows)),
+        layers: Some(gis::galloping_layers(&rows).into()),
         others: vec![
-            ("every pair", table(inp.line, rows.iter())),
-            ("methods", methods),
+            ("every pair", table(inp.line, rows.iter()).into()),
+            ("methods", methods.into()),
         ],
         table: main,
         verdict: words,

@@ -153,9 +153,9 @@ impl ReportsWindow {
             .time_limit(std::time::Duration::from_secs(3600))
             .cancel_token(self.job.cancel_token());
         self.job.start_at(ctx, model.revision(), asked, move || {
-            let findings = report.findings();
-            let sites = work_sites::work_sites(&findings, distance);
-            let names = report.span_names(&line);
+            let findings = Arc::new(report.findings());
+            let sites = Arc::new(work_sites::work_sites(&*findings, distance));
+            let names = Arc::new(report.span_names(&line));
             let mut params = report.settings.params();
             params.structures = solved.solver.structures;
             let mut notes = report.notes.clone();
@@ -170,7 +170,7 @@ impl ReportsWindow {
                         &library,
                         &cases,
                         &report.settings,
-                        |p| danger_trees::spans_drawn(&findings, &sites, &names, p),
+                        |p| danger_trees::spans_drawn(&*findings, &sites, &names, p),
                         &budget,
                     )
                     .map(Arc::new),
@@ -178,7 +178,7 @@ impl ReportsWindow {
                 match at {
                     Ok(p) => {
                         drawn = danger_trees::drawn(
-                            &findings,
+                            &*findings,
                             &sites,
                             &names,
                             &p,
@@ -200,7 +200,7 @@ impl ReportsWindow {
                 .collect();
             let inp = danger_trees::Inputs {
                 line: &line,
-                findings: &findings,
+                findings: &*findings,
                 sites: &sites,
                 names: &names,
                 drawn: &drawn,
@@ -217,6 +217,14 @@ impl ReportsWindow {
             };
             let title = ohl_reports::title_of(&line, "Line");
             let made = danger_trees::report(&inp, &title, &ohl_drawing::today());
+            // (Written from the run's own list when they are asked for.)
+            let kept = danger_trees::Kept {
+                findings: Arc::clone(&findings) as _,
+                sites: Arc::clone(&sites),
+                names: Arc::clone(&names),
+                classes: classes.clone(),
+            };
+            let made = made.with_points(kept, &questionable);
             Ok(Made::of(Kind::DangerTrees, &line.crs, made))
         });
     }

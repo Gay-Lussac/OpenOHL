@@ -22,7 +22,7 @@ use ohl_clearance::vegetation::{VegPoint, VegetationCheck, VegetationParams};
 use ohl_clearance::work_sites::{self, Finding, Findings, SpanName, WorkSite, WorkSites};
 use ohl_clearance::written::decimals;
 use ohl_clearance::zone_cut::MAX_CUTS;
-use ohl_document::{Column, Document, Judgement, Table};
+use ohl_document::{Column, Document, Flag, Judgement, LongTable, Rows, Sheet, Table};
 use ohl_line::{Line, Point};
 use ohl_terrain::Terrain;
 
@@ -339,8 +339,7 @@ impl Inputs<'_> {
     }
 
     fn class(&self, class: u8) -> String {
-        (self.classes.iter().find(|c| c.0 == class))
-            .map_or_else(|| class.to_string(), |c| format!("{class} {}", c.1))
+        class_words(self.classes, class)
     }
 
     fn margin(&self, i: Option<usize>, of: fn(&Finding) -> Option<f64>) -> Option<f64> {
@@ -350,6 +349,12 @@ impl Inputs<'_> {
     fn cut(&self, site: usize) -> Option<&TreeCut> {
         self.drawn.get(site)?.as_ref()
     }
+}
+
+/// A class by its number and its name.
+fn class_words(classes: &[(u8, String)], class: u8) -> String {
+    (classes.iter().find(|c| c.0 == class))
+        .map_or_else(|| class.to_string(), |c| format!("{class} {}", c.1))
 }
 
 /// The work sites, the worst first.
@@ -392,9 +397,107 @@ fn sites_table(inp: &Inputs<'_>) -> Table {
     t
 }
 
+/// What of a run the report keeps: the table "points" and the layers are
+/// written from it when they are asked for, not held as text beside it
+/// (2026-12-28; a row of text took some 450 bytes, a finding here some 20).
+pub struct Kept {
+    /// Every finding of the run.
+    pub findings: Arc<dyn Findings + Send>,
+    /// Their work sites.
+    pub sites: Arc<WorkSites>,
+    /// The spans the findings are numbered by.
+    pub names: Arc<Vec<SpanName>>,
+    /// The classes' names.
+    pub classes: Vec<(u8, String)>,
+}
+
+impl Report {
+    /// The danger tree report with every point of every site: the table
+    /// "points" (first of its other tables) and the layers, each made from
+    /// `kept` when it is read.
+    ///
+    /// Expected cost: linear in the sites.
+    pub fn with_points(mut self, kept: Kept, questionable: &[Questionable]) -> Self {
+        let trees: Vec<(Point, u8, String)> = (questionable.iter())
+            .map(|q| (q.point, q.class, q.why.clone()))
+            .collect();
+        let (findings, sites) = (Arc::clone(&kept.findings), Arc::clone(&kept.sites));
+        let names = Arc::clone(&kept.names);
+        self.layers = Some(gis::Layers::Made(Arc::new(move || {
+            gis::vegetation_layers(&gis::Vegetation {
+                findings: &*findings,
+                sites: &sites,
+                names: &names,
+                questionable: &trees,
+            })
+        })));
+        self.others.insert(0, ("points", points_table(kept)));
+        self
+    }
+}
+
+/// The rows of the table "points": every finding, by site, the worst first.
+struct Points {
+    kept: Kept,
+    /// Per site the row its findings begin at.
+    first: Vec<usize>,
+    count: usize,
+}
+
+impl Points {
+    /// The site of a row (its place) and the finding there.
+    fn at(&self, row: usize) -> (usize, Finding) {
+        let site = self.first.partition_point(|&f| f <= row) - 1;
+        let i = self.kept.sites.sites[site].findings[row - self.first[site]];
+        (site, self.kept.findings.at(i))
+    }
+
+    /// The text of a finding of a site in a column.
+    fn text(&self, site: usize, f: &Finding, column: usize) -> String {
+        match column {
+            0 => (site + 1).to_string(),
+            1 => f.kind().into(),
+            2 => (self.kept.names.get(f.span as usize)).map_or_else(String::new, SpanName::words),
+            3 => class_words(&self.kept.classes, f.class),
+            4..=6 => fmt(f.point[column - 4], 2),
+            7 => margin(f.grow),
+            _ => margin(f.fall),
+        }
+    }
+}
+
+impl Rows for Points {
+    fn count(&self) -> usize {
+        self.count
+    }
+
+    /// (A finding is one: every row is beyond its limit.)
+    fn flag(&self, _: usize) -> Flag {
+        Flag::Beyond
+    }
+
+    fn cell(&self, row: usize, column: usize) -> String {
+        let (site, f) = self.at(row);
+        self.text(site, &f, column)
+    }
+
+    fn cells(&self, row: usize, columns: &[usize]) -> Vec<String> {
+        let (site, f) = self.at(row);
+        columns.iter().map(|&c| self.text(site, &f, c)).collect()
+    }
+}
+
 /// Every finding, by site, the worst first.
-fn points_table(inp: &Inputs<'_>) -> Table {
-    let mut t = Table::new(vec![
+fn points_table(kept: Kept) -> Sheet {
+    let mut count = 0;
+    let first = (kept.sites.sites.iter())
+        .map(|s| {
+            let at = count;
+            count += s.findings.len();
+            at
+        })
+        .collect();
+    let columns = vec![
         Column::num("Site"),
         Column::text("Finding"),
         Column::text("Span"),
@@ -404,27 +507,9 @@ fn points_table(inp: &Inputs<'_>) -> Table {
         Column::num("z"),
         Column::num("Grow-in margin (m)"),
         Column::num("Fall-in margin (m)"),
-    ]);
-    for (k, s) in inp.sites.sites.iter().enumerate() {
-        for f in s.findings.iter().filter_map(|&i| inp.findings.get(i)) {
-            let name = inp.names.get(f.span as usize);
-            t.row_flagged(
-                vec![
-                    (k + 1).to_string(),
-                    f.kind().into(),
-                    name.map_or_else(String::new, SpanName::words),
-                    inp.class(f.class),
-                    fmt(f.point[0], 2),
-                    fmt(f.point[1], 2),
-                    fmt(f.point[2], 2),
-                    margin(f.grow),
-                    margin(f.fall),
-                ],
-                true,
-            );
-        }
-    }
-    t
+    ];
+    let rows = Points { kept, first, count };
+    Sheet::Long(LongTable::new(columns, Arc::new(rows)))
 }
 
 /// The questionable trees, the nearest to a wire first.
@@ -606,9 +691,10 @@ pub fn definitions(inp: &Inputs<'_>) -> Vec<String> {
     out
 }
 
-/// The report.
+/// The report's page and its tables, without every point
+/// ([`Report::with_points`]).
 ///
-/// Expected cost: linear in the findings; at most [`MAX_CUTS`] drawings.
+/// Expected cost: linear in the sites; at most [`MAX_CUTS`] drawings.
 pub fn report(inp: &Inputs<'_>, title: &str, date: &str) -> Report {
     let (not_safe, notes) = (not_safe(inp), definitions(inp));
     let words = crate::head_line(&verdict(inp), &not_safe);
@@ -676,23 +762,11 @@ pub fn report(inp: &Inputs<'_>, title: &str, date: &str) -> Report {
         let frame = frame(cut);
         d.figure(svg(cut, &frame), legend(cut, &frame));
     }
-    let tuples: Vec<(Point, u8, String)> = (inp.questionable.iter())
-        .map(|q| (q.point, q.class, q.why.clone()))
-        .collect();
-    let layers = gis::vegetation_layers(&gis::Vegetation {
-        findings: inp.findings,
-        sites: inp.sites,
-        names: inp.names,
-        questionable: &tuples,
-    });
     Report {
         document: d,
         table: main,
-        others: vec![
-            ("points", points_table(inp)),
-            ("questionable trees", questionable),
-        ],
-        layers: Some(layers),
+        others: vec![("questionable trees", questionable.into())],
+        layers: None,
         verdict: words,
         not_safe,
         notes,

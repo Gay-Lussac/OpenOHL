@@ -1214,7 +1214,7 @@ fn made(inp: &Inputs<'_>, title: &str, date: &str, most: usize) -> Report {
                 d.list(of);
             }
         }
-        others.push(("load cases", of_cases));
+        others.push(("load cases", of_cases.into()));
     }
     if !found.is_empty() {
         d.h2("Largest loads of each structure");
@@ -1223,11 +1223,11 @@ fn made(inp: &Inputs<'_>, title: &str, date: &str, most: usize) -> Report {
              same load case.",
         );
         d.table(largest.clone());
-        others.push(("largest", largest));
+        others.push(("largest", largest.into()));
         d.h2("Loads");
     }
     if !each.rows.is_empty() {
-        others.push(("each solve", each.clone()));
+        others.push(("each solve", each.clone().into()));
     }
     let x = Extra {
         under: false,
@@ -1296,7 +1296,7 @@ fn made(inp: &Inputs<'_>, title: &str, date: &str, most: usize) -> Report {
         document: d,
         table: main,
         others,
-        layers: Some(layers),
+        layers: Some(layers.into()),
         verdict: words,
         not_safe,
         notes,

@@ -381,10 +381,10 @@ pub fn report(inp: &Inputs<'_>, m: &Material, title: &str, date: &str) -> Report
         document: d,
         table: table(m),
         others: vec![
-            ("structures", structures_table(m)),
-            ("totals", totals_table(m)),
+            ("structures", structures_table(m).into()),
+            ("totals", totals_table(m).into()),
         ],
-        layers: Some(gis::material_layers(m)),
+        layers: Some(gis::material_layers(m).into()),
         verdict: words,
         not_safe,
         notes: definitions(inp),
@@ -474,7 +474,7 @@ mod tests {
             assert!(html.contains(&format!("<h3>{}</h3>", s.id)));
         }
         assert_eq!(
-            r.layers.unwrap()[0].layer.features.len(),
+            r.layers.unwrap().get()[0].layer.features.len(),
             line.structures.len()
         );
     }

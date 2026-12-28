@@ -491,7 +491,7 @@ fn made(inp: &Inputs<'_>, title: &str, date: &str) -> Report {
     }
     Report {
         document: d,
-        layers: Some(gis::thermal_limit_layers(inp)),
+        layers: Some(gis::thermal_limit_layers(inp).into()),
         table: main,
         others: Vec::new(),
         verdict: words,

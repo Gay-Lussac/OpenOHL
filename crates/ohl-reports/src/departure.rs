@@ -817,15 +817,15 @@ fn report_in(line: &Line, d: &Departure, limits: &Limits, title: &str, date: &st
     }
     doc.h2("Departure angles in every case");
     doc.table(cases.clone());
-    let mut others = vec![("blowout", blowout), ("every case", cases)];
+    let mut others = vec![("blowout", blowout.into()), ("every case", cases.into())];
     if !limits.given.is_empty() {
-        others.insert(0, ("limits", limited));
+        others.insert(0, ("limits", limited.into()));
     }
     Report {
         document: doc,
         table,
         others,
-        layers: Some(gis::departure_layers(line, d)),
+        layers: Some(gis::departure_layers(line, d).into()),
         verdict,
         not_safe,
         notes,
@@ -1033,8 +1033,8 @@ mod tests {
             }
         }
         let r = report(&line, &d, &Limits::default(), "Example", "2026-12-25");
-        assert_eq!(r.others[0].1.rows.len(), wires.len());
-        assert!(!r.table.rows.is_empty() && !r.layers.unwrap().is_empty());
+        assert_eq!(r.others[0].1.len(), wires.len());
+        assert!(!r.table.rows.is_empty() && !r.layers.unwrap().get().is_empty());
         assert!(r.document.html().contains("the angles against a limit"));
     }
 

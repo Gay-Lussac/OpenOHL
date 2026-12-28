@@ -24,7 +24,9 @@
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
+mod long;
 mod marks;
+pub use long::{LongTable, Reading, Rows, Sheet};
 pub use marks::{Typed, without_marks};
 
 /// The warning on every report.
@@ -358,15 +360,6 @@ impl Table {
         self.says && (0..self.columns.len()).all(|k| self.columns[k].numeric || kept.contains(&k))
     }
 
-    /// The columns shown without those `left_out`, and whether the Flag
-    /// column comes before them: the head of [`Table::without`], its rows
-    /// not copied.
-    pub fn head_without(&self, left_out: &BTreeSet<String>) -> (bool, Vec<&Column>) {
-        let flag = !self.says_without(left_out) && self.rows.iter().any(|r| r.1.is_set());
-        let columns = self.kept(left_out).into_iter().map(|k| &self.columns[k]);
-        (flag, columns.collect())
-    }
-
     /// The table without the columns called as in `left_out` (the first
     /// stays). A flagged row still says why.
     pub fn without(&self, left_out: &BTreeSet<String>) -> Table {
@@ -400,32 +393,21 @@ impl Table {
     /// flagged a last column `flagged` with the flag in words, empty for a
     /// row that is not).
     pub fn csv(&self) -> String {
-        let flags = self.rows.iter().any(|r| r.1.is_set());
-        let mut out = self
-            .columns
-            .iter()
-            .map(|c| ohl_core::text::csv_field(&c.name))
-            .collect::<Vec<_>>()
-            .join(",");
-        if flags {
-            out.push_str(",flagged");
-        }
-        out.push('\n');
-        for (cells, flag) in &self.rows {
-            out.push_str(
-                &cells
-                    .iter()
-                    .map(|c| ohl_core::text::csv_field(c))
-                    .collect::<Vec<_>>()
-                    .join(","),
-            );
-            if flags {
-                out.push(',');
-                out.push_str(&ohl_core::text::csv_field(flag.words()));
-            }
-            out.push('\n');
-        }
-        out
+        let mut out = Vec::new();
+        // (Writing to memory does not fail, and only text is written.)
+        let _ = self.csv_to(&mut out);
+        String::from_utf8(out).unwrap_or_default()
+    }
+
+    /// [`Table::csv`] written to `out` a row at a time.
+    pub fn csv_to(&self, out: &mut dyn std::io::Write) -> std::io::Result<()> {
+        self.reading(&BTreeSet::new()).csv_to(out)
+    }
+
+    /// The table read a row at a time without the columns called as in
+    /// `left_out`.
+    pub fn reading(&self, left_out: &BTreeSet<String>) -> Reading<'_> {
+        Reading::new(self, long::RowsOf::Held(self), left_out)
     }
 }
 
@@ -1215,12 +1197,7 @@ mod tests {
             cut.csv(),
             "Structure,Height (m),flagged\nT1,70.00,beyond limit\nT2,30.00,\n"
         );
-        let (flag, columns) = t.head_without(&gone);
-        assert_eq!(
-            (flag, columns.len()),
-            (cut.wants_flag_column(), cut.columns.len())
-        );
-        assert!(flag);
+        assert!(cut.wants_flag_column() && t.reading(&gone).flag_column);
         let mut d = whole;
         d.leave_out(&gone);
         assert!(d.html().contains("<td>beyond limit</td><td>T1</td>"));

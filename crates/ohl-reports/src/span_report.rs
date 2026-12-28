@@ -588,8 +588,8 @@ pub fn report(w: &WindWeight, title: &str, date: &str) -> Report {
     Report {
         document: d,
         table,
-        others: vec![("structures", structures)],
-        layers: Some(gis::span_layers(w)),
+        others: vec![("structures", structures.into())],
+        layers: Some(gis::span_layers(w).into()),
         verdict: verdict(w),
         not_safe,
         notes,
@@ -722,12 +722,12 @@ mod tests {
         let (line, w, _) = made();
         let r = report(&w, "Example", "2026-12-25");
         assert_eq!(r.table.rows.len(), w.rows.len());
-        assert_eq!(r.others[0].1.rows.len(), w.structures.len());
+        assert_eq!(r.others[0].1.len(), w.structures.len());
         let html = r.document.html();
         assert!(html.contains("Back + ahead + other = total"));
         assert!(html.contains("NOT ON THE SAFE SIDE"));
         assert_eq!(
-            r.layers.unwrap()[0].layer.features.len(),
+            r.layers.unwrap().get()[0].layer.features.len(),
             w.structures.len()
         );
         let (_, library, cases) = example();

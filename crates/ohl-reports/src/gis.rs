@@ -77,6 +77,41 @@ impl ReportLayer {
     }
 }
 
+/// The layers of a report: held, or made when a file of them is written.
+#[derive(Clone)]
+pub enum Layers {
+    /// Held.
+    Held(Vec<ReportLayer>),
+    /// Made when asked for, the same each time (a report of millions of
+    /// points: some 600 bytes each).
+    Made(std::sync::Arc<dyn Fn() -> Vec<ReportLayer> + Send + Sync>),
+}
+
+impl Layers {
+    /// Them.
+    pub fn get(&self) -> std::borrow::Cow<'_, [ReportLayer]> {
+        match self {
+            Self::Held(l) => l.into(),
+            Self::Made(make) => make().into(),
+        }
+    }
+}
+
+impl From<Vec<ReportLayer>> for Layers {
+    fn from(l: Vec<ReportLayer>) -> Self {
+        Self::Held(l)
+    }
+}
+
+impl std::fmt::Debug for Layers {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Held(l) => f.debug_tuple("Held").field(l).finish(),
+            Self::Made(_) => f.write_str("Made"),
+        }
+    }
+}
+
 /// The line summary's layers (the spans' only with a weather case).
 pub fn summary_layers(s: &LineSummary) -> Vec<ReportLayer> {
     use Kind::{Number, Text};

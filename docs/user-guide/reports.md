@@ -714,6 +714,11 @@ wire with the growth and the buffer, or the rectangle. The site's other
 points and the other wires are not drawn.
 
 The table *points* beside it holds every finding with its site's number.
+There can be millions: since 2026-12-28 a row is written only when it is
+shown, searched, sorted by or saved, so the table takes little memory. With
+some five million rows a new search and the CSV take two to three seconds, a sort
+half a second
+([measured](../development/performance.md#the-danger-tree-reports-table-of-points-2026-12-28)).
 Its GIS layers are those of `ohl lidar vegetation --shapefile`: the findings,
 the sites with their outlines and the questionable trees.
 

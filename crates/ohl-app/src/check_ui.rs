@@ -40,6 +40,7 @@ use eframe::egui;
 use crate::check_help as help;
 use crate::model::Model;
 use crate::object_list::{Kind, Rows};
+use crate::result_rows::{Order, ReadRows, RowsOf};
 use crate::tick_list::{self, How, Item};
 
 pub use crate::rule_table::{PresetPick, RuleRow, RuleTable, Summary};
@@ -1879,6 +1880,28 @@ impl<K: PartialEq> CachedRows<K> {
     }
 }
 
+/// The stamp of rows made when they are asked for
+/// ([`ResultTable::rows_read`]): another one when what they are made from
+/// changes, said by the window as a key.
+#[derive(Debug)]
+pub struct Stamp<K>(Option<(K, u64)>);
+
+impl<K> Default for Stamp<K> {
+    fn default() -> Self {
+        Self(None)
+    }
+}
+
+impl<K: PartialEq> Stamp<K> {
+    /// The stamp of `key`'s rows.
+    pub fn of(&mut self, key: K) -> u64 {
+        match &self.0 {
+            Some((k, stamp)) if *k == key => *stamp,
+            _ => self.0.insert((key, next_stamp())).1,
+        }
+    }
+}
+
 /// Rows of a [`CachedRows`] with their stamp: other rows, another stamp.
 /// A [`ResultTable`] given them ([`ResultTable::rows_kept`]) filters,
 /// sorts and groups once per stamp and view, not every frame.
@@ -1906,12 +1929,13 @@ struct ShownFor {
     groups: Vec<usize>,
 }
 
-/// The rows shown, in order (indices in the rows given), the lines
+/// The rows shown, in order (numbers in the rows given), the lines
 /// drawn, and how many of all rows are violations.
 #[derive(Debug, Clone, PartialEq)]
 struct Shown {
-    idx: Vec<usize>,
-    lines: Vec<Line>,
+    idx: Order,
+    /// None: a line a row of `idx` (no groups).
+    lines: Option<Vec<Line>>,
     violations: usize,
 }
 
@@ -1928,7 +1952,7 @@ thread_local! {
 pub struct ResultTable<'a> {
     id: &'a str,
     cols: Vec<Col>,
-    rows: std::borrow::Cow<'a, [Row]>,
+    rows: RowsOf<'a>,
     /// The stamp of rows kept ([`ResultTable::rows_kept`]).
     stamp: Option<u64>,
     filter: bool,
@@ -1965,7 +1989,7 @@ impl<'a> ResultTable<'a> {
         Self {
             id,
             cols,
-            rows: std::borrow::Cow::Borrowed(&[]),
+            rows: RowsOf::Held(std::borrow::Cow::Borrowed(&[])),
             stamp: None,
             filter: true,
             groups: Vec::new(),
@@ -1979,7 +2003,7 @@ impl<'a> ResultTable<'a> {
     /// Its rows, made for this frame (a few rows, or rows of what is
     /// edited: filtered and sorted again every frame).
     pub fn rows(mut self, rows: Vec<Row>) -> Self {
-        self.rows = std::borrow::Cow::Owned(rows);
+        self.rows = RowsOf::Held(std::borrow::Cow::Owned(rows));
         self.stamp = None;
         self
     }
@@ -1988,8 +2012,18 @@ impl<'a> ResultTable<'a> {
     /// built once per run, thousands of rows are not made again every
     /// frame; filtered, sorted and grouped once per view of them).
     pub fn rows_kept(mut self, kept: KeptRows<'a>) -> Self {
-        self.rows = std::borrow::Cow::Borrowed(kept.rows);
+        self.rows = RowsOf::Held(std::borrow::Cow::Borrowed(kept.rows));
         self.stamp = Some(kept.stamp);
+        self
+    }
+
+    /// Its rows, each made when it is drawn, searched, sorted by or
+    /// written (2026-12-28: a report's table can have millions);
+    /// `stamp` as [`Stamp::of`] gives it: filtered, sorted and grouped
+    /// once per view of them.
+    pub fn rows_read(mut self, rows: &'a dyn ReadRows, stamp: u64) -> Self {
+        self.rows = RowsOf::Read(rows);
+        self.stamp = Some(stamp);
         self
     }
 
@@ -2054,82 +2088,49 @@ impl<'a> ResultTable<'a> {
         self
     }
 
-    /// The rows shown, in order (indices in the rows given), and the
-    /// lines drawn.
-    fn shown(&self, view: &View) -> (Vec<usize>, Vec<Line>) {
+    /// The rows shown, in order (numbers in the rows given), and the
+    /// lines drawn where they are grouped.
+    fn shown(&self, view: &View) -> (Order, Option<Vec<Line>>) {
         #[cfg(test)]
         SHOWN_RUNS.with(|n| n.set(n.get() + 1));
         let q = view.search.trim().to_lowercase();
-        let mut idx: Vec<usize> = (0..self.rows.len())
-            .filter(|&k| !self.filter || !view.only || self.rows[k].violation)
-            .filter(|&k| {
-                q.is_empty()
-                    || self.rows[k]
-                        .cells
-                        .iter()
-                        .any(|c| c.text.to_lowercase().contains(&q))
-            })
-            .collect();
-        let cmp = |a: &Key, b: &Key| match (a, b) {
-            (Key::Num(x), Key::Num(y)) => x.total_cmp(y),
-            (Key::Text(x), Key::Text(y)) => x.cmp(y),
-            (Key::Num(_), Key::Text(_)) => std::cmp::Ordering::Less,
-            (Key::Text(_), Key::Num(_)) => std::cmp::Ordering::Greater,
-        };
-        let key = |k: usize, c: usize| self.rows[k].cells.get(c).map(|c| &c.key);
+        let mut idx = self.rows.kept(self.filter && view.only, &q);
         if let Some((c, asc)) = view.sort {
-            idx.sort_by(|&a, &b| {
-                let o = match (key(a, c), key(b, c)) {
-                    (Some(x), Some(y)) => cmp(x, y),
-                    _ => std::cmp::Ordering::Equal,
-                };
-                if asc { o } else { o.reverse() }
-            });
+            idx = self.rows.sorted(idx, c, asc);
         }
-        let group = view.group.filter(|g| self.groups.contains(g));
-        let mut lines = Vec::new();
-        match group {
-            None => lines.extend(idx.iter().map(|&k| Line::Row(k))),
-            Some(g) => {
-                // Stable: the sort kept within each group.
-                let text = |k: usize| {
-                    self.rows[k]
-                        .cells
-                        .get(g)
-                        .map_or(String::new(), |c| c.text.clone())
-                };
-                // Each group found by its name in a map (a search through
-                // the groups made thousands of rows slow).
-                let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
-                let mut at: std::collections::HashMap<String, usize> = Default::default();
-                for &k in &idx {
-                    let t = text(k);
-                    match at.get(&t) {
-                        Some(&j) => groups[j].1.push(k),
-                        None => {
-                            at.insert(t.clone(), groups.len());
-                            groups.push((t, vec![k]));
-                        }
-                    }
-                }
-                groups.sort_by(|a, b| {
-                    let (ka, kb) = (key(a.1[0], g), key(b.1[0], g));
-                    match (ka, kb) {
-                        (Some(x), Some(y)) => cmp(x, y),
-                        _ => std::cmp::Ordering::Equal,
-                    }
-                });
-                idx.clear();
-                for (name, rows) in groups {
-                    lines.push(Line::Group(name, rows.len()));
-                    for k in rows {
-                        idx.push(k);
-                        lines.push(Line::Row(k));
-                    }
+        let Some(g) = view.group.filter(|g| self.groups.contains(g)) else {
+            return (idx, None);
+        };
+        // Each group's place in the order of the column, its rows as they
+        // are sorted (stable).
+        let mut firsts = Vec::new();
+        let mut groups: Vec<(String, Vec<u32>)> = Vec::new();
+        // Each group found by its name in a map (a search through the
+        // groups made thousands of rows slow).
+        let mut at: std::collections::HashMap<String, usize> = Default::default();
+        for k in idx.iter() {
+            let t = (self.rows.cell(k, g)).map_or(String::new(), |c| c.text.clone());
+            match at.get(&t) {
+                Some(&j) => groups[j].1.push(k as u32),
+                None => {
+                    at.insert(t.clone(), groups.len());
+                    firsts.push(k as u32);
+                    groups.push((t, vec![k as u32]));
                 }
             }
         }
-        (idx, lines)
+        let mut groups: std::collections::HashMap<u32, _> =
+            firsts.iter().copied().zip(groups).collect();
+        let (mut rows, mut lines) = (Vec::new(), Vec::new());
+        for first in self.rows.sorted(Order::Some(firsts), g, true).iter() {
+            let Some((name, of)) = groups.remove(&(first as u32)) else {
+                continue;
+            };
+            lines.push(Line::Group(name, of.len()));
+            lines.extend(of.iter().map(|&k| Line::Row(k as usize)));
+            rows.extend(of);
+        }
+        (Order::Some(rows), Some(lines))
     }
 
     /// The memory key of what the table showed last.
@@ -2149,7 +2150,7 @@ impl<'a> ResultTable<'a> {
     fn violations(&self, ui: &egui::Ui) -> usize {
         match self.shown_before(ui) {
             Some(kept) => kept.1.violations,
-            None => self.rows.iter().filter(|r| r.violation).count(),
+            None => self.rows.violations(),
         }
     }
 
@@ -2174,7 +2175,7 @@ impl<'a> ResultTable<'a> {
         let shown = Shown {
             idx,
             lines,
-            violations: self.rows.iter().filter(|r| r.violation).count(),
+            violations: self.rows.violations(),
         };
         let made_for = ShownFor {
             stamp: self.stamp.unwrap_or(0),
@@ -2192,48 +2193,19 @@ impl<'a> ResultTable<'a> {
         kept
     }
 
-    /// The rows shown as CSV (the headers first), with the export-only
-    /// columns ([`ResultTable::export_cols`]) after the columns they
-    /// follow.
-    fn csv_text(&self, idx: &[usize]) -> String {
-        let field = |s: &str| {
-            if s.contains([',', '"', '\n']) {
-                format!("\"{}\"", s.replace('"', "\"\""))
-            } else {
-                s.to_owned()
-            }
-        };
-        // The export-only columns after column `j` (their index among
-        // them, their header).
-        let after = |j: usize| {
-            self.export
-                .iter()
-                .enumerate()
-                .filter(move |(_, (a, _))| *a == j)
-                .map(|(e, (_, head))| (e, head))
-        };
-        let mut heads = Vec::new();
-        for (j, c) in self.cols.iter().enumerate() {
-            heads.push(field(&c.head));
-            heads.extend(after(j).map(|(_, h)| field(h)));
-        }
-        let mut out = heads.join(",");
-        out.push('\n');
-        for &k in idx {
-            let row = &self.rows[k];
-            let mut cells = Vec::new();
-            for j in 0..self.cols.len().max(row.cells.len()) {
-                if let Some(c) = row.cells.get(j) {
-                    cells.push(field(&c.text));
-                }
-                cells.extend(
-                    after(j).map(|(e, _)| field(row.export.get(e).map_or("", String::as_str))),
-                );
-            }
-            out.push_str(&cells.join(","));
-            out.push('\n');
-        }
-        out
+    /// Writes the rows shown as CSV (the headers first), with the
+    /// export-only columns ([`ResultTable::export_cols`]) after the columns
+    /// they follow.
+    fn csv_to(&self, idx: &Order, out: &mut dyn std::io::Write) -> std::io::Result<()> {
+        let heads: Vec<&str> = self.cols.iter().map(|c| c.head.as_str()).collect();
+        crate::result_rows::csv_to(&self.rows, idx, &heads, &self.export, out)
+    }
+
+    #[cfg(test)]
+    fn csv_text(&self, idx: &[u32]) -> String {
+        let mut out = Vec::new();
+        self.csv_to(&Order::Some(idx.to_vec()), &mut out).unwrap();
+        String::from_utf8(out).unwrap()
     }
 
     /// The toolbar and the table, filling the room left (less
@@ -2292,7 +2264,7 @@ impl<'a> ResultTable<'a> {
                     .on_hover_text("The rows shown, as a CSV file (the headers first)")
                     .clicked()
             {
-                crate::job::save_csv(name, &self.csv_text(idx));
+                crate::job::save_csv_with(name, |out| self.csv_to(idx, out));
             }
             if let Some((name, what, text)) = &self.full_csv
                 && ui
@@ -2371,12 +2343,17 @@ impl<'a> ResultTable<'a> {
                         });
                     }
                 });
-                table.rows(ui, lines.len(), None, |c, i| match &lines[i] {
+                let many = lines.as_ref().map_or(idx.len(), Vec::len);
+                let line = |i: usize| match lines {
+                    Some(l) => l[i].clone(),
+                    None => Line::Row(idx.get(i)),
+                };
+                table.rows(ui, many, None, |c, i| match line(i) {
                     Line::Group(name, n) => {
                         c.cell(|ui| ui.strong(format!("{name} ({n})")));
                     }
-                    &Line::Row(k) => {
-                        let row = &self.rows[k];
+                    Line::Row(k) => {
+                        let row = self.rows.row(k);
                         if view.selected == Some(k) {
                             let rect = c.ui.max_rect();
                             c.ui.painter().rect_filled(
@@ -3242,7 +3219,10 @@ mod tests {
                     );
                     assert_eq!(
                         first.1.violations,
-                        t.rows.iter().filter(|r| r.violation).count()
+                        rule_rows(f64::from(key))
+                            .iter()
+                            .filter(|r| r.violation)
+                            .count()
                     );
                     // Again, and what is selected changed: not made again.
                     let mut same = v.clone();
@@ -3273,7 +3253,7 @@ mod tests {
                 .rows_kept(kept)
                 .group_by(&[0]);
             let ungrouped = c.shown_kept(ui, &v);
-            assert!(ungrouped.1.lines.iter().all(|l| matches!(l, Line::Row(_))));
+            assert_eq!(ungrouped.1.lines, None);
         });
     }
 
@@ -3396,7 +3376,7 @@ mod tests {
                             let table = ResultTable::new("timing", cols())
                                 .rows(build())
                                 .group_by(&[1, 2, 0]);
-                            let n = table.rows.iter().filter(|r| r.violation).count();
+                            let n = table.rows.violations();
                             std::hint::black_box((table.shown(view), n));
                             t.elapsed().as_secs_f64() * 1e3
                         })

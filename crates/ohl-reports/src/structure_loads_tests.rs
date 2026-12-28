@@ -123,7 +123,7 @@ fn the_numbers_are_the_runs_own() {
     assert_eq!(html.matches("<use href=\"#body-").count(), with - bodies);
     assert!(!html.contains("http"), "no address outside the page");
     assert_eq!(
-        r.layers.as_ref().unwrap()[0].layer.features.len(),
+        r.layers.as_ref().unwrap().get()[0].layer.features.len(),
         r.table.rows.len()
     );
     // One set, one solve per case: no such column, no such table.
@@ -298,7 +298,7 @@ fn the_combination_kept_is_named() {
         html.contains("Parameters per route: "),
         "the run's own words"
     );
-    let layer = &r.layers.as_ref().unwrap()[0].layer;
+    let layer = &r.layers.as_ref().unwrap().get()[0].layer;
     let cell = layer.columns.iter().position(|c| c.0 == "under").unwrap();
     assert!((layer.features.iter()).any(|f| f.1[cell] == of("T2").as_str().into()));
     // T2's type gives nothing to compare the loads with: the other
@@ -415,6 +415,7 @@ fn an_envelope_is_said_and_each_solve_listed() {
             .any(|n| n.starts_with("NOT ON THE SAFE SIDE as one load"))
     );
     let each = &r.others.iter().find(|o| o.0 == "each solve").unwrap().1;
+    let each = each.held().unwrap();
     let single: usize = c.0[0].broken_each.iter().map(|b| b.loads.len()).sum();
     assert_eq!(each.rows.len(), single);
     let col = |t: &Table, n: &str| t.columns.iter().position(|c| c.name == n).unwrap();
@@ -462,7 +463,13 @@ fn each_solve_of_another_set_is_listed() {
     let solves = |c: &(Vec<CaseLoads>, Vec<CaseUsage>)| {
         let r = report(&inputs(&line, c), "Example", "2026-12-28");
         let each = &r.others.iter().find(|o| o.0 == "each solve").unwrap().1;
-        let rows = each.rows.iter().filter(|r| r.0[0] == id).count();
+        let rows = each
+            .held()
+            .unwrap()
+            .rows
+            .iter()
+            .filter(|r| r.0[0] == id)
+            .count();
         let said = |n: &String| n.starts_with("NOT ALL CHECKED") && n.contains("each solve");
         (rows, r.not_safe.iter().any(said))
     };

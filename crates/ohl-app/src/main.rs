@@ -157,6 +157,7 @@ mod replace;
 mod reports;
 mod requirement_ui;
 mod result_case;
+mod result_rows;
 mod revision;
 mod route_parameters;
 mod rows_in_view;

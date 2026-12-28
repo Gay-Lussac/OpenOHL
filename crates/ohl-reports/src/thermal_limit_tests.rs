@@ -145,7 +145,10 @@ fn the_report_holds_the_searchs_limits_as_they_are() {
     assert_eq!(html.matches("<svg ").count(), failing.len());
     assert!(!html.contains("http"), "no external resources");
     assert!(html.contains("NOT ON THE SAFE SIDE"));
-    assert_eq!(made.layers.unwrap()[0].layer.features.len(), failing.len());
+    assert_eq!(
+        made.layers.unwrap().get()[0].layer.features.len(),
+        failing.len()
+    );
     // The limit written: the clearance check at it passes.
     let words: Vec<_> = r.limits.iter().map(|l| (&l.section, &l.result)).collect();
     let Some((l, t)) = r.limits.iter().find_map(|l| match l.result {

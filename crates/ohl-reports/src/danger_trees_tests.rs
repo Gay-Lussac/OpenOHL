@@ -154,7 +154,7 @@ fn each_site_is_drawn_at_the_checks_own_margin() {
         let made = report(&c.inputs(&cuts), "Example", "2026-12-26");
         assert_eq!(made.document.judgement(), Judgement::Over);
         assert_eq!(made.table.rows.len(), n);
-        assert_eq!(made.others[0].1.rows.len(), c.findings.len());
+        assert_eq!(made.others.len(), 1, "without the points");
         let html = made.document.html();
         if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG") {
             let name = format!("trees-{falling}.html");
@@ -231,4 +231,126 @@ fn what_was_not_checked_is_never_a_pass() {
     let made = report(&no_ground, "Example", "2026-12-26");
     assert_eq!(made.document.judgement(), Judgement::NotAllChecked);
     assert!(made.not_safe[0].starts_with("NOT CHECKED: trees that could fall"));
+}
+
+/// The table "points" as it was made before 2026-12-28: every row held as
+/// text.
+fn points_held(inp: &Inputs<'_>) -> Table {
+    let mut t = Table::new(vec![
+        Column::num("Site"),
+        Column::text("Finding"),
+        Column::text("Span"),
+        Column::text("Class"),
+        Column::num("x"),
+        Column::num("y"),
+        Column::num("z"),
+        Column::num("Grow-in margin (m)"),
+        Column::num("Fall-in margin (m)"),
+    ]);
+    for (k, s) in inp.sites.sites.iter().enumerate() {
+        for f in s.findings.iter().filter_map(|&i| inp.findings.get(i)) {
+            let name = inp.names.get(f.span as usize);
+            t.row_flagged(
+                vec![
+                    (k + 1).to_string(),
+                    f.kind().into(),
+                    name.map_or_else(String::new, SpanName::words),
+                    inp.class(f.class),
+                    fmt(f.point[0], 2),
+                    fmt(f.point[1], 2),
+                    fmt(f.point[2], 2),
+                    margin(f.grow),
+                    margin(f.fall),
+                ],
+                true,
+            );
+        }
+    }
+    t
+}
+
+/// Every point of every site is written from the run's list when it is
+/// read, letter for letter as when all of them were held as text: the
+/// cells, the flags, the columns left out and the CSV; and so are the
+/// layers. Findings of every kind in many sites, one of no known span,
+/// a class with a name of two words and a comma, and none at all.
+#[test]
+fn the_points_are_written_as_when_they_were_held() {
+    let mut c = case(|_| {});
+    let classes = vec![(5u8, "High, \"dense\" trees".to_owned())];
+    let kinds = [
+        (Some(-0.004), None),
+        (None, Some(-3.25)),
+        (Some(-12.5), Some(-0.0049)),
+    ];
+    c.findings = (0..400usize)
+        .map(|k| Finding {
+            point: [
+                2_600_000.0 + 40.0 * (k % 37) as f64 + 0.007 * k as f64,
+                1_200_000.0 + 0.3 * (k % 7) as f64,
+                500.0 + 0.111 * k as f64,
+            ],
+            class: if k % 5 == 0 { 4 } else { 5 },
+            span: if k % 11 == 0 { 9999 } else { 0 },
+            grow: kinds[k % 3].0,
+            fall: kinds[k % 3].1,
+        })
+        .collect();
+    c.sites = work_sites::work_sites(&c.findings, 5.0);
+    assert!(c.sites.sites.len() > 20);
+    let trees = [Questionable {
+        point: [1.0, 2.0, 3.0],
+        class: 5,
+        near: c.names[0].clone(),
+        distance: 7.0,
+        why: "no ground below it".into(),
+    }];
+    let same = |c: &Case| {
+        let inp = Inputs {
+            classes: &classes,
+            questionable: &trees,
+            questionable_points: 1,
+            ..c.inputs(&[])
+        };
+        let kept = Kept {
+            findings: Arc::new(c.findings.clone()),
+            sites: Arc::new(c.sites.clone()),
+            names: Arc::new(c.names.clone()),
+            classes: classes.clone(),
+        };
+        let page = report(&inp, "Example", "2026-12-28");
+        let made = page.clone().with_points(kept, &trees);
+        assert_eq!(made.document, page.document);
+        assert_eq!(made.others[0].0, "points");
+        assert_eq!(made.others[1].0, "questionable trees");
+        let (points, held) = (&made.others[0].1, points_held(&inp));
+        assert_eq!(points.len(), c.findings.len());
+        let mut csv = Vec::new();
+        points.csv_to(&mut csv).unwrap();
+        assert_eq!(String::from_utf8(csv).unwrap(), held.csv());
+        for left in [&[][..], &["Span"], &["Site", "x", "Fall-in margin (m)"]] {
+            let left = left.iter().map(|n| (*n).to_owned()).collect();
+            let (read, held) = (points.reading(&left), held.without(&left));
+            assert_eq!(read.columns, held.columns.iter().collect::<Vec<_>>());
+            assert_eq!(read.flag_column, held.wants_flag_column());
+            assert_eq!(read.len(), held.rows.len());
+            for (k, (cells, flag)) in held.rows.iter().enumerate() {
+                assert_eq!(read.flag(k), *flag);
+                let own: Vec<_> = (0..cells.len()).filter_map(|j| read.cell(k, j)).collect();
+                assert_eq!(&own, cells);
+            }
+        }
+        let tuples = [(trees[0].point, trees[0].class, trees[0].why.clone())];
+        let layers = gis::vegetation_layers(&gis::Vegetation {
+            findings: &c.findings,
+            sites: &c.sites,
+            names: &c.names,
+            questionable: &tuples,
+        });
+        assert_eq!(made.layers.unwrap().get(), layers);
+    };
+    same(&c);
+    c.findings.clear();
+    c.sites = WorkSites::default();
+    same(&c);
 }
