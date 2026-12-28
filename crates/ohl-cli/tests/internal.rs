@@ -299,3 +299,77 @@ fn ohl_internal_says_a_string_without_its_types_shapes() {
     let text = run(&line);
     assert!(text.contains(lost), "{text}");
 }
+
+/// A type with equipment: NOT ON THE SAFE SIDE in the result of the command
+/// and of its report, once, naming the structures of the type. The table is
+/// the same, and without equipment nothing is said of it.
+#[test]
+fn ohl_internal_says_the_equipment_it_does_not_measure_to() {
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-internal-equipment-{}", std::process::id())),
+    );
+    let types = dir.join("Structures");
+    std::fs::create_dir_all(&types).unwrap();
+    for e in std::fs::read_dir(example("Structures")).unwrap() {
+        let p = e.unwrap().path();
+        std::fs::copy(&p, types.join(p.file_name().unwrap())).unwrap();
+    }
+    let rules = dir.join("internal.ohlr");
+    std::fs::write(
+        &rules,
+        "format = \"ohl-clearance-rules\"\nversion = 1\nname = \"invented\"\n\
+         [[internal_rule]]\nname = \"invented 0.5 m\"\ncases = [\"everyday\"]\ndistance = \"0.5 m\"\n",
+    )
+    .unwrap();
+    let run = |command: &[&str], out: &str| {
+        let out = dir.join(out);
+        let done = Command::new(env!("CARGO_BIN_EXE_ohl"))
+            .args(command)
+            .arg(example("synthetic-line-typed.ohl.json"))
+            .arg("--structures")
+            .arg(&types)
+            .arg("--weather")
+            .arg(example("weather-cases.ohlwc"))
+            .arg("--rules")
+            .arg(&rules)
+            .arg(if command.len() == 1 {
+                "--csv"
+            } else {
+                "--html"
+            })
+            .arg(&out)
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&done.stdout).into_owned();
+        let err = String::from_utf8_lossy(&done.stderr);
+        assert!(done.status.code().is_some_and(|c| c != 2), "{text}\n{err}");
+        (text, std::fs::read_to_string(&out).unwrap())
+    };
+    let check = || run(&["internal"], "i.csv");
+    let report = || run(&["report", "internal"], "r.html").1;
+    let (text, table) = check();
+    assert!(!text.contains("the equipment fixed to"), "{text}");
+    assert!(!report().contains("the equipment fixed to"));
+
+    let p = types.join("type-02.ohls");
+    let own = std::fs::read_to_string(&p).unwrap();
+    let version = own.lines().find(|l| l.starts_with("version = ")).unwrap();
+    let own = own.replacen(version, "version = 44", 1);
+    let piece = "[[equipment]]\nlabel = \"Antenna\"\nat = [\"3 m\", \"0 m\", \"12 m\"]\n\
+                 size = [\"1 m\", \"2 m\", \"4 m\"]\n";
+    std::fs::write(&p, format!("{own}\n{piece}")).unwrap();
+    let said = "NOT ON THE SAFE SIDE: the equipment fixed to 2 structure(s) is not measured to: \
+                type type-02 (Antenna) on T2, T4. Left out: its boxes";
+    let (with, same) = check();
+    assert_eq!(with.matches(said).count(), 1, "{with}");
+    assert_eq!(same, table);
+    // Nothing else of what the command says has changed.
+    let others = |t: &str| -> Vec<String> {
+        t.lines()
+            .filter(|l| !l.contains("the equipment fixed to"))
+            .map(str::to_owned)
+            .collect()
+    };
+    assert_eq!(others(&with), others(&text));
+    assert!(report().contains("the equipment fixed to 2 structure(s) is not measured to"));
+}

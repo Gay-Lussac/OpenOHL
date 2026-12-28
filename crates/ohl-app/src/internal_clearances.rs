@@ -19,6 +19,7 @@
 
 use eframe::egui;
 use ohl_clearance::internal::{self, InternalReport, InternalRule, StructureBody};
+use ohl_clearance::internal_equipment;
 use ohl_clearance::internal_shapes::{self, Lost, TAKE_BACK};
 use ohl_clearance::rules::{PresetCheck, RuleSet};
 
@@ -650,11 +651,18 @@ impl InternalClearancesWindow {
             model.types.as_ref().map_or(&empty, |(_, i)| i),
         );
         // Strings that lost the shapes their type gives them (2026-12-27).
+        let with_body: std::collections::HashSet<&str> =
+            bodies.iter().map(|b| b.structure.as_str()).collect();
         let lost = model.types.as_ref().map_or_else(Vec::new, |(t, i)| {
-            let with_body: std::collections::HashSet<&str> =
-                bodies.iter().map(|b| b.structure.as_str()).collect();
             internal_shapes::lost(&reading, t, i, |id| with_body.contains(id))
         });
+        // The equipment on them: not measured to (2026-12-28).
+        let equipment = internal_equipment::left_out(
+            &reading,
+            |id| with_body.contains(id),
+            |id| model.type_index.equipment_names(id),
+        );
+        drop(with_body);
         drop(reading);
         let filter = ohl_weather::CaseFilter::default();
         let kept = on.clone();
@@ -709,6 +717,7 @@ impl InternalClearancesWindow {
             notes.extend(ohl_line::bimetallic_notes(local.line(), &library));
             notes.extend(study.notes.iter().cloned());
             notes.extend(lost.iter().map(Lost::note));
+            notes.extend(equipment);
             for case in &cases {
                 if cancel.is_cancelled() {
                     return Err("cancelled".into());

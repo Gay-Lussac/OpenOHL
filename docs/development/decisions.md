@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (internal clearances: the equipment they leave out is said)
+
+Built, in active development (not approved yet): a first part of roadmap O21's open point on the boxes of the equipment.
+[Guide](../user-guide/internal-clearances.md#what-is-conservative-and-what-is-not),
+[theory](../theory/internal-clearances.md#distances).
+
+- **In the result, not only in the guide:** the window, `ohl internal` and the report of both say NOT ON THE SAFE SIDE where a structure
+  checked has equipment: what is left out, why it can be unsafe, what makes it safe. The head line counts it with the other notes.
+- **One note for the line,** by structure type, with the pieces and the structures; ten of each named, the others counted. One note per
+  structure would bury the others on a long line.
+- **No distance changes,** and without equipment not a word of the output does.
+- **Only this check measures to the members of a structure.** The jump when ice drops says already that it does not look at the
+  structures at all. Next: the boxes in the check itself.
+
 ## 2026-12-28 (the room of the server's tiles kept on the computer)
 
 Built, in active development (not approved yet): roadmap O50, the end of its third step.

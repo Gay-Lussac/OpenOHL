@@ -208,6 +208,38 @@ fn clicked_and_named() {
     }
 }
 
+/// The internal clearances say, once and by type, at which structures they do
+/// not measure to the equipment; without equipment nothing is said of it.
+#[test]
+fn the_internal_clearances_say_it_is_not_measured_to() {
+    let run = |m: &model::Model| -> Vec<String> {
+        let rule = ohl_clearance::internal::InternalRule {
+            cases: vec![m.cases[0].case.name.clone()],
+            distance: ohl_clearance::rules::Requirement::Fixed(0.5),
+            ..ohl_clearance::internal::InternalRule::blank("invented")
+        };
+        let mut w: crate::internal_clearances::InternalClearancesWindow =
+            crate::check_ui::with_rules(vec![rule]);
+        w.start(m, &egui::Context::default());
+        super::worked_fields::wait(&mut w.job);
+        let notes = w.job.result.take().unwrap().unwrap().report.notes;
+        (notes.into_iter())
+            .filter(|n| n.contains("equipment"))
+            .collect()
+    };
+    let said = run(&project("equipment-internal"));
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].starts_with(
+            "NOT ON THE SAFE SIDE: the equipment fixed to 2 structure(s) is not measured to: \
+             type ext-02 (Antenna, Switch) on T4; type type-02 (Antenna, Switch) on T2. Left out:"
+        ),
+        "{said:?}"
+    );
+    let without = typed_project_edited("equipment-internal-none", |_| {}, |_| {});
+    assert_eq!(run(&without), Vec::<String>::new());
+}
+
 /// The window's *Show: Equipment*: at once, per item and per structure, of a
 /// route, and again after an edit of the line.
 #[test]

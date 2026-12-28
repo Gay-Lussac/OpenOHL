@@ -153,6 +153,15 @@ all, or has the same library entry as the type's string. Not said where the
 string has another entry with shapes of its own, some shapes of its own, or
 another label: these may be meant, and cannot be told from a loss.
 
+**NOT ON THE SAFE SIDE — the equipment fixed to a structure**
+(2026-12-28). What is left out: the boxes of the
+[equipment](structure-wind.md#equipment-fixed-to-a-structure) of the
+structure's type. Why it can be unsafe: a box stands out from the body, so a
+wire, a jumper or a live shape can be nearer to it than to any member. What
+makes it safe: the distance from the wire to the box measured in the 3D view,
+in the weather cases that swing the wire there. Said once for the line, by
+structure type, of the structures checked.
+
 **Volumes** are convex solids: spheres, cylinders, cones (truncated or
 not) and boxes, and the points, segments and triangles they are measured
 against. The distance between two convex solids is found with the

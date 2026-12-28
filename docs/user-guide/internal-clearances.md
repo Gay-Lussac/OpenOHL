@@ -332,6 +332,17 @@ Not on the safe side, and said in the results each time it applies:
   Not said, since it may be meant: a string with another library
   entry that gives shapes of its own, one with some shapes of its own, and
   one renamed.
+- **The equipment fixed to a structure** (since 2026-12-28): the
+  [boxes](desktop-app.md#equipment-on-the-structures) of its structure type
+  are left out; the distances are to the members and the shapes on the
+  strings only. A wire, a jumper or a string's live part can be nearer to a
+  box than to any member. Said once, by structure type, with the pieces and
+  the structures (*NOT ON THE SAFE SIDE: the equipment fixed to 2
+  structure(s) is not measured to: type type-02 (Antenna) on T2, T4 …*; ten
+  of each named, the others counted). To make it safe, measure from the wire
+  to the box in the 3D view, in the weather cases that swing it there, and
+  keep the rule's distance there too. The views of the report do not draw
+  the boxes.
 - **A circuit no rule takes** because of its insulation level: *NOT
   CHECKED, NOT ON THE SAFE SIDE: no internal rule for … (insulation
   high)*. A system's level given wrongly as low is measured against the

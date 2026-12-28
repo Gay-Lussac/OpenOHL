@@ -154,8 +154,8 @@ pole's axis, that holds it.
   and nothing of it in the plan, the profile or the plotted drawings.
 - **No check of the line looks at the boxes. NOT ON THE SAFE SIDE** for the
   [internal clearances](#internal-clearances): a wire or a jumper can come closer to a box than to
-  the structure's members, and the check does not say so. To be safe, measure from the wire to the
-  box in the 3D view, in the weather cases that swing it there.
+  the structure's members. The check's results say so, with the structures (since 2026-12-28). To be
+  safe, measure from the wire to the box in the 3D view, in the weather cases that swing it there.
 
 ### The Level of detail page
 

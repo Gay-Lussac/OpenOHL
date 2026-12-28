@@ -92,6 +92,7 @@ pub mod galloping;
 pub mod geometry;
 pub mod ice_shedding;
 pub mod internal;
+pub mod internal_equipment;
 pub mod internal_shapes;
 pub mod internal_view;
 pub mod isoclearance;

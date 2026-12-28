@@ -1020,11 +1020,11 @@ impl TwoShapes<'_> {
 }
 
 /// The first 10 of `list`, then how many more.
-fn first_ten(list: Vec<String>) -> String {
+pub(crate) fn first_ten(list: Vec<String>, between: &str) -> String {
     let more = list.len().saturating_sub(10);
-    let mut text = list.into_iter().take(10).collect::<Vec<_>>().join("; ");
+    let mut text = list.into_iter().take(10).collect::<Vec<_>>().join(between);
     if more > 0 {
-        text.push_str(&format!("; … and {more} more"));
+        text.push_str(&format!("{between}… and {more} more"));
     }
     text
 }
@@ -1048,7 +1048,7 @@ fn two_shapes_note(both: &BTreeMap<String, TwoShapes>) -> Option<String> {
              distance given (\"other shape\" in the part's name: it is the other shape's, \
              which the views do not draw): {}",
             both.len(),
-            first_ten(list)
+            first_ten(list, "; ")
         )
     })
 }
@@ -1070,7 +1070,7 @@ fn unseen_note(unseen: &BTreeMap<String, f64>) -> Option<String> {
              hinged clamp, another clamp angle or a smaller sag), the shape checked on site, or \
              those positions by hand",
             unseen.len(),
-            first_ten(list)
+            first_ten(list, "; ")
         )
     })
 }

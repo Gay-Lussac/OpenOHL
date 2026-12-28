@@ -4367,8 +4367,8 @@ Open:
 2. A price of its own for a piece in the cost file, and equipment in the parts'
    exchange file: both need a new version of the file.
 3. The internal clearances of OHL-Design against the boxes. Until then the
-   check leaves them out, which is not on the safe side; the guide says so,
-   the check's results do not.
+   check leaves them out, which is not on the safe side; its results say so,
+   with the structures (since 2026-12-28).
 4. The equipment's fixing: its brackets and bolts, the local bending of the
    member that holds it.
 

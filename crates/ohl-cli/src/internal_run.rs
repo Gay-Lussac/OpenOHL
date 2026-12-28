@@ -248,6 +248,12 @@ pub fn check(a: &InternalArgs) -> Result<Checked, String> {
         with_body.contains(id)
     });
     local.extend(lost.iter().map(ohl_clearance::internal_shapes::Lost::note));
+    // The equipment on them: not measured to (2026-12-28).
+    local.extend(ohl_clearance::internal_equipment::left_out(
+        &reading,
+        |id| with_body.contains(id),
+        |id| (types.get(id)).map_or_else(Vec::new, ohl_clearance::internal_equipment::names),
+    ));
     drop(reading);
     let fits = internal::string_fits(&line, &insulators);
     let budget = ohl_core::budget::Budget::new()
