@@ -26,6 +26,14 @@ pub struct LinePoint {
     /// Their phase labels.
     #[serde(default)]
     pub phases: Vec<String>,
+    /// The jumpers with a load there (2026-12-28): of each, the sets at this
+    /// structure whose wires it joins (empty: not known, as where it ends on
+    /// taps). A wire set not strung has no jumper either.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub jumpers: Vec<Vec<u32>>,
+    /// Those of `sets` where only a jumper ends, no section's wire.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub jumper_ends: Vec<u32>,
 }
 
 /// One value the line gives: at a point, or for a set (summed over the
@@ -1015,6 +1023,7 @@ fn part_rows(
         ));
     }
     rows.extend(crate::bare_points::rows(case, targets, line));
+    crate::bare_points::mark_shared(case, &mut rows, targets, line);
     let Some(own) = &case.structure else {
         return rows;
     };

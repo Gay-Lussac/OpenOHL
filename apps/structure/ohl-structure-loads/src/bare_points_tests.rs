@@ -9,7 +9,7 @@ use std::path::Path;
 
 use ohl_structures::{LibraryItem, StructureType};
 
-use super::bare_points::{LARGEST, NOT_SENT, WITH_WIRES};
+use super::bare_points::{LARGEST, NOT_SENT, SHARED, WITH_WIRES};
 use super::*;
 
 /// A1 carries set 1, A2 set 2, A3 a string of 5 kN without a wire.
@@ -74,6 +74,7 @@ fn line() -> LineValues {
                 label: label.into(),
                 sets,
                 phases: Vec::new(),
+                ..LinePoint::default()
             })
             .to_vec(),
         values,
@@ -242,9 +243,11 @@ fn a_point_with_no_wire_of_the_case_is_said() {
     assert_eq!(a2.len(), 1, "{a2:?}");
     assert!(a2[0].force == [0.0; 3] && a2[0].missing.is_none(), "{a2:?}");
     assert!(a2[0].note.contains(WITH_WIRES), "{}", a2[0].note);
+    // (Nor what a jumper of set 2 has in A3's sum.)
     let said = bare_notes(&t, "c");
-    assert!(said.len() == 1 && said[0].contains(" at A2 "), "{said:?}");
-    c.line[0].off.push("A2".into());
+    assert!(said.len() == 2 && said[0].contains(" at A2 "), "{said:?}");
+    assert!(said[1].contains(" at A3:"), "{said:?}");
+    c.line[0].off.extend(["A2".into(), "A3".into()]);
     let t = table(&c, &line());
     assert!(bare_notes(&t, "c").is_empty());
     let a2 = t.rows.iter().find(|r| r.label == "A2").unwrap();
@@ -256,22 +259,7 @@ fn a_point_with_no_wire_of_the_case_is_said() {
 /// off where turned off; a point with one of its wires in the case as sent.
 #[test]
 fn a_point_with_no_wire_of_the_case_has_its_strings() {
-    let mut line = line();
-    for (case, wind) in [("wind", 70.0), ("calm", 0.0)] {
-        for (point, down) in [("A1", 800.0), ("A2", 900.0), ("A3", 5000.0)] {
-            line.strings_alone.push(StringsAlone {
-                case: case.into(),
-                point: point.into(),
-                force: [wind, 0.0, down],
-                moment: (point == "A2").then(|| PointMoments {
-                    case: case.into(),
-                    point: point.into(),
-                    from_vertical: [0.0, 1000.0, 0.0],
-                    ..PointMoments::default()
-                }),
-            });
-        }
-    }
+    let mut line = with_strings_alone();
     let at = |t: &LoadTable, label: &str| {
         let rows: Vec<_> = t.rows.iter().filter(|r| r.label == label).collect();
         assert_eq!(rows.len(), 1, "{label}: {rows:?}");
@@ -300,6 +288,13 @@ fn a_point_with_no_wire_of_the_case_has_its_strings() {
     two.points[1].sets = vec![1, 2];
     let sum = at(&table(&c, &two), "A2");
     assert_eq!(sum.force, [1.4 * 3000.0, 0.0, 1.4 * 9000.0]);
+    assert!(sum.note.contains(SHARED), "{}", sum.note);
+    let said = bare_notes(&table(&c, &two), "c");
+    assert!(
+        said.len() == 1 && said[0].starts_with("NOT ON THE SAFE SIDE: what hangs at A2: "),
+        "{said:?}"
+    );
+    assert!(bare_notes(&table(&both, &two), "c").is_empty());
     // Turned off; nothing hanging there: no row.
     c.line[0].off.push("A2".into());
     assert!(at(&table(&c, &line), "A2").note.starts_with("off"));
@@ -308,4 +303,83 @@ fn a_point_with_no_wire_of_the_case_has_its_strings() {
         (s.force, s.moment) = ([0.0; 3], None);
     }
     assert!(table(&c, &line).rows.iter().all(|r| r.label != "A2"));
+}
+
+/// [`line`] with what hangs at each point without the wires.
+fn with_strings_alone() -> LineValues {
+    let mut line = line();
+    for (case, wind) in [("wind", 70.0), ("calm", 0.0)] {
+        for (point, down) in [("A1", 800.0), ("A2", 900.0), ("A3", 5000.0)] {
+            line.strings_alone.push(StringsAlone {
+                case: case.into(),
+                point: point.into(),
+                force: [
+                    if point == "A3" {
+                        wind * 40.0 / 7.0
+                    } else {
+                        wind
+                    },
+                    0.0,
+                    down,
+                ],
+                moment: (point == "A2").then(|| PointMoments {
+                    case: case.into(),
+                    point: point.into(),
+                    from_vertical: [0.0, 1000.0, 0.0],
+                    ..PointMoments::default()
+                }),
+            });
+        }
+    }
+    line
+}
+
+/// A3 holds jumpers: of wires in the case (its whole load), of ones that are
+/// not (its string alone), of both, or of nobody knows which (whole, said).
+/// The same where only a jumper ends on a point's wire set.
+#[test]
+fn a_jumper_goes_with_the_wires_it_joins() {
+    let c = case(vec![of_set("wind", 1, 1.4)]);
+    let both = case(vec![of_set("wind", 1, 1.4), of_set("wind", 2, 1.4)]);
+    let mut line = with_strings_alone();
+    // 1.1 kN of jumper beside the string's 5 kN.
+    for v in line.values.iter_mut() {
+        if v.point.as_deref() == Some("A3") && v.quantity == LineQuantity::Vertical {
+            v.value += 1100.0;
+        }
+    }
+    let (whole, alone) = (1.4 * 6100.0, 1.4 * 5000.0);
+    for (jumpers, down, said) in [
+        (vec![vec![1]], whole, false),
+        (vec![vec![2]], alone, false),
+        (vec![vec![1, 2]], alone, false),
+        (vec![vec![1], vec![2]], whole, true),
+        (vec![vec![]], whole, true),
+        // (Values of before the jumpers were sent.)
+        (vec![], whole, true),
+    ] {
+        line.points[2].jumpers = jumpers.clone();
+        let t = table(&c, &line);
+        assert_eq!(a3(&t).force[2], down, "{jumpers:?}");
+        let notes = bare_notes(&t, "c");
+        assert_eq!(notes.len(), usize::from(said), "{jumpers:?}: {notes:?}");
+        assert_eq!(a3(&t).note.contains(SHARED), said, "{jumpers:?}");
+        let t = table(&both, &line);
+        assert_eq!(a3(&t).force[2], whole, "{jumpers:?}");
+        assert!(bare_notes(&t, "c").is_empty(), "{jumpers:?}");
+    }
+    // A1's wire strung, the jumper from it to set 2 is not: its part is in
+    // the sum there.
+    line.points[2].jumpers = vec![vec![1, 2]];
+    line.points[0].jumpers = vec![vec![1, 2]];
+    let said = bare_notes(&table(&c, &line), "c");
+    assert!(said.len() == 1 && said[0].contains(" at A1:"), "{said:?}");
+    // At A2 a jumper of the strung wire ends on set 5, which has no wire.
+    line.points[0].jumpers.clear();
+    (line.points[1].sets, line.points[1].jumper_ends) = (vec![5], vec![5]);
+    line.points[1].jumpers = vec![vec![1]];
+    let t = table(&c, &line);
+    let a2 = t.rows.iter().find(|r| r.label == "A2").unwrap();
+    assert_eq!(a2.force, [1.4 * 3000.0, 0.0, 1.4 * 9000.0]);
+    assert!(bare_notes(&t, "c").is_empty());
 }

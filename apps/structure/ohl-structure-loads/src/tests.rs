@@ -126,11 +126,13 @@ fn line() -> LineValues {
                 label: "S".into(),
                 sets: vec![1],
                 phases: vec!["L1".into()],
+                ..LinePoint::default()
             },
             LinePoint {
                 label: "E".into(),
                 sets: vec![2],
                 phases: vec!["L2".into()],
+                ..LinePoint::default()
             },
         ],
         values: vec![

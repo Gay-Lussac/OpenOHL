@@ -39,6 +39,7 @@ fn placed(tag: &str) -> (PathBuf, PathBuf) {
             label: label.into(),
             sets: vec![set],
             phases: vec![],
+            ..LinePoint::default()
         });
         for (case, t) in [(LEFT, 3000.0), (RIGHT, -3000.0)] {
             for (q, v) in [

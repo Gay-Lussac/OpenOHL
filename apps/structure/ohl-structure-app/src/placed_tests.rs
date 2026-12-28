@@ -43,6 +43,7 @@ fn values(wind: [f64; 3]) -> LineValues {
             label: label.into(),
             sets: vec![set],
             phases: vec![],
+            ..LinePoint::default()
         });
         let at = |case: &str, quantity, value| LineValue {
             case: case.into(),

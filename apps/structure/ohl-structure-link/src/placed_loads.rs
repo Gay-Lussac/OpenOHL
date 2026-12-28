@@ -458,6 +458,7 @@ mod tests {
                 label: label.into(),
                 sets: vec![set],
                 phases: vec!["L1".into()],
+                ..LinePoint::default()
             });
             for (case, q, v) in [
                 ("wind", LineQuantity::TransverseFactored, 1500.0),

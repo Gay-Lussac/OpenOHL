@@ -836,6 +836,7 @@ fn values_of(pull: f64) -> PlacedValues {
         label: "A1".into(),
         sets: vec![1],
         phases: vec![],
+        ..LinePoint::default()
     });
     for (quantity, value) in [
         (LineQuantity::Transverse, 500.0),

@@ -522,6 +522,7 @@ fn the_load_and_result_panels_open_their_sections_and_are_rendered() {
             label: label.into(),
             sets: vec![set],
             phases: vec!["L1".into()],
+            ..LinePoint::default()
         });
         for (case, q, value) in [
             ("wind", Q::Transverse, 4000.0),

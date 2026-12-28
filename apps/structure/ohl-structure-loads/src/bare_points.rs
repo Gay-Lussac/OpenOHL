@@ -27,8 +27,12 @@
 //! strings, counterweights and posts are, with their own weight and the wind on
 //! them ([`crate::LineValues::strings_alone`]), taken once in the same way.
 //! Where the line did not send that part apart from the wires' forces it is
-//! left out, and said ([`WITH_WIRES`]). A point with some of its wires in the
-//! case has all that hangs there in those tables already.
+//! left out, and said ([`WITH_WIRES`]). The same for a point that holds only
+//! jumpers of wires not in the case ([`crate::LinePoint::jumpers`]).
+//!
+//! A point with some of its wires or jumpers in the case and others not: the
+//! line has their forces in one sum, which is taken whole and said, NOT ON THE
+//! SAFE SIDE ([`SHARED`]).
 
 use std::borrow::Cow;
 
@@ -56,6 +60,15 @@ pub const WITH_WIRES: &str = "none of the wires there is in the case, and the li
      2026-12-28 they have both), or with a load added at the point; where the strings are not \
      hung yet, turn the point off";
 
+/// The same where a point holds wires or jumpers of the case and others that
+/// are not in it.
+pub const SHARED: &str = "the line has the forces of every wire and jumper there in one sum, also \
+     of those that are not in the case (not strung yet) or may not be: their pull, their weight \
+     and the wind on them are counted too much. Where these relieve the structure (pull against \
+     the wires of the case, hold it down) more load gives a better result than the true one. \
+     Safe with a load case of the line in which those conductors are removed, its forces taken \
+     for every set of these points";
+
 const NOT_SAFE: &str = "NOT ON THE SAFE SIDE";
 
 const FORCES: [LineQuantity; 3] = [
@@ -63,6 +76,93 @@ const FORCES: [LineQuantity; 3] = [
     LineQuantity::Longitudinal,
     LineQuantity::Vertical,
 ];
+
+/// What hangs at a point, against the sets a case names.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct Held {
+    /// A wire or a jumper of the case.
+    of_the_case: bool,
+    /// One that is not in the case.
+    not_of_it: bool,
+    /// A jumper nobody can tell of.
+    unknown: bool,
+}
+
+/// What hangs at point `t` as the line says it, against the line forces of
+/// `case`, all of which name sets. A jumper is of the case when every wire it
+/// joins is.
+fn held(case: &LoadCaseRecipe, t: &Target, line: &LineValues) -> Held {
+    let named = |set: &u32| case.line.iter().any(|l| l.sets.contains(set));
+    let mut out = Held::default();
+    let mut add = |of_the_case: bool| {
+        out.of_the_case |= of_the_case;
+        out.not_of_it |= !of_the_case;
+    };
+    let Some(p) = line.points.iter().find(|p| p.label == t.label) else {
+        t.sets.iter().for_each(|s| add(named(s)));
+        return out;
+    };
+    (p.sets.iter())
+        .filter(|s| !p.jumper_ends.contains(s))
+        .for_each(|s| add(named(s)));
+    // (Or a set named that only jumpers end on.)
+    let ends = p.jumper_ends.iter().any(named);
+    (p.jumpers.iter())
+        .filter(|j| !j.is_empty())
+        .for_each(|j| add(ends || j.iter().all(named)));
+    // With every wire of the structure in the case its jumpers are too.
+    let every = (line.points.iter())
+        .flat_map(|p| p.sets.iter().filter(|s| !p.jumper_ends.contains(s)))
+        .all(named);
+    if !every {
+        // (Values of before the jumpers were sent: more there than what hangs
+        // without a wire, or nobody can tell.)
+        let more = || {
+            (case.line.iter()).any(|l| match line.alone(&l.result, &t.label) {
+                Some(alone) => FORCES.into_iter().any(|q| {
+                    let of = |v: &LineValues| v.get(&l.result, &t.label, &[], q).unwrap_or(0.0);
+                    (of(line) - of(&alone)).abs() > 0.1
+                }),
+                None => given(line, &l.result, &t.label),
+            })
+        };
+        let bare = p.sets.is_empty() && p.jumpers.is_empty();
+        out.unknown = p.jumpers.iter().any(Vec::is_empty) || bare && more();
+    }
+    out
+}
+
+/// Whether the line has values of case `result` at point `label`.
+fn given(line: &LineValues, result: &str, label: &str) -> bool {
+    (line.values.iter()).any(|v| v.case == result && v.point.as_deref() == Some(label))
+}
+
+/// Says in the rows of `case` at points holding wires or jumpers of it and
+/// others not in it that the others' forces are in them ([`SHARED`]).
+pub(crate) fn mark_shared(
+    case: &LoadCaseRecipe,
+    rows: &mut [LoadRow],
+    targets: &[Target],
+    line: &LineValues,
+) {
+    if case.line.iter().any(|l| l.sets.is_empty()) {
+        return;
+    }
+    let off = |label: &String| case.line.iter().any(|l| l.off.contains(label));
+    for t in targets.iter().filter(|t| !off(&t.label)) {
+        let h = held(case, t, line);
+        let alone = !h.of_the_case && !h.unknown;
+        if alone || !(h.not_of_it || h.unknown) {
+            continue;
+        }
+        let here = |r: &&mut LoadRow| r.source == Source::Line && r.label == t.label;
+        for r in rows.iter_mut().filter(here) {
+            if r.missing.is_none() && (r.force != [0.0; 3] || r.moment != [0.0; 3]) {
+                r.note.push_str(&format!("; {NOT_SAFE}: {SHARED}"));
+            }
+        }
+    }
+}
 
 /// The rows of `case` at the points without a wire set: those its line forces
 /// leave out, and those the line sent nothing for. At most one per point,
@@ -72,9 +172,7 @@ pub(crate) fn rows(case: &LoadCaseRecipe, targets: &[Target], line: &LineValues)
         return Vec::new();
     }
     let number = Some(Part::Line.number(0));
-    let given = |result: &str, label: &str| {
-        (line.values.iter()).any(|v| v.case == result && v.point.as_deref() == Some(label))
-    };
+    let given = |result: &str, label: &str| given(line, result, label);
     let mut out = Vec::new();
     // What hangs there, and no load of it in any of the results.
     let sent = |l: &LineForces| line.values.iter().any(|v| v.case == l.result);
@@ -97,15 +195,20 @@ pub(crate) fn rows(case: &LoadCaseRecipe, targets: &[Target], line: &LineValues)
     let factors = factors(case);
     let all =
         |l: &LineForces, t: &Target| given(&l.result, &t.label).then_some(Cow::Borrowed(line));
-    for t in targets.iter().filter(|t| t.sets.is_empty()) {
-        let text = "no wire set at this point: taken once in the case";
-        out.extend(once(case, t, &factors, text, all));
-    }
-    // Points with wires, none of them in the case: what hangs there without
-    // them.
     let named = |set: &u32| case.line.iter().any(|l| l.sets.contains(set));
-    let out_of_it = |t: &&Target| !t.sets.is_empty() && !t.sets.iter().any(named);
-    for t in targets.iter().filter(out_of_it) {
+    for t in targets.iter().filter(|t| !t.sets.iter().any(named)) {
+        let h = held(case, t, line);
+        if h.of_the_case || h.unknown || !h.not_of_it {
+            let text = if t.sets.is_empty() || !(h.of_the_case || h.unknown) {
+                "no wire set at this point: taken once in the case"
+            } else {
+                "none of its wire sets in this case, but a jumper: taken once in the case"
+            };
+            out.extend(once(case, t, &factors, text, all));
+            continue;
+        }
+        // Wires or jumpers, none of them in the case: what hangs there
+        // without them.
         let alone = |l: &LineForces| line.alone(&l.result, &t.label);
         let sent = || case.line.iter().filter(|l| given(&l.result, &t.label));
         if sent().next().is_none() {
@@ -118,7 +221,7 @@ pub(crate) fn rows(case: &LoadCaseRecipe, targets: &[Target], line: &LineValues)
                 ..LoadRow::new(&case.name, number, At::Point, &t.label)
             });
         } else if sent().all(|l| alone(l).is_some()) {
-            let text = "none of its wires in this case: its strings and counterweights alone, \
+            let text = "none of its wires (or jumpers) in this case: its strings and counterweights alone, \
                         taken once (not hung yet either: turn the point off)";
             let bare = Target {
                 sets: Vec::new(),
@@ -260,19 +363,21 @@ fn factors(case: &LoadCaseRecipe) -> ([f64; 3], Option<String>) {
 /// What `case` of `table` has to say of its points without a wire set, for the
 /// run, the exports and the foundations: each remark once, with the points.
 pub fn bare_notes(table: &LoadTable, case: &str) -> Vec<String> {
-    [LARGEST, NOT_SENT, WITH_WIRES]
-        .into_iter()
-        .filter_map(|what| {
-            let at: Vec<&str> = (table.case(case))
-                .filter(|r| r.note.contains(what))
-                .map(|r| r.label.as_str())
-                .collect();
-            (!at.is_empty()).then(|| {
-                format!(
-                    "{NOT_SAFE}: what hangs at {} without a wire of the case: {what}",
-                    at.join(", ")
-                )
-            })
-        })
-        .collect()
+    const BARE: &str = " without a wire of the case";
+    [
+        (LARGEST, BARE),
+        (NOT_SENT, BARE),
+        (WITH_WIRES, BARE),
+        (SHARED, ""),
+    ]
+    .into_iter()
+    .filter_map(|(what, how)| {
+        let at: Vec<&str> = (table.case(case))
+            .filter(|r| r.note.contains(what))
+            .map(|r| r.label.as_str())
+            .collect();
+        (!at.is_empty())
+            .then(|| format!("{NOT_SAFE}: what hangs at {}{how}: {what}", at.join(", ")))
+    })
+    .collect()
 }

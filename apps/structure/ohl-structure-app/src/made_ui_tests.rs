@@ -91,6 +91,7 @@ pub(crate) fn values(pull: f64, cases: &[&str]) -> PlacedValues {
             label: label.into(),
             sets: vec![set],
             phases: vec![],
+            ..LinePoint::default()
         });
         for case in cases {
             for (quantity, value) in [

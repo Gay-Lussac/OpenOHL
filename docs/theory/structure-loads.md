@@ -180,6 +180,11 @@ hangs there in that table already, so nothing is added. A broken wire is no
 such stage: its case names every set strung, and only that wire's pull is
 gone.
 
+A **jumper** is strung when every wire it joins at the structure is: the line
+sends, for each point, which wires those are. A point that holds only jumpers
+not strung yet (a jumper's support string at a point of its own) has the
+strings alone too, by the same formula.
+
 - **Assumed:** the strings hang there already. The line cannot know it. Where
   they are not hung yet the point is to be turned off: their weight on the arm
   opposite a strung circuit balances a part of its load, so counting them is
@@ -187,11 +192,18 @@ gone.
   (invented), one circuit strung and high wind towards it, the largest usage
   is 30.9 % with them and 31.3 % without; with the wind from the other side it
   is 25.2 % and 20.5 %. The row says to turn the point off.
-- **Simplification:** at a point that holds a wire of the case and one not
-  strung, the line's sum is taken with both. More load, also where a weight
-  relieves the structure: **not on the safe side** there. The same for the
-  jumper of a circuit not strung on a support string at a point of its own.
-  Safe with a load case of the line with that conductor removed.
+- **Simplification:** a point can hold a wire or a jumper of the case and one
+  that is not strung: two circuits on one string or one post, two jumpers on
+  one support string, half a jumper on the clamp of a wire that is strung
+  while the wire at its other end is not. The line's sum is then taken with
+  both. The pull, the weight and the wind of the one not strung are counted
+  too much; where they relieve the structure (a pull against that of the wires
+  strung, a weight that holds it down) more load gives a better result than
+  the true one. **Not on the safe side:** the row and the result say so (since
+  2026-12-28), one remark per case with the points. Safe with a load case of
+  the line in which those conductors are removed, its forces taken for every
+  set of these points. The same is said where nobody can tell whose a jumper
+  is: it ends on taps, or the line's values are from before that day.
 - **Line values sent before 2026-12-28** have only the sum with the wires.
   The part is then left out and the row and the result say **NOT ON THE SAFE
   SIDE** with the points. Safe: compute the line's loads again and send them.
@@ -210,7 +222,9 @@ for every kind of holder and in wind, what the line has with every conductor
 removed; on the example line, a stage with one of two circuits has over all
 its points together the forces of the line's own case with the other conductor
 removed, and a case with a broken wire those of both circuits, each once
-(`ohl-structure-tests`, `made_cases.rs`).
+(`ohl-structure-tests`, `made_cases.rs`). A jumper on a support string whose
+branch is not strung leaves the string's 400 N alone
+(`strings_without_a_wire.rs`).
 
 ## The weight span of a structure check
 

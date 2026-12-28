@@ -155,7 +155,7 @@ pub const LINE_VALUES_FILE_FORMAT: &str = "ohl-structure-line-values";
 /// whose files were named alike, 2026-12-24; 18: the terrain round the
 /// structure, 2026-12-25; 19: where nothing was
 /// measured in it, 2026-12-26; 20: what hangs at each point without the
-/// wires, 2026-12-28; older files are read too).
+/// wires, and whose jumpers are there, 2026-12-28; older files are read too).
 /// The newest version read; a file is written at the lowest its values
 /// need ([`PlacedValues::needed_version`]).
 pub const LINE_VALUES_FILE_VERSION: u32 = 20;
@@ -856,8 +856,10 @@ impl PlacedValues {
             self.values.has_set_parts() || self.others.iter().any(|o| o.values.has_set_parts());
         let moments = !self.values.moments.is_empty()
             || self.others.iter().any(|o| !o.values.moments.is_empty());
-        let alone = !self.values.strings_alone.is_empty()
-            || (self.others.iter()).any(|o| !o.values.strings_alone.is_empty());
+        let newest = |v: &LineValues| {
+            !v.strings_alone.is_empty() || v.points.iter().any(|p| !p.jumpers.is_empty())
+        };
+        let alone = newest(&self.values) || self.others.iter().any(|o| newest(&o.values));
         let stands = self.foundation.as_ref();
         if alone {
             LINE_VALUES_FILE_VERSION

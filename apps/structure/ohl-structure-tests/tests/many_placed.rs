@@ -67,6 +67,7 @@ fn values(file: &Path, id: &str, labels: &[&str], cases: usize, pull: f64) -> Pl
             label: (*label).into(),
             sets: vec![set],
             phases: vec![],
+            ..LinePoint::default()
         });
         for (k, case) in v.cases.iter().enumerate() {
             let side = 400.0 + 25.0 * k as f64;

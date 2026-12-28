@@ -10,7 +10,9 @@ use std::path::{Path, PathBuf};
 
 use ohl_line::{JumperClamp, Line};
 use ohl_loads::{LoadCase, RemovedWire};
-use ohl_structure_link::{library_recipes, line_values};
+use ohl_structure_link::{
+    library_recipes, line_values, placed_values_with, structure_case_loads, structure_cases,
+};
 use ohl_structure_loads::{LineForces, LoadTable, evaluate};
 use ohl_structures::{LibraryItem, StructureLibrary, StructureType};
 
@@ -179,8 +181,8 @@ fn a_jumpers_support_string_too() {
     let mut everyday = LoadCase::from_weather("everyday");
     (everyday.name, everyday.vertical) = ("everyday".into(), 1.3);
     let budget = ohl_wirefe::default_fe_budget();
-    let loads =
-        ohl_loads::structure_loads(&line, &library, &weather, &[everyday], &budget).unwrap();
+    let loads = ohl_loads::structure_loads(&line, &library, &weather, &[everyday.clone()], &budget)
+        .unwrap();
     assert!(loads[0].failed.is_empty(), "{:?}", loads[0].failed);
     let values = line_values(&loads, &line, "T3");
     let mut recipes = library_recipes(&loads, &weather, &line, "T3");
@@ -202,4 +204,24 @@ fn a_jumpers_support_string_too() {
     // More than its own 400 N: a part of the jumper hangs on it.
     assert!(at_a9(&named)[2] > 1.3 * 450.0, "{:?}", at_a9(&named));
     assert_eq!(at_a9(&named), at_a9(&whole));
+    assert!(ohl_structure_loads::bare_notes(&named, &recipes[0].name).is_empty());
+
+    // The branch (set 2) not strung yet: nor its jumper, its string alone.
+    // The jumper's part at the clamp of set 1 is in one sum there, and said.
+    let all = structure_case_loads(
+        &line,
+        &library,
+        structure_cases(&weather, &[everyday]),
+        &budget,
+    )
+    .unwrap();
+    let placed = placed_values_with(&all, &line, "T3", "synthetic");
+    let a9 = placed.values.points.iter().find(|p| p.label == "A9");
+    assert_eq!(a9.unwrap().jumpers, [[1, 2]]);
+    recipes[0].line.remove(1);
+    let stage = evaluate(&recipes, &with, &placed.values);
+    let down = at_a9(&stage)[2];
+    assert!((down - 1.3 * 400.0).abs() < 1e-6, "{down}");
+    let said = ohl_structure_loads::bare_notes(&stage, &recipes[0].name);
+    assert!(said.len() == 1 && said[0].contains(" at A1:"), "{said:?}");
 }

@@ -234,6 +234,7 @@ fn what_hangs_without_a_wire_is_in_every_case_once() {
         label: "AX".into(),
         sets: Vec::new(),
         phases: Vec::new(),
+        ..LinePoint::default()
     });
     for (case, wind) in [("calm", 0.0), ("storm", 120.0)] {
         for (quantity, value) in [

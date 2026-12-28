@@ -8,6 +8,23 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (a point with a wire strung and one not strung yet: said)
+
+Built, in active development (not approved yet). Theory: [in load cases that name wire
+sets](../theory/structure-loads.md#in-load-cases-that-name-wire-sets). Still line-values file version 20; no plugin interface
+changes.
+
+- **Not on the safe side, and not said before:** a point can hold a wire of a building stage and one not strung yet. The line has both
+  in one sum, so the second is counted too much. Where it pulls against the first or holds the structure down, the result is too good.
+- **Said now** in the load table's rows and in the result, the exports and the foundations: NOT ON THE SAFE SIDE, one remark per case
+  with the points. Safe with a load case of the line in which that conductor is removed.
+- **Jumpers belong to wires:** the line sends for each point which wires its jumpers join (`jumpers`, `jumper_ends`). A support
+  string that holds only jumpers not strung yet has its own weight and wind alone: exact, so nothing is said. A jumper that ends on a strung wire's
+  clamp while the wire at its other end is not strung is in that clamp's sum: said.
+- **Also found:** a jumper of a strung wire that ends on a point without a wire of its own was in no table of a design code's case. It
+  counts now, once.
+- **Nobody can tell** whose a jumper is (it ends on taps, or the line's values are older): counted, and said.
+
 ## 2026-12-28 (ice shedding: the window follows the wire over time)
 
 Built, in active development (not approved yet). Third part of four of the solve over time of

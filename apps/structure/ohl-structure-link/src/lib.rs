@@ -421,6 +421,7 @@ mod temp_dirs;
 /// them get "no line value").
 pub fn line_values(loads: &[CaseLoads], line: &Line, structure: &str) -> LineValues {
     let mut out = LineValues::default();
+    let jumpers = JumpersHere::of(line, structure);
     for case in loads {
         // This structure's: with use_local, times its wind_static (the one
         // rule, ohl_loads::CaseLoads::structure_wind_at).
@@ -510,11 +511,16 @@ pub fn line_values(loads: &[CaseLoads], line: &Line, structure: &str) -> LineVal
                     label: l.point.clone(),
                     sets: l.sets.clone(),
                     phases,
+                    jumpers: known.map_or(Vec::new(), |k| out.points[k].jumpers.clone()),
+                    jumper_ends: Vec::new(),
                 };
                 match known {
                     Some(k) => out.points[k] = point,
                     None => out.points.push(point),
                 }
+            }
+            if let Some(p) = out.points.iter_mut().find(|p| p.label == l.point) {
+                jumpers.say(p, l);
             }
             let quantities = [
                 (LineQuantity::Transverse, l.local[0]),
@@ -569,6 +575,72 @@ pub fn line_values(loads: &[CaseLoads], line: &Line, structure: &str) -> LineVal
         }
     }
     out
+}
+
+/// The jumpers with an end or a support clamp at one structure.
+struct JumpersHere<'l> {
+    /// Each with the sets of the wires it joins there and those it ends on.
+    all: Vec<(&'l ohl_line::Jumper, Vec<u32>, Vec<u32>)>,
+    /// The sets there with a section's wire.
+    wires: std::collections::BTreeSet<u32>,
+}
+
+impl<'l> JumpersHere<'l> {
+    /// Expected cost: one walk through the line's jumpers, and through its
+    /// section points where there are some at `structure`.
+    fn of(line: &'l Line, structure: &str) -> Self {
+        let ends = |j: &ohl_line::Jumper| -> Vec<u32> {
+            [&j.from, &j.to]
+                .into_iter()
+                .filter_map(|e| e.point())
+                .filter(|p| p.structure == structure)
+                .map(|p| p.set)
+                .collect()
+        };
+        let held = |j: &ohl_line::Jumper| {
+            j.supports().iter().any(|c| {
+                (c.structure.as_deref())
+                    .or_else(|| j.from.point().map(|p| p.structure.as_str()))
+                    .is_some_and(|s| s == structure)
+            })
+        };
+        let mut all: Vec<_> = (line.jumpers.iter())
+            .map(|j| (j, Vec::new(), ends(j)))
+            .filter(|(j, _, ends)| !ends.is_empty() || held(j))
+            .collect();
+        let points = line.sections.iter().flat_map(|s| &s.points);
+        let wires: std::collections::BTreeSet<u32> = points
+            .filter(|p| !all.is_empty() && p.structure == structure)
+            .map(|p| p.set)
+            .collect();
+        for (_, joins, ends) in &mut all {
+            *joins = (ends.iter().copied())
+                .filter(|s| wires.contains(s))
+                .collect();
+            joins.sort_unstable();
+            joins.dedup();
+        }
+        Self { all, wires }
+    }
+
+    /// Says in `point`, where load `l` acts, which jumpers have a part in it:
+    /// those held or ending there, and those at the clamp of a wire there
+    /// ([`LinePoint::jumpers`], [`LinePoint::jumper_ends`]).
+    fn say(&self, point: &mut LinePoint, l: &ohl_loads::AttachmentLoad) {
+        for (j, joins, ends) in &self.all {
+            let loads = || (l.sections.iter()).any(|x| x.split(", ").any(|x| x == j.id));
+            if (ends.iter().any(|s| l.sets.contains(s)) || loads())
+                && !point.jumpers.contains(joins)
+            {
+                point.jumpers.push(joins.clone());
+            }
+        }
+        if !point.jumpers.is_empty() {
+            point.jumper_ends = (point.sets.iter().copied())
+                .filter(|s| !self.wires.contains(s))
+                .collect();
+        }
+    }
 }
 
 /// Adds the moment of load `l` at its point in line case `case`, if any.

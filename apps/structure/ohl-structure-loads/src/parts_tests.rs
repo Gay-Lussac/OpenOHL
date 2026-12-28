@@ -154,6 +154,7 @@ fn line() -> LineValues {
             label: l.into(),
             sets: vec![s],
             phases: Vec::new(),
+            ..LinePoint::default()
         })
         .to_vec();
     LineValues {

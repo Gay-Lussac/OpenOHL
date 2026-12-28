@@ -4282,7 +4282,8 @@ beside the structure file, `ohl_structure_loads::PlacedValues`, JSON,
 `format = "ohl-structure-line-values"`, version 6 to 20; versions 1
 to 5 are read too; 20 (2026-12-28) adds `strings_alone` to `values` (and to each of `others`) — `StringsAlone`: `case`, `point`, `force`
 (transverse, longitudinal, vertical, N, unfactored), `moment?` (a `PointMoments`): the part of the point's forces that is no wire's, an entry for every point
-with values, 0 where nothing hangs (`ohl_loads::strings_alone`, kept per case by `ohl_structure_link::strings_alone::Strings`;
+with values, 0 where nothing hangs; and to each of `points`: `jumpers` (`[[set]]`: of each jumper with a part in the point's forces the sets at this structure whose wires it joins, empty: not known),
+`jumper_ends` (`[set]`: those of `sets` no section's wire is on, only a jumper's end), both written only when there are some (`ohl_loads::strings_alone`, kept per case by `ohl_structure_link::strings_alone::Strings`;
 `LINE_VALUES_FILE_VERSION_WITHOUT_STRINGS_ALONE` 19) —; 19 (2026-12-26) has `bridged` in the `terrain` of `foundation` in place of `widest` and `widest_at`, which are read and not used —; 18 (2026-12-25) adds `terrain` to `foundation` — `PlacedTerrain`: the line's terrain round the structure
 (`ohl_app::stands_on::round`), a square net that looks the way the structure does: `step` (m, 1), `half` (steps to each side, 80),
 `apart` (the longest side of its triangles, half of the ground having less, m), `bridged` (where that side is longer than 5 m: `[row, first, last, dm]`, a row of the net, its first

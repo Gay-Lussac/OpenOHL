@@ -80,6 +80,7 @@ fn line() -> LineValues {
                 label: label.into(),
                 sets,
                 phases: Vec::new(),
+                ..LinePoint::default()
             })
             .to_vec(),
         values,
@@ -233,6 +234,7 @@ fn a_wire_the_structure_file_has_no_point_for_is_said() {
         label: "W9".into(),
         sets: vec![9],
         phases: Vec::new(),
+        ..LinePoint::default()
     });
     line.values.push(LineValue {
         case: "wind".into(),

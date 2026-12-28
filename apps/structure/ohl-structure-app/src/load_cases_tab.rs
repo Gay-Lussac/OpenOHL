@@ -2043,6 +2043,7 @@ mod tests {
             label: "A1".into(),
             sets: vec![1],
             phases: vec!["L1".into()],
+            ..LinePoint::default()
         });
         for case in ["wind (rigid)", "wind (level 3)"] {
             v.cases.push(case.into());

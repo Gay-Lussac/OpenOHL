@@ -188,7 +188,9 @@ fn values(d: &Drawn) -> PlacedValues {
         assert!(c.failed.is_empty(), "{:?}", c.failed);
     }
     let placed = placed_values(&loads, &line, "Y", "invented");
-    assert_eq!(placed.version, 13);
+    // (20: whose wires its jumpers join.)
+    let version = if line.jumpers.is_empty() { 13 } else { 20 };
+    assert_eq!(placed.version, version);
     assert_eq!(PlacedValues::parse(&placed.to_json()).unwrap(), placed);
     let v = line_values(&loads, &line, "Y");
     let force = |case: &str, e: &WireEnd| {
