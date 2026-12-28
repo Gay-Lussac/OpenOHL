@@ -45,6 +45,27 @@ fn of<'a>(line: &'a Line, cases: &'a [Checked], stale: Option<&'a str>) -> Repor
     report(&inp, "Example", "2026-12-26")
 }
 
+/// That the ellipses are not measured against the structures stands with
+/// every result, once in the report, and is no part left unchecked.
+#[test]
+fn the_structures_not_measured_to_are_said() {
+    let none = |p: &mut GallopingParams| {
+        p.required = Some(ohl_clearance::rules::Requirement::Fixed(0.0));
+    };
+    let (line, checked, _) = run(none, &[]);
+    assert!(!checked.incomplete());
+    assert_eq!(checked.notes[0], galloping::NOT_THE_STRUCTURES);
+    let cases = [checked.clone(), checked];
+    let report = of(&line, &cases, None);
+    let said = |n: &&String| n.contains("not measured against the structures");
+    assert_eq!(report.not_safe.iter().filter(said).count(), 1);
+    assert!(
+        report.verdict.contains(ohl_document::NOT_SAFE),
+        "{}",
+        report.verdict
+    );
+}
+
 /// The pairs, distances and ellipses are the check's own, worst first;
 /// every one below its requirement and each method's nearest are drawn;
 /// the page needs nothing from outside.

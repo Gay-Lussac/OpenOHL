@@ -1052,7 +1052,8 @@ makes it safe:
   changed; combinations of the routes' parameters not computed: each said
   above the tables with what makes it safe.
 - **Galloping report**: the check's own: the ellipses only against each
-  other, not against structures, the ground, jumpers or other lines; the
+  other, not against the structures and their equipment (said with every
+  result since 2026-12-28), the ground, jumpers or other lines; the
   coefficients are the parameter file's. What makes it safe stands with
   each ([Galloping ellipses](galloping.md#what-is-conservative-and-what-is-not)).
 - **Temperature limited by the clearances**: only the ground and point

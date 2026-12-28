@@ -8,6 +8,13 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (galloping: the structures not measured to, said)
+
+Built, in active development (not approved yet): roadmap O21.
+
+- **Galloping** ([guide](../user-guide/galloping.md#what-is-conservative-and-what-is-not)): every result says NOT ON THE SAFE SIDE that
+  the ellipses are not measured against the structures. It stood among the definitions, where nobody reads it as a gap.
+
 ## 2026-12-28 (internal clearances: measured to the equipment)
 
 Built, in active development (not approved yet): roadmap O21.

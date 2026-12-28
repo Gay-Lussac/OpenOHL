@@ -971,7 +971,9 @@ fn the_checks_menu_opens_the_galloping_window() {
             let rigid: Vec<_> = rep.notes.iter().filter(|n| n.contains("rigid")).collect();
             assert_eq!(rigid.len(), 1, "{:?}", rep.notes);
             assert!(rigid[0].contains("gallops in a larger ellipse"));
-            // (What the solve leaves out, only.)
+            // What it does not measure to, first (2026-12-28).
+            assert_eq!(rep.notes[0], ohl_clearance::galloping::NOT_THE_STRUCTURES);
+            // (Else what the solve leaves out, only.)
             assert_eq!(jumper_clamps(&rep.notes), 1, "{:?}", rep.notes);
             let of_the_solve = [
                 "rigid",
@@ -980,7 +982,7 @@ fn the_checks_menu_opens_the_galloping_window() {
                 "T3 set 1 (J-T3-branch)",
             ];
             assert!(
-                rep.notes
+                rep.notes[1..]
                     .iter()
                     .all(|n| of_the_solve.iter().any(|w| n.contains(w))),
                 "{:?}",

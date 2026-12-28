@@ -232,7 +232,7 @@ effect:
 
 ### The results
 
-![The Galloping ellipses window, Results tab after a run: the green verdict, in red what is not on the safe side (a line above the box counts them: "3 notes in red, scroll"), the other notes folded, the table of pairs with their clearances](../images/analyses/galloping-results.png)
+![The Galloping ellipses window, Results tab after a run: the green verdict, in red what is not on the safe side (a line above the box counts them: "4 notes in red, scroll"), the other notes folded, the table of pairs with their clearances](../images/analyses/galloping-results.png)
 
 *The Results tab after a run on the synthetic example line.*
 
@@ -340,6 +340,14 @@ Not on the safe side, said here and in the theory:
   stations, a little smaller than found. (The largest ellipses, at the
   loops' middles, are compared; the gap between them can still be
   smallest elsewhere when the wires' heights or sags differ.)
+- **The structures are not measured to** (said with every result since
+  2026-12-28; built, in active development, not approved yet): the
+  distance from an ellipse to the members, the crossarms and the equipment
+  of the structures at the ends of its span. A wire that gallops can come
+  nearer to them than at rest or swung by the wind, and nothing here finds
+  it. Draw the span's ellipse (its axes A and B stand with each pair) at the
+  structure on the structure's drawing, and keep the distance to the steel
+  that the wire's voltage needs.
 - **Which sag your method means**: the check takes the sag of the case
   checked (in the swung plane with wind). A method that sizes the
   ellipse from another case's sag (e.g. the iced wire without wind, or

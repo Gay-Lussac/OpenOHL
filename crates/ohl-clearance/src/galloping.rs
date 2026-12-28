@@ -723,6 +723,16 @@ pub fn unchecked(params: &GallopingParams, wires: &[GallopingWire]) -> Vec<Unche
     out
 }
 
+/// What the check does not look at beside the wires: said with every result
+/// (2026-12-28).
+pub const NOT_THE_STRUCTURES: &str = "NOT ON THE SAFE SIDE: the ellipses are not measured against \
+     the structures. Left out: the distance from each ellipse to the members, the crossarms and \
+     the equipment of the structures at the ends of its span. Why it can be unsafe: a wire that \
+     gallops can come nearer to them than at rest or swung by the wind, and nothing here finds \
+     it. To make it safe: draw the ellipse of the span (its axes A and B stand with each pair) at \
+     the structure on the structure's drawing, and keep the distance to the steel that the wire's \
+     voltage needs";
+
 /// What a check's results must say beside its rows: the pairs × methods
 /// **not checked** ([`unchecked`]), each kind once — "NOT CHECKED: …".
 /// (2026-11-15: the loops' middles are stations and the sag is the larger

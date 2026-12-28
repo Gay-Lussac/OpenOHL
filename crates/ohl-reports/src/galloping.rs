@@ -177,6 +177,10 @@ pub fn checked(
         })
         .collect();
     safety.extend(galloping::notes(params, wires));
+    let mut notes = notes;
+    if !wires.is_empty() {
+        notes.insert(0, galloping::NOT_THE_STRUCTURES.to_owned());
+    }
     Ok(Checked {
         case: case.to_owned(),
         params: params.clone(),

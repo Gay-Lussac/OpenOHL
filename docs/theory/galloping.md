@@ -118,6 +118,14 @@ not said). Galloping of a span next to another line's span, or of
 adjacent spans near a structure, is not compared. Exact: pairs of every
 wire within reach.
 
+**Simplification, NOT ON THE SAFE SIDE at the structures:** the ellipses
+are not measured against the structures' members, crossarms and equipment.
+A galloping wire can come nearer to them than at rest or swung by the wind,
+and the check does not find it; every result says so. Exact: the distance
+of the swept ellipse to the structure's solids, as the
+[internal clearances](internal-clearances.md) take them for the wire at rest
+and swung.
+
 **Simplification, NOT ON THE SAFE SIDE between the stations:** the
 ellipses are compared at the stations only. Where two wires are not
 alike (different sags or heights) the smallest gap may lie between two
