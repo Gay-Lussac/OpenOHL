@@ -8,6 +8,15 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (foundations: water that is not level under a dry middle)
+
+Built, in active development (not approved yet). Notes only: no result changes. [Theory](../theory/foundations.md#separate-footings).
+
+- **Put right:** water that is not level under a foundation was not said where its middle is dry, or one edge. Under a slab that is the
+  case that matters. A dry place now counts as water at the underside, the corners are looked at too, and the note gives a lift
+  beside the moment, both on the high side.
+- **The way a slope falls to not given** is no longer taken for *level*: the worst of all ways is given.
+
 ## 2026-12-28 (the jumpers' loads: said with the wires listed, the weight spans and the line parameters)
 
 Built, in active development (not approved yet).

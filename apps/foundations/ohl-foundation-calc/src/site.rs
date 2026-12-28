@@ -35,7 +35,7 @@ const ROUND: u32 = 60;
 #[derive(Debug, Clone)]
 pub struct Site<'a> {
     foundation: &'a FoundationType,
-    ground: &'a GroundProfile,
+    pub(crate) ground: &'a GroundProfile,
     /// Depth of the surface counted on, below the real one, m.
     pub top: f64,
     /// Depth below it, m.

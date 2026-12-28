@@ -324,6 +324,82 @@ fn water_that_is_not_level_under_a_foundation_is_said() {
     }
 }
 
+/// The moment and the lift said in a note, kN·m and kN.
+fn left_out(text: &str) -> (f64, f64) {
+    let after = |words: &str| {
+        let rest = text.split(words).nth(1).unwrap_or("0 ");
+        rest.split(' ').next().unwrap().parse::<f64>().unwrap()
+    };
+    (after("a moment of up to "), after("a lift of up to "))
+}
+
+/// A slab of 9 × 9 m whose middle is dry. Water that falls to the right: wet
+/// under the left edge alone. Boreholes with water on the left and none on the
+/// right: wet under the left side. Said, with a moment and a lift no smaller
+/// than by hand (a triangle of pressure on a strip w wide, its middle w/3 from
+/// the wet end) and not much larger. In the ground given as dry: nothing.
+#[test]
+fn a_dry_middle_and_a_wet_edge_are_said_under_a_slab() {
+    let slab = PAD.replace("[footing]", "[slab]").replace("2.4 m", "9 m");
+    let steep = 5_f64.to_radians().tan();
+    let falls = SAND.replace(
+        "depth = \"2 m\"",
+        "depth = \"2.7 m\"\nslope = \"5 deg\"\nslope_direction = \"90 deg\"",
+    );
+    let gamma = 9.80665;
+    // Over the underside at the left edge 0.39 m less 0.2 m.
+    let edge = 4.5 * steep - 0.2;
+    let w = edge / steep;
+    let lift = gamma * edge * w / 2.0 * 9.0;
+    let one = (lift * (4.5 - w / 3.0), lift);
+    // From 1 m deep at the holes on the left (3 m from the middle), and from
+    // there on level, to none down to 9 m on the right: 1.5 m over the
+    // underside, 0 where it is 2.5 m deep, 1.125 m farther on.
+    let w = 6.0 * 1.5 / 8.0;
+    let (even, slope) = (gamma * 1.5 * 1.5 * 9.0, gamma * 1.5 * w / 2.0 * 9.0);
+    let two = (even * 3.75 + slope * (3.0 - w / 3.0), even + slope);
+    let side = wet([Some(1.0), None, None, Some(1.0)]);
+    for (ground, (moment, lift)) in [(falls, one), (side, two)] {
+        let r = run(&slab, &ground, &[0, 1, 2, 3]).unwrap();
+        let text = note(&r, NOT_LEVEL).unwrap();
+        assert!(text.contains("0.00 m in the middle"), "{text}");
+        let said = left_out(text);
+        assert!(
+            said.0 >= moment - 0.05 && said.0 < 1.25 * moment,
+            "{moment} {text}"
+        );
+        assert!(
+            said.1 >= lift - 0.05 && said.1 < 1.25 * lift,
+            "{lift} {text}"
+        );
+    }
+    let dry = run(&slab, &wet([None; 4]), &[0, 1, 2, 3]).unwrap();
+    assert!(note(&dry, NOT_LEVEL).is_none());
+}
+
+/// Where the way the surface falls to is not given, the water that goes along
+/// with it falls some way: said with the one that is worst.
+#[test]
+fn water_on_a_slope_that_falls_some_way_is_said() {
+    let slab = (PAD.replace("[footing]", "[slab]"))
+        .replace("length = \"2.4 m\"", "length = \"9 m\"")
+        .replace("width = \"2.4 m\"", "width = \"8 m\"");
+    let any = SAND.replace("slope = \"0 deg\"", "slope = \"4 deg\"");
+    let of = |ground: &str| {
+        let r = run(&slab, ground, &[0, 1, 2, 3]).unwrap();
+        left_out(note(&r, NOT_LEVEL).unwrap()).0
+    };
+    let every = of(&any);
+    for way in [0, 20, 45, 90, 200] {
+        let to = format!("slope = \"4 deg\"\nslope_direction = \"{way} deg\"");
+        let one = of(&any.replace("slope = \"4 deg\"", &to));
+        assert!(
+            one <= every + 0.05 && one > 0.5 * every,
+            "{way}: {one} {every}"
+        );
+    }
+}
+
 /// With real beams on the slope: a result for everything, and no better than
 /// on level ground.
 #[test]

@@ -335,6 +335,8 @@ optionally a largest rotation, and gives `Results`.
   not there); `columns` has one per foot, and every `Site` stands in its own. So no method knows of
   layers that slope. `stand_higher` says how much more a foot stands above its surface. The drawings take the
   heights from `ui::lie`; the Section's ground is in `ui::ground_drawing`.
+- **Water that is not the same everywhere** (`water`): what the results say of it, nothing calculated for a method: by foot under a
+  frame, not level under one foundation (`Tilt`).
 - **Ground that falls away** (`downhill`): the factors alone, with where their sources end (`Falls`).
   `Site::left_beside` puts them on the ground beside at one place, for strength (`carries_beside`) and springs
   (`side`); the methods with one layer divide the loads by the least of them. `Under::ground` gives the

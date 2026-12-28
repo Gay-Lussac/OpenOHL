@@ -68,6 +68,7 @@ pub mod sulzberger;
 mod tied;
 pub mod uphill;
 pub mod uplift;
+mod water;
 pub mod within;
 
 use column::Column;

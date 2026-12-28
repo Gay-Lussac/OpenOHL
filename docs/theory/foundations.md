@@ -1004,12 +1004,21 @@ second. *Conservative.*
   and without piles, under 32 loads and with seven levels in between gave no larger ratio.
 - The weight above the water is `weight` as given in the ground file. Give the one of wet ground.
 - **NOT ON THE SAFE SIDE,** and said where it is so: **water that is not level under a foundation** lifts it more on one side.
-  It is taken level, as in the middle. Left out is the moment of that pressure on the underside \\(b \times l\\), with
-  \\(\gamma_w\\) the water's weight and \\(\tan\beta_w\\) the fall of its level along \\(b\\):
+  It is taken level, as in the middle. Left out is the moment of that pressure on the underside \\(b \times l\\). Where the whole
+  underside is in the water, with \\(\gamma_w\\) the water's weight and \\(\tan\beta_w\\) the fall of its level along \\(b\\):
 
 \\[ M_w = \gamma_w \tan\beta_w \, \frac{b^3 l}{12} \\]
 
   It is small under a pad and not under a slab. Safe with that moment, which the result gives, added to the loads.
+- **Where a part of the underside is dry,** or boreholes bend the level, the pressure is no plane, and it also lifts more in all than the
+  water in the middle does: with a dry middle and a wet edge, nothing was taken at all. The result then gives a moment and a lift.
+  The underside is cut in 20 × 20 parts, and the water looked at in the corners of each. A part counts with the most water at its
+  corners where that adds, and with the least where it takes off. *Conservative:* moment and lift come out too large, never too small
+  (six levels checked against sums over 640 000 parts).
+  *Dry* is water at the underside. Not known, and so taken at the surface, is something else: then it is as high as the surface there.
+- *Conservative:* the pressure of the water that stands on top of the pad is not taken off that moment.
+- **The way a slope falls to not given:** the water goes along with the surface all the same. It is looked at falling 16 ways and
+  towards a corner, and the largest moment is given.
 
 **Cast against the ground or filled again.** The pit above a pad is always filled
 again. `[footing.fill]` gives the fill's own weight and friction angle: its weight

@@ -438,6 +438,11 @@ Each foot is then calculated in the layers and the water straight below it, and 
 per foot. A layer ends where its underside meets the one above. The surface needs its own `slope` for
 that (0 deg: level). [How it is calculated](../theory/foundations.md#what-is-calculated).
 
+One thing is said of the water and **not calculated, NOT ON THE SAFE SIDE** ([why](../theory/foundations.md#separate-footings)):
+
+- *The water does not stand level under the foundation*: one side is lifted more. Under a slab that can be a lot, also where its middle
+  is dry. Add the moment (and the lift, if one is given) to the loads.
+
 A layer may also give `undrained_strength`, `stiffness` (in one-dimensional
 compression) and `poisson_ratio` (a plain number, drained ground): both in every layer under
 the base give how far a footing settles and tilts; `subgrade_at_2m` (modulus of subgrade
