@@ -417,7 +417,16 @@ mod tests {
         }
         assert_eq!(one[0].as_ref().unwrap().results, old.results);
         assert!(old.results.iter().any(|r| r.radial_violations > 0));
-        for (threads, size) in [(1, 64), (2, 64), (5, 977), (9, 1), (4, 1 << 20)] {
+        let all = ohl_core::parallel::count();
+        for (threads, size) in [
+            (1, 64),
+            (2, 64),
+            (3, 64),
+            (5, 977),
+            (9, 1),
+            (4, 1 << 20),
+            (all, 64),
+        ] {
             let mut many = new();
             crate::point_blocks::check_points_on(threads, size, &mut many, &sets, &mut |visit| {
                 cloud.iter().for_each(|(p, c)| visit(p[0], p[1], p[2], *c));

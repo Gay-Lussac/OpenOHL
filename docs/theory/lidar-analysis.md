@@ -738,7 +738,10 @@ As built: per span the counts (a point counted once per span, whatever
 its positions), the nearest point (the worst grow-in) and the worst
 falling tree with the case and position of each, and the worst points
 (default 10 per span) — in the command's table and CSV, and in the
-application's window. The application draws grow-in points (cyan dots
+application's window. Of several points equally near, or trees equally
+bad, the first by \\( x \\), then \\( y \\), then \\( z \\) is named, whatever
+the order of the survey and however many cores work (since 2026-12-28).
+The application draws grow-in points (cyan dots
 joined to the wire) and danger trees (an orange trunk from base to top, a
 line to the wire point it falls to) on their own layers in the 3D view
 and the plan, and in the profile within the line width; the isoclearance

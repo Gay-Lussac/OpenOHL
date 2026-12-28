@@ -142,7 +142,7 @@ near vegetation):
 | Fall-in [trees] | how many danger trees |
 | Nearest [m] | the nearest vegetation point to a wire's surface |
 | Across × up [m], Nearest [m] | by a rectangle, in place of the two: the horizontal × vertical distance required, and those of the point deepest in the rectangle (hover: its margin) |
-| Case, position | the case and position it is nearest in (`case`, `left`, `right`, `arc`, a step, `ice …`) |
+| Case, position | the case and position it is nearest in (`case`, `left`, `right`, `arc`, a step, `ice …`); of several points equally near, the first by x, y, z is named |
 | Fall margin [m] | the worst falling tree's margin to A (negative: it reaches by that much) |
 | Case, position (fall) | its case and position |
 

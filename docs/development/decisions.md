@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (the tree check names the same point every time)
+
+Built, in active development (not approved yet). [Theory](../theory/lidar-analysis.md#results).
+
+- **What was wrong:** of several points equally near a wire, or trees that reach equally far, the tree check named the one it met
+  first. Which that was followed how the points were shared between the cores, so the same check run twice could name another point,
+  and with it another case and position. The counts, the distances and the margins were always the same.
+- **Now the first by x, then y, then z is named** (of two points in one place the lower class), on one core or many and whatever the
+  order of the survey. Counts, distances and margins do not change.
+- **The clearances to points and the temperature window** never had it: each point has its number in the survey's order, and of equal
+  clearances the lower number counts, on every number of cores. They stay as they are.
+- A saved run keeps the points it named.
+
 ## 2026-12-28 (building stages: with the strings not hung yet and without them)
 
 Built, in active development (not approved yet). [Guide](../user-guide/structure-made-cases.md#are-the-strings-hung-already),

@@ -398,14 +398,11 @@ pub struct Questionable {
 }
 
 impl Questionable {
-    /// Nearest to the wires first, then by place (the same order however
-    /// the points were shared between threads).
+    /// Nearest to the wires first, then by place ([`by_place`]).
     fn order(&self, other: &Self) -> std::cmp::Ordering {
         self.distance
             .total_cmp(&other.distance)
-            .then_with(|| self.point[0].total_cmp(&other.point[0]))
-            .then_with(|| self.point[1].total_cmp(&other.point[1]))
-            .then_with(|| self.point[2].total_cmp(&other.point[2]))
+            .then_with(|| by_place((self.point, self.class), (other.point, other.class)))
     }
 }
 
@@ -461,23 +458,28 @@ impl VegPoint {
         self.rectangle.map_or(self.distance, |r| r.margin)
     }
 
-    /// Order of the worst list: by margin, then by place (the same order
-    /// however the points were shared between threads).
+    /// Order of the worst list: by margin, then by place ([`by_place`]).
     fn order(&self, other: &Self, p: &VegetationParams) -> std::cmp::Ordering {
         self.margin(p)
             .total_cmp(&other.margin(p))
-            .then_with(|| self.point[0].total_cmp(&other.point[0]))
-            .then_with(|| self.point[1].total_cmp(&other.point[1]))
-            .then_with(|| self.point[2].total_cmp(&other.point[2]))
+            .then_with(|| by_place((self.point, self.class), (other.point, other.class)))
+    }
+
+    /// Whether it is named before `other`, equally near: the first by its
+    /// place ([`by_place`]).
+    fn before(&self, other: &Self) -> bool {
+        by_place((self.point, self.class), (other.point, other.class)).is_lt()
     }
 }
 
-fn before(a: &VegPoint, b: &VegPoint) -> bool {
-    a.point[0]
-        .total_cmp(&b.point[0])
-        .then_with(|| a.point[1].total_cmp(&b.point[1]))
-        .then_with(|| a.point[2].total_cmp(&b.point[2]))
-        .is_lt()
+/// Which of two points equally near is named first: by x, then y, then z,
+/// then the class (2026-12-28). So the same point is named in whatever
+/// order the points come and however they are shared between the cores.
+fn by_place(a: (P3, u8), b: (P3, u8)) -> std::cmp::Ordering {
+    (0..3)
+        .map(|k| a.0[k].total_cmp(&b.0[k]))
+        .find(|o| o.is_ne())
+        .unwrap_or_else(|| a.1.cmp(&b.1))
 }
 
 /// The vegetation found near one span.
@@ -488,9 +490,11 @@ pub struct WireVegetation {
     /// Points of trees that could fall onto the span (fall-in).
     pub fall_in: u64,
     /// The nearest point within the search (the worst grow-in; with a
-    /// rectangle the one of the smallest margin).
+    /// rectangle the one of the smallest margin); of several equally near
+    /// the first by x, y, z.
     pub nearest: Option<VegPoint>,
-    /// The tree with the smallest fall-in margin.
+    /// The tree with the smallest fall-in margin; of several the first by
+    /// x, y, z.
     pub worst_fall: Option<VegPoint>,
     /// The worst points by margin (grow-in or fall-in), worst first.
     pub worst: Vec<VegPoint>,
@@ -502,7 +506,7 @@ impl WireVegetation {
         self.fall_in += other.fall_in;
         if let Some(n) = other.nearest
             && self.nearest.is_none_or(|m| {
-                n.nearness() < m.nearness() || (n.nearness() == m.nearness() && before(&n, &m))
+                n.nearness() < m.nearness() || (n.nearness() == m.nearness() && n.before(&m))
             })
         {
             self.nearest = Some(n);
@@ -511,7 +515,7 @@ impl WireVegetation {
             let fm = f.fall_margin.unwrap_or(f64::INFINITY);
             if self.worst_fall.is_none_or(|m| {
                 let mm = m.fall_margin.unwrap_or(f64::INFINITY);
-                fm < mm || (fm == mm && before(&f, &m))
+                fm < mm || (fm == mm && f.before(&m))
             }) {
                 self.worst_fall = Some(f);
             }
@@ -1456,9 +1460,9 @@ impl VegetationCheck {
                     .and_then(|v| v.fall_margin)
                     .unwrap_or(f64::INFINITY);
                 // Exactly worked out when it may count (< 0) or be the
-                // worst fall; the nearest and the worst list are made
-                // exact below.
-                let cutoff = worst.max(0.0);
+                // worst fall, or as bad as it (named by its place); the
+                // nearest and the worst list are made exact below.
+                let cutoff = if worst < 0.0 { 0.0 } else { worst.next_up() };
                 fall = fixed.fall(
                     &mut self.work,
                     &mut self.scratch,
@@ -1484,8 +1488,11 @@ impl VegetationCheck {
             };
             let nearness = rectangle.map_or(d, |r| r.margin);
             let r = &self.results[sp];
-            let becomes_nearest =
-                d.is_finite() && r.nearest.is_none_or(|n| nearness < n.nearness());
+            let sooner = |v: &VegPoint| by_place((p, class), (v.point, v.class)).is_lt();
+            let becomes_nearest = d.is_finite()
+                && r.nearest.is_none_or(|n| {
+                    nearness < n.nearness() || (nearness == n.nearness() && sooner(&n))
+                });
             let reported = becomes_nearest || (encroaching && params.keep > 0);
             if reported
                 && let (Some(f), Some(tree)) = (*fall, &tree)
@@ -1541,8 +1548,10 @@ impl VegetationCheck {
             }
             if let Some(f) = fall_margin
                 && !vp.bound_only
-                && r.worst_fall
-                    .is_none_or(|n| n.fall_margin.is_none_or(|m| f < m))
+                && r.worst_fall.is_none_or(|n| {
+                    n.fall_margin
+                        .is_none_or(|m| f < m || (f == m && vp.before(&n)))
+                })
             {
                 r.worst_fall = Some(vp);
             }
@@ -1568,11 +1577,23 @@ impl VegetationCheck {
         point: impl Fn(&T) -> (f64, f64, f64, u8) + Sync,
         budget: &Budget,
     ) -> Result<(), String> {
+        self.visit_parallel_on(ohl_core::parallel::count(), ground, items, point, budget)
+    }
+
+    /// [`VegetationCheck::visit_parallel`] on at most `threads` threads.
+    fn visit_parallel_on<T: Sync>(
+        &mut self,
+        threads: usize,
+        ground: Option<&Terrain>,
+        items: &[T],
+        point: impl Fn(&T) -> (f64, f64, f64, u8) + Sync,
+        budget: &Budget,
+    ) -> Result<(), String> {
         let blocks = items.len().div_ceil(BLOCK);
         if blocks == 0 {
             return Ok(());
         }
-        let threads = ohl_core::parallel::count().min(blocks).max(1);
+        let threads = threads.min(blocks).max(1);
         let next = AtomicUsize::new(0);
         let stop = AtomicBool::new(false);
         let clock = budget.start();
@@ -2865,16 +2886,8 @@ mod tests {
                 assert_eq!(found.of_span(k).len(), all.len(), "{what}");
                 assert!(found.of_span(k).eq(all.iter().copied()), "{what}: span {k}");
             }
-            // (Which of several points equally near is named is another
-            // matter: it follows how the points were shared out.)
-            let least = |r: &WireVegetation| {
-                (
-                    [r.encroaching, r.fall_in],
-                    r.nearest.map(|n| n.distance),
-                    r.worst_fall.and_then(|f| f.fall_margin),
-                )
-            };
-            results.iter().map(least).collect::<Vec<_>>()
+            // (With the points named: the first by x, y, z.)
+            results
         };
         let results = same(one, "one after another");
         // On every core, in one call and in several with some alone
@@ -3107,6 +3120,124 @@ mod tests {
         assert!(near(&arc) < 0.0 && solved > near(&arc) + 0.05, "{solved}");
     }
 
+    /// Of several points equally near the first by x, y, z is named (of
+    /// two in one place the lower class), as the nearest and as the worst
+    /// fall (2026-12-28): with one, three and all cores, and with the
+    /// points in another order. By hand as well: the points looked at one
+    /// by one in the order of their places, the first as near as the
+    /// nearest. On a coarse grid, so that many are equally near, each
+    /// block with some of them; with a rectangle too, and with trees too
+    /// low to reach the wires (a worst fall that is none).
+    #[test]
+    fn the_first_by_place_is_named_however_the_points_are_shared() {
+        let d = crate::rules::Requirement::Fixed;
+        let rectangle = Rectangle {
+            across: d(3.0),
+            up: d(5.0),
+        };
+        let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+        let mut rnd = |n: u64| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed % n
+        };
+        let mut other = level_wire();
+        other.section = "other route".into();
+        other.points.iter_mut().for_each(|p| p[1] = 9.0);
+        let wires = vec![level_wire(), other];
+        let ground = flat(0.0);
+        // (Heights in metres above the ground, the wires at 20 m.)
+        for (rectangle, low, high) in [(None, 8, 24), (Some(rectangle), 8, 24), (None, 3, 6)] {
+            let params = VegetationParams {
+                clearance: 4.0,
+                fall_in: true,
+                rectangle: rectangle.clone(),
+                ..plain()
+            };
+            let mut points: Vec<(P3, u8)> = (0..3 * BLOCK as u64 + 777)
+                .map(|_| {
+                    let p = [
+                        100.0 + rnd(100) as f64,
+                        rnd(31) as f64 - 11.0,
+                        (low + rnd(high - low + 1)) as f64,
+                    ];
+                    (p, 3 + rnd(3) as u8)
+                })
+                .collect();
+            let new = || VegetationCheck::new(wires.clone(), &[3, 4, 5], params.clone());
+            let at = |(p, class): &(P3, u8)| (p[0], p[1], p[2], *class);
+            let mut results: Vec<(String, Vec<WireVegetation>)> = Vec::new();
+            for threads in [1, 3, ohl_core::parallel::count()] {
+                let mut c = new();
+                c.visit_parallel_on(threads, Some(&ground), &points, at, &Budget::new())
+                    .unwrap();
+                results.push((format!("{threads} threads"), c.finish()));
+            }
+            // One after another, the other way round.
+            let mut c = new();
+            for (p, class) in points.iter().rev() {
+                c.visit(Some(&ground), p[0], p[1], p[2], *class);
+            }
+            results.push(("the other way round".into(), c.finish()));
+            for (what, r) in &results {
+                assert_eq!(r, &results[0].1, "{what}, {rectangle:?}, from {low} m");
+            }
+            // By hand.
+            points.sort_by(|a, b| by_place(*a, *b));
+            points.dedup();
+            let empty = new();
+            let alone: Vec<Vec<WireVegetation>> = points
+                .iter()
+                .map(|(p, class)| {
+                    let mut c = empty.fresh();
+                    c.visit(Some(&ground), p[0], p[1], p[2], *class);
+                    c.finish()
+                })
+                .collect();
+            for (k, r) in results[0].1.iter().enumerate() {
+                let least = |of: fn(&WireVegetation) -> f64| {
+                    alone
+                        .iter()
+                        .map(|a| of(&a[k]))
+                        .fold(f64::INFINITY, f64::min)
+                };
+                // (Low trees are beyond the search for the nearest.)
+                assert_eq!(r.nearest.is_some(), low == 8);
+                if let Some(near) = r.nearest {
+                    let as_near: Vec<_> = (alone.iter())
+                        .filter_map(|a| a[k].nearest)
+                        .filter(|v| v.nearness() == near.nearness())
+                        .collect();
+                    assert!(as_near.len() > 10, "{}", as_near.len());
+                    assert_eq!(
+                        (near.point, near.class),
+                        (as_near[0].point, as_near[0].class)
+                    );
+                    assert_eq!(
+                        near.nearness(),
+                        least(|r| r.nearest.map_or(f64::INFINITY, |v| v.nearness()))
+                    );
+                }
+                let fall = r.worst_fall.unwrap();
+                assert_eq!(fall.fall_margin.unwrap() < 0.0, low == 8);
+                let as_bad: Vec<_> = (alone.iter())
+                    .filter_map(|a| a[k].worst_fall)
+                    .filter(|v| v.fall_margin == fall.fall_margin)
+                    .collect();
+                assert!(as_bad.len() > 10, "{}", as_bad.len());
+                assert_eq!((fall.point, fall.class), (as_bad[0].point, as_bad[0].class));
+                assert_eq!(
+                    fall.fall_margin.unwrap(),
+                    least(|r| r
+                        .worst_fall
+                        .and_then(|v| v.fall_margin)
+                        .unwrap_or(f64::INFINITY))
+                );
+            }
+        }
+    }
+
     /// Parallel blocks find what one pass finds.
     #[test]
     fn parallel_blocks_find_the_same() {
@@ -3156,15 +3287,6 @@ mod tests {
         .unwrap();
         assert_eq!(one.points, par.points);
         let (a, b) = (one.finish().remove(0), par.finish().remove(0));
-        assert_eq!((a.encroaching, a.fall_in), (b.encroaching, b.fall_in));
-        assert_eq!(a.nearest.map(|v| v.distance), b.nearest.map(|v| v.distance));
-        assert_eq!(
-            a.worst_fall.and_then(|v| v.fall_margin),
-            b.worst_fall.and_then(|v| v.fall_margin)
-        );
-        let m = |r: &WireVegetation| -> Vec<f64> {
-            r.worst.iter().map(|v| v.margin(&params)).collect()
-        };
-        assert_eq!(m(&a), m(&b));
+        assert_eq!(a, b);
     }
 }

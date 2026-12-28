@@ -2694,7 +2694,8 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   `worst`; with `keep_all` every grow-in and fall-in point beside them as a
   `Found` — point, its class, grows, falls and (2026-12-25) the margin of
   each, position, fall position, a tree's base — in a `FoundBySpan`, below),
-  each `VegPoint` with its `position`, `fall_position`,
+  `nearest` and `worst_fall` of equal ones the first by x, y, z and class
+  (2026-12-28), each `VegPoint` with its `position`, `fall_position`,
   `fall_point` (indices into `positions`) and the `required` clearance
   applied. Since 2026-11-11 the **questionable points**
   (`vegetation::Questionable`: `point`, `class`, `span` — the nearest in
