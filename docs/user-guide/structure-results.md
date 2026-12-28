@@ -78,6 +78,12 @@ it and without it; a row shows the larger usage, and *(without its equipment)*
 in what governs where the piece relieves the member. A pole is checked in every
 way its equipment's weight, ice and wind can act.
 
+**n notes in red** (2026-12-28), under *Solved …*: how many different notes of the
+run and of all its cases say that something is not on the safe side or not
+checked; the pointer on it shows them. No line: there are none. The usages per
+check below can be green all the same, since a note of the whole run is of no
+single check.
+
 **The run's notes**, under *Solved …* in the warning colour, those NOT ON
 THE SAFE SIDE or not checked in red: what holds
 for every case (the form the member ends were taken in, the bolt grades,

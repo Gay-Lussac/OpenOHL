@@ -8,6 +8,14 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (OHL-Structure's results: the notes in red are counted at the top)
+
+Built, in active development (not approved yet). [Guide](../user-guide/structure-results.md#what-it-shows).
+
+- **What was missing:** a note of the whole run that says NOT ON THE SAFE SIDE or not checked belongs to no single check. The usages per check
+  could all be green with the red note far below.
+- **Now** the line under *Solved …* counts the notes in red of the run and of all its cases, each once; the pointer shows them.
+
 ## 2026-12-28 (a jumper's own load is under the parameters of its route)
 
 Built, in active development (not approved yet). [Guide](../user-guide/route-parameters.md),

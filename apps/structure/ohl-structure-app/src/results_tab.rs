@@ -55,6 +55,8 @@ pub struct ResultsTab {
     /// (`ohl_structure_link::state`), worked out once when it came.
     checks: Vec<ohl_structure_link::CheckSummary>,
     pub(crate) case_states: Vec<ohl_structure_link::State>,
+    /// Its notes that are red ([`red_notes`]), worked out once when it came.
+    red: Vec<String>,
     /// The load table's key it was computed from.
     pub ran_on: u64,
     /// The extension of the last run started (none: as written).
@@ -94,6 +96,7 @@ impl Default for ResultsTab {
             results: None,
             checks: Vec::new(),
             case_states: Vec::new(),
+            red: Vec::new(),
             ran_on: 0,
             ran_ext: None,
             ran_options: Default::default(),
@@ -223,7 +226,7 @@ impl ResultsTab {
     }
 
     /// Starts solving on its own thread (unless one runs).
-    fn start(
+    pub(crate) fn start(
         &mut self,
         ctx: &egui::Context,
         key: u64,
@@ -282,6 +285,7 @@ impl ResultsTab {
             let p = 10f64.powf(s.log10().floor());
             self.scale = (s / p).floor().max(1.0) * p;
         }
+        self.red = r.as_ref().map(red_notes).unwrap_or_default();
         (self.checks, self.case_states) = match &r {
             Ok(run) => (
                 run.checks(),
@@ -1004,6 +1008,7 @@ impl StructureApp {
                 String::new()
             }
         ));
+        red_count(ui, &self.results.red);
         // What a green result does not say (2026-12-21): folded to one
         // line, the list the report has.
         let gaps = ohl_structure_link::not_covered::not_covered(&t, &run, &self.results.ran_with.1);
@@ -1399,6 +1404,45 @@ fn reason_ui(ui: &mut egui::Ui, governs: &str) {
             r.on_hover_text(format!("The check's own words:\n{governs}"));
         }
     });
+}
+
+/// The notes of `run` and of its cases that say something is not on the safe
+/// side or not checked ([`ohl_structure_link::state::is_warning`]), each once.
+fn red_notes(run: &StructureRun) -> Vec<String> {
+    let fe = |c: &ohl_structure_link::StructureCase| match &c.fe {
+        Some(Ok(r)) => r.notes.clone(),
+        _ => Vec::new(),
+    };
+    let pole = |c: &ohl_structure_link::StructureCase| match &c.pole {
+        Some(Ok(p)) => p.notes.clone(),
+        _ => Vec::new(),
+    };
+    let of_cases = run.cases.iter().flat_map(|c| [fe(c), pole(c)].concat());
+    let mut seen = std::collections::HashSet::new();
+    (run.notes.iter().cloned().chain(of_cases))
+        .filter(|n| ohl_structure_link::state::is_warning(n) && seen.insert(n.clone()))
+        .collect()
+}
+
+/// The count of the red notes `red` under the head line of the results, the
+/// notes themselves on the pointer.
+fn red_count(ui: &mut egui::Ui, red: &[String]) {
+    const SHOWN: usize = 10;
+    if red.is_empty() {
+        return;
+    }
+    let words = format!(
+        "{} note{} in red: something is not on the safe side or not checked, whatever the usages \
+         say",
+        red.len(),
+        if red.len() == 1 { "" } else { "s" }
+    );
+    let mut all: Vec<String> = red.iter().take(SHOWN).map(|n| field_named(n)).collect();
+    if red.len() > SHOWN {
+        all.push(format!("and {} more", red.len() - SHOWN));
+    }
+    ui.colored_label(ui.visuals().error_fg_color, words)
+        .on_hover_text(all.join("\n\n"));
 }
 
 /// A note of the calculation with the field of this window it asks for, in

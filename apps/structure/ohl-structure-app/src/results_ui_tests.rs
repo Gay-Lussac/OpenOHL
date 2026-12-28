@@ -188,6 +188,41 @@ fn a_tick_after_a_run_makes_its_results_out_of_date() {
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
 }
 
+/// The notes in red are counted under the head line, each once whatever the
+/// number of its cases; none is counted that is not red.
+#[test]
+fn the_notes_in_red_are_counted_at_the_head() {
+    let path = written("col.ohls", COLUMN, "results-red");
+    let mut h = harness(&path);
+    menu(&mut h, "Results", "FE results");
+    h.get_by_label("▶ Run").click();
+    wait(&mut h);
+    let mut run = h.state().results.run().unwrap().clone();
+    let is = ohl_structure_link::state::is_warning;
+    let first = run.cases[0].fe.clone().unwrap().unwrap().notes;
+    let own = (run.notes.iter().chain(&first))
+        .filter(|n| is(n))
+        .collect::<std::collections::BTreeSet<_>>()
+        .len();
+    run.notes.push("an invented plain note".into());
+    run.notes.push("NOT ALL CHECKED: an invented note".into());
+    let mut second = run.cases[0].clone();
+    second.name = "again".into();
+    run.cases.push(second);
+    for c in &mut run.cases {
+        let Some(Ok(r)) = &mut c.fe else { panic!() };
+        r.notes.push("NOT ON THE SAFE SIDE: an invented one".into());
+    }
+    let key = h.state().loads.key();
+    let ctx = h.ctx.clone();
+    h.state_mut()
+        .results
+        .start(&ctx, key, None, move |_| Ok(run));
+    wait(&mut h);
+    h.get_by_label_contains(&format!("{} notes in red", own + 2));
+    std::fs::remove_dir_all(path.parent().unwrap()).ok();
+}
+
 /// The example pole structure (its .ohlp beside it) with a value typed
 /// at A1: the pole check in the panel, its usage per check, then the
 /// structure report written with the members' CSV beside it.
