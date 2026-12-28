@@ -2438,7 +2438,13 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   dead_end, iced, pull?, force? }], calculated: [Calculated { shed,
   no_result?, seconds, bars, change, distance_change }] }>`, each largest a
   `Most { value, when }`. A `JumpedSpan` holds the greatest height of each
-  place. The CSV then ends with two columns more, `shed, time_s`, and
+  place and, since 2026-12-28, `nearest?: [ComesNearest { points, places:
+  [on it, on the other], other, other_span, after, required, when }]`: the wire
+  at the moment it comes nearest, for each distance too short and for the wire
+  of its own span with the smallest margin (from `ohl_ice_drop::Nearest::shape`, at most 64 pieces); left out
+  with the simplified method and where no wire comes nearer, and a report
+  without it is read. `over_time::expected(&Ask)` counts like `planned`
+  before anything is solved (it does not look at `Ask::solved`). The CSV then ends with two columns more, `shed, time_s`, and
   `factor` is empty in these rows. What has no result is a note `NOT
   CHECKED` (`not_checked::MARK`): the check is NOT ALL CHECKED.
 - **Tension rules: other limits, sag to limits** (2026-11-11, roadmap

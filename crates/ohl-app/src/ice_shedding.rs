@@ -3,7 +3,8 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! Checks › **Ice shedding…** (roadmap O13, decided 2026-11-02: the
-//! simplified method; built, in active development, not approved yet):
+//! simplified method; since 2026-12-28 the wire followed over time too,
+//! [`over_time`]; built, in active development, not approved yet):
 //! the conductor jump when the ice drops ([`ohl_clearance::ice_shedding`]).
 //! The rules are kept in the project as a rule file
 //! (`<model>.ice-shedding-rules.ohlr`, `[[ice_shedding_rule]]` tables; a
@@ -17,8 +18,11 @@
 //! draws the jumped spans (red where a clearance is short) while the
 //! window is open. A run is saved in Checks › Performed checks.
 
+mod over_time;
+
 use crate::check_ui::ticks;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use eframe::egui;
 use ohl_clearance::ice_shedding::{
@@ -90,6 +94,13 @@ pub struct IceSheddingWindow {
     saving: crate::field_saved::Saving,
     /// A report saved: the command the app applies.
     pub apply: Option<(String, ohl_session::Command)>,
+    /// The jumps over time of a run with the rules as they are.
+    expected: over_time::Expected,
+    /// The table shown.
+    shown: over_time::Shown,
+    /// The rows of the heights and of the strings, by the answer's count.
+    heights: check_ui::CachedRows<u64>,
+    strings: check_ui::CachedRows<u64>,
 }
 
 impl std::ops::Deref for IceSheddingWindow {
@@ -183,12 +194,16 @@ impl IceSheddingWindow {
         let cancel = self.job.cancel_token();
         let gone = crate::check_ui::cases_not_in_project(model, &rules);
         let asked = self.asked();
+        let told = Arc::new(over_time::Told::default());
+        let say = told.clone();
+        self.job.tell(move |elapsed| say.progress(elapsed));
         self.job.start_at(ctx, model.revision(), asked, move || {
             let started = std::time::Instant::now();
             let line = local.line();
             let (plan, mut notes) = engine::solves(&rules, &cases, cases.len());
             notes.splice(0..0, on.notes().into_iter().chain(local.with_reference()));
             notes.extend(gone.notes());
+            told.solves.store(plan.len(), Ordering::Relaxed);
             let mut shapes = Vec::new();
             let mut missing = Vec::new();
             for (case, calc) in &plan {
@@ -203,6 +218,7 @@ impl IceSheddingWindow {
                     why: e.to_string(),
                 }));
                 shapes.push(solved);
+                told.solved.fetch_add(1, Ordering::Relaxed);
             }
             let solved: Vec<engine::Solved<'_>> = plan
                 .iter()
@@ -228,8 +244,7 @@ impl IceSheddingWindow {
             let budget = ohl_core::budget::Budget::new()
                 .time_limit(limit)
                 .cancel_token(cancel.clone());
-            let mut report =
-                engine::check_told(&ask, &engine::over_time::Progress::default(), &budget)?;
+            let mut report = engine::check_told(&ask, &told.jumps, &budget)?;
             report.notes.splice(0..0, notes);
             local.finish(LOCAL.1, started.elapsed());
             Ok(Arc::new(Report { report, rules }))
@@ -333,7 +348,7 @@ impl IceSheddingWindow {
             ctx,
             crate::dockable::Panel::IceShedding,
             "Ice shedding",
-            [860.0, 760.0],
+            [980.0, 760.0],
             &mut open,
             |ui| {
                 let why = self.why_not_run(model);
@@ -364,25 +379,37 @@ impl IceSheddingWindow {
                              iced position. One span shedding alone (the default) holds the \
                              span's iced tension — at rest the bare wire rises the most so; \
                              every span shedding solves the line in the bare case. The other \
-                             wires keep their ice. The rebound factor is 2 when the rule gives \
+                             wires keep their ice. Followed over time (a rule's Method): the wire \
+                             moves by its weight and its pull from the moment the ice falls, up \
+                             and aside, with no factor; it takes far longer. The rebound factor is 2 when the rule gives \
                              none: the undamped rebound of one mass on a spring, not a published \
                              factor and no upper bound for a wire (to be decided); a rule may give \
                              its own. NOT ON THE SAFE SIDE: with every span shedding the jump can \
-                             be well above 2 times the rise, with one span a little; another \
+                             be well above 2 times the rise, with one span a little; the \
+                             simplified method leaves out that the wire swings aside; another \
                              line's wires, the jumpers and the structures are not measured \
                              (said in the results). Built, in active development, not approved \
                              yet.",
                         );
+                        let over_time = self.rules.iter().any(|r| r.method == Method::Dynamic);
                         check_ui::how_computed(
                             ui,
                             WINDOW,
-                            "Each iced case of the rules solved; per span of the wires named the \
+                            "Simplified: each iced case of the rules solved; per span of the wires named the \
                              rise Δ (bare less iced at rest) and the jumped wire, iced + k Δ; the \
                              shortest distance from it to each other wire of the span and of \
                              the neighbouring spans near the shared structures (segment \
                              against segment, to the surfaces: the jumped wire bare, the other \
-                             iced).",
-                            help::ice_jump,
+                             iced). Followed over time: the section as point masses joined by \
+                             elastic bars, let go as the ice falls from one span, from each in \
+                             turn and from every span at once; the least distance at any moment, \
+                             and the greatest heights and pulls.",
+                            |ui| {
+                                help::ice_jump(ui);
+                                if over_time {
+                                    help::ice_jump_over_time(ui);
+                                }
+                            },
                         );
                         ui.separator();
                         check_ui::section(ui, 2, "Scope", None);
@@ -412,8 +439,14 @@ impl IceSheddingWindow {
                     }),
                 }
                 let work = self.work(model);
+                let asked = self.asked();
+                let IceSheddingWindow {
+                    common, expected, ..
+                } = self;
+                let jumps = expected.of(model, &common.rules, &common.scope, asked);
                 help::footer(ui, WINDOW, |ui| {
-                    let plan = check_ui::scope_plan(model, &self.scope, work);
+                    let mut plan = check_ui::scope_plan(model, &self.scope, work);
+                    plan.time = jumps.map(|j| j.words());
                     let (clicked, switched) = self.footer(
                         ui,
                         &model.line,
@@ -494,7 +527,7 @@ impl IceSheddingWindow {
         run: &mut bool,
         out: &mut Out,
     ) {
-        use check_ui::{Cell, Col};
+        use check_ui::Cell;
         let report = match &self.job.result {
             None => {
                 ui.label("Run to check every span.");
@@ -522,14 +555,17 @@ impl IceSheddingWindow {
                 let d = ohl_clearance::written::decimals(r.after, r.required, 2);
                 format!(
                     "✖ {failed} pair{} × case below the required clearance after the jump — \
-                     worst {} to {} span {}: {:.d$} m of {:.d$} m (jump {:.2} m, rule {}, case {})",
+                     worst {} to {} span {}: {:.d$} m of {:.d$} m ({}, rule {}, case {})",
                     if failed == 1 { "" } else { "s" },
                     Cell::span(&r.section, r.span).text,
                     r.other,
                     r.other_span + 1,
                     r.after,
                     r.required,
-                    r.jump,
+                    match &r.over_time {
+                        Some(w) => over_time::when_words(w),
+                        None => format!("jump {:.2} m", r.jump),
+                    },
                     report.rules[r.rule].name,
                     r.case
                 )
@@ -566,13 +602,82 @@ impl IceSheddingWindow {
             out.case = Some(r.case.clone());
         }
         check_ui::notes_fold(ui, WINDOW, &report.report.notes);
+        // The heights and pulls, where a wire was followed over time.
+        if report.report.over_time.iter().any(|j| !j.spans.is_empty()) {
+            over_time::pick(ui, &mut self.shown);
+        } else {
+            self.shown = Default::default();
+        }
+        match self.shown {
+            over_time::Shown::Distances => self.distances_ui(ui, model, &report, out),
+            over_time::Shown::Heights => {
+                let line = &model.line;
+                let build = || over_time::height_rows(&report, line);
+                let rows = self.heights.get_or_build(self.job.generation, build);
+                if let Some(k) =
+                    check_ui::ResultTable::new("ice-shedding-heights", over_time::height_cols())
+                        .rows_kept(rows)
+                        .no_filter()
+                        .group_by(&[1, 2])
+                        .span_structures(0)
+                        .csv("ice-shedding-heights.csv")
+                        .ui(ui)
+                    && let Some((span, case)) = over_time::span_of(&report, k)
+                {
+                    out.go = Some(span);
+                    out.case = Some(case);
+                }
+            }
+            over_time::Shown::Strings => {
+                let build = || over_time::string_rows(&report);
+                let rows = self.strings.get_or_build(self.job.generation, build);
+                if let Some(k) =
+                    check_ui::ResultTable::new("ice-shedding-strings", over_time::string_cols())
+                        .rows_kept(rows)
+                        .no_filter()
+                        .group_by(&[0, 2, 3, 4])
+                        .csv("ice-shedding-strings.csv")
+                        .ui(ui)
+                {
+                    out.go = over_time::structure_of(&report, k);
+                }
+            }
+        }
+        // Save in Performed checks.
+        ui.separator();
+        if let Some(name) = self.saving.ui(ui, model) {
+            let r = self.check_report(model, &name).map(|report| {
+                self.apply = Some((format!("saved the ice shedding check {name}"), report.put()));
+            });
+            self.saving.outcome(&name, &r);
+        }
+    }
+
+    /// The table of the distances.
+    fn distances_ui(&mut self, ui: &mut egui::Ui, model: &Model, report: &Report, out: &mut Out) {
+        use check_ui::Col;
         // Built once per answer, not every frame.
         let key = (self.job.generation, report.report.rows.len());
         let line = &model.line;
-        let rows = self.rows.get_or_build(key, || table_rows(&report, line));
+        // Two columns more where a wire was followed over time.
+        let timed = report.report.rows.iter().any(|r| r.over_time.is_some());
+        let rows = self
+            .rows
+            .get_or_build(key, || table_rows(report, line, timed));
+        let when = timed.then(|| {
+            [
+                Col::text("Shed").tip("Followed over time: the spans that shed when it is nearest"),
+                Col::num("Time [s]").tip("Followed over time: when, seconds after the ice fell"),
+            ]
+        });
+        let id = if timed {
+            "ice-shedding-rows-over-time"
+        } else {
+            "ice-shedding-rows"
+        };
         if let Some(k) = check_ui::ResultTable::new(
-            "ice-shedding-rows",
-            vec![
+            id,
+            [
                 Col::text("Span"),
                 Col::text("Other wire"),
                 Col::text("Rule"),
@@ -586,8 +691,11 @@ impl IceSheddingWindow {
                 Col::num("After [m]").tip("The clearance with the wire jumped"),
                 Col::num("Required [m]"),
                 Col::num("At [%]").tip("Where along the span, in plan"),
-                Col::text("Verdict"),
-            ],
+            ]
+            .into_iter()
+            .chain(when.into_iter().flatten())
+            .chain([Col::text("Verdict")])
+            .collect(),
         )
         .rows_kept(rows)
         .group_by(&[2, 3, 0])
@@ -608,14 +716,6 @@ impl IceSheddingWindow {
                 span: r.span,
             });
             out.case = Some(r.case.clone());
-        }
-        // Save in Performed checks.
-        ui.separator();
-        if let Some(name) = self.saving.ui(ui, model) {
-            let r = self.check_report(model, &name).map(|report| {
-                self.apply = Some((format!("saved the ice shedding check {name}"), report.put()));
-            });
-            self.saving.outcome(&name, &r);
         }
     }
 }
@@ -738,17 +838,18 @@ fn rule_fields(
             egui::ComboBox::from_id_salt(("ice-shedding-method", k))
                 .selected_text(r.method.describe())
                 .show_ui(ui, |ui| {
-                    changed |= ui
-                        .selectable_value(
-                            &mut r.method,
-                            Method::Simplified,
-                            Method::Simplified.describe(),
-                        )
-                        .changed();
+                    for m in [Method::Simplified, Method::Dynamic] {
+                        changed |= ui
+                            .selectable_value(&mut r.method, m, m.describe())
+                            .changed();
+                    }
                 });
             ui.end_row();
             // (Followed over time, each span alone and every span are always
             // calculated, and no factor is used.)
+            if r.method == Method::Dynamic {
+                changed |= over_time::damping_fields(ui, r);
+            }
             if r.method == Method::Simplified {
                 ui.label("Spans shedding");
                 ui.horizontal(|ui| {
@@ -826,6 +927,10 @@ fn rule_fields(
         });
     // What each setting does to the results (settings explain their
     // effect).
+    if r.method == Method::Dynamic {
+        over_time::explain(ui);
+        return changed;
+    }
     help::explain(
         ui,
         "The jump is k × the static rise; k = 1 is the bare wire at rest, a larger k a higher \
@@ -855,7 +960,10 @@ fn pair_words(p: PairVoltage) -> &'static str {
 
 /// The 3D layer: each jumped span (red where a clearance after the jump
 /// is short, else orange) and, for each pair below its requirement, the
-/// shortest distance as a red line.
+/// shortest distance as a red line. Followed over time, the wire is drawn
+/// at the moment it comes nearest to another one, with that distance; the
+/// greatest height of each of its places is a thin yellow line: a wire
+/// that swings aside can be near one the heights alone stay clear of.
 pub fn scene(origin: [f64; 3], overlay: &Overlay) -> ohl_render::Scene {
     let mut s = ohl_render::Scene::new(origin);
     let Some(r) = &overlay.report else {
@@ -863,10 +971,22 @@ pub fn scene(origin: [f64; 3], overlay: &Overlay) -> ohl_render::Scene {
     };
     let red = crate::revision::dimmed([235, 70, 60, 255], overlay.stale);
     let orange = crate::revision::dimmed([240, 160, 40, 230], overlay.stale);
+    let yellow = crate::revision::dimmed([235, 215, 90, 200], overlay.stale);
     for j in &r.report.jumped {
-        s.polyline(&j.points, if j.short { red } else { orange }, 3.0);
+        let colour = if j.short { red } else { orange };
+        if j.nearest.is_empty() {
+            s.polyline(&j.points, colour, 3.0);
+            continue;
+        }
+        s.polyline(&j.points, yellow, 1.5);
+        for n in &j.nearest {
+            let colour = if n.passes() { orange } else { red };
+            s.polyline(&n.points, colour, 3.0);
+            s.polyline(&n.places, colour, 2.0);
+        }
     }
-    for row in r.report.failures() {
+    // (Followed over time: with the wire at its moment, above.)
+    for row in (r.report.failures()).filter(|r| r.over_time.is_none()) {
         s.polyline(&row.points, red, 2.0);
     }
     s
@@ -902,8 +1022,9 @@ pub fn handle(r: &mut crate::app::Ready, out: Out) {
     }
 }
 
-/// The results table's rows: one per pair × case × rule.
-fn table_rows(report: &Report, line: &ohl_line::Line) -> Vec<check_ui::Row> {
+/// The results table's rows: one per pair × case × rule; `timed`: with the
+/// spans that shed and the moment.
+fn table_rows(report: &Report, line: &ohl_line::Line, timed: bool) -> Vec<check_ui::Row> {
     use check_ui::Cell;
     report
         .report
@@ -913,24 +1034,27 @@ fn table_rows(report: &Report, line: &ohl_line::Line) -> Vec<check_ui::Row> {
             let rule = &report.rules[r.rule];
             let bad = !r.passes();
             let d = ohl_clearance::written::decimals(r.after, r.required, 2);
-            check_ui::Row::new(
-                vec![
-                    Cell::span(&r.section, r.span),
-                    Cell::span(&r.other, r.other_span),
-                    Cell::text(&rule.name),
-                    Cell::text(ohl_clearance::calculation::label(&r.case, r.calculation)),
-                    Cell::num(Some(r.rise), 2),
-                    Cell::num(Some(r.jump), 2),
-                    Cell::num(Some(r.before), 2),
-                    Cell::num(Some(r.after), d).bad(bad),
-                    Cell::num(Some(r.required), d),
-                    Cell::num(Some(r.at * 100.0), 0),
-                    Cell::text(if bad { "fail" } else { "pass" }).bad(bad),
-                ],
-                bad,
-            )
-            .export(line.span_structures(&r.section, r.span))
-            .export(line.span_structures(&r.other, r.other_span))
+            let mut cells = vec![
+                Cell::span(&r.section, r.span),
+                Cell::span(&r.other, r.other_span),
+                Cell::text(&rule.name),
+                Cell::text(ohl_clearance::calculation::label(&r.case, r.calculation)),
+                Cell::num(Some(r.rise), 2),
+                Cell::num(Some(r.jump), 2),
+                Cell::num(Some(r.before), 2),
+                Cell::num(Some(r.after), d).bad(bad),
+                Cell::num(Some(r.required), d),
+                Cell::num(Some(r.at * 100.0), 0),
+            ];
+            if timed {
+                let when = r.over_time.as_ref();
+                cells.push(Cell::text(when.map_or("-".into(), |w| w.shed.words())));
+                cells.push(Cell::num(when.map(|w| w.time), 1));
+            }
+            cells.push(Cell::text(if bad { "fail" } else { "pass" }).bad(bad));
+            check_ui::Row::new(cells, bad)
+                .export(line.span_structures(&r.section, r.span))
+                .export(line.span_structures(&r.other, r.other_span))
         })
         .collect()
 }

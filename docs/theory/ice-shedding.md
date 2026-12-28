@@ -9,8 +9,8 @@ shedding… in OHL-Design and `ohl ice-shedding` (`crates/ohl-clearance`:
 setting: [Ice shedding](../user-guide/ice-shedding.md).
 
 Two methods: the **simplified** one, the default, which this page
-describes, and the wire **[followed over time](#followed-over-time)**
-(2026-12-27), which a rule asks for with `method = "dynamic"`.
+describes first, and the wire **[followed over time](#followed-over-time)**
+(2026-12-27), which a rule asks for with its **Method**.
 
 ## The jump
 
@@ -226,16 +226,82 @@ pairs (each measured before and after the jump).
 
 ## Followed over time
 
-*Built 2026-12-27, in active development (not approved yet).* With
-`method = "dynamic"` a section is made of point masses joined by straight
-elastic bars, hung where the line's own solve with the ice puts it. The
-ice's weight and mass vanish at once in the spans that shed, and the masses
-are followed in small time steps. There is no rebound factor.
+*Built 2026-12-27, the window 2026-12-28, in active development (not approved
+yet).* A rule asks for it with the **Method** *dynamic* (`method = "dynamic"`).
+The wire is followed from the moment the ice falls; there is no rebound factor.
+How to use it: [Ice shedding › Followed over
+time](../user-guide/ice-shedding.md#followed-over-time).
 
-**Which spans shed.** For each section: every span alone, then every span at
-once. The worst is taken for each distance, each height and each pull, and
-the result names the spans that shed and the moment. The time grows with the
-square of the number of spans.
+![A section of three spans from the side, as point masses joined by bars: the middle span has shed its ice and jumped, the strings lean towards the spans that keep theirs; the wire when it is nearest to the wire above, the distance d, and dashed the greatest height of each place](../images/theory/ice-jump-over-time.svg)
+
+*The section at one moment (schematic).*
+
+### The section as point masses
+
+A whole section, from one dead end to the other, is made of **point masses
+joined by straight elastic bars**: 128 or 256 bars in its longest span, the others
+in proportion. Each string is one bar between its attachment and its clamp,
+half its weight at each end. What else hangs on a clamp (a jumper, a
+counterweight) is the steady force the line's own solve needs there, with the
+mass of its weight. A marker ball, a weight or a damper on a span puts its
+weight, its wind and its mass on the two masses beside it.
+
+Each bar pulls by the wire's own law: up its initial curve where the pull
+passes what the wire has carried before, else along its final modulus, with
+the stretch that stays. **A bar never pushes**: a wire or a string gone slack
+has no pull.
+
+**The start** is the line's own solve with the ice: every mass where that
+solve puts the wire, every bar with the pull it has there.
+
+### The motion
+
+At the time zero the ice's weight and mass vanish in the spans that shed, all at
+once. From then on each mass \\( m_i \\) at \\( \mathbf{r}_i \\) moves by the
+pulls \\( N_j \\) of its bars, along their directions \\( \mathbf{e}_{ij} \\),
+and by its steady load \\( \mathbf{q}_i \\) (weight and wind after the drop):
+
+\\[ m_i\,\ddot{\mathbf{r}}_i = \sum_j N_j\,\mathbf{e}_{ij} + \mathbf{q}_i - c\,m_i\,\dot{\mathbf{r}}_i \\]
+
+in all three directions, so the wire can swing aside as well as up. The time
+goes on in small steps by central differences (the velocity form of L.
+Verlet's scheme), which are stable below a step known beforehand,
+\\( 2/\omega_{\max} \\), and keep the energy.
+
+**Damping.** \\( c = 2\,\zeta\,\omega_1 \\), with \\( \omega_1 \\) the section's
+slowest swing and \\( \zeta \\) the rule's share of the critical damping there;
+faster swings are damped less. **Conservative assumption:** without a value of
+the user's own, \\( \zeta = 0 \\). Air and strands that rub would take some of the
+swing away; no value is built in, because none with a source was found.
+
+**How long.** Ten times the slowest swing where the result proves itself that
+long, else 5, 2.5 or 1.25 times.
+
+### It proves itself, or gives no result
+
+| What is compared | Kept within |
+|---|---|
+| the chain at rest with the ice, against the line's own solve | 0.1 % of the sag |
+| the energy, over the whole time | 0.1 % of the largest energy of motion; else a step 4, then 16 times shorter |
+| the greatest height of each span with twice as many bars | 1 %; with 256 bars, the finest, 2.5 % |
+| the largest pulls with twice as many bars | the same; if only they fail, the heights are shown and the pulls are not |
+
+What the last division still changed is **added** to every height and pull and
+**taken off** every distance (conservative): each change was about half of the
+one before, so what is still missing is about as large.
+
+A section it does not take (ruling span, spacers, posts, lifted or shared
+strings, gap-type conductors, a load spread along a part of a span, a jumper
+on a span), or one that does not prove itself, is **NOT CHECKED**: the result
+names the spans and the reason, and the check is NOT ALL CHECKED.
+
+### Which spans shed
+
+For each section: **every span alone, then every span at once**. For each
+distance, each height and each pull the worst of them is taken, and the result
+names the spans that shed and the moment. A span without ice (a local factor of
+0) sheds none. The time a check takes grows with the square of the number of
+spans of a section.
 
 **Objects on the spans** (marker balls, weights, dampers) keep their weight,
 their wind and their mass. Whether the ice on them falls with the wire's or
@@ -244,7 +310,9 @@ with balls of 0.6 m, ice that stays brought a span up to 29 % higher, and ice
 that falls up to 59 % (each time a span beside the one that shed). So both are
 calculated, and the worse is taken.
 
-**The distance** to another wire is the least at any moment:
+### The distance at every moment
+
+The distance to another wire is the least at any moment:
 
 \\[ d = \frac{d_1 + d_2 - p}{2} - \Delta - r_1 - r_2 \\]
 
@@ -253,28 +321,38 @@ steps apart, \\( p \\) the way the wire goes between them, \\( \Delta \\) what a
 division of the wire twice as fine still changed, and \\( r_1, r_2 \\) the
 outer radii: bare for a span that shed, iced else.
 **Conservative**: between two looks the wire cannot have been closer than the
-first term, and \\( \Delta \\) is taken off whichever way it changed.
+first term, and \\( \Delta \\) is taken off whichever way it changed. Which wires
+are paired is the same as with the simplified method ([The
+clearance](#the-clearance)).
 
-**It proves itself, or gives no result**: the start within 0.1 % of the sag
-from the line's own solve, the energy kept within 0.1 %, the greatest height
-within 1 % with half as many bars (2.5 % with 256 bars, the finest). A
-section it does not take (ruling span, spacers, posts, lifted or shared
-strings, gap-type conductors, a load spread along a part of a span, a jumper
-on a span), or one that does not prove itself, is **NOT CHECKED**: the
-result names the spans and the reason, and the check is NOT ALL CHECKED.
+### The wire also swings aside
 
-**Conservative assumption:** no damping, unless the rule gives a value and
-its source: air and strands that rub would take some of the swing away.
+![Two wires side by side seen along the line at mid-span: the path of the wire that shed its ice, its greatest height, the place where it is nearest to the wire beside it, lower and at another moment, and the simplified method straight up](../images/theory/ice-jump-aside.svg)
 
-**A wire also swings aside**, even without wind: at an angle structure its
-string hangs out of the vertical, and undamped the swing passes from up and
-down to sideways. On the example line in glaze ice without wind, span 2 of S2
-alone comes up to 4.0 m aside and within 7.9 m of the wire beside it, 55 s
-after the drop. The simplified method moves a wire up only and gives 11.3 m.
-So **the simplified method is NOT ON THE SAFE SIDE for wires side by side**:
-what it leaves out is this swing, the wires can come closer than it shows,
-and a margin on the distance or this method makes it safe. Every result of the
-simplified method says so.
+*Where the wire is highest it is not nearest (schematic).*
+
+It does so even without wind: at an angle structure its string hangs out of the
+vertical, and undamped the swing passes from up and down to sideways. On the
+example line in glaze ice without wind, span 2 of S2 alone comes up to 4.0 m
+aside and within 7.9 m of the wire beside it, 55 s after the drop. The simplified
+method moves a wire up only and gives 11.3 m. So **the simplified method is NOT ON
+THE SAFE SIDE for wires side by side**: what it leaves out is this swing, the wires
+can come closer than it shows, and a margin on the distance or this method makes
+it safe. Every result of the simplified method says so.
+
+The 3D view therefore draws the wire at the moment it comes nearest to another
+one, not only its greatest heights.
+
+### The pulls
+
+The largest pull of the wire in each span and of each string is a mean over
+0.02 s: a slack wire tightens with a jerk whose peak depends on the division.
+With the string's pull goes its direction on the structure at that moment. If in
+one of the calculations of a section the pulls do not prove themselves, none is
+shown for that section, and the result says so: the one left out could be the
+largest.
+
+### What it leaves out
 
 **NOT ON THE SAFE SIDE** (each said in the results):
 
@@ -294,6 +372,37 @@ simplified method says so.
   damping the swings pass from one span to another, and no calculation
   follows that for long. Each span alone, calculated too, came higher for
   nearly every span in our trials.
+
+### What it was checked against
+
+No measured jump with everything needed to calculate it was found, so it is
+**not validated against a measurement yet**. It was checked against:
+
+- **by hand**: a mass on a string rises to twice its rise at rest; a mass caught
+  by a string, and by a level wire, pulls as its energy says;
+- **the swings of a shallow wire** between two held ends, by the equation of its
+  sag and stretch, \\( \tan\frac{\omega}{2} = \frac{\omega}{2} -
+  \frac{4}{\lambda^2}\left(\frac{\omega}{2}\right)^3 \\), worked out by hand
+  (H. M. Irvine and T. K. Caughey gave it first);
+- **three deep wires of 850 m**: their sag, pull and first swings as published
+  by M. Crusells Girona, from other finite elements;
+- **the jump of six invented spans** calculated apart, by forty modes of the span:
+  within 0.6 %;
+- **the program's own solves**: the wire starts at the one with the ice and comes
+  to rest at the one after the drop.
+
+### Sources of the method
+
+- L. Verlet, "Computer 'experiments' on classical fluids. I", *Physical Review*
+  159, 1967, p. 98–103: the steps in time.
+- H. M. Irvine and T. K. Caughey, "The linear theory of free vibrations of a
+  suspended cable", *Proceedings of the Royal Society of London A* 341, 1974,
+  p. 299–315: the swings of a shallow wire.
+- M. Crusells Girona, PhD thesis, University of California, Berkeley, 2017,
+  tables 4.6 and 4.7: the deep wires.
+
+The first two are named as the origin of what is used; their text was not at hand,
+and the equations were worked out here. The third was read.
 
 ## Validation
 
@@ -323,5 +432,12 @@ numbers:
   shedding rises less; the notes on the rebound factor by the spans
   shedding, and with the factor 2 every jump twice the rise it had with 1.
 
+Followed over time: the calculation by hand, by modes and against published
+swings (`chain::tests` and the tests of `crates/ohl-ice-drop`); that the worst
+of the calculations is taken for each distance, that the wire drawn where it is
+nearest is as near as the row says, and that nothing passed over is silent
+(`ice_shedding::over_time::tests` in `crates/ohl-clearance`).
+
 `ohl ice-shedding` on the example (`crates/ohl-cli/tests/ice_shedding.rs`),
-the window (`ice_shedding::tests` in `crates/ohl-app`).
+the window (`ice_shedding::tests` and `ice_shedding::over_time::tests` in
+`crates/ohl-app`).

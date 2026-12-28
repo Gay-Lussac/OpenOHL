@@ -234,6 +234,26 @@ pub fn jump_beside(
     Ok(result(prepared, options, &followed, &places))
 }
 
+/// The most bars of a shape kept to be drawn: a finer one is thinned (every
+/// distance of every calculation of a section has its own).
+const DRAWN: usize = 64;
+
+/// The wire `nodes` in at most [`DRAWN`] bars, by its nodes' number.
+fn thinned(nodes: &[V3]) -> Vec<V3> {
+    let bars = nodes.len().saturating_sub(1);
+    if bars <= DRAWN {
+        return nodes.to_vec();
+    }
+    (0..=DRAWN)
+        .map(|k| {
+            let (i, rest) = (k * bars / DRAWN, k * bars % DRAWN);
+            let (a, b) = (nodes[i], nodes[(i + 1).min(bars)]);
+            let u = rest as f64 / DRAWN as f64;
+            [0, 1, 2].map(|c| a[c] + u * (b[c] - a[c]))
+        })
+        .collect()
+}
+
 fn result(prepared: &Prepared, options: &Options, run: &Followed, places: &Places) -> Jump {
     let (start, moved) = (&run.ready.start, &run.seen);
     let bundle = prepared.bundle();
@@ -343,8 +363,13 @@ fn result(prepared: &Prepared, options: &Options, run: &Followed, places: &Place
             .zip(&run.nearest_more)
             .map(|(n, more)| Nearest {
                 distance: (n.distance - more).max(0.0),
+                time: n.time,
                 places: n.places.map(|p| prepared.place(p)),
-                ..*n
+                at: n.at,
+                shape: thinned(&n.shape)
+                    .into_iter()
+                    .map(|p| prepared.place(p))
+                    .collect(),
             })
             .collect(),
         spans,

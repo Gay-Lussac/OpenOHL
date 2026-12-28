@@ -110,9 +110,10 @@ parameter file and what is not on the safe side: its own page,
 
 ## Ice shedding: the conductor jump when the ice drops
 
-*Built, in active development (not approved yet); roadmap O13, the
-simplified method.* When the ice falls off a span at once, the wire jumps
-upwards and may come close to the wire above it: **Checks › Ice
+*Built, in active development (not approved yet); roadmap O13.* When the
+ice falls off a span at once, the wire jumps upwards and swings aside, and
+may come close to the wire above or beside it. By a factor on its rise, or
+[followed over time](ice-shedding.md#followed-over-time): **Checks › Ice
 shedding…** and `ohl ice-shedding`. The window setting by setting, the
 results, the rule file and the command line:
 [Ice shedding](ice-shedding.md); the method, its assumptions and the

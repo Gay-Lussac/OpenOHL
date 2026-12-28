@@ -34,7 +34,7 @@ use ohl_cables::Cable;
 use ohl_core::budget::{Budget, CancelToken, Stop};
 use ohl_ice_drop::{Beside, Jump, NoResult, ObjectIce, Options, Prepared, jump_beside, prepare};
 use ohl_line::solve::{SectionShape, SpanCases};
-use ohl_line::{Line, Section};
+use ohl_line::{Line, Section, Stringing};
 use ohl_weather::WeatherCase;
 use serde::{Deserialize, Serialize};
 
@@ -145,6 +145,32 @@ pub struct StringMost {
     pub force: Option<P3>,
 }
 
+/// Where a span followed over time comes nearest to another wire.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ComesNearest {
+    /// The wire of the span at that moment.
+    pub points: Vec<P3>,
+    /// The nearest places: on it, on the other wire.
+    pub places: [P3; 2],
+    /// The other wire's section.
+    pub other: String,
+    /// Its span, from 0.
+    pub other_span: usize,
+    /// The distance, m, and what is asked: the row's.
+    pub after: f64,
+    /// Required, m.
+    pub required: f64,
+    /// Which spans shed, and the moment.
+    pub when: When,
+}
+
+impl ComesNearest {
+    /// Whether the clearance is kept.
+    pub fn passes(&self) -> bool {
+        self.after >= self.required
+    }
+}
+
 /// One calculation of a section.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Calculated {
@@ -205,6 +231,23 @@ pub struct Planned {
 }
 
 impl Planned {
+    /// Of the calculations of each section, and the seconds of one.
+    fn of(sections: impl Iterator<Item = (usize, [f64; 2])>) -> Option<Self> {
+        let cores = ohl_core::parallel::count() as f64;
+        let mut out = Self::default();
+        let mut longest = [0.0_f64; 2];
+        for (n, seconds) in sections.filter(|s| s.0 > 0) {
+            out.sections += 1;
+            out.calculations += n;
+            for k in [0, 1] {
+                out.seconds[k] += n as f64 * seconds[k] / cores;
+                longest[k] = longest[k].max(seconds[k]);
+            }
+        }
+        out.seconds = [0, 1].map(|k| out.seconds[k].max(longest[k]));
+        (out.calculations > 0).then_some(out)
+    }
+
     /// "35 jumps over time in 7 sections: about 20 s to 2 min".
     pub fn words(&self) -> String {
         let s = |n: usize| if n == 1 { "" } else { "s" };
@@ -549,7 +592,7 @@ fn tasks<'a>(ask: &Ask<'a>, groups: &'a [Group<'a>], notes: &mut Vec<String>) ->
                 spans,
                 pairs,
                 shed,
-                seconds: seconds(shape, cable),
+                seconds: seconds(least_pull(shape), cable, shape.spans.len()),
             });
         }
         if let Some(kv) = beyond.iter().copied().reduce(f64::max) {
@@ -574,17 +617,37 @@ fn tasks<'a>(ask: &Ask<'a>, groups: &'a [Group<'a>], notes: &mut Vec<String>) ->
 /// slack takes the longest.
 const SECONDS: [f64; 2] = [0.004, 0.025];
 
-/// About how long one calculation of a section takes.
-fn seconds(shape: &SectionShape, cable: &Cable) -> [f64; 2] {
-    let pull = shape
-        .spans
-        .iter()
-        .map(|s| s.horizontal_tension)
-        .filter(|h| *h > 0.0)
-        .fold(f64::INFINITY, f64::min);
+/// About how long one calculation of a section takes: `spans` spans, the
+/// wire pulled by `pull`, N.
+fn seconds(pull: f64, cable: &Cable, spans: usize) -> [f64; 2] {
     let steps = (cable.axial_stiffness().si() / pull).sqrt();
     let steps = if steps.is_finite() { steps } else { 0.0 };
-    SECONDS.map(|s| s * steps * shape.spans.len() as f64)
+    SECONDS.map(|s| s * steps * spans as f64)
+}
+
+/// The least pull of a section as solved, N.
+fn least_pull(shape: &SectionShape) -> f64 {
+    let pulls = shape.spans.iter().map(|s| s.horizontal_tension);
+    pulls.filter(|h| *h > 0.0).fold(f64::INFINITY, f64::min)
+}
+
+/// About the pull a section was strung with, N: enough to tell how long a
+/// calculation takes, for nothing else.
+fn strung_pull(section: &Section, cable: &Cable) -> f64 {
+    fn of(s: &Stringing, cable: &Cable) -> Option<f64> {
+        match s {
+            Stringing::Tension {
+                horizontal_tension, ..
+            } => Some(*horizontal_tension),
+            Stringing::CatenaryConstant { constant, .. } => Some(constant * cable.weight().si()),
+            Stringing::UnstressedLengths { sagged, .. } => of(sagged.as_deref()?, cable),
+            Stringing::Sag { .. } => None,
+        }
+    }
+    of(&section.stringing, cable)
+        .filter(|h| *h > 0.0)
+        // (A usual share of what the wire breaks at.)
+        .unwrap_or_else(|| 0.2 * cable.rated_tensile_strength.si())
 }
 
 fn jobs<'a>(tasks: &'a [Task<'a>]) -> Vec<Job<'a>> {
@@ -608,17 +671,38 @@ pub fn planned(ask: &Ask<'_>) -> Option<Planned> {
     let mut notes = Vec::new();
     let groups = groups(ask, &mut notes);
     let tasks = tasks(ask, &groups, &mut notes);
-    let jobs = jobs(&tasks);
-    let cores = ohl_core::parallel::count() as f64;
-    (!jobs.is_empty()).then(|| Planned {
-        sections: tasks.iter().filter(|t| !t.shed.is_empty()).count(),
-        calculations: jobs.len(),
-        seconds: [0, 1].map(|k| {
-            let all: f64 = jobs.iter().map(|j| j.seconds[k]).sum();
-            let longest = jobs.iter().map(|j| j.seconds[k]).fold(0.0, f64::max);
-            (all / cores).max(longest)
-        }),
-    })
+    Planned::of(tasks.iter().map(|t| (t.shed.len(), t.seconds)))
+}
+
+/// The same before the line is solved ([`Ask::solved`] is not looked at),
+/// from the pull each section was strung with: for whoever sets up a check.
+pub fn expected(ask: &Ask<'_>) -> Option<Planned> {
+    let mut all = Vec::new();
+    for (_, rule) in dynamic(ask) {
+        let at: BTreeSet<&str> = (ask.line.sections.iter())
+            .filter(|s| ask.kept(&s.id))
+            .flat_map(|s| s.points.iter().map(|p| p.structure.as_str()))
+            .collect();
+        for section in &ask.line.sections {
+            // (One not kept only beside one that is.)
+            let beside = || {
+                let mut points = section.points.iter();
+                points.any(|p| at.contains(p.structure.as_str()))
+            };
+            if !ask.asks(rule, section) || !(ask.kept(&section.id) || beside()) {
+                continue;
+            }
+            let Some(cable) = ask.library.get(&section.cable) else {
+                continue;
+            };
+            let spans = section.points.len().saturating_sub(1);
+            let each = seconds(strung_pull(section, cable), cable, spans);
+            for case in ask.iced_cases(rule) {
+                all.push((patterns(section, cable, case, spans).len(), each));
+            }
+        }
+    }
+    Planned::of(all.into_iter())
 }
 
 /// Another wire at rest.
@@ -873,8 +957,20 @@ pub(super) fn check(
         let rows = rows(ask, t, &runs, &mut unchanged[place]);
         for &n in &t.spans {
             let w = &g.wires[n];
-            let short = rows.iter().any(|r| r.span == w.span && !r.passes());
+            let of_span: Vec<&Row<'_>> = rows.iter().filter(|r| r.row.span == w.span).collect();
+            let short = of_span.iter().any(|r| !r.row.passes());
             if short || ask.kept(&w.section) {
+                // Near a structure it can be nearest to a wire of the next
+                // span, and swing far aside elsewhere: the wires beside it
+                // in its own span come first.
+                let tightest = (of_span.iter()).min_by(|a, b| {
+                    let margin = a.row.margin().total_cmp(&b.row.margin());
+                    a.next.cmp(&b.next).then(margin)
+                });
+                let drawn = of_span.iter().filter(|r| {
+                    let first = tightest.is_some_and(|t| std::ptr::eq(*t, **r));
+                    first || !r.row.passes()
+                });
                 report.jumped.push(JumpedSpan {
                     rule: g.rule,
                     case: g.label.clone(),
@@ -882,10 +978,11 @@ pub(super) fn check(
                     span: w.span,
                     points: envelope(w.span, &runs),
                     short,
+                    nearest: drawn.map(|r| r.comes_nearest()).collect(),
                 });
             }
         }
-        report.rows.extend(rows);
+        report.rows.extend(rows.into_iter().map(|r| r.row));
         report.over_time.push(section_jump(t, &runs));
         report.notes.extend(not_calculated(ask, t, &runs));
     }
@@ -971,13 +1068,37 @@ fn not_calculated(ask: &Ask<'_>, t: &Task<'_>, runs: &[Run<'_>]) -> Vec<String> 
         .collect()
 }
 
+/// A row of a section.
+struct Row<'r> {
+    row: IceSheddingRow,
+    /// The wire of the span at that moment.
+    shape: &'r [P3],
+    /// The other wire hangs in a neighbouring span.
+    next: bool,
+}
+
+impl Row<'_> {
+    fn comes_nearest(&self) -> ComesNearest {
+        let r = &self.row;
+        ComesNearest {
+            points: self.shape.to_vec(),
+            places: r.points,
+            other: r.other.clone(),
+            other_span: r.other_span,
+            after: r.after,
+            required: r.required,
+            when: r.over_time.clone().unwrap_or_default(),
+        }
+    }
+}
+
 /// The rows of a section: for each distance the worst calculation.
-fn rows(
+fn rows<'r>(
     ask: &Ask<'_>,
     t: &Task<'_>,
-    runs: &[Run<'_>],
+    runs: &'r [Run<'_>],
     unchanged: &mut [usize; 2],
-) -> Vec<IceSheddingRow> {
+) -> Vec<Row<'r>> {
     let g = t.group;
     let bare_radius = t.cable.diameter.si() / 2.0;
     let mut out = Vec::new();
@@ -1034,7 +1155,11 @@ fn rows(
             unchanged[1] += usize::from(!row.passes());
             continue;
         }
-        out.push(row);
+        out.push(Row {
+            row,
+            shape: &nearest.shape,
+            next: p.next,
+        });
     }
     out
 }
@@ -1339,7 +1464,7 @@ impl Said {
 }
 
 /// A share in percent, without the last digits of the division.
-pub(super) fn percent(share: f64) -> f64 {
+pub fn percent(share: f64) -> f64 {
     (share * 1e11).round() / 1e9
 }
 

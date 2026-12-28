@@ -2513,6 +2513,83 @@ def ice_jump():
     return f
 
 
+def ice_jump_over_time():
+    f = Fig("ice-jump-over-time", 860, 420, "The jump followed over time",
+            "A section of three spans seen from the side, as point masses joined by straight bars, "
+            "hung on strings that swing. The middle span sheds its ice and jumps; the strings lean "
+            "towards the spans that keep their ice. The wire at the moment it comes nearest to the "
+            "wire above, at the distance d, and dashed the greatest height of each place.")
+    f.text(20, 26, "The jump followed over time (side view)", "t")
+    g, top = 350, 70.0
+    X = [70.0, 310.0, 550.0, 790.0]
+    ground(f, 30, 830, g)
+    for x in X:
+        f.path(f"M{x},{g} L{x},{top}", "st")
+    L, h = 46.0, 120.0
+    lean = [0.0, -13.0, 13.0, 0.0]
+    clamps = [(x + d, h + (L * L - d * d) ** 0.5) for x, d in zip(X, lean)]
+    for x, c in zip(X, clamps):
+        f.path(f"M{x},{h} L{c[0]:.1f},{c[1]:.1f}", "str")
+    f.poly(parab(X[1], top + 10, X[2], top + 10, 70, 60), "w2l")
+    f.text((X[1] + X[2]) / 2, top + 4, "wire above, at rest with its ice", "c lab")
+    for k, (sag, cls, col) in enumerate([(118, "wire", "wire"), (28, "acc", "acc"), (118, "wire", "wire")]):
+        a, b = clamps[k], clamps[k + 1]
+        pts = parab(a[0], a[1], b[0], b[1], sag, 12)
+        f.poly(pts, cls)
+        for p in pts[1:-1]:
+            f.dot(p[0], p[1], 3.2, col)
+    a, b = clamps[1], clamps[2]
+    f.poly(parab(a[0], a[1], b[0], b[1], 12, 40), "inkl ds")
+    f.poly(parab(a[0], a[1], b[0], b[1], 118, 40), "wire dt")
+    m = (a[0] + b[0]) / 2
+    f.arrow(m, a[1] + 27, m, top + 81, "acc", 1.4, 7, both=True)
+    f.text(m + 9, a[1] + 2, "d", "i")
+    f.text(m, a[1] + 48, "the wire when it is nearest", "c")
+    f.label(m + 78, a[1] + 7, X[2] + 40, 112, "greatest height of each place")
+    f.text(m, a[1] + 134, "before: with its ice", "c lab")
+    f.text((X[0] + X[1]) / 2 - 8, 320, "keeps its ice", "c lab")
+    f.text((X[2] + X[3]) / 2 + 8, 320, "keeps its ice", "c lab")
+    f.text(20, 384, "each span shedding alone, then every span at once: for each distance, height and pull "
+           "the worst of them counts", "")
+    f.text(20, 404, "● a point mass; between two of them a straight elastic bar; each string one bar", "lab")
+    return f
+
+
+def ice_jump_aside():
+    f = Fig("ice-jump-aside", 860, 400, "A wire that jumps also swings aside",
+            "Two wires side by side, seen along the line at mid-span. The simplified method moves "
+            "the wire straight up. Followed over time the wire runs along a looping path; it comes "
+            "nearest to the wire beside it lower down than its greatest height.")
+    f.text(20, 26, "Two wires side by side, seen along the line at mid-span", "t")
+    x0, y0 = 330.0, 300.0
+    ox = 720.0
+    import math
+    path = []
+    for k in range(0, 721):
+        s = k / 720 * 6 * math.pi
+        grow = min(1.0, k / 520)
+        x = x0 + 185 * grow * math.sin(0.41 * s) * (0.75 + 0.25 * math.cos(s))
+        y = y0 - 105 * (1 - math.cos(s)) * (0.8 + 0.2 * math.cos(0.3 * s))
+        path.append((x, y))
+    f.poly(path, "thin")
+    f.poly([(x0, y0), (x0, y0 - 208)], "inkl ds")
+    near = max(path, key=lambda p: -math.hypot(p[0] - ox, p[1] - y0))
+    top = min(path, key=lambda p: p[1])
+    f.arrow(near[0] + 6, near[1], ox - 7, y0, "acc", 1.6, 8, both=True)
+    f.dot(near[0], near[1], 5, "acc")
+    f.dot(ox, y0, 6, "wire2")
+    f.dot(x0, y0, 6, "wire")
+    f.label(top[0], top[1], 200, 64, "greatest height")
+    f.label(x0, y0 - 150, 190, 150, "simplified: straight up")
+    f.text(x0, y0 + 24, "with its ice", "c lab")
+    f.text(ox, y0 + 24, "the wire beside it, at rest", "c lab")
+    f.text((near[0] + ox) / 2 + 8, (near[1] + y0) / 2 - 12, "nearest, at some other moment", "c")
+    f.text(20, 368, "The greatest heights alone can stay clear of a wire that the swing nearly touches: "
+           "the 3D view draws both.", "")
+    f.text(20, 388, "schematic", "lab")
+    return f
+
+
 # =====================================================================================
 # Conventions
 # =====================================================================================
@@ -3069,7 +3146,7 @@ FIGURES = [conventions_axes, angle_section, joint_plate, laps_splices, polygon_s
            swing_band, fall_in, safety_section, jumper_gap, sheet_ranges, lowest_line,
            vertical_radial, vertical_arc, max_tension, bs_segment, field_pieces, field_cut,
            field_volume, field_blocks, field_cutoff, field_grid_step, field_parts,
-           ice_jump, load_cases_flow]
+           ice_jump, ice_jump_over_time, ice_jump_aside, load_cases_flow]
 
 
 def main(argv):

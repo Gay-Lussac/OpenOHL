@@ -214,7 +214,7 @@ fn how_near_it_comes_to_what_stands_beside_it() {
     let span = &j.spans[1];
     let top = span.highest.iter().map(|h| h.0).fold(f64::MIN, f64::max);
     let low = span.iced.iter().map(|p| p[2]).fold(f64::MAX, f64::min);
-    let [up, down] = j.nearest[..] else {
+    let [up, down] = &j.nearest[..] else {
         panic!("{:?}", j.nearest)
     };
     println!("{up:?}\n{down:?}\n{top} {low} {:?}", j.proof);
@@ -222,6 +222,13 @@ fn how_near_it_comes_to_what_stands_beside_it() {
     assert!(up.distance >= 1000.0 - top - 0.05);
     assert!((up.places[1][2] - 1000.0).abs() < 1e-9 && up.time > 0.0);
     assert!(down.distance <= low + 1e-9 && down.distance >= low - 0.05);
+    // Each has the wire of that moment, in 64 bars at most.
+    for (near, far) in [(up, 1000.0), (down, 0.0)] {
+        assert!((3..=65).contains(&near.shape.len()));
+        let of = near.shape.iter().map(|p| (p[2] - far).abs());
+        let nearest = of.fold(f64::MAX, f64::min);
+        assert!((nearest - near.distance).abs() < 0.05, "{nearest} {near:?}");
+    }
     // Asking changes nothing of the rest.
     let alone = ohl_ice_drop::jump_of(&p, &options, &budget).unwrap();
     assert_eq!(alone.spans, j.spans);

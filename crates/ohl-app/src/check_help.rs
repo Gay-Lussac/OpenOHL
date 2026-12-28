@@ -1751,6 +1751,54 @@ pub fn ice_jump(ui: &mut egui::Ui) {
     text(&p, egui::pos2(m + 4.0, a.y + 46.0), "k Δ", ink.key);
 }
 
+/// The ice shedding jump followed over time (Ice shedding): the section as
+/// point masses, one span of it shed, its shape at the moment it comes
+/// nearest, the greatest heights.
+pub fn ice_jump_over_time(ui: &mut egui::Ui) {
+    let (p, r, ink) = canvas_of(
+        ui,
+        egui::vec2(260.0, 100.0),
+        "drawing: ice shedding over time",
+        "From the side: a section as point masses joined by elastic bars. The span in the middle \
+         sheds its ice and jumps; the strings swing, so its neighbours move too. Solid: the wire \
+         at the moment it comes nearest to the wire above, at the distance d. Dashed: the \
+         greatest height of each place, reached at different moments.",
+    );
+    let y = r.top() + 40.0;
+    let x = |k: f32| r.left() + 10.0 + k * (r.width() - 20.0) / 3.0;
+    let at = |k: f32, up: f32| egui::pos2(x(k), y - up);
+    p.add(egui::Shape::line(
+        sag_line(at(1.0, 26.0), at(2.0, 26.0), 22.0),
+        egui::Stroke::new(1.4, ink.faint),
+    ));
+    for k in 0..4 {
+        let k = k as f32;
+        p.line_segment([at(k, 26.0), at(k, 0.0)], egui::Stroke::new(1.0, ink.line));
+    }
+    for (k, sag) in [(0.0, 46.0), (1.0, 14.0), (2.0, 46.0)] {
+        let wire = sag_line(at(k, 0.0), at(k + 1.0, 0.0), sag);
+        for q in wire.iter().step_by(3) {
+            p.circle_filled(*q, 1.8, if k == 1.0 { ink.key } else { ink.wire });
+        }
+        let colour = if k == 1.0 { ink.key } else { ink.wire };
+        p.add(egui::Shape::line(wire, egui::Stroke::new(1.4, colour)));
+    }
+    p.extend(egui::Shape::dashed_line(
+        &sag_line(at(1.0, 0.0), at(2.0, 0.0), 8.0),
+        egui::Stroke::new(1.0, ink.line),
+        3.0,
+        2.0,
+    ));
+    let mid = x(1.5);
+    p.line_segment(
+        [egui::pos2(mid, y - 4.0), egui::pos2(mid, y + 14.0)],
+        egui::Stroke::new(1.2, ink.key),
+    );
+    text(&p, egui::pos2(mid + 4.0, y - 8.0), "d", ink.key);
+    text(&p, egui::pos2(x(0.5) - 9.0, y + 24.0), "iced", ink.wire);
+    text(&p, egui::pos2(mid - 10.0, y + 26.0), "shed", ink.key);
+}
+
 /// The as-built fit (As-built wires): the LiDAR points of a wire, the
 /// catenary fitted to them, and the model's wire; the sag difference at
 /// mid-span.

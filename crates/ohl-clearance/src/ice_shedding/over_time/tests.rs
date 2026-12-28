@@ -207,7 +207,86 @@ fn the_worst_of_the_calculations_is_taken() {
             assert!(top(&d.points) >= top(&iced.unwrap().points) - 0.05);
         }
         assert_eq!(report.jumped.len(), 4);
+        // Where each comes nearest: the wire beside it in its own span (S1)
+        // and each distance too short, the wire at that moment as near to
+        // the other as the row says.
+        let mut looks_safe = 0;
+        let near = report.jumped.iter().flat_map(|d| &d.nearest);
+        let short = near.clone().filter(|n| !n.passes()).count();
+        assert_eq!(short, report.failures().count());
+        for d in &report.jumped {
+            let own = |n: &ComesNearest| (n.other.as_str(), n.other_span) == ("S1", d.span);
+            assert!(d.nearest.iter().any(own), "{:?}", d.nearest);
+        }
+        for (d, n) in (report.jumped.iter()).flat_map(|d| d.nearest.iter().map(move |n| (d, n))) {
+            assert!(report.rows.iter().any(|r| {
+                (r.span, r.after, r.points, &r.other, r.other_span)
+                    == (d.span, n.after, n.places, &n.other, n.other_span)
+                    && Some(&n.when) == r.over_time.as_ref()
+            }));
+            let other = (t.group.wires.iter())
+                .find(|w| (&w.section, w.span) == (&n.other, n.other_span))
+                .unwrap();
+            let to = |p: &[P3]| {
+                let axes = super::super::polyline_distance(p, &other.points).unwrap().0;
+                axes - t.cable.diameter.si() / 2.0 - other.outer_radius()
+            };
+            println!(
+                "{} {} to {}: nearest {:.3} m, its shape {:.3} m, the greatest heights {:.3} m",
+                d.section,
+                d.span + 1,
+                n.other,
+                n.after,
+                to(&n.points),
+                to(&d.points)
+            );
+            assert!((to(&n.points) - n.after).abs() < 0.1);
+            looks_safe += usize::from(to(&d.points) > n.after + 1.0);
+        }
+        // The greatest heights alone do not show it.
+        assert!(looks_safe > 0);
     });
+}
+
+/// Before anything is solved: the same jumps as after it, and about the
+/// same time.
+#[test]
+fn what_is_expected_before_the_line_is_solved() {
+    let e = example();
+    let mut rules = vec![rule("over time", 0.5), rule("again", 1.0)];
+    let one = |keep: &[&str]| {
+        e.check(
+            &rules,
+            keep,
+            &Budget::new().time_limit(Duration::ZERO),
+            |ask, _| {
+                let unsolved = Ask {
+                    solved: &[],
+                    ..*ask
+                };
+                (expected(&unsolved), planned(ask))
+            },
+        )
+    };
+    for keep in [&["S1", "S2", "S3"][..], &["S3"]] {
+        let (Some(before), Some(after)) = one(keep) else {
+            panic!("nothing planned")
+        };
+        println!("{}\n{}", before.words(), after.words());
+        assert_eq!(
+            (before.sections, before.calculations),
+            (after.sections, after.calculations)
+        );
+        for (a, b) in before.seconds.iter().zip(after.seconds) {
+            assert!((0.5..2.0).contains(&(a / b)), "{before:?} {after:?}");
+        }
+    }
+    // The simplified method calculates none.
+    for r in &mut rules {
+        r.method = Method::Simplified;
+    }
+    let none = e.check(&rules, &["S3"], &Budget::new(), |ask, _| expected(ask));
+    assert_eq!(none, None);
 }
 
 /// The simplified rules beside a dynamic one, and a file without one, give
@@ -244,7 +323,11 @@ fn the_simplified_rules_stay_as_they_are() {
         }
     }
     let text = serde_json::to_string(&alone).unwrap();
-    assert!(!text.contains("over_time") && !text.contains("\"shed\""));
+    assert!(
+        ["over_time", "\"shed\"", "\"nearest\""]
+            .iter()
+            .all(|w| !text.contains(w))
+    );
     assert_eq!(
         serde_json::from_str::<IceSheddingReport>(&text).unwrap(),
         alone
@@ -456,31 +539,43 @@ fn times_in_words() {
     );
 }
 
-/// How [`SECONDS`] was found.
+/// How [`SECONDS`] was found; and what a damping does to the time.
 #[test]
 #[ignore = "how long each section takes beside what is expected"]
 fn how_long_it_takes() {
     let e = example();
-    for id in ["S1", "S2", "S3"] {
-        e.check(&[rule("t", 0.5)], &[id], &Budget::new(), |ask, _| {
+    for (id, share) in ["S1", "S2", "S3"]
+        .into_iter()
+        .flat_map(|id| [0.0, 0.005, 0.02].map(|share| (id, share)))
+    {
+        let mut rule = rule("t", 0.5);
+        rule.damping = (share > 0.0).then(|| Damping {
+            share,
+            source: "invented".into(),
+        });
+        let mut all = 0.0;
+        e.check(&[rule], &[id], &Budget::new(), |ask, _| {
             let mut n = Vec::new();
             let g = groups(ask, &mut n);
             for t in &tasks(ask, &g, &mut n) {
                 for s in &t.shed {
                     let from = Instant::now();
                     let r = calculate(ask, t, s, &Budget::new());
+                    let took = from.elapsed().as_secs_f64();
+                    all += took;
                     println!(
-                        "{id} {}: {:.2} s, expected {:.2} to {:.2} {}",
+                        "{id} {}, damping {share}: {took:.2} s, expected {:.2} to {:.2} {}",
                         s.words(),
-                        from.elapsed().as_secs_f64(),
                         t.seconds[0],
                         t.seconds[1],
                         r.map_or_else(
                             |e| why(&e),
                             |d| {
                                 let p = &d.jump.proof;
+                                let rise = |s: &ohl_ice_drop::SpanJump| s.rise;
+                                let high = d.jump.spans.iter().map(rise).fold(0.0, f64::max);
                                 format!(
-                                    "{} bars, {} periods, late {:.3} {:.3}",
+                                    "{} bars, {} periods, late {:.3} {:.3}, {high:.2} m high",
                                     p.bars, p.periods, p.late, p.late_pull
                                 )
                             }
@@ -489,6 +584,7 @@ fn how_long_it_takes() {
                 }
             }
         });
+        println!("{id}, damping {share}: {all:.2} s in all");
     }
 }
 

@@ -8,6 +8,24 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (ice shedding: the window follows the wire over time)
+
+Built, in active development (not approved yet). Third part of four of the solve over time of
+[roadmap O13](https://github.com/Gay-Lussac/OpenOHL/blob/main/ROADMAP.md).
+[Guide](../user-guide/ice-shedding.md#followed-over-time), [theory](../theory/ice-shedding.md#followed-over-time).
+No distance, height or pull of either method changes; the simplified method stays the default.
+
+- **A rule's Method can be chosen in the window**, with a damping of one's own and its source. Without the source Run is grey.
+- **How many jumps and how long is said before any run**, without solving the line: from the pull the wires were strung with. It
+  gives the same number of jumps as the count after the solve and, on the example line, the same time within a factor of 2 (tested).
+- **While it runs** the footer has the share done and the time left; Stop ends the calculation itself.
+- **The 3D view draws the wire at the moment it comes nearest** to another one, with that distance, as the wire that is judged. The
+  greatest height of each place is a thin line beside it: alone it looked safe next to a wire the swing comes near, since the wire is
+  not highest where it is nearest. On the example line one span comes within 7.9 m of the wire beside it where its greatest heights stay
+  11.3 m away. Drawn for the nearest wire of the same span and for every distance too short, each at its own moment.
+- **Heights and pulls are in tables of their own**, for information: no rule judges them, and the window says so.
+- **A saved run** holds the wire at that moment too. One saved before is read as before, and draws the greatest heights only.
+
 ## 2026-12-28 (nothing is computed on a ground out of date)
 
 Built, in active development (not approved yet). Guide:

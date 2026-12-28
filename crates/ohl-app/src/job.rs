@@ -18,6 +18,10 @@ thread_local! {
     pub static STOP_AT_ONCE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+/// What a run started that long ago says of how far it has got (none:
+/// nothing yet).
+type Told = dyn Fn(Duration) -> Option<crate::check_ui::Progress> + Send;
+
 /// A background computation and its last answer.
 pub struct Job<T> {
     running: Option<(Instant, Receiver<Result<T, String>>)>,
@@ -37,6 +41,9 @@ pub struct Job<T> {
     /// (objects × cases, as its window counts them): the next run's time
     /// is estimated from the last one ([`Job::estimate`]).
     pub run_units: usize,
+    /// How far the run under way has got, as it says itself
+    /// ([`Job::tell`]).
+    told: Option<Box<Told>>,
     /// How much the last answer computed (0: not counted).
     pub units: usize,
 }
@@ -67,6 +74,7 @@ impl<T> Default for Job<T> {
             generation: 0,
             cancel: None,
             run_units: 0,
+            told: None,
             units: 0,
         }
     }
@@ -131,6 +139,24 @@ impl<T: Send + 'static> Job<T> {
         self.running.as_ref().map(|(t, _)| t.elapsed())
     }
 
+    /// The next run says how far it has got: asked while it runs, every
+    /// frame its footer is drawn.
+    pub fn tell(
+        &mut self,
+        say: impl Fn(Duration) -> Option<crate::check_ui::Progress> + Send + 'static,
+    ) {
+        if self.running.is_none() {
+            self.told = Some(Box::new(say));
+        }
+    }
+
+    /// How far the run under way has got (none: nothing runs).
+    pub fn progress(&self) -> Option<crate::check_ui::Progress> {
+        let elapsed = self.elapsed()?;
+        let told = self.told.as_ref().and_then(|say| say(elapsed));
+        Some(told.unwrap_or_else(|| crate::check_ui::Progress::elapsed(elapsed)))
+    }
+
     /// A cancel token for the next run ([`Job::start`]): Stop cancels it;
     /// a computation that checks it (a budget's token) ends early.
     pub fn cancel_token(&mut self) -> ohl_core::budget::CancelToken {
@@ -153,6 +179,7 @@ impl<T: Send + 'static> Job<T> {
             t.cancel();
         }
         self.running = None;
+        self.told = None;
     }
 
     /// Runs `work` on its own thread (unless it runs already).
@@ -191,6 +218,7 @@ impl<T: Send + 'static> Job<T> {
         }
         self.result = Some(r);
         self.running = None;
+        self.told = None;
         self.cancel = None;
         self.generation += 1;
     }

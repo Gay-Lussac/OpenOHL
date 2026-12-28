@@ -6,6 +6,12 @@ the other wires of its span. This page explains the window setting by
 setting; its **Ice shedding: user guide ↗** opens it. The method in
 detail, with its sources: [theory › Ice shedding](../theory/ice-shedding.md).
 
+A rule takes one of two methods. The **simplified** one, the default, raises the
+wire by a factor and takes a second or two. The other one **[follows the wire
+over time](#followed-over-time)**: it shows how the wire swings aside, how hard it
+pulls and when, and takes from seconds to many minutes
+([how long](#how-long-it-takes)).
+
 ## What it answers
 
 **When the ice falls off a span at once, does the wire that jumps up keep
@@ -27,7 +33,7 @@ the clearance c after the jump to the wire above (schematic).*
 *The window as it opens (Setup tab), on the example line with the
 example's rule file (invented factors).*
 
-## How it works, step by step
+## How the simplified method works, step by step
 
 1. **The iced cases.** Each rule names its iced weather cases (none
    named: every case with ice; a case without ice is skipped). The line
@@ -115,7 +121,7 @@ to set), **Duplicate**, **Remove**, **Move up**, **Move down**. Each row:
 | **Iced cases** | names | every case with ice | the project's cases (and groups) | the cases the wire sheds its ice in; a case without ice is skipped. Each case named is solved once (per calculation) | [The static rise](../theory/ice-shedding.md#the-static-rise) |
 | **Bare case** | name | the iced case without its ice | *the iced case without its ice*, or a case of the project | gives the bare wire's weight (one span) or the bare line (every span); the default keeps the iced case's temperature and wind | [The static rise](../theory/ice-shedding.md#the-static-rise) |
 | **Calculation** | — | each section's own | initial, creep, load or max sag, by ruling span or finite elements | how the wires are solved for this rule (the shared choice: [The wires' calculation](desktop-app.md#check-windows-setup-and-results)); another calculation solves the cases once more | [Weather cases in the calculations](../theory/sagtension.md#weather-cases-in-the-calculations) |
-| **Method** | — | simplified (static rise × rebound factor) | simplified | a rule file can ask for the wire [followed over time](#followed-over-time) with `method = "dynamic"`; the window runs such a rule, and cannot choose it yet | [Ice shedding](../theory/ice-shedding.md) |
+| **Method** | — | simplified (static rise × rebound factor) | simplified; dynamic (the wire followed over time) | simplified: the wire is raised by k times its rise, straight up, in a moment. Dynamic: the wire is followed from the moment the ice falls, up and aside, with no factor; far longer ([how long](#how-long-it-takes)). It then has the fields **Damping** instead of the next two ([below](#its-settings)) | [Followed over time](../theory/ice-shedding.md#followed-over-time) |
 | **Spans shedding** | — | one span alone (tension held) | one span alone; every span of the wire (bare case solved) | one span alone: the largest rise at rest, one solve per iced case; every span: the bare line solved too (one solve more per iced case), a smaller rise and a larger clearance shown after the jump — with the factor 2 too large a one, **NOT ON THE SAFE SIDE** ([why](../theory/ice-shedding.md#the-factor-2-is-no-upper-bound)) | [The static rise](../theory/ice-shedding.md#the-static-rise) |
 | **Rebound factor k** | — | 2 | 0 to 10 (above 0 to run) | the jump is k × the rise: k = 1 is the bare wire at rest, a larger k a higher jump and a smaller clearance after it. 2 is a starting value (one mass on a spring, undamped), neither a published factor nor an upper bound: give the one of the method you design to | [The factor 2 is no upper bound](../theory/ice-shedding.md#the-factor-2-is-no-upper-bound) |
 | **Distance** | m | 0 (to set) | **One distance**; **Table by voltage** (rows of voltage and distance: **+ Add row**, **×** to remove one, **Sort by voltage**); **Base + per kV** | the clearance required after the jump: a larger distance, more pairs fail. Its preview at the line's voltages beside it | [The clearance](../theory/ice-shedding.md#the-clearance) |
@@ -130,12 +136,13 @@ Under the fields, the **(?)** says what each setting does to the result
 **Use local conditions** (the structures' local wind and ice on their
 spans, each case solved again: [Local conditions](weather.md#local-conditions)),
 the line saying what a run will do (spans, cases, the time measured on
-the last run), **Run** and **Stop**
+the last run; for wires followed over time, the jumps and about how long they
+take, before any run), **Run** and **Stop**
 ([The Run footer](desktop-app.md#check-windows-the-run-footer)).
 
 ## The results
 
-![The Ice shedding window, Results tab after a run on the example line: the verdict, in red what is not on the safe side (a line above the box counts them: "5 notes in red, scroll"), the other notes folded, the table of every pair with its span, other wire, rule, case, rise, jump, before, after, required, where and verdict, and Save in Performed checks below](../images/analyses/ice-shedding-results.png)
+![The Ice shedding window, Results tab after a run on the example line: the verdict, in red what is not on the safe side (a line above the box counts them: "6 notes in red, scroll"), the other notes folded, the table of every pair with its span, other wire, rule, case, rise, jump, before, after, required, where and verdict, and Save in Performed checks below](../images/analyses/ice-shedding-results.png)
 
 *The Results tab after a run on the example line (every row shown): the
 branch S3 leaves T3 1.2 m from S2's wire, so its first span fails against
@@ -163,6 +170,8 @@ one row per span × other wire × rule × case, the smallest margin first:
 | **After [m]** | m | the clearance with the wire jumped (red below the distance) | surface to surface, the jumped wire bare |
 | **Required [m]** | m | the rule's distance at the pair's voltage | — |
 | **At [%]** | % | where along the span, in plan, the clearance after is smallest | — |
+| **Shed** | — | only with wires followed over time: the spans that shed when it comes nearest | the worst of each span alone and every span ([Which spans shed](../theory/ice-shedding.md#which-spans-shed)) |
+| **Time [s]** | s | only with wires followed over time: when that is, after the ice fell | — |
 | **Verdict** | — | pass or fail | After ≥ Required |
 
 **Group by** rule, case or span; **Export CSV…** writes the rows shown;
@@ -180,7 +189,8 @@ click (*Replace it*).
 
 ## What is conservative and what is not
 
-From the [theory](../theory/ice-shedding.md):
+From the [theory](../theory/ice-shedding.md), for the simplified method; what
+the wire followed over time leaves out is [there](../theory/ice-shedding.md#what-it-leaves-out):
 
 - **Conservative**: one span alone holds its iced tension — the largest
   rise at rest; a wire above that sheds as well is kept iced (lowest, closest); a
@@ -228,6 +238,114 @@ From the [theory](../theory/ice-shedding.md):
 - No factor and no distance come from a regulation here: the factor is
   the published method's, the distance your regulation's.
 
+## Followed over time
+
+*Built 2026-12-28, in active development (not approved yet).* With a rule's
+**Method** on *dynamic*, the wire is not raised by a factor: it is followed from
+the moment the ice falls, as it jumps, swings and falls back.
+
+![Two wires side by side seen along the line at mid-span: the path of the wire that shed its ice, its greatest height, the place where it is nearest to the wire beside it, lower and at another moment, and the simplified method straight up](../images/theory/ice-jump-aside.svg)
+
+*Why it is worth its time: the wire also swings aside, and where it is highest it
+is not nearest (schematic).*
+
+**When to take it**: wires side by side, a distance that is just kept, or where
+you need the pulls on the strings. The simplified method moves the wire up only
+and is NOT ON THE SAFE SIDE for wires side by side.
+
+**What is calculated**: each span of a section shedding alone, and every span at
+once; both again where marker balls or weights on a span carry ice (it falls, or
+it stays). For each distance, height and pull the worst of them counts. The method:
+[theory › Followed over time](../theory/ice-shedding.md#followed-over-time).
+
+### Its settings
+
+![The Setup tab with a rule followed over time: the Method on dynamic, the Damping tick, no spans shedding and no factor; in the footer the number of jumps and about how long they take](../images/analyses/ice-shedding-over-time-setup.png)
+
+| Field | Unit | Default | Range | What it does — what changes in the result | Theory |
+|---|---|---|---|---|---|
+| **Damping** | — | not ticked: none | ticked: a value of your own | not ticked: nothing slows the wire, the jump is the highest (conservative). Ticked: the two fields below, and the results name your value | [The motion](../theory/ice-shedding.md#the-motion) |
+| **Of the critical one** | % | 0 | 0 to 99 | how much of the critical damping the slowest swing has; a larger value, a lower jump, and swings that die out. On the example line (glaze ice) 2 % brought the highest jump of a span shedding alone down by 3 to 7 %. A run takes about as long, or longer where the wire can then be followed for more swings | [The motion](../theory/ice-shedding.md#the-motion) |
+| **Its source** | text | empty (to give) | any text | where the value comes from: **Run** stays grey without it. It is written into the results: they are as good as this value | — |
+
+**Spans shedding** and **Rebound factor k** are gone: every pattern is calculated,
+and no factor is used. The other fields are those of the simplified method.
+
+### How long it takes
+
+The line beside **Run** says before the run how many jumps there are and about how
+long they take on this computer, from the pull the wires were strung with. While
+it runs a bar shows how far it has got and how long is left; **Stop** ends it at
+once and keeps the results before.
+
+What to expect of one section, in one iced case and by one rule, on a computer with ten
+cores (worked out as the window does, for a wire whose stiffness EA is 1000 times its
+pull; a wire that goes slack takes the longer time):
+
+| Spans of the section | Jumps | About |
+|---|---|---|
+| 4 | 5 | 1 to 3 s |
+| 8 | 9 | 1 to 7 s |
+| 16 | 17 | 4 to 22 s |
+| 40 | 41 | 20 s to 2 min |
+
+Every phase and earth wire is a section of its own, so a whole line takes that many
+times over: thirty wires of 16 spans, 2 to 11 min a case.
+
+The time grows with the square of the number of spans of a section (each span
+is one jump more, and each jump has all the spans), with the iced cases and with
+the rules. To shorten it: name the iced cases that count, the wires in **Wires
+that shed**, the sections in **2 Scope**. None of that changes what the others
+give.
+
+### Its results
+
+![The Results tab after a run over time: the verdict with the spans that shed and the moment, the choice between Distances, Heights and pulls of the wires and Pulls of the strings, the table with its columns Shed and Time](../images/analyses/ice-shedding-over-time-results.png)
+
+The verdict and the table are those [above](#the-results), with the columns
+**Shed** and **Time [s]**. *After* is the least distance at any moment. Above the
+table you choose what it shows:
+
+- **Distances**: each wire against the others, judged by the rules.
+- **Heights and pulls of the wires**, per span: **Highest** (above its place with
+  the ice), **Aside** (in plan), the pull of one wire **with the ice** and its
+  **largest**, each with the spans that shed and the moment.
+- **Pulls of the strings**, per string: its pull **with the ice** and its
+  **largest**, and its force on the structure at that moment (**East**, **North**,
+  **Up**; below 0 it pulls down). The whole phase's for a bundle.
+
+The last two are for information: no rule judges them. Take the largest pulls to
+the strings' and the structures' own checks by hand. Where the pulls do not
+prove themselves, `-` stands there and the notes say so. Each table has its own
+**Export CSV…**.
+
+A run saved in Performed checks keeps all of it.
+
+### In the 3D view
+
+![Span 2 of S2 on the example line from above: the wire at the moment it comes nearest to the wire beside it, with that distance, and the thin line of its greatest heights](../images/analyses/ice-shedding-over-time-3d.png)
+
+*From above, span 2 of S2 on the example line (an invented distance of 8 m): the
+greatest heights (thin yellow) stay near the wire's own place, 11.3 m from the
+wire beside it. The wire itself (red) comes within 7.9 m, 55 s after the drop.*
+
+The layer *Ice shedding (jumped wires)* draws for each span:
+
+- **thick, orange or red**: the wire at the moment it comes nearest to a wire of its
+  own span (none there: of a neighbouring one), and the distance to it; red when it is
+  too short. Of several such wires, the one with the smallest margin;
+- **thick, red**: the same for every other distance too short, each at its own moment;
+- **thin, yellow**: the greatest height of each place, reached at different
+  moments. The wire never hangs in this shape.
+
+A span that comes nearer to no other wire has its greatest heights only.
+
+### What to do when it says NOT ALL CHECKED
+
+A section it does not take, or a jump that does not prove itself, is named with
+the reason. Take the simplified method for it, in a rule of its own on those
+wires, with a margin on the distance.
+
 ## Without the window
 
 `ohl ice-shedding` runs the same check from a rule file:
@@ -272,11 +390,7 @@ distance = "2 m"            # Distance, or { by_voltage = [[110, "1 m"], [245, "
 # targets = { circuits = ["North"] }   # Wires that shed (default: every wire)
 ```
 
-### Followed over time
-
-*Built 2026-12-27, in active development (not approved yet).* With
-`method = "dynamic"` the jump is not the rise times a factor: the wire is
-followed from the moment the ice falls.
+The wire followed over time:
 
 ```toml
 [[ice_shedding_rule]]
@@ -287,27 +401,11 @@ distance = "2 m"
 # damping = { percent = 0.5, source = "where the value comes from" }
 ```
 
-- **What is calculated**: each span of a section shedding alone, and every
-  span at once; both again where marker balls or weights on a span carry ice
-  (it falls, or it stays). `factor` and `shedding` are not used.
-- **How long it takes**: `ohl ice-shedding` says before it starts how many
-  jumps there are and about how long they take, then every 5 s how far it has
-  got. The time grows with the square of the spans of a section: name the
-  cases and the wires you need.
-- **The result**: for each distance the worst of them, with the spans that
-  shed and the moment (`shed` and `time_s`, two columns more at the end of the
-  CSV). Below the table, for each section: how high and how far aside each span
-  comes, the wire's largest pull, and each string's with its direction on the
-  structure. Where the pulls do not prove themselves, the heights are shown and
-  the pulls are not, and the result says so.
-- **NOT ALL CHECKED**: a section it does not take, or a jump that does not
-  prove itself, is named with the reason, and the exit status is 3 if nothing
-  else fails. Take the simplified method there.
-- **`damping`**: percent of the critical damping at the slowest swing; it
-  lowers the jump. Left out: no damping, the jump the highest.
-
-What it leaves out, and what makes it safe: [theory › Followed over
-time](../theory/ice-shedding.md#followed-over-time).
+`ohl ice-shedding` then says before it starts how many jumps there are and about
+how long they take, and every 5 s how far it has got. Below its table, for each
+section: how high and how far aside each span comes, the wire's largest pull, and
+each string's with its direction on the structure. `shed` and `time_s` are two
+columns more at the end of the CSV.
 
 The `[check]` table keeps the window's scope (`circuits`, `routes`,
 `alignments`, `sections`) and **Use local conditions** (`local`); the

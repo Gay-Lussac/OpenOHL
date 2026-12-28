@@ -213,9 +213,13 @@ asks for it with `method = "dynamic"`, in `ohl ice-shedding` too. Each span
 of a section shedding alone and every span at once are calculated, and the
 worst is taken for each distance; points and objects on the spans are
 taken; what has no result leaves the check NOT ALL CHECKED. The simplified
-method stays the default. Still open: choosing it in the window, with the
-estimate, the progress and the 3D envelope; its full theory and guide
-pages; and then the factor of the simplified method.*
+method stays the default. Third part, built 2026-12-28: the window has it, with
+the jumps and their time said before Run, how far a run has got, the spans that
+shed and the moment of each row, the heights and pulls, and in 3D the wire where
+it comes nearest besides its greatest heights; [guide](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/ice-shedding.md#followed-over-time),
+[theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/ice-shedding.md#followed-over-time).
+Still open: the factor of the simplified method, from trials with the program
+itself; a measured jump to check against.*
 > **Decision (2026-12-06):** "Unless it's very critical go ahead with
 > recommendations" — on the help review's questions 9 and 10.
 

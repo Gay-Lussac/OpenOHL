@@ -28,7 +28,7 @@ pub struct Beside<'a> {
 }
 
 /// The nearest a span came to something.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Nearest {
     /// The distance, m, axis to axis: less what the wire can move between
     /// two looks.
@@ -39,6 +39,8 @@ pub struct Nearest {
     pub places: [V3; 2],
     /// The share of the span's wire where it is.
     pub at: f64,
+    /// The wire of the span then.
+    pub shape: Vec<V3>,
 }
 
 /// One bar as last measured.
@@ -88,6 +90,7 @@ impl<'a> Watch<'a> {
                     time: 0.0,
                     places: [[0.0; 3]; 2],
                     at: 0.0,
+                    shape: nodes.iter().map(|&n| start[n]).collect(),
                 };
                 let bars = nodes
                     .windows(2)
@@ -96,12 +99,9 @@ impl<'a> Watch<'a> {
                         let ends = [start[n[0]], start[n[1]]];
                         let (distance, places) = (b.distance)(ends[0], ends[1]);
                         if distance < nearest.distance {
-                            nearest = Nearest {
-                                distance,
-                                time: 0.0,
-                                places,
-                                at: share(i, nodes.len(), ends, places[0]),
-                            };
+                            nearest.distance = distance;
+                            nearest.places = places;
+                            nearest.at = share(i, nodes.len(), ends, places[0]);
                         }
                         Bar {
                             ends,
@@ -137,6 +137,8 @@ impl<'a> Watch<'a> {
             *moved = norm(sub(*at, *before));
         }
         for p in &mut self.pairs {
+            // Nearest now (true) or at the last look: its shape is kept.
+            let mut nearer = None;
             for (i, (bar, n)) in p.bars.iter_mut().zip(p.nodes.windows(2)).enumerate() {
                 let way = self.moved[n[0]].max(self.moved[n[1]]);
                 bar.floor -= way;
@@ -169,12 +171,18 @@ impl<'a> Watch<'a> {
                     } else {
                         (self.then, old, old_places)
                     };
-                    p.nearest = Nearest {
-                        distance,
-                        time,
-                        places,
-                        at: share(i, p.nodes.len(), ends, places[0]),
-                    };
+                    p.nearest.distance = distance;
+                    p.nearest.time = time;
+                    p.nearest.places = places;
+                    p.nearest.at = share(i, p.nodes.len(), ends, places[0]);
+                    nearer = Some(now <= was);
+                }
+            }
+            if let Some(is_now) = nearer {
+                let nodes = if is_now { at } else { &self.before };
+                let shape = p.nearest.shape.iter_mut();
+                for (kept, &n) in shape.zip(p.nodes) {
+                    *kept = nodes[n];
                 }
             }
         }
@@ -187,7 +195,7 @@ impl<'a> Watch<'a> {
 
     fn keep(&mut self) {
         self.kept
-            .push(self.pairs.iter().map(|p| p.nearest).collect());
+            .push(self.pairs.iter().map(|p| p.nearest.clone()).collect());
     }
 
     /// The nearest up to each mark, in the order of what stands still.
@@ -246,10 +254,13 @@ mod tests {
                 w.look(k as f64, &at(k as f64 - offset));
             }
             let kept = w.done();
-            let last = kept[1][0];
+            let last = &kept[1][0];
             assert!(last.distance <= 1.0 && last.distance >= 0.5, "{last:?}");
             assert!((last.time - 3.0 - offset).abs() <= 0.5 + 1e-9, "{last:?}");
             assert!((last.at - 0.25).abs() < 1e-9, "{last:?}");
+            // The shape is the wire's at that moment: the place lies on it.
+            assert_eq!(last.shape, at(last.time - offset), "{last:?}");
+            assert_eq!(last.places[0][2], last.shape[0][2], "{last:?}");
             // Up to the first mark it was 2 m below at the least.
             assert!(kept[0][0].distance > 1.5, "{:?}", kept[0][0]);
         }

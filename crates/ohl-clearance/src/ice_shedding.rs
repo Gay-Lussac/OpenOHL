@@ -109,7 +109,7 @@ pub const SIDEWAYS_NOTE: &str = "NOT ON THE SAFE SIDE: the simplified method mov
     only. Left out: after the drop it also swings aside, without wind too (where its strings \
     hang at an angle, up and down turns into sideways). Unsafe: wires side by side can come \
     closer than shown: 7.9 m where this method shows 11.3 m, on an invented line. To be safe: a \
-    margin on the distance, or the wire followed over time (method = \"dynamic\" in the rule).";
+    margin on the distance, or the wire followed over time (the rule's method \"dynamic\").";
 
 /// The note on a rule's rebound factor: the default one (decided
 /// 2026-12-06: kept, said in the results) is not on the safe side
@@ -749,6 +749,12 @@ pub struct JumpedSpan {
     pub points: Vec<P3>,
     /// A clearance of it below the requirement.
     pub short: bool,
+    /// Followed over time: where it comes nearest to another wire — each
+    /// distance too short, and of the wires of its own span the one with the
+    /// smallest margin (none: the simplified method, or no other wire it
+    /// comes closer to).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub nearest: Vec<over_time::ComesNearest>,
 }
 
 /// The result of a check.
@@ -1011,6 +1017,7 @@ fn check_pairs(
             span: j.wire.span,
             points: jumped,
             short,
+            nearest: Vec::new(),
         });
     }
     Ok((rows, drawn, unchanged, beyond))

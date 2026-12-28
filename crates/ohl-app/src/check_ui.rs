@@ -2655,6 +2655,8 @@ pub fn run_footer(
 pub struct Plan {
     pub what: String,
     pub units: usize,
+    /// How long it takes, known before any run (none: from the last run).
+    pub time: Option<String>,
 }
 
 impl Plan {
@@ -2663,16 +2665,18 @@ impl Plan {
         Self {
             what: what.into(),
             units,
+            time: None,
         }
     }
 
     /// The footer's line: what, about how long (from the last run of
     /// `job`, else measured on the first), and the last run's time.
     pub fn words<T: Send + 'static>(&self, job: &crate::job::Job<T>) -> String {
-        let time = match job.estimate(self.units) {
-            Some(s) => format!(" — {} (from the last run)", plan_duration(s)),
-            None if self.units > 0 => " — time measured on the first run".into(),
-            None => String::new(),
+        let time = match (&self.time, job.estimate(self.units)) {
+            (Some(known), _) => format!(" — {known}"),
+            (None, Some(s)) => format!(" — {} (from the last run)", plan_duration(s)),
+            (None, None) if self.units > 0 => " — time measured on the first run".into(),
+            (None, None) => String::new(),
         };
         let last = job
             .took
@@ -2748,7 +2752,7 @@ pub fn job_footer<T: Send + 'static>(
 ) -> bool {
     let units = plan.as_ref().map_or(0, |p| p.units);
     let f = RunFooter {
-        running: job.elapsed().map(Progress::elapsed),
+        running: job.progress(),
         why_not,
         hover,
         scope,
