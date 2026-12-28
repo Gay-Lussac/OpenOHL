@@ -730,7 +730,7 @@ fn points_that_end_beside_the_wires_are_said() {
         assert!(there <= 9.0 && there > 3.0, "{there} {text}");
     }
     // The tree check.
-    let (_, text) = d.run(&[
+    let (code, text) = d.run(&[
         "lidar",
         "vegetation",
         "l.ohl.json",
@@ -743,6 +743,7 @@ fn points_that_end_beside_the_wires_are_said() {
         "--clearance",
         "5",
     ]);
+    assert_eq!(code, 3, "{text}");
     assert!(
         text.contains("without any point nearer to 1 span than the 5."),
         "{text}"
@@ -904,9 +905,8 @@ fn lost_files_are_named_with_every_result_until_they_are_in() {
         text.contains("b.las") && text.contains("gone on without"),
         "{text}"
     );
-    for (k, (code, text)) in results().into_iter().enumerate() {
-        // (The tree check has no status of its own for it.)
-        assert_eq!(code, if k == 3 { 0 } else { 3 }, "{text}");
+    for (code, text) in results() {
+        assert_eq!(code, 3, "{text}");
         assert!(
             text.contains("NOT ON THE SAFE SIDE: the LiDAR points of 1 file(s)"),
             "{text}"
@@ -945,13 +945,102 @@ fn lost_files_are_named_with_every_result_until_they_are_in() {
     // They are found again: the tree is, too.
     let (code, text) = import("b.las");
     assert_eq!(code, 0, "{text}");
-    for (code, text) in &results()[..2] {
+    let found = results();
+    for (code, text) in [&found[0], &found[1], &found[3]] {
         assert_eq!(*code, 1, "{text}");
         assert!(!text.contains("missing: "), "{text}");
     }
     let (text, svg) = sheet("found", &["--page", "A3"]);
     assert!(!text.contains("missing: "), "{text}");
     assert!(!svg.is_empty() && svg.iter().all(|s| !s.contains("NOT ALL CHECKED")));
+}
+
+/// `ohl lidar vegetation` ends as the clearance commands do: 1 with a tree
+/// too near, whatever else is left out; 3 with none, where the falling trees
+/// have no ground to stand on, the cloud no point of the classes, or a
+/// section no solution; 2 for an error. Each ended with 0 before, an error
+/// with 1.
+#[test]
+fn the_tree_check_ends_with_a_status() {
+    let d = Dir::new("trees");
+    d.write("l.ohl.json", &line(&[&[0.0, 300.0]], &[0.0]));
+    d.write("w.ohlwc", CASES);
+    let budget = ohl_core::budget::Budget::new();
+    let ground: Vec<_> = (-20..=120)
+        .flat_map(|i| (-25..=25).map(move |j| [3.0 * f64::from(i), 3.0 * f64::from(j)]))
+        .map(|[x, y]| point(x, y, 0.0, 2))
+        .collect();
+    let trees = |line: &str, points: &[ohl_lidar::LidarPoint], more: &[&str]| {
+        ohl_lidar::classify::write_las(&d.0.join("c.las"), points, &budget).unwrap();
+        let check = ["lidar", "vegetation", line, "--lidar", "c.las"];
+        let still = ["--weather", "w.ohlwc", "--case", "still"];
+        d.run(&[&check[..], &still, &["--clearance", "5"], more].concat())
+    };
+    let with = |tree: ohl_lidar::LidarPoint| [&ground[..], &[tree]].concat();
+    let (low, near) = (point(150.0, 0.0, 1.0, 5), point(150.0, 3.0, 25.0, 5));
+    let marked = "NOT CHECKED, NOT ON THE SAFE SIDE: ";
+    let (code, text) = trees("l.ohl.json", &with(low), &["--fall-in"]);
+    assert_eq!(code, 0, "{text}");
+    assert!(!text.contains("NOT CHECKED"), "{text}");
+    let (code, text) = trees("l.ohl.json", &with(near), &["--fall-in"]);
+    assert_eq!(code, 1, "{text}");
+    // No ground: the falling trees are left out, only where asked for.
+    let (code, text) = trees("l.ohl.json", &[low], &["--fall-in"]);
+    assert_eq!(code, 3, "{text}");
+    assert!(text.contains(&format!("{marked}trees that could fall")));
+    assert!(text.contains("; NOT ALL CHECKED: see the"), "{text}");
+    assert_eq!(trees("l.ohl.json", &[near], &["--fall-in"]).0, 1);
+    // No point of the class.
+    let (code, text) = trees("l.ohl.json", &ground, &[]);
+    assert_eq!(code, 3, "{text}");
+    assert!(
+        text.contains(&format!("{marked}no vegetation points")),
+        "{text}"
+    );
+    // The points counted, held or not: the same status in batches.
+    for held in ["0", "1"] {
+        let held = ["--held-points", held];
+        let (code, text) = trees("l.ohl.json", &ground, &held);
+        assert_eq!(code, 3, "{text}");
+        assert!(
+            text.contains(&format!("{marked}no vegetation points")),
+            "{text}"
+        );
+        for (tree, status) in [(low, 0), (near, 1)] {
+            let two = [&with(low)[..], &[tree]].concat();
+            let (code, text) = trees("l.ohl.json", &two, &held);
+            assert_eq!(code, status, "{text}");
+            assert!(!text.contains("NOT CHECKED"), "{text}");
+        }
+    }
+    // A section without a solution: strung with 1 N.
+    let bad = line(&[&[0.0, 300.0], &[2000.0, 2300.0]], &[0.0]);
+    let mut bad: Value = serde_json::from_str(&bad).unwrap();
+    bad["sections"][1]["stringing"]["horizontal_tension"] = json!(1.0);
+    d.write("bad.ohl.json", &bad.to_string());
+    trees("l.ohl.json", &with(low), &[]);
+    let cables = root().join("libraries/cables").display().to_string();
+    let out = common::ohl_watched(
+        &d.0,
+        &[
+            "lidar",
+            "vegetation",
+            "bad.ohl.json",
+            "--lidar",
+            "c.las",
+            "--weather",
+            "w.ohlwc",
+            "--library",
+            &cables,
+        ],
+    );
+    let (code, text) = (out.status.code(), common::text(&out));
+    assert_eq!(code, Some(3), "{text}");
+    assert!(
+        text.contains(&format!("{marked}case \"still\"")) && text.contains("section R1 not solved"),
+        "{text}"
+    );
+    assert_eq!(trees("gone.ohl.json", &with(low), &[]).0, 2);
 }
 
 /// 1 N typed for 1000 N (2026-12-29): the section's wire hangs many

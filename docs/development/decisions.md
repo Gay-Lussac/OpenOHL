@@ -111,6 +111,21 @@ default factor stays 2; which one it should be is still to be decided.
   ones. The jump over the rise at rest, another measure, is up to 4.2 and 15.2 with every span (before "2.0 to 5.4", from a coarser calculation).
 - **Followed over time** the notes said that a span alone came higher for nearly every span. They now say that this holds for equal spans only.
 
+## 2026-12-28 (the tree check ends with a status)
+
+Built, in active development (not approved yet).
+[Guide](../user-guide/vegetation.md#without-the-window).
+
+- **`ohl lidar vegetation` ends as the clearance commands do**
+  ([the four codes](../user-guide/getting-started.md#what-a-checks-exit-status-says)): 1 with a tree too near or one that could fall
+  onto a wire, 3 with none but something not checked, 2 for an error. Before: 0 whatever it found, 1 for an error. **Scripts that expect 0
+  with trees found, or take 1 for a failed run, have to change.**
+- **Two things are said now as NOT CHECKED:** a cloud without a point of the vegetation classes (an unsorted cloud looks like a line
+  without trees), and with `--fall-in` a cloud without ground.
+- **A section that did not solve** is said as NOT CHECKED in the positions of the wires themselves. So it is red in the window too, and
+  the report of the danger trees does not pass with it; it stood among the plain notes there, under a green line.
+- **Not asked is not left out:** without `--fall-in` the status says nothing of falling trees. The report does.
+
 ## 2026-12-28 (sheets say what LiDAR points they are without)
 
 Built, in active development (not approved yet). Guide:

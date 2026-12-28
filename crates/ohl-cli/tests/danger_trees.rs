@@ -117,8 +117,9 @@ fn danger_trees_with_swing_arc_ice_and_isoclearance_lines() {
         .output()
         .unwrap();
     let stdout = String::from_utf8_lossy(&out.stdout);
-    assert!(
-        out.status.success(),
+    assert_eq!(
+        out.status.code(),
+        Some(1),
         "{stdout}\n{}",
         String::from_utf8_lossy(&out.stderr)
     );
@@ -185,8 +186,9 @@ fn danger_trees_with_swing_arc_ice_and_isoclearance_lines() {
         .output()
         .unwrap();
     let stdout = String::from_utf8_lossy(&out.stdout);
-    assert!(
-        out.status.success(),
+    assert_eq!(
+        out.status.code(),
+        Some(1),
         "{stdout}\n{}",
         String::from_utf8_lossy(&out.stderr)
     );
@@ -221,7 +223,7 @@ fn danger_trees_with_swing_arc_ice_and_isoclearance_lines() {
             .output()
             .unwrap();
         (
-            out.status.success(),
+            out.status.code() == Some(1),
             String::from_utf8_lossy(&out.stdout).into_owned(),
         )
     };
@@ -274,7 +276,7 @@ fn danger_trees_with_swing_arc_ice_and_isoclearance_lines() {
             .output()
             .unwrap();
         let stdout = String::from_utf8_lossy(&out.stdout);
-        assert!(out.status.success(), "{stdout}");
+        assert_eq!(out.status.code(), Some(1), "{stdout}");
         assert!(stdout.contains(&format!("work sites: {n} of ")), "{stdout}");
         assert!(stdout.contains("  site 1: "), "{stdout}");
         let table = std::fs::read_to_string(&sites).unwrap();
@@ -321,15 +323,16 @@ fn danger_trees_with_swing_arc_ice_and_isoclearance_lines() {
             .unwrap()
     };
     let out = maps("--shapefile", &zip);
-    assert!(
-        out.status.success(),
+    assert_eq!(
+        out.status.code(),
+        Some(1),
         "{}",
         String::from_utf8_lossy(&out.stderr)
     );
     assert!(std::fs::read(&zip).unwrap().starts_with(b"PK"));
     let out = maps("--kml", &kml);
     let e = String::from_utf8_lossy(&out.stderr).into_owned();
-    assert!(!out.status.success());
+    assert_eq!(out.status.code(), Some(2));
     assert!(
         e.contains("--kml: ") && e.contains("coordinate system"),
         "{e}"
@@ -353,7 +356,7 @@ fn danger_trees_with_swing_arc_ice_and_isoclearance_lines() {
             .unwrap();
         let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
         let stderr = String::from_utf8_lossy(&out.stderr);
-        assert!(out.status.success(), "{stdout}\n{stderr}");
+        assert_eq!(out.status.code(), Some(1), "{stdout}\n{stderr}");
         let row = stdout
             .lines()
             .find(|l| l.trim_start().starts_with("S1 span 0"))
@@ -378,7 +381,7 @@ fn danger_trees_with_swing_arc_ice_and_isoclearance_lines() {
         .output()
         .unwrap();
     let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(!out.status.success());
+    assert_eq!(out.status.code(), Some(2));
     assert!(
         stderr.contains("--clearance") && stderr.contains("by_voltage needs at least one row"),
         "{stderr}"
@@ -464,8 +467,10 @@ fn points_checked_a_batch_at_a_time_give_the_same() {
             .output()
             .unwrap();
         let stdout = String::from_utf8(out.stdout).unwrap();
-        assert!(
-            out.status.success(),
+        // Trees too near: status 1.
+        assert_eq!(
+            out.status.code(),
+            Some(1),
             "{stdout}\n{}",
             String::from_utf8_lossy(&out.stderr)
         );

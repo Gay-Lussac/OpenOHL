@@ -25,6 +25,8 @@ use ohl_line::Line;
 use ohl_line::solve::SectionShape;
 use ohl_weather::{WeatherCase, WeatherCases};
 
+use crate::verdict::{Verdict, left_out_words};
+
 /// The line and where its libraries are.
 #[derive(Args, Clone)]
 pub struct ModelArgs {
@@ -1347,6 +1349,8 @@ struct VegetationRead {
     /// are checked, a batch at a time (2026-12-28: held, their memory grew
     /// with the survey).
     points: Option<Vec<VegetationPoint>>,
+    /// How many there are, held or not.
+    count: usize,
     /// The ground made of the ground points.
     terrain: Option<ohl_terrain::Terrain>,
     /// How far from the spans they were read, m.
@@ -1354,7 +1358,7 @@ struct VegetationRead {
 }
 
 /// Runs `ohl lidar vegetation`.
-pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
+pub fn vegetation(a: VegetationArgs) -> Result<Verdict, String> {
     let (mut line, library) = load(&a.model)?;
     let chosen = cases(&a.cases, &mut line)?;
     let (line, local) = crate::local::conditions(
@@ -1506,6 +1510,7 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
         }
         Ok(VegetationRead {
             points,
+            count,
             terrain,
             width,
         })
@@ -1520,9 +1525,6 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
         }
     })?;
     let spans = near.map(|n| n.spans());
-    if a.fall_in && found.terrain.is_none() {
-        println!("  no ground points: the fall-in check is left out");
-    }
     let t = Instant::now();
     if let Some((mode, spans)) = a.unbalanced_ice.zip(spans) {
         let solves = ohl_clearance::positions::add_unbalanced_ice(
@@ -1605,6 +1607,7 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
         VegetationCheck::with_positions(Arc::clone(&positions), &classes, params.clone());
     let VegetationRead {
         points: held,
+        count: vegetation_points,
         terrain,
         width,
     } = found;
@@ -1663,8 +1666,30 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
     if let Some(n) = check.too_tall_note() {
         println!("  warning: {n}");
     }
+    let no_ground = a.fall_in && terrain.is_none();
+    if no_ground {
+        println!(
+            "  {}: trees that could fall onto a wire: no ground points to take their height from. \
+             A tree outside the clearance can still reach a wire when it falls. Safe: ground \
+             points in the cloud (--ground-role)",
+            ohl_clearance::not_checked::MARK
+        );
+    }
+    // (A cloud whose vegetation has no class looks like a line without.)
+    let no_trees = (vegetation_points == 0).then(|| {
+        format!(
+            "{}: no vegetation points of the classes {classes:?} as far as the check looks: \
+             nothing is compared. Trees whose points have another class are not found. Safe: \
+             points sorted into classes, or --classes with those the trees have",
+            ohl_clearance::not_checked::MARK
+        )
+    });
+    if let Some(n) = &no_trees {
+        println!("  {n}");
+    }
     // What the page of --report says too.
     let mut said = local;
+    said.extend(no_trees);
     said.extend(ohl_clearance::solve_notes::of(
         &line,
         Some(&library),
@@ -1750,11 +1775,14 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
             params.buffer,
         ),
     };
+    // (The page says of itself that there is no ground.)
+    let left_out = ohl_clearance::not_checked::left_out(&said) + usize::from(no_ground);
     println!(
-        "{enc} points within {within}, {fall} points of trees that could fall in (root ball {}, allowance {:.2} m) — {points} points in {elapsed:.1?}, {:.2} µs a point",
+        "{enc} points within {within}, {fall} points of trees that could fall in (root ball {}, allowance {:.2} m) — {points} points in {elapsed:.1?}, {:.2} µs a point{}",
         params.root_ball,
         params.fall_allowance,
-        elapsed.as_secs_f64() * 1e6 / points.max(1) as f64
+        elapsed.as_secs_f64() * 1e6 / points.max(1) as f64,
+        left_out_words(left_out)
     );
     println!(
         "  work: {} point–span pairs, {} distances to positions, {} fall sectors, {} sheltered by the ground",
@@ -1894,7 +1922,11 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
             write(path, &text)?;
         }
     }
-    Ok(())
+    let found = results
+        .iter()
+        .filter(|r| r.encroaching + r.fall_in > 0)
+        .count();
+    Ok(Verdict::of(found, left_out))
 }
 
 /// Runs `ohl lidar fit-wires`.

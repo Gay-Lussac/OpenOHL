@@ -466,3 +466,16 @@ trees), each span's `from_structure` and `to_structure` beside it, and
 the work sites, the files for maps and the report with its
 cross-sections (`--sites`, `--kml`, `--shapefile`, `--report`):
 [Vegetation and danger trees](analyses.md#vegetation-and-danger-trees).
+
+Since 2026-12-28 (built, in active development, not approved yet) it ends as
+the other checks do
+([exit status](getting-started.md#what-a-checks-exit-status-says)): 0 with
+everything checked and no tree found, 1 with a tree too near or one that could
+fall onto a wire, 2 for an error, 3 with none found but not everything
+checked. Not checked are: a section that did not solve, places without points
+beside the wires, a cloud without a point of the vegetation classes, files of
+an import gone on without, trees without a base near a span, and with
+`--fall-in` every falling tree where there is no ground. Without `--fall-in`
+the falling trees are not asked for and do not count. Before, it ended with 0
+whatever it found, and with 1 for an error: **a script that expects 0 with
+trees found, or takes 1 for a failed run, has to change.**

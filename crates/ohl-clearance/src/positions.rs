@@ -3224,7 +3224,8 @@ pub fn solve_positions(
     for (j, job) in jobs.iter().enumerate() {
         for f in &solves.made[of_job[j]].failed {
             out.notes.push(format!(
-                "case \"{}\" ({}): {f}",
+                "{}: case \"{}\" ({}): {f}",
+                crate::not_checked::MARK,
                 job.solve.name,
                 job.kind.name()
             ));
@@ -3369,7 +3370,8 @@ pub fn solve_positions(
                 for m in &more {
                     for f in &m.failed {
                         out.notes.push(format!(
-                            "case \"{}\" ({:.0} Pa from the {}, a jumper's band): {f}",
+                            "{}: case \"{}\" ({:.0} Pa from the {}, a jumper's band): {f}",
+                            crate::not_checked::MARK,
                             case.name,
                             m.pressure,
                             m.side.as_str()
@@ -3803,7 +3805,8 @@ pub fn add_unbalanced_ice(
         failed.sort();
         failed.dedup();
         positions.notes.push(format!(
-            "unbalanced ice: {} solves left out ({})",
+            "{}: unbalanced ice: {} solves left out ({})",
+            crate::not_checked::MARK,
             jobs.len() - count,
             failed.join("; ")
         ));

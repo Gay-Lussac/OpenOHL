@@ -1217,7 +1217,10 @@ enum LidarCommand {
     /// filter), then vegetation classes by height above the ground.
     Classify(analysis_run::ClassifyArgs),
     /// Vegetation near the wires of each weather case: encroaching now and
-    /// after growth, and trees that could fall onto them.
+    /// after growth, and trees that could fall onto them. Exit status 0:
+    /// all checked, no tree too near and none that could fall in; 1: some;
+    /// 2: an error; 3: none found, but not all checked. (Before 2026-12-28
+    /// 0 with trees too near as well, and 1 for an error.)
     Vegetation(Box<analysis_run::VegetationArgs>),
     /// Catenaries fitted to the points of wire classes, span by span,
     /// compared with the model; the conductor temperature at the survey.
@@ -1643,7 +1646,7 @@ fn command() -> ExitCode {
         }) => report(analysis_run::classify(args)),
         Some(Command::Lidar {
             command: LidarCommand::Vegetation(args),
-        }) => report(analysis_run::vegetation(*args)),
+        }) => verdict::exit(analysis_run::vegetation(*args)),
         Some(Command::Lidar {
             command: LidarCommand::FitWires(args),
         }) => report(analysis_run::fit_wires(*args)),
