@@ -1350,13 +1350,16 @@ further optional export carries them:
   `hold-cone`, `hold-push`, `hold-shear`, `hold-face` (a comparison with
   tests); `section-chimney`, `-pressed`, `-shear`, `-ends`, `-heads`,
   `-lap`; `section-pad-below`, `-above`, `-shear`, `-around`,
-  `-below-ends`, `-above-ends`; `section-block`, `-pressed`, `-shear`,
-  `-ends`, `-heads`; and
+  `-below-ends`, `-above-ends`, `-below-laps`, `-above-laps`;
+  `section-block`, `-pressed`, `-shear`, `-ends`, `-heads`, `-laps`; and
   of the whole structure `section-beam`, `section-beam-shear`,
-  `section-beam-ends`. Those of the bars' ends give the bond stress needed
+  `section-beam-ends`, `section-beam-laps`. Those of the bars' ends give the bond stress needed
   (`τ_b` along the straight part, `τ_b,all` with the bent end), the pull
   `F`, the lengths `l` and `l_e` and the diameter: what a code needs for its
-  own length. A situation gets
+  own length. Those of the laps along the bars (`-laps`, 2026-12-28, only
+  where the file gives a lap) give `τ_b` along the lap, `F` and the lap
+  `l_p`; `pad_bars.piece`, `pad_bars.piece_lap` and the like are among the
+  `shape`'s values. A situation gets
   them **only where its `methods` name them**; empty means every method of
   the ground. They come as `comparison`, without a ratio: forces and
   stresses under the situation's factors. The first value of a case is the

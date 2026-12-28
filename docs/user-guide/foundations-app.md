@@ -583,9 +583,9 @@ On **Measures**, each part is added with **Add: …** and can be left out:
 |---|---|
 | **Stub of the leg** | The leg's own profile, read from the structure, or a name of the section library. Its length in the concrete, on with the leg's slope or straight down, a plate at its end. **Cleats**: profile, length, on which flange, depth, how many below each other, bolts. **Bond counted on**: empty, the cleats and the plate carry all, which is the safe side. |
 | **Base plate** | Rectangular or round, thickness, grout. **Anchor bolts** in rows, on a circle or one by one; length in the concrete; held at the end by a plate, a nut or a hook. **Shear key**. |
-| **Bars of the chimney**, **of the block** | Cover, grade, upright bars by number (8: one in each corner of a square and one on each side), a bent end at the bottom, a bend or a hook at the top, starter bars out of the pad, the radius of the bends, links by spacing. |
-| **Bars of the pad** | Four layers: below and above, along and across the line, by spacing or number, with bends or hooks at the ends and their radius. |
-| **Bars of the beams** | Upper and lower bars, links, how far they go on into the footings, bends or hooks there, which beams' bars lie over the others' where they meet. |
+| **Bars of the chimney**, **of the block** | Cover, grade, upright bars by number (8: one in each corner of a square and one on each side), a bent end at the bottom, a bend or a hook at the top, starter bars out of the pad, the radius of the bends, links by spacing; of a block [the laps](#laps-along-the-bars). |
+| **Bars of the pad** | Four layers: below and above, along and across the line, by spacing or number, with bends or hooks at the ends and their radius; [the laps](#laps-along-the-bars). |
+| **Bars of the beams** | Upper and lower bars, links, how far they go on into the footings, bends or hooks there, which beams' bars lie over the others' where they meet; [the laps](#laps-along-the-bars). |
 | **Rings round the heads of the micropiles** | Number, diameter, height, spacing. |
 | **Steel** | Its density, for the weights. A new foundation starts with 7850 kg/m³, the usual density of steel, written into its file: change it where yours differs. An older file without one stays as it is; **Add: Steel** starts with the same value. Its **modulus of elasticity**, with the one under **Concrete**: for the stresses in [concrete and bars](#what-the-concrete-and-its-bars-take), and for a base plate that opens on one side. |
 
@@ -692,6 +692,7 @@ forces are given, and the stresses are said to be missing.
 | **Block: shear**, **Block: its bars held in it** | The pull of a link that takes all the shear, and how deep; the bond the bars need below and above the largest moment. [Below that moment the shear is often larger than the force at the top](../theory/foundations.md#a-block) |
 | **Beams: their bars**, **Beams: shear, twist and links** | One row for all four beams; which one and where in it stands below the table |
 | **Beams: their bars held in the footings** | The bond of a beam's bars over **Into the footings** |
+| **… along their laps** (pad, block, beams) | The bond the bars need where two pieces lie beside each other: [laps along the bars](#laps-along-the-bars) |
 
 - **A click** marks the bar pulled most in magenta, or all that take as much. Below the table are the
   bending moment, the force and the shear with it.
@@ -736,6 +737,32 @@ its footings is in the largest forces, not in the drawn moments; a line under th
 
 **How long it takes:** a fraction of a second more. Measured on the tutorial's pylon under 100 load cases: 0.05 s
 with stub and bars instead of 0.01 s; with beams 0.9 s instead of 0.7 s, on a slope 2.1 s instead of 1.4 s.
+
+#### Laps along the bars
+
+Built, in active development (not approved yet). Bars come in limited lengths, and a longer one is made of pieces that lie
+beside each other for a way. On **Measures**, under the bars of a pad, a block or the beams:
+
+| Field | What it does |
+|---|---|
+| **Longest piece** | Bars longer than that are lapped, shorter ones not. |
+| **Lap of two pieces** | How far the pieces lie beside each other. The bond needed along it is calculated. |
+
+| Given | What the result says |
+|---|---|
+| nothing | *nothing is said of laps*: every bar is one piece. NOT ON THE SAFE SIDE where it is lapped. |
+| the longest piece alone | Bars longer than it have to be lapped, and nobody said how far: NOT ON THE SAFE SIDE. If none is longer, none is lapped. |
+| the lap alone | The bond, with every bar taken as lapped. |
+| both | The bond along the laps of the bars that are longer. |
+
+![The row of the pad's lower bars along their laps clicked: the bond needed along the lap, the pull of the bar and the lap below the table, the bar in magenta](../images/foundations-app-laps.png)
+
+- **Where the laps are is not asked.** The bond is that of the place where the bar pulls most: the safe side.
+- **No verdict.** The row says what the lap has to hold and how long it is. How long it must be is a design code's, and it
+  stays NOT ON THE SAFE SIDE until one has judged it. None does yet.
+- **The quantities** count the laps: a bar's length there has them in it. With one of the two fields missing they are not
+  counted, and that is listed; with neither, nothing is said of them there. In 3D the bars are drawn in one piece.
+- **Under a slab** only the quantities change: how a slab bends is not calculated.
 
 ### Judged by a design code
 

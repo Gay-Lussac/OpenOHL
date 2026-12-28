@@ -10,7 +10,8 @@
 //! - a chimney or a block, with its uprights and links: `sections/upright.rs`;
 //! - a pad, with what presses below and on it: `sections/pad.rs`;
 //! - the beams of a frame: `sections/beams.rs`;
-//! - how the bars of all of them are held at their ends: `sections/ends.rs`.
+//! - how the bars of all of them are held at their ends and along their laps:
+//!   `sections/ends.rs`.
 //!
 //! A section stays plane and its concrete takes no pull ([`crate::plane`]).
 //! What presses on a pad comes from the ground's own results
@@ -58,6 +59,8 @@ pub const BLOCK_PRESSED: &str = "section-block-pressed";
 pub const BLOCK_SHEAR: &str = "section-block-shear";
 /// How its bars are held below and above its largest moment.
 pub const BLOCK_ENDS: &str = "section-block-ends";
+/// How they are held along their laps.
+pub const BLOCK_LAPS: &str = "section-block-laps";
 /// How its bars are held beside what holds the pole.
 pub const BLOCK_HEADS: &str = "section-block-heads";
 /// The pad's lower bars.
@@ -68,6 +71,10 @@ pub const PAD_ABOVE: &str = "section-pad-above";
 pub const PAD_BELOW_ENDS: &str = "section-pad-below-ends";
 /// How its upper bars are.
 pub const PAD_ABOVE_ENDS: &str = "section-pad-above-ends";
+/// How its lower bars are held along their laps.
+pub const PAD_BELOW_LAPS: &str = "section-pad-below-laps";
+/// How its upper bars are.
+pub const PAD_ABOVE_LAPS: &str = "section-pad-above-laps";
 /// The shear in it beside the chimney.
 pub const PAD_SHEAR: &str = "section-pad-shear";
 /// The chimney pushed or pulled through it.
@@ -76,6 +83,9 @@ pub const PAD_AROUND: &str = "section-pad-around";
 pub const BEAM: &str = "section-beam";
 /// How their bars are held in the footings.
 pub const BEAM_ENDS: &str = "section-beam-ends";
+
+/// How they are held along their laps.
+pub const BEAM_LAPS: &str = "section-beam-laps";
 
 /// What the titles of the methods here start with, for a list that says it
 /// already.

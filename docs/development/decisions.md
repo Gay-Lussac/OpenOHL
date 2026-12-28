@@ -8,6 +8,22 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (foundations: laps along the bars)
+
+Built, in active development (not approved yet). [Guide](../user-guide/foundations-app.md#laps-along-the-bars),
+[theory](../theory/foundations.md#how-the-bars-are-held-at-their-ends), [the file](data-model.md).
+
+- **Two fields, both optional and empty:** the longest piece of a bar, and how far two pieces lie beside each other. Nothing is
+  filled in, and no value is a standard's.
+- **The bond needed along a lap** is given where the bar pulls most, since where the laps are is not asked: the safe side. It is
+  a demand with no verdict, NOT ON THE SAFE SIDE until a design code has judged it. No plugin does so far.
+- **Foundation file version 4**, only for a file with one of the two. Every other file stays as it is and has the note that
+  nothing is said of laps. No plugin interface changes: a plugin gets both values by their names, and the new rows as the others.
+- **The quantities** have the laps in them once both are given.
+- **Put right with it:** a design code's verdict that named *pad: its lower bars held beyond the chimney* counted for *pad: its
+  lower bars* too, as the title begins alike. A code that judges the ends alone now leaves the bars' stress *not judged*.
+- **Not asked of a chimney's uprights:** they lap beside starter bars, which have their field already.
+
 ## 2026-12-27 (foundations: the bond along a pile's axis, laps, how a slab bends)
 
 Built, in active development (not approved yet). Theory: [What the ground holds on a

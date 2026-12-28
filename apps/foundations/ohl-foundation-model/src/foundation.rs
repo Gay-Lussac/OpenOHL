@@ -38,7 +38,8 @@
 //!   its chimneys are the four plinths.
 //! - The steel inside, version 2 ([`crate::steel`]): `stub` or `base_plate`,
 //!   `chimney_bars`, `pad_bars` and `pile_head_bars` of a footing or a slab,
-//!   `base_plate` and `bars` of a block, `bars` of a frame, `[steel]`.
+//!   `base_plate` and `bars` of a block, `bars` of a frame, `[steel]`; what is
+//!   said of laps along the bars, version 4 ([`crate::laps`]).
 //!
 //! How deep a pole must stand, how long it may stand in concrete, the
 //! classes a concrete needs are a norm plugin's; it reads these fields.
@@ -46,6 +47,7 @@
 use ohl_core::units::{Angle, Density, Length, STANDARD_GRAVITY, Stress};
 use serde::{Deserialize, Serialize};
 
+use crate::laps::{self, LAPS_SINCE_VERSION};
 use crate::origin::{Given, Missing, Origin};
 use crate::parts::{self, EntryOrigin, PARTS_SINCE_VERSION, Parts, Taken};
 use crate::piles::{self, PileRow};
@@ -58,7 +60,7 @@ use crate::units::{BendingStiffness, ForcePerVolume};
 /// `format` of a foundation file.
 pub const FOUNDATION_FILE_FORMAT: &str = "ohl-foundation";
 /// Newest format version read.
-pub const FOUNDATION_FILE_VERSION: u32 = 3;
+pub const FOUNDATION_FILE_VERSION: u32 = 4;
 /// File extension of foundations.
 pub const FOUNDATION_FILE_EXTENSION: &str = "ohlfo";
 
@@ -493,6 +495,7 @@ impl FoundationType {
             )?;
         }
         let new = values.as_ref().is_some_and(parts::needs_version);
+        let laps = values.as_ref().is_some_and(laps::needs_version);
         let f: Self = match values {
             Some(mut values) if new && parts::has_names(&values) => {
                 let id = values.get("id").and_then(toml::Value::as_str);
@@ -522,6 +525,13 @@ impl FoundationType {
             return Err(format!(
                 "foundation {}: a name of the library, a thread's area or a bar's tensile strength \
                  needs version = {PARTS_SINCE_VERSION}",
+                f.id
+            ));
+        }
+        if laps && f.version.is_some_and(|v| v < LAPS_SINCE_VERSION) {
+            return Err(format!(
+                "foundation {}: `piece` and `piece_lap`, the laps along its bars, need version = \
+                 {LAPS_SINCE_VERSION}",
                 f.id
             ));
         }

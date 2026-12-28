@@ -539,6 +539,7 @@ impl Upright<'_> {
         out.iter_mut().for_each(by_first);
         out.push(self.sheared(counted));
         out.extend(self.deeper(counted));
+        out.extend(self.lapped(counted));
         out.extend(self.head(true));
         out
     }

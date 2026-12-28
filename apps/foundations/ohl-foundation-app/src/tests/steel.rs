@@ -261,6 +261,45 @@ fn what_the_concrete_and_its_bars_take_is_said_and_marked() {
     assert!(!report.contains("the strength of the pad"));
 }
 
+/// Laps given for the pad's bars: the bond they need is a row of its own, the
+/// bar is marked, the quantities count them, and it says that no design code
+/// has judged it.
+#[test]
+fn the_laps_along_the_bars_are_said_and_marked() {
+    if !with_wind() {
+        return;
+    }
+    let dir = folder("laps");
+    let file = dir.join("Foundations/pad-with-stub.ohlfo");
+    let text = std::fs::read_to_string(&file).unwrap();
+    let with = (text.replace("version = 2", "version = 4")).replace(
+        "[footing.pad_bars]",
+        "[footing.pad_bars]\npiece = \"2 m\"\npiece_lap = \"600 mm\"",
+    );
+    assert_ne!(text, with);
+    std::fs::write(&file, with).unwrap();
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "pad-with-stub");
+    pick(&mut h, PICK, "gravel");
+    look_at_the_feet(&mut h, 0.5);
+    run(&mut h);
+    click_row(&mut h, "Pad: its lower bars along their laps");
+    assert!(has(&h, "bond needed along the lap"));
+    h.get_by_label_contains("the lap of its pieces")
+        .scroll_to_me();
+    h.run_steps(4);
+    screen_shot(&mut h, "foundation-laps");
+    let report = h.state().panel.report().unwrap();
+    for said in [
+        "along their laps",
+        "no design code has judged it",
+        "lap in each",
+    ] {
+        assert!(report.contains(said), "{said}");
+    }
+    assert!(!report.contains("nothing is said of laps"));
+}
+
 /// The bars of the beams that tie four footings: in the same table, of no
 /// foot, and marked where they are pulled most.
 #[test]

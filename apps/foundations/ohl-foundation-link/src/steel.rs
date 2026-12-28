@@ -285,8 +285,13 @@ impl SteelInside {
             num("Weight, kg"),
         ]);
         for b in &q.bars {
+            let laps = match b.laps {
+                0 => String::new(),
+                1 => ", 1 lap in each".into(),
+                n => format!(", {n} laps in each"),
+            };
             bars.row(vec![
-                b.what.words().to_owned(),
+                format!("{}{laps}", b.what.words()),
                 mm(b.diameter).trim_end_matches(" mm").to_owned(),
                 grade(&b.grade),
                 b.number.to_string(),

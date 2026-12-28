@@ -62,6 +62,7 @@ use ohl_core::units::{Area, Density, Length, Stress};
 use serde::{Deserialize, Serialize};
 
 use crate::foundation::{Anchorage, Block, Footing, FoundationType, Frame};
+use crate::laps::Laps;
 use crate::problem::Problems;
 
 /// The first file version with the tables of this module.
@@ -311,6 +312,11 @@ table! {
         /// from its top, and the uprights start there; none: they go into the
         /// pad themselves.
         [skip_serializing_if = "Option::is_none"] lap: Option<Length>,
+        /// Of a block: the longest a bar is in one piece; none: nothing is said of laps
+        /// ([`crate::laps`]).
+        [skip_serializing_if = "Option::is_none"] piece: Option<Length>,
+        /// How far two pieces lie beside each other.
+        [skip_serializing_if = "Option::is_none"] piece_lap: Option<Length>,
         /// The links round them.
         [skip_serializing_if = "Option::is_none"] links: Option<Links>,
     }
@@ -343,6 +349,11 @@ table! {
         /// Which bars lie next to the concrete's face; none: those along the
         /// line.
         [skip_serializing_if = "Option::is_none"] outside: Option<Way>,
+        /// The longest a bar is in one piece; none: nothing is said of laps
+        /// ([`crate::laps`]).
+        [skip_serializing_if = "Option::is_none"] piece: Option<Length>,
+        /// How far two pieces lie beside each other.
+        [skip_serializing_if = "Option::is_none"] piece_lap: Option<Length>,
         /// The radius inside the bends of all four; none: not known, sharp
         /// corners.
         [skip_serializing_if = "Option::is_none"] bend_radius: Option<Length>,
@@ -398,6 +409,11 @@ table! {
         /// below, where they meet; none: all at the same height, and there
         /// they run into each other.
         [skip_serializing_if = "Option::is_none"] higher: Option<Way>,
+        /// The longest a bar is in one piece; none: nothing is said of laps
+        /// ([`crate::laps`]).
+        [skip_serializing_if = "Option::is_none"] piece: Option<Length>,
+        /// How far two pieces lie beside each other.
+        [skip_serializing_if = "Option::is_none"] piece_lap: Option<Length>,
         /// The upper bars.
         [skip_serializing_if = "Option::is_none"] above: Option<Row>,
         /// The lower ones.
@@ -712,6 +728,7 @@ impl Frame {
         let Some(b) = &self.bars else { return };
         "frame.bars".clone_into(&mut out.base);
         bar_strengths(out, b.yield_strength, b.tensile_strength);
+        Laps::new(b.piece, b.piece_lap).check(out);
         given(
             out,
             &[
@@ -1329,6 +1346,19 @@ impl Cage {
             ],
         );
         bar_strengths(out, self.yield_strength, self.tensile_strength);
+        let laps = Laps::new(self.piece, self.piece_lap);
+        laps.check(out);
+        if body.pad.is_some() && laps.given() {
+            let at = if self.piece.is_some() {
+                "piece"
+            } else {
+                "piece_lap"
+            };
+            out.say(
+                at,
+                "the upright bars of a chimney lap beside starter bars: `lap` says how far",
+            );
+        }
         for (length, turn, key) in [(self.foot, None, "foot"), (self.head, self.head_as, "head")] {
             if let (Some(length), Some(d)) = (length, self.diameter) {
                 let keys = [key, "bend_radius"];
@@ -1445,6 +1475,7 @@ impl PadBars {
                 ("bend_radius", "the radius of the bends", self.bend_radius),
             ],
         );
+        Laps::new(self.piece, self.piece_lap).check(out);
         let mut high = 0.0;
         for (key, _, way, mat) in self.mats() {
             let Some(m) = mat else { continue };

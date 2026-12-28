@@ -13,10 +13,16 @@
 //! depth of that face.
 
 use ohl_foundation_model::bends::beyond;
+use ohl_foundation_model::inside::What;
+use ohl_foundation_model::laps::Laps;
 use ohl_foundation_model::plan::away;
 
-use super::super::ends::{Held, Needed, SOURCE, assumed, in_one_piece, sheared};
-use super::super::{BLOCK_ENDS, BLOCK_HEADS, CHIMNEY_ENDS, CHIMNEY_HEADS, CHIMNEY_LAP, Cross};
+use super::super::ends::{
+    Held, Needed, SOURCE, along_laps, assumed, assumed_of_laps, in_pieces, sheared,
+};
+use super::super::{
+    BLOCK_ENDS, BLOCK_HEADS, BLOCK_LAPS, CHIMNEY_ENDS, CHIMNEY_HEADS, CHIMNEY_LAP, Cross,
+};
 use super::{At, FootLoad, TWISTED, Upright};
 use crate::hold::{About, Lifts, found, lifts};
 use crate::methods::{not_safe, not_safe_here, safe};
@@ -171,12 +177,67 @@ impl Upright<'_> {
                 "nearer to the underside than the block is wide no section is looked at: a crack at \
                  45° comes out below there; safe with bent ends, or once a code's length is there",
             ),
-            in_one_piece(self.uprights.iter()),
+            in_pieces(self.laps(), self.uprights.iter()),
         ]);
         said.extend(self.is_twisted());
         let about = About {
             id: BLOCK_ENDS,
             title: "Inside the concrete, block: its bars held in it",
+            source: SOURCE,
+            assumptions: said,
+        };
+        Some(found(about, Ok((self.inputs(), cases))))
+    }
+
+    /// What is said of the pieces a block's bars come in.
+    fn laps(&self) -> Laps {
+        self.of.input.foundation.laps(What::Upright)
+    }
+
+    /// How a block's bars are held along their laps, wherever those are.
+    pub(super) fn lapped(&self, counted: f64) -> Option<MethodResult> {
+        let laps = self.laps();
+        let has = along_laps(laps, &self.uprights)?;
+        let cases = self.of.cases(self.foot, |r, k, _| {
+            let mut worst = None;
+            let mut any = false;
+            for s in self.slices(k) {
+                any = true;
+                let a = self.turned_at(counted, s);
+                let load = self.on(&a, false);
+                let needed = Needed {
+                    concrete: &self.outline,
+                    bars: &self.uprights,
+                    beyond: &has,
+                    load,
+                    sheared: sheared(load, s.shear, self.links().is_some()),
+                };
+                if let Err(why) = self.of.needs(&needed, &mut worst, (a, s.shear)) {
+                    return r.open = Some(why);
+                }
+            }
+            if !any {
+                r.open = Some(super::NO_SHEAR.into());
+            }
+            let Some((h, (a, shear))) = worst else {
+                return;
+            };
+            h.lapped(r, &self.uprights);
+            r.values.extend([
+                value("bending moment", "M", a.moment[0].hypot(a.moment[1]), "N·m"),
+                value("shear force", "V", shear, "N"),
+                value("below the top", "z", a.z, "m"),
+            ]);
+        });
+        let mut said = assumed_of_laps(laps, self.links().is_some());
+        said.push(safe(
+            "in every section its shear is found in, by each way the ground can press; the worst \
+             counts",
+        ));
+        said.extend(self.is_twisted());
+        let about = About {
+            id: BLOCK_LAPS,
+            title: "Inside the concrete, block: its bars along their laps",
             source: SOURCE,
             assumptions: said,
         };

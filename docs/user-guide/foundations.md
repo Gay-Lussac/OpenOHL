@@ -651,7 +651,7 @@ that of the chimney under each. It is calculated as one stiff body.
 
 How the leg is held in the concrete, and the bars (2026-12-23, in active development). A file with
 any of these tables needs `version = 2`; without them it stays `version = 1`, as older programs read
-it. **Every value may be left out**: what lacks one is not drawn, not counted, and named. What a stub or
+it. Laps along the bars need `version = 4`. **Every value may be left out**: what lacks one is not drawn, not counted, and named. What a stub or
 a base plate takes of the loads is calculated
 ([how the leg is held](foundations-app.md#how-the-leg-is-held)), and what the bars take of them
 ([concrete and bars](foundations-app.md#what-the-concrete-and-its-bars-take)).
@@ -695,6 +695,8 @@ links = { diameter = "10 mm", spacing = "200 mm", lap = "200 mm" }
 cover = "50 mm"
 grade = "B500B"
 outside = "along"                 # which layer lies next to the face
+piece = "12 m"                    # the longest a bar is in one piece; also in [slab.pad_bars], [block.bars], [frame.bars]
+piece_lap = "700 mm"              # how far two pieces of a longer one lie beside each other
 below_along = { diameter = "14 mm", spacing = "150 mm", bent = "250 mm" }
 below_across = { diameter = "14 mm", number = 19 }
 above_along = { diameter = "14 mm", number = 15 }   # bent_as = "hook": as head_as; bend_radius of all four in [footing.pad_bars]
@@ -750,6 +752,9 @@ end_thickness = "20 mm"
 
 - `links.lap` (and `pile_head_bars.lap`) is what closes a link: hooks or a lap. Not given, it is not
   counted, and said.
+- `piece` and `piece_lap` (version 4) say how bars longer than one piece are lapped
+  ([what each does](foundations-app.md#laps-along-the-bars)). The uprights of a chimney have none: they lap beside starter
+  bars, `lap`.
 - `bent` is the length of both ends bent into the pad, or in a beam towards the middle of its height, from the last corner.
 - `anchorage` as a word goes on working; with `stub` or `base_plate` given it is not needed.
 - **Strengths** (`yield_strength`, `tensile_strength`, `bolt_…`, `strength`, `largest_aggregate`) are the numbers you

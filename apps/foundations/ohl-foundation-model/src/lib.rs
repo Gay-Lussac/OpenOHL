@@ -26,6 +26,7 @@ pub mod ground;
 pub mod inside;
 #[cfg(test)]
 mod inside_tests;
+pub mod laps;
 pub mod library;
 pub mod loads;
 pub mod origin;

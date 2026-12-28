@@ -15,9 +15,10 @@ use std::f64::consts::FRAC_PI_4;
 use ohl_foundation_model::bends::beyond;
 use ohl_foundation_model::bodies::Part;
 use ohl_foundation_model::inside::{What, plan_of};
+use ohl_foundation_model::laps::Laps;
 
-use super::ends::{Needed, SOURCE, assumed, in_one_piece, sheared};
-use super::{BEAM, BEAM_ENDS, Cross, NOT_HELD, Of, PLANE, Stress, rectangle, si};
+use super::ends::{Needed, SOURCE, along_laps, assumed, assumed_of_laps, in_pieces, sheared};
+use super::{BEAM, BEAM_ENDS, BEAM_LAPS, Cross, NOT_HELD, Of, PLANE, Stress, rectangle, si};
 use crate::framed::FORCES;
 use crate::hold::{About, by_first, found, mark};
 use crate::methods::{not_safe, not_safe_here, safe};
@@ -70,11 +71,16 @@ impl Beams<'_> {
         usize::from((to[1] - from[1]).abs() > (to[0] - from[0]).abs())
     }
 
-    fn stresses(&self, b: &BeamBent) -> Stress {
-        let load = Load {
+    /// What its bars and its concrete take there, without the shear.
+    fn load(&self, b: &BeamBent) -> Load {
+        Load {
             push: -(b.axial + self.by_twist(b)),
             first: [-b.moment[1], b.moment[0]],
-        };
+        }
+    }
+
+    fn stresses(&self, b: &BeamBent) -> Stress {
+        let load = self.load(b);
         self.of
             .stresses(&rectangle(self.half), &self.bars[self.run_of(b)], load)
     }
@@ -288,7 +294,9 @@ pub(super) fn add(of: &Of, r: &mut Results) {
         c.notes.push(format!("largest in {}", beams.place(x)));
     });
     let ends = beams.ends(r);
-    r.frame.extend(bent.into_iter().chain(shear).chain(ends));
+    let lapped = beams.lapped(r);
+    let all = bent.into_iter().chain(shear).chain(ends).chain(lapped);
+    r.frame.extend(all);
     for t in &mut r.not_calculated {
         if t.starts_with(INSTEAD_OF) {
             NOT_COMPARED.clone_into(t);
@@ -311,7 +319,7 @@ impl Beams<'_> {
             "how the footing takes over from the bars, and whether they lie in its pad or its \
              chimney over all that length, is not looked at; safe once the joint is designed",
         ));
-        said.push(in_one_piece(self.bars.iter().flatten()));
+        said.push(in_pieces(self.laps(), self.bars.iter().flatten()));
         let about = About {
             id: BEAM_ENDS,
             title: "Inside the concrete, beams: their bars held in the footings",
@@ -339,10 +347,7 @@ impl Beams<'_> {
                     })
                     .map(|l| Some(l.unwrap_or([0.0; 2])))
                     .collect();
-                let load = Load {
-                    push: -(b.axial + self.by_twist(b)),
-                    first: [-b.moment[1], b.moment[0]],
-                };
+                let load = self.load(b);
                 let shear = b.shear[0].abs() + b.shear[1].abs();
                 let needed = Needed {
                     concrete: &concrete,
@@ -367,6 +372,57 @@ impl Beams<'_> {
                 c.values
                     .push(value("level shear force", "V_h", b.shear[1].abs(), "N"));
             }
+            c.notes.push(format!("largest in {}", self.place(b)));
+        })
+    }
+
+    /// What is said of the pieces its bars come in.
+    fn laps(&self) -> Laps {
+        self.of.input.foundation.laps(What::BeamBelow)
+    }
+
+    /// How the bars are held along their laps, wherever those are.
+    fn lapped(&self, r: &Results) -> Option<MethodResult> {
+        let laps = self.laps();
+        let its = self.bars.each_ref().map(|b| along_laps(laps, b));
+        if its.iter().all(Option::is_none) {
+            return None;
+        }
+        let mut said = assumed_of_laps(laps, self.links.is_some());
+        said.push(safe(
+            "every state of the frame, where each beam is bent and sheared most and at both of its \
+             ends, the twist's pull along the beam in it; the worst counts",
+        ));
+        let about = About {
+            id: BEAM_LAPS,
+            title: "Inside the concrete, beams: their bars along their laps",
+            source: SOURCE,
+            assumptions: said,
+        };
+        let concrete = rectangle(self.half);
+        self.run(r, about, |c, all| {
+            let mut worst = None;
+            for b in all {
+                let run = self.run_of(b);
+                let Some(has) = &its[run] else { continue };
+                let load = self.load(b);
+                let shear = b.shear[0].abs() + b.shear[1].abs();
+                let needed = Needed {
+                    concrete: &concrete,
+                    bars: &self.bars[run],
+                    beyond: has,
+                    load,
+                    sheared: sheared(load, shear, self.links.is_some()),
+                };
+                if let Err(why) = self.of.needs(&needed, &mut worst, b) {
+                    return c.open = Some(why);
+                }
+            }
+            let Some((h, b)) = worst else { return };
+            h.lapped(c, &self.bars_of(b));
+            c.values.extend(Beams::forces(b));
+            c.values
+                .push(value("level shear force", "V_h", b.shear[1].abs(), "N"));
             c.notes.push(format!("largest in {}", self.place(b)));
         })
     }

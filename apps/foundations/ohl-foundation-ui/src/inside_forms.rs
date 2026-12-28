@@ -7,7 +7,7 @@
 //! ([`ohl_foundation_model::steel`]). Every field may stay empty: what is not
 //! given is said, never filled in.
 
-use ohl_foundation_model::{parts, steel};
+use ohl_foundation_model::{laps, parts, steel};
 
 use crate::forms::{
     Either, Field, GPA, KG_M3, Kind, MM, MM2, MPA, NOT_GIVEN, Part, Rows, Same, Sub, open,
@@ -106,6 +106,22 @@ const LAP: Part = mm(
     "lap",
     "To close it",
     "Hooks or a lap: the length of bar more than once round. Not given: not counted, and said",
+);
+
+/// What is said of laps along the bars.
+const PIECE: Part = mm(
+    "piece",
+    "Longest piece",
+    "The longest a bar is in one piece, as it is delivered or can be laid. Longer ones are lapped. \
+     Not given: every bar is calculated in one piece from end to end, NOT ON THE SAFE SIDE where \
+     it is lapped",
+);
+const PIECE_LAP: Part = mm(
+    "piece_lap",
+    "Lap of two pieces",
+    "How far two pieces of a bar lie beside each other. The bond needed there is calculated where \
+     the bar pulls most; how long a lap must be a design code says. Its length is added to what \
+     the foundation takes",
 );
 
 /// What the steel starts with in a new foundation: its usual density, a
@@ -536,6 +552,8 @@ const CAGE: &[Part] = &[
         "Bars as thick are cast into the pad and stand out of it so far, inside the upright bars, \
          which start on the pad",
     )),
+    PIECE,
+    PIECE_LAP,
     BEND_RADIUS,
     LINKS,
 ];
@@ -684,6 +702,8 @@ pub(crate) const PAD_BARS: Part = table(
             "the bars along the line",
             "Which of two layers has only the cover over it; the other lies inside it",
         )),
+        PIECE,
+        PIECE_LAP,
         BEND_RADIUS,
         BELOW_ALONG,
         BELOW_ACROSS,
@@ -765,6 +785,8 @@ pub(crate) const BEAM_BARS: Part = table(
             "The length of both ends of the bars, from the last corner: the upper ones bent down, \
              the lower ones up",
         )),
+        PIECE,
+        PIECE_LAP,
         turn("bent_as"),
         BEND_RADIUS,
         Part::One(open(
@@ -825,6 +847,7 @@ pub(crate) fn offered(way: &str, key: &str, t: &toml::Table) -> Option<bool> {
         ("block", "base_plate") => !has("socket"),
         ("block", "socket") => !has("base_plate"),
         ("block.bars", "into_pad" | "lap") => has(key),
+        ("footing.chimney_bars" | "slab.chimney_bars", "piece" | "piece_lap") => has(key),
         _ => return None,
     })
 }
@@ -848,7 +871,9 @@ pub(crate) fn keep_version(d: &mut toml_edit::DocumentMut, before: u32) {
 pub(crate) fn version_of(d: &toml_edit::DocumentMut) -> u32 {
     let values: toml::Table = d.to_string().parse().unwrap_or_default();
     let has = |w: &&str| crate::picked::at(&values, w).is_some();
-    if parts::needs_version(&values) {
+    if laps::needs_version(&values) {
+        laps::LAPS_SINCE_VERSION
+    } else if parts::needs_version(&values) {
         parts::PARTS_SINCE_VERSION
     } else if steel::STEEL_TABLES.iter().any(has) {
         steel::STEEL_SINCE_VERSION

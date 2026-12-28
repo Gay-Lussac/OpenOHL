@@ -10,9 +10,9 @@ use std::f64::consts::{FRAC_PI_4, FRAC_PI_8, PI};
 use ohl_foundation_calc::report::{document, summary};
 use ohl_foundation_calc::result::{Assumption, CaseResult, Kind, MethodResult};
 use ohl_foundation_calc::sections::{
-    BEAM, BEAM_ENDS, BLOCK, BLOCK_ENDS, BLOCK_HEADS, BLOCK_SHEAR, CHIMNEY, CHIMNEY_ENDS,
-    CHIMNEY_HEADS, CHIMNEY_LAP, CHIMNEY_PRESSED, CHIMNEY_SHEAR, PAD_ABOVE, PAD_ABOVE_ENDS,
-    PAD_AROUND, PAD_BELOW, PAD_BELOW_ENDS, PAD_SHEAR,
+    BEAM, BEAM_ENDS, BEAM_LAPS, BLOCK, BLOCK_ENDS, BLOCK_HEADS, BLOCK_LAPS, BLOCK_SHEAR, CHIMNEY,
+    CHIMNEY_ENDS, CHIMNEY_HEADS, CHIMNEY_LAP, CHIMNEY_PRESSED, CHIMNEY_SHEAR, PAD_ABOVE,
+    PAD_ABOVE_ENDS, PAD_AROUND, PAD_BELOW, PAD_BELOW_ENDS, PAD_BELOW_LAPS, PAD_SHEAR,
 };
 use ohl_foundation_calc::{Input, Results, calculate, within};
 use ohl_foundation_model::foundation::FoundationType;
@@ -112,6 +112,12 @@ fn case(k: usize, load: FootLoad, feet: usize) -> CaseLoads {
         incomplete: Vec::new(),
         notes: Vec::new(),
     }
+}
+
+/// `text` with laps along its bars, which a file has from version 4 on.
+fn lapped(text: &str, before: &str, pieces: &str) -> String {
+    let with = format!("{pieces}\n    {before}");
+    (text.replace("version = 2", "version = 4")).replace(before, &with)
 }
 
 fn run_with(foundation: &str, cases: &[FootLoad], at_limit: &[FootLoad]) -> Results {
@@ -602,6 +608,14 @@ fn the_beams_of_a_frame() {
         .find(|a| a.text.contains("nothing is said of laps"));
     assert!(laps.unwrap().here);
     near(of(c, "τ_b"), of(c, "F") / (PI * 0.02 * 0.5), 1e-9);
+    // Along laps: the most anywhere along the beams, so never less.
+    let l = run(
+        &lapped(&into, "into = ", "piece_lap = \"1 m\""),
+        &[load([20e3, 5e3, -300e3], [0.0; 3])],
+    );
+    let l = &l.frame.iter().find(|m| m.id == BEAM_LAPS).unwrap().cases[0];
+    near(of(l, "τ_b"), of(l, "F") / (PI * 0.02), 1e-9);
+    assert!(of(l, "F") >= of(c, "F") * (1.0 - 1e-9));
     // The shear up and down and the level one pull on six bars, more on those
     // that are pulled already.
     let shear = of(c, "V") + of(c, "V_h");
@@ -769,4 +783,58 @@ fn the_bond_of_a_pads_bars() {
     assert_eq!(laps(m), 1, "{:#?}", m.assumptions);
     // No upper bars, no such method.
     assert!(r.inside[0].methods.iter().all(|m| m.id != PAD_ABOVE_ENDS));
+}
+
+/// What the laps along the bars need: nothing given, no method; a lap given,
+/// the largest pull of any section over it, wherever the lap is planned.
+#[test]
+fn the_bond_along_laps() {
+    let pushed = [load([0.0, 0.0, -900e3], [0.0; 3])];
+    let ends = |r: &Results| method(r, PAD_BELOW_ENDS).assumptions.clone();
+    let says = |r: &Results, words: &str| ends(r).iter().any(|a| a.text.contains(words));
+    let none = |r: &Results| r.inside[0].methods.iter().all(|m| m.id != PAD_BELOW_LAPS);
+    let given = |pieces: &str| run(&lapped(PAD, "below_along =", pieces), &pushed);
+    // Their most is at the chimney's face: M + V·d as in the test above.
+    let (over, all) = weights();
+    let up = ((900e3 + all) / 9.0 - over) * 3.0;
+    let (a, b) = (12.0 * D20, 1.7);
+    let most = [0.42, 0.44].map(|d: f64| {
+        let m = up * 1.15 * 1.15 / 2.0 + up * 1.15 * d;
+        let x = (-10.0 * a + (100.0 * a * a + 20.0 * a * b * d).sqrt()) / b;
+        m / (d - x / 3.0) / 12.0
+    });
+    let most = most[0].max(most[1]);
+    // The bars are 2.9 m: pieces of 2 m, half a metre beside each other.
+    let r = given("piece = \"2 m\"\n    piece_lap = \"500 mm\"");
+    let m = method(&r, PAD_BELOW_LAPS);
+    let c = &m.cases[0];
+    near(of(c, "F"), most, 1e-6);
+    near(of(c, "τ_b"), most / (PI * 0.02 * 0.5), 1e-6);
+    near(of(c, "l_p"), 0.5, 1e-12);
+    near(of(c, "s"), 0.0, 1e-12);
+    assert!(c.ratio.is_none() && c.parts.iter().filter(|p| p.governs).count() == 1);
+    // It stays not on the safe side until a design code has judged it.
+    let open = |a: &Assumption| a.here && a.text.contains("no design code has judged it");
+    assert!(m.assumptions.iter().any(open));
+    assert!(says(&r, "looked at by themselves") && !says(&r, "nothing is said of laps"));
+    // Without the longest piece every bar is taken as lapped.
+    let r = given("piece_lap = \"500 mm\"");
+    near(of(&method(&r, PAD_BELOW_LAPS).cases[0], "F"), most, 1e-6);
+    // Long enough: none is lapped. Too short, and no lap given: said.
+    let r = given("piece = \"6 m\"\n    piece_lap = \"500 mm\"");
+    assert!(none(&r) && says(&r, "none of these bars is lapped"));
+    assert!(!ends(&r).iter().any(|a| a.here && a.text.contains("lap")));
+    let r = given("piece = \"2 m\"");
+    assert!(none(&r) && says(&r, "how far two pieces lie beside each other is not given"));
+    let r = run(PAD, &pushed);
+    assert!(none(&r) && says(&r, "nothing is said of laps"));
+
+    // A block: the most its bars pull with anywhere, never less than where
+    // their ends are looked at.
+    let pieces = "piece = \"1.5 m\"\n    piece_lap = \"400 mm\"";
+    let turned = [load([20e3, 0.0, 0.0], [0.0, 60e3, 0.0])];
+    let r = run(&lapped(BLOCK_OF_4, "number = 4", pieces), &turned);
+    let c = &method(&r, BLOCK_LAPS).cases[0];
+    near(of(c, "τ_b"), of(c, "F") / (PI * 0.02 * 0.4), 1e-9);
+    assert!(of(c, "F") >= of(&method(&r, BLOCK_ENDS).cases[0], "F"));
 }

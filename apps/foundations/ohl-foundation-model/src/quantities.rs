@@ -10,6 +10,9 @@
 //!   radius of its bends is given, sharp at every bend where it is not (the
 //!   real bar is a little shorter). What closes a link (`lap`) is added; not
 //!   given, it is not counted, and said.
+//! - **Laps** along bars longer than the pieces they come in are added
+//!   ([`crate::laps`]); one of its two measures not given, they are not
+//!   counted, and said. Nothing given, a bar is one piece.
 //! - **Bends** are the corners of that line: a link round a rectangle has
 //!   four, a bar with two bent ends two, a round ring none.
 //! - **Weights** are volumes times the density given; none is assumed.
@@ -34,8 +37,10 @@ pub struct Bars {
     pub grade: String,
     /// How many.
     pub number: usize,
-    /// One's length, m.
+    /// One's length, m, with its laps.
     pub each: f64,
+    /// How many laps are in it.
+    pub laps: usize,
     /// How often one is bent.
     pub bends: usize,
     /// What closes them is not given and not counted.
@@ -195,14 +200,27 @@ impl FoundationType {
             .and_then(|s| s.density)
             .map(|d| d.si());
         for b in &inside.bars {
+            let said = self.laps(b.what);
+            let laps = said.count(b.length);
+            if said.given() && laps.is_none() {
+                out.lacks(if said.piece.is_none() {
+                    "laps along the bars: the longest piece is not given"
+                } else {
+                    "laps along the bars longer than one piece: how far two pieces lie beside \
+                     each other is not given"
+                });
+            }
+            let laps = laps.unwrap_or(0);
+            let long = b.length + laps as f64 * said.lap.unwrap_or(0.0);
             let same = |o: &&mut Bars| {
                 o.what == b.what
                     && o.diameter == b.diameter
                     && o.grade == b.grade
                     && o.bends == b.bends
-                    && (o.each - b.length).abs() < 5e-4
+                    && o.laps == laps
+                    && (o.each - long).abs() < 5e-4
             };
-            let mass = density.map(|d| d * FRAC_PI_4 * b.diameter * b.diameter * b.length);
+            let mass = density.map(|d| d * FRAC_PI_4 * b.diameter * b.diameter * long);
             match out.bars.iter_mut().find(same) {
                 Some(o) => {
                     o.number += 1;
@@ -213,7 +231,8 @@ impl FoundationType {
                     diameter: b.diameter,
                     grade: b.grade.clone(),
                     number: 1,
-                    each: b.length,
+                    each: long,
+                    laps,
                     bends: b.bends,
                     not_closed: b.not_closed,
                     mass,

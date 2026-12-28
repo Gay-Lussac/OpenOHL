@@ -24,12 +24,13 @@
 use ohl_foundation_model::bends::beyond;
 use ohl_foundation_model::bodies::Part;
 use ohl_foundation_model::inside::{What, plan_of};
+use ohl_foundation_model::laps::Laps;
 use ohl_foundation_model::plan::{P, area, cut, outline};
 
-use super::ends::{Held, Needed, SOURCE, assumed, in_one_piece};
+use super::ends::{Held, Needed, SOURCE, along_laps, assumed, assumed_of_laps, in_pieces};
 use super::{
-    Cross, NOT_HELD, Of, PAD_ABOVE, PAD_ABOVE_ENDS, PAD_AROUND, PAD_BELOW, PAD_BELOW_ENDS,
-    PAD_SHEAR, PLANE, Stress, rectangle,
+    Cross, NOT_HELD, Of, PAD_ABOVE, PAD_ABOVE_ENDS, PAD_ABOVE_LAPS, PAD_AROUND, PAD_BELOW,
+    PAD_BELOW_ENDS, PAD_BELOW_LAPS, PAD_SHEAR, PLANE, Stress, rectangle,
 };
 use crate::hold::{About, Found, found, mark};
 use crate::methods::{neutral, not_safe, safe};
@@ -117,7 +118,23 @@ pub(super) fn methods(of: &Of, foot: usize, found: &FootResult) -> Vec<MethodRes
     };
     let mut out = vec![p.bent(false), p.bent(true), p.shear(), p.around()];
     out.extend([false, true].into_iter().filter_map(|above| p.ends(above)));
+    out.extend(
+        [false, true]
+            .into_iter()
+            .filter_map(|above| p.lapped(above)),
+    );
     out
+}
+
+/// Where the bar was found that needs the most: its side, how far beyond the
+/// chimney's face, the moment and the shear there.
+fn there(r: &mut CaseResult, side: usize, [s, m, v]: [f64; 3]) {
+    r.values.extend([
+        value("bending moment, the pad's whole width", "M", m, "N·m"),
+        value("shear force, the pad's whole width", "V", v, "N"),
+        value("beyond the chimney's face", "s", s, "m"),
+    ]);
+    r.notes.push(format!("largest {}", SIDES[side].2));
 }
 
 /// The width of the pad that takes its bending beside the chimney, in the
@@ -490,7 +507,7 @@ impl Pad<'_> {
                  from there comes out above within the pad's height; safe with bent ends or hooks, \
                  or once a code's length is there",
             ),
-            in_one_piece(self.bars[usize::from(above)].iter().flatten()),
+            in_pieces(self.laps(), self.bars[usize::from(above)].iter().flatten()),
         ]);
         let about = About {
             id: if above {
@@ -506,71 +523,132 @@ impl Pad<'_> {
             source: SOURCE,
             assumptions: said,
         };
-        let sign = if above { -1.0 } else { 1.0 };
+        // (Less of it left the further out.)
+        let left = |side: usize, s: f64| {
+            (lengths[side].iter())
+                .map(|l| l.map(|[on, bent]| [(on - s).max(0.0), bent]))
+                .collect()
+        };
         Some(self.found(about, |r, k| {
             let states = self.states(k);
-            let mut worst: Option<(Held, (&Bent, [f64; 3]))> = None;
-            for b in &states {
-                let (axis, out, _) = SIDES[b.side];
-                let long = self.half[axis] - self.face[axis];
-                let far = (long - self.high).max(0.0);
-                let wide = strip(self.half, self.face, self.high, axis);
-                let concrete = rectangle([wide / 2.0, self.high / 2.0]);
-                let own = &bars[b.side];
-                let mut all = own.clone();
-                all.extend(&self.bars[usize::from(!above)][b.side]);
-                let places = if far > 0.0 { PLACES } else { 1 };
-                for i in 0..places {
-                    let s = far * i as f64 / (PLACES - 1) as f64;
-                    let [shear, moment] =
-                        self.beyond(b.on, &b.up, (axis, out), self.face[axis] + s);
-                    let m = sign * moment;
-                    if m <= 0.0 {
-                        continue;
+            let (h, side, [s, m, v]) = match self.needs_most(&states, above, &left) {
+                Err(why) => return r.open = Some(why),
+                Ok(None) => {
+                    if !states.is_empty() {
+                        r.values.push(value("pull in the bar", "F", 0.0, "N"));
                     }
-                    let pull = b.pull * (1.0 - s / long);
-                    let by_friction = if above { 0.0 } else { pull * self.high / 2.0 };
-                    let mut left: Vec<_> = (lengths[b.side].iter())
-                        .map(|l| l.map(|[on, bent]| [(on - s).max(0.0), bent]))
-                        .collect();
-                    left.resize(all.len(), None);
-                    let turned = |more: f64| Load {
-                        push: -pull,
-                        first: [0.0, sign * (m + by_friction + more)],
-                    };
-                    let deep = self.deep(above, std::iter::once(b.side));
-                    let needed = Needed {
-                        concrete: &concrete,
-                        bars: &all,
-                        beyond: &left,
-                        load: turned(0.0),
-                        sheared: turned(shear.abs() * deep),
-                    };
-                    if let Err(why) = self.of.needs(&needed, &mut worst, (b, [s, m, shear.abs()])) {
-                        return r.open = Some(why);
-                    }
+                    return;
                 }
-            }
-            let Some((h, (b, [s, m, v]))) = worst else {
-                if !states.is_empty() {
-                    r.values.push(value("pull in the bar", "F", 0.0, "N"));
-                }
-                return;
+                Ok(Some(found)) => found,
             };
             h.into(
                 r,
-                &bars[b.side],
+                &bars[side],
                 "a bar that is pulled at the chimney's face does not go on beyond it",
             );
             if r.open.is_none() {
-                r.values.extend([
-                    value("bending moment, the pad's whole width", "M", m, "N·m"),
-                    value("shear force, the pad's whole width", "V", v, "N"),
-                    value("beyond the chimney's face", "s", s, "m"),
-                ]);
-                r.notes.push(format!("largest {}", SIDES[b.side].2));
+                there(r, side, [s, m, v]);
             }
         }))
+    }
+
+    /// What is said of the pieces its bars come in.
+    fn laps(&self) -> Laps {
+        self.of.input.foundation.laps(What::BelowAlong)
+    }
+
+    /// How the bars are held along their laps, wherever those are.
+    fn lapped(&self, above: bool) -> Option<MethodResult> {
+        let bars = &self.bars[usize::from(above)];
+        let laps = self.laps();
+        let its = bars.each_ref().map(|b| along_laps(laps, b));
+        if its.iter().all(Option::is_none) {
+            return None;
+        }
+        let mut said = self.assumed();
+        said.extend(assumed_of_laps(laps, false));
+        let about = About {
+            id: if above {
+                PAD_ABOVE_LAPS
+            } else {
+                PAD_BELOW_LAPS
+            },
+            title: if above {
+                "Inside the concrete, pad: its upper bars along their laps"
+            } else {
+                "Inside the concrete, pad: its lower bars along their laps"
+            },
+            source: SOURCE,
+            assumptions: said,
+        };
+        let has = |side: usize, _| its[side].clone().unwrap_or_default();
+        Some(self.found(about, |r, k| {
+            let states = self.states(k);
+            match self.needs_most(&states, above, &has) {
+                Err(why) => r.open = Some(why),
+                Ok(None) if states.is_empty() => {}
+                Ok(None) => r.values.push(value("pull in the bar", "F", 0.0, "N")),
+                Ok(Some((h, side, at))) => {
+                    h.lapped(r, &bars[side]);
+                    there(r, side, at);
+                }
+            }
+        }))
+    }
+
+    /// The bar that needs the most bond in any of `states`, at the chimney's
+    /// face and further out as far as a crack at 45° can start that ends in
+    /// the pad: the side it is on, and how far beyond the face, the moment
+    /// and the shear there. `left`: what the bars of a side have to be held by
+    /// so far out.
+    #[allow(clippy::type_complexity)]
+    fn needs_most(
+        &self,
+        states: &[Bent],
+        above: bool,
+        left: &dyn Fn(usize, f64) -> Vec<Option<[f64; 2]>>,
+    ) -> Result<Option<(Held, usize, [f64; 3])>, String> {
+        let bars = &self.bars[usize::from(above)];
+        let sign = if above { -1.0 } else { 1.0 };
+        let mut worst: Option<(Held, (usize, [f64; 3]))> = None;
+        for b in states {
+            let (axis, out, _) = SIDES[b.side];
+            let long = self.half[axis] - self.face[axis];
+            let far = (long - self.high).max(0.0);
+            let wide = strip(self.half, self.face, self.high, axis);
+            let concrete = rectangle([wide / 2.0, self.high / 2.0]);
+            let own = &bars[b.side];
+            let mut all = own.clone();
+            all.extend(&self.bars[usize::from(!above)][b.side]);
+            let places = if far > 0.0 { PLACES } else { 1 };
+            for i in 0..places {
+                let s = far * i as f64 / (PLACES - 1) as f64;
+                let [shear, moment] = self.beyond(b.on, &b.up, (axis, out), self.face[axis] + s);
+                let m = sign * moment;
+                if m <= 0.0 {
+                    continue;
+                }
+                let pull = b.pull * (1.0 - s / long);
+                let by_friction = if above { 0.0 } else { pull * self.high / 2.0 };
+                let mut left = left(b.side, s);
+                left.resize(all.len(), None);
+                let turned = |more: f64| Load {
+                    push: -pull,
+                    first: [0.0, sign * (m + by_friction + more)],
+                };
+                let deep = self.deep(above, std::iter::once(b.side));
+                let needed = Needed {
+                    concrete: &concrete,
+                    bars: &all,
+                    beyond: &left,
+                    load: turned(0.0),
+                    sheared: turned(shear.abs() * deep),
+                };
+                let at = (b.side, [s, m, shear.abs()]);
+                self.of.needs(&needed, &mut worst, at)?;
+            }
+        }
+        Ok(worst.map(|(h, (side, at))| (h, side, at)))
     }
 
     /// From the pressed face to the bars of the other, m; the pad's height

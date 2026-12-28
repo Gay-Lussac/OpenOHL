@@ -742,6 +742,16 @@ mod tests {
             assert!(p.doc.text().contains("version = 3"), "{file}");
             edit(&mut p, "concrete.entry", "");
             assert!(p.doc.text().contains(&said), "{file}");
+            // What is said of laps needs one more.
+            let bars = match file {
+                "pad-with-stub.ohlfo" => "footing.pad_bars.piece",
+                "block-with-anchor-bolts.ohlfo" => "block.bars.piece",
+                _ => continue,
+            };
+            edit(&mut p, bars, "8 m");
+            assert!(p.doc.text().contains("version = 4"), "{file}");
+            edit(&mut p, bars, "");
+            assert!(p.doc.text().contains(&said), "{file}");
         }
         std::fs::remove_file(&to).unwrap();
     }

@@ -2244,10 +2244,24 @@ and no limit for it: how much bond a concrete gives, what of a bend or a hook co
 to be are a design code's. The largest bond over the bars, the load cases and the states of the ground is
 the result.
 
-**Laps along the bars.** The bars of a beam, a pad and a block are taken as one piece each, from end to end. Bars come in
-limited lengths, and a longer one is lapped, often where it pulls most. **NOT ON THE SAFE SIDE**, and said with the longest of
-them: the bond a lap needs is not calculated, and a lap can slip or split the concrete before the steel yields. Safe with bars
-in one piece, or with laps shown to hold by a design code.
+**Laps along the bars.** The bars of a beam, a pad and a block come in limited lengths, and a longer one is made of pieces that
+lie beside each other. Along that lap \\(l_p\\) one piece hands its pull over to the other, by the same formula:
+
+\\[ \tau_b = \frac{F_{max}}{\pi\,\varnothing\,l_p} \\]
+
+- *Conservative:* \\(F_{max}\\) is the most the bar pulls with in any section that is looked at, with what the shear adds.
+  Laps placed where bars pull less need less.
+- *Conservative:* without the longest piece given, every bar is taken as lapped.
+- **NOT ON THE SAFE SIDE**, as long as no design code has judged it: a lap can slip, or split the concrete along the bars, before
+  the steel yields. Many laps in one place, cover, room between the bars and bars across them are not looked at. Safe
+  once a design code's length and rules for laps are kept.
+- **NOT ON THE SAFE SIDE:** the bond is the mean over the lap. At its ends it is larger, the more so the longer the lap. Safe with a
+  code's length, which has this in it.
+- **Nothing given:** the bars are taken as one piece each, from end to end. **NOT ON THE SAFE SIDE**, and said with the longest of
+  them. Safe with bars in one piece, or with laps shown to hold by a design code.
+
+A bar of the length \\(L\\) in pieces of \\(l_1\\) has \\(\lceil (L - l_p)/(l_1 - l_p) \rceil - 1\\) laps. They are in the quantities, not
+in the drawing.
 
 | Bars | The section | The length beyond |
 |---|---|---|
@@ -2257,6 +2271,7 @@ in one piece, or with laps shown to hold by a design code.
 | lower and upper bars of a pad | the chimney's face, and further out | to the bar's end |
 | bars of a beam | where it meets its footing | into the footing |
 | uprights of a block | its largest moment, and below it | up, and down, to the bar's end |
+| lapped bars of a pad, a block, a beam | where they pull most | the lap |
 
 **The straight part and the bent end.** The first value counts the straight part alone: *conservative*.
 Beside it stands the bond with the bent end in the length. How the concrete is crushed inside a bend is not
