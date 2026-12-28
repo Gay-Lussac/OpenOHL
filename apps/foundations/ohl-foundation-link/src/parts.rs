@@ -60,6 +60,17 @@ fn has(text: &str, name: &str) -> bool {
     })
 }
 
+/// Whether `text` has the title `name`, other than as the beginning of one of
+/// `titles` ("pad: its lower bars" of "pad: its lower bars held beyond the
+/// chimney").
+fn has_title<'a>(text: &str, name: &str, titles: impl Iterator<Item = &'a str>) -> bool {
+    let longer = titles.filter(|t| t.len() > name.len() && t.starts_with(name));
+    has(
+        &longer.fold(text.to_owned(), |t, l| t.replace(l, "|")),
+        name,
+    )
+}
+
 /// What the slope as a whole is called, which no design code has to judge: it
 /// is calculated only where it was asked for.
 pub(crate) const SLOPE: &str = "the slope as a whole, with the foundation on it or beside it";
@@ -170,6 +181,10 @@ pub(crate) fn judged(
             let (true, Some(r)) = (s.methods.iter().any(|m| m == id), r) else {
                 return false;
             };
+            let titles = || {
+                let of_feet = r.inside.iter().flat_map(|f| &f.methods);
+                of_feet.chain(&r.frame).map(|m| m.title)
+            };
             let named = |title: &str, foot: Option<&str>| {
                 verdicts.iter().any(|v| {
                     v.situation.is_some_and(|s| s as usize == k)
@@ -180,7 +195,7 @@ pub(crate) fn judged(
                         }
                         && [&v.title, &v.words]
                             .iter()
-                            .any(|t| has(t, title) || (!slab && has(t, id)))
+                            .any(|t| has_title(t, title, titles()) || (!slab && has(t, id)))
                 })
             };
             if let Some(m) = r.frame.iter().find(|m| m.id == id) {
@@ -408,6 +423,12 @@ friction_angle = "33 deg"
             left(&[one])[0],
             "the bars of the chimney (its upright bars; pressed; its bars held in the pad)"
         );
+        // The title of the ends is not that of the bars, though it begins alike.
+        let pad = asks(&["section-pad-below", "section-pad-below-ends"]);
+        let words = "Inside the concrete, pad: its lower bars held beyond the chimney";
+        let v = [says(Place::EveryFoot, words)];
+        let left = judged(&f, &r, &[(&pad, Some(&r))], &v).1;
+        assert!(left[1].contains("(its lower bars; "), "{left:?}");
         // A situation without results judges nothing.
         let v = [says(Place::EveryFoot, &all)];
         assert_eq!(judged(&f, &r, &[(&s, None)], &v).1, none);
