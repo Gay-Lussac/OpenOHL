@@ -250,3 +250,62 @@ fn a_point_with_no_wire_of_the_case_is_said() {
     let a2 = t.rows.iter().find(|r| r.label == "A2").unwrap();
     assert!(a2.note.starts_with("off"), "{}", a2.note);
 }
+
+/// With what hangs there alone sent (900 N of string, 70 N of wind on it, a
+/// post's moment): taken once with the case's factor, nothing of the wire;
+/// off where turned off; a point with one of its wires in the case as sent.
+#[test]
+fn a_point_with_no_wire_of_the_case_has_its_strings() {
+    let mut line = line();
+    for (case, wind) in [("wind", 70.0), ("calm", 0.0)] {
+        for (point, down) in [("A1", 800.0), ("A2", 900.0), ("A3", 5000.0)] {
+            line.strings_alone.push(StringsAlone {
+                case: case.into(),
+                point: point.into(),
+                force: [wind, 0.0, down],
+                moment: (point == "A2").then(|| PointMoments {
+                    case: case.into(),
+                    point: point.into(),
+                    from_vertical: [0.0, 1000.0, 0.0],
+                    ..PointMoments::default()
+                }),
+            });
+        }
+    }
+    let at = |t: &LoadTable, label: &str| {
+        let rows: Vec<_> = t.rows.iter().filter(|r| r.label == label).collect();
+        assert_eq!(rows.len(), 1, "{label}: {rows:?}");
+        rows[0].clone()
+    };
+    let mut c = case(vec![of_set("wind", 1, 1.4)]);
+    let t = table(&c, &line);
+    let a2 = at(&t, "A2");
+    assert_eq!(a2.force, [1.4 * 70.0, 0.0, 1.4 * 900.0]);
+    assert_eq!(a2.moment, [0.0, 1400.0, 0.0]);
+    assert!(
+        a2.note.contains("strings and counterweights alone"),
+        "{}",
+        a2.note
+    );
+    assert!(bare_notes(&t, "c").is_empty(), "{:?}", bare_notes(&t, "c"));
+    // The wire's own point and the one without a wire: as before, once.
+    assert_eq!(at(&t, "A1").force, [1.4 * 3000.0, 0.0, 1.4 * 9000.0]);
+    assert_eq!(at(&t, "A3").force, [1.4 * 400.0, 0.0, 1.4 * 5000.0]);
+    // Every set named (a broken wire's too): nothing alone.
+    let both = case(vec![of_set("wind", 1, 1.4), of_set("wind", 2, 1.4)]);
+    let whole = table(&both, &line);
+    assert_eq!(at(&whole, "A2").force, [1.4 * 3000.0, 0.0, 1.4 * 9000.0]);
+    // A second wire at A2, that one in the case: the line's sum as it is.
+    let mut two = line.clone();
+    two.points[1].sets = vec![1, 2];
+    let sum = at(&table(&c, &two), "A2");
+    assert_eq!(sum.force, [1.4 * 3000.0, 0.0, 1.4 * 9000.0]);
+    // Turned off; nothing hanging there: no row.
+    c.line[0].off.push("A2".into());
+    assert!(at(&table(&c, &line), "A2").note.starts_with("off"));
+    c.line[0].off.clear();
+    for s in line.strings_alone.iter_mut().filter(|s| s.point == "A2") {
+        (s.force, s.moment) = ([0.0; 3], None);
+    }
+    assert!(table(&c, &line).rows.iter().all(|r| r.label != "A2"));
+}

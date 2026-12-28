@@ -116,6 +116,13 @@
 //! measured): the heights of the line's terrain round
 //! the structure, for the slope as a whole.
 //!
+//! Version 20 (2026-12-28) adds `strings_alone` in `values` (and in each of
+//! `others`): per line case and point the part of its forces that is no
+//! wire's — its strings', counterweights' and posts' own weight and the wind
+//! on them ([`crate::StringsAlone`]). A load case that names none of the wires
+//! at a point (a circuit not strung yet) takes it alone; from an older file it
+//! says that they are left out.
+//!
 //! Since 2026-11-15 (decided: Line › Criteria › Loads for structures is
 //! gone) the line sends the placed structure's library cases only, each
 //! `load_case`; a case of source `weather_case` (an unfactored weather case
@@ -147,10 +154,15 @@ pub const LINE_VALUES_FILE_FORMAT: &str = "ohl-structure-line-values";
 /// 2026-12-23; 16: the way it looks, 2026-12-23; 17: the structures
 /// whose files were named alike, 2026-12-24; 18: the terrain round the
 /// structure, 2026-12-25; 19: where nothing was
-/// measured in it, 2026-12-26; older files are read too).
+/// measured in it, 2026-12-26; 20: what hangs at each point without the
+/// wires, 2026-12-28; older files are read too).
 /// The newest version read; a file is written at the lowest its values
 /// need ([`PlacedValues::needed_version`]).
-pub const LINE_VALUES_FILE_VERSION: u32 = 19;
+pub const LINE_VALUES_FILE_VERSION: u32 = 20;
+/// The version before the strings without the wires
+/// ([`LineValues::strings_alone`]; what a file without them is written as at
+/// most).
+pub const LINE_VALUES_FILE_VERSION_WITHOUT_STRINGS_ALONE: u32 = 19;
 /// The version before the terrain round the placed structure (what a file
 /// without it is written as at most).
 pub const LINE_VALUES_FILE_VERSION_WITHOUT_TERRAIN: u32 = 17;
@@ -844,9 +856,13 @@ impl PlacedValues {
             self.values.has_set_parts() || self.others.iter().any(|o| o.values.has_set_parts());
         let moments = !self.values.moments.is_empty()
             || self.others.iter().any(|o| !o.values.moments.is_empty());
+        let alone = !self.values.strings_alone.is_empty()
+            || (self.others.iter()).any(|o| !o.values.strings_alone.is_empty());
         let stands = self.foundation.as_ref();
-        if stands.is_some_and(|f| f.terrain.is_some()) {
+        if alone {
             LINE_VALUES_FILE_VERSION
+        } else if stands.is_some_and(|f| f.terrain.is_some()) {
+            LINE_VALUES_FILE_VERSION_WITHOUT_STRINGS_ALONE
         } else if !self.named_alike.is_empty() {
             LINE_VALUES_FILE_VERSION_WITHOUT_TERRAIN
         } else if stands

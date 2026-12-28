@@ -157,6 +157,18 @@ set at this point: taken once in the case*:
 | **NOT ON THE SAFE SIDE: the largest was taken …** | The forces or factors to choose from differ. A weight that holds the structure down or bends it back is worse when smaller. | Try the smaller one too: type it over the value in the load table. |
 | **NOT ON THE SAFE SIDE: the line sent no load there …** | The structure has a string or a weight at the point; the line's values have nothing for it. Its weight and wind are left out. | Compute the line's structure loads again and send them, or add a [load at the point](#2-loads-on-the-structure-itself-load_casestructure). If this structure has no such string, turn the point off in the tables. |
 
+**A circuit not strung yet** (a [building stage](structure-made-cases.md)). Where
+the case names none of the wires at a point, the row 1001 there holds the
+**strings and counterweights alone**: their weight and the wind on them,
+nothing of the wire.
+
+| | What to do |
+|---|---|
+| **The strings are not hung yet at that stage** | They must not count: their weight can balance a part of the strung circuit's load. Turn the point off: its label in `off`, or, in a made case, 0 typed over the row's forces in the load table. |
+| **NOT ON THE SAFE SIDE: none of the wires there is in the case, …** | The line's values are from before 2026-12-28 and have the strings only together with the wires, so they are left out. Compute the line's structure loads again and send them, or add a load at the point. |
+
+A broken-wire case names every wire strung and has no such row.
+
 The numbers and the reasons: [theory](../theory/structure-loads.md#in-load-cases-that-name-wire-sets).
 
 ### A share of the spans' pull (`back`, `ahead`)

@@ -350,6 +350,7 @@ impl<'a> Apart<'a> {
                 .filter(|(s, _)| s == structure)
                 .cloned()
                 .collect(),
+            strings: self.loads.strings.of(structure),
             other_versions: (self.loads.other_versions.get(structure).cloned())
                 .into_iter()
                 .collect(),

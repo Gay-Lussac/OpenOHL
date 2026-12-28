@@ -593,3 +593,79 @@ fn a_string_without_a_wire_and_without_its_assembly_is_said() {
         assert!(r[0].failed[0].contains(word), "{}", r[0].failed[0]);
     }
 }
+
+/// Per point (and lever) the load there, structure axes.
+fn at_points(loads: &[AttachmentLoad]) -> BTreeMap<String, [f64; 3]> {
+    (loads.iter())
+        .filter(|l| l.local != [0.0; 3])
+        .map(|l| {
+            (
+                format!("{} {} {:.3?}", l.structure, l.point, l.lever),
+                l.local,
+            )
+        })
+        .collect()
+}
+
+/// The strings alone are what a line without any of its wires has on its
+/// structures: for every kind of holder, in still air and in wind.
+#[test]
+fn the_strings_alone_are_a_line_without_its_wires() {
+    for (name, mut line) in holders() {
+        for weather_case in ["still", "wind"] {
+            let mut case = LoadCase::from_weather(weather_case);
+            let cases = [case.clone()];
+            let alone = strings_alone(&line, &library(), &weather(), &cases);
+            let alone = alone[0].clone().unwrap();
+            assert!(alone.unknown.is_empty());
+            line.jumpers.clear();
+            case.removed = (line.sections.iter())
+                .map(|s| RemovedWire {
+                    section: s.id.clone(),
+                    set: None,
+                })
+                .collect();
+            let removed = run(&line, &case);
+            let (a, b) = (at_points(&alone.loads), at_points(&removed.loads));
+            assert!(
+                a.keys().eq(b.keys()) && !a.is_empty(),
+                "{name}: {a:?} {b:?}"
+            );
+            for (k, f) in &a {
+                for (x, y) in f.iter().zip(b[k]) {
+                    assert!((x - y).abs() < 1e-9, "{name} {k}: {f:?} {:?}", b[k]);
+                }
+            }
+            let down: f64 = alone.loads.iter().map(|l| l.local[2]).sum();
+            // (A hinged post's balance is a solve.)
+            assert!((down - own(&line)).abs() < 1e-6, "{name}: {down}");
+        }
+    }
+}
+
+/// A case's own wind on the spans is on a post beside them, by hand: 1.5
+/// times 500 Pa on 0.8 m². And an assembly not in the library: not known.
+#[test]
+fn the_strings_alone_with_a_cases_own_wind_and_without_an_assembly() {
+    let mut line = (holders().into_iter())
+        .find(|(n, _)| *n == "fixed post")
+        .unwrap()
+        .1;
+    let case = LoadCases::parse(
+        "format = \"ohl-load-cases\"\nversion = 8\n\
+         [[case]]\nname = \"c\"\nweather = \"wind\"\nmirror = false\n\
+         [[case.spans]]\nside = \"back\"\nwind = 1.5\n",
+    )
+    .unwrap()
+    .cases;
+    let alone = |line: &Line| {
+        strings_alone(line, &library(), &weather(), &case)[0]
+            .clone()
+            .unwrap()
+    };
+    let across: f64 = alone(&line).loads.iter().map(|l| l.local[0]).sum();
+    assert!((across.abs() - 1.5 * 500.0 * 0.8).abs() < 1e-9, "{across}");
+    let x = &mut line.structures[1].strings[0];
+    (x.insulator, x.stiffness, x.weight) = (Some("not-there".into()), None, 0.0);
+    assert!(alone(&line).unknown.contains("T2"));
+}

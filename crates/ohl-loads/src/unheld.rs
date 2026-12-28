@@ -28,15 +28,19 @@
 //! counterweight of a jumper's support clamp, the strings a jumper ends on,
 //! the fixed posts. Those of a wire that did not solve are missing with it
 //! ([`crate::CaseLoads::missing`]).
+//!
+//! [`strings_alone`]: every string, counterweight and post of the structures
+//! this way, as if no wire hung on any: what a circuit not strung yet leaves
+//! on them.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use nalgebra::{DMatrix, DVector, Vector3};
 use ohl_line::solve::SectionShape;
 use ohl_line::{InsulatorString, Line, Point, Structure};
 use ohl_weather::WeatherCase;
 
-use super::{LoadSource, MissingWire, Place, Sums, WireKind};
+use super::{AttachmentLoad, LoadCase, LoadSource, MissingWire, Place, Sums, WireKind, spans};
 
 /// What the solves of a case have of a structure's strings and wire points
 /// (its counterweights), by their numbers.
@@ -50,16 +54,10 @@ fn fixed_post(s: &InsulatorString) -> bool {
     s.post && !s.hinged
 }
 
-/// Per structure of `line` with strings or counterweights, what is in the
-/// solves: `shapes` the sections solved (one not there: as solved), `missing`
-/// the wires that did not solve.
-fn in_the_solves<'l>(
-    line: &'l Line,
-    shapes: &[SectionShape],
-    missing: &[MissingWire],
-) -> HashMap<&'l str, (&'l Structure, Has)> {
-    let mut out: HashMap<&str, (&Structure, Has)> = line
-        .structures
+/// The structures of `line` with strings or counterweights, nothing of them in
+/// a solve but the fixed posts.
+fn hanging(line: &Line) -> HashMap<&str, (&Structure, Has)> {
+    line.structures
         .iter()
         .filter(|s| {
             s.strings.iter().any(|x| !fixed_post(x)) || s.wires.iter().any(|w| w.weight != 0.0)
@@ -71,7 +69,18 @@ fn in_the_solves<'l>(
             };
             (s.id.as_str(), (s, has))
         })
-        .collect();
+        .collect()
+}
+
+/// Per structure of `line` with strings or counterweights, what is in the
+/// solves: `shapes` the sections solved (one not there: as solved), `missing`
+/// the wires that did not solve.
+fn in_the_solves<'l>(
+    line: &'l Line,
+    shapes: &[SectionShape],
+    missing: &[MissingWire],
+) -> HashMap<&'l str, (&'l Structure, Has)> {
+    let mut out = hanging(line);
     if out.is_empty() {
         return out;
     }
@@ -189,8 +198,26 @@ pub(super) fn add(
     missing: &[MissingWire],
     failed: &mut Vec<String>,
 ) {
+    let has = in_the_solves(sums.line, shapes, missing);
+    add_left(sums, w, &has, failed);
+}
+
+/// The insulator assembly string `x` names that the library does not have:
+/// its weight and wind are not known.
+fn not_known(x: &InsulatorString) -> Option<&str> {
+    x.insulator.as_deref().filter(|i| {
+        !i.is_empty() && x.stiffness.is_none() && (x.weight == 0.0 || x.wind_area == 0.0)
+    })
+}
+
+/// Adds what `has` does not have.
+fn add_left(
+    sums: &mut Sums,
+    w: &WeatherCase,
+    has: &HashMap<&str, (&Structure, Has)>,
+    failed: &mut Vec<String>,
+) {
     let line = sums.line;
-    let has = in_the_solves(line, shapes, missing);
     if has.is_empty() {
         return;
     }
@@ -202,10 +229,7 @@ pub(super) fn add(
         let mut weights = has.wires.iter().map(|h| !h).collect::<Vec<bool>>();
         // An assembly the library does not have: nothing made up.
         for (x, left) in structure.strings.iter().zip(&mut left) {
-            let named = x.insulator.as_deref().filter(|i| {
-                !i.is_empty() && x.stiffness.is_none() && (x.weight == 0.0 || x.wind_area == 0.0)
-            });
-            if let Some(i) = named.filter(|_| *left) {
+            if let Some(i) = not_known(x).filter(|_| *left) {
                 *left = false;
                 failed.push(format!(
                     "string {} of structure {}: its insulator assembly \"{i}\" is not in the \
@@ -233,6 +257,86 @@ pub(super) fn add(
         }
         carry(sums, structure, forces);
     }
+}
+
+/// The strings, counterweights and posts of a line's structures in a load case
+/// as if no wire and no jumper hung on any of them ([`strings_alone`]).
+#[derive(Debug, Clone, Default)]
+pub struct StringsAlone {
+    /// Their loads at the structures' points; at a point not listed there is
+    /// none.
+    pub loads: Vec<AttachmentLoad>,
+    /// The structures with a string whose insulator assembly is not in the
+    /// library: its weight and wind are not known.
+    pub unknown: BTreeSet<String>,
+}
+
+/// Per load case of `cases`, what the strings, counterweights and post
+/// insulators of `line` put on its structures without any wire or jumper: their
+/// weight and the wind of the case's weather case on them, where they hang
+/// (split as in the structure loads). What is left at a point whose wires a building
+/// stage does not have. None: a case whose weather case is not in `weather`.
+///
+/// Expected cost: no solve; a walk through the strings per case.
+pub fn strings_alone(
+    line: &Line,
+    library: &ohl_cables::Library,
+    weather: &[WeatherCase],
+    cases: &[LoadCase],
+) -> Vec<Option<StringsAlone>> {
+    // The line as its structure loads take it ([`crate::structure_loads_at`]).
+    let read = line.reading_wires();
+    let mut line = read.as_drawn(super::reference::LOADS_AS_DRAWN).into_owned();
+    line.set_weather_cases(weather);
+    let local = (cases.iter().any(|c| c.use_local) && ohl_line::local::has_local(&line))
+        .then(|| ohl_line::local::localized(&line, ohl_line::local::Purpose::Strength));
+    let one = |case: &LoadCase| {
+        let w = case.wire_weather(weather.iter().find(|w| w.name == case.weather)?);
+        let line = local.as_ref().filter(|_| case.use_local).unwrap_or(&line);
+        let loads = if case.spans.is_empty() {
+            all_alone(line, library, &w, case)
+        } else {
+            // (The spans' own wind is on the posts beside them.)
+            let facts = spans::Facts::of(line, Some(library));
+            spans::plan(line, &facts, case, false)
+                .iter()
+                .flat_map(|(l, own)| {
+                    let mut loads = all_alone(l, library, &w, case);
+                    loads.retain(|x| own.contains(&x.structure));
+                    loads
+                })
+                .collect()
+        };
+        let unknown = (line.structures.iter())
+            .filter(|s| s.strings.iter().any(|x| not_known(x).is_some()))
+            .map(|s| s.id.clone())
+            .collect();
+        Some(StringsAlone { loads, unknown })
+    };
+    cases.iter().map(one).collect()
+}
+
+/// [`strings_alone`] of one case in `w`.
+fn all_alone(
+    line: &Line,
+    library: &ohl_cables::Library,
+    w: &WeatherCase,
+    case: &LoadCase,
+) -> Vec<AttachmentLoad> {
+    ohl_line::lookups::indexed(line, Some(library), || {
+        let mut sums = Sums {
+            line,
+            case,
+            at: BTreeMap::new(),
+            apart: None,
+            parts: BTreeMap::new(),
+        };
+        // (What is not known is in [`StringsAlone::unknown`].)
+        let mut failed = Vec::new();
+        super::fixed_posts(&mut sums, w, &mut failed);
+        add_left(&mut sums, w, &hanging(line), &mut failed);
+        sums.done().0.into_values().collect()
+    })
 }
 
 /// The hinged post `k` of `structure` with its assembly, as it hangs with

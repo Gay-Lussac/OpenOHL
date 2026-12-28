@@ -18,7 +18,7 @@ use ohl_structure_link::{
     SectionLibrary, placed_values_with, structure_case_loads, structure_cases,
 };
 use ohl_structure_loads::{
-    LinePoint, LineQuantity, LineValue, PlacedValues, SpanSide, bare_notes, evaluate,
+    LinePoint, LineQuantity, LineValue, LoadRow, PlacedValues, SpanSide, bare_notes, evaluate,
 };
 use ohl_structures::{LibraryItem, StructureLibrary, StructureType};
 
@@ -26,23 +26,33 @@ fn ex() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/synthetic-line")
 }
 
-/// T2's values in "calm" and "ice", and its type.
+/// T2's values in "calm" and "storm", and its type.
 fn placed() -> (PlacedValues, StructureType) {
+    placed_with("")
+}
+
+/// [`placed`] in further line cases (TOML) too; with some, 0.8 m² for the wind
+/// on each of T2's strings.
+fn placed_with(more: &str) -> (PlacedValues, StructureType) {
     let types = StructureLibrary::load_dir(&ex().join("Structures")).unwrap();
     let mut line = Line::load(&ex().join("synthetic-line-typed.ohl.json"))
         .unwrap()
         .resolve(&types, &ohl_structures::InsulatorLibrary::default())
         .unwrap();
     line.creep_stretch.creep_case = Some("everyday".into());
+    let t2 = line.structures.iter_mut().find(|s| s.id == "T2").unwrap();
+    for x in t2.strings.iter_mut().filter(|_| !more.is_empty()) {
+        x.wind_area = 0.8;
+    }
     let library = ohl_cables::Library::load(&ex().join("../../libraries/cables")).unwrap();
     let weather = ohl_weather::WeatherCases::load(&ex().join("weather-cases.ohlwc"))
         .unwrap()
         .cases;
-    let lc = LoadCases::parse(
+    let lc = LoadCases::parse(&format!(
         "format = \"ohl-load-cases\"\nversion = 4\n\
          [[case]]\nname = \"calm\"\nweather = \"everyday\"\n\
-         [[case]]\nname = \"storm\"\nweather = \"high wind\"\n",
-    )
+         [[case]]\nname = \"storm\"\nweather = \"high wind\"\n{more}"
+    ))
     .unwrap()
     .cases;
     let loads = structure_case_loads(
@@ -256,6 +266,97 @@ fn what_hangs_without_a_wire_is_in_every_case_once() {
         assert_eq!(rows[0].force, [180.0, 0.0, 7500.0]);
         assert_eq!(bare_notes(&table, name).len(), notes, "{}", rows[0].note);
     }
+}
+
+/// The circuit of set 11 not strung yet: its string is on the structure with
+/// its own weight and wind, once, nothing of its wire. All points together
+/// have what the line itself has with that conductor removed; with a broken
+/// wire, where every set is in the case, what it has with both.
+#[test]
+fn a_circuit_not_strung_yet_leaves_its_strings_once() {
+    let removed = "[[case]]\nname = \"S2 not strung\"\nweather = \"high wind\"\n\
+                   [[case.removed]]\nsection = \"S2\"\n";
+    let (mut v, t) = placed_with(removed);
+    let s = sent(&v, &t);
+    let pulls = |but: Option<u32>| -> Vec<plugin::WirePull> {
+        (0..s.ends.len() as u32)
+            .filter(|end| Some(*end) != but)
+            .map(|end| plugin::WirePull {
+                end,
+                share: 1.0,
+                direction: None,
+            })
+            .collect()
+    };
+    let mut stage = plugin::LoadCase {
+        stage: Some("S1 strung".into()),
+        pulls: pulls(None),
+        ..case(&s, "stage", "storm")
+    };
+    stage.states.retain(|x| x.set == 1);
+    let last = s.ends.iter().rposition(|e| e.set == 11).unwrap() as u32;
+    let broken = plugin::LoadCase {
+        pulls: pulls(Some(last)),
+        ..case(&s, "broken", "storm")
+    };
+    let recipes = [&stage, &broken].map(|c| made_cases::recipe("Example rules", &s, c));
+    let table = evaluate(&recipes, &t, &v.values);
+    // The line's own sum over T2's points × 1.5: across, along, down.
+    let line = |case: &str| {
+        [
+            LineQuantity::Transverse,
+            LineQuantity::Longitudinal,
+            LineQuantity::Vertical,
+        ]
+        .map(|q| {
+            let here = v.values.values.iter();
+            let of = here.filter(|x| x.case == case && x.quantity == q && x.set.is_none());
+            1.5 * of.map(|x| x.value).sum::<f64>()
+        })
+    };
+    let at_points = |case: &str| -> Vec<LoadRow> {
+        (table.case(case))
+            .filter(|r| ["A1", "A11"].contains(&r.label.as_str()))
+            .cloned()
+            .collect()
+    };
+    let sum = |case: &str| {
+        let rows = at_points(case);
+        assert_eq!(rows.len(), 2, "{rows:?}");
+        assert!(rows.iter().all(|r| r.missing.is_none()), "{rows:?}");
+        [0, 1, 2].map(|k| rows.iter().map(|r| r.force[k]).sum::<f64>())
+    };
+    let near = |a: [f64; 3], b: [f64; 3]| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 0.01);
+    let (now, whole) = (sum("stage"), line("S2 not strung"));
+    assert!(near(now, whole), "{now:?} {whole:?}");
+    // The string S11 weighs 900 N.
+    let own = (at_points("stage").into_iter())
+        .find(|r| r.label == "A11")
+        .unwrap();
+    assert!((own.force[2] - 1.5 * 900.0).abs() < 1e-6, "{own:?}");
+    // The high wind, 600 Pa, on its 0.8 m².
+    assert!(
+        (own.force[0].abs() - 1.5 * 600.0 * 0.8).abs() < 1e-6,
+        "{own:?}"
+    );
+    assert!(bare_notes(&table, "stage").is_empty(), "{}", own.note);
+    // The broken wire: everything down and across of both, once.
+    let (now, whole) = (sum("broken"), line("storm"));
+    assert!((now[2] - whole[2]).abs() < 0.01, "{now:?} {whole:?}");
+    assert!(
+        at_points("broken")
+            .iter()
+            .all(|r| !r.note.contains("alone"))
+    );
+    assert_eq!(v.version, ohl_structure_loads::LINE_VALUES_FILE_VERSION);
+    assert_eq!(PlacedValues::parse(&v.to_json()).unwrap(), v);
+
+    // From an older file: left out, and said.
+    v.values.strings_alone.clear();
+    let table = evaluate(&recipes, &t, &v.values);
+    let said = bare_notes(&table, "stage");
+    assert!(said.len() == 1 && said[0].contains(" at A11 "), "{said:?}");
+    assert!(bare_notes(&table, "broken").is_empty());
 }
 
 /// The winds from where they come, a point load on its axes, the factor on

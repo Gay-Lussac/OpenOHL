@@ -163,10 +163,38 @@ computed before 2026-12-27 are the usual reason. Safe: compute the line's
 loads again and send them, or add the load at the point. A string of the line
 at a point the structure's file does not have gets a row without a value.
 
-**Not on the safe side**, and said in the row and the result with the points
-(since 2026-12-27): where the case names none of the wire sets a point
-carries (a circuit not strung yet at a building stage), its strings and
-counterweights are left out. Safe with a load at these points.
+**A circuit not strung yet.** In a case for a building stage no table names
+the sets of the wires still missing. Their strings, counterweights and posts
+hang there already (since 2026-12-28; before, they were left out, not on the
+safe side). The line sends, beside its forces at each point, the part of them
+that is no wire's: what the line would have there with no wire and no jumper,
+by the rules above. At a point of which the case names **none** of the sets
+this part is taken once, with the factor and the result chosen as for a point
+without a set:
+
+\\[ F = \gamma \bigl( G_\text{strings} + W_\text{strings} \bigr) \\]
+
+with \\( G \\) their weight and \\( W \\) the wind on them, and nothing of the
+wires' forces. A point of which the case names at least one set has all that
+hangs there in that table already, so nothing is added. A broken wire is no
+such stage: its case names every set strung, and only that wire's pull is
+gone.
+
+- **Assumed:** the strings hang there already. The line cannot know it. Where
+  they are not hung yet the point is to be turned off: their weight on the arm
+  opposite a strung circuit balances a part of its load, so counting them is
+  **not on the safe side** then. On the example line's T2 with strings of 5 kN
+  (invented), one circuit strung and high wind towards it, the largest usage
+  is 30.9 % with them and 31.3 % without; with the wind from the other side it
+  is 25.2 % and 20.5 %. The row says to turn the point off.
+- **Simplification:** at a point that holds a wire of the case and one not
+  strung, the line's sum is taken with both. More load, also where a weight
+  relieves the structure: **not on the safe side** there. The same for the
+  jumper of a circuit not strung on a support string at a point of its own.
+  Safe with a load case of the line with that conductor removed.
+- **Line values sent before 2026-12-28** have only the sum with the wires.
+  The part is then left out and the row and the result say **NOT ON THE SAFE
+  SIDE** with the points. Safe: compute the line's loads again and send them.
 
 **Validated** (`ohl-loads`, `unheld_tests.rs`): in still air, for every kind
 of holder (suspension, dead end, V, strings below strings, fixed and hinged
@@ -177,7 +205,12 @@ load table in OHL-Structure and on its feet in OHL-Foundations, times the
 case's vertical factor. By hand (`ohl-structure-loads`,
 `bare_points_tests.rs`): the choice of factor and result above; on the
 example line, a case naming the wires' sets has the same force there as one
-taking every point, also at a jumper's support string.
+taking every point, also at a jumper's support string. The strings alone are,
+for every kind of holder and in wind, what the line has with every conductor
+removed; on the example line, a stage with one of two circuits has over all
+its points together the forces of the line's own case with the other conductor
+removed, and a case with a broken wire those of both circuits, each once
+(`ohl-structure-tests`, `made_cases.rs`).
 
 ## The weight span of a structure check
 

@@ -149,6 +149,7 @@ fn line() -> LineValues {
             from_deg: None,
         }],
         moments: Vec::new(),
+        strings_alone: Vec::new(),
     }
 }
 

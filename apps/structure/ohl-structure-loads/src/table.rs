@@ -115,6 +115,30 @@ pub struct LineValues {
     /// files.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub moments: Vec<PointMoments>,
+    /// Per line case and point, the part of its forces (and moments) that is
+    /// no wire's (line-values file version 20, 2026-12-28): a share of the
+    /// values above, not added to them. An entry for every point with values,
+    /// 0 where nothing hangs, so that none is an older file (or a string whose
+    /// weight is not known).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub strings_alone: Vec<StringsAlone>,
+}
+
+/// What hangs at a point without the wires, in one line case
+/// ([`LineValues::strings_alone`]): its strings, counterweights and posts,
+/// their weight and the wind on them.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StringsAlone {
+    /// The line's case.
+    pub case: String,
+    /// The point.
+    pub point: String,
+    /// Transverse, longitudinal, vertical (down), N, unfactored.
+    pub force: [f64; 3],
+    /// The moment of a fixed post's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moment: Option<PointMoments>,
 }
 
 /// The moments at one point in one line case ([`LineValues::moments`]):
@@ -163,6 +187,29 @@ impl LineValues {
                 let x = m.factored(f);
                 [a[0] + x[0], a[1] + x[1], a[2] + x[2]]
             })
+    }
+
+    /// What hangs at point `label` in line case `case` without the wires, as
+    /// the values of that point; none: not sent.
+    pub(crate) fn alone(&self, case: &str, label: &str) -> Option<Self> {
+        let a = (self.strings_alone.iter()).find(|a| a.case == case && a.point == label)?;
+        let quantities = [
+            LineQuantity::Transverse,
+            LineQuantity::Longitudinal,
+            LineQuantity::Vertical,
+        ];
+        let value = |(quantity, value)| LineValue {
+            case: a.case.clone(),
+            point: Some(a.point.clone()),
+            set: None,
+            quantity,
+            value,
+        };
+        Some(Self {
+            values: quantities.into_iter().zip(a.force).map(value).collect(),
+            moments: a.moment.iter().cloned().collect(),
+            ..Self::default()
+        })
     }
 
     /// The wind on the structure body in line case `case`, if the line

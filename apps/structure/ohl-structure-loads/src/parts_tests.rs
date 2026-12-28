@@ -170,6 +170,7 @@ fn line() -> LineValues {
             })
             .to_vec(),
         moments: Vec::new(),
+        strings_alone: Vec::new(),
     }
 }
 
@@ -337,7 +338,8 @@ fn line_forces_take_a_factor_per_axis_and_points_off() {
     assert_eq!((a3.force, a3.missing.as_deref()), ([0.0; 3], None));
     assert!(a3.note.starts_with("off"), "{}", a3.note);
     assert!(!t.rows.iter().any(|r| r.load == Some(n) && r.label == "P"));
-    // Only sets 2 and 3, none off: A2 and A3.
+    // Only sets 2 and 3, none off: A2 and A3 (and, at A1 without its wire,
+    // that its strings are left out: these values do not have them apart).
     let mut c = cases[0].clone();
     c.line[0].sets = vec![2, 3];
     c.line[0].off.clear();
@@ -348,7 +350,9 @@ fn line_forces_take_a_factor_per_axis_and_points_off() {
         .filter(|r| r.load == Some(n))
         .map(|r| r.label.as_str())
         .collect();
-    assert_eq!(labels, ["A2", "A3"]);
+    assert_eq!(labels, ["A2", "A3", "A1"]);
+    let a1 = row(&t, n, "A1");
+    assert!(a1.force == [0.0; 3] && a1.note.contains("NOT ON THE SAFE SIDE"));
     assert!(close(row(&t, n, "A3").force[0], 1.5 * 700.0));
     // A result the line does not send: rows marked, no force.
     c.line[0].result = "calm".into();

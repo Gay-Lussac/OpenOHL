@@ -53,14 +53,20 @@ fn case(name: &str, l: LineForces) -> LoadCaseRecipe {
 }
 
 /// The values without the wires at the structure (version 13, 2026-12-22:
-/// they are always sent): the version the rest needs.
+/// they are always sent) and without its strings alone (version 20,
+/// 2026-12-28, the same): the version the rest needs.
 fn without_wire_ends(v: &PlacedValues) -> PlacedValues {
+    let mut v = v.clone();
+    v.values.strings_alone.clear();
+    for o in &mut v.others {
+        o.values.strings_alone.clear();
+    }
     PlacedValues {
         wire_ends: Vec::new(),
         string_areas: Vec::new(),
         local_wind: None,
         extension: None,
-        ..v.clone()
+        ..v
     }
 }
 
@@ -83,7 +89,7 @@ fn back_5_percent_on_a_suspension_structure_in_still_air() {
     let cases = structure_cases(&weather, &everyday());
     let loads = structure_case_loads(&line, &library, cases, &budget).unwrap();
     let placed = placed_values_with(&loads, &line, "T2", "synthetic");
-    assert_eq!(placed.version, 13);
+    assert_eq!(placed.version, 20);
     assert_eq!(without_wire_ends(&placed).needed_version(), 6);
     let values = &placed.values;
     let dir = ex().join("Structures");

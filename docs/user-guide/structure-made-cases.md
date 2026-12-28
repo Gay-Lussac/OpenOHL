@@ -45,7 +45,7 @@ opened from its place in a line; opened on its own, the window says so.
 | **Design code** | The plugin (a list when several make load cases), with its version. |
 | **1. Type of the structure** | Decides which cases the code asks for. The plugin proposes one from the wires and gives its reason; it is yours to confirm or change. |
 | **2. Earth wires at the top** | Ticked: at the top of the structure, with the code's cases for an earth wire. Not ticked: it hangs lower and counts as a conductor. Shown where an earth wire ends at the structure. |
-| **3. Building stages** | A stage is the wires strung for a time: every case is made for them too. None given: every wire strung at once. The last stage, with every wire, is always made. |
+| **3. Building stages** | A stage is the wires strung for a time: every case is made for them too. None given: every wire strung at once. The last stage, with every wire, is always made. The strings of the wires not strung yet count with their own weight and wind; if they are not hung yet either, [turn the point off](structure-load-cases.md#what-hangs-without-a-wire). |
 | **4. Cases beyond the code** | Kinds of cases the plugin adds because the code's own can leave out a worse one. On at first; each kind can be switched off, or all together. Listed apart from the code's. |
 | **5. What the code allows** | Reliefs the code allows and does not ask for. Never taken by itself. |
 

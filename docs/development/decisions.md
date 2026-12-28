@@ -8,6 +8,24 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (a circuit not strung yet: its strings alone)
+
+Built, in active development (not approved yet). Theory: [in load cases that name wire
+sets](../theory/structure-loads.md#in-load-cases-that-name-wire-sets). Line-values file version 20; no plugin interface
+changes.
+
+- **Not on the safe side before:** a load case for a building stage left out the strings, counterweights and posts at the
+  points whose wires it does not name. Now they count once with their own weight and the wind on them, never with a
+  wire's forces.
+- **The line sends that part** beside its forces at each point (`strings_alone`, version 20), computed as for a line
+  without any wire: no share of a sum is guessed. It needs no solve.
+- **Line values sent before** do not have it: the row and the result say NOT ON THE SAFE SIDE with the points, and what
+  makes it safe. That takes no check's green away.
+- **A point with one of its wires in the case** keeps the line's sum. A broken-wire case names every wire strung:
+  nothing is added there.
+- **Strings not hung yet** at a stage: the point is turned off by the user, since the line cannot know it.
+- **Results of building stages computed before are to be computed again**, after sending the line's loads again.
+
 ## 2026-12-27 (the jump when ice drops, over time: a rule asks for it)
 
 Built, in active development (not approved yet). Second part of four of the solve over time of

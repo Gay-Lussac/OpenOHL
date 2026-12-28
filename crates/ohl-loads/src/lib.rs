@@ -143,6 +143,7 @@ pub mod spans;
 mod unheld;
 mod write;
 pub use spans::{SpanRule, SpanSide, WireSelect, WireSide};
+pub use unheld::{StringsAlone, strings_alone};
 
 pub use body::add_structure_loads;
 pub use check_level::{CheckLevel, LevelSolve, LevelTally, prepare_check_level};
@@ -3707,40 +3708,7 @@ fn loads_of_open(
         }
         solved.push(shape);
     }
-    // Fixed post insulators (decided 2026-11-14): their own weight and the
-    // wind on them (the line's, across it at the structure, its local
-    // factor — as on the strings), with the case's ice on those that give
-    // their ice diameter (2026-12-26), at their middle: the load of their base point with that lever. (A hinged
-    // post is a member of its assembly: its weight and wind are the
-    // solve's.)
-    for structure in &line.structures {
-        for x in structure.strings.iter().filter(|x| x.post && !x.hinged) {
-            // Its assembly missing from the library (what it holds is
-            // refused by the solves): its own weight and wind not known.
-            if let Some(i) = x.insulator.as_deref().filter(|i| {
-                !i.is_empty() && x.stiffness.is_none() && (x.weight == 0.0 || x.wind_area == 0.0)
-            }) {
-                failed.push(format!(
-                    "post {} of structure {}: its insulator assembly \"{i}\" is not in the \
-                     insulator library, so its own weight and the wind on it are not known",
-                    x.label, structure.id
-                ));
-                continue;
-            }
-            let Some((middle, f)) = ohl_line::post::own_load(line, structure, x, w) else {
-                continue;
-            };
-            if f.iter().all(|v| *v == 0.0) {
-                continue;
-            }
-            let place = Place {
-                structure: &structure.id,
-                label: &x.top,
-                at: middle,
-            };
-            sums.add(place, f, &[], &LoadSource::Post(x.label.clone()));
-        }
-    }
+    fixed_posts(&mut sums, w, &mut failed);
     // Jumpers' support clamps: their strings pull on their tops (the
     // string's force towards the clamp, half its weight and wind). On a
     // fixed post (2026-12-26): the jumper's force on the post's top, at the
@@ -4043,6 +4011,44 @@ fn loads_of_open(
     add_span_pulls(&mut sums, &pulls);
     let (at, parts) = sums.done();
     (at, failed, missing, parts)
+}
+
+/// Adds the fixed post insulators' own loads (decided 2026-11-14): their
+/// weight and the wind on them (the line's, across it at the structure, its
+/// local factor — as on the strings), with the case's ice on those that give
+/// their ice diameter (2026-12-26), at their middle: the load of their base
+/// point with that lever. (A hinged post is a member of its assembly: its
+/// weight and wind are the solve's.)
+fn fixed_posts(sums: &mut Sums, w: &WeatherCase, failed: &mut Vec<String>) {
+    let line = sums.line;
+    for structure in &line.structures {
+        for x in structure.strings.iter().filter(|x| x.post && !x.hinged) {
+            // Its assembly missing from the library (what it holds is
+            // refused by the solves): its own weight and wind not known.
+            if let Some(i) = x.insulator.as_deref().filter(|i| {
+                !i.is_empty() && x.stiffness.is_none() && (x.weight == 0.0 || x.wind_area == 0.0)
+            }) {
+                failed.push(format!(
+                    "post {} of structure {}: its insulator assembly \"{i}\" is not in the \
+                     insulator library, so its own weight and the wind on it are not known",
+                    x.label, structure.id
+                ));
+                continue;
+            }
+            let Some((middle, f)) = ohl_line::post::own_load(line, structure, x, w) else {
+                continue;
+            };
+            if f.iter().all(|v| *v == 0.0) {
+                continue;
+            }
+            let place = Place {
+                structure: &structure.id,
+                label: &x.top,
+                at: middle,
+            };
+            sums.add(place, f, &[], &LoadSource::Post(x.label.clone()));
+        }
+    }
 }
 
 /// The loads at the points of a line as they are summed, and at the

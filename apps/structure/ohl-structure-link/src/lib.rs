@@ -252,6 +252,7 @@ mod solve_tests;
 mod stack_tests;
 pub mod stands;
 pub mod state;
+pub mod strings_alone;
 pub mod support_solves;
 #[cfg(test)]
 mod tilted_built_up_tests;
@@ -454,33 +455,7 @@ pub fn line_values(loads: &[CaseLoads], line: &Line, structure: &str) -> LineVal
             .iter()
             .filter(|l| l.structure == structure && !l.point.is_empty())
         {
-            let by = l.moments_by_component();
-            if by.iter().flatten().chain(&l.couple).any(|m| *m != 0.0) {
-                let m = match moments.iter_mut().find(|m| m.point == l.point) {
-                    Some(m) => m,
-                    None => {
-                        moments.push(PointMoments {
-                            case: case.case.name.clone(),
-                            point: l.point.clone(),
-                            ..PointMoments::default()
-                        });
-                        moments.last_mut().expect("pushed")
-                    }
-                };
-                let parts = [
-                    &mut m.from_transverse,
-                    &mut m.from_longitudinal,
-                    &mut m.from_vertical,
-                ];
-                for (sum, part) in parts.into_iter().zip(by) {
-                    for (s, x) in sum.iter_mut().zip(part) {
-                        *s += x;
-                    }
-                }
-                for (s, x) in m.couple.iter_mut().zip(l.couple) {
-                    *s += x;
-                }
-            }
+            add_moment(&mut moments, &case.case.name, l);
             match at_points.iter_mut().find(|a| a.point == l.point) {
                 Some(a) => {
                     for k in 0..3 {
@@ -594,6 +569,38 @@ pub fn line_values(loads: &[CaseLoads], line: &Line, structure: &str) -> LineVal
         }
     }
     out
+}
+
+/// Adds the moment of load `l` at its point in line case `case`, if any.
+fn add_moment(moments: &mut Vec<PointMoments>, case: &str, l: &ohl_loads::AttachmentLoad) {
+    let by = l.moments_by_component();
+    if by.iter().flatten().chain(&l.couple).all(|m| *m == 0.0) {
+        return;
+    }
+    let m = match moments.iter_mut().find(|m| m.point == l.point) {
+        Some(m) => m,
+        None => {
+            moments.push(PointMoments {
+                case: case.to_owned(),
+                point: l.point.clone(),
+                ..PointMoments::default()
+            });
+            moments.last_mut().expect("pushed")
+        }
+    };
+    let parts = [
+        &mut m.from_transverse,
+        &mut m.from_longitudinal,
+        &mut m.from_vertical,
+    ];
+    for (sum, part) in parts.into_iter().zip(by) {
+        for (s, x) in sum.iter_mut().zip(part) {
+            *s += x;
+        }
+    }
+    for (s, x) in m.couple.iter_mut().zip(l.couple) {
+        *s += x;
+    }
 }
 
 /// The cases the line sends to the placed structures (decided 2026-11-15:
@@ -737,6 +744,9 @@ pub struct StructureCaseLoads {
     /// model's file, which is the one opened
     /// ([`ohl_loads::route_types::not_the_models`]).
     pub other_versions: std::collections::BTreeSet<String>,
+    /// What hangs on the structures without the wires
+    /// ([`strings_alone::Strings`], 2026-12-28).
+    pub strings: strings_alone::Strings,
 }
 
 /// The structure loads of the line's load case library
@@ -755,6 +765,7 @@ pub fn structure_case_loads(
     let library_names: Vec<String> = cases.library.iter().map(|c| c.name.clone()).collect();
     let (mut lib, mut library_failed) = (Vec::new(), Vec::new());
     let mut under_sets = Vec::new();
+    let mut strings = strings_alone::Strings::default();
     if !cases.library.is_empty() {
         // A set of wind directions: one case per direction; some
         // subconductors of a bundle broken: one case per reading
@@ -788,6 +799,7 @@ pub fn structure_case_loads(
                 level.as_ref(),
             )
         };
+        strings.add(line, library, &cases.library_weather, &expanded, None);
         for (c, r) in expanded.iter().zip(compute(line)) {
             match r {
                 Ok(l) => lib.push(l),
@@ -798,6 +810,8 @@ pub fn structure_case_loads(
         let mut others = Vec::new();
         for (words, variant, at) in ohl_loads::parameter_sets::load_variants(line) {
             let mut loads = Vec::new();
+            let under = Some((words.as_str(), &at));
+            strings.add(&variant, library, &cases.library_weather, &expanded, under);
             for (c, r) in expanded.iter().zip(compute(&variant)) {
                 match r {
                     Ok(l) => loads.push(l),
@@ -819,6 +833,7 @@ pub fn structure_case_loads(
         library_failed,
         library_names,
         under_sets,
+        strings,
         other_versions: ohl_loads::route_types::not_the_models(line),
     })
 }
@@ -913,7 +928,14 @@ fn values_with(
         .filter(|c| sets.takes(structure, c.case.set_name()))
         .cloned()
         .collect();
-    let mut out = values_of(&own, line, structure, line_name, others);
+    let mut out = values_of(
+        &own,
+        line,
+        structure,
+        line_name,
+        others,
+        Some(&sent.strings),
+    );
     out.library_cases = library_recipes(&own, &sent.library_weather, line, structure);
     // Never silently absent (2026-11-14): a case of its groups that did
     // not compute, and the cases of its groups not in the library, said
@@ -1170,7 +1192,7 @@ pub fn placed_values(
     structure: &str,
     line_name: &str,
 ) -> PlacedValues {
-    values_of(loads, line, structure, line_name, true)
+    values_of(loads, line, structure, line_name, true, None)
 }
 
 /// The other structures of `line` of the type of `structure` whose files
@@ -1185,13 +1207,15 @@ pub fn named_alike(line: &Line, structure: &str) -> Vec<String> {
     ohl_structure_loads::named_alike(structure, same.map(|s| s.id.as_str()))
 }
 
-/// [`placed_values`]; not `others`: without the other places of its type.
+/// [`placed_values`]; not `others`: without the other places of its type;
+/// `strings`: with what hangs there without the wires.
 fn values_of(
     loads: &[CaseLoads],
     line: &Line,
     structure: &str,
     line_name: &str,
     others: bool,
+    strings: Option<&strings_alone::Strings>,
 ) -> PlacedValues {
     // A broken wire in every span: a case per break, as the structure's
     // own checks combine the components (the line's envelope is no
@@ -1202,6 +1226,13 @@ fn values_of(
     let loads: Vec<CaseLoads> = loads.iter().flat_map(CaseLoads::each_break).collect();
     let sources: Vec<CaseSource> = std::iter::repeat_n(CaseSource::LoadCase, loads.len()).collect();
     let loads = loads.as_slice();
+    let values_at = |id: &str| {
+        let mut v = line_values(loads, line, id);
+        if let Some(strings) = strings {
+            strings.put(&mut v, loads, id);
+        }
+        v
+    };
     let structure_type = line
         .structures
         .iter()
@@ -1219,7 +1250,7 @@ fn values_of(
         })
         .map(|s| OtherPlace {
             structure: s.id.clone(),
-            values: line_values(loads, line, &s.id),
+            values: values_at(&s.id),
             missing: missing_wires(loads, &s.id),
         })
         .collect();
@@ -1232,7 +1263,7 @@ fn values_of(
     PlacedValues {
         cases: loads.iter().map(|c| c.case.name.clone()).collect(),
         sources,
-        values: line_values(loads, line, structure),
+        values: values_at(structure),
         others,
         note: (!failed.is_empty()).then(|| format!("values missing — {}", failed.join(" · "))),
         missing: missing_wires(loads, structure),
