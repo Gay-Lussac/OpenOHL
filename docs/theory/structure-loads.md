@@ -185,13 +185,26 @@ sends, for each point, which wires those are. A point that holds only jumpers
 not strung yet (a jumper's support string at a point of its own) has the
 strings alone too, by the same formula.
 
-- **Assumed:** the strings hang there already. The line cannot know it. Where
-  they are not hung yet the point is to be turned off: their weight on the arm
-  opposite a strung circuit balances a part of its load, so counting them is
-  **not on the safe side** then. On the example line's T2 with strings of 5 kN
-  (invented), one circuit strung and high wind towards it, the largest usage
-  is 30.9 % with them and 31.3 % without; with the wind from the other side it
-  is 25.2 % and 20.5 %. The row says to turn the point off.
+- **Hung already, or not?** The line cannot know it, and neither answer is
+  the safe one by itself: the strings' weight on the arm opposite a strung
+  circuit balances a part of its load. On the example line's T2 with strings
+  of 5 kN (invented), one circuit strung and high wind towards it, the largest
+  usage is 30.9 % with them and 31.3 % without; with the wind from the other
+  side it is 25.2 % and 20.5 %. So a load case a design code makes for a
+  building stage is made **both ways** (since 2026-12-28), once with the
+  strings and once without, and every check takes the larger usage \\( \eta \\):
+
+  \\[ \eta = \max \bigl( \eta(F_\text{hung}), \eta(0) \bigr) \\]
+
+  unless the user says which it is; then that way alone. **Not on the safe
+  side:** in between (some hung, some not) is not calculated. The strings that
+  hang can load the structure while the missing ones would have balanced a part
+  of it, so it can be worse than both. The result says so where a stage made
+  both ways lacks more than one wire. Safe: turn the points of the missing
+  strings off one by one.
+- **A load case written by hand** is not doubled: its strings count as hung.
+  The row and the result say **NOT ON THE SAFE SIDE** with the points. Safe
+  with the same load case a second time, those points turned off in it.
 - **Simplification:** a point can hold a wire or a jumper of the case and one
   that is not strung: two circuits on one string or one post, two jumpers on
   one support string, half a jumper on the clamp of a wire that is strung
@@ -222,7 +235,11 @@ for every kind of holder and in wind, what the line has with every conductor
 removed; on the example line, a stage with one of two circuits has over all
 its points together the forces of the line's own case with the other conductor
 removed, and a case with a broken wire those of both circuits, each once
-(`ohl-structure-tests`, `made_cases.rs`). A jumper on a support string whose
+(`ohl-structure-tests`, `made_cases.rs`). There too: T2 above made both ways
+gives 31.3 %, the worse of its two results; and the example plugin's building
+stage from the line's values to the members. A structure on routes with
+different versions of its type sends for each case the strings of the version
+it was solved with (`strings_without_a_wire.rs`). A jumper on a support string whose
 branch is not strung leaves the string's 400 N alone
 (`strings_without_a_wire.rs`).
 

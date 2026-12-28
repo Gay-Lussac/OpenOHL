@@ -8,6 +8,26 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (building stages: with the strings not hung yet and without them)
+
+Built, in active development (not approved yet). [Guide](../user-guide/structure-made-cases.md#are-the-strings-hung-already),
+[theory](../theory/structure-loads.md#in-load-cases-that-name-wire-sets). Made-cases file version 3; no plugin interface changes.
+
+- **Not on the safe side before:** the strings of a circuit not strung yet always counted as hung, and only the row said to turn the point off
+  if they are not. Where their weight relieves the structure the result was too good: 30.9 % in place of 31.3 % on an invented example.
+- **A choice per building stage** in Make the load cases: not known, hung, not hung. **Not known is the default**, also for stages of
+  before: each load case of the stage is made both ways, the name says which, and each check takes the worse one.
+- **Made here, not by the plugin:** a design code's plugin is asked the same as before and needs no new build.
+- **What it costs,** measured: on an invented tower with two circuits 40 load cases for one way and 56 for both, 77 ms and 99 ms for the member check;
+  on one with four and three stages 80 and 128, 0.36 s and 0.53 s. The foundation check of an invented pole: 0.1 to 0.2 s for 40 to 160 load cases.
+  Test build. The window says the number of cases and the time beside the choice; the default does not change for speed.
+- **Some strings hung and others not** is not made and can be worse than both ways: NOT ON THE SAFE SIDE in the result, where a stage made both
+  ways lacks more than one wire.
+- **Values typed over a load and rows turned off by hand** stay, on both cases.
+- **Load cases written by hand** that name wire sets are not doubled. The result says NOT ON THE SAFE SIDE with the points: counted as hung; safe
+  with the load case twice, the points turned off in the second.
+- **Files of before** are not taken as current: OHL-Structure makes their cases again by itself, OHL-Foundations asks for it.
+
 ## 2026-12-28 (a point with a wire strung and one not strung yet: said)
 
 Built, in active development (not approved yet). Theory: [in load cases that name wire

@@ -122,7 +122,7 @@ mod recipe;
 mod table;
 mod terrain;
 
-pub use bare_points::bare_notes;
+pub use bare_points::{NOT_HUNG, bare_notes};
 pub use by_hand::{Pull, STORED_FROM_LINE, TYPED_BY_HAND, WireLoad, parse_sets, typed_by_hand};
 pub use ohl_structures::placed_files::{
     MADE_CASES_SUFFIX, file_part, named_alike, older_file_part,
@@ -150,7 +150,7 @@ pub use pulls::{WirePull, wire_pull_text, wire_pulls_text};
 pub use recipe::{
     Direction, LineQuantity, LoadCaseRecipe, LoadRecipe, MODEL_CASE, Pick,
     STRUCTURE_LOAD_CASE_FILE_EXTENSION, STRUCTURE_LOAD_CASE_FILE_FORMAT,
-    STRUCTURE_LOAD_CASE_FILE_VERSION, Side, StructureLoadCases, written_version,
+    STRUCTURE_LOAD_CASE_FILE_VERSION, Side, StructureLoadCases, Unstrung, written_version,
 };
 pub use table::{
     At, BodyWind, CaseWind, LinePoint, LineValue, LineValues, LoadRow, LoadTable,

@@ -13,12 +13,17 @@ use std::path::{Path, PathBuf};
 use ohl_line::Line;
 use ohl_loads::LoadCases;
 use ohl_plugins::structure_load_cases as plugin;
-use ohl_structure_link::made_cases::{self, MadeBy, MadeCases, MadeEntries, Stand};
+use ohl_structure_link::made_cases::{
+    self, MADE_CASES_FILE_VERSION, MadeBy, MadeCases, MadeEntries, MadeStage, Stand, StringsHung,
+};
+use ohl_structure_link::placed_loads::{LoadsFrom, PlacedLoads};
 use ohl_structure_link::{
-    SectionLibrary, placed_values_with, structure_case_loads, structure_cases,
+    RunInput, SectionAreas, SectionLibrary, StructureRun, analyse_structure, cases_to_run,
+    placed_values_with, structure_case_loads, structure_cases,
 };
 use ohl_structure_loads::{
-    LinePoint, LineQuantity, LineValue, LoadRow, PlacedValues, SpanSide, bare_notes, evaluate,
+    LinePoint, LineQuantity, LineValue, LoadCaseRecipe, LoadRow, MODEL_CASE, NOT_HUNG, Override,
+    PlacedValues, SpanSide, Unstrung, bare_notes, evaluate, evaluate_with_areas,
 };
 use ohl_structures::{LibraryItem, StructureLibrary, StructureType};
 
@@ -34,7 +39,17 @@ fn placed() -> (PlacedValues, StructureType) {
 /// [`placed`] in further line cases (TOML) too; with some, 0.8 m² for the wind
 /// on each of T2's strings.
 fn placed_with(more: &str) -> (PlacedValues, StructureType) {
-    let types = StructureLibrary::load_dir(&ex().join("Structures")).unwrap();
+    placed_of(more, None)
+}
+
+/// [`placed_with`] with `t2` in place of T2's type of the examples.
+fn placed_of(more: &str, t2: Option<&StructureType>) -> (PlacedValues, StructureType) {
+    let all = StructureLibrary::load_dir(&ex().join("Structures")).unwrap();
+    let mut types = StructureLibrary::default();
+    for t in all.iter() {
+        let own = t2.filter(|x| x.id == t.id).unwrap_or(t);
+        types.insert(all.path(&t.id).unwrap(), own.clone()).unwrap();
+    }
     let mut line = Line::load(&ex().join("synthetic-line-typed.ohl.json"))
         .unwrap()
         .resolve(&types, &ohl_structures::InsulatorLibrary::default())
@@ -340,7 +355,12 @@ fn a_circuit_not_strung_yet_leaves_its_strings_once() {
         (own.force[0].abs() - 1.5 * 600.0 * 0.8).abs() < 1e-6,
         "{own:?}"
     );
-    assert!(bare_notes(&table, "stage").is_empty(), "{}", own.note);
+    // (Not made by a stage's entry: nobody said that its string hangs.)
+    let said = bare_notes(&table, "stage");
+    assert!(
+        said.len() == 1 && said[0].contains("hung already"),
+        "{said:?}"
+    );
     // The broken wire: everything down and across of both, once.
     let (now, whole) = (sum("broken"), line("storm"));
     assert!((now[2] - whole[2]).abs() < 0.01, "{now:?} {whole:?}");
@@ -423,7 +443,8 @@ fn the_factor_is_on_every_load_and_comes_off() {
     // is seen.
     let text = m.to_toml().unwrap();
     assert_eq!(MadeCases::parse(&text).unwrap(), m, "{text}");
-    let newer = text.replacen("version = 2", "version = 3", 1);
+    let now = format!("version = {MADE_CASES_FILE_VERSION}");
+    let newer = text.replacen(&now, "version = 99", 1);
     assert!(MadeCases::parse(&newer).unwrap_err().contains("newer"));
     let here = m.made_by.clone();
     assert_eq!(m.stand(&s, Ok(&here)), Stand::Current);
@@ -447,4 +468,339 @@ fn the_factor_is_on_every_load_and_comes_off() {
     assert_eq!(m.recipes(&["c".into()])[0].name, "c (made)");
     assert!(m.case("c (made)").is_some());
     assert_eq!(v.wire_ends[0].side, SpanSide::Back);
+}
+
+/// The entries with one stage, set 1 strung.
+fn one_stage(strings: StringsHung) -> MadeEntries {
+    MadeEntries {
+        kind: "suspension".into(),
+        stages: vec![MadeStage {
+            name: "S1".into(),
+            sets: vec![1],
+            strings,
+        }],
+        ..MadeEntries::default()
+    }
+}
+
+/// A plugin's answer of two cases for the stage S1, the second the first's
+/// twin, and one with every wire.
+fn staged(s: &plugin::PlacedStructure) -> plugin::Made {
+    let stage = |name: &str, twin: Option<&str>| {
+        let mut c = plugin::LoadCase {
+            stage: Some("S1".into()),
+            twin_of: twin.map(str::to_owned),
+            ..case(s, name, "storm")
+        };
+        c.states.retain(|x| x.set == 1);
+        c
+    };
+    plugin::Made {
+        cases: vec![
+            stage("7.1, S1", None),
+            stage("7.1, S1, twin", Some("7.1, S1")),
+            case(s, "7.1", "storm"),
+        ],
+        notes: Vec::new(),
+        replaces: Vec::new(),
+    }
+}
+
+/// Whether the strings of the wires not strung yet hang in a stage: not known,
+/// every case of it both ways, each with its twin, the way in the names; said,
+/// that way alone. The case with every wire is made once. In a file as here;
+/// one of before it was asked counts as not known and is to be made again.
+#[test]
+fn a_stage_is_made_with_the_strings_and_without() {
+    let (v, t) = placed();
+    let s = sent(&v, &t);
+    let make = |strings| made_cases::made(by(), one_stage(strings), &s, &staged(&s));
+    let names = |m: &MadeCases| -> Vec<(String, Option<String>)> {
+        (m.cases.iter())
+            .map(|c| (c.recipe.name.clone(), c.twin_of.clone()))
+            .collect()
+    };
+    let two = |way: &str| {
+        let first = format!("7.1, S1, strings {way}");
+        [
+            (first.clone(), None),
+            (format!("7.1, S1, twin, strings {way}"), Some(first)),
+        ]
+    };
+    let whole = [("7.1".to_owned(), None)];
+    let both = make(StringsHung::default());
+    assert_eq!(
+        names(&both),
+        [&two("hung")[..], &two("not hung")[..], &whole[..]].concat()
+    );
+    for (strings, way) in [
+        (StringsHung::Hung, "hung"),
+        (StringsHung::NotHung, "not hung"),
+    ] {
+        let one = make(strings);
+        assert_eq!(names(&one), [&two(way)[..], &whole[..]].concat());
+    }
+    let recipes: Vec<_> = both.cases.iter().map(|c| c.recipe.clone()).collect();
+    let table = evaluate(&recipes, &t, &v.values);
+    let at = |case: &str| {
+        let r = table.case(case).find(|r| r.label == "A11");
+        r.unwrap().clone()
+    };
+    assert!((at("7.1, S1, strings hung").force[2] - 1.5 * 900.0).abs() < 1e-6);
+    let off = at("7.1, S1, strings not hung");
+    assert!(
+        off.force == [0.0; 3] && off.note.starts_with(NOT_HUNG),
+        "{off:?}"
+    );
+    for r in &recipes {
+        assert!(bare_notes(&table, &r.name).is_empty(), "{}", r.name);
+    }
+    // One wire not strung: all or none is everything. Two: some of their
+    // strings hung is not covered, said once; not where the user said which.
+    assert!(both.notes.is_empty(), "{:?}", both.notes);
+    let mut none_strung = staged(&s);
+    for c in none_strung.cases.iter_mut().filter(|c| c.stage.is_some()) {
+        c.states.clear();
+    }
+    for (strings, said) in [(StringsHung::NotKnown, 1), (StringsHung::NotHung, 0)] {
+        let mut entries = one_stage(strings);
+        entries.stages[0].sets.clear();
+        let m = made_cases::made(by(), entries, &s, &none_strung);
+        assert_eq!(m.notes.len(), said, "{:?}", m.notes);
+        assert!((m.notes.iter()).all(|n| n.contains("SAFE SIDE: building stages S1: ")));
+    }
+    // Without the factor too, as the foundations take them.
+    let bare = both.cases[2].without_factor();
+    let not_strung = Unstrung {
+        sets: vec![11],
+        hung: false,
+    };
+    assert_eq!(bare.unstrung, Some(not_strung));
+
+    let text = both.to_toml().unwrap();
+    assert!(text.contains("version = 3") && text.contains("strings = \"not_known\""));
+    assert_eq!(MadeCases::parse(&text).unwrap(), both);
+    assert_eq!(both.stand(&s, Ok(&by())), Stand::Current);
+    // As written before: without the word, and one case where two are now.
+    let old = text
+        .replacen("version = 3", "version = 2", 1)
+        .replace("strings = \"not_known\"\n", "");
+    let old = MadeCases::parse(&old).unwrap();
+    assert_eq!(old.entries.stages[0].strings, StringsHung::NotKnown);
+    assert_eq!(old.stand(&s, Ok(&by())), Stand::Before);
+    assert!(old.stand(&s, Ok(&by())).why().unwrap().contains("strings"));
+}
+
+/// What was typed over a case made one way before, or turned off by hand,
+/// stays on both ways: a wire's point typed over in both, the strings at A11
+/// turned off (0 typed) in both, another load typed there where they hang.
+#[test]
+fn what_was_typed_over_a_stage_stays() {
+    let (v, t) = placed();
+    let s = sent(&v, &t);
+    let m = made_cases::made(by(), one_stage(StringsHung::NotKnown), &s, &staged(&s));
+    let typed = |label: &str, force| Override {
+        case: "7.1, S1".into(),
+        load: Some(1001),
+        at: ohl_structure_loads::At::Point,
+        label: label.into(),
+        force,
+    };
+    let sections = SectionLibrary::default();
+    let dir = ex().join("Structures");
+    let text = std::fs::read_to_string(dir.join("type-02.ohls")).unwrap();
+    let loads = |typed: &[Override]| {
+        PlacedLoads::of(&LoadsFrom {
+            structure: &t,
+            text: &text,
+            dir: Some(&dir),
+            sections: &sections,
+            line: &v.values,
+            info: Some(&v),
+            made: Some(&m),
+            made_is_current: true,
+            typed,
+        })
+    };
+    let of = |l: &PlacedLoads, way: &str, label: &str| {
+        let name = format!("7.1, S1, strings {way}");
+        let r = (l.table.case(&name)).find(|r| r.label == label && r.load == Some(1001));
+        r.unwrap().force
+    };
+    for (at_a11, hung) in [([0.0; 3], [0.0; 3]), ([0.0, 0.0, 77.0], [0.0, 0.0, 77.0])] {
+        let given = [typed("A1", [1.0, 2.0, 3.0]), typed("A11", at_a11)];
+        let l = loads(&given);
+        assert!(l.stray.is_empty(), "{:?}", l.stray);
+        assert_eq!(of(&l, "hung", "A1"), [1.0, 2.0, 3.0]);
+        assert_eq!(of(&l, "not hung", "A1"), [1.0, 2.0, 3.0]);
+        assert_eq!(of(&l, "hung", "A11"), hung);
+        assert_eq!(of(&l, "not hung", "A11"), [0.0; 3]);
+        // Kept so, and the same again.
+        assert_eq!(l.typed.len(), 3, "{:?}", l.typed);
+        assert_eq!(loads(&l.typed).typed, l.typed);
+    }
+}
+
+/// `recipes` run on `t` (its file `text`).
+fn run(
+    v: &PlacedValues,
+    t: &StructureType,
+    text: &str,
+    recipes: &[LoadCaseRecipe],
+) -> StructureRun {
+    let (dir, sections) = (ex().join("Structures"), SectionLibrary::default());
+    let areas = SectionAreas::new(t, text, Some(&dir), &sections);
+    let table = evaluate_with_areas(recipes, t, &v.values, &areas);
+    let cases = cases_to_run(&table, recipes, None);
+    let input = RunInput {
+        structure: t,
+        text,
+        dir: Some(&dir),
+        sections: &sections,
+        table: &table,
+        recipes,
+        cases: &cases,
+        extension: None,
+        bolts: None,
+        feet: None,
+        legs: None,
+    };
+    analyse_structure(&input, &ohl_structures_fe::default_budget()).unwrap()
+}
+
+/// The largest usage of each load case of `run`, the model's own loads left
+/// out.
+fn usages(run: &StructureRun) -> Vec<(String, f64)> {
+    (run.cases.iter())
+        .filter(|c| c.name != MODEL_CASE)
+        .map(|c| {
+            let members = &c.fe.as_ref().unwrap().as_ref().unwrap().members;
+            let most = members.iter().filter_map(|m| m.usage).fold(0.0, f64::max);
+            (c.name.clone(), most)
+        })
+        .collect()
+}
+
+/// T2 with strings of 5 kN, the circuit of set 1 strung, the high wind towards
+/// it, every load times 1.5: 30.9 % with the other circuit's strings, 31.3 %
+/// without them. Not known, the result is the worse one: 31.3 %.
+#[test]
+fn not_known_gives_the_worse_of_both() {
+    let file = ex().join("Structures/type-02.ohls");
+    let text = std::fs::read_to_string(&file).unwrap();
+    assert_eq!(text.matches("weight = \"900.0 N\"").count(), 2);
+    let text = text.replace("weight = \"900.0 N\"", "weight = \"5000 N\"");
+    let t = StructureType::parse(&file, &text).unwrap();
+    let left = "[[case]]\nname = \"left\"\nweather = \"high wind\"\nwind_from = \"left\"\n\
+                vertical = 1.5\ntransverse = 1.5\nlongitudinal = 1.5\n";
+    let (v, _) = placed_of(left, Some(&t));
+    let s = sent(&v, &t);
+    // As the line's own case has the wind on the body.
+    let own = v.library_cases.iter().find(|c| c.name == "left").unwrap();
+    let own = own.structure.clone().unwrap();
+    let made = |strings| {
+        let mut answer = staged(&s);
+        answer.cases.truncate(1);
+        for x in &mut answer.cases[0].states {
+            x.line_case = "left".into();
+        }
+        answer.cases[0].pulls = (0..s.ends.len() as u32)
+            .filter(|k| s.ends[*k as usize].set == 1)
+            .map(|end| plugin::WirePull {
+                end,
+                share: 1.0,
+                direction: None,
+            })
+            .collect();
+        let m = made_cases::made(by(), one_stage(strings), &s, &answer);
+        let mut recipes = m.recipes(&[]);
+        for r in &mut recipes {
+            r.structure = Some(own.clone());
+        }
+        usages(&run(&v, &t, &text, &recipes))
+    };
+    let near = |a: f64, b: f64| (a - b).abs() < 0.0005;
+    let (with, without) = (made(StringsHung::Hung), made(StringsHung::NotHung));
+    assert!(with.len() == 1 && near(with[0].1, 0.309), "{with:?}");
+    assert!(
+        without.len() == 1 && near(without[0].1, 0.313),
+        "{without:?}"
+    );
+    let both = made(StringsHung::NotKnown);
+    assert_eq!(both, [with, without].concat());
+    let worst = both.iter().map(|c| c.1).fold(0.0, f64::max);
+    assert!(near(worst, 0.313), "{both:?}");
+}
+
+/// The example plugin's own load cases with a building stage, from the line to
+/// the members: asked for, kept in the file, read back and run. Each case of
+/// the stage has the strings of the circuit not strung in one of its two ways
+/// and nothing of its wire; the run names both, and none says NOT ON THE SAFE
+/// SIDE of them.
+#[test]
+fn a_plugins_building_stage_from_the_line_to_the_members() {
+    const NAME: &str = "structure-load-cases-example";
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../plugins/examples")
+        .join(NAME);
+    if !(ohl_plugins::Manifest::load(&dir).unwrap().entry_path()).is_file() {
+        assert!(
+            ohl_core::env::var_os("OHL_REQUIRE_PLUGIN_TESTS").is_none(),
+            "plugin not built: {NAME}"
+        );
+        eprintln!("skipping: {NAME} not built");
+        return;
+    }
+    let host = ohl_structure_link::plugin_check::host().unwrap();
+    let (offers, problems) = made_cases::offers(host, &[(NAME.into(), dir)]);
+    assert!(problems.is_empty(), "{problems:?}");
+    // (With the wind on the strings.)
+    let (v, t) = placed_with("[[case]]\nname = \"more\"\nweather = \"everyday\"\n");
+    let s = sent(&v, &t);
+    let first = made_cases::ask(host, &offers[0], &s, None);
+    let mut entries = first.entries.clone();
+    entries.stages = one_stage(StringsHung::NotKnown).stages;
+    let one_by_one = first.made.unwrap().cases.len();
+    let m = made_cases::make(host, &offers[0], &s, &entries).unwrap();
+    // Three line cases, two winds, two ways.
+    assert_eq!(m.cases.len(), one_by_one + 3 * 2 * 2);
+    let m = MadeCases::parse(&m.to_toml().unwrap()).unwrap();
+    let recipes = m.recipes(&[]);
+    let table = evaluate(&recipes, &t, &v.values);
+    let of_stage: Vec<_> = m.cases.iter().filter(|c| c.stage.is_some()).collect();
+    assert_eq!(of_stage.len(), 12);
+    for c in of_stage {
+        let rows: Vec<_> = (table.case(&c.recipe.name))
+            .filter(|r| r.label == "A11")
+            .collect();
+        assert_eq!(rows.len(), 1, "{rows:?}");
+        let hung = c.unstrung.as_ref().unwrap().hung;
+        let name = &c.recipe.name;
+        assert!(name.ends_with(if hung {
+            ", S1, strings hung"
+        } else {
+            ", S1, strings not hung"
+        }));
+        let down = if hung { 900.0 * c.factor } else { 0.0 };
+        assert!((rows[0].force[2] - down).abs() < 1e-6, "{rows:?}");
+        assert!(bare_notes(&table, name).is_empty());
+    }
+    let text = std::fs::read_to_string(ex().join("Structures/type-02.ohls")).unwrap();
+    let mut done = run(&v, &t, &text, &recipes);
+    m.say_in(&mut done);
+    let found = usages(&done);
+    assert_eq!(found.len(), m.cases.len());
+    assert!(
+        found.iter().all(|c| c.1 > 0.0 && c.1.is_finite()),
+        "{found:?}"
+    );
+    let mut hung = found.iter().filter(|c| c.0.ends_with("strings hung"));
+    let without = |n: &str| {
+        let name = n.replace("strings hung", "strings not hung");
+        found.iter().find(|c| c.0 == name).unwrap().1
+    };
+    assert!(
+        hung.any(|c| (c.1 - without(&c.0)).abs() > 1e-6),
+        "{found:?}"
+    );
 }

@@ -574,9 +574,25 @@ pub struct LoadCaseRecipe {
     /// Loads on the structure itself (part 2).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub structure: Option<OwnLoads>,
+    /// The wires not strung yet and whether their strings hang there, of a
+    /// case a design code's plugin made for a building stage (2026-12-28).
+    /// Never in a load case's file: one written by hand turns points off
+    /// ([`LineForces::off`]). None: not said, the strings count as hung.
+    #[serde(skip)]
+    pub unstrung: Option<Unstrung>,
     /// The loads in the older form.
     #[serde(rename = "load", default, skip_serializing_if = "Vec::is_empty")]
     pub loads: Vec<LoadRecipe>,
+}
+
+/// Wire sets that are not strung yet in a load case.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Unstrung {
+    /// The sets.
+    pub sets: Vec<u32>,
+    /// Whether their strings, counterweights and posts hang there already.
+    pub hung: bool,
 }
 
 impl LoadCaseRecipe {
@@ -591,6 +607,7 @@ impl LoadCaseRecipe {
             line: Vec::new(),
             pulls: Vec::new(),
             structure: None,
+            unstrung: None,
             loads: Vec::new(),
         }
     }

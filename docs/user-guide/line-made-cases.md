@@ -134,7 +134,9 @@ The load cases are the files OHL-Structure makes, beside the structure file
 (`<structure file>.<place>.made-cases.toml`), the same to the last digit, and
 the results of a run are those of its Results › Run. Building stages, groups
 of cases switched off and reliefs the code allows are entered there for one
-structure; the table shows them under the row and keeps them. A structure
+structure, with whether the strings of wires not strung yet
+[hang already](structure-made-cases.md#are-the-strings-hung-already); the table
+shows them under the row and keeps them. A structure
 open in OHL-Structure takes over what is created here.
 
 How the forces are worked out: [theory](../theory/structure-loads.md#load-cases-a-design-code-makes-for-each-structure).

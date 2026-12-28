@@ -11,6 +11,11 @@
 //! It depends on a case's weather, wind side and direction, its local
 //! conditions and its spans' own weather only: kept once for the cases that
 //! share these.
+//!
+//! A structure on routes whose library sets hold several versions of its type
+//! has the strings of one version in the case under each set
+//! (`<case>, under <words>`): a stage is checked with every version. (A wire's
+//! own load keeps the version its section is solved with.)
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 

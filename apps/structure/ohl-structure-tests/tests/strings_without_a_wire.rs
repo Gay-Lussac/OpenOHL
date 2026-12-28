@@ -8,6 +8,7 @@
 
 use std::path::{Path, PathBuf};
 
+use ohl_line::route_libraries::{RouteLibraries, RouteLibrary};
 use ohl_line::{JumperClamp, Line};
 use ohl_loads::{LoadCase, RemovedWire};
 use ohl_structure_link::{
@@ -223,5 +224,82 @@ fn a_jumpers_support_string_too() {
     let down = at_a9(&stage)[2];
     assert!((down - 1.3 * 400.0).abs() < 1e-6, "{down}");
     let said = ohl_structure_loads::bare_notes(&stage, &recipes[0].name);
-    assert!(said.len() == 1 && said[0].contains(" at A1:"), "{said:?}");
+    // (And that nobody said whether the strings of set 2 hang already.)
+    assert!(said.len() == 2 && said[1].contains(" at A1:"), "{said:?}");
+}
+
+/// T4 on two routes whose library sets hold another version of its type, the
+/// strings of 900 N in one and of 5 kN in the other: the case under each set
+/// has the strings of the tower's version there, so that a stage is checked
+/// with both.
+#[test]
+fn routes_with_other_versions_of_a_type_send_their_own_strings() {
+    const OTHER: &str = "type-02__other1";
+    let all = StructureLibrary::load_dir(&ex().join("Structures")).unwrap();
+    let mut types = StructureLibrary::default();
+    for t in all.iter() {
+        types.insert(all.path(&t.id).unwrap(), t.clone()).unwrap();
+    }
+    let path = all.path("type-02").unwrap();
+    let text = std::fs::read_to_string(path).unwrap();
+    assert_eq!(text.matches("weight = \"900.0 N\"").count(), 2);
+    let text = text
+        .replace("weight = \"900.0 N\"", "weight = \"5000 N\"")
+        .replace("id = \"type-02\"", &format!("id = \"{OTHER}\""));
+    let at = path.with_file_name(format!("{OTHER}.ohls"));
+    let other = StructureType::parse(&at, &text).unwrap();
+    types.insert(&at, other).unwrap();
+    let mut line = Line::load(&ex().join("synthetic-line-typed.ohl.json")).unwrap();
+    let t4 = line.structures.iter_mut().find(|s| s.id == "T4").unwrap();
+    t4.routes = vec!["main".into(), "branch".into()];
+    line.creep_stretch.creep_case = Some("everyday".into());
+    line.route_libraries = std::sync::Arc::new(RouteLibraries {
+        sets: vec![RouteLibrary {
+            routes: vec!["branch".into()],
+            entries: [(
+                "structures".into(),
+                [("type-02".into(), OTHER.into())].into(),
+            )]
+            .into(),
+            words: String::new(),
+        }],
+        ..RouteLibraries::default()
+    });
+    let line = line
+        .resolve(&types, &ohl_structures::InsulatorLibrary::default())
+        .unwrap();
+    assert!(line.has_route_parameters());
+    let library = ohl_cables::Library::load(&ex().join("../../libraries/cables")).unwrap();
+    let weather = ohl_weather::WeatherCases::load(&ex().join("weather-cases.ohlwc"))
+        .unwrap()
+        .cases;
+    let mut everyday = LoadCase::from_weather("everyday");
+    everyday.name = "everyday".into();
+    let budget = ohl_wirefe::default_fe_budget();
+    let cases = structure_cases(&weather, &[everyday]);
+    let sent = structure_case_loads(&line, &library, cases, &budget).unwrap();
+    let v = placed_values_with(&sent, &line, "T4", "synthetic");
+    let down = |case: &str| {
+        let of = (v.values.strings_alone.iter()).find(|s| s.case == case && s.point == "A11");
+        of.unwrap_or_else(|| panic!("{case}: {:?}", v.values.strings_alone))
+            .force[2]
+    };
+    // The tower as drawn (its first other version), then under each set.
+    let sent: Vec<(&str, i64)> = (v.cases.iter())
+        .map(|c| (c.as_str(), down(c).round() as i64))
+        .collect();
+    let expected = [
+        ("everyday", 5000),
+        ("everyday, under the line's parameters", 900),
+        ("everyday, under route branch's library set", 5000),
+    ];
+    assert_eq!(sent, expected);
+    // Where the wire hangs its section's own version counts, in every case.
+    let whole = |case: &str| {
+        let vertical = ohl_structure_loads::LineQuantity::Vertical;
+        v.values.get(case, "A11", &[11], vertical).unwrap()
+    };
+    for c in &v.cases {
+        assert!((whole(c) - whole("everyday")).abs() < 1e-6, "{c}");
+    }
 }

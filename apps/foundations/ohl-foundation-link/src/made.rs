@@ -87,7 +87,9 @@ impl<'a> Made<'a> {
         .and_then(|s| made_cases::with_parameters(s, ask.dir, &m.made_by.plugin))?;
         let stand = m.stand(&now, self.plugin_here(ask).as_ref());
         // (That nobody can tell is said with the loads: [`Self::of_all`].)
-        if let (Stand::OtherState | Stand::OtherBuild(_), Some(why)) = (&stand, stand.why()) {
+        if let (Stand::OtherState | Stand::Before | Stand::OtherBuild(_), Some(why)) =
+            (&stand, stand.why())
+        {
             return Err(format!(
                 "the load cases of {}: {why}; make them again in the structure application",
                 m.structure

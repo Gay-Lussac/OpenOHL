@@ -165,7 +165,8 @@ wires not strung.
 
 | | What to do |
 |---|---|
-| **The strings are not hung yet at that stage** | They must not count: their weight can balance a part of the strung circuit's load. Turn the point off: its label in `off`, or, in a made case, 0 typed over the row's forces in the load table. |
+| **NOT ON THE SAFE SIDE: … its strings and counterweights are counted as hung already …** (a load case written by hand) | Where they are not hung yet they must not count: their weight can balance a part of the strung circuit's load. If they hang, nothing. If they do not, turn the points off: their labels in `off`. If you do not know, have the case twice, once with the points off. |
+| **off: the strings there are not hung yet in this case** (a case a design code made) | Nothing: the case is the one without them. [Which ways are made](structure-made-cases.md#are-the-strings-hung-already) is chosen for each stage. |
 | **NOT ON THE SAFE SIDE: none of the wires there is in the case, …** | The line's values are from before 2026-12-28 and have the strings only together with the wires, so they are left out. Compute the line's structure loads again and send them, or add a load at the point. |
 | **NOT ON THE SAFE SIDE: the line has the forces of every wire and jumper there in one sum, …** | One point holds a wire (or a jumper) of the case and one not strung yet. Both count: too much load, and too good a result where the one not strung relieves the structure. In OHL-Design make a load case with those conductors [removed](loads.md) and send it; here, a load case of your own that takes its forces with every set of these points (or without `sets`). |
 

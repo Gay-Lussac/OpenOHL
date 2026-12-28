@@ -67,6 +67,10 @@ pub struct PlacedLoads {
     /// Typed values that land on no row (2026-11-14): not applied, shown
     /// apart to be moved ([`LoadTable::apply_landing`]).
     pub stray: Vec<Override>,
+    /// The values typed over the table, as they are to be kept: those of a
+    /// made case that is made two ways now are on each of them
+    /// ([`MadeCases::carried`]).
+    pub typed: Vec<Override>,
 }
 
 /// The file the typed values of placed structure `placed` are read from:
@@ -267,7 +271,19 @@ impl PlacedLoads {
             .filter(|n| !evaluated.rows.iter().any(|r| r.case == *n))
             .collect();
         let mut table = evaluated.clone();
-        let stray = table.apply_landing(from.typed, &typed_cases);
+        let typed = from.made.map_or_else(
+            || from.typed.to_vec(),
+            |m| {
+                let there =
+                    |n: &str| names.iter().any(|x| x == n) || evaluated.case(n).next().is_some();
+                let off = |o: &Override| {
+                    (evaluated.rows.iter())
+                        .any(|r| o.is_over(r) && r.note.starts_with(ohl_structure_loads::NOT_HUNG))
+                };
+                m.carried(from.typed, &taken, there, off)
+            },
+        );
+        let stray = table.apply_landing(&typed, &typed_cases);
         Self {
             recipes,
             evaluated,
@@ -276,6 +292,7 @@ impl PlacedLoads {
             run_recipes,
             library,
             stray,
+            typed,
         }
     }
 }

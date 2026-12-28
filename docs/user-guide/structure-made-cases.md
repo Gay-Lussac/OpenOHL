@@ -45,9 +45,35 @@ opened from its place in a line; opened on its own, the window says so.
 | **Design code** | The plugin (a list when several make load cases), with its version. |
 | **1. Type of the structure** | Decides which cases the code asks for. The plugin proposes one from the wires and gives its reason; it is yours to confirm or change. |
 | **2. Earth wires at the top** | Ticked: at the top of the structure, with the code's cases for an earth wire. Not ticked: it hangs lower and counts as a conductor. Shown where an earth wire ends at the structure. |
-| **3. Building stages** | A stage is the wires strung for a time: every case is made for them too. None given: every wire strung at once. The last stage, with every wire, is always made. The strings of the wires not strung yet count with their own weight and wind; if they are not hung yet either, [turn the point off](structure-load-cases.md#what-hangs-without-a-wire). |
+| **3. Building stages** | A stage is the wires strung for a time: every case is made for them too. None given: every wire strung at once. The last stage, with every wire, is always made. For each stage: [are the strings of the wires not strung yet hung already?](#are-the-strings-hung-already) |
 | **4. Cases beyond the code** | Kinds of cases the plugin adds because the code's own can leave out a worse one. On at first; each kind can be switched off, or all together. Listed apart from the code's. |
 | **5. What the code allows** | Reliefs the code allows and does not ask for. Never taken by itself. |
+
+### Are the strings hung already?
+
+*Built, in active development, not approved yet* (since 2026-12-28). In a
+building stage some wires are missing. Their strings, counterweights and posts
+may hang on the structure already or not. Their weight can balance a part of
+the load, so neither is the safe answer by itself.
+
+| Strings of the wires not strung yet | The stage's load cases |
+|---|---|
+| **not known: both ways** (at first) | Each is made twice, its name ending in *strings hung* and *strings not hung*. Every check takes the worse of the two. The window says how many cases more that is and about how long they take. |
+| **hung** | With the strings: their weight and the wind on them, nothing of their wires. |
+| **not hung** | Without them. |
+
+- A stage created before 2026-12-28 counts as **not known**. Its cases are made
+  again when the structure is opened, and the message says so.
+- What you typed over a load, or turned off by hand, stays: it stands in both
+  cases. A load typed at a point whose strings are not hung stays in the case
+  where they are.
+- A point that holds a wire strung **and** one not strung keeps its strings
+  either way. The results name it:
+  [NOT ON THE SAFE SIDE](structure-load-cases.md#what-hangs-without-a-wire).
+- **Some strings hung and some not** is not made. It can be worse than both
+  ways: NOT ON THE SAFE SIDE, in the window and in the results, where a stage
+  made both ways lacks more than one wire. Turn the points of the missing
+  strings off in the load table (0 typed over the row's forces).
 
 Below stand the **number of cases**, how long the plugin took and **how
 long a run takes** (measured on the first four cases), what the plugin

@@ -364,6 +364,53 @@ fn the_cases_are_proposed_created_followed_and_deleted() {
 }
 
 /// Cases made before are there when the structure is opened again.
+/// A building stage: made with the strings of the wires not strung yet and
+/// without them until the user says which, the cost of both ways said.
+#[test]
+fn a_stage_asks_whether_the_strings_hang() {
+    use ohl_structure_link::made_cases::{MadeStage, StringsHung};
+    let Some(plugin) = example() else { return };
+    let (path, user) = folder("strings", Some(&plugin));
+    let values = line_values_path(&path, "T2");
+    write(&values, 20_000.0, &["calm", "storm"]);
+    let mut h = open(&path, &user, Some(values.clone()));
+    menu(&mut h, "Loads", "Make the load cases…");
+    until(&mut h, "the plugin's answer", |h| {
+        has(h, "Create 12 load cases")
+    });
+    let entries = |h: &mut Harness<'static, StructureApp>, strings| {
+        let w = h.state_mut().made_window.as_mut().unwrap();
+        w.entries.as_mut().unwrap().stages = vec![MadeStage {
+            name: "circuit 1".into(),
+            sets: vec![1],
+            strings,
+        }];
+    };
+    // Two line cases, two winds, both ways.
+    entries(&mut h, StringsHung::NotKnown);
+    until(&mut h, "both ways", |h| has(h, "Create 20 load cases"));
+    h.get_by_label_contains("3. Building stages").click();
+    h.run_steps(8);
+    assert!(has(&h, "Both ways: 4 load cases more"));
+    crate::tool_window_tests::window_shot(&mut h, TITLE, "made-cases-stage");
+    h.get_by_label("not hung").click();
+    until(&mut h, "one way", |h| has(h, "Create 16 load cases"));
+    assert!(!has(&h, "Both ways:"));
+    h.get_by_label("Create 16 load cases").click();
+    h.run_steps(3);
+    let m = MadeCases::load(&made_cases_path(&path, "T2"))
+        .unwrap()
+        .unwrap();
+    assert_eq!(m.entries.stages[0].strings, StringsHung::NotHung);
+    let of_stage = m.cases.iter().filter(|c| c.stage.is_some());
+    assert!(
+        of_stage.clone().count() == 4
+            && of_stage
+                .clone()
+                .all(|c| c.recipe.name.ends_with(", strings not hung"))
+    );
+}
+
 #[test]
 fn made_cases_are_read_with_the_placed_structure() {
     let Some(plugin) = example() else { return };

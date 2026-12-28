@@ -60,6 +60,17 @@ pub const WITH_WIRES: &str = "none of the wires there is in the case, and the li
      2026-12-28 they have both), or with a load added at the point; where the strings are not \
      hung yet, turn the point off";
 
+/// The same where none of a point's wires is in the case, its strings are
+/// counted, and nobody said whether they hang there already.
+pub const HUNG: &str = "none of the wires there is in the case, its strings and counterweights \
+     are counted as hung already. Where they are not hung yet and would relieve the structure \
+     (their weight balances a part of the load) the result is too good. Safe with this load case \
+     twice, these points turned off in the second one, so that each check takes the worse of both";
+
+/// How the note of a row begins whose strings are not hung yet, by the
+/// case's word ([`crate::Unstrung`]).
+pub const NOT_HUNG: &str = "off: the strings there are not hung yet in this case";
+
 /// The same where a point holds wires or jumpers of the case and others that
 /// are not in it.
 pub const SHARED: &str = "the line has the forces of every wire and jumper there in one sum, also \
@@ -130,6 +141,16 @@ fn held(case: &LoadCaseRecipe, t: &Target, line: &LineValues) -> Held {
         out.unknown = p.jumpers.iter().any(Vec::is_empty) || bare && more();
     }
     out
+}
+
+/// Whether point `t`, no wire of which is in the case, holds one of `sets` or
+/// a jumper of one.
+fn of_sets(sets: &[u32], t: &Target, line: &LineValues) -> bool {
+    let of = |s: &u32| sets.contains(s);
+    match line.points.iter().find(|p| p.label == t.label) {
+        Some(p) => p.sets.iter().chain(p.jumpers.iter().flatten()).any(of),
+        None => t.sets.iter().any(of),
+    }
 }
 
 /// Whether the line has values of case `result` at point `label`.
@@ -208,7 +229,16 @@ pub(crate) fn rows(case: &LoadCaseRecipe, targets: &[Target], line: &LineValues)
             continue;
         }
         // Wires or jumpers, none of them in the case: what hangs there
-        // without them.
+        // without them, when it does.
+        let said = case.unstrung.as_ref();
+        if said.is_some_and(|u| !u.hung && of_sets(&u.sets, t, line)) {
+            out.push(LoadRow {
+                source: Source::Line,
+                note: NOT_HUNG.to_owned(),
+                ..LoadRow::new(&case.name, number, At::Point, &t.label)
+            });
+            continue;
+        }
         let alone = |l: &LineForces| line.alone(&l.result, &t.label);
         let sent = || case.line.iter().filter(|l| given(&l.result, &t.label));
         if sent().next().is_none() {
@@ -222,16 +252,21 @@ pub(crate) fn rows(case: &LoadCaseRecipe, targets: &[Target], line: &LineValues)
             });
         } else if sent().all(|l| alone(l).is_some()) {
             let text = "none of its wires (or jumpers) in this case: its strings and counterweights alone, \
-                        taken once (not hung yet either: turn the point off)";
+                        taken once";
             let bare = Target {
                 sets: Vec::new(),
                 ..t.clone()
             };
             let row = once(case, &bare, &factors, text, |l, _| alone(l).map(Cow::Owned));
             // (Nothing hangs there: no row.)
-            out.extend(
-                row.filter(|r| r.force != [0.0; 3] || r.moment != [0.0; 3] || r.missing.is_some()),
-            );
+            let row =
+                row.filter(|r| r.force != [0.0; 3] || r.moment != [0.0; 3] || r.missing.is_some());
+            out.extend(row.map(|mut r| {
+                if said.is_none() && r.missing.is_none() {
+                    r.note.push_str(&format!("; {NOT_SAFE}: {HUNG}"));
+                }
+                r
+            }));
         } else {
             out.push(LoadRow {
                 source: Source::Line,
@@ -368,6 +403,7 @@ pub fn bare_notes(table: &LoadTable, case: &str) -> Vec<String> {
         (LARGEST, BARE),
         (NOT_SENT, BARE),
         (WITH_WIRES, BARE),
+        (HUNG, BARE),
         (SHARED, ""),
     ]
     .into_iter()

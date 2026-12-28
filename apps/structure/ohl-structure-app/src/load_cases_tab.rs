@@ -214,6 +214,13 @@ impl LoadCasesTab {
                 typed: &self.overrides,
             }),
         });
+        // (A made case made two ways now: what was typed over it stays, on
+        // each.)
+        let typed = &self.cache.as_ref().expect("just evaluated").loads.typed;
+        if *typed != self.overrides {
+            self.overrides.clone_from(typed);
+            self.overrides_dirty = true;
+        }
     }
 
     /// The load cases of the table, and how many of them take loads from

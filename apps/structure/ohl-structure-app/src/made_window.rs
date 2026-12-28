@@ -27,6 +27,7 @@ use eframe::egui;
 use ohl_plugins::structure_load_cases::PlacedStructure;
 use ohl_structure_link::made_cases::{
     self, Answer, Confirmation, MadeBy, MadeCases, MadeEntries, MadeStage, Offer, Stand,
+    StringsHung,
 };
 use ohl_structure_link::plugin_check;
 use ohl_structure_loads::made_cases_path;
@@ -401,7 +402,7 @@ impl StructureApp {
                     return;
                 }
             }
-            Stand::OtherState => {}
+            Stand::OtherState | Stand::Before => {}
             // Never made again by themselves with another build: its cases
             // are to be looked at.
             Stand::OtherBuild(_) | Stand::NotKnown(_) => {
@@ -455,7 +456,14 @@ impl StructureApp {
             .unwrap_or_default();
         let n = new.cases.len();
         let same = (self.loads.made.as_ref()).is_some_and(|old| old.sent == new.sent);
-        let mut said = if same {
+        let two_ways = (self.loads.made.as_ref())
+            .is_some_and(|old| old.version < 3 && !old.entries.stages.is_empty());
+        let mut said = if same && two_ways {
+            format!(
+                "The {n} load cases by the design code made again ({words}): those of a building \
+                 stage both with the strings of the wires not strung yet and without them"
+            )
+        } else if same {
             "The load cases by the design code: the file keeps now what their type was confirmed \
              for"
             .to_owned()
@@ -787,7 +795,9 @@ fn body(ui: &mut egui::Ui, w: &mut MadeWindow, s: &PlacedStructure) {
     if let Some(e) = &mut w.entries {
         kinds(ui, e, &offer, answer.as_ref().map(|a| &a.0));
         earth_wires(ui, e, s);
-        stages(ui, e, s, &mut w.stage);
+        let made = answer.as_ref().and_then(|a| a.0.made.as_ref().ok());
+        let run = w.estimate.as_ref().and_then(|x| x.1);
+        stages(ui, e, s, &mut w.stage, made, run);
         groups(ui, e, &offer, answer.as_ref().map(|a| &a.0));
         options(ui, e, &offer);
     }
@@ -926,8 +936,63 @@ fn earth_wires(ui: &mut egui::Ui, e: &mut MadeEntries, s: &PlacedStructure) {
     e.top_earth_sets.sort_unstable();
 }
 
+/// Whether the strings of the wires not strung yet hang in stage `st`: what
+/// both ways cost, by the cases `made` and the time of their `run`.
+fn strings_hung(
+    ui: &mut egui::Ui,
+    st: &mut MadeStage,
+    made: Option<&MadeCases>,
+    run: Option<Duration>,
+) {
+    ui.horizontal_wrapped(|ui| {
+        ui.label("Strings of the wires not strung yet:").on_hover_text(
+            "Their weight can balance a part of the load of the wires strung, so neither way is \
+             the safe one by itself. A point that holds a wire strung and one not strung keeps \
+             its strings either way; the results name it.",
+        );
+        for (way, what) in [
+            (
+                StringsHung::NotKnown,
+                "Every load case of the stage is made with them and without them: each check \
+                 takes the worse one",
+            ),
+            (StringsHung::Hung, "They hang on the structure already"),
+            (
+                StringsHung::NotHung,
+                "They are hung later: nothing of them is on the structure in this stage",
+            ),
+        ] {
+            ui.radio_value(&mut st.strings, way, way.words())
+                .on_hover_text(what);
+        }
+    });
+    let more = made
+        .filter(|_| st.strings == StringsHung::NotKnown)
+        .map(|m| {
+            let twice = |c: &&made_cases::MadeCase| {
+                c.stage.as_ref() == Some(&st.name)
+                    && (c.unstrung.as_ref()).is_some_and(|u| !u.hung && !u.sets.is_empty())
+            };
+            (m.cases.iter().filter(twice).count(), m.cases.len())
+        });
+    if let Some((more, all)) = more.filter(|m| m.0 > 0) {
+        let time = run.map_or(String::new(), |t| {
+            let t = t.mul_f64(more as f64 / all as f64);
+            format!(", about {} of a run", time_words(t))
+        });
+        ui.weak(format!("Both ways: {more} load cases more{time}."));
+    }
+}
+
 /// 3. The building stages.
-fn stages(ui: &mut egui::Ui, e: &mut MadeEntries, s: &PlacedStructure, name: &mut String) {
+fn stages(
+    ui: &mut egui::Ui,
+    e: &mut MadeEntries,
+    s: &PlacedStructure,
+    name: &mut String,
+    made: Option<&MadeCases>,
+    run: Option<Duration>,
+) {
     let title = match e.stages.len() {
         0 => "3. Building stages (every wire strung at once)".to_owned(),
         n => format!("3. Building stages ({n} before the last)"),
@@ -957,6 +1022,9 @@ fn stages(ui: &mut egui::Ui, e: &mut MadeEntries, s: &PlacedStructure, name: &mu
                             }
                         });
                     st.sets.sort_unstable();
+                    if sets_of(s, false).iter().any(|x| !st.sets.contains(x)) {
+                        strings_hung(ui, st, made, run);
+                    }
                 });
             }
             if let Some(k) = gone {
@@ -978,6 +1046,7 @@ fn stages(ui: &mut egui::Ui, e: &mut MadeEntries, s: &PlacedStructure, name: &mu
                     e.stages.push(MadeStage {
                         name: n,
                         sets: sets_of(s, false),
+                        strings: StringsHung::default(),
                     });
                     name.clear();
                 }

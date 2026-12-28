@@ -21,9 +21,9 @@ use std::path::{Path, PathBuf};
 
 use ohl_plugins::structure_load_cases as plugin;
 use ohl_structure_loads::{
-    BodyWindLoad, Direction, LineForces, LoadCaseRecipe, OwnLoads, Pick, PlacedValues, PointLoad,
-    PressureAbove, SpanSide, WindFrom, WireAttachment, WirePull, made_cases_path,
-    older_made_cases_path,
+    BodyWindLoad, Direction, LineForces, LoadCaseRecipe, Override, OwnLoads, Pick, PlacedValues,
+    PointLoad, PressureAbove, SpanSide, Unstrung, WindFrom, WireAttachment, WirePull,
+    made_cases_path, older_made_cases_path,
 };
 use ohl_structures::StructureType;
 use serde::{Deserialize, Serialize};
@@ -37,8 +37,12 @@ pub const MADE_CASES_FILE_FORMAT: &str = "ohl-made-load-cases";
 
 /// Its version. 2 (2026-12-23): what the user confirmed
 /// ([`MadeCases::confirmed`]) and why it no longer held when they were made
-/// again ([`MadeCases::lapsed`]). 1 is read: nothing said of it.
-pub const MADE_CASES_FILE_VERSION: u32 = 2;
+/// again ([`MadeCases::lapsed`]). 1 is read: nothing said of it. 3
+/// (2026-12-28): whether the strings of the wires not strung yet hang in a
+/// building stage ([`MadeStage::strings`], [`MadeCase::unstrung`]). An older
+/// file is read as nobody knowing it, and its cases of building stages are to
+/// be made again ([`Stand::Before`]).
+pub const MADE_CASES_FILE_VERSION: u32 = 3;
 
 /// What the user entered ([`plugin::Entries`], as the file keeps it).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -68,6 +72,54 @@ pub struct MadeStage {
     pub name: String,
     /// The wire sets strung.
     pub sets: Vec<u32>,
+    /// Whether the strings of the others hang there already.
+    #[serde(default)]
+    pub strings: StringsHung,
+}
+
+/// Whether the strings, counterweights and posts of the wires not strung yet
+/// hang on the structure in a building stage. Their weight can balance a part
+/// of the load, so neither answer is safe by itself.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StringsHung {
+    /// Nobody said: every case of the stage is made both ways.
+    #[default]
+    NotKnown,
+    /// They hang.
+    Hung,
+    /// They do not.
+    NotHung,
+}
+
+impl StringsHung {
+    /// In words.
+    pub fn words(self) -> &'static str {
+        match self {
+            Self::NotKnown => "not known: both ways",
+            Self::Hung => "hung",
+            Self::NotHung => "not hung",
+        }
+    }
+
+    /// The ways a case is made (hung or not).
+    fn ways(self) -> &'static [bool] {
+        match self {
+            Self::NotKnown => &[true, false],
+            Self::Hung => &[true],
+            Self::NotHung => &[false],
+        }
+    }
+}
+
+/// What the name of a case of a building stage ends with, by whether the
+/// strings of the wires not strung yet hang there.
+fn way_words(hung: bool) -> &'static str {
+    if hung {
+        ", strings hung"
+    } else {
+        ", strings not hung"
+    }
 }
 
 impl MadeEntries {
@@ -163,6 +215,9 @@ pub enum Stand {
     Current,
     /// They were made from another state of what the plugin reads.
     OtherState,
+    /// They are of building stages, made before those were made both with the
+    /// strings of the wires not strung yet and without them.
+    Before,
     /// They were made by another build of the plugin than the one here: in
     /// words. A newer one can ask for more.
     OtherBuild(String),
@@ -177,6 +232,9 @@ impl Stand {
             Stand::Current => return None,
             Stand::OtherState => "they were made from another state of the line, the structure or \
                                   the plugin's parameters"
+                .into(),
+            Stand::Before => "they were made before 2026-12-28, when nothing said whether the \
+                              strings of the wires not strung yet hang in a building stage"
                 .into(),
             Stand::OtherBuild(what) => format!("{what}: it can make other ones"),
             Stand::NotKnown(why) => {
@@ -322,12 +380,24 @@ pub struct MadeCase {
     /// What is left out of it, in words.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
+    /// The wires not strung yet in it and whether their strings hang there
+    /// (version 3; none: every wire is in it). The load case has it too
+    /// ([`LoadCaseRecipe::unstrung`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unstrung: Option<Unstrung>,
     /// The load case.
     #[serde(rename = "load_case")]
     pub recipe: LoadCaseRecipe,
 }
 
 impl MadeCase {
+    /// Its name without which way it is made with the strings of the wires not
+    /// strung yet (none: it is made one way, and its name says nothing).
+    pub fn plain_name(&self) -> Option<&str> {
+        let u = self.unstrung.as_ref().filter(|u| !u.sets.is_empty())?;
+        self.recipe.name.strip_suffix(way_words(u.hung))
+    }
+
     /// The load case with every load as it is before [`MadeCase::factor`].
     pub fn without_factor(&self) -> LoadCaseRecipe {
         let mut r = self.recipe.clone();
@@ -407,8 +477,9 @@ impl MadeCases {
                 head.version
             ));
         }
-        let s: Self = toml::from_str(text).map_err(|e| e.to_string())?;
-        for c in &s.cases {
+        let mut s: Self = toml::from_str(text).map_err(|e| e.to_string())?;
+        for c in &mut s.cases {
+            c.recipe.unstrung.clone_from(&c.unstrung);
             c.recipe
                 .check()
                 .map_err(|e| format!("load case \"{}\": {e}", c.recipe.name))?;
@@ -496,6 +567,9 @@ impl MadeCases {
         if self.sent != fingerprint(now) {
             return Stand::OtherState;
         }
+        if self.version < 3 && !self.entries.stages.is_empty() {
+            return Stand::Before;
+        }
         match here {
             Ok(here) => (self.made_by.other_than(here)).map_or(Stand::Current, Stand::OtherBuild),
             Err(why) => Stand::NotKnown(why.clone()),
@@ -513,6 +587,36 @@ impl MadeCases {
                 r
             })
             .collect()
+    }
+
+    /// `typed`, the values typed over a load table, with those of a case that
+    /// is made two ways now, or has the way in its name, on each of these
+    /// (`own`: the names taken): what was typed over it, or turned off by hand,
+    /// stays. Not over a point whose strings do not hang (`off`).
+    pub fn carried(
+        &self,
+        typed: &[Override],
+        own: &[String],
+        there: impl Fn(&str) -> bool,
+        off: impl Fn(&Override) -> bool,
+    ) -> Vec<Override> {
+        let mut out = Vec::with_capacity(typed.len());
+        for o in typed {
+            let plain = o.case.strip_suffix(" (made)").unwrap_or(&o.case);
+            let now: Vec<Override> = (self.cases.iter())
+                .filter(|c| !there(&o.case) && c.plain_name() == Some(plain))
+                .map(|c| Override {
+                    case: self.name_in(&c.recipe.name, own),
+                    ..o.clone()
+                })
+                .collect();
+            if now.is_empty() {
+                out.push(o.clone());
+            } else {
+                out.extend(now.into_iter().filter(|o| !off(o)));
+            }
+        }
+        out
     }
 
     fn name_in(&self, name: &str, own: &[String]) -> String {
@@ -799,6 +903,100 @@ fn twins_together(cases: &[plugin::LoadCase]) -> Vec<&plugin::LoadCase> {
     out
 }
 
+/// The cases `cases` of the plugin's answer with what each leaves out of the
+/// wires of `s` ([`MadeCase::unstrung`]), those of a building stage once for
+/// each way its entry says ([`MadeStage::strings`]), the way in their names.
+fn each_way(
+    entries: &MadeEntries,
+    s: &plugin::PlacedStructure,
+    cases: &[plugin::LoadCase],
+) -> Vec<(plugin::LoadCase, Option<Unstrung>)> {
+    // The sets not strung yet, and the ways (none: every wire is in it).
+    let left_out = |c: &plugin::LoadCase| -> Option<(Vec<u32>, &[bool])> {
+        let mut sets: Vec<u32> = (s.ends.iter().map(|e| e.set))
+            .filter(|set| !c.states.iter().any(|x| x.set == *set))
+            .collect();
+        if sets.is_empty() {
+            return None;
+        }
+        sets.sort_unstable();
+        sets.dedup();
+        let stage = |name: &String| entries.stages.iter().find(|t| t.name == *name);
+        // (A wire strung that the plugin leaves out has its strings.)
+        sets.retain(|set| match &c.stage {
+            Some(name) => stage(name).is_none_or(|t| !t.sets.contains(set)),
+            None => false,
+        });
+        let strings = c.stage.as_ref().and_then(stage).map(|t| t.strings);
+        let ways = if sets.is_empty() {
+            StringsHung::Hung
+        } else {
+            strings.unwrap_or_default()
+        };
+        Some((sets, ways.ways()))
+    };
+    // The end of the name of `c` made with its strings hung or not.
+    let end = |c: &plugin::LoadCase, hung: bool| match left_out(c) {
+        Some((sets, ways)) if !sets.is_empty() && ways.contains(&hung) => way_words(hung),
+        _ => "",
+    };
+    let mut out = Vec::new();
+    for c in cases {
+        let Some((sets, ways)) = left_out(c) else {
+            out.push((c.clone(), None));
+            continue;
+        };
+        for &hung in ways {
+            let mut one = c.clone();
+            one.name += end(c, hung);
+            if !sets.is_empty() {
+                one.sentence += &format!(
+                    " The strings of the wires not strung yet are {}hung.",
+                    if hung { "" } else { "not " }
+                );
+            }
+            let twin = c.twin_of.as_ref();
+            if let Some(of) = twin.and_then(|n| cases.iter().find(|t| t.name == *n)) {
+                one.twin_of = Some(format!("{}{}", of.name, end(of, hung)));
+            }
+            let sets = sets.clone();
+            out.push((one, Some(Unstrung { sets, hung })));
+        }
+    }
+    out
+}
+
+/// What the two ways of `cases` do not cover: a building stage in which the
+/// strings of some of the wires not strung yet hang and those of others do
+/// not. None: no stage made both ways lacks more than one wire.
+fn some_hung(cases: &[MadeCase]) -> Option<String> {
+    let mut stages: Vec<&str> = (cases.iter())
+        .filter(|c| {
+            c.unstrung
+                .as_ref()
+                .is_some_and(|u| !u.hung && u.sets.len() > 1)
+        })
+        .filter(|c| {
+            let hung = |o: &MadeCase| o.unstrung.as_ref().is_some_and(|u| u.hung);
+            (cases.iter())
+                .any(|o| o.stage == c.stage && hung(o) && o.plain_name() == c.plain_name())
+        })
+        .filter_map(|c| c.stage.as_deref())
+        .collect();
+    let mut seen = std::collections::BTreeSet::new();
+    stages.retain(|s| seen.insert(*s));
+    (!stages.is_empty()).then(|| {
+        format!(
+            "NOT ON THE SAFE SIDE: building stages {}: the strings of the wires not strung yet \
+             are taken all hung or none. What is left out: some of them hung and others not. Why \
+             it can be unsafe: those that hang can load the structure while the missing ones \
+             would have balanced a part of it. Safe: all of them hung before the first wire is \
+             strung, or the points of the missing ones turned off in the load table",
+            stages.join(", ")
+        )
+    })
+}
+
 /// The answer `m` of the plugin `by` to what it was sent (`s`) and what the
 /// user entered.
 pub fn made(
@@ -807,26 +1005,36 @@ pub fn made(
     s: &plugin::PlacedStructure,
     m: &plugin::Made,
 ) -> MadeCases {
+    let (cases, unstrung): (Vec<_>, Vec<_>) = each_way(&entries, s, &m.cases).into_iter().unzip();
+    let of = |c: &plugin::LoadCase| {
+        let k = cases.iter().position(|x| x.name == c.name)?;
+        unstrung[k].clone()
+    };
+    let cases: Vec<MadeCase> = twins_together(&cases)
+        .into_iter()
+        .map(|c| MadeCase {
+            clause: c.clause.clone(),
+            groups: c.groups.clone(),
+            stage: c.stage.clone(),
+            twin_of: c.twin_of.clone(),
+            factor: c.factor,
+            factor_from: c.factor_from.clone(),
+            notes: c.notes.clone(),
+            unstrung: of(c),
+            recipe: LoadCaseRecipe {
+                unstrung: of(c),
+                ..recipe(&by.code, s, c)
+            },
+        })
+        .collect();
     MadeCases {
         format: MADE_CASES_FILE_FORMAT.into(),
         version: MADE_CASES_FILE_VERSION,
         structure: s.id.clone(),
         sent: fingerprint(s),
-        notes: m.notes.clone(),
+        notes: (m.notes.iter().cloned()).chain(some_hung(&cases)).collect(),
         replaces: m.replaces.clone(),
-        cases: twins_together(&m.cases)
-            .into_iter()
-            .map(|c| MadeCase {
-                clause: c.clause.clone(),
-                groups: c.groups.clone(),
-                stage: c.stage.clone(),
-                twin_of: c.twin_of.clone(),
-                factor: c.factor,
-                factor_from: c.factor_from.clone(),
-                notes: c.notes.clone(),
-                recipe: recipe(&by.code, s, c),
-            })
-            .collect(),
+        cases,
         made_by: by,
         entries,
         confirmed: None,

@@ -1476,7 +1476,15 @@ impl LineCasesWindow {
                 };
                 let mut entered: Vec<String> = Vec::new();
                 if !e.stages.is_empty() {
-                    let names: Vec<&str> = e.stages.iter().map(|s| s.name.as_str()).collect();
+                    let names: Vec<String> = (e.stages.iter())
+                        .map(|s| {
+                            format!(
+                                "{} (strings of the wires not strung yet {})",
+                                s.name,
+                                s.strings.words()
+                            )
+                        })
+                        .collect();
                     entered.push(format!("building stages: {}", names.join(", ")));
                 }
                 for g in &e.groups_off {

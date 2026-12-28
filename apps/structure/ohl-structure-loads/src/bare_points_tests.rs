@@ -9,7 +9,7 @@ use std::path::Path;
 
 use ohl_structures::{LibraryItem, StructureType};
 
-use super::bare_points::{LARGEST, NOT_SENT, SHARED, WITH_WIRES};
+use super::bare_points::{HUNG, LARGEST, NOT_HUNG, NOT_SENT, SHARED, WITH_WIRES};
 use super::*;
 
 /// A1 carries set 1, A2 set 2, A3 a string of 5 kN without a wire.
@@ -275,7 +275,26 @@ fn a_point_with_no_wire_of_the_case_has_its_strings() {
         "{}",
         a2.note
     );
-    assert!(bare_notes(&t, "c").is_empty(), "{:?}", bare_notes(&t, "c"));
+    // Nobody said that they hang there: counted, and said.
+    let said = bare_notes(&t, "c");
+    assert!(said.len() == 1 && said[0].contains(HUNG), "{said:?}");
+    assert!(said[0].contains(" at A2 without a wire"), "{said:?}");
+    // Said that they do: the same without the remark. That they do not: off.
+    // Of another wire: they hang.
+    for (sets, hung, force) in [
+        (vec![2], true, a2.force),
+        (vec![2], false, [0.0; 3]),
+        (vec![7], false, a2.force),
+    ] {
+        let mut known = c.clone();
+        known.unstrung = Some(Unstrung { sets, hung });
+        let t = table(&known, &line);
+        let row = at(&t, "A2");
+        assert_eq!(row.force, force);
+        assert_eq!(row.note.starts_with(NOT_HUNG), force == [0.0; 3]);
+        assert!(bare_notes(&t, "c").is_empty(), "{:?}", bare_notes(&t, "c"));
+        assert_eq!(at(&t, "A1"), at(&table(&c, &line), "A1"));
+    }
     // The wire's own point and the one without a wire: as before, once.
     assert_eq!(at(&t, "A1").force, [1.4 * 3000.0, 0.0, 1.4 * 9000.0]);
     assert_eq!(at(&t, "A3").force, [1.4 * 400.0, 0.0, 1.4 * 5000.0]);
@@ -362,7 +381,11 @@ fn a_jumper_goes_with_the_wires_it_joins() {
         let t = table(&c, &line);
         assert_eq!(a3(&t).force[2], down, "{jumpers:?}");
         let notes = bare_notes(&t, "c");
-        assert_eq!(notes.len(), usize::from(said), "{jumpers:?}: {notes:?}");
+        // (A2 holds a wire that is not in the case: its strings always.)
+        assert_eq!(notes.len(), 1 + usize::from(said), "{jumpers:?}: {notes:?}");
+        let hung = notes.iter().find(|n| n.contains(HUNG)).unwrap();
+        assert_eq!(hung.contains("A3"), down == alone, "{jumpers:?}: {hung}");
+        assert_eq!(notes.iter().any(|n| n.contains(SHARED)), said, "{notes:?}");
         assert_eq!(a3(&t).note.contains(SHARED), said, "{jumpers:?}");
         let t = table(&both, &line);
         assert_eq!(a3(&t).force[2], whole, "{jumpers:?}");
@@ -372,7 +395,14 @@ fn a_jumper_goes_with_the_wires_it_joins() {
     // the sum there.
     line.points[2].jumpers = vec![vec![1, 2]];
     line.points[0].jumpers = vec![vec![1, 2]];
-    let said = bare_notes(&table(&c, &line), "c");
+    let mut known = c.clone();
+    known.unstrung = Some(Unstrung {
+        sets: vec![2],
+        hung: false,
+    });
+    let t = table(&known, &line);
+    assert!(a3(&t).note.starts_with(NOT_HUNG), "{}", a3(&t).note);
+    let said = bare_notes(&t, "c");
     assert!(said.len() == 1 && said[0].contains(" at A1:"), "{said:?}");
     // At A2 a jumper of the strung wire ends on set 5, which has no wire.
     line.points[0].jumpers.clear();
@@ -381,5 +411,6 @@ fn a_jumper_goes_with_the_wires_it_joins() {
     let t = table(&c, &line);
     let a2 = t.rows.iter().find(|r| r.label == "A2").unwrap();
     assert_eq!(a2.force, [1.4 * 3000.0, 0.0, 1.4 * 9000.0]);
-    assert!(bare_notes(&t, "c").is_empty());
+    let said = bare_notes(&t, "c");
+    assert!(!said.iter().any(|n| n.contains("A2")), "{said:?}");
 }
