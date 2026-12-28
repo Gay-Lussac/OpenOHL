@@ -92,6 +92,10 @@ impl<'a> EndLoads<'a> {
                     together.insert(k);
                 }
             }
+            // On a post that gives way: with its top (2026-12-28).
+            for top in super::on_springs::groups(line).iter().flatten() {
+                together.extend(&top.jumpers);
+            }
         }
         Self {
             line,

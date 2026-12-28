@@ -256,7 +256,10 @@ pub fn lifted_notes<'a>(
 /// swing it up about its tops: with its clamp (`clamp`, where solved) above
 /// them all, where it would hang below one, it holds nothing down any more.
 fn hangs(holder: &Holder, clamp: Option<Vector3<f64>>) -> bool {
-    if matches!(holder.shape, Shape::Fixed | Shape::Strain | Shape::Pivot) {
+    if matches!(
+        holder.shape,
+        Shape::Fixed | Shape::Strain | Shape::Pivot | Shape::Post
+    ) {
         return false;
     }
     let at: Vec<&Member> = at_clamp(holder).collect();
@@ -576,6 +579,10 @@ fn from_start(
         let mut held = Vec::new();
         for (k, h) in layout.iter().enumerate().take(n - 1).skip(1) {
             if matches!(h.clamp, At::Fixed(_)) {
+                continue;
+            }
+            // (A post's springs hold it themselves.)
+            if h.shape == Shape::Post {
                 continue;
             }
             if h.shape == Shape::Pivot {

@@ -249,6 +249,16 @@ pub fn solve_reads(
             for c in jp.supports() {
                 at.insert(c.structure_id(jp).to_owned());
             }
+            // The jumpers sharing a post that gives way with it: they move
+            // its top (2026-12-28).
+            let ends = jp.points().map(|p| p.structure.as_str());
+            let clamps: Vec<_> = jp.supports();
+            for t in ends.chain(clamps.iter().map(|c| c.structure_id(jp))) {
+                let gives = |s: &crate::Structure| s.strings.iter().any(|x| x.deflection.is_some());
+                if index.structure(line, t).is_some_and(gives) {
+                    todo.extend(index.referrers_of(Of::Structure, t, Of::Jumper).cloned());
+                }
+            }
             todo.extend(index.referrers_of(Of::Jumper, &j, Of::Jumper).cloned());
             keep.insert((Of::Jumper, j));
         }

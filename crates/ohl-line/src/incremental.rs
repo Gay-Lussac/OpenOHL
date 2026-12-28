@@ -940,7 +940,9 @@ impl SolvedLine {
         // solved between them.)
         crate::lookups::shapes_indexed(&shapes, || {
             let case = &self.case;
-            let taps = line.jumpers.iter().any(crate::Jumper::on_tap);
+            // (With posts that give way too: they join their jumpers.)
+            let taps = line.jumpers.iter().any(crate::Jumper::on_tap)
+                || crate::post::deflection::any(line);
             if taps {
                 let all = crate::jumper::solve_jumpers_memo(
                     line,

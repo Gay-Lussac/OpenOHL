@@ -40,6 +40,8 @@
 //! connects, so sections are solved first and jumpers between their
 //! solved ends.
 
+use std::collections::BTreeMap;
+
 use nalgebra::Vector3;
 use ohl_cables::Cable;
 use ohl_core::budget::Budget;
@@ -51,6 +53,7 @@ use crate::rod::{Rod, RodHold, RodShape, RodString};
 
 mod balance;
 mod cuts;
+mod on_springs;
 mod riser;
 use crate::solve::{SectionShape, p, v, wire_load_in_line_wind};
 use crate::{Jumper, Line, LineError, Point, SectionPoint};
@@ -485,6 +488,9 @@ pub struct TapContext {
     /// [`crate::post::JumperPivot`]): where the clamp is, and the turn
     /// that turns the direction the clamp holds it in.
     pub moved: Vec<MovedEnd>,
+    /// The tops of the posts that give way ([`mod@crate::post::deflection`])
+    /// where they are: its ends and support clamps there (2026-12-28).
+    pub tops: Vec<MovedTop>,
     /// What a stiff jumper's solve also looks for along the wind
     /// (2026-11-17; the clearance runs): its shape as the wind falls again,
     /// its other shape in still air. The default: the latter alone.
@@ -555,6 +561,37 @@ pub struct MovedEnd {
     pub axis: Point,
     /// Its turn about the axis, radians.
     pub turn: f64,
+}
+
+/// The top of a post that gives way, where its spring and the jumpers on it
+/// are in balance ([`TapContext::tops`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct MovedTop {
+    /// Its structure.
+    pub structure: String,
+    /// Its wire point.
+    pub wire: String,
+    /// Where it is, m.
+    pub at: Point,
+}
+
+impl TapContext {
+    /// Where the top at wire point `wire` of `structure` is, if it moved.
+    fn top(&self, structure: &str, wire: &str) -> Option<Vector3<f64>> {
+        self.tops
+            .iter()
+            .find(|t| t.structure == structure && t.wire == wire)
+            .map(|t| v(t.at))
+    }
+
+    /// [`Self::top`] of a jumper's end.
+    fn top_of(&self, line: &Line, point: &SectionPoint) -> Option<Vector3<f64>> {
+        if self.tops.is_empty() {
+            return None;
+        }
+        let wire = line.structure(&point.structure)?.wire_at_set(point.set)?;
+        self.top(&point.structure, &wire.label)
+    }
 }
 
 /// Where a tap is in the case solved: its span point as its section is
@@ -2470,6 +2507,7 @@ fn clamp_holds(
     line: &Line,
     jumper: &Jumper,
     shapes: &[SectionShape],
+    context: &TapContext,
     bundle: u32,
     wind: &dyn Fn(&crate::Structure) -> Vector3<f64>,
 ) -> Result<Vec<ClampHold>, String> {
@@ -2494,7 +2532,8 @@ fn clamp_holds(
                     weight: wire.weight / f64::from(bundle),
                     wind: Vector3::zeros(),
                     strings: Vec::new(),
-                    pin: Some(v(wire.position)),
+                    // (Where a post that gives way moved to.)
+                    pin: Some(context.top(id, &c.wire).unwrap_or(v(wire.position))),
                 });
             }
             let wind = wind(structure);
@@ -2809,7 +2848,10 @@ fn solve_jumper_cut(
         crate::JumperEnd::Wire(point) => match moved(point) {
             // On a pivoting post: its clamp turned with it (2026-11-15).
             Some(m) => Ok(v(m.at)),
-            None => end_position(line, shapes, point).map_err(|e| invalid(e.to_string())),
+            None => match context.top_of(line, point) {
+                Some(top) => Ok(top),
+                None => end_position(line, shapes, point).map_err(|e| invalid(e.to_string())),
+            },
         },
         crate::JumperEnd::Tap { tap } => tap_position(line, shapes, context, tap).map_err(invalid),
     };
@@ -3045,7 +3087,9 @@ fn solve_jumper_cut(
             },
             None if !supports.is_empty() => {
                 let wind = |s: &crate::Structure| wind_on_strings(case, along, s);
-                Held::Clamps(clamp_holds(line, jumper, shapes, bundle, &wind).map_err(invalid)?)
+                Held::Clamps(
+                    clamp_holds(line, jumper, shapes, context, bundle, &wind).map_err(invalid)?,
+                )
             }
             None => Held::Free,
         };
@@ -3074,7 +3118,7 @@ fn solve_jumper_cut(
             let held = match &held {
                 Held::Clamps(_) => {
                     let wind = |s: &crate::Structure| wind_on_strings(&c, along, s);
-                    Held::Clamps(clamp_holds(line, jumper, shapes, bundle, &wind)?)
+                    Held::Clamps(clamp_holds(line, jumper, shapes, context, bundle, &wind)?)
                 }
                 other => other.clone(),
             };
@@ -3471,7 +3515,7 @@ fn solve_jumpers_indexed(
         .jumper_order()
         .unwrap_or_else(|_| vec![(0..line.jumpers.len()).collect()]);
     let mut out: Vec<Option<Result<JumperShape, LineError>>> = vec![None; line.jumpers.len()];
-    let mut points: std::collections::BTreeMap<(String, String), Point> = Default::default();
+    let mut points: BTreeMap<(String, String), Point> = Default::default();
     let context_of = |jumper: &Jumper, points: &std::collections::BTreeMap<_, _>| TapContext {
         points: points.clone(),
         loads: jumper
@@ -3487,10 +3531,14 @@ fn solve_jumpers_indexed(
             })
             .collect(),
         moved: Vec::new(),
+        tops: Vec::new(),
         path,
         start: None,
     };
     let (pivots, unpivoted) = crate::post::jumper_pivots(line);
+    // The posts that give way with jumpers on them (2026-12-28).
+    let mut springs = on_springs::groups(line);
+    let mut done: Vec<usize> = Vec::new();
     for level in levels {
         let jumpers: Vec<&Jumper> = level.iter().map(|&k| &line.jumpers[k]).collect();
         let solved = in_parallel(&jumpers, |jumper| {
@@ -3522,6 +3570,22 @@ fn solve_jumpers_indexed(
                 solve_one_jumper_in(line, library, case, shapes, jumper, &context)
             };
             couple_pivots(line, case, &ready, &mut out, solve);
+        }
+        // The posts that give way whose jumpers are all solved by now, in
+        // one balance with them.
+        done.extend(&level);
+        let (ready, later): (Vec<_>, Vec<_>) = std::mem::take(&mut springs)
+            .into_iter()
+            .partition(|g| g.iter().flat_map(|t| &t.jumpers).all(|k| out[*k].is_some()));
+        springs = later;
+        for tops in &ready {
+            let solve =
+                |k: usize, points: &BTreeMap<(String, String), Point>, moved: &[MovedTop]| {
+                    let mut context = context_of(&line.jumpers[k], points);
+                    context.tops = moved.to_vec();
+                    solve_one_jumper_in(line, library, case, shapes, &line.jumpers[k], &context)
+                };
+            on_springs::couple(line, tops, &done, &mut points, &mut out, solve);
         }
         for &k in &level {
             if let Some(Ok(s)) = &out[k] {
@@ -3834,7 +3898,8 @@ fn on_threads<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync, threads
 /// pressure leads to the one solved at the next, a swap between them
 /// otherwise; `ohl_clearance::jumper_swaps`). Not a stiff rod: solved as
 /// always. Jumpers on taps on other jumpers: their taps not known here (an
-/// error).
+/// error). `there`: it solved in this case before; the tops of posts that
+/// give way are taken where they were (none: as given).
 pub fn solve_jumper_from(
     line: &Line,
     library: &ohl_cables::Library,
@@ -3842,16 +3907,27 @@ pub fn solve_jumper_from(
     shapes: &[SectionShape],
     jumper: &Jumper,
     start: Vec<Point>,
+    there: Option<&JumperShape>,
 ) -> Result<JumperShape, LineError> {
     let context = TapContext {
         start: Some(start),
+        tops: there.map_or_else(Vec::new, |s| on_springs::tops_in(line, jumper, s)),
         ..TapContext::default()
     };
     solve_one_jumper_in(line, library, case, shapes, jumper, &context)
 }
 
+/// The jumpers sharing posts that give way ([`on_springs`]), by groups.
+pub(crate) fn sharing_tops(line: &Line) -> Vec<std::collections::BTreeSet<usize>> {
+    on_springs::groups(line)
+        .iter()
+        .map(|g| g.iter().flat_map(|t| t.jumpers.clone()).collect())
+        .collect()
+}
+
 /// Solves one jumper of the line between the solved sections `shapes`
-/// (see [`solve_jumpers`]).
+/// (see [`solve_jumpers`]); on a post that gives way together with the
+/// others there.
 pub fn solve_one_jumper(
     line: &Line,
     library: &ohl_cables::Library,
@@ -3859,7 +3935,14 @@ pub fn solve_one_jumper(
     shapes: &[SectionShape],
     jumper: &Jumper,
 ) -> Result<JumperShape, LineError> {
-    solve_one_jumper_in(line, library, case, shapes, jumper, &TapContext::default())
+    let one = |jumper: &Jumper, tops: &[MovedTop]| {
+        let context = TapContext {
+            tops: tops.to_vec(),
+            ..TapContext::default()
+        };
+        solve_one_jumper_in(line, library, case, shapes, jumper, &context)
+    };
+    on_springs::alone(line, jumper, &one).unwrap_or_else(|| one(jumper, &[]))
 }
 
 /// [`solve_one_jumper`] with what the jumpers solved before it give.

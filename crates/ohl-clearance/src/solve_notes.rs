@@ -18,6 +18,8 @@
 //!   ([`missing_insulators`]);
 //! - a string without a weight or a wind area, taken as zero
 //!   ([`strings_without_values`]);
+//! - a post insulator held rigid though it gives a deflection
+//!   ([`ohl_line::post::deflection::notes`]), of a check of distances;
 //! - wires before creep, or without creep data ([`before_creep`]), where
 //!   the check looks at the lowest wire;
 //! - the objects on the spans of a section solved by ruling span, which
@@ -268,6 +270,11 @@ pub fn of<'a>(
     out.extend(low_factors(line));
     out.extend(missing_insulators(line));
     out.extend(strings_without_values(line));
+    // Posts held rigid though they give a deflection (2026-12-28): what
+    // checks forces takes the larger of both and says it itself.
+    if !check.forces {
+        out.extend(ohl_line::post::deflection::notes(line, false));
+    }
     if let (Some(calcs), Some(library)) = (check.lowest, library) {
         out.extend(before_creep(line, library, calcs));
         out.extend(without_point_loads(line, calcs));

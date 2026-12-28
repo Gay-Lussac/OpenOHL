@@ -142,6 +142,7 @@ fn a_posts_own_ice_goes_to_its_base() {
         clamp_moment: [0.0; 3],
         missing: Vec::new(),
         ice_left_out: false,
+        rigid: None,
     };
     close(p.bending(), 0.8 * 300.0 * 0.4264);
     close(p.compression(), -f[2]);
@@ -175,6 +176,7 @@ fn a_post_pulled_up_is_checked_with_less_ice() {
         clamp_moment: [0.0; 3],
         missing: Vec::new(),
         ice_left_out: false,
+        rigid: None,
     };
     let level = [0.0, 1.6, 0.0];
     let p = load(level, 2000.0, [0.0, 0.0]);

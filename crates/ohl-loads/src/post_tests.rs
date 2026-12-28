@@ -815,3 +815,218 @@ fn a_jumper_through_a_post_loads_its_base_once() {
         }
     }
 }
+
+/// [`on_a_post`] with its post hanging from a point above the wire.
+fn hanging() -> Line {
+    let mut line = on_a_post();
+    let t = &mut line.structures[1];
+    t.points[0].position[2] = 31.6;
+    t.strings[0].angle_deg = 0.0;
+    line.validate().unwrap();
+    line
+}
+
+/// The same line with post `label` at T2 giving way by 50 mm under 1 kN.
+fn giving_way(line: &Line, label: &str) -> Line {
+    let mut line = line.clone();
+    let post = (line.structures[1].strings.iter_mut())
+        .find(|x| x.label == label)
+        .unwrap();
+    post.deflection = Some(ohl_structures::insulators::PostDeflection {
+        by: 0.05,
+        under: 1000.0,
+    });
+    line.validate().unwrap();
+    line
+}
+
+/// The load at `point` of T2 farthest from it: the wire's at the post's top.
+fn at_top<'a>(r: &'a CaseLoads, point: &str) -> &'a AttachmentLoad {
+    let size = |l: &AttachmentLoad| size3(l.lever);
+    (r.loads.iter())
+        .filter(|l| l.structure == "T2" && l.point == point)
+        .max_by(|a, b| size(a).total_cmp(&size(b)))
+        .unwrap()
+}
+
+/// A post that gives way (2026-12-28), holding a section's clamp or a
+/// jumper's: its base takes, component by component, the larger of the loads
+/// solved with its top where it moves to and of those of the rigid post, the
+/// first with the moment of the top's way, u × F. Its own weight and wind,
+/// and every load elsewhere, are no smaller than the rigid post's.
+#[test]
+fn a_post_that_gives_way_loads_its_base_with_the_larger() {
+    let lib = library();
+    let w = weather();
+    let mut case = LoadCase::from_weather("wind");
+    case.mirror = false;
+    for (bare, label, point) in [
+        (on_a_post(), "P1", "A1"),
+        (hanging(), "P1", "A1"),
+        (with_a_jumper_through_a_post(false), "P4", "A4"),
+        (with_a_jumper_through_a_post(true), "P4", "A4"),
+    ] {
+        let line = giving_way(&bare, label);
+        let of = |l: &Line| {
+            structure_loads(l, &lib, &w, std::slice::from_ref(&case), &default_budget())
+                .unwrap()
+                .remove(0)
+        };
+        let (given, rigid) = (of(&line), of(&bare));
+        // Where the top is and what pulls on it.
+        let sections: Vec<_> = ohl_line::solve::solve_line(&line, &lib, &w[0])
+            .into_iter()
+            .map(Result::unwrap)
+            .collect();
+        let (top, on) = if label == "P1" {
+            let s = &sections[0];
+            (s.clamps[1], s.attachment_loads[1][0].force)
+        } else {
+            let j = ohl_line::jumper::solve_jumpers(&line, &lib, &w[0], &sections).remove(0);
+            let s = &j.unwrap().supports[0];
+            (s.clamp, s.strings[0].on_post.unwrap())
+        };
+        let post = line.structures[1].any_post_at(if label == "P1" { "W1" } else { "W4" });
+        let wire = &post.unwrap().wire;
+        let drawn = line.structures[1].wire(wire).unwrap().position;
+        let u = [0, 1, 2].map(|k| top[k] - drawn[k]);
+        assert!(size3(u) > 1e-4, "{label} {u:?}");
+        // T2 looks east: right is south, ahead east.
+        let local = |f: [f64; 3]| [-f[1], f[0], f[2]];
+        let moment = local([
+            u[1] * on[2] - u[2] * on[1],
+            u[2] * on[0] - u[0] * on[2],
+            u[0] * on[1] - u[1] * on[0],
+        ]);
+        let (l, r) = (at_top(&given, point), at_top(&rigid, point));
+        assert_eq!((l.lever, l.point.as_str()), (r.lever, r.point.as_str()));
+        let way = local(on);
+        for (k, way) in way.iter().enumerate() {
+            let largest = way.abs().max(r.local[k].abs());
+            assert!(
+                (l.local[k].abs() - largest).abs() < 0.01,
+                "{label} {k}: {l:?}"
+            );
+        }
+        // Its moment about the base, the force's at the lever and its own.
+        let about = |l: &AttachmentLoad| {
+            let of = l.moments_by_component();
+            [0, 1, 2].map(|k| of.iter().map(|m| m[k]).sum::<f64>() + l.couple[k])
+        };
+        let arm = post_ice::cross(l.lever, way);
+        let (all, stiff) = (about(l), about(r));
+        for k in 0..3 {
+            let largest = (arm[k] + moment[k]).abs().max(stiff[k].abs());
+            assert!(
+                (all[k].abs() - largest).abs() < 0.05,
+                "{label} {k}: {l:?} {r:?}"
+            );
+        }
+        if bare.structures[1].strings[0].angle_deg == 0.0 {
+            // (The pull down on the top moved aside turns it back.)
+            assert!((arm[1] + moment[1]).abs() < 0.95 * stiff[1].abs());
+        }
+        for r in &rigid.loads {
+            let l = (given.loads.iter())
+                .find(|l| {
+                    (&l.structure, &l.point, &l.label, l.lever)
+                        == (&r.structure, &r.point, &r.label, r.lever)
+                })
+                .unwrap();
+            for k in 0..3 {
+                assert!(l.factored[k].abs() >= r.factored[k].abs(), "{l:?} {r:?}");
+            }
+        }
+        assert!(given.parts.is_empty());
+        let says = |r: &CaseLoads| (r.notes.iter()).any(|n| n.contains("giving way at their top"));
+        assert_eq!((says(&given), says(&rigid)), (true, false));
+    }
+}
+
+/// A break in every span in turn: the post gives way in each, and no load is
+/// smaller than with it rigid.
+#[test]
+fn a_post_gives_way_with_a_wire_broken_too() {
+    let lib = library();
+    let w = weather();
+    let bare = on_a_post();
+    let line = giving_way(&bare, "P1");
+    let mut broken = LoadCase::from_weather("wind");
+    broken.broken = Some(BrokenWire {
+        section: "S".into(),
+        span: BrokenSpan::Every,
+        set: None,
+        subconductors: None,
+    });
+    let of = |l: &Line| {
+        structure_loads(
+            l,
+            &lib,
+            &w,
+            std::slice::from_ref(&broken),
+            &default_budget(),
+        )
+        .unwrap()
+        .remove(0)
+    };
+    let (given, rigid) = (of(&line), of(&bare));
+    assert!(given.failed.is_empty(), "{:?}", given.failed);
+    let (l, r) = (at_top(&given, "A1"), at_top(&rigid, "A1"));
+    assert!(
+        r.factored[1].abs() > 1000.0,
+        "the break's pull along: {r:?}"
+    );
+    for k in 0..3 {
+        assert!(l.factored[k].abs() >= r.factored[k].abs(), "{l:?} {r:?}");
+    }
+}
+
+/// Two solves with a component of opposite signs: the larger is kept, and the
+/// note names the point; with the same sign, or one of them next to nothing,
+/// nothing is said.
+#[test]
+fn a_load_that_turns_between_the_two_is_said() {
+    let (lib, w) = (library(), weather());
+    let r = structure_loads(
+        &on_a_post(),
+        &lib,
+        &w,
+        &[LoadCase::from_weather("wind")],
+        &default_budget(),
+    )
+    .unwrap()
+    .remove(0);
+    let base = at_top(&r, "A1").clone();
+    let out = |along: f64| {
+        let mut l = base.clone();
+        (l.local[1], l.factored[1]) = (along, along);
+        let at = [(("T2".to_owned(), "A1".to_owned()), l)]
+            .into_iter()
+            .collect();
+        CaseOut {
+            rigid: (at, Vec::new(), Vec::new(), Vec::new()),
+            lifted: Default::default(),
+            relieved: Default::default(),
+            turned: Default::default(),
+            flexible: None,
+        }
+    };
+    for (way, rigid, kept, said) in [
+        (300.0, -900.0, -900.0, true),
+        (300.0, 900.0, 900.0, false),
+        (1200.0, -900.0, 1200.0, true),
+        (3.0, -900.0, -900.0, false),
+    ] {
+        let both = post_deflection::larger(out(way), out(rigid), &on_a_post());
+        let l = both.rigid.0.values().next().unwrap();
+        assert_eq!(l.factored[1], kept);
+        let note = both.turned.note();
+        assert_eq!(note.is_some(), said, "{way} {rigid}");
+        if let Some(n) = note {
+            assert!(
+                n.starts_with("NOT ON THE SAFE SIDE") && n.contains(" on T2"),
+                "{n}"
+            );
+        }
+    }
+}

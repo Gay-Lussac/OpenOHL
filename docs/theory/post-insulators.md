@@ -14,7 +14,8 @@ direction between.
 
 ## In the wires' solve: a fixed point
 
-The post is taken as **rigid**: its top does not move. The wire point it
+Without a **deflection** ([below](#a-post-that-gives-way-its-deflection)) the
+post is taken as **rigid**: its top does not move. The wire point it
 holds is fixed to the structure where the post puts it (its base, its
 length, its direction), as a wire clamped to the structure: the section's
 node there is a fixed node, and its reaction is the post's load. A post
@@ -37,9 +38,85 @@ its deflection — millimetres to a few centimetres at its rated load, from
 its data sheet. Rigid, it is **on the safe side for the post's own load**
 (a support that does not give way takes all the unbalanced pull of the
 spans) but **not for the clearances**: the conductor at the top may sit
-up to the post's deflection farther than computed. Exact: the post as a
-spring of its deflection (a lateral stiffness \\( 3EI/L^3 \\) from the
-data sheet), not yet modelled.
+up to the post's deflection farther than computed. Exact: the post with its
+deflection, next.
+
+## A post that gives way: its deflection
+
+*2026-12-28, built, in active development (not approved yet).* For a **fixed**
+post that gives its **deflection** (`deflection`): how far its top moves across
+it, \\( \delta \\), under a load \\( P \\) there. Both are on its data sheet, often as
+the deflection at the cantilever rating. The post is then a spring at its top:
+
+\\[ k = \frac{P}{\delta}, \qquad
+    \mathbf u = \frac{\mathbf F - (\mathbf F \cdot \mathbf a)\,\mathbf a}{k}
+    + \frac{L}{EA}\,(\mathbf F \cdot \mathbf a)\,\mathbf a \\]
+
+with \\( \mathbf u \\) the way of the top, \\( \mathbf F \\) the force on it and
+\\( \mathbf a \\) the post's axis: the same \\( k \\) in every direction across it, and
+along it the stiffness \\( EA/L \\) its assembly gives. A post without the value is
+rigid as before: every result the same, bit for bit.
+
+![A post that gives way: the top moves by u until its spring holds the wires' force; the load stays at the top as drawn, with the moment u × F](../images/theory/post-deflection.svg)
+
+**Where a section is held at its top,** the clamp is a free node of the wires'
+solve on that spring, in the stringing too: the spans reach the tension asked
+with the top where it then stands. In the blocks the sheave on the top
+leaves it the pull it leaves a string. By hand, two level spans clipped in with
+lengths that pull alike when strung (300 m and 100 m, 15 kN, 20 °C), at −20 °C:
+the top moves along the line by \\( x \\) with
+
+\\[ k\,x = H_2(S_2 - x) - H_1(S_1 + x), \\]
+
+each \\( H \\) from its catenary by bisection. The solve agrees to 10 µm.
+
+**Where only jumpers end at its top or pass through its clamp,** the top and
+its jumpers are solved together: the jumpers are solved again with the top moved
+until it is where the spring puts it under their own force (to 1 µm; tops that
+share jumpers together). A jumper that is taut holds the top back, and the solve
+takes that in. *Exit clause:* 12 plain passes, then at most 25 steps of Newton's
+method; without a balance the jumpers there are not solved, by name.
+
+**The larger of both.** The post's **ratings** and the **loads on the
+structure** take, value by value, the larger of the post giving way and of every
+post rigid, as for the [flexible structures](structure-flexibility.md). A post
+that gives way evens out the spans' pulls, so its own load along the line gets smaller,
+and a data sheet's deflection is a value of one test. **Conservative:** the
+values of one point can come from both solves. Where a load acts one way in one
+solve and the other way in the other, only the larger is kept: said, with the
+points, **NOT ON THE SAFE SIDE**, with what makes it safe (the case also computed
+without the deflections). Distances, sags and tensions are those of the post
+giving way.
+
+**The load's place.** The force acts at the top where it is. The loads keep the
+post's lever as drawn and carry the rest as a moment
+\\( \mathbf u \times \mathbf F \\) at the base.
+On a standing or a level post this moment adds to the base's; on a **hanging**
+post the pull down turns the top back and relieves it. **Conservative:** the
+relief is not counted: about each axis the base takes the larger of the
+moment with the post giving way and of the rigid post's, each with all of its force.
+
+**What it costs:** one more solve of the line for the ratings, and one for each
+solve of the structure loads. Only with a deflection given.
+
+**Held rigid all the same,** and said **NOT ON THE SAFE SIDE for distances**
+(safe: a margin of the deflection at its load), is a post at whose top
+
+- two sections end (each is solved with the clamp held);
+- a section is solved by the ruling span, which holds every clamp;
+- a jumper given by its tension ends, or one that also ends at a hinged post.
+
+**Simplifications,** all small: the clamp keeps its direction, where a real top
+turns by \\( \tfrac32 \delta / L \\); the post's own wind and a jumper's moment on
+its clamp bend it a little too, and are in its ratings but not in \\( \mathbf u \\)
+(the wind along it moves the top as \\( \tfrac38 \\) of it at the top would); a
+jumper given by its sag is cut with the tops as drawn; a rigid jumper between two
+tops does not hold them apart. Not shown to be on either side.
+
+**NOT ON THE SAFE SIDE without the deflection.** *What is left out:* the way of
+the top. *Why it can be unsafe:* the wire or jumper there can be further aside or
+lower, by the deflection at its load. *What makes it safe:* give the deflection,
+or a margin of that much on the distances.
 
 ## Its load on the structure: the moment of its height
 
@@ -564,7 +641,7 @@ maximum load ([String checks › Load](string-checks.md#load)).
   carry them. Posts are placed with
   the [Add post insulator](../user-guide/tools-structures.md#add-post-insulator)
   tool (2026-11-14).
-- The post's deflection (a spring at its top), and the ice on a hinged post.
+- The ice on a hinged post.
 - A jumper **passing through** a post's clamp but held there in one direction
   (at the exit angle): today the clamp turns freely.
 

@@ -838,6 +838,10 @@ pub fn check(
         report
             .notes
             .extend(ohl_line::post::turning_clamp_note(line));
+        // Those that give way at their top (2026-12-28).
+        report
+            .notes
+            .extend(ohl_line::post::deflection::notes(line, true));
         // Their own ice where it is left out (2026-12-26), each post once.
         let bare: std::collections::BTreeSet<(&str, &str)> = posts
             .iter()

@@ -1296,6 +1296,11 @@ enum Shape {
     /// holding it there (one brace, or braces whose bases line up with the
     /// post's). The wire clamped at its top holds it ([`settled`]).
     Pivot,
+    /// A fixed post whose top gives way (2026-12-28,
+    /// [`mod@crate::post::deflection`]): the clamp free on three long members
+    /// to points of the structure far off, its springs across it and along
+    /// it ([`on_post_springs`]).
+    Post,
     /// Anything else.
     General,
 }
@@ -1373,6 +1378,12 @@ fn holders_of(line: &Line, section: &Section) -> Result<Vec<Holder>, LineError> 
                 x.check_assembly(&structure.id).map_err(invalid)?;
             }
             if component.strings.is_empty() {
+                if let Some(post) = structure.post_at(&wire.label)
+                    && let Some(Ok(spring)) =
+                        crate::post::deflection::of_post(line, structure, post)
+                {
+                    return Ok(on_post_springs(post, wire, &spring, bundle));
+                }
                 let label = structure
                     .post_at(&wire.label)
                     .map_or_else(|| wire.label.clone(), |p| p.top.clone());
@@ -1585,6 +1596,76 @@ fn holders_of(line: &Line, section: &Section) -> Result<Vec<Holder>, LineError> 
         }
     }
     Ok(holders)
+}
+
+/// How far the members standing for a post's springs reach, m: so long that
+/// they keep their direction while the top moves (its force across turned by
+/// u / 10 km).
+const SPRING_REACH: f64 = 10_000.0;
+
+/// The holder of a wire at the top of `post` that gives way as `spring` (per
+/// subconductor of `bundle`): its clamp free, on one member along each of the
+/// spring's axes without weight or wind, both ways, their far ends the
+/// structure's, labelled with the post's base. Reported as one support at the
+/// top ([`post_support`]).
+fn on_post_springs(
+    post: &crate::InsulatorString,
+    wire: &crate::WirePoint,
+    spring: &crate::post::deflection::Spring,
+    bundle: f64,
+) -> Holder {
+    let top = v(wire.position);
+    let [a, b] = spring.across_axes();
+    let axes = [
+        (a, spring.across),
+        (b, spring.across),
+        (v(spring.axis), spring.along),
+    ];
+    Holder {
+        fixed: axes
+            .iter()
+            .map(|(d, _)| (post.top.clone(), top - d * SPRING_REACH, None))
+            .collect(),
+        free: vec![(wire.label.clone(), top, Vector3::zeros())],
+        clamp: At::Free(0),
+        members: axes
+            .iter()
+            .enumerate()
+            .map(|(i, (_, k))| Member {
+                label: post.label.clone(),
+                top: At::Fixed(i),
+                bottom: At::Free(0),
+                length: SPRING_REACH,
+                weight: 0.0,
+                wind_area: 0.0,
+                stiffness: k * SPRING_REACH / bundle,
+                compression: Some(f64::INFINITY),
+                limits: crate::StringLimits::default(),
+                strain: false,
+                orientation_deg: 0.0,
+                hinged_post: false,
+            })
+            .collect(),
+        shape: Shape::Post,
+        estimate: false,
+        reports: true,
+        shared: false,
+        friction: None,
+    }
+}
+
+/// The load of a wire on a post that gives way, from its springs' (`loads`):
+/// one support at the top as drawn, labelled with the base as a rigid post's,
+/// with the moment of its force where the top moved to (`now`).
+fn post_support(holder: &Holder, now: Vector3<f64>, loads: &[Support]) -> Vec<Support> {
+    let given = holder.position(holder.clamp);
+    let force: Vector3<f64> = loads.iter().map(|s| v(s.force)).sum();
+    vec![Support {
+        label: holder.fixed[0].0.clone(),
+        at: p(given),
+        force: p(force),
+        moment: p((now - given).cross(&force)),
+    }]
 }
 
 /// The holders as coupled: where the section solves a shared assembly
@@ -1933,9 +2014,13 @@ fn build(
         );
         frees.push(free_nodes.clone());
         on_structure.push(fixed_nodes.clone());
+        // (A post's top is its clamp, no wire point of an assembly.)
+        let inner = match holder.shape {
+            Shape::Post => &[],
+            _ => &holder.free[..],
+        };
         free_labels.push(
-            holder
-                .free
+            inner
                 .iter()
                 .zip(&free_nodes)
                 .map(|((label, _, _), &i)| (label.clone(), i))
@@ -2712,6 +2797,9 @@ fn hanging_loads(
     if tops.is_empty() {
         return Vec::new();
     }
+    if holder.shape == Shape::Post {
+        return post_support(holder, holder.position(holder.clamp), &[]);
+    }
     let case = cases.base;
     let n = reference.clamps.len();
     let along = reference.clamps[(k + 1).min(n - 1)] - reference.clamps[k.saturating_sub(1)];
@@ -2953,7 +3041,7 @@ fn settled_over_sheaves(
                 // the length is shared out; the clamped wire holds it in
                 // the solve that follows, where it swings.
                 Shape::Pivot => pivot_back(&layout[k], position),
-                Shape::Suspension | Shape::VString | Shape::General if middle => {
+                Shape::Suspension | Shape::VString | Shape::Post | Shape::General if middle => {
                     let unit = |a: usize, b: usize| {
                         let d = (clamps[b] - clamps[a]).xy();
                         if d.norm() > 0.0 { d.normalize() } else { d }
@@ -4365,6 +4453,11 @@ fn solve_fe(
         .zip(&loaded)
         .enumerate()
         .map(|(k, (trusses, holder))| {
+            // (A post that gives way: its springs are no strings.)
+            let trusses = match holder.shape {
+                Shape::Post => &[],
+                _ => &trusses[..],
+            };
             trusses
                 .iter()
                 .zip(&holder.members)
@@ -4516,7 +4609,7 @@ fn solve_fe(
                 // structure it is the post's base's, with its moment there
                 // (the force reversed, carried down the post).
                 let hinge = built.hinges[k].as_ref();
-                nodes
+                let supports: Vec<Support> = nodes
                     .iter()
                     .map(|(label, n)| {
                         let mut force = -solution.reactions[*n] * bundle;
@@ -4539,7 +4632,11 @@ fn solve_fe(
                             moment: p(moment),
                         }
                     })
-                    .collect()
+                    .collect();
+                match holder.shape {
+                    Shape::Post => post_support(holder, pos[built.clamps[k]], &supports),
+                    _ => supports,
+                }
             })
             .collect(),
         flags,

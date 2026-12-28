@@ -827,6 +827,22 @@ Built, in active development (not approved yet).
   point near a wire of the routes worked on) and *Follow and snap* (the points round one span, jumper or structure). `ohl lidar classify`
   needs every point at once and has its own limit (`--max-points`).
 
+## 2026-12-28 (a post insulator that gives way: its deflection)
+
+Built, in active development (not approved yet). **Decision (2026-12-13):** "Approve", to the post's deflection as a spring at its
+top from the data sheet. Theory: [post insulators](../theory/post-insulators.md#a-post-that-gives-way-its-deflection).
+
+- **A fixed post can give its deflection,** two values as a data sheet has them: how far its top moves across it, under
+  which load there. The value is optional; without it the post is rigid and every result is the same, bit for bit.
+- **The wire goes with the top.** A section's clamp is free on the post's spring, in the stringing too. Jumpers that end at a
+  post or pass through its clamp are solved together with it.
+- **Ratings and structure loads take the larger** of the post giving way and of every post rigid, value by value (the rule of
+  2026-11-15 for the structures). Distances, sags and tensions are those of the post giving way.
+- **Hinged posts** give none: they turn about their base.
+- **Held rigid and said so:** two sections ending at one post, the ruling span, a jumper given by its tension, one that also
+  ends at a hinged post.
+- **File formats:** line 33, structure type 45, insulator library 9, each only for a file with the value.
+
 ## 2026-12-28 (the line summary says what the wires' solve leaves out; the departure angles in their own words)
 
 Built, in active development (not approved yet). No file format and no result changes.

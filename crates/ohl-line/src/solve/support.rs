@@ -84,6 +84,8 @@ pub(super) fn move_points(
         return;
     }
     for (holder, point) in holders.iter_mut().zip(&section.points) {
+        let post = holder.shape == super::Shape::Post;
+        let mut moved = None;
         for (label, position, other) in &mut holder.fixed {
             if other.is_some() {
                 continue;
@@ -104,6 +106,13 @@ pub(super) fn move_points(
             };
             if u != [0.0; 3] {
                 *position += v(u);
+                moved = Some(u);
+            }
+        }
+        // The top of a post that gives way moves with its springs' far ends.
+        if let Some(u) = moved.filter(|_| post) {
+            for (_, position, _) in &mut holder.free {
+                *position += v(u);
             }
         }
     }
@@ -120,8 +129,10 @@ pub(super) fn stiffness(
     section: &Section,
     bundle: f64,
 ) -> Result<SupportStiffness, String> {
-    let mut points = Vec::new();
+    let mut points: Vec<SupportPoint> = Vec::new();
     let mut nodes = Vec::new();
+    // The point of each node: its own, but a post's springs share theirs.
+    let mut point_of = Vec::new();
     for (k, ((supports, holder), dead)) in built
         .supports
         .iter()
@@ -132,12 +143,15 @@ pub(super) fn stiffness(
         if !holder.reports || *dead {
             continue;
         }
-        for (label, node) in supports {
-            points.push(SupportPoint {
-                point: k,
-                structure: section.points[k].structure.clone(),
-                label: label.clone(),
-            });
+        for (i, (label, node)) in supports.iter().enumerate() {
+            if i == 0 || holder.shape != super::Shape::Post {
+                points.push(SupportPoint {
+                    point: k,
+                    structure: section.points[k].structure.clone(),
+                    label: label.clone(),
+                });
+            }
+            point_of.push(points.len() - 1);
             nodes.push(*node);
         }
     }
@@ -146,5 +160,19 @@ pub(super) fn stiffness(
         .support_stiffness(solution, &nodes)
         .map_err(|e| e.to_string())?
         * bundle;
+    if points.len() == nodes.len() {
+        return Ok(SupportStiffness { points, matrix });
+    }
+    // The far ends of a post's springs move together: their rows and columns
+    // summed.
+    let mut summed = nalgebra::DMatrix::zeros(3 * points.len(), 3 * points.len());
+    for (i, &a) in point_of.iter().enumerate() {
+        for (j, &b) in point_of.iter().enumerate() {
+            for (r, c) in (0..3).flat_map(|r| (0..3).map(move |c| (r, c))) {
+                summed[(3 * a + r, 3 * b + c)] += matrix[(3 * i + r, 3 * j + c)];
+            }
+        }
+    }
+    let matrix = summed;
     Ok(SupportStiffness { points, matrix })
 }

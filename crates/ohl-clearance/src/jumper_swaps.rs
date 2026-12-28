@@ -119,6 +119,7 @@ pub struct Solved<'a> {
 /// shape at the upper ([`ohl_line::jumper::solve_jumper_from`]); landing
 /// more than [`ohl_line::jumper::RISE_TOLERANCE`] from the shape solved
 /// there, it went over to another shape between them — with its ends
+/// (and the posts' tops that give way, where it was solved)
 /// moving with the wind, which each solve's own path does not (its ends
 /// those of the pressure solved: on a real line one jumper's shape at 120
 /// and 130 Pa was the other one of its 100, 110 and 140 Pa, each path
@@ -188,6 +189,7 @@ pub fn cross_swaps(
                                 at.shapes,
                                 def,
                                 from.points.clone(),
+                                Some(own),
                             )
                             .is_ok_and(|s| !far(&s.points, &own.points))
                         };
@@ -216,6 +218,17 @@ pub fn cross_swaps(
 /// widen the band only: nothing checked is taken away).
 pub fn jumpers_part(line: &Line, ids: &[String]) -> Line {
     let mut want: Vec<String> = ids.to_vec();
+    // (Those on a post that gives way: with the others that move it.)
+    for group in ohl_line::post::deflection::sharing(line) {
+        let group: Vec<&String> = group.iter().map(|&k| &line.jumpers[k].id).collect();
+        if group.iter().any(|x| want.contains(x)) {
+            for x in group {
+                if !want.contains(x) {
+                    want.push(x.clone());
+                }
+            }
+        }
+    }
     let mut k = 0;
     while k < want.len() {
         if let Some(j) = line.jumpers.iter().find(|j| j.id == want[k]) {
@@ -465,6 +478,7 @@ mod tests {
                     &up.0,
                     def,
                     from.points.clone(),
+                    None,
                 )
                 .map(|s| format!("{s:?}"))
                 .map_err(|e| e.to_string())

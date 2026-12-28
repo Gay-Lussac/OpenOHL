@@ -9,7 +9,8 @@
 //! A jumper's own load is what its support strings, a post or a point no
 //! section ends at take of it. It may be under every set of the routes of the
 //! sections at its two ends; jumpers that hang on each other, or meet at a
-//! point where no section ends, under those of all of them. The structure
+//! point where no section ends or on a post that gives way, under those of all
+//! of them. The structure
 //! loads take it under the first of these, and, computed again under each
 //! other one, under that ([`crate::parameter_sets::load_variants`]), the worst
 //! kept. (What a jumper puts on a section's clamp is solved with the section,
@@ -71,6 +72,13 @@ pub(crate) fn of(line: &Line, sets: &ParameterSets) -> Vec<Vec<usize>> {
             }
         }
         each.push(own);
+    }
+    // (On a post that gives way: each moves the others' ends.)
+    for on in ohl_line::post::deflection::sharing(line) {
+        let mut on = on.into_iter();
+        if let Some(first) = on.next() {
+            on.for_each(|k| join(&mut met, first, k));
+        }
     }
     let mut together: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
     for (k, own) in each.iter().enumerate() {
@@ -213,8 +221,8 @@ impl<'l> Drawn<'l> {
     ///
     /// Expected cost: that of [`ohl_line::jumper::solve_jumpers_on`] and,
     /// under several sets, the lookups of the line once per set. A set with a
-    /// jumper at a structure whose hinged post holds jumpers alone, and a line
-    /// whose jumpers hang on each other in a ring: every jumper of the line
+    /// jumper at a structure whose hinged post holds jumpers alone or on a post
+    /// that gives way, and a line whose jumpers hang on each other in a ring: every jumper of the line
     /// once more.
     pub fn solve(
         &self,
@@ -248,7 +256,8 @@ impl<'l> Drawn<'l> {
 /// the ones they hang on, as `levels` ([`Line::jumper_order`]) has them. None
 /// where they are solved with others: at a structure with a hinged post holding
 /// jumpers' ends alone, turned with all of them
-/// ([`ohl_line::post::jumper_pivots`]).
+/// ([`ohl_line::post::jumper_pivots`]), or on a post that gives way, moved by
+/// all of them ([`ohl_line::post::deflection::sharing`]).
 fn one_by_one(line: &Line, levels: &[Vec<usize>], on: &[usize]) -> Option<Vec<Vec<usize>>> {
     let mut wanted = vec![false; line.jumpers.len()];
     for &k in on {
@@ -271,7 +280,9 @@ fn one_by_one(line: &Line, levels: &[Vec<usize>], on: &[usize]) -> Option<Vec<Ve
         .collect();
     let beside =
         |&k: &usize| (line.jumpers[k].points()).any(|p| hinged.contains(p.structure.as_str()));
-    (!order.iter().flatten().any(beside)).then_some(order)
+    let moved = ohl_line::post::deflection::sharing(line);
+    let moved = |k: &usize| moved.iter().any(|on| on.contains(k));
+    (!order.iter().flatten().any(|k| beside(k) || moved(k))).then_some(order)
 }
 
 /// The jumpers `on` of `line` solved in `case` on the sections' `shapes`, by

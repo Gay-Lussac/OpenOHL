@@ -20,6 +20,8 @@ use ohl_weather::WeatherCase;
 use crate::solve::SectionShape;
 use crate::{InsulatorString, Line, Point, Structure};
 
+pub mod deflection;
+
 /// The loads on one fixed post in one weather case. Line axes (x east, y
 /// north, z up).
 #[derive(Debug, Clone, PartialEq)]
@@ -56,10 +58,20 @@ pub struct PostLoad {
     /// The case has ice and the post no ice diameter: its own ice is left
     /// out of `own` ([`crate::insulator_ice::not_counted_note`]).
     pub ice_left_out: bool,
+    /// Of a post whose top gives way ([`deflection`], 2026-12-28): its loads
+    /// with every post of the line rigid. Each rating's value below is the
+    /// larger of both. None: a rigid post.
+    pub rigid: Option<Box<PostLoad>>,
 }
 
 fn sub(a: Point, b: Point) -> Point {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn add(sum: &mut Point, b: Point) {
+    for (sum, b) in sum.iter_mut().zip(b) {
+        *sum += b;
+    }
 }
 
 fn dot(a: Point, b: Point) -> f64 {
@@ -105,6 +117,11 @@ impl PostLoad {
         [0, 1, 2].map(|k| a[k] + b[k] + self.clamp_moment[k])
     }
 
+    /// The larger `value` of the post giving way and of it rigid.
+    fn or_rigid(&self, value: impl Fn(&Self) -> f64) -> f64 {
+        (self.rigid.iter()).fold(value(self), |v, rigid| v.max(value(rigid)))
+    }
+
     /// The largest `value` of its own loads: with its ice, and with less.
     fn worst(&self, value: impl Fn(Point) -> f64) -> f64 {
         (self.own_with_less_ice.iter()).fold(value(self.own), |v, own| v.max(value(*own)))
@@ -112,7 +129,7 @@ impl PostLoad {
 
     /// The bending moment at its base (the moment across its axis), N·m.
     pub fn bending(&self) -> f64 {
-        self.worst(|own| self.bending_with(own))
+        self.or_rigid(|x| x.worst(|own| x.bending_with(own)))
     }
 
     fn bending_with(&self, own: Point) -> f64 {
@@ -125,10 +142,11 @@ impl PostLoad {
     /// Whether less of its own ice than the case gives is worse for one of
     /// its ratings: the ice relieves it there.
     pub fn less_ice_governs(&self) -> bool {
-        let with = Self {
-            own_with_less_ice: Vec::new(),
-            ..self.clone()
-        };
+        let mut with = self.clone();
+        with.own_with_less_ice.clear();
+        if let Some(rigid) = &mut with.rigid {
+            rigid.own_with_less_ice.clear();
+        }
         // (More than the sums' rounding.)
         let more = |a: f64, b: f64| a > b + 1e-9 * (a.abs() + b.abs());
         more(self.bending(), with.bending())
@@ -158,17 +176,21 @@ impl PostLoad {
 
     /// The tension along it, N (the larger of top and base; 0: none).
     pub fn tension(&self) -> f64 {
-        self.worst(|own| {
-            let [t, b] = self.axial(own);
-            t.max(b).max(0.0)
+        self.or_rigid(|x| {
+            x.worst(|own| {
+                let [t, b] = x.axial(own);
+                t.max(b).max(0.0)
+            })
         })
     }
 
     /// The compression along it, N (the larger of top and base; 0: none).
     pub fn compression(&self) -> f64 {
-        self.worst(|own| {
-            let [t, b] = self.axial(own);
-            (-t).max(-b).max(0.0)
+        self.or_rigid(|x| {
+            x.worst(|own| {
+                let [t, b] = x.axial(own);
+                (-t).max(-b).max(0.0)
+            })
         })
     }
 }
@@ -1082,7 +1104,24 @@ pub fn hinged_post_loads(
 /// item 14's question 31, 2026-12-11: each jumper's sections and its cut's
 /// key found through them, not searched through the whole line; the same
 /// results).
+///
+/// With a post whose top gives way ([`deflection`]) the line is solved once
+/// more with its posts rigid ([`PostLoad::rigid`]; from the memo of whole
+/// solves); without one nothing more is solved.
 pub fn post_loads(
+    line: &Line,
+    library: &ohl_cables::Library,
+    case: &WeatherCase,
+    shapes: &[SectionShape],
+) -> Vec<PostLoad> {
+    let of =
+        |line: &Line, shapes: &[SectionShape]| post_loads_as_solved(line, library, case, shapes);
+    with_rigid(line, library, case, shapes, &of)
+}
+
+/// [`post_loads`] with the posts as `line` has them alone: without the solve
+/// with rigid posts ([`PostLoad::rigid`] none).
+pub fn post_loads_as_solved(
     line: &Line,
     library: &ohl_cables::Library,
     case: &WeatherCase,
@@ -1091,6 +1130,59 @@ pub fn post_loads(
     crate::lookups::indexed(line, Some(library), || {
         post_loads_open(line, library, case, shapes)
     })
+}
+
+/// The posts' loads `of` gives of a line and its solved sections, those of the
+/// posts of `line` that give way ([`deflection`]) with the ones `of` gives of
+/// the line with rigid posts ([`PostLoad::rigid`]): the same posts, in the same
+/// order. Without a post that gives way: `of` itself.
+pub fn with_rigid(
+    line: &Line,
+    library: &ohl_cables::Library,
+    case: &WeatherCase,
+    shapes: &[SectionShape],
+    of: &dyn Fn(&Line, &[SectionShape]) -> Vec<PostLoad>,
+) -> Vec<PostLoad> {
+    let mut out = of(line, shapes);
+    let Some(stiff) = deflection::rigid(line) else {
+        return out;
+    };
+    // The same sections as given: one that is not solved is not made up.
+    let mut failed = Vec::new();
+    let solved: Vec<SectionShape> = crate::solve::solve_line_memo_default(&stiff, library, case)
+        .into_iter()
+        .zip(&stiff.sections)
+        .filter(|(_, s)| shapes.iter().any(|x| x.section == s.id))
+        .filter_map(|(r, s)| match r {
+            Ok(shape) => Some(shape),
+            Err(e) => {
+                failed.push((s.id.as_str(), format!("with rigid posts: {e}")));
+                None
+            }
+        })
+        .collect();
+    for (load, rigid) in out.iter_mut().zip(of(&stiff, &solved)) {
+        let gives = line.structure(&load.structure).is_some_and(|s| {
+            s.string(&load.label)
+                .is_some_and(|x| matches!(deflection::of_post(line, s, x), Some(Ok(_))))
+        });
+        if !gives {
+            continue;
+        }
+        load.missing.extend(
+            failed
+                .iter()
+                .filter(|(id, _)| load.section.as_ref().is_some_and(|(s, _)| s == id))
+                .map(|(_, e)| e.clone()),
+        );
+        for m in &rigid.missing {
+            if !load.missing.contains(m) {
+                load.missing.push(m.clone());
+            }
+        }
+        load.rigid = Some(Box::new(rigid));
+    }
+    out
 }
 
 /// [`post_loads`] with the lookups open.
@@ -1131,6 +1223,7 @@ fn post_loads_open(
                 clamp_moment: [0.0; 3],
                 missing: Vec::new(),
                 ice_left_out: case.has_ice() && post.ice_diameter.is_none(),
+                rigid: None,
             };
             // The sections held at its top: their supports there (labelled
             // with its base, at its top), the jumpers on their clamps in.
@@ -1141,6 +1234,8 @@ fn post_loads_open(
                         .is_some_and(|w| w.label == post.wire)
             };
             let mut sectioned = false;
+            // Where its top is, given way or not.
+            let mut now = top;
             for shape in shapes {
                 let Some(section) = line.sections.iter().find(|s| s.id == shape.section) else {
                     continue;
@@ -1150,6 +1245,7 @@ fn post_loads_open(
                         continue;
                     }
                     sectioned = true;
+                    now = shape.clamps[k];
                     if load.section.is_none() {
                         load.section = Some((section.id.clone(), k));
                     }
@@ -1190,6 +1286,9 @@ fn post_loads_open(
                         load.clamp_moment[c] += shape.end_moments[k][c];
                         load.top_force[c] += f;
                     }
+                    if !sectioned {
+                        now = shape.points[if k == 0 { 0 } else { shape.points.len() - 1 }];
+                    }
                 }
             }
             // What the estimate at its top leaves out (2026-12-27).
@@ -1214,16 +1313,20 @@ fn post_loads_open(
                     Ok(shape) => {
                         let on = (shape.supports.iter())
                             .filter(|s| s.structure == structure.id && s.wire == post.wire)
-                            .flat_map(|s| &s.strings)
-                            .filter_map(|x| x.on_post);
-                        for f in on {
-                            for (sum, f) in load.top_force.iter_mut().zip(f) {
-                                *sum += f;
-                            }
+                            .flat_map(|s| s.strings.iter().map(move |x| (s.clamp, x)))
+                            .filter_map(|(at, x)| Some((at, x.on_post?)));
+                        for (at, f) in on {
+                            now = at;
+                            add(&mut load.top_force, f);
                         }
                     }
                     Err(e) => load.missing.push(format!("jumper {}: {e}", j.id)),
                 }
+            }
+            // On a top that gave way all of it acts there (2026-12-28).
+            let force = load.top_force;
+            if let Some(m) = deflection::shifted(line, structure, &post.wire, now, force) {
+                add(&mut load.clamp_moment, m);
             }
             out.push(load);
         }
@@ -1251,6 +1354,7 @@ mod tests {
             clamp_moment: [0.0; 3],
             missing: Vec::new(),
             ice_left_out: false,
+            rigid: None,
         }
     }
 

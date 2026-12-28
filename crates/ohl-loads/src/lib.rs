@@ -140,6 +140,7 @@ pub mod own_pull;
 pub mod parameter_sets;
 pub mod pole;
 mod pole_torsion;
+mod post_deflection;
 mod post_ice;
 pub mod post_sets;
 // The reference state of the structures (plan of 2026-11-15, phase 5b).
@@ -2506,6 +2507,8 @@ pub fn structure_loads_at(
     set_notes.extend(jumper_notes::fixed_point_note(&line));
     // A jumper through a post's clamp: free to turn (2026-12-26).
     set_notes.extend(ohl_line::post::turning_clamp_note(&line));
+    // Posts that give way at their top (2026-12-28).
+    set_notes.extend(ohl_line::post::deflection::notes(&line, true));
     // Strings, counterweights and hinged posts on no wire (2026-12-27).
     set_notes.extend(unheld::notes(&line));
     set_notes.extend(ohl_line::post::jumper_held_hinged_notes(&line));
@@ -2513,8 +2516,10 @@ pub fn structure_loads_at(
     // Where sections may be under different parameter sets, the loads kept
     // by what they come from too (2026-12-25; a line of one set: nothing).
     let apart = match level {
-        None => each_set::structures(&line),
-        Some(_) => Default::default(),
+        // (With posts that give way the larger of two solves is kept, which
+        // is no sum of parts.)
+        None if !ohl_line::post::deflection::any(&line) => each_set::structures(&line),
+        _ => Default::default(),
     };
     let apart = (!apart.is_empty()).then_some(&apart);
     let one = |case: &LoadCase| -> Result<CaseLoads, String> {
@@ -2697,6 +2702,7 @@ pub fn structure_loads_at(
         let mut own_pull = own_pull::OwnPull::default();
         // The slack sections with a broken wire (2026-12-30).
         let mut broken_slack = broken_slack::BrokenSlack::default();
+        let mut turned = post_deflection::Turned::default();
         let mut parts: Vec<PartLoads> = Vec::new();
         let (mut loads, failed, mut missing) = match &every {
             None => {
@@ -2715,6 +2721,7 @@ pub fn structure_loads_at(
                 relieved.merge(std::mem::take(&mut out.relieved));
                 own_pull.merge(&out.own_pull);
                 broken_slack.merge(&out.broken_slack);
+                turned.merge(std::mem::take(&mut out.turned));
                 let (at, failed, missing, by_source) = larger_of(out, &line, acc.as_mut(), None);
                 parts = by_source;
                 (at.into_values().collect::<Vec<_>>(), failed, missing)
@@ -2744,6 +2751,7 @@ pub fn structure_loads_at(
                     relieved.merge(std::mem::take(&mut out.relieved));
                     own_pull.merge(&out.own_pull);
                     broken_slack.merge(&out.broken_slack);
+                    turned.merge(std::mem::take(&mut out.turned));
                     let span = (broken.len() > 1).then_some(k + 1);
                     let (at, f, m, by_source) = larger_of(out, &line, acc.as_mut(), span);
                     parts.extend(by_source.into_iter().map(|p| PartLoads { span, ..p }));
@@ -2811,6 +2819,7 @@ pub fn structure_loads_at(
             relieved.retain(takes);
             own_pull.retain(takes);
             broken_slack.retain(takes);
+            turned.retain(takes);
             missing.retain(|m| takes(&m.structure));
             for b in &mut each {
                 b.loads.retain(|l| takes(&l.structure));
@@ -2818,6 +2827,7 @@ pub fn structure_loads_at(
         }
         notes.extend(relieved.note());
         notes.extend(broken_slack.note());
+        notes.extend(turned.note());
         // Structures taking no load case at all: said with every case.
         let none = sets.without_load_cases();
         if !none.is_empty() {
@@ -3180,9 +3190,35 @@ type Loads = (ByPoint, Vec<String>, Vec<MissingWire>, Vec<PartLoads>);
 /// when given; `named` the broken span the loads name
 /// ([`AttachmentLoad::broken_span`], from 0); with the sections and
 /// jumpers that did not solve; at the structures `apart` also by what they
-/// come from ([`CaseLoads::parts`]).
+/// come from ([`CaseLoads::parts`]). With posts that give way
+/// ([`mod@post_deflection`]): the larger of that and of them rigid, a second
+/// solve of the same kind; without one [`case_loads_once`] itself.
 #[allow(clippy::too_many_arguments)]
 fn case_loads(
+    line: &Line,
+    library: &ohl_cables::Library,
+    w: &WeatherCase,
+    case: &LoadCase,
+    broken: &[(String, Vec<Break>)],
+    named: Option<usize>,
+    budget: &Budget,
+    flexible: Option<&ohl_line::solve::flexible::Structures>,
+    apart: Option<&std::collections::BTreeSet<String>>,
+) -> CaseOut {
+    let of = |line: &Line| {
+        case_loads_once(
+            line, library, w, case, broken, named, budget, flexible, apart,
+        )
+    };
+    match ohl_line::post::deflection::rigid(line) {
+        None => of(line),
+        Some(rigid) => post_deflection::larger(of(line), of(&rigid), line),
+    }
+}
+
+/// [`case_loads`] with the posts as `line` has them, one solve.
+#[allow(clippy::too_many_arguments)]
+fn case_loads_once(
     line: &Line,
     library: &ohl_cables::Library,
     w: &WeatherCase,
@@ -3281,6 +3317,7 @@ fn case_loads(
                     relieved: relieved.take(),
                     own_pull: own_pull.take(),
                     broken_slack: broken_slack.take(),
+                    turned: Default::default(),
                 };
             }
             Err(f) if !f.rigid.is_empty() => {
@@ -3292,6 +3329,7 @@ fn case_loads(
                     relieved: relieved.take(),
                     own_pull: own_pull.take(),
                     broken_slack: broken_slack.take(),
+                    turned: Default::default(),
                 };
             }
             Err(f) => level_failed = Some(f.reason),
@@ -3311,6 +3349,7 @@ fn case_loads(
                     relieved: Default::default(),
                     own_pull: Default::default(),
                     broken_slack: Default::default(),
+                    turned: Default::default(),
                 };
             }
         }
@@ -3322,6 +3361,7 @@ fn case_loads(
         relieved: relieved.take(),
         own_pull: own_pull.take(),
         broken_slack: broken_slack.take(),
+        turned: Default::default(),
     }
 }
 
@@ -3389,6 +3429,7 @@ fn case_loads_spans(
     let mut relieved = post_ice::Relieved::default();
     let mut own_pull = own_pull::OwnPull::default();
     let mut broken_slack = broken_slack::BrokenSlack::default();
+    let mut turned = post_deflection::Turned::default();
     for (mut out, own) in outs {
         out.lifted.retain(|s| own.contains(s));
         lifted.merge(&out.lifted);
@@ -3398,6 +3439,8 @@ fn case_loads_spans(
         own_pull.merge(&out.own_pull);
         out.broken_slack.retain(|s| own.contains(s));
         broken_slack.merge(&out.broken_slack);
+        out.turned.retain(|s| own.contains(s));
+        turned.merge(out.turned);
         keep(&mut rigid, out.rigid, own);
         match (out.flexible, &mut flex) {
             (None, _) => {}
@@ -3448,6 +3491,7 @@ fn case_loads_spans(
         relieved,
         own_pull,
         broken_slack,
+        turned,
     }
 }
 
@@ -3664,6 +3708,8 @@ struct CaseOut {
     own_pull: own_pull::OwnPull,
     /// The slack sections with a broken wire, in both solves.
     broken_slack: broken_slack::BrokenSlack,
+    /// Where a load turns between the posts giving way and rigid.
+    turned: post_deflection::Turned,
     flexible: Option<Result<(Loads, LevelInfo), String>>,
 }
 
@@ -3867,6 +3913,16 @@ fn loads_of_open(
                             .map_or(support.clamp, |w| w.position),
                     };
                     sums.add(place, on, &[], &source);
+                    // On a top that gave way: its force there.
+                    if let Some(m) = ohl_line::post::deflection::shifted(
+                        line,
+                        structure,
+                        &support.wire,
+                        support.clamp,
+                        on,
+                    ) {
+                        sums.add_couple(place, m, &source);
+                    }
                     continue;
                 }
                 // (One hanging from a section's clamp: that section has it.)
@@ -3955,7 +4011,7 @@ fn loads_of_open(
                         force = [0, 1, 2].map(|c| force[c] + rest.force[c]);
                     }
                 }
-                if let Some((_, wire, post)) = fixed_post(point) {
+                if let Some((structure, wire, post)) = fixed_post(point) {
                     let place = || Place {
                         structure: &point.structure,
                         label: &post.top,
@@ -3966,6 +4022,17 @@ fn loads_of_open(
                     }
                     if !section_point(point) {
                         sums.add(place(), force, &[point.set], &source);
+                        // On a top that gave way: its force there.
+                        let now = shape.points[if k == 0 { 0 } else { shape.points.len() - 1 }];
+                        if let Some(m) = ohl_line::post::deflection::shifted(
+                            line,
+                            structure,
+                            &wire.label,
+                            now,
+                            force,
+                        ) {
+                            sums.add_couple(place(), m, &source);
+                        }
                     }
                     continue;
                 }
@@ -4107,6 +4174,29 @@ fn loads_of_open(
             let source = LoadSource::Jumpers(vec![line.jumpers[rest.jumper].id.clone()]);
             let forces = [(wire.label.as_str(), rest.force.into())].into();
             unheld::carry(&mut sums, structure, forces, &[rest.at.set], &source);
+            // On the top of a post that gave way: its force there.
+            let post = structure.post_at(&wire.label);
+            let now = solved.iter().find_map(|s| {
+                let section = line.sections.iter().find(|x| x.id == s.section)?;
+                let k = section.points.iter().position(|p| *p == rest.at)?;
+                s.clamps.get(k).copied()
+            });
+            if let (Some(post), Some(now)) = (post, now)
+                && let Some(m) = ohl_line::post::deflection::shifted(
+                    line,
+                    structure,
+                    &wire.label,
+                    now,
+                    rest.force,
+                )
+            {
+                let place = Place {
+                    structure: &structure.id,
+                    label: &post.top,
+                    at: wire.position,
+                };
+                sums.add_couple(place, m, &source);
+            }
         }
     }
     own_pull.add_with(line, library, w, &case.name, solved.iter(), &known);

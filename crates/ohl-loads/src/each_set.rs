@@ -312,6 +312,7 @@ pub fn notes(line: &Line, on: &dyn Fn(&str) -> bool, flexible: bool) -> Vec<Stri
         return Vec::new();
     }
     let versions = of_several_versions(line);
+    let posts = ohl_line::post::deflection::any(line);
     let together = Together::of(line, &sets);
     let jumpers = jumpers_loading(line);
     let mut apart = Vec::new();
@@ -352,6 +353,12 @@ pub fn notes(line: &Line, on: &dyn Fn(&str) -> bool, flexible: bool) -> Vec<Stri
         if flexible {
             let why = "at calculation levels 3 and 4 every wire of a structure moves it, and \
                        with it the others";
+            whole.entry(why).or_default().push(s.to_owned());
+            continue;
+        }
+        if posts {
+            let why = "post insulators of the line give way: the larger of two solves is kept, \
+                       which is no sum of the sections' loads";
             whole.entry(why).or_default().push(s.to_owned());
             continue;
         }

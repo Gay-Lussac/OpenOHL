@@ -2366,8 +2366,14 @@ Built, in active development, not approved yet
   structure loads say what it takes off the base.
   [ ] The same for hinged posts and insulator strings (the function is made
   for them).
-- [ ] The post's deflection (a spring at its top from the data sheet's
-  deflection).
+- [x] 4d — the post's deflection (2026-12-28; built, in active development
+  (not approved yet)): a spring at its top from the data sheet's deflection,
+  with the wires or jumpers it holds; its ratings and the loads on the
+  structure take the larger of that and of the rigid post. Without the value
+  every result as before.
+  [ ] Where two sections end at one post, and with a jumper given by its
+  tension (held rigid, said). [ ] The same value in OHL-Structure's table (its
+  files keep it).
 - [ ] 5 — a rigid conductor (tube or bar) on posts: its own section, wind
   and ice on it, held at its ends and along it by posts (a continuous
   beam, its reactions to the posts), its deflection against an optional
