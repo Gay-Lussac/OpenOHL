@@ -758,6 +758,47 @@ pub type PostCase<'a> = (
     &'a [ohl_line::post::PostLoad],
 );
 
+/// The jumpers held in a fixed post's clamp whose force there is estimated, in
+/// words ([`ohl_line::post::moment_with_estimate_note`]): where a section ends
+/// at the clamp by their routes' option, under which it is solved with their
+/// load; where none does by the line's own, which
+/// [`ohl_line::post::post_loads`] takes.
+fn clamp_moment_note(line: &Line) -> Option<String> {
+    use ohl_line::JumperLoads::Estimate;
+    if !line.has_route_parameters() {
+        return ohl_line::post::moment_with_estimate_note(line);
+    }
+    let by_route = ohl_loads::jumper_sets::with_loads(line, Estimate);
+    let mut named: std::collections::BTreeSet<&str> = (by_route.iter())
+        .flat_map(|l| l.jumpers.iter().map(|j| j.id.as_str()))
+        .collect();
+    if line.solver.jumper_loads == Estimate {
+        let held: std::collections::HashSet<&ohl_line::SectionPoint> =
+            line.sections.iter().flat_map(|s| &s.points).collect();
+        let alone = |p: &ohl_line::SectionPoint| {
+            let on_post = line.structure(&p.structure).and_then(|s| {
+                let w = s.wire_at_set(p.set)?;
+                s.post_at(&w.label)
+            });
+            on_post.is_some() && !held.contains(p)
+        };
+        named.extend(
+            (line.jumpers.iter())
+                .filter(|j| {
+                    [&j.from, &j.to]
+                        .into_iter()
+                        .filter_map(|e| e.point())
+                        .any(alone)
+                })
+                .map(|j| j.id.as_str()),
+        );
+    }
+    let mut estimated = line.clone();
+    estimated.solver.jumper_loads = Estimate;
+    estimated.jumpers.retain(|j| named.contains(j.id.as_str()));
+    ohl_line::post::moment_with_estimate_note(&estimated)
+}
+
 /// Checks `solved` — per weather case (its name), the line's sections
 /// solved in it — and `posts`, the fixed posts' loads in the same cases,
 /// against `rules`. A string shared by two sections (a TAK's) is checked
@@ -779,9 +820,7 @@ pub fn check(
         ..StringReport::default()
     };
     if posts.iter().any(|(_, _, p)| !p.is_empty()) {
-        report
-            .notes
-            .extend(ohl_line::post::moment_with_estimate_note(line));
+        report.notes.extend(clamp_moment_note(line));
         report
             .notes
             .extend(ohl_line::post::turning_clamp_note(line));
@@ -1641,6 +1680,77 @@ mod tests {
             "{:?}",
             r.notes
         );
+    }
+
+    /// The remark on the moment in a post's clamp under estimated jumper
+    /// forces follows the option of the jumper's route, not the line's; where
+    /// no section ends at the post, the line's, which its load takes.
+    #[test]
+    fn the_clamp_moment_note_follows_the_routes_option() {
+        use ohl_line::JumperLoads::{Estimate, Pull};
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let library = ohl_cables::Library::load(&root.join("libraries/cables")).unwrap();
+        let calm = WeatherCase::still("calm", Temperature::from_celsius(10.0));
+        let bare = on_a_post();
+        let shapes = solved(&bare, &calm);
+        let posts = ohl_line::post::post_loads(&bare, &library, &calm, &shapes);
+        // A jumper from the post's clamp (`on`: a section there, or a second
+        // post without one) to a wire point fixed to the structure.
+        let with = |on: u32, own: ohl_line::JumperLoads, routes: ohl_line::JumperLoads| {
+            let mut json: serde_json::Value = serde_json::from_str(&bare.to_json()).unwrap();
+            json["routes"] = serde_json::json!([{"id": "main"}]);
+            json["jumpers"] = serde_json::json!([{"id": "J1", "cable": "acsr-drake-26-7",
+                "from": {"structure": "T2", "set": on}, "to": {"structure": "T2", "set": 9},
+                "sag": 0.8, "temperature": 15.0}]);
+            let t2 = &mut json["structures"][1];
+            for (list, more) in [
+                (
+                    "points",
+                    serde_json::json!([
+                    {"label": "A2", "position": [300.0, 4.0, 28.4]}]),
+                ),
+                (
+                    "strings",
+                    serde_json::json!([
+                    {"label": "P2", "top": "A2", "wire": "W2", "length": 1.6, "post": true}]),
+                ),
+                (
+                    "wires",
+                    serde_json::json!([
+                    {"label": "W2", "position": [300.0, 4.0, 30.0], "set": 2},
+                    {"label": "FIX", "position": [300.0, 2.0, 29.0], "set": 9}]),
+                ),
+            ] {
+                let all = t2[list].as_array_mut().unwrap();
+                all.extend(more.as_array().unwrap().iter().cloned());
+            }
+            let mut line = Line::from_json(&json.to_string()).unwrap();
+            line.validate().unwrap();
+            line.solver.jumper_loads = own;
+            let mut p = line.parameters();
+            p.solver.jumper_loads = routes;
+            line.routes[0].parameters = Some(p);
+            for s in &mut line.structures {
+                s.routes = vec!["main".into()];
+            }
+            line
+        };
+        let note = |line: &Line| {
+            let r = check(
+                line,
+                &[("calm", None, &shapes)],
+                &[("calm", None, &posts)],
+                &[StringRule::blank("own")],
+                &Default::default(),
+            );
+            (r.notes.into_iter()).find(|n| n.contains("the moment of jumpers held"))
+        };
+        let right = note(&with(1, Estimate, Estimate));
+        assert!(right.as_ref().unwrap().contains("J1"), "{right:?}");
+        assert_eq!(note(&with(1, Pull, Estimate)), right);
+        assert_eq!(note(&with(1, Estimate, Pull)), None);
+        assert_eq!(note(&with(2, Estimate, Pull)), right);
+        assert_eq!(note(&with(2, Pull, Pull)), None);
     }
 
     /// A post's own ice (2026-12-26): with its ice diameter its weight is in
