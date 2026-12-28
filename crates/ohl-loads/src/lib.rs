@@ -124,6 +124,7 @@ mod check_level;
 pub mod each_set;
 pub mod equipment;
 mod feet;
+pub mod jumper_notes;
 // The structures' stiffness for the line's coupled solve (in active
 // development: the structure loads, and the checks through
 // `check_level`).
@@ -2469,6 +2470,10 @@ pub fn structure_loads_at(
     // A post's clamp: the jumpers' moment the rod's, their forces
     // estimated (2026-11-14).
     set_notes.extend(ohl_line::post::moment_with_estimate_note(&line));
+    // What the estimate of the jumpers' loads leaves out; a jumper held from
+    // a point of no structure (2026-12-28).
+    set_notes.extend(jumper_notes::estimate_note(&line, &|_| true));
+    set_notes.extend(jumper_notes::fixed_point_note(&line));
     // A jumper through a post's clamp: free to turn (2026-12-26).
     set_notes.extend(ohl_line::post::turning_clamp_note(&line));
     // Strings, counterweights and hinged posts on no wire (2026-12-27).

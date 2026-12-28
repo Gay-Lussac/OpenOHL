@@ -239,6 +239,10 @@ impl StringChecksWindow {
                 (report, change) = strings::envelope(report, flexible, at.level.number());
             }
             notes.extend(at.notes(&tally, change.clone()));
+            // The jumpers' loads where they are estimated (2026-12-28).
+            notes.extend(ohl_loads::jumper_notes::estimate_note(line, &|s| {
+                on.checks_at(s)
+            }));
             report.notes.splice(0..0, notes);
             local.finish(LOCAL.1, started.elapsed());
             crate::calc_level::record_run(

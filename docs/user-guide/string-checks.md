@@ -90,7 +90,7 @@ to them), **Run** and
 
 ## The results
 
-![The String checks window, Results tab after a run: the red verdict "NOT ALL CHECKED: see the note. Of what was checked: Every string within its limits", under it in red the strings without a wind area and those without a maximum load, the other notes folded, the table of strings with kind, rule, case, check, value, limit, from, usage and verdict](../images/analyses/string-checks-results.png)
+![The String checks window, Results tab after a run: the red verdict "NOT ALL CHECKED: see the note. Of what was checked: Every string within its limits", under it in red the jumpers' clamps whose loads are only estimated, the strings without a wind area and, further down in its scroll box, those without a maximum load, the other notes folded, Only violations unticked, the table of strings with kind, rule, case, check, value, limit, from, usage and verdict](../images/analyses/string-checks-results.png)
 
 *The Results tab after a run on the synthetic example line: its strings
 give no maximum load, so the rule's load check could not judge them; the
@@ -176,6 +176,15 @@ results are marked *out of date* when the line changes
   but the lowest tension: the wires can pull the strings and the structures
   harder than shown. Check once more with the model *Bird cage* (Criteria ›
   Bimetallic conductor model) and keep the worse of the two.
+- **NOT ON THE SAFE SIDE — jumpers whose loads are estimated** (said since
+  2026-12-28). With the estimate, the default, a clamp hanging on strings with
+  a jumper on it can swing further, and its strings carry more, than shown: by
+  2 % at most in a trial with tight spans, by 22 % on a slack span of 1 kN. The
+  ends of a jumper that passes through a string or post also lack what that does
+  not take. The note names the clamps and the jumpers. Choose *The jumper's own
+  pull* ([Calculation options](calculation-options.md#jumpers-on-the-clamps))
+  to be on the safe side; see
+  [theory › Jumpers](../theory/jumpers.md).
 - The swing at calculation level 3 is measured from the moved top in the
   structure's axes as drawn, the structure's tilt left out (said in the
   notes).

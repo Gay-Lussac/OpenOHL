@@ -188,7 +188,7 @@ usage in the views). The loads table's **Given by** column says which
 groups gave each structure the case (*no group (every case)*, a group's
 name, or the case's own list).
 
-![The Results, Loads: the run's notes, the one in red first (strings without a wind area, not on the safe side); load case everyday, the Structure filter, unfactored off, Export every case (CSV)…; the case's description; Search, Group by and Export CSV…; a row per structure point with its sets, transverse, longitudinal and vertical load in kN, its sections and given by no group (every case)](../images/loads/structure-loads-results.png)
+![The Results, Loads: the run's notes, the one in red first (strings without a wind area, not on the safe side); load case everyday, the Structure filter, unfactored off, Export every case (CSV)…; the case's description and its notes, here in red the clamps whose jumper loads are only estimated; Search, Group by and Export CSV…; a row per structure point with its sets, transverse, longitudinal and vertical load in kN, its sections and given by no group (every case)](../images/loads/structure-loads-results.png)
 
 *The example line's loads in the everyday case.*
 

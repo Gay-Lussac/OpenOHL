@@ -75,7 +75,11 @@ starter's invented values, not those of any regulation.
 2. Read the banner and the red notes under it: the uplift of the
    suspension strings passes. The starter's strings have no load or swing
    limits of their own, so those are not checked: the banner is red and
-   says **NOT ALL CHECKED** until the limits are given.
+   says **NOT ALL CHECKED** until the limits are given. One note names the
+   clamps at T4 your jumpers hang from: their load is estimated there. Choose
+   *The jumper's own pull* in the
+   [Calculation options](../user-guide/calculation-options.md#jumpers-on-the-clamps)
+   to have it exact.
 
    ![The String checks results: a red banner, not all checked; of what
    was checked, every string within its limits](../images/tutorial/tutorial-string-checks.png)

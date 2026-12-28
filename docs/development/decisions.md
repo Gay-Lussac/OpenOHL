@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (the jumpers' loads: what the results did not say)
+
+Built, in active development (not approved yet). Theory: [jumpers](../theory/jumpers.md). No number changes.
+
+- **With the estimate** (the default) the string check and the structure loads name, in one note, the clamps on strings
+  that carry a jumper, by suspension and tension strings, and the jumpers that pass through a string or post. NOT ON THE SAFE
+  SIDE; safe with the jumper's own pull.
+- **Tension strings too:** measured, a jumper hardly matters to them on a tight span (0.4 % of the force, 2 % when it passes through a
+  string), but up to 22 % and 45 cm on a slack span of 50 m at 1 kN. No simple measure of a line tells the two apart safely, so all
+  are named, and the note says how much it was at 20 kN and at 1 kN.
+- **A jumper held by a string from coordinates:** the structure loads say that this string is in no structure's loads, and what
+  to give instead.
+- **A line without such jumpers** gives the same output as before, byte for byte.
+
 ## 2026-12-28 (foundations: the micropiles' heads in the pad)
 
 Built, in active development (not approved yet). [Theory](../theory/foundations.md#the-pad).

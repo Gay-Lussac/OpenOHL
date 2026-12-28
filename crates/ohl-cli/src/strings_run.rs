@@ -104,6 +104,9 @@ pub(crate) fn checked(
     if level.setup.is_some() {
         (report, change) = strings::envelope(report, check(true), level.level.number());
     }
+    // The jumpers' loads where they are estimated (2026-12-28).
+    let estimated = ohl_loads::jumper_notes::estimate_note(line, &|_| true);
+    report.notes.splice(0..0, estimated);
     report.notes.splice(0..0, level.notes(&tally, change));
     report.notes.splice(0..0, local);
     let gone = crate::analysis_run::cases_gone(cases, &set.string_rules)?;
