@@ -49,12 +49,12 @@ fn each_plan_window_opens_its_own_page() {
         }
         h.run_steps(4);
         let page = h.state_mut().ready().unwrap().plans.of(kind).guide().0;
-        crate::help::OPENED.lock().unwrap().clear();
+        let before = crate::help::opened().len();
         h.get_by_label("How it works: user guide ↗")
             .click_accesskit();
         h.run();
         let name = format!("{}.", page.rsplit('/').next().unwrap());
-        let opened = crate::help::OPENED.lock().unwrap().clone();
+        let opened = crate::help::opened().split_off(before);
         assert!(
             opened
                 .iter()

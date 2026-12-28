@@ -172,7 +172,7 @@ mod tests {
         let opened = open(&dir, HelpTopic::Check("my-check")).unwrap();
         assert!(opened.ends_with("docs/check.html"));
         assert!(
-            crate::help::OPENED.lock().unwrap().contains(&opened),
+            crate::help::opened().contains(&opened),
             "the rendered page opened"
         );
         assert!(open(&dir, HelpTopic::Check("other")).is_err());
@@ -189,9 +189,7 @@ mod tests {
         h.get_by_label("user guide (p) ↗").click();
         h.run();
         assert!(
-            crate::help::OPENED
-                .lock()
-                .unwrap()
+            crate::help::opened()
                 .iter()
                 .filter(|p| **p == opened)
                 .count()
@@ -238,9 +236,7 @@ mod tests {
         h.get_by_label("Home").click();
         h.run();
         assert!(
-            crate::help::OPENED
-                .lock()
-                .unwrap()
+            crate::help::opened()
                 .iter()
                 .any(|p| p.ends_with("docs/index.html")),
             "Home opens the overview"

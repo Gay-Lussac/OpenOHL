@@ -562,7 +562,7 @@ fn guide_buttons_open(h: &mut Harness<'_, App>, page: &str, count: usize) {
             "{title}"
         );
     }
-    let opened = crate::help::OPENED.lock().unwrap().clone();
+    let opened = crate::help::opened();
     assert!(
         opened
             .iter()

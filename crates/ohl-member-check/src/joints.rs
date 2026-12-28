@@ -153,12 +153,20 @@ pub enum JointsChecked {
     Results(Vec<wit::PartResult>),
 }
 
-static JOINT_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+thread_local! {
+    static JOINT_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
 
-/// How many times [`check_joints`] called a plugin's `check-joints` in
-/// this process (the tests of "one call per structure").
+/// How many times this thread called a plugin's joint checks
+/// ([`check_joints`] and those of groups, bends and welds): for the tests of
+/// "one call per structure", each on a thread of its own (2026-12-27: counted
+/// for the whole process, the calls of a test beside it came in as well).
 pub fn joint_calls() -> usize {
-    JOINT_CALLS.load(std::sync::atomic::Ordering::SeqCst)
+    JOINT_CALLS.get()
+}
+
+fn count_joint_call() {
+    JOINT_CALLS.set(JOINT_CALLS.get() + 1);
 }
 
 /// The joint parts of `input` checked by the plugin `p` names: one call
@@ -212,7 +220,7 @@ pub fn check_joints_with(
             );
         }
     };
-    JOINT_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    count_joint_call();
     let params = p.parameters.as_ref().map_or("", |x| x.1.as_str());
     // Every force on a part (`joint-check-moments`, 2026-11-18), else
     // with the structure's parameter file when the plugin takes it
@@ -274,7 +282,7 @@ pub fn check_joint_groups(p: &PluginMethod, input: &groups::GroupInput) -> Group
             return GroupsChecked::NotChecked(format!("the plugin host does not start: {e}"));
         }
     };
-    JOINT_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    count_joint_call();
     let mut input = input.clone();
     input.parameters = p.parameters.as_ref().map_or(String::new(), |x| x.1.clone());
     match host.check_joint_groups(&dir, &p.method, &input) {
@@ -312,7 +320,7 @@ pub fn check_joint_groups_tension(
     };
     let mut input = input.clone();
     input.parameters = p.parameters.as_ref().map_or(String::new(), |x| x.1.clone());
-    JOINT_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    count_joint_call();
     match host.check_joint_groups_tension(&dir, &p.method, &input, tension) {
         Ok(Some(r)) => (GroupsChecked::Results(r), true),
         // No such export: the groups alone (the same call counted once).
@@ -359,7 +367,7 @@ pub fn check_bends(p: &PluginMethod, input: &bends::BendInput) -> GroupsChecked 
     with.parameters = p.parameters.as_ref().map_or(String::new(), |x| x.1.clone());
     match host.check_bends(&dir, &p.method, &with) {
         Ok(Some(r)) => {
-            JOINT_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            count_joint_call();
             GroupsChecked::Results(r)
         }
         Ok(None) => GroupsChecked::NotChecked(format!(
@@ -367,7 +375,7 @@ pub fn check_bends(p: &PluginMethod, input: &bends::BendInput) -> GroupsChecked 
             p.plugin
         )),
         Err(e) => {
-            JOINT_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            count_joint_call();
             GroupsChecked::NotChecked(format!("the bends' check failed: {e}"))
         }
     }
@@ -396,12 +404,12 @@ pub fn check_welds(p: &PluginMethod, input: &welds::WeldInput) -> Option<GroupsC
     with.parameters = p.parameters.as_ref().map_or(String::new(), |x| x.1.clone());
     match host.check_welds(&dir, &p.method, &with) {
         Ok(Some(r)) => {
-            JOINT_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            count_joint_call();
             Some(GroupsChecked::Results(r))
         }
         Ok(None) => None,
         Err(e) => {
-            JOINT_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            count_joint_call();
             Some(GroupsChecked::NotChecked(format!(
                 "the welds' check failed: {e}"
             )))
@@ -476,7 +484,7 @@ pub fn check_joint_groups_prying(
     with.parameters = p.parameters.as_ref().map_or(String::new(), |x| x.1.clone());
     match host.check_joint_groups_prying(&dir, &p.method, &with, prying) {
         Ok(Some(r)) => {
-            JOINT_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            count_joint_call();
             (GroupsChecked::Results(r), TensionChecked::Plates)
         }
         Ok(None) => {
@@ -492,7 +500,7 @@ pub fn check_joint_groups_prying(
             )
         }
         Err(e) => {
-            JOINT_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            count_joint_call();
             (
                 GroupsChecked::NotChecked(format!("the joint's bolt groups' check failed: {e}")),
                 TensionChecked::No,
@@ -529,12 +537,12 @@ pub fn check_bends_eccentric(
     with.parameters = p.parameters.as_ref().map_or(String::new(), |x| x.1.clone());
     match host.check_bends_eccentric(&dir, &p.method, &with, eccentric) {
         Ok(Some(r)) => {
-            JOINT_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            count_joint_call();
             (GroupsChecked::Results(r), true)
         }
         Ok(None) => (check_bends(p, input), false),
         Err(e) => {
-            JOINT_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            count_joint_call();
             (
                 GroupsChecked::NotChecked(format!("the bends' check failed: {e}")),
                 false,
@@ -574,7 +582,7 @@ pub fn check_joint_groups_packing(
     with.parameters = p.parameters.as_ref().map_or(String::new(), |x| x.1.clone());
     match host.check_joint_groups_packing(&dir, &p.method, &with, prying, packings) {
         Ok(Some(r)) => {
-            JOINT_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            count_joint_call();
             (GroupsChecked::Results(r), TensionChecked::Plates, true)
         }
         Ok(None) => {
@@ -582,7 +590,7 @@ pub fn check_joint_groups_packing(
             (c, t, false)
         }
         Err(e) => {
-            JOINT_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            count_joint_call();
             (
                 GroupsChecked::NotChecked(format!("the joint's bolt groups' check failed: {e}")),
                 TensionChecked::No,

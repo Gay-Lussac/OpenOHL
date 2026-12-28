@@ -74,9 +74,6 @@ fn a_changed_factor_changes_the_joint_check_and_member_details() {
     if !sia263_built() {
         return;
     }
-    let _guard = ONE_AT_A_TIME
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let sia = format!("{}\n[analysis]\ncapacity = \"sia263-2013\"\n", welded());
     let dir = crate::temp_dirs::removed_at_end(
         std::env::temp_dir().join(format!("ohl-sia263-params-{}", std::process::id())),
@@ -141,9 +138,6 @@ fn the_force_basis_is_the_plugins_own() {
     if !sia263_built() || !asce10_built() {
         return;
     }
-    let _guard = ONE_AT_A_TIME
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
     use ohl_structures_fe::bolt_rules::Force;
     // D1's two bolts of grade 8.8, f_ub 800 MPa (no shear capacity given).
     let bolted = welded().replace(
@@ -475,7 +469,9 @@ fn a_splices_covers_share_the_force_by_area() {
 /// A folder with the plugin of `source` (under the repository's
 /// `plugins/`) in its `Plugins/`, remembered as a place plugins are
 /// looked for; none: the plugin is not built (a failure with
-/// `OHL_REQUIRE_PLUGIN_TESTS` set).
+/// `OHL_REQUIRE_PLUGIN_TESTS` set). Tests using it at the same moment
+/// share it (a plugin once found is kept by its place for the whole
+/// process), and it goes with the last of them.
 pub(crate) fn with_plugin(source: &str, name: &str) -> Option<std::path::PathBuf> {
     let from = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../plugins")
@@ -495,17 +491,19 @@ pub(crate) fn with_plugin(source: &str, name: &str) -> Option<std::path::PathBuf
     let dir = crate::temp_dirs::removed_at_end(
         std::env::temp_dir().join(format!("ohl-joint-check-{name}-{}", std::process::id())),
     );
-    let to = dir.join("Plugins").join(name);
-    std::fs::create_dir_all(to.join(&wasm).parent().unwrap()).unwrap();
-    std::fs::copy(from.join("ohl-plugin.toml"), to.join("ohl-plugin.toml")).unwrap();
-    std::fs::copy(from.join(&wasm), to.join(&wasm)).unwrap();
+    static MADE_ONCE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _making = MADE_ONCE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if !dir.exists() {
+        let to = dir.join("Plugins").join(name);
+        std::fs::create_dir_all(to.join(&wasm).parent().unwrap()).unwrap();
+        std::fs::copy(from.join("ohl-plugin.toml"), to.join("ohl-plugin.toml")).unwrap();
+        std::fs::copy(from.join(&wasm), to.join(&wasm)).unwrap();
+    }
     ohl_member_check::roots(Some(&dir));
     Some(dir)
 }
-
-/// The tests that call a plugin's joint check, one at a time: one counts
-/// the calls.
-static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn by_plugin(plugin: &str, method: &str) -> String {
     format!(
@@ -525,10 +523,7 @@ fn by_plugin(plugin: &str, method: &str) -> String {
 /// from. No value of ASCE 10-97 anywhere.
 #[test]
 fn a_plugins_joint_check_and_minimum_distances_are_used() {
-    let _guard = ONE_AT_A_TIME
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some(dir) = with_plugin("examples/member-check-example", "member-check-example") else {
+    let Some(_dir) = with_plugin("examples/member-check-example", "member-check-example") else {
         return;
     };
     let text = by_plugin("member-check-example", "example-yield-euler");
@@ -617,7 +612,6 @@ fn a_plugins_joint_check_and_minimum_distances_are_used() {
         "{c:?}"
     );
     assert!(c.tension.is_some(), "{c:?}");
-    std::fs::remove_dir_all(&dir).ok();
 }
 
 /// A plugin with the member check alone (no `joint-check`, no
@@ -628,10 +622,7 @@ fn a_plugins_joint_check_and_minimum_distances_are_used() {
 /// checked as before.
 #[test]
 fn a_plugin_without_a_joint_check_leaves_the_joints_not_checked() {
-    let _guard = ONE_AT_A_TIME
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some(dir) = with_plugin("tests/member-check-only", "member-check-only") else {
+    let Some(_dir) = with_plugin("tests/member-check-only", "member-check-only") else {
         return;
     };
     let text = by_plugin("member-check-only", "members-only");
@@ -675,7 +666,6 @@ fn a_plugin_without_a_joint_check_leaves_the_joints_not_checked() {
             "no minimum distances from member-check-only: the plugin has no bolt-distances export"
         )
     );
-    std::fs::remove_dir_all(&dir).ok();
     // The default, the bundled plugin asce10: its rules, no such note.
     assert!(crate::no_bolt_rules(&welded()).is_none());
     assert!(

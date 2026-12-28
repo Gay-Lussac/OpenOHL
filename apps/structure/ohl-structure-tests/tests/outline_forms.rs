@@ -166,9 +166,11 @@ fn outline_text(inline: bool) -> String {
 /// A folder where the bundled plugin is found, with the repository's
 /// example bolts (invented) beside the structure.
 fn dir() -> PathBuf {
-    let d = crate::temp_dirs::removed_at_end(
-        std::env::temp_dir().join(format!("ohl-outline-forms-{}", std::process::id())),
-    );
+    let d = crate::temp_dirs::removed_at_end(std::env::temp_dir().join(format!(
+        "ohl-outline-forms-{}-{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    )));
     std::fs::create_dir_all(d.join("Bolts")).unwrap();
     std::fs::write(
         d.join("Bolts/example-bolts.ohlb"),

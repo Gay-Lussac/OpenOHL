@@ -125,7 +125,7 @@ fn every_setting_is_explained_and_drawn() {
     h.get_by_label("Fall-in: user guide ↗").click();
     h.run_steps(2);
     let status = h.state_mut().ready().unwrap().status.clone();
-    let opened = crate::help::OPENED.lock().unwrap().clone();
+    let opened = crate::help::opened();
     assert!(
         opened
             .iter()
@@ -643,7 +643,7 @@ fn a_presets_own_page_opens_from_its_button() {
     h.run_steps(2);
     h.get_by_label("user guide (code-presets) ↗").click();
     h.run_steps(2);
-    let opened = crate::help::OPENED.lock().unwrap().clone();
+    let opened = crate::help::opened();
     assert!(
         opened
             .iter()

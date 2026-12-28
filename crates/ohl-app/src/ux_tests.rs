@@ -328,13 +328,13 @@ fn help_opens_the_manual_and_about() {
     h.run();
     h.get_by_label("User guide…").click();
     h.run();
-    let opened = crate::help::OPENED.lock().unwrap().clone();
+    let opened = crate::help::opened();
     assert!(opened.iter().any(|p| p.is_file()), "{opened:?}");
     h.get_by_label("Help").click();
     h.run();
     h.get_by_label("Glossary…").click();
     h.run();
-    let opened = crate::help::OPENED.lock().unwrap().clone();
+    let opened = crate::help::opened();
     assert!(
         opened
             .iter()
@@ -345,7 +345,7 @@ fn help_opens_the_manual_and_about() {
     h.run();
     h.get_by_label("Start from scratch (tutorial)…").click();
     h.run();
-    let opened = crate::help::OPENED.lock().unwrap().clone();
+    let opened = crate::help::opened();
     assert!(
         opened
             .iter()

@@ -50,9 +50,11 @@ fn own_table(text: &str, lib: &SectionLibrary) -> (LoadTable, Vec<LoadCaseRecipe
 /// A folder where the bundled plugin is found (the tests run in the
 /// crate's folder, inside the source tree).
 fn dir() -> PathBuf {
-    let d = crate::temp_dirs::removed_at_end(
-        std::env::temp_dir().join(format!("ohl-member-sizing-{}", std::process::id())),
-    );
+    let d = crate::temp_dirs::removed_at_end(std::env::temp_dir().join(format!(
+        "ohl-member-sizing-{}-{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    )));
     std::fs::create_dir_all(&d).unwrap();
     d
 }

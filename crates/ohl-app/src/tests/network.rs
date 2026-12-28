@@ -268,12 +268,8 @@ fn signing_in_to_a_local_network() {
     harness.run_steps(2);
     let t0 = std::time::Instant::now();
     let page = loop {
-        let opened = crate::help::OPENED.lock().unwrap().clone();
-        if let Some(p) = opened
-            .iter()
-            .map(|p| p.to_string_lossy().into_owned())
-            .find(|p| p.starts_with(&idp.issuer))
-        {
+        let opened = crate::help::ADDRESSES.lock().unwrap().clone();
+        if let Some(p) = opened.into_iter().find(|p| p.starts_with(&idp.issuer)) {
             break p;
         }
         assert!(

@@ -95,21 +95,36 @@ impl Page {
     }
 }
 
-/// Files opened (tests: nothing is started).
 #[cfg(test)]
-pub static OPENED: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+thread_local! {
+    static OPENED: std::cell::RefCell<Vec<PathBuf>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The files and addresses opened by this test (tests: nothing is started),
+/// each test on a thread of its own (2026-12-27: one list for all of them
+/// was emptied by one test under the others).
+#[cfg(test)]
+pub fn opened() -> Vec<PathBuf> {
+    OPENED.with_borrow(Clone::clone)
+}
+
+/// The addresses opened by any test: signing in opens its own from a thread
+/// beside.
+#[cfg(test)]
+pub static ADDRESSES: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
 /// Tests: the file is noted, nothing is started.
 #[cfg(test)]
 pub fn open(path: &Path) -> Result<(), String> {
-    OPENED.lock().unwrap().push(path.to_path_buf());
+    OPENED.with_borrow_mut(|o| o.push(path.to_path_buf()));
     Ok(())
 }
 
 /// Tests: the address is noted, nothing is started.
 #[cfg(test)]
 pub fn open_url(url: &str) -> Result<(), String> {
-    OPENED.lock().unwrap().push(PathBuf::from(url));
+    OPENED.with_borrow_mut(|o| o.push(PathBuf::from(url)));
+    ADDRESSES.lock().unwrap().push(url.to_owned());
     Ok(())
 }
 
