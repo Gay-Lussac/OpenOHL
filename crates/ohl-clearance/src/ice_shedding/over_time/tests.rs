@@ -5,7 +5,7 @@
 //! The dynamic method on the example line.
 
 use super::*;
-use crate::ice_shedding::{IceSheddingRule, Shedding, check_told, solves};
+use crate::ice_shedding::{Failed, IceSheddingRule, SIDEWAYS_NOTE, Shedding, check_told, solves};
 use crate::not_checked::left_out;
 use crate::rules::{Requirement, RuleSet};
 use ohl_line::condition::Calculation;
@@ -16,6 +16,9 @@ struct Example {
     line: Line,
     library: ohl_cables::Library,
     cases: Vec<WeatherCase>,
+    /// Sections taken out of the solves, and those said to have failed.
+    missing: Vec<&'static str>,
+    failed: Vec<Failed>,
 }
 
 fn example() -> Example {
@@ -27,6 +30,8 @@ fn example() -> Example {
         cases: ohl_weather::WeatherCases::load(&example.join("weather-cases.ohlwc"))
             .unwrap()
             .cases,
+        missing: Vec::new(),
+        failed: Vec::new(),
     }
 }
 
@@ -58,6 +63,7 @@ impl Example {
                 ohl_line::solve::solve_line(&line, &self.library, c)
                     .into_iter()
                     .map(Result::unwrap)
+                    .filter(|s| !self.missing.contains(&s.section.as_str()))
                     .collect()
             })
             .collect();
@@ -74,6 +80,7 @@ impl Example {
             cases: &self.cases,
             checked: self.cases.len(),
             solved: &solved,
+            failed: &self.failed,
             filter: &Default::default(),
             keep: Some(&keep),
             targets: None,
@@ -483,4 +490,167 @@ fn how_long_it_takes() {
             }
         });
     }
+}
+
+/// Both methods and both ways to shed.
+fn each_way() -> [IceSheddingRule; 3] {
+    let simplified = |shedding| IceSheddingRule {
+        method: Method::Simplified,
+        shedding,
+        ..rule("simplified", 0.01)
+    };
+    [
+        rule("over time", 0.01),
+        simplified(Shedding::One),
+        simplified(Shedding::All),
+    ]
+}
+
+/// The notes of a check that say something was not checked.
+fn open(report: &IceSheddingReport) -> Vec<&String> {
+    let open = report.notes.iter().filter(|n| n.contains("NOT CHECKED"));
+    open.collect()
+}
+
+/// The swing sideways is said once with the simplified method, whatever
+/// its rules, and not with the other one, which follows it.
+#[test]
+fn the_swing_sideways_is_said_once() {
+    let e = example();
+    let said = |rules: &[IceSheddingRule]| {
+        let r = e.check(rules, &["S3"], &Budget::new(), |_, r| r.unwrap());
+        r.notes.iter().filter(|n| *n == SIDEWAYS_NOTE).count()
+    };
+    let [dynamic, one, all] = each_way();
+    assert_eq!(said(&[one.clone(), all.clone()]), 1);
+    assert_eq!(said(&[dynamic.clone(), one]), 1);
+    assert_eq!(said(&[dynamic]), 0);
+    assert!(crate::not_checked::is_warning(SIDEWAYS_NOTE));
+    assert!(!SIDEWAYS_NOTE.contains("NOT CHECKED"));
+}
+
+/// A bare case that is not there: no jump calculated, not checked, said
+/// once for all of the rule's cases.
+#[test]
+fn a_bare_case_that_is_not_there_is_not_checked() {
+    let e = example();
+    for rule in each_way() {
+        let rule = IceSheddingRule {
+            bare: Some("no such case".into()),
+            cases: vec![],
+            ..rule
+        };
+        let r = e.check(&[rule], &["S3"], &Budget::new(), |_, r| r.unwrap());
+        assert!(r.rows.is_empty());
+        let open = open(&r);
+        assert!(
+            open.len() == 1 && open[0].contains("no such case"),
+            "{open:?}"
+        );
+    }
+}
+
+/// A section that was not solved is named: where it should jump, and where
+/// it hangs beside one that does; with its reason where one is given.
+#[test]
+fn a_section_not_solved_is_named() {
+    let mut e = example();
+    e.missing = vec!["S2"];
+    for rule in each_way() {
+        // (S3 alone is checked: S2 leaves the same structure.)
+        for keep in [&["S2"][..], &["S3"]] {
+            let r = e.check(std::slice::from_ref(&rule), keep, &Budget::new(), |_, r| {
+                r.unwrap()
+            });
+            let open = open(&r);
+            assert!(!open.is_empty(), "{:?}", r.notes);
+            assert!(
+                open.iter().all(|n| n.contains("not solved: section S2.")),
+                "{open:?}"
+            );
+        }
+    }
+    let rules = each_way();
+    e.failed = solves(&rules, &e.cases, e.cases.len())
+        .0
+        .iter()
+        .map(|(c, k)| Failed {
+            label: crate::calculation::label(&c.name, *k),
+            section: "S2".into(),
+            why: "a reason".into(),
+        })
+        .collect();
+    let r = e.check(&rules, &["S3"], &Budget::new(), |_, r| r.unwrap());
+    let open = open(&r);
+    assert_eq!(open.len(), 2, "{open:?}");
+    assert!(
+        open.iter()
+            .all(|n| n.contains("section S2 not solved: a reason"))
+    );
+}
+
+/// Nothing to measure is not checked; a section alone beside others that
+/// are measured is named, no more.
+#[test]
+fn nothing_to_measure_is_not_checked() {
+    let mut e = example();
+    e.line.jumpers.clear();
+    let s3 = e.line.sections.iter().position(|s| s.id == "S3").unwrap();
+    // Its second span by itself, away from the others.
+    e.line.sections[s3].points.remove(0);
+    for rule in each_way() {
+        let r = e.check(
+            std::slice::from_ref(&rule),
+            &["S1", "S2", "S3"],
+            &Budget::new(),
+            |_, r| r.unwrap(),
+        );
+        assert!(!r.rows.is_empty() && open(&r).is_empty(), "{:?}", open(&r));
+        let alone: Vec<_> = r
+            .notes
+            .iter()
+            .filter(|n| n.contains("nothing to measure"))
+            .collect();
+        assert!(
+            alone.len() == 1 && alone[0].contains("for S3:"),
+            "{alone:?}"
+        );
+        let r = e.check(
+            std::slice::from_ref(&rule),
+            &["S3"],
+            &Budget::new(),
+            |_, r| r.unwrap(),
+        );
+        assert!(r.rows.is_empty());
+        assert!(open(&r).len() == 1 && open(&r)[0].contains("spans of S3 or"));
+        // A wire no section has.
+        let mut none = rule;
+        none.targets.circuits = vec!["no such circuit".into()];
+        let r = e.check(&[none], &["S3"], &Budget::new(), |_, r| r.unwrap());
+        assert!(open(&r).len() == 1 && open(&r)[0].contains("none of the wires"));
+    }
+}
+
+/// A section with no ice at all does not jump, and that is said.
+#[test]
+fn a_section_without_ice_is_named() {
+    let mut e = example();
+    let s3 = e.line.sections.iter_mut().find(|s| s.id == "S3").unwrap();
+    s3.ice_factors = (0..2)
+        .map(|span| ohl_line::SpanWind { span, factor: 0.0 })
+        .collect();
+    let r = e.check(
+        &[rule("over time", 0.5)],
+        &["S3"],
+        &Budget::new(),
+        |_, r| r.unwrap(),
+    );
+    assert!(r.rows.is_empty() && r.over_time.is_empty());
+    assert!(
+        r.notes
+            .iter()
+            .any(|n| n.contains("section S3: no ice on any")),
+        "{:?}",
+        r.notes
+    );
 }

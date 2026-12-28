@@ -108,6 +108,31 @@ fn ohl_ice_shedding_writes_every_pair_and_says_which_fail() {
         text.contains("NOT CHECKED") && text.contains("up to 220 kV"),
         "{text}"
     );
+    // A bare case that is not there, and nothing to measure: not checked,
+    // status 3 (0 before 2026-12-28).
+    for (more, said) in [
+        ("bare = \"no such case\"", "is not a weather case"),
+        (
+            "targets = { circuits = [\"no such circuit\"] }",
+            "nothing to measure",
+        ),
+    ] {
+        std::fs::write(
+            &low,
+            format!(
+                "format = \"ohl-clearance-rules\"\nversion = 1\n[[ice_shedding_rule]]\n\
+                 name = \"t\"\ncases = [\"glaze ice\"]\ndistance = \"0.3 m\"\n{more}\n"
+            ),
+        )
+        .unwrap();
+        let out = run(&low, None);
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert_eq!(out.status.code(), Some(3), "{text}");
+        assert!(
+            text.contains("NOT CHECKED") && text.contains(said),
+            "{text}"
+        );
+    }
     // A rule file without ice shedding rules: refused (status 2).
     let out = run(&ex.join("clearance-rules.ohlr"), None);
     assert_eq!(out.status.code(), Some(2));

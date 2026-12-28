@@ -40,7 +40,9 @@ use serde::{Deserialize, Serialize};
 
 pub use ohl_ice_drop::Damping;
 
-use super::{Around, Ask, IceSheddingReport, IceSheddingRow, JumpedSpan, Method, NEXT_CLOSER};
+use super::{
+    Around, Ask, IceSheddingReport, IceSheddingRow, JumpedSpan, Method, NEXT_CLOSER, NOT_LISTED,
+};
 use crate::checks::{Wire, wires_of};
 use crate::geometry::{P3, closest_between_segments, distance};
 use crate::not_checked::{MARK, Why, note};
@@ -373,6 +375,7 @@ fn groups<'a>(ask: &Ask<'a>, notes: &mut Vec<String>) -> Vec<Group<'a>> {
     let mut lines: Vec<(crate::calculation::Calc, Arc<Cow<'a, Line>>)> = Vec::new();
     let mut out = Vec::new();
     for (k, rule) in dynamic(ask) {
+        notes.extend(ask.unmeasured(rule));
         for case in ask.iced_cases(rule) {
             let label = crate::calculation::label(&case.name, rule.calculation);
             let Some(iced) = ask.find(&case.name, rule.calculation) else {
@@ -382,16 +385,12 @@ fn groups<'a>(ask: &Ask<'a>, notes: &mut Vec<String>) -> Vec<Group<'a>> {
             let bare = match rule.bare_case(case, ask.cases) {
                 Ok(b) => b,
                 Err(e) => {
-                    notes.push(note(
-                        "",
-                        Why::Other(format!(
-                            "{e}; no jump of it was calculated: give the case that name, or \
-                             correct the rule"
-                        )),
-                    ));
-                    continue;
+                    // (The same for its other cases.)
+                    notes.push(super::no_bare_case(&e));
+                    break;
                 }
             };
+            notes.extend(ask.missing(rule, &label, iced));
             let line = match lines.iter().find(|l| l.0 == rule.calculation) {
                 Some(l) => l.1.clone(),
                 None => {
@@ -467,12 +466,11 @@ fn tasks<'a>(ask: &Ask<'a>, groups: &'a [Group<'a>], notes: &mut Vec<String>) ->
         let mut beyond: Vec<f64> = Vec::new();
         let mut seen = BTreeSet::new();
         for section in &g.line.sections {
-            if !seen.insert(section.id.as_str())
-                || !rule.targets.takes(section)
-                || !(ask.kept(&section.id) || ask.target(&section.id))
-            {
+            // (A valid line has each id once.)
+            if !seen.insert(section.id.as_str()) || !ask.asks(rule, section) {
                 continue;
             }
+            // (Not solved: said, `Ask::failed` or `Ask::missing`.)
             let Some(shape) = g.iced.iter().find(|s| s.section == section.id) else {
                 continue;
             };
@@ -488,6 +486,7 @@ fn tasks<'a>(ask: &Ask<'a>, groups: &'a [Group<'a>], notes: &mut Vec<String>) ->
                 })
                 .map(|(n, _)| n)
                 .collect();
+            // (Only by an override of the user's.)
             if spans.is_empty() {
                 continue;
             }
@@ -504,11 +503,13 @@ fn tasks<'a>(ask: &Ask<'a>, groups: &'a [Group<'a>], notes: &mut Vec<String>) ->
             let mut pairs = Vec::new();
             for &n in &spans {
                 let w = &g.wires[n];
+                // (Always some: a span has its two attachments.)
                 for (other, next) in around.beside(w).into_iter().flatten() {
                     let o = &g.wires[other];
                     if !(ask.kept(&w.section) || ask.kept(&o.section)) {
                         continue;
                     }
+                    // (Always some: a wire solved has both its ends.)
                     let Some(before) = super::polyline_distance(&w.points, &o.points) else {
                         continue;
                     };
@@ -529,10 +530,18 @@ fn tasks<'a>(ask: &Ask<'a>, groups: &'a [Group<'a>], notes: &mut Vec<String>) ->
                     }
                 }
             }
+            // (A wire not asked for itself, with none kept beside it.)
             if pairs.is_empty() && !ask.kept(&section.id) {
                 continue;
             }
             let shed = patterns(section, cable, g.case, shape.spans.len());
+            if shed.is_empty() {
+                notes.push(format!(
+                    "\"{}\": section {}: no ice on any of its spans in this case, so none jumps",
+                    g.label, section.id
+                ));
+                continue;
+            }
             out.push(Task {
                 group: g,
                 section,
@@ -883,7 +892,7 @@ pub(super) fn check(
     for (g, [close, short]) in groups.iter().zip(unchanged) {
         if close > 0 {
             report.notes.push(format!(
-                "\"{}\": {close} pair(s) with a wire of a neighbouring span not listed: the jump \
+                "\"{}\": {close} {NOT_LISTED}: the jump \
                  over time brings them less than 1 mm closer than with the ice{}",
                 g.label,
                 if short > 0 {
@@ -1160,18 +1169,6 @@ struct Said {
     distance_change: f64,
 }
 
-/// "S1, S2, S3 and 4 more".
-fn names(of: &BTreeSet<String>) -> String {
-    const NAMED: usize = 6;
-    let mut out: Vec<&str> = of.iter().take(NAMED).map(String::as_str).collect();
-    let more = of.len().saturating_sub(NAMED);
-    let last = format!("and {more} more");
-    if more > 0 {
-        out.push(&last);
-    }
-    out.join(", ").replace(", and ", " and ")
-}
-
 impl Said {
     fn hear(&mut self, t: &Task<'_>, runs: &[Run<'_>]) {
         use ohl_ice_drop::follow::{PERIODS, SAME};
@@ -1258,14 +1255,14 @@ impl Said {
             out.push(format!(
                 "The ice pulls the wires of {} past what they have carried before: they keep a \
                  longer length after the drop.",
-                names(&self.stretched)
+                super::names(&self.stretched)
             ));
         }
         if !self.no_pulls.is_empty() {
             out.push(format!(
                 "No pulls are shown for {}: the jerks of a wire that was slack still changed them \
                  with a finer division of the wire. The heights and distances are proven.",
-                names(&self.no_pulls)
+                super::names(&self.no_pulls)
             ));
         }
         let with_pulls = |of: &BTreeSet<String>| -> BTreeSet<String> {
@@ -1277,7 +1274,7 @@ impl Said {
                 "NOT ON THE SAFE SIDE for the pulls of {}: the wire goes slack for a moment, then \
                  tightens with a jerk. The pulls are means over {} s. Left out: the peak of a \
                  shorter jerk. To be safe: a margin on these pulls.",
-                names(&slack),
+                super::names(&slack),
                 ohl_ice_drop::follow::PULLS_OVER
             ));
         }
@@ -1288,7 +1285,7 @@ impl Said {
                  stretches the wire up its curve, as the first such ice does. Left out: a wire \
                  that has carried more before is stiffer, and pulled up to 12 % harder in our \
                  trials. To be safe: a margin of 12 % on these pulls.",
-                names(&curved)
+                super::names(&curved)
             ));
         }
         if !self.short_one.is_empty() {
@@ -1297,7 +1294,7 @@ impl Said {
                  slowest swing only: a longer time did not prove itself. Left out: a later swing \
                  that comes higher (by up to 6 % in our trials). To be safe: a margin of 10 % of \
                  the jump on the distance.",
-                names(&self.short_one),
+                super::names(&self.short_one),
                 ohl_ice_drop::follow::PERIODS[0]
             ));
         }
@@ -1308,7 +1305,7 @@ impl Said {
                  on, and one can come higher; no calculation follows that for long. Each span \
                  shedding alone, which came higher for nearly every span in our trials, is calculated \
                  too. To be safe: a margin on the distance.",
-                names(&self.short_all)
+                super::names(&self.short_all)
             ));
         }
         let [heights, pulls] = &self.late;
@@ -1318,7 +1315,7 @@ impl Said {
                  followed, by up to {:.0} % of the largest one. Without damping the swings can \
                  meet still better later; damping takes them away in a real line. To be safe: a \
                  margin of the same size.",
-                names(of),
+                super::names(of),
                 (100.0 * share).ceil()
             )
         };

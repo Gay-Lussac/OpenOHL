@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (ice shedding: what the results did not say)
+
+Built, in active development (not approved yet). No distance, rise or jump of the simplified method changes, to the last digit.
+
+- **The swing sideways:** every result of the simplified method says NOT ON THE SAFE SIDE, once, that the wire also swings aside and
+  wires side by side can come closer than shown, without wind too. A margin on the distance, or `method = "dynamic"`, makes it safe.
+- **A bare case that is not there and a rule with nothing to measure are NOT CHECKED**, in the window and in `ohl ice-shedding`, which
+  then ends with status 3. Until now it ended with 0 as if all had been in order: such runs end differently.
+- **Wires passed over are named**, with both methods: a section that was not solved (its jump is missing, and so is every distance to it; the
+  window said so without the words NOT CHECKED), a wire type without weight. A section that hangs alone while others of the rule are
+  measured, and one without any ice, have a plain note: nothing about them can be unsafe that this check could find.
+- **Wires measured that no jump brings closer** are no longer "nothing checked" in the window.
+
 ## 2026-12-28 (a circuit not strung yet: its strings alone)
 
 Built, in active development (not approved yet). Theory: [in load cases that name wire

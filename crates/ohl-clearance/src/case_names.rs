@@ -216,6 +216,7 @@ mod tests {
                 "method",
                 "shedding",
                 "factor",
+                "damping",
                 "distance",
                 "pair_voltage",
                 "targets",

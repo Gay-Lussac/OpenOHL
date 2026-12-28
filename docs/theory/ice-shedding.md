@@ -273,7 +273,8 @@ alone comes up to 4.0 m aside and within 7.9 m of the wire beside it, 55 s
 after the drop. The simplified method moves a wire up only and gives 11.3 m.
 So **the simplified method is NOT ON THE SAFE SIDE for wires side by side**:
 what it leaves out is this swing, the wires can come closer than it shows,
-and a margin on the distance or this method makes it safe.
+and a margin on the distance or this method makes it safe. Every result of the
+simplified method says so.
 
 **NOT ON THE SAFE SIDE** (each said in the results):
 

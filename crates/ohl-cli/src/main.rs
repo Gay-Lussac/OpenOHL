@@ -215,11 +215,12 @@ enum Command {
     /// Exit status 0: every phase checked and covered; 1: some exposed;
     /// 2: an error; 3: none exposed, but not all checked.
     Lightning(Box<lightning_run::LightningArgs>),
-    /// The conductor jump when the ice drops (ice shedding, the simplified
-    /// method): per iced weather case of the `[[ice_shedding_rule]]` tables
-    /// of a rule file, each span of the wires named jumps by the rule's
-    /// rebound factor × its static rise (iced to bare), against each other
-    /// wire of its span: the clearance before and after, the required.
+    /// The conductor jump when the ice drops (ice shedding): per iced
+    /// weather case of the `[[ice_shedding_rule]]` tables of a rule file,
+    /// each span of the wires named jumps, by the rule's rebound factor × its
+    /// static rise (iced to bare) or followed over time (`method =
+    /// "dynamic"`), against each other wire of its span: the clearance before
+    /// and after, the required.
     /// Exit status 0: every clearance checked and kept; 1: some not; 2: an
     /// error; 3: none too small, but not all checked.
     IceShedding(Box<ice_shedding_run::IceSheddingArgs>),

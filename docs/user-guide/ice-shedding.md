@@ -203,7 +203,14 @@ From the [theory](../theory/ice-shedding.md):
 - **NOT ON THE SAFE SIDE for wires side by side**: the simplified method moves
   a wire up only. After the drop it also swings aside, even without wind, and
   can come closer to a wire beside it than shown. Keep a margin on the
-  distance, or have the wire [followed over time](#followed-over-time).
+  distance, or have the wire [followed over time](#followed-over-time). Every
+  result of the simplified method says so (since 2026-12-28).
+- **What was passed over is named** (since 2026-12-28): a section that was not
+  solved, a bare case that is not there, a rule with nothing to measure are
+  **NOT CHECKED**, in the window and in `ohl ice-shedding`. **Such runs end
+  differently now**: exit status 3, where the command ended with 0 before for
+  the bare case and for nothing to measure. A section that hangs alone while
+  others of the rule are measured is named in a plain note.
 - **A voltage above the distance table's last row**: those pairs are **not
   checked** and said, with their number (since 2026-12-24; before, the last
   row's distance was taken, a lower voltage's). Give the table a row up to

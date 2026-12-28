@@ -2422,7 +2422,8 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   written when it is the default), `shedding` neither: each span of a
   section alone and every span at once are always calculated, twice where
   the objects on a span carry ice (it falls, it stays). What a check is
-  asked is `ice_shedding::Ask`; `check` as before,
+  asked is `ice_shedding::Ask` (its `failed: &[Failed { label, section, why }]`,
+  2026-12-28, the sections a solve gave no shape of); `check` as before,
   `check_told(&Ask, &over_time::Progress, &Budget)` tells how far it has
   got, `over_time::planned(&Ask) -> Option<Planned { sections,
   calculations, seconds: [from, to] }>` how much there is to do. In the

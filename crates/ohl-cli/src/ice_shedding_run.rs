@@ -67,6 +67,7 @@ pub fn run(a: &IceSheddingArgs) -> Result<Verdict, String> {
     );
     let rules = &set.ice_shedding_rules;
     let (plan, mut notes) = ice_shedding::solves(rules, &all, checked);
+    let mut failed = Vec::new();
     let shapes: Vec<Vec<ohl_line::solve::SectionShape>> = plan
         .iter()
         .map(|(case, calc)| {
@@ -79,12 +80,11 @@ pub fn run(a: &IceSheddingArgs) -> Result<Verdict, String> {
             {
                 match r {
                     Ok(s) => shapes.push(s),
-                    Err(e) => notes.push(format!(
-                        "{}: \"{}\": section {} not solved: {e}",
-                        ohl_clearance::not_checked::MARK,
-                        ohl_clearance::calculation::label(&case.name, *calc),
-                        section.id
-                    )),
+                    Err(e) => failed.push(ice_shedding::Failed {
+                        label: ohl_clearance::calculation::label(&case.name, *calc),
+                        section: section.id.clone(),
+                        why: e.to_string(),
+                    }),
                 }
             }
             shapes
@@ -102,6 +102,7 @@ pub fn run(a: &IceSheddingArgs) -> Result<Verdict, String> {
         cases: &all,
         checked,
         solved: &solved,
+        failed: &failed,
         filter: &Default::default(),
         keep: None,
         targets: None,

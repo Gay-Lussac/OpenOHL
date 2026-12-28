@@ -103,6 +103,14 @@ pub const NOT_MEASURED_NOTE: &str = "NOT ON THE SAFE SIDE: the jump is measured 
     one of them, and that clearance is not measured: where one is near, check the span's Jump \
     [m] against its distance by hand.";
 
+/// Said in every result of the simplified method, once (2026-12-28): the
+/// wire also swings aside, which it leaves out.
+pub const SIDEWAYS_NOTE: &str = "NOT ON THE SAFE SIDE: the simplified method moves a wire up \
+    only. Left out: after the drop it also swings aside, without wind too (where its strings \
+    hang at an angle, up and down turns into sideways). Unsafe: wires side by side can come \
+    closer than shown: 7.9 m where this method shows 11.3 m, on an invented line. To be safe: a \
+    margin on the distance, or the wire followed over time (method = \"dynamic\" in the rule).";
+
 /// The note on a rule's rebound factor: the default one (decided
 /// 2026-12-06: kept, said in the results) is not on the safe side
 /// (corrected 2026-12-27; the trials: `docs/theory/ice-shedding.md`), least
@@ -320,6 +328,18 @@ impl IceSheddingRule {
                         self.name
                     )
                 }),
+        }
+    }
+
+    /// How it takes the jump, in words.
+    pub fn jump_words(&self) -> String {
+        match self.method {
+            Method::Simplified => format!(
+                "rebound factor {}, {}",
+                self.factor,
+                self.shedding.describe()
+            ),
+            Method::Dynamic => "followed over time, each span alone and every span".into(),
         }
     }
 
@@ -747,6 +767,14 @@ pub struct IceSheddingReport {
 }
 
 impl IceSheddingReport {
+    /// Wires were measured, and the jump brings none of them closer: no row,
+    /// and nothing wrong with that.
+    pub fn none_closer(&self) -> bool {
+        self.rows.is_empty()
+            && self.notes.iter().any(|n| n.contains(NOT_LISTED))
+            && crate::not_checked::left_out(&self.notes) == 0
+    }
+
     /// The rows below their requirement.
     pub fn failures(&self) -> impl Iterator<Item = &IceSheddingRow> {
         self.rows.iter().filter(|r| !r.passes())
@@ -822,6 +850,9 @@ impl IceSheddingReport {
 /// the shared structure the jumped wire leaves its end, so a wire there is
 /// brought closer by microns).
 pub const NEXT_CLOSER: f64 = 1e-3;
+
+/// What the note counts of those closer by less.
+const NOT_LISTED: &str = "pair(s) with a wire of a neighbouring span not listed";
 
 /// What [`check_spans`] found: the rows, the jumped spans, and the pairs
 /// with a neighbouring span's wire left out because the jump does not
@@ -907,6 +938,8 @@ fn check_pairs(
     let mut unchanged = [0, 0];
     let mut beyond = Vec::new();
     for j in jumping {
+        // (Always some: a span has its two attachments, only a jumper has
+        // not, and none jumps.)
         let Some(near) = around.beside(&j.wire) else {
             continue;
         };
@@ -928,6 +961,7 @@ fn check_pairs(
                 polyline_distance(&jumped, &o.points),
                 polyline_distance(&j.wire.points, &o.points),
             ) else {
+                // (Never: a wire solved has both its ends.)
                 continue;
             };
             let kv = rule_def
@@ -990,8 +1024,8 @@ pub type Solved<'a> = (&'a WeatherCase, Calc, &'a [SectionShape]);
 /// `checked` of them checked as iced cases, every one a bare case a rule
 /// may name): each iced case a rule applies to (with ice) and, for a rule
 /// shedding every span, its bare case — each with the rule's calculation,
-/// each pair once. With notes: the rules that apply to no iced case, bare
-/// cases not found.
+/// each pair once. With notes: the rules that apply to no iced case. (A bare
+/// case not found: [`check`] says it.)
 pub fn solves(
     rules: &[IceSheddingRule],
     cases: &[WeatherCase],
@@ -1016,11 +1050,11 @@ pub fn solves(
             any = true;
             push(c.clone(), r.calculation);
             // (The dynamic method solves the wires after the drop itself.)
-            if r.shedding == Shedding::All && r.method == Method::Simplified {
-                match r.bare_case(c, cases) {
-                    Ok(b) => push(b, r.calculation),
-                    Err(e) => notes.push(e),
-                }
+            if r.shedding == Shedding::All
+                && r.method == Method::Simplified
+                && let Ok(b) = r.bare_case(c, cases)
+            {
+                push(b, r.calculation);
             }
         }
         if !any {
@@ -1086,11 +1120,23 @@ pub fn check(
         cases,
         checked,
         solved,
+        failed: &[],
         filter,
         keep,
         targets,
     };
     check_told(&ask, &over_time::Progress::default(), budget)
+}
+
+/// A section a solve of [`solves`] gave no shape of.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Failed {
+    /// The solve: [`crate::calculation::label`].
+    pub label: String,
+    /// The section.
+    pub section: String,
+    /// Why, as the solve says it.
+    pub why: String,
 }
 
 /// What [`check`] is asked: see there.
@@ -1108,6 +1154,9 @@ pub struct Ask<'a> {
     pub checked: usize,
     /// Those of [`solves`], solved.
     pub solved: &'a [Solved<'a>],
+    /// The sections missing there, with why ([`check`]: none named; what a
+    /// rule needs and is missing is said all the same).
+    pub failed: &'a [Failed],
     /// The structure and section overrides.
     pub filter: &'a ohl_weather::CaseFilter,
     /// The sections that may shed (none: all).
@@ -1133,12 +1182,144 @@ impl<'a> Ask<'a> {
             .map(|(_, _, s)| *s)
     }
 
+    /// Whether `rule` asks for the jumps of `section`.
+    fn asks(&self, rule: &IceSheddingRule, section: &ohl_line::Section) -> bool {
+        rule.targets.takes(section) && (self.kept(&section.id) || self.target(&section.id))
+    }
+
+    /// The note on what `rule` needs of the solve `label` and `shapes` has
+    /// not: the sections that jump, and those beside them. None: all there,
+    /// or named in [`Ask::failed`].
+    fn missing(
+        &self,
+        rule: &IceSheddingRule,
+        label: &str,
+        shapes: &[SectionShape],
+    ) -> Option<String> {
+        let mut there: BTreeSet<&str> = shapes.iter().map(|s| s.section.as_str()).collect();
+        there.extend(
+            self.failed
+                .iter()
+                .filter(|f| f.label == label)
+                .map(|f| f.section.as_str()),
+        );
+        let missing: Vec<&ohl_line::Section> = self
+            .line
+            .sections
+            .iter()
+            .filter(|s| !there.contains(s.id.as_str()))
+            .collect();
+        if missing.is_empty() {
+            return None;
+        }
+        // The structures of the sections that jump: of all, of those kept.
+        let mut at = [BTreeSet::new(), BTreeSet::new()];
+        for s in self.line.sections.iter().filter(|s| self.asks(rule, s)) {
+            let ends = || s.points.iter().map(|p| p.structure.as_str());
+            at[0].extend(ends());
+            if self.kept(&s.id) {
+                at[1].extend(ends());
+            }
+        }
+        // (Between two sections not kept nothing is asked.)
+        let needed: BTreeSet<String> = missing
+            .into_iter()
+            .filter(|s| {
+                let at = &at[usize::from(!self.kept(&s.id))];
+                self.asks(rule, s) || s.points.iter().any(|p| at.contains(p.structure.as_str()))
+            })
+            .map(|s| s.id.clone())
+            .collect();
+        (!needed.is_empty()).then(|| {
+            crate::not_checked::note(
+                &rule.name,
+                crate::not_checked::Why::Other(format!(
+                    "\"{label}\": not solved: section {}. Their jumps are not calculated, and no \
+                     wire is measured against them: correct what stops the solve and run the \
+                     check again",
+                    names(&needed)
+                )),
+            )
+        })
+    }
+
+    /// What is said of the sections of `rule` with no distance to measure:
+    /// two wires are measured against each other where their sections share a
+    /// structure ([`Around::beside`]).
+    fn unmeasured(&self, rule: &IceSheddingRule) -> Option<String> {
+        // (Without an iced case: [`solves`] says it.)
+        self.iced_cases(rule).next()?;
+        let mut at: HashMap<&str, BTreeSet<&str>> = HashMap::new();
+        for s in &self.line.sections {
+            for p in &s.points {
+                at.entry(p.structure.as_str()).or_default().insert(&s.id);
+            }
+        }
+        let asked = || {
+            let of = self.line.sections.iter();
+            of.filter(|s| rule.targets.takes(s) && self.kept(&s.id))
+        };
+        let alone: BTreeSet<String> = asked()
+            .filter(|s| s.points.iter().all(|p| at[p.structure.as_str()].len() < 2))
+            .map(|s| s.id.clone())
+            .collect();
+        let not_checked = |why: String| {
+            Some(crate::not_checked::note(
+                &rule.name,
+                crate::not_checked::Why::Other(why),
+            ))
+        };
+        match (asked().count(), alone.len()) {
+            (0, _) => not_checked(
+                "nothing to measure: none of the wires checked is one it names: correct the \
+                 wires in the rule, or what is checked"
+                    .into(),
+            ),
+            (_, 0) => None,
+            (n, m) if n == m => not_checked(format!(
+                "nothing to measure: no other wire hangs in the spans of {} or in the spans next \
+                 to them. Wires of another line, jumpers and structures are not looked at: where \
+                 one is near, check the jump against its distance by hand",
+                names(&alone)
+            )),
+            _ => Some(format!(
+                "\"{}\": nothing to measure for {}: no other wire hangs in the spans there or in \
+                 the spans next to them",
+                rule.name,
+                names(&alone)
+            )),
+        }
+    }
+
     /// The iced cases of `rule`.
     fn iced_cases(&self, rule: &IceSheddingRule) -> impl Iterator<Item = &'a WeatherCase> {
         self.cases[..self.checked.min(self.cases.len())]
             .iter()
             .filter(|c| rule.applies(&c.name) && c.has_ice())
     }
+}
+
+/// "S1, S2, S3 and 4 more".
+fn names(of: &BTreeSet<String>) -> String {
+    const NAMED: usize = 6;
+    let mut out: Vec<&str> = of.iter().take(NAMED).map(String::as_str).collect();
+    let more = of.len().saturating_sub(NAMED);
+    let last = format!("and {more} more");
+    if more > 0 {
+        out.push(&last);
+    }
+    out.join(", ").replace(", and ", " and ")
+}
+
+/// The note of a rule whose bare case is not there (`e`:
+/// [`IceSheddingRule::bare_case`]).
+fn no_bare_case(e: &str) -> String {
+    crate::not_checked::note(
+        "",
+        crate::not_checked::Why::Other(format!(
+            "{e}; no jump of it was calculated: give the case that name, or correct the rule"
+        )),
+    )
 }
 
 /// [`check`], telling `progress` how far the jumps over time have got.
@@ -1167,7 +1348,6 @@ fn simplified(ask: &Ask<'_>, budget: &Budget) -> Result<IceSheddingReport, Strin
         ..
     } = *ask;
     let kept = |id: &str| ask.kept(id);
-    let target = |id: &str| ask.target(id);
     let mut report = IceSheddingReport::default();
     let mut run = budget.start();
     let mut sections: HashMap<&str, &ohl_line::Section> = HashMap::new();
@@ -1176,6 +1356,22 @@ fn simplified(ask: &Ask<'_>, budget: &Budget) -> Result<IceSheddingReport, Strin
     }
     let mut noted = BTreeSet::new();
     report.notes.push(NOT_MEASURED_NOTE.to_owned());
+    if rules
+        .iter()
+        .any(|r| r.method == Method::Simplified && r.problem().is_none())
+    {
+        report.notes.push(SIDEWAYS_NOTE.to_owned());
+    }
+    report.notes.extend(ask.failed.iter().map(|f| {
+        format!(
+            "{}: \"{}\": section {} not solved: {}. Its jump is not calculated, and no wire is \
+             measured against it",
+            crate::not_checked::MARK,
+            f.label,
+            f.section,
+            f.why
+        )
+    }));
     report.notes.extend(crate::solve_notes::of(
         line,
         Some(library),
@@ -1200,6 +1396,7 @@ fn simplified(ask: &Ask<'_>, budget: &Budget) -> Result<IceSheddingReport, Strin
             continue;
         }
         report.notes.extend(factor_note(rule));
+        report.notes.extend(ask.unmeasured(rule));
         for case in ask.iced_cases(rule) {
             let label = crate::calculation::label(&case.name, rule.calculation);
             let Some(iced) = ask.find(&case.name, rule.calculation) else {
@@ -1209,10 +1406,12 @@ fn simplified(ask: &Ask<'_>, budget: &Budget) -> Result<IceSheddingReport, Strin
             let bare_case = match rule.bare_case(case, cases) {
                 Ok(b) => b,
                 Err(e) => {
-                    report.notes.push(e);
-                    continue;
+                    // (The same for its other cases.)
+                    report.notes.push(no_bare_case(&e));
+                    break;
                 }
             };
+            report.notes.extend(ask.missing(rule, &label, iced));
             if case.wind_pressure.si() > 0.0 && rule.shedding == Shedding::One {
                 report.notes.push(format!(
                     "\"{label}\" has wind: the rise of a span shedding alone is taken in the \
@@ -1221,28 +1420,33 @@ fn simplified(ask: &Ask<'_>, budget: &Budget) -> Result<IceSheddingReport, Strin
             }
             let bare = match rule.shedding {
                 Shedding::One => None,
-                Shedding::All => match ask.find(&bare_case.name, rule.calculation) {
-                    Some(s) => Some(s),
-                    None => {
-                        report.notes.push(not_solved(&crate::calculation::label(
-                            &bare_case.name,
-                            rule.calculation,
-                        )));
-                        continue;
+                Shedding::All => {
+                    let label = crate::calculation::label(&bare_case.name, rule.calculation);
+                    match ask.find(&bare_case.name, rule.calculation) {
+                        Some(s) => {
+                            report.notes.extend(ask.missing(rule, &label, s));
+                            Some(s)
+                        }
+                        None => {
+                            report.notes.push(not_solved(&label));
+                            continue;
+                        }
                     }
-                },
+                }
             };
             let wires = wires_of(line, iced, &[]);
             let sags = iced.iter().flat_map(|s| s.spans.iter().map(|x| x.sag));
             let mut jumping = Vec::new();
             for (w, sag) in wires.iter().zip(sags) {
+                // (Always there: the shapes are this line's.)
                 let Some(&section) = sections.get(w.section.as_str()) else {
                     continue;
                 };
-                if !rule.targets.takes(section) || !(kept(&section.id) || target(&section.id)) {
+                if !ask.asks(rule, section) {
                     continue;
                 }
                 let end = |j: usize| section.points.get(j).map_or("", |p| p.structure.as_str());
+                // (An override of the user's takes the span out of this case.)
                 if !filter.takes_span(&section.id, [end(w.span), end(w.span + 1)], &case.name) {
                     continue;
                 }
@@ -1269,6 +1473,14 @@ fn simplified(ask: &Ask<'_>, budget: &Budget) -> Result<IceSheddingReport, Strin
                         };
                         let (wi, wb) = (load(case), load(&bare_case));
                         if !(wb > 0.0 && wi > 0.0) {
+                            if noted.insert(section.cable.clone()) {
+                                report.notes.push(format!(
+                                    "{}: wire type {}: no weight; its wires can come closer than \
+                                     required: give it its weight in the library",
+                                    crate::not_checked::MARK,
+                                    section.cable
+                                ));
+                            }
                             continue;
                         }
                         rise_held(&w.points, sag, wi / wb)
@@ -1282,17 +1494,12 @@ fn simplified(ask: &Ask<'_>, budget: &Budget) -> Result<IceSheddingReport, Strin
                             .find(|s| s.section == section.id)
                             .and_then(|s| s.spans.get(w.span))
                         else {
-                            report.notes.push(format!(
-                                "{}: section {} span {}: not solved in \"{}\"",
-                                crate::not_checked::MARK,
-                                section.id,
-                                w.span + 1,
-                                bare_case.name
-                            ));
+                            // (Said: `failed` or `missing` of the bare case.)
                             continue;
                         };
                         rise_to(&w.points, &b.points)
                     }
+                    // (Never: a bare case not solved ends the case above.)
                     (Shedding::All, None) => continue,
                 };
                 jumping.push(JumpWire {
@@ -1325,7 +1532,7 @@ fn simplified(ask: &Ask<'_>, budget: &Budget) -> Result<IceSheddingReport, Strin
             }
             if unchanged[0] > 0 {
                 report.notes.push(format!(
-                    "\"{label}\": {} pair(s) with a wire of a neighbouring span not listed: the \
+                    "\"{label}\": {} {NOT_LISTED}: the \
                      jump brings them less than 1 mm closer (their closest place stays at the \
                      shared structure, as iced){}",
                     unchanged[0],

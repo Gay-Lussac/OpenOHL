@@ -190,18 +190,18 @@ impl IceSheddingWindow {
             notes.splice(0..0, on.notes().into_iter().chain(local.with_reference()));
             notes.extend(gone.notes());
             let mut shapes = Vec::new();
+            let mut missing = Vec::new();
             for (case, calc) in &plan {
                 if cancel.is_cancelled() {
                     return Err("cancelled".into());
                 }
                 let l = ohl_clearance::calculation::line_for(line, *calc);
                 let (solved, failed) = on.exact_of(&l, local.sections(&l, &library, case));
-                for (id, e) in failed {
-                    notes.push(format!(
-                        "\"{}\": section {id} not solved: {e}",
-                        ohl_clearance::calculation::label(&case.name, *calc),
-                    ));
-                }
+                missing.extend(failed.into_iter().map(|(id, e)| engine::Failed {
+                    label: ohl_clearance::calculation::label(&case.name, *calc),
+                    section: id.to_owned(),
+                    why: e.to_string(),
+                }));
                 shapes.push(solved);
             }
             let solved: Vec<engine::Solved<'_>> = plan
@@ -216,6 +216,7 @@ impl IceSheddingWindow {
                 cases: &cases,
                 checked: cases.len(),
                 solved: &solved,
+                failed: &missing,
                 filter: &Default::default(),
                 keep: on.checked(),
                 targets: targets.as_ref(),
@@ -515,6 +516,7 @@ impl IceSheddingWindow {
         }
         let failed = report.report.failures().count();
         let worst = report.report.rows.first();
+        let none_closer = report.report.none_closer();
         let text = match worst {
             Some(r) if failed > 0 => {
                 let d = ohl_clearance::written::decimals(r.after, r.required, 2);
@@ -538,6 +540,11 @@ impl IceSheddingWindow {
                 report.report.rows.len(),
                 r.margin()
             ),
+            None if none_closer => {
+                "✔ No jump brings a wire closer to another one (only wires of neighbouring spans \
+                 hang beside those checked: see the notes)"
+                    .to_owned()
+            }
             None => {
                 "✖ Nothing checked: no span of the rules' wires with another wire in it".to_owned()
             }
@@ -545,7 +552,7 @@ impl IceSheddingWindow {
         let left_out = ohl_clearance::not_checked::left_out(&report.report.notes);
         if check_ui::verdict_all(
             ui,
-            failed > 0 || worst.is_none(),
+            failed > 0 || (worst.is_none() && !none_closer),
             &text,
             failed > 0,
             left_out,
@@ -619,12 +626,7 @@ pub fn rule_text(r: &IceSheddingRule) -> String {
     format!(
         "{}: {}, distance {}, {}; {}",
         r.name,
-        match r.method {
-            Method::Simplified => {
-                format!("rebound factor {}, {}", r.factor, r.shedding.describe())
-            }
-            Method::Dynamic => "followed over time, each span alone and every span".into(),
-        },
+        r.jump_words(),
         crate::rule_table::distance_words(&r.distance),
         cases_words(r),
         r.targets.describe()

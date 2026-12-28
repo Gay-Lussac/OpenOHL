@@ -278,10 +278,9 @@ fn rule_presets(plugin: &Path, params: Option<&Path>, out: Option<&Path>) -> Res
         }
         for r in &p.rules.ice_shedding_rules {
             println!(
-                "  {}: ice shedding, rebound factor {}, {}, distance {}{}",
+                "  {}: ice shedding, {}, distance {}{}",
                 r.name,
-                r.factor,
-                r.shedding.describe(),
+                r.jump_words(),
                 r.distance,
                 if r.cases.is_empty() {
                     String::new()
