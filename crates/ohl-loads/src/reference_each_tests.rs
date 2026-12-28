@@ -100,6 +100,78 @@ fn the_reference_jumpers_as_searched() {
     assert!(looked == ohl_line::lookups::searched(solve));
 }
 
+/// Its jumpers are solved under the parameters of the section at their first
+/// end, as every weather case draws them (2026-12-28; before, the line's own).
+#[test]
+fn the_reference_jumpers_are_under_their_routes_parameters() {
+    let (mut line, library, types, sections, weather) = example();
+    let mut p = line.parameters();
+    p.defaults.jumper_stiffness_factor *= 0.2;
+    p.solver.wind.law = ohl_weather::ObliqueLaw::Projected;
+    line.solver.wind.law = ohl_weather::ObliqueLaw::CrossFlow;
+    line.routes[1].parameters = Some(p.clone());
+    let budget = ohl_wirefe::default_fe_budget();
+    // From S3 (T3, T6, T7) to S1.
+    let theirs = ["T3", "T6", "T7"];
+    for (on_branch, turned) in [
+        (&["T1", "T2", "T3", "T4", "T5", "T6", "T7"][..], false),
+        (&theirs[..], false),
+        (&theirs[..], true),
+        (&[][..], false),
+    ] {
+        let mut line = line.clone();
+        for s in &mut line.structures {
+            let branch = on_branch.contains(&s.id.as_str());
+            s.routes = vec![line.routes[usize::from(branch)].id.clone()];
+        }
+        if turned {
+            let j = &mut line.jumpers[0];
+            std::mem::swap(&mut j.from, &mut j.to);
+        }
+        let r = solve_reference_each_section(
+            &line,
+            &library,
+            &types,
+            &sections,
+            &weather,
+            &own(),
+            &budget,
+            None,
+            None,
+        )
+        .unwrap();
+        let shapes: Vec<_> = r.sections.iter().map(|s| s.clone().unwrap()).collect();
+        let j = &line.jumpers[0];
+        let of = |section: &str| line.sections.iter().position(|s| s.id == section).unwrap();
+        let from = if turned { "S1" } else { "S3" };
+        let sets = line.parameter_sets();
+        let governing = sets.sets[sets.governing(of(from))].0.clone();
+        let solve = |p: &ohl_line::parameters::Parameters| {
+            let under = line.with_parameters(p);
+            let c = case(&weather, &own()[from]);
+            ohl_line::jumper::solve_one_jumper(&under, &library, c, &shapes, j).unwrap()
+        };
+        let drawn = r.jumpers[0].1.clone().unwrap();
+        let other = if governing == p {
+            line.parameters()
+        } else {
+            p.clone()
+        };
+        for (words, s) in [
+            ("drawn", &drawn),
+            ("its route's", &solve(&governing)),
+            ("the other's", &solve(&other)),
+        ] {
+            println!(
+                "{on_branch:?} from {from}, {words}: length {:.4} m, sag {:.3} m, {:.1} N",
+                s.unstressed_length, s.sag, s.max_tension
+            );
+        }
+        assert_eq!(format!("{drawn:?}"), format!("{:?}", solve(&governing)));
+        assert_ne!(format!("{drawn:?}"), format!("{:?}", solve(&other)));
+    }
+}
+
 #[test]
 fn a_line_solved_in_its_sections_cases() {
     let (line, library, _, _, weather) = example();

@@ -106,15 +106,58 @@ pub(crate) fn lines(line: &Line) -> Vec<(Cow<'_, Line>, Vec<usize>)> {
     if sets.is_trivial() {
         return all();
     }
+    let first = of(line, &sets).into_iter().map(|own| own[0]);
+    under(line, &sets, first)
+}
+
+/// The jumpers of `line` by the set they are **drawn** under, as every weather
+/// case draws them ([`ohl_line::incremental::SolvedLine`]): that of the section
+/// at their first end. The same pairs as [`lines`].
+pub(crate) fn drawn(line: &Line) -> Vec<(Cow<'_, Line>, Vec<usize>)> {
+    let sets = (!line.jumpers.is_empty() && line.has_route_parameters())
+        .then(|| line.parameter_sets())
+        .filter(|s| !s.is_trivial());
+    let Some(sets) = sets else {
+        return vec![(Cow::Borrowed(line), (0..line.jumpers.len()).collect())];
+    };
+    let mut index: HashMap<&str, usize> = HashMap::new();
+    let mut holding: HashMap<&SectionPoint, usize> = HashMap::new();
+    for (k, s) in line.sections.iter().enumerate() {
+        index.entry(&s.id).or_insert(k);
+        for p in &s.points {
+            holding.entry(p).or_insert(k);
+        }
+    }
+    // On no section: the first set that is solved.
+    let none = (0..line.sections.len()).map(|k| sets.governing(k)).min();
+    let set = |j: &ohl_line::Jumper| {
+        let section = match &j.from {
+            JumperEnd::Wire(p) => holding.get(p).copied(),
+            JumperEnd::Tap { tap } => (line.tap_section(tap, 0))
+                .and_then(|s| index.get(s.id.as_str()))
+                .copied(),
+        };
+        section.map_or(none.unwrap_or(0), |k| sets.governing(k))
+    };
+    under(line, &sets, line.jumpers.iter().map(set))
+}
+
+/// The jumpers of `line` by the set `of_each` gives each: the line to solve
+/// them on and their numbers.
+fn under<'l>(
+    line: &'l Line,
+    sets: &ParameterSets,
+    of_each: impl Iterator<Item = usize>,
+) -> Vec<(Cow<'l, Line>, Vec<usize>)> {
     let mut by_set: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
-    for (k, own) in of(line, &sets).iter().enumerate() {
-        by_set.entry(own[0]).or_default().push(k);
+    for (k, set) in of_each.enumerate() {
+        by_set.entry(set).or_default().push(k);
     }
     (by_set.into_iter())
         .map(|(i, on)| {
             let mut under = match i {
                 0 => Cow::Borrowed(line),
-                i => Cow::Owned(line.preferring(&sets, i)),
+                i => Cow::Owned(line.preferring(sets, i)),
             };
             // The wires in the versions of that set.
             let library = sets.sets[i].0.library;
@@ -133,7 +176,7 @@ pub(crate) fn lines(line: &Line) -> Vec<(Cow<'_, Line>, Vec<usize>)> {
 /// `line` with the calculation option `how` for its jumpers' loads and only
 /// the jumpers that may be under it: what a note on that option reads. None: no
 /// jumper is.
-pub(crate) fn with_loads(line: &Line, how: JumperLoads) -> Option<Cow<'_, Line>> {
+pub fn with_loads(line: &Line, how: JumperLoads) -> Option<Cow<'_, Line>> {
     if line.jumpers.is_empty() {
         return None;
     }

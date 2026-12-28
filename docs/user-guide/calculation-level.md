@@ -377,7 +377,9 @@ their own. Sections without conditions of their own are drawn in the cases
 ticked for the whole line. A display temperature alone is enough: a
 section with a display temperature and no display case (as an import of a
 scanned line writes them) is in still air without ice at that
-temperature.
+temperature. On routes with [parameters of their own](route-parameters.md)
+each section and each jumper is drawn under those of its route (the jumpers
+since 2026-12-28).
 
 - **When it is solved**: in the background once shown (chosen and
   **Apply**). On a long line this takes a while (about a minute on a
