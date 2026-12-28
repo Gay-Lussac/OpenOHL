@@ -307,8 +307,9 @@ high, and the result says **NOT ON THE SAFE SIDE**
 ## Without the window
 
 `ohl tensions` runs the same check from the command line on the window's
-rule file, on the whole line (of the `[check]` table it reads only
-`local`), at the line's calculation level
+rule file, on the whole line (of the `[check]` table it takes only
+`local`, and says what else is there: [Who takes what of
+`[check]`](terrain.md#who-takes-what-of-check)), at the line's calculation level
 (`--structures-as rigid|linear` for one run; at level 3 each row also
 prints both solves' tensions), and writes the full report with `--csv`;
 `--sag-to-limits` gives each section the largest stringing tension that

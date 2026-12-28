@@ -197,6 +197,12 @@ impl<R: WindowRule, A> RulesWindow<R, A> {
         Some(check).filter(|c| !c.is_empty())
     }
 
+    /// What the rule file's `[check]` asks and this check does not take, for
+    /// `line`: said with the result.
+    pub fn not_taken(&self, line: &ohl_line::Line) -> Vec<String> {
+        self.kept.not_taken(R::PART, Some(line))
+    }
+
     /// The rules as a rule file, with what the file read held besides them.
     pub fn rule_set(&self) -> RuleSet {
         let mut own = only(self.rules.clone());
@@ -259,6 +265,7 @@ impl<R: WindowRule, A> RulesWindow<R, A> {
                 Ok(mut set) => {
                     self.take_local(&set);
                     self.kept.take(&set);
+                    self.status = not_imported(&set).map(|said| (said, false));
                     self.rules = std::mem::take(R::list(&mut set));
                     changed = true;
                 }
@@ -367,6 +374,21 @@ impl<R: WindowRule, T> RulesWindow<R, Arc<T>> {
             None => Overlay::default(),
         })
     }
+}
+
+/// What an imported file's `[check]` asks that the window does not take over:
+/// it keeps its own scope (none: nothing).
+fn not_imported(set: &RuleSet) -> Option<String> {
+    let check = CheckScope {
+        local: false,
+        ..set.check.clone()?
+    };
+    (!check.is_empty()).then(|| {
+        "Rules imported. The file's [check] (circuits, routes, sections, weather cases, method, \
+         …) was not taken over: this window keeps its own scope. Set it here, or open the file \
+         as the project's rule file."
+            .to_owned()
+    })
 }
 
 /// What the views draw of an answer.

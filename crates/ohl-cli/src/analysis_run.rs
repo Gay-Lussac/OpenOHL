@@ -600,6 +600,16 @@ pub(crate) fn cases_gone<'a, R: ohl_clearance::case_names::NamesCases + 'a>(
     Ok(ohl_clearance::case_names::not_in_project(rules, names.iter().map(String::as_str)).notes())
 }
 
+/// What a check that takes nothing of its rule file's `[check]` but `local`
+/// says of the rest (2026-12-28; before, dropped without a word).
+pub(crate) fn check_not_taken(set: &ohl_clearance::RuleSet, line: &Line) -> Vec<String> {
+    use ohl_clearance::check_scope::Key;
+    // (It reads no LiDAR point.)
+    (set.check.as_ref()).map_or_else(Vec::new, |c| {
+        c.not_taken(Some(line), &[Key::SearchDistance])
+    })
+}
+
 /// Solves the line in each weather case of `cases` the rules apply to,
 /// once per calculation they ask (`applies`, `calc`; 2026-11-01), at the
 /// calculation level `level`: per case and calculation the rigid solve

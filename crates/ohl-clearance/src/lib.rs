@@ -84,6 +84,7 @@ pub mod blowout;
 pub mod calculation;
 pub mod case;
 pub mod case_names;
+pub mod check_scope;
 pub mod checks;
 pub mod departure_limits;
 pub mod envelope;

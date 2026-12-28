@@ -171,7 +171,7 @@ never fewer — and written back so until the spacing is set; `band_spacing`
 wins when a file has both.
 
 and a `[check]` table — what those windows and `ohl zones` solve and
-read; `ohl line` ignores it too:
+read (who takes which key: [the table below](#who-takes-what-of-check)):
 
 ```toml
 [check]
@@ -210,8 +210,38 @@ first 20 of each, then how many more) — an id that chose no wire would
 leave the wires it was meant to take unchecked, unsaid. A route's or an
 alignment's name given for its id is refused as such, with its id.
 `sections` (the Wire tensions, String checks, Internal clearances and
-Ice shedding windows) is read by those windows only; `ohl zones` and the
-Vertical, Radial and Wire clearances windows do not use it.
+Ice shedding windows, and `ohl ice-shedding`) is read by those only;
+`ohl zones` and the Vertical, Radial and Wire clearances windows do not
+use it.
+
+#### Who takes what of `[check]`
+
+Since 2026-12-28 (built, in active development, not approved yet) no check
+drops a key without a word:
+
+| Check | `circuits`, `routes`, `alignments` | `sections` | `cases` | `method` | `search_distance` |
+|---|---|---|---|---|---|
+| `ohl zones`, Vertical and Radial clearances | taken | said | said | taken | taken |
+| Wire clearances window | taken | said | taken | taken | said |
+| `ohl line --rules`, `ohl thermal … --rules`, `ohl report wire-clearances` | said | said | said | taken | said |
+| `ohl ice-shedding`, Ice shedding window | taken | taken | taken | taken | reads no points |
+| Wire tensions, String checks, Internal clearances windows | taken | taken | said | said: NOT CHECKED | reads no points |
+| `ohl tensions`, `ohl strings`, `ohl internal`, `ohl lightning`, Lightning shielding window | said | said | said | said: NOT CHECKED | reads no points |
+| `ohl spot` | said | said | said | its own wire | said |
+
+- *taken*: the check does it. `local` is taken by every check but
+  `ohl thermal`, which says so.
+- *said*: a note names the key and what it holds: the check looks at more
+  than the file asks, never at less.
+- *said: NOT CHECKED*: each section is solved by its own calculation, not by
+  the method the file asks for, and the other one can give larger sags or
+  pulls. The command then ends with status 3 (it ended with 0 before) unless
+  something fails. To be safe, give the sections that calculation, or the rule
+  its own `calculation` where it takes one. Nothing is said when every section
+  is solved by that method already.
+- A rule's own `calculation` goes before `method` in every check.
+- `--clearance-route` and `--clearance-alignment` limit `ohl line`, `--case`
+  the weather cases of every command; given, they go before the file's.
 
 Design-code plugins may give such rule files as **clearance presets**
 for those windows ([Design codes](design-codes.md#clearance-presets)),

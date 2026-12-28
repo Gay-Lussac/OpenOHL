@@ -48,11 +48,19 @@ pub fn run(a: &IceSheddingArgs) -> Result<Verdict, String> {
         ));
     }
     let (mut line, library) = load(&a.model)?;
+    // The rule file's [check], as the window takes it (2026-12-28).
+    let asked = set.check.clone().unwrap_or_default();
+    let of_file = |e: String| format!("{}: {e}", a.rules.display());
+    let keep = asked.sections_of(&line).map_err(of_file)?;
+    // The cases checked: those of --case and --tag, else the file's.
     let chosen = cases(&a.cases, &mut line)?;
-    // The bare cases the rules name, from the same file, after the cases
-    // checked.
-    let checked = chosen.len();
-    let mut all = chosen;
+    let (mut all, checked) = if a.cases.case.is_empty() && a.cases.tag.is_empty() {
+        asked.cases_first(chosen)
+    } else {
+        let n = chosen.len();
+        (chosen, n)
+    };
+    // The bare cases the rules name, from the same file, after them.
     for c in ohl_weather::WeatherCases::load(&a.cases.weather)?.cases {
         if !all.iter().any(|x| x.name == c.name) {
             all.push(c);
@@ -65,6 +73,15 @@ pub fn run(a: &IceSheddingArgs) -> Result<Verdict, String> {
         crate::local::asked(a.cases.local, &set),
         crate::local::TO_TAKE,
     );
+    let mut said = asked.taken_notes(&line, all.iter().map(|c| c.name.as_str()));
+    if let Some(k) = &keep {
+        said.push(format!(
+            "covers {} of {} sections, as the rule file's [check] says",
+            k.len(),
+            line.sections.len()
+        ));
+    }
+    let line = ohl_clearance::check_scope::line_by(&line, asked.method);
     let rules = &set.ice_shedding_rules;
     let (plan, mut notes) = ice_shedding::solves(rules, &all, checked);
     let mut failed = Vec::new();
@@ -104,12 +121,13 @@ pub fn run(a: &IceSheddingArgs) -> Result<Verdict, String> {
         solved: &solved,
         failed: &failed,
         filter: &Default::default(),
-        keep: None,
+        keep: keep.as_ref(),
         targets: None,
     };
     let report = check(&ask)?;
     notes.extend(crate::analysis_run::cases_gone(&a.cases, rules)?);
     notes.extend(local);
+    notes.extend(said);
     notes.extend(report.notes.iter().cloned());
     for n in &notes {
         println!("  note: {n}");

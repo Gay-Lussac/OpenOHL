@@ -256,6 +256,8 @@ pub(crate) fn checked(
     report.notes.splice(0..0, level.notes(&tally, change));
     let gone = crate::analysis_run::cases_gone(cases, &set.tension_rules)?;
     report.notes.splice(0..0, gone);
+    let rest = crate::analysis_run::check_not_taken(set, line);
+    report.notes.splice(0..0, rest);
     report.notes.splice(0..0, not_solved(&solved));
     Ok((report, level.level.number()))
 }

@@ -271,6 +271,8 @@ pub fn check(a: &InternalArgs) -> Result<Checked, String> {
     report.notes.splice(0..0, local);
     let gone = crate::analysis_run::cases_gone(&a.cases, &set.internal_rules)?;
     report.notes.splice(0..0, gone);
+    let rest = crate::analysis_run::check_not_taken(&set, &line);
+    report.notes.splice(0..0, rest);
     report.notes.splice(0..0, not_solved);
     let views = ohl_clearance::internal_view::views(&report, &views, &placed);
     Ok(Checked {

@@ -1050,6 +1050,20 @@ fn step_context(
         .collect()
 }
 
+/// What the run says of the `[check]` keys the window does not show: the
+/// method, taken, and those it leaves (2026-12-28; before, nothing).
+fn file_asks(check: &ohl_clearance::CheckScope, line: &Line) -> Vec<String> {
+    use ohl_clearance::check_scope::Key;
+    let method = ohl_clearance::CheckScope {
+        method: check.method,
+        ..Default::default()
+    };
+    let mut out = method.taken_notes(line, []);
+    let taken = [Key::Circuits, Key::Routes, Key::Cases, Key::Method];
+    out.extend(check.not_taken(Some(line), &taken));
+    out
+}
+
 /// Runs the check. On a line whose routes carry parameters of their own
 /// (O17, the one country-wide model's C3): every section is solved under
 /// its routes' parameters ([`ohl_line::parameters`]); a section on routes
@@ -1073,6 +1087,7 @@ pub fn run(input: &Input) -> Result<Report, String> {
     }
     // C3's question 16: the routes' library sets' NOT ON THE SAFE SIDE notes.
     report.notes.extend(input.line.route_library_notes());
+    report.notes.extend(file_asks(&input.check, &input.line));
     if input.solved.is_some() || !input.line.has_route_parameters() {
         return Ok(report);
     }
@@ -1548,14 +1563,7 @@ fn by_method(
     line: &Line,
     method: Option<ohl_line::condition::Method>,
 ) -> std::borrow::Cow<'_, Line> {
-    let Some(m) = method else {
-        return std::borrow::Cow::Borrowed(line);
-    };
-    let mut l = line.clone();
-    for s in &mut l.sections {
-        s.calculation = ohl_line::condition::Calculation::of(s.calculation.condition(), m);
-    }
-    std::borrow::Cow::Owned(l)
+    ohl_clearance::check_scope::line_by(line, method)
 }
 
 impl Input {

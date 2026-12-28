@@ -910,6 +910,12 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
     })
     .map_err(stopped)?;
     result.zone.notes.splice(0..0, local);
+    // What its [check] asks besides (2026-12-28; before, not said).
+    {
+        use ohl_clearance::check_scope::Key::{Circuits, Method, Routes, SearchDistance};
+        let rest = check.not_taken(None, &[Circuits, Routes, Method, SearchDistance]);
+        result.zone.notes.extend(rest);
+    }
     if let Some(n) = survey.as_ref().and_then(coded_without_height) {
         result.zone.not_checked.other(n);
     }

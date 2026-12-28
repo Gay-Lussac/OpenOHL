@@ -2169,8 +2169,10 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   desktop clearance windows and `ohl zones` solve and read (both through
   `ohl_clearance::zone::run_zone_check`), and since 2026-10-27 the
   circuits, routes and alignments the Clearances window checks with that
-  rule file; `ohl line` ignores it (`--clearance-route`,
-  `--clearance-alignment` instead). Since 2026-10-28 `cases` (names,
+  rule file; `ohl line` takes only `method` and `local` of it
+  (`--clearance-route`, `--clearance-alignment` instead). Who takes which
+  key: `ohl_clearance::check_scope` (`Key`, `taken_by_window`,
+  `CheckScope::not_taken`: what a check does not take is said, 2026-12-28). Since 2026-10-28 `cases` (names,
   `*` `?`; empty: every case of the rules, `CheckScope::takes_case`):
   the weather cases the Clearances window runs, and `sections` (ids;
   empty: every section; an id the line does not have refused by the
@@ -2179,8 +2181,8 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   zone check do not read it) the sections the Wire tensions, String checks
   and Internal clearances windows take with their circuits and routes,
   kept in their rule files' `[check]` with `local` (2026-11-03, Use local conditions; since 2026-12-22 also read by `ohl tensions` and taken from a preset or an imported file by the Wire tensions window; the old `structure_override`, `section_override` read and ignored), and the Internal clearances window's wind study `wind_study_min` (a pressure, > 0) and `wind_study_cases` (names, `*` `?`; empty: every case of the rules with wind) (2026-11-04, written only when given) (additive, optional:
-  a file without it reads as before; `ohl line` and `ohl zones` ignore
-  it); that window keeps its wind in `[wind]` (`stepped`, `step`,
+  a file without it reads as before; `ohl line` and `ohl zones` do not
+  take it); that window keeps its wind in `[wind]` (`stepped`, `step`,
   `sides`; since 2026-10-28 `arc`: the wires against each other swung
   together by one wind, `ohl_clearance::wire_arc` — `swings(arcs,
   cases) -> Vec<Swing>` from `zone_arc::zone_arcs`, `Swing::wires(arcs,
@@ -6214,7 +6216,9 @@ The ice shedding check (`check` `ohl.ice-shedding`, title "Ice
 shedding", 2026-11-02; `ohl-app` `ice_shedding`) keeps as `parameters`:
 `version` (1), `loads_per`, and `rules` — the rules checked as the text
 of a rule file (`RuleSet::to_toml`, `[[ice_shedding_rule]]` tables) and,
-since 2026-12-24, `scope` and `local` as the vegetation's. Its
+since 2026-12-24, `scope` and `local` as the vegetation's; since 2026-12-28
+`file_asks` (`method`, `"fe"` / `"rs"` or null; `cases`, names): what the rule
+file's `[check]` asked besides (without it: nothing). Its
 `results`: `report` — the `IceSheddingReport` as serde writes it (rows,
 jumped spans, notes; followed over time, `over_time` too). Opened again, it is out of date when the line state
 or the calculation option differs from now.

@@ -203,4 +203,6 @@ error; 3: none beyond, but not everything checked ([exit
 status](getting-started.md#what-a-checks-exit-status-says)). `--local`, or `local = true` under `[check]` in the rule file: the
 structures' [local conditions](weather.md#local-conditions) taken, as **Use
 local conditions** does. The rule file's `[[string_rule]]` tables:
-[String rules](terrain.md#string-rules-string_rule).
+[String rules](terrain.md#string-rules-string_rule). What else its `[check]`
+asks is not taken, and said ([Who takes what of
+`[check]`](terrain.md#who-takes-what-of-check)).

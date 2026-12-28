@@ -118,6 +118,13 @@ impl Kept {
         self.0.check.clone().unwrap_or_default()
     }
 
+    /// What the window of `part` does not take of its `[check]`, for `line`
+    /// (none: not known here), each a note.
+    pub fn not_taken(&self, part: PresetCheck, line: Option<&ohl_line::Line>) -> Vec<String> {
+        let taken = crate::check_scope::taken_by_window(part);
+        (self.0.check.as_ref()).map_or_else(Vec::new, |c| c.not_taken(line, taken))
+    }
+
     /// What it keeps that the window of `part` does not show, in words,
     /// each a line (none: nothing).
     pub fn words(&self, part: PresetCheck) -> Vec<String> {
@@ -198,6 +205,7 @@ impl Kept {
                 others.join(", ")
             ));
         }
+        out.extend(self.not_taken(part, None));
         out
     }
 }

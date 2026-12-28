@@ -1,0 +1,9 @@
+rule,case,bare_case,section,span,from_structure,to_structure,other_section,other_span,other_from_structure,other_to_structure,factor,rise_m,jump_m,before_m,after_m,required_m,margin_m,status,at_fraction,x,y,z,other_x,other_y,other_z
+Every span,glaze ice,glaze ice without ice,S1,2,T2,T3,S2,2,T2,T3,2,1.353,2.706,11.195,11.209,11.000,0.209,pass,0.997,639.320,-3.560,525.428,639.268,7.686,524.953
+Every span,glaze ice,glaze ice without ice,S1,3,T3,T4,S2,3,T3,T4,2,1.119,2.238,11.204,11.217,11.000,0.217,pass,0.003,641.152,-3.407,525.456,639.268,7.686,524.953
+Every span,glaze ice,glaze ice without ice,S1,4,T4,T5,S2,4,T4,T5,2,1.230,2.461,11.888,11.901,11.000,0.901,pass,0.000,936.563,46.301,536.492,934.493,58.068,536.501
+Every span,glaze ice,glaze ice without ice,S1,1,T1,T2,S2,1,T1,T2,2,1.153,2.306,11.890,11.902,11.000,0.902,pass,1.000,309.980,-5.903,531.499,309.976,6.045,531.500
+One span,glaze ice,glaze ice without ice,S1,2,T2,T3,S2,2,T2,T3,2,4.414,8.829,11.195,11.212,2.000,9.212,pass,0.997,639.355,-3.560,525.498,639.268,7.686,524.953
+One span,glaze ice,glaze ice without ice,S1,3,T3,T4,S2,3,T3,T4,2,3.651,7.301,11.204,11.220,2.000,9.220,pass,0.003,641.117,-3.413,525.513,639.268,7.686,524.953
+One span,glaze ice,glaze ice without ice,S1,4,T4,T5,S2,4,T4,T5,2,4.014,8.028,11.888,11.901,2.000,9.901,pass,0.000,936.564,46.301,536.499,934.493,58.068,536.501
+One span,glaze ice,glaze ice without ice,S1,1,T1,T2,S2,1,T1,T2,2,3.763,7.525,11.890,11.902,2.000,9.902,pass,1.000,309.980,-5.903,531.501,309.976,6.045,531.500

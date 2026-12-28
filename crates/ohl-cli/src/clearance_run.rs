@@ -189,9 +189,9 @@ pub struct Prepared {
     /// Classes of each rule (empty but for point rules).
     point_classes: Vec<Vec<u8>>,
     other_lines: Vec<Line>,
-    /// The rule file asks for the structures' local conditions (`[check]
-    /// local = true`).
-    asks_local: bool,
+    /// The rule file's `[check]`: its method, and whether it asks for the
+    /// structures' local conditions, are taken.
+    asked: ohl_clearance::CheckScope,
     /// Section potentials of this line and of the other lines.
     voltages: Vec<Option<Potential>>,
     other_voltages: Vec<Option<Potential>>,
@@ -268,7 +268,7 @@ impl Prepared {
         cases: &[WeatherCase],
         flag: bool,
     ) -> (Line, bool, Vec<String>) {
-        let asked = flag || self.asks_local;
+        let asked = flag || self.asked.local;
         let take = |l: Line| {
             crate::local::conditions(
                 l,
@@ -279,6 +279,8 @@ impl Prepared {
             )
         };
         let (line, mut notes) = take(line.clone());
+        notes.extend(self.method_notes(&line));
+        let line = self.by_method(line);
         for o in &mut self.other_lines {
             let gives = ohl_line::local::has_local(o);
             let (other, mut said) = take(o.clone());
@@ -302,6 +304,31 @@ impl Prepared {
             *o = other;
         }
         (line, asked, notes)
+    }
+
+    /// `line` with every section solved by the method the rule file's
+    /// `[check]` gives (2026-12-28; before, dropped without a word).
+    pub fn by_method(&self, line: Line) -> Line {
+        match ohl_clearance::check_scope::line_by(&line, self.asked.method) {
+            std::borrow::Cow::Owned(l) => l,
+            std::borrow::Cow::Borrowed(_) => line,
+        }
+    }
+
+    /// What to say of the rule file's `[check]`: its method taken, the rest
+    /// not.
+    pub fn method_notes(&self, line: &Line) -> Vec<String> {
+        use ohl_clearance::check_scope::Key;
+        if self.rules.is_empty() {
+            return Vec::new();
+        }
+        let method = ohl_clearance::CheckScope {
+            method: self.asked.method,
+            ..Default::default()
+        };
+        let mut out = method.taken_notes(line, []);
+        out.extend(self.asked.not_taken(Some(line), &[Key::Method]));
+        out
     }
 
     /// The rules.
@@ -478,13 +505,12 @@ fn marker(extras: &mut ViewerExtras, rule: &Rule, label: String, r: &WireResult)
 
 /// Loads everything the checks need, once.
 pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
-    let (mut rules, asks_local) = match o.rules {
+    let (mut rules, asked) = match o.rules {
         Some(path) => {
             let set = RuleSet::load_with(path, &(&line.defaults).into())?;
-            let asks = crate::local::asked(false, &set);
-            (set.rules, asks)
+            (set.rules, set.check.unwrap_or_default())
         }
-        None => (Vec::new(), false),
+        None => Default::default(),
     };
     if let Some(v) = o.clearance {
         rules.extend(RuleSet::ground(v).rules);
@@ -735,7 +761,7 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
         origin,
         point_classes,
         other_lines,
-        asks_local,
+        asked,
         voltages,
         other_voltages,
         without_height,

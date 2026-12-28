@@ -57,6 +57,15 @@ fn clearance_violations_of_the_shown_case() {
     input.check.circuits = vec![circuit.clone()];
     let one = crate::clearance::run(&input).unwrap();
     assert!(!one.findings.is_empty() && one.findings.len() <= high.findings.len());
+    // The keys of the file the window does not show are taken or said.
+    input.check.method = Some(ohl_line::condition::Method::Rs);
+    input.check.sections = vec!["S1".into()];
+    let notes = crate::clearance::run(&input).unwrap().notes.join("\n");
+    assert!(notes.contains("solved by ruling span"), "{notes}");
+    assert!(
+        notes.contains("[check] sections (S1): not taken"),
+        "{notes}"
+    );
     input.check.circuits = vec!["no such circuit".into()];
     assert!(crate::clearance::run(&input).is_err());
 }

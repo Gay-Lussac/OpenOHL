@@ -7,6 +7,7 @@
 //! has got, the tables of heights and of pulls.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use eframe::egui;
@@ -17,6 +18,7 @@ use super::Report;
 use crate::check_help as help;
 use crate::check_ui::{self, Cell, Col, Row};
 use crate::model::Model;
+use crate::revision::Asked;
 use crate::run_on::{Reads, RunOn};
 use crate::selection::Selection;
 
@@ -52,49 +54,86 @@ impl Told {
 /// What the jumps over time of a run will be, kept until the model or what
 /// is asked changes.
 #[derive(Default)]
-pub(super) struct Expected(Option<(Key, Option<Planned>)>);
+pub(super) struct Expected {
+    kept: Option<(Key, Option<Planned>)>,
+    /// The last run's time over what was expected of it, before it.
+    last: Arc<Mutex<Option<f64>>>,
+}
+
+/// Tells how long a run took, against what was expected of it.
+pub(super) struct Pace {
+    expected: Option<f64>,
+    last: Arc<Mutex<Option<f64>>>,
+}
+
+impl Pace {
+    /// A run that ended took so long.
+    pub(super) fn took(&self, time: Duration) {
+        if let (Some(e), Ok(mut last)) = (self.expected.filter(|e| *e > 0.0), self.last.lock()) {
+            *last = Some(time.as_secs_f64() / e);
+        }
+    }
+}
 
 /// The model, what is asked, the routes worked on.
 type Key = (
     crate::revision::Revision,
-    crate::revision::Asked,
+    Asked,
     Option<std::collections::BTreeSet<String>>,
 );
 
+/// The window's rules, scope and what its rule file asks.
+type Window = check_ui::RulesWindow<IceSheddingRule, Arc<Report>>;
+
 impl Expected {
-    /// The jumps over time of `rules` on `scope` (none: no such rule).
-    pub(super) fn of(
-        &mut self,
-        model: &Model,
-        rules: &[IceSheddingRule],
-        scope: &crate::check_ui::Scope,
-        asked: crate::revision::Asked,
-    ) -> Option<Planned> {
+    /// The jumps over time of the window's rules on its scope, and about how
+    /// long they take: once a run of them has ended, by its own time (none:
+    /// no such rule).
+    pub(super) fn of(&mut self, model: &Model, w: &Window, asked: Asked) -> Option<String> {
+        let planned = self.known(model, w, asked)?;
+        let last = self.last.lock().ok().and_then(|l| *l);
+        Some(match last {
+            Some(pace) => format!("{} (from the last run)", planned.at_pace(pace).words()),
+            None => planned.words(),
+        })
+    }
+
+    /// For a run about to start.
+    pub(super) fn pace(&mut self, model: &Model, w: &Window, asked: Asked) -> Pace {
+        Pace {
+            expected: self.known(model, w, asked).map(|p| p.seconds[1]),
+            last: self.last.clone(),
+        }
+    }
+
+    /// As expected before any run.
+    fn known(&mut self, model: &Model, w: &Window, asked: Asked) -> Option<Planned> {
+        let (rules, scope) = (w.rules.as_slice(), &w.scope);
         if !rules.iter().any(|r| r.method == Method::Dynamic) {
             return None;
         }
         let key = (model.revision(), asked, model.working_on().cloned());
-        if let Some((k, planned)) = &self.0
+        if let Some((k, planned)) = &self.kept
             && *k == key
         {
             return *planned;
         }
         let on = RunOn::of(model, scope, Reads::Structures);
-        let cases: Vec<_> = model.cases.iter().map(|c| c.case.clone()).collect();
+        let (cases, checked) = w.extra.cases(model);
         let targets = on.targets(&model.line);
         let planned = engine::expected(&Ask {
             line: on.line(&model.line),
             library: &model.library,
             rules,
             cases: &cases,
-            checked: cases.len(),
+            checked,
             solved: &[],
             failed: &[],
             filter: &Default::default(),
             keep: on.checked(),
             targets: targets.as_ref(),
         });
-        self.0 = Some((key, planned));
+        self.kept = Some((key, planned));
         planned
     }
 }
@@ -394,6 +433,8 @@ mod tests {
         crate::tests::run_in(&h, "Ice shedding").click();
         until(&mut h, |w| w.job.result.is_some());
         h.run();
+        // The next run's time by this one's.
+        h.get_by_label_contains("(from the last run)");
         for column in ["Shed", "Time [s]", "Distances", "Pulls of the strings"] {
             assert!(h.query_all_by_label(column).next().is_some(), "{column}");
         }

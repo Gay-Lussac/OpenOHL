@@ -201,6 +201,7 @@ impl WireTensionsWindow {
         };
         let (scope, ticked) = (self.scope.clone(), self.local);
         let gone = crate::check_ui::cases_not_in_project(model, &self.rules);
+        let rest = self.not_taken(&model.line);
         let _s = crate::perf::span("run: the revision taken, the job started");
         let cancel = self.job.cancel_token();
         let asked = self.asked();
@@ -215,6 +216,7 @@ impl WireTensionsWindow {
             let line = local.line();
             let mut notes = on.notes();
             notes.extend(gone.notes());
+            notes.extend(rest);
             notes.extend(local.notes());
             // At level 3 or 4 the structures set up once for every case.
             let at = level.prepare(line, &library, &cases);

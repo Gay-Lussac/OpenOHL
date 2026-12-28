@@ -198,3 +198,95 @@ fn ohl_ice_shedding_over_time() {
     assert!(text.contains("NOT ALL CHECKED"), "{text}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The rule file's `[check]` is taken as the window takes it (2026-12-28;
+/// before, only `local` was, the rest dropped without a word): its method
+/// gives other numbers, its circuits and sections fewer rows.
+#[test]
+fn ohl_ice_shedding_takes_the_check_table() {
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-ice-check-{}", std::process::id())),
+    );
+    std::fs::create_dir_all(&dir).unwrap();
+    let (file, csv) = (dir.join("c.ohlr"), dir.join("c.csv"));
+    let with = |check: &str| {
+        std::fs::write(
+            &file,
+            format!(
+                "format = \"ohl-clearance-rules\"\nversion = 1\n[check]\n{check}\n\
+                 [[ice_shedding_rule]]\nname = \"r\"\ncases = [\"glaze ice\"]\n\
+                 distance = \"0.01 m\"\n"
+            ),
+        )
+        .unwrap();
+        let _ = std::fs::remove_file(&csv);
+        let out = run(&file, Some(&csv));
+        let text = String::from_utf8_lossy(&out.stdout).into_owned()
+            + &String::from_utf8_lossy(&out.stderr);
+        let table = std::fs::read_to_string(&csv).unwrap_or_default();
+        (out.status.code(), text, table)
+    };
+    let (_, _, plain) = with("");
+    let (_, said_rs, rs) = with("method = \"rs\"");
+    let (_, said_fe, fe) = with("method = \"fe\"");
+    // Each section's own calculation is one of the two: the other differs.
+    assert!(!plain.is_empty());
+    assert_ne!(rs, fe, "the method dropped:\n{said_rs}\n{said_fe}");
+    assert!(
+        plain == fe || plain == rs,
+        "each section's own, one of the two"
+    );
+    // Its sections: fewer rows, those of S1 alone; its cases: none with ice
+    // left, so not checked.
+    let (_, _, s1) = with("sections = [\"S1\"]");
+    let of_s1 = |t: &str| {
+        let rows = t
+            .lines()
+            .skip(1)
+            .filter(|r| r.split(',').nth(3) == Some("S1"));
+        rows.map(str::to_owned).collect::<Vec<_>>()
+    };
+    assert_eq!(s1.lines().skip(1).collect::<Vec<_>>(), of_s1(&plain));
+    let (status, said, _) = with("cases = [\"high wind\"]");
+    assert_eq!(status, Some(3), "{said}");
+    // What the line does not have: refused.
+    for (check, words) in [
+        ("sections = [\"S9\"]", "S9"),
+        ("circuits = [\"North\"]", "North"),
+        ("routes = [\"north\"]", "north"),
+        (
+            "circuits = [\"Branch\"]\nsections = [\"S1\"]",
+            "no section is of its circuits",
+        ),
+    ] {
+        let (status, said, table) = with(check);
+        assert_eq!(status, Some(2), "{said}");
+        assert!(said.contains(words) && table.is_empty(), "{said}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A rule file with every key of `[check]`: the rows the window gives for it
+/// (its test in `ohl-app` compares with the same file).
+#[test]
+fn ohl_ice_shedding_gives_the_windows_rows() {
+    let data = root().join("crates/ohl-cli/tests/data");
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-ice-both-{}", std::process::id())),
+    );
+    std::fs::create_dir_all(&dir).unwrap();
+    let csv = dir.join("b.csv");
+    let out = run(&data.join("ice-shedding-check.ohlr"), Some(&csv));
+    let text = String::from_utf8_lossy(&out.stdout);
+    let given = std::fs::read_to_string(&csv).unwrap();
+    let kept = std::fs::read_to_string(data.join("ice-shedding-check.csv")).unwrap_or_default();
+    assert_eq!(given, kept, "{text}");
+    for said in [
+        "every section solved by ruling span",
+        "only these weather cases run",
+        "covers 1 of 3 sections",
+    ] {
+        assert!(text.contains(said), "{said}: {text}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

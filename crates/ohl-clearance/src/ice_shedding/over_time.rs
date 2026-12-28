@@ -248,6 +248,16 @@ impl Planned {
         (out.calculations > 0).then_some(out)
     }
 
+    /// The same where a run took `pace` times the longest time expected of
+    /// it: about that, a third less to a half more.
+    pub fn at_pace(self, pace: f64) -> Self {
+        let seconds = self.seconds[1] * pace;
+        Self {
+            seconds: [seconds / 1.5, seconds * 1.5],
+            ..self
+        }
+    }
+
     /// "35 jumps over time in 7 sections: about 20 s to 2 min".
     pub fn words(&self) -> String {
         let s = |n: usize| if n == 1 { "" } else { "s" };
@@ -614,8 +624,9 @@ fn tasks<'a>(ask: &Ask<'a>, groups: &'a [Group<'a>], notes: &mut Vec<String>) ->
 /// Seconds a span takes for each time step a swing needs (the speed of a
 /// pull along the wire over that of a wave across it): from, to, as measured
 /// on the example line and longer ones (one core of 2024). A wire that goes
-/// slack takes the longest.
-const SECONDS: [f64; 2] = [0.004, 0.025];
+/// slack takes the longest; a busy machine up to twice as long again
+/// (2026-12-28).
+const SECONDS: [f64; 2] = [0.004, 0.05];
 
 /// About how long one calculation of a section takes: `spans` spans, the
 /// wire pulled by `pull`, N.

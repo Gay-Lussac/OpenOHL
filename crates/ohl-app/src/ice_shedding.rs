@@ -25,10 +25,11 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use eframe::egui;
+use ohl_clearance::check_scope::{line_by, method_words};
 use ohl_clearance::ice_shedding::{
     self as engine, IceSheddingReport, IceSheddingRule, Method, Shedding,
 };
-use ohl_clearance::rules::{PairVoltage, PresetCheck, RuleSet};
+use ohl_clearance::rules::{self, CheckScope, PairVoltage, PresetCheck, RuleSet};
 use ohl_session::reports::CheckReport;
 use serde_json::json;
 
@@ -58,6 +59,87 @@ pub const CHECK_ID: &str = "ohl.ice-shedding";
 
 /// The id of the window's body, tabs and footer.
 const WINDOW: &str = "ice-shedding-window";
+
+/// What the rule file's `[check]` asks besides the scope and the local
+/// conditions, taken as `ohl ice-shedding` takes it (2026-12-28; before,
+/// neither did and nothing said so). Shown under the scope, with a button
+/// that takes it out; the window sets neither.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct FileAsks {
+    /// Every section solved by this method (`"fe"`, `"rs"`), its own
+    /// condition kept.
+    method: Option<String>,
+    /// The weather cases run (`*` `?` wildcards); none: every one.
+    cases: Vec<String>,
+}
+
+impl FileAsks {
+    /// As a `[check]` of its own.
+    fn check(&self) -> CheckScope {
+        CheckScope {
+            method: (self.method.as_deref()).and_then(|m| rules::parse_method(m).ok()),
+            cases: self.cases.clone(),
+            ..CheckScope::default()
+        }
+    }
+
+    /// The weather cases of `model`, those run first; how many run.
+    fn cases(&self, model: &Model) -> (Vec<ohl_weather::WeatherCase>, usize) {
+        let all = model.cases.iter().map(|c| c.case.clone()).collect();
+        self.check().cases_first(all)
+    }
+
+    /// Whether weather case `name` is run.
+    fn runs(&self, name: &str) -> bool {
+        self.cases.is_empty() || self.check().takes_case(name)
+    }
+
+    /// Its line under the scope; whether it was taken out.
+    fn ui(&mut self, ui: &mut egui::Ui) -> bool {
+        let mut words = Vec::new();
+        if let Some(m) = self.check().method {
+            words.push(format!("every section solved by {}", method_words(m)));
+        }
+        if !self.cases.is_empty() {
+            words.push(format!("only the weather cases {}", self.cases.join(", ")));
+        }
+        if words.is_empty() {
+            return false;
+        }
+        ui.horizontal(|ui| {
+            ui.label(format!("The rule file also asks: {}.", words.join("; ")));
+            ui.button("Take it out")
+                .on_hover_text(
+                    "Each section by its own calculation and every weather case of the rules \
+                     again: written into the rule file ([check] method and cases)",
+                )
+                .clicked()
+        })
+        .inner
+        .then(|| *self = Self::default())
+        .is_some()
+    }
+}
+
+impl check_ui::CheckExtra for FileAsks {
+    fn read(check: &CheckScope) -> Self {
+        Self {
+            method: check.method.map(|m| rules::method_name(m).to_owned()),
+            cases: check.cases.clone(),
+        }
+    }
+
+    fn write(&self, check: &mut CheckScope) {
+        let own = self.check();
+        check.method = own.method;
+        check.cases = own.cases;
+    }
+
+    fn asked(&self, asked: crate::revision::Asked) -> crate::revision::Asked {
+        asked.the("what the rule file asks besides its scope", self)
+    }
+}
 
 /// A check's answer: the report and the rules it was made with.
 #[derive(Debug, Clone, Default)]
@@ -122,7 +204,7 @@ impl check_ui::WindowRule for IceSheddingRule {
     const NAME: &'static str = "Ice shedding";
     const FILE: &'static str = "ice-shedding-rules.ohlr";
     const RULES_AT: &'static str = " (3 Rules)";
-    type Extra = ();
+    type Extra = FileAsks;
 
     fn list(set: &mut RuleSet) -> &mut Vec<Self> {
         &mut set.ice_shedding_rules
@@ -142,7 +224,8 @@ impl IceSheddingWindow {
         if !model
             .cases
             .iter()
-            .any(|c| c.case.has_ice() && self.rules.iter().any(|r| r.applies(&c.case.name)))
+            .filter(|c| c.case.has_ice() && self.extra.runs(&c.case.name))
+            .any(|c| self.rules.iter().any(|r| r.applies(&c.case.name)))
         {
             return Some("none of the rules' weather cases has ice (3 Rules)".into());
         }
@@ -164,7 +247,7 @@ impl IceSheddingWindow {
         model
             .cases
             .iter()
-            .filter(|c| c.case.has_ice())
+            .filter(|c| c.case.has_ice() && self.extra.runs(&c.case.name))
             .map(|c| {
                 self.rules
                     .iter()
@@ -181,28 +264,36 @@ impl IceSheddingWindow {
             self.job.result = Some(Err(format!("not run: {why}")));
             return;
         }
-        let cases: Vec<ohl_weather::WeatherCase> =
-            model.cases.iter().map(|c| c.case.clone()).collect();
+        let (cases, checked) = self.extra.cases(model);
         // The line with the local conditions when ticked.
         // On the scope's sections, and those hanging beside them.
         let on = RunOn::of(model, &self.scope, Reads::Structures);
-        let local = crate::local_solve::prepare(on.line(&model.line), self.local, LOCAL.0);
+        let by = line_by(on.line(&model.line), self.extra.check().method);
+        let local = crate::local_solve::prepare(&by, self.local, LOCAL.0);
+        drop(by);
+        let taken = (self.extra.check()).taken_notes(
+            &model.line,
+            model.cases.iter().map(|c| c.case.name.as_str()),
+        );
         let library = model.library.clone();
         let rules = self.rules.clone();
         let targets = on.targets(&model.line);
         self.saving.stale = None;
+        // How long this run is expected to take, for the next one's.
+        let asked = self.asked();
+        let pace = self.expected.pace(model, &self.common, asked.clone());
         let cancel = self.job.cancel_token();
         let gone = crate::check_ui::cases_not_in_project(model, &rules);
-        let asked = self.asked();
         let told = Arc::new(over_time::Told::default());
         let say = told.clone();
         self.job.tell(move |elapsed| say.progress(elapsed));
         self.job.start_at(ctx, model.revision(), asked, move || {
             let started = std::time::Instant::now();
             let line = local.line();
-            let (plan, mut notes) = engine::solves(&rules, &cases, cases.len());
+            let (plan, mut notes) = engine::solves(&rules, &cases, checked);
             notes.splice(0..0, on.notes().into_iter().chain(local.with_reference()));
             notes.extend(gone.notes());
+            notes.extend(taken);
             told.solves.store(plan.len(), Ordering::Relaxed);
             let mut shapes = Vec::new();
             let mut missing = Vec::new();
@@ -230,7 +321,7 @@ impl IceSheddingWindow {
                 library: &library,
                 rules: &rules,
                 cases: &cases,
-                checked: cases.len(),
+                checked,
                 solved: &solved,
                 failed: &missing,
                 filter: &Default::default(),
@@ -247,6 +338,7 @@ impl IceSheddingWindow {
             let mut report = engine::check_told(&ask, &told.jumps, &budget)?;
             report.notes.splice(0..0, notes);
             local.finish(LOCAL.1, started.elapsed());
+            pace.took(started.elapsed());
             Ok(Arc::new(Report { report, rules }))
         });
     }
@@ -283,6 +375,7 @@ impl IceSheddingWindow {
         if let Some(l) = crate::field_saved::part(&r.parameters, "local") {
             self.local = l;
         }
+        self.extra = crate::field_saved::part(&r.parameters, "file_asks").unwrap_or_default();
         let asked = self.asked();
         self.job
             .stamp
@@ -321,6 +414,7 @@ impl IceSheddingWindow {
                 // (The window's are the run's: refused above otherwise.)
                 "scope": self.scope,
                 "local": self.local,
+                "file_asks": self.extra,
             }),
             json!({ "report": serde_json::to_value(&a.report).map_err(|e| e.to_string())? }),
         )
@@ -420,6 +514,7 @@ impl IceSheddingWindow {
                         {
                             changed = true;
                         }
+                        changed |= self.extra.ui(ui);
                         ui.label(
                             egui::RichText::new(
                                 "The wires that shed; the other wires of their spans are checked \
@@ -443,10 +538,10 @@ impl IceSheddingWindow {
                 let IceSheddingWindow {
                     common, expected, ..
                 } = self;
-                let jumps = expected.of(model, &common.rules, &common.scope, asked);
+                let jumps = expected.of(model, common, asked);
                 help::footer(ui, WINDOW, |ui| {
                     let mut plan = check_ui::scope_plan(model, &self.scope, work);
-                    plan.time = jumps.map(|j| j.words());
+                    plan.time = jumps;
                     let (clicked, switched) = self.footer(
                         ui,
                         &model.line,
@@ -1080,6 +1175,52 @@ mod tests {
         assert_eq!(back.ice_shedding_rules, w.rules);
         assert_eq!(back.checks, [PresetCheck::IceShedding]);
         assert!(back.check.unwrap().local);
+    }
+
+    /// A rule file with every key of `[check]` gives the rows of `ohl
+    /// ice-shedding` (its test compares with the same table); what the file
+    /// asks besides the scope is shown, and gone once taken out.
+    #[test]
+    fn the_file_gives_the_commands_rows() {
+        let model = crate::tests::synthetic_project("ice-shedding-check");
+        let data = crate::tests::root().join("crates/ohl-cli/tests/data");
+        let mut w = IceSheddingWindow::default();
+        w.common.file = Some(data.join("ice-shedding-check.ohlr"));
+        w.show(&model);
+        assert!(w.status.is_none(), "{:?}", w.status);
+        // (Nothing of the file is lost when written.)
+        let read = RuleSet::load(&data.join("ice-shedding-check.ohlr")).unwrap();
+        assert_eq!(w.rule_set().check, read.check);
+        w.start(&model, &egui::Context::default());
+        let started = std::time::Instant::now();
+        while w.job.running() {
+            w.job.poll();
+            assert!(started.elapsed().as_secs() < 120, "no report in 120 s");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        let r = w.job.result.clone().unwrap().unwrap();
+        let kept = std::fs::read_to_string(data.join("ice-shedding-check.csv")).unwrap();
+        assert_eq!(r.report.csv(&r.rules, &model.line), kept);
+        let notes = r.report.notes.join("\n");
+        assert!(notes.contains("solved by ruling span"), "{notes}");
+        // Saved and read back with it.
+        let saved = w.check_report(&model, "both ways").unwrap();
+        let mut again = IceSheddingWindow::default();
+        again.load_saved(&saved, &model).unwrap();
+        assert_eq!(again.extra, w.extra);
+        // Taken out in the window.
+        let mut h = Harness::new_ui_state(
+            |ui, a: &mut FileAsks| {
+                a.ui(ui);
+            },
+            w.extra.clone(),
+        );
+        h.run();
+        h.get_by_label_contains("every section solved by ruling span");
+        h.get_by_label("Take it out").click();
+        h.run();
+        assert_eq!(*h.state(), FileAsks::default());
+        assert!(h.query_by_label("Take it out").is_none());
     }
 
     /// Checks › Ice shedding… on the example line with the example's

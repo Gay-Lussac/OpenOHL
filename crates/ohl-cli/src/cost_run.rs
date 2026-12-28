@@ -396,6 +396,11 @@ pub fn spot(args: &SpotArgs) -> Result<(), String> {
         rp.notes.push(n);
     }
     if let Some(rules) = &rules {
+        // (Its wire is strung as the options say, by no section's method.)
+        if let Some(c) = &rules.check {
+            use ohl_clearance::check_scope::Key;
+            rp.notes.extend(c.not_taken(None, &[Key::Method]));
+        }
         let kv = args
             .voltage
             .or_else(|| line.systems.iter().map(|s| s.voltage_kv).reduce(f64::max));

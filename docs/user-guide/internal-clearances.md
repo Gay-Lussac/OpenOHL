@@ -280,7 +280,7 @@ Read by the window from the file's `[check]` table:
 
 The `[check]` keys `cases`, `method` and `search_distance`, the
 `[[rule]]` tables and the `[wind]` table belong to other check windows;
-this window does not use them.
+this window does not use them, and says it for a `cases` or `method`.
 
 ## What is conservative and what is not
 
@@ -406,6 +406,7 @@ ohl internal examples/synthetic-line/synthetic-line-typed.ohl.json \
 
 With `--local`, or `local = true` under `[check]` in the rule file, it
 takes the structures' [local conditions](weather.md#local-conditions) as
-**Use local conditions** does. It does not apply the window's scope or the
+**Use local conditions** does. It does not apply the window's scope (said:
+[Who takes what of `[check]`](terrain.md#who-takes-what-of-check)) or the
 wind study yet; a wind study left out is said, **NOT ON THE SAFE SIDE**
 where it gives more than a weather case's wind.

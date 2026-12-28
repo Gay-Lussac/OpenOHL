@@ -547,7 +547,7 @@ fn section_span(section: &Value, span: &Value) -> String {
 
 /// The ice shedding check's pairs (its window's table, without the rule's
 /// index and where along the span): the smallest margin first, as saved.
-const ICE_SHEDDING: [Col; 7] = [
+const ICE_SHEDDING: [Col; 9] = [
     ("Span", false, |r, _| {
         section_span(&r["section"], &r["span"])
     }),
@@ -559,7 +559,21 @@ const ICE_SHEDDING: [Col; 7] = [
     ("Before (m)", true, |r, _| text(&r["before"], 2)),
     ("After (m)", true, |r, _| text(&r["after"], 2)),
     ("Required (m)", true, |r, _| text(&r["required"], 2)),
+    ("Shed", false, |r, _| shed(r)),
+    ("Time (s)", true, |r, _| text(&r["over_time"]["time"], 1)),
 ];
+
+/// How many of them a run without a wire followed over time has: not the
+/// spans that shed and the moment.
+const ICE_SHEDDING_SIMPLIFIED: usize = 7;
+
+/// The spans that shed when the wire of row `r` comes nearest (empty: not
+/// followed over time).
+fn shed(r: &Value) -> String {
+    use ohl_clearance::ice_shedding::over_time::Shed;
+    serde_json::from_value::<Shed>(r["over_time"]["shed"].clone())
+        .map_or(String::new(), |s| s.words())
+}
 
 /// The safety volumes (their window's table, without the mesh's own
 /// figures but its volume).
@@ -629,7 +643,7 @@ struct Known {
 
 /// The rows of a known check (none: a check not known here — a plugin's,
 /// whose results have no form the program knows: generic columns).
-fn known(check: &str) -> Option<Known> {
+fn known(check: &str, results: &Value) -> Option<Known> {
     let never: fn(&Value, &Value) -> bool = |_, _| false;
     let k = |list, cols, flag| Some(Known { list, cols, flag });
     if check.ends_with("phase-distance") || check.ends_with("unequal-wind") {
@@ -639,7 +653,14 @@ fn known(check: &str) -> Option<Known> {
     } else if check == "ohl.vegetation" {
         k("spans", &VEGETATION, never)
     } else if check == "ohl.ice-shedding" {
-        k("report.rows", &ICE_SHEDDING, |r, _| {
+        let rows = results["report"]["rows"].as_array();
+        let timed = rows.is_some_and(|r| r.iter().any(|r| r["over_time"].is_object()));
+        let cols = if timed {
+            &ICE_SHEDDING[..]
+        } else {
+            &ICE_SHEDDING[..ICE_SHEDDING_SIMPLIFIED]
+        };
+        k("report.rows", cols, |r, _| {
             matches!(
                 (r["after"].as_f64(), r["required"].as_f64()),
                 (Some(a), Some(q)) if a < q
@@ -715,7 +736,7 @@ pub fn report(r: &CheckReport) -> SheetTable {
         r.status.as_str(),
         r.user
     );
-    let mut table = match known(&r.check) {
+    let mut table = match known(&r.check, &r.results) {
         Some(k) => {
             let mut t = Table::new(
                 k.cols
@@ -969,6 +990,22 @@ mod tests {
             ice.rows[0].1.is_set() && !ice.rows[1].1.is_set(),
             "the pair below flagged"
         );
+        // Followed over time (one row of two): the spans that shed and the
+        // moment besides.
+        let ice = report(&saved(
+            "ohl.ice-shedding",
+            json!({"report": {"rows": [
+                {"rule": 0, "case": "ice", "section": "S1", "span": 2, "other": "S1",
+                 "other_span": 2, "jump": 0.6, "before": 3.1, "after": 2.4, "required": 2.5,
+                 "over_time": {"shed": {"spans": [2]}, "time": 12.34}},
+                {"rule": 1, "case": "ice", "section": "S2", "span": 0, "other": "S3",
+                 "other_span": 1, "jump": 0.25, "before": 4.0, "after": 3.75, "required": 2.5}
+            ]}}),
+        ))
+        .table;
+        assert_eq!(heads(&ice)[7..], ["Shed", "Time (s)"]);
+        assert_eq!(ice.rows[0].0[7..], ["span 3 alone", "12.3"]);
+        assert_eq!(ice.rows[1].0[7..], ["", ""]);
         let volumes = report(&saved(
             "ohl.safety-volume",
             json!({"volumes": [{"name": "C1", "circuit": "C1", "kv": 220.0,

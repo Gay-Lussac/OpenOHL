@@ -319,7 +319,9 @@ Read by the window from the file's `[check]` table:
 | `local` | false | **Use local conditions** |
 
 The other `[check]` keys, the `[[rule]]` tables and the `[wind]` table
-belong to other check windows; this window does not use them.
+belong to other check windows; this window does not use them, and says
+what is there ([Who takes what of
+`[check]`](terrain.md#who-takes-what-of-check)).
 
 ## What is conservative and what is not
 

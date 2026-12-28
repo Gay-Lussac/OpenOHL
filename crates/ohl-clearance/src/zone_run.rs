@@ -506,18 +506,8 @@ pub fn run_zone_check_reading(
         }
     }
     // Every section by the method chosen.
-    let own;
-    let line = match check.method {
-        None => line,
-        Some(m) => {
-            let mut l = line.clone();
-            for s in &mut l.sections {
-                s.calculation = ohl_line::condition::Calculation::of(s.calculation.condition(), m);
-            }
-            own = l;
-            &own
-        }
-    };
+    let own = crate::check_scope::line_by(line, check.method);
+    let line = own.as_ref();
     if let Some(on) = sections_scope {
         sections.retain(|s| on.contains(s));
         if sections.is_empty() {

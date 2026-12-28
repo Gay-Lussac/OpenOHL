@@ -440,6 +440,10 @@ fn prepare(a: &TargetArgs, still: f64) -> Result<Inputs, String> {
             project: crate::project::is_project(&a.file).then_some(a.file.as_path()),
         },
     )?;
+    for n in prepared.method_notes(&line) {
+        println!("note: {n}");
+    }
+    let line = prepared.by_method(line);
     Ok(Inputs {
         line,
         library,

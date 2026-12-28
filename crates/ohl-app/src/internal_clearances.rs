@@ -701,6 +701,7 @@ impl InternalClearancesWindow {
         let base = (!study.at.is_empty()).then(|| on.line(&model.line).clone());
         let cancel = self.job.cancel_token();
         let mut gone = crate::check_ui::cases_not_in_project(model, &self.rules);
+        let rest = self.not_taken(&model.line);
         let of_study = ohl_clearance::CheckScope {
             wind_study_cases: self.extra.cases.clone(),
             ..Default::default()
@@ -713,6 +714,7 @@ impl InternalClearancesWindow {
             let mut solved = Vec::new();
             let mut notes = on.notes();
             notes.extend(gone.notes());
+            notes.extend(rest);
             notes.extend(local.with_reference());
             notes.extend(ohl_line::bimetallic_notes(local.line(), &library));
             notes.extend(study.notes.iter().cloned());

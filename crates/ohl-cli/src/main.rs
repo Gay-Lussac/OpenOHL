@@ -2609,10 +2609,9 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
             "The tensions, sags and drawings of this command never take them (--local: its \
              clearance rules do); `ohl tensions --local` does",
         );
-        let (rules_line, rules_local, said) =
-            prepared.take_local(&line, &library, &cases, *local_rules);
+        let (rules_line, _, said) = prepared.take_local(&line, &library, &cases, *local_rules);
         // Its rules on wires of their own: solved again for them.
-        let own_wires = rules_local && rules_line != line;
+        let own_wires = rules_line != line;
         if !prepared.rules().is_empty() {
             for n in said {
                 if !local.contains(&n) {
@@ -2734,7 +2733,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                         let (js, jumpers) = solved::jumpers(&l, &library, case, &ss);
                         failed.extend(jumpers);
                         for (id, e) in failed {
-                            let by = calc.map_or("local conditions".into(), |c| c.label());
+                            let by = calc.map_or("the rules' own solve".into(), |c| c.label());
                             println!("  {id} by {by}: not solved: {e}");
                             rules_not_solved
                                 .push(format!("\"{}\": {id} by {by}: not solved: {e}", case.name));

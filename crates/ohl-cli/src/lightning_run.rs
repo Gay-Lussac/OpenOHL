@@ -108,6 +108,8 @@ pub fn run(a: &LightningArgs) -> Result<Verdict, String> {
     )?;
     let gone = crate::analysis_run::cases_gone(&a.cases, &set.lightning_rules)?;
     report.notes.splice(0..0, gone);
+    let rest = crate::analysis_run::check_not_taken(&set, &line);
+    report.notes.splice(0..0, rest);
     for n in local.iter().chain(&report.notes) {
         println!("  note: {n}");
     }

@@ -137,7 +137,7 @@ Under the fields, the **(?)** says what each setting does to the result
 spans, each case solved again: [Local conditions](weather.md#local-conditions)),
 the line saying what a run will do (spans, cases, the time measured on
 the last run; for wires followed over time, the jumps and about how long they
-take, before any run), **Run** and **Stop**
+take, before any run too), **Run** and **Stop**
 ([The Run footer](desktop-app.md#check-windows-the-run-footer)).
 
 ## The results
@@ -282,6 +282,9 @@ and no factor is used. The other fields are those of the simplified method.
 
 The line beside **Run** says before the run how many jumps there are and about how
 long they take on this computer, from the pull the wires were strung with. While
+After a run on this computer the time comes from that run instead (*from the
+last run*): the estimate before the first one is wide, and the longer time is
+for a computer busy with other work. While
 it runs a bar shows how far it has got and how long is left; **Stop** ends it at
 once and keeps the results before.
 
@@ -291,13 +294,13 @@ pull; a wire that goes slack takes the longer time):
 
 | Spans of the section | Jumps | About |
 |---|---|---|
-| 4 | 5 | 1 to 3 s |
-| 8 | 9 | 1 to 7 s |
-| 16 | 17 | 4 to 22 s |
-| 40 | 41 | 20 s to 2 min |
+| 4 | 5 | 1 to 7 s |
+| 8 | 9 | 1 to 13 s |
+| 16 | 17 | 4 to 43 s |
+| 40 | 41 | 20 s to 5 min |
 
 Every phase and earth wire is a section of its own, so a whole line takes that many
-times over: thirty wires of 16 spans, 2 to 11 min a case.
+times over: thirty wires of 16 spans, 2 to 22 min a case.
 
 The time grows with the square of the number of spans of a section (each span
 is one jump more, and each jump has all the spans), with the iced cases and with
@@ -416,6 +419,15 @@ columns more at the end of the CSV.
 
 The `[check]` table keeps the window's scope (`circuits`, `routes`,
 `alignments`, `sections`) and **Use local conditions** (`local`); the
-window writes `checks = ["ice-shedding"]`. A circuit, route, alignment or
-section named there that the line does not have refuses Run, with the
+window writes `checks = ["ice-shedding"]`. Two keys more are taken when
+somebody wrote them into the file: `method` (`"fe"` or `"rs"`: every section
+solved by it, unless a rule gives its own calculation; `"rs"` gives other rises
+and distances, and no wire can be followed over time by it) and `cases` (the
+weather cases run, of those the rules name). The window shows them below the
+scope with **Take it out**; the results say them. `ohl ice-shedding` takes the
+same keys and gives the same rows for the same file (2026-12-28; before, it took
+`local` alone, and neither it nor the window said that `method` and `cases` were
+left out). `--case` and `--tag` go before `cases`. **Import…** takes the rules
+and `local`, and says that the rest stays behind. A circuit, route, alignment
+or section named there that the line does not have refuses Run, with the
 names or ids given and the line's (2026-12-15).

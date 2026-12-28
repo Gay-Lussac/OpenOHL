@@ -8,6 +8,28 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (what a rule file's `[check]` asks is taken or said)
+
+Built, in active development (not approved yet). [Who takes what](../user-guide/terrain.md#who-takes-what-of-check).
+
+**Before:** `ohl ice-shedding` took `local` of a rule file's `[check]` and dropped the rest without a word: with `method = "rs"` its
+numbers were not those the file asks for. The other commands with a rule file did the same, and the windows of the wire tensions, the
+strings, the internal clearances, the lightning and the ice did not say that `method` and `cases` were left out; the Wire clearances
+window did not say `sections` and `search_distance`.
+
+- **`ohl ice-shedding` and its window take the same keys**: circuits, routes, alignments, sections, cases, method, local. The same file
+  gives the same rows both ways (tested on one file). The window took neither `method` nor `cases` before: it shows them below the scope
+  now, with a button that takes them out. A name the line does not have ends the command with an error, as it greys Run.
+- **`ohl line`, `ohl thermal` and the wire clearance report take the method** for their clearance rules: the clearance windows and
+  `ohl zones` took it already, so the same file gave other distances.
+- **The other checks say it.** A method not taken is NOT CHECKED (exit status 3, 0 before): the other one can give larger sags or pulls.
+  What limits a check (circuits, routes, sections, cases, the search distance) is a plain note: more is checked than asked, never less.
+- **Why they do not take the method:** each of their rules can give its own calculation, or the sections theirs, and that is what their
+  windows show. A method nobody sees in the window would change its numbers.
+- **The report sheets** name the spans that shed and the moment, where a wire was followed over time.
+- **The time of a run over time** is estimated from the last run; before the first one the longer time is twice what it was
+  (1 to 4 s was said for a run that took 3.5 to 6.8 s).
+
 ## 2026-12-28 (the tree check names the same point every time)
 
 Built, in active development (not approved yet). [Theory](../theory/lidar-analysis.md#results).

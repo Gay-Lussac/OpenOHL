@@ -400,7 +400,9 @@ The `[check]` keys `search_distance`, `local`, `sections`,
 `[[tension_rule]]`, `[[string_rule]]`, `[[internal_rule]]`,
 `[[lightning_rule]]`, `[[ice_shedding_rule]]`, `[vegetation]` and
 `checks`, belong to other check windows: this window does not use them
-and keeps them in the file. A file holding only tension or ice shedding
+and keeps them in the file. The results say a `sections` or
+`search_distance` that was left, and a `method` that was taken ([Who takes
+what of `[check]`](terrain.md#who-takes-what-of-check)). A file holding only tension or ice shedding
 rules is not listed here.
 
 ## What is conservative and what is not

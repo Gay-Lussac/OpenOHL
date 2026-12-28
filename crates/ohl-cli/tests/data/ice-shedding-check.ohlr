@@ -1,0 +1,28 @@
+# Every key of [check] the ice shedding check takes, on the example line: the
+# same file gives the same rows (ice-shedding-check.csv) by the command
+# (tests/ice_shedding.rs) and in the window (ohl-app, ice_shedding.rs).
+# Invented distances.
+format = "ohl-clearance-rules"
+version = 1
+name = "The [check] of an ice shedding rule file"
+checks = ["ice-shedding"]
+
+[check]
+circuits = ["Example 1"]
+routes = ["main"]
+sections = ["S1"]
+cases = ["glaze*"]
+method = "rs"
+local = true
+
+# In two cases with ice, [check] taking one of them.
+[[ice_shedding_rule]]
+name = "One span"
+cases = ["glaze ice", "rime ice + wind"]
+distance = "2 m"
+
+[[ice_shedding_rule]]
+name = "Every span"
+cases = ["glaze ice"]
+shedding = "all"
+distance = "11 m"
