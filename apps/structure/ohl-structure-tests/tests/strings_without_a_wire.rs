@@ -303,3 +303,108 @@ fn routes_with_other_versions_of_a_type_send_their_own_strings() {
         assert!((whole(c) - whole("everyday")).abs() < 1e-6, "{c}");
     }
 }
+
+/// Two routes that differ in their criteria only, the towers T1 to T5 of one
+/// type each on both: every case, under each route's parameters and in every
+/// combination, has the strings that hang without a wire; a building stage made
+/// from it (one circuit's wires strung) takes them at the other circuit's
+/// points and the strung wires' forces of that route's parameters.
+#[test]
+fn routes_with_other_criteria_send_their_stages_forces() {
+    let types = StructureLibrary::load_dir(&ex().join("Structures")).unwrap();
+    let mut line = Line::load(&ex().join("synthetic-line-typed.ohl.json"))
+        .unwrap()
+        .resolve(&types, &ohl_structures::InsulatorLibrary::default())
+        .unwrap();
+    line.creep_stretch.creep_case = Some("oblique".into());
+    for s in &mut line.structures {
+        s.routes = match s.id.as_str() {
+            "T6" | "T7" => vec!["branch".into()],
+            _ => vec!["main".into(), "branch".into()],
+        };
+    }
+    let mut p = line.parameters();
+    p.solver.wind.law = ohl_weather::ObliqueLaw::CrossFlow;
+    p.solver.jumper_loads = ohl_line::JumperLoads::Pull;
+    p.defaults.insulator_stiffness *= 0.5;
+    p.defaults.jumper_stiffness_factor *= 0.2;
+    let branch = line.routes.iter_mut().find(|r| r.id == "branch").unwrap();
+    branch.parameters = Some(p.clone());
+    let library = ohl_cables::Library::load(&ex().join("../../libraries/cables")).unwrap();
+    let weather = ohl_weather::WeatherCases::parse(
+        "[[case]]\nname = \"oblique\"\ntemperature = \"15 °C\"\nwind_pressure = \"800 Pa\"\n\
+         wind_direction = 45\n",
+    )
+    .unwrap()
+    .cases;
+    let case = LoadCase {
+        name: "storm".into(),
+        vertical: 1.3,
+        ..LoadCase::from_weather("oblique")
+    };
+    let budget = ohl_wirefe::default_fe_budget();
+    let of = |line: &Line, structure: &str| {
+        let cases = structure_cases(&weather, std::slice::from_ref(&case));
+        let sent = structure_case_loads(line, &library, cases, &budget).unwrap();
+        assert!(sent.library_failed.is_empty(), "{:?}", sent.library_failed);
+        placed_values_with(&sent, line, structure, "synthetic")
+    };
+    // The case made from the line's `name` with the wires of set 1 alone.
+    let stage = |v: &ohl_structure_loads::PlacedValues, name: &str| {
+        let mut r = (v.library_cases.iter().find(|c| c.name == name))
+            .unwrap_or_else(|| panic!("{name}: {:?}", v.cases))
+            .clone();
+        for l in &mut r.line {
+            l.sets = vec![1];
+        }
+        r.name = "stage".into();
+        let t = types.get(&v.structure_type).unwrap();
+        // (Without the wind on its members, whose model is not given here.)
+        let mut rows = evaluate(&[r], t, &v.values).rows;
+        rows.retain(|r| !r.label.is_empty());
+        assert!(rows.iter().all(|r| r.missing.is_none()), "{name}: {rows:?}");
+        rows.into_iter()
+            .map(|r| (r.label, r.force))
+            .collect::<Vec<_>>()
+    };
+    let near = |a: &[(String, [f64; 3])], b: &[(String, [f64; 3])]| {
+        a.len() == b.len()
+            && (a.iter().zip(b))
+                .all(|(a, b)| a.0 == b.0 && (0..3).all(|k| (a.1[k] - b.1[k]).abs() < 1e-3))
+    };
+    let under = "storm, under route branch's parameters";
+    let (own, alone) = (
+        line.with_parameters(&line.parameters()),
+        line.with_parameters(&p),
+    );
+    for structure in ["T2", "T3", "T4"] {
+        let v = of(&line, structure);
+        let t = types.get(&v.structure_type).unwrap();
+        assert!(v.cases.len() >= 2, "{structure}: {:?}", v.cases);
+        println!("{structure}: {:?}", v.cases);
+        for name in &v.cases {
+            for x in t.points.iter() {
+                let known =
+                    (v.values.strings_alone.iter()).any(|s| s.case == *name && s.point == x.label);
+                let loaded = v
+                    .values
+                    .values
+                    .iter()
+                    .any(|y| y.case == *name && y.point.as_deref() == Some(x.label.as_str()));
+                assert!(known || !loaded, "{structure} {name} {}", x.label);
+            }
+        }
+        // As the line with these parameters on every route.
+        let (first, second) = (of(&own, structure), of(&alone, structure));
+        let [a, b, x, y] = [
+            stage(&v, "storm"),
+            stage(&first, "storm"),
+            stage(&v, under),
+            stage(&second, "storm"),
+        ];
+        println!("{structure}: {a:.0?}\n{x:.0?}");
+        assert!(near(&a, &b), "{structure}: {a:.1?}\n{b:.1?}");
+        assert!(near(&x, &y), "{structure}: {x:.1?}\n{y:.1?}");
+        assert!(!near(&a, &x), "{structure}: the sets give the same");
+    }
+}
