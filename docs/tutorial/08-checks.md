@@ -60,12 +60,13 @@ starter's invented values, not those of any regulation.
 2. Type its **factor of RTS**: **0.5** (each wire may carry half its
    rated tensile strength — invented).
 3. Click **Run**. All spans pass, the highest usage 54 %. Untick **Only
-   violations** to see every span in every weather case. The orange note
-   says that the starter's strings have no wind area: they are computed
-   as standing out of the wind.
+   violations** to see every span in every weather case. Two red notes
+   say what is left out: the starter's strings have no wind area and are
+   computed as standing out of the wind, and the jumpers' loads on the
+   clamps of T4 are estimated.
 
    ![The Wire tensions results: every span within its allowed
-   tension](../images/tutorial/tutorial-wire-tensions.png)
+   tension, with two notes NOT ON THE SAFE SIDE](../images/tutorial/tutorial-wire-tensions.png)
 
 4. Close the window.
 

@@ -332,7 +332,7 @@ impl Ready {
                     .session()
                     .and_then(|s| s.now().ok())
                     .unwrap_or_default();
-                self.measuring.done.push(m.clone());
+                self.measuring.done.push(m.clone().clicked(&self.model));
                 let k = self.measuring.done.len() - 1;
                 self.measuring.keep(k, &user, time);
                 self.measuring.open = true;

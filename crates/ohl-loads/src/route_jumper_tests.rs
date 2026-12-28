@@ -369,19 +369,26 @@ fn a_jumper_and_a_section_each_under_its_own_set() {
 /// estimate, whatever the line's own option; none where no route does.
 #[test]
 fn the_remarks_follow_the_routes_option() {
+    use crate::jumper_notes::{Computed, measured_note, wire_note};
     use ohl_line::JumperLoads::{Estimate, Pull};
     let mut line = held(|p| p.solver.jumper_loads = Estimate);
     line.solver.jumper_loads = Pull;
+    let ids: Vec<String> = line.jumpers.iter().map(|j| j.id.clone()).collect();
+    let jumpers: Vec<&str> = ids.iter().map(String::as_str).collect();
     let notes = |line: &Line| {
         [
             crate::jumper_notes::estimate_note(line, &|_| true),
-            crate::jumper_notes::clearance_note(line, &|_, _| true),
+            wire_note(line, Computed::Distance, &|_, _| true),
+            measured_note(line, &[], &jumpers),
         ]
     };
     on_routes(&mut line, |_| vec!["branch"]);
     let right = notes(&line.with_parameters(&line.routes[1].parameters.clone().unwrap()));
-    assert!(right[0].is_some());
+    assert!(right.iter().all(Option::is_some));
     assert_eq!(notes(&line), right);
     on_routes(&mut line, |_| vec!["main"]);
-    assert_eq!(notes(&line), [None, None]);
+    assert_eq!(notes(&line), [None, None, None]);
+    // (Trials that solve each section alone take the estimate whatever the
+    // route asks for.)
+    assert!(wire_note(&line, Computed::Stringing, &|_, _| true).is_some());
 }

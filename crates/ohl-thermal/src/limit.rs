@@ -129,6 +129,7 @@ pub fn line_notes(
             [],
             ohl_clearance::solve_notes::Check {
                 sections,
+                finds: ohl_clearance::solve_notes::Computed::TemperatureLimit,
                 ..ohl_clearance::solve_notes::Check::below(&[None])
             },
         ),
@@ -1261,6 +1262,31 @@ mod tests {
         let light = &mut line.structures[1].strings[0];
         (light.weight, light.wind_area) = (0.0, 0.0);
         assert!(has(&line, NO_WEIGHT_PREFIX) && has(&line, NO_WIND_AREA_PREFIX));
+    }
+
+    /// The clamps whose jumpers' loads are estimated are said with the limit,
+    /// in its own words, whatever the line asks for: each section is solved
+    /// alone, by the estimate, and its shape does not change with it.
+    #[test]
+    fn the_clamps_with_an_estimated_jumper_are_said_with_the_limit() {
+        let (mut line, library, _) = example();
+        let case = WeatherCase::still("invented", Temperature::from_celsius(60.0));
+        let mut found = Vec::new();
+        for loads in ohl_line::JumperLoads::ALL {
+            line.solver.jumper_loads = loads;
+            let notes = line_notes(&line, &library, None);
+            let of = |n: &&String| n.contains("for the temperature limit of the wires at");
+            let said: Vec<&String> = notes.iter().filter(of).collect();
+            assert_eq!(said.len(), 1, "{notes:?}");
+            assert!(said[0].contains("which the trials here do not take"));
+            assert!(!notes.iter().any(|n| n.contains("for a distance to")));
+            let shapes = line.sections.iter().map(|s| {
+                let shape = ohl_line::solve::solve_one(&line, s, &library, &case).unwrap();
+                shape.spans.iter().map(|s| s.mid_point).collect::<Vec<_>>()
+            });
+            found.push(shapes.collect::<Vec<_>>());
+        }
+        assert_eq!(found[0], found[1]);
     }
 
     #[test]

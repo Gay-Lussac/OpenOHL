@@ -672,9 +672,9 @@ fn clearances_under(
             if m == ws.model {
                 // (This line's own are taken under each set: [`each_under`].)
                 several |= ohl_clearance::solve_notes::one_set_only_of(&part, &near).is_some();
-                notes.extend(ohl_loads::jumper_notes::clearance_note(&part, &|s, _| {
-                    near(s)
-                }));
+                let of = ohl_loads::jumper_notes::Computed::Distance;
+                let clamps = ohl_loads::jumper_notes::wire_note(&part, of, &|s, _| near(s));
+                notes.extend(clamps);
             } else {
                 // (Each section solved by its own calculation.)
                 notes.extend(ohl_clearance::solve_notes::of_other_line(

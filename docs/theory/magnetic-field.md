@@ -894,6 +894,7 @@ How the computation is made fast, with its measured times: [Performance](../deve
   | the weight of a string that has none: a tension string, and in a case with wind a suspension string | a tension string droops, a suspension string swings less in the wind: the wires hang lower | the weight of the data sheet |
   | the wind on a suspension string that has no wind area; said only in a case with wind | the string swings further | the wind area of the string |
   | creep (the initial condition, or a wire type without creep data) | with the years the wires hang lower | *Max Sag* or *Creep*, with the maker's creep data |
+  | the jumpers' tension and stiffness on clamps that hang on strings, with *An estimate* for the jumpers' loads (the default); the clamps named (since 2026-12-28) | a wire or jumper hangs lower, or swings further out: at points near a clamp up to 2 % on suspension strings and 0.2 % on tension strings at 20 kN, 8 % on a slack span of 1 kN ([the trial](clearances.md#what-it-changes-of-the-fields-the-tensions-and-a-measurement)) | *The jumper's own pull* |
 
   On the command line a line whose routes have different parameters is computed
   under the first route's only, and says so; the windows keep the largest.

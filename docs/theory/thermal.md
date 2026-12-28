@@ -292,6 +292,16 @@ found says *NOT ON THE SAFE SIDE: a radial clearance failing only between
 two steps of the scan (10 °C …) is not found*. Exact: a finer step, at
 more cost (the scan step is a setting).
 
+**NOT ON THE SAFE SIDE — the jumpers' loads estimated.** *What is left
+out:* the tension and stiffness of the jumpers on clamps that hang on
+strings; each section is solved alone and takes the estimate, also where the
+line takes *The jumper's own pull*. *Why it can be unsafe:* a wire can hang
+lower, or nearer to what it crosses, than in the trials, and the real limit be
+lower ([how much](clearances.md#the-jumpers-loads-estimated)). *What makes it
+safe:* the clearance check with the limit's temperature as a weather case and
+*The jumper's own pull*. **Said where it applies**, the clamps named (since
+2026-12-28).
+
 **Simplification, not on the safe side:** wire-to-wire rules left out of
 the limit. Heating every section alike hardly changes those distances,
 but a section next to a cold one (another line, an earth wire) comes

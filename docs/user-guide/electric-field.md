@@ -495,7 +495,9 @@ unsafe and what makes it safe:
   structures rigid (always), a bimetallic model whose hot sag is not the
   largest, a local wind or ice factor below 1, a string without a weight or a
   wind area where it lets the wires hang lower or swing further, wires computed
-  before their creep. The gradient at the
+  before their creep, and the clamps on strings whose jumpers' loads are
+  estimated (since 2026-12-28; near them the field was up to 2 % larger in a
+  trial, 8 % on a slack span). The gradient at the
   wires says the same but for the wind, which does not matter to it ([theory](../theory/electric-field.md#what-is-left-out)).
 - **The nominal voltage** (when neither a voltage for the run nor the
   system's highest operating voltage is given): **NOT ON THE SAFE SIDE**,

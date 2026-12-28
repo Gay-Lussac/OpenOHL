@@ -374,7 +374,9 @@ fn sag_to_the_limits_takes_the_local_conditions() {
         ohl_clearance::solve_notes::NO_WEIGHT_PREFIX,
         ohl_clearance::solve_notes::NO_WIND_AREA_PREFIX,
     ];
-    let of_strings = |n: &str| strings.iter().any(|p| n.starts_with(p));
+    // Those, and the clamps with an estimated jumper, are said either way.
+    let jumpers = "NOT ON THE SAFE SIDE for the stringing found";
+    let either_way = |n: &str| n.starts_with(jumpers) || strings.iter().any(|p| n.starts_with(p));
     let ctx = egui::Context::default();
     let find = |local: bool| {
         let mut w = crate::sag_limits::SagToLimitsWindow::default();
@@ -402,19 +404,19 @@ fn sag_to_the_limits_takes_the_local_conditions() {
         (horizontal_tension, found.notes)
     };
     let (without, said) = find(false);
-    for p in strings {
+    for p in strings.into_iter().chain([jumpers]) {
         assert!(said.iter().any(|n| n.starts_with(p)), "{p}: {said:?}");
     }
     assert!(
         said.iter()
-            .any(|n| n.contains("NOT ON THE SAFE SIDE") && !of_strings(n)),
+            .any(|n| n.contains("NOT ON THE SAFE SIDE") && !either_way(n)),
         "{said:?}"
     );
     let (with, said) = find(true);
     assert!(
         !said
             .iter()
-            .any(|n| n.contains("NOT ON THE SAFE SIDE") && !of_strings(n)),
+            .any(|n| n.contains("NOT ON THE SAFE SIDE") && !either_way(n)),
         "{said:?}"
     );
     assert!(said[0].contains("1 structure(s)"), "{said:?}");

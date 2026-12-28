@@ -63,6 +63,15 @@ the point lies. In a project without any
 ground every click takes that height, as before: load a ground to measure
 heights ([terrain surfaces](terrain-surfaces.md)).
 
+**A clamp with an estimated jumper** (said since 2026-12-28). Measured on a
+wire or a jumper at a clamp that hangs on strings and carries a jumper, the
+details name that clamp, **NOT ON THE SAFE SIDE**: with the estimate of the
+jumpers' loads (the default) the wire can hang elsewhere, a few centimetres
+as a rule, more on a slack span ([how
+much](../theory/clearances.md#the-jumpers-loads-estimated)). Safe: *The jumper's
+own pull* ([Calculation options](calculation-options.md#jumpers-on-the-clamps)).
+It is said with the click, not while the value follows the cursor.
+
 Values are shown to 0.01 (m or °) and copied in full. Every tool that
 measures between two points (Distance, Stations, Wire to wire, Wire to
 object) also gives the direction from the first point to the second:

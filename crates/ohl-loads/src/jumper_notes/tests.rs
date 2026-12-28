@@ -219,7 +219,7 @@ fn the_structure_loads_say_it_once_per_case() {
 #[test]
 fn a_distance_names_the_clamps_looked_at() {
     let mut line = line();
-    let of = |l: &Line, on: &dyn Fn(&str, &str) -> bool| clearance_note(l, on);
+    let of = |l: &Line, on: &dyn Fn(&str, &str) -> bool| wire_note(l, Computed::Distance, on);
     through(&mut line, "W4");
     assert_eq!(of(&line, &|_, _| true), None);
     (line.jumpers[0].from, line.jumpers[0].to) = (at(1), at(2));
@@ -242,4 +242,79 @@ fn a_distance_names_the_clamps_looked_at() {
     assert_eq!(of(&line, &|_, structure| structure == "T3"), None);
     line.solver.jumper_loads = JumperLoads::Pull;
     assert_eq!(of(&line, &|_, _| true), None);
+}
+
+/// Each result says in its own words what is left out, why it can be unsafe and
+/// what makes it safe, on the same clamps.
+#[test]
+fn every_result_says_it_in_its_own_words() {
+    let mut line = line();
+    (line.jumpers[0].from, line.jumpers[0].to) = (at(1), at(2));
+    let mut said = Vec::new();
+    for (of, words) in [
+        (Computed::Distance, "a distance to the wires"),
+        (Computed::Measured, "what is measured"),
+        (Computed::Field, "the field is larger than shown below"),
+        (Computed::Gradient, "the gradient at the wires"),
+        (Computed::Tension, "a wire can pull harder than computed"),
+        (Computed::Stringing, "harder than the rules allow"),
+        (Computed::TemperatureLimit, "the real limit be lower"),
+    ] {
+        let n = wire_note(&line, of, &|_, _| true).unwrap();
+        for w in [
+            words,
+            "NOT ON THE SAFE SIDE for ",
+            "Left out: ",
+            "Unsafe: ",
+            "Safe: ",
+            "\"The jumper's own pull\" (Project › Criteria › Calculation options)",
+            "): T2 set 1 (J); on tension strings (in a trial ",
+            "): T2 set 2 (J)",
+        ] {
+            assert!(n.contains(w), "{w}: {n}");
+        }
+        assert!(!said.contains(&n), "{n}");
+        said.push(n);
+    }
+    // With their own pull nothing is left out, but of what is found by solving
+    // each section alone, which takes the estimate all the same.
+    line.solver.jumper_loads = JumperLoads::Pull;
+    let own = |of| wire_note(&line, of, &|_, _| true);
+    assert_eq!(own(Computed::Field), None);
+    assert_eq!(own(Computed::Stringing).as_ref(), Some(&said[5]));
+    assert_eq!(own(Computed::TemperatureLimit).as_ref(), Some(&said[6]));
+}
+
+/// Measured on a span: the clamps at its two ends, of its section alone; on a
+/// jumper: those it hangs on, or the jumper it is tapped to.
+#[test]
+fn a_measurement_names_the_clamps_where_it_was_made() {
+    let mut line = line();
+    (line.jumpers[0].from, line.jumpers[0].to) = (at(1), at(2));
+    let mut second = line.jumpers[0].clone();
+    second.id = "K".into();
+    (second.from, second.to) = (at(3), at(5));
+    line.jumpers.push(second.clone());
+    second.id = "L".into();
+    second.from = JumperEnd::Tap {
+        tap: Tap::Jumper {
+            jumper: "K".into(),
+            point: "Q".into(),
+        },
+    };
+    line.jumpers.push(second);
+    let of = |spans: &[(&str, [&str; 2])], jumpers: &[&str]| -> Vec<u32> {
+        let said = measured_note(&line, spans, jumpers).unwrap_or_default();
+        let named = |set: &u32| said.contains(&format!("T2 set {set} ("));
+        [1, 2, 3].into_iter().filter(named).collect()
+    };
+    assert_eq!(of(&[("S", ["T1", "T2"])], &[]), [1]);
+    assert_eq!(of(&[("S", ["T1", "T1"])], &[]), [0; 0]);
+    assert_eq!(of(&[("A", ["T1", "T2"]), ("B", ["T2", "T3"])], &[]), [2, 3]);
+    assert_eq!(of(&[], &["J"]), [1, 2]);
+    assert_eq!(of(&[], &["K"]), [3]);
+    assert_eq!(of(&[], &["L"]), [3]);
+    assert_eq!(of(&[("S", ["T2", "T3"])], &["K"]), [1, 3]);
+    assert_eq!(of(&[], &["gone"]), [0; 0]);
+    assert_eq!(of(&[], &[]), [0; 0]);
 }

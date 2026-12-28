@@ -514,6 +514,49 @@ impl Measurement {
         out
     }
 
+    /// As a click leaves it: with what the estimate of the jumpers' loads
+    /// leaves out where the wires and jumpers picked hang (2026-12-28,
+    /// [`ohl_loads::jumper_notes::measured_note`]). Not while the pointer
+    /// moves: the clamps are looked for in the whole line.
+    #[must_use]
+    pub fn clicked(mut self, model: &Model) -> Self {
+        let (mut spans, mut jumpers) = (Vec::new(), Vec::new());
+        // (The structures at the ends of `span` of `section`.)
+        let ends = |section: &str, span: usize| {
+            let points = &model.line.section_by_id(section)?.points;
+            let ends = points.get(span..)?.get(..2)?;
+            Some([&*ends[0].structure, &*ends[1].structure])
+        };
+        for pick in &self.picks {
+            let span = match &pick.anchor {
+                Anchor::Wire { section, span, .. } => Some((section, Some(*span))),
+                Anchor::SpanPoint { section, label } => {
+                    let points = model.line.section_by_id(section).map(|s| &s.span_points);
+                    let point = points.and_then(|p| p.iter().find(|p| p.label == *label));
+                    Some((section, point.map(|p| p.span)))
+                }
+                Anchor::Jumper { jumper, .. } => {
+                    jumpers.push(jumper.as_str());
+                    None
+                }
+                _ => None,
+            };
+            if let Some((section, Some(span))) = span
+                && let Some(ends) = ends(section, span)
+            {
+                spans.push((section.as_str(), ends));
+            }
+        }
+        if !self.rows.is_empty() {
+            self.notes.extend(ohl_loads::jumper_notes::measured_note(
+                &model.line,
+                &spans,
+                &jumpers,
+            ));
+        }
+        self
+    }
+
     /// As tab-separated text with every value in full: a heading line
     /// (tool, case, the picks) and one line per row.
     pub fn text(&self) -> String {
@@ -1429,7 +1472,7 @@ impl Measuring {
             let picks = std::mem::take(&mut self.picks);
             self.lines.update(model);
             self.done
-                .push(measure(model, &self.lines, kind, &picks, case_name));
+                .push(measure(model, &self.lines, kind, &picks, case_name).clicked(model));
             self.open = true;
         }
         self.live = None;
@@ -3131,6 +3174,53 @@ mod wire_tests {
             },
         )
         .unwrap()
+    }
+
+    /// A click on a wire or a jumper at a clamp whose jumper's load is only
+    /// estimated says so, with every tool; the span beyond and the pointer
+    /// moving do not.
+    #[test]
+    fn a_measurement_says_the_clamps_with_an_estimated_jumper() {
+        let m = crate::tests::synthetic();
+        let case = m.cases[0].case.name.clone();
+        let on = |section: &str, span: usize| {
+            let anchor = Anchor::Wire {
+                section: section.into(),
+                span,
+                fraction: 0.4,
+            };
+            pick_of(&m, 0, &anchor).unwrap()
+        };
+        let jumper = Anchor::Jumper {
+            jumper: "J-T3-branch".into(),
+            fraction: 0.5,
+        };
+        let jumper = pick_of(&m, 0, &jumper).unwrap();
+        let mut w = Measuring::default();
+        let mut said = |kind: Kind, picks: &[&Pick]| {
+            for p in picks {
+                w.hover(&m, kind, &case, Some((*p).clone()));
+                let live = w.live.iter().flat_map(|l| &l.notes);
+                assert!(!live.clone().any(|n| n.contains("estimated")), "{kind:?}");
+                w.click(&m, kind, &case, (*p).clone()).unwrap();
+            }
+            let notes = &w.done.last().unwrap().notes;
+            let of = |n: &&String| {
+                n.starts_with("NOT ON THE SAFE SIDE for what is measured") && n.contains("T3 set")
+            };
+            notes.iter().filter(of).count()
+        };
+        // (S3 leaves T3, where the jumper hangs, by T6 to T7.)
+        let (near, beyond) = (on("S3", 0), on("S3", 1));
+        for kind in [Kind::Height, Kind::Clearance] {
+            assert_eq!(said(kind, &[&near]), 1, "{kind:?}");
+            assert_eq!(said(kind, &[&jumper]), 1, "{kind:?}");
+            assert_eq!(said(kind, &[&beyond]), 0, "{kind:?}");
+        }
+        for kind in [Kind::Distance, Kind::WireToWire, Kind::Stations] {
+            assert_eq!(said(kind, &[&beyond, &jumper]), 1, "{kind:?}");
+        }
+        assert_eq!(said(Kind::Angle, &[&beyond, &near, &beyond]), 1);
     }
 
     #[test]

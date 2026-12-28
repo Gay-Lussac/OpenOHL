@@ -297,7 +297,10 @@ From the [theory](../theory/thermal.md):
   estimated** (the default; said since 2026-12-28, the clamps named): at a
   clamp hanging on strings with a jumper on it the wires can hang lower than
   computed, so the limit can be lower ([how
-  much](../theory/clearances.md#the-jumpers-loads-estimated)). Safe: *The
-  jumper's own pull* ([Calculation options](calculation-options.md#jumpers-on-the-clamps)).
+  much](../theory/clearances.md#the-jumpers-loads-estimated)). The search
+  solves each section alone and takes the estimate even where *The jumper's
+  own pull* is chosen, so it is said then too. Safe: the clearance check with
+  the limit's temperature as a weather case and *The jumper's own pull*
+  ([Calculation options](calculation-options.md#jumpers-on-the-clamps)).
 - **Simplification**: the heat capacity estimated from the wire's
   materials (Step change only).

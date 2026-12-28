@@ -12,7 +12,7 @@
 //! - the model of the bimetallic wires ([`ohl_line::bimetallic_notes`]:
 //!   the sag; [`lowest_tension`]: the tension, of a check of forces);
 //! - the jumpers' loads on their clamps estimated, for a check that measures
-//!   from or to the wires ([`ohl_loads::jumper_notes::clearance_note`]);
+//!   from or to the wires ([`ohl_loads::jumper_notes::wire_note`]);
 //! - a local wind or ice factor below 1 ([`low_factors`]);
 //! - a string whose insulator assembly is not in the library
 //!   ([`missing_insulators`]);
@@ -36,8 +36,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use ohl_line::condition::Condition;
 use ohl_line::solve::SectionShape;
 use ohl_line::{Line, Section};
+use ohl_loads::jumper_notes::wire_note;
 
 use crate::calculation::Calc;
+
+pub use ohl_loads::jumper_notes::Computed;
 
 /// The most sections or strings a note names (the others: counted).
 const NAMED: usize = 8;
@@ -65,6 +68,9 @@ pub struct Check<'a> {
     pub sections: Option<&'a BTreeSet<String>>,
     /// The structures it looks at (none: every one of its sections').
     pub structures: Option<&'a BTreeSet<String>>,
+    /// What it finds from the wires, for the words of the jumpers' estimated
+    /// loads (where it measures from or to them).
+    pub finds: Computed,
 }
 
 impl<'a> Check<'a> {
@@ -78,6 +84,7 @@ impl<'a> Check<'a> {
             forces: false,
             sections: None,
             structures: None,
+            finds: Computed::Distance,
         }
     }
 
@@ -90,6 +97,7 @@ impl<'a> Check<'a> {
         forces: false,
         sections: None,
         structures: None,
+        finds: Computed::Distance,
     };
 
     /// A check of `own`, the structures rigid said in its words.
@@ -110,6 +118,7 @@ impl<'a> Check<'a> {
         forces: true,
         sections: None,
         structures: None,
+        finds: Computed::Distance,
     };
 
     /// Whether it measures from or to the wires (a check of forces does not,
@@ -247,7 +256,7 @@ pub fn of<'a>(
     if check.measures() {
         let solved = shapes.iter().map(|s| s.section.as_str()).collect();
         let on = |id: &str, at: &str| check.looks_at(&solved, id, at);
-        out.extend(ohl_loads::jumper_notes::clearance_note(line, &on));
+        out.extend(wire_note(line, check.finds, &on));
     }
     if let Some(library) = library {
         out.extend(ohl_line::bimetallic_notes(line, library));

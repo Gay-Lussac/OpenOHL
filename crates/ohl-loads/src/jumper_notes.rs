@@ -11,15 +11,16 @@
 //! a clamp hanging on strings then swings elsewhere and its strings carry
 //! another force, and what a string or post along the jumper does not take is
 //! missing at its ends. [`estimate_note`] says both, for the string check and
-//! the structure loads; [`clearance_note`] what the clamps' place means for a
-//! distance to a wire there. [`fixed_point_note`]: a jumper held by a string given
-//! by coordinates, which hangs on no structure.
+//! the structure loads; [`wire_note`] what the clamps' place means for what is
+//! computed from the wires there ([`Computed`]: a distance, a field, a tension),
+//! [`measured_note`] for a measurement. [`fixed_point_note`]: a jumper held by a
+//! string given by coordinates, which hangs on no structure.
 //!
 //! Words only: no number is changed by them.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use ohl_line::{Jumper, JumperLoads, Line, SectionPoint, Structure};
+use ohl_line::{Jumper, JumperEnd, JumperLoads, Line, SectionPoint, Structure, Tap};
 
 /// The most clamps or jumpers a list names (the others: counted).
 const NAMED: usize = 10;
@@ -33,6 +34,12 @@ const SUSPENSION_OFF: &str =
 const TENSION_OFF: &str = "up to 3 cm at 20 kN; on a slack span of 1 kN the wire 26 cm lower, \
      39 cm higher or 30 cm sideways, the jumper 79, 51 and 58 cm, and 38 cm nearer to the \
      structure";
+
+/// How much harder the wires pull at a clamp on suspension strings, in words.
+const TENSION_AT_SUSPENSION: &str = "less than 0.1 % harder";
+
+/// The same on tension strings.
+const TENSION_AT_TENSION: &str = "up to 0.4 % harder at 20 kN, 1 % on a slack span of 1 kN";
 
 /// `names` in a list, [`NAMED`] at most.
 fn list(mut names: Vec<String>) -> String {
@@ -62,15 +69,24 @@ fn hangs(structure: &Structure, label: &str) -> bool {
 /// riser always has its own.
 fn estimated(line: &Line) -> impl Iterator<Item = &Jumper> {
     let estimate = line.solver.jumper_loads == JumperLoads::Estimate;
-    (line.jumpers.iter()).filter(move |j| estimate && j.tension.is_none())
+    without_tension(line).filter(move |_| estimate)
 }
 
-/// The hanging clamps of `line` with an estimated jumper on them, those of a
+/// The jumpers of `line` but the risers.
+fn without_tension(line: &Line) -> impl Iterator<Item = &Jumper> {
+    line.jumpers.iter().filter(|j| j.tension.is_none())
+}
+
+/// The hanging clamps of `line` with one of `jumpers` on them, those of a
 /// section at a structure `on` holds for: where one ends, or whose wire point
 /// its helping string hangs from.
-fn clamps<'a>(line: &'a Line, on: &dyn Fn(&str, &str) -> bool) -> Clamps<'a> {
+fn clamps<'a>(
+    line: &'a Line,
+    jumpers: impl Iterator<Item = &'a Jumper>,
+    on: &dyn Fn(&str, &str) -> bool,
+) -> Clamps<'a> {
     let mut out = Clamps::default();
-    let mut jumpers = estimated(line).peekable();
+    let mut jumpers = jumpers.peekable();
     if jumpers.peek().is_none() {
         return out;
     }
@@ -137,42 +153,203 @@ fn named(of: BTreeMap<(&str, u32), Vec<&str>>) -> String {
     list(of.into_iter().map(one).collect())
 }
 
-/// What the estimate of the jumpers' loads leaves out of a distance from or to
-/// a wire or a jumper, NOT ON THE SAFE SIDE, in one note: the clamps on strings
-/// that carry a jumper, those of a section at a structure `on` holds for (its
-/// id, the structure's). None: no such clamp, or the line takes the jumpers'
-/// own pull.
+/// What is computed from the wires, for what the place of their clamps means
+/// to it ([`wire_note`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Computed {
+    /// A distance from or to a wire or a jumper, checked.
+    Distance,
+    /// What a measuring tool measures at a wire or a jumper.
+    Measured,
+    /// The electric or the magnetic field around the line.
+    Field,
+    /// The electric field at the surface of the wires (its gradient).
+    Gradient,
+    /// The tension of a wire, checked.
+    Tension,
+    /// The stringing found that keeps the limits of the tensions. Each section
+    /// solved alone, by the estimate whatever the line asks for: said also with
+    /// the jumpers' own pull.
+    Stringing,
+    /// The highest temperature found that keeps the clearances: as
+    /// [`Computed::Stringing`].
+    TemperatureLimit,
+}
+
+/// What makes a result safe, in words.
+const OWN_PULL: &str = "\"The jumper's own pull\" (Project › Criteria › Calculation options)";
+
+/// How a result says it: what it is, why it can be unsafe, how much on
+/// suspension strings and on tension strings (in the trials of the theory).
+struct Words {
+    of: &'static str,
+    unsafe_for: &'static str,
+    suspension: &'static str,
+    tension: &'static str,
+}
+
+impl Computed {
+    /// Whether it is found by solving each section alone, trial by trial: with
+    /// the jumpers' estimated loads whatever the line asks for, so that the
+    /// jumpers' own pull does not make it safe, but a check of what was found.
+    fn alone(self) -> bool {
+        matches!(self, Self::Stringing | Self::TemperatureLimit)
+    }
+
+    /// The check that makes a result found by trials ([`Self::alone`]) safe.
+    fn safe(self) -> String {
+        let check = match self {
+            Self::Stringing => "Checks › Wire tensions with the stringings found",
+            Self::TemperatureLimit => {
+                "the clearance check with the limit's temperature as a weather case"
+            }
+            _ => return OWN_PULL.to_owned(),
+        };
+        format!("{check} and {OWN_PULL}, which the trials here do not take")
+    }
+
+    fn words(self) -> Words {
+        match self {
+            Self::Distance => Words {
+                of: "a distance to the wires and jumpers at the clamps below",
+                unsafe_for: "they can hang lower or higher, swing further out or come nearer to \
+                             the structure or another wire than computed",
+                suspension: SUSPENSION_OFF,
+                tension: TENSION_OFF,
+            },
+            Self::Measured => Words {
+                of: "what is measured at the wires and jumpers of the clamps below",
+                unsafe_for: "they can hang lower or higher or further to a side than where they \
+                             were measured, and a distance to them be smaller",
+                suspension: SUSPENSION_OFF,
+                tension: TENSION_OFF,
+            },
+            Self::Field => Words {
+                of: "the field near the clamps below",
+                unsafe_for: "the field is larger than shown below a wire or jumper that hangs \
+                             lower, and beside one that swings further out",
+                suspension: "with the wires 10 m above the ground the electric field up to 2 % \
+                             larger 1 m above it, the magnetic field 0.3 %",
+                tension: "with the wires 10 m above the ground either field up to 0.2 % larger \
+                          1 m above it at 20 kN, 8 % on a slack span of 1 kN",
+            },
+            Self::Gradient => Words {
+                of: "the gradient at the wires of the clamps below",
+                unsafe_for: "it is a little larger than shown on a wire that hangs lower or \
+                             comes nearer to another",
+                suspension: "up to 0.1 % larger",
+                tension: "up to 0.1 % larger at 20 kN, 0.4 % on a slack span of 1 kN",
+            },
+            Self::Tension => Words {
+                of: "the tension of the wires at the clamps below",
+                unsafe_for: "a wire can pull harder than computed",
+                suspension: TENSION_AT_SUSPENSION,
+                tension: TENSION_AT_TENSION,
+            },
+            Self::Stringing => Words {
+                of: "the stringing found of the wires at the clamps below",
+                unsafe_for: "strung so, a wire can pull harder than the rules allow",
+                suspension: TENSION_AT_SUSPENSION,
+                tension: TENSION_AT_TENSION,
+            },
+            Self::TemperatureLimit => Words {
+                of: "the temperature limit of the wires at the clamps below",
+                unsafe_for: "a wire can hang lower, or nearer to what it crosses, than in the \
+                             trials, and the real limit be lower",
+                suspension: SUSPENSION_OFF,
+                tension: TENSION_OFF,
+            },
+        }
+    }
+
+    /// The note on the clamps `of`; none without one.
+    fn note(self, of: Clamps<'_>) -> Option<String> {
+        let words = self.words();
+        let kinds = [
+            ("on suspension strings", words.suspension, of.suspension),
+            ("on tension strings", words.tension, of.tension),
+        ];
+        let hanging: Vec<String> = (kinds.into_iter())
+            .filter(|(.., of)| !of.is_empty())
+            .map(|(on, off, of)| format!("{on} (in a trial {off}): {}", named(of)))
+            .collect();
+        (!hanging.is_empty()).then(|| {
+            format!(
+                "NOT ON THE SAFE SIDE for {}: the jumpers' loads on them are estimated. Left out: \
+                 the jumper's tension and stiffness, which move a clamp hanging on strings, the \
+                 wire of its spans and the jumper. Unsafe: {}. Safe: {}. {}{}",
+                words.of,
+                words.unsafe_for,
+                self.safe(),
+                hanging[0][..1].to_uppercase(),
+                &hanging.join("; ")[1..]
+            )
+        })
+    }
+}
+
+/// What the estimate of the jumpers' loads leaves out of `result`, NOT ON THE
+/// SAFE SIDE, in one note: the clamps on strings that carry a jumper, those of
+/// a section at a structure `on` holds for (its id, the structure's). None: no
+/// such clamp, or the line takes the jumpers' own pull (a result found by
+/// solving each section alone does not: said then too). With parameters per
+/// route: the jumpers on routes that take the estimate.
 ///
-/// The sizes are those of the trial in the theory (invented line, 500 Pa): not
-/// how far the clamp moves, but the wires of its spans and the jumper.
+/// The sizes are those of the trials in the theory (invented lines, 500 Pa):
+/// not how far the clamp moves, but what it changes of the result.
 ///
 /// Expected cost: one walk through the sections and the jumpers.
-pub fn clearance_note(line: &Line, on: &dyn Fn(&str, &str) -> bool) -> Option<String> {
+pub fn wire_note(line: &Line, result: Computed, on: &dyn Fn(&str, &str) -> bool) -> Option<String> {
+    if result.alone() {
+        return result.note(clamps(line, without_tension(line), on));
+    }
     let line = &*crate::jumper_sets::with_loads(line, JumperLoads::Estimate)?;
-    let Clamps {
-        suspension,
-        tension,
-    } = clamps(line, on);
-    let kinds = [
-        ("on suspension strings", SUSPENSION_OFF, suspension),
-        ("on tension strings", TENSION_OFF, tension),
-    ];
-    let hanging: Vec<String> = (kinds.into_iter())
-        .filter(|(.., of)| !of.is_empty())
-        .map(|(on, off, of)| format!("{on} (in a trial {off}): {}", named(of)))
-        .collect();
-    (!hanging.is_empty()).then(|| {
-        format!(
-            "NOT ON THE SAFE SIDE for a distance to the wires and jumpers at the clamps below: the \
-             jumpers' loads on them are estimated. Left out: the jumper's tension and stiffness, \
-             which move a clamp hanging on strings, the wire of its spans and the jumper. Unsafe: \
-             they can hang lower or higher, swing further out or come nearer to the structure or \
-             another wire than computed. Safe: \"The jumper's own pull\" (Project › Criteria › \
-             Calculation options). {}{}",
-            hanging[0][..1].to_uppercase(),
-            &hanging.join("; ")[1..]
-        )
-    })
+    result.note(clamps(line, estimated(line), on))
+}
+
+/// [`wire_note`] of a measurement at `spans` (the section's id, the structures
+/// at the span's ends) and at the jumpers with the ids `on_jumpers`: the clamps
+/// of those spans and those these jumpers hang on, or a jumper or span they
+/// are tapped to.
+///
+/// Expected cost: as [`wire_note`], twice.
+pub fn measured_note(
+    line: &Line,
+    spans: &[(&str, [&str; 2])],
+    on_jumpers: &[&str],
+) -> Option<String> {
+    let mut jumpers: Vec<&str> = on_jumpers.to_vec();
+    let mut sections: Vec<&str> = Vec::new();
+    let mut k = 0;
+    while let Some(&id) = jumpers.get(k) {
+        k += 1;
+        let Some(jumper) = line.jumpers.iter().find(|j| j.id == id) else {
+            continue;
+        };
+        for end in [&jumper.from, &jumper.to] {
+            match end {
+                JumperEnd::Tap {
+                    tap: Tap::Jumper { jumper, .. },
+                } if !jumpers.contains(&jumper.as_str()) => jumpers.push(jumper),
+                JumperEnd::Tap { tap: Tap::Span(at) } => sections.push(&at.section),
+                _ => {}
+            }
+        }
+    }
+    let line = &*crate::jumper_sets::with_loads(line, JumperLoads::Estimate)?;
+    let mut out = clamps(line, estimated(line), &|section, structure| {
+        sections.contains(&section)
+            || (spans.iter()).any(|(id, ends)| *id == section && ends.contains(&structure))
+    });
+    if !jumpers.is_empty() {
+        let mut own = clamps(line, estimated(line), &|_, _| true);
+        for of in [&mut own.suspension, &mut own.tension] {
+            of.retain(|_, on| on.iter().any(|j| jumpers.contains(j)));
+        }
+        out.suspension.extend(own.suspension);
+        out.tension.extend(own.tension);
+    }
+    Computed::Measured.note(out)
 }
 
 /// The estimated jumpers of `line` passing through a string or post, with a
@@ -181,7 +358,7 @@ fn held_on_their_way<'a>(line: &'a Line, at: &dyn Fn(&str) -> bool) -> Vec<&'a s
     estimated(line)
         .filter(|j| !j.supports().is_empty() || j.support().is_some())
         .filter(|j| {
-            let on = |e: &ohl_line::JumperEnd| e.structure().is_none_or(at);
+            let on = |e: &JumperEnd| e.structure().is_none_or(at);
             on(&j.from) || on(&j.to)
         })
         .map(|j| j.id.as_str())
@@ -204,7 +381,7 @@ pub fn estimate_note(line: &Line, at: &dyn Fn(&str) -> bool) -> Option<String> {
     let Clamps {
         suspension,
         tension,
-    } = clamps(line, &|_, structure| at(structure));
+    } = clamps(line, estimated(line), &|_, structure| at(structure));
     let kinds = [
         ("on suspension strings", "8 cm and 3 %", suspension),
         (

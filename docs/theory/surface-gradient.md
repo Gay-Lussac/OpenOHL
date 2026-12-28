@@ -282,6 +282,12 @@ in a source that could be read (to add).
   cut's own wire heights are taken, so the sag is seen; the terrain
   across the line is not (a bank closer to the wires raises it a
   little): not conservative there, negligible elsewhere.
+- **The jumpers' loads estimated** (the default): at a clamp on strings the
+  jumper's tension and stiffness are left out, so a wire can hang lower or
+  nearer to another than computed. **NOT ON THE SAFE SIDE**, the clamps named
+  in the result (since 2026-12-28); in a trial 0.1 %, 0.4 % on a slack span
+  ([table](clearances.md#what-it-changes-of-the-fields-the-tensions-and-a-measurement)).
+  Safe: *The jumper's own pull*.
 - **2D: infinite, straight, parallel wires** at the cross-section's
   heights. At mid-span exact for the purpose. At the spans' ends the
   wires are not parallel and meet insulators, jumpers and the structure:

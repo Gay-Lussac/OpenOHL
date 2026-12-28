@@ -38,6 +38,18 @@ so a distance to a wire is the distance to its surface: exact for a
 cylinder of radius \\( r \\) around that axis. A wire whose type is not
 in the library is taken at its axis (\\( r = 0 \\)), said in the details.
 
+**NOT ON THE SAFE SIDE — a wire or jumper at a clamp whose jumper's load is
+estimated** (the default; said in the details since 2026-12-28). *What is left
+out:* the jumper's tension and stiffness, which move a clamp hanging on
+strings, the wires of its spans and the jumper. *Why it can be unsafe:* they can
+hang lower, higher or further to a side than where they were measured, and a
+distance to them be smaller ([how
+much](clearances.md#the-jumpers-loads-estimated)). *What makes it safe:* *The
+jumper's own pull* (Project › Criteria › Calculation options). Named are the
+clamps at the two ends of the span picked and those a jumper picked hangs on, or
+the jumper or section it is tapped to; not a wire point *as placed*, which
+does not move.
+
 ## Direction: bearing and elevation
 
 Between two points \\( p \\) and \\( q \\), with

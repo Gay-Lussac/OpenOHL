@@ -15,6 +15,7 @@ use std::collections::HashSet;
 use ohl_line::condition::Condition;
 use ohl_line::solve::SectionShape;
 use ohl_line::{Line, Section};
+use ohl_loads::jumper_notes::{Computed, wire_note};
 use ohl_weather::WeatherCase;
 
 use super::{
@@ -116,6 +117,13 @@ pub fn of_field<'a>(
         ));
     }
     out.extend(before_creep(line, library, solved, lower));
+    let taken: HashSet<&str> = shapes.iter().map(|s| s.section.as_str()).collect();
+    let on = |id: &str, _: &str| taken.is_empty() || taken.contains(id);
+    let result = match at {
+        FieldAt::Around => Computed::Field,
+        FieldAt::Wires => Computed::Gradient,
+    };
+    out.extend(wire_note(line, result, &on));
     let several = if every_set {
         Vec::new()
     } else {
@@ -415,5 +423,39 @@ mod tests {
                 .any(|n| n.starts_with("NOT ON THE SAFE SIDE: more sag") && n.contains("larger")),
             "{own:?}"
         );
+    }
+
+    /// A jumper on a clamp hanging on strings, its load estimated: said in a
+    /// field's words, for the sections solved.
+    #[test]
+    fn a_field_says_the_clamps_with_an_estimated_jumper() {
+        let (mut line, still) = (line(), case(0.0, 0.0));
+        let jumper = r#"{"id": "J", "cable": "acsr-drake-26-7", "length": 6.0,
+            "from": {"structure": "T2", "set": 1}, "to": {"structure": "T3", "set": 1}}"#;
+        line.jumpers.push(serde_json::from_str(jumper).unwrap());
+        for (at, words) in [
+            (FieldAt::Around, "for the field near the clamps"),
+            (FieldAt::Wires, "for the gradient at the wires"),
+        ] {
+            let mut said = notes(&line, &still, at);
+            said.retain(|n| n.contains("T2 set 1 (J)"));
+            assert_eq!(said.len(), 1, "{said:?}");
+            assert!(said[0].contains(words), "{said:?}");
+            whole(&said[0]);
+        }
+        line.structures[1].strings[0].stiffness = Some(5e7);
+        let shapes: Vec<SectionShape> = ohl_line::solve::solve_line(&line, &library(), &still)
+            .into_iter()
+            .map(Result::unwrap)
+            .collect();
+        let of = |shapes: &[SectionShape]| {
+            let calc = |_: &Section| (&still, None);
+            let n = of_field(&line, &library(), shapes, &calc, FieldAt::Around, false);
+            n.iter().any(|n| n.contains("T2 set 1 (J)"))
+        };
+        assert!(of(&shapes));
+        let mut other = shapes[0].clone();
+        other.section = "other".into();
+        assert!(!of(&[other]));
     }
 }

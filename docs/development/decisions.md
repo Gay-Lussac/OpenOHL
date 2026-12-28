@@ -8,6 +8,23 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (the jumpers' loads: said with the fields, the tensions and a measurement)
+
+Built, in active development (not approved yet).
+[Theory](../theory/clearances.md#what-it-changes-of-the-fields-the-tensions-and-a-measurement). No number changes.
+
+- **The clamps whose jumpers' loads are estimated are named** by the electric and the magnetic field, the gradient at the wires, the
+  wire tension check, sag to limits and the measuring tools too, each in words that fit what it computes: a field is larger below a
+  wire that hangs lower, a wire can pull harder than the rules allow, a distance be smaller than measured.
+- **Measured on an invented line:** near a clamp the electric field up to 2 % larger on suspension strings and 8 % on a slack span, the
+  wire's tension 1 % on that span, the gradient 0.4 %. At tension strings of 300 m at 20 kN nothing above 0.2 %;
+  on a line modelled from open data the tension at most 0.35 %.
+- **Sag to limits and the temperature limit take the estimate whatever is chosen,** since they solve each section alone. The temperature
+  limit called *The jumper's own pull* safe, and with it said nothing. Now both say it with either choice, and that safe is the
+  check of what they found with *The jumper's own pull*.
+- **A measurement says it with the click,** for the clamps at the ends of the span picked and those a jumper picked hangs on, not
+  while the value follows the pointer. The values kept in the project show no notes, as before.
+
 ## 2026-12-28 (OHL-Structure's results: the notes in red are counted at the top)
 
 Built, in active development (not approved yet). [Guide](../user-guide/structure-results.md#what-it-shows).

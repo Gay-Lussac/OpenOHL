@@ -69,7 +69,7 @@ and the server's checks alike:
 | the structures rigid | always | every check that does not take the calculation level, each in its own words ([below](#the-structures-rigid-by-check)) |
 | the bimetallic model | a wire type with a core | every check ([Sag-tension](sagtension.md)) |
 | the lowest tension | a section is past the knee point of its wire, computed with outer strands that take compression | the checks of forces: wire tensions, string checks, structure loads. **NOT ON THE SAFE SIDE** (since 2026-12-25; before, not said): that model gives the largest sag but the lowest tension; safe is the check once more with a bird cage, the worse of the two kept |
-| the jumpers' loads estimated | a clamp hanging on strings carries a jumper, with *An estimate* for the jumpers on the clamps (the default) | every check that measures from or to the wires, the clamps of the structures and sections it looks at named, **NOT ON THE SAFE SIDE** (since 2026-12-28; before, not said): [how much](#the-jumpers-loads-estimated) |
+| the jumpers' loads estimated | a clamp hanging on strings carries a jumper, with *An estimate* for the jumpers on the clamps (the default) | every check that measures from or to the wires, the clamps of the structures and sections it looks at named, **NOT ON THE SAFE SIDE** (since 2026-12-28; before, not said): [how much](#the-jumpers-loads-estimated). The fields, the wire tensions, sag to limits and the measuring tools say it in [words of their own](#what-it-changes-of-the-fields-the-tensions-and-a-measurement) |
 | a local wind or ice factor below 1 | a span has one | every check, the spans named |
 | an insulator assembly not in the library | a string names one and has no weight or wind area of its own | every check: **NOT CHECKED, NOT ON THE SAFE SIDE**; the sections and jumpers it holds are refused (since 2026-12-24; before, solved without its weight and wind) |
 | a string without a weight, or without a wind area | neither the string nor its assembly gives one: computed with zero | every check, the strings named, **NOT ON THE SAFE SIDE** (since 2026-12-25; before, not said): what is left out, which side it is unsafe for and what makes it safe ([a string without a weight or a wind area](../user-guide/structure-library.md#a-string-without-a-weight-or-a-wind-area)). Not for a weight the solve estimates (a lone string at a dead end) |
@@ -124,6 +124,57 @@ upright 3 m beside, wire or jumper, the larger. A distance between two
 wires can change by both. The jumpers are 9.2 m long at the tension
 strings, with their estimated bending stiffness and without; the larger is
 given.
+
+#### What it changes of the fields, the tensions and a measurement
+
+The same clamps are named, **NOT ON THE SAFE SIDE**, each time with what is
+left out (the jumper's tension and stiffness), but the unsafe side is another
+one:
+
+| Result | What can be unsafe | Which clamps |
+|---|---|---|
+| the electric and the magnetic field ([windows](magnetic-field.md#what-is-left-out), `ohl electrical`) | below a wire or jumper that hangs lower the field is larger than shown, and beside one that swings further out | those of the sections solved |
+| the gradient at the wires | a little larger on a wire that hangs lower or comes nearer to another | the same |
+| the [wire tensions](wire-tensions.md) | a wire can pull harder than computed | those at the spans a rule checks |
+| [sag to limits](sagtension.md#sag-to-limits-on-the-line) | strung as found, a wire can pull harder than the rules allow | those of the sections sagged |
+| the [temperature limit](thermal.md#maximum-operating-temperature-from-clearance) | a wire can hang lower, or nearer to what it crosses, than in the trials: the real limit is lower | those of the sections searched |
+| a [measurement](measurements.md) | the wire or jumper can hang lower, higher or further to a side than where it was measured, and a distance to it be smaller | those at the ends of the spans picked, and those a jumper picked hangs on |
+
+*What makes it safe:* *The jumper's own pull*. Not enough for two of them:
+**sag to limits** and the **temperature limit** solve each section alone, some
+twenty to forty times, and take the estimate whatever is chosen, so the
+note is there with either choice. Safe is the check of what they found, with
+*The jumper's own pull*: Checks › Wire tensions with the stringings found, the
+clearance check with the limit's temperature as a weather case.
+
+*How much*, on the same invented line, the pull against the estimate, in %
+larger (0: less than 0.05 %). The fields: three phases 8 m apart at
+110 kV and 500 A, their clamps 10 m above flat ground, 1 m above it around the
+clamp, at the point that changes most among those with at least 30 % of the
+largest value; the worst of four weather cases (60 °C, 500 Pa from either side,
+300 Pa on 20 N/m of ice). The tensions: the worst of six.
+
+| The jumper hangs from | Electric field | Magnetic field | Gradient | Tension of the wire |
+|---|---|---|---|---|
+| a suspension clamp, to a fixed point | 1.1 | 0.2 | 0.1 | 0 |
+| the same, through a string | 1.9 | 0.3 | 0.1 | 0 |
+| a string below the conductor's suspension clamp | 0.9 | 0.2 | 0 | 0 |
+| two tension strings, spans of 300 m at 20 kN | 0 | 0 | 0 | 0 |
+| the same, through a string | 0.2 | 0.1 | 0 | 0 |
+| spans of 100 m at 5 kN, through a string | 0.5 | 0.4 | 0.1 | 0.2 |
+| a slack span, 50 m at 2 kN | 0.5 | 0.3 | 0 | 0.8 |
+| the same, through a string | 2.8 | 1.5 | 0.2 | 0.8 |
+| a slack span, 50 m at 1 kN | 2.5 | 2.2 | 0.1 | 1.0 |
+| the same, through a string | 8.0 | 7.5 | 0.4 | 0.6 |
+| a tap on a span, or on another jumper | 0 | 0 | 0 | 0 |
+
+The largest value near the clamp rises less: by 6.3 % at most. With the clamps
+30 m above the ground the fields change by 5.7 % and 1.1 % at most. The tension also falls:
+by up to 8.5 % on the slack span through a string. On a line modelled from open
+data (78 structures, 533 jumpers, the same six weather cases) the
+tension rises by at most 0.35 % on a span between tension strings and by 0.03 % in a section
+with suspension strings. Strung as **sag to limits** finds it, a
+wire pulls up to 0.8 % above the limit on the slack span and 0.01 % at 300 m.
 
 ### The structures rigid, by check
 

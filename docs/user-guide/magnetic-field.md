@@ -549,7 +549,9 @@ unsafe and what makes it safe:
   structures rigid (always), a bimetallic model whose hot sag is not the
   largest, a local wind or ice factor below 1, a string without a weight or a
   wind area where it lets the wires hang lower or swing further, wires computed
-  before their creep ([theory](../theory/magnetic-field.md#what-is-left-out)).
+  before their creep, and the clamps on strings whose jumpers' loads are
+  estimated (since 2026-12-28; near them the field was up to 0.3 % larger in a
+  trial, 8 % on a slack span) ([theory](../theory/magnetic-field.md#what-is-left-out)).
 - **Balanced currents** (the default) hold no net current: the result
   says **NOT ON THE SAFE SIDE far from the line** — a net current's field
   falls off only as 1/d and governs there. Give the currents per phase

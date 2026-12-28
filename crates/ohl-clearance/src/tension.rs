@@ -31,8 +31,11 @@
 //! No factor is built in: the factors are the user's or a design code
 //! plugin's preset (a preset with `checks = ["tension"]`).
 
+use std::collections::HashSet;
+
 use ohl_line::Line;
 use ohl_line::solve::SectionShape;
+use ohl_loads::jumper_notes::{Computed, wire_note};
 
 /// What a tension rule compares with its limit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -584,6 +587,7 @@ pub fn check(
         ),
         ..TensionReport::default()
     };
+    let of_the_solve = report.notes.len();
     // The suspension strings the wire lifts in the cases checked
     // (2026-12-17), one note.
     report
@@ -646,6 +650,22 @@ pub fn check(
         }
     }
     report.rows.sort_by(|a, b| b.usage.total_cmp(&a.usage));
+    // The clamps of the spans checked whose jumpers' loads are estimated,
+    // after what the solve leaves out.
+    let spans: HashSet<(&str, usize)> = (report.rows.iter())
+        .map(|r| (r.section.as_str(), r.span))
+        .collect();
+    let checked: HashSet<(&str, &str)> = (line.sections.iter())
+        .flat_map(|s| {
+            let ends = s.points.windows(2).enumerate();
+            ends.filter(|(k, _)| spans.contains(&(s.id.as_str(), *k)))
+                .flat_map(|(_, ends)| ends.iter().map(|p| (s.id.as_str(), p.structure.as_str())))
+        })
+        .collect();
+    let clamps = wire_note(line, Computed::Tension, &|section, at| {
+        checked.contains(&(section, at))
+    });
+    report.notes.splice(of_the_solve..of_the_solve, clamps);
     report
 }
 
@@ -854,6 +874,9 @@ pub fn sag_to_limits(
         }
     }
     out.notes.extend(rigid_trials(line.solver.structures));
+    let asked: HashSet<&str> = sections.iter().map(String::as_str).collect();
+    let on = |section: &str, _: &str| asked.is_empty() || asked.contains(section);
+    out.notes.extend(wire_note(line, Computed::Stringing, &on));
     for section in &line.sections {
         if !sections.is_empty() && !sections.contains(&section.id) {
             continue;
@@ -1471,6 +1494,55 @@ mod sag_tests {
 
     fn budget() -> ohl_core::budget::Budget {
         ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(120))
+    }
+
+    /// The clamps whose jumpers' loads are estimated: said with the tensions
+    /// of the spans checked and with the stringing found of the sections asked
+    /// for, each in its own words; with the jumpers' own pull only with the
+    /// stringing, whose trials do not take it.
+    #[test]
+    fn the_clamps_with_an_estimated_jumper_are_said() {
+        let (mut line, library) = example();
+        let case = ohl_weather::WeatherCase::still("everyday", Temperature::from_celsius(15.0));
+        let shapes: Vec<SectionShape> = ohl_line::solve::solve_line(&line, &library, &case)
+            .into_iter()
+            .map(Result::unwrap)
+            .collect();
+        let said = |notes: &[String], words: &str| -> Option<String> {
+            let mut of = notes.iter().filter(|n| n.contains(words));
+            let one = of.next().cloned();
+            assert!(of.next().is_none(), "{notes:?}");
+            one
+        };
+        let checked = |line: &Line, shapes: &[SectionShape]| {
+            let rules = [TensionRule {
+                factor: 0.2,
+                ..TensionRule::blank("invented")
+            }];
+            let solved = [("everyday", None, shapes)];
+            let r = check(line, &library, &solved, &rules, &Default::default());
+            said(&r.notes, "for the tension of the wires at the clamps")
+        };
+        let all = checked(&line, &shapes).unwrap();
+        assert!(all.contains("pull harder than computed"), "{all}");
+        assert!(all.contains("on tension strings"), "{all}");
+        // One section alone: fewer clamps, or none.
+        let one = checked(&line, &shapes[..1]);
+        assert!(one.is_none_or(|n| n.len() < all.len()));
+        assert_eq!(checked(&line, &[]), None);
+        let found = |line: &Line, sections: &[String]| {
+            let of = (&Default::default(), &budget());
+            let r = sag_to_limits(line, &library, &[], &[], sections, of.0, of.1);
+            said(&r.notes, "for the stringing found")
+        };
+        let ids: Vec<String> = line.sections.iter().map(|s| s.id.clone()).collect();
+        let every = found(&line, &[]).unwrap();
+        assert!(every.contains("than the rules allow"), "{every}");
+        assert_eq!(found(&line, &ids).as_ref(), Some(&every));
+        assert_eq!(found(&line, &["gone".into()]), None);
+        line.solver.jumper_loads = ohl_line::JumperLoads::Pull;
+        assert_eq!(checked(&line, &shapes), None);
+        assert_eq!(found(&line, &[]), Some(every));
     }
 
     /// By hand: a limit on the horizontal tension in the stringing state
