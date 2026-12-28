@@ -212,7 +212,7 @@ Read it from the top:
 | *To settle: 3* | All that is open. The third: nobody has confirmed that this ground is the one under the structure. |
 | *NOT ON THE SAFE SIDE here: 7* | Where the answer may be too good, because of what you gave or did not give. |
 | *of the structure's loads: 2* | The same, because of how the pylon was calculated. That is put right in OHL-Structure, not here. |
-| *by the methods themselves: 26* | What the methods leave out for every foundation. |
+| *by the methods themselves: 27* | What the methods leave out for every foundation. |
 | *Typical, assumed or not given, to be confirmed on site: 20* | The values a site has to confirm. Here it is all of them: they are invented. |
 
 **What governs** is the table under it: one row for each foot, with the way

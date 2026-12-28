@@ -212,6 +212,118 @@ fn every_corner_stands_in_its_own_ground() {
     }
 }
 
+const HIGHER: &str = "over the underside of one footing of the frame the water stands up to";
+const NOT_LEVEL: &str = "the water does not stand level under the foundation";
+
+fn note<'a>(r: &'a Results, words: &str) -> Option<&'a str> {
+    let mut of = r.notes.iter().filter(|n| n.contains(words));
+    let one = of.next().map(String::as_str);
+    assert!(of.next().is_none(), "said twice: {words}");
+    one
+}
+
+/// Sand 9 m deep in a borehole at every foot, with the water so deep; none: a
+/// dry one.
+fn wet(water: [Option<f64>; 4]) -> String {
+    let mut out = SAND
+        .replace("[water]\n", "")
+        .replace("    depth = \"2 m\"\n", "");
+    for (k, ([x, y], water)) in AT.iter().zip(water).enumerate() {
+        let water = water.map_or("no_water_to = \"9 m\"".into(), |w| {
+            format!("water = \"{w} m\"")
+        });
+        out += &format!(
+            "\n[[borehole]]\nname = \"B{k}\"\nat = [{x:?}, {y:?}]\n{water}\nlayer = [{{ name = \
+             \"Sand\", to = \"9 m\" }}]\n"
+        );
+    }
+    out
+}
+
+/// Where the water stands otherwise under each footing of a frame it is said
+/// that high under one alone is left out, and what it takes off a footing. That
+/// it matters, and that the way out named finds it: with the water under one
+/// side alone the beams twist more than with it high or down under all. "The
+/// feet give" has it no other way.
+#[test]
+fn water_that_differs_under_a_frame_is_said() {
+    let tied = format!("{PAD}{TIED}");
+    let of = |water, stands| stood(&tied, &wet(water), &[0, 1, 2, 3], stands).unwrap();
+    let differs = [Some(0.5), Some(0.5), Some(2.2), Some(2.2)];
+    let said = of(differs, None);
+    let text = note(&said, HIGHER).unwrap();
+    assert!(text.starts_with("NOT ON THE SAFE SIDE"), "{text}");
+    assert!(
+        text.contains("1.70 m higher") && text.contains("safe once"),
+        "{text}"
+    );
+    // In the water, 2 m over the underside: 0.6 m of pad, 1.4 m of chimney, of
+    // both beams what lies over the pad, and the ground beside them, whose
+    // weight goes from 19 to 21 kN/m³ less the water's.
+    let (pad, neck, g) = (2.4 * 2.4, 0.7 * 0.7, 9.80665e3);
+    let beams = 2.0 * (1.2 - 0.35) * 0.5 * 0.8;
+    let concrete = pad * 0.6 + neck * 1.4 + beams;
+    let off = concrete * g + ((pad - neck) * 1.4 - beams) * (19e3 - 21e3 + g);
+    assert!(text.contains(&format!("{:.0} kN off", off / 1e3)), "{text}");
+    // As high under all, dry under all, and separate footings: nothing to say.
+    for water in [
+        [Some(1.2); 4],
+        [None; 4],
+        [Some(3.0), None, Some(2.6), None],
+    ] {
+        assert!(note(&of(water, None), HIGHER).is_none(), "{water:?}");
+    }
+    let apart = run(PAD, &wet(differs), &[0, 1, 2, 3]).unwrap();
+    assert!(note(&apart, HIGHER).is_none());
+    let twist = |r: &Results| {
+        let m = r.frame.iter().find(|m| m.id == FORCES).unwrap();
+        m.cases[0].value("T").unwrap()
+    };
+    let one_side = [Some(0.5), Some(0.5), None, None];
+    for soft in [None, Some(true)] {
+        let stands = || {
+            soft.map(|s| StandsOn {
+                settles: vec![s; 4],
+                tilts: vec![s; 4],
+                shifts: vec![s; 4],
+                beams: vec![s; 4],
+                ..StandsOn::default()
+            })
+        };
+        let (now, more) = (of(differs, stands()), of(one_side, stands()));
+        assert!(note(&now, HIGHER).is_some());
+        assert!(
+            twist(&more) > 1.005 * twist(&now),
+            "{soft:?}: {} {}",
+            twist(&now),
+            twist(&more)
+        );
+    }
+}
+
+/// Water that falls under a foundation lifts one edge more: said, with the
+/// moment of the pressure by hand, for a pad, and for a slab the larger.
+#[test]
+fn water_that_is_not_level_under_a_foundation_is_said() {
+    let falls = SAND.replace(
+        "depth = \"2 m\"",
+        "depth = \"1 m\"\nslope = \"5 deg\"\nslope_direction = \"90 deg\"",
+    );
+    let by_hand = |b: f64, l: f64| 9.80665 * 5_f64.to_radians().tan() * b.powi(3) * l / 12.0;
+    let slab = PAD.replace("[footing]", "[slab]").replace("2.4 m", "9 m");
+    for (foundation, side) in [(PAD.to_owned(), 2.4), (slab, 9.0)] {
+        let r = run(&foundation, &falls, &[0, 1, 2, 3]).unwrap();
+        let text = note(&r, NOT_LEVEL).unwrap();
+        let m = format!("up to {:.1} kN\u{b7}m", by_hand(side, side));
+        assert!(
+            text.contains(&m) && text.contains("safe with"),
+            "{m}: {text}"
+        );
+        let level = run(&foundation, SAND, &[0, 1, 2, 3]).unwrap();
+        assert!(note(&level, NOT_LEVEL).is_none());
+    }
+}
+
 /// With real beams on the slope: a result for everything, and no better than
 /// on level ground.
 #[test]

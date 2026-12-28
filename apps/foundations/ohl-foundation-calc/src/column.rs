@@ -16,9 +16,11 @@ use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::origin::Given;
 use ohl_foundation_model::piles::PileRow;
+use ohl_foundation_model::units::WATER;
 use serde::Serialize;
 
 use crate::Input;
+use crate::footings::Held;
 use crate::pile_axis::Toe;
 use crate::site::Site;
 
@@ -290,6 +292,10 @@ pub(crate) fn notes(columns: &[Column], sites: &[Site], input: &Input) -> Vec<St
             }
         ));
     }
+    if framed {
+        out.extend(water_by_foot(sites));
+    }
+    out.extend(water_tilts(sites, input));
     out.extend(of_boreholes(columns, input));
     // (Farther out than their feet, of which that is said.)
     let feet = columns
@@ -307,6 +313,75 @@ pub(crate) fn notes(columns: &[Column], sites: &[Site], input: &Input) -> Vec<St
     }
     out.extend(looked_at(columns, &toes, input));
     out
+}
+
+/// Said of footings that beams tie where the water does not stand as high over
+/// the underside of each: the frame has it high under all or down under all.
+fn water_by_foot(sites: &[Site]) -> Option<String> {
+    let over = |s: &Site| {
+        let depth = s.top + s.depth;
+        s.water.map_or(0.0, |w| (depth - w).max(0.0))
+    };
+    let least = sites.iter().map(over).fold(f64::INFINITY, f64::min);
+    let most = sites.iter().map(over).fold(0.0, f64::max);
+    if most - least < SAID {
+        return None;
+    }
+    let weighs = |s: &Site| Some(Held::of(s).ok()?.weight());
+    let off = (sites.iter())
+        .filter_map(|s| Some(weighs(s.low.as_deref()?)? - weighs(s)?))
+        .fold(0.0, f64::max);
+    Some(format!(
+        "NOT ON THE SAFE SIDE: over the underside of one footing of the frame the water stands up \
+         to {:.2} m higher than over another's, and the frame is calculated with it at its highest \
+         under all four or down at the underside under all four. High under some of them only is \
+         left out: it takes up to {:.0} kN off one footing and not off the next, which bends and \
+         twists the beams more and presses more on the ground; safe once it is calculated too, \
+         with a borehole at each foot, the water in some and none in the others (page Ground \
+         layers, *No water down to*: `no_water_to`), each way round. \"The feet give\" does not \
+         do that",
+        most - least,
+        off / 1e3
+    ))
+}
+
+/// Said where the water is not level under a foundation that it lifts: more
+/// under one edge than under the other.
+fn water_tilts(sites: &[Site], input: &Input) -> Option<String> {
+    let (mut higher, mut moment) = (0.0_f64, 0.0_f64);
+    for (site, foot) in sites.iter().zip(&input.loads.feet) {
+        // (A pole's weight in the water is not counted.)
+        if site.water.is_none() || input.foundation.embedded.is_some() {
+            continue;
+        }
+        let deep = site.top + site.depth;
+        let level = |right: f64, ahead: f64| {
+            let at = [foot.position[0] + right, foot.position[1] + ahead];
+            let water = input.ground.under(at).ok()?.water_taken(deep).depth?;
+            Some(input.ground.surface_at(at)? - water)
+        };
+        let [b, l] = site.plan;
+        let ends = [
+            (level(b / 2.0, 0.0), level(-b / 2.0, 0.0)),
+            (level(0.0, l / 2.0), level(0.0, -l / 2.0)),
+        ];
+        // (Not known which way it falls: that is said of the ground.)
+        let [across, along] =
+            ends.map(|(one, other)| one.zip(other).map_or(0.0, |(one, other)| one - other));
+        higher = higher.max(0.5 * (across.abs() + along.abs()));
+        // (A plane pressure p over b × l, at the edges ± p: p·b²·l/6.)
+        let of = |rise: f64, b: f64, l: f64| WATER.si() * 0.5 * rise * b * b * l / 6.0;
+        moment = moment.max(of(across, b, l).hypot(of(along, l, b)));
+    }
+    (higher >= SAID).then(|| {
+        format!(
+            "NOT ON THE SAFE SIDE: the water does not stand level under the foundation, at a corner \
+             up to {higher:.2} m higher than in the middle, and lifts it more there; it is taken \
+             level, as in the middle. Left out is a moment of up to {:.1} kN\u{b7}m on the \
+             underside; safe with that moment added to the loads, the way that is worse",
+            moment / 1e3
+        )
+    })
 }
 
 /// How deep `ground` was looked at, m: down to the end of the boreholes round

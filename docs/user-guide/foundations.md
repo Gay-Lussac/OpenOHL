@@ -223,6 +223,10 @@ same gravel.
   hold is not calculated.** The footings' shares are right only with beams that do.
 - *The worst of 16 states* on a load case: ground soft and stiff, beams cracked and uncracked, the
   base sliding or holding, water high and low ([why](../theory/foundations.md#footings-tied-by-beams)).
+- *Over the underside of one footing of the frame the water stands … higher than over another's*: the 16 states have it high under all
+  four or low under all four. High under some only is **not calculated, NOT ON THE SAFE SIDE**. To look at it, copy the ground, put a
+  borehole at each foot, give some of them their `water` and the others `no_water_to`, deeper than the footings, and calculate
+  again, each way round. *The feet give* does not replace this.
 - A norm plugin that does not know frames gives no pass: the beams are listed as not judged.
 
 **Not calculated** names the value a method misses. Lines starting with **NOT

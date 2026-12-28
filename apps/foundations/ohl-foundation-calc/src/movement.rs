@@ -516,6 +516,11 @@ fn assumed(site: &Site, input: &Input, pulls: bool) -> Vec<Assumption> {
              each time; not calculated; safe with a stiffness lowered for that",
         ),
         not_safe(
+            "ground settles too where its water is lowered once the structure stands, by the weight \
+             the water no longer takes off it, and more under one foot than under another; not \
+             calculated; safe where the water cannot be lowered, or with that settlement added",
+        ),
+        not_safe(
             "counted from where the footing stands under its own weight and the ground on it; in \
              clay a part of what these settle it by comes when the structure stands already; it is \
              the same under every foot, and safe where it is added: it is among the values taken",
@@ -757,11 +762,17 @@ pub(crate) fn structure_method(input: &Input) -> Method {
                  the plane of the others puts load on its members, and a structure that leans gets \
                  more from its own weight; safe once it is calculated with these movements",
             ),
-            not_safe(
+            not_safe(if input.ground.lies_uneven() {
+                "each foot settles in the softest ground straight below it, and with the water \
+                 there high or low, whichever moves it more: one in stiffer ground, or with its \
+                 water the other way, stays behind the others and they move farther apart; safe \
+                 with the stiffest ground under one foot and the softest under the others \
+                 calculated too"
+            } else {
                 "the same ground is taken under every foot: ground that differs settles them \
                  differently under the same load; safe with the softest ground found under one \
-                 foot and the stiffest under the others calculated too",
-            ),
+                 foot and the stiffest under the others calculated too"
+            }),
             limit(input),
         ],
     }

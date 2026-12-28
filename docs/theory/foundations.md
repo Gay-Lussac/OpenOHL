@@ -976,8 +976,8 @@ enough for the largest moment.
 
 A pad with a chimney under each leg. Every load case is taken whole, with all its
 feet from one solve, and every foot goes through every method; no largest value
-is put together from several cases. Every foot stands on the same footing in the
-same ground.
+is put together from several cases. Every foot stands on the same footing, in the
+ground straight below it.
 
 **Weights.** The concrete, and the ground on the pad beside the chimney. Below the
 groundwater the water they displace is taken off; groundwater not known is taken at
@@ -1003,6 +1003,13 @@ second. *Conservative.*
   horizontal force that is not shown in general; two pads, two depths, four kinds of ground, with
   and without piles, under 32 loads and with seven levels in between gave no larger ratio.
 - The weight above the water is `weight` as given in the ground file. Give the one of wet ground.
+- **NOT ON THE SAFE SIDE,** and said where it is so: **water that is not level under a foundation** lifts it more on one side.
+  It is taken level, as in the middle. Left out is the moment of that pressure on the underside \\(b \times l\\), with
+  \\(\gamma_w\\) the water's weight and \\(\tan\beta_w\\) the fall of its level along \\(b\\):
+
+\\[ M_w = \gamma_w \tan\beta_w \, \frac{b^3 l}{12} \\]
+
+  It is small under a pad and not under a slab. Safe with that moment, which the result gives, added to the loads.
 
 **Cast against the ground or filled again.** The pit above a pad is always filled
 again. `[footing.fill]` gives the fill's own weight and friction angle: its weight
@@ -1179,6 +1186,8 @@ E^* = \frac{E}{1-\nu^2} = \frac{4G(3K+G)}{3K+4G} \\]
   its place.
 - The settlement is the last one, with the water pressed out. How long that takes is not said. The
   height of the groundwater does not change the stiffness given.
+- **NOT ON THE SAFE SIDE:** water that is lowered once the structure stands settles the ground too, by the weight it no longer
+  takes off, and more under one foot than under another. Safe where it cannot be lowered, or with that settlement added.
 
 **Pressed.** \\(P\\) is the push of the structure, \\(A\\) the pad's area, \\(r_j\\) the distance of the other
 pressed feet:
@@ -1255,7 +1264,8 @@ others is the one of EPRI EL-2870, section 15.
 - **NOT ON THE SAFE SIDE:** one foot out of the plane of the others puts load on the structure's members
   and on its other feet. Safe with [the structure solved on feet that
   give](#the-structure-on-feet-that-give).
-- **NOT ON THE SAFE SIDE:** the same ground under every foot. Safe with the softest ground found
+- **NOT ON THE SAFE SIDE:** the same ground under every foot, or with boreholes and layers that slope the softest straight below
+  each, and the water high or low as it moves that foot more. Safe with the softest ground found
   under one and the stiffest under the others calculated too.
 
 **NOT ON THE SAFE SIDE** in all of it: the stiffness is one number, and ground gets softer the more
@@ -1685,6 +1695,12 @@ ground that gives way in one place hands its load on.
   under one alone, though boreholes may give each its own layers. One that settles more than the others
   bends the beams with no load on the structure. Safe once the structure is solved on feet that give: those solves
   have the frame on [the ground each footing stood on](#tied-feet), soft under one and stiff under another.
+- **NOT ON THE SAFE SIDE,** and said where it is so: **water that stands higher over one footing's underside than over
+  another's.** It is at its highest under all four or down at the underside under all four, never high under some of them only. That
+  takes the weight of the water off one footing and not off the next, and bends and twists the beams more. In an invented frame with
+  the water 1.7 m higher under one side the bending moment was up to 6 % larger so, the twist 15 % and the pressure on the ground
+  10 %. Safe once it is calculated too, with a borehole at each foot and the water in some of them only, each way round. *The feet
+  give* does not do that: its loads go through the same two states of the water.
 - **NOT ON THE SAFE SIDE:** shrinkage and creep of the beams.
 - The ground beside the footings, which beams partly take the place of, is not counted. *Conservative:*
   against a pull no friction on the pad's sides over the width of the beams, at any depth.

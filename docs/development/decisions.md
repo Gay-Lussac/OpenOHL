@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (foundations: water that is not the same everywhere is said)
+
+Built, in active development (not approved yet). Notes only: no result changes. [Theory](../theory/foundations.md#footings-tied-by-beams).
+
+- **Under a frame** the water was high under all four footings or low under all four, and no result said so. Where it stands
+  higher over one underside than over another's, that is now said, with how much it takes off a footing and what to calculate.
+- ***The feet give* is no way round it:** its loads go through the same two states of the water.
+- **Under one foundation** the water is taken level, as in the middle. Where it is not, the result gives the moment left out. It is small
+  under a pad and not under a slab.
+- **Water lowered later** settles the ground. This was said for micropiles only, now for every pad.
+- **Put right with it:** *the same ground is taken under every foot* stood there with boreholes too, where each foot has its own.
+
 ## 2026-12-28 (the jumpers' loads: what the results did not say)
 
 Built, in active development (not approved yet). Theory: [jumpers](../theory/jumpers.md). No number changes.
