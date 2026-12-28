@@ -14,12 +14,136 @@
 //! computed, checked or drawn asks the library, which always gives the
 //! whole type ([`ohl_structures::Library::get`]).
 
+//!
+//! Beside the rows, whole: the equipment of the types that have some
+//! ([`Equipped`], 2026-12-27), so that drawing a country's structures asks
+//! no type for it.
+
+use std::collections::BTreeMap;
+
+use ohl_line::Structure;
+use ohl_loads::route_types::TypeVersions;
+use ohl_structure_edit::geometry::EquipmentDrawn;
+use ohl_structures::structures::to_global;
+use ohl_structures::{InsulatorLibrary, StructureLibrary, StructureType};
+
 use crate::structure_picker::TypeRow;
-use ohl_structures::{InsulatorLibrary, StructureLibrary};
 
 /// The rows of a structure library's types, in the order of their ids.
 #[derive(Debug, Default)]
-pub struct TypeIndex(Vec<TypeRow>);
+pub struct TypeIndex {
+    rows: Vec<TypeRow>,
+    equipped: BTreeMap<String, Equipped>,
+}
+
+/// The equipment of one structure type, as given.
+#[derive(Debug)]
+struct Equipped {
+    /// Each piece where it stands in the type's axes, as OHL-Structure
+    /// draws it (one at a joint of a separate model is not known here).
+    drawn: Vec<EquipmentDrawn>,
+    /// The corners of a box all of it lies in, and of one that holds the
+    /// boxes drawn with faces (none has a size: no corner).
+    reach: [Vec<[f64; 3]>; 2],
+    /// How far each extension raises it, m, and the type without one.
+    lifts: BTreeMap<Option<String>, f64>,
+}
+
+impl Equipped {
+    fn of(t: &StructureType, insulators: &InsulatorLibrary) -> Self {
+        let on = (t.extensions.iter().map(|e| Some(e.name.clone()))).chain([None]);
+        let drawn = ohl_structure_edit::geometry(t, insulators).equipment;
+        let within = |sized: bool| {
+            let mut b = None;
+            for e in drawn.iter().filter(|e| !sized || e.size.is_some()) {
+                let held = e.held_at.filter(|_| !sized);
+                for p in e.corners().into_iter().chain(held) {
+                    crate::scene::grow(&mut b, p);
+                }
+            }
+            b.map_or(Vec::new(), |b| {
+                let ends = [b.min, b.max];
+                (0..8)
+                    .map(|n| [0, 1, 2].map(|k| ends[(n >> k) & 1][k]))
+                    .collect()
+            })
+        };
+        Self {
+            reach: [within(false), within(true)],
+            drawn,
+            lifts: on
+                .filter_map(|e| Some((e.clone(), t.lift(e.as_deref()).ok()?)))
+                .collect(),
+        }
+    }
+}
+
+/// The equipment of a structure where the structure stands.
+#[derive(Clone, Copy)]
+pub struct Placed<'a> {
+    of: &'a Equipped,
+    feet: [f64; 3],
+    turned: f64,
+    lift: f64,
+}
+
+/// One piece of it.
+pub struct PlacedPiece<'a> {
+    /// Its name.
+    pub name: &'a str,
+    /// Its middle.
+    pub at: [f64; 3],
+    /// Whether it has a box; else its edges stand for its place only.
+    pub sized: bool,
+    /// The twelve edges of its box, one line.
+    pub edges: Vec<[f64; 3]>,
+    /// The triangles of its box (three by three), outside
+    /// counter-clockwise; without a box none.
+    pub faces: Vec<[f64; 3]>,
+    /// From what holds it to its middle, where it is not there.
+    pub rod: Option<[[f64; 3]; 2]>,
+}
+
+impl<'a> Placed<'a> {
+    fn point(&self, [x, y, z]: [f64; 3]) -> [f64; 3] {
+        to_global(self.feet, self.turned, [x, y, z + self.lift])
+    }
+
+    /// Points round all of it, and round the boxes with faces: what it is
+    /// drawn within.
+    pub fn reach(self) -> [impl Iterator<Item = [f64; 3]> + 'a; 2] {
+        let of = self.of;
+        [&of.reach[0], &of.reach[1]].map(|c| c.iter().map(move |p| self.point(*p)))
+    }
+
+    /// Its pieces.
+    pub fn pieces(self) -> impl Iterator<Item = PlacedPiece<'a>> {
+        self.of.drawn.iter().map(move |e| {
+            let sized = e.size.is_some();
+            let faces = (e.faces().into_iter().filter(|_| sized))
+                .flat_map(|(_, q)| [q[0], q[1], q[2], q[0], q[2], q[3]])
+                .map(|p| self.point(p))
+                .collect();
+            PlacedPiece {
+                name: &e.name,
+                at: self.point(e.at),
+                sized,
+                edges: e.edges().map(|p| self.point(p)).to_vec(),
+                faces,
+                rod: e.held_at.map(|h| [self.point(h), self.point(e.at)]),
+            }
+        })
+    }
+
+    /// Every line it is drawn with: edges and rods.
+    pub fn lines(self) -> impl Iterator<Item = Vec<[f64; 3]>> + 'a {
+        (self.pieces()).flat_map(|p| {
+            [Some(p.edges), p.rod.map(|r| r.to_vec())]
+                .into_iter()
+                .flatten()
+        })
+    }
+}
 
 impl TypeIndex {
     /// The rows of `types` (strings of `insulators`), one for each type.
@@ -31,27 +155,60 @@ impl TypeIndex {
         let all: Vec<&ohl_structures::StructureType> = types.iter().collect();
         let row =
             |t: &&ohl_structures::StructureType| TypeRow::of(t, insulators, types.path(&t.id));
-        Self(ohl_core::parallel::map_by_parts(&all, 16, row))
+        let equipped = (all.iter())
+            .filter(|t| !t.equipment.is_empty())
+            .map(|t| (t.id.clone(), Equipped::of(t, insulators)))
+            .collect();
+        Self {
+            rows: ohl_core::parallel::map_by_parts(&all, 16, row),
+            equipped,
+        }
+    }
+
+    /// Whether some type has equipment (nothing else is looked at when none
+    /// has).
+    pub fn has_equipment(&self) -> bool {
+        !self.equipped.is_empty()
+    }
+
+    /// The equipment of the type `st` stands as.
+    fn equipped(&self, versions: &TypeVersions, st: &Structure) -> Option<&Equipped> {
+        if self.equipped.is_empty() {
+            return None;
+        }
+        self.equipped.get(versions.type_of(st)?)
+    }
+
+    /// The same where `st` stands.
+    pub fn placed(&self, versions: &TypeVersions, st: &Structure) -> Option<Placed<'_>> {
+        let of = self.equipped(versions, st)?;
+        let lift = (of.lifts.get(&st.extension)).or_else(|| of.lifts.get(&None));
+        Some(Placed {
+            of,
+            feet: crate::scene::type_origin(st),
+            turned: st.orientation_deg,
+            lift: lift.copied().unwrap_or(0.0),
+        })
     }
 
     /// The row of type `id`.
     pub fn get(&self, id: &str) -> Option<&TypeRow> {
-        let k = self.0.binary_search_by(|r| r.id.as_str().cmp(id)).ok()?;
-        Some(&self.0[k])
+        let k = self.rows.binary_search_by(|r| r.id.as_str().cmp(id)).ok()?;
+        Some(&self.rows[k])
     }
 
     /// The rows, in the order of their ids.
     pub fn iter(&self) -> std::slice::Iter<'_, TypeRow> {
-        self.0.iter()
+        self.rows.iter()
     }
 
     /// Number of types.
     pub fn len(&self) -> usize {
-        self.0.len()
+        self.rows.len()
     }
 
     /// Whether there are none.
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.rows.is_empty()
     }
 }

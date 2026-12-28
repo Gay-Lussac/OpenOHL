@@ -1076,6 +1076,7 @@ impl Structures {
         });
         drop(_given);
         let _items = crate::perf::span("structures: items");
+        let equipped = model.type_index.has_equipment();
         let mut items = Vec::with_capacity(line.structures.len());
         let mut first = 0;
         for (k, st) in line.structures.iter().enumerate() {
@@ -1105,6 +1106,11 @@ impl Structures {
             };
             maker.reach_solved(&strings, &mut bounds);
             let mut near = None;
+            if equipped && let Some(e) = model.type_index.placed(&maker.versions, st) {
+                let [all, solid] = e.reach();
+                all.for_each(|p| grow(&mut bounds, p));
+                solid.for_each(|p| grow(&mut near, p));
+            }
             if let Some(body) = body {
                 let of = body_box(st, body, &mut reach);
                 for p in [of.min, of.max] {
@@ -1208,6 +1214,49 @@ fn volumes_drawn(
         out.push(s);
     }
     out
+}
+
+/// The equipment `e` of a structure at `at`, as OHL-Structure draws it: each
+/// piece the edges of its box and a rod to what holds it, within the solids
+/// distance its faces.
+fn equipment_drawn(
+    out: &mut Vec<Prim>,
+    e: crate::type_index::Placed<'_>,
+    at: [f64; 3],
+    colour: [u8; 4],
+    detail: Detail,
+) {
+    let [r, g, b, a] = colour;
+    for piece in e.pieces() {
+        let edge = if piece.sized {
+            [r / 2, g / 2, b / 2, a]
+        } else {
+            colour
+        };
+        if detail.at(0, 1) {
+            out.push(Prim::new(at, piece.edges, edge, 1.5).at(0, 1));
+            if let Some(rod) = piece.rod {
+                out.push(Prim::new(at, rod.to_vec(), colour, 3.0).at(0, 1));
+            }
+        }
+        if detail.near() && piece.sized {
+            let mut faces = Prim::new(at, piece.faces, colour, 0.0).at(0, 0);
+            faces.filled = true;
+            faces.near = true;
+            out.push(faces);
+        }
+    }
+}
+
+/// Every line a structure of the model's line is measured from: those it is
+/// drawn with ([`structure_lines`]) and its equipment's.
+pub fn structure_and_equipment(model: &Model, st: &ohl_line::Structure) -> Vec<Vec<[f64; 3]>> {
+    let versions = model.type_versions();
+    let equipment = model.type_index.placed(&versions, st);
+    (structure_lines(&model.bodies, &versions, st).into_iter())
+        .map(|(_, l)| l)
+        .chain(equipment.into_iter().flat_map(|e| e.lines()))
+        .collect()
 }
 
 /// Makes what structures are drawn with ([`Structures`]).
@@ -1424,6 +1473,12 @@ impl<'a> StructureMaker<'a> {
                 dot.dot = true;
                 out.push(dot);
             }
+        }
+        if (detail.at(0, 1) || detail.near())
+            && let Some(e) = model.type_index.placed(&self.versions, st)
+        {
+            let own = ohl_structure_edit::geometry::EquipmentDrawn::COLOUR;
+            equipment_drawn(out, e, at, pick(tint.map_or(own, |c| rgba(c, 230))), detail);
         }
         if detail.near()
             && let Some(v) = self.of.volumes.get(&item.index)

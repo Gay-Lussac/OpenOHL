@@ -142,12 +142,7 @@ impl Subject {
             Subject::Structure(id) => model
                 .line
                 .structure(id)
-                .map(|st| {
-                    crate::scene::structure_lines(&model.bodies, &model.type_versions(), st)
-                        .into_iter()
-                        .map(|(_, l)| l)
-                        .collect()
-                })
+                .map(|st| crate::scene::structure_and_equipment(model, st))
                 .unwrap_or_default(),
         }
     }

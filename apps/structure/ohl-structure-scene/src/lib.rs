@@ -43,33 +43,20 @@ pub const ATTACH: [u8; 4] = [255, 170, 40, 255];
 pub const RIGID: [u8; 4] = [230, 80, 220, 255];
 
 /// The equipment fixed to it: its box.
-pub const EQUIPMENT: [u8; 4] = [95, 175, 165, 255];
+pub const EQUIPMENT: [u8; 4] = ohl_structure_edit::geometry::EquipmentDrawn::COLOUR;
 
 /// The equipment of `g`: each piece a box in the structure's axes, with its
 /// edges, and a rod to what it is fixed to where that is not in its middle;
 /// one without a size its edges alone.
 fn draw_equipment(s: &mut Scene, g: &Geometry) {
     for e in &g.equipment {
-        let c = e.corners();
-        // Corner n: bit k says which end along axis k.
-        let at = |n: usize| [0, 1, 2].map(|k| c[(n >> k) & 1][k]);
         let edge = shade(EQUIPMENT, if e.size.is_some() { 0.5 } else { 1.0 });
-        for n in 0..8 {
-            for k in 0..3 {
-                if (n >> k) & 1 == 0 {
-                    s.polyline(&[at(n), at(n | 1 << k)], edge, 1.5);
-                }
-            }
-        }
+        s.polyline(&e.edges(), edge, 1.5);
         if e.size.is_some() {
-            for k in 0..3 {
-                let (u, v) = (1 << ((k + 1) % 3), 1 << ((k + 2) % 3));
+            for (k, q) in e.faces() {
                 let light = shade(EQUIPMENT, [0.8, 0.65, 1.0][k]);
-                for n in [0, 1 << k] {
-                    let q = [at(n), at(n | u), at(n | u | v), at(n | v)];
-                    s.triangle([q[0], q[1], q[2]], [light; 3]);
-                    s.triangle([q[0], q[2], q[3]], [light; 3]);
-                }
+                s.triangle([q[0], q[1], q[2]], [light; 3]);
+                s.triangle([q[0], q[2], q[3]], [light; 3]);
             }
         }
         if let Some(from) = e.held_at {

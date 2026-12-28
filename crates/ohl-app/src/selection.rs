@@ -961,10 +961,17 @@ impl PickRun {
 }
 
 /// The segments structure `s` is clicked by, in [`pieces`]' order:
-/// its place, then every line it is drawn with but its strings
+/// its place, its equipment, then every line it is drawn with but its strings
 /// ([`crate::scene::structure_lines`], the same points).
 fn structure_segments(model: &Model, s: &ohl_line::Structure, out: &mut Vec<Seg>) {
     out.push((s.position, s.position));
+    if let Some(e) = model.type_index.placed(&model.type_versions(), s) {
+        // (The middle of a box too: a click on a wide face.)
+        out.extend(e.pieces().map(|p| (p.at, p.at)));
+        for l in e.lines() {
+            out.extend(l.windows(2).map(|w| (w[0], w[1])));
+        }
+    }
     // (As `structure_lines` places them, without a list per member.)
     if let Some(b) = crate::scene::drawn_body(&model.bodies, &model.type_versions(), s)
         .filter(|b| b.members() > 0)
@@ -1005,6 +1012,9 @@ fn structure_box(
 ) -> Seg {
     let (mut lo, mut hi) = (s.position, s.position);
     let mut add = |p: [f64; 3]| widen(&mut lo, &mut hi, p, p);
+    if let Some(e) = model.type_index.placed(versions, s) {
+        e.lines().flatten().for_each(&mut add);
+    }
     match crate::scene::drawn_body(&model.bodies, versions, s).filter(|b| b.members() > 0) {
         Some(b) => {
             // (Known without the body: a lean body is not made for it.)

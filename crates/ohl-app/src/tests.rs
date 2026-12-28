@@ -32,6 +32,7 @@ mod display_codes;
 mod drawing_windows;
 mod edit_window;
 mod edit_window_cases;
+mod equipment_placed;
 mod field_setup;
 mod foundations_placed;
 mod free_mouse;

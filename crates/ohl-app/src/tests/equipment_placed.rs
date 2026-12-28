@@ -1,0 +1,303 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! The equipment fixed to the structures of a line: drawn in 3D, clicked,
+//! and named. The pieces are INVENTED.
+
+use egui_kittest::Harness;
+
+use super::types_drawings::typed_project_edited;
+use super::*;
+use crate::app::App;
+use crate::scene::{Detail, Prim, StructureMaker, Structures};
+use crate::selection::{Selection, Snap};
+
+/// An antenna beside the tower, its middle 3 m to the right at 12 m, and a
+/// switch at 8 m with no box and no weight.
+const PIECES: &str = r#"
+[[equipment]]
+label = "Antenna"
+at = ["3 m", "0 m", "12 m"]
+weight = "1.5 kN"
+size = ["1 m", "2 m", "4 m"]
+
+[[equipment]]
+label = "Switch"
+at = ["0 m", "2.5 m", "8 m"]
+"#;
+
+/// The file of a type with `more` at its end.
+fn with_pieces(file: &std::path::Path, more: &str) {
+    let text = std::fs::read_to_string(file).unwrap();
+    let version = text.lines().find(|l| l.starts_with("version = ")).unwrap();
+    let text = text.replacen(version, "version = 44", 1);
+    std::fs::write(file, format!("{text}\n{more}")).unwrap();
+}
+
+/// The typed example as a project: T2 and T4 carry the pieces, T2 turned by
+/// 30°, T4 on a type 3 m taller.
+fn project(name: &str) -> model::Model {
+    typed_project_edited(
+        name,
+        |structures| {
+            for t in ["type-02", "ext-02"] {
+                with_pieces(&structures.join(format!("{t}.ohls")), PIECES);
+            }
+        },
+        |line| {
+            for s in &mut line.structures {
+                match s.id.as_str() {
+                    "T2" => s.orientation_deg = 30.0,
+                    "T4" => {
+                        s.structure_type = Some("ext-02".into());
+                        s.extension = Some("+3".into());
+                    }
+                    _ => {}
+                }
+            }
+        },
+    )
+}
+
+/// What is drawn of structure `id`, and what its solids lie within.
+fn drawn(m: &model::Model, id: &str, detail: Detail) -> (Vec<Prim>, Option<ohl_render::Bounds>) {
+    let all = Structures::new(m, &m.line, &m.cases, 0, None);
+    let k = m.line.structures.iter().position(|s| s.id == id).unwrap();
+    let maker = StructureMaker::new(m, &m.line, &m.cases, None, &all);
+    let mut out = Vec::new();
+    maker.make(&mut out, &all.items[k], detail);
+    (out, all.items[k].near)
+}
+
+/// The colour of the faces.
+const COLOUR: [u8; 4] = ohl_structure_edit::geometry::EquipmentDrawn::COLOUR;
+
+/// By hand: the antenna's box where the structure stands, turned with it and
+/// raised with its extension, its faces within the solids distance; the
+/// switch the edges of a cube of 0.4 m only.
+#[test]
+fn drawn_where_it_is_fixed() {
+    let m = project("equipment-drawn");
+    for (id, turned, up) in [("T2", 30f64, 0.0), ("T4", f64::NAN, 3.0)] {
+        let s = m.line.structure(id).unwrap();
+        let turned = if turned.is_nan() {
+            s.orientation_deg
+        } else {
+            turned
+        };
+        assert_eq!(s.orientation_deg, turned);
+        let [x, y, z] = s.position;
+        let (sin, cos) = turned.to_radians().sin_cos();
+        let place =
+            |a: f64, b: f64, c: f64| [x + a * cos - b * sin, y + a * sin + b * cos, z + c + up];
+        let (near, reach) = drawn(&m, id, Detail::Near);
+        let faces: Vec<&Prim> = near.iter().filter(|p| p.color == COLOUR).collect();
+        assert_eq!(faces.len(), 1, "{id}");
+        assert!(faces[0].filled && faces[0].near && faces[0].levels == (0, 0));
+        assert_eq!(faces[0].points.len(), 12 * 3);
+        // Every corner of the box is a corner of its faces, nothing else is.
+        let mut corners = Vec::new();
+        for a in [2.5, 3.5] {
+            for b in [-1.0, 1.0] {
+                for c in [10.0, 14.0] {
+                    corners.push(place(a, b, c));
+                }
+            }
+        }
+        let same = |p: &[f64; 3], q: &[f64; 3]| (0..3).all(|i| (p[i] - q[i]).abs() < 1e-6);
+        for c in &corners {
+            assert!(faces[0].points.iter().any(|p| same(p, c)), "{id} {c:?}");
+        }
+        assert!((faces[0].points.iter()).all(|p| corners.iter().any(|c| same(p, c))));
+        // Seen from outside: every face's normal points away from the middle.
+        let middle = place(3.0, 0.0, 12.0);
+        for t in faces[0].points.chunks(3) {
+            let less = |a: [f64; 3], b: [f64; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+            let (e, f, out) = (less(t[1], t[0]), less(t[2], t[0]), less(t[0], middle));
+            let n = [
+                e[1] * f[2] - e[2] * f[1],
+                e[2] * f[0] - e[0] * f[2],
+                e[0] * f[1] - e[1] * f[0],
+            ];
+            assert!(n[0] * out[0] + n[1] * out[1] + n[2] * out[2] > 0.0);
+        }
+        // What the solids lie within holds the box.
+        let reach = reach.unwrap();
+        for c in &corners {
+            assert!((0..3).all(|i| reach.min[i] - 1e-6 <= c[i] && c[i] <= reach.max[i] + 1e-6));
+        }
+        // From farther: the edges of both, no face; from afar nothing.
+        for (level, boxes) in [(0, 2), (1, 2), (2, 0)] {
+            let (lines, _) = drawn(&m, id, Detail::Level(level));
+            let edges = lines.iter().filter(|p| p.points.len() == 16).count();
+            assert_eq!(edges, boxes, "{id} at level {level}");
+            assert!(lines.iter().all(|p| p.color != COLOUR || !p.filled));
+        }
+        let (lines, _) = drawn(&m, id, Detail::Level(0));
+        let switch = (lines.iter()).find(|p| p.points.len() == 16 && p.color == COLOUR);
+        let switch = switch.expect("the piece without a box in its full colour");
+        let low = switch.points.iter().map(|p| p[2]).fold(f64::MAX, f64::min);
+        assert!((low - (z + up + 7.8)).abs() < 1e-6);
+    }
+    // A structure whose type has none, and the copy a thread draws from.
+    assert!((drawn(&m, "T1", Detail::All).0.iter()).all(|p| p.color != COLOUR));
+    let (a, b) = (
+        drawn(&m, "T2", Detail::All).0,
+        drawn(&m.shared_copy(), "T2", Detail::All).0,
+    );
+    assert_eq!(a, b);
+}
+
+/// The index asks no type while drawing: the equipment is known with every
+/// type let go, and a type without any has none.
+#[test]
+fn known_without_reading_a_type() {
+    let mut m = project("equipment-light");
+    let types = &mut m.types.as_mut().unwrap().0;
+    *types = types.light();
+    let versions = m.type_versions();
+    let of = |id: &str| {
+        let s = m.line.structure(id).unwrap();
+        let e = m.type_index.placed(&versions, s);
+        e.map_or(0, |e| e.pieces().count())
+    };
+    assert_eq!((of("T1"), of("T2"), of("T4")), (0, 2, 2));
+    assert!(m.type_index.has_equipment());
+    let none = typed_project_edited("equipment-none", |_| {}, |_| {});
+    assert!(!none.type_index.has_equipment());
+}
+
+/// A click on a corner or in the middle of the box takes its structure; the
+/// name of a piece is written with the point names, in 3D only.
+#[test]
+fn clicked_and_named() {
+    use crate::annotations::View;
+    let mut m = project("equipment-clicked");
+    let s = m.line.structure("T2").unwrap().clone();
+    let place = |p: [f64; 3]| ohl_structures::structures::to_global(s.position, 30.0, p);
+    let snaps = crate::selection::Snaps([Snap::Structure].into());
+    for at in [[3.5, 1.0, 14.0], [3.0, 0.0, 12.0], [3.0, -1.0, 10.0]] {
+        let p = place(at);
+        let hit = crate::selection::candidates(&m, 0, &snaps)
+            .into_iter()
+            .filter(|c| c.0 == Selection::Structure("T2".into()))
+            .any(|(_, a, b)| {
+                let d = [0, 1, 2].map(|i| b[i] - a[i]);
+                let l2: f64 = d.iter().map(|v| v * v).sum();
+                let along: f64 = (0..3).map(|i| (p[i] - a[i]) * d[i]).sum();
+                let t = if l2 > 0.0 {
+                    (along / l2).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                (0..3).all(|i| (a[i] + t * d[i] - p[i]).abs() < 1e-6)
+            });
+        assert!(hit, "{at:?}");
+    }
+    let named = |m: &model::Model, v: View| {
+        let all = crate::annotations::object_notes(m, 0, v, None);
+        all.iter().filter(|n| n.text == "Antenna").count()
+    };
+    for v in View::ALL {
+        m.section_display.point_label[v as usize] = false;
+        assert_eq!(named(&m, v), 0);
+        m.section_display.point_label[v as usize] = true;
+        assert_eq!(named(&m, v), if v == View::ThreeD { 2 } else { 0 });
+    }
+}
+
+/// `n` lattice towers `spacing` m apart, with a piece of equipment each
+/// (`some`) or none.
+fn towers(n: u32, spacing: f64, some: bool) -> model::Model {
+    let dir = crate::member_tests::scratch(&format!("equipment-{n}-{spacing}-{some}"));
+    let mut m = crate::member_tests::tower_line(&dir, n, spacing);
+    if some {
+        // (The towers' type is the example's, with the pieces.)
+        m.type_index = project("equipment-pieces").type_index.clone();
+        assert!(m.type_index.has_equipment());
+    }
+    m
+}
+
+/// What it costs on a long line: the structures listed (every time the layer
+/// is made), and the frame, with no type equipped and with one.
+///
+/// ```text
+/// OHL_REQUIRE_GPU_TESTS=1 cargo test --release -p ohl-app equipment_benchmark -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore = "benchmark: run in release with --ignored --nocapture"]
+fn equipment_benchmark() {
+    use crate::bench::Look;
+    let (n, spacing) = (20_000, 300.0);
+    for round in 0..3 {
+        for some in [false, true] {
+            let m = towers(n, spacing, some);
+            let mut took: Vec<std::time::Duration> = (0..15)
+                .map(|_| {
+                    let from = std::time::Instant::now();
+                    std::hint::black_box(Structures::new(&m, &m.line, &m.cases, 0, None));
+                    from.elapsed()
+                })
+                .collect();
+            took.sort();
+            eprintln!(
+                "{round} equipment {some:<5} {n} structures listed: median {:.2?}, least {:.2?}",
+                took[7], took[0]
+            );
+            if !crate::bench::gpu() {
+                continue;
+            }
+            let looks = [Look::Near3d(80.0), Look::Near3d(600.0), Look::Whole3d];
+            for r in crate::bench::measure_with(m, &looks, 60, |_| {}) {
+                eprintln!(
+                    "{round} equipment {some:<5} {:<14} frame {:>6.2} ms (max {:>6.2}), {} triangles",
+                    format!("{:?}", r.look),
+                    r.frame_ms,
+                    r.max_ms,
+                    r.drawn[2],
+                );
+            }
+        }
+    }
+}
+
+/// Pictures for the guide (`OHL_RENDER_PNG`, USER=tester, a GPU): the example
+/// tower with its two pieces.
+#[test]
+fn pictures_of_the_equipment() {
+    let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG").filter(|_| crate::bench::gpu()) else {
+        return;
+    };
+    assert_eq!(crate::files::user(), "tester", "made with USER=tester");
+    let save = |image: &image::RgbaImage, name: &str| {
+        let path = std::path::PathBuf::from(&dir).join(format!("{name}.png"));
+        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
+    };
+    let mut m = project("equipment-pictures");
+    m.section_display.point_label[crate::annotations::View::ThreeD as usize] = true;
+    let at = m.line.structure("T2").unwrap().position;
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1500.0, 1000.0))
+        .with_max_steps(10_000)
+        .wgpu()
+        .build_eframe(|cc| App::with_model(m, cc.wgpu_render_state.clone()));
+    h.run_steps(4);
+    h.state_mut().show_tab(crate::app::Tab::View3d);
+    h.state_mut().ready().unwrap().view3d.camera = Some(ohl_render::Camera {
+        target: [at[0], at[1], at[2] + 11.0],
+        distance: 32.0,
+        yaw: -0.6,
+        pitch: 12f64.to_radians(),
+        fov_y: 45f64.to_radians(),
+        exaggeration: 1.0,
+        ortho: false,
+    });
+    for _ in 0..200 {
+        h.step();
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert_eq!(h.state_mut().ready().unwrap().view3d.pending(), 0);
+    save(&h.render().unwrap(), "equipment-in-3d");
+}

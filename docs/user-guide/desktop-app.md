@@ -133,6 +133,30 @@ Clicking a member selects its structure. When the structure screen of the Struct
 
 The last column of the table shows what was drawn in the last frame: the chunks at each level, of how many, and how many are still loading. On a 25 km line seen from 1.5 km, 5 million terrain triangles became 280 000 drawn, 1.5 million LiDAR points 24 000, and 190 000 wire segments 14 000; every chunk builds in under 2 ms.
 
+### Equipment on the structures
+
+*Built 2026-12-27, in active development (not approved yet).* The
+[equipment](structure-loads.md#equipment-fixed-to-the-structure) of a structure type is
+drawn in the 3D view on every structure of that type, as OHL-Structure draws it: each piece as its
+box, turned with the structure and raised with its extension, and a rod to the joint, or the
+pole's axis, that holds it.
+
+![The 3D view of an invented lattice tower with two pieces of equipment: a tall box beside the body, and the edges of a small cube for a switch without a size, each with its name](../images/structures/equipment-in-3d.png)
+
+- **How far:** edges and rods at the structures' levels 0 and 1, the faces within the solids
+  distance (above). The structures' switch in the layers hides them too.
+- **No size given:** a small cube of edges stands for the place, without its size meaning anything.
+- **Names:** each piece's name is written with the tick **Attachment points (label)** of the 3D view
+  (Project › Structures › Display options), in this view only.
+- **A click** on a box or its rod selects the structure. **Measuring** from a structure reaches its
+  boxes too.
+- **Not drawn:** a piece fixed to a joint of a separate `model` file, unless its middle is typed;
+  and nothing of it in the plan, the profile or the plotted drawings.
+- **No check of the line looks at the boxes. NOT ON THE SAFE SIDE** for the
+  [internal clearances](#internal-clearances): a wire or a jumper can come closer to a box than to
+  the structure's members, and the check does not say so. To be safe, measure from the wire to the
+  box in the 3D view, in the weather cases that swing it there.
+
 ### The Level of detail page
 
 ![The Level of detail page: its note; the table with a row per layer — Ground, Other surfaces, LiDAR points, Structures, Wires (selected case), Wires (other cases), Other branches, Drawings (DXF) — and its columns render distance, level 1 from, level 2 from and, scrolled off to the right here, level 1 keeps, level 2 keeps, drawn; Member and pole solids up to 400 m; LiDAR point budget with points drawn at most 5 million and error on the screen 1.5 px; no point cloud streamed; Defaults](../images/project/level-of-detail.png)

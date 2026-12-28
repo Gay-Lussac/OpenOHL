@@ -85,10 +85,38 @@ pub struct EquipmentDrawn {
 }
 
 impl EquipmentDrawn {
+    /// The colour both programs draw it in.
+    pub const COLOUR: [u8; 4] = [95, 175, 165, 255];
+
     /// The box drawn: its opposite corners.
     pub fn corners(&self) -> [[f64; 3]; 2] {
         let size = self.size.unwrap_or([0.4; 3]);
         [-0.5, 0.5].map(|s| [0, 1, 2].map(|k| self.at[k] + s * size[k]))
+    }
+
+    /// Corner `n` of its box: bit k says which end along axis k.
+    fn corner(&self, n: usize) -> [f64; 3] {
+        let c = self.corners();
+        [0, 1, 2].map(|k| c[(n >> k) & 1][k])
+    }
+
+    /// The twelve edges of its box as one line (four of them twice).
+    pub fn edges(&self) -> [[f64; 3]; 16] {
+        [0, 1, 3, 2, 0, 4, 5, 1, 5, 7, 3, 7, 6, 2, 6, 4].map(|n| self.corner(n))
+    }
+
+    /// The faces of its box: the axis across each, its corners
+    /// counter-clockwise seen from outside.
+    pub fn faces(&self) -> [(usize, [[f64; 3]; 4]); 6] {
+        [0, 1, 2, 3, 4, 5].map(|f| {
+            let k = f % 3;
+            let (u, v) = (1 << ((k + 1) % 3), 1 << ((k + 2) % 3));
+            let round = match f / 3 {
+                0 => [0, v, u | v, u],
+                _ => [0, u, u | v, v].map(|n| n | 1 << k),
+            };
+            (k, round.map(|n| self.corner(n)))
+        })
     }
 }
 

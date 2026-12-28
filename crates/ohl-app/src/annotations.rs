@@ -537,6 +537,14 @@ fn object_notes_of(
                 ));
             }
         }
+        // (Its equipment is drawn in 3D only.)
+        if points
+            && view == View::ThreeD
+            && let Some(e) = model.type_index.placed(&model.type_versions(), s)
+        {
+            let [r, g, b, _] = ohl_structure_edit::geometry::EquipmentDrawn::COLOUR;
+            out.extend((e.pieces()).map(|p| note(p.at, p.name.to_owned(), [r, g, b])));
+        }
         for x in &s.strings {
             let drawn = pieces.get(&(s.id.clone(), x.label.clone()));
             let (a, b) = match drawn.and_then(|v| v.first()) {
