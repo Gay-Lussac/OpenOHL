@@ -1773,6 +1773,8 @@ impl Input {
                     },
                 )
             });
+        // On the sheets themselves too: they are what is passed on.
+        options.not_all_checked = crate::check_ground::missing_drawn(model, options.draws_lidar());
         Ok(Self {
             line: ohl_line::Line::clone(&model.line),
             bodies: model.bodies.clone(),

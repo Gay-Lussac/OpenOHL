@@ -3173,6 +3173,19 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
             let not_drawn = [own_not_drawn.clone(), not_drawn].concat();
             let mut options = options;
             options.title.extend(not_drawn.iter().map(|n| n.0.clone()));
+            // Files of an import gone on without: on the sheets themselves,
+            // which are what is passed on.
+            let lidar_drawn = options.draws_lidar();
+            if let Some(spec) = (pointcloud.as_deref()).filter(|_| terrain.is_none() || lidar_drawn)
+            {
+                use ohl_pointcloud::importing::{short_note, short_words, without_note};
+                let files = ohl_pointcloud::of_spec::missing_of(spec)?;
+                options.not_all_checked = short_note(&Vec::from_iter(short_words(&files)));
+                // (Said with the points drawn already.)
+                if let Some(n) = without_note(&files).filter(|_| !lidar_drawn) {
+                    println!("  warning: {n}");
+                }
+            }
             let mut target = ohl_drawing::export::Export {
                 page: page.clone(),
                 optimise: optimise.clone(),

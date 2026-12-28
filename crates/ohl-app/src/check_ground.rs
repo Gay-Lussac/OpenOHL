@@ -158,7 +158,20 @@ pub fn missing<'a>(
     on: impl IntoIterator<Item = Option<&'a str>>,
     points: bool,
 ) -> Vec<String> {
-    use ohl_pointcloud::importing::{built_without_words, names, without_words};
+    use ohl_pointcloud::importing::{built_without_words, without_words};
+    missing_in(model, on, points, without_words, built_without_words)
+}
+
+/// [`missing`] in the words `of_points` of the files not in the cloud and
+/// `of_surface` of those a surface was built without.
+fn missing_in<'a>(
+    model: &Model,
+    on: impl IntoIterator<Item = Option<&'a str>>,
+    points: bool,
+    of_points: impl Fn(&[String]) -> Option<String>,
+    of_surface: impl Fn(&str, &[String]) -> Option<String>,
+) -> Vec<String> {
+    use ohl_pointcloud::importing::names;
     let now = model.points_missing();
     let is_now = |f: &String| {
         now.iter()
@@ -185,10 +198,10 @@ pub fn missing<'a>(
         lidar = true;
         let mut then = ohl_lidar::without_of_source(&source);
         then.retain(|f| !is_now(f));
-        built.extend(built_without_words(name, &then));
+        built.extend(of_surface(name, &then));
     }
     built.dedup();
-    let now = lidar.then(|| without_words(now)).flatten();
+    let now = lidar.then(|| of_points(now)).flatten();
     now.into_iter().chain(built).collect()
 }
 
@@ -208,10 +221,30 @@ pub fn missing_notes<'a>(
 /// [`missing_notes`] of what is drawn: on the ground shown and the checks'
 /// and, with `points`, the LiDAR points.
 pub fn missing_shown(model: &Model, points: bool) -> Vec<String> {
+    let (on, from_points) = shown(model);
+    missing_notes(model, on, points || from_points)
+}
+
+/// [`missing_shown`] in one short line, for the drawing itself.
+pub fn missing_drawn(model: &Model, points: bool) -> Option<String> {
+    use ohl_pointcloud::importing::{built_short_words, short_note, short_words};
+    let (on, from_points) = shown(model);
+    let points = points || from_points;
+    short_note(&missing_in(
+        model,
+        on,
+        points,
+        short_words,
+        built_short_words,
+    ))
+}
+
+/// The grounds something is drawn on, and whether the one shown is made of
+/// the LiDAR points themselves.
+fn shown(model: &Model) -> (impl Iterator<Item = Option<&str>>, bool) {
     let shown = model.ground_source.strip_prefix("surface ");
     let from_points = model.ground_from_lidar && model.ground_source.is_empty();
-    let on = std::iter::once(None).chain(shown.map(Some));
-    missing_notes(model, on, points || from_points)
+    (std::iter::once(None).chain(shown.map(Some)), from_points)
 }
 
 /// The lines naming the ground of a check's ground rules — `rules`: each

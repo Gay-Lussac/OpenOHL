@@ -103,6 +103,19 @@ fn line(sections: &[&[f64]], across: &[f64]) -> String {
     .to_string()
 }
 
+/// A line of [`line`] with an alignment from its first structure to T2.
+fn with_route(line: &str) -> String {
+    let mut line: Value = serde_json::from_str(line).unwrap();
+    line["routes"] = json!([{"id": "main", "name": "main"}]);
+    line["alignment_points"] = json!([
+        {"id": "P1", "position": [0.0, 0.0, 0.0], "structure": "T1"},
+        {"id": "P2", "position": [300.0, 0.0, 0.0], "structure": "T2"}
+    ]);
+    line["alignments"] =
+        json!([{"id": "main", "name": "main", "route": "main", "points": ["P1", "P2"]}]);
+    line.to_string()
+}
+
 /// Survey points every 20 m over x and y, of the heights `z` gives.
 fn survey(x: (i32, i32), y: (i32, i32), z: impl Fn(f64, f64) -> f64) -> String {
     let mut out = String::from("x,y,z\n");
@@ -901,6 +914,26 @@ fn lost_files_are_named_with_every_result_until_they_are_in() {
         assert!(text.contains("missing: b.las."), "{text}");
         assert!(!text.contains("all checked"), "{text}");
     }
+    // A sheet is passed on without what the command said: it says it itself.
+    let sheet = |out: &str, page: &[&str]| {
+        d.write(
+            "drawn.ohl.json",
+            &with_route(&line(&[&[0.0, 300.0]], &[0.0])),
+        );
+        let drawing = ["drawing", "drawn.ohl.json", "--format", "svg", "--out", out];
+        let model = ["--weather", "w.ohlwc", "--pointcloud", "c.ohl"];
+        let (code, text) = d.run(&[&drawing[..], &model, &still, page].concat());
+        assert_eq!(code, 0, "{text}");
+        let files = std::fs::read_dir(d.0.join(out)).unwrap();
+        let svg = files.map(|f| std::fs::read_to_string(f.unwrap().path()).unwrap());
+        (text, svg.collect::<Vec<_>>())
+    };
+    let short = "NOT ALL CHECKED: without the LiDAR points of b.las";
+    for (out, page) in [("whole", &[][..]), ("sheets", &["--page", "A3"])] {
+        let (text, svg) = sheet(out, page);
+        assert!(text.contains("missing: b.las."), "{text}");
+        assert!(!svg.is_empty() && svg.iter().all(|s| s.contains(short)));
+    }
     for args in [
         &["info", "c.ohl"][..],
         &["export", "c.ohl", "--out", "c.laz"],
@@ -916,6 +949,9 @@ fn lost_files_are_named_with_every_result_until_they_are_in() {
         assert_eq!(*code, 1, "{text}");
         assert!(!text.contains("missing: "), "{text}");
     }
+    let (text, svg) = sheet("found", &["--page", "A3"]);
+    assert!(!text.contains("missing: "), "{text}");
+    assert!(!svg.is_empty() && svg.iter().all(|s| !s.contains("NOT ALL CHECKED")));
 }
 
 /// 1 N typed for 1000 N (2026-12-29): the section's wire hangs many

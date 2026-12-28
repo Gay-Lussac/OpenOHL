@@ -16,7 +16,8 @@ use crate::model::{Anchor, Color, Item, Layer};
 use crate::template::SheetTemplate;
 use crate::tests::{main_route, solved};
 use crate::{
-    ConductorClearance, Options, Revision, SheetFields, SheetInfo, curves, page_format, sheets,
+    ConductorClearance, ElevationPlace, Options, Revision, SheetFields, SheetInfo, curves,
+    page_format, sheets,
 };
 
 fn examples() -> std::path::PathBuf {
@@ -780,6 +781,88 @@ fn a_note_over_the_furniture_is_warned() {
     let o = options(template(&example_text()));
     let s = sheets(&main_route(&o), &o, &page_format("A1").unwrap());
     assert!(s[0].warnings.iter().all(|w| !w.starts_with("note ")));
+}
+
+/// What the points drawn are without stands on every sheet and on the
+/// continuous drawing, whole, in red, in the strip over the panels where
+/// nothing else is; without it a sheet is as before.
+#[test]
+fn what_a_sheet_is_without_is_said_on_top() {
+    let said = |o: &Options| Options {
+        not_all_checked: Some(format!(
+            "NOT ALL CHECKED: without the LiDAR points of {} and 15 more",
+            ["survey-2026_2600-1200_2056_5728-classified.laz"; 5].join(", ")
+        )),
+        ..o.clone()
+    };
+    let high = |t: &crate::model::Text| (t.at[1] - 0.72 * t.size, t.at[1] + 0.2 * t.size);
+    let texts = |d: &crate::model::Drawing| -> Vec<crate::model::Text> {
+        let flat = d.flat();
+        let text = flat.iter().filter_map(|(i, _)| match i {
+            Item::Text(t) => Some(t.clone()),
+            _ => None,
+        });
+        text.collect()
+    };
+    // (The example's tables need an A1: on an A4 its panels lie over each
+    // other.)
+    for (t, pages) in [
+        (SheetTemplate::builtin(), &["A4", "A1"][..]),
+        (template(&example_text()).as_ref().clone(), &["A1"]),
+    ] {
+        let mut below = t.clone();
+        below.layout.order = ["profile", "plan", "bands"].map(String::from).to_vec();
+        for (t, plan, place) in [
+            (&t, true, ElevationPlace::Above),
+            (&t, false, ElevationPlace::Off),
+            (&below, true, ElevationPlace::Above),
+        ] {
+            let mut o = options(Arc::new(t.clone()));
+            o.plan = plan;
+            o.elevations.place = place;
+            let d = main_route(&o);
+            for page in pages {
+                let page = page_format(page).unwrap();
+                let (before, with) = (sheets(&d, &o, &page), sheets(&d, &said(&o), &page));
+                assert_eq!(before.len(), with.len());
+                for (b, w) in before.iter().zip(&with) {
+                    let n = b.drawing.items.len();
+                    assert_eq!(b.drawing.items, w.drawing.items[..n]);
+                    let mine = texts(&crate::model::Drawing {
+                        items: w.drawing.items[n..].to_vec(),
+                        ..w.drawing.clone()
+                    });
+                    let words: Vec<_> = mine.iter().map(|t| t.text.as_str()).collect();
+                    assert_eq!(Some(words.join(" ")), said(&o).not_all_checked);
+                    for t in &mine {
+                        assert_eq!(t.color, crate::inset::WARN_COLOR);
+                        assert!(t.size >= 1.0);
+                        let (l, r) = text_span(t);
+                        assert!(l > 0.0 && r < page.width, "{l:.1}–{r:.1} mm");
+                        for u in texts(&b.drawing) {
+                            let ((a0, a1), (b0, b1)) = (high(t), high(&u));
+                            let (l1, r1) = text_span(&u);
+                            assert!(
+                                a1 <= b0 || b1 <= a0 || r <= l1 || r1 <= l,
+                                "over \"{}\"",
+                                u.text
+                            );
+                        }
+                    }
+                }
+            }
+            for made in [
+                crate::drawing(&d, &said(&o)),
+                crate::profile_model(&d, &said(&o)),
+            ] {
+                let all: Vec<_> = texts(&made).into_iter().map(|t| t.text).collect();
+                assert!(
+                    all.iter()
+                        .any(|t| t.starts_with("NOT ALL CHECKED: without"))
+                );
+            }
+        }
+    }
 }
 
 /// A note `from = "drawing"` stands its `at` height under the drawing's

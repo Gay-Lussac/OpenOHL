@@ -228,10 +228,17 @@ fn name(path: &str) -> String {
 /// many.
 const NAMED: usize = 20;
 
+/// As [`NAMED`], on a drawing.
+const NAMED_SHORT: usize = 5;
+
 /// The names of `files`, a comma between them.
 pub fn names(files: &[String]) -> String {
-    let named: Vec<String> = files.iter().take(NAMED).map(|f| name(f)).collect();
-    match files.len().saturating_sub(NAMED) {
+    first_names(files, NAMED)
+}
+
+fn first_names(files: &[String], most: usize) -> String {
+    let named: Vec<String> = files.iter().take(most).map(|f| name(f)).collect();
+    match files.len().saturating_sub(most) {
         0 => named.join(", "),
         n => format!("{} and {n} more", named.join(", ")),
     }
@@ -267,6 +274,27 @@ pub fn built_without_words(surface: &str, files: &[String]) -> Option<String> {
             names(files)
         )
     })
+}
+
+/// [`without_words`] for a drawing, short.
+pub fn short_words(files: &[String]) -> Option<String> {
+    (!files.is_empty()).then(|| {
+        format!(
+            "without the LiDAR points of {}",
+            first_names(files, NAMED_SHORT)
+        )
+    })
+}
+
+/// [`built_without_words`] for a drawing, short.
+pub fn built_short_words(surface: &str, files: &[String]) -> Option<String> {
+    short_words(files).map(|w| format!("terrain surface \"{surface}\" {w}"))
+}
+
+/// The one line of a drawing for these [`short_words`] and
+/// [`built_short_words`] (none: nothing is missing).
+pub fn short_note(words: &[String]) -> Option<String> {
+    (!words.is_empty()).then(|| format!("NOT ALL CHECKED: {}", words.join("; ")))
 }
 
 /// [`without_words`] or [`built_without_words`] as a note with a result.

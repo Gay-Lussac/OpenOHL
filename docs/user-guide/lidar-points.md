@@ -119,8 +119,13 @@ The files stay missing, and that is said until they are imported:
 - a [terrain surface](terrain.md) built from the points meanwhile keeps saying
   so also after the files are in, until it is built again.
 
-An exported drawing does not carry the note: it is in the list of warnings
-after the export only. An exported LAS, LAZ or COPC file does not either; the
+Every plan and profile sheet, and the continuous drawing, says it on top in
+red, short, as a cross-section does: *NOT ALL CHECKED: without the LiDAR points
+of tile-0412.laz* (of more than five files, five names and how many more). It
+stands there where the ground or the points drawn are made of the cloud. The
+whole note is in the list of warnings after the export. The route, situation
+and phase plans, the title, notes and appendix pages, and the profile's CSV and
+XML do not carry it. An exported LAS, LAZ or COPC file does not either; the
 export says it. What changed between two versions of the line is shown without
 it.
 

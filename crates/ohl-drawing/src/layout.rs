@@ -2921,7 +2921,15 @@ pub(crate) fn continuous(d: &RouteDrawing, o: &Options) -> (Drawing, Frame, Vec<
     let (h, v) = (1000.0 / o.horizontal_scale, 1000.0 / o.vertical_scale);
     let plan_k = 1000.0 / o.plan_offset_scale.unwrap_or(o.horizontal_scale);
     let margin = 30.0;
-    let title_h = 8.0 + 5.0 * o.title.len() as f64;
+    // (Under the title lines, what the drawing is without.)
+    let titles_h = 5.0 * o.title.len() as f64;
+    let title_h = 8.0
+        + titles_h
+        + if o.not_all_checked.is_some() {
+            7.0
+        } else {
+            0.0
+        };
     let (above, below) = plan_room(d, o, plan_k, true);
     let plan_h = if o.plan { above + below } else { 0.0 };
     let plan_top = margin + title_h;
@@ -2978,6 +2986,10 @@ pub(crate) fn continuous(d: &RouteDrawing, o: &Options) -> (Drawing, Frame, Vec<
         Anchor::End,
         scales_text(o),
     ));
+    if let Some(said) = &o.not_all_checked {
+        let r = [margin, margin + 7.0 + titles_h, f.width(), 5.0];
+        furniture::not_all_checked(items, r, said);
+    }
     draw(items, d, o, &f);
     let mut warnings = draw_materials(items, d, o, &f);
     warnings.extend(draw_elevations(items, d, o, &f));
@@ -3490,7 +3502,7 @@ impl Paper {
         let gap = t.layout.gap.0;
         let labels = if t.layout.station_labels { 8.0 } else { 2.0 };
         let bands_h = furniture::bands_height(t, o, d);
-        let area_top = inner[1] + 6.0;
+        let area_top = inner[1] + HEAD_MM;
         let bottom = lowest - pad;
         // The plan between the profile and the bands (2026-11-10: the
         // situation under the profile, the tables last): from the bottom
@@ -3544,6 +3556,10 @@ impl Paper {
         }
     }
 }
+
+/// The strip over the panels, mm: what the sheet is without is said in it
+/// ([`Options::not_all_checked`]).
+const HEAD_MM: f64 = 6.0;
 
 /// Where the route splits over sheets of `page`, **at structures**, and
 /// the warnings of each sheet: what [`sheets`] draws, without drawing it.
@@ -4210,6 +4226,10 @@ fn draw_some(
                 warnings.extend(crate::detail::draw(items, d, o, &place, &o.annotations));
             }
             crate::annotation::draw(items, &place, &o.annotations, &annotation_pen);
+            if let Some(said) = &o.not_all_checked {
+                let [x, y, w, _] = paper.inner;
+                furniture::not_all_checked(items, [x, y, w, HEAD_MM - 1.0], said);
+            }
             warnings.extend(not_shown.take());
             warnings.extend(crate::annotation::off_paper(&place, &o.annotations));
             Sheet {

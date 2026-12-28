@@ -111,6 +111,20 @@ default factor stays 2; which one it should be is still to be decided.
   ones. The jump over the rise at rest, another measure, is up to 4.2 and 15.2 with every span (before "2.0 to 5.4", from a coarser calculation).
 - **Followed over time** the notes said that a span alone came higher for nearly every span. They now say that this holds for equal spans only.
 
+## 2026-12-28 (sheets say what LiDAR points they are without)
+
+Built, in active development (not approved yet). Guide:
+[Files lost for good](../user-guide/lidar-points.md#files-lost-for-good).
+
+- **Every plan and profile sheet and the continuous drawing** say in red on top NOT ALL CHECKED with the files gone on without, in the
+  short words of the cross-section. Before, only the list after the export said it, and a sheet is what gets passed on. In the DXF
+  profile too, in the preview, and from `ohl drawing`.
+- **It lies in the 6 mm over the panels**, beside the panel's title, made smaller where the names need it. Without missing files a sheet
+  is as before. Of more than five files five are named, also in the cross-section (before: twenty).
+- **A cross-section on a surface built without files that are in by now** says so too; it did not.
+- **Left out:** the route, situation and phase plans (they draw neither ground nor points), and the profile's CSV and XML, whose readers
+  expect their columns only.
+
 ## 2026-12-28 (electric field with the steel: the equipment left out, said)
 
 Built, in active development (not approved yet): roadmap O21.
@@ -240,8 +254,8 @@ checked again.
 - **An import again that stops with an error** left the files it did not bring as if nothing were missing: the checks ran and nothing was
   said. They stay missing now.
 - **The files are known by their full path**, also when `ohl` is given a relative one or a folder is reached through a link.
-- **Left out:** the sheets of a drawing do not carry the note, the list of warnings after the export does. An exported point cloud does not
-  carry it, nor does the comparison of two versions, which has no place for a note.
+- **Left out:** the sheets of a drawing do not carry the note, the list of warnings after the export does (they do since: see above). An
+  exported point cloud does not carry it, nor does the comparison of two versions, which has no place for a note.
 
 ## 2026-12-28 (the jumpers' loads: said with the fields, the tensions and a measurement)
 

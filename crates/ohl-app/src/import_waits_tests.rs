@@ -346,6 +346,16 @@ fn lost_files_are_gone_on_without_by_name() {
     let anew = load(&file);
     assert_eq!(anew.checks_wait(), None);
     assert_eq!(anew.points_missing().len(), 1);
+    // On the sheets as in a cross-section.
+    let short = format!("NOT ALL CHECKED: without the LiDAR points of {name}");
+    assert_eq!(on_sheets(&anew).as_deref(), Some(short.as_str()));
+    let plane = crate::xsection::Plane {
+        origin: [at[0], at[1]],
+        ahead: [1.0, 0.0],
+    };
+    let grid = crate::xsection::PointGrid::new(&anew);
+    let cut = crate::xsection::slab(&anew, &grid, &plane, 5.0, 50.0);
+    assert!(cut.ground_from.ends_with(&short), "{}", cut.ground_from);
     drop(anew);
     // Imported after all, by another program.
     let add = ohl_pointcloud::overlap::Overlap::AddAll;
@@ -356,6 +366,20 @@ fn lost_files_are_gone_on_without_by_name() {
     });
     let said = checked(&mut h);
     assert!(said.iter().all(|n| !n.contains(&name)), "{said:?}");
+}
+
+/// What the drawing sheets of `m` say they are without.
+fn on_sheets(m: &crate::model::Model) -> Option<String> {
+    let w = crate::drawings::DrawingsWindow {
+        out: Some(std::env::temp_dir()),
+        ..Default::default()
+    };
+    let input = crate::drawings::Input::new(m, 0, &w).unwrap();
+    assert_eq!(
+        input.missing.is_empty(),
+        input.options.not_all_checked.is_none()
+    );
+    input.options.not_all_checked
 }
 
 /// A surface built from the points while files were missing says so also
@@ -392,6 +416,15 @@ fn a_surface_built_without_lost_files_keeps_saying_so() {
     assert!(
         said[0].contains("was built from the point cloud: more-0.las."),
         "{said:?}"
+    );
+    let mut m = load(&file);
+    m.check_surface = Some("from-points".into());
+    assert_eq!(
+        on_sheets(&m).as_deref(),
+        Some(
+            "NOT ALL CHECKED: terrain surface \"from-points\" without the LiDAR points of \
+             more-0.las"
+        )
     );
     assert_eq!(
         crate::surfaces::build_whole(&file, "again"),

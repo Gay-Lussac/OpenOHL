@@ -127,6 +127,10 @@ legend, key map, scale bars, north arrow, revision and stringing tables,
 notes and title block, with this window's values (sheet *n*/*N*, the
 first and last structure, the station range, the scales).
 
+Where files of an import into the point cloud are missing for good, a line in
+red over the panels says NOT ALL CHECKED and names them, on every sheet
+([Files lost for good](lidar-points.md#files-lost-for-good)).
+
 ### 6. The paper
 
 ![Every ticked size in each allowed orientation laid out and ranked: fewest warnings, then least empty paper, then least paper, then fewest sheets](../images/plans/profile-sheet-paper.svg)

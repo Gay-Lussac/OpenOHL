@@ -142,6 +142,44 @@ pub(crate) fn column_widths(t: &SheetTemplate, width: f64, logos: &[Logo]) -> Ve
         .collect()
 }
 
+/// [`Options::not_all_checked`] on top of a sheet: in `r`, in red, between
+/// the words standing there already (the panel's title), made smaller where
+/// it does not fit.
+pub(crate) fn not_all_checked(items: &mut Vec<Item>, r: Rect, said: &str) {
+    let (mut from, mut to) = (r[0], r[0] + r[2]);
+    let beside = 3.0;
+    for i in items.iter() {
+        let Item::Text(t) = i else { continue };
+        if t.at[1] + 0.25 * t.size <= r[1] || t.at[1] - 0.75 * t.size >= r[1] + r[3] {
+            continue;
+        }
+        let w = crate::pdf::text_width(&t.text, t.size, t.bold);
+        let left = match t.anchor {
+            Anchor::Start => t.at[0],
+            Anchor::Middle => t.at[0] - 0.5 * w,
+            Anchor::End => t.at[0] - w,
+        };
+        if left + 0.5 * w < r[0] + 0.5 * r[2] {
+            from = from.max(left + w + beside);
+        } else {
+            to = to.min(left - beside);
+        }
+    }
+    let r = [from, r[1], (to - from).max(0.2 * r[2]), r[3]];
+    let (size, lines) = fit_text(said, 2.5, true, r[2], r[3]);
+    for (k, l) in lines.iter().enumerate() {
+        let at = [r[0], r[1] + size * (0.72 + 1.25 * k as f64)];
+        items.push(text_item(
+            at,
+            size,
+            Anchor::Start,
+            true,
+            crate::inset::WARN_COLOR,
+            l,
+        ));
+    }
+}
+
 /// The lines of `text` broken to `width` mm at `size` (words kept whole).
 pub(crate) fn wrap(text: &str, size: f64, bold: bool, width: f64) -> Vec<String> {
     let mut out = Vec::new();

@@ -212,6 +212,10 @@ pub struct Options {
     /// `[structure_materials]` shows them (none: not made — said on the
     /// sheets when the template asks for them).
     pub materials: Option<Arc<materials::Materials>>,
+    /// What the ground and the points drawn are without, in one line said on
+    /// every plan and profile sheet and on the continuous drawing, on top in
+    /// red (none: nothing known).
+    pub not_all_checked: Option<String>,
 }
 
 impl Options {
@@ -581,6 +585,7 @@ impl Default for Options {
             annotations: Arc::new(Vec::new()),
             tables: Arc::new(inset::Tables::new()),
             materials: None,
+            not_all_checked: None,
         }
     }
 }
