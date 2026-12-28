@@ -6,7 +6,7 @@
 //! needs them waits and says so, gives the numbers of a cloud counted at
 //! the opening, and nothing is left when the project is closed meanwhile.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
@@ -197,6 +197,39 @@ fn points_changed_meanwhile_are_counted_again() {
     assert_eq!(want.withheld_counts.iter().map(|c| c.1).sum::<u64>(), 30);
 }
 
+/// Whether every connection to the project `file` is closed, `most` waited
+/// for it. The last one to close takes the file's `-wal` away; where two
+/// close at the same moment each may find the other still there, and the
+/// file stays with nobody connected (some 600 of 3 000 pairs closed at once
+/// in a trial, each gone after the next connection alone was closed). So a
+/// connection of our own is opened and closed: alone, it takes the `-wal`
+/// away; beside another one it cannot.
+fn let_go(file: &Path, most: Duration) -> bool {
+    let wal = PathBuf::from(format!("{}-wal", file.display()));
+    let t = Instant::now();
+    while wal.exists() {
+        if t.elapsed() > most {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+        let own = rusqlite::Connection::open(file).unwrap();
+        own.query_row("SELECT COUNT(*) FROM sqlite_master", [], |_| Ok(()))
+            .unwrap();
+    }
+    true
+}
+
+/// A connection left open is told from a `-wal` left behind.
+#[test]
+fn a_connection_left_open_is_seen() {
+    let (file, _) = project_with_cloud("counts-left-open", 5);
+    let left = ohl_pointcloud::Store::open(&file).unwrap();
+    left.clouds().unwrap();
+    assert!(!let_go(&file, Duration::from_millis(300)));
+    drop(left);
+    assert!(let_go(&file, Duration::from_secs(20)));
+}
+
 /// A file of an earlier build: its index is made after the opening, once;
 /// nothing is written to the project meanwhile, with the reason. Closed at
 /// any moment of it, the reading has ended, the file has no other
@@ -235,17 +268,12 @@ fn a_project_closed_while_its_points_are_counted_is_let_go() {
         h.state_mut().close();
         assert!(t.elapsed() < Duration::from_secs(5), "{:?}", t.elapsed());
         drop(h);
-        let wal = Path::new(&format!("{}-wal", file.display())).to_path_buf();
         // (The reading's thread was waited for; the profile's and the
         // ground's readers, if begun, end by themselves.)
-        let t = Instant::now();
-        while wal.exists() {
-            assert!(
-                t.elapsed() < Duration::from_secs(20),
-                "{steps} steps: a connection left"
-            );
-            std::thread::sleep(Duration::from_millis(5));
-        }
+        assert!(
+            let_go(&file, Duration::from_secs(20)),
+            "{steps} steps: a connection left"
+        );
     }
     without();
     let mut h = harness(later(&file), false);
