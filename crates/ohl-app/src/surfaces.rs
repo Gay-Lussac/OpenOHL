@@ -272,9 +272,22 @@ impl LidarBuild {
 /// Stop), the answer.
 struct Job {
     what: String,
+    /// The surface read, and what for; none: another job.
+    of: Option<(String, For)>,
     started: Instant,
     progress: Arc<Progress>,
     rx: Receiver<Done>,
+}
+
+/// What a surface is read for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum For {
+    /// The ground.
+    Ground,
+    /// Shown in its colour.
+    Shown,
+    /// The checks.
+    Checks,
 }
 
 /// The surface manager window.
@@ -342,14 +355,75 @@ impl SurfacesWindow {
         });
         self.jobs.push(Job {
             what,
+            of: None,
             started: Instant::now(),
             progress,
             rx,
         });
     }
 
+    /// The job begun last reads surface `name` for `what`. One under way
+    /// for the same read it as it was before: its answer is not taken
+    /// (2026-12-28: it could come last, and the older surface stayed).
+    /// What needs the ground waits from now on, and what was computed on it
+    /// is out of date.
+    fn reads(&mut self, model: &mut Model, name: &str, what: For) {
+        let of = Some((name.to_owned(), what));
+        self.jobs.retain(|j| j.of != of);
+        if let Some(j) = self.jobs.last_mut() {
+            j.of = of;
+        }
+        if what != For::Shown {
+            model.revisions.ground = crate::revision::fresh();
+        }
+        model.surface_read = self.waited_for(model);
+    }
+
+    /// The surface being read that what computes with the ground waits for:
+    /// the one that is to be the ground, or the checks'.
+    fn waited_for(&self, model: &Model) -> Option<String> {
+        let read = |n: &Option<String>, what: For| {
+            let of = Some((n.clone()?, what));
+            (self.jobs.iter().any(|j| j.of == of)).then(|| n.clone())?
+        };
+        read(&model.surface_settings.active, For::Ground)
+            .or_else(|| read(&model.check_surface, For::Checks))
+    }
+
+    /// Surface `name` was not read (`why`) for `what`, if still asked: the
+    /// ground there is again the one chosen, never one under the name of
+    /// another; of the surface kept anew, whose content before is no longer
+    /// in the project, there is none. A surface of the checks not read is
+    /// said with every result ([`crate::check_ground::unread`]).
+    fn not_read(&mut self, model: &mut Model, name: &str, what: For, why: &str) -> bool {
+        match what {
+            For::Ground if model.surface_settings.active.as_deref() == Some(name) => {
+                let there = (model.ground.as_ref())
+                    .and_then(|_| model.ground_source.strip_prefix("surface "))
+                    .map(str::to_owned);
+                let gone = there.as_deref() == Some(name);
+                model.surface_settings.active = there.filter(|_| !gone);
+                if gone {
+                    model.ground = None;
+                    model.ground_source.clear();
+                    if model.survey.as_ref().is_some_and(|s| s.kept.is_some()) {
+                        model.survey = None;
+                    }
+                    model.revisions.ground = crate::revision::fresh();
+                }
+                gone
+            }
+            For::Checks if model.check_surface.as_deref() == Some(name) => {
+                model.check_ground_failed = Some((name.to_owned(), why.to_owned()));
+                model.revisions.ground = crate::revision::fresh();
+                false
+            }
+            _ => false,
+        }
+    }
+
     /// Loads surface `name` as the ground (`ground`) or as one shown.
-    pub fn load(&mut self, model: &Model, name: &str, ground: bool, ctx: &egui::Context) {
+    pub fn load(&mut self, model: &mut Model, name: &str, ground: bool, ctx: &egui::Context) {
         let file = model.sources.file.clone();
         let n = name.to_owned();
         let scheme = model.scheme.clone();
@@ -361,15 +435,17 @@ impl SurfacesWindow {
             };
             Done::Loaded(n.clone(), ground, r)
         });
+        self.reads(model, name, if ground { For::Ground } else { For::Shown });
     }
 
     /// Loads surface `name` for the checks.
-    pub fn load_check(&mut self, model: &Model, name: &str, ctx: &egui::Context) {
+    pub fn load_check(&mut self, model: &mut Model, name: &str, ctx: &egui::Context) {
         let file = model.sources.file.clone();
         let n = name.to_owned();
         self.spawn(format!("reading {name} for the checks"), ctx, move |p| {
             Done::Check(n.clone(), load_watched(&file, &n, p).map(Arc::new))
         });
+        self.reads(model, name, For::Checks);
     }
 
     /// The project's surface for the checks (an edit: with a server, it
@@ -417,7 +493,12 @@ impl SurfacesWindow {
             if job.progress.stopped() {
                 match job.rx.try_recv() {
                     Err(std::sync::mpsc::TryRecvError::Empty) => keep.push(job),
-                    _ => self.status = Some((stopped(what), false)),
+                    _ => {
+                        self.status = Some((stopped(what), false));
+                        if let Some((name, f)) = &job.of {
+                            changed |= self.not_read(model, name, *f, "stopped");
+                        }
+                    }
                 }
                 continue;
             }
@@ -450,7 +531,11 @@ impl SurfacesWindow {
                         }
                         self.status = Some((format!("{name} read in {:.1?}", t.elapsed()), false));
                     }
-                    Err(e) => self.status = Some((format!("{what}: {e}"), true)),
+                    Err(e) => {
+                        self.status = Some((format!("{what}: {e}"), true));
+                        let f = if ground { For::Ground } else { For::Shown };
+                        changed |= self.not_read(model, &name, f, &e);
+                    }
                 },
                 Ok(Done::Check(name, r)) => match r {
                     Ok(terrain) => {
@@ -461,7 +546,10 @@ impl SurfacesWindow {
                             changed = true;
                         }
                     }
-                    Err(e) => self.status = Some((format!("{what}: {e}"), true)),
+                    Err(e) => {
+                        self.status = Some((format!("{what}: {e}"), true));
+                        self.not_read(model, &name, For::Checks, &e);
+                    }
                 },
                 Ok(Done::Stored(r)) => self.stored(model, r),
                 Ok(Done::Written(r)) => {
@@ -475,6 +563,7 @@ impl SurfacesWindow {
             }
         }
         self.jobs = keep;
+        model.surface_read = self.waited_for(model);
         changed
     }
 
@@ -503,6 +592,15 @@ impl SurfacesWindow {
                 self.status = Some((said, false));
                 // The model's session sees what another connection wrote.
                 self.refresh(model);
+                // The checks' surface kept anew: read again.
+                if model
+                    .check_surface
+                    .as_ref()
+                    .is_some_and(|n| names.contains(n))
+                {
+                    model.check_ground = None;
+                    model.check_ground_failed = None;
+                }
                 match model.surface_settings.active.clone() {
                     None => {
                         if let Some(first) = names.first() {
@@ -541,6 +639,7 @@ impl SurfacesWindow {
         std::mem::forget(tx);
         self.jobs.push(Job {
             what: what.to_owned(),
+            of: None,
             started: Instant::now().checked_sub(ago).unwrap_or_else(Instant::now),
             progress,
             rx,
@@ -572,6 +671,17 @@ impl SurfacesWindow {
         }
         for name in std::mem::take(&mut self.pending_shown) {
             self.load(model, &name, false, ctx);
+        }
+        // The checks' surface, chosen by somebody else or kept anew: read
+        // now, what needs the ground waiting (2026-12-28: read by some of
+        // the checks only, the others went without).
+        if let Some(n) = model.check_surface.clone()
+            && model.surface_settings.active.as_ref() != Some(&n)
+            && model.check_ground.is_none()
+            && (model.check_ground_failed.as_ref()).is_none_or(|f| f.0 != n)
+            && model.surface_read.is_none()
+        {
+            self.load_check(model, &n, ctx);
         }
         if !self.open {
             return changed;
@@ -1428,6 +1538,150 @@ mod several_surfaces_tests {
         );
         // Nothing read in as the ground: the active surface stays it.
         assert_eq!(w.pending_ground, None);
+    }
+}
+
+#[cfg(test)]
+mod reading_tests {
+    use super::*;
+    use crate::revision::Uses;
+
+    /// A project with the surfaces "A" at 100 m and "B" at 200 m over the
+    /// same square, "A" the ground.
+    fn project(name: &str) -> Model {
+        let mut m = crate::tests::synthetic_project(name);
+        keep(&m, "A", 100.0);
+        keep(&m, "B", 200.0);
+        m.surface_settings.active = Some("A".into());
+        m.ground = Some(Arc::new(load(&m.sources.file, "A").unwrap()));
+        m.ground_source = "surface A".into();
+        m
+    }
+
+    fn keep(m: &Model, name: &str, z: f64) {
+        let p = [[0.0, 0.0, z], [100.0, 0.0, z], [0.0, 100.0, z]];
+        let s = ohl_session::Session::open(&m.sources.file).unwrap();
+        s.put_surface("tester", name, "typed", &p, &[[0, 1, 2]])
+            .unwrap();
+    }
+
+    /// Frames until nothing is read any more; `at` before each.
+    fn read(w: &mut SurfacesWindow, m: &mut Model, at: impl Fn(&Model)) {
+        let ctx = egui::Context::default();
+        let from = Instant::now();
+        while w.busy() {
+            assert!(from.elapsed().as_secs() < 60);
+            at(m);
+            std::thread::sleep(std::time::Duration::from_millis(2));
+            w.ui(&ctx, m, &mut Default::default(), &mut true);
+        }
+        assert_eq!(m.surface_read, None);
+        assert_eq!(m.checks_wait(), None);
+    }
+
+    fn height(m: &Model) -> Option<f64> {
+        m.ground_for_checks()?.height(10.0, 10.0)
+    }
+
+    /// Another surface is chosen, or the ground's kept anew: until it is
+    /// read what needs the ground waits, and what was computed on the one
+    /// before is out of date.
+    #[test]
+    fn the_surface_being_read_is_waited_for() {
+        let mut m = project("surface-waits");
+        let (mut w, ctx) = (SurfacesWindow::default(), egui::Context::default());
+        assert_eq!(m.checks_wait(), None);
+        let of = m.revision();
+        let user = "tester".to_owned();
+        let file = m.sources.file.clone();
+        let choose = Action::Activate("B".into());
+        w.act(choose, &mut m, &mut Default::default(), &user, &file, &ctx);
+        let waits = |m: &Model| {
+            let why = m.checks_wait().expect("waits");
+            assert!(why.contains("\"B\" is still being read"), "{why}");
+            assert_eq!(m.can_edit().unwrap_err(), why);
+        };
+        waits(&m);
+        let out = of.changed(&m.revision(), Uses::LINE_GROUND);
+        assert_eq!(out.as_deref(), Some("the ground"));
+        read(&mut w, &mut m, waits);
+        assert_eq!(height(&m), Some(200.0));
+        // Kept anew under its name (an import).
+        let of = m.revision();
+        keep(&m, "B", 250.0);
+        w.stored(&mut m, Ok(vec!["B".into()]));
+        w.ui(&ctx, &mut m, &mut Default::default(), &mut true);
+        assert!(m.checks_wait().is_some() || height(&m) == Some(250.0));
+        assert!(of.changed(&m.revision(), Uses::LINE_GROUND).is_some());
+        read(&mut w, &mut m, waits);
+        assert_eq!(height(&m), Some(250.0));
+    }
+
+    /// Two reads of a surface kept anew meanwhile: the answer of the first
+    /// is not taken, whenever it comes.
+    #[test]
+    fn an_older_read_does_not_replace_a_newer_one() {
+        let mut m = project("surface-older");
+        let (mut w, ctx) = (SurfacesWindow::default(), egui::Context::default());
+        let (go, held) = channel::<()>();
+        let old = m.ground.clone().unwrap();
+        w.spawn("reading A".into(), &ctx, move |_| {
+            let _ = held.recv();
+            Done::Loaded("A".into(), true, Ok((old, None)))
+        });
+        w.reads(&mut m, "A", For::Ground);
+        keep(&m, "A", 150.0);
+        w.load(&mut m, "A", true, &ctx);
+        go.send(()).unwrap();
+        read(&mut w, &mut m, |m| assert!(m.checks_wait().is_some()));
+        assert_eq!(height(&m), Some(150.0));
+    }
+
+    /// A surface chosen that cannot be read: the ground there stays the one
+    /// chosen, under its own name; the ground's own kept anew and not read:
+    /// no ground, never its content of before.
+    #[test]
+    fn a_surface_not_read_is_not_the_ground() {
+        let mut m = project("surface-not-read");
+        let (mut w, ctx) = (SurfacesWindow::default(), egui::Context::default());
+        m.surface_settings.active = Some("gone".into());
+        w.load(&mut m, "gone", true, &ctx);
+        read(&mut w, &mut m, |m| assert!(m.checks_wait().is_some()));
+        assert_eq!(m.surface_settings.active.as_deref(), Some("A"));
+        assert_eq!(height(&m), Some(100.0));
+        assert!(w.status.as_ref().unwrap().1);
+        let s = ohl_session::Session::open(&m.sources.file).unwrap();
+        s.delete_surface("tester", "A").unwrap();
+        w.load(&mut m, "A", true, &ctx);
+        read(&mut w, &mut m, |m| assert!(m.checks_wait().is_some()));
+        assert_eq!(m.surface_settings.active, None);
+        assert!(m.ground.is_none() && m.ground_source.is_empty());
+    }
+
+    /// The checks' surface chosen by somebody else, or kept anew, is read
+    /// before anything runs; one that cannot be read is said.
+    #[test]
+    fn the_surface_of_the_checks_is_read_before_they_run() {
+        let mut m = project("surface-of-checks");
+        let (mut w, ctx) = (SurfacesWindow::default(), egui::Context::default());
+        // (As a server's word sets it.)
+        m.check_surface = Some("B".into());
+        w.ui(&ctx, &mut m, &mut Default::default(), &mut true);
+        read(&mut w, &mut m, |m| assert!(m.checks_wait().is_some()));
+        assert_eq!(height(&m), Some(200.0));
+        keep(&m, "B", 250.0);
+        w.stored(&mut m, Ok(vec!["B".into()]));
+        w.ui(&ctx, &mut m, &mut Default::default(), &mut true);
+        read(&mut w, &mut m, |m| assert!(m.checks_wait().is_some()));
+        assert_eq!(height(&m), Some(250.0));
+        m.check_surface = Some("gone".into());
+        m.check_ground = None;
+        w.ui(&ctx, &mut m, &mut Default::default(), &mut true);
+        read(&mut w, &mut m, |m| assert!(m.checks_wait().is_some()));
+        assert!(crate::check_ground::unread(&m).is_some());
+        // (Not read again and again.)
+        w.ui(&ctx, &mut m, &mut Default::default(), &mut true);
+        assert!(!w.busy());
     }
 }
 

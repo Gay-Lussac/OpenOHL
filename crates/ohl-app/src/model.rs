@@ -1146,6 +1146,10 @@ pub struct Model {
     /// ([`crate::cloud_reload`]): the points here, and a ground made of
     /// them, are of before it ([`Model::ground_waits`]).
     pub cloud_read_again: bool,
+    /// The terrain surface being read that is to be the ground, or that of
+    /// the checks ([`crate::surfaces`]): the ground here is another one, or
+    /// the surface as it was before ([`Model::ground_waits`]).
+    pub surface_read: Option<String>,
     /// The ground's triangles by the 3D view's tiles, made with the ground
     /// in the background (of another ground, or none: made when drawn).
     pub ground_tiles: Option<std::sync::Arc<crate::chunks::GroundTiles>>,
@@ -3184,6 +3188,7 @@ impl Model {
             ground_from_lidar: self.ground_from_lidar,
             ground_wait: self.ground_wait.clone(),
             cloud_read_again: self.cloud_read_again,
+            surface_read: self.surface_read.clone(),
             ground_tiles: self.ground_tiles.clone(),
             revisions: self.revisions.copy(),
             points_percent: self.points_percent,
@@ -3412,14 +3417,17 @@ fn load_cases(sources: &Sources) -> Result<Vec<WeatherCase>, String> {
 impl Model {
     /// Why what needs the ground must wait: the ground of the LiDAR points
     /// is still being made, or could not be made ([`Model::ground_wait`]),
-    /// or its points are being read again after an import. None: the ground
+    /// or its points are being read again after an import, or the terrain
+    /// surface that is the ground is being read. None: the ground
     /// is there and is that of the points now, or the project has none.
     ///
     /// Asked by everything that computes with the ground or edits by it
     /// ([`Model::can_edit`], the checks' Run, the drawings): without it
     /// they would take the project for one without a ground.
     pub fn ground_waits(&self) -> Option<String> {
-        (self.ground_wait.as_ref().map(GroundWait::words))
+        (self.surface_read.as_ref())
+            .map(|n| format!("the terrain surface \"{n}\" is still being read"))
+            .or_else(|| self.ground_wait.as_ref().map(GroundWait::words))
             .or_else(|| self.points_of_before().filter(|_| self.ground_of_points()))
     }
 
@@ -5806,6 +5814,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         ground_from_lidar,
         ground_wait: None,
         cloud_read_again: false,
+        surface_read: None,
         ground_tiles: None,
         revisions: Default::default(),
         points_percent,

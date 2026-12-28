@@ -11,7 +11,8 @@ of Parts A, B and C).
 ## 2026-12-28 (nothing is computed on a ground out of date)
 
 Built, in active development (not approved yet). Guide:
-[LiDAR ground](../user-guide/terrain.md#the-ground-made-after-the-opening).
+[LiDAR ground](../user-guide/terrain.md#the-ground-made-after-the-opening),
+[surfaces](../user-guide/terrain-surfaces.md).
 
 **Before:** the LiDAR points or ground classes changed while their ground was still being made (another class scheme, an import read, an
 edit undone or somebody else's). The answer begun before the change ended the wait, and checks, drawings and edits took the ground of
@@ -25,6 +26,9 @@ before until the second answer came. A ground made whole (small lines) was not w
 - **From the end of an import** on, not only once its points are read. A second import that ended meanwhile was not read: now it is. Points
   that cannot be read again leave every check refused.
 - **No ground points left:** the ground goes (it stayed, and was computed with).
+- **Terrain surfaces the same:** one being read as the ground or for the checks is waited for; two reads of one surface: the newer
+  counts, whichever ends last (the older could stay); one not read never leaves another's ground under its name. The checks' surface
+  chosen by somebody else on a server is read before anything runs (some checks went without).
 - **How long:** on an invented line of 20 km with 19.9 million LiDAR points (36 pieces of ground, 5.3 million triangles) 2.0 s
   for the whole ground (another class scheme, an import) and 1.3 s after one point changed; on a small line less than a frame.
   It grows with the points near the routes worked on. An edit begun meanwhile is refused with the reason; an undo is not.

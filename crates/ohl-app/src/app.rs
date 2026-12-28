@@ -3546,6 +3546,9 @@ impl App {
             ready.xsections.invalidate();
             ready.refresh_views();
         }
+        if ready.model.surface_read.is_some() {
+            ready.clearances.stale = true;
+        }
         let editable = ready.model.can_edit().map_err(|e| e.to_string());
         self.plugins.format_ui(ctx, &mut ready.model, editable);
         if let Some(path) = ready.open_project.take() {

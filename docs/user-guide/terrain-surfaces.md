@@ -45,6 +45,13 @@ The surfaces kept in the project, one row each. Over the table:
 | **Export…** | Writes it as LandXML (`.xml`) or OBJ (`.obj`). | — |
 | **Delete** | Deletes it from the project after **Delete the surface?** — **Delete** or **Cancel**. It cannot be undone: export first to keep a copy. | Deleting the active surface: the ground is built again from the LiDAR ground classes (or none). |
 
+**While a surface is read** that is to be the ground, or that the checks use
+(since 2026-12-28; built, in active development, not approved yet), what
+needs the ground waits for it: **Run** is grey with *the terrain surface
+"…" is still being read* beside it, and the results on the ground of before
+are out of date. Where a surface chosen cannot be read, or is stopped, the
+ground of before stays, under its own name; the status line says why.
+
 **Keep the ground shown as a surface** (offered when there is a ground
 but no active surface): keeps the ground built when the model opened
 (from the LiDAR or a survey file) as the surface *ground*, so the next
