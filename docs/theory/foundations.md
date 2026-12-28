@@ -1671,7 +1671,7 @@ for each result the worst counts, named with it:
 | Ground | `stiffness`, the lowest; a pulled footing rises by the softest measured curve | `stiffness_upper`, the highest \\(G\\) and \\(K\\) of any layer (between boreholes: that can be there); a pulled footing rises as stiffly as it settles |
 | Beams | uncracked: \\(EI\\) whole, against twist half of \\(E\\) times the torsion constant | cracked: `cracked_share` of \\(EI\\) and \\(EA\\), nothing against twist |
 | Base sideways | the frame slides, and its beams share the horizontal force out by what presses on each base | no base moves, each holds its own as far as its friction does |
-| Water | at its highest | down at the underside |
+| Water | at its highest | down at the underside; seven levels between too |
 
 No number for either end is in the program. **One missing: calculated with the other, NOT ON THE SAFE
 SIDE**, and the value to give is named. Stiffer ground moves less, so the movements come from the
@@ -1725,11 +1725,18 @@ ground that gives way in one place hands its load on.
   largest of all cases grew by up to 18 % for the pressure on the ground, 11 % for tipping and 2 % for the bending moment, and in a single case
   by up to 50 %, 25 % and 33 %. *Conservative:* not all 16
   ways need be possible. *The feet give* has it too: its loads go through the same ways.
-- **Where the water stands as high over all four,** it is taken to rise and fall under all of them together: high under all, or down under all.
-- **NOT ON THE SAFE SIDE,** and said for every frame in the water: **levels in between** are not calculated. The forces change
-  evenly with the water until a footing starts to come up or a corner to gape, so the worst can lie between. Three load levels
-  on gravel and on clay with nine levels each, against the two ends: a footing's tipping up to 7 % more, the bending moment 2 %, the
-  twist a quarter to a half more where it was small (7 kN·m), the pull and the pressure on the ground no more. Safe
+- **Where the water stands as high over all four** (within 5 cm), it rises and falls under all of them together: at its highest, down
+  at the underside, and at seven levels evenly between, so 72 states. The forces change evenly with the water until a base starts to
+  gape, to come up or to slip, so the worst can lie between. Against the two ends alone, on an invented frame under 100 invented load
+  cases with the ground as it is and feet that give, on gravel and on clay: the largest of all cases grew by up to 9 % for tipping and 24 % for the
+  pressure on the ground; in a single case the beams' moments by up to 10 %, their shear by 7 %, a push along them by 18 %. *Why nine:* with one, two, three, four
+  and five levels between, tipping was still up to 4, 8, 4, 2 and 3 % short of nine, the pressure on the ground 12, 14, 7, 12 and 11 %.
+- **NOT ON THE SAFE SIDE,** and said with the two methods it is about: **between two of the nine levels** a footing's tipping and its
+  pressure on the ground can be higher. Just before a base comes up or slips little presses on it, and for that little it tips
+  sooner and carries less; a moment later it is up, or slides, and another method counts. The ratio jumps there, so no number of levels ends the matter: with 33 levels the
+  largest of 100 cases was still up to 8 % higher for both, in a single case up to 12 % and 36 %. The forces in the beams were
+  within 3 %. Safe with a margin of a tenth on the two ratios.
+- **NOT ON THE SAFE SIDE,** and said for a frame where the water **does not stand as high** over each underside: levels in between are not calculated there. Safe
   once it is calculated with the water at some levels in between too.
 - **NOT ON THE SAFE SIDE:** shrinkage and creep of the beams.
 - The ground beside the footings, which beams partly take the place of, is not counted. *Conservative:*

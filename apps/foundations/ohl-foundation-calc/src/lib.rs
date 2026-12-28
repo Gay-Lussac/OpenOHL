@@ -363,6 +363,7 @@ fn sites<'a>(input: &Input<'a>, columns: &'a [Column]) -> Result<Vec<Site<'a>>, 
             };
             let mut at = site(&column.ground)?;
             at.low = column.low.as_ref().map(site).transpose()?.map(Box::new);
+            at.levels = column.levels.iter().map(site).collect::<Result<_, _>>()?;
             // (What they hold does not depend on the water.)
             let bonds = at.bonds_along(input.ground, foot.position);
             if let Some(low) = &mut at.low {

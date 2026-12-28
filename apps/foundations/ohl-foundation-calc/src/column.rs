@@ -33,6 +33,9 @@ pub(crate) struct Column {
     /// With its water down at the foundation's underside; none: it stands
     /// higher under no foot, or a pole stands in it.
     pub low: Option<GroundProfile>,
+    /// With its water at levels in between, from high to low, for a frame
+    /// where it stands as high over the underside of every footing.
+    pub levels: Vec<GroundProfile>,
     /// How much more the foot stands above its surface than the foundation
     /// gives, m.
     pub higher: f64,
@@ -126,6 +129,7 @@ pub(crate) fn columns(input: &Input) -> Result<Vec<Column>, String> {
             Ok(Column {
                 ground,
                 low,
+                levels: Vec::new(),
                 higher,
                 between,
                 foundation: less_deep,
@@ -138,7 +142,43 @@ pub(crate) fn columns(input: &Input) -> Result<Vec<Column>, String> {
             c.low.get_or_insert_with(|| c.ground.clone());
         }
     }
+    if f.frame.is_some() {
+        in_between(&mut out, f);
+    }
     Ok(out)
+}
+
+/// The parts the height of the water over the undersides of a frame is cut
+/// into: that many levels less one lie between its two ends.
+const PARTS: u32 = 8;
+
+/// Puts the levels in between on `columns`, where the water stands as high
+/// over the underside of every footing.
+fn in_between(columns: &mut [Column], f: &FoundationType) {
+    let over = |c: &Column| {
+        let deep = c.foundation.as_ref().unwrap_or(f).depth();
+        let water = c.ground.water_taken(deep).depth;
+        (deep, water.map_or(0.0, |w| (deep - w).max(0.0)))
+    };
+    let least = columns
+        .iter()
+        .map(|c| over(c).1)
+        .fold(f64::INFINITY, f64::min);
+    let most = columns.iter().map(|c| over(c).1).fold(0.0, f64::max);
+    if most < SAID || most - least >= SAID {
+        return;
+    }
+    for c in columns {
+        let (deep, over) = over(c);
+        c.levels = (1..PARTS)
+            .map(|k| Length::from_si(deep - over * (1.0 - f64::from(k) / f64::from(PARTS))))
+            .map(|at| {
+                c.ground
+                    .water_lowered(at)
+                    .unwrap_or_else(|| c.ground.clone())
+            })
+            .collect();
+    }
 }
 
 /// `f` under the foot `of`, whose surface lies `lower` m lower than where the

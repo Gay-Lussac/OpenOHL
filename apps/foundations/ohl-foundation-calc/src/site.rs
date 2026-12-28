@@ -70,6 +70,9 @@ pub struct Site<'a> {
     /// The same footing or block with the groundwater down at its underside
     /// (none: it never stands higher, or this is a pole).
     pub low: Option<Box<Self>>,
+    /// The same footing with the groundwater at levels in between, from high
+    /// to low (of a frame alone, where it stands as high under every foot).
+    pub(crate) levels: Vec<Self>,
     /// Half the weight of the beams that meet in it, with the ground on
     /// them, N: of what hangs free, and of what lies on the ground.
     pub hangs: f64,
@@ -327,6 +330,7 @@ impl<'a> Site<'a> {
             water: water.depth.filter(|w| *w < foundation.depth()),
             notes,
             low: None,
+            levels: Vec::new(),
             hangs: 0.0,
             lies: 0.0,
             tied: 0.0,

@@ -15,13 +15,15 @@ use crate::column::SAID;
 use crate::footings::Held;
 use crate::site::Site;
 
-/// Said of footings that beams tie where the water stands over their
-/// undersides: only its two ends are calculated.
+/// Said of footings that beams tie where the water does not stand as high over
+/// each of their undersides: only its two ends are calculated then.
 pub(crate) fn in_between(sites: &[Site]) -> Option<String> {
     let over = |s: &Site| s.water.map_or(0.0, |w| s.top + s.depth - w);
-    (sites.iter().any(|s| over(s) >= SAID)).then(|| {
-        "NOT ON THE SAFE SIDE: the frame is calculated with the water at its highest and down at \
-         the underside, and with no level in between: there a footing can be about to come up while \
+    let calculated = sites.iter().any(|s| !s.levels.is_empty());
+    (!calculated && sites.iter().any(|s| over(s) >= SAID)).then(|| {
+        "NOT ON THE SAFE SIDE: the water does not stand as high over the underside of every \
+         footing; the frame is calculated with it at its highest and down at the underside under \
+         each, and with no level in between: there a footing can be about to come up while \
          the beams still get most of its load, and they are twisted more or a footing tips sooner \
          than at either end; safe once it is calculated too with the water at some levels in \
          between (page Ground layers, *Its depth*: `[water] depth`, *Groundwater at*: \

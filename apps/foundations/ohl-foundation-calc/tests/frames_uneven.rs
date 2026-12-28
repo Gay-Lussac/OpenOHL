@@ -406,16 +406,46 @@ fn water_on_a_slope_that_falls_some_way_is_said() {
     }
 }
 
-/// Levels between the highest and the underside: said for a frame in the
-/// water, not where all is dry, the water lies below the underside, or no beams
-/// tie the footings.
+/// Where the water stands as high over all undersides, a frame is calculated
+/// with it at levels in between too: a footing can tip sooner there than with
+/// the water at its highest or down at the underside. Checked against the program
+/// before that, which knew the two ends alone, started once at each level.
+#[test]
+fn a_frame_is_calculated_with_the_water_between_its_two_ends() {
+    const TIPPING: &str = "footing-tipping";
+    let tied = format!("{PAD}{TIED}");
+    let of = |water: f64| run(&tied, &wet([Some(water); 4]), &[0, 1, 2, 3]).unwrap();
+    let r = of(0.5);
+    let now = largest(&r)[TIPPING];
+    let (ends, level) = (0.778_188_7, 0.815_117_3);
+    assert!(now > 1.04 * ends && (now - level).abs() < 1e-6, "{now}");
+    // It says at which level, and with the water no higher than that it is the
+    // same.
+    let feet = r.feet.iter().flat_map(|f| &f.methods);
+    let named = feet
+        .filter(|m| m.id == TIPPING)
+        .any(|m| (m.cases[0].notes.iter()).any(|n| n.contains("water 1.75 m over the undersides")));
+    let there = largest(&of(0.75))[TIPPING];
+    assert!(named && (there - level).abs() < 1e-6, "{named} {there}");
+}
+
+/// Levels between the highest and the underside are not calculated where the
+/// water does not stand as high over each: said for a frame then, not where it
+/// does, all is dry, the water lies below the underside, or no beams tie the
+/// footings.
 #[test]
 fn water_in_between_is_said_for_a_frame() {
     const BETWEEN: &str = "with no level in between";
     let tied = format!("{PAD}{TIED}");
-    let of = |foundation: &str, water| run(foundation, &wet([water; 4]), &[0, 1, 2, 3]).unwrap();
-    assert!(note(&of(&tied, Some(0.5)), BETWEEN).is_some());
-    for (foundation, water) in [(tied.as_str(), None), (&tied, Some(2.6)), (PAD, Some(0.5))] {
+    let of = |foundation: &str, water| run(foundation, &wet(water), &[0, 1, 2, 3]).unwrap();
+    let uneven = [Some(0.5), Some(0.5), Some(1.0), Some(1.0)];
+    assert!(note(&of(&tied, uneven), BETWEEN).is_some());
+    for (foundation, water) in [
+        (tied.as_str(), [None; 4]),
+        (&tied, [Some(0.5); 4]),
+        (&tied, [Some(2.6); 4]),
+        (PAD, uneven),
+    ] {
         assert!(note(&of(foundation, water), BETWEEN).is_none());
     }
 }

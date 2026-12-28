@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (foundations: levels of the water in between under a frame)
+
+Built, in active development (not approved yet). [Theory](../theory/foundations.md#footings-tied-by-beams).
+
+- **Calculated instead of said:** where the water stands as high over the underside of every footing of a frame, it is taken at nine levels from
+  its highest down to the underside, no longer at the two ends alone. The note stays where it does not stand as high over each.
+- **Why nine:** with fewer, tipping and the pressure on the ground were 2 to 14 % short of nine, with no number that ends it: both jump just
+  before a base comes up or slips. That is said with the two methods. The forces in the beams are within 3 % of 33 levels.
+- **On by default, no switch.** 72 states instead of 16.
+- **Time:** 100 load cases on 10 cores in 0.24 s, with the two ends alone 0.11 s; before 2026-12-28 0.35 s. The footings' methods
+  go over the cores in smaller parts, and what lies along the beams is dropped once it is read: less memory than before.
+
 ## 2026-12-29 (parameters per route: at most 64 combinations of a post's jumpers)
 
 Built, in active development (not approved yet). [Theory](../theory/route-parameters.md). No file format changes.
