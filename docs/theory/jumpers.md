@@ -58,7 +58,22 @@ The size is said from 1 kN on, where it is also more than the jumper's half load
 
 over the jumper's two ends \\( e \\), with the forces of the solved jumper. Its upright part is shared between the ends as their solved upright forces are, its level part as their solved forces along it are. At an end that has the jumper's own pull already (a tap on a span, a pivoting post, a taut jumper) nothing is added: the other end gets all of it. The share of a tap on a span goes to the two structures of that span by its place between them, that of a tap on another jumper to that jumper's ends. With it, all outside forces on the jumper (weight, ice and wind on the wire, on its objects, clamps, counterweights and strings) reach the structures, once: tested for 19 ways of holding a jumper and ending it, in still air, with wind from both sides and at 45°, with ice, with the estimate and with the jumper's own pull, on a line with and without an alignment. Where the estimate gives more than there is, the difference is taken off.
 
-**NOT ON THE SAFE SIDE for how far the clamps swing, with the estimate.** *What is left out:* \\( \Delta\mathbf F \\) is added to the forces on the structures and on fixed posts, not to the load on a clamp that hangs from strings while its section is solved: where that clamp swings to, its clearances and the force in its strings are those of the estimate. *Why it can be unsafe:* with the wind on a jumper's string missing there, the clamp can swing less and its string carry less than they would. Measured against the jumper's own pull on an invented line (500 Pa, a jumper of 12.5 m from a suspension clamp): the clamp up to 8 cm elsewhere and its strings up to 1.3 % off, against 5 cm and 1.0 % for a jumper without a string (the estimate's sharing by length, above); with a jumper hung below the conductor's clamp the string's force up to 3.2 % too low; at tension strings under 4 mm and 0.3 %. *What makes it safe:* the jumper's own pull (Project › Criteria › Calculation options), where the sections are solved with what the jumper really gives them.
+**NOT ON THE SAFE SIDE with the estimate, where the clamp hangs on strings.** *What is left out:* the jumper's tension and, for a stiff jumper, the bending that holds it: its real force on the clamp while the section there is solved. \( \Delta\mathbf F \) above is added to the forces on the structures and on fixed posts, not to that clamp's load: where the clamp swings to, its clearances and the force in its strings stay those of the estimate. *Why it can be unsafe:* the clamp can swing further and its strings carry more than computed. *What makes it safe:* the jumper's own pull (Project › Criteria › Calculation options), where the sections are solved with what the jumper really gives them. How much, on an invented line (Drake 26/7, 500 Pa or 20 N/m of ice, the worst of six weather cases, the pull against the estimate):
+
+| The jumper hangs from | Clamp elsewhere by up to | Force in its strings up to |
+|---|---|---|
+| a suspension clamp, 11 m to a fixed point | 5 cm | 0.4 % larger |
+| the same, 12.5 m, through a string | 8 cm | 0.8 % larger |
+| a string below the conductor's suspension clamp | 4 cm | 3.4 % larger |
+| two tension strings, spans of 300 m at 20 kN | 3 mm | 0.5 % larger |
+| the same, through a string | 3 cm | 2.2 % larger |
+| spans of 100 m at 5 kN, through a string | 10 cm | 7.1 % larger |
+| tension strings of a slack span, 50 m at 2 kN | 3 cm | 4.1 % larger |
+| the same, through a string | 20 cm | 13 % larger |
+| tension strings of a slack span, 50 m at 1 kN | 11 cm | 9.6 % larger |
+| the same, through a string | 46 cm | 28 % larger |
+
+The jumpers of the last seven rows are 9.2 m long with their estimated bending stiffness; without stiffness none of the forces is larger by more than 0.1 %. A stiff jumper held by a string between two tension strings pushes and pulls on their clamps, and a slack span gives way to it: take the jumper's own pull there.
 
 **Not in the computations:** the **moments** the jumper puts on a clamp — the bending moment of a stiff jumper's clamped end and the **torsion** it twists the clamp and the conductor with — and the conductor's and the clamp's torsional response to them. Only forces reach the sections (with the estimate, or the jumper's pull). The effect is small next to the forces (a clamp's lever arm is a few centimetres) and is deliberately left out. **Except at a fixed post insulator's top** (2026-11-14): the clamp holds the jumper in a direction fixed to the structure, and the bending moment of the jumper's clamped end (`JumperShape::end_moments`) is added to the post's base moment ([Post insulators](post-insulators.md#a-jumper-at-its-top-a-fixed-exit-angle)).
 
