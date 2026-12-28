@@ -35,15 +35,15 @@ use crate::selection::Selection;
 /// A frame: the app's own time, tessellating its shapes, waiting for the
 /// graphics card's image of the 3D view, ms; the phases.
 #[derive(Default, Clone)]
-struct Frame {
-    app: f64,
-    tess: f64,
-    gpu: f64,
-    phases: Vec<(&'static str, f64)>,
+pub(crate) struct Frame {
+    pub(crate) app: f64,
+    pub(crate) tess: f64,
+    pub(crate) gpu: f64,
+    pub(crate) phases: Vec<(&'static str, f64)>,
 }
 
 impl Frame {
-    fn total(&self) -> f64 {
+    pub(crate) fn total(&self) -> f64 {
         self.app + self.tess + self.gpu
     }
 }
@@ -65,7 +65,10 @@ pub(crate) fn median(v: impl Iterator<Item = f64>) -> f64 {
 }
 
 /// One frame stepped and measured.
-fn frame(h: &mut Harness<'static, App>, device: &eframe::wgpu::Device) -> (Frame, usize, usize) {
+pub(crate) fn frame(
+    h: &mut Harness<'static, App>,
+    device: &eframe::wgpu::Device,
+) -> (Frame, usize, usize) {
     let _ = crate::perf::take();
     let t = Instant::now();
     h.step();
@@ -313,7 +316,7 @@ pub(crate) fn camera(target: [f64; 3], distance: f64) -> ohl_render::Camera {
 }
 
 /// The route with the longest alignment.
-fn longest_route(m: &model::Model) -> String {
+pub(crate) fn longest_route(m: &model::Model) -> String {
     m.alignment_views()
         .iter()
         .max_by_key(|v| v.structures.len())

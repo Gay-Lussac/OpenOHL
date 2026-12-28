@@ -8,6 +8,32 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-27 (the server's photos over the ground of the 3D view)
+
+Built, in active development (not approved yet): roadmap O50, the second half of its third step.
+[Guide](../user-guide/server-background.md#in-ohl-design), [theory](../theory/terrain.md#the-height-model),
+[times](performance.md#the-servers-photos-in-the-views-2026-12-27).
+
+- **A way of drawing of its own** beside the scenes' in the renderer, which stays as it was: without such ground the
+  picture is the same to the bit (test). Ground in squares of 32 × 32 cells with one photo tile or a part of one each.
+- **On the project's height model where it has one, else on the server's heights.** The project's own is what the user
+  chose; two sorts of height side by side would show steps nobody could explain.
+- **Never over the project's own ground.** The height model alone may hide a ground that lies more than 1 m below it. With photos
+  that would hide what the checks use under something that looks more real. Each cell is lowered by what it lies too
+  high within itself, not to the lowest place around: along a slope hardly anything, so no wide trench.
+- **What the graphics card can do is asked:** picture format, size, number of surfaces. No interface says how much memory is free, so
+  the budget is fixed: 160 MB, 80 MB on a card with small limits. A failure halves it; after the third the view goes on without the
+  photos and says so once.
+- **The server's heights are asked for and kept like the photos.** Its answer depends on each height tile's own place, so
+  every sharp one an export could show is asked about at each connection.
+- **Off at first in the 3D view, on in the plan view.** Measured on the invented country of 12 000 structures: the plan's frames do not
+  change; the 3D view's median goes from about 2.5 to 3.5 ms and the 95th percentile from 2.8 to 4.2 ms, the longest frames stay. All
+  far below the 16.7 ms of a frame at 60 a second, but a clear change, and a small graphics chip was not measured. The reason stands
+  in the switch's hover text and in the guide.
+- **Whose it is stands at the top right of a view:** at the bottom are the tools with their hint, the cursor's coordinates and the
+  legends.
+- **Not in the cuts' panels:** each would need graphics memory of its own.
+
 ## 2026-12-27 (what is to be deleted of the tiles kept is not lost)
 
 Built, in active development (not approved yet): a repair of the tiles kept by OHL-Design (roadmap O50).

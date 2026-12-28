@@ -15898,7 +15898,7 @@ measured and documented ([decision log](https://github.com/Gay-Lussac/OpenOHL/bl
    **Recommendation:** nothing to do now.
 > **Comment:**
 
-### O50. A terrain and orthophoto background for the server (all but OHL-Design's 3D view built)
+### O50. A terrain and orthophoto background for the server (built but for credits on exports and a setting)
 **Decision (2026-12-11):** "okay let's not do it now but add it to the
 roadmap." — a plan only; nothing is downloaded or built until it is taken up.
 
@@ -15986,10 +15986,11 @@ the files.
    makes the tiles as the command does (built 2026-12-27).
 3. **OHL-Design** draws the photo over its height model. Built 2026-12-27, in
    active development (not approved yet): the tiles asked for and kept on
-   the computer, up to 5 GB, and the photo under the plan view;
-   [user guide](docs/user-guide/server-background.md#in-ohl-design). Not built yet: the
-   photo over the ground in the 3D view, the credit on exported pages, the
-   size of what is kept in Settings.
+   the computer, up to 5 GB, the photo under the plan view and over the
+   ground of the 3D view, on the project's height model or the server's heights;
+   [user guide](docs/user-guide/server-background.md#in-ohl-design),
+   [times](docs/development/performance.md#the-servers-photos-in-the-views-2026-12-27). Not built yet: the
+   credit on exported pages, the size of what is kept in Settings.
 
 ### O51. One place for "what I work on", and only that is calculated
 **Decision (2026-12-16):** "the 'working on' tab should allow to pick

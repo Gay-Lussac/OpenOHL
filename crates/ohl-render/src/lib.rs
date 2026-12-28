@@ -17,8 +17,10 @@
 //!
 //! - Large layers are split into chunks with levels of detail, culled and
 //!   chosen by distance every frame ([`lod`]).
+//! - Ground with pictures over it is drawn in a way of its own ([`drape`]).
 
 mod backends;
+pub mod drape;
 pub mod lod;
 pub mod pyramid;
 
@@ -682,6 +684,8 @@ pub struct Renderer {
     /// translucent triangles, points all opaque.
     pipelines: [[wgpu::RenderPipeline; 5]; 2],
     uniform: wgpu::Buffer,
+    /// Of the uniforms' bind group.
+    layout: wgpu::BindGroupLayout,
     bind_group: wgpu::BindGroup,
     targets: Option<Targets>,
     clip: Option<Clip>,
@@ -835,6 +839,7 @@ impl Renderer {
         Self {
             pipelines: [set(false), set(true)],
             uniform,
+            layout,
             bind_group,
             targets: None,
             clip: None,
@@ -911,12 +916,30 @@ impl Renderer {
         camera: &Camera,
         size: [u32; 2],
     ) -> &wgpu::Texture {
+        self.render_draped(device, queue, layers, None, camera, size)
+    }
+
+    /// [`Self::render`] with `ground` first ([`drape`]), whose points are
+    /// relative to the same origin as those of the layers. Not with a clip
+    /// box ([`Self::set_clip`]): then the ground is left out.
+    pub fn render_draped(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        layers: &[&GpuScene],
+        ground: Option<(&drape::Drape, &[drape::Draped<'_>])>,
+        camera: &Camera,
+        size: [u32; 2],
+    ) -> &wgpu::Texture {
+        let ground = ground.filter(|_| self.clip.is_none());
         let size = [size[0].max(1), size[1].max(1)];
         let aspect = f64::from(size[0]) / f64::from(size[1]);
         let mut encoder = device.create_command_encoder(&Default::default());
         // One origin per frame: the first layer's (all layers of a model
         // share it).
-        let origin = layers.first().map_or(camera.target, |l| l.origin);
+        let of_ground = ground.map(|g| g.0.origin);
+        let origin = layers.first().map(|l| l.origin).or(of_ground);
+        let origin = origin.unwrap_or(camera.target);
         let m = camera.view_proj_f64(origin, aspect);
         let mut data = [0f32; UNIFORM_BYTES as usize / 4];
         for (k, v) in m.iter().enumerate() {
@@ -936,6 +959,9 @@ impl Renderer {
             data[27] = c.width as f32;
         }
         queue.write_buffer(&self.uniform, 0, bytemuck::cast_slice(&data));
+        if let Some((drape, all)) = ground {
+            drape.prepare(queue, all);
+        }
         self.targets(device, size);
         let (pipelines, bind_group) = (&self.pipelines, &self.bind_group);
         let targets = self.targets.as_ref().expect("made above");
@@ -978,6 +1004,9 @@ impl Renderer {
                 multiview_mask: None,
             });
             pass.set_bind_group(0, bind_group, &[]);
+            if let Some((drape, all)) = ground {
+                drape.draw(&mut pass, all);
+            }
             let set = &pipelines[usize::from(self.clip.is_some())];
             for k in 0..4 {
                 let mut current = None;
@@ -1053,6 +1082,16 @@ pub fn render_rgba_clipped(
     let mut renderer = Renderer::new(&device);
     renderer.set_clip(clip);
     let texture = renderer.render(&device, &queue, &refs, camera, [width, height]);
+    read_back(&device, &queue, texture)
+}
+
+/// The image drawn, as RGBA rows (sRGB).
+fn read_back(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    texture: &wgpu::Texture,
+) -> Result<Vec<u8>, String> {
+    let (width, height) = (texture.width(), texture.height());
     // Rows padded to 256 bytes for the copy.
     let row = (4 * width).div_ceil(256) * 256;
     let buffer = device.create_buffer(&wgpu::BufferDescriptor {

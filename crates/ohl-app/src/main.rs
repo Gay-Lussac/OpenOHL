@@ -70,6 +70,7 @@ mod foundation_bill;
 mod foundations_under;
 mod frame_work;
 mod galloping;
+mod ground_below;
 mod ground_lines;
 mod guides;
 mod handles;
@@ -165,6 +166,7 @@ mod sag_limits;
 mod sagging_panel;
 mod scene;
 mod selection;
+mod server_ground;
 mod server_tiles;
 mod sheet_annotate;
 mod sheet_ui;
@@ -243,6 +245,8 @@ mod cloud_counts_tests;
 mod country_bench;
 #[cfg(test)]
 mod country_checks_bench;
+#[cfg(test)]
+mod country_photos_bench;
 #[cfg(test)]
 mod country_sky_bench;
 #[cfg(test)]

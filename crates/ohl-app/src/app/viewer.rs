@@ -185,6 +185,9 @@ impl TabViewer for Viewer<'_> {
                         row.net_rule().from[2].min(row.render_distance),
                     ));
                 }
+                if let Some(why) = r.view3d.ground.say.take() {
+                    r.status = Some((why, true));
+                }
                 if let Some(done) = r.view3d.handles.done.take() {
                     r.handle_done(done);
                 }

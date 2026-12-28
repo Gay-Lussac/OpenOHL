@@ -426,6 +426,7 @@ impl Ready {
                     | Layer::Drawings
                     | Layer::Orthophotos
                     | Layer::ServerPhotos
+                    | Layer::ServerGround
                     | Layer::HeightModel
                     | Layer::GrowIn
                     | Layer::FallIn

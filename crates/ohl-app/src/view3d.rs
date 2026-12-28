@@ -209,6 +209,10 @@ pub struct View3d {
     chunks_ready: std::collections::VecDeque<ChunkBuilt>,
     /// The height model, by levels of detail ([`crate::height_view`]).
     pub height: crate::height_view::Terrain3d,
+    /// The server's photos over the ground ([`crate::server_ground`]).
+    pub ground: crate::server_ground::ServerGround,
+    /// Where the server's credit ends below the view's top.
+    credit_to: f32,
     /// What the image shown was drawn from: drawn again only when that
     /// changes (a frame for another panel, the mouse moved elsewhere,
     /// shows the same image).
@@ -718,6 +722,7 @@ impl View3d {
             .sum::<usize>()
             + self.stream_stats().map_or(0, |s| s.pending)
             + self.height.stats.pending
+            + self.ground.stats.pending
             + self.deferred
             + usize::from(self.chunk_piece.is_some())
             + usize::from(self.draped_piece.is_some())
@@ -1527,6 +1532,7 @@ impl View3d {
         drop(picking);
         self.rebuild_layers(ui, rs, &fr, selection);
         let frustum = self.build_chunks(ui, rs, &fr);
+        self.stream_ground(ui, rs, &fr, &frustum);
         self.stream_height(ui, rs, &fr, &frustum);
         self.stream_cloud(ui, rs, &fr, frustum);
         let painter = self.render_image(ui, rs, &fr);
@@ -2664,7 +2670,39 @@ impl View3d {
         }));
     }
 
-    /// The height model's tiles for this view.
+    /// The server's photos over the ground, for this view: not in a cut's
+    /// panel.
+    fn stream_ground(
+        &mut self,
+        ui: &egui::Ui,
+        rs: &egui_wgpu::RenderState,
+        fr: &Frame<'_>,
+        frustum: &Frustum,
+    ) {
+        if !fr.visible.contains(&Layer::ServerGround) || fr.clip.is_some() {
+            if self.ground.hide() {
+                self.generation += 1;
+            }
+            return;
+        }
+        let _span = crate::perf::span("3d server's ground");
+        let camera = self.camera.as_ref().expect("fitted above");
+        let px_height = f64::from(fr.rect.height() * ui.ctx().pixels_per_point()).max(1.0);
+        let device = &rs.device;
+        let renderer = self.renderer.get_or_insert_with(|| Renderer::new(device));
+        let view = crate::server_ground::View {
+            frustum,
+            eye: camera.eye(),
+            reach: 60.0 * camera.distance + 2e4,
+            pixels_per_radian: 0.5 * px_height / (0.5 * camera.fov_y).tan(),
+        };
+        if self.ground.frame(ui.ctx(), rs, renderer, fr.model, &view) {
+            self.generation += 1;
+        }
+    }
+
+    /// The height model's tiles for this view (not where the server's
+    /// photos are drawn over it).
     fn stream_height(
         &mut self,
         ui: &egui::Ui,
@@ -2680,6 +2718,7 @@ impl View3d {
             ..
         } = *fr;
         if !visible.contains(&Layer::HeightModel)
+            || self.ground.draws()
             || model.backgrounds.height.is_none()
             || model
                 .hidden_backgrounds
@@ -2785,9 +2824,10 @@ impl View3d {
                 }
                 (Some(c), _) => layers.extend(c.drawn()),
                 (None, _) if *l == Layer::HeightModel => {
-                    if !model
-                        .hidden_backgrounds
-                        .contains(crate::height_model::VIEW3D_KEY)
+                    if !self.ground.draws()
+                        && !model
+                            .hidden_backgrounds
+                            .contains(crate::height_model::VIEW3D_KEY)
                     {
                         layers.extend(self.height.scenes());
                     }
@@ -2837,7 +2877,10 @@ impl View3d {
                 {
                     self.images_drawn += 1;
                 }
-                let texture = renderer.render(device, &rs.queue, &layers, camera, px);
+                let ground = self.ground.draped();
+                let ground = ground.as_ref().map(|(d, all)| (*d, &all[..]));
+                let texture =
+                    renderer.render_draped(device, &rs.queue, &layers, ground, camera, px);
                 // egui takes texture bytes as sRGB-encoded: a plain view of
                 // them.
                 let view = texture.create_view(&eframe::wgpu::TextureViewDescriptor {
@@ -2876,6 +2919,11 @@ impl View3d {
             egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
             egui::Color32::WHITE,
         );
+        self.credit_to = rect.top();
+        if self.ground.draws() {
+            let shows = self.ground.shows();
+            self.credit_to = crate::server_tiles::paint_credit(&painter, rect, model, shows);
+        }
         // A box or lasso being drawn.
         if let Some(a) = &self.area {
             a.paint(&painter);
@@ -2964,7 +3012,8 @@ impl View3d {
             let font = egui::FontId::proportional(12.0);
             let text = crate::memory_limit::coarser(n);
             let text = painter.layout(text, font, colour, (rect.width() - 16.0).max(80.0));
-            painter.galley(rect.left_top() + egui::vec2(8.0, 26.0), text, colour);
+            let top = (rect.top() + 26.0).max(self.credit_to + 4.0);
+            painter.galley(egui::pos2(rect.left() + 8.0, top), text, colour);
         }
         // The cuts' slabs (outlined in the main view).
         if !self.cut_outlines.is_empty() {

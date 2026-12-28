@@ -605,6 +605,9 @@ impl Ready {
         visible.remove(&Layer::OtherCases);
         // Contour lines are made only when asked for (O37 part 2).
         visible.remove(&Layer::Contours);
+        // The photos in the 3D view cost each frame a little (measured:
+        // docs/development/performance.md): shown when asked for.
+        visible.remove(&Layer::ServerGround);
         Self {
             case: 0,
             selection: Selection::None,

@@ -188,17 +188,41 @@ orthophotos. **Project › Terrain › Backgrounds › Server's aerial photos
 (plan)** (also in the Layers panel's *Backgrounds* group) shows or hides them;
 they are shown at first. Greyed out, its hover text says why there are none.
 
-![The plan view with the server's photos under the line; bottom right, whose they are](../images/ohl-server/server-photos-plan.png)
+![The plan view with the server's photos under the line; top right, whose they are](../images/ohl-server/server-photos-plan.png)
 
 *An invented line and landscape.*
 
 - **For looking at only.** No check, no ground clearance and no export of
-  terrain reads them. The view's lower right corner says so, and whose photos they are.
+  terrain reads them, the photos or the heights. The view's upper right corner says so, and whose they are.
 - **Only the server you joined is asked**, on the connection that is there.
 - **Moving never waits.** A place whose sharp tile is on its way shows the
   next coarser one. Very far out, where a photo would be a few pixels, none is drawn.
 - **Not drawn in another coordinate system** than the project's: the hover text
   says so.
+
+**In the 3D view** the photos lie over the ground:
+**Project › Terrain › Backgrounds › Server's photos on the ground (3D)**. It is **off** at first:
+every frame takes about 1 ms longer with it on a fast computer (3.5 instead of 2.5 ms on a country of 12 000 structures;
+[measured](../development/performance.md#the-servers-photos-in-the-views-2026-12-27)), and more on one with a small graphics
+chip, which was not measured. Switch it on where the view stays fluid. The photos of the plan view cost nothing measurable: they are on.
+
+![The 3D view: the line over the project's own ground, the server's photos over the land around it; top right, whose photos and heights they are](../images/ohl-server/server-photos-3d.png)
+
+*An invented line and landscape.*
+
+- **Over which heights:** the project's own [height model](terrain-height-model.md) where it has one (the photos
+  end where that ends), else the server's heights. The height model's own shading
+  is not drawn meanwhile; it shows through where there is no photo.
+- **The project's own ground is always in front.** It is what checks use, so it is never covered: the photos
+  lie 1 m below their heights, and under the project's ground at least 1 m below that. Where the two
+  heights differ, the photos' ground is lowered there by the difference: near by, a step along the edge of
+  the project's ground, as high as the two differ. Far away one cell of the photos' ground is wider (some tens of metres),
+  and the step with it: a shallow trench along the line. It is of the picture only.
+- **Moving never waits**, as in the plan view. Until the first tiles are there the view draws the ground as without photos. After a change of
+  the project's ground the photos' ground follows a moment later.
+- **The panels of cuts** do not draw them.
+- **The graphics card's memory** used for it is fixed: 160 MB, half of that on a small one. Where the graphics card cannot
+  draw them, the program says so once and the view stays as without them.
 
 **What you looked at is kept on this computer**, in OpenOHL's own cache
 folder, readable by you only, never in the project, an export or a package:

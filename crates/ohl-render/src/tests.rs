@@ -414,3 +414,210 @@ fn picture_hash(image: &[u8]) -> u64 {
     image.hash(&mut h);
     h.finish()
 }
+
+/// Draped ground: a flat patch of 32 m around the origin, red where it
+/// has no picture, seen from straight above in 64 × 64 pixels.
+mod draped {
+    use super::*;
+    use crate::drape::{self, CELLS, Drape, Draped, Limits, PatchMesh, Pixels, SIDE};
+
+    /// The patch, `up` m high, its point `gone` left out.
+    fn patch(up: f32, gone: Option<usize>) -> PatchMesh {
+        let at = |k: usize| match k.checked_sub(SIDE * SIDE) {
+            Some(low) => drape::edge(low / SIDE, low % SIDE),
+            None => k,
+        };
+        let points = (0..drape::POINTS)
+            .map(|k| {
+                let (i, j) = (at(k) % SIDE, at(k) / SIDE);
+                let low = if k < SIDE * SIDE { 0.0 } else { 1.0 };
+                let half = CELLS as f32 / 2.0;
+                Vertex {
+                    position: [i as f32 - half, half - j as f32, up - low],
+                    color: [255, 0, 0, 255],
+                }
+            })
+            .collect();
+        PatchMesh {
+            points,
+            triangles: gone.map(|g| drape::triangles(|k| at(k) == g)),
+        }
+    }
+
+    /// Left half green, right half blue; a gap in the lower right quarter.
+    fn picture() -> Pixels {
+        let of = |k: usize| match (k % 8 < 4, k / 8 < 4) {
+            (true, _) => [0, 255, 0, 255],
+            (false, true) => [0, 0, 255, 255],
+            (false, false) => [9, 9, 9, 0],
+        };
+        Pixels::new(8, (0..64).flat_map(of).collect()).unwrap()
+    }
+
+    fn above() -> Camera {
+        Camera {
+            // (The eye a hair to the south: north up.)
+            yaw: -std::f64::consts::FRAC_PI_2,
+            pitch: std::f64::consts::FRAC_PI_2 - 1e-4,
+            exaggeration: 1.0,
+            distance: 60.0,
+            ..Camera::fit(&Bounds {
+                min: [-16.0, -16.0, 0.0],
+                max: [16.0, 16.0, 0.0],
+            })
+        }
+    }
+
+    /// Device and queue of `limits`; none without a graphics card.
+    fn device(limits: wgpu::Limits) -> Option<(wgpu::Device, wgpu::Queue)> {
+        let mut d = wgpu::InstanceDescriptor::new_without_display_handle();
+        d.backends = crate::backends(d.backends);
+        let instance = wgpu::Instance::new(d);
+        let adapter = pollster::block_on(instance.request_adapter(&Default::default())).ok()?;
+        let wanted = wgpu::DeviceDescriptor {
+            required_limits: limits,
+            ..Default::default()
+        };
+        pollster::block_on(adapter.request_device(&wanted)).ok()
+    }
+
+    /// The colours at the middles of the four quarters: west to east, then
+    /// north to south; and at the image's corner.
+    fn seen(image: &[u8]) -> [[u8; 3]; 5] {
+        [(26, 26), (37, 26), (26, 37), (37, 37), (1, 1)].map(|(x, y): (usize, usize)| {
+            let k = 4 * (64 * y + x);
+            [image[k], image[k + 1], image[k + 2]]
+        })
+    }
+
+    const RED: [u8; 3] = [255, 0, 0];
+    const GREEN: [u8; 3] = [0, 255, 0];
+    const BLUE: [u8; 3] = [0, 0, 255];
+
+    fn draws_with(limits: wgpu::Limits) {
+        let Some((device, queue)) = device(limits) else {
+            eprintln!("no graphics card: not tested");
+            return;
+        };
+        let limits = Limits::within(&device.limits(), false).unwrap();
+        let mut renderer = Renderer::new(&device);
+        let origin = [0.0; 3];
+        let d = Drape::new(&device, &queue, &renderer, limits, origin).unwrap();
+        let (pixels, whole) = (picture(), patch(0.0, None));
+        let holed = patch(0.0, Some(SIDE * SIDE / 2));
+        let (p, g) = d
+            .upload(&device, &queue, &[&pixels], &[&whole, &holed])
+            .unwrap();
+        let mut image = |ground: &[Draped<'_>], layers: &[&GpuScene]| {
+            let t = renderer.render_draped(
+                &device,
+                &queue,
+                layers,
+                Some((&d, ground)),
+                &above(),
+                [64, 64],
+            );
+            crate::read_back(&device, &queue, t).unwrap()
+        };
+        let draped = |patch, at, wide| Draped {
+            patch,
+            picture: Some((&p[0], at, wide)),
+        };
+        // The whole picture, north up; its gap shows the ground.
+        let all = image(&[draped(&g[0], [0.0; 2], 1.0)], &[]);
+        let [a, b, c, e, outside] = seen(&all);
+        assert_eq!([a, b, c, e], [GREEN, BLUE, GREEN, RED]);
+        assert_eq!(outside, BACKGROUND);
+        // Its right upper quarter only.
+        let part = image(&[draped(&g[0], [0.5, 0.0], 0.5)], &[]);
+        assert_eq!(seen(&part)[..4], [BLUE; 4]);
+        // No picture: the ground's own colours.
+        let none = Draped {
+            patch: &g[0],
+            picture: None,
+        };
+        assert_eq!(seen(&image(&[none], &[]))[..4], [RED; 4]);
+        // Without one of its points: a hole in the middle, no more.
+        let hole = image(&[draped(&g[1], [0.0; 2], 1.0)], &[]);
+        assert_eq!(seen(&hole)[..4], seen(&all)[..4]);
+        // (North-east of the point: a whole cell is gone there.)
+        let middle = 4 * (64 * 31 + 32);
+        assert_eq!(hole[middle..middle + 3], BACKGROUND);
+        // A surface above it is drawn over it, one below is not seen.
+        for (z, over) in [(1.0, true), (-1.0, false)] {
+            let mut s = Scene::new(origin);
+            let w = [255; 4];
+            s.triangle(
+                [[-14.0, -14.0, z], [14.0, -14.0, z], [0.0, 14.0, z]],
+                [w; 3],
+            );
+            let s = GpuScene::new(&device, &s);
+            let i = image(&[none], &[&s]);
+            let white = i[middle..middle + 3] == [255; 3];
+            assert_eq!(white, over);
+        }
+    }
+
+    #[test]
+    fn ground_is_drawn_with_its_picture() {
+        draws_with(wgpu::Limits::default());
+    }
+
+    /// As on a graphics card with small limits.
+    #[test]
+    fn ground_is_drawn_within_small_limits() {
+        draws_with(wgpu::Limits::downlevel_defaults());
+        let small = Limits::within(&wgpu::Limits::downlevel_defaults(), false).unwrap();
+        let large = Limits::within(&wgpu::Limits::default(), false).unwrap();
+        assert!(small.bytes < large.bytes && small.drawn < large.drawn);
+        let none = wgpu::Limits {
+            max_sampled_textures_per_shader_stage: 0,
+            ..wgpu::Limits::downlevel_defaults()
+        };
+        assert!(Limits::within(&none, false).is_err());
+    }
+
+    /// More than the graphics card takes is an error, not a crash.
+    #[test]
+    fn what_the_graphics_card_does_not_take_is_said() {
+        let Some((device, queue)) = device(wgpu::Limits::downlevel_defaults()) else {
+            return;
+        };
+        let mut limits = Limits::within(&device.limits(), false).unwrap();
+        let renderer = Renderer::new(&device);
+        let side = 2 * limits.side;
+        limits.side = side;
+        let d = Drape::new(&device, &queue, &renderer, limits, [0.0; 3]).unwrap();
+        let large = Pixels {
+            side,
+            levels: vec![vec![0; 4 * (side * side) as usize]],
+        };
+        assert!(d.upload(&device, &queue, &[&large], &[]).is_err());
+        assert!(d.upload(&device, &queue, &[&picture()], &[]).is_ok());
+        assert!(Pixels::new(3, vec![0; 36]).is_err());
+    }
+
+    /// The scenes are drawn as before, to the last bit.
+    #[test]
+    fn without_draped_ground_nothing_changes() {
+        let Some((device, queue)) = device(wgpu::Limits::default()) else {
+            return;
+        };
+        let mut s = Scene::new([0.0; 3]);
+        s.triangle(
+            [[-9.0, -9.0, 0.0], [9.0, -9.0, 0.0], [0.0, 9.0, 2.0]],
+            [[90, 120, 60, 255]; 3],
+        );
+        s.polyline(&[[-12.0, 0.0, 1.0], [12.0, 3.0, 1.0]], [255; 4], 2.0);
+        let g = GpuScene::new(&device, &s);
+        let mut renderer = Renderer::new(&device);
+        let limits = Limits::within(&device.limits(), false).unwrap();
+        let d = Drape::new(&device, &queue, &renderer, limits, [0.0; 3]).unwrap();
+        let size = [64, 64];
+        let t = renderer.render(&device, &queue, &[&g], &above(), size);
+        let before = crate::read_back(&device, &queue, t).unwrap();
+        let ground = Some((&d, &[][..]));
+        let t = renderer.render_draped(&device, &queue, &[&g], ground, &above(), size);
+        assert!(before == crate::read_back(&device, &queue, t).unwrap());
+    }
+}

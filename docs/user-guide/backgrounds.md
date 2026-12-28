@@ -118,6 +118,7 @@ you tick):
 | **Drawings (plan and 3D views)** | Every drawing on or off (*Drawings: none* without any). |
 | a tick per drawing | The drawing on or off. |
 | **Server's aerial photos (plan)** | The photos of the network's server joined, on or off; greyed out without any ([The terrain background of a network's server](server-background.md#in-ohl-design)). |
+| **Server's photos on the ground (3D)** | The same photos over the ground of the 3D view, on or off; there when the server has heights or the project a height model. |
 | **Backgrounds: user guide ↗** | This section. |
 
 What is shown is yours (remembered on this computer, like the other view

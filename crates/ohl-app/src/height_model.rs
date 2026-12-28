@@ -140,7 +140,19 @@ fn tint(h: f32, lo: f32, hi: f32) -> [f32; 3] {
 /// row or column without data is left out of the mean, so a plane is
 /// shaded the same up to its edges (no seam between tiles).
 pub fn shade(h: &[f32], spacing: f64, relief: &Relief, lo: f32, hi: f32) -> Vec<Option<[u8; 3]>> {
-    let n = height::SIDE as isize;
+    shade_grid(h, height::SIDE, spacing, relief, lo, hi)
+}
+
+/// [`shade`] of `n` samples a row.
+pub fn shade_grid(
+    h: &[f32],
+    n: usize,
+    spacing: f64,
+    relief: &Relief,
+    lo: f32,
+    hi: f32,
+) -> Vec<Option<[u8; 3]>> {
+    let n = n as isize;
     let get = |i: isize, j: isize| -> Option<f32> {
         if i < 0 || j < 0 || i >= n || j >= n {
             return None;

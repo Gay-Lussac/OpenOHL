@@ -612,7 +612,10 @@ impl PlanView {
         self.paint_overlays(&painter, &fr, sheets);
         paint_scale_bar(&painter, &fr, &response);
         if self.backgrounds.photos.drawn > 0 {
-            crate::server_tiles::paint_credit(&painter, fr.rect, model);
+            let photos = [crate::server_tiles::What::Photos];
+            // (Beside the N.)
+            let beside = fr.rect.with_max_x(fr.rect.right() - 22.0);
+            crate::server_tiles::paint_credit(&painter, beside, model, &photos);
         }
         if let Some(d) = &self.area {
             d.paint(&painter);

@@ -1150,6 +1150,21 @@ flicker; where the project's ground lies more than 1 m below the height
 model, the height model hides it — hide the height model there
 (Project › Terrain › Backgrounds).
 
+**With a server's photos over it** (OHL-Design's 3D view) the ground is
+drawn in squares of 32 × 32 cells, each a photo tile's square, two
+triangles a cell split from north-east to south-west. Its heights are the
+project's height model's or the server's, bilinear, 1 m low. Unlike the height model alone it
+never covers the project's own ground: over each triangle of a cell the
+drawn surface and a triangle of the project's ground are two planes, so
+their difference is largest at a corner of the polygon both share. The
+cell's three corners go down by the largest difference found, plus 1 m, and by
+no more. Along a slope both follow that is only what they differ by, however wide
+the cell. Cells of 128 m and wider are held against the lowest place of each
+16 m square of the ground instead; they are drawn from afar only.
+**Simplification:** a corner lowered lowers the neighbouring cells with it, which shows as a
+trench of up to a cell's width beside the project's ground. For looking at
+only: nothing reads these heights.
+
 **The shading.** Each sample's slope and aspect come from Horn's 3 × 3
 gradients (Horn 1981):
 

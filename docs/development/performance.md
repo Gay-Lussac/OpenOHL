@@ -6851,3 +6851,36 @@ The country is made with `ohl synth country --lidar-density 0 --out DIR`.
 whose name holds the text (`galloping`, `ice`, `wire`, `strings`,
 `internal`, `conductor distances`, `stringing`, `report`, `volumes`), or is
 `run-on` for the time a run takes to prepare.
+
+## The server's photos in the views (2026-12-27)
+
+The terrain background of a server joined ([guide](../user-guide/server-background.md#in-ohl-design)), under the plan view and over the ground of
+the 3D view, on the synthetic country of 12 000 structures (50 936 sections, 414 km across). The server is played: invented photos of 0.25 m and
+heights of 2 m for every place, sent as fast as they are asked for. Each way is moved along in 180 frames, one every 16.7 ms, three times in turns:
+without the photos, with nothing kept on the computer (cold), with everything kept from before (warm).
+
+```bash
+OHL_BENCH_FILE=/path/to/copy.ohl cargo test --profile bench-fast -p ohl-app --bin ohl-design country_photos_benchmark -- --ignored --nocapture
+```
+
+Apple M1 Max, window of 1500 × 950 points at 2 pixels a point, other programs running (load falling from 10 to 4). Time of a frame, ms
+(the application, its shapes, the graphics card), median / 95th percentile / longest of 540 frames:
+
+| | off | cold | warm |
+|---|---|---|---|
+| 3D, flying at 0.6 km | 2.5 / 2.8 / 25.5 | 3.8 / 4.4 / 64.2 | 3.8 / 4.5 / 29.7 |
+| 3D, flying at 3 km | 2.6 / 2.9 / 27.2 | 3.5 / 4.2 / 26.7 | 3.4 / 4.2 / 27.0 |
+| 3D, flying at 30 km | 2.4 / 2.8 / 24.7 | 3.3 / 4.1 / 26.3 | 3.4 / 4.2 / 25.5 |
+| 3D, turning at 1.5 km | 2.4 / 2.7 / 24.5 | 3.2 / 3.9 / 26.5 | 3.2 / 4.0 / 28.4 |
+| 3D, from 200 km to 150 m | 2.4 / 2.8 / 25.9 | 3.6 / 4.2 / 25.9 | 3.6 / 4.2 / 26.7 |
+| plan, 400 m wide | 1.8 / 2.1 / 24.0 | 1.8 / 2.3 / 23.5 | 1.8 / 2.3 / 23.8 |
+| plan, 3 km wide | 2.0 / 2.5 / 24.3 | 2.1 / 2.7 / 25.5 | 2.1 / 2.7 / 30.8 |
+| plan, 30 km wide | 2.3 / 2.7 / 25.1 | 2.3 / 2.8 / 25.2 | 2.3 / 2.8 / 25.9 |
+
+- **The plan view:** no clear change. **The 3D view:** about 1 ms a frame more, half of it the graphics card's (0.4 to 0.9 ms), half choosing and
+  fetching squares; 41 to 95 squares drawn, at most 166 MB of the graphics card's memory (of a budget of 160 MiB, 168 MB). Cold and warm are alike: no frame waits.
+- **The longest frames** (1 to 4 of 540, 23 to 30 ms) are there without the photos too: 22 ms of each are spent outside the views, before they are drawn.
+  The one of 64 ms spent 59 ms in the Model panel, not in the photos' part (1.0 ms); why the panel took that long once was not looked into.
+- **Until the picture is sharp** after a jump: up to 1.8 s in the 3D view, 0.1 s in the plan view; 0.2 s at the end of a flight.
+- **Not measured:** a small integrated graphics chip, and a server far away. With an earlier build and the machine under a load of 24, the flight at 0.6 km had a
+  median of 5.7 ms without and 9.0 ms with the photos.

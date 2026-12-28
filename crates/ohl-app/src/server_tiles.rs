@@ -3,8 +3,8 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! **The terrain background of the server joined** (roadmap O50): its
-//! aerial photos, asked for tile by tile as a view needs them (protocol 5)
-//! and kept on this computer ([`ohl_background::cache`]).
+//! aerial photos and heights, asked for tile by tile as a view needs them
+//! (protocol 5) and kept on this computer ([`ohl_background::cache`]).
 //!
 //! - **Only the server joined is asked**, on the connection there is. It
 //!   decides tile by tile what the user may see: a tile kept here is drawn
@@ -36,7 +36,7 @@ use std::time::{Duration, Instant};
 use eframe::egui;
 use eframe::egui::emath::GuiRounding;
 use ohl_background::cache::{self, Area, Owner, SetId, TileCache};
-use ohl_background::photo;
+use ohl_background::{height, photo};
 use ohl_server::Invitation;
 use ohl_server::client::Link;
 use ohl_server::fetch::{self, BackgroundKind, FetchItem, Fetched, Queue};
@@ -53,8 +53,8 @@ const ASK_EVERY: Duration = Duration::from_millis(150);
 /// What the server said of a tile is asked again after this.
 const AGAIN: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 300 });
 
-/// Decoded pictures kept for the views to take, bytes.
-const PICTURES: usize = 64 << 20;
+/// Decoded tiles kept for the views to take, bytes.
+const HELD: usize = 64 << 20;
 
 /// Bytes waiting to be written to the disk at most: beyond it a tile is
 /// drawn and not kept.
@@ -70,7 +70,7 @@ const LATER: Duration = Duration::from_millis(if cfg!(test) { 100 } else { 5000 
 /// See [`LATER`].
 const LONGEST: Duration = Duration::from_secs(60);
 
-/// Threads decoding pictures.
+/// Threads decoding tiles.
 const DECODERS: usize = 2;
 
 /// What the cache on the disk holds at most, bytes.
@@ -184,11 +184,60 @@ pub fn note_export(model: &Model, file: PathBuf) {
     });
 }
 
-/// A tile: its level, column and row (aerial photos).
+/// A tile: its level, column and row.
 pub type Key = photo::Key;
 
-/// A set's grid as [`photo::PhotoModel`] reckons with it.
+/// What a tile holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum What {
+    /// A picture from above.
+    Photos,
+    /// Heights of the ground.
+    Heights,
+}
+
+impl What {
+    /// Both.
+    pub const ALL: [What; 2] = [What::Photos, What::Heights];
+
+    /// The kind to ask the server for.
+    fn kind(self) -> &'static str {
+        match self {
+            What::Photos => fetch::PHOTO,
+            What::Heights => fetch::HEIGHT,
+        }
+    }
+}
+
+/// A tile of one of the sets.
+type Spot = (What, Key);
+
+/// One of each kind of set.
+type Each<T> = [Option<T>; 2];
+
+/// What a view draws of a tile.
+#[derive(Debug, Clone)]
+pub enum Piece {
+    /// A picture.
+    Photo(Arc<egui::ColorImage>),
+    /// Heights, m, [`height::SIDE`] a row, row by row from the north-west;
+    /// NaN: none.
+    Heights(Arc<Vec<f32>>),
+}
+
+impl Piece {
+    fn bytes(&self) -> usize {
+        match self {
+            Piece::Photo(p) => 4 * p.pixels.len(),
+            Piece::Heights(h) => 4 * h.len(),
+        }
+    }
+}
+
+/// A set's grid as [`photo::PhotoModel`] reckons with it: a "pixel" of
+/// heights is the distance between two of them.
 fn grid(k: &BackgroundKind) -> Option<photo::PhotoModel> {
+    const _: () = assert!(ohl_background::TILE == height::CELLS);
     let levels = -10..=30;
     let good = k.side == ohl_background::TILE
         && k.cell > 0.0
@@ -208,6 +257,15 @@ fn grid(k: &BackgroundKind) -> Option<photo::PhotoModel> {
     })
 }
 
+/// The sets of `told` this program can draw.
+fn sets_of(told: &[BackgroundKind]) -> Each<BackgroundKind> {
+    What::ALL.map(|w| {
+        let k = told.iter().find(|k| k.kind == w.kind());
+        // (One whose grid makes no sense is none.)
+        k.filter(|k| grid(k).is_some()).cloned()
+    })
+}
+
 /// Whether two systems are the same, as far as both are named.
 fn same_system(a: &str, b: &str) -> bool {
     let (a, b) = (a.trim(), b.trim());
@@ -216,18 +274,18 @@ fn same_system(a: &str, b: &str) -> bool {
 
 /// Work for the disk's thread, in this order.
 enum Disk {
-    /// The server's photos as it told them now (none: it has none).
-    Told(Owner, Option<BackgroundKind>),
+    /// The server's sets as it told them now (none: it has none).
+    Told(Owner, Box<Each<BackgroundKind>>),
     Export(String),
-    LookUp(Vec<Key>),
-    Read(Key),
-    Delete(Key),
+    LookUp(Vec<Spot>),
+    Read(Spot),
+    Delete(Spot),
 }
 
 /// A tile's bytes to decode.
 struct Raw {
     generation: u64,
-    key: Key,
+    key: Spot,
     digest: String,
     bytes: Vec<u8>,
     /// Checked and kept already.
@@ -236,17 +294,17 @@ struct Raw {
 
 /// What the threads tell.
 enum Told {
-    /// What the export allows: its area, its set.
-    Export(Option<(Area, BackgroundKind)>),
-    /// Sharp squares kept in an export's area: to be asked about.
-    Check(Vec<(Key, Option<String>)>),
+    /// What the export allows: its area, its sets.
+    Export(Option<(Area, Box<Each<BackgroundKind>>)>),
+    /// Sharp tiles kept in an export's area: to be asked about.
+    Check(Vec<(Spot, Option<String>)>),
     /// The digest of the tile kept, if one is.
-    Known(Key, Option<String>),
-    Picture(Key, String, Arc<egui::ColorImage>),
+    Known(Spot, Option<String>),
+    Piece(Spot, String, Piece),
     /// Not on the disk any more.
-    Lost(Key),
-    /// Bytes that are no picture.
-    Broken(Key),
+    Lost(Spot),
+    /// Bytes that are no picture or heights.
+    Broken(Spot),
 }
 
 #[derive(Default)]
@@ -260,13 +318,14 @@ struct Work {
     keep_bytes: usize,
     limit: u64,
     /// Places the server has none at: nothing below one is written.
-    none: HashSet<Key>,
+    none: HashSet<Spot>,
 }
 
 impl Work {
     /// Whether the server said "none" at `key` or above it.
-    fn is_none(&self, key: Key) -> bool {
-        !self.none.is_empty() && (key.0..=30).any(|l| self.none.contains(&above(key, l)))
+    fn is_none(&self, (what, key): Spot) -> bool {
+        let none = |l| self.none.contains(&(what, above(key, l)));
+        !self.none.is_empty() && (key.0..=30).any(none)
     }
 }
 
@@ -274,6 +333,11 @@ impl Work {
 fn above((l, x, y): Key, level: i8) -> Key {
     let up = u32::from(level.abs_diff(l)).min(31);
     (level.max(l), x >> up, y >> up)
+}
+
+/// Whether `key` is `of` or lies in it.
+fn is_in(key: Spot, of: Spot) -> bool {
+    key.0 == of.0 && above(key.1, of.1.0) == of.1
 }
 
 #[derive(Default)]
@@ -295,7 +359,7 @@ impl Shared {
         if let Disk::Delete(key) = &what {
             // (Neither it nor one below it is written after it.)
             w.none.insert(*key);
-            w.keep.retain(|r| above(r.key, key.0) != *key);
+            w.keep.retain(|r| !is_in(r.key, *key));
             w.keep_bytes = w.keep.iter().map(|r| r.bytes.len()).sum();
         }
         w.disk.push_back((generation, what));
@@ -349,28 +413,34 @@ fn next(sh: &Shared, room: &mut bool, again: Option<Instant>) -> Option<Next> {
     }
 }
 
-/// The squares of `set` whose sharp tiles kept could be drawn without the
-/// server: those of the last level before the one everybody sees, in the
-/// areas of `owner`'s exports, with the digest of the one kept. The server
-/// shows or refuses such a square whole.
+/// What the server is to be asked about of the sharp tiles of `set` kept
+/// that could be drawn without it: those in the areas of `owner`'s exports,
+/// with the digest of the one kept. Of photos the squares of the last level
+/// before the one everybody sees: the server shows or refuses such a square
+/// whole. Of heights every tile: it looks at each one's own place.
 fn to_check(
     cache: &mut TileCache,
     owner: &Owner,
-    set: SetId,
+    (what, set): (What, SetId),
     grid: &photo::PhotoModel,
-) -> Vec<(Key, Option<String>)> {
+) -> Vec<(Spot, Option<String>)> {
     let areas = cache.areas(owner);
     if areas.is_empty() {
         return Vec::new();
     }
     let sharp = cache.finer_than(set, grid.far_level);
-    let squares: BTreeSet<Key> = sharp
+    let asked = |k: Key| match what {
+        What::Photos => above(k, grid.far_level - 1),
+        What::Heights => k,
+    };
+    let mut out: Vec<Key> = sharp
         .into_iter()
-        .map(|k| above(k, grid.far_level - 1))
+        .map(asked)
+        .collect::<BTreeSet<Key>>()
+        .into_iter()
         .collect();
-    let mut out: Vec<Key> = squares.into_iter().collect();
     out.retain(|k| areas.iter().any(|a| meet(grid.tile_bounds(*k), *a)));
-    let with = |k: Key| (k, cache.digest_at(set, k));
+    let with = |k: Key| ((what, k), cache.digest_at(set, k));
     out.into_iter().map(with).collect()
 }
 
@@ -383,13 +453,13 @@ fn meet(a: Area, b: Area) -> bool {
 struct Disks {
     cache: TileCache,
     folder: Option<PathBuf>,
-    set: Option<SetId>,
-    /// The generation `set` is of.
+    sets: Each<SetId>,
+    /// The generation `sets` are of.
     of: u64,
     /// What did not go yet, in its order: sets told, exports, deletes.
     later: VecDeque<(u64, Disk)>,
     /// What the server told last, for a new file.
-    last: Option<(u64, Owner, BackgroundKind)>,
+    last: Option<(u64, Owner, Each<BackgroundKind>)>,
     send: Sender<(u64, Told)>,
     ctx: egui::Context,
 }
@@ -415,12 +485,9 @@ impl Disks {
                 }
             }
             let done = match &what {
-                Disk::Told(owner, kind) => self.told(g, owner, kind.as_ref()),
+                Disk::Told(owner, kinds) => self.told(g, owner, kinds),
                 Disk::Export(revision) => self.export(g, revision),
-                _ => match self.set.filter(|_| g == self.of) {
-                    Some(s) => self.cache.delete(s, &keys),
-                    None => true,
-                },
+                _ => self.delete(g, &keys),
             };
             if !done {
                 for k in keys.into_iter().skip(1).rev() {
@@ -433,54 +500,85 @@ impl Disks {
         true
     }
 
-    /// The server's photos are `kind` now; whether the cache knows it.
-    fn told(&mut self, g: u64, owner: &Owner, kind: Option<&BackgroundKind>) -> bool {
-        (self.of, self.set) = (g, None);
-        self.last = kind.map(|k| (g, owner.clone(), k.clone()));
-        let Some(kind) = kind else {
-            return self.cache.untold(owner, fetch::PHOTO);
-        };
-        let text = serde_json::to_string(kind).unwrap_or_default();
-        self.set = self.cache.set(owner, &kind.kind, &kind.of, &text);
-        if let Some((s, grid)) = self.set.zip(grid(kind)) {
-            let squares = to_check(&mut self.cache, owner, s, &grid);
-            if !squares.is_empty() {
-                self.tell(g, Told::Check(squares));
+    /// Nothing kept at `spots` and below them any more; whether that went.
+    fn delete(&mut self, g: u64, spots: &[Spot]) -> bool {
+        What::ALL.into_iter().all(|w| {
+            let of = spots.iter().filter(|s| s.0 == w);
+            let keys: Vec<Key> = of.map(|s| s.1).collect();
+            match self.sets[w as usize].filter(|_| g == self.of && !keys.is_empty()) {
+                Some(set) => self.cache.delete(set, &keys),
+                None => true,
+            }
+        })
+    }
+
+    /// The server's sets are `kinds` now; whether the cache knows it.
+    fn told(&mut self, g: u64, owner: &Owner, kinds: &Each<BackgroundKind>) -> bool {
+        (self.of, self.sets) = (g, [None; 2]);
+        self.last = Some((g, owner.clone(), kinds.clone()));
+        let mut squares = Vec::new();
+        let mut sets = [None; 2];
+        for w in What::ALL {
+            let Some(kind) = &kinds[w as usize] else {
+                if !self.cache.untold(owner, w.kind()) {
+                    return false;
+                }
+                continue;
+            };
+            let text = serde_json::to_string(kind).unwrap_or_default();
+            let set = self.cache.set(owner, &kind.kind, &kind.of, &text);
+            if set.is_none() && !self.cache.nowhere() {
+                return false;
+            }
+            sets[w as usize] = set;
+            if let Some((s, grid)) = set.zip(grid(kind)) {
+                squares.extend(to_check(&mut self.cache, owner, (w, s), &grid));
             }
         }
-        self.set.is_some() || self.cache.nowhere()
+        self.sets = sets;
+        if !squares.is_empty() {
+            self.tell(g, Told::Check(squares));
+        }
+        true
     }
 
     /// What the export `revision` allows looked up; whether that went.
     fn export(&mut self, g: u64, revision: &str) -> bool {
-        (self.of, self.set) = (g, None);
+        (self.of, self.sets) = (g, [None; 2]);
         let leaves = |l: &(PathBuf, Owner)| Some(&l.0) == self.folder.as_ref();
         if leaving().iter().any(leaves) {
             return false;
         }
-        let found = self.cache.of_export(revision).and_then(|(area, sets)| {
-            sets.into_iter().find_map(|(id, grid)| {
-                let kind: BackgroundKind = serde_json::from_str(&grid).ok()?;
-                (kind.kind == fetch::PHOTO).then_some((id, area, kind))
-            })
-        });
+        let found = self.cache.of_export(revision);
         if found.is_none() && !self.cache.state().0 && !self.cache.nowhere() {
             return false;
         }
-        self.set = found.as_ref().map(|f| f.0);
-        let found = found.map(|(_, area, kind)| (area, kind));
+        let found = found.map(|(area, sets)| {
+            let mut kinds = [None, None];
+            for (id, grid) in sets {
+                let kind = serde_json::from_str::<BackgroundKind>(&grid);
+                let what = |k: &BackgroundKind| What::ALL.into_iter().find(|w| w.kind() == k.kind);
+                if let Ok(k) = kind
+                    && let Some(w) = what(&k)
+                {
+                    self.sets[w as usize] = Some(id);
+                    kinds[w as usize] = Some(k);
+                }
+            }
+            (area, Box::new(kinds))
+        });
         self.tell(g, Told::Export(found));
         true
     }
 
-    /// The set tile `key` may be handed out of: none while the set is not
+    /// The set tile `key` may be handed out of: none while the sets are not
     /// known, or where it or one above it is still to be deleted.
-    fn may(&self, key: Key) -> Option<SetId> {
+    fn may(&self, key: Spot) -> Option<SetId> {
         let held = |(_, d): &(u64, Disk)| match d {
-            Disk::Delete(k) => above(key, k.0) == *k,
+            Disk::Delete(of) => is_in(key, *of),
             _ => true,
         };
-        self.set.filter(|_| !self.later.iter().any(held))
+        self.sets[key.0 as usize].filter(|_| !self.later.iter().any(held))
     }
 }
 
@@ -497,7 +595,7 @@ fn disk_thread(
     let mut me = Disks {
         cache: open_cache(folder.clone()),
         folder,
-        set: None,
+        sets: [None; 2],
         of: 0,
         later: VecDeque::new(),
         last: None,
@@ -518,22 +616,23 @@ fn disk_thread(
             Next::Keep(r) => {
                 // (Not while the file cannot be written: only drawn.)
                 if me.later.is_empty()
-                    && let Some(s) = me.set.filter(|_| r.generation == me.of)
+                    && let Some(s) = me.sets[r.key.0 as usize]
+                    && r.generation == me.of
                 {
-                    me.cache.keep(s, r.key, &r.digest, &r.bytes);
+                    me.cache.keep(s, r.key.1, &r.digest, &r.bytes);
                 }
                 false
             }
             Next::Ask(g, Disk::LookUp(keys)) => {
                 for k in keys {
-                    let digest = me.may(k).and_then(|s| me.cache.digest_at(s, k));
+                    let digest = me.may(k).and_then(|s| me.cache.digest_at(s, k.1));
                     let _ = me.send.send((g, Told::Known(k, digest)));
                 }
                 me.ctx.request_repaint();
                 false
             }
             Next::Ask(g, Disk::Read(key)) => {
-                match me.may(key).and_then(|s| me.cache.read(s, key)) {
+                match me.may(key).and_then(|s| me.cache.read(s, key.1)) {
                     Some((digest, bytes)) => {
                         sh.lock().raw.push_back(Raw {
                             generation: g,
@@ -555,12 +654,12 @@ fn disk_thread(
             }
             Next::Again => true,
         };
-        // (The file was damaged and is a new one: the set is put into it.)
+        // (The file was damaged and is a new one: the sets are put into it.)
         let renewed = me.cache.renewed();
         if renewed {
-            me.set = None;
-            if let Some((g, owner, kind)) = me.last.clone() {
-                me.later.push_front((g, Disk::Told(owner, Some(kind))));
+            me.sets = [None; 2];
+            if let Some((g, owner, kinds)) = me.last.clone() {
+                me.later.push_front((g, Disk::Told(owner, Box::new(kinds))));
             }
         }
         if try_now || renewed {
@@ -596,8 +695,8 @@ fn image_of(bytes: &[u8]) -> Result<egui::ColorImage, String> {
     Ok(egui::ColorImage::new([p.w, p.h], pixels))
 }
 
-/// A decoder: checks the digest of what came, makes the picture, hands the
-/// bytes on to be kept.
+/// A decoder: checks the digest of what came, makes the picture or the
+/// heights, hands the bytes on to be kept.
 fn decoder(sh: &Shared, send: &Sender<(u64, Told)>, ctx: &egui::Context) {
     loop {
         let raw = {
@@ -620,19 +719,19 @@ fn decoder(sh: &Shared, send: &Sender<(u64, Told)>, ctx: &egui::Context) {
         };
         let (g, key) = (raw.generation, raw.key);
         let good = raw.from_disk || cache::digest(&raw.bytes).eq_ignore_ascii_case(&raw.digest);
-        let made = if good {
-            image_of(&raw.bytes)
-        } else {
-            Err("not the bytes of its digest".into())
+        let made = match key.0 {
+            _ if !good => Err("not the bytes of its digest".into()),
+            What::Photos => image_of(&raw.bytes).map(|i| Piece::Photo(Arc::new(i))),
+            What::Heights => height::decode(&raw.bytes).map(|h| Piece::Heights(Arc::new(h))),
         };
         let told = match made {
-            Ok(image) => Told::Picture(key, raw.digest.clone(), Arc::new(image)),
+            Ok(piece) => Told::Piece(key, raw.digest.clone(), piece),
             Err(e) => {
                 log::warn!("a tile of the server's background: {e}");
                 Told::Broken(key)
             }
         };
-        let keep = !raw.from_disk && matches!(told, Told::Picture(..));
+        let keep = !raw.from_disk && matches!(told, Told::Piece(..));
         let _ = send.send((g, told));
         ctx.request_repaint();
         if keep {
@@ -684,15 +783,25 @@ enum State {
     Known(Option<String>),
     /// Being read or decoded.
     Making,
-    /// The server has none for this user (or it is no picture).
+    /// The server has none for this user (or its bytes are damaged).
     None(Instant),
     /// There, as the server said at this time.
     Here {
         version: u64,
         digest: String,
         said: Instant,
-        picture: Option<Arc<egui::ColorImage>>,
+        piece: Option<Piece>,
     },
+}
+
+impl State {
+    /// Those of the piece held.
+    fn bytes(&self) -> usize {
+        match self {
+            State::Here { piece: Some(p), .. } => p.bytes(),
+            _ => 0,
+        }
+    }
 }
 
 struct Tile {
@@ -708,8 +817,8 @@ pub enum Got {
     Coming,
     /// The one the view holds.
     Same,
-    /// A picture to take, with its version.
-    New(u64, Arc<egui::ColorImage>),
+    /// The tile, to take, with its version.
+    New(u64, Piece),
 }
 
 /// Where the tiles come from.
@@ -726,7 +835,7 @@ enum From {
 #[derive(Default)]
 struct Inner {
     from: From,
-    set: Option<(BackgroundKind, photo::PhotoModel)>,
+    sets: Each<(BackgroundKind, photo::PhotoModel)>,
     /// The project's file looked at for an export.
     looked: bool,
     /// What an export allows is being looked up.
@@ -737,22 +846,28 @@ struct Inner {
     generation: u64,
     versions: u64,
     clock: u64,
-    tiles: HashMap<Key, Tile>,
+    tiles: HashMap<Spot, Tile>,
     /// What the views want of the server, with how near it is.
-    wishes: HashMap<Key, f64>,
-    look_up: Vec<Key>,
+    wishes: HashMap<Spot, f64>,
+    look_up: Vec<Spot>,
     /// Asked after what the views want: squares an export could show.
-    checks: BTreeMap<Key, Option<String>>,
+    checks: BTreeMap<Spot, Option<String>>,
     /// What the server has was handed to the disk's thread.
     told: bool,
-    asked: BTreeMap<Key, u64>,
-    ids: HashMap<u64, Key>,
+    asked: BTreeMap<Spot, u64>,
+    ids: HashMap<u64, Spot>,
     next: u64,
     not_before: Option<Instant>,
-    /// Decoded pictures held, bytes.
-    pictures: usize,
+    /// A server a test plays: takes lists, answers.
+    #[cfg(test)]
+    played: Option<Played>,
+    /// Pieces held for the views to take, bytes.
+    held: usize,
     stats: Stats,
 }
+
+#[cfg(test)]
+type Played = (Sender<Vec<FetchItem>>, Receiver<Fetched>);
 
 /// What came and went.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -775,12 +890,14 @@ impl std::fmt::Debug for ServerTiles {
     }
 }
 
-fn size_of(image: &egui::ColorImage) -> usize {
-    4 * image.pixels.len()
+/// A set the server or an export told, with its grid.
+fn with_grid(k: BackgroundKind) -> Option<(BackgroundKind, photo::PhotoModel)> {
+    let g = grid(&k)?;
+    Some((k, g))
 }
 
 impl Inner {
-    /// Everything of the set before let go.
+    /// Everything of the sets before let go.
     fn clear(&mut self) {
         self.generation += 1;
         self.tiles.clear();
@@ -789,7 +906,7 @@ impl Inner {
         self.checks.clear();
         self.asked.clear();
         self.ids.clear();
-        self.pictures = 0;
+        self.held = 0;
         if let Some(t) = &self.threads {
             let mut w = t.shared.lock();
             w.generation = self.generation;
@@ -798,18 +915,23 @@ impl Inner {
         }
     }
 
-    /// The set there is now.
-    fn set_to(&mut self, kind: Option<BackgroundKind>) {
+    /// The sets there are now.
+    fn set_to(&mut self, kinds: Each<BackgroundKind>) {
         self.clear();
-        self.set = kind.and_then(|k| grid(&k).map(|g| (k, g)));
+        self.sets = kinds.map(|k| k.and_then(with_grid));
         self.tell_disk();
+    }
+
+    /// The sets there are.
+    fn kinds(&self) -> Each<&BackgroundKind> {
+        self.sets.each_ref().map(|s| s.as_ref().map(|s| &s.0))
     }
 
     /// Hands what the server has now to the disk's thread, if it runs.
     fn tell_disk(&mut self) {
         if let From::Server(o) = &self.from {
-            let kind = self.set.as_ref().map(|s| s.0.clone());
-            self.ask_disk(Disk::Told(o.clone(), kind));
+            let kinds = self.kinds().map(|k| k.cloned());
+            self.ask_disk(Disk::Told(o.clone(), Box::new(kinds)));
         }
     }
 
@@ -831,14 +953,15 @@ impl Inner {
     }
 
     /// Whether a tile kept may be drawn without the server.
-    fn allowed(&self, key: Key) -> bool {
-        let (From::Export(_, Some(area)), Some((_, g))) = (&self.from, &self.set) else {
+    fn allowed(&self, (what, key): Spot) -> bool {
+        let set = &self.sets[what as usize];
+        let (From::Export(_, Some(area)), Some((_, g))) = (&self.from, set) else {
             return false;
         };
         key.0 >= g.far_level || meet(g.tile_bounds(key), *area)
     }
 
-    fn want(&mut self, key: Key, near: f64, holds: Option<u64>) -> Got {
+    fn want(&mut self, key: Spot, near: f64, holds: Option<u64>) -> Got {
         let (clock, server) = (self.clock, matches!(self.from, From::Server(_)));
         let allowed = !server && self.allowed(key);
         let Some(t) = self.tiles.get_mut(&key) else {
@@ -877,16 +1000,16 @@ impl Inner {
                 version,
                 digest,
                 said,
-                picture,
+                piece,
             } => {
                 wish = server && said.elapsed() > AGAIN;
-                if wish && picture.is_none() && holds != Some(*version) {
+                if wish && piece.is_none() && holds != Some(*version) {
                     // (Not from the disk before the server said so again.)
                     t.state = State::Known(Some(std::mem::take(digest)));
                     Got::Coming
                 } else if holds == Some(*version) {
                     Got::Same
-                } else if let Some(p) = picture {
+                } else if let Some(p) = piece {
                     Got::New(*version, p.clone())
                 } else {
                     // (Let go of here; it is on the disk, or asked again.)
@@ -906,26 +1029,20 @@ impl Inner {
         got
     }
 
-    /// A tile's state from now on; the picture it had is let go.
-    fn put(&mut self, key: Key, state: State) {
-        let size = |s: &State| match s {
-            State::Here {
-                picture: Some(p), ..
-            } => size_of(p),
-            _ => 0,
-        };
-        self.pictures += size(&state);
+    /// A tile's state from now on; the piece it had is let go.
+    fn put(&mut self, key: Spot, state: State) {
+        self.held += state.bytes();
         let (clock, new) = (self.clock, state);
         let t = self.tiles.entry(key).or_insert(Tile {
             state: State::Looking,
             used: clock,
         });
         let old = std::mem::replace(&mut t.state, new);
-        self.pictures = self.pictures.saturating_sub(size(&old));
+        self.held = self.held.saturating_sub(old.bytes());
     }
 
     /// Everything known below `key` let go.
-    fn forget_below(&mut self, (level, x, y): Key) {
+    fn forget_below(&mut self, (what, (level, x, y)): Spot) {
         for q in 0..4 {
             let (Some(x), Some(y)) = (x.checked_mul(2), y.checked_mul(2)) else {
                 return;
@@ -933,15 +1050,10 @@ impl Inner {
             let Some(l) = level.checked_sub(1) else {
                 return;
             };
-            let child = (l, x + (q & 1), y + (q >> 1));
+            let child = (what, (l, x + (q & 1), y + (q >> 1)));
             self.wishes.remove(&child);
             if let Some(t) = self.tiles.remove(&child) {
-                if let State::Here {
-                    picture: Some(p), ..
-                } = t.state
-                {
-                    self.pictures = self.pictures.saturating_sub(size_of(&p));
-                }
+                self.held = self.held.saturating_sub(t.state.bytes());
                 self.forget_below(child);
             }
         }
@@ -955,7 +1067,8 @@ impl Inner {
                 if let From::Export(_, area) = &mut self.from {
                     *area = found.as_ref().map(|f| f.0);
                 }
-                self.set = found.and_then(|(_, k)| grid(&k).map(|g| (k, g)));
+                let kinds = found.map(|f| *f.1).unwrap_or_default();
+                self.sets = kinds.map(|k| k.and_then(with_grid));
             }
             Told::Known(key, digest) => {
                 if let Some(t) = self.tiles.get_mut(&key)
@@ -964,13 +1077,13 @@ impl Inner {
                     t.state = State::Known(digest);
                 }
             }
-            Told::Picture(key, digest, image) => {
+            Told::Piece(key, digest, piece) => {
                 self.versions += 1;
                 let state = State::Here {
                     version: self.versions,
                     digest,
                     said: Instant::now(),
-                    picture: Some(image),
+                    piece: Some(piece),
                 };
                 // (Refused since: not drawn.)
                 if self
@@ -1040,33 +1153,53 @@ impl Inner {
 
     /// The tiles wanted now, the coarse ones first, asked of the server.
     fn ask_server(&mut self, link: &Link) {
-        if self.not_before.is_some_and(|t| Instant::now() < t) {
-            return;
+        if let Some(items) = self.list() {
+            // (Not connected any more: said by the connection itself.)
+            let _ = link.fetch(Queue::View, items);
         }
-        let Some((set, _)) = &self.set else {
-            return;
-        };
+    }
+
+    /// The list of them, when it is time for one.
+    fn list(&mut self) -> Option<Vec<FetchItem>> {
+        if self.not_before.is_some_and(|t| Instant::now() < t) {
+            return None;
+        }
+        if self.sets.iter().all(Option::is_none) {
+            return None;
+        }
         // (Answered since the views wished for it: not again.)
-        let open = |k: &Key| match self.tiles.get(k).map(|t| &t.state) {
+        let open = |k: &Spot| match self.tiles.get(k).map(|t| &t.state) {
             Some(State::Known(_)) => true,
             Some(State::None(at)) => at.elapsed() > AGAIN,
             Some(State::Here { said, .. }) => said.elapsed() > AGAIN,
             _ => false,
         };
         let wishes = self.wishes.iter().map(|(k, n)| (*k, *n));
-        let mut list: Vec<(Key, f64)> = wishes.filter(|(k, _)| open(k)).collect();
-        list.sort_by(|a, b| b.0.0.cmp(&a.0.0).then(a.1.total_cmp(&b.1)));
+        let mut list: Vec<(Spot, f64)> = wishes.filter(|(k, _)| open(k)).collect();
+        // (The coarse ones first: how far below the coarsest of its set;
+        // of two as coarse the heights, which a picture lies on.)
+        let turn = |(what, key): Spot| {
+            let g = self.sets[what as usize].as_ref();
+            (
+                g.map_or(0, |g| g.1.coarsest.abs_diff(key.0)),
+                what == What::Photos,
+            )
+        };
+        list.sort_by(|a, b| turn(a.0).cmp(&turn(b.0)).then(a.1.total_cmp(&b.1)));
         list.truncate(MAX_ASKED);
-        let wished: HashSet<Key> = list.iter().map(|l| l.0).collect();
+        let wished: HashSet<Spot> = list.iter().map(|l| l.0).collect();
         let checks = self.checks.keys().filter(|k| !wished.contains(*k));
         let room = MAX_ASKED - list.len();
         list.extend(checks.take(room).map(|k| (*k, 0.0)));
         if list.len() == self.asked.len() && list.iter().all(|(k, _)| self.asked.contains_key(k)) {
-            return;
+            return None;
         }
         let mut now = BTreeMap::new();
         let mut items = Vec::with_capacity(list.len());
         for (key, _) in list {
+            let Some((set, _)) = &self.sets[key.0 as usize] else {
+                continue;
+            };
             let id = self.asked.get(&key).copied().unwrap_or_else(|| {
                 self.next += 1;
                 self.ids.insert(self.next, key);
@@ -1082,9 +1215,9 @@ impl Inner {
                 id,
                 kind: set.kind.clone(),
                 of: set.of.clone(),
-                level: key.0,
-                x: key.1,
-                y: key.2,
+                level: key.1.0,
+                x: key.1.1,
+                y: key.1.2,
                 classes: Vec::new(),
                 have,
             });
@@ -1098,37 +1231,40 @@ impl Inner {
         self.asked = now;
         self.stats.lists += 1;
         self.not_before = Some(Instant::now() + ASK_EVERY);
-        // (Not connected any more: said by the connection itself.)
-        let _ = link.fetch(Queue::View, items);
+        Some(items)
     }
 
-    /// The pictures and tiles not used lately let go, over their limits.
+    /// As with a server joined, with the one a test plays.
+    #[cfg(test)]
+    fn play(&mut self, ctx: &egui::Context) {
+        let Some((ask, got)) = self.played.take() else {
+            return;
+        };
+        while let Ok(f) = got.try_recv() {
+            self.answered(f);
+        }
+        if let Some(items) = self.list() {
+            ask.send(items).unwrap();
+        }
+        self.played = Some((ask, got));
+        ctx.request_repaint_after(Duration::from_millis(30));
+    }
+
+    /// The pieces and tiles not used lately let go, over their limits.
     fn let_go(&mut self) {
-        if self.pictures > PICTURES {
-            let mut old: Vec<(u64, Key)> = self
-                .tiles
-                .iter()
-                .filter(|(_, t)| {
-                    matches!(
-                        t.state,
-                        State::Here {
-                            picture: Some(_),
-                            ..
-                        }
-                    )
-                })
-                .map(|(k, t)| (t.used, *k))
-                .collect();
+        if self.held > HELD {
+            let held = self.tiles.iter().filter(|(_, t)| t.state.bytes() > 0);
+            let mut old: Vec<(u64, Spot)> = held.map(|(k, t)| (t.used, *k)).collect();
             old.sort_unstable();
             for (_, k) in old {
-                if self.pictures <= PICTURES {
+                if self.held <= HELD {
                     break;
                 }
-                if let Some(State::Here { picture, .. }) =
+                if let Some(State::Here { piece, .. }) =
                     self.tiles.get_mut(&k).map(|t| &mut t.state)
-                    && let Some(p) = picture.take()
+                    && let Some(p) = piece.take()
                 {
-                    self.pictures = self.pictures.saturating_sub(size_of(&p));
+                    self.held = self.held.saturating_sub(p.bytes());
                 }
             }
         }
@@ -1137,13 +1273,7 @@ impl Inner {
             let asked = &self.asked;
             self.tiles
                 .retain(|k, t| t.used + 1 >= clock || asked.contains_key(k));
-            let held = self.tiles.values().map(|t| match &t.state {
-                State::Here {
-                    picture: Some(p), ..
-                } => size_of(p),
-                _ => 0,
-            });
-            self.pictures = held.sum();
+            self.held = self.tiles.values().map(|t| t.state.bytes()).sum();
         }
     }
 }
@@ -1169,17 +1299,13 @@ impl ServerTiles {
                 me.out = false;
                 let info = n.info.as_ref();
                 let told = info.map_or(&[][..], |i| &i.background);
-                let set = told.iter().find(|k| k.kind == fetch::PHOTO);
+                let sets = sets_of(told);
                 let server = matches!(me.from, From::Server(_));
-                if !server || me.set.as_ref().map(|s| &s.0) != set {
+                if !server || me.kinds() != sets.each_ref().map(Option::as_ref) {
                     if !server {
                         me.from = From::Server(owner(&r.invitation, &r.link.user));
                     }
-                    // (One whose grid makes no sense is none.)
-                    let set = set.filter(|k| grid(k).is_some());
-                    if !server || set.is_some() || me.set.is_some() {
-                        me.set_to(set.cloned());
-                    }
+                    me.set_to(sets);
                 } else if !me.told && info.is_some() {
                     me.tell_disk();
                 }
@@ -1227,6 +1353,8 @@ impl ServerTiles {
             }
             me.let_go();
         }
+        #[cfg(test)]
+        me.play(ctx);
         me.wishes.clear();
         me.clock += 1;
     }
@@ -1256,7 +1384,7 @@ impl ServerTiles {
     /// on (what the disk held is deleted by [`join_refused`]).
     pub fn not_allowed(&self) {
         let mut me = self.lock();
-        me.set_to(None);
+        me.set_to([None, None]);
         me.out = true;
     }
 
@@ -1267,38 +1395,40 @@ impl ServerTiles {
         me.not_before = Some(Instant::now() + Duration::from_secs(1));
     }
 
-    /// The photos' grid when they may be drawn in a project of system
-    /// `crs`; asked for the first time, an export's is looked up.
-    fn photos(&self, crs: &str, ctx: &egui::Context) -> Option<photo::PhotoModel> {
+    /// The grid of the server's `what` when they may be drawn in a project
+    /// of system `crs`; asked for the first time, an export's are looked up.
+    pub fn grid(&self, what: What, crs: &str, ctx: &egui::Context) -> Option<photo::PhotoModel> {
         let mut me = self.lock();
-        match (&me.from, &me.set) {
-            (From::Nowhere, _) | (From::Server(_), None) => return None,
-            (From::Export(revision, None), None) if me.threads.is_none() => {
+        if me.sets.iter().all(Option::is_none) {
+            if let From::Export(revision, None) = &me.from
+                && me.threads.is_none()
+            {
                 let ask = Disk::Export(revision.clone());
                 me.start(ctx);
                 me.ask_disk(ask);
                 me.looking = true;
-                return None;
             }
-            (_, None) => return None,
-            (_, Some(_)) => {}
+            return None;
+        }
+        let g = me.sets[what as usize].as_ref()?.1.clone();
+        if !same_system(&g.crs, crs) {
+            return None;
         }
         me.start(ctx);
-        let g = &me.set.as_ref()?.1;
-        same_system(&g.crs, crs).then(|| g.clone())
+        Some(g)
     }
 
     /// Tile `key` for a view that holds version `holds` of it; `near`: how
     /// near it is, the nearer the sooner.
-    fn want(&self, key: Key, near: f64, holds: Option<u64>) -> Got {
-        self.lock().want(key, near, holds)
+    pub fn want(&self, what: What, key: Key, near: f64, holds: Option<u64>) -> Got {
+        self.lock().want((what, key), near, holds)
     }
 
-    /// What there is to say of the photos in a project of system `crs`:
-    /// whose they are, or why there are none.
-    pub fn said(&self, crs: &str) -> Result<String, String> {
+    /// What there is to say of the server's `what` in a project of system
+    /// `crs`: whose they are, or why there are none.
+    pub fn said(&self, what: What, crs: &str) -> Result<String, String> {
         let me = self.lock();
-        match (&me.from, &me.set) {
+        match (&me.from, &me.sets[what as usize]) {
             (From::Nowhere, _) => Err("only in a project joined on a network's server".into()),
             (From::Server(_), None) => Err("the server keeps none".into()),
             (From::Export(..), None) => {
@@ -1318,6 +1448,26 @@ impl ServerTiles {
         Self(Mutex::new(Inner {
             from: From::Export(revision.into(), None),
             looked: true,
+            ..Inner::default()
+        }))
+    }
+
+    /// Those of a server a test plays, which has `kinds`.
+    #[cfg(test)]
+    pub(crate) fn played(
+        kinds: &[BackgroundKind],
+        ask: Sender<Vec<FetchItem>>,
+        got: Receiver<Fetched>,
+    ) -> Self {
+        let owner = Owner {
+            server: "ab".repeat(32),
+            user: "tester".into(),
+        };
+        Self(Mutex::new(Inner {
+            from: From::Server(owner),
+            sets: sets_of(kinds).map(|k| k.and_then(with_grid)),
+            looked: true,
+            played: Some((ask, got)),
             ..Inner::default()
         }))
     }
@@ -1369,7 +1519,9 @@ pub struct PlanPhotos {
 /// The photos' grid.
 #[cfg(test)]
 pub(crate) fn grid_of(tiles: &ServerTiles) -> Option<photo::PhotoModel> {
-    tiles.lock().set.as_ref().map(|s| s.1.clone())
+    let me = tiles.lock();
+    let photos = me.sets[What::Photos as usize].as_ref();
+    photos.map(|s| s.1.clone())
 }
 
 /// A walk down the tiles of a view.
@@ -1399,12 +1551,12 @@ impl PlanPhotos {
             .map(|k| 0.5 * (lo[k] + hi[k]) - 0.5 * (w.view.0[k] + w.view.1[k]))
             .fold(0.0, |a: f64, d| a.hypot(d));
         let holds = self.textures.get(&key).map(|t| t.0);
-        match w.tiles.want(key, away, holds) {
+        match w.tiles.want(What::Photos, key, away, holds) {
             Got::Nothing => {
                 self.textures.remove(&key);
                 return None;
             }
-            Got::New(version, image) if w.uploads < PLAN_UPLOADS => {
+            Got::New(version, Piece::Photo(image)) if w.uploads < PLAN_UPLOADS => {
                 w.uploads += 1;
                 let name = format!("server-photo-{}-{}-{}", key.0, key.1, key.2);
                 let t = w
@@ -1456,7 +1608,7 @@ impl PlanPhotos {
     ) -> bool {
         self.drawn = 0;
         let tiles = &model.server_tiles;
-        let Some(grid) = tiles.photos(&model.line.crs, ctx) else {
+        let Some(grid) = tiles.grid(What::Photos, &model.line.crs, ctx) else {
             self.textures.clear();
             return false;
         };
@@ -1520,60 +1672,108 @@ impl PlanPhotos {
     }
 }
 
-/// What stands wherever the photos are drawn: that they are a background,
-/// and whose they are.
-pub fn credit_line(credit: &str) -> String {
-    let of = if credit.is_empty() {
-        String::new()
-    } else {
-        format!(" · photos: {credit}")
-    };
-    format!("background only, no check reads it{of}")
+/// What stands wherever the server's tiles are drawn: that they are a
+/// background, and whose each of `shown` is (its name, its credit).
+pub fn credit_line(shown: &[(&str, String)]) -> String {
+    let mut line = "background only, no check reads it".to_owned();
+    for (what, credit) in shown.iter().filter(|s| !s.1.is_empty()) {
+        line += &format!(" · {what}: {credit}");
+    }
+    line
 }
 
-/// [`credit_line`] in the lower right corner of the plan.
-pub fn paint_credit(painter: &egui::Painter, rect: egui::Rect, model: &Model) {
-    let Ok(credit) = model.server_tiles.said(&model.line.crs) else {
-        return;
+/// [`credit_line`] of `what` of the server's in the upper right corner of a
+/// view (below are the tools, their hint and the legends); where it ends.
+pub fn paint_credit(
+    painter: &egui::Painter,
+    rect: egui::Rect,
+    model: &Model,
+    what: &[What],
+) -> f32 {
+    let said = |w: &What| {
+        let name = match w {
+            What::Photos => "photos",
+            What::Heights => "heights",
+        };
+        let credit = model.server_tiles.said(*w, &model.line.crs).ok()?;
+        Some((name, credit))
     };
+    let shown: Vec<_> = what.iter().filter_map(said).collect();
+    if shown.is_empty() {
+        return rect.top();
+    }
     let font = egui::FontId::proportional(11.0);
     let text = painter.layout(
-        credit_line(&credit),
+        credit_line(&shown),
         font,
         egui::Color32::from_gray(230),
-        (rect.width() - 16.0).max(40.0),
+        // (Beside the middle, where the 3D view says how to free the mouse.)
+        (0.5 * rect.width() - 70.0).max(160.0),
     );
-    let at = rect.right_bottom() - text.size() - egui::vec2(8.0, 6.0);
+    let at = rect.right_top() + egui::vec2(-8.0 - text.size().x, 6.0);
     let back = egui::Rect::from_min_size(at, text.size()).expand(3.0);
     painter.rect_filled(back, 2.0, egui::Color32::from_black_alpha(150));
     painter.galley(at, text, egui::Color32::WHITE);
+    back.bottom()
 }
 
-/// Project › Terrain › Backgrounds' row: shown or not, whose they are or
-/// why there are none.
+/// Project › Terrain › Backgrounds' rows of the server's: shown or not,
+/// whose they are or why there are none.
 pub fn menu_row(ui: &mut egui::Ui, r: &mut crate::app::Ready) {
-    let name = "Server's aerial photos (plan)";
-    match r.model.server_tiles.said(&r.model.line.crs) {
+    let said = |w: What| r.model.server_tiles.said(w, &r.model.line.crs);
+    let (photos, heights) = (said(What::Photos), said(What::Heights));
+    let kept = "What was looked at is kept on this computer, not in the project";
+    match &photos {
         Err(why) => {
             ui.add_enabled(false, egui::Button::new("Server's aerial photos: none"))
                 .on_disabled_hover_text(why);
         }
         Ok(credit) => {
-            let mut on = r.visible.contains(&Layer::ServerPhotos);
             let hover = format!(
-                "The terrain background of the server joined: {}. What was looked at is kept on \
-                 this computer, not in the project",
-                credit_line(&credit)
+                "The terrain background of the server joined: {}. {kept}",
+                credit_line(&[("photos", credit.clone())])
             );
-            if ui.checkbox(&mut on, name).on_hover_text(hover).changed() {
-                if on {
-                    r.visible.insert(Layer::ServerPhotos);
-                } else {
-                    r.visible.remove(&Layer::ServerPhotos);
-                }
-            }
+            switch(ui, r, Layer::ServerPhotos).on_hover_text(hover);
         }
     }
+    let own = r.model.backgrounds.height.is_some();
+    if photos.is_ok() && own || heights.is_ok() {
+        let mut shown = Vec::new();
+        shown.extend(photos.ok().map(|c| ("photos", c)));
+        if !own {
+            shown.extend(heights.ok().map(|c| ("heights", c)));
+        }
+        let hover = match r.view3d.ground.cannot.as_ref() {
+            Some(why) => format!("Not drawn on this computer: {why}"),
+            None => format!(
+                "The photos laid over the ground of the 3D view: over the project's height \
+                 model where it has one, else over the server's heights, always below the \
+                 project's own ground; {}. Off at first: each frame takes about 1 ms longer \
+                 with it on a fast computer, more on one with a small graphics chip. {kept}",
+                credit_line(&shown)
+            ),
+        };
+        let may = r.view3d.ground.cannot.is_none();
+        ui.add_enabled_ui(may, |ui| {
+            switch(ui, r, Layer::ServerGround)
+                .on_hover_text(hover.clone())
+                .on_disabled_hover_text(hover);
+        });
+    }
+}
+
+/// Shows or hides `layer`.
+fn switch(ui: &mut egui::Ui, r: &mut crate::app::Ready, layer: Layer) -> egui::Response {
+    let mut on = r.visible.contains(&layer);
+    let row = ui.checkbox(&mut on, layer.name());
+    if row.changed() {
+        if on {
+            r.visible.insert(layer);
+        } else {
+            r.visible.remove(&layer);
+        }
+    }
+    row
 }
 
 #[cfg(test)]
@@ -1608,32 +1808,34 @@ mod tests {
         let mut d = Disks {
             cache: TileCache::open(&dir, 1 << 40),
             folder: Some(dir),
-            set: None,
+            sets: [None; 2],
             of: 0,
             later: VecDeque::new(),
             last: None,
             send,
             ctx: egui::Context::default(),
         };
-        d.later.push_back((1, Disk::Told(user, Some(kind))));
+        d.later
+            .push_back((1, Disk::Told(user, Box::new([Some(kind), None]))));
         assert!(d.settle());
-        let set = d.set.unwrap();
+        let set = d.sets[0].unwrap();
+        let photo = |k: Key| (What::Photos, k);
         let (gone, below, other) = ((1, 2, 2), (0, 5, 4), (1, 3, 2));
         for k in [gone, below, other] {
             d.cache.keep(set, k, &cache::digest(b"t"), b"t");
         }
         let program = rusqlite::Connection::open(d.cache.file()).unwrap();
         program.execute_batch("BEGIN IMMEDIATE").unwrap();
-        d.later.push_back((1, Disk::Delete(gone)));
-        d.later.push_back((1, Disk::Delete((1, 8, 8))));
+        d.later.push_back((1, Disk::Delete(photo(gone))));
+        d.later.push_back((1, Disk::Delete(photo((1, 8, 8)))));
         assert!(!d.settle());
         assert_eq!(d.later.len(), 2);
-        assert_eq!((d.may(gone), d.may(below)), (None, None));
-        assert_eq!(d.may(other), Some(set));
+        assert_eq!((d.may(photo(gone)), d.may(photo(below))), (None, None));
+        assert_eq!(d.may(photo(other)), Some(set));
         assert!(d.cache.digest_at(set, below).is_some(), "still there");
         program.execute_batch("ROLLBACK").unwrap();
         assert!(d.settle());
-        assert_eq!(d.may(below), Some(set));
+        assert_eq!(d.may(photo(below)), Some(set));
         assert_eq!(d.cache.digest_at(set, below), None);
         assert!(d.cache.digest_at(set, other).is_some());
     }

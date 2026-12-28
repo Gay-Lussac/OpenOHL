@@ -26,7 +26,29 @@ use ohl_store_pg::Network;
 use super::network_branches::{app_on, join, load, network_of, until};
 use super::*;
 use crate::scene::Layer;
-use crate::server_tiles::{self, ServerTiles};
+use crate::server_tiles::{self, ServerTiles, What};
+
+/// The colour at (x, y) of an invented landscape: fields along a slanting
+/// road, with furrows.
+fn fields(x: f32, y: f32) -> image::Rgb<u8> {
+    let (u, v) = (0.94 * x + 0.34 * y, 0.94 * y - 0.34 * x);
+    if (v - 330.0).abs() < 4.0 {
+        return image::Rgb([176, 172, 164]);
+    }
+    let row = (v - 330.0).div_euclid(120.0);
+    let field = ((u + 77.0 * row).div_euclid(170.0) * 3.0 + row * 5.0).rem_euclid(7.0);
+    let furrow = 5.0 * (u * 0.7 + field).sin();
+    let [r, g, b] = [
+        [118.0, 134.0, 84.0],
+        [148.0, 142.0, 98.0],
+        [92.0, 116.0, 70.0],
+        [134.0, 118.0, 88.0],
+        [106.0, 128.0, 76.0],
+        [158.0, 150.0, 112.0],
+        [82.0, 104.0, 66.0],
+    ][field as usize];
+    image::Rgb([r + furrow, g + furrow, b + furrow].map(|c| c as u8))
+}
 
 /// A background file in `dir`: an invented picture of 1024 pixels of `px` m
 /// around each of `places`, sharp within 500 m of them.
@@ -34,27 +56,7 @@ fn background(dir: &Path, places: &[[f64; 2]], px: f64) -> PathBuf {
     let photos = dir.join("photos");
     std::fs::create_dir_all(&photos).unwrap();
     for (k, p) in places.iter().enumerate() {
-        let img = image::RgbImage::from_fn(1024, 1024, |x, y| {
-            // Fields along a slanting road, with furrows.
-            let (x, y) = (x as f32, y as f32);
-            let (u, v) = (0.94 * x + 0.34 * y, 0.94 * y - 0.34 * x);
-            if (v - 330.0).abs() < 4.0 {
-                return image::Rgb([176, 172, 164]);
-            }
-            let row = (v - 330.0).div_euclid(120.0);
-            let field = ((u + 77.0 * row).div_euclid(170.0) * 3.0 + row * 5.0).rem_euclid(7.0);
-            let furrow = 5.0 * (u * 0.7 + field).sin();
-            let [r, g, b] = [
-                [118.0, 134.0, 84.0],
-                [148.0, 142.0, 98.0],
-                [92.0, 116.0, 70.0],
-                [134.0, 118.0, 88.0],
-                [106.0, 128.0, 76.0],
-                [158.0, 150.0, 112.0],
-                [82.0, 104.0, 66.0],
-            ][field as usize];
-            image::Rgb([r + furrow, g + furrow, b + furrow].map(|c| c as u8))
-        });
+        let img = image::RgbImage::from_fn(1024, 1024, |x, y| fields(x as f32, y as f32));
         let name = photos.join(format!("p{k}.png"));
         img.save(&name).unwrap();
         let (x, y) = (p[0].floor() - 511.5 * px, p[1].floor() + 511.5 * px);
@@ -271,7 +273,7 @@ fn the_photos_of_a_server_are_kept_and_drawn_as_it_allows() {
     });
     let all_kept = kept(&folder);
     assert!(sharp(&all_kept) > 1, "{all_kept:?}");
-    let said = tiles(&mut h).said("");
+    let said = tiles(&mut h).said(What::Photos, "");
     assert_eq!(said, Ok("Invented Survey".into()));
     // (The user guide's picture.)
     look(&mut h, here);
@@ -454,7 +456,185 @@ fn without_the_server_the_photos_kept_are_drawn_in_the_exports_area() {
     assert_eq!(tiles(&mut h).stats().lists, 0);
     let mut h = offline("not noted here");
     assert_eq!(look(&mut h, here), 0);
-    assert!(tiles(&mut h).said("").is_err());
+    assert!(tiles(&mut h).said(What::Photos, "").is_err());
+}
+
+/// In the 3D view over the server's heights, here far above the project's
+/// own ground: that one is drawn as without them, everywhere.
+#[test]
+fn the_photos_lie_below_the_projects_ground_in_the_3d_view() {
+    if !crate::bench::gpu() {
+        return;
+    }
+    let folder = folder("3d");
+    server_tiles::FOLDER.with(|f| *f.borrow_mut() = Some(folder.clone()));
+    let mut m = synthetic();
+    let ground = m.ground.clone().unwrap();
+    let points: Vec<[f64; 3]> = (0..ground.num_parts())
+        .flat_map(|p| ground.part_triangles(p).1)
+        .map(|t| [0, 1, 2].map(|k| (t[0][k] + t[1][k] + t[2][k]) / 3.0))
+        .collect();
+    let mid = [0, 1, 2].map(|k| points.iter().map(|p| p[k]).sum::<f64>() / points.len() as f64);
+    let kinds = crate::country_photos_bench::kinds([mid[0] - 8e3, mid[1] + 8e3], 16e3);
+    let high = move |x: f64, _: f64| mid[2] + 40.0 + 20.0 * (0.01 * x).sin();
+    m.server_tiles =
+        crate::country_photos_bench::played(&kinds, high, crate::country_photos_bench::in_turns());
+    let mut h: Harness<'static, App> = Harness::builder()
+        .with_size(egui::vec2(1200.0, 800.0))
+        .wgpu()
+        .build_eframe(|cc| App::with_model(m, cc.wgpu_render_state.clone()));
+    h.state_mut().show_tab(crate::app::Tab::View3d);
+    let r = h.state_mut().ready().unwrap();
+    r.visible = [Layer::Ground].into();
+    h.run_steps(3);
+    let from_above = ohl_render::Camera {
+        target: mid,
+        distance: 1000.0,
+        yaw: -std::f64::consts::FRAC_PI_2,
+        pitch: 1.55,
+        fov_y: 0.8,
+        exaggeration: 1.0,
+        ortho: true,
+    };
+    h.state_mut().ready().unwrap().view3d.camera = Some(from_above);
+    let seen = |h: &mut Harness<'static, App>, on: bool| {
+        let r = h.state_mut().ready().unwrap();
+        r.visible = if on {
+            [Layer::Ground, Layer::ServerGround].into()
+        } else {
+            [Layer::Ground].into()
+        };
+        let mut quiet = 0;
+        until(h, "the ground", |h| {
+            let r = h.state_mut().ready().unwrap();
+            let rest = r.view3d.pending() == 0 && (!on || r.model.server_tiles.at_rest());
+            quiet = if rest { quiet + 1 } else { 0 };
+            quiet > 8
+        });
+        assert_eq!(h.state_mut().ready().unwrap().view3d.ground.draws(), on);
+        h.render().unwrap()
+    };
+    let without = seen(&mut h, false);
+    let with = seen(&mut h, true);
+    let r = h.state_mut().ready().unwrap();
+    assert_eq!(r.view3d.ground.shows(), What::ALL);
+    let stats = r.view3d.ground.stats;
+    assert!(stats.drawn.1 > 4, "{stats:?}");
+    let rect = r.view3d.rect.unwrap();
+    let size = [f64::from(rect.width()), f64::from(rect.height())];
+    // (Not under the view's own words and tools at its edges.)
+    let inner = rect.shrink2(egui::vec2(200.0, 150.0));
+    let mut looked = 0;
+    let mut around = 0;
+    for p in &points {
+        let (at, _) = from_above.project(*p, size).unwrap();
+        let at = rect.min + egui::vec2(at[0] as f32, at[1] as f32);
+        if inner.contains(at) {
+            let (x, y) = (at.x as u32, at.y as u32);
+            assert_eq!(with.get_pixel(x, y), without.get_pixel(x, y), "at {p:?}");
+            looked += 1;
+        }
+    }
+    for (a, b) in with.pixels().zip(without.pixels()) {
+        around += usize::from(a != b);
+    }
+    assert!(looked > 50, "{looked} places of the ground looked at");
+    if let Ok(dir) = ohl_core::env::var("OHL_SHOTS") {
+        with.save(format!("{dir}/below.png")).unwrap();
+    }
+    assert!(around > 5000, "{around} pixels of photos around it");
+    // A graphics card that draws none: as without them.
+    h.state_mut()
+        .ready()
+        .unwrap()
+        .view3d
+        .ground
+        .fail_for_a_test();
+    h.run_steps(3);
+    let r = h.state_mut().ready().unwrap();
+    assert!(!r.view3d.ground.draws() && r.view3d.ground.cannot.is_some());
+    let (said, error) = r.status.clone().unwrap();
+    assert!(
+        error && said.contains("not drawn over the ground"),
+        "{said}"
+    );
+}
+
+/// The 3D view with the photos over the ground, for the user guide
+/// (`OHL_SHOTS`, made as `USER=tester`).
+#[test]
+fn the_guides_picture_of_the_3d_view() {
+    let Ok(shots) = ohl_core::env::var("OHL_SHOTS") else {
+        return;
+    };
+    assert_eq!(crate::files::user(), "tester", "made with USER=tester");
+    server_tiles::FOLDER.with(|f| *f.borrow_mut() = Some(folder("3d-picture")));
+    let mut m = synthetic();
+    let ground = m.ground.clone().unwrap();
+    let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
+    for t in (0..ground.num_parts()).flat_map(|p| ground.part_triangles(p).1) {
+        for (p, k) in t.iter().flat_map(|p| [(p, 0), (p, 1)]) {
+            lo[k] = lo[k].min(p[k]);
+            hi[k] = hi[k].max(p[k]);
+        }
+    }
+    let mid = m.line.structures[m.line.structures.len() / 2].position;
+    // The project's own ground, and gentle hills away from it.
+    let height = move |x: f64, y: f64| {
+        let at = [
+            x.clamp(lo[0] + 0.5, hi[0] - 0.5),
+            y.clamp(lo[1] + 0.5, hi[1] - 0.5),
+        ];
+        let near = (x - at[0]).hypot(y - at[1]);
+        let hills = (x / 310.0).sin() * (y / 430.0).cos() + 1.0;
+        let away = 0.09 * (near - 30.0).clamp(0.0, 2500.0) * hills;
+        ground.height(at[0], at[1]).unwrap_or(mid[2]) + away
+    };
+    let kinds = crate::country_photos_bench::kinds([mid[0] - 8e3, mid[1] + 8e3], 16e3);
+    let set = kinds[0].clone();
+    let photo = move |i: &fetch::FetchItem| {
+        let px = set.cell * f64::from(i.level).exp2();
+        let wide = px * f64::from(set.side);
+        let at = |k: usize| {
+            let (x, y) = ((k % 256) as f64 + 0.5, (k / 256) as f64 + 0.5);
+            fields(
+                (f64::from(i.x) * wide + x * px) as f32,
+                (f64::from(i.y) * wide + y * px) as f32,
+            )
+        };
+        let p = ohl_background::photo::Picture {
+            w: 256,
+            h: 256,
+            rgb: (0..256 * 256).flat_map(|k| at(k).0).collect(),
+            gaps: None,
+        };
+        ohl_background::photo::encode(&p, 85).unwrap().unwrap()
+    };
+    m.server_tiles = crate::country_photos_bench::played(&kinds, height, photo);
+    let mut h: Harness<'static, App> = Harness::builder()
+        .with_size(egui::vec2(1500.0, 1000.0))
+        .wgpu()
+        .build_eframe(|cc| App::with_model(m, cc.wgpu_render_state.clone()));
+    h.state_mut().show_tab(crate::app::Tab::View3d);
+    h.run_steps(3);
+    let r = h.state_mut().ready().unwrap();
+    r.visible.insert(Layer::ServerGround);
+    let mut c = crate::country_bench::camera(mid, 520.0);
+    c.pitch = 0.36;
+    r.view3d.camera = Some(c);
+    let mut quiet = 0;
+    until(&mut h, "the picture", |h| {
+        let r = h.state_mut().ready().unwrap();
+        let rest = r.view3d.pending() == 0 && r.model.server_tiles.at_rest();
+        quiet = if rest { quiet + 1 } else { 0 };
+        quiet > 8
+    });
+    let image = h.render().unwrap();
+    let ppp = image.width() as f32 / 1500.0;
+    let pane = h.state_mut().ready().unwrap().view3d.rect.unwrap();
+    super::tool_shots::crop(&image, pane, ppp)
+        .save(format!("{shots}/server-photos-3d.png"))
+        .unwrap();
 }
 
 /// The server's background is for the views only: no check, height or
@@ -462,9 +642,10 @@ fn without_the_server_the_photos_kept_are_drawn_in_the_exports_area() {
 /// it; the copies the checks work on have none of it.
 #[test]
 fn nothing_but_the_views_reads_the_servers_background() {
-    const MAY: [&str; 13] = [
+    const MAY: [&str; 16] = [
         "app.rs",
         "backgrounds.rs",
+        "country_photos_bench.rs",
         "main.rs",
         "model.rs",
         "network_offline.rs",
@@ -472,9 +653,11 @@ fn nothing_but_the_views_reads_the_servers_background() {
         "plan.rs",
         "remote.rs",
         "scene.rs",
+        "server_ground.rs",
         "server_tiles.rs",
         "tests.rs",
         "tests/server_tiles.rs",
+        "view3d.rs",
         "app/settings_windows.rs",
     ];
     let crates = root().join("crates");
@@ -510,11 +693,16 @@ fn nothing_but_the_views_reads_the_servers_background() {
     assert!(found > 5);
     let mut m = synthetic();
     m.server_tiles = ServerTiles::of_export("r1");
-    let kept = m.server_tiles.said("");
+    let kept = m.server_tiles.said(What::Photos, "");
     assert_eq!(
         kept,
         Err("none kept on this computer for this working set".into())
     );
     let copy = m.shared_copy();
-    assert!(copy.server_tiles.said("").unwrap_err().contains("joined"));
+    assert!(
+        copy.server_tiles
+            .said(What::Photos, "")
+            .unwrap_err()
+            .contains("joined")
+    );
 }
