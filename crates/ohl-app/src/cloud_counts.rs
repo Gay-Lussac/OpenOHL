@@ -84,6 +84,10 @@ impl Model {
     /// classes than its own. None: nothing is waited for.
     pub fn checks_wait(&self) -> Option<String> {
         self.ground_waits()
+            .or_else(|| self.points_of_before())
+            .or_else(|| {
+                (self.ground_points_changed()).then(|| crate::model::GroundWait::Making.words())
+            })
             .or_else(|| self.counts_wait.as_ref().map(CountsWait::words))
             .or_else(|| self.scheme_not_read())
     }

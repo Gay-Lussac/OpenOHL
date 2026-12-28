@@ -25,6 +25,10 @@ pub type Read = (CloudRead, Vec<String>);
 
 /// Starts reading the project's point cloud again (an import done).
 pub fn start(ctx: &egui::Context, r: &mut Ready) {
+    // One under way read what was there before this import: its answer is
+    // not taken (2026-12-28: this one was not begun, and the points of the
+    // second import never came).
+    r.cloud_reload.stop();
     let sources = r.model.sources.clone();
     let line = r.model.line.clone();
     let origin = r.model.origin;
@@ -39,6 +43,7 @@ pub fn start(ctx: &egui::Context, r: &mut Ready) {
         })?;
         Ok((read, log))
     });
+    r.model.cloud_read_again = true;
 }
 
 /// Takes the points read, once they are.
@@ -48,12 +53,19 @@ pub fn frame(r: &mut Ready) {
     if !running || r.cloud_reload.running() {
         return;
     }
-    match r.cloud_reload.result.take() {
-        Some(Ok((read, log))) => apply(r, read, log),
-        Some(Err(e)) => {
+    r.model.cloud_read_again = false;
+    let answer = r.cloud_reload.result.take();
+    match answer.unwrap_or_else(|| Err("the work stopped".into())) {
+        Ok((read, log)) => apply(r, read, log),
+        // The points here are of before the import: what was computed from
+        // them is out of date, and no check runs on them.
+        Err(e) => {
+            let m = &mut r.model;
+            m.counts_wait = Some(crate::cloud_counts::CountsWait::Failed(e.clone()));
+            m.revisions.points = crate::revision::fresh();
+            m.revisions.ground_points = crate::revision::fresh();
             r.status = Some((format!("the imported points were not read: {e}"), true));
         }
-        None => {}
     }
 }
 

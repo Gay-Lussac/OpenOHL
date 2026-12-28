@@ -81,8 +81,9 @@ pub struct Sources {
 /// ([`Model::ground_wait`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GroundWait {
-    /// Being made in the background since the opening, or since other
-    /// routes are worked on ([`crate::lidar_edit::frame`]).
+    /// Being made in the background since the opening, since other routes
+    /// are worked on, or since the points it is made of changed
+    /// ([`crate::lidar_edit::frame`]).
     Making,
     /// It could not be made: why.
     Failed(String),
@@ -99,6 +100,9 @@ impl GroundWait {
         }
     }
 }
+
+/// What is said where the ground is needed while the cloud is read again.
+const CLOUD_READ_AGAIN: &str = "the LiDAR points are still being read again after the import";
 
 /// What one user shows of a project — the ground surface used and the
 /// others shown, the LiDAR classes hidden and the share of points shown.
@@ -1138,6 +1142,10 @@ pub struct Model {
     /// The ground of the LiDAR points that is not there yet, or could not
     /// be made: what needs it waits, and says so ([`Model::ground_waits`]).
     pub ground_wait: Option<GroundWait>,
+    /// The point cloud is being read again after an import
+    /// ([`crate::cloud_reload`]): the points here, and a ground made of
+    /// them, are of before it ([`Model::ground_waits`]).
+    pub cloud_read_again: bool,
     /// The ground's triangles by the 3D view's tiles, made with the ground
     /// in the background (of another ground, or none: made when drawn).
     pub ground_tiles: Option<std::sync::Arc<crate::chunks::GroundTiles>>,
@@ -3175,6 +3183,7 @@ impl Model {
             points_changed: None,
             ground_from_lidar: self.ground_from_lidar,
             ground_wait: self.ground_wait.clone(),
+            cloud_read_again: self.cloud_read_again,
             ground_tiles: self.ground_tiles.clone(),
             revisions: self.revisions.copy(),
             points_percent: self.points_percent,
@@ -3402,14 +3411,40 @@ fn load_cases(sources: &Sources) -> Result<Vec<WeatherCase>, String> {
 
 impl Model {
     /// Why what needs the ground must wait: the ground of the LiDAR points
-    /// is still being made, or could not be made ([`Model::ground_wait`]).
-    /// None: the ground is there, or the project has none.
+    /// is still being made, or could not be made ([`Model::ground_wait`]),
+    /// or its points are being read again after an import. None: the ground
+    /// is there and is that of the points now, or the project has none.
     ///
     /// Asked by everything that computes with the ground or edits by it
     /// ([`Model::can_edit`], the checks' Run, the drawings): without it
     /// they would take the project for one without a ground.
     pub fn ground_waits(&self) -> Option<String> {
-        self.ground_wait.as_ref().map(GroundWait::words)
+        (self.ground_wait.as_ref().map(GroundWait::words))
+            .or_else(|| self.points_of_before().filter(|_| self.ground_of_points()))
+    }
+
+    /// That the points here are of before an import, their reading again
+    /// under way ([`crate::cloud_reload`]).
+    pub fn points_of_before(&self) -> Option<String> {
+        self.cloud_read_again.then(|| CLOUD_READ_AGAIN.to_owned())
+    }
+
+    /// Whether the ground is, or is to be, the one made from the LiDAR
+    /// points: no surface and no survey file is it.
+    pub fn ground_of_points(&self) -> bool {
+        self.ground_source.is_empty() && self.cloud.is_some()
+    }
+
+    /// Whether points of a ground class changed since the last frame, the
+    /// ground made from them still to be asked for
+    /// ([`crate::lidar_edit::frame`]).
+    pub fn ground_points_changed(&self) -> bool {
+        self.ground_from_lidar
+            && self.ground_of_points()
+            && self.points_changed.as_ref().is_some_and(|c| {
+                let ground = self.scheme.codes_with_role("ground");
+                ground.iter().any(|k| c.classes.contains(k))
+            })
     }
 
     /// The cloud to read the LiDAR points of a place from, where those
@@ -5770,6 +5805,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         points_changed: None,
         ground_from_lidar,
         ground_wait: None,
+        cloud_read_again: false,
         ground_tiles: None,
         revisions: Default::default(),
         points_percent,

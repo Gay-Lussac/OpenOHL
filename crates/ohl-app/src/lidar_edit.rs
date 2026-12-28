@@ -1036,11 +1036,28 @@ pub struct GroundMade {
     pieces: (usize, usize),
 }
 
+#[cfg(test)]
+impl GroundMade {
+    /// `whole` as an answer, for every route.
+    pub(crate) fn of(whole: std::sync::Arc<Terrain>) -> Self {
+        let pieces = (whole.pieces().len(), whole.num_parts());
+        Self {
+            tiles: Some(std::sync::Arc::new(crate::chunks::GroundTiles::of(whole))),
+            refused: None,
+            routes: BTreeSet::new(),
+            pieces,
+        }
+    }
+}
+
 /// What the ground's pieces were last made for.
 #[derive(Default)]
 pub struct GroundFor {
     /// The ground, and the routes worked on then.
     of: Option<(std::sync::Weak<Terrain>, BTreeSet<String>)>,
+    /// The ground there is not, or no longer, that of the points now: what
+    /// needs it waits until one made after the change is there.
+    outdated: bool,
     /// Pieces that could not be made, seen ([`ohl_terrain::pieces::failures`]).
     failed: usize,
     /// What the profile drew the ground along then
@@ -1491,26 +1508,33 @@ pub fn area_picked(
 /// The ground was not built: said; where the project has none yet, what
 /// needs it stays refused with the reason, never run without it.
 fn not_built(r: &mut crate::app::Ready, why: String) {
-    if r.model.ground_wait.is_some() {
+    // (Asked for again meanwhile: that one is waited for.)
+    if r.model.ground_wait.is_some() && !r.lidar_ground_again {
         r.model.ground_wait = Some(crate::model::GroundWait::Failed(why.clone()));
     }
     r.status = Some((format!("ground from LiDAR not built: {why}"), true));
 }
 
+/// Why no piece is made any more of a ground begun before its points
+/// changed.
+const BEING_MADE_AGAIN: &str = "the ground is being made again: its points changed meanwhile";
+
 /// The ground built from the LiDAR points is built again, the one there
 /// being of other points (`why`).
+///
+/// The one there is drawn until the new one comes. What computes with the
+/// ground waits for the new one (Run greyed, with the reason), as at the
+/// opening: a piece still to be made would now fail, and a ground made whole
+/// would give a result of points no longer there without a word (2026-12-28:
+/// only the ground in pieces was waited for).
 fn make_ground_again(r: &mut crate::app::Ready, why: &str) {
     r.lidar_ground_again = true;
+    r.lidar_ground_for.outdated = true;
+    r.model.ground_wait = Some(crate::model::GroundWait::Making);
     if let Some(g) = &r.model.ground {
-        // (What is there stays until the new one comes.)
         g.close(why);
-        // A piece still to be made would now fail: what needs the ground
-        // waits for the new one (Run greyed, with the reason), as at the
-        // opening.
-        if g.is_part() {
-            r.model.ground_wait = Some(crate::model::GroundWait::Making);
-        }
     }
+    r.drawings.invalidate_preview();
 }
 
 /// Another class scheme is in use; `was`: the classes that were the ground.
@@ -1552,6 +1576,7 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
     r.view3d.no_capture = r.hotbar.tool() == crate::tools::Tool::LidarEdit
         || r.lidar_window.is_some()
         || matches!(r.editor, Some(crate::editors::Form::Points(_)));
+    let ground_changed = r.model.ground_points_changed();
     if let Some(changed) = r.model.points_changed.take() {
         // A point selected follows.
         for (from, to) in &changed.moved {
@@ -1567,21 +1592,11 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
         {
             r.selection = Selection::None;
         }
-        let classes = changed.classes;
         r.view3d.recolor_points();
         r.profile.invalidate();
         r.xsections.invalidate_points();
         r.clearances.stale = true;
-        let ground: BTreeSet<u8> = r
-            .model
-            .scheme
-            .codes_with_role("ground")
-            .into_iter()
-            .collect();
-        if r.model.ground_from_lidar
-            && r.model.ground_source.is_empty()
-            && classes.iter().any(|c| ground.contains(c))
-        {
+        if ground_changed {
             make_ground_again(
                 r,
                 "the LiDAR points changed, and their ground is being made again",
@@ -1602,6 +1617,12 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
         if !tried.1.is_empty() && r.lidar_ground_tried.as_ref() != Some(&tried) {
             r.lidar_ground_tried = Some(tried);
             r.lidar_ground_again = true;
+            // (Waited for, so that nothing runs as if there were none; not
+            // where the points' file is gone: nothing is made then.)
+            let there = |spec: &String| ohl_lidar::cloud_spec(spec).0.is_file();
+            if r.model.cloud.as_ref().is_some_and(there) {
+                r.model.ground_wait = Some(crate::model::GroundWait::Making);
+            }
         }
     }
     // The ground built again (once the build under way, if any, is done:
@@ -1620,8 +1641,6 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
         let model = r.model.shared_copy();
         let corridor = r.model.sources.corridor;
         let routes = r.model.work_routes.clone();
-        // The ground it gives: that of the ground points now.
-        r.lidar_ground_rev = r.model.revisions.ground_points;
         let stop = r.lidar_ground_for.stop.0.clone();
         let room = Room::now();
         r.lidar_ground_for.room = room;
@@ -1637,7 +1656,12 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
     // A surface became the ground, or the points' ground is there: nothing
     // waits any more.
     // (One in pieces: when those near the routes worked on are there.)
-    if r.model.ground.as_ref().is_some_and(|g| !g.is_part()) || !r.model.ground_source.is_empty() {
+    // (Not one of points changed since: until the one made after is there.)
+    if !r.model.ground_source.is_empty() {
+        r.model.ground_wait = None;
+        r.lidar_ground_for.outdated = false;
+    } else if !r.lidar_ground_for.outdated && r.model.ground.as_ref().is_some_and(|g| !g.is_part())
+    {
         r.model.ground_wait = None;
     }
     // The tiles of a ground no longer there hold its memory: let go (off
@@ -1661,6 +1685,9 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
                 tiles: Some(tiles), ..
             }) if r.model.ground_source.is_empty() => {
                 let whole = tiles.whole.clone();
+                if r.lidar_ground_for.outdated {
+                    whole.close(BEING_MADE_AGAIN);
+                }
                 crate::off_thread::dropped((
                     r.model.ground.replace(whole),
                     r.model.ground_tiles.replace(tiles),
@@ -1677,6 +1704,11 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
     let running = r.lidar_ground.running();
     r.lidar_ground.poll();
     if running && !r.lidar_ground.running() {
+        // Begun before the points or classes it is made of changed: drawn
+        // if it is a ground, but what needs the ground goes on waiting for
+        // the one asked for since (2026-12-28: this answer ended the wait,
+        // and checks ran on the ground of before).
+        let before = r.lidar_ground_again;
         match r.lidar_ground.result.take() {
             // Taken unless a surface became the ground meanwhile.
             Some(Ok(GroundMade {
@@ -1702,8 +1734,16 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
                     r.model.ground.replace(whole),
                     r.model.ground_tiles.replace(tiles),
                 ));
-                r.model.ground_wait = refused.clone().map(crate::model::GroundWait::Failed);
                 r.model.ground_from_lidar = true;
+                r.lidar_ground_for.outdated = before;
+                if before {
+                    if let Some(g) = &r.model.ground {
+                        g.close(BEING_MADE_AGAIN);
+                    }
+                    r.model.ground_wait = Some(crate::model::GroundWait::Making);
+                } else {
+                    r.model.ground_wait = refused.clone().map(crate::model::GroundWait::Failed);
+                }
                 // (Its points are numbered as its pieces come.)
                 if matches!(r.selection, Selection::SurveyPoint(_)) {
                     r.selection = Selection::None;
@@ -1716,7 +1756,7 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
                     .extend([Layer::Ground, Layer::GroundLines, Layer::Alignment]);
                 r.xsections.invalidate();
                 if !same {
-                    r.model.revisions.ground = r.lidar_ground_rev;
+                    r.model.revisions.ground_made = crate::revision::fresh();
                     r.clearances.stale = true;
                     r.drawings.invalidate_preview();
                 }
@@ -1736,8 +1776,38 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
                 });
             }
             Some(Ok(GroundMade { tiles: Some(_), .. })) => {}
-            // Fewer than three cells: a project without a ground.
-            Some(Ok(GroundMade { tiles: None, .. })) => r.model.ground_wait = None,
+            // Asked for again meanwhile.
+            Some(Ok(GroundMade { tiles: None, .. })) if before => {}
+            // Fewer than three cells: a project without a ground. (One of
+            // points no longer there goes, 2026-12-28: it stayed the ground
+            // of the checks.)
+            Some(Ok(GroundMade { tiles: None, .. })) => {
+                r.model.ground_wait = None;
+                r.lidar_ground_for.outdated = false;
+                if r.model.ground_source.is_empty() && r.model.ground.is_some() {
+                    crate::off_thread::dropped((
+                        r.model.ground.take(),
+                        r.model.ground_tiles.take(),
+                    ));
+                    // (Not tried again for the same points.)
+                    r.lidar_ground_tried = Some((
+                        r.model.revisions.ground_points,
+                        r.model.scheme.codes_with_role("ground"),
+                    ));
+                    r.model.revisions.ground_made = crate::revision::fresh();
+                    r.clearances.stale = true;
+                    r.drawings.invalidate_preview();
+                    r.view3d
+                        .dirty
+                        .extend([Layer::Ground, Layer::GroundLines, Layer::Alignment]);
+                    r.xsections.invalidate();
+                    r.status = Some((
+                        "no ground any more: the LiDAR points hold too few of a ground class"
+                            .into(),
+                        true,
+                    ));
+                }
+            }
             // What waits for it stays refused, with the reason.
             Some(Err(e)) => not_built(r, e),
             None => not_built(r, "the work stopped".into()),

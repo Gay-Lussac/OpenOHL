@@ -927,6 +927,25 @@ points](calculation-options.md#the-memory-for-the-ground-and-the-lidar-points),
 the ground is refused with the amounts, and the checks with it; ticking fewer
 routes or setting more memory makes it.
 
+**After the points or classes change** (since 2026-12-28; built, in active
+development, not approved yet). Another class scheme with other ground
+classes, points imported, ground points edited or an edit of them undone:
+the ground is made again, on a small line too. From the change on
+
+- every result on the ground is **out of date** and says so, before the new
+  ground is there;
+- what needs the ground **waits** for the new one, as at the opening: Run
+  grey with the reason, the wire clearance check started by itself
+  afterwards, the project not edited (**Undo** works);
+- the views go on drawing the ground of before until the new one comes.
+
+The wait was 2 seconds on a 20 km line with 20 million LiDAR points; it grows
+with the points near the routes worked on. Another change meanwhile is waited for too. Of a long line only the pieces
+near changed points are made again where the others are
+[kept on this computer](calculation-options.md#the-grounds-made-from-lidar-points-kept).
+Where the points hold too few of a ground class afterwards, there is no
+ground any more, and the status bar says so.
+
 ### LiDAR points by place
 
 Where a line has more LiDAR points than are held in memory (a thinned share

@@ -207,6 +207,25 @@ fn command_z_undoes_in_the_window() {
     assert!(r.status.as_ref().unwrap().0.starts_with("undo"));
 }
 
+/// Frames until no ground is being made from the LiDAR points, and until
+/// nothing moves: a change of ground points is waited for with a spinner in
+/// the status bar, which repaints without end.
+pub(crate) fn settle(h: &mut Harness<'_, App>) {
+    // (The change, and the wait it begins, each in a frame.)
+    h.run_steps(3);
+    let started = std::time::Instant::now();
+    while h
+        .state_mut()
+        .ready()
+        .is_some_and(|r| matches!(r.model.ground_wait, Some(crate::model::GroundWait::Making)))
+    {
+        assert!(started.elapsed().as_secs() < 120, "the ground is not made");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        h.step();
+    }
+    h.run();
+}
+
 pub(crate) fn press(h: &mut Harness<'_, App>, key: egui::Key, modifiers: egui::Modifiers) {
     for pressed in [true, false] {
         h.input_mut().events.push(egui::Event::Key {
@@ -217,7 +236,7 @@ pub(crate) fn press(h: &mut Harness<'_, App>, key: egui::Key, modifiers: egui::M
             modifiers,
         });
     }
-    h.run();
+    settle(h);
 }
 
 /// G works after a click in the 3D view (which takes the keyboard focus

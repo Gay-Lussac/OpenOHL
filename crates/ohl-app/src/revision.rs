@@ -23,9 +23,11 @@
 //!   hash of each stored point: a change adds the new point's and takes
 //!   off the old one's), and what their classes mean (the roles and
 //!   survey codes of the class scheme in use);
-//! - **the ground**: the ground surface (the hash of its ground points
-//!   when built again from the cloud, else a new number whenever another
-//!   surface is used).
+//! - **the ground**: the ground surface (a new number whenever another
+//!   surface is used; of a ground made from the cloud the hash of its
+//!   ground points and which classes are the ground). It is that of the
+//!   ground the model is to have: a result is out of date from the change
+//!   of the points on, not only once their ground is made (2026-12-28).
 //!
 //! The revision is a hash of content, not a count of edits: an undo back
 //! to the state a result was computed from gives the same revision, and
@@ -642,8 +644,12 @@ pub struct Revisions {
     pub points: u64,
     /// The same of the points of the ground classes.
     pub ground_points: u64,
-    /// The ground surface.
+    /// The ground surface used, but for changes of the points one is made
+    /// from ([`Model::revision`]).
     pub ground: u64,
+    /// The ground made last from the points: what shows the ground that is
+    /// there goes by it ([`Revisions::ground_there`]).
+    pub ground_made: u64,
     /// Counts the times the library files may have changed (the hash of
     /// their texts is taken again then), from a number no other model had:
     /// what is kept by it is never taken for the same project closed,
@@ -663,6 +669,7 @@ impl Default for Revisions {
             points: 0,
             ground_points: 0,
             ground: 0,
+            ground_made: 0,
             libraries: OPENED.fetch_add(1, Ordering::Relaxed) << 32,
             line_cache: Cell::default(),
             library_cache: Cell::default(),
@@ -677,10 +684,19 @@ impl Revisions {
             points: self.points,
             ground_points: self.ground_points,
             ground: self.ground,
+            ground_made: self.ground_made,
             libraries: self.libraries,
             line_cache: Cell::new(self.line_cache.get()),
             library_cache: Cell::new(self.library_cache.get()),
         }
+    }
+
+    /// The ground there is now (the lists, the values handed to
+    /// OHL-Structure), for keys.
+    pub fn ground_there(&self) -> u64 {
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        (self.ground, self.ground_made).hash(&mut h);
+        h.finish()
     }
 
     /// Points of cloud `cloud` changed: `from` became `to` (`ground`: a
@@ -774,7 +790,14 @@ impl Model {
             line: h.finish(),
             points: r.points,
             classes: scheme_hash(&self.scheme),
-            ground: r.ground,
+            ground: if self.ground_of_points() {
+                let mut h = std::collections::hash_map::DefaultHasher::new();
+                let of = self.scheme.codes_with_role("ground");
+                (r.ground, r.ground_points, of).hash(&mut h);
+                h.finish()
+            } else {
+                r.ground
+            },
             loads_per: self.line.solver.loads_per,
         }
     }

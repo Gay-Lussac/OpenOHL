@@ -984,7 +984,7 @@ impl StructureApps {
             }
         }
         let placed = self.placed();
-        let version = (model.line_version, model.revisions.ground);
+        let version = (model.line_version, model.revisions.ground_there());
         if placed.is_empty()
             || (self.values_version == Some(version)
                 && self.values_local == local

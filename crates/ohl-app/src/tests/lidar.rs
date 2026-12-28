@@ -1176,7 +1176,7 @@ fn imported_points_are_shown_without_reopening() {
         let r = a.ready().unwrap();
         !r.cloud_reload.running() && r.model.cloud.is_some()
     });
-    harness.run();
+    settle(&mut harness);
     let r = harness.state_mut().ready().unwrap();
     assert!(!r.reopen, "the project is not opened again");
     assert_eq!(

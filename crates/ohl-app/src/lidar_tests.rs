@@ -1494,7 +1494,7 @@ fn the_edit_tool_changes_a_lidar_point_and_undo_restores_it() {
     );
     h.get_by_label("as stored");
     h.get_by_label("Apply").click();
-    h.run();
+    crate::tests::settle(&mut h);
     let raised = [at[0], at[1], at[2] + 1.5];
     {
         let r = h.state_mut().ready().unwrap();
@@ -1516,7 +1516,7 @@ fn the_edit_tool_changes_a_lidar_point_and_undo_restores_it() {
     // The ground built from the cloud follows (in the background).
     let started = Instant::now();
     loop {
-        h.run();
+        h.step();
         let z = h.state_mut().ready().unwrap().model.ground_at(at[0], at[1]);
         if z.is_some_and(|z| (z - raised[2]).abs() < 0.05) {
             break;
@@ -1530,7 +1530,7 @@ fn the_edit_tool_changes_a_lidar_point_and_undo_restores_it() {
         .ready()
         .unwrap()
         .perform(crate::edit::Action::Undo);
-    h.run();
+    crate::tests::settle(&mut h);
     assert_eq!(stored(&file), before);
     {
         let r = h.state_mut().ready().unwrap();
@@ -1567,7 +1567,7 @@ fn the_edit_tool_changes_a_lidar_point_and_undo_restores_it() {
         .ready()
         .unwrap()
         .perform(crate::edit::Action::Undo);
-    h.run();
+    crate::tests::settle(&mut h);
     assert_eq!(stored(&file), before);
     assert_eq!(n5(&mut h), five);
 }
@@ -2328,25 +2328,46 @@ fn every_run_on_a_ground_that_cannot_be_made_is_refused() {
     assert!(watch.failed().is_some());
 }
 
+/// A ground of the project's place, 50 m over its first structure: whole,
+/// or in pieces of which none is there and none has a triangle.
+fn of_before(m: &Model, whole: bool) -> std::sync::Arc<ohl_terrain::Terrain> {
+    use ohl_terrain::pieces::{Key, Make, Piece};
+    struct Empty;
+    impl Make for Empty {
+        fn make(&self, key: Key) -> Result<std::sync::Arc<Piece>, String> {
+            Ok(std::sync::Arc::new(
+                Piece::kept(key, Vec::new(), 0, Vec::new(), Vec::new()).unwrap(),
+            ))
+        }
+    }
+    std::sync::Arc::new(if whole {
+        let [x, y, z] = m.line.structures[0].position;
+        let corner = |a: f64, b: f64| [x + a, y + b, z + 50.0];
+        ohl_terrain::Terrain::from_mesh(
+            vec![
+                corner(-500.0, -500.0),
+                corner(500.0, -500.0),
+                corner(500.0, 500.0),
+                corner(-500.0, 500.0),
+            ],
+            vec![[0, 1, 2], [0, 2, 3]],
+        )
+        .unwrap()
+    } else {
+        asked_over(m, std::sync::Arc::new(Empty))
+    })
+}
+
 /// The LiDAR ground points edited while the ground is one in pieces still
 /// to be made: what needs the ground waits for the new one (Run greyed,
 /// with the reason), as at the opening, never run on the old one, which
 /// makes no piece any more (code review 2026-12-20, I1).
 #[test]
 fn a_ground_being_made_again_after_an_edit_is_waited_for() {
-    use ohl_terrain::pieces::{Make, Piece};
-    struct Empty;
-    impl Make for Empty {
-        fn make(&self, key: ohl_terrain::pieces::Key) -> Result<std::sync::Arc<Piece>, String> {
-            Ok(std::sync::Arc::new(
-                Piece::kept(key, Vec::new(), 0, Vec::new(), Vec::new()).unwrap(),
-            ))
-        }
-    }
     let (file, _) = project_with_cloud("lidar-edit-waits", 30);
     let mut m = load(&file);
     assert!(m.ground_from_lidar && m.ground_source.is_empty());
-    let old = std::sync::Arc::new(asked_over(&m, std::sync::Arc::new(Empty)));
+    let old = of_before(&m, false);
     assert!(old.is_part());
     m.ground = Some(old.clone());
     m.ground_tiles = None;
@@ -2381,14 +2402,368 @@ fn a_ground_being_made_again_after_an_edit_is_waited_for() {
     let ctx = h.ctx.clone();
     {
         let r = h.state_mut().ready().unwrap();
-        let why = r.model.ground_waits().expect("waits for the new ground");
-        assert!(why.contains("still being made"), "{why}");
-        assert_eq!(crate::check_ui::ground_waits(&ctx), Some(why));
-        crate::app::start_clearance_check(&ctx, r);
-        assert!(!r.clearances.running(), "not run on the old ground");
+        // (The new one of so few points can be there within the frame.)
+        if r.model.ground.as_ref().unwrap().same_ground(&old) {
+            let why = r.model.ground_waits().expect("waits for the new ground");
+            assert!(why.contains("still being made"), "{why}");
+            assert_eq!(crate::check_ui::ground_waits(&ctx), Some(why));
+            crate::app::start_clearance_check(&ctx, r);
+            assert!(!r.clearances.running(), "not run on the old ground");
+        }
     }
     // The new one: nothing waits any more.
     until_there(&mut h);
     let r = h.state_mut().ready().unwrap();
     assert!(!r.model.ground.as_ref().unwrap().same_ground(&old));
+}
+
+/// How the points a ground is made of come to change while one is made.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Way {
+    /// Another class scheme is chosen.
+    Scheme,
+    /// The point cloud is read again after an import.
+    Import,
+    /// An edit of points undone (or somebody else's arriving: the same
+    /// [`Model::take_point_changes`]).
+    Undo,
+}
+
+/// The LiDAR points a ground is made of change while a ground is still being
+/// made (for other routes, or at the opening): what needs the ground waits
+/// for the one of the points now. The answer begun before the change ends no
+/// wait; before 2026-12-28 it did, and checks ran on the ground of before
+/// until the second was there. A result of before is out of date from the
+/// change on, not only once the new ground is there.
+fn never_computed_with_the_ground_of_before(way: Way) {
+    use crate::revision::Uses;
+    for opening in [false, true] {
+        let mut wrong: std::collections::BTreeSet<&str> = Default::default();
+        let (file, _) = project_with_cloud(&format!("ground-meanwhile-{way:?}-{opening}"), 30);
+        let mut h = harness(load(&file), false);
+        let ctx = h.ctx.clone();
+        let until = |h: &mut Harness<'_, App>, done: &mut dyn FnMut(&mut Ready) -> bool| {
+            let t = Instant::now();
+            while !done(h.state_mut().ready().unwrap()) {
+                assert!(t.elapsed() < Duration::from_secs(120), "{way:?}");
+                h.step();
+                std::thread::sleep(Duration::from_millis(2));
+            }
+        };
+        let settled = |r: &mut Ready| {
+            r.model.checks_wait().is_none() && !r.lidar_ground.running() && !r.lidar_ground_again
+        };
+        if way == Way::Undo {
+            // A ground point put 1.5 m higher, to be undone below.
+            let r = h.state_mut().ready().unwrap();
+            let p = *r.model.points.iter().find(|p| p.1 == 2).unwrap();
+            let mut form = crate::lidar_edit::PointsForm::of(&r.model, &[p]).unwrap();
+            form.points[0].xyz[2] += 1.5;
+            r.editor = Some(crate::editors::Form::Points(form));
+            h.run_steps(2);
+            h.get_by_label("Apply").click();
+            h.run_steps(3);
+        }
+        until(&mut h, &mut { settled });
+        // A ground is being made, its answer held back: at the opening the
+        // first one, else that of other routes (one in pieces is there).
+        let (go, held) = std::sync::mpsc::channel::<()>();
+        let (old, revision) = {
+            let r = h.state_mut().ready().unwrap();
+            let old = of_before(&r.model, opening);
+            let of = old.clone();
+            r.lidar_ground.start(&ctx, move || {
+                let _ = held.recv();
+                Ok(crate::lidar_edit::GroundMade::of(of))
+            });
+            r.model.ground = (!opening).then(|| of_before(&r.model, false));
+            r.model.ground_tiles = None;
+            r.model.ground_from_lidar = !opening;
+            r.lidar_ground_tried = Some((
+                r.model.revisions.ground_points,
+                r.model.scheme.codes_with_role("ground"),
+            ));
+            r.model.ground_wait = Some(crate::model::GroundWait::Making);
+            r.clearances.rules = Some(Ok(ohl_clearance::RuleSet::ground(100.0).rules));
+            (old, r.model.revision())
+        };
+        h.step();
+        // The points change.
+        let before = {
+            let r = h.state_mut().ready().unwrap();
+            assert!(r.model.ground_waits().is_some(), "{way:?} {opening}");
+            match way {
+                Way::Scheme => {
+                    let mut scheme = ohl_lidar::ClassScheme::asprs();
+                    for c in &mut scheme.classes {
+                        c.roles.retain(|r| r != "ground");
+                        if c.code == 5 {
+                            c.roles.push("ground".into());
+                        }
+                    }
+                    let chosen = file.with_file_name("chosen.ohlc");
+                    std::fs::write(&chosen, scheme.to_toml()).unwrap();
+                    let was = r.model.scheme.codes_with_role("ground");
+                    r.model.use_class_scheme(Some(chosen)).unwrap();
+                    crate::lidar_edit::scheme_changed(r, &was);
+                }
+                Way::Import => crate::cloud_reload::start(&ctx, r),
+                Way::Undo => {
+                    r.model.can_edit().expect_err("no edit meanwhile");
+                    assert!(r.perform(crate::edit::Action::Undo), "{:?}", r.status);
+                }
+            }
+            r.model.revisions.ground_points
+        };
+        if way == Way::Import {
+            until(&mut h, &mut |r| !r.cloud_reload.running());
+            let r = h.state_mut().ready().unwrap();
+            assert_ne!(r.model.revisions.ground_points, before);
+        }
+        let out_of_date = |r: &mut Ready| {
+            let changed = revision.changed(&r.model.revision(), Uses::LINE_GROUND);
+            changed.as_deref() == Some("the ground")
+        };
+        if !out_of_date(h.state_mut().ready().unwrap()) {
+            wrong.insert("a result of before is current after the change");
+        }
+        h.step();
+        assert!(h.state_mut().ready().unwrap().lidar_ground_again);
+        // The one begun before arrives, then the one of the points now: no
+        // frame between where anything could compute with the first.
+        go.send(()).unwrap();
+        let mut look = |r: &mut Ready| {
+            let came = (r.model.ground.as_ref()).is_some_and(|g| std::sync::Arc::ptr_eq(g, &old));
+            if came || r.lidar_ground_again {
+                match r.model.checks_wait() {
+                    Some(why) => {
+                        assert!(why.contains("still being made"), "{why}");
+                        assert_eq!(r.model.can_edit().unwrap_err(), why);
+                    }
+                    None => {
+                        wrong.insert("nothing waits, on the ground of before");
+                    }
+                }
+                crate::app::start_clearance_check(&ctx, r);
+                if r.clearances.running() {
+                    wrong.insert("a check runs on the ground of before");
+                }
+            }
+            came
+        };
+        until(&mut h, &mut look);
+        until(&mut h, &mut |r| {
+            look(r);
+            settled(r)
+        });
+        // It is that of the project opened anew, but for the scheme, which
+        // is the user's.
+        let r = h.state_mut().ready().unwrap();
+        let mut anew = load(&file);
+        if way == Way::Scheme {
+            let mut sources = anew.sources.clone();
+            sources.class_scheme = Some(file.with_file_name("chosen.ohlc"));
+            anew = model::load(sources, &|_| {}).unwrap();
+        }
+        let (now, anew) = (r.model.ground.as_ref().unwrap(), anew.ground.unwrap());
+        assert_eq!(now.points(), anew.points(), "{way:?} {opening}");
+        if !out_of_date(r) {
+            wrong.insert("a result of before is current on the new ground");
+        }
+        assert!(
+            wrong.is_empty(),
+            "{way:?}, at the opening: {opening}: {wrong:?}"
+        );
+    }
+}
+
+/// From the end of an import on what needs the points or their ground waits:
+/// they are of before it until they are read again.
+#[test]
+fn nothing_runs_between_an_import_and_its_points() {
+    let (file, _) = project_with_cloud("after-import", 30);
+    let mut h = harness(load(&file), false);
+    h.run_steps(3);
+    let ctx = h.ctx.clone();
+    let r = h.state_mut().ready().unwrap();
+    assert_eq!(r.model.checks_wait(), None);
+    crate::cloud_reload::start(&ctx, r);
+    let why = r.model.checks_wait().expect("waits");
+    assert!(why.contains("read again after the import"), "{why}");
+    assert_eq!(r.model.can_edit().unwrap_err(), why);
+}
+
+#[test]
+fn a_class_scheme_chosen_while_the_ground_is_made() {
+    never_computed_with_the_ground_of_before(Way::Scheme);
+}
+
+#[test]
+fn points_imported_while_the_ground_is_made() {
+    never_computed_with_the_ground_of_before(Way::Import);
+}
+
+#[test]
+fn an_edit_undone_while_the_ground_is_made() {
+    never_computed_with_the_ground_of_before(Way::Undo);
+}
+
+/// Every ground point given another class: no ground any more, and the one
+/// of before is not computed with (until 2026-12-28 it stayed the ground).
+#[test]
+fn a_ground_without_points_any_more_goes() {
+    let (file, _) = project_with_cloud("ground-goes", 30);
+    let mut h = harness(load(&file), false);
+    h.run_steps(3);
+    {
+        let r = h.state_mut().ready().unwrap();
+        assert!(r.model.ground.is_some());
+        let mut scheme = r.model.scheme.clone();
+        for c in &mut scheme.classes {
+            c.roles.retain(|r| r != "ground");
+            if c.code == 6 {
+                c.roles.push("ground".into());
+            }
+        }
+        let chosen = file.with_file_name("chosen.ohlc");
+        std::fs::write(&chosen, scheme.to_toml()).unwrap();
+        let was = r.model.scheme.codes_with_role("ground");
+        r.model.use_class_scheme(Some(chosen)).unwrap();
+        crate::lidar_edit::scheme_changed(r, &was);
+        assert!(r.model.checks_wait().is_some());
+    }
+    let t = Instant::now();
+    loop {
+        h.step();
+        let r = h.state_mut().ready().unwrap();
+        if r.model.checks_wait().is_none() {
+            break;
+        }
+        assert!(t.elapsed() < Duration::from_secs(120));
+    }
+    h.run_steps(5);
+    let r = h.state_mut().ready().unwrap();
+    assert!(r.model.ground.is_none() && r.model.ground_waits().is_none());
+    assert!(!r.lidar_ground.running() && !r.lidar_ground_again);
+}
+
+/// A second import ends while the points of the first are still being read
+/// again: those of the second are read (its reading was not begun).
+#[test]
+fn the_points_of_a_second_import_are_read_too() {
+    let (file, _) = project_with_cloud("second-import", 30);
+    let mut h = harness(load(&file), false);
+    h.run_steps(2);
+    let ctx = h.ctx.clone();
+    let (go, held) = std::sync::mpsc::channel::<()>();
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.cloud_reload.start(&ctx, move || {
+            let _ = held.recv();
+            Err("of the first import".into())
+        });
+        crate::cloud_reload::start(&ctx, r);
+    }
+    go.send(()).ok();
+    let revision = h.state_mut().ready().unwrap().model.revisions.points;
+    let t = Instant::now();
+    while h.state_mut().ready().unwrap().cloud_reload.running() {
+        assert!(t.elapsed() < Duration::from_secs(120));
+        h.step();
+    }
+    let r = h.state_mut().ready().unwrap();
+    assert_ne!(r.model.revisions.points, revision, "{:?}", r.status);
+    assert!(r.model.counts_wait.is_none(), "{:?}", r.status);
+}
+
+/// How long what needs the ground waits on a long line: 20 km, 5 points a
+/// square metre within 100 m of it, all invented. The ground made the first
+/// time (as after another choice of ground classes), then after one point
+/// was put higher, the other pieces taken from the folder of those kept.
+///
+/// ```text
+/// cargo test -p ohl-app the_wait_on_a_long_line -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore = "timing: by hand, some minutes"]
+fn the_wait_on_a_long_line() {
+    let first = crate::tests::synthetic_project("ground-wait-long");
+    let file = first.sources.file.clone();
+    ohl_io::ground_file::begin(Some(&file.with_file_name("grounds")));
+    let mut line = first.line.clone();
+    drop(first);
+    for s in &mut line.structures {
+        let p = s.position;
+        *s = s.moved_to([p[0] * 16.0, p[1] * 16.0, p[2]]);
+    }
+    let at: Vec<[f64; 3]> = line.structures[..5].iter().map(|s| s.position).collect();
+    let mut points = Vec::new();
+    for w in at.windows(2) {
+        let d = [w[1][0] - w[0][0], w[1][1] - w[0][1]];
+        let long = d[0].hypot(d[1]);
+        let step = 0.45;
+        for i in 0..(long / step) as u32 {
+            for j in 0..(200.0 / step) as u32 {
+                let (a, b) = (f64::from(i) * step, f64::from(j) * step - 100.0);
+                let x = w[0][0] + (d[0] * a - d[1] * b) / long;
+                let y = w[0][1] + (d[1] * a + d[0] * b) / long;
+                points.push(ohl_lidar::LidarPoint {
+                    x,
+                    y,
+                    z: 500.0 + 3.0 * (x / 90.0).sin() + f64::from((i * 7 + j * 13) % 10) / 100.0,
+                    class: 2,
+                    intensity: 0,
+                    return_number: 1,
+                    number_of_returns: 1,
+                });
+            }
+        }
+    }
+    let n = points.len();
+    let budget = ohl_core::budget::Budget::new();
+    ohl_pointcloud::Store::open(&file)
+        .unwrap()
+        .import_points("c", "", None, 64.0, 0.001, points, &budget)
+        .unwrap();
+    let mut m = load_budget(&file, Some(0), 100_000);
+    // (Longer in memory only: the project's own is put back for its edit.)
+    let own = std::mem::replace(&mut m.line, line.clone());
+    assert!(m.ground.is_none() && m.ground_waits().is_some());
+    let mut h = harness(m, false);
+    let waited = |h: &mut Harness<'_, App>| {
+        let t = Instant::now();
+        while h
+            .state_mut()
+            .ready()
+            .unwrap()
+            .model
+            .ground_waits()
+            .is_some()
+        {
+            assert!(t.elapsed() < Duration::from_secs(1200));
+            h.step();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        t.elapsed()
+    };
+    let all = waited(&mut h);
+    let r = h.state_mut().ready().unwrap();
+    let g = r.model.ground.clone().expect("the ground");
+    println!(
+        "{n} points, {} pieces, {} triangles: {all:.1?}",
+        g.pieces().len(),
+        g.num_triangles()
+    );
+    let p = *r.model.points.iter().find(|p| p.1 == 2).unwrap();
+    let mut form = crate::lidar_edit::PointsForm::of(&r.model, &[p]).unwrap();
+    form.points[0].xyz[2] += 1.5;
+    let (what, command) = form.command().unwrap();
+    r.model.line = own;
+    assert!(r.perform(crate::edit::Action::Command { what, command }));
+    r.model.line = line;
+    h.step();
+    let one = waited(&mut h);
+    let r = h.state_mut().ready().unwrap();
+    assert!(!r.model.ground.as_ref().unwrap().same_ground(&g));
+    println!("after one point changed: {one:.1?}");
 }

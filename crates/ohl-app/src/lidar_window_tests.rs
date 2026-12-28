@@ -172,7 +172,7 @@ fn the_lidar_window_selects_by_area_and_class_and_acts_as_one_undo_step() {
             .ready()
             .unwrap()
             .perform(crate::edit::Action::Undo);
-        h.run();
+        crate::tests::settle(&mut h);
     }
     assert_eq!(stored(&file), before, "every stored byte back");
     // A class change: class 5 in the area to 7 (those of class 7 already
@@ -189,7 +189,7 @@ fn the_lidar_window_selects_by_area_and_class_and_acts_as_one_undo_step() {
         );
         r.perform(crate::edit::Action::Undo);
     }
-    h.run();
+    crate::tests::settle(&mut h);
     assert_eq!(stored(&file), before);
     // Crop to the area's class 5 points: every other point withheld.
     window(&mut h).action = Some(Action::Crop);
@@ -201,7 +201,7 @@ fn the_lidar_window_selects_by_area_and_class_and_acts_as_one_undo_step() {
         assert_eq!(kept, want);
         r.perform(crate::edit::Action::Undo);
     }
-    h.run();
+    crate::tests::settle(&mut h);
     assert_eq!(stored(&file), before);
     // An inverted empty selection holds every point; Escape closes the
     // window, nothing changed, the tool given up.
@@ -515,7 +515,7 @@ fn duplicates_found_checked_and_withheld_as_one_undo_step() {
             assert!(ready.perform(crate::edit::Action::Command { what, command }));
         }
     }
-    h.run();
+    crate::tests::settle(&mut h);
     {
         let ready = h.state_mut().ready().unwrap();
         assert_eq!(ready.model.withheld_counts, vec![(2, 3)]);
@@ -550,7 +550,7 @@ fn duplicates_found_checked_and_withheld_as_one_undo_step() {
         .ready()
         .unwrap()
         .perform(crate::edit::Action::Undo);
-    h.run();
+    crate::tests::settle(&mut h);
     assert_eq!(stored(&file), before, "every stored byte back");
 }
 

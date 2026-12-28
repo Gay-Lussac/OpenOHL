@@ -604,7 +604,7 @@ struct RowsKey {
 /// The ground's revision and surface (its address).
 fn ground_of(model: &Model) -> (u64, usize) {
     (
-        model.revisions.ground,
+        model.revisions.ground_there(),
         model.ground.as_ref().map_or(0, |g| Arc::as_ptr(g) as usize),
     )
 }

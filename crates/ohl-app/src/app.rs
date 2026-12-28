@@ -466,8 +466,6 @@ pub struct Ready {
     /// The tool Edit LiDAR points was held last frame (taking it says on
     /// the status line what to do; it opens nothing, the camera stays).
     pub lidar_tool_was: bool,
-    /// The revision of the ground being built ([`crate::revision`]).
-    pub lidar_ground_rev: u64,
     /// With no ground: what the ground was last built from the LiDAR for
     /// (the ground points' revision, the ground classes; none while there
     /// is a ground). With no ground (the active surface deleted, the
@@ -724,7 +722,6 @@ impl Ready {
             lidar_tool_was: false,
             marks_from: MarksFrom::Clearances,
             clearances_drawn: None,
-            lidar_ground_rev: 0,
             // Tried when the project was read.
             // (Not while it is left to be made after the opening.)
             lidar_ground_tried: (model.ground.is_none() && model.ground_wait.is_none()).then(

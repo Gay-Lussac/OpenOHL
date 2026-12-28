@@ -215,7 +215,7 @@ fn box_and_lasso_select_the_points_drawn_and_change_their_class_in_one_step() {
         .ready()
         .unwrap()
         .perform(crate::edit::Action::Undo);
-    h.run();
+    crate::tests::settle(&mut h);
     assert_eq!(stored(&file), before);
     assert_eq!(count(&mut h, 6), 0);
 
@@ -405,7 +405,7 @@ fn points_withheld_from_the_window_and_restored() {
         .ready()
         .unwrap()
         .perform(crate::edit::Action::Undo);
-    h.run();
+    crate::tests::settle(&mut h);
     assert_eq!(stored(&file), before, "every stored byte back");
     {
         let r = h.state_mut().ready().unwrap();
@@ -435,6 +435,8 @@ fn points_withheld_from_the_window_and_restored() {
         }
     };
     wait(&mut h);
+    // (Ground points were withheld: their ground is waited for too.)
+    crate::tests::settle(&mut h);
     {
         let r = h.state_mut().ready().unwrap();
         assert!(r.model.can_edit().is_ok(), "the session is back");
@@ -461,7 +463,7 @@ fn points_withheld_from_the_window_and_restored() {
         assert!(r.points_run.is_some(), "the undo in the background");
     }
     wait(&mut h);
-    h.run();
+    crate::tests::settle(&mut h);
     assert_eq!(stored(&file), before);
     assert!(
         h.state_mut()
@@ -553,13 +555,13 @@ fn all_none_and_withhold_all() {
         .ready()
         .unwrap()
         .perform(crate::edit::Action::Undo);
-    h.run();
+    crate::tests::settle(&mut h);
     assert_eq!(stored(&file), before);
     // Withhold all (delete): one click, the same.
     form(&mut h);
     let n1 = entries(&mut h);
     h.get_by_label("Withhold all (delete)").click();
-    h.run();
+    crate::tests::settle(&mut h);
     assert!(h.state_mut().ready().unwrap().editor.is_none(), "applied");
     assert_eq!(entries(&mut h), n1 + 1, "one log entry");
     assert_eq!(held(&mut h), n as u64);
@@ -569,7 +571,7 @@ fn all_none_and_withhold_all() {
         .ready()
         .unwrap()
         .perform(crate::edit::Action::Undo);
-    h.run();
+    crate::tests::settle(&mut h);
     assert_eq!(stored(&file), before);
     assert_eq!(held(&mut h), 0);
     std::fs::remove_dir_all(file.parent().unwrap()).ok();

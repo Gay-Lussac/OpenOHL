@@ -8,6 +8,27 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (nothing is computed on a ground out of date)
+
+Built, in active development (not approved yet). Guide:
+[LiDAR ground](../user-guide/terrain.md#the-ground-made-after-the-opening).
+
+**Before:** the LiDAR points or ground classes changed while their ground was still being made (another class scheme, an import read, an
+edit undone or somebody else's). The answer begun before the change ended the wait, and checks, drawings and edits took the ground of
+before until the second answer came. A ground made whole (small lines) was not waited for at all. Found by the failure of a test.
+
+- **What computes with the ground waits,** rather than saying NOT CHECKED against the newest one: every Run, drawing and edit already
+  asked whether to wait; a note would have had to be put into each result. The wait lasts until a ground begun after the last change is
+  there. The views draw the one of before meanwhile.
+- **Out of date from the change on:** a result's ground is that of the points and ground classes the model is to have, not of the ground
+  made last. Another choice of ground classes had left results on the ground current for ever, as the points were the same.
+- **From the end of an import** on, not only once its points are read. A second import that ended meanwhile was not read: now it is. Points
+  that cannot be read again leave every check refused.
+- **No ground points left:** the ground goes (it stayed, and was computed with).
+- **How long:** on an invented line of 20 km with 19.9 million LiDAR points (36 pieces of ground, 5.3 million triangles) 2.0 s
+  for the whole ground (another class scheme, an import) and 1.3 s after one point changed; on a small line less than a frame.
+  It grows with the points near the routes worked on. An edit begun meanwhile is refused with the reason; an undo is not.
+
 ## 2026-12-28 (foundations: water that is not the same everywhere is said)
 
 Built, in active development (not approved yet). Notes only: no result changes. [Theory](../theory/foundations.md#footings-tied-by-beams).
