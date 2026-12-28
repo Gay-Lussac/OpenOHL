@@ -827,6 +827,17 @@ Built, in active development (not approved yet).
   point near a wire of the routes worked on) and *Follow and snap* (the points round one span, jumper or structure). `ohl lidar classify`
   needs every point at once and has its own limit (`--max-points`).
 
+## 2026-12-28 (a clamp on a post held in one direction)
+
+Built, in active development (not approved yet). Theory: [jumpers](../theory/jumpers.md#a-clamp-held-in-one-direction). No format
+changes.
+
+- **A post's exit direction holds the clamp of a jumper passing through it too,** in one straight line on both sides, in every
+  weather case. Before, it held only jumpers that end at the post, and a passing one turned freely with a note.
+- **The jumper's moment on that clamp** goes to the post's base and into its ratings. It was left out, and said so.
+- **An angle without a direction** does not say which side goes down: that clamp still turns freely, and it is still said.
+- **Results that change:** only jumpers passing through a post that gives an exit direction, or an exit angle of 0°.
+
 ## 2026-12-28 (a post insulator that gives way: its deflection)
 
 Built, in active development (not approved yet). **Decision (2026-12-13):** "Approve", to the post's deflection as a spring at its

@@ -438,3 +438,127 @@ fn a_post_and_a_string_hold_one_jumper() {
         assert!(((v(x.top) - v(string.clamp)).norm() - 1.5).abs() < 1e-6);
     }
 }
+
+/// The post's clamp held in the direction `plan` (from ahead, to the right)
+/// and `up`, degrees.
+fn held(mut line: Line, plan: Option<f64>, up: Option<f64>) -> Line {
+    let st = line.structures.iter_mut().find(|s| s.id == "T3").unwrap();
+    for x in st.strings.iter_mut().filter(|x| x.post) {
+        (x.exit_direction_deg, x.exit_angle_deg) = (plan, up);
+    }
+    line.validate().unwrap();
+    line
+}
+
+/// A clamp held in one direction (2026-12-28), by statics worked out here:
+/// a catenary on each side of it, between the end and the clamp's own end at
+/// half its length along that direction; the post takes both pulls and the
+/// clamp's own metres, and their moment about the clamp's middle. Either way
+/// round of the direction is the same line; the jumper goes through it from
+/// its first end to its second.
+#[test]
+fn a_clamp_held_in_one_direction_as_the_statics_say() {
+    let free = on_posts(&[0.4], Stands::Upright, Some(0.0));
+    let top = tops(&free)[0];
+    let st = free.structure("T3").unwrap().orientation_deg;
+    for (plan, up) in [(0.0, 0.0), (0.0, 20.0), (25.0, -15.0), (90.0, 10.0)] {
+        let line = held(free.clone(), Some(plan), Some(up));
+        let turned = held(free.clone(), Some(plan + 180.0), Some(-up));
+        for case in &weather() {
+            let what = format!("{plan} {up} {} {:?}", case.name, case.wind_from);
+            let j = jumper(&line, case);
+            let (a, b) = (v(j.points[0]), v(*j.points.last().unwrap()));
+            let (l, q) = (j.unstressed_length, load(&line, case, a, b));
+            let c = crate::DEFAULT_CLAMP_LENGTH;
+            let (p, u) = (f64::to_radians(plan), f64::to_radians(up));
+            let level = crate::links::from_structure_axes(st, [p.sin(), p.cos(), 0.0]);
+            let mut e = v(level) * u.cos() + V3::z() * u.sin();
+            if e.dot(&(b - a)) < 0.0 {
+                e = -e;
+            }
+            let first = catenary(top - e * (c / 2.0) - a, 0.4 * l - c / 2.0, q);
+            let second = catenary(b - top - e * (c / 2.0), 0.6 * l - c / 2.0, q);
+            let total = (q * l).norm();
+            let s = &j.supports[0];
+            assert!((v(s.clamp) - top).norm() < 1e-6, "{what}");
+            assert!(
+                (v(s.direction) - e).norm() < 1e-3,
+                "{what}: {:?}",
+                s.direction
+            );
+            let on = v(s.strings[0].on_post.unwrap());
+            let by_hand = first[1] + second[0] + q * c;
+            assert!(
+                (on - by_hand).norm() < 0.005 * total,
+                "{what}: {on} {by_hand}"
+            );
+            let moment = v(s.strings[0].on_post_moment);
+            let by_hand = (e * (c / 2.0)).cross(&(second[0] - first[1]));
+            assert!(
+                (moment - by_hand).norm() < 0.005 * total * c,
+                "{what}: {moment} {by_hand}"
+            );
+            assert!(by_hand.norm() > 0.01 * total * c, "{what}: {by_hand}");
+            // The other way round.
+            let o = jumper(&turned, case);
+            for (x, y) in j.points.iter().zip(&o.points) {
+                assert!((v(*x) - v(*y)).norm() < 1e-6, "{what}");
+            }
+        }
+    }
+}
+
+/// With bending stiffness: nothing is lost between the jumper's loads, its
+/// forces and moments on its ends and on the post, about the post's top. The
+/// post's ratings take that moment; a clamp free to turn passes none.
+#[test]
+fn a_clamp_held_in_one_direction_passes_the_bending_to_the_post() {
+    let free = on_posts(&[0.4], Stands::Upright, None);
+    let top = tops(&free)[0];
+    let line = held(free.clone(), Some(0.0), Some(20.0));
+    for case in &weather() {
+        let j = jumper(&line, case);
+        let (a, b) = (v(j.points[0]), v(*j.points.last().unwrap()));
+        let q = load(&line, case, a, b);
+        let x = &j.supports[0].strings[0];
+        let moment = v(x.on_post_moment);
+        let mut left = moment + v(j.end_moments[0]) + v(j.end_moments[1]);
+        left += (a - top).cross(&v(j.end_forces[0])) + (b - top).cross(&v(j.end_forces[1]));
+        for w in j.points.windows(2) {
+            let (from, to) = (v(w[0]), v(w[1]));
+            left -= ((from + to) * 0.5 - top).cross(&(q * (to - from).norm()));
+        }
+        assert!(left.norm() < 1e-2, "{left}");
+        assert!(moment.norm() > 5.0, "{moment}");
+        let posts = crate::post::post_loads(&line, &library(), case, &sections(&line, case));
+        assert!((v(posts[0].clamp_moment) - moment).norm() < 1e-6);
+        assert!(crate::post::turning_clamp_note(&line).is_none());
+        let bare = jumper(&free, case);
+        assert_eq!(bare.supports[0].strings[0].on_post_moment, [0.0; 3]);
+    }
+    assert!(crate::post::turning_clamp_note(&free).is_some());
+}
+
+/// A level clamp without a direction lies along the jumper's ends; an angle
+/// alone holds nothing (which side goes down?), and is said to turn.
+#[test]
+fn what_an_exit_angle_alone_holds() {
+    let free = on_posts(&[0.4], Stands::Upright, None);
+    let level = held(free.clone(), None, Some(0.0));
+    let j = jumper(&level, &weather()[0]);
+    let d = v(j.supports[0].direction);
+    // (As the ends are given, in still air some millimetres off.)
+    let at = |end: &crate::JumperEnd| {
+        let p = end.point().unwrap();
+        let s = level.structure(&p.structure).unwrap();
+        v(s.wire_at_set(p.set).unwrap().position)
+    };
+    let on = at(&level.jumpers[0].to) - at(&level.jumpers[0].from);
+    let on = V3::new(on.x, on.y, 0.0).normalize();
+    assert!((d - on).norm() < 1e-3, "{d} {on}");
+    assert!(crate::post::turning_clamp_note(&level).is_none());
+    let angle = held(free.clone(), None, Some(-15.0));
+    let (x, y) = (jumper(&angle, &weather()[0]), jumper(&free, &weather()[0]));
+    assert_eq!(x, y);
+    assert!(crate::post::turning_clamp_note(&angle).is_some());
+}

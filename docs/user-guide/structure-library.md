@@ -141,7 +141,7 @@ length = "2.83 m"
 | `ice_diameter` | Version 43 (2026-12-26, *built, in active development — not approved yet*), a fixed post's: its diameter over the sheds (a length up to 2 m; default: its library post's), for [the ice on the post itself](../theory/post-insulators.md#the-ice-on-the-post-itself). None: no ice on the post, said **NOT ON THE SAFE SIDE** in the cases with ice. |
 | `deflection` | Version 45 (2026-12-28, *built, in active development — not approved yet*), a fixed post's: how far its top moves across it (`by`, a length up to 1 m) under a load there (`under`, a force), from its data sheet (default: its library post's): [the post gives way](../theory/post-insulators.md#a-post-that-gives-way-its-deflection). None: rigid, **NOT ON THE SAFE SIDE** for the distances at its top. |
 | `exit_angle` | The angle from the horizontal at which its clamp holds a jumper ending at its wire point, −90° to 90° (negative: down; none: level), fixed to the structure. |
-| `exit_direction` | The same clamp's direction in plan, in the type's axes (0 ahead, 90 right; none: towards the jumper's other end). |
+| `exit_direction` | The same clamp's direction in plan, in the type's axes (0 ahead, 90 right; none: towards the jumper's other end). It also holds the clamp of a jumper [passing through](../theory/jumpers.md#a-clamp-held-in-one-direction) in that line. |
 | `hinge_friction_nm` | Version 15, a hinged post's: the moment its hinge holds before the post turns, N·m (a plain number; none: frictionless — [below](#post-insulators-on-a-type)). |
 
 A post's compression rating is its `compression`, as for a string. The

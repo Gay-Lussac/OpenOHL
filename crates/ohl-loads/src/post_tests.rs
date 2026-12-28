@@ -1030,3 +1030,32 @@ fn a_load_that_turns_between_the_two_is_said() {
         }
     }
 }
+
+/// A clamp held in the post's exit direction (2026-12-28): its moment on the
+/// post is a couple at the post's base; free to turn, there is none.
+#[test]
+fn a_clamp_held_in_one_direction_gives_the_base_its_moment() {
+    let (lib, w) = (library(), weather());
+    let mut line = with_a_jumper_through_a_post(false);
+    let of = |l: &Line| {
+        let mut case = LoadCase::from_weather("wind");
+        case.mirror = false;
+        structure_loads(l, &lib, &w, &[case], &default_budget())
+            .unwrap()
+            .remove(0)
+    };
+    assert_eq!(at_top(&of(&line), "A4").couple, [0.0; 3]);
+    let post = line.structures[1].strings.last_mut().unwrap();
+    (post.exit_direction_deg, post.exit_angle_deg) = (Some(0.0), Some(25.0));
+    line.validate().unwrap();
+    let j = ohl_line::jumper::solve_jumpers(&line, &lib, &w[0], &[]).remove(0);
+    let m = j.unwrap().supports[0].strings[0].on_post_moment;
+    assert!(size3(m) > 0.5, "{m:?}");
+    let r = of(&line);
+    // T2 looks east: right is south, ahead east.
+    let l = at_top(&r, "A4");
+    for (a, b) in l.couple.iter().zip([-m[1], m[0], m[2]]) {
+        assert!((a - b).abs() < 1e-6, "{l:?} {m:?}");
+    }
+    assert!(!r.notes.iter().any(|n| n.contains("free to turn")));
+}

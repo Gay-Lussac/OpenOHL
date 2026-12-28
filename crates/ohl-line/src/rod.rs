@@ -83,6 +83,11 @@ const PENALTY: f64 = 10.0;
 /// the tolerance: they only start the rigid solve.
 const SPRING_TOLERANCE: f64 = 1e4;
 
+/// How stiffly a piece is held in its direction ([`RodHold::along`]), N·m
+/// per radian: 1 kN·m turns it by a milliradian. The moment is the one that
+/// holds it there, whatever this value.
+const HELD: f64 = 1e6;
+
 /// A rigid string: fixed top, length; tension only, or both ways
 /// (`push`: it may take compression, e.g. a V leg designed to push).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -104,6 +109,9 @@ pub(crate) struct RodHold {
     /// Held fast at this point (a fixed post's top), in every direction, its
     /// piece free to turn about it; without strings then.
     pub pin: Option<V>,
+    /// The direction (unit) its piece is held in ([`HELD`]); none: free to
+    /// turn.
+    pub along: Option<V>,
 }
 
 /// The rod to solve.
@@ -142,6 +150,10 @@ pub(crate) struct HoldShape {
     /// The force the rod and the load there put on what holds it fast
     /// ([`RodHold::pin`]), N (zero without).
     pub on_pin: V,
+    /// The moment the rod puts on what holds its piece in its direction
+    /// ([`RodHold::along`]), N·m (zero without): as at a clamped end
+    /// ([`RodShape::end_moments`]).
+    pub moment: V,
 }
 
 /// The solved rod.
@@ -394,6 +406,9 @@ impl Rod {
         }
         for h in &self.holds {
             e -= h.load.dot(&self.held(h, &nodes, d));
+            if let Some(a) = h.along {
+                e += HELD * (1.0 - d[h.piece].dot(&a));
+            }
         }
         for c in self.springy() {
             let m = self.spring_mu(c, &nodes, d);
@@ -450,6 +465,9 @@ impl Rod {
             let w = h.load;
             for (i, gi) in g.iter_mut().enumerate().take(h.piece + 1) {
                 *gi -= w * self.coef(h, i);
+            }
+            if let Some(e) = h.along {
+                g[h.piece] -= e * HELD;
             }
         }
         for (&c, m) in active.iter().zip(mu) {
@@ -780,6 +798,7 @@ impl Rod {
                         })
                         .collect(),
                     pin: h.pin.map(|p| p - self.a),
+                    along: h.along,
                     ..h.clone()
                 })
                 .collect(),
@@ -1080,6 +1099,7 @@ impl Rod {
                     .zip(mu)
                     .filter(|(c, _)| c.0 == h && x.pin.is_some())
                     .fold(V::zeros(), |f, (c, m)| f - V::ith(c.1, *m)),
+                moment: (x.along).map_or(V::zeros(), |e| e.cross(&d[x.piece]) * HELD),
             })
             .collect();
         Ok(RodShape {
@@ -1724,6 +1744,7 @@ mod tests {
                     load: V::new(0.0, 0.0, -20.0),
                     strings: vec![string(V::new(1.5, 0.0, 1.0), 1.5)],
                     pin: None,
+                    along: None,
                 },
                 RodHold {
                     piece: 3,
@@ -1734,6 +1755,7 @@ mod tests {
                         string(V::new(2.0, 1.0, 1.2), 1.6),
                     ],
                     pin: None,
+                    along: None,
                 },
             ],
         };
@@ -1801,6 +1823,7 @@ mod tests {
                     load: V::new(0.0, 0.0, -20.0),
                     strings: Vec::new(),
                     pin: Some(V::new(0.8, 0.3, 0.1)),
+                    along: None,
                 },
                 RodHold {
                     piece: 3,
@@ -1808,6 +1831,7 @@ mod tests {
                     load: V::new(0.0, 0.0, -35.0),
                     strings: vec![string(V::new(1.6, 0.0, 1.0), 1.1)],
                     pin: None,
+                    along: None,
                 },
             ],
         };
@@ -1908,6 +1932,7 @@ mod tests {
                     load: V::new(0.0, 0.0, -20.0),
                     strings: vec![string(V::new(1.5, 0.0, 1.0), 1.5)],
                     pin: None,
+                    along: None,
                 },
                 RodHold {
                     piece: 3,
@@ -1918,6 +1943,7 @@ mod tests {
                         string(V::new(2.0, 1.0, 1.2), 1.6),
                     ],
                     pin: None,
+                    along: None,
                 },
             ],
         };
@@ -1987,6 +2013,7 @@ mod tests {
                     load: V::new(0.0, 0.0, -20.0),
                     strings: vec![string(V::new(2.0, 0.0, 0.5), 1.0)],
                     pin: None,
+                    along: None,
                 }],
                 ..Rod::uniform(
                     V::zeros(),
@@ -2019,6 +2046,7 @@ mod tests {
                 load: V::new(0.0, 0.0, -30.0),
                 strings,
                 pin: None,
+                along: None,
             }],
             ..Rod::uniform(V::zeros(), V::new(3.0, 0.0, 0.0), 3.9, 39, q, ei)
         };
@@ -2159,6 +2187,7 @@ mod tests {
                     load: V::new(0.0, 0.0, -10.0),
                     strings: vec![string(V::new(x, 0.0, 0.8), 1.0)],
                     pin: None,
+                    along: None,
                 })
                 .collect(),
         };
@@ -2213,6 +2242,7 @@ mod tests {
                     load: V::new(20.0, -30.0, -130.0),
                     strings: vec![string(V::new(4.0, 3.5, 0.6), 3.3)],
                     pin: None,
+                    along: None,
                 },
                 RodHold {
                     piece: 25,
@@ -2220,6 +2250,7 @@ mod tests {
                     load: V::new(20.0, -30.0, -130.0),
                     strings: vec![string(V::new(7.0, 5.5, 0.6), 3.3)],
                     pin: None,
+                    along: None,
                 },
                 RodHold {
                     piece: 34,
@@ -2230,6 +2261,7 @@ mod tests {
                         push(V::new(9.5, 3.5, -2.1), 3.5),
                     ],
                     pin: None,
+                    along: None,
                 },
             ],
         }
@@ -2276,6 +2308,7 @@ mod tests {
                     load: V::new(0.0, 0.0, -250.0),
                     strings: v_string(V::new(3.73, 4.08, 0.25), V::new(3.59, 4.03, -3.05)),
                     pin: None,
+                    along: None,
                 },
                 RodHold {
                     piece: 33,
@@ -2283,6 +2316,7 @@ mod tests {
                     load: V::new(0.0, 0.0, -250.0),
                     strings: v_string(V::new(5.50, 5.67, 0.25), V::new(5.57, 5.80, -3.05)),
                     pin: None,
+                    along: None,
                 },
             ],
         }
@@ -2615,6 +2649,7 @@ mod tests {
                         strut(V::new(0.3, -0.8, 0.52)),
                     ],
                     pin: None,
+                    along: None,
                 }],
                 ..Rod::uniform(
                     V::zeros(),

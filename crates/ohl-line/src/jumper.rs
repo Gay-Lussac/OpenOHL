@@ -907,6 +907,10 @@ pub struct JumperStringShape {
     /// and across it, which bends the post. None: a string (or a hinged
     /// post), its force along it alone.
     pub on_post: Option<Point>,
+    /// A fixed post's whose clamp is held in one direction
+    /// (its exit direction): the moment the jumper's bending puts on it,
+    /// N·m (the whole bundle's, line axes; 2026-12-28). Else 0.
+    pub on_post_moment: Point,
     /// Its limits (a structure's string: its own, else its insulator's; a
     /// `support` string: none); not checked yet for a jumper's helping
     /// strings (the string check takes the sections' strings).
@@ -1273,6 +1277,9 @@ struct ClampHold {
     strings: Vec<RodString>,
     /// Its middle held fast at a fixed post's top (then without strings).
     pin: Option<Vector3<f64>>,
+    /// The line it is held in there, either way along it
+    /// ([`clamp_line_on_post`]); none: free to turn.
+    line: Option<Vector3<f64>>,
 }
 
 /// Pieces of a rod of `length` around `clamps`: each clamp one piece of
@@ -1531,6 +1538,7 @@ impl Stiff {
                         load: Vector3::new(0.0, 0.0, -*weight),
                         strings: vec![*string],
                         pin: None,
+                        along: None,
                     }],
                     _ => Vec::new(),
                 };
@@ -1538,15 +1546,24 @@ impl Stiff {
             }
             Held::Clamps(clamps) => {
                 let (pieces, at) = clamp_pieces(length, clamps)?;
-                let holds = clamps
+                let holds: Vec<RodHold> = clamps
                     .iter()
                     .zip(at)
-                    .map(|(c, piece)| RodHold {
+                    .enumerate()
+                    .map(|(k, (c, piece))| RodHold {
                         piece,
                         offset: 0.5,
                         load: Vector3::new(0.0, 0.0, -c.weight) + c.wind,
                         strings: c.strings.clone(),
                         pin: c.pin,
+                        // Along its line the way the jumper goes: from the
+                        // post or end before it to the next.
+                        along: c.line.map(|e| {
+                            let before = clamps[..k].iter().rev().find_map(|c| c.pin);
+                            let after = clamps[k + 1..].iter().find_map(|c| c.pin);
+                            let on = after.unwrap_or(b) - before.unwrap_or(a);
+                            if e.dot(&on) < 0.0 { -e } else { e }
+                        }),
                     })
                     .collect();
                 let mut along = vec![0.0];
@@ -1582,9 +1599,15 @@ impl Stiff {
                 load: *w,
                 strings: Vec::new(),
                 pin: None,
+                along: None,
             });
         }
-        let start: Vec<Vector3<f64>> = nodes.windows(2).map(|w| w[1] - w[0]).collect();
+        let mut start: Vec<Vector3<f64>> = nodes.windows(2).map(|w| w[1] - w[0]).collect();
+        for h in &holds {
+            if let Some(e) = h.along {
+                start[h.piece] = e * pieces[h.piece];
+            }
+        }
         let rod = Rod {
             a,
             b,
@@ -2495,13 +2518,51 @@ fn post_direction(
     ))
 }
 
+/// The line the clamp of fixed post `post` of `structure` holds a jumper
+/// passing through it in, one straight line on both sides (2026-12-28; a unit
+/// vector, either way along it): the post's exit angle in its exit direction,
+/// fixed to the structure whatever the weather. A level clamp without a
+/// direction lies in plan along the line between the jumper's ends as given.
+/// None: free to turn — the post gives neither, or an angle alone, which says
+/// not on which side it goes down.
+pub(crate) fn clamp_line_on_post(
+    line: &Line,
+    jumper: &Jumper,
+    structure: &crate::Structure,
+    post: &crate::InsulatorString,
+) -> Option<Vector3<f64>> {
+    let up = post.exit_angle_deg.unwrap_or(0.0).to_radians();
+    let plan = match (post.exit_direction_deg, post.exit_angle_deg) {
+        (Some(d), _) => {
+            let d = d.to_radians();
+            crate::links::from_structure_axes(structure.orientation_deg, [d.sin(), d.cos(), 0.0])
+        }
+        (None, Some(0.0)) => {
+            let at = |end: &crate::JumperEnd| {
+                let p = end.point()?;
+                Some(line.structure(&p.structure)?.wire_at_set(p.set)?.position)
+            };
+            (at(&jumper.from).zip(at(&jumper.to)))
+                .map(|(a, b)| [b[0] - a[0], b[1] - a[1], 0.0])
+                .filter(|d| d[0].hypot(d[1]) > 1e-6)
+                .unwrap_or_else(|| {
+                    crate::links::from_structure_axes(structure.orientation_deg, [0.0, 1.0, 0.0])
+                })
+        }
+        (None, _) => return None,
+    };
+    let plan = Vector3::new(plan[0], plan[1], 0.0).try_normalize(1e-12)?;
+    Some(plan * up.cos() + Vector3::z() * up.sin())
+}
+
 /// A jumper's support clamps to solve: each clamp's strings from the
 /// structure (tops, lengths) and the weight on it per subconductor (half of
 /// each string's, and its wire point's), and the wind on its strings (half
 /// of each: `wind` N per m² of wind area, across the line as on the
 /// line's suspension strings). A clamp on a **fixed post** (2026-12-26): its
-/// middle held fast at the post's top, the clamp free to turn about it, the
-/// weight there its wire point's alone — the post stands on the structure
+/// middle held fast at the post's top, the clamp free to turn about it or
+/// held in one direction ([`clamp_line_on_post`], 2026-12-28), the weight there
+/// its wire point's alone — the post stands on the structure
 /// and carries its own weight and wind itself ([`crate::post::own_load`]).
 fn clamp_holds(
     line: &Line,
@@ -2534,6 +2595,7 @@ fn clamp_holds(
                     strings: Vec::new(),
                     // (Where a post that gives way moved to.)
                     pin: Some(context.top(id, &c.wire).unwrap_or(v(wire.position))),
+                    line: clamp_line_on_post(line, jumper, structure, post),
                 });
             }
             let wind = wind(structure);
@@ -2566,6 +2628,7 @@ fn clamp_holds(
                 wind: push / f64::from(bundle),
                 strings: held,
                 pin: None,
+                line: None,
             })
         })
         .collect()
@@ -2630,6 +2693,7 @@ fn support_shapes(
                     top: s.point,
                     force: h.forces[0] * scale,
                     on_post: None,
+                    on_post_moment: [0.0; 3],
                     limits: Default::default(),
                     swing: crate::swing(0.0, s.point, p(h.point)),
                 }],
@@ -2656,6 +2720,7 @@ fn support_shapes(
                             top: base,
                             force: on.dot(&axis),
                             on_post: Some(p(on)),
+                            on_post_moment: p(h.moment * scale),
                             limits: post.limits(),
                             swing: Default::default(),
                         }];
@@ -2670,6 +2735,7 @@ fn support_shapes(
                                 top,
                                 force: f * scale,
                                 on_post: None,
+                                on_post_moment: [0.0; 3],
                                 limits: x.limits(),
                                 swing: crate::swing(st.orientation_deg, top, p(h.point)),
                             }
@@ -3380,6 +3446,7 @@ fn solve_jumper_cut(
                         // For the whole bundle.
                         force: solution.truss_forces[0] * f64::from(bundle),
                         on_post: None,
+                        on_post_moment: [0.0; 3],
                         limits: Default::default(),
                         swing: crate::swing(0.0, s.point, p(pos[3])),
                     }],

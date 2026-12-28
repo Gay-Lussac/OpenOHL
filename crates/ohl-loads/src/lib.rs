@@ -3913,6 +3913,10 @@ fn loads_of_open(
                             .map_or(support.clamp, |w| w.position),
                     };
                     sums.add(place, on, &[], &source);
+                    // Of a clamp held in one direction (2026-12-28).
+                    if x.on_post_moment != [0.0; 3] {
+                        sums.add_couple(place, x.on_post_moment, &source);
+                    }
                     // On a top that gave way: its force there.
                     if let Some(m) = ohl_line::post::deflection::shifted(
                         line,

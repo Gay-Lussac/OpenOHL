@@ -357,7 +357,8 @@ pub fn moment_with_estimate_note(line: &Line) -> Option<String> {
 
 /// The jumpers passing through a fixed post's clamp (2026-12-26), in words:
 /// the clamp is taken free to turn on the post's top, so it puts no moment
-/// of its own on the post. None: no jumper does.
+/// of its own on the post. Not those whose clamp the post holds in one
+/// direction (its exit direction, 2026-12-28). None: no jumper does.
 pub fn turning_clamp_note(line: &Line) -> Option<String> {
     let through: Vec<String> = line
         .jumpers
@@ -367,7 +368,11 @@ pub fn turning_clamp_note(line: &Line) -> Option<String> {
                 .into_iter()
                 .filter_map(|c| {
                     let id = c.structure_id(j);
-                    let post = line.structure(id)?.post_at(&c.wire)?;
+                    let structure = line.structure(id)?;
+                    let post = structure.post_at(&c.wire)?;
+                    if crate::jumper::clamp_line_on_post(line, j, structure, post).is_some() {
+                        return None;
+                    }
                     Some(format!("{} through {} at {id}", j.id, post.label))
                 })
                 .collect::<Vec<_>>()
@@ -378,7 +383,8 @@ pub fn turning_clamp_note(line: &Line) -> Option<String> {
             "NOT ON THE SAFE SIDE where the clamp on a post cannot turn: a jumper passing \
              through it is solved with the clamp free to turn, so it bends the post by its force \
              alone; a clamp held in one direction also passes the jumper's own bending into the \
-             post. On the safe side with a clamp that turns: {}",
+             post. On the safe side with a clamp that turns; else give the post its clamp's exit \
+             direction (and angle), which holds it: {}",
             through.join(", ")
         )
     })
@@ -1314,10 +1320,12 @@ fn post_loads_open(
                         let on = (shape.supports.iter())
                             .filter(|s| s.structure == structure.id && s.wire == post.wire)
                             .flat_map(|s| s.strings.iter().map(move |x| (s.clamp, x)))
-                            .filter_map(|(at, x)| Some((at, x.on_post?)));
-                        for (at, f) in on {
+                            .filter_map(|(at, x)| Some((at, x.on_post?, x.on_post_moment)));
+                        for (at, f, moment) in on {
                             now = at;
                             add(&mut load.top_force, f);
+                            // (Of a clamp held in one direction.)
+                            add(&mut load.clamp_moment, moment);
                         }
                     }
                     Err(e) => load.missing.push(format!("jumper {}: {e}", j.id)),

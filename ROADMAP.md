@@ -2357,7 +2357,9 @@ Built, in active development, not approved yet
   in all three directions, free to turn, its load, moment and ratings on
   the post; Add jumper ends a jumper at a post or passes through it.
   Before, an upright post did not hold it and nothing was said.
-  [ ] Such a clamp held in one direction (at the exit angle).
+  [x] Such a clamp held in one direction, the post's exit direction
+  (2026-12-28; built, in active development (not approved yet)): its moment
+  on the post and in its ratings.
 - [x] 4c — the ice on a fixed post itself, from its diameter over the
   sheds (2026-12-26; built, in active development (not approved yet)): the
   gaps between the sheds full of ice, the wind on the iced width, at its base

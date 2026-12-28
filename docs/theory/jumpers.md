@@ -183,14 +183,22 @@ A jumper with support clamps is always solved as the rod above, also with \\( EI
 
 These are three linear constraints, exact (no stiff spring), in the same system of equations as the strings' lengths. They hold from the first step to the last: a post never goes slack. Their multipliers \\( \boldsymbol\mu \\) are the force of the post on the jumper, so the jumper's force on the post's top is \\( \mathbf F = -\boldsymbol\mu \\), times the subconductors.
 
-- **The clamp turns freely** about the post's top and passes no moment: it points where the wire's pulls on its two sides have none about its middle. The wire does not slip in it: the length on each side is the one given by the clamp's place (`at`).
+- **The clamp turns freely** about the post's top (unless the post gives its [direction](#a-clamp-held-in-one-direction)) and passes no moment: it points where the wire's pulls on its two sides have none about its middle. The wire does not slip in it: the length on each side is the one given by the clamp's place (`at`).
 - **Weight.** The post stands on the structure and carries its own weight and the wind on it ([its load](post-insulators.md#a-jumper-passing-through-its-clamp)); none of it hangs on the jumper. A counterweight given at the wire point does load the clamp: it is part of \\( \mathbf F \\).
 - **Out of reach.** A post's top farther from the jumper's end, or from the next post's top, than the wire between them is an error naming the distance, never a jumper beside its post.
 - **A hinged post** with its brace holds a clamp as the strings do: two members to one point, the post one that may push.
 
 *(Before 2026-12-26 a fixed post was solved as a string hung from its base: an upright post went slack, the jumper hung past it as if it were not there, its force was shown as nought and nothing was said. **It was not on the safe side**: the jumper lay too low, or elsewhere, and the post's loads and ratings lacked it.)*
 
-**NOT ON THE SAFE SIDE where the clamp cannot turn.** *What is left out:* the moment of a clamp fixed to the post in one direction. *Why it can be unsafe:* the jumper's bending on its two sides then does not cancel, and the difference bends the post besides \\( \mathbf F \\) at its height; the jumper also leaves the clamp in another direction. *What makes it safe:* a clamp that turns on the post, or, for a jumper held in one direction, two jumpers **ending** at the post's top, each held at its [exit angle](post-insulators.md#a-jumper-at-its-top-a-fixed-exit-angle). The structure loads and the string check name the jumpers concerned.
+**NOT ON THE SAFE SIDE where the clamp cannot turn.** *What is left out:* the moment of a clamp fixed to the post in one direction. *Why it can be unsafe:* the jumper's bending on its two sides then does not cancel, and the difference bends the post besides \\( \mathbf F \\) at its height; the jumper also leaves the clamp in another direction. *What makes it safe:* a clamp that turns on the post, or the clamp's direction given (next). The structure loads and the string check name the jumpers concerned.
+
+#### A clamp held in one direction
+
+*Since 2026-12-28; built, in active development (not approved yet).* A post that gives its **exit direction** (with its exit angle, level without one) holds the clamp in it, fixed to the structure in every weather case, and the jumper leaves it in one straight line on both sides. With an angle of 0° and no direction it lies in plan along the line between the jumper's ends. An angle alone says not on which side the clamp goes down: the clamp then turns freely, and the note above stays. The clamp's piece \\( d_k \\) gets the energy
+
+\\[ K\,(1 - d_k \cdot e), \qquad \mathbf M = K\, e \times d_k \\]
+
+with \\( e \\) the direction the way the jumper goes and \\( \mathbf M \\) its moment on the post, times the subconductors. \\( K = 10^6 \\) N·m per radian: 1 kN·m turns the clamp by 0.06°, and \\( \mathbf M \\) is the one that holds it, whatever \\( K \\). It goes to the post's base and into its ratings, as at a jumper's end. By hand, without bending stiffness: a catenary on each side from the clamp's ends, \\( \mathbf M = \tfrac12 \ell_k\, e \times (\mathbf F_2 - \mathbf F_1) \\).
 
 **Default \\( EI \\).** Without a `bending_stiffness`, \\( EI \\) is estimated from the wire between two limits:
 
