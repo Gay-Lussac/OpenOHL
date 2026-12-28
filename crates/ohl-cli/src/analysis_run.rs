@@ -713,17 +713,18 @@ fn not_checked_row(rows: &mut String, why: &str) {
 }
 
 /// Prints `notes` (the local conditions') and what the wires' solve leaves
-/// out for `check`.
+/// out for `check`; how many of them say that something is not checked.
 fn say(
     notes: &[String],
     line: &Line,
     library: &ohl_cables::Library,
     check: ohl_clearance::solve_notes::Check<'_>,
-) {
+) -> usize {
     let of = ohl_clearance::solve_notes::of(line, Some(library), [], check);
     for n in notes.iter().chain(&of) {
         println!("note: {n}");
     }
+    ohl_clearance::not_checked::left_out(notes) + ohl_clearance::not_checked::left_out(&of)
 }
 
 fn wire_name(w: &Wire) -> String {
@@ -798,7 +799,9 @@ pub(crate) fn galloping_case(
 }
 
 /// Runs `ohl clearance …`.
-pub fn clearance(command: ClearanceCommand) -> Result<(), String> {
+pub fn clearance(command: ClearanceCommand) -> Result<Verdict, String> {
+    // Not kept, and not checked, over the cases.
+    let (mut broken, mut open) = (0, 0);
     match command {
         ClearanceCommand::Galloping {
             model,
@@ -815,7 +818,7 @@ pub fn clearance(command: ClearanceCommand) -> Result<(), String> {
                 case_args.local,
                 crate::local::TO_TAKE_FLAG,
             );
-            say(
+            open += say(
                 &local,
                 &line,
                 &library,
@@ -843,17 +846,31 @@ pub fn clearance(command: ClearanceCommand) -> Result<(), String> {
                         &format!("\"{}\": section {id} not solved: {e}", case.name),
                     );
                 }
+                let alone = (c.rows.is_empty() && c.safety.is_empty()).then(|| {
+                    format!(
+                        "{}: no two wires of a span to compare",
+                        ohl_clearance::not_checked::MARK
+                    )
+                });
+                let left_out = [&c.safety, &c.notes]
+                    .map(|n| ohl_clearance::not_checked::left_out(n))
+                    .iter()
+                    .sum::<usize>()
+                    + alone.iter().count();
+                broken += c.below();
+                open += left_out;
                 println!(
-                    "case \"{}\": {} wire pairs × methods checked, {} overlapping, {} below the required clearance ({:.1?})",
+                    "case \"{}\": {} wire pairs × methods checked, {} overlapping, {} below the required clearance ({:.1?}){}",
                     c.case,
                     c.rows.len(),
                     c.rows.iter().filter(|p| p.distance <= 0.0).count(),
                     c.below(),
-                    started.elapsed()
+                    started.elapsed(),
+                    left_out_words(left_out)
                 );
                 // What was not checked (2026-11-15), and what the case's
                 // solve leaves out.
-                for note in c.safety.iter().chain(&c.notes) {
+                for note in c.safety.iter().chain(&alone).chain(&c.notes) {
                     println!("  {note}");
                 }
                 for p in c.rows.iter().take(20) {
@@ -909,7 +926,6 @@ pub fn clearance(command: ClearanceCommand) -> Result<(), String> {
             if let Some(path) = csv {
                 write(&path, &rows)?;
             }
-            Ok(())
         }
         ClearanceCommand::Row {
             model,
@@ -928,7 +944,7 @@ pub fn clearance(command: ClearanceCommand) -> Result<(), String> {
                 case_args.local,
                 crate::local::TO_TAKE_FLAG,
             );
-            say(
+            open += say(
                 &local,
                 &line,
                 &library,
@@ -945,11 +961,32 @@ pub fn clearance(command: ClearanceCommand) -> Result<(), String> {
                 let mut results = ohl_clearance::blowout::row_check(&wires, &centres, left, right);
                 results.sort_by(|a, b| b.encroachment.total_cmp(&a.encroachment));
                 let beyond = results.iter().filter(|r| r.encroachment > 0.0).count();
+                broken += beyond;
+                let mut left_out = Vec::new();
+                match line.sections.len() - shapes.len() {
+                    0 => {}
+                    n => left_out.push(format!(
+                        "{n} section(s) not solved: how far their wires swing is not known. Safe: \
+                         see above why each does not solve"
+                    )),
+                }
+                match wires.len() - results.len() {
+                    0 => {}
+                    n => left_out.push(format!(
+                        "{n} wire(s) without points or a route's centreline: they are compared \
+                         with nothing. Safe: an alignment along them"
+                    )),
+                }
+                open += left_out.len();
                 println!(
-                    "case \"{}\": {} wires, {beyond} beyond the right of way (left {left} m, right {right} m)",
+                    "case \"{}\": {} wires, {beyond} beyond the right of way (left {left} m, right {right} m){}",
                     case.name,
-                    results.len()
+                    results.len(),
+                    left_out_words(left_out.len())
                 );
+                for n in &left_out {
+                    println!("  {}: {n}", ohl_clearance::not_checked::MARK);
+                }
                 for r in results.iter().take(10) {
                     println!(
                         "  {:<18} right {:>7.2} m  left {:>7.2} m  {}",
@@ -992,9 +1029,9 @@ pub fn clearance(command: ClearanceCommand) -> Result<(), String> {
             if let Some(path) = csv {
                 write(&path, &rows)?;
             }
-            Ok(())
         }
     }
+    Ok(Verdict::of(broken, open))
 }
 
 /// A point source and its class scheme.

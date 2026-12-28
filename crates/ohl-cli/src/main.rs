@@ -239,7 +239,11 @@ enum Command {
     /// all checked and kept; 1: some too near; 2: an error; 3: none too
     /// near, but not all checked.
     Internal(Box<internal_run::InternalArgs>),
-    /// Galloping ellipses and blowout against the right of way.
+    /// Galloping ellipses and blowout against the right of way. Exit status
+    /// 0: all checked and kept; 1: a pair below the required clearance or a
+    /// wire beyond the right of way; 2: an error; 3: none, but not all
+    /// checked. (Before 2026-12-28 0 with findings as well, and 1 for an
+    /// error.)
     Clearance {
         #[command(subcommand)]
         command: analysis_run::ClearanceCommand,
@@ -1650,7 +1654,7 @@ fn command() -> ExitCode {
         Some(Command::Lidar {
             command: LidarCommand::FitWires(args),
         }) => report(analysis_run::fit_wires(*args)),
-        Some(Command::Clearance { command }) => report(analysis_run::clearance(command)),
+        Some(Command::Clearance { command }) => verdict::exit(analysis_run::clearance(command)),
     }
 }
 

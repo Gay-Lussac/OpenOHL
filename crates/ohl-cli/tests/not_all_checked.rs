@@ -955,6 +955,60 @@ fn lost_files_are_named_with_every_result_until_they_are_in() {
     assert!(!svg.is_empty() && svg.iter().all(|s| !s.contains("NOT ALL CHECKED")));
 }
 
+/// `ohl clearance galloping` and `row` too: 1 with a pair or a wire not
+/// kept, 0 with all kept, 3 with no pair to compare, 2 for an error (0, 0, 0
+/// and 1 before).
+#[test]
+fn galloping_and_the_right_of_way_end_with_a_status() {
+    let d = Dir::new("swing");
+    let two = line(&[&[0.0, 300.0]], &[4.0, -4.0]);
+    d.write("two.ohl.json", &with_route(&two));
+    d.write("no-route.ohl.json", &two);
+    d.write("one.ohl.json", &line(&[&[0.0, 300.0]], &[0.0]));
+    d.write("w.ohlwc", CASES);
+    let weather = ["--weather", "w.ohlwc"];
+    let gallop = |line: &str, required: &str| {
+        d.write(
+            "g.ohlg",
+            &format!(
+                "format = \"ohl-galloping\"\nversion = 1\nname = \"t\"\nrequired = \"{required}\"\n\
+                 [[method]]\nname = \"loop\"\nloops = 1\nmajor = {{ sag = 1.0 }}\n\
+                 minor = {{ major = 0.4 }}\n"
+            ),
+        );
+        d.run(
+            &[
+                &["clearance", "galloping", line, "--params", "g.ohlg"],
+                &weather[..],
+            ]
+            .concat(),
+        )
+    };
+    // Two level wires 8 m apart, a sag of about 7 m: ellipses about 3 m wide.
+    for (line, required, status) in [
+        ("two.ohl.json", "1 m", 0),
+        ("two.ohl.json", "7 m", 1),
+        ("one.ohl.json", "1 m", 3),
+        ("gone.ohl.json", "1 m", 2),
+    ] {
+        let (code, text) = gallop(line, required);
+        assert_eq!(code, status, "{text}");
+        assert_eq!(text.contains("no two wires"), status == 3, "{text}");
+        assert_eq!(text.contains("NOT ALL CHECKED"), status == 3, "{text}");
+    }
+    for (line, width, status) in [
+        ("two.ohl.json", "10", 0),
+        ("two.ohl.json", "3", 1),
+        // (No centreline to measure from.)
+        ("no-route.ohl.json", "10", 3),
+        ("gone.ohl.json", "10", 2),
+    ] {
+        let half = ["--half-width", width];
+        let (code, text) = d.run(&[&["clearance", "row", line], &weather[..], &half].concat());
+        assert_eq!(code, status, "{text}");
+    }
+}
+
 /// `ohl lidar vegetation` ends as the clearance commands do: 1 with a tree
 /// too near, whatever else is left out; 3 with none, where the falling trees
 /// have no ground to stand on, the cloud no point of the classes, or a

@@ -111,6 +111,18 @@ default factor stays 2; which one it should be is still to be decided.
   ones. The jump over the rise at rest, another measure, is up to 4.2 and 15.2 with every span (before "2.0 to 5.4", from a coarser calculation).
 - **Followed over time** the notes said that a span alone came higher for nearly every span. They now say that this holds for equal spans only.
 
+## 2026-12-28 (galloping, the right of way and field limits end with a status)
+
+Built, in active development (not approved yet).
+
+- **`ohl clearance galloping` and `ohl clearance row`** end with
+  [the four codes](../user-guide/getting-started.md#what-a-checks-exit-status-says) too: 1 with a pair below the required clearance or a
+  wire beyond the right of way, 3 with a section not solved, a pair not checked or none to compare, 2 for an error. Before: 0 whatever they
+  found, 1 for an error. **Scripts that expect that have to change.**
+- **`ohl electrical magnetic`, `electric` and `fields` with a limit** end with 3 where nothing is above it but a wire has no solution: near
+  it the field is larger than shown. Before: 0. Without a limit nothing is judged.
+- **Left as they are:** `ohl lidar fit-wires`, a measurement, and every `ohl report`, which prints its judgement and ends with 0.
+
 ## 2026-12-28 (the tree check ends with a status)
 
 Built, in active development (not approved yet).

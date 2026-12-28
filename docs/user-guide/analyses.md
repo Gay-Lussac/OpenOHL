@@ -133,7 +133,10 @@ case "high wind": 10 wires, 0 beyond the right of way (left 20 m, right 20 m)
 ```
 
 A section that did not solve is printed and has a row *not checked: …* in
-the CSV.
+the CSV. Since 2026-12-28 the command ends with 1 where a wire is beyond the
+right of way, 3 where none is but a section did not solve, and 2 for an error
+([exit status](getting-started.md#what-a-checks-exit-status-says)); before,
+with 0 whatever it found.
 
 How far each wire swings to the right and to the left of its route's
 centreline (alignment, or the line through the structures) in each case,

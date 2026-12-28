@@ -31,13 +31,15 @@ pub enum ElectricalCommand {
     /// the line (every span's lowest point by default, ±100 m, 1 m above
     /// the ground), grids, given points; 3D from the wires as solved
     /// (Biot–Savart, finite segments) or 2D; an optional limit with the
-    /// margin and the limit line's width.
+    /// margin and the limit line's width. Exit status with a limit: 1
+    /// above it, 3 not above but a wire without a solution left out.
     Magnetic(Box<MagneticArgs>),
     /// Electric field strength (kV/m) of the line's voltages: profiles
     /// across the line (every span's lowest point by default, ±50 m, 1 m
     /// above the ground), given points, cuts, volumes; 3D from the wires as
     /// solved with their images in the ground under each point, or 2D; an
-    /// optional limit with the margin.
+    /// optional limit with the margin. Exit status with a limit: 1 above
+    /// it, 3 not above but a wire without a solution left out.
     Electric(Box<ElectricArgs>),
     /// Both fields in one run (2026-10-31): the magnetic field of the
     /// currents and the electric field of the voltages at the same
@@ -532,6 +534,21 @@ fn above_electric(e: &ohl_electrical::electric::ElectricField) -> usize {
         e.limit_kv_m,
         profiles.chain(e.points.iter().map(|p| p.e_kv_m)),
     )
+}
+
+/// The verdict of a run: `above` places above a limit; of `fields`, each
+/// field's limit and notes, what those with a limit leave out. Without a
+/// limit nothing is judged.
+fn judged(above: usize, fields: &[(Option<f64>, &[String])]) -> Verdict {
+    let of = || (fields.iter().filter(|f| f.0.is_some())).map(|f| f.1);
+    let missing = (of().flatten()).filter(|n| ohl_electrical::unsolved::is(n));
+    let left_out: usize = of().map(ohl_clearance::not_checked::left_out).sum();
+    let left_out = left_out + missing.count();
+    let words = crate::verdict::left_out_words(left_out);
+    if !words.is_empty() {
+        println!("{above} places above the limit{words}");
+    }
+    Verdict::of(above, left_out)
 }
 
 /// `ohl electrical gradient`: the conductor surface gradients of the 2D
@@ -1782,7 +1799,7 @@ fn magnetic(a: &MagneticArgs) -> Result<Verdict, String> {
     );
     write_results(&a.common, &s.line.name, json, preset, plan.as_ref(), ground)?;
     not_computed(&[&m.notes])?;
-    Ok(Verdict::of(above_magnetic(&m), 0))
+    Ok(judged(above_magnetic(&m), &[(m.limit_ut, &m.notes)]))
 }
 
 fn electric(a: &ElectricArgs) -> Result<Verdict, String> {
@@ -1843,7 +1860,7 @@ fn electric(a: &ElectricArgs) -> Result<Verdict, String> {
     );
     write_results(&a.common, &s.line.name, json, preset, plan.as_ref(), ground)?;
     not_computed(&[&e.notes])?;
-    Ok(Verdict::of(above_electric(&e), 0))
+    Ok(judged(above_electric(&e), &[(e.limit_kv_m, &e.notes)]))
 }
 
 /// `ohl electrical fields`: both fields on the same places and ground,
@@ -1936,7 +1953,10 @@ fn fields(a: &FieldsArgs) -> Result<Verdict, String> {
     );
     write_results(&a.common, &s.line.name, json, preset, plan.as_ref(), ground)?;
     not_computed(&[&m.notes, &e.notes])?;
-    Ok(Verdict::of(above_magnetic(&m) + above_electric(&e), 0))
+    Ok(judged(
+        above_magnetic(&m) + above_electric(&e),
+        &[(m.limit_ut, &m.notes), (e.limit_kv_m, &e.notes)],
+    ))
 }
 
 /// A run that left something not computed (a cut that failed, the

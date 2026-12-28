@@ -138,6 +138,44 @@ fn a_jumper_not_solved_is_named() {
     );
 }
 
+/// A limit of a field with a section not solved: 3 where nothing is above it,
+/// 1 where something is; without a limit nothing is judged.
+#[test]
+fn a_field_s_limit_is_not_kept_with_a_section_not_solved() {
+    let (dir, line) = bad_line("limit");
+    let cables = root().join("libraries/cables").display().to_string();
+    let _ = &dir;
+    let run = |kind: &str, more: &[&str]| {
+        let amps = ["--current", "*=500"];
+        let amps = if kind == "electric" { &[][..] } else { &amps };
+        let given = ["electrical", kind, &line, "--library", &cables];
+        let out = ohl(&[&given[..], amps, &["--width", "20"], more].concat());
+        (out.status.code().unwrap(), text(&out))
+    };
+    for (kind, high, low) in [
+        (
+            "magnetic",
+            &["--limit", "100000"][..],
+            &["--limit", "0.001"][..],
+        ),
+        ("electric", &["--limit", "100000"], &["--limit", "0.001"]),
+        (
+            "fields",
+            &["--limit-ut", "100000"],
+            &["--limit-kv-m", "0.001"],
+        ),
+    ] {
+        let (code, said) = run(kind, high);
+        assert_eq!(code, 3, "{said}");
+        assert!(said.contains("NOT ALL CHECKED: see the note"), "{said}");
+        let (code, said) = run(kind, low);
+        assert_eq!(code, 1, "{said}");
+        let (code, said) = run(kind, &[]);
+        assert_eq!(code, 0, "{said}");
+        assert!(!said.contains("NOT ALL CHECKED"), "{said}");
+    }
+}
+
 /// The written result of the galloping, the right of way and the wire fit
 /// names the section too: a row "not checked" with as many columns as the
 /// others.
@@ -172,7 +210,11 @@ fn the_written_results_name_the_section_not_solved() {
         let out = csv.display().to_string();
         let given = [&line, "--library", &cables, "--csv", &out];
         let run = ohl(&[&args[..2], &given, &args[2..]].concat());
-        assert!(run.status.success(), "{args:?}: {}", text(&run));
+        // (A measurement has no status of its own for it.)
+        let status = if args[1] == "fit-wires" { 0 } else { 3 };
+        assert_eq!(run.status.code(), Some(status), "{args:?}: {}", text(&run));
+        let marked = text(&run).contains("  NOT CHECKED, NOT ON THE SAFE SIDE: 1 section(s) not");
+        assert_eq!(marked, args[1] == "row", "{args:?}: {}", text(&run));
         let written = std::fs::read_to_string(csv).unwrap();
         let columns = written.lines().next().unwrap().matches(',').count();
         let row = written

@@ -392,3 +392,12 @@ and the first wire's position), and a row *not checked: …* for each
 section that did not solve in a case. With `--local` it takes the structures'
 [local conditions](weather.md#local-conditions) as **Use local conditions**
 does. It does not apply the window's scope.
+
+Since 2026-12-28 (built, in active development, not approved yet) it ends with
+0 where every pair was checked and keeps its requirement, 1 with a pair below
+it, 2 for an error, and 3 with none below but something not checked: a section
+that did not solve, a pair *NOT CHECKED*, or no two wires of a span to compare
+([exit status](getting-started.md#what-a-checks-exit-status-says)). Before, it
+ended with 0 whatever it found and with 1 for an error: scripts that expect
+that have to change. Without a requirement in the parameters nothing is
+compared with one, and pairs give 0.
