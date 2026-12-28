@@ -17,13 +17,15 @@ use ohl_foundation_model::origin::Missing;
 use ohl_foundation_model::units::WATER;
 
 use crate::carried::{Lowered, Strength};
+use crate::column::SAID;
 use crate::footings::{self, Held};
-use crate::frame::{Base, Beam, Bed, Corner, Forces, Frame, Load, Pulled, Solved, Station};
+use crate::frame::{Base, Beam, Bed, Corner, Forces, Frame, Load, Pulled, Solved, Station, Warm};
 use crate::methods::{Method, neutral, not_safe, safe};
 use crate::movement::{self, HalfSpace, Moves};
 use crate::result::{
     Assumption, BeamBent, BeamForces, CaseResult, Demand, FootResult, Kind, MethodResult, Value,
 };
+use crate::search::in_parallel;
 use crate::site::Site;
 use crate::tied::Ties;
 use crate::{Input, value};
@@ -48,8 +50,9 @@ const OFF: f64 = 1e-3;
 /// One of the ends between which the truth lies.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct State {
-    /// The groundwater down at the underside, not at its highest.
-    low: bool,
+    /// Per foot of the loads whether the groundwater is down at its underside,
+    /// not at its highest. (Not where it stands no higher anyway.)
+    low: [bool; 4],
     /// The ground as stiff as it can be, not as soft.
     stiff: bool,
     /// The beams cracked.
@@ -64,9 +67,10 @@ struct State {
 }
 
 impl State {
-    fn words(&self) -> String {
+    /// `water`: where it stands in this state, in words.
+    fn words(&self, water: &str) -> String {
         format!(
-            "ground {}, beams {}, {}, water {}",
+            "ground {}, beams {}, {}, water {water}",
             match (self.own, self.stiff) {
                 (true, _) => "as the structure stood on it",
                 (_, true) => "stiff",
@@ -78,11 +82,6 @@ impl State {
                 Base::Holds => "each base holding by its friction",
                 Base::Gives(_) => "each base giving with its ground",
             },
-            if self.low {
-                "down at the underside"
-            } else {
-                "at its highest"
-            }
         ) + if self.full { FULL } else { "" }
     }
 }
@@ -107,15 +106,28 @@ struct Done {
 /// Every state of one load case; the error says why one has no answer.
 type Case = (Vec<Done>, Option<String>);
 
+/// A frame in a state, and its beams made ready for every load case (or why
+/// they cannot be).
+type Stood = (State, Frame, Ready);
+type Ready = Result<Warm, String>;
+
+/// A solve with the beams as they were made ready.
+fn from<T>(ready: &Ready, solve: impl FnOnce(&mut Warm) -> Result<T, String>) -> Result<T, String> {
+    solve(&mut ready.clone()?)
+}
+
 /// What of the frame is the same in every load case.
 struct Tied<'s, 'a> {
-    /// The sites by the state of the water.
-    waters: Vec<Vec<&'s Site<'a>>>,
+    /// Per foot its site with the water at its highest and down at the
+    /// underside (the same where it stands no higher anyway).
+    waters: [[&'s Site<'a>; 2]; 4],
     /// What the ground under each carries.
-    strengths: Vec<Vec<Strength>>,
+    strengths: [[Strength; 2]; 4],
+    /// The feet's names.
+    names: [&'s str; 4],
     /// Per corner the foot on it.
     feet: [usize; 4],
-    frames: Vec<(State, Frame)>,
+    frames: Vec<Stood>,
     /// The same with the ground as a load case says; why there is none.
     /// None: no load case says any.
     ties: Option<Result<Ties<'a>, String>>,
@@ -407,8 +419,29 @@ impl Sections {
     }
 }
 
+/// Under which feet the water is down in the states of a frame: under none and
+/// under all that stand in it, and under some alone where it does not stand as
+/// high over the underside of each.
+fn patterns(waters: &[[&Site; 2]; 4]) -> Vec<[bool; 4]> {
+    let over = waters.each_ref().map(|[s, _]| {
+        let deep = s.top + s.depth;
+        s.water.map_or(0.0, |w| (deep - w).max(0.0))
+    });
+    let least = over.iter().copied().fold(f64::INFINITY, f64::min);
+    let most = over.iter().copied().fold(0.0, f64::max);
+    let wet = over.map(|o| o > 0.0);
+    let all = (0..16_u8).map(|n| std::array::from_fn(|k| n >> k & 1 == 1));
+    all.filter(|low: &[bool; 4]| {
+        let alike = *low == [false; 4] || *low == wet;
+        // (Never down where it is down already.)
+        let there = low.iter().zip(wet).all(|(low, wet)| wet || !low);
+        there && (alike || most - least >= SAID)
+    })
+    .collect()
+}
+
 impl<'s, 'a> Tied<'s, 'a> {
-    fn new(sites: &'s [Site<'a>], input: &Input) -> Result<Self, Missing> {
+    fn new(sites: &'s [Site<'a>], input: &'s Input) -> Result<Self, Missing> {
         let loads = input.loads;
         let missing = |what: &str| Missing {
             what: what.into(),
@@ -417,10 +450,10 @@ impl<'s, 'a> Tied<'s, 'a> {
         let f = (input.foundation.frame.as_ref()).ok_or_else(|| missing("beams"))?;
         let sections = Sections::of(input)?;
         let feet = on_corners(loads).map_err(|_| missing("rectangle of feet"))?;
-        let mut waters: Vec<Vec<&Site>> = vec![sites.iter().collect()];
-        if sites.iter().all(|s| s.low.is_some()) {
-            waters.push(sites.iter().filter_map(|s| s.low.as_deref()).collect());
-        }
+        let waters: [[&Site; 2]; 4] = std::array::from_fn(|k| {
+            let site = &sites[k];
+            [site, site.low.as_deref().unwrap_or(site)]
+        });
         let (width, height) = (f.width.si(), f.height.si());
         let mut without = Vec::new();
         let stiffest: Result<Vec<_>, _> = sites.iter().map(|s| s.stiffest(s.depth)).collect();
@@ -438,7 +471,8 @@ impl<'s, 'a> Tied<'s, 'a> {
         }
         let cracked = f.cracked_share.as_ref().map(|s| s.value);
         let mut frames = Vec::new();
-        for (low, at) in waters.iter().enumerate() {
+        for low in patterns(&waters) {
+            let at: [&Site; 4] = std::array::from_fn(|k| waters[k][usize::from(low[k])]);
             let held = (at.iter().map(|s| Held::of(s))).collect::<Result<Vec<_>, _>>()?;
             for stiff in [false, true] {
                 let ground: Vec<HalfSpace> = match (stiff, &stiffest) {
@@ -488,16 +522,17 @@ impl<'s, 'a> Tied<'s, 'a> {
                             })
                             .collect(),
                     };
+                    let warm = frame.warm();
                     for base in [Base::Slides, Base::Holds] {
                         let state = State {
-                            low: low > 0,
+                            low,
                             stiff,
                             cracked: share.is_some(),
                             base,
                             own: false,
                             full: false,
                         };
-                        frames.push((state, frame.clone()));
+                        frames.push((state, frame.clone(), warm.clone()));
                     }
                 }
             }
@@ -515,7 +550,7 @@ impl<'s, 'a> Tied<'s, 'a> {
         if let Some(c) = cracked {
             inputs.push(value("share of it left once cracked", "", c, ""));
         }
-        if let Some((_, frame)) = frames.first() {
+        if let Some((_, frame, _)) = frames.first() {
             let b = &frame.beams[0];
             let softest = (frame.corners.iter()).map(|c| c.upright);
             let softest = softest.fold(f64::INFINITY, f64::min);
@@ -550,21 +585,18 @@ impl<'s, 'a> Tied<'s, 'a> {
                 inputs.push(value(what, "", springs, "N/m²"));
             }
         }
-        if let Some((_, frame)) = frames.iter().find(|(s, _)| s.stiff) {
+        if let Some((_, frame, _)) = frames.iter().find(|(s, ..)| s.stiff) {
             let what = "load per settlement of a footing, stiff ground";
             let stiffest = frame.corners.iter().map(|c| c.upright);
             inputs.push(value(what, "", stiffest.fold(0.0, f64::max), "N/m"));
         }
-        let strengths = (waters.iter())
-            .map(|at| {
-                (at.iter())
-                    .map(|s| Strength::of(std::iter::once(*s)).unwrap_or_default())
-                    .collect()
-            })
-            .collect();
+        let strengths = waters
+            .each_ref()
+            .map(|both| both.map(|s| Strength::of(std::iter::once(s)).unwrap_or_default()));
         let mut out = Self {
             waters,
             strengths,
+            names: std::array::from_fn(|k| loads.feet[k].id.as_str()),
             feet,
             frames,
             ties: (loads.cases.iter().any(|c| c.stands.is_some()))
@@ -573,15 +605,40 @@ impl<'s, 'a> Tied<'s, 'a> {
             inputs,
             without,
         };
-        out.cases = (loads.cases.iter())
-            .map(|c| out.case(c))
-            .collect::<Result<_, _>>()?;
+        out.cases =
+            (in_parallel(&loads.cases, |c| out.case(c)).into_iter()).collect::<Result<_, _>>()?;
         Ok(out)
+    }
+
+    /// A foot as it stands in a state.
+    fn site(&self, state: &State, foot: usize) -> &'s Site<'a> {
+        self.waters[foot][usize::from(state.low[foot])]
+    }
+
+    /// A state in words.
+    fn words(&self, state: &State) -> String {
+        let of = |low: bool| -> Vec<&str> {
+            (0..4)
+                // (Dry it is in every state.)
+                .filter(|k| self.waters[*k][0].water.is_some() && state.low[*k] == low)
+                .map(|k| self.names[k])
+                .collect()
+        };
+        let (high, down) = (of(false), of(true));
+        state.words(&match (high.is_empty(), down.is_empty()) {
+            (false, false) => format!(
+                "at its highest under {}, down at the underside under {}",
+                high.join(", "),
+                down.join(", ")
+            ),
+            (true, false) => "down at the underside".to_owned(),
+            _ => "at its highest".to_owned(),
+        })
     }
 
     /// The frame on what the structure stood on, with the water high and low,
     /// sliding and held.
-    fn own(&self, stands: &StandsOn) -> Result<Vec<(State, Frame)>, String> {
+    fn own(&self, stands: &StandsOn) -> Result<Vec<Stood>, String> {
         let ties = match &self.ties {
             Some(t) => t.as_ref().map_err(Clone::clone)?,
             None => return Ok(Vec::new()),
@@ -589,27 +646,35 @@ impl<'s, 'a> Tied<'s, 'a> {
         let of = crate::giving::State::from(stands);
         let frame = ties.frame(ties.ends(&of), of.cracked);
         Ok((self.frames.iter())
-            .filter(|(s, _)| !s.stiff && !s.cracked)
-            .map(|(s, with)| {
+            .filter(|(s, ..)| !s.stiff && !s.cracked)
+            .map(|(s, with, _)| {
                 let mut frame = frame.clone();
                 for (c, w) in frame.corners.iter_mut().zip(&with.corners) {
                     (c.weight, c.holds, c.rough) = (w.weight, w.holds, w.rough);
                 }
                 // (The beams weigh what they do with this water.)
                 for (b, w) in frame.beams.iter_mut().zip(&with.beams) {
-                    for bed in &mut b.beds {
-                        let mid = 0.5 * (bed.from + bed.to);
-                        if let Some(w) = w.beds.iter().find(|w| w.from <= mid && mid <= w.to) {
-                            bed.weight = w.weight;
-                        }
-                    }
+                    // (In halves where only one end is in it.)
+                    b.beds = (b.beds.iter())
+                        .flat_map(|bed| {
+                            (w.beds.iter()).map(|w| Bed {
+                                from: bed.from.max(w.from),
+                                to: bed.to.min(w.to),
+                                weight: w.weight,
+                                ..*bed
+                            })
+                        })
+                        .filter(|bed| bed.to - bed.from > 1e-9)
+                        .collect();
+                    b.differ |= w.differ;
                 }
                 let state = State {
                     cracked: of.cracked,
                     own: true,
                     ..*s
                 };
-                (state, frame)
+                let warm = frame.warm();
+                (state, frame, warm)
             })
             .collect())
     }
@@ -630,7 +695,7 @@ impl<'s, 'a> Tied<'s, 'a> {
         } else {
             &self.frames
         };
-        for (k, (state, frame)) in frames.iter().enumerate() {
+        for (k, (state, frame, warm)) in frames.iter().enumerate() {
             // (Neither sliding nor holding with the first beams on the first
             // ground: a load that hardly any state holds, and the search is
             // long. The case stays open, whatever the others would give.)
@@ -638,20 +703,19 @@ impl<'s, 'a> Tied<'s, 'a> {
                 open = open.map(|why| why + "; its other states are not calculated");
                 break;
             }
-            let sites = &self.waters[usize::from(state.low)];
-            let loads = self.feet.map(|k| at_underside(sites[k], &c.feet[k]));
-            let solved = match frame.solve(&loads, state.base) {
+            let loads = (self.feet).map(|k| at_underside(self.site(state, k), &c.feet[k]));
+            let solved = match from(warm, |w| frame.solve_from(w, &loads, state.base)) {
                 Ok(s) => s,
                 // (More than the friction holds: the frame slides, and that
                 // state was the one before.)
                 Err(_) if state.base == Base::Holds && slides(frame, &done, &loads) => continue,
                 Err(why) => {
-                    open.get_or_insert(format!("{why} ({})", state.words()));
+                    open.get_or_insert(format!("{why} ({})", self.words(state)));
                     continue;
                 }
             };
             let one = self.shared(*state, solved)?;
-            let handed = self.handed_on(frame, &loads, &one);
+            let handed = self.handed_on(frame, warm, &loads, &one);
             let last = done.len();
             done.push(one);
             // (One that is pressed too much fails in the state before; this one
@@ -672,13 +736,13 @@ impl<'s, 'a> Tied<'s, 'a> {
 
     /// What each footing gets in a state.
     fn shared(&self, state: State, solved: Solved) -> Result<Done, Missing> {
-        let sites = &self.waters[usize::from(state.low)];
         let mut shares = vec![FootLoad::default(); 4];
         let mut holds = vec![true; 4];
         for (corner, k) in self.feet.into_iter().enumerate() {
-            shares[k] = at_foot(sites[k], &solved.corners[corner].load);
-            holds[k] = state.base == Base::Slides
-                || footings::holds_sideways(sites[k], &shares[k], SLIPS)?;
+            let site = self.site(&state, k);
+            shares[k] = at_foot(site, &solved.corners[corner].load);
+            holds[k] =
+                state.base == Base::Slides || footings::holds_sideways(site, &shares[k], SLIPS)?;
         }
         Ok(Done {
             state,
@@ -695,18 +759,19 @@ impl<'s, 'a> Tied<'s, 'a> {
     fn handed_on(
         &self,
         frame: &Frame,
+        warm: &Ready,
         loads: &[Load; 4],
         one: &Done,
     ) -> Option<Result<Solved, String>> {
-        let low = usize::from(one.state.low);
-        let (sites, strengths) = (&self.waters[low], &self.strengths[low]);
         let mut frame = frame.clone();
         let mut last: Option<Solved> = None;
         for _ in 0..TURNS {
             let now = last.as_ref().unwrap_or(&one.solved);
             let mut less = false;
             for (c, k) in self.feet.into_iter().enumerate() {
-                match strengths[k].lowers(sites[k], &mut frame.corners[c], &now.corners[c].load) {
+                let strength = &self.strengths[k][usize::from(one.state.low[k])];
+                let site = self.site(&one.state, k);
+                match strength.lowers(site, &mut frame.corners[c], &now.corners[c].load) {
                     Lowered::No => {}
                     Lowered::Less => less = true,
                     Lowered::Lost => return Some(Err(NO_OTHER.into())),
@@ -715,7 +780,7 @@ impl<'s, 'a> Tied<'s, 'a> {
             if !less {
                 return last.map(Ok);
             }
-            match frame.solve(loads, one.state.base) {
+            match from(warm, |w| frame.solve_from(w, loads, one.state.base)) {
                 Ok(s) => last = Some(s),
                 Err(why) => return Some(Err(why)),
             }
@@ -860,7 +925,7 @@ fn worst(
     if !out.missing.is_empty() {
         return Some(out);
     }
-    let site = tied.waters[0][foot];
+    let site = tied.waters[foot][0];
     out.cases = (best.into_iter().enumerate())
         .map(|(k, best)| {
             let open = tied.cases[k].1.as_ref();
@@ -870,7 +935,7 @@ fn worst(
                         c.notes.push(AT_ITS_MOST.to_owned());
                     }
                     c.notes
-                        .push(format!("the worst of {n} states: {}", state.words()));
+                        .push(format!("the worst of {n} states: {}", tied.words(&state)));
                     c.notes.extend(left_alone(&tied.cases[k].0));
                     c.base = std::mem::take(&mut base[k]);
                     c
@@ -983,50 +1048,53 @@ const SLIDING: usize = 2;
 
 fn with(tied: &Tied, input: &Input, not_calculated: Vec<String>) -> Results {
     let loads = input.loads;
-    let feet = (0..4)
-        .map(|foot| {
-            let mut methods: Vec<MethodResult> = (STANDS.iter().enumerate())
-                .filter_map(|(m, method)| {
-                    let runs = (tied.waters.iter().enumerate())
-                        .map(|(low, sites)| {
-                            let mut site = sites[foot].clone();
-                            site.low = None;
-                            let (mut cases, mut of) = (Vec::new(), Vec::new());
-                            for (k, (done, _)) in tied.cases.iter().enumerate() {
-                                for d in done {
-                                    let state = d.state;
-                                    // (Sliding is of the frame that slides.)
-                                    let counts = usize::from(state.low) == low
-                                        && d.holds[foot]
-                                        && (m != SLIDING || state.base == Base::Slides);
-                                    if counts {
-                                        cases.push(CaseLoads {
-                                            feet: d.shares.clone(),
-                                            of_weight: Vec::new(),
-                                            ..loads.cases[k].clone()
-                                        });
-                                        of.push((k, state));
-                                    }
+    let feet = in_parallel(&[0, 1, 2, 3], |foot| {
+        let foot = *foot;
+        let mut methods: Vec<MethodResult> = (STANDS.iter().enumerate())
+            .filter_map(|(m, method)| {
+                // (The water under it high and down; the others' is in its
+                // share.)
+                let runs = [false, true]
+                    .into_iter()
+                    .filter(|low| tied.frames.iter().any(|(s, ..)| s.low[foot] == *low))
+                    .map(|low| {
+                        let mut site = tied.waters[foot][usize::from(low)].clone();
+                        site.low = None;
+                        let (mut cases, mut of) = (Vec::new(), Vec::new());
+                        for (k, (done, _)) in tied.cases.iter().enumerate() {
+                            for d in done {
+                                let state = d.state;
+                                // (Sliding is of the frame that slides.)
+                                let counts = state.low[foot] == low
+                                    && d.holds[foot]
+                                    && (m != SLIDING || state.base == Base::Slides);
+                                if counts {
+                                    cases.push(CaseLoads {
+                                        feet: d.shares.clone(),
+                                        of_weight: Vec::new(),
+                                        ..loads.cases[k].clone()
+                                    });
+                                    of.push((k, state));
                                 }
                             }
-                            let shares = SupportLoads {
-                                cases,
-                                ..loads.clone()
-                            };
-                            let input = Input {
-                                loads: &shares,
-                                ..*input
-                            };
-                            (method(&site, &input), of)
-                        })
-                        .collect();
-                    worst(tied, input, foot, runs)
-                })
-                .collect();
-            methods.push(movement_of(tied, input, foot));
-            FootResult::new(&loads.feet[foot].id, methods, loads.cases.len())
-        })
-        .collect();
+                        }
+                        let shares = SupportLoads {
+                            cases,
+                            ..loads.clone()
+                        };
+                        let input = Input {
+                            loads: &shares,
+                            ..*input
+                        };
+                        (method(&site, &input), of)
+                    })
+                    .collect();
+                worst(tied, input, foot, runs)
+            })
+            .collect();
+        methods.push(movement_of(tied, input, foot));
+        FootResult::new(&loads.feet[foot].id, methods, loads.cases.len())
+    });
     let mut frame = vec![forces(tied, input)];
     if input.foundation.frame.as_ref().is_some_and(|f| f.on_ground) {
         frame.push(bearing(tied, input));
@@ -1061,7 +1129,7 @@ fn moves(site: &Site, input: &Input) -> Method {
 
 /// How far the other pressed feet settle `foot`, m.
 fn by_others(tied: &Tied, input: &Input, foot: usize, d: &Done) -> Option<f64> {
-    let (ground, _) = tied.waters[0][foot].half_space().ok()?;
+    let (ground, _) = tied.waters[foot][0].half_space().ok()?;
     let at = |k: usize| input.loads.feet[k].position;
     Some(
         (0..4)
@@ -1083,7 +1151,7 @@ fn no_other(done: &[Done], open: &Option<String>) -> Option<String> {
 
 /// How far each footing settles and tilts in the frame.
 fn movement_of(tied: &Tied, input: &Input, foot: usize) -> MethodResult {
-    let site = tied.waters[0][foot];
+    let site = tied.waters[foot][0];
     let corner = tied.corner(foot);
     moves(site, input).run(movement::tilt, || {
         let cases = (tied.cases.iter().enumerate())
@@ -1107,7 +1175,7 @@ fn movement_of(tied: &Tied, input: &Input, foot: usize) -> MethodResult {
                                 .then(|| movement::by_others(more))
                                 .into_iter()
                                 .collect(),
-                            notes: vec![format!("the largest tilt: {}", d.state.words())],
+                            notes: vec![format!("the largest tilt: {}", tied.words(&d.state))],
                             ..Moves::default()
                         }
                     })
@@ -1185,7 +1253,8 @@ fn forces_method() -> Method {
             neutral(
                 "each value is the largest of all states (ground soft and stiff, beams cracked and \
                  uncracked, the frame sliding on its base and each base holding, the water high \
-                 and low): two of them need not act together; the axial force with the largest \
+                 and low, and high under some footings alone where it does not stand as high over \
+                 the underside of each): two of them need not act together; the axial force with the largest \
                  bending moment is given beside it",
             ),
             neutral(
@@ -1314,8 +1383,10 @@ fn forces(tied: &Tied, input: &Input) -> MethodResult {
                     }
                 }
                 if let Some((_, d)) = drawn {
-                    r.notes
-                        .push(format!("the largest bending moment: {}", d.state.words()));
+                    r.notes.push(format!(
+                        "the largest bending moment: {}",
+                        tied.words(&d.state)
+                    ));
                     r.beams = (d.solved.beams.iter().zip(BEAMS))
                         .map(|(of, (ends, _))| BeamForces {
                             feet: ends.map(|c| id(c).to_owned()),
@@ -1426,10 +1497,10 @@ fn bearing(tied: &Tied, input: &Input) -> MethodResult {
         |_| 0.0,
         || {
             let mut inputs = Vec::new();
-            let mut carries = Vec::new();
-            for sites in &tied.waters {
-                // Per beam under its first and its second half.
-                let mut of = [[f64::INFINITY; 2]; 4];
+            // With the water high and down per beam under its first and its
+            // second half.
+            let mut carries = [[[f64::INFINITY; 2]; 4]; 2];
+            for (low, of) in carries.iter_mut().enumerate() {
                 for (of, beam) in of.iter_mut().zip(&tied.frames[0].1.beams) {
                     let pressed = |from: f64, to: f64| -> f64 {
                         (beam.beds.iter())
@@ -1445,7 +1516,7 @@ fn bearing(tied: &Tied, input: &Input) -> MethodResult {
                         if beam.differ && half == 0.0 {
                             continue;
                         }
-                        let site = sites[tied.feet[c]];
+                        let site = tied.waters[tied.feet[c]][low];
                         let under =
                             (site.foundation().frame.as_ref()).map_or(0.0, |f| f.underside.si());
                         let depth = (under - site.top).max(0.0);
@@ -1457,7 +1528,6 @@ fn bearing(tied: &Tied, input: &Input) -> MethodResult {
                         }
                     }
                 }
-                carries.push(of);
             }
             let cases = (tied.cases.iter().enumerate())
                 .map(|(k, (done, open))| {
@@ -1466,7 +1536,11 @@ fn bearing(tied: &Tied, input: &Input) -> MethodResult {
                     for d in done {
                         for (b, of) in d.solved.beams.iter().enumerate() {
                             let beam = &tied.frames[0].1.beams[b];
-                            let carries = carries[usize::from(d.state.low)][b];
+                            // (By the water at the end each half is at.)
+                            let carries: [f64; 2] = std::array::from_fn(|half| {
+                                let foot = tied.feet[beam.ends[half]];
+                                carries[usize::from(d.state.low[foot])][b][half]
+                            });
                             let mut look = |most: f64, from: f64, to: f64| {
                                 let presses = (of.stations.iter())
                                     .filter(|s| s.at >= from && s.at <= to)
@@ -1476,13 +1550,9 @@ fn bearing(tied: &Tied, input: &Input) -> MethodResult {
                                     worst = Some((p / most, p, most, b, d.state));
                                 }
                             };
-                            if beam.differ {
-                                let half = beam.length() / 2.0;
-                                look(carries[0], 0.0, half);
-                                look(carries[1], half, f64::INFINITY);
-                            } else {
-                                look(carries[0], 0.0, f64::INFINITY);
-                            }
+                            let half = beam.length() / 2.0;
+                            look(carries[0], 0.0, half);
+                            look(carries[1], half, f64::INFINITY);
                         }
                     }
                     match worst {
@@ -1499,7 +1569,7 @@ fn bearing(tied: &Tied, input: &Input) -> MethodResult {
                                 value("pressure the ground carries", "", most, "Pa"),
                             ]);
                             r.notes
-                                .push(format!("the worst of the states: {}", state.words()));
+                                .push(format!("the worst of the states: {}", tied.words(&state)));
                             r.notes.extend(left_alone(done));
                         }
                         _ => {

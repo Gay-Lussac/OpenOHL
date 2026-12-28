@@ -212,7 +212,6 @@ fn every_corner_stands_in_its_own_ground() {
     }
 }
 
-const HIGHER: &str = "over the underside of one footing of the frame the water stands up to";
 const NOT_LEVEL: &str = "the water does not stand level under the foundation";
 
 fn note<'a>(r: &'a Results, words: &str) -> Option<&'a str> {
@@ -240,46 +239,38 @@ fn wet(water: [Option<f64>; 4]) -> String {
     out
 }
 
-/// Where the water stands otherwise under each footing of a frame it is said
-/// that high under one alone is left out, and what it takes off a footing. That
-/// it matters, and that the way out named finds it: with the water under one
-/// side alone the beams twist more than with it high or down under all. "The
-/// feet give" has it no other way.
+/// The largest ratio and the largest force of every method, by its id and the
+/// force's symbol.
+fn largest(r: &Results) -> std::collections::BTreeMap<String, f64> {
+    let mut out = std::collections::BTreeMap::new();
+    let feet = r.feet.iter().flat_map(|f| &f.methods);
+    for m in feet.chain(&r.frame).chain(&r.movement) {
+        for c in &m.cases {
+            assert!(c.open.is_none(), "{}: {:?}", m.id, c.open);
+            let of = c.ratio.map(|v| (m.id.to_owned(), v));
+            let forces = (c.values.iter())
+                .filter(|v| m.id == FORCES && !v.symbol.is_empty())
+                .map(|v| (v.symbol.to_owned(), v.value));
+            for (of, v) in of.into_iter().chain(forces) {
+                let most = out.entry(of).or_insert(v);
+                *most = most.max(v);
+            }
+        }
+    }
+    out
+}
+
+/// Where the water does not stand as high over the underside of each footing
+/// of a frame, it is taken high under some and down under the others, each way
+/// round: every ratio and every force is the largest of the frame with the
+/// water down in the boreholes at some of the feet, all 16 ways, and names the way it came from.
+/// So too under loads that say what the structure stood on.
 #[test]
-fn water_that_differs_under_a_frame_is_said() {
+fn a_frame_has_the_water_high_under_some_feet_alone() {
+    const SOME: &str = "water at its highest under F";
     let tied = format!("{PAD}{TIED}");
     let of = |water, stands| stood(&tied, &wet(water), &[0, 1, 2, 3], stands).unwrap();
-    let differs = [Some(0.5), Some(0.5), Some(2.2), Some(2.2)];
-    let said = of(differs, None);
-    let text = note(&said, HIGHER).unwrap();
-    assert!(text.starts_with("NOT ON THE SAFE SIDE"), "{text}");
-    assert!(
-        text.contains("1.70 m higher") && text.contains("safe once"),
-        "{text}"
-    );
-    // In the water, 2 m over the underside: 0.6 m of pad, 1.4 m of chimney, of
-    // both beams what lies over the pad, and the ground beside them, whose
-    // weight goes from 19 to 21 kN/m³ less the water's.
-    let (pad, neck, g) = (2.4 * 2.4, 0.7 * 0.7, 9.80665e3);
-    let beams = 2.0 * (1.2 - 0.35) * 0.5 * 0.8;
-    let concrete = pad * 0.6 + neck * 1.4 + beams;
-    let off = concrete * g + ((pad - neck) * 1.4 - beams) * (19e3 - 21e3 + g);
-    assert!(text.contains(&format!("{:.0} kN off", off / 1e3)), "{text}");
-    // As high under all, dry under all, and separate footings: nothing to say.
-    for water in [
-        [Some(1.2); 4],
-        [None; 4],
-        [Some(3.0), None, Some(2.6), None],
-    ] {
-        assert!(note(&of(water, None), HIGHER).is_none(), "{water:?}");
-    }
-    let apart = run(PAD, &wet(differs), &[0, 1, 2, 3]).unwrap();
-    assert!(note(&apart, HIGHER).is_none());
-    let twist = |r: &Results| {
-        let m = r.frame.iter().find(|m| m.id == FORCES).unwrap();
-        m.cases[0].value("T").unwrap()
-    };
-    let one_side = [Some(0.5), Some(0.5), None, None];
+    let levels = [Some(0.5), Some(0.5), Some(2.2), Some(2.2)];
     for soft in [None, Some(true)] {
         let stands = || {
             soft.map(|s| StandsOn {
@@ -290,14 +281,29 @@ fn water_that_differs_under_a_frame_is_said() {
                 ..StandsOn::default()
             })
         };
-        let (now, more) = (of(differs, stands()), of(one_side, stands()));
-        assert!(note(&now, HIGHER).is_some());
-        assert!(
-            twist(&more) > 1.005 * twist(&now),
-            "{soft:?}: {} {}",
-            twist(&now),
-            twist(&more)
-        );
+        let now = of(levels, stands());
+        let text = serde_json::to_string(&now).unwrap();
+        assert!(text.contains(SOME) && text.contains(", down at the underside under F"));
+        let now = largest(&now);
+        let mut most = std::collections::BTreeMap::new();
+        for ways in 0..16 {
+            // (Down is at the underside, 2.5 m deep.)
+            let some =
+                std::array::from_fn(|k| levels[k].filter(|_| ways >> k & 1 == 1).or(Some(2.5)));
+            for (of, v) in largest(&of(some, stands())) {
+                let m = most.entry(of).or_insert(v);
+                *m = m.max(v);
+            }
+        }
+        for (of, v) in &now {
+            let other = most.get(of).unwrap();
+            assert!((v - other).abs() <= 1e-5 * other.abs(), "{of}: {v} {other}");
+        }
+    }
+    // As high under all, or dry: high under all and down under all.
+    for water in [Some(1.2), None] {
+        let text = serde_json::to_string(&of([water; 4], None)).unwrap();
+        assert!(!text.contains(SOME), "{water:?}");
     }
 }
 

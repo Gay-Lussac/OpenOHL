@@ -782,6 +782,8 @@ struct Between {
     upright: Upright,
     /// Down and slope of its first and its last end per movement.
     ends: [Row; 4],
+    /// The same: the two movements it goes by, and how much.
+    on: [[(usize, f64); 2]; 4],
     /// Longer, twisted; aside and level slope at both ends.
     longer: Row,
     twisted: Row,
@@ -846,9 +848,18 @@ impl Between {
                 rest += aside[i] * aside[j].transpose() * level[(i, j)];
             }
         }
+        let on = ends.map(|end| {
+            let mut out = [(0, 0.0); 2];
+            let some = (end.iter().copied().enumerate()).filter(|(_, v)| *v != 0.0);
+            for (to, one) in out.iter_mut().zip(some) {
+                *to = one;
+            }
+            out
+        });
         Ok(Self {
             upright: Upright::new(b, fine)?,
             ends,
+            on,
             longer,
             twisted,
             aside,
@@ -863,10 +874,15 @@ impl Between {
         let ends = SVector::<f64, 4>::from_fn(|i, _| self.ends[i].dot(q));
         let (f, k) = self.upright.hold(&ends)?;
         let (mut force, mut grows) = (self.rest * q, self.rest);
+        // (Each end goes by two of the twelve movements at the most.)
         for i in 0..4 {
-            force += self.ends[i] * f[i];
-            for j in 0..4 {
-                grows += self.ends[i] * self.ends[j].transpose() * k[(i, j)];
+            for (row, one) in self.on[i] {
+                force[row] += one * f[i];
+                for j in 0..4 {
+                    for (column, other) in self.on[j] {
+                        grows[(row, column)] += one * other * k[(i, j)];
+                    }
+                }
             }
         }
         Ok((force, grows))

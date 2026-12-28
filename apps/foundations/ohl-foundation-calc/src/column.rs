@@ -292,7 +292,6 @@ pub(crate) fn notes(columns: &[Column], sites: &[Site], input: &Input) -> Vec<St
         ));
     }
     if framed {
-        out.extend(water::by_foot(sites));
         out.extend(water::in_between(sites));
     }
     out.extend(water::tilts(sites, input));

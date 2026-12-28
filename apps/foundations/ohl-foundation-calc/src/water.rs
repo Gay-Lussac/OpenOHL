@@ -15,36 +15,6 @@ use crate::column::SAID;
 use crate::footings::Held;
 use crate::site::Site;
 
-/// Said of footings that beams tie where the water does not stand as high over
-/// the underside of each: the frame has it high under all or down under all.
-pub(crate) fn by_foot(sites: &[Site]) -> Option<String> {
-    let over = |s: &Site| {
-        let depth = s.top + s.depth;
-        s.water.map_or(0.0, |w| (depth - w).max(0.0))
-    };
-    let least = sites.iter().map(over).fold(f64::INFINITY, f64::min);
-    let most = sites.iter().map(over).fold(0.0, f64::max);
-    if most - least < SAID {
-        return None;
-    }
-    let weighs = |s: &Site| Some(Held::of(s).ok()?.weight());
-    let off = (sites.iter())
-        .filter_map(|s| Some(weighs(s.low.as_deref()?)? - weighs(s)?))
-        .fold(0.0, f64::max);
-    Some(format!(
-        "NOT ON THE SAFE SIDE: over the underside of one footing of the frame the water stands up \
-         to {:.2} m higher than over another's, and the frame is calculated with it at its highest \
-         under all four or down at the underside under all four. High under some of them only is \
-         left out: it takes up to {:.0} kN off one footing and not off the next, which bends and \
-         twists the beams more and presses more on the ground; safe once it is calculated too, \
-         with a borehole at each foot, the water in some and none in the others (page Ground \
-         layers, *No water down to*: `no_water_to`), each way round. \"The feet give\" does not \
-         do that",
-        most - least,
-        off / 1e3
-    ))
-}
-
 /// Said of footings that beams tie where the water stands over their
 /// undersides: only its two ends are calculated.
 pub(crate) fn in_between(sites: &[Site]) -> Option<String> {

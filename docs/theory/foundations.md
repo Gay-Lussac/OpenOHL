@@ -1717,12 +1717,15 @@ ground that gives way in one place hands its load on.
   under one alone, though boreholes may give each its own layers. One that settles more than the others
   bends the beams with no load on the structure. Safe once the structure is solved on feet that give: those solves
   have the frame on [the ground each footing stood on](#tied-feet), soft under one and stiff under another.
-- **NOT ON THE SAFE SIDE,** and said where it is so: **water that stands higher over one footing's underside than over
-  another's.** It is at its highest under all four or down at the underside under all four, never high under some of them only. That
-  takes the weight of the water off one footing and not off the next, and bends and twists the beams more. In an invented frame with
-  the water 1.7 m higher under one side the bending moment was up to 6 % larger so, the twist 15 % and the pressure on the ground
-  10 %. Safe once it is calculated too, with a borehole at each foot and the water in some of them only, each way round. *The feet
-  give* does not do that: its loads go through the same two states of the water.
+- **Water that stands higher over one footing's underside than over another's** (5 cm and more) is taken at its highest under some of them
+  and down at the underside under the others, each way round: 16 ways with all four in the water, so 128 states instead of 16. High
+  under some only takes the weight of the water off one footing and not off the next, and bends and twists the beams more. The
+  worst counts, and a load case names the feet it came from. Tried on an invented
+  frame with the water 1.7 m higher under one side, on gravel and on clay, under 100 invented load cases: against high or low under all the
+  largest of all cases grew by up to 18 % for the pressure on the ground, 11 % for tipping and 2 % for the bending moment, and in a single case
+  by up to 50 %, 25 % and 33 %. *Conservative:* not all 16
+  ways need be possible. *The feet give* has it too: its loads go through the same ways.
+- **Where the water stands as high over all four,** it is taken to rise and fall under all of them together: high under all, or down under all.
 - **NOT ON THE SAFE SIDE,** and said for every frame in the water: **levels in between** are not calculated. The forces change
   evenly with the water until a footing starts to come up or a corner to gape, so the worst can lie between. Three load levels
   on gravel and on clay with nine levels each, against the two ends: a footing's tipping up to 7 % more, the bending moment 2 %, the

@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (foundations: water by foot under a frame)
+
+Built, in active development (not approved yet). [Theory](../theory/foundations.md#footings-tied-by-beams).
+
+- **Calculated instead of said:** where the water does not stand as high over the underside of each footing of a frame (5 cm), it is taken
+  high under some and down under the others, each way round, and the worst counts, with the feet it came from. The note that this was left out is gone.
+- **On by default, no switch.** Frames with the water as high under all have the 16 states they had.
+- **Time:** 8 times the states took 7 times as long. The load cases and the feet now go over the computer's cores and the beams are made ready
+  once: 100 load cases on 10 cores in 0.5 s, before 0.35 s with the 16 states alone, which now take 0.15 s. On one core it is
+  about 4 to 5 times the work.
+- **Put right with it:** the ground under the second half of a beam is looked at with its own water also where the ground itself is the
+  same under both halves.
+
 ## 2026-12-28 (foundations: water under pressure, water in between, a dry middle)
 
 Built, in active development (not approved yet). Notes only: no result changes. [Theory](../theory/foundations.md#separate-footings).
