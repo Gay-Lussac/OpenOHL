@@ -12,6 +12,7 @@ use std::collections::BTreeSet;
 
 use ohl_line::Line;
 use ohl_line::condition::{Calculation, Method};
+use ohl_line::local::{LocalConditions, Purpose};
 use ohl_weather::WeatherCase;
 
 use crate::not_checked::MARK;
@@ -76,6 +77,69 @@ pub fn method_words(m: Method) -> &'static str {
         Method::Fe => "finite elements",
         Method::Rs => "ruling span",
     }
+}
+
+/// The factors of `l` that a check for `purpose` in cases with wind
+/// (`wind`) and ice (`ice`) would take: the wind's, the wire ice's.
+fn factors(l: &LocalConditions, purpose: Purpose, wind: bool, ice: bool) -> [Option<f64>; 2] {
+    let w = match purpose {
+        Purpose::Strength => l.wind_static,
+        Purpose::Clearance => l.wind_clearance,
+    };
+    [w.filter(|_| wind), l.wire_ice.filter(|_| ice)]
+}
+
+/// The wind a purpose takes, in words.
+pub fn wind_words(purpose: Purpose) -> &'static str {
+    match purpose {
+        Purpose::Strength => "wind for strength",
+        Purpose::Clearance => "wind for clearances",
+    }
+}
+
+/// How many structures of `line` give a local factor `cases` would take,
+/// and the largest (1 at least).
+pub fn local_given(line: &Line, purpose: Purpose, cases: &[WeatherCase]) -> (usize, f64) {
+    let wind = cases.iter().any(|c| c.wind_pressure.si() > 0.0);
+    let ice = cases.iter().any(WeatherCase::has_ice);
+    let given = (line.structures.iter())
+        .map(|s| factors(&s.local, purpose, wind, ice))
+        .filter(|f| f.iter().any(Option::is_some));
+    given.fold((0, 1.0), |(n, largest), f| {
+        (
+            n + 1,
+            f.iter().flatten().fold(largest, |a: f64, f| a.max(*f)),
+        )
+    })
+}
+
+/// What a check that leaves the structures' local conditions out says of
+/// `cases` (none: no structure gives a factor they would take): NOT ON THE
+/// SAFE SIDE where one is above 1. `to_take`: how to have them taken, a
+/// sentence.
+pub fn local_left(
+    line: &Line,
+    purpose: Purpose,
+    cases: &[WeatherCase],
+    to_take: &str,
+) -> Option<String> {
+    let (n, largest) = local_given(line, purpose, cases);
+    if n == 0 {
+        return None;
+    }
+    let safe = if largest > 1.0 {
+        format!(
+            "NOT ON THE SAFE SIDE (local conditions not taken): a structure's local wind or ice \
+             factor is above 1 (the largest {largest}), its spans carry more than the weather \
+             cases as written. "
+        )
+    } else {
+        String::new()
+    };
+    Some(format!(
+        "{safe}local conditions not taken ({}, wire ice), {n} structure(s) give some. {to_take}",
+        wind_words(purpose)
+    ))
 }
 
 impl CheckScope {
@@ -171,6 +235,16 @@ impl CheckScope {
         .collect()
     }
 
+    /// The keys that limit a check, given and not `taken`, in words (none:
+    /// none); not its method, nor its local conditions.
+    pub fn rest(&self, taken: &[Key]) -> Option<String> {
+        let rest: Vec<String> = (self.given().into_iter())
+            .filter(|(k, _)| !taken.contains(k))
+            .map(|(_, words)| words)
+            .collect();
+        (!rest.is_empty()).then(|| rest.join(", "))
+    }
+
     /// What a check that takes `taken` alone says of the rest, each a note
     /// (nothing where the rest changes nothing): what narrows it, for more
     /// is then checked than asked; its method where a section of `line` is
@@ -178,15 +252,10 @@ impl CheckScope {
     /// those asked for (`line` none: not known here).
     pub fn not_taken(&self, line: Option<&Line>, taken: &[Key]) -> Vec<String> {
         let mut out = Vec::new();
-        let rest: Vec<String> = (self.given().into_iter())
-            .filter(|(k, _)| !taken.contains(k))
-            .map(|(_, words)| words)
-            .collect();
-        if !rest.is_empty() {
+        if let Some(rest) = self.rest(taken) {
             out.push(format!(
-                "the rule file's [check] {}: not taken by this check; it checks more than the \
-                 file asks, never less",
-                rest.join(", ")
+                "the rule file's [check] {rest}: not taken by this check; it checks more than the \
+                 file asks, never less"
             ));
         }
         if let Some(m) = self.method

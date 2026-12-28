@@ -223,14 +223,16 @@ drops a key without a word:
 |---|---|---|---|---|---|
 | `ohl zones`, Vertical and Radial clearances | taken | said | said | taken | taken |
 | Wire clearances window | taken | said | taken | taken | said |
-| `ohl line --rules`, `ohl thermal … --rules`, `ohl report wire-clearances` | said | said | said | taken | said |
+| Thermal rating window, its Clearance page | its own scope, said | its own scope, said | the case heated, said | taken | said |
+| `ohl line --rules`, `ohl thermal … --rules`, `ohl report wires` | said | said | said | taken | said |
 | `ohl ice-shedding`, Ice shedding window | taken | taken | taken | taken | reads no points |
 | Wire tensions, String checks, Internal clearances windows | taken | taken | said | said: NOT CHECKED | reads no points |
 | `ohl tensions`, `ohl strings`, `ohl internal`, `ohl lightning`, Lightning shielding window | said | said | said | said: NOT CHECKED | reads no points |
 | `ohl spot` | said | said | said | its own wire | said |
 
 - *taken*: the check does it. `local` is taken by every check but
-  `ohl thermal`, which says so.
+  `ohl thermal` and the Thermal rating window, which say so where a
+  structure gives a factor on the wind or the ice of the case heated.
 - *said*: a note names the key and what it holds: the check looks at more
   than the file asks, never at less.
 - *said: NOT CHECKED*: each section is solved by its own calculation, not by

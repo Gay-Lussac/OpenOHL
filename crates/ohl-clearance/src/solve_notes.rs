@@ -20,6 +20,8 @@
 //!   ([`strings_without_values`]);
 //! - wires before creep, or without creep data ([`before_creep`]), where
 //!   the check looks at the lowest wire;
+//! - the objects on the spans of a section solved by ruling span, which
+//!   leaves their weight out ([`without_point_loads`]), of the same checks;
 //! - sections on routes of different parameters solved under one set
 //!   ([`one_set_only`]), where the caller does not keep the worst;
 //! - what a solved section says of itself ([`of_shapes`]), with the
@@ -33,7 +35,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use ohl_line::condition::Condition;
+use ohl_line::condition::{Condition, Method};
 use ohl_line::solve::SectionShape;
 use ohl_line::{Line, Section};
 use ohl_loads::jumper_notes::wire_note;
@@ -269,11 +271,12 @@ pub fn of<'a>(
     out.extend(strings_without_values(line));
     if let (Some(calcs), Some(library)) = (check.lowest, library) {
         out.extend(before_creep(line, library, calcs));
+        out.extend(without_point_loads(line, calcs));
     }
     if !check.every_set {
         out.extend(one_set_only(line));
     }
-    out.extend(of_shapes(shapes));
+    add(&mut out, of_shapes(shapes));
     out
 }
 
@@ -766,6 +769,24 @@ pub fn before_creep(line: &Line, library: &ohl_cables::Library, calcs: &[Calc]) 
     out
 }
 
+/// The notes of a check of the lowest wire, solved by `calcs` as
+/// [`before_creep`], on the sections solved by ruling span whose spans carry
+/// objects: that method leaves their loads out. In the words of
+/// [`of_shapes`], which says it of the sections given solved (2026-12-28;
+/// before, only of those).
+pub fn without_point_loads(line: &Line, calcs: &[Calc]) -> Vec<String> {
+    let by_rs = |s: &&Section| {
+        let of = |c: &Calc| c.unwrap_or(s.calculation).method() == Method::Rs;
+        calcs.iter().any(of)
+    };
+    (line.sections.iter().filter(by_rs))
+        .filter_map(|s| {
+            let left = ohl_line::solve::point_loads_left_out(s)?;
+            Some(format!("{left} (section(s) {})", s.id))
+        })
+        .collect()
+}
+
 /// The sections of a line whose wires do not have their creep.
 struct Creepless<'a> {
     /// Computed before creep.
@@ -1035,6 +1056,35 @@ mod tests {
         }
         let words: std::collections::BTreeSet<_> = own.map(|o| rigid_in(&line, o)).into();
         assert_eq!(words.len(), own.len(), "each its own");
+    }
+
+    /// The objects a ruling-span solve leaves out are said by the section's
+    /// own calculation or a rule's, once beside the solved section's words.
+    #[test]
+    fn point_loads_left_out_by_the_ruling_span_are_said() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut line =
+            Line::load(&root.join("examples/synthetic-line/synthetic-line.ohl.json")).unwrap();
+        let rs = ohl_line::condition::Calculation::INITIAL_RS;
+        assert!(without_point_loads(&line, &[None]).is_empty());
+        let by_rule = without_point_loads(&line, &[None, Some(rs)]);
+        assert_eq!(by_rule.len(), 1, "{by_rule:?}");
+        assert!(by_rule[0].contains("point loads (L1: 55 N down)"));
+        assert!(by_rule[0].ends_with("(section(s) S1)"), "{by_rule:?}");
+        line.sections.iter_mut().for_each(|s| s.calculation = rs);
+        assert_eq!(without_point_loads(&line, &[None]), by_rule);
+        let library = ohl_cables::Library::load(&root.join("libraries/cables")).unwrap();
+        let case = ohl_weather::WeatherCase::still(
+            "hot",
+            ohl_core::units::Temperature::from_celsius(80.0),
+        );
+        let shapes: Vec<SectionShape> = ohl_line::solve::solve_line(&line, &library, &case)
+            .into_iter()
+            .map(Result::unwrap)
+            .collect();
+        let all = of(&line, Some(&library), &shapes, Check::below(&[None]));
+        let said = all.iter().filter(|n| n.contains("point loads")).count();
+        assert_eq!(said, 1, "{all:?}");
     }
 
     /// Before creep is said of a check of the lowest wire, by the section's

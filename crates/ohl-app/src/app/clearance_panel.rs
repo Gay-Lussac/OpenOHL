@@ -825,10 +825,11 @@ pub(crate) fn start_clearance_check(ctx: &egui::Context, r: &mut Ready) {
         Some(Ok(rules)) => ohl_clearance::calculation::of_rules(rules),
         _ => vec![None],
     };
+    let solved = ohl_clearance::check_scope::line_by(&m.line, r.clearances.check.method);
     r.clearances
         .ground_notes
         .extend(ohl_clearance::solve_notes::of(
-            &m.line,
+            &solved,
             Some(&m.library),
             [],
             ohl_clearance::solve_notes::Check {

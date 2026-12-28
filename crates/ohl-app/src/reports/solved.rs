@@ -466,6 +466,7 @@ impl ReportsWindow {
             checks,
             Kind::ThermalLimit,
             move |title, date| {
+                let line = ohl_clearance::check_scope::line_by(&line, run.by);
                 let inp = ohl_reports::thermal_limit::Inputs {
                     line: &line,
                     library: &library,

@@ -1,0 +1,16 @@
+# The [check] keys of a rule file and the temperature the clearances limit:
+# `ohl thermal clearance-limit` (tests/check_table.rs) and the Clearance page
+# of Checks › Thermal rating (ohl-app, thermal.rs) give the limits of
+# thermal-check.csv, every section solved by ruling span. Invented distance.
+format = "ohl-clearance-rules"
+version = 1
+name = "The [check] of a thermal limit"
+
+[check]
+sections = ["S1"]
+method = "rs"
+
+[[rule]]
+name = "ground"
+target = "ground"
+vertical = "5 m"

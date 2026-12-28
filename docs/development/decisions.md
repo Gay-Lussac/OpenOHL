@@ -127,6 +127,11 @@ window did not say `sections` and `search_distance`.
   now, with a button that takes them out. A name the line does not have ends the command with an error, as it greys Run.
 - **`ohl line`, `ohl thermal` and the wire clearance report take the method** for their clearance rules: the clearance windows and
   `ohl zones` took it already, so the same file gave other distances.
+- **The Clearance page of Thermal rating takes the method too**, and says the other keys: it has a scope of its own. The same file gives
+  the limits of `ohl thermal clearance-limit` (tested on one file). It also says now, as the command did, where a structure's local wind
+  or ice above 1 is left out of the case heated: NOT ON THE SAFE SIDE.
+- **Objects on a span solved by ruling span:** that method leaves their weight out. `ohl line --rules` with a rule's or the file's method,
+  `ohl report wires`, `ohl thermal` and their windows did not say it; they do now (NOT ON THE SAFE SIDE, with the objects named).
 - **The other checks say it.** A method not taken is NOT CHECKED (exit status 3, 0 before): the other one can give larger sags or pulls.
   What limits a check (circuits, routes, sections, cases, the search distance) is a plain note: more is checked than asked, never less.
 - **Why they do not take the method:** each of their rules can give its own calculation, or the sections theirs, and that is what their

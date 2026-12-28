@@ -25,6 +25,7 @@
 //!
 //! The model is not changed.
 
+use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -33,12 +34,15 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
-use ohl_clearance::{Rule, Target};
+use ohl_clearance::check_scope::{line_by, local_left, method_words};
+use ohl_clearance::{CheckScope, Rule, Target};
 use ohl_core::budget::CancelToken;
+use ohl_line::local::Purpose;
 use ohl_reports::thermal_limit::Drawn;
 use ohl_thermal::limit::{Governing, Limit, LimitOptions, SectionCheck, SectionLimit, Targets};
 use ohl_thermal::sections::{Conductors, Current, SectionHeat};
 use ohl_thermal::{AmbientCases, Method};
+use ohl_weather::WeatherCase;
 
 use crate::check_help as help;
 use crate::check_ui::{self, Cell, Col};
@@ -260,6 +264,8 @@ pub struct LimitRun {
     pub drawn: Vec<Option<Drawn>>,
     /// Its ground and what it covered, in words.
     pub notes: Vec<String>,
+    /// The method every section was solved by (none: each by its own).
+    pub by: Option<ohl_line::condition::Method>,
 }
 
 /// Where the search is, for the report made from it.
@@ -355,6 +361,14 @@ pub struct ThermalWindow {
     pub ground_notes: Vec<String>,
     /// What the last clearance run covered ([`RunOn::notes`]).
     pub covers: Vec<String>,
+    /// The `[check]` of the rule file whose rules the Clearance page takes:
+    /// its method is taken as `ohl thermal` does, the rest said (2026-12-28).
+    pub file_check: CheckScope,
+    /// What the last run says of it.
+    pub check_notes: Vec<String>,
+    /// What the last run's line leaves out, where the file's method made it
+    /// another than the model's ([`ohl_thermal::limit::line_notes`]).
+    by_notes: Option<Vec<String>>,
     /// The checks' surface last asked to be read for the Clearance page
     /// (read once per surface, not every frame when it cannot be).
     pub ground_read: Option<String>,
@@ -416,9 +430,37 @@ impl Default for ThermalWindow {
             rows: Default::default(),
             ground_notes: Vec::new(),
             covers: Vec::new(),
+            file_check: CheckScope::default(),
+            check_notes: Vec::new(),
+            by_notes: None,
             ground_read: None,
         }
     }
+}
+
+/// What a run of the Clearance page says of its rule file's `[check]`, the
+/// weather case `base` heated: the method taken; the rest not, for the page
+/// has a scope of its own, and never the structures' local conditions.
+fn check_notes(check: &CheckScope, line: &ohl_line::Line, base: &WeatherCase) -> Vec<String> {
+    let method = CheckScope {
+        method: check.method,
+        ..CheckScope::default()
+    };
+    let mut out = method.taken_notes(line, []);
+    out.extend(check.rest(&[]).map(|rest| {
+        format!(
+            "the rule file's [check] {rest}: not taken here; the sections of this page's own \
+             scope are checked, in the weather case heated"
+        )
+    }));
+    out.extend(local_left(
+        line,
+        Purpose::Clearance,
+        std::slice::from_ref(base),
+        "This page never takes them, nor does ohl thermal: heat a weather case with the wind and \
+         the ice of that place",
+    ));
+    out
 }
 
 /// A hash of what `parts` print.
@@ -569,6 +611,7 @@ impl ThermalWindow {
     fn asked_of(&self, model: &Model, mode: ClearanceMode) -> crate::revision::Asked {
         let a = crate::revision::Asked::nothing()
             .the("the rules", &self.rules_hash)
+            .the("the method of the rule file", &self.file_check.method)
             .the("the scope", &self.scope)
             .the(
                 "the weather case heated",
@@ -750,17 +793,29 @@ impl ThermalWindow {
         // On the scope's sections (each section on its own).
         let on = RunOn::of(model, &self.scope, Reads::Own);
         self.covers = on.notes();
+        self.check_notes = check_notes(&self.file_check, &model.line, &base);
+        self.by_notes = match line_by(&model.line, self.file_check.method) {
+            Cow::Owned(l) => {
+                let of = ohl_thermal::limit::line_notes(&l, &model.library, only.as_ref());
+                Some(of)
+            }
+            Cow::Borrowed(_) => None,
+        };
         if mode == ClearanceMode::Limit {
             self.limit_run = LimitRun {
                 base: base.name.clone(),
                 options: self.options,
                 drawn: Vec::new(),
-                notes: (self.covers.iter().chain(&self.ground_notes))
+                notes: (self.covers.iter())
+                    .chain(&self.ground_notes)
+                    .chain(&self.check_notes)
                     .cloned()
                     .collect(),
+                by: self.file_check.method,
             };
         }
-        let line = on.line(&model.line).clone();
+        let by = self.file_check.method;
+        let line = line_by(on.line(&model.line), by).into_owned();
         let library = model.library.clone();
         let ground = model.ground_for_checks();
         // The surfaces the ground rules name (read on the run's thread).
@@ -1176,8 +1231,12 @@ pub fn window(
     w: &mut ThermalWindow,
     model: &Model,
     rules: Option<&Result<Vec<Rule>, String>>,
+    check: &CheckScope,
 ) -> Out {
     w.poll();
+    if w.file_check != *check {
+        w.file_check = check.clone();
+    }
     w.see_rules(match rules {
         Some(Ok(r)) => Some(r),
         _ => None,
@@ -1678,6 +1737,16 @@ fn step_model(ui: &mut egui::Ui, w: &mut ThermalWindow, model: &Model) {
 /// The Clearance page's inputs: what to run, its range or its current.
 fn clearance_inputs(ui: &mut egui::Ui, w: &mut ThermalWindow, model: &Model) {
     let running = w.running();
+    if let Some(m) = w.file_check.method {
+        ui.label(format!(
+            "The rule file asks: every section solved by {}.",
+            method_words(m)
+        ))
+        .on_hover_text(
+            "[check] method in the rule file of Checks › Wire clearances, taken here and by ohl \
+             thermal: another method gives other sags, so another limit",
+        );
+    }
     ui.add_enabled_ui(!running, |ui| {
         ui.horizontal(|ui| {
             ui.label("Find");
@@ -1999,8 +2068,12 @@ fn results(
     // is not on the safe side (2026-12-24). On the Clearance page under the
     // head line, which counts it (2026-12-27).
     let said = if w.page == Page::Clearance {
-        let on = w.clearance_on(model);
-        ohl_thermal::limit::line_notes(&model.line, &model.library, on.as_ref())
+        let of_line = w.by_notes.clone().unwrap_or_else(|| {
+            let on = w.clearance_on(model);
+            ohl_thermal::limit::line_notes(&model.line, &model.library, on.as_ref())
+        });
+        let of_file = w.check_notes.iter().cloned();
+        of_file.chain(of_line).collect()
     } else {
         ohl_thermal::sections::not_safe_notes(&model.line, &model.library)
     };
@@ -2758,5 +2831,73 @@ impl ThermalWindow {
             .as_ref()
             .map(|k| k.1.clone())
             .unwrap_or_default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The Clearance page takes the method of the rule file's `[check]` and
+    /// says what it leaves: the limits of `ohl thermal clearance-limit` for
+    /// the same file (its test compares with the same table).
+    #[test]
+    fn the_file_gives_the_commands_limits() {
+        let model = crate::tests::synthetic();
+        let data = crate::tests::root().join("crates/ohl-cli/tests/data");
+        let set = ohl_clearance::RuleSet::load(&data.join("thermal-check.ohlr")).unwrap();
+        let of = |check: CheckScope| {
+            let names: Vec<&str> = model.cases.iter().map(|c| c.case.name.as_str()).collect();
+            let mut w = ThermalWindow {
+                base_case: names.iter().position(|n| *n == "max temperature").unwrap(),
+                file_check: check,
+                ..ThermalWindow::default()
+            };
+            w.start(&model, set.rules.clone(), &egui::Context::default());
+            let started = Instant::now();
+            while w.running() {
+                assert!(started.elapsed().as_secs() < 120, "no limits in 120 s");
+                w.poll();
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            w
+        };
+        let limits = |w: &ThermalWindow| -> Vec<(String, String)> {
+            let all = w.limits.as_ref().unwrap().as_ref().unwrap();
+            let one = |l: &SectionLimit| match &l.result {
+                Ok(Limit::At(t)) => format!("{t:.2}"),
+                // (The table gives the top of the range.)
+                Ok(Limit::AboveRange) => format!("{:.2}", w.options.max_temperature),
+                other => format!("{other:?}"),
+            };
+            all.iter().map(|l| (l.section.clone(), one(l))).collect()
+        };
+        let w = of(set.check.clone().unwrap());
+        let table = std::fs::read_to_string(data.join("thermal-check.csv")).unwrap();
+        let kept: Vec<(String, String)> = (table.lines().skip(1))
+            .map(|l| {
+                let mut c = l.split(',').map(str::to_owned);
+                (c.next().unwrap(), c.nth(1).unwrap())
+            })
+            .collect();
+        assert_eq!(limits(&w), kept);
+        let run = w.limits_run().unwrap().run;
+        let said = run.notes.join("\n");
+        assert!(said.contains("solved by ruling span"), "{said}");
+        assert!(said.contains("[check] sections (S1): not taken"), "{said}");
+        assert_eq!(run.by, Some(ohl_line::condition::Method::Rs));
+        // What the ruling span leaves out is said, though the model's own
+        // calculation does not leave it out.
+        let left = w.by_notes.as_ref().expect("another line").join("\n");
+        assert!(left.contains("point loads"), "{left}");
+        // Another method in the file: the limits are out of date.
+        let mut w = w;
+        assert_eq!(w.out_of_date(&model), None);
+        w.file_check.method = None;
+        assert!(w.out_of_date(&model).is_some());
+        // Without the method: each section by its own calculation.
+        let own = of(CheckScope::default());
+        assert_ne!(limits(&own), kept);
+        assert!(own.check_notes.is_empty() && own.by_notes.is_none());
     }
 }

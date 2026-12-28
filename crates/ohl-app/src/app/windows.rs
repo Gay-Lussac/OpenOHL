@@ -1049,7 +1049,13 @@ pub(super) fn tool_windows(
             r.thermal.ground_read.clone_from(&r.model.check_surface);
         }
     }
-    let out = crate::thermal::window(ctx, &mut r.thermal, &r.model, r.clearances.rules.as_ref());
+    let out = crate::thermal::window(
+        ctx,
+        &mut r.thermal,
+        &r.model,
+        r.clearances.rules.as_ref(),
+        &r.clearances.check,
+    );
     if let Some(spans) = out.go {
         r.go_to_all(spans);
     }

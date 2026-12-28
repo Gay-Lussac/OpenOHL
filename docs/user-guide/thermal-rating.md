@@ -203,7 +203,15 @@ section, now.
 
 The rules are the **ground and point rules** of the rule file chosen
 under Checks › Wire clearances (that apply to the weather case heated),
-against the ground and LiDAR points of the checks. **Run** (the footer;
+against the ground and LiDAR points of the checks. The file's `[check]`
+`method` is taken as `ohl thermal` takes it: the page says it above the
+settings, and the same file gives the same limits both ways (2026-12-28;
+before, the page dropped it without a word). The rest of `[check]` is not
+taken, and said in the results: the page has a scope of its own. The
+structures' local wind and ice are never taken here; where one is above 1
+and the case heated has that wind or ice, the results say NOT ON THE SAFE
+SIDE ([Who takes what of
+`[check]`](terrain.md#who-takes-what-of-check)). **Run** (the footer;
 greyed with the reason without a rule file, a section in scope or, at the
 current, an ambient case file) runs in the background with a progress bar
 and **Stop**; before it the footer says what it will do and about how
