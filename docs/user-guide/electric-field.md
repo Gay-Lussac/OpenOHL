@@ -529,6 +529,13 @@ unsafe and what makes it safe:
 - **The structures' steel off** (the default): on the safe side beside a
   structure, not at the steel — tick it where the field at the steel
   matters.
+- **The structures' steel on, equipment on a structure** (since 2026-12-28;
+  built, in active development, not approved yet): the boxes of the
+  [equipment](structure-loads.md#equipment-fixed-to-the-structure) are not in
+  the steel. The result says **NOT ON THE SAFE SIDE** and names the structures
+  where one with equipment stands on a floor of the run: the field at the
+  surface of a piece, and just beside it, is higher than computed. Do not take
+  a value near a piece from the result; assess the field there apart.
 - **Jumpers off**: not on the safe side near the structures — their field
   is missing there; keep them on.
 - **Trees, buildings and people** are not modelled: on the safe side away

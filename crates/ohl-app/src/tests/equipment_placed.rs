@@ -371,6 +371,47 @@ fn the_heights_count_it() {
     assert_eq!((same[8].as_str(), &same[7]), ("structure", &t1[7]));
 }
 
+/// The electric field with the structures' steel says that the equipment is
+/// not in it: with a structure that has some on the floor, not without.
+#[test]
+fn the_electric_field_leaves_it_out_and_says_so() {
+    let said = |model: model::Model, steel: bool| {
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(1400.0, 900.0))
+            .build_eframe(|_| App::with_model(model, None));
+        h.run();
+        let ctx = h.ctx.clone();
+        let r = h.state_mut().ready().unwrap();
+        r.electric_field.tick_only(&r.model, 0);
+        r.electric_field.set_steel(steel);
+        r.electric_field.show(r.case);
+        r.electric_field.start(&r.model, &ctx);
+        let started = std::time::Instant::now();
+        loop {
+            h.step();
+            let r = h.state_mut().ready().unwrap();
+            if let Some(res) = &r.electric_field.job.result {
+                let notes = &res.as_ref().expect("a field").field.notes;
+                return (notes.iter().filter(|n| n.contains("equipment")).cloned())
+                    .collect::<Vec<_>>();
+            }
+            assert!(started.elapsed().as_secs() < 300, "no field in 300 s");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    };
+    let with = said(project("equipment-field"), true);
+    assert_eq!(with.len(), 1, "{with:?}");
+    assert!(
+        with[0].starts_with("NOT ON THE SAFE SIDE: the equipment on 1 structure(s)"),
+        "{with:?}"
+    );
+    assert!(with[0].contains(": T2. Left out"), "{with:?}");
+    assert!(ohl_document::is_warning(&with[0]));
+    assert!(said(project("equipment-field-no-steel"), false).is_empty());
+    let none = typed_project_edited("equipment-field-none", |_| {}, |_| {});
+    assert!(said(none, true).is_empty());
+}
+
 /// The window's *Show: Equipment*: at once, per item and per structure, of a
 /// route, and again after an edit of the line.
 #[test]

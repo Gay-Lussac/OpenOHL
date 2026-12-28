@@ -485,6 +485,13 @@ Off by default; only on the tiled floor in 3D.
   real line with stick drawings (about 6 members per structure) it
   changed a profile 12 m from a mast by 0.1 %; with lattice members,
   more.
+- **Equipment** fixed to a structure (an antenna, a switch) is not in the
+  steel: **NOT ON THE SAFE SIDE** at the piece, said where a structure with
+  equipment stands on a floor of the run (since 2026-12-28). Left out are its
+  boxes at earth potential: they draw the field onto themselves, so at their
+  surface and just beside it the real field is higher. Near the ground beside
+  the structure they lower it, as the steel does. Exact: the boxes' faces as
+  conducting tiles, solved with the floor.
 - Not with the plane under each point (the steel would be solved again
   at every point) nor in 2D (said).
 

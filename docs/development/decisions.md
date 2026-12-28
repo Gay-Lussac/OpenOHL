@@ -8,6 +8,14 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-28 (electric field with the steel: the equipment left out, said)
+
+Built, in active development (not approved yet): roadmap O21.
+
+- **Electric field with the structures' steel** ([guide](../user-guide/electric-field.md#what-is-conservative-and-what-is-not)): says NOT
+  ON THE SAFE SIDE that the boxes are not in the steel, only where a structure with equipment stands on a floor of the run. Without the
+  steel nothing of a structure is computed, which is said already.
+
 ## 2026-12-28 (structure heights: with the equipment)
 
 Built, in active development (not approved yet): roadmap O21.

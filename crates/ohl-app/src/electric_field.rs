@@ -988,6 +988,7 @@ impl ElectricFieldWindow {
             ),
             steel: Vec::new(),
             steel_left_out: Vec::new(),
+            equipment_left_out: Vec::new(),
         }
     }
 
@@ -1919,9 +1920,18 @@ fn margin(ui: &mut egui::Ui, m: Option<f64>) {
 /// Gives every step the steel of `model`'s structures ([`steel_of`]).
 fn give_steel(steps: &mut [field_common::Step<ElectricField>], model: &Model) {
     let (steel, left_out) = steel_of(model);
+    let versions = model.type_versions();
+    let equipped: Vec<_> = (model.line.structures.iter())
+        .filter(|st| model.type_index.equipped(&versions, st).is_some())
+        .map(|st| electric::EquippedStructure {
+            structure: st.id.clone(),
+            at: [st.position[0], st.position[1]],
+        })
+        .collect();
     for (_, s) in steps {
         s.steel = steel.clone();
         s.steel_left_out = left_out.clone();
+        s.equipment_left_out.clone_from(&equipped);
     }
 }
 

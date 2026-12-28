@@ -954,11 +954,13 @@ pub(crate) fn project_ground(
 /// The structures' steel (`--steel`), as OHL-Design takes it: a type's
 /// members and pole at levels 2 and 3 as placed (each member's radius from
 /// its section's solid, else 5 cm), else the structure's own stick drawing
-/// (5 cm); the structures with neither (level 1) left out, by id.
+/// (5 cm); the structures with neither (level 1) left out, by id; and those
+/// with equipment, which is not in it.
 fn steel(
     model: &crate::analysis_run::ModelArgs,
     line: &ohl_line::Line,
-) -> Result<(Vec<ohl_electrical::electric::SteelMember>, Vec<String>), String> {
+    settings: &mut ohl_electrical::electric::Settings,
+) -> Result<(), String> {
     const DEFAULT_RADIUS: f64 = 0.05;
     let libs = crate::project::Libraries::resolve(
         &model.file,
@@ -969,8 +971,9 @@ fn steel(
             sections: None,
         },
     )?;
+    let mut structures = ohl_structures::StructureLibrary::default();
     let bodies = if line.structures.iter().any(|s| s.structure_type.is_some()) {
-        let structures = ohl_structures::StructureLibrary::load_dir(&libs.structures)
+        structures = ohl_structures::StructureLibrary::load_dir(&libs.structures)
             .map_err(|e| e.to_string())?;
         let sections =
             match libs.sections.clone().or_else(|| {
@@ -1012,8 +1015,16 @@ fn steel(
         } else {
             left_out.push(st.id.clone());
         }
+        let of = versions.type_of(st).and_then(|t| structures.get(t));
+        if of.is_some_and(|t| !t.equipment.is_empty()) {
+            (settings.equipment_left_out).push(ohl_electrical::electric::EquippedStructure {
+                structure: st.id.clone(),
+                at: [st.position[0], st.position[1]],
+            });
+        }
     }
-    Ok((steel, left_out))
+    (settings.steel, settings.steel_left_out) = (steel, left_out);
+    Ok(())
 }
 
 fn span_arg(text: &str, what: &str) -> Result<(String, String), String> {
@@ -1689,7 +1700,7 @@ fn electric_settings(
         ..Default::default()
     };
     if o.steel {
-        (settings.steel, settings.steel_left_out) = steel(&c.model, line)?;
+        steel(&c.model, line, &mut settings)?;
     }
     Ok(settings)
 }

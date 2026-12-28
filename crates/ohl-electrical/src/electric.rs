@@ -265,6 +265,21 @@ pub struct Charges3d {
     /// The structures' earthed steel ([`Settings::steel`]) in pieces of at
     /// most [`STEEL_PIECE`]: solved with each tiled floor it stands on.
     steel: Vec<SteelPiece>,
+    /// The structures with equipment, which is not in the steel
+    /// ([`Settings::equipment_left_out`]).
+    equipped: Vec<EquippedStructure>,
+    /// Those of them on a floor solved so far.
+    met: std::sync::Arc<std::sync::Mutex<std::collections::BTreeSet<usize>>>,
+}
+
+/// A structure with equipment fixed to it (`[[equipment]]` of its type):
+/// the boxes are not solved with its steel.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EquippedStructure {
+    /// The structure.
+    pub structure: String,
+    /// Its place in plan, m.
+    pub at: [f64; 2],
 }
 
 /// An earthed steel member of a structure (decided 2026-10-31: the steel
@@ -506,6 +521,9 @@ pub struct Settings {
     /// The structures whose steel is not known (no members: detail level
     /// 1), left out (said).
     pub steel_left_out: Vec<String>,
+    /// With the steel: the structures with equipment, whose boxes are left
+    /// out (said where one stands on a floor of the run).
+    pub equipment_left_out: Vec<EquippedStructure>,
 }
 
 /// The profiles', cuts' and volumes' reach to either side by default, m
@@ -539,6 +557,7 @@ impl Default for Settings {
             levels: Vec::new(),
             steel: Vec::new(),
             steel_left_out: Vec::new(),
+            equipment_left_out: Vec::new(),
         }
     }
 }
@@ -951,6 +970,7 @@ fn build_3d(
         match settings.ground_model {
             GroundModel::Tiled(_) => {
                 out.steel = steel_pieces(&settings.steel);
+                out.equipped.clone_from(&settings.equipment_left_out);
                 let structures: std::collections::BTreeSet<&str> =
                     settings.steel.iter().map(|m| m.structure.as_str()).collect();
                 notes.push(format!(
@@ -1804,6 +1824,7 @@ fn run_on(
         p.done
             .store(p.total.load(Ordering::Relaxed), Ordering::Relaxed);
     }
+    notes.extend(model3d.as_ref().and_then(Charges3d::equipment_note));
     Ok((
         ElectricField {
             model: settings.model,
@@ -1929,7 +1950,7 @@ impl Floor {
         ground: &dyn Fn(f64, f64) -> f64,
     ) -> Result<Self, String> {
         let panels = floor_panels(frame, t0, across, floor, ground);
-        let steel = steel_on(&panels, &charges.steel);
+        let steel = charges.steel_on(&panels);
         let (sigma, steel_q) = solve_floor(&panels, &steel, charges)?;
         Ok(Self {
             panels,
@@ -1970,7 +1991,7 @@ impl Floor {
                 panels.push(panel(&place, t, s, tile));
             }
         }
-        let steel = steel_on(&panels, &charges.steel);
+        let steel = charges.steel_on(&panels);
         let (sigma, steel_q) = solve_floor(&panels, &steel, charges)?;
         Ok(Self {
             panels,
@@ -2015,7 +2036,7 @@ impl Floor {
             .iter()
             .map(|&(a, b)| panel(&place, a, b, tile))
             .collect();
-        let steel = steel_on(&panels, &charges.steel);
+        let steel = charges.steel_on(&panels);
         let (sigma, steel_q) = solve_floor(&panels, &steel, charges)?;
         Ok(Self {
             panels,
@@ -2333,12 +2354,48 @@ fn floor_panels(
     out
 }
 
-/// The pieces of `steel` standing on the floor of `panels` (their middle
-/// within its extent in plan).
-fn steel_on(panels: &[Panel], steel: &[SteelPiece]) -> Vec<SteelPiece> {
-    if steel.is_empty() || panels.is_empty() {
-        return Vec::new();
+impl Charges3d {
+    /// The pieces of the steel standing on the floor of `panels` (their
+    /// middle within its extent in plan); the structures with equipment there
+    /// are kept for [`Self::equipment_note`].
+    fn steel_on(&self, panels: &[Panel]) -> Vec<SteelPiece> {
+        if (self.steel.is_empty() && self.equipped.is_empty()) || panels.is_empty() {
+            return Vec::new();
+        }
+        let on = within(panels);
+        let there = (self.equipped.iter().enumerate()).filter(|(_, e)| on(&e.at));
+        (self.met.lock().unwrap_or_else(|e| e.into_inner())).extend(there.map(|(k, _)| k));
+        let on_it = |s: &&SteelPiece| on(&[s.mid()[0], s.mid()[1]]);
+        self.steel.iter().filter(on_it).copied().collect()
     }
+
+    /// That the equipment of the structures on the floors solved is not in
+    /// their steel; none: no such structure.
+    fn equipment_note(&self) -> Option<String> {
+        let met = self.met.lock().unwrap_or_else(|e| e.into_inner());
+        let shown: Vec<&str> = (met.iter().take(10))
+            .map(|&k| self.equipped[k].structure.as_str())
+            .collect();
+        (!met.is_empty()).then(|| {
+            format!(
+                "NOT ON THE SAFE SIDE: the equipment on {} structure(s) is not in the earthed \
+                 steel: {}{}. Left out: its boxes at earth potential. Why it can be unsafe: the \
+                 field at the surface of a piece, and just beside it, is higher than computed \
+                 here. To make it safe: do not take a value near a piece from this result; assess \
+                 the field there apart, or keep people away from it",
+                met.len(),
+                shown.join(", "),
+                match met.len() - shown.len() {
+                    0 => String::new(),
+                    n => format!(" and {n} more"),
+                }
+            )
+        })
+    }
+}
+
+/// Whether a place in plan lies within the extent of `panels`.
+fn within(panels: &[Panel]) -> impl Fn(&[f64; 2]) -> bool + use<> {
     let mut lo = [f64::INFINITY; 2];
     let mut hi = [f64::NEG_INFINITY; 2];
     for p in panels {
@@ -2349,14 +2406,7 @@ fn steel_on(panels: &[Panel], steel: &[SteelPiece]) -> Vec<SteelPiece> {
             }
         }
     }
-    steel
-        .iter()
-        .filter(|s| {
-            let m = s.mid();
-            (0..2).all(|k| m[k] >= lo[k] && m[k] <= hi[k])
-        })
-        .copied()
-        .collect()
+    move |m| (0..2).all(|k| m[k] >= lo[k] && m[k] <= hi[k])
 }
 
 /// Per frequency of the line's charges, a charge for each unknown.
@@ -2788,7 +2838,19 @@ mod tests {
             points: vec![[-100.0, y2, z2], [100.0, y2, z2]],
             radius: r2,
         }]);
+        // Equipment on a structure on the floor is said, not beyond it.
+        let at = |structure: &str, at| EquippedStructure {
+            structure: structure.into(),
+            at,
+        };
+        assert_eq!(m.equipment_note(), None);
+        m.equipped = vec![at("T9", [2000.0, 0.0])];
+        Floor::solve(&m, frame, 0.0, 20.0, &floor, &ground).unwrap();
+        assert_eq!(m.equipment_note(), None);
+        m.equipped.push(at("T2", [30.0, 5.0]));
         let with = Floor::solve(&m, frame, 0.0, 20.0, &floor, &ground).unwrap();
+        let said = m.equipment_note().unwrap();
+        assert!(said.contains("on 1 structure(s) is not in the earthed steel: T2. Left"));
         assert_eq!(with.steel_pieces(), 67);
         // 2D: the bar's charge from zero potential on it.
         let p = |a: (f64, f64), b: (f64, f64)| {
