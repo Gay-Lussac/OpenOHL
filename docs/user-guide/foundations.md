@@ -227,6 +227,8 @@ same gravel.
   four or low under all four. High under some only is **not calculated, NOT ON THE SAFE SIDE**. To look at it, copy the ground, put a
   borehole at each foot, give some of them their `water` and the others `no_water_to`, deeper than the footings, and calculate
   again, each way round. *The feet give* does not replace this.
+- *With no level in between*: the same states know the water only at its highest and down at the underside. A footing about to come
+  up can make a level between them the worst. Calculate again with the water at two or three levels in between.
 - A norm plugin that does not know frames gives no pass: the beams are listed as not judged.
 
 **Not calculated** names the value a method misses. Lines starting with **NOT
@@ -438,10 +440,12 @@ Each foot is then calculated in the layers and the water straight below it, and 
 per foot. A layer ends where its underside meets the one above. The surface needs its own `slope` for
 that (0 deg: level). [How it is calculated](../theory/foundations.md#what-is-calculated).
 
-One thing is said of the water and **not calculated, NOT ON THE SAFE SIDE** ([why](../theory/foundations.md#separate-footings)):
+Two things are said of the water and **not calculated, NOT ON THE SAFE SIDE** ([why](../theory/foundations.md#separate-footings)):
 
 - *The water does not stand level under the foundation*: one side is lifted more. Under a slab that can be a lot, also where its middle
   is dry. Add the moment (and the lift, if one is given) to the loads.
+- *… holds water back*: gravel under clay can have water under pressure. The note says how high it must stand to lift the foundation.
+  Have the level measured in that layer, and give a `depth` of the groundwater that is no lower.
 
 A layer may also give `undrained_strength`, `stiffness` (in one-dimensional
 compression) and `poisson_ratio` (a plain number, drained ground): both in every layer under

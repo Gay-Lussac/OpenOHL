@@ -400,6 +400,57 @@ fn water_on_a_slope_that_falls_some_way_is_said() {
     }
 }
 
+/// Levels between the highest and the underside: said for a frame in the
+/// water, not where all is dry, the water lies below the underside, or no beams
+/// tie the footings.
+#[test]
+fn water_in_between_is_said_for_a_frame() {
+    const BETWEEN: &str = "with no level in between";
+    let tied = format!("{PAD}{TIED}");
+    let of = |foundation: &str, water| run(foundation, &wet([water; 4]), &[0, 1, 2, 3]).unwrap();
+    assert!(note(&of(&tied, Some(0.5)), BETWEEN).is_some());
+    for (foundation, water) in [(tied.as_str(), None), (&tied, Some(2.6)), (PAD, Some(0.5))] {
+        assert!(note(&of(foundation, water), BETWEEN).is_none());
+    }
+}
+
+/// Clay over gravel close under the pad, the water in the clay: that the water
+/// in the gravel can press is said, with what the foundation and the clay below
+/// it hold down by hand. Not where the water given is the gravel's, the clay
+/// ends far below, or nothing holds water back.
+#[test]
+fn water_under_pressure_below_a_tight_layer_is_said() {
+    const PRESSED: &str = "holds water back";
+    let clay = |to: &str, water: &str| {
+        SAND.replace("depth = \"2 m\"", &format!("depth = \"{water} m\""))
+            .replace(
+                "[[layer]]\n",
+                &format!(
+                    "[[layer]]\n    name = \"Clay\"\n    to = \"{to} m\"\n    weight = \"17 \
+                 kN/m3\"\n    weight_saturated = \"18 kN/m3\"\n    undrained_strength = \"50 \
+                 kPa\"\n    stiffness = \"5 MPa\"\n    poisson_ratio = 0.35\n    [[layer]]\n"
+                ),
+            )
+    };
+    let r = run(PAD, &clay("4", "1"), &[0, 1, 2, 3]).unwrap();
+    let text = note(&r, PRESSED).unwrap();
+    let (pad, neck, g) = (2.4 * 2.4, 0.7 * 0.7, 9.80665);
+    let on = (pad * 0.6 + neck * 2.2) * 2.4 * g + (pad - neck) * 1.9 * 17.0;
+    let up = (on / pad + 1.5 * 17.0) / g - 4.0;
+    assert!(
+        text.contains(&format!("{up:.1} m above the surface")) && text.contains("from 4.0 m down"),
+        "{up}: {text}"
+    );
+    let slab = PAD.replace("[footing]", "[slab]").replace("2.4 m", "9 m");
+    let of = |foundation: &str, ground: &str| {
+        note(&run(foundation, ground, &[0, 1, 2, 3]).unwrap(), PRESSED).is_some()
+    };
+    assert!(of(&slab, &clay("8", "1")));
+    for ground in [clay("4", "4.2"), clay("8", "1"), SAND.to_owned()] {
+        assert!(!of(PAD, &ground), "{ground}");
+    }
+}
+
 /// With real beams on the slope: a result for everything, and no better than
 /// on level ground.
 #[test]

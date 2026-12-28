@@ -293,8 +293,10 @@ pub(crate) fn notes(columns: &[Column], sites: &[Site], input: &Input) -> Vec<St
     }
     if framed {
         out.extend(water::by_foot(sites));
+        out.extend(water::in_between(sites));
     }
     out.extend(water::tilts(sites, input));
+    out.extend(water::pressed(sites, input));
     out.extend(of_boreholes(columns, input));
     // (Farther out than their feet, of which that is said.)
     let feet = columns

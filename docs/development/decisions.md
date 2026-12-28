@@ -8,7 +8,7 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
-## 2026-12-28 (foundations: water that is not level under a dry middle)
+## 2026-12-28 (foundations: water under pressure, water in between, a dry middle)
 
 Built, in active development (not approved yet). Notes only: no result changes. [Theory](../theory/foundations.md#separate-footings).
 
@@ -16,6 +16,9 @@ Built, in active development (not approved yet). Notes only: no result changes. 
   case that matters. A dry place now counts as water at the underside, the corners are looked at too, and the note gives a lift
   beside the moment, both on the high side.
 - **The way a slope falls to not given** is no longer taken for *level*: the worst of all ways is given.
+- **Water under pressure below a tight layer** is said where the ground given has a reason for it: a layer with an undrained strength
+  over one without, close under the foundation, the groundwater given not below it. Not on every result.
+- **Levels of the water in between** are said for every frame in the water: its worst can lie there.
 
 ## 2026-12-28 (the jumpers' loads: said with the wires listed, the weight spans and the line parameters)
 

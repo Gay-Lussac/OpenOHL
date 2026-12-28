@@ -45,6 +45,86 @@ pub(crate) fn by_foot(sites: &[Site]) -> Option<String> {
     ))
 }
 
+/// Said of footings that beams tie where the water stands over their
+/// undersides: only its two ends are calculated.
+pub(crate) fn in_between(sites: &[Site]) -> Option<String> {
+    let over = |s: &Site| s.water.map_or(0.0, |w| s.top + s.depth - w);
+    (sites.iter().any(|s| over(s) >= SAID)).then(|| {
+        "NOT ON THE SAFE SIDE: the frame is calculated with the water at its highest and down at \
+         the underside, and with no level in between: there a footing can be about to come up while \
+         the beams still get most of its load, and they are twisted more or a footing tips sooner \
+         than at either end; safe once it is calculated too with the water at some levels in \
+         between (page Ground layers, *Its depth*: `[water] depth`, *Groundwater at*: \
+         `water` of the boreholes)"
+            .into()
+    })
+}
+
+/// Said where a layer that holds water back lies over one that does not, near
+/// the underside: in the lower one the water can stand under pressure. (What
+/// has an undrained strength given counts as such a layer. Water given below it
+/// is that of the lower one: nothing to say.)
+pub(crate) fn pressed(sites: &[Site], input: &Input) -> Option<String> {
+    if input.foundation.embedded.is_some() {
+        return None;
+    }
+    let of = |site: &Site| {
+        let deep = site.top + site.depth;
+        let [b, l] = site.plan;
+        let ground = &site.ground;
+        let stands = ground.water_taken(f64::INFINITY).depth?;
+        let mut top = 0.0;
+        let mut found = None;
+        for two in ground.layers.windows(2) {
+            let to = two[0].to?.si();
+            let (tight, below) = (&two[0], &two[1]);
+            // (Ends at once where it is not there.)
+            let there = to > top && below.to.is_none_or(|t| t.si() > to);
+            if there
+                && tight.undrained_strength.is_some()
+                && below.undrained_strength.is_none()
+                && stands < to
+                && to <= deep + b.max(l)
+            {
+                found = Some((tight.name.clone(), below.name.clone(), to));
+            }
+            top = to;
+        }
+        let (tight, below, to) = found?;
+        // What has to be lifted, dry: the foundation with what lies on it, and
+        // the ground between it and the lower layer.
+        let lifts = (|| {
+            let dry = site.low.as_deref().unwrap_or(site);
+            let on = Held::of(dry).ok()?.weight() / (b * l);
+            let stress = |z| ground.effective_stress(z, None).ok();
+            let from = to.max(deep);
+            let under = stress(from)? - stress(deep)?;
+            Some((on + under) / WATER.si() - from)
+        })();
+        Some((lifts, tight, below, to))
+    };
+    // (Where it takes the least.)
+    let (lifts, tight, below, to) = (sites.iter().filter_map(of)).min_by(|a, b| {
+        let of = |v: Option<f64>| v.unwrap_or(f64::INFINITY);
+        of(a.0).total_cmp(&of(b.0))
+    })?;
+    let takes = lifts.map_or(String::new(), |up| {
+        format!(
+            " With no load on it that takes water standing {:.1} m {} the surface, with a leg \
+             that pulls less.",
+            up.abs(),
+            if up < 0.0 { "below" } else { "above" }
+        )
+    });
+    Some(format!(
+        "NOT ON THE SAFE SIDE: {tight} holds water back, and in {below} below it, from {to:.1} m \
+         down, the water can stand under pressure, higher than the groundwater given: it then lifts \
+         the foundation, or the open pit before it is built, from below. That is not \
+         calculated.{takes} Safe once the level is measured in that layer and the groundwater \
+         given is no lower"
+    ))
+}
+
 /// The water over a foundation's underside, taken in the calculation as in the
 /// middle all over.
 #[derive(Debug, Clone, Copy, PartialEq)]

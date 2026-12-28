@@ -1019,6 +1019,19 @@ second. *Conservative.*
 - *Conservative:* the pressure of the water that stands on top of the pad is not taken off that moment.
 - **The way a slope falls to not given:** the water goes along with the surface all the same. It is looked at falling 16 ways and
   towards a corner, and the largest moment is given.
+- **NOT ON THE SAFE SIDE,** and said where the ground given has a reason for it: **water under pressure below a tight layer.** Clay
+  holds water back, and in gravel below it the water can stand higher than the groundwater given. It then lifts the
+  foundation with the clay that is left under it. Not calculated. Said where a layer with an undrained strength ends above one
+  without, no deeper than the underside and once the longer side below it, and the groundwater given stands in or over the tight
+  layer (below it, it is the lower layer's own). The result says how high the water must stand for that with no load on the
+  foundation: with its weight \\(W\\) and that of the ground on it, both dry, over the area \\(A\\), and the weight per volume \\(\gamma\\)
+  of the ground from the underside \\(D\\) down to the end of the tight layer \\(D_t\\), as high over the surface as
+
+\\[ h = \frac{1}{\gamma_w} \left( \frac{W}{A} + \gamma \, (D_t - D) \right) - D_t \\]
+
+  A leg that pulls needs less. So does the open pit: there only the clay left below it holds the water down. Safe once the level is
+  measured in the lower layer and the groundwater given is no lower. Where a tight layer has no undrained strength
+  given the program cannot know it, and says nothing: ask the ground report.
 
 **Cast against the ground or filled again.** The pit above a pad is always filled
 again. `[footing.fill]` gives the fill's own weight and friction angle: its weight
@@ -1710,6 +1723,11 @@ ground that gives way in one place hands its load on.
   the water 1.7 m higher under one side the bending moment was up to 6 % larger so, the twist 15 % and the pressure on the ground
   10 %. Safe once it is calculated too, with a borehole at each foot and the water in some of them only, each way round. *The feet
   give* does not do that: its loads go through the same two states of the water.
+- **NOT ON THE SAFE SIDE,** and said for every frame in the water: **levels in between** are not calculated. The forces change
+  evenly with the water until a footing starts to come up or a corner to gape, so the worst can lie between. Three load levels
+  on gravel and on clay with nine levels each, against the two ends: a footing's tipping up to 7 % more, the bending moment 2 %, the
+  twist a quarter to a half more where it was small (7 kN·m), the pull and the pressure on the ground no more. Safe
+  once it is calculated with the water at some levels in between too.
 - **NOT ON THE SAFE SIDE:** shrinkage and creep of the beams.
 - The ground beside the footings, which beams partly take the place of, is not counted. *Conservative:*
   against a pull no friction on the pad's sides over the width of the beams, at any depth.
