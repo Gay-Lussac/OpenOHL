@@ -8,6 +8,13 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (isoclearance lines on a drawing: the wires they leave out are named)
+
+Built, in active development (not approved yet). Words only: no line changes. [Guide](../user-guide/drawings.md#isoclearance-lines).
+
+- `ohl drawing` with isoclearance lines did not print what their solves left out. A section not solved has no lines, and the ground under it looked clear. The command names it
+  now under the number of lines. `ohl lidar vegetation` did so already.
+
 ## 2026-12-29 (danger trees in the window: what was not looked at is said)
 
 Built, in active development (not approved yet). Words only: no result changes. [Guide](../user-guide/vegetation.md).

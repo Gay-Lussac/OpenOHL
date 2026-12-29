@@ -143,3 +143,44 @@ fn isoclearance_lines_on_the_drawing() {
     assert!(dxf.contains("\n  8\nOHL_ISOCLEARANCE\n"));
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// The isoclearance lines on a drawing are made without a section that does
+/// not solve: said under them, not only for its wires (2026-12-29).
+#[test]
+fn isoclearance_lines_say_what_they_leave_out() {
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-drawing-iso-left-{}", std::process::id())),
+    );
+    std::fs::create_dir_all(&dir).unwrap();
+    let text = std::fs::read_to_string(example("synthetic-line.ohl.json")).unwrap();
+    let mut line: serde_json::Value = serde_json::from_str(&text).unwrap();
+    // So slack that it does not solve.
+    line["sections"][0]["stringing"]["horizontal_tension"] = 100.0.into();
+    let file = dir.join("slack.ohl.json");
+    std::fs::write(&file, line.to_string()).unwrap();
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
+        .arg("drawing")
+        .arg(&file)
+        .arg("--library")
+        .arg(root.join("libraries/cables"))
+        .arg("--terrain")
+        .arg(example("synthetic-survey.csv"))
+        .arg("--weather")
+        .arg(example("weather-cases.ohlwc"))
+        .args(["--case", "max temperature", "--route", "main"])
+        .args(["--format", "svg", "--isoclearance-interval", "5"])
+        .args(["--isoclearance-max", "25", "--out"])
+        .arg(dir.join("sheets"))
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&out.stdout);
+    let below = (said.lines().skip_while(|l| !l.starts_with("isoclearance:"))).skip(1);
+    assert!(
+        below
+            .take_while(|l| l.starts_with("  "))
+            .any(|l| l.contains("NOT CHECKED, NOT ON THE SAFE SIDE") && l.contains("S1")),
+        "{said}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}

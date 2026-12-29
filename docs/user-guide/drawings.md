@@ -246,7 +246,9 @@ them) — is 0, 5, 10 … m, up to `--isoclearance-max` (40 m), on a
 coloured by its clearance (red at 0 to green at the top line) and titled
 `isoclearance 10 m`, on its own layer **`OHL_ISOCLEARANCE`** (SVG
 `class="OHL_ISOCLEARANCE"`), in the sheets and the plan's model space. It
-needs the ground (`--terrain`, `--lidar` or `--pointcloud`). In the
+needs the ground (`--terrain`, `--lidar` or `--pointcloud`). A wire that
+could not be solved has no lines: the command names it under their number, as
+*NOT CHECKED, NOT ON THE SAFE SIDE* (since 2026-12-29). In the
 desktop application the export draws the lines of the last
 Checks › Vegetation run that computed them. See [Vegetation and danger
 trees](vegetation.md).

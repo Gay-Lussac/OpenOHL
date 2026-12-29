@@ -4324,6 +4324,10 @@ fn isoclearance_lines(
                 iso.max_level,
                 t.elapsed()
             );
+            // (A wire not solved has no lines: what the solves left out.)
+            for n in &positions.notes {
+                println!("  {n}");
+            }
             found
                 .contours
                 .into_iter()
