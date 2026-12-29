@@ -80,7 +80,9 @@ measured in plan from each span's chord). It is widened by itself to what
 the check looks at: the largest distance any wire needs at its voltage
 (or the tallest tree's fall), and how far the wires hang or swing from
 their chords in the positions checked (since 2026-12-25). A windy case
-or a larger distance therefore reads more points.
+or a larger distance therefore reads more points. They are checked as they
+are read, a million at a time (since 2026-12-29), so the memory a run takes
+does not grow with the density of the survey.
 
 ### 4. Grow-in: too close now or after growth
 

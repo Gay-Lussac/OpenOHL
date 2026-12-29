@@ -16229,6 +16229,10 @@ of a route at 160 points a m²):
     `ohl lidar vegetation` checks: written and read a piece at a time since
     2026-12-29, the same files (built, in active development, not approved
     yet; [measured](docs/development/performance.md#files-for-maps-and-the-tree-check-of-ohl-2026-12-29));
+  - [x] the window *Vegetation and danger trees* held every point along the
+    routes checked (16 bytes each): checked as they are read since
+    2026-12-29, with the same results (built, in active development, not
+    approved yet);
   - [ ] the coarsest level of detail has ten times the points, so the 3D
     view reaches less far with the same number: 124 squares of 256 m
     instead of 407 from 600 m up. One or two coarser levels more; a change

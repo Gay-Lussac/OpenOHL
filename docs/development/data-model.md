@@ -2756,6 +2756,14 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   `found_points::FoundPoints` holds `Report::grow` and `Report::fall`, shared
   with the drawing; `found_points::Paired` reads both as the work sites'
   findings. A saved run and every report are as before.
+- **The points of the tree check a batch at a time** (2026-12-29;
+  derived, never stored): `ohl_io::vegetation_batches::check(check,
+  &Batches { source, area, classes, origin, ground, size, limit, cancel })`
+  reads the points and gives them to `VegetationCheck::visit_parallel`,
+  `size` at most held, each a `Point` (whole millimetres from `origin`,
+  its class; `millimetres`, `metres`). The window
+  (`ohl-app/src/vegetation.rs`, 2²⁰ points) and `ohl lidar vegetation`
+  (2²² points, beyond its 16 million held) both use it.
 - **Point rules a stretch at a time** (2026-12-27; derived, never stored):
   `ohl_clearance::stretches` — `PointRules::of(rules, case, wires, targets)`
   and `check(rules, wires, stretch)` for each `Stretch` (`feed`: its points

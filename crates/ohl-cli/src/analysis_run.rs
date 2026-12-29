@@ -21,6 +21,7 @@ use ohl_clearance::wirefit::{FitParams, WireCollector};
 use ohl_clearance::{Wire, wires_of};
 use ohl_core::budget::Budget;
 use ohl_core::text::csv_field;
+use ohl_io::vegetation_batches::{self, Batches, Point, metres, millimetres};
 use ohl_line::Line;
 use ohl_line::solve::SectionShape;
 use ohl_weather::{WeatherCase, WeatherCases};
@@ -1375,17 +1376,13 @@ fn work_sites(
     Ok(())
 }
 
-/// A vegetation point: whole millimetres from the first structure, and its
-/// class.
-type VegetationPoint = ([i32; 3], u8);
-
 /// What the vegetation check goes through.
 struct VegetationRead {
     /// The vegetation points, held while they are few
     /// ([`VegetationArgs::held_points`]); none: more, read again when they
     /// are checked, a batch at a time (2026-12-28: held, their memory grew
     /// with the survey).
-    points: Option<Vec<VegetationPoint>>,
+    points: Option<Vec<Point>>,
     /// How many there are, held or not.
     count: usize,
     /// The ground made of the ground points.
@@ -1432,7 +1429,6 @@ pub fn vegetation(a: VegetationArgs) -> Result<Verdict, String> {
         .for_each(|&c| is_ground[c as usize] = true);
     // Points kept in memory as whole millimetres from the first structure.
     let origin = line.structures.first().map_or([0.0; 3], |s| s.position);
-    let mm = |v: f64, k: usize| ((v - origin[k]) * 1000.0).round() as i32;
     use ohl_clearance::rules::Requirement;
     let fixed = |r: &Option<Requirement>| match r {
         Some(Requirement::Fixed(d)) => Some(*d),
@@ -1502,7 +1498,6 @@ pub fn vegetation(a: VegetationArgs) -> Result<Verdict, String> {
     // the check looks from any wire in any position, by the largest
     // distances required at the wires' voltages (2026-12-25; before, the
     // search distance alone).
-    let at = |v: i32, k: usize| v as f64 / 1000.0 + origin[k];
     let read = |width: f64, near: &mut dyn FnMut([f64; 2])| -> Result<VegetationRead, String> {
         let (mut points, mut count) = (Some(Vec::new()), 0usize);
         let mut ground = ohl_lidar::LowestPerCell::new(Some(1.0));
@@ -1516,8 +1511,9 @@ pub fn vegetation(a: VegetationArgs) -> Result<Verdict, String> {
                     ground.add(x, y, z);
                 }
                 if is_veg[c as usize] {
-                    let p = [mm(x, 0), mm(y, 1), mm(z, 2)];
-                    near([at(p[0], 0), at(p[1], 1)]);
+                    let p = millimetres([x, y, z], origin);
+                    let [px, py, _] = metres(p, origin);
+                    near([px, py]);
                     count += 1;
                     match &mut points {
                         Some(held) if held.len() < a.held_points => held.push((p, c)),
@@ -1648,53 +1644,28 @@ pub fn vegetation(a: VegetationArgs) -> Result<Verdict, String> {
         terrain,
         width,
     } = found;
-    let mut go = |points: &[VegetationPoint], budget: &Budget| {
-        let point = |(p, c): &VegetationPoint| (at(p[0], 0), at(p[1], 1), at(p[2], 2), *c);
-        check.visit_parallel(terrain.as_ref(), points, point, budget)
-    };
     match held {
-        Some(points) => go(&points, &budget)?,
-        None => {
-            // The exit clause of the run holds for the checks together, and
-            // one that fails ends the reading.
-            let limit = Duration::from_secs(a.time_limit);
-            let stop = ohl_core::budget::CancelToken::new();
-            let mut spent = Duration::ZERO;
-            let mut failed = None;
-            let mut check_batch = |batch: &mut Vec<VegetationPoint>| {
-                let started = Instant::now();
-                let left = Budget::new().time_limit(limit.saturating_sub(spent));
-                if let Err(e) = go(batch, &left) {
-                    failed.get_or_insert(e);
-                    stop.cancel();
-                }
-                spent += started.elapsed();
-                batch.clear();
+        Some(points) => {
+            let point = |(p, c): &Point| {
+                let [x, y, z] = metres(*p, origin);
+                (x, y, z, *c)
             };
-            let size = VEGETATION_BATCH.min(a.held_points.max(1));
-            let mut batch = Vec::with_capacity(size);
-            let read = source.visit(
-                Some(&ohl_lidar::Corridor::along_spans(&line, width)),
-                Some(&classes),
-                // (The checks run between the points read.)
-                &Budget::new()
-                    .time_limit(READING_LIMIT + limit)
-                    .cancel_token(stop.clone()),
-                &mut |x, y, z, c| {
-                    batch.push(([mm(x, 0), mm(y, 1), mm(z, 2)], c));
-                    if batch.len() == size {
-                        check_batch(&mut batch);
-                    }
-                },
-            );
-            if read.is_ok() {
-                check_batch(&mut batch);
-            }
-            if let Some(e) = failed {
-                return Err(e);
-            }
-            read?;
+            check.visit_parallel(terrain.as_ref(), &points, point, &budget)?;
         }
+        // The exit clause of the run holds for the checks together.
+        None => vegetation_batches::check(
+            &mut check,
+            &Batches {
+                source: source.as_ref(),
+                area: &ohl_lidar::Corridor::along_spans(&line, width),
+                classes: &classes,
+                origin,
+                ground: terrain.as_ref(),
+                size: VEGETATION_BATCH.min(a.held_points.max(1)),
+                limit: Duration::from_secs(a.time_limit),
+                cancel: ohl_core::budget::CancelToken::new(),
+            },
+        )?,
     }
     let (points, work) = (check.points, check.work);
     for w in check.warnings() {

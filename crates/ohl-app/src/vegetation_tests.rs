@@ -1674,3 +1674,189 @@ fn vegetation_rendered_for_review() {
     }
     std::fs::remove_dir_all(file.parent().unwrap()).ok();
 }
+
+/// The synthetic project with invented trees along every span of every
+/// route, a ground point every 5 m, none in some places.
+fn forest_everywhere(name: &str) -> std::path::PathBuf {
+    let first = crate::tests::synthetic_project(name);
+    let file = first.sources.file.clone();
+    let near = ohl_lidar::Corridor::along_spans(&first.line, 45.0);
+    let at: Vec<[f64; 3]> = first.line.structures.iter().map(|s| s.position).collect();
+    drop(first);
+    let (lo, hi) = near.bounds().unwrap();
+    let steps = |k: usize| ((hi[k] - lo[k]) / 5.0) as u32;
+    // The height of the nearest structure's foot.
+    let foot = |x: f64, y: f64| {
+        let d = |p: &[f64; 3]| (p[0] - x).hypot(p[1] - y);
+        at.iter().min_by(|a, b| d(a).total_cmp(&d(b))).unwrap()[2]
+    };
+    let mut points = Vec::new();
+    let mut add = |x: f64, y: f64, z: f64, class: u8| {
+        points.push(ohl_lidar::LidarPoint {
+            x,
+            y,
+            z,
+            class,
+            intensity: 0,
+            return_number: 1,
+            number_of_returns: 1,
+        });
+    };
+    for i in 0..steps(0) {
+        for j in 0..steps(1) {
+            let (x, y) = (lo[0] + 5.0 * f64::from(i), lo[1] + 5.0 * f64::from(j));
+            if !near.contains(x, y) {
+                continue;
+            }
+            let z = foot(x, y);
+            if (i / 12 + j / 9) % 5 != 0 {
+                add(x, y, z, 2);
+            }
+            if (i * 7 + j * 13) % 5 < 2 {
+                let h = 4.0 + f64::from((i * 31 + j * 17) % 23);
+                add(x + 1.2, y + 0.7, z + h, 5);
+                // (Two in one place, of two classes.)
+                add(x + 1.2, y + 0.7, z + h, 4);
+                add(x + 2.3, y - 1.1, z + 0.7 * h, 5);
+            }
+        }
+    }
+    ohl_pointcloud::Store::open(&file)
+        .unwrap()
+        .import_points(
+            "invented trees",
+            "",
+            None,
+            64.0,
+            0.001,
+            points,
+            &ohl_core::budget::Budget::new(),
+        )
+        .unwrap();
+    file
+}
+
+/// What a run of [`outcome`] covers.
+#[derive(Debug, Clone, Copy)]
+struct Covers {
+    /// The routes worked on (none: all).
+    on: &'static [&'static str],
+    /// The routes ticked in its scope.
+    routes: &'static [&'static str],
+    /// The sections ticked in its scope (none: all).
+    ticked: &'static [&'static str],
+    /// The sections with something near them. (Every section of this line
+    /// passes the structure its two routes share, so a route alone takes
+    /// them all.)
+    found: &'static [&'static str],
+}
+
+const COVERS: [Covers; 5] = {
+    let all = Covers {
+        on: &[],
+        routes: &[],
+        ticked: &[],
+        found: &["S1", "S2", "S3"],
+    };
+    [
+        all,
+        Covers {
+            on: &["branch"],
+            ..all
+        },
+        Covers {
+            on: &["branch"],
+            routes: &["main", "branch"],
+            ..all
+        },
+        Covers {
+            ticked: &["S3"],
+            found: &["S3"],
+            ..all
+        },
+        Covers {
+            routes: &["main", "branch"],
+            ticked: &["S1", "S3"],
+            found: &["S1", "S3"],
+            ..all
+        },
+    ]
+};
+
+/// What a run gives: its CSV and its saved results, as text, and the
+/// sections something was found at.
+fn outcome(file: &std::path::Path, covers: Covers, ice: bool) -> (String, Vec<String>) {
+    use crate::vegetation::Ice;
+    let named = |r: &[&str]| r.iter().map(|r| (*r).to_owned()).collect::<Vec<_>>();
+    let mut m = load(file);
+    if !covers.on.is_empty() {
+        m.set_work_routes(named(covers.on).into_iter().collect());
+    }
+    let mut h = harness(m, false);
+    h.run_steps(3);
+    h.state_mut().ready().unwrap().vegetation.show(1);
+    h.run_steps(3);
+    // (Every one of them: the project keeps those of the run before.)
+    let r = h.state_mut().ready().unwrap();
+    // The case with ice, and one with wind.
+    let cases = r.model.cases.iter().map(|c| &c.case);
+    let icy = cases
+        .clone()
+        .position(|c| c.ice_thickness.si() > 0.0 || c.ice_load.is_some());
+    let windy = cases.clone().position(|c| c.wind_pressure.si() > 0.0);
+    r.vegetation.cases = vec![icy.unwrap(), windy.unwrap()];
+    r.vegetation.settings.clearance = ohl_clearance::rules::Requirement::Fixed(6.0);
+    r.vegetation.settings.ice.0 = if ice { Ice::OfCase } else { Ice::Off };
+    r.vegetation.scope = crate::check_ui::Scope {
+        routes: named(covers.routes),
+        sections: (!covers.ticked.is_empty()).then(|| named(covers.ticked)),
+        ..Default::default()
+    };
+    h.run_steps(3);
+    run(&mut h);
+    let r = h.state_mut().ready().unwrap();
+    let report = r.vegetation.result().0.unwrap().as_ref().unwrap();
+    let results = crate::vegetation::saved::results(report).unwrap();
+    let mut sections: Vec<String> = report.spans.iter().map(|s| s.section.clone()).collect();
+    sections.dedup();
+    let iced = report.notes.iter().any(|n| n.contains("unbalanced ice"));
+    assert_eq!(iced, ice, "{:?}", report.notes);
+    (
+        format!("{}\n{results}", report.csv(&r.model.line)),
+        sections,
+    )
+}
+
+/// The points are checked a batch at a time, never all held (2026-12-29):
+/// the same findings, CSV and saved results as with all of them checked at
+/// once, bit for bit, with unbalanced ice (which reads them once more) and
+/// on some of the routes.
+#[test]
+fn points_checked_in_batches_give_the_same() {
+    use crate::vegetation::SIZE;
+    struct Reset;
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            SIZE.set(None);
+        }
+    }
+    let _reset = Reset;
+    let file = forest_everywhere("veg-batches");
+    let mut seen = Vec::new();
+    for on in COVERS {
+        for ice in [false, true] {
+            SIZE.set(Some(100_000_000));
+            let want = outcome(&file, on, ice);
+            assert_eq!(want.1, on.found, "{on:?}");
+            // (Each of them another run.)
+            assert!(!seen.contains(&want.0), "{on:?} {ice}");
+            seen.push(want.0.clone());
+            for size in [Some(37), Some(1000), None] {
+                SIZE.set(size);
+                let got = outcome(&file, on, ice);
+                assert!(got == want, "{on:?}, unbalanced ice {ice}, {size:?}");
+            }
+        }
+    }
+    std::fs::remove_dir_all(file.parent().unwrap()).ok();
+}

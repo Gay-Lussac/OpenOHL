@@ -1177,6 +1177,28 @@ pub struct VegetationWindow {
     kept: check_ui::Kept,
 }
 
+/// The vegetation points checked at a time, the most held: 16 MB (4 million
+/// in `ohl lidar vegetation`).
+const BATCH: usize = 1 << 20;
+
+/// Exit clause of the solves, and of the checks of the points.
+const LIMIT: std::time::Duration = std::time::Duration::from_secs(3600);
+
+#[cfg(test)]
+thread_local! {
+    /// The points checked at a time, of one test ([`BATCH`]).
+    pub(crate) static SIZE: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+}
+
+/// [`BATCH`].
+fn batch() -> usize {
+    #[cfg(test)]
+    if let Some(n) = SIZE.get() {
+        return n;
+    }
+    BATCH
+}
+
 /// The Save row's words.
 const SAVE_WORDS: SaveWords = SaveWords {
     label: "save as",
@@ -1343,17 +1365,19 @@ impl VegetationWindow {
             && cases.iter().any(|c| c.wind_pressure.si() > 0.0);
         let cancel = self.job.cancel_token();
         let asked = self.asked(model);
+        let size = batch();
         // (Never two runs' wires at once.)
         if let Some(Ok(r)) = &mut self.job.result {
             r.wires = None;
         }
         self.job.start_at(ctx, model.revision(), asked, move || {
+            use ohl_io::vegetation_batches::{self, Batches, metres, millimetres};
             let started = std::time::Instant::now();
             // Exit clause: ~1 µs a point and position set; an hour is far
             // beyond what a line needs. Stop cancels it.
             let budget = ohl_core::budget::Budget::new()
-                .time_limit(std::time::Duration::from_secs(3600))
-                .cancel_token(cancel);
+                .time_limit(LIMIT)
+                .cancel_token(cancel.clone());
             let mut positions = ohl_clearance::positions::solve_positions(
                 &line, &library, &cases, options, &budget,
             )?;
@@ -1363,25 +1387,10 @@ impl VegetationWindow {
             }
             on.exact_notes(&line, &mut positions.notes);
             let covered = on.along(&line);
-            // The points, as whole millimetres from the model's origin.
             let source = ohl_pointcloud::of_spec::open_whole(&spec)?;
             // As far as the check looks from any wire in any position, by
             // the largest distances required at the wires' voltages.
-            let width = corridor_width.max(params.read_width(&positions, &covered));
-            let mm = |v: f64, k: usize| ((v - origin[k]) * 1000.0).round() as i32;
-            let read = |width: f64| -> Result<Vec<([i32; 3], u8)>, String> {
-                let corridor = ohl_lidar::Corridor::along_spans(&covered, width);
-                let mut points = Vec::new();
-                source.visit(
-                    Some(&corridor),
-                    Some(&classes),
-                    &budget,
-                    &mut |x, y, z, c| points.push(([mm(x, 0), mm(y, 1), mm(z, 2)], c)),
-                )?;
-                Ok(points)
-            };
-            let mut points = read(width)?;
-            let at = |v: i32, k: usize| v as f64 / 1000.0 + origin[k];
+            let mut width = corridor_width.max(params.read_width(&positions, &covered));
             let mut notes = on.notes();
             notes.extend(local.with_reference());
             // Withheld points (O41): said, never gone silently.
@@ -1406,11 +1415,19 @@ impl VegetationWindow {
             notes.extend(positions.notes.iter().cloned());
             notes.extend(scope_note);
             if let Some(mode) = ice {
-                let spans = ohl_clearance::vegetation::spans_near(
-                    &positions,
-                    params.reach(&positions.voltages()),
-                    points.iter().map(|(p, _)| [at(p[0], 0), at(p[1], 1)]),
-                );
+                // (Read for this, none held, and again to be checked.)
+                let reach = params.reach(&positions.voltages());
+                let mut near = ohl_clearance::vegetation::SpansNear::new(&positions, reach);
+                source.visit(
+                    Some(&ohl_lidar::Corridor::along_spans(&covered, width)),
+                    Some(&classes),
+                    &budget,
+                    &mut |x, y, z, _| {
+                        let [x, y, _] = metres(millimetres([x, y, z], origin), origin);
+                        near.add([x, y]);
+                    },
+                )?;
+                let spans = near.spans();
                 let solves = ohl_clearance::positions::add_unbalanced_ice(
                     &mut positions,
                     &line,
@@ -1426,10 +1443,7 @@ impl VegetationWindow {
                     positions.spans.len()
                 ));
                 // A wire with more ice on its own span swings further out.
-                let wider = params.read_width(&positions, &covered);
-                if wider > width {
-                    points = read(wider)?;
-                }
+                width = width.max(params.read_width(&positions, &covered));
             }
             // Where the cloud has no points as far as the check looks
             // (2026-12-26).
@@ -1452,13 +1466,19 @@ impl VegetationWindow {
             // A voltage above a distance table's last row: warned (decided
             // 2026-10-27).
             notes.extend(check.warnings().iter().map(|w| format!("warning: {w}")));
-            check.visit_parallel(
-                ground.as_deref(),
-                &points,
-                |(p, c)| (at(p[0], 0), at(p[1], 1), at(p[2], 2), *c),
-                &budget,
+            vegetation_batches::check(
+                &mut check,
+                &Batches {
+                    source: source.as_ref(),
+                    area: &ohl_lidar::Corridor::along_spans(&covered, width),
+                    classes: &classes,
+                    origin,
+                    ground: ground.as_deref(),
+                    size,
+                    limit: LIMIT,
+                    cancel: cancel.clone(),
+                },
             )?;
-            drop(points);
             notes.extend(check.too_tall_note().map(|n| format!("warning: {n}")));
             notes.extend(ground_notes);
             if params.fall_in && ground.is_none() {

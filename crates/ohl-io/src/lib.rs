@@ -38,6 +38,7 @@ pub mod shapefile;
 pub mod surfaces;
 pub mod survey_formats;
 pub mod tables;
+pub mod vegetation_batches;
 pub mod xlsx;
 pub mod xml;
 

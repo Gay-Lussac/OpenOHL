@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (the tree check in the window: a batch of points at a time)
+
+Built, in active development (not approved yet). Roadmap O52.
+
+- **The window *Vegetation and danger trees* holds at most a million points** (16 MB) and checks them as they are read. Before, it held
+  every vegetation point along the routes checked, 16 bytes each: on a survey ten times as dense ten times as much.
+- **One function for the window and for `ohl lidar vegetation`** (`ohl_io::vegetation_batches`).
+- **The same results, to the last bit**: a test compares the CSV and the saved run with those of every point checked at once, with and
+  without unbalanced ice, on one and on several routes.
+- **With unbalanced ice the points are read twice**: first for the spans that have vegetation near, then to be checked. Before, they were
+  read again only where a wire swung further out with it.
+
 ## 2026-12-29 (foundations: soft under some feet of a frame where the water differs from foot to foot too)
 
 Built, in active development (not approved yet). [Theory](../theory/foundations.md#footings-tied-by-beams).
