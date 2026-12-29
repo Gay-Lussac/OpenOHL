@@ -1210,9 +1210,12 @@ cases = ["glaze ice"]
         &targets::ObstacleSource {
             rules: &rules.rules,
             scheme: &scheme,
-            points: &found,
             voltage_kv: None,
             read_width: width,
+        },
+        |take| {
+            found.iter().for_each(|(p, class)| take(*p, *class));
+            Ok(Vec::new())
         },
     )
     .unwrap();

@@ -3339,6 +3339,18 @@ The table written is the same byte for byte. What is saved is some 16 bytes a
 point, so it grows with the points; a line with many more of them was not
 measured in the window.
 
+### Placing structures with obstacles (2026-12-29)
+
+`ohl spot` on the synthetic line's main route, two weather cases checked too, over 6 million invented points, 1.43 million of them
+vegetation up to 6 m high near the route (3.0 million targets: the rule asks for two distances). Development build, twice each; the same
+proposal. The run is longer in this build; the search alone is not in an optimised one.
+
+| | Before | After |
+|---|---|---|
+| Most memory | 656–658 MB | 213–220 MB |
+| Whole run | 1.27–1.32 s | 1.83–1.90 s |
+| Search alone, optimised build, 1 million targets, three cases | 485 ms | 479 ms |
+
 ## OHL-Server, the Routes and Branches pages (2026-12-24)
 
 The two pages (ROADMAP R6b, C9) on the 12 000-pylon synthetic country

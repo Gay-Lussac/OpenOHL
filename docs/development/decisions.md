@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (placing structures: the points taken as they are read, only those that can matter held)
+
+Built, in active development (not approved yet). Roadmap O33, O52. [Theory](../theory/spotting.md#obstacles-in-plan).
+
+- **No list of the points any more.** Each point of the rules' classes becomes a target as it is read. One that the ground clearance keeps
+  whatever the wire is counted and dropped at once: low vegetation, mostly. Before, all were held three times over: as points, as targets and in the
+  tree the spans are checked with, about 150 bytes each; now about 45, and only those left.
+- **The proposal is the same to the last bit.** What is dropped is what every round left out already. A test compares proposals with and without,
+  with a wind case too.
+- **The count of targets kept by the ground clearance** now includes low ones too far aside to be checked at all.
+- **Not read in stretches along the route**: every round looks at the spans of the whole route again, so each would read the points again.
+
 ## 2026-12-29 (`ohl line`: with routes chosen, only the points along them are read)
 
 Built, in active development (not approved yet). Roadmap O52. [Guide](../user-guide/terrain.md).

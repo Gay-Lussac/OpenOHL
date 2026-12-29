@@ -1211,60 +1211,57 @@ fn add_obstacles(
     let wanted = ohl_spotting::targets::obstacle_classes(&rules.rules, scheme, kv);
     let width = ohl_spotting::targets::read_width(rp, &rules.rules, kv);
     let targets = survey.map_or(&[][..], |s| s.split.targets.as_slice());
-    let mut points: Vec<([f64; 3], u8)> = targets
-        .iter()
-        .filter(|t| wanted.contains(&t.class))
-        .map(|t| (t.xyz, t.class))
-        .collect();
-    let coded = points.len();
-    rp.notes
-        .extend(ohl_lidar::survey::unchecked_note(targets, &wanted));
-    rp.notes.extend(survey.and_then(|s| s.left_out_note()));
-    if let Some(spec) = cloud.filter(|_| !wanted.is_empty()) {
-        let source = ohl_pointcloud::of_spec::open_whole(spec)?;
-        let centre: Vec<[f64; 2]> = rp.centreline.iter().map(|p| [p[0], p[1]]).collect();
-        let corridor = ohl_lidar::Corridor::new(&[centre], width);
-        let budget = ohl_core::budget::Budget::new()
-            .time_limit(std::time::Duration::from_secs(600))
-            .cancel_token(cancel.clone());
-        source.visit(
-            Some(&corridor),
-            Some(&wanted),
-            &budget,
-            &mut |x, y, z, c| {
-                points.push(([x, y, z], c));
-                if points.len().is_multiple_of(65_536) {
-                    read.store(points.len() as u64, Relaxed);
-                }
-            },
-        )?;
-        rp.notes.extend(source.missing());
-        // Withheld points (O41): said, never gone silently.
-        rp.notes.extend(crate::lidar_edit::withheld_note(
-            &crate::lidar_edit::withheld_of(spec)?,
-            |c| wanted.contains(&c),
-        ));
-    }
-    read.store(points.len() as u64, Relaxed);
-    rp.notes.push(format!(
-        "obstacles from {}: {coded} coded survey point(s) and {} point cloud point(s) of the \
-         point rules' classes within {width:.1} m of the centreline (voltage {})",
+    let coded = || targets.iter().filter(|t| wanted.contains(&t.class));
+    let centre: Vec<[f64; 2]> = rp.centreline.iter().map(|p| [p[0], p[1]]).collect();
+    let source = ohl_spotting::targets::ObstacleSource {
+        rules: &rules.rules,
+        scheme,
+        voltage_kv: kv,
+        read_width: width,
+    };
+    ohl_spotting::targets::add_obstacles(rp, &source, |take| {
+        let mut notes: Vec<String> = Vec::new();
+        notes.extend(ohl_lidar::survey::unchecked_note(targets, &wanted));
+        notes.extend(survey.and_then(|s| s.left_out_note()));
+        coded().for_each(|t| take(t.xyz, t.class));
+        let coded = coded().count() as u64;
+        let mut points = 0u64;
+        if let Some(spec) = cloud.filter(|_| !wanted.is_empty()) {
+            let source = ohl_pointcloud::of_spec::open_whole(spec)?;
+            let corridor = ohl_lidar::Corridor::new(&[centre], width);
+            let budget = ohl_core::budget::Budget::new()
+                .time_limit(std::time::Duration::from_secs(600))
+                .cancel_token(cancel.clone());
+            source.visit(
+                Some(&corridor),
+                Some(&wanted),
+                &budget,
+                &mut |x, y, z, c| {
+                    take([x, y, z], c);
+                    points += 1;
+                    if points.is_multiple_of(65_536) {
+                        read.store(coded + points, Relaxed);
+                    }
+                },
+            )?;
+            notes.extend(source.missing());
+            // Withheld points (O41): said, never gone silently.
+            notes.extend(crate::lidar_edit::withheld_note(
+                &crate::lidar_edit::withheld_of(spec)?,
+                |c| wanted.contains(&c),
+            ));
+        }
+        read.store(coded + points, Relaxed);
+        notes.push(format!(
+        "obstacles from {}: {coded} coded survey point(s) and {points} point cloud \
+             point(s) of the point rules' classes within {width:.1} m of the centreline (voltage {})",
         path.file_name()
             .map_or(String::new(), |n| n.to_string_lossy().into_owned()),
-        points.len() - coded,
         kv.map_or(
             "not given: a table's largest distance".to_owned(),
             |v| format!("{v} kV")
         )
     ));
-    ohl_spotting::targets::add_obstacles(
-        rp,
-        &ohl_spotting::targets::ObstacleSource {
-            rules: &rules.rules,
-            scheme,
-            points: &points,
-            voltage_kv: kv,
-            read_width: width,
-        },
-    )
+        Ok(notes)
+    })
 }

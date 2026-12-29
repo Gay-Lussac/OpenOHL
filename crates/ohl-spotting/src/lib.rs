@@ -570,8 +570,9 @@ impl Problem {
             }
             k += 1;
         }
-        let obstacle =
-            Self::obstacle_margin(ix, si, zi, sj, zj, (&sol, c), stop_below.is_some()).ok()?;
+        let obstacle = self
+            .obstacle_margin(ix, si, zi, sj, zj, (&sol, c), stop_below.is_some())
+            .ok()?;
         if stop_below.is_some() && obstacle.is_some() {
             return None;
         }
@@ -820,8 +821,8 @@ impl Problem {
                     "span {si:.1}–{sj:.1} m: {:.2} m short of rule {}'s {:.2} m to a class {} \
                      target at {:.1} m (wire at {:.1} m)",
                     -h.margin,
-                    self.obstacles.rules[t.rule].name,
-                    t.shape.distance(),
+                    self.obstacles.rules[t.rule as usize].name,
+                    t.distance,
                     t.class,
                     t.station,
                     h.at

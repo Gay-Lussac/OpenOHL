@@ -28,7 +28,8 @@
 //! **Speed** without coarsening: a requirement the ground clearance keeps
 //! already (its top no higher than the ground under it plus the ground
 //! clearance, which every span keeps in a condition of no less sag) is
-//! left out — a true bound, low vegetation drops out; the rest are held in
+//! left out — a true bound, low vegetation drops out, most of it as it is
+//! read ([`Problem::kept_by_ground`]); the rest are held in
 //! a tree by station whose nodes keep the highest requirement, and a span
 //! skips a node whenever the wire's lowest point over the node's stations
 //! is above it (the catenary is convex: its lowest point over an interval
@@ -38,34 +39,8 @@ use ohl_sagtension::SpanSolution;
 
 use crate::{Condition, Params, Problem};
 
-/// How a target's clearance is measured.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Shape {
-    /// The wire at least `distance` above the target (m), at its lowest
-    /// within `depth` along the line centred on it (m; 0: straight above).
-    Vertical {
-        /// Required vertical clearance, m.
-        distance: f64,
-        /// The rule's vertical depth, m.
-        depth: f64,
-    },
-    /// The wire at least `distance` from the target (m).
-    Radial {
-        /// Required radial clearance, m.
-        distance: f64,
-    },
-}
-
-impl Shape {
-    /// The required distance, m.
-    pub fn distance(&self) -> f64 {
-        match *self {
-            Shape::Vertical { distance, .. } | Shape::Radial { distance } => distance,
-        }
-    }
-}
-
-/// A target of a point rule on the route.
+/// A target of a point rule on the route, 40 bytes: a route through a
+/// forest has millions.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Obstacle {
     /// Station of its projection on the centreline, m.
@@ -74,12 +49,16 @@ pub struct Obstacle {
     pub offset: f64,
     /// Height of the target, m (a coded object raised by its height).
     pub z: f64,
+    /// Required clearance, m: vertical, the wire at least this above the
+    /// target at its lowest within the rule's depth
+    /// ([`ObstacleRule::depth`]); `radial`, the wire at least this from it.
+    pub distance: f64,
+    /// Its rule ([`Obstacles::rules`]).
+    pub rule: u32,
     /// Its class.
     pub class: u8,
-    /// Its rule ([`Obstacles::rules`]).
-    pub rule: usize,
-    /// What it requires.
-    pub shape: Shape,
+    /// A radial clearance (else a vertical one).
+    pub radial: bool,
 }
 
 /// A point rule as spotting keeps it.
@@ -92,6 +71,29 @@ pub struct ObstacleRule {
     /// Targets within this horizontal distance of a wire count for its
     /// vertical clearance, m (the rule's vertical band).
     pub band: f64,
+    /// A vertical clearance is taken with the wire at its lowest within
+    /// this along the line, centred on the target, m (the rule's vertical
+    /// depth; 0: straight above).
+    pub depth: f64,
+    /// Its targets left out as they were read: kept by the ground
+    /// clearance whatever the wire ([`Problem::kept_by_ground`]).
+    pub low: usize,
+    /// How far beside the wire in plan those reached, m: the rule's band
+    /// (vertical) or the largest distance (radial).
+    pub low_reach: f64,
+}
+
+impl ObstacleRule {
+    /// How far beside the wire in plan `t` counts, m.
+    fn reach(&self, t: &Obstacle) -> f64 {
+        if t.radial { t.distance } else { self.band }
+    }
+
+    /// Counts `t`, left out ([`ObstacleRule::low`]).
+    pub fn leave_out(&mut self, t: &Obstacle) {
+        self.low += 1;
+        self.low_reach = self.low_reach.max(self.reach(t));
+    }
 }
 
 /// The obstacles of a run (none: the ground only, as before).
@@ -99,7 +101,7 @@ pub struct ObstacleRule {
 pub struct Obstacles {
     /// The point rules kept.
     pub rules: Vec<ObstacleRule>,
-    /// Their targets.
+    /// Their targets, but for those left out ([`ObstacleRule::low`]).
     pub targets: Vec<Obstacle>,
     /// The farthest wire from the centreline in plan of any candidate, m.
     pub half_width: f64,
@@ -141,6 +143,35 @@ struct Item {
     target: u32,
 }
 
+impl Item {
+    /// What target `t` of `rule` asks for with the wires up to `near` from
+    /// the centreline in plan (none: too far aside).
+    fn of(t: &Obstacle, rule: &ObstacleRule, near: f64, target: u32) -> Option<Self> {
+        let lateral = (t.offset - near).max(0.0);
+        let (half, top, r) = if t.radial {
+            if lateral >= t.distance {
+                return None;
+            }
+            let r = (t.distance * t.distance - lateral * lateral).sqrt();
+            (r, t.z + r, r)
+        } else {
+            if lateral > rule.band {
+                return None;
+            }
+            (rule.depth / 2.0, t.z + t.distance, 0.0)
+        };
+        Some(Self {
+            lo: t.station - half,
+            hi: t.station + half,
+            top,
+            s: t.station,
+            z: t.z,
+            r,
+            target,
+        })
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 struct Node {
     lo: f64,
@@ -155,44 +186,54 @@ struct Node {
 /// Items per leaf.
 const LEAF: usize = 16;
 
+/// The requirements of a group by station: the targets in the order of
+/// their requirements' starts, each requirement worked out when looked at
+/// (4 bytes a target instead of 56).
 #[derive(Debug, Clone, Default)]
 struct Tree {
-    items: Vec<Item>,
+    order: Vec<u32>,
     nodes: Vec<Node>,
 }
 
 impl Tree {
-    fn new(mut items: Vec<Item>) -> Self {
-        items.sort_by(|a, b| a.lo.total_cmp(&b.lo));
+    /// Of the targets `order`, all of a requirement by `item`.
+    fn new(mut order: Vec<u32>, item: &impl Fn(u32) -> Item) -> Self {
+        order.sort_by(|a, b| item(*a).lo.total_cmp(&item(*b).lo));
         let mut t = Tree {
-            items,
+            order,
             nodes: Vec::new(),
         };
-        if !t.items.is_empty() {
-            t.build(0, t.items.len());
+        if !t.order.is_empty() {
+            t.build(0, t.order.len(), item);
         }
         t
     }
 
-    fn build(&mut self, start: usize, end: usize) -> u32 {
+    fn build(&mut self, start: usize, end: usize, item: &impl Fn(u32) -> Item) -> u32 {
         let k = self.nodes.len();
-        let span = &self.items[start..end];
-        let hi = span.iter().map(|i| i.hi).fold(f64::NEG_INFINITY, f64::max);
-        let top = span.iter().map(|i| i.top).fold(f64::NEG_INFINITY, f64::max);
-        self.nodes.push(Node {
-            lo: span[0].lo,
-            hi,
-            top,
+        let mut node = Node {
+            lo: item(self.order[start]).lo,
+            hi: f64::NEG_INFINITY,
+            top: f64::NEG_INFINITY,
             start: start as u32,
             end: end as u32,
             kids: None,
-        });
+        };
+        self.nodes.push(node);
         if end - start > LEAF {
             let mid = start + (end - start) / 2;
-            let a = self.build(start, mid);
-            let b = self.build(mid, end);
-            self.nodes[k].kids = Some((a, b));
+            let a = self.build(start, mid, item);
+            let b = self.build(mid, end, item);
+            node.kids = Some((a, b));
+            for kid in [a, b].map(|k| self.nodes[k as usize]) {
+                (node.hi, node.top) = (node.hi.max(kid.hi), node.top.max(kid.top));
+            }
+        } else {
+            for i in self.order[start..end].iter().map(|&t| item(t)) {
+                (node.hi, node.top) = (node.hi.max(i.hi), node.top.max(i.top));
+            }
         }
+        self.nodes[k] = node;
         k as u32
     }
 }
@@ -276,6 +317,8 @@ struct Group {
     c: f64,
     /// The condition of parameter `c` ([`ObstacleHit::condition`]).
     cond: Condition,
+    /// How far from the centreline in plan its wires reach, m.
+    near: f64,
     tree: Tree,
 }
 
@@ -341,7 +384,7 @@ impl Problem {
     pub(crate) fn obstacle_index(&self, p: &Params) -> Index {
         let o = &self.obstacles;
         let mut ix = Index::default();
-        if o.targets.is_empty() {
+        if o.targets.is_empty() && o.rules.iter().all(|r| r.low == 0) {
             return ix;
         }
         ix.cap = Some(cap_vertices());
@@ -365,7 +408,7 @@ impl Problem {
                 )
             })
             .collect();
-        let mut items: Vec<Vec<Item>> = vec![Vec::new(); keys.len()];
+        let mut orders: Vec<Vec<u32>> = vec![Vec::new(); keys.len()];
         let mut groups = Vec::new();
         let mut swing = Vec::new();
         for k in &keys {
@@ -381,45 +424,24 @@ impl Problem {
             swing.push(self.swing_bound(c, cos));
             groups.push((c, which));
         }
+        // Those left out as they were read reached as far.
+        for (rule, g) in o.rules.iter().zip(&rule_group) {
+            if let Some(g) = g
+                && rule.low > 0
+            {
+                ix.implied += rule.low;
+                ix.reach = ix.reach.max(o.half_width + swing[*g] + rule.low_reach);
+            }
+        }
         for (k, t) in o.targets.iter().enumerate() {
-            let Some(g) = rule_group[t.rule] else {
+            let rule = &o.rules[t.rule as usize];
+            let Some(g) = rule_group[t.rule as usize] else {
                 continue;
             };
             let near = o.half_width + swing[g];
-            let lateral = (t.offset - near).max(0.0);
-            let item = match t.shape {
-                Shape::Vertical { distance, depth } => {
-                    let band = o.rules[t.rule].band;
-                    ix.reach = ix.reach.max(near + band);
-                    if lateral > band {
-                        continue;
-                    }
-                    Item {
-                        lo: t.station - depth / 2.0,
-                        hi: t.station + depth / 2.0,
-                        top: t.z + distance,
-                        s: t.station,
-                        z: t.z,
-                        r: 0.0,
-                        target: k as u32,
-                    }
-                }
-                Shape::Radial { distance } => {
-                    ix.reach = ix.reach.max(near + distance);
-                    if lateral >= distance {
-                        continue;
-                    }
-                    let r = (distance * distance - lateral * lateral).sqrt();
-                    Item {
-                        lo: t.station - r,
-                        hi: t.station + r,
-                        top: t.z + r,
-                        s: t.station,
-                        z: t.z,
-                        r,
-                        target: k as u32,
-                    }
-                }
+            ix.reach = ix.reach.max(near + rule.reach(t));
+            let Some(item) = Item::of(t, rule, near, k as u32) else {
+                continue;
             };
             // Kept by the ground clearance already (a true bound: every
             // span keeps it in a condition of no less sag than this
@@ -428,19 +450,38 @@ impl Problem {
                 ix.implied += 1;
                 continue;
             }
-            items[g].push(item);
+            orders[g].push(k as u32);
         }
-        for ((c, cond), it) in groups.into_iter().zip(items) {
-            ix.kept += it.len();
-            if !it.is_empty() {
+        for (((c, cond), order), swing) in groups.into_iter().zip(orders).zip(swing) {
+            ix.kept += order.len();
+            if !order.is_empty() {
+                let near = o.half_width + swing;
                 ix.groups.push(Group {
                     c,
                     cond,
-                    tree: Tree::new(it),
+                    near,
+                    tree: Tree::new(order, &|k| self.requirement(k, near)),
                 });
             }
         }
         ix
+    }
+
+    /// What target `k`, one of a group's tree, asks for with the group's
+    /// wires up to `near` from the centreline.
+    fn requirement(&self, k: u32, near: f64) -> Item {
+        let t = &self.obstacles.targets[k as usize];
+        Item::of(t, &self.obstacles.rules[t.rule as usize], near, k).expect("within reach")
+    }
+
+    /// Whether the ground clearance keeps what `t` of `rule` asks for,
+    /// whatever the wire's tension and swing: its requirement is largest
+    /// with the wire straight over it, and then no higher than the lowest
+    /// ground under it plus the ground clearance (1 µm under it, so that
+    /// rounding decides nothing). Such a target changes no result.
+    pub fn kept_by_ground(&self, t: &Obstacle, rule: &ObstacleRule) -> bool {
+        Item::of(t, rule, f64::INFINITY, 0)
+            .is_some_and(|i| i.top + 1e-6 <= self.lowest_ground(i.lo, i.hi) + self.clearance)
     }
 
     /// The lowest ground over stations `[a, b]` (within the route).
@@ -461,6 +502,7 @@ impl Problem {
     /// parameter `c` for this span, reused when a group's is the same.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn obstacle_margin(
+        &self,
         ix: &Index,
         si: f64,
         zi: f64,
@@ -518,7 +560,8 @@ impl Problem {
                         }
                     }
                     None => {
-                        for it in &g.tree.items[node.start as usize..node.end as usize] {
+                        for &k in &g.tree.order[node.start as usize..node.end as usize] {
+                            let it = self.requirement(k, g.near);
                             let Some((m, at)) = it.margin(&w, cap) else {
                                 continue;
                             };
@@ -613,32 +656,94 @@ mod tests {
                 name: (*n).into(),
                 conditions: vec![Condition::Design],
                 band: 3.0,
+                depth: 6.0,
+                low: 0,
+                low_reach: 0.0,
             })
             .collect();
         for k in 0..n {
             let station = 600.0 * rnd();
             let z = p.ground_at(station) + 5.0 + 20.0 * rnd();
-            let (rule, shape) = if k % 2 == 0 {
-                (
-                    0,
-                    Shape::Vertical {
-                        distance: 4.0,
-                        depth: 6.0,
-                    },
-                )
-            } else {
-                (1, Shape::Radial { distance: 5.0 })
-            };
+            let radial = k % 2 == 1;
             p.obstacles.targets.push(Obstacle {
                 station,
                 offset: 20.0 * rnd(),
                 z,
                 class: 5,
-                rule,
-                shape,
+                rule: radial.into(),
+                distance: if radial { 5.0 } else { 4.0 },
+                radial,
             });
         }
         p
+    }
+
+    /// Every requirement in the trees.
+    fn every_item(p: &Problem, ix: &Index) -> Vec<Item> {
+        (ix.groups.iter())
+            .flat_map(|g| (g.tree.order.iter()).map(|&k| p.requirement(k, g.near)))
+            .collect()
+    }
+
+    /// Low targets left out as they are read change nothing: the same
+    /// spans to the bit with the same nearest targets, the same counts and
+    /// reach, also in conditions with a swing.
+    #[test]
+    fn low_targets_left_out_change_nothing() {
+        let mut out = 0;
+        for seed in 0..12 {
+            let mut all = problem(seed, 600);
+            all.clearance = 9.0;
+            for (k, t) in all.obstacles.targets.iter_mut().enumerate() {
+                t.z -= [0.0, 4.0, 5.0][k % 3];
+            }
+            if seed % 2 == 1 {
+                all.cases = vec![crate::CheckCase {
+                    name: "wind".into(),
+                    parameter: 1100.0,
+                    vertical_parameter: 1500.0,
+                    vertical_load: 9.0,
+                    wind_pressure: 600.0,
+                }];
+                all.obstacles.rules[1].conditions = vec![Condition::Case(0)];
+            }
+            let mut read = all.clone();
+            let (mut targets, mut rules) = (Vec::new(), all.obstacles.rules.clone());
+            for t in &all.obstacles.targets {
+                let rule = &mut rules[t.rule as usize];
+                if all.kept_by_ground(t, rule) {
+                    rule.leave_out(t);
+                } else {
+                    targets.push(*t);
+                }
+            }
+            out += all.obstacles.targets.len() - targets.len();
+            (read.obstacles.targets, read.obstacles.rules) = (targets, rules);
+            let (a, b) = (
+                all.obstacle_index(&all.params()),
+                read.obstacle_index(&read.params()),
+            );
+            assert_eq!((a.kept, a.reach), (b.kept, b.reach), "seed {seed}");
+            // (Those too far aside as well are counted as kept too.)
+            assert!(a.implied <= b.implied, "seed {seed}");
+            let run = |p: &Problem| {
+                spot(p, &crate::default_budget()).map(|r| {
+                    let hits: Vec<_> = (r.spans.iter())
+                        .map(|s| {
+                            s.obstacle
+                                .map(|h| (h.margin, p.obstacles.targets[h.target], h.at))
+                        })
+                        .collect();
+                    (r.total, r.structures, hits)
+                })
+            };
+            match (run(&all), run(&read)) {
+                (Ok(a), Ok(b)) => assert_eq!(a, b, "seed {seed}"),
+                (Err(a), Err(b)) => assert_eq!(a.to_string(), b.to_string()),
+                (a, b) => panic!("seed {seed}: {a:?} vs {b:?}"),
+            }
+        }
+        assert!(out > 500, "{out}");
     }
 
     /// The tree's least margin is the least over every requirement (none
@@ -662,8 +767,12 @@ mod tests {
                 );
                 let c = params.design;
                 let sol = Problem::catenary(c, sj - si, zj - zi).unwrap();
-                let hit = Problem::obstacle_margin(&ix, si, zi, sj, zj, (&sol, c), false).unwrap();
-                let stop = Problem::obstacle_margin(&ix, si, zi, sj, zj, (&sol, c), true).unwrap();
+                let hit = p
+                    .obstacle_margin(&ix, si, zi, sj, zj, (&sol, c), false)
+                    .unwrap();
+                let stop = p
+                    .obstacle_margin(&ix, si, zi, sj, zj, (&sol, c), true)
+                    .unwrap();
                 let w = Wire {
                     si,
                     sj,
@@ -673,10 +782,9 @@ mod tests {
                     sol: &sol,
                 };
                 let cap = ix.cap.unwrap();
-                let every = ix
-                    .groups
+                let items = every_item(&p, &ix);
+                let every = items
                     .iter()
-                    .flat_map(|g| &g.tree.items)
                     .filter_map(|it| it.margin(&w, &cap))
                     .map(|m| m.0)
                     .fold(f64::INFINITY, f64::min);
@@ -689,7 +797,7 @@ mod tests {
                     for k in 0..=2000 {
                         let s = si + (sj - si) * k as f64 / 2000.0;
                         let z = w.z(s);
-                        for it in ix.groups.iter().flat_map(|g| &g.tree.items) {
+                        for it in &items {
                             if it.r == 0.0 {
                                 assert!(s < it.lo || s > it.hi || z >= it.top - 1e-9);
                             } else {
@@ -722,7 +830,8 @@ mod tests {
                 z,
                 class: 5,
                 rule: 1,
-                shape: Shape::Radial { distance: 5.0 },
+                distance: 5.0,
+                radial: true,
             });
         }
         let ix = p.obstacle_index(&p.params());
@@ -730,7 +839,7 @@ mod tests {
         // on the line and 4 m beyond its width, radius 3 m); 5 m beyond
         // the width: out of reach.
         assert_eq!((ix.kept, ix.implied), (2, 1));
-        let items = &ix.groups[0].tree.items;
+        let items = every_item(&p, &ix);
         let mut r: Vec<f64> = items.iter().map(|i| i.r).collect();
         r.sort_by(f64::total_cmp);
         assert!(
@@ -760,6 +869,7 @@ mod tests {
             p.step = 20.0;
             p.max_span = 450.0;
             p.horizontal_tension = 25_000.0;
+            p.obstacles.rules[0].depth = 2.0;
             for _ in 0..n {
                 let station = 5000.0 * rnd();
                 let z = p.ground_at(station) + 8.0 * rnd();
@@ -768,16 +878,14 @@ mod tests {
                     offset: 30.0 * rnd(),
                     z,
                     class: 5,
-                    rule: (n % 2),
-                    shape: Shape::Vertical {
-                        distance: 4.0,
-                        depth: 2.0,
-                    },
+                    rule: (n % 2) as u32,
+                    distance: 4.0,
+                    radial: false,
                 });
             }
             for k in 0..n / 10 {
                 p.obstacles.targets[k * 10].rule = 1;
-                p.obstacles.targets[k * 10].shape = Shape::Radial { distance: 4.0 };
+                p.obstacles.targets[k * 10].radial = true;
             }
             for cases in [0usize, 3] {
                 p.cases = (0..cases)

@@ -193,7 +193,7 @@ pub fn governed(problem: &Problem, result: &Spotting) -> Governed {
                 share: over(problem.clearance, s.clearance),
             }];
             if let Some(h) = s.obstacle {
-                let d = problem.obstacles.targets[h.target].shape.distance();
+                let d = problem.obstacles.targets[h.target].distance;
                 out.push(Use {
                     limit: Limit::Obstacle(h.target),
                     value: d + h.margin,
@@ -224,7 +224,7 @@ fn what(rp: &RouteProblem, u: &Use) -> String {
             let t = &o.targets[k];
             format!(
                 "rule {} (class {} at {:.1} m, {:.1} m from the centreline)",
-                o.rules[t.rule].name,
+                o.rules[t.rule as usize].name,
                 t.class,
                 rp.route.stationing.shown(t.station),
                 t.offset
@@ -241,7 +241,7 @@ pub fn short(rp: &RouteProblem, uses: &[Use]) -> String {
         let name = match u.limit {
             Limit::Obstacle(k) => {
                 let o = &rp.problem.obstacles;
-                format!("rule {}", o.rules[o.targets[k].rule].name)
+                format!("rule {}", o.rules[o.targets[k].rule as usize].name)
             }
             l => l.name().to_owned(),
         };
@@ -359,11 +359,11 @@ pub fn report_csv(rp: &RouteProblem, result: &Spotting) -> String {
                 format!(
                     "{:.3},{},{},{},{:.2},{:.2},{}",
                     h.margin,
-                    csv_field(&o.rules[t.rule].name),
+                    csv_field(&o.rules[t.rule as usize].name),
                     t.class,
                     shown(t.station),
                     t.offset,
-                    t.shape.distance(),
+                    t.distance,
                     name(h.condition)
                 )
             }

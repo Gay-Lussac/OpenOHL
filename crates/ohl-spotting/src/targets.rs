@@ -11,20 +11,17 @@
 use ohl_clearance::{Requirement, Rule, Target};
 
 use crate::Condition;
-use crate::obstacles::{Obstacle, ObstacleRule, Shape};
+use crate::obstacles::{Obstacle, ObstacleRule};
 use crate::route::RouteProblem;
 
-/// The clearance rules and their targets for a spotting run.
+/// The clearance rules for a spotting run and how their targets are read
+/// ([`add_obstacles`]).
 #[derive(Debug, Clone, Copy)]
 pub struct ObstacleSource<'a> {
     /// The rule file's rules (its point rules are kept; the others said).
     pub rules: &'a [Rule],
     /// The class scheme of the points (the rules' roles resolved by it).
     pub scheme: &'a ohl_lidar::ClassScheme,
-    /// The targets: (x, y, z) in the project's coordinates and class — the
-    /// coded survey objects (raised by their object heights) and the
-    /// LiDAR points of the rules' classes ([`obstacle_classes`]).
-    pub points: &'a [([f64; 3], u8)],
     /// The line's nominal voltage, kV (none: a rule whose distance
     /// depends on the voltage at its table's largest distance).
     pub voltage_kv: Option<f64>,
@@ -110,8 +107,18 @@ pub fn read_width(rp: &RouteProblem, rules: &[Rule], kv: Option<f64>) -> f64 {
 }
 
 /// Adds the obstacles of `source` to the route's problem, with what is
-/// left out said in its notes.
-pub fn add_obstacles(rp: &mut RouteProblem, source: &ObstacleSource<'_>) -> Result<(), String> {
+/// left out said in its notes. `read` hands over the targets one by one:
+/// (x, y, z) in the project's coordinates and class — the coded survey
+/// objects (raised by their object heights) and the LiDAR points of the
+/// rules' classes ([`obstacle_classes`]); its notes come before those of
+/// the rules. Each target is taken as it comes and only those the ground
+/// clearance does not keep already are held
+/// ([`crate::Problem::kept_by_ground`]).
+pub fn add_obstacles(
+    rp: &mut RouteProblem,
+    source: &ObstacleSource<'_>,
+    read: impl FnOnce(&mut dyn FnMut([f64; 3], u8)) -> Result<Vec<String>, String>,
+) -> Result<(), String> {
     let names: Vec<String> = if rp.condition_names.is_empty() {
         vec![rp.design_name.clone()]
     } else {
@@ -226,6 +233,9 @@ pub fn add_obstacles(rp: &mut RouteProblem, source: &ObstacleSource<'_>) -> Resu
             name: r.name.clone(),
             conditions,
             band: r.vertical_band,
+            depth: r.vertical_depth,
+            low: 0,
+            low_reach: 0.0,
         });
         wanted.push((r, v, rad));
     }
@@ -248,10 +258,11 @@ pub fn add_obstacles(rp: &mut RouteProblem, source: &ObstacleSource<'_>) -> Resu
         f64::INFINITY
     };
     let mut targets = Vec::new();
-    for &(xyz, class) in source.points {
+    let (problem, wire_top) = (&rp.problem, rp.wire_top);
+    let said = read(&mut |xyz: [f64; 3], class: u8| {
         let on = &by_class[class as usize];
         if on.is_empty() {
-            continue;
+            return;
         }
         for &(a, d, len, s0) in &segments {
             let (rx, ry) = (xyz[0] - a[0], xyz[1] - a[1]);
@@ -263,32 +274,30 @@ pub fn add_obstacles(rp: &mut RouteProblem, source: &ObstacleSource<'_>) -> Resu
             for &k in on {
                 let (r, v, rad) = wanted[k];
                 // Never below the wire's highest point (conservative).
-                let f = ohl_clearance::rules::Altitude::of(
-                    r.altitude.as_ref(),
-                    rp.wire_top.max(xyz[2]),
-                );
-                let mut push = |shape| {
-                    targets.push(Obstacle {
+                let f =
+                    ohl_clearance::rules::Altitude::of(r.altitude.as_ref(), wire_top.max(xyz[2]));
+                for (d, radial) in [(v, false), (rad, true)] {
+                    let Some(d) = d else {
+                        continue;
+                    };
+                    let target = Obstacle {
                         station: s0 + t,
                         offset,
                         z: xyz[2],
+                        distance: d * f,
+                        rule: k as u32,
                         class,
-                        rule: k,
-                        shape,
-                    })
-                };
-                if let Some(v) = v {
-                    push(Shape::Vertical {
-                        distance: v * f,
-                        depth: r.vertical_depth,
-                    });
-                }
-                if let Some(rad) = rad {
-                    push(Shape::Radial { distance: rad * f });
+                        radial,
+                    };
+                    if problem.kept_by_ground(&target, &rules[k]) {
+                        rules[k].leave_out(&target);
+                    } else {
+                        targets.push(target);
+                    }
                 }
             }
         }
-    }
+    })?;
     if !rules.is_empty() {
         notes.push(
             "Conservative: every obstacle projected on the centreline and taken in the wire's \
@@ -323,6 +332,7 @@ pub fn add_obstacles(rp: &mut RouteProblem, source: &ObstacleSource<'_>) -> Resu
         );
     }
     rp.notes.retain(|n| n != crate::route::NO_OBSTACLES_NOTE);
+    rp.notes.extend(said);
     rp.notes.extend(notes);
     rp.problem.obstacles.rules = rules;
     rp.problem.obstacles.targets = targets;
@@ -343,7 +353,7 @@ pub fn obstacle_lines(rp: &RouteProblem, result: &crate::Spotting) -> (Vec<Strin
     lines.push(format!(
         "obstacles: {} target(s) of {} point rule(s) ({}): {kept} requirement(s) checked span \
          by span, {implied} kept by the ground clearance already",
-        o.targets.len(),
+        o.targets.len() + o.rules.iter().map(|r| r.low).sum::<usize>(),
         o.rules.len(),
         o.rules
             .iter()
@@ -365,8 +375,8 @@ pub fn obstacle_lines(rp: &RouteProblem, result: &crate::Spotting) -> (Vec<Strin
             h.margin,
             k + 1,
             k + 2,
-            o.rules[t.rule].name,
-            t.shape.distance(),
+            o.rules[t.rule as usize].name,
+            t.distance,
             t.class,
             rp.route.stationing.shown(t.station),
             t.offset

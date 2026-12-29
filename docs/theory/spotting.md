@@ -403,7 +403,10 @@ neither coarsening a result:
    higher than the lowest ground under it plus the ground clearance is
    left out: every span keeps the ground clearance in a condition of no
    less sag than the requirement's, so the wire is above it. Low
-   vegetation drops out this way. The results count them.
+   vegetation drops out this way, most of it as the points are read: where the
+   requirement is kept with the wire straight over the target, it is kept
+   aside of it too, so such a target is not held at all. The results count
+   them.
 2. **A tree by station.** The requirements left are held in a tree, each
    node with the stations it covers and its highest requirement. A span
    skips a node when the wire's lowest point over those stations is above

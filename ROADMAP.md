@@ -16238,6 +16238,10 @@ of a route at 160 points a m²):
     the time estimated since 2026-12-29, and Stop or the limit keeps the
     sections finished, the others NOT CHECKED by name (built, in active
     development, not approved yet);
+  - [x] placing structures with obstacles held every point near the route
+    three times over: each is taken as it is read since 2026-12-29, only
+    those the ground clearance does not keep are held, with the same
+    proposal (built, in active development, not approved yet);
   - [x] `ohl line` with routes chosen read the points along the whole line:
     along the routes chosen only since 2026-12-29 (built, in active
     development, not approved yet);

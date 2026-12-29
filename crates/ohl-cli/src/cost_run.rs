@@ -406,51 +406,50 @@ pub fn spot(args: &SpotArgs) -> Result<(), String> {
             .or_else(|| line.systems.iter().map(|s| s.voltage_kv).reduce(f64::max));
         let wanted = ohl_spotting::targets::obstacle_classes(&rules.rules, &scheme, kv);
         let width = ohl_spotting::targets::read_width(&rp, &rules.rules, kv);
-        let mut points: Vec<([f64; 3], u8)> = survey
-            .targets
-            .iter()
-            .filter(|t| wanted.contains(&t.class))
-            .map(|t| (t.xyz, t.class))
-            .collect();
-        let coded = points.len();
-        rp.notes
-            .extend(ohl_lidar::survey::unchecked_note(&survey.targets, &wanted));
-        if let Some(source) = source.as_ref().filter(|_| !wanted.is_empty()) {
-            let centre: Vec<[f64; 2]> = rp.centreline.iter().map(|p| [p[0], p[1]]).collect();
-            let corridor = ohl_lidar::Corridor::new(&[centre], width);
-            // Exit clause: ~1 min per 10⁸ points from LAZ; 30 min is far beyond.
-            let budget = ohl_core::budget::Budget::new().time_limit(Duration::from_secs(1800));
-            source.visit(
-                Some(&corridor),
-                Some(&wanted),
-                &budget,
-                &mut |x, y, z, c| points.push(([x, y, z], c)),
-            )?;
-            rp.notes.extend(source.missing());
-            // Withheld points (O41): said, never gone silently.
-            if let Some(spec) = &args.pointcloud {
-                rp.notes.extend(ohl_pointcloud::of_spec::withheld_note(
-                    &ohl_pointcloud::of_spec::withheld_of(spec)?,
-                    |c| wanted.contains(&c),
-                ));
+        let coded = || (survey.targets.iter()).filter(|t| wanted.contains(&t.class));
+        let centre: Vec<[f64; 2]> = rp.centreline.iter().map(|p| [p[0], p[1]]).collect();
+        let kept = ohl_spotting::targets::ObstacleSource {
+            rules: &rules.rules,
+            scheme: &scheme,
+            voltage_kv: kv,
+            read_width: width,
+        };
+        ohl_spotting::targets::add_obstacles(&mut rp, &kept, |take| {
+            let mut notes: Vec<String> = Vec::new();
+            notes.extend(ohl_lidar::survey::unchecked_note(&survey.targets, &wanted));
+            coded().for_each(|t| take(t.xyz, t.class));
+            let mut points = 0u64;
+            if let Some(source) = source.as_ref().filter(|_| !wanted.is_empty()) {
+                let corridor = ohl_lidar::Corridor::new(&[centre], width);
+                // Exit clause: ~1 min per 10⁸ points from LAZ; 30 min is far beyond.
+                let budget = ohl_core::budget::Budget::new().time_limit(Duration::from_secs(1800));
+                source.visit(
+                    Some(&corridor),
+                    Some(&wanted),
+                    &budget,
+                    &mut |x, y, z, c| {
+                        take([x, y, z], c);
+                        points += 1;
+                    },
+                )?;
+                notes.extend(source.missing());
+                // Withheld points (O41): said, never gone silently.
+                if let Some(spec) = &args.pointcloud {
+                    notes.extend(ohl_pointcloud::of_spec::withheld_note(
+                        &ohl_pointcloud::of_spec::withheld_of(spec)?,
+                        |c| wanted.contains(&c),
+                    ));
+                }
             }
-        }
-        println!(
-            "obstacles: {coded} coded survey point(s) and {} LiDAR point(s) of the point rules' \
+            println!(
+                "obstacles: {} coded survey point(s) and {points} LiDAR point(s) of the \
+                 point rules' \
              classes {wanted:?} within {width:.1} m of the centreline (voltage {})",
-            points.len() - coded,
-            kv.map_or("not given".to_owned(), |v| format!("{v} kV"))
-        );
-        ohl_spotting::targets::add_obstacles(
-            &mut rp,
-            &ohl_spotting::targets::ObstacleSource {
-                rules: &rules.rules,
-                scheme: &scheme,
-                points: &points,
-                voltage_kv: kv,
-                read_width: width,
-            },
-        )?;
+                coded().count(),
+                kv.map_or("not given".to_owned(), |v| format!("{v} kV"))
+            );
+            Ok(notes)
+        })?;
     }
     // The time before the run: the size of a round and its time sampled
     // (none of it when the problem is refused: the run says why).
