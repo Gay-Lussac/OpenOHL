@@ -8,6 +8,15 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (structure loads: jumpers on support clamps solved side by side)
+
+Built, in active development (not approved yet). [Measured](performance.md#structure-loads-with-jumpers-on-support-clamps-2026-12-29). No result changes, to
+the last bit; no file format changes.
+
+- **What was slow.** The jumpers passing through a string or a post of a structure were solved one after the other for their load there, on one core. Where
+  every jumper is held so, that was half of the run.
+- **Now** those of a parameter set are solved side by side on the cores, their order in the loads as before.
+
 ## 2026-12-29 (the tree check in the window: its time estimated, what is finished kept)
 
 Built, in active development (not approved yet). Roadmap O52. [What the user sees](../user-guide/vegetation.md#a-run-ended-early).

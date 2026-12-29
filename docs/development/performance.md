@@ -7183,6 +7183,25 @@ cargo test --profile bench-fast -p ohl-clearance --test route_jumper_speed struc
 The results are the same to the last bit in every row. With the jumpers' own pull the sections are solved with their jumpers, which takes most of the time
 and is not changed; the differences at 1 and 5 sets there are within what the other builds make.
 
+### Structure loads with jumpers on support clamps (2026-12-29)
+
+A jumper passing through a string of the structure loads that string's top. These jumpers were solved one after the other; now side by side on the cores. The
+line above (360 sections, 300 jumpers), some or all of its jumpers with their middle on a string of its own, one load case; the best of three, the same
+to 0.02 s in a second run:
+
+```bash
+ENDING=0 SUPPORTED=1 cargo test --profile bench-fast -p ohl-clearance --test route_jumper_speed structure_loads -- --ignored --nocapture
+```
+
+| Sets | 20 of the jumpers so: before | now | All of them so: before | now |
+|---|---|---|---|---|
+| 1 | 0.39 s | 0.31 s | 2.24 s | 1.13 s |
+| 5 | 0.91 s | 0.82 s | 3.47 s | 2.15 s |
+| 20 | 2.79 s | 2.74 s | 7.18 s | 5.86 s |
+
+The results are the same to the last bit in every row. Without such jumpers nothing changes (0.25, 0.29 and 1.03 s). What still grows with the sets is not
+these solves.
+
 ### The rows of the Jumpers table (2026-12-29)
 
 The table shows a jumper's stiffness factor and angles as its route has them. Measured on an invented line of 20 routes, 19 of them with parameters of their

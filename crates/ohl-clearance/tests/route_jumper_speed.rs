@@ -275,6 +275,8 @@ fn speed() {
 /// tower: what takes such a jumper's load solves it (2026-12-29; before, every
 /// jumper of the line, once per set). `PULL=1`: with the jumpers' own pull, the
 /// loads then of the jumpers' solves; their hash tells two versions apart.
+/// `SUPPORTED=n`: every n-th of the line's jumpers hangs with its middle on a
+/// string of its own.
 #[test]
 #[ignore]
 fn structure_loads() {
@@ -303,6 +305,37 @@ fn structure_loads() {
             j.sag = Some(0.8);
             line.jumpers.push(j);
         }
+    }
+    // Every `SUPPORTED`-th jumper hangs with its middle on a string of its own.
+    let nth = env("SUPPORTED", 0);
+    for k in (0..line.jumpers.len()).filter(|k| nth > 0 && k % nth == 0) {
+        let jumper = &line.jumpers[k];
+        let (Some(at), true) = (jumper.from.point(), jumper.id.starts_with('J')) else {
+            continue;
+        };
+        let (id, set) = (at.structure.clone(), at.set);
+        let tower = line.structures.iter_mut().find(|s| s.id == id).unwrap();
+        let (top, wire) = (format!("A{set}"), format!("H{set}"));
+        let at = tower.point(&top).unwrap().position;
+        let mut string = tower.strings[0].clone();
+        string.label.clone_from(&wire);
+        string.top = top;
+        string.wire.clone_from(&wire);
+        string.length = 3.0;
+        string.angle_deg = 0.0;
+        tower.strings.push(string);
+        tower.wires.push(ohl_line::WirePoint {
+            description: String::new(),
+            label: wire.clone(),
+            position: [at[0], at[1], at[2] - 3.0],
+            set: None,
+            weight: 0.0,
+        });
+        let mut v = serde_json::to_value(&line.jumpers[k]).unwrap();
+        v["sag"] = serde_json::Value::Null;
+        v["length"] = 11.7.into();
+        v["supports"] = serde_json::json!([{"wire": wire, "at": 0.5}]);
+        line.jumpers[k] = serde_json::from_value(v).unwrap();
     }
     line.validate().unwrap();
     if env("PULL", 0) == 1 {

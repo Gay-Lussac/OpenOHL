@@ -3771,16 +3771,26 @@ fn loads_of_open(
     // fixed post (2026-12-26): the jumper's force on the post's top, at the
     // post's base with its lever (its own weight and wind are added above).
     let jumpers = jumper_sets::lines(line);
-    let mut supported: Vec<(usize, &Line)> = (jumpers.iter())
-        .flat_map(|(under, on)| on.iter().map(|&k| (k, &**under)))
-        .filter(|(k, _)| !line.jumpers[*k].supports().is_empty())
-        .collect();
-    supported.sort_by_key(|(k, _)| *k);
-    for (k, under) in supported {
+    // (Those of a set side by side; 2026-12-29: before, one after the other.)
+    let mut supported = BTreeMap::new();
+    for (under, on) in &jumpers {
+        let on: Vec<usize> = (on.iter().copied())
+            .filter(|&k| !under.jumpers[k].supports().is_empty())
+            .collect();
+        if on.is_empty() {
+            continue;
+        }
         // (Solved under its routes' parameters.)
-        let j = &under.jumpers[k];
-        let solve = || ohl_line::jumper::solve_one_jumper(under, library, w, &solved, j);
-        let shape = match ohl_line::lookups::indexed(under, Some(library), solve) {
+        let one = |k: usize| {
+            ohl_line::jumper::solve_one_jumper(under, library, w, &solved, &under.jumpers[k])
+        };
+        let shapes = ohl_line::lookups::indexed(under, Some(library), || {
+            jumper_sets::side_by_side(&on, ohl_core::parallel::count(), one)
+        });
+        supported.extend((on.into_iter().zip(shapes)).map(|(k, s)| (k, (&under.jumpers[k], s))));
+    }
+    for (j, shape) in supported.into_values() {
+        let shape = match shape {
             Ok(shape) => shape,
             Err(e) => {
                 failed.push(format!("jumper {}: {e}", j.id));
