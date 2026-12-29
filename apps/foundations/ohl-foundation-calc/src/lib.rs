@@ -28,6 +28,7 @@
 //! - [`group`]: a footing's pad and its micropiles on common springs;
 //! - [`frame`]: footings tied to a frame by beams, with the ground;
 //! - [`wide`]: beams that are the footing, across their width;
+//! - [`plate`]: a slab that bends on its bed (no result uses it yet);
 //! - [`slope`]: the slope as a whole, sliding with the foundation on it;
 //! - [`within`]: what the concrete and the steel inside take.
 //!
@@ -59,6 +60,7 @@ pub mod pairs;
 mod pile_axis;
 mod piled;
 pub mod plane;
+pub mod plate;
 pub mod report;
 pub mod result;
 mod root;

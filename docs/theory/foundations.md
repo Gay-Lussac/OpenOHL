@@ -1777,6 +1777,20 @@ is not calculated**, nor its strength or how the legs punch through: a slab that
 under the legs. With a design code this stands in the outcome's own line as a part *not judged by this code*, whatever the code
 says of the ground: no slab is shown as kept without it.
 
+**The plate it will bend as** is there and tested, and no result uses it yet (*2026-12-29, in active development, not approved*). It bends and shears after Reissner and Mindlin on
+springs, in rectangles with four corners whose shear is taken at the middles of their sides, so that thin plates do not lock: the element of K.-J. Bathe and E. N. Dvorkin, *A four-node plate bending element based on
+Mindlin/Reissner plate theory and a mixed interpolation*, International Journal for Numerical Methods in Engineering 21 (1985), 367–383. Held against:
+
+| Case | Against | Off by |
+|---|---|---|
+| Bent, twisted and sheared evenly in uneven rectangles, thick and thin | by hand; their Figure 3 | nothing |
+| A cantilever in six rectangles | their Figure 6 | 0.69 % less than by hand, as theirs |
+| Thin squares, held or resting all round, in 2, 4 and 6 rectangles over half a side | their Figure 8, read from the drawing | 9 of 12 values within 0.4 points of theirs |
+| The same, resting with a load on its middle | their Figure 8 | 0.8, 0.5 and 0.3 % where theirs are 1.5, 1.1 and 0.6 %: nearer to the exact series, **the difference is not explained** |
+| A square on four posts, without and with springs below | R. Li and others, *A unified analytic solution approach to static bending and free vibration problems of rectangular thin plates*, [Scientific Reports 5, 17054](https://pmc.ncbi.nlm.nih.gov/articles/PMC4660308/) (2015) | less than 0.1 % |
+| A narrow slab | [the beam on springs](#springs-in-full-equilibrium) | 2 % |
+| A slab as stiff as stone, loaded beside its middle | by hand, one stiff body | 0.01 % |
+
 ### Feet tied two by two
 
 *Built 2026-12-29, in active development, not approved.* With `ties = "along"` or `"across"` a beam ties two feet

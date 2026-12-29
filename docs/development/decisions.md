@@ -8,6 +8,13 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (foundations: the plate a slab will bend as)
+
+In active development (not approved yet). [Theory](../theory/foundations.md#footings-tied-by-beams).
+
+- **First of four parts** of how a slab bends: a plate on springs, held against the source of its element and other known answers. **No result uses it**; every slab still says that its bending is not calculated.
+- **Time**, for a slab 9 × 9 m with four legs: 24 × 24 elements 4 ms, 48 × 48 46 ms, 96 × 96 0.7 s; the largest moment with the first is 1.2 % below the last. So one state is quick, and part two can look at many.
+
 ## 2026-12-29 (foundations: beams that are the footing, across their width)
 
 Built, in active development (not approved yet). [Theory](../theory/foundations.md#beams-that-are-the-footing).
