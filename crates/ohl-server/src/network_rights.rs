@@ -79,6 +79,18 @@ impl Places {
         sorted(self) == sorted(other)
     }
 
+    /// The objects the two place otherwise (debug builds and tests).
+    #[cfg(debug_assertions)]
+    pub(crate) fn differences(&self, other: &Places) -> Vec<String> {
+        let keys: std::collections::BTreeSet<_> = self.map.keys().chain(other.map.keys()).collect();
+        let said = |p: Option<&Place>| format!("{p:?}");
+        keys.into_iter()
+            .map(|k| (k, said(self.map.get(k)), said(other.map.get(k))))
+            .filter(|(_, a, b)| a != b)
+            .map(|(k, a, b)| format!("{} {}: {a}, now {b}", k.0.as_str(), k.1))
+            .collect()
+    }
+
     /// Of every object of `s`'s line worked on.
     pub(crate) fn of_session(s: &mut Session) -> Self {
         let keys: Vec<(Kind, String)> = s.object_keys().cloned().collect();
@@ -178,13 +190,44 @@ pub(crate) fn visible(
     kind: Kind,
     id: &str,
 ) -> bool {
-    visible_to(rights, line, s, places, kind, id, 2)
+    visible_to(
+        rights,
+        line,
+        &mut |k, i| s.object_refs(k, i),
+        places,
+        kind,
+        id,
+        2,
+    )
 }
+
+/// [`visible`], the model only read: many objects asked about side by side.
+pub(crate) fn visible_in(
+    rights: &UserRights,
+    line: &str,
+    look: &ohl_session::working_set::Look<'_>,
+    places: &Places,
+    kind: Kind,
+    id: &str,
+) -> bool {
+    visible_to(
+        rights,
+        line,
+        &mut |k, i| look.object_refs(k, i),
+        places,
+        kind,
+        id,
+        2,
+    )
+}
+
+/// What an object refers to ([`Session::object_refs`]).
+type Refs<'a> = dyn FnMut(Kind, &str) -> Vec<(Kind, String, Option<u32>)> + 'a;
 
 fn visible_to(
     rights: &UserRights,
     line: &str,
-    s: &mut Session,
+    refs_of: &mut Refs<'_>,
     places: &Places,
     kind: Kind,
     id: &str,
@@ -196,9 +239,9 @@ fn visible_to(
     if depth == 0 || !ROUTED.contains(&kind) {
         return true;
     }
-    let refs = s.object_refs(kind, id);
+    let refs = refs_of(kind, id);
     refs.iter().all(|(k, rid, _)| match k {
-        Kind::AlignmentPoint => visible_to(rights, line, s, places, *k, rid, depth - 1),
+        Kind::AlignmentPoint => visible_to(rights, line, refs_of, places, *k, rid, depth - 1),
         k if ROUTED.contains(k) => sees(rights, line, *k, rid, places.get(*k, rid)),
         _ => true,
     })

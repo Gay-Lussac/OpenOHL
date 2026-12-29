@@ -61,7 +61,9 @@ use std::time::{Duration, Instant};
 use ohl_core::grid::{Bounds, Grid};
 use ohl_session::rights::{HIDDEN_REFUSAL, Permission, RightsData, Target, UserRights};
 use ohl_session::shared::{Notice, Stale, User};
-use ohl_session::working_set::{Extent, WORKING_SET_KEY, WorkingSetSpec};
+use ohl_session::working_set::{
+    Extent, Pick, RoutePart, RouteParts, WORKING_SET_KEY, WorkingSetSpec, side_by_side,
+};
 use ohl_session::{Kind, Role, Session};
 use ohl_store_pg::Network;
 use ohl_store_pg::stream::{StreamRow, interest_of, interest_of_line, tile_key, tiles_of};
@@ -479,6 +481,9 @@ struct Model {
     /// Phase 7: where each object is as of the last command (the state
     /// before the next).
     places: Places,
+    /// What each route brings to a working set, as far as one needed it
+    /// and no change since may have reached it.
+    parts: RouteParts,
     /// Phase 9: what each element of its main branch uses of the
     /// libraries, as of the last command (the use index's rows written
     /// only when they change; a new use of a withdrawn entry told apart).
@@ -591,6 +596,29 @@ struct Ws {
     told_from: Option<(Marks, BTreeSet<String>)>,
 }
 
+/// Objects, and whether a user may see each.
+type Asked<'a> = (&'a [(Kind, String)], Vec<bool>);
+
+/// A working set being fed after a change.
+struct Fed {
+    client: u64,
+    ws: Ws,
+    /// What its user may see depends on where things lie.
+    by_place: bool,
+    /// Its rows, and its extent where it was worked out again whole.
+    rows: Option<(Option<Extent>, ohl_session::working_set::Rows)>,
+    /// The users of all its structures are worked out again with them.
+    users_whole: bool,
+}
+
+/// What a change gives a working set, worked out whole (debug builds).
+#[cfg(debug_assertions)]
+struct FedWhole {
+    extent: Extent,
+    users: BTreeMap<String, Vec<User>>,
+    rows: ohl_session::working_set::Rows,
+}
+
 /// A model's routes out of date, as read last.
 type Marks = Arc<BTreeMap<String, Stale>>;
 
@@ -630,7 +658,6 @@ impl Ws {
     }
 
     fn note_routes(&mut self) {
-        use ohl_session::working_set::Pick;
         self.routes = self
             .extent
             .summary
@@ -694,8 +721,14 @@ struct Stats {
     replica_ms: Vec<f64>,
     /// Phase 6: the working sets fed after a change, ms (per change).
     rows_ms: Vec<f64>,
-    /// The working sets worked out again at each of these.
+    /// The working sets each of these may have touched, and of them those
+    /// worked out again whole (the others: only what the change reached).
     rows_sets: Vec<f64>,
+    rows_whole: Vec<f64>,
+    /// The routes worked out for these (the others' parts were kept).
+    rows_routes: Vec<f64>,
+    /// Why they were, with how many so far.
+    rows_why: BTreeMap<&'static str, usize>,
     /// Protocol 5: the working sets told which of their routes are out of
     /// date, after a change or at a join, µs.
     told_us: Vec<f64>,
@@ -1104,6 +1137,7 @@ impl NetHost {
                     libs_rev: 0,
                     libs: None,
                     places,
+                    parts: RouteParts::default(),
                     uses,
                     plugins,
                     plugins_refused: Vec::new(),
@@ -1546,13 +1580,11 @@ impl NetHost {
                                 .get_mut(l)
                                 .and_then(|m| {
                                     m.session
-                                        .pick_extent(&[
-                                            ohl_session::working_set::Pick::Structures {
-                                                route: r.clone(),
-                                                from: f.clone(),
-                                                to: t.clone(),
-                                            },
-                                        ])
+                                        .pick_extent(&[Pick::Structures {
+                                            route: r.clone(),
+                                            from: f.clone(),
+                                            to: t.clone(),
+                                        }])
                                         .ok()
                                 })
                                 .map(|e| e.wanted.into_iter().collect())
@@ -1787,20 +1819,42 @@ impl NetHost {
         if rights.sees_everything() {
             return 0;
         }
-        let before = rows.puts.len();
-        let puts = std::mem::take(&mut rows.puts);
-        rows.puts = puts
-            .into_iter()
-            .filter(|p| self.visible(rights, code, p.kind, &p.id))
+        let Some(Model {
+            session, places, ..
+        }) = self.models.get_mut(code)
+        else {
+            *rows = Default::default();
+            return 0;
+        };
+        // Each object asked about by the rights' one function, many side
+        // by side (a set worked out whole has tens of thousands).
+        let look = session.look();
+        let asked: Vec<(Kind, String)> = (rows.puts.iter().map(|p| (p.kind, p.id.clone())))
+            .chain(rows.wanted.iter().flatten().cloned())
             .collect();
+        let mut parts: Vec<Asked<'_>> = asked.chunks(500).map(|c| (c, Vec::new())).collect();
+        side_by_side(&mut parts, |(of, seen)| {
+            *seen = (of.iter())
+                .map(|(k, id)| nr::visible_in(rights, code, &look, places, *k, id))
+                .collect();
+        });
+        let seen: Vec<bool> = parts.into_iter().flat_map(|(_, s)| s).collect();
+        #[cfg(debug_assertions)]
+        for ((k, id), seen) in asked.iter().zip(&seen) {
+            assert_eq!(
+                *seen,
+                nr::visible(rights, code, session, places, *k, id),
+                "{k:?} {id} of model {code}: asked about side by side"
+            );
+        }
+        let mut seen = seen.into_iter();
+        let mut next = || seen.next().unwrap_or(false);
+        let before = rows.puts.len();
+        rows.puts.retain(|_| next());
         let left_out = before - rows.puts.len();
         rows.deletes.retain(|k| sent.contains_key(k));
-        if let Some(w) = rows.wanted.take() {
-            rows.wanted = Some(
-                w.into_iter()
-                    .filter(|(k, id)| self.visible(rights, code, *k, id))
-                    .collect(),
-            );
+        if let Some(w) = &mut rows.wanted {
+            w.retain(|_| next());
         }
         if let Some(u) = rows.users.take() {
             rows.users = Some(self.filter_users(rights, code, u));
@@ -2014,7 +2068,15 @@ impl NetHost {
                 let started = Instant::now();
                 // O17's C4: the network's perimeter around it.
                 let mut perimeter = self.net.perimeter().map_err(|e| e.to_string())?;
+                let first = !(self.clients.values())
+                    .any(|c| c.ws.as_ref().is_some_and(|w| w.spec.model == spec.model));
                 let m = self.models.get_mut(&spec.model).expect("checked");
+                if first {
+                    // What changed before the first set is worked out from
+                    // the line as it is now reached none.
+                    m.session.reach_taken();
+                    m.parts.follow(None);
+                }
                 let extent = m
                     .session
                     .pick_extent_within(&spec.picks, perimeter)
@@ -2368,6 +2430,11 @@ impl NetHost {
         // merge, a library file): the rows that differ from what the
         // replica holds.
         let started = Instant::now();
+        let Some(m) = self.models.get_mut(code) else {
+            return;
+        };
+        // What the change reached of what they are worked out from.
+        let reach = m.session.reach_taken();
         let ids: Vec<u64> = self
             .clients
             .iter()
@@ -2375,17 +2442,24 @@ impl NetHost {
             .map(|(id, _)| *id)
             .collect();
         if ids.is_empty() {
+            m.parts.follow(None);
             return;
         }
-        let mut out = Vec::new();
-        let mut again = 0u32;
+        #[cfg(debug_assertions)]
+        let whole_way = self.fed_whole(code, changed, all);
+        // Every replica holds the settings and the library files.
+        let settings = (changed.iter()).any(|(k, _)| ohl_session::working_set::kept_whole(*k));
+        // Taken out while their rows are worked out (put back below), in
+        // the clients' order.
+        let mut sets: Vec<Fed> = Vec::new();
         for id in ids {
-            // Taken out while its rows are worked out (put back below).
-            let Some(mut ws) = self.clients.get_mut(&id).and_then(|c| c.ws.take()) else {
+            let Some(ws) = self.clients.get_mut(&id).and_then(|c| c.ws.take()) else {
                 continue;
             };
             let touches = all
+                || settings
                 || ws.area
+                || reach.on_any(&ws.routes)
                 || routes.iter().any(|r| ws.routes.contains(r))
                 || changed.iter().any(|k| ws.extent.keep.contains(k))
                 || ws.near_bounds().is_some_and(|b| {
@@ -2393,27 +2467,166 @@ impl NetHost {
                         .get_mut(code)
                         .is_some_and(|m| m.session.changes_near(changed, b))
                 });
-            if !touches || !self.models.contains_key(code) {
-                if let Some(c) = self.clients.get_mut(&id) {
-                    c.ws = Some(ws);
-                }
-                continue;
+            if touches {
+                let by_place = (self.client_rights(id)).is_some_and(|r| r.by_place(code));
+                sets.push(Fed {
+                    client: id,
+                    ws,
+                    by_place,
+                    rows: None,
+                    users_whole: false,
+                });
+            } else if let Some(c) = self.clients.get_mut(&id) {
+                c.ws = Some(ws);
             }
-            again += 1;
-            let (new, mut rows) = {
-                let m = self.models.get_mut(code).expect("checked");
-                let new = m.session.extent_within(&ws.spec.picks, ws.perimeter);
+        }
+        // Each kept, and only what the change reached renewed, where that
+        // is sure to be all; else worked out again whole — side by side,
+        // this thread waiting: what each client is sent stays in order.
+        let Model { session, parts, .. } = self.models.get_mut(code).expect("checked");
+        let look = session.look();
+        let mut crossed: BTreeMap<u64, bool> = BTreeMap::new();
+        // The routes' parts the change may reach are forgotten.
+        let reached = look.touched(&reach, changed);
+        parts.follow(reached.as_ref());
+        for f in &mut sets {
+            let perimeter = f.ws.perimeter;
+            let crossed = *crossed
+                .entry(perimeter.to_bits())
+                .or_insert_with(|| look.crossed(&reach, perimeter));
+            let kept = look.kept(
+                &f.ws.spec.picks,
+                &reach,
+                crossed,
+                reached.as_ref(),
+                &mut f.ws.extent,
+                &f.ws.users,
+                changed,
+            );
+            match kept {
+                Ok(rows) if !all => f.rows = Some((None, rows)),
+                Ok(_) if !f.by_place => {
+                    let rows = look.renewed(&f.ws.sent, &mut f.ws.extent, &reach, changed);
+                    f.rows = Some((None, rows));
+                }
+                Ok(_) => f.users_whole = true,
+                Err(why) => {
+                    f.users_whole = true;
+                    *self.stats.rows_why.entry(why).or_default() += 1;
+                }
+            }
+        }
+        let whole = sets.iter().filter(|f| f.rows.is_none()).count();
+        if whole > 0 {
+            // Sets of whole routes are put together by route, each route
+            // worked out once however many hold it, and again only after a
+            // change that may reach it.
+            let mut routes: BTreeSet<String> = BTreeSet::new();
+            let mut perimeters: Vec<f64> = Vec::new();
+            for f in sets.iter().filter(|f| f.rows.is_none()) {
+                let of: Option<Vec<String>> = (f.ws.spec.picks.iter())
+                    .map(|p| match p {
+                        Pick::Route { route } => Some(route.clone()),
+                        _ => None,
+                    })
+                    .collect();
+                routes.extend(of.into_iter().flatten());
+                if !perimeters.contains(&f.ws.perimeter) {
+                    perimeters.push(f.ws.perimeter);
+                }
+            }
+            let (missing, perimeters) = parts.missing(&routes, &perimeters);
+            keep(&mut self.stats.rows_routes, missing.len() as f64);
+            let mut made: Vec<(String, Option<RoutePart>)> =
+                missing.into_iter().map(|r| (r, None)).collect();
+            let few = made.len() < 4;
+            side_by_side(&mut made, |(r, part)| {
+                *part = look.route_part(r, &perimeters, few);
+            });
+            for (r, p) in made {
+                if let Some(p) = p {
+                    parts.keep(r, p);
+                }
+            }
+            let whole: Vec<(&[Pick], f64)> = (sets.iter())
+                .filter(|f| f.rows.is_none())
+                .map(|f| (f.ws.spec.picks.as_slice(), f.ws.perimeter))
+                .collect();
+            look.near_reads(parts, &whole);
+            let parts = &*parts;
+            let hashes = if all { look.hashes() } else { HashMap::new() };
+            side_by_side(&mut sets, |f| {
+                if f.rows.is_some() {
+                    return;
+                }
+                let (picks, perimeter) = (&f.ws.spec.picks, f.ws.perimeter);
+                let (new, users) = look.of_parts(picks, perimeter, parts).unwrap_or_else(|| {
+                    let e = look.extent_within(picks, perimeter);
+                    let users = look.extent_users(&e);
+                    (e, users)
+                });
                 let rows = if all {
-                    m.session.rows_against(&ws.sent, &new)
+                    look.rows_held(&f.ws.sent, &new, users, &|k| hashes.get(k).copied())
                 } else {
-                    m.session.rows_for(&ws.extent, &ws.users, &new, changed)
+                    look.rows_between(&f.ws.extent, &f.ws.users, &new, users, changed)
                 };
-                (new, rows)
-            };
+                f.rows = Some((Some(new), rows));
+            });
+        }
+        let touched = if sets.iter().any(|f| !f.users_whole) {
+            look.users_touched(&reach, changed)
+        } else {
+            BTreeSet::new()
+        };
+        keep(&mut self.stats.rows_sets, sets.len() as f64);
+        keep(&mut self.stats.rows_whole, whole as f64);
+        let mut out = Vec::new();
+        for f in sets {
+            let Fed {
+                client: id,
+                mut ws,
+                rows,
+                users_whole,
+                by_place,
+            } = f;
+            let (new, mut rows) = rows.expect("worked out above");
+            // (Given always by `rows_held`: sent only when it changed.)
+            if (rows.wanted.as_ref()).is_some_and(|w| w.iter().eq(ws.extent.wanted.iter())) {
+                rows.wanted = None;
+            }
             // Phase 7: only what its user may see (what came into its
             // extent that the user may not see is left out of the replica).
-            if let Some(rights) = self.client_rights(id) {
-                let left = self.filter_rows(&rights, code, &mut rows, &ws.sent);
+            let rights = self.client_rights(id);
+            if !users_whole {
+                // The users of its structures the change may show
+                // otherwise; every structure's where the user's rights are
+                // on a part of a route or a region.
+                let look = self.models.get_mut(code).expect("checked").session.look();
+                let now = if by_place {
+                    look.extent_users(&ws.extent)
+                } else {
+                    look.users_at(&ws.extent, &touched)
+                };
+                let now = match &rights {
+                    Some(r) => self.filter_users(r, code, now),
+                    None => now,
+                };
+                if by_place {
+                    rows.users = Some(now);
+                } else if touched.iter().any(|s| now.get(s) != ws.users.get(s)) {
+                    let mut users = ws.users.clone();
+                    users.retain(|s, _| !touched.contains(s));
+                    users.extend(now);
+                    rows.users = Some(users);
+                }
+            }
+            if let Some(rights) = &rights {
+                // (Its users filtered above already.)
+                let filtered = if users_whole { None } else { rows.users.take() };
+                let left = self.filter_rows(rights, code, &mut rows, &ws.sent);
+                if !users_whole {
+                    rows.users = filtered;
+                }
                 if left > 0 {
                     log(&format!(
                         "client {id}: {left} objects left out of its working set's rows (no access)"
@@ -2423,24 +2636,14 @@ impl NetHost {
             if rows.users.as_ref() == Some(&ws.users) {
                 rows.users = None;
             }
-            if all {
-                // Sent always by `rows_against`: only when they differ.
-                if rows.wanted.as_ref().is_some_and(|w| {
-                    w.len() == ws.extent.wanted.len()
-                        && w.iter().all(|k| ws.extent.wanted.contains(k))
-                }) {
-                    rows.wanted = None;
-                }
-                if rows.users.as_ref() == Some(&ws.users) {
-                    rows.users = None;
-                }
-            }
             if let Some(u) = &rows.users {
                 ws.users = u.clone();
             }
             ws.note_sent(&rows);
-            ws.extent = new;
-            ws.note_routes();
+            if let Some(new) = new {
+                ws.extent = new;
+                ws.note_routes();
+            }
             if let Some(c) = self.clients.get_mut(&id) {
                 c.ws = Some(ws);
             }
@@ -2448,6 +2651,8 @@ impl NetHost {
                 out.push((id, rows));
             }
         }
+        #[cfg(debug_assertions)]
+        self.check_fed(code, what, whole_way, &out);
         for (id, rows) in out {
             let what = self
                 .client_rights(id)
@@ -2467,11 +2672,140 @@ impl NetHost {
                 }))),
             );
         }
-        keep(&mut self.stats.rows_sets, f64::from(again));
         keep(
             &mut self.stats.rows_ms,
             started.elapsed().as_secs_f64() * 1e3,
         );
+    }
+
+    /// Debug builds and tests: what a change gives every working set on
+    /// model `code`, touched by it or not, worked out whole with every
+    /// object looked at (no index by place): its extent, the users of its
+    /// structures its user may see, and the rows it is to be sent. Asked
+    /// before the sets are fed ([`Self::check_fed`] after).
+    #[cfg(debug_assertions)]
+    fn fed_whole(
+        &mut self,
+        code: &str,
+        changed: &BTreeSet<(Kind, String)>,
+        all: bool,
+    ) -> BTreeMap<u64, FedWhole> {
+        let ids: Vec<u64> = self
+            .clients
+            .iter()
+            .filter(|(_, c)| c.ws.as_ref().is_some_and(|w| w.spec.model == code))
+            .map(|(id, _)| *id)
+            .collect();
+        let mut out = BTreeMap::new();
+        for id in ids {
+            let Some(ws) = self.clients.get_mut(&id).and_then(|c| c.ws.take()) else {
+                continue;
+            };
+            let session = &mut self.models.get_mut(code).expect("checked").session;
+            session.set_whole_scan(true);
+            let extent = session.extent_within(&ws.spec.picks, ws.perimeter);
+            let mut rows = if all {
+                session.rows_against(&ws.sent, &extent)
+            } else {
+                session.rows_for(&ws.extent, &ws.users, &extent, changed)
+            };
+            if all && (rows.wanted.as_ref()).is_some_and(|w| w.iter().eq(ws.extent.wanted.iter())) {
+                rows.wanted = None;
+            }
+            let users = session.extent_users(&extent);
+            session.set_whole_scan(false);
+            let rights = self.client_rights(id);
+            let users = match &rights {
+                Some(r) => self.filter_users(r, code, users),
+                None => users,
+            };
+            rows.users = None;
+            if let Some(r) = &rights {
+                self.filter_rows(r, code, &mut rows, &ws.sent);
+            }
+            rows.users = (users != ws.users).then(|| users.clone());
+
+            out.insert(
+                id,
+                FedWhole {
+                    extent,
+                    users,
+                    rows,
+                },
+            );
+            if let Some(c) = self.clients.get_mut(&id) {
+                c.ws = Some(ws);
+            }
+        }
+        out
+    }
+
+    /// Debug builds and tests: every working set on model `code` after
+    /// `what`, and the rows it is sent (`out`), are those of
+    /// [`Self::fed_whole`].
+    #[cfg(debug_assertions)]
+    fn check_fed(
+        &mut self,
+        code: &str,
+        what: &str,
+        whole: BTreeMap<u64, FedWhole>,
+        out: &[(u64, ohl_session::working_set::Rows)],
+    ) {
+        // The places the rights are decided on, too.
+        let m = self.models.get_mut(code).expect("checked");
+        let places = Places::of_session(&mut m.session);
+        let old = m.places.differences(&places);
+        assert!(
+            old.is_empty(),
+            "after {what}: the places kept for the rights are not those of the model: {old:#?}"
+        );
+        // And the routes' parts kept.
+        let Model { session, parts, .. } = self.models.get_mut(code).expect("checked");
+        let (_, perimeters) = parts.missing(&BTreeSet::new(), &[]);
+        let look = session.look();
+        for (r, p) in parts.iter() {
+            assert_eq!(
+                Some(p),
+                look.route_part(r, &perimeters, false).as_ref(),
+                "after {what}: what route {r} brings to a working set, as kept, is old"
+            );
+        }
+        for (id, mut whole) in whole {
+            let Some(ws) = self.clients.get(&id).and_then(|c| c.ws.as_ref()) else {
+                continue;
+            };
+            // (The notes: what was said when it joined, not the set.)
+            whole.extent.summary.notes = ws.extent.summary.notes.clone();
+            let said = format!(
+                "client {id}'s working set {:?} within {} m after {what}",
+                ws.spec.picks, ws.perimeter
+            );
+            assert!(
+                ws.extent == whole.extent,
+                "{said}: not the one worked out whole ({:?} too many, {:?} too few):\n{:?}\n{:?}",
+                (ws.extent.keep)
+                    .difference(&whole.extent.keep)
+                    .collect::<Vec<_>>(),
+                (whole.extent.keep)
+                    .difference(&ws.extent.keep)
+                    .collect::<Vec<_>>(),
+                ws.extent.summary,
+                whole.extent.summary,
+            );
+            assert!(
+                ws.users == whole.users,
+                "{said}: the users of its structures are not those worked out whole"
+            );
+            let none = ohl_session::working_set::Rows::default();
+            let rows = (out.iter())
+                .find(|(c, _)| *c == id)
+                .map_or(&none, |(_, r)| r);
+            assert!(
+                *rows == whole.rows,
+                "{said}: the rows sent are not those worked out whole:\n{rows:?}\n{:?}",
+                whole.rows
+            );
+        }
     }
 
     /// A question of client `client` about working sets (phase 6); its
@@ -3268,7 +3602,7 @@ impl NetHost {
             };
             for (route, from, to) in &parts {
                 let members: std::collections::HashSet<(Kind, String)> = s
-                    .pick_extent(&[ohl_session::working_set::Pick::Structures {
+                    .pick_extent(&[Pick::Structures {
                         route: route.clone(),
                         from: from.clone(),
                         to: to.clone(),
@@ -4272,6 +4606,61 @@ impl NetHost {
                 list.extend(m.session.object_referrers(*k, id));
             }
         }
+        // The structures an alignment moved off, or to (no command names
+        // them), with what is on their routes by them.
+        let kept = &m.places;
+        let rerouted = m.session.rerouted(|id, routes| {
+            kept.get(Kind::Structure, id)
+                .is_some_and(|p| p.routes.iter().eq(routes.iter()))
+        });
+        if let Some(rerouted) = rerouted {
+            for id in rerouted {
+                list.extend(m.session.object_referrers(Kind::Structure, &id));
+                list.push((Kind::Structure, id));
+            }
+            // A section on other routes takes its spacers and the jumpers
+            // at its structures along (on its routes by it, naming the
+            // structure only), a jumper those tapping it.
+            let mut looked: BTreeSet<(Kind, String)> = BTreeSet::new();
+            loop {
+                let next: Vec<(Kind, String)> = (list.iter())
+                    .filter(|k| matches!(k.0, Kind::Section | Kind::Jumper))
+                    .filter(|k| looked.insert((*k).clone()))
+                    .cloned()
+                    .collect();
+                if next.is_empty() {
+                    break;
+                }
+                let now = m.session.object_routes(&next);
+                for ((k, id), now) in next.iter().zip(now) {
+                    let same =
+                        (m.places.get(*k, id)).is_some_and(|p| p.routes.iter().eq(now.iter()));
+                    if same {
+                        continue;
+                    }
+                    list.extend(m.session.object_referrers(*k, id));
+                    if *k == Kind::Section {
+                        for (_, at, _) in (m.session.object_refs(*k, id).into_iter())
+                            .filter(|(k, _, _)| *k == Kind::Structure)
+                        {
+                            let there = m.session.object_referrers(Kind::Structure, &at);
+                            list.extend(there.into_iter().filter(|(k, _)| *k == Kind::Jumper));
+                        }
+                    }
+                }
+            }
+        }
+        // A route lies where its alignments do.
+        let ways: Vec<(Kind, String)> = (list.iter())
+            .filter(|(k, _)| *k == Kind::Alignment)
+            .cloned()
+            .collect();
+        let now = m.session.object_routes(&ways);
+        for ((k, id), now) in ways.iter().zip(now) {
+            let was = m.places.get(*k, id).map(|p| p.routes.clone());
+            let was = was.iter().flat_map(|r| r.iter().cloned());
+            list.extend(now.into_iter().chain(was).map(|r| (Kind::Route, r)));
+        }
         if let Op::PutLibrary { kind, name, .. } | Op::DeleteLibrary { kind, name } = op {
             list.push((Kind::Library, format!("{kind}/{name}")));
         }
@@ -4935,6 +5324,9 @@ impl NetHost {
                     "bundle_plan_ms": self.stats.bundle_plan_ms,
                 });
                 stats["rows_sets"] = serde_json::json!(self.stats.rows_sets);
+                stats["rows_whole"] = serde_json::json!(self.stats.rows_whole);
+                stats["rows_routes"] = serde_json::json!(self.stats.rows_routes);
+                stats["rows_why"] = serde_json::json!(self.stats.rows_why);
                 stats["told_us"] = serde_json::json!(self.stats.told_us);
                 stats["lines_awake"] = (self.models.values())
                     .map(|m| m.session.lines_awake())

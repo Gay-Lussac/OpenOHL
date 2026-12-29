@@ -5422,6 +5422,8 @@ pub mod trees;
 pub mod versions;
 pub mod working_set;
 #[cfg(test)]
+mod working_set_kept_tests;
+#[cfg(test)]
 mod working_set_tests;
 
 pub use live::Live;

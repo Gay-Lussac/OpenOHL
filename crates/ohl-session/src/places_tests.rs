@@ -159,7 +159,7 @@ fn extents_by_the_place_index_are_the_whole_scans() {
 }
 
 #[test]
-fn the_index_follows_a_move_and_drops_on_a_route_change() {
+fn the_index_follows_moves_and_names_and_drops_on_a_route_deleted() {
     let mut s = open("follows");
     let all = Pick::Route {
         route: "main".into(),
@@ -186,7 +186,7 @@ fn the_index_follows_a_move_and_drops_on_a_route_change() {
     let e = s.pick_extent(&area).unwrap();
     assert!(e.wanted.contains(&(Kind::Structure, "T2".into())));
     same(&mut s, &[area.to_vec(), vec![all.clone()]], "moved");
-    // A route's change: dropped, made again when next needed.
+    // A route's name: nothing lies elsewhere, kept.
     let r = s.line().routes.iter().find(|r| r.id == "main").unwrap();
     let mut v = serde_json::to_value(r).unwrap();
     v["name"] = "main again".into();
@@ -200,6 +200,27 @@ fn the_index_follows_a_move_and_drops_on_a_route_change() {
         },
     )
     .unwrap();
-    assert!(s.places.is_none(), "dropped on a route's change");
-    same(&mut s, &[area.to_vec(), vec![all]], "after the route");
+    assert!(s.places.is_some(), "kept on a route's name");
+    same(
+        &mut s,
+        &[area.to_vec(), vec![all.clone()]],
+        "after the name",
+    );
+    // Its alignment deleted: dropped, made again when next needed.
+    let a = (s.line().alignments.iter())
+        .find(|a| a.route == "main")
+        .unwrap()
+        .id
+        .clone();
+    s.apply(
+        "ana",
+        Command::Delete {
+            kind: Kind::Alignment,
+            id: a,
+            confirm: true,
+        },
+    )
+    .unwrap();
+    assert!(s.places.is_none(), "dropped with an alignment");
+    same(&mut s, &[area.to_vec(), vec![all]], "after the alignment");
 }

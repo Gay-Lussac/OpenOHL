@@ -24,7 +24,7 @@ use std::collections::BTreeSet;
 
 use ohl_line::Line;
 
-use ohl_line::index::Target;
+use ohl_line::index::{LineIndex, Target};
 
 use crate::in_place::{kind_of, of_kind};
 use crate::{Kind, Session};
@@ -59,21 +59,13 @@ impl Session {
     /// structure, `Some(set)`), each once. Not a line object, or not in the
     /// line: nothing.
     pub fn object_refs(&mut self, kind: Kind, id: &str) -> Vec<(Kind, String, Option<u32>)> {
-        let Some(of) = of_kind(kind) else {
-            return Vec::new();
-        };
         self.line_index();
-        let index = self.index.as_ref().expect("made above");
-        let Some(item) = index.get(&self.line, of, id) else {
-            return Vec::new();
-        };
-        item.targets()
-            .into_iter()
-            .map(|t| match t {
-                Target::Object(of, id) => (kind_of(of), id, None),
-                Target::Point(structure, set) => (Kind::Structure, structure, Some(set)),
-            })
-            .collect()
+        refs_in(
+            &self.line,
+            self.index.as_ref().expect("made above"),
+            kind,
+            id,
+        )
     }
 
     /// The line objects of the line worked on referring to line object
@@ -149,3 +141,22 @@ pub fn line_part(
 pub const SOLVE_NEAR: f64 = ohl_line::part::SOLVE_NEAR;
 
 pub(crate) use ohl_line::part::solve_reads;
+
+/// [`Session::object_refs`] of `line` with its `index`.
+pub(crate) fn refs_in(
+    line: &Line,
+    index: &LineIndex,
+    kind: Kind,
+    id: &str,
+) -> Vec<(Kind, String, Option<u32>)> {
+    let Some(item) = of_kind(kind).and_then(|of| index.get(line, of, id)) else {
+        return Vec::new();
+    };
+    item.targets()
+        .into_iter()
+        .map(|t| match t {
+            Target::Object(of, id) => (kind_of(of), id, None),
+            Target::Point(structure, set) => (Kind::Structure, structure, Some(set)),
+        })
+        .collect()
+}

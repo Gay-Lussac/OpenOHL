@@ -2874,6 +2874,8 @@ mod admin_tests;
 mod back_tests;
 #[cfg(all(test, feature = "network"))]
 mod background_tests;
+#[cfg(all(test, feature = "network"))]
+mod feed_tests;
 #[cfg(test)]
 mod hardening_tests;
 #[cfg(all(test, feature = "network"))]

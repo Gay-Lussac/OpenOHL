@@ -392,7 +392,7 @@ fn a_replica_follows_by_rows() {
 
 /// Puts a copy of `T3`, `T6` and `T7` shifted by `dx` m east and 30 m north (structures
 /// `{p}1`–`{p}3`, on no route) and a section `{p}S` over them, as S3.
-fn beside(s: &mut Session, p: &str, dx: f64) {
+pub(crate) fn beside(s: &mut Session, p: &str, dx: f64) {
     let line = s.line().clone();
     let mut commands = Vec::new();
     for (i, t) in ["T3", "T6", "T7"].iter().enumerate() {

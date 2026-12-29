@@ -269,75 +269,6 @@ impl Outcome {
     }
 }
 
-/// The routes of the alignments: for the routes of structures by their
-/// place (alignments within [`ohl_line::route::NEAR_ALIGNMENT`]).
-struct Geo {
-    /// Per alignment: its route, its points in plan, its bounds.
-    alignments: Vec<(String, Vec<[f64; 2]>, [f64; 4])>,
-}
-
-impl Geo {
-    fn of(line: &Line, index: &LineIndex) -> Self {
-        let alignments = line
-            .alignments
-            .iter()
-            .map(|a| {
-                let pts: Vec<[f64; 2]> = a
-                    .points
-                    .iter()
-                    .filter_map(|p| index.alignment_point(line, p))
-                    .map(|p| [p.position[0], p.position[1]])
-                    .collect();
-                let mut b = [
-                    f64::INFINITY,
-                    f64::INFINITY,
-                    f64::NEG_INFINITY,
-                    f64::NEG_INFINITY,
-                ];
-                for p in &pts {
-                    b = [
-                        b[0].min(p[0]),
-                        b[1].min(p[1]),
-                        b[2].max(p[0]),
-                        b[3].max(p[1]),
-                    ];
-                }
-                (a.route.clone(), pts, b)
-            })
-            .collect();
-        Self { alignments }
-    }
-
-    /// The routes of the alignments passing within reach of `at` (plan).
-    fn near(&self, at: Point) -> BTreeSet<String> {
-        let reach = ohl_line::route::NEAR_ALIGNMENT + 1e-3;
-        let p = [at[0], at[1]];
-        let mut out = BTreeSet::new();
-        for (route, pts, b) in &self.alignments {
-            if out.contains(route)
-                || p[0] < b[0] - reach
-                || p[1] < b[1] - reach
-                || p[0] > b[2] + reach
-                || p[1] > b[3] + reach
-            {
-                continue;
-            }
-            let d = match pts.as_slice() {
-                [] => f64::INFINITY,
-                [a] => (a[0] - p[0]).hypot(a[1] - p[1]),
-                _ => pts
-                    .windows(2)
-                    .map(|w| ohl_core::geometry::distance_to_segment(p, w[0], w[1]))
-                    .fold(f64::INFINITY, f64::min),
-            };
-            if d <= reach {
-                out.insert(route.clone());
-            }
-        }
-        out
-    }
-}
-
 /// One check of a command: the line before it, the working set, what is
 /// worked out once.
 struct Ctx<'a> {
@@ -349,7 +280,7 @@ struct Ctx<'a> {
     part: Option<&'a BTreeSet<(Kind, String)>>,
     /// Users recorded in a part.
     recorded: &'a BTreeMap<String, Vec<User>>,
-    geo: RefCell<Option<Geo>>,
+    geo: RefCell<Option<crate::places::Ways>>,
     of_structure: RefCell<HashMap<String, BTreeSet<String>>>,
     /// The structures' routes kept by the place index ([`crate::places`]),
     /// when it is up to date.
@@ -384,7 +315,7 @@ impl Ctx<'_> {
     /// The routes of the alignments passing near `at`.
     fn near(&self, at: Point) -> BTreeSet<String> {
         let mut geo = self.geo.borrow_mut();
-        geo.get_or_insert_with(|| Geo::of(self.line, self.index))
+        geo.get_or_insert_with(|| crate::places::Ways::of(self.line, self.index))
             .near(at)
     }
 
@@ -444,11 +375,16 @@ impl Ctx<'_> {
         }
     }
 
-    /// The routes of section `id` of the line.
+    /// The routes of section `id` of the line (kept by the place index
+    /// where it is up to date).
     fn routes_of_section(&self, id: &str) -> BTreeSet<String> {
-        match self.index.section(self.line, id) {
-            Some(s) => self.section_routes(s.points.iter().map(|p| p.structure.as_str())),
-            None => BTreeSet::new(),
+        let Some(s) = self.index.section(self.line, id) else {
+            return BTreeSet::new();
+        };
+        let work_out = || self.section_routes(s.points.iter().map(|p| p.structure.as_str()));
+        match self.known {
+            Some(p) => (*p.section_routes(id, work_out)).clone(),
+            None => work_out(),
         }
     }
 
@@ -1391,12 +1327,28 @@ impl Session {
             .iter()
             .map(|s| (s.id.clone(), ctx.structure_routes(s)))
             .collect();
-        self.places = Some(crate::places::PlaceIndex::of(&self.line, index, routes));
+        let ways =
+            (ctx.geo.into_inner()).unwrap_or_else(|| crate::places::Ways::of(&self.line, index));
+        self.places = Some(crate::places::PlaceIndex::of(
+            &self.line, index, ways, routes,
+        ));
+    }
+
+    /// Whether the index by place kept is the one made again (tests and
+    /// measurements: [`Session::check_kept`]).
+    pub(crate) fn check_places(&self) -> Result<(), String> {
+        let (Some(places), Some(index)) = (&self.places, &self.index) else {
+            return Ok(());
+        };
+        let of = crate::shared::RouteOf::fresh(&self.line, index);
+        places.same_as(&self.line, index, |k, id| of.of(k, id))
     }
 
     /// The place index kept up to date after a command applied in place
-    /// changed `changed` (or dropped, see [`crate::places`]).
-    pub(crate) fn places_changed(&mut self, changed: &[(Kind, String)]) {
+    /// changed `changed` (or dropped, see [`crate::places`]). `linked`:
+    /// every line object of them was there before and refers to what it
+    /// did (`false`: also where that is not known).
+    pub(crate) fn places_changed(&mut self, changed: &[(Kind, String)], linked: bool) {
         let Some(mut places) = self.places.take() else {
             return;
         };
@@ -1413,7 +1365,16 @@ impl Session {
             of_structure: RefCell::new(HashMap::new()),
             known: None,
         };
-        if places.changed(&self.line, index, changed, |id| ctx.routes_of_id(id)) {
+        let routes = |ways: &crate::places::Ways, id: &str| match index.structure(&self.line, id) {
+            Some(s) if !s.routes.is_empty() => s.routes.iter().cloned().collect(),
+            Some(s) => {
+                let mut r = ctx.tied_routes(id);
+                r.extend(ways.near(s.position));
+                r
+            }
+            None => BTreeSet::new(),
+        };
+        if places.changed(&self.line, index, changed, linked, routes) {
             self.places = Some(places);
         }
     }
@@ -2333,14 +2294,12 @@ impl<'a> RouteOf<'a> {
 
     /// The users of structure `id` outside `keep` (as
     /// [`Session::users_outside`]).
-    pub(crate) fn users_outside(&self, id: &str, keep: &BTreeSet<(Of, String)>) -> Vec<User> {
+    pub(crate) fn users_outside(&self, id: &str, keep: &BTreeSet<(Kind, String)>) -> Vec<User> {
         self.ctx
             .users(id)
             .into_iter()
-            .filter(|u| {
-                of_kind(u.user.kind).is_some_and(|of| !keep.contains(&(of, u.user.id.clone())))
-            })
             .map(|u| u.user)
+            .filter(|u| !keep.contains(&(u.kind, u.id.clone())))
             .collect()
     }
 }

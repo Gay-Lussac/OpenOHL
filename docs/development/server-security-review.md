@@ -569,6 +569,21 @@ one message of a network's server, `OutOfDate`.
 **Accepted.** Who may see a route that is out of date is told that something
 beyond what they see changed, and by whom, without its name.
 
+## A working set's rows after a change (2026-12-28)
+
+No new message. After a change a working set is worked out again only as far as the change reaches
+([how and how fast](performance.md#a-working-set-fed-only-as-far-as-a-change-reaches-2026-12-28)); what a member may see is decided as before:
+
+- **Every row passes the rights' one function** (`visible_to`, network_rights.rs), whether its set was kept or worked out again; many objects are asked about side by side.
+- **The places the rights are decided on follow each change**: also of the structures beside an alignment that moved, their sections, jumpers and spacers, and of the route itself.
+- **Rights that depend on the place** (a part of a route, a region): the users of all the set's structures are worked out again at every change that touches the set.
+- **A change of rights** lets the member go, who joins again under the new ones: no kept set lives on under other rights.
+- **Checked against the whole**: debug builds and tests work out every set of the model again after every change, whole and by looking at every object, and
+  compare what it holds, the users told, the rows sent and the places kept; a difference refuses the change.
+
+Tests: `sets_are_fed_as_if_worked_out_whole_whatever_the_rights` (a viewer of all, designers of a route, of a part and of a region, one with a deny; every
+kind of edit, undone and done again, a merge, rights changed in between), `a_set_kept_is_the_set_worked_out_whole`.
+
 ## Not reviewed here
 
 The desktop applications, the plugins' sandbox (ADR-0003, its own

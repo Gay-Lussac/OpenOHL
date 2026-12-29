@@ -7042,6 +7042,84 @@ Apple M1 Max, PostgreSQL on the same computer, other builds running (load 10 to 
 - **The edit itself is slow, for another reason:** each working set that a change touches is worked out again whole. That is 72 to 82 ms for one set of one
   route, and 200 to 270 ms for each set of 20 routes. With 20 routes each, the moved structure touches 7 of the 50 sets (13 for the shared one), and
   everybody waits 1.4 s (2.6 s). Sets a change does not touch add nothing that can be measured: with one designer joined, a set of one route takes the same time.
-  Which step of the working out takes the time was not measured.
+  Which step takes the time is in the [section after this one](#a-working-set-fed-only-as-far-as-a-change-reaches-2026-12-28).
 - **Read with care:** the two runs differ widely where other programs were busy (the row with 1 000 routes shows both). The first run's
   edits at the first row took ten times as long and are not shown.
+
+## A working set fed only as far as a change reaches (2026-12-28)
+
+First the steps of the working out were timed, before anything was changed: the same country and designers as above, a structure of one route moved (the
+ordinary edit). Mean time of an edit, ms:
+
+| Step | 50 sets of 1 route (1 touched) | 50 sets of 20 routes (7 touched) | The same, a shared tower moved (13 touched) |
+|---|---|---|---|
+| Who uses each structure from outside the set | 14 | 620 | 1 377 |
+| The objects of the routes picked | 11 | 461 | 1 047 |
+| The context closed (what they refer to) | 3.7 | 196 | 467 |
+| The summary (numbers, stations, outline) | ≈ 3 with all below | 54 | 132 |
+| The old set compared with the new | | 31 | 68 |
+| The index by place made again, once per edit | 43 | 44 | 50 |
+| The rights filter | | 3.3 | not noted |
+| Which sets are touched | | 0.07 | not noted |
+| All of the rows | ≈ 75 | 1 472 | 3 641 |
+
+Almost all of it finds again what was known before the edit: a move changes no reference and no route of an object. The rights filter costs next to nothing.
+
+**What was changed** (built, in active development, not approved yet):
+
+- **A set is kept** where the change cannot alter which objects it holds: something moved, but nothing was added, deleted or connected otherwise, no
+  structure came to another route, and no distance of its perimeter can have been crossed. Only the rows that changed are sent, with the users of the structures concerned.
+- **Else it is put together by route.** What a route brings is worked out once for all the sets and kept until a change may reach it. What the sections
+  within the perimeter read is worked out once for the sets that share them.
+- **A section added or deleted no longer has the whole line read again** (about 2 s) where the circuits stay the same.
+- **A library file** no longer has every set compared object by object.
+- **The import has the database count its table of references** as it does the others: before, each edit searched the whole table until the database counted it by itself (about 60 ms an edit).
+- **In doubt a set is worked out whole**, and the server counts how often and why (`rows_whole`, `rows_why`, `rows_routes` of its statistics). In the runs
+  below that was only after objects were added, deleted or connected otherwise.
+
+**The same result:** debug builds and tests work out every set whole after every change, looking at every object, and compare what it holds, the
+users told and the rows sent; also after 485 random commands with perimeters of 0, 100 and 400 m. Eight of the rules for what may be kept were broken on purpose, one at a time; a test failed each time.
+
+**The order of what each member gets is as before.** The sets are worked out side by side while the thread that answers everybody waits for them; it
+then queues the rows for each member itself, before the change's own message. No edit can overtake the one it builds on.
+
+```bash
+cargo test --profile bench-fast -p ohl-server --features network --lib what_feeding -- --ignored --nocapture
+```
+
+The same country, 50 members with a working set each, 11 edits of each kind. "The whole edit" is how long everybody else waits. Median / largest, ms.
+
+Sets of 20 routes, **half of the members see the whole line** (their sets have the network's perimeter of 100 m around them):
+
+| Edit | Before | After | On another member's screen after |
+|---|---|---|---|
+| A structure moved 10 mm | 25 786 / 53 569 | 18 / 39 | 27 / 48 |
+| A structure moved 5 m | 30 814 / 31 908 | 18 / 19 | 27 / 28 |
+| A shared tower moved 10 mm | 30 528 / 32 505 | 30 / 31 | 43 / 46 |
+| A wind factor | 19 831 / 22 746 | 6 / 6 | 7 / 8 |
+| A structure added | 19 754 / 22 251 | 198 / 325 | 268 / 394 |
+| A section over two routes added | 53 607 / 58 556 | 436 / 770 | 504 / 835 |
+| That undone | 50 431 / 51 398 | 248 / 255 | 315 / 325 |
+| A library file | 41 630 / 41 824 | 33 / 34 | 34 / 38 |
+
+Sets of 20 routes, **each member sees only their own routes** (no perimeter: it would show others'). This is the case of the table of steps above:
+
+| Edit | Before | After | On another member's screen after |
+|---|---|---|---|
+| A structure moved 10 mm | 1 395 / 1 413 | 48 / 109 | 66 / 137 |
+| A structure moved 5 m | 1 390 / 1 410 | 36 / 53 | 49 / 67 |
+| A shared tower moved 10 mm | 2 559 / 3 355 | 121 / 519 | 131 / 528 |
+| A wind factor | 1 402 / 3 440 | 14 / 38 | 17 / 42 |
+| A structure added | 2 029 / 2 725 | 212 / 296 | 302 / 418 |
+| A section over two routes added | 18 076 / 20 582 | 203 / 281 | 288 / 384 |
+| That undone | 18 175 / 27 637 | 221 / 353 | 309 / 551 |
+| A library file | 16 133 / 16 430 | 91 / 139 | 71 / 143 |
+
+Sets of one route, half of the members see the whole line: a structure moved 10 mm 715 / 772 before, 16 / 35 after; a structure added 327 / 407 and
+86 / 91; a section over two routes 6 088 / 6 160 and 113 / 118; a library file 3 305 / 3 516 and 25 / 28.
+
+- **Read with care:** Apple M1 Max, PostgreSQL on the same computer, other builds beside. The second table was measured under the highest load (10 to 25; the first one's runs 4 to 20), so its
+  "after" is slower than it would be alone: the rows took 4 ms of the 48 ms.
+- **The longest edit left**, 0.4 s (once 0.8 s), is a section added across two routes: 18 of the 50 sets are put together again, and the first one
+  after a start works out 66 routes.
+- **Merging a branch** still holds everybody for 11 to 16 s on this country (28 to 43 s in the busiest run), one structure moved on it. Feeding the sets is 0.04 s of it; the rest is the merge itself, not looked into here.

@@ -487,10 +487,11 @@ pub fn import(
         net.set_entry_interest(code, entry, entry, &[code.to_owned()], &tiles)?;
         // The planner's statistics of the tables just grown: without them
         // the first imports into a young network join the spatial index
-        // without its GiST index (minutes instead of milliseconds).
+        // without its GiST index (minutes instead of milliseconds), and every
+        // edit reads all of the references (60 ms at 12 000 structures).
         lock(&net.shared())
             .client
-            .batch_execute("ANALYZE object, spatial")?;
+            .batch_execute("ANALYZE object, object_ref, spatial")?;
         // 5. Twin towers.
         let twins = twins(net, code, options.tolerance)?
             .into_iter()

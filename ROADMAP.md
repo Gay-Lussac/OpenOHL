@@ -12818,12 +12818,17 @@ or three, L four or more. The phases, in order:
   web viewer changes nothing. The copy of a network's working set is told
   which of its routes are out of date.
   [Guide](docs/user-guide/shared-towers.md#what-is-allowed-results-out-of-date).
-- [ ] **An edit with many working sets joined** (measured 2026-12-28, not
-  built): each working set a change touches is worked out again whole, while
-  everybody waits: on a country of 12 000 structures about 0.08 s for a set of
-  one route, 1.4 s where 7 sets of 20 routes are touched. To do: work out
-  again only what the change can reach, checked against the whole working out.
-  [Measured](docs/development/performance.md#fifty-working-sets-on-one-country-telling-them-what-is-out-of-date-2026-12-28).
+- [x] **An edit with many working sets joined** (2026-12-28; built, in active
+  development, not approved yet): a working set is worked out again only as far
+  as a change reaches, checked against the whole working out. On a country of
+  12 000 structures with 50 sets of 20 routes an ordinary edit holds the others
+  for about 0.02 to 0.05 s (before: 1.4 s where each member sees only their
+  routes, 26 s where half of them see the whole line), a structure or a section
+  added 0.2 to 0.4 s.
+  [Measured](docs/development/performance.md#a-working-set-fed-only-as-far-as-a-change-reaches-2026-12-28).
+- [ ] **A merge on a large model** holds everybody for 11 s and more on the
+  country of 12 000 structures, one structure moved on the branch (measured
+  2026-12-29; not looked into yet).
 - [ ] **One model per line: the network's design** (decided 2026-11-25:
   "a line with an y connection that's 2 routes should be made into one
   model … Only separated "lines" should be put in the country server

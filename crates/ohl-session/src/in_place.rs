@@ -123,6 +123,58 @@ pub(crate) struct Journal {
     pub(crate) sides: bool,
 }
 
+impl Journal {
+    /// Whether every line object of `changed` was in the line before and
+    /// refers to what it did (`line` and its `index` as they are now).
+    fn linked(&self, changed: &[(Kind, String)], line: &Line, index: Option<&LineIndex>) -> bool {
+        let Some(index) = index else {
+            return false;
+        };
+        let said = |k: Kind, id: &str| {
+            of_kind(k).is_none_or(|of| self.items.iter().any(|(o, i, _)| *o == of && i == id))
+        };
+        changed.iter().all(|(k, id)| said(*k, id))
+            && self.items.iter().all(|(of, id, was)| {
+                was.as_ref().is_some_and(|(was, at)| {
+                    index
+                        .get(line, *of, id)
+                        .is_some_and(|now| same_links(was, &now))
+                        // (A route's first alignment is that of its stations.)
+                        && (*of != Of::Alignment || index.position(*of, id) == Some(*at))
+                })
+            })
+    }
+}
+
+/// Whether a line object refers to the same as before, in the same way:
+/// what the routes, the users of a structure and a working set are worked
+/// out from, but for places.
+fn same_links(was: &Item, now: &Item) -> bool {
+    match (was, now) {
+        (Item::Route(_), Item::Route(_)) => true,
+        (Item::Alignment(a), Item::Alignment(b)) => a.route == b.route && a.points == b.points,
+        (Item::AlignmentPoint(a), Item::AlignmentPoint(b)) => a.structure == b.structure,
+        (Item::Structure(a), Item::Structure(b)) => a.routes == b.routes,
+        // (A jumper tapped on a span point is at that span's structures.)
+        (Item::Section(a), Item::Section(b)) => {
+            a.points == b.points && a.span_points == b.span_points
+        }
+        (Item::Jumper(a), Item::Jumper(b)) => {
+            let held = |j: &ohl_line::Jumper| -> Vec<String> {
+                j.supports()
+                    .iter()
+                    .map(|c| c.structure_id(j).to_owned())
+                    .collect()
+            };
+            a.from == b.from && a.to == b.to && held(a) == held(b)
+        }
+        (Item::Spacer(a), Item::Spacer(b)) => {
+            a.a.section == b.a.section && a.b.section == b.b.section
+        }
+        _ => false,
+    }
+}
+
 /// What the line's update gives the rest of the command.
 struct LineChange {
     /// The line's objects made again, as they were.
@@ -264,7 +316,7 @@ impl Session {
             );
         }
         self.sides = sides;
-        self.places_changed(&changed);
+        self.places_changed(&changed, false);
     }
 }
 
@@ -334,6 +386,7 @@ impl Session {
         if spatial::entries(&self.line, &self.grid) != self.spatial {
             return Err("the spatial index kept differs from the one made again".into());
         }
+        self.check_places()?;
         if let Some(index) = &self.index
             && **index != LineIndex::of(&self.line)
         {
@@ -400,7 +453,8 @@ impl Session {
         });
         match out {
             Ok(Some(applied)) => {
-                self.places_changed(&applied.objects);
+                let linked = j.linked(&applied.objects, &self.line, self.index.as_deref());
+                self.places_changed(&applied.objects, linked);
                 if let Some(kept) = &mut self.unit {
                     kept.replaced
                         .push((self.current.clone(), crate::Kept::Journal(j)));
@@ -885,11 +939,10 @@ fn update_line(
     // sections, in the order the names first come: files of before
     // circuits were objects) keeps them only while the names are on
     // its sections: a section added, deleted, put in another place or
-    // given another circuit name goes the whole way. One whose name
+    // given another circuit name has them worked out again below, and
+    // where they come out otherwise it goes the whole way. One whose name
     // and place stay (a wind factor, a tension, its ends) leaves them
-    // as they were — before 2026-12-10 every section's edit on such a
-    // line went the whole way (C1's question 2: 1.8 s at 12 000
-    // pylons).
+    // as they were.
     let index = p.index.as_ref().expect("made above");
     let renamed = |id: &str, now: Option<&Item>| -> bool {
         let was = index.get(p.line, Of::Section, id);
@@ -919,13 +972,16 @@ fn update_line(
         .filter(|((of, _), _)| *of == Of::Section)
         .any(|((_, id), item)| renamed(id, Some(item)))
         || gone.iter().any(|(of, _)| *of == Of::Section);
-    if sections_named_again {
-        let stored = crate::meta_of(p.objects).map_err(refused)?;
-        let adopted = stored.is_some_and(|m| m.circuits.len() != p.line.circuits.len());
-        if adopted {
-            return Ok(None);
-        }
-    }
+    // (Stored: in the row of files of before, or as objects.)
+    let given_when_read = sections_named_again && {
+        let row = crate::meta_of(p.objects)
+            .map_err(refused)?
+            .map_or(0, |m| m.circuits.len());
+        let objects = (p.objects.range((Kind::Circuit, String::new())..))
+            .take_while(|((k, _), _)| *k == Kind::Circuit)
+            .count();
+        row + objects != p.line.circuits.len()
+    };
     // Structure groups read by the whole way from load case sets of
     // before 2026-11-15 still stored: a change of the groups goes there.
     if setting_kinds.contains(&Kind::StructureGroup)
@@ -1105,6 +1161,11 @@ fn update_line(
     for kind in &setting_kinds {
         kept_lists(*kind, line, j)?;
     }
+    let circuits_otherwise = given_when_read && !setting_kinds.contains(&Kind::Circuit) && {
+        let was = line.circuits.clone();
+        kept_lists(Kind::Circuit, line, j)?;
+        line.circuits != was
+    };
     // As the whole way: every section when the systems differ (an
     // object put again in another form changes none).
     let systems_changed = j.systems.as_ref().is_some_and(|was| *was != line.systems);
@@ -1157,7 +1218,7 @@ fn update_line(
     }
     moved_by(&mut moved, index);
     *p.index = Some(shared);
-    if checked.is_err() && !problems.is_empty() {
+    if circuits_otherwise || checked.is_err() && !problems.is_empty() {
         return Ok(None);
     }
     checked.map_err(|e| refused(e.to_string()))?;

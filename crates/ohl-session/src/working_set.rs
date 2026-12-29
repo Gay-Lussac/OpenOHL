@@ -62,7 +62,7 @@
 //! ([`Session::take_rows`]: the server has validated them; no cascade, the
 //! part's own refusals do not apply).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
 use ohl_line::index::Of;
@@ -71,6 +71,7 @@ use serde_json::Value;
 
 use crate::in_place::{kind_of, of_kind};
 use crate::part::{PART_KEY, PartSummary};
+pub use crate::places::Reach;
 use crate::shared::{PART_USERS_KEY, User};
 use crate::{Applied, Command, Kind, Role, Session, SessionError, refused};
 
@@ -211,6 +212,203 @@ pub struct ExtentSummary {
     /// What the snapping did, in words.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
+}
+
+impl ExtentSummary {
+    /// The elements of `wanted` counted.
+    fn count(&mut self, wanted: &BTreeSet<(Kind, String)>) {
+        for (k, _) in wanted {
+            match k {
+                Kind::Structure => self.structures += 1,
+                Kind::Section => self.sections += 1,
+                Kind::Jumper => self.jumpers += 1,
+                Kind::Spacer => self.spacers += 1,
+                _ => {}
+            }
+        }
+    }
+}
+
+/// The routes' parts ([`Look::route_part`]) kept between changes: each
+/// worked out when a set first needs it, and again after a change that may
+/// reach it ([`RouteParts::follow`]).
+#[derive(Debug, Clone, Default)]
+pub struct RouteParts {
+    of: BTreeMap<String, RoutePart>,
+    /// Those they are worked out with (their bits).
+    perimeters: BTreeSet<u64>,
+    /// What solving the sections within a perimeter reads, with all that
+    /// refers to: of the sets put together since the last change, the
+    /// sections the same sets take in together.
+    near: Vec<Near>,
+}
+
+/// Sections within a perimeter, and what solving them reads.
+#[derive(Debug, Clone)]
+struct Near {
+    sections: Vec<String>,
+    reads: Vec<(Kind, String)>,
+}
+
+/// What a change may reach of the routes' parts ([`Look::touched`]).
+#[derive(Debug, Clone, Default)]
+pub struct Touched {
+    /// The objects changed, what they refer to, and what is on other
+    /// routes with a structure that is.
+    keys: BTreeSet<(Kind, String)>,
+    /// The routes on which something changed.
+    routes: BTreeSet<String>,
+    /// The sections that lie elsewhere now, and their bounds in plan.
+    sections: BTreeSet<String>,
+    boxes: Vec<[f64; 4]>,
+    /// The bounds of the alignments whose bounds changed, before and
+    /// after.
+    ways: Vec<[f64; 4]>,
+}
+
+/// Bounds in plan (x0, y0, x1, y1) around `points`.
+fn box_of(points: impl Iterator<Item = [f64; 2]>) -> Option<[f64; 4]> {
+    points.map(|p| [p[0], p[1], p[0], p[1]]).reduce(box_with)
+}
+
+/// The bounds around both.
+fn box_with(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
+    [
+        a[0].min(b[0]),
+        a[1].min(b[1]),
+        a[2].max(b[2]),
+        a[3].max(b[3]),
+    ]
+}
+
+/// Whether two bounds come within `d` m of each other in x and in y (with
+/// a rounding).
+fn boxes_near(a: [f64; 4], b: [f64; 4], d: f64) -> bool {
+    let d = d + 1e-3;
+    a[0] <= b[2] + d && b[0] <= a[2] + d && a[1] <= b[3] + d && b[1] <= a[3] + d
+}
+
+impl RouteParts {
+    /// After a change: the parts it may reach forgotten (all: `touched`
+    /// not known).
+    pub fn follow(&mut self, touched: Option<&Touched>) {
+        self.near.clear();
+        match touched {
+            Some(t) => {
+                let widest = (self.perimeters.iter())
+                    .map(|p| f64::from_bits(*p))
+                    .fold(0.0, f64::max);
+                self.of.retain(|r, p| !p.reached(r, t, widest));
+            }
+            None => self.of.clear(),
+        }
+    }
+
+    /// Of `routes`, those to work out for sets of `perimeters`
+    /// ([`Look::route_part`] with the perimeters given back).
+    pub fn missing(
+        &mut self,
+        routes: &BTreeSet<String>,
+        perimeters: &[f64],
+    ) -> (Vec<String>, Vec<f64>) {
+        let known = self.perimeters.len();
+        self.perimeters
+            .extend(perimeters.iter().map(|p| p.to_bits()));
+        if self.perimeters.len() > known {
+            self.of.clear();
+        }
+        (
+            (routes.iter())
+                .filter(|r| !self.of.contains_key(*r))
+                .cloned()
+                .collect(),
+            self.perimeters.iter().map(|p| f64::from_bits(*p)).collect(),
+        )
+    }
+
+    /// Keeps `part` of route `route`.
+    pub fn keep(&mut self, route: String, part: RoutePart) {
+        self.of.insert(route, part);
+    }
+
+    /// The sections within `perimeter` of one of the routes of `routes` that
+    /// none of them brings.
+    fn found(&self, routes: &[&RoutePart], perimeter: f64) -> Option<Vec<String>> {
+        let mut found: BTreeSet<&String> = BTreeSet::new();
+        for p in routes {
+            let (_, w) = (p.within.iter()).find(|(b, _)| *b == perimeter.to_bits())?;
+            found.extend(w);
+        }
+        Some(
+            (found.into_iter())
+                .filter(|id| {
+                    let key = (Kind::Section, (*id).clone());
+                    !(routes.iter()).any(|p| p.context.binary_search(&key).is_ok())
+                })
+                .cloned()
+                .collect(),
+        )
+    }
+
+    /// The parts kept, by route (tests).
+    pub fn iter(&self) -> impl Iterator<Item = (&String, &RoutePart)> {
+        self.of.iter()
+    }
+}
+
+impl RoutePart {
+    /// Whether a change of `t` may alter it (`widest`: the largest
+    /// perimeter it is worked out with):
+    ///
+    /// - something on its route changed;
+    /// - it holds an object changed, or one a changed object refers to
+    ///   now (what a part holds is found from its route's objects by what
+    ///   refers to them and what they refer to: a new object comes in
+    ///   through one held already), or one that used a structure of it;
+    /// - a section that lies elsewhere now was within a perimeter of it,
+    ///   or may be (by the bounds);
+    /// - an alignment's bounds changed that come within
+    ///   [`crate::interest::SOLVE_NEAR`] of what it holds, or did.
+    fn reached(&self, route: &str, t: &Touched, widest: f64) -> bool {
+        let holds = |k: &(Kind, String)| {
+            self.context.binary_search(k).is_ok() || self.reads.binary_search(k).is_ok()
+        };
+        t.routes.contains(route)
+            || t.keys.iter().any(holds)
+            || (self.users.iter())
+                .any(|(_, u)| u.iter().any(|u| t.keys.contains(&(u.kind, u.id.clone()))))
+            || widest > 0.0
+                && ((self.within.iter()).any(|(_, w)| w.iter().any(|id| t.sections.contains(id)))
+                    || self
+                        .own_box
+                        .is_some_and(|b| t.boxes.iter().any(|x| boxes_near(b, *x, widest)))
+                    || self.all_box.is_some_and(|b| {
+                        (t.ways.iter()).any(|x| boxes_near(b, *x, crate::interest::SOLVE_NEAR))
+                    }))
+    }
+}
+
+/// What one route brings to a working set holding it whole
+/// ([`Look::route_part`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct RoutePart {
+    /// The line objects on it.
+    wanted: Vec<(Kind, String)>,
+    /// They, and what they refer to, all the way.
+    context: Vec<(Kind, String)>,
+    /// What solving its sections reads besides (with a perimeter).
+    reads: Vec<(Kind, String)>,
+    /// The sections within each perimeter (its bits) that are not in
+    /// `context`.
+    within: Vec<(u64, Vec<String>)>,
+    /// The users of its structures that are not in `context`.
+    users: BTreeMap<String, Vec<User>>,
+    extent: RouteExtent,
+    bounds: Option<[f64; 4]>,
+    /// Around its structures and those of its sections; and around every
+    /// structure it holds.
+    own_box: Option<[f64; 4]>,
+    all_box: Option<[f64; 4]>,
 }
 
 /// A working set worked out on the whole model.
@@ -386,6 +584,9 @@ fn segment_distance(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> f64 {
         .min(point_segment(d, a, b))
 }
 
+/// An object the solving of a section reads.
+type Read = (Of, String);
+
 /// The sections with a span within `perimeter` m of a span of `sections`
 /// or of a structure of `structures` (in plan), other than those and those
 /// `held` already: whole sections, by id (O17's C4).
@@ -409,16 +610,27 @@ fn sections_within(
             .collect()
     };
     // The working set's segments (a lone structure: a point), one group
-    // per section or structure: each group asks the place index once.
-    let mut groups: Vec<Vec<([f64; 2], [f64; 2])>> = sections
-        .iter()
-        .map(|id| spans_of(id))
-        .filter(|v| !v.is_empty())
-        .collect();
+    // per section or structure: each group asks the place index once. The
+    // wires over the same structures are one group, and a structure at the
+    // end of a span of theirs is none (what is near it is near the span).
+    let mut seen: HashSet<Vec<[[u64; 2]; 2]>> = HashSet::new();
+    let mut ends: HashSet<[u64; 2]> = HashSet::new();
+    let bits = |p: [f64; 2]| p.map(f64::to_bits);
+    let mut groups: Vec<Vec<([f64; 2], [f64; 2])>> = Vec::new();
+    for id in sections {
+        let spans = spans_of(id);
+        if spans.is_empty() {
+            continue;
+        }
+        if seen.insert(spans.iter().map(|(a, b)| [bits(*a), bits(*b)]).collect()) {
+            ends.extend(spans.iter().flat_map(|(a, b)| [bits(*a), bits(*b)]));
+            groups.push(spans);
+        }
+    }
     groups.extend(
-        structures
-            .iter()
+        (structures.iter())
             .filter_map(|id| position(id))
+            .filter(|p| !ends.contains(&bits(*p)))
             .map(|p| vec![(p, p)]),
     );
     let mut found: BTreeSet<String> = BTreeSet::new();
@@ -466,56 +678,198 @@ fn xy(p: &[f64; 3]) -> [f64; 2] {
     [p[0], p[1]]
 }
 
-/// The kinds a replica keeps whole (not part of the line).
-fn kept_whole(kind: Kind) -> bool {
-    matches!(kind, Kind::Meta | Kind::Library) || crate::setting_objects::is_setting(kind)
+/// `work` on each of `items`, on as many threads as the computer has
+/// cores (eight at most), all done when it returns.
+pub fn side_by_side<T: Send>(items: &mut [T], work: impl Fn(&mut T) + Sync) {
+    let threads = std::thread::available_parallelism()
+        .map_or(1, usize::from)
+        .min(8)
+        .min(items.len());
+    if threads < 2 {
+        items.iter_mut().for_each(work);
+        return;
+    }
+    let left = std::sync::Mutex::new(items.iter_mut());
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            scope.spawn(|| {
+                loop {
+                    let next = left.lock().expect("not poisoned").next();
+                    match next {
+                        Some(x) => work(x),
+                        None => break,
+                    }
+                }
+            });
+        }
+    });
 }
 
-impl Session {
-    /// The working set a user picks (`picks`) on the line worked on (the
-    /// whole model), snapped out to whole tension sections (see the
-    /// module's notes). Refused: no pick, an unknown route or structure, a
-    /// structure not on its route, a route without an alignment of two
-    /// points for a station range, a polygon of fewer than three corners,
-    /// picks holding nothing.
-    ///
-    /// Expected cost: the routes of every line object once (the reference
-    /// index and the alignments' grid), then what the picks touch; a few
-    /// milliseconds for a line of a few hundred structures.
-    pub fn pick_extent(&mut self, picks: &[Pick]) -> Result<Extent, SessionError> {
-        self.extent(picks, true, PERIMETER_M)
+/// The kinds a replica keeps whole (not part of the line): the settings,
+/// the library files and the settings kept as objects.
+const KEPT_WHOLE: [Kind; 6] = [
+    Kind::Meta,
+    Kind::Library,
+    Kind::System,
+    Kind::Circuit,
+    Kind::StructureGroup,
+    Kind::CircuitStart,
+];
+
+/// Whether a replica keeps every object of `kind` ([`KEPT_WHOLE`]).
+pub fn kept_whole(kind: Kind) -> bool {
+    KEPT_WHOLE.contains(&kind)
+}
+
+/// The structures of `wanted`.
+fn structures_of(wanted: &BTreeSet<(Kind, String)>) -> impl Iterator<Item = &(Kind, String)> {
+    wanted
+        .range((Kind::Structure, String::new())..)
+        .take_while(|(k, _)| *k == Kind::Structure)
+}
+
+/// The line worked on of a session, to work out working sets from it
+/// ([`Session::look`]): nothing of it changes meanwhile, so several may be
+/// worked out side by side.
+#[derive(Clone, Copy)]
+pub struct Look<'a> {
+    line: &'a ohl_line::Line,
+    index: &'a ohl_line::index::LineIndex,
+    /// None: the whole scan (every object looked at, the tests').
+    places: Option<&'a crate::places::PlaceIndex>,
+    objects: &'a BTreeMap<(Kind, String), crate::Object>,
+}
+
+impl Look<'_> {
+    fn routes_of(&self) -> crate::shared::RouteOf<'_> {
+        match self.places {
+            Some(p) => crate::shared::RouteOf::new(self.line, self.index, p),
+            None => crate::shared::RouteOf::fresh(self.line, self.index),
+        }
     }
 
-    /// [`Self::pick_extent`] with the perimeter `perimeter` m (a
-    /// network's setting; 0: none — the context only).
-    pub fn pick_extent_within(
-        &mut self,
-        picks: &[Pick],
-        perimeter: f64,
-    ) -> Result<Extent, SessionError> {
-        self.extent(picks, true, perimeter)
+    /// The polyline of a route's alignment (given, else its first).
+    fn polyline(
+        &self,
+        route: &str,
+        alignment: Option<&str>,
+    ) -> Result<(String, Vec<[f64; 3]>), SessionError> {
+        let a = self
+            .line
+            .alignments
+            .iter()
+            .find(|a| a.route == route && alignment.is_none_or(|x| x == a.id))
+            .ok_or_else(|| {
+                refused(match alignment {
+                    Some(a) => format!("route {route} has no alignment {a}"),
+                    None => format!("route {route} has no alignment"),
+                })
+            })?;
+        let points: Vec<[f64; 3]> = a
+            .points
+            .iter()
+            .filter_map(|p| self.index.alignment_point(self.line, p).map(|p| p.position))
+            .collect();
+        if points.len() < 2 {
+            return Err(refused(format!(
+                "alignment {} has fewer than two points: no stations",
+                a.id
+            )));
+        }
+        Ok((a.id.clone(), points))
     }
 
-    /// The working set of `picks` worked out again after the model
-    /// changed: as [`Self::pick_extent`], but a pick that no longer holds
-    /// (its route or structure gone, moved off its route) is left out and
-    /// said in the notes, and a working set left empty is empty (the
-    /// replica then holds its context only) — never refused.
-    pub fn extent_of(&mut self, picks: &[Pick]) -> Extent {
-        self.extent(picks, false, PERIMETER_M).unwrap_or_default()
+    /// The station of structure `id` along a polyline.
+    fn station(&self, poly: &[[f64; 3]], id: &str) -> Option<f64> {
+        self.index
+            .structure(self.line, id)
+            .map(|s| ohl_line::route::project(poly, s.position).0)
     }
 
-    /// [`Self::extent_of`] with the perimeter `perimeter` m (0: none).
-    pub fn extent_within(&mut self, picks: &[Pick], perimeter: f64) -> Extent {
+    /// `keep` with every object a replica keeps whole ([`kept_whole`]).
+    fn keep_settings(&self, keep: &mut BTreeSet<(Kind, String)>) {
+        for kind in KEPT_WHOLE {
+            keep.extend(
+                self.objects
+                    .range((kind, String::new())..)
+                    .take_while(|((k, _), _)| *k == kind)
+                    .map(|(key, _)| key.clone()),
+            );
+        }
+    }
+
+    /// The bounds in plan of the structures of `wanted`.
+    fn bounds(&self, wanted: &BTreeSet<(Kind, String)>) -> Option<[f64; 4]> {
+        let mut bounds: Option<[f64; 4]> = None;
+        for (_, id) in structures_of(wanted) {
+            if let Some(p) = self.index.structure(self.line, id).map(|s| xy(&s.position)) {
+                let b = bounds.get_or_insert([p[0], p[1], p[0], p[1]]);
+                *b = [
+                    b[0].min(p[0]),
+                    b[1].min(p[1]),
+                    b[2].max(p[0]),
+                    b[3].max(p[1]),
+                ];
+            }
+        }
+        bounds
+    }
+
+    /// What working set `wanted` holds of route `r`.
+    fn route_extent(
+        &self,
+        r: &str,
+        whole: bool,
+        wanted: &BTreeSet<(Kind, String)>,
+        routes_of: &crate::shared::RouteOf<'_>,
+    ) -> RouteExtent {
+        let ours: Vec<&String> = match self.places {
+            Some(p) => p
+                .on_route(r)
+                .filter(|id| wanted.contains(&(Kind::Structure, (*id).clone())))
+                .collect(),
+            None => structures_of(wanted)
+                .map(|(_, id)| id)
+                .filter(|id| routes_of.on(Kind::Structure, id, r))
+                .collect(),
+        };
+        let mut e = RouteExtent {
+            route: r.to_owned(),
+            whole,
+            alignment: None,
+            from: None,
+            to: None,
+            first: None,
+            last: None,
+            structures: ours.len(),
+            outline: Vec::new(),
+        };
+        if let Ok((a, poly)) = self.polyline(r, None) {
+            let mut at: Vec<(f64, &String)> = ours
+                .iter()
+                .filter_map(|id| self.station(&poly, id).map(|s| (s, *id)))
+                .collect();
+            at.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(y.1)));
+            e.alignment = Some(a);
+            e.from = at.first().map(|x| x.0);
+            e.to = at.last().map(|x| x.0);
+            e.first = at.first().map(|x| x.1.clone());
+            e.last = at.last().map(|x| x.1.clone());
+            e.outline = at
+                .iter()
+                .filter_map(|(_, id)| self.index.structure(self.line, id))
+                .map(|s| xy(&s.position))
+                .collect();
+        }
+        e
+    }
+
+    /// [`Session::extent_within`].
+    pub fn extent_within(&self, picks: &[Pick], perimeter: f64) -> Extent {
         self.extent(picks, false, perimeter).unwrap_or_default()
     }
 
-    fn extent(
-        &mut self,
-        picks: &[Pick],
-        strict: bool,
-        perimeter: f64,
-    ) -> Result<Extent, SessionError> {
+    fn extent(&self, picks: &[Pick], strict: bool, perimeter: f64) -> Result<Extent, SessionError> {
         let perimeter = if perimeter.is_finite() {
             perimeter.max(0.0)
         } else {
@@ -528,20 +882,11 @@ impl Session {
         }
         // The place index narrows the objects looked at; each is tested
         // as by the whole scan (see [`crate::places`]).
-        self.line_index();
-        let scan = self.whole_scan;
-        if !scan {
-            self.ensure_places();
-        }
+        let scan = self.places.is_none();
         let none = crate::places::PlaceIndex::default();
-        let index = self.index.as_ref().expect("made above");
-        let places = self.places.as_ref().filter(|_| !scan).unwrap_or(&none);
-        let line = &self.line;
-        let routes_of = if scan {
-            crate::shared::RouteOf::fresh(line, index)
-        } else {
-            crate::shared::RouteOf::new(line, index, places)
-        };
+        let (line, index) = (self.line, self.index);
+        let places = self.places.unwrap_or(&none);
+        let routes_of = self.routes_of();
         let on = |kind: Kind, id: &str, route: &str| routes_of.on(kind, id, route);
         let cands = crate::places::Candidates {
             line,
@@ -550,38 +895,8 @@ impl Session {
             scan,
         };
         let position = |id: &str| index.structure(line, id).map(|s| xy(&s.position));
-        // The polyline of a route's alignment (given, else its first).
-        let polyline = |route: &str,
-                        alignment: Option<&str>|
-         -> Result<(String, Vec<[f64; 3]>), SessionError> {
-            let a = line
-                .alignments
-                .iter()
-                .find(|a| a.route == route && alignment.is_none_or(|x| x == a.id))
-                .ok_or_else(|| {
-                    refused(match alignment {
-                        Some(a) => format!("route {route} has no alignment {a}"),
-                        None => format!("route {route} has no alignment"),
-                    })
-                })?;
-            let points: Vec<[f64; 3]> = a
-                .points
-                .iter()
-                .filter_map(|p| index.alignment_point(line, p).map(|p| p.position))
-                .collect();
-            if points.len() < 2 {
-                return Err(refused(format!(
-                    "alignment {} has fewer than two points: no stations",
-                    a.id
-                )));
-            }
-            Ok((a.id.clone(), points))
-        };
-        let station = |poly: &[[f64; 3]], id: &str| {
-            index
-                .structure(line, id)
-                .map(|s| ohl_line::route::project(poly, s.position).0)
-        };
+        let polyline = |route: &str, alignment: Option<&str>| self.polyline(route, alignment);
+        let station = |poly: &[[f64; 3]], id: &str| self.station(poly, id);
         let mut whole: BTreeSet<String> = BTreeSet::new();
         let mut routes: BTreeSet<String> = BTreeSet::new();
         let mut seeds: BTreeSet<String> = BTreeSet::new();
@@ -800,26 +1115,7 @@ impl Session {
             }
         }
         let mut keep_of: BTreeSet<(Of, String)> = BTreeSet::new();
-        let close = |queue: &mut Vec<(Of, String)>, keep_of: &mut BTreeSet<(Of, String)>| {
-            while let Some((of, id)) = queue.pop() {
-                if index.position(of, &id).is_none() || !keep_of.insert((of, id.clone())) {
-                    continue;
-                }
-                let Some(item) = index.get(line, of, &id) else {
-                    continue;
-                };
-                for t in item.targets() {
-                    let (of, id) = match t {
-                        ohl_line::index::Target::Object(of, id) => (of, id),
-                        ohl_line::index::Target::Point(structure, _) => (Of::Structure, structure),
-                    };
-                    if !keep_of.contains(&(of, id.clone())) {
-                        queue.push((of, id));
-                    }
-                }
-            }
-        };
-        close(&mut queue, &mut keep_of);
+        self.close(&mut queue, &mut keep_of, &|_| false);
         // The perimeter (C4): other sections with a span within it of the
         // working set's spans and structures, whole, with what solving
         // them reads — after the context, so that what they add is known.
@@ -863,7 +1159,7 @@ impl Session {
                     &[],
                     crate::interest::SOLVE_NEAR,
                 ));
-                close(&mut queue, &mut keep_of);
+                self.close(&mut queue, &mut keep_of, &|_| false);
                 near_of = keep_of.difference(&before).cloned().collect();
             }
         }
@@ -876,45 +1172,11 @@ impl Session {
             .map(|(of, id)| (kind_of(*of), id.clone()))
             .collect();
         wanted.retain(|k| keep.contains(k));
-        for kind in [
-            Kind::Meta,
-            Kind::Library,
-            Kind::System,
-            Kind::Circuit,
-            Kind::StructureGroup,
-            Kind::CircuitStart,
-        ] {
-            keep.extend(
-                self.objects
-                    .range((kind, String::new())..)
-                    .take_while(|((k, _), _)| *k == kind)
-                    .map(|(key, _)| key.clone()),
-            );
-        }
+        self.keep_settings(&mut keep);
         // In numbers, by route.
         let mut summary = ExtentSummary::default();
-        let mut bounds: Option<[f64; 4]> = None;
-        for (k, id) in &wanted {
-            match k {
-                Kind::Structure => {
-                    summary.structures += 1;
-                    if let Some(p) = position(id) {
-                        let b = bounds.get_or_insert([p[0], p[1], p[0], p[1]]);
-                        *b = [
-                            b[0].min(p[0]),
-                            b[1].min(p[1]),
-                            b[2].max(p[0]),
-                            b[3].max(p[1]),
-                        ];
-                    }
-                }
-                Kind::Section => summary.sections += 1,
-                Kind::Jumper => summary.jumpers += 1,
-                Kind::Spacer => summary.spacers += 1,
-                _ => {}
-            }
-        }
-        summary.bounds = bounds;
+        summary.count(&wanted);
+        summary.bounds = self.bounds(&wanted);
         summary.context = keep.len() - wanted.len();
         summary.perimeter_m = perimeter;
         summary.perimeter_sections = perimeter_sections;
@@ -924,35 +1186,7 @@ impl Session {
             .map(|(_, id)| id.clone())
             .collect();
         for r in &routes {
-            let ours: Vec<&String> = wanted
-                .iter()
-                .filter(|(k, id)| *k == Kind::Structure && on(*k, id, r))
-                .map(|(_, id)| id)
-                .collect();
-            let mut e = RouteExtent {
-                route: r.clone(),
-                whole: whole.contains(r),
-                alignment: None,
-                from: None,
-                to: None,
-                first: None,
-                last: None,
-                structures: ours.len(),
-                outline: Vec::new(),
-            };
-            if let Ok((a, poly)) = polyline(r, None) {
-                let mut at: Vec<(f64, &String)> = ours
-                    .iter()
-                    .filter_map(|id| station(&poly, id).map(|s| (s, *id)))
-                    .collect();
-                at.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(y.1)));
-                e.alignment = Some(a);
-                e.from = at.first().map(|x| x.0);
-                e.to = at.last().map(|x| x.0);
-                e.first = at.first().map(|x| x.1.clone());
-                e.last = at.last().map(|x| x.1.clone());
-                e.outline = at.iter().filter_map(|(_, id)| position(id)).collect();
-            }
+            let e = self.route_extent(r, whole.contains(r), &wanted, &routes_of);
             if !e.whole
                 && let (Some(a), Some(b)) = (e.from, e.to)
             {
@@ -975,6 +1209,960 @@ impl Session {
             near,
             summary,
         })
+    }
+
+    /// `queue` and everything it refers to, all the way, into `keep_of`
+    /// (`known`: held already, with all it refers to).
+    fn close(
+        &self,
+        queue: &mut Vec<(Of, String)>,
+        keep_of: &mut BTreeSet<(Of, String)>,
+        known: &dyn Fn(&(Of, String)) -> bool,
+    ) {
+        while let Some(key) = queue.pop() {
+            if known(&key)
+                || self.index.position(key.0, &key.1).is_none()
+                || !keep_of.insert(key.clone())
+            {
+                continue;
+            }
+            let Some(item) = self.index.get(self.line, key.0, &key.1) else {
+                continue;
+            };
+            for t in item.targets() {
+                let next = match t {
+                    ohl_line::index::Target::Object(of, id) => (of, id),
+                    ohl_line::index::Target::Point(structure, _) => (Of::Structure, structure),
+                };
+                if !keep_of.contains(&next) {
+                    queue.push(next);
+                }
+            }
+        }
+    }
+
+    /// What route `route` brings to a working set holding it whole, with
+    /// each of `perimeters` (m): sets of whole routes are put together of
+    /// these ([`Look::of_parts`]), a route of several sets worked out once.
+    /// `beside`: on several threads. None: no such route.
+    pub fn route_part(&self, route: &str, perimeters: &[f64], beside: bool) -> Option<RoutePart> {
+        let (line, index) = (self.line, self.index);
+        index.position(Of::Route, route)?;
+        let none = crate::places::PlaceIndex::default();
+        let cands = crate::places::Candidates {
+            line,
+            index,
+            places: self.places.unwrap_or(&none),
+            scan: self.places.is_none(),
+        };
+        let routes_of = self.routes_of();
+        let mut wanted: BTreeSet<(Kind, String)> = (cands.on_route(route).into_iter())
+            .filter(|(k, id)| routes_of.on(*k, id, route))
+            .collect();
+        let mut queue: Vec<(Of, String)> = wanted
+            .iter()
+            .filter_map(|(k, id)| of_kind(*k).map(|of| (of, id.clone())))
+            .collect();
+        queue.push((Of::Route, route.to_owned()));
+        queue.extend(
+            (line.alignments.iter())
+                .filter(|a| a.route == route)
+                .map(|a| (Of::Alignment, a.id.clone())),
+        );
+        let mut context: BTreeSet<(Of, String)> = BTreeSet::new();
+        self.close(&mut queue, &mut context, &|_| false);
+        wanted.retain(|(k, _)| of_kind(*k).is_some());
+        wanted.retain(|(k, id)| of_kind(*k).is_some_and(|of| index.position(of, id).is_some()));
+        let mut reads: BTreeSet<(Of, String)> = BTreeSet::new();
+        let mut within = Vec::new();
+        if perimeters.iter().any(|p| *p > 0.0) {
+            let of = |kind: Kind| -> BTreeSet<String> {
+                (wanted.iter())
+                    .filter(|(k, _)| *k == kind)
+                    .map(|(_, id)| id.clone())
+                    .collect()
+            };
+            let (sections, structures) = (of(Kind::Section), of(Kind::Structure));
+            for p in perimeters.iter().filter(|p| **p > 0.0) {
+                let found =
+                    sections_within(&cands, index, line, &sections, &structures, *p, &|id| {
+                        context.contains(&(Of::Section, id.to_owned()))
+                    });
+                within.push((p.to_bits(), found));
+            }
+            let own: Vec<String> = sections.into_iter().collect();
+            // (Read section by section: the same in pieces.)
+            let size = if beside {
+                own.len().div_ceil(8).max(16)
+            } else {
+                own.len().max(1)
+            };
+            let mut pieces: Vec<(&[String], Vec<Read>)> =
+                own.chunks(size).map(|c| (c, Vec::new())).collect();
+            side_by_side(&mut pieces, |(c, out)| *out = self.reads(c));
+            let mut queue: Vec<(Of, String)> = pieces.into_iter().flat_map(|(_, r)| r).collect();
+            self.close(&mut queue, &mut reads, &|k| context.contains(k));
+        }
+        let users = structures_of(&wanted)
+            .map(|(_, id)| {
+                let mut u = routes_of.users_outside(id, &BTreeSet::new());
+                u.retain(|u| {
+                    of_kind(u.kind).is_none_or(|of| !context.contains(&(of, u.id.clone())))
+                });
+                (id.clone(), u)
+            })
+            .filter(|(_, u)| !u.is_empty())
+            .collect();
+        let kinds = |of: BTreeSet<(Of, String)>| -> Vec<(Kind, String)> {
+            let mut v: Vec<(Kind, String)> =
+                of.into_iter().map(|(of, id)| (kind_of(of), id)).collect();
+            v.sort_unstable();
+            v
+        };
+        let position = |id: &String| index.structure(line, id).map(|s| xy(&s.position));
+        let own_box = box_of((wanted.iter()).flat_map(|(k, id)| {
+            match k {
+                Kind::Structure => position(id).into_iter().collect(),
+                Kind::Section => (index.section(line, id).into_iter())
+                    .flat_map(|s| s.points.iter().filter_map(|p| position(&p.structure)))
+                    .collect::<Vec<_>>(),
+                _ => Vec::new(),
+            }
+        }));
+        let all_box = box_of(
+            (context.iter().chain(&reads))
+                .filter(|(of, _)| *of == Of::Structure)
+                .filter_map(|(_, id)| position(id)),
+        );
+        Some(RoutePart {
+            extent: self.route_extent(route, true, &wanted, &routes_of),
+            bounds: self.bounds(&wanted),
+            wanted: wanted.into_iter().collect(),
+            context: kinds(context),
+            reads: kinds(reads),
+            within,
+            users,
+            own_box,
+            all_box,
+        })
+    }
+
+    /// [`Session::object_refs`], the session only read.
+    pub fn object_refs(&self, kind: Kind, id: &str) -> Vec<(Kind, String, Option<u32>)> {
+        crate::interest::refs_in(self.line, self.index, kind, id)
+    }
+
+    /// What solving each of `sections` alone reads.
+    fn reads(&self, sections: &[String]) -> Vec<Read> {
+        crate::interest::solve_reads(
+            self.line,
+            self.index,
+            &[],
+            sections,
+            &[],
+            crate::interest::SOLVE_NEAR,
+        )
+        .into_iter()
+        .collect()
+    }
+
+    /// Works out for `parts`, once each, what the sections within the
+    /// perimeters of `sets` (whole routes, a perimeter) read: the sets put
+    /// together after ([`Look::of_parts`]) share them.
+    pub fn near_reads(&self, parts: &mut RouteParts, sets: &[(&[Pick], f64)]) {
+        // Each section with the sets that take it in: those of the same
+        // sets read together (one by one, what is made anew for each
+        // reading took most of the time).
+        let mut by: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+        for (n, (picks, perimeter)) in sets.iter().enumerate().filter(|(_, x)| x.1 > 0.0) {
+            let routes: Vec<&RoutePart> = (picks.iter())
+                .filter_map(|p| match p {
+                    Pick::Route { route } => parts.of.get(route),
+                    _ => None,
+                })
+                .collect();
+            for id in parts.found(&routes, *perimeter).into_iter().flatten() {
+                by.entry(id).or_default().push(n);
+            }
+        }
+        let mut together: BTreeMap<Vec<usize>, Vec<String>> = BTreeMap::new();
+        for (id, of) in by {
+            together.entry(of).or_default().push(id);
+        }
+        parts.near = (together.values())
+            .flat_map(|ids| ids.chunks(200))
+            .map(|c| Near {
+                sections: c.to_vec(),
+                reads: Vec::new(),
+            })
+            .collect();
+        side_by_side(&mut parts.near, |n| {
+            let mut queue = self.reads(&n.sections);
+            queue.extend(n.sections.iter().map(|id| (Of::Section, id.clone())));
+            let mut of = BTreeSet::new();
+            self.close(&mut queue, &mut of, &|_| false);
+            n.reads = of.into_iter().map(|(of, id)| (kind_of(of), id)).collect();
+        });
+    }
+
+    /// The working set of `picks`, whole routes all of them, with the users
+    /// of its structures: as [`Look::extent_within`] and
+    /// [`Look::extent_users`] give them, put together of its routes'
+    /// `parts` (those missing: no such route). None: another pick, or a
+    /// perimeter the parts were not worked out with.
+    pub fn of_parts(
+        &self,
+        picks: &[Pick],
+        perimeter: f64,
+        parts: &RouteParts,
+    ) -> Option<(Extent, BTreeMap<String, Vec<User>>)> {
+        let mut notes: Vec<String> = Vec::new();
+        let mut routes: BTreeMap<&String, &RoutePart> = BTreeMap::new();
+        for pick in picks {
+            let Pick::Route { route } = pick else {
+                return None;
+            };
+            match parts.of.get(route) {
+                Some(p) => {
+                    routes.insert(route, p);
+                }
+                None => notes.push(format!(
+                    "{} left out: {}",
+                    pick.describe(),
+                    refused(format!("no route {route}"))
+                )),
+            }
+        }
+        // Sorted, each once.
+        let union = |of: &dyn Fn(&'_ RoutePart) -> &'_ [(Kind, String)]| {
+            let mut v: Vec<&(Kind, String)> = Vec::new();
+            for p in routes.values() {
+                v.extend(of(p));
+            }
+            v.sort_unstable();
+            v.dedup();
+            v
+        };
+        let wanted: BTreeSet<(Kind, String)> = union(&|p| &p.wanted).into_iter().cloned().collect();
+        let context = union(&|p| &p.context);
+        let mut keep: BTreeSet<(Kind, String)> = context.into_iter().cloned().collect();
+        let mut near: BTreeSet<(Kind, String)> = BTreeSet::new();
+        let mut perimeter_sections = 0;
+        if perimeter > 0.0 {
+            let of: Vec<&RoutePart> = routes.values().copied().collect();
+            let found = parts.found(&of, perimeter)?;
+            perimeter_sections = found.len();
+            near = (union(&|p| &p.reads).into_iter())
+                .filter(|k| !keep.contains(*k))
+                .cloned()
+                .collect();
+            let mut apart: BTreeSet<String> = found.into_iter().collect();
+            for n in &parts.near {
+                if n.sections.iter().all(|id| apart.contains(id)) {
+                    for id in &n.sections {
+                        apart.remove(id);
+                    }
+                    near.extend(n.reads.iter().filter(|k| !keep.contains(*k)).cloned());
+                }
+            }
+            let apart: Vec<String> = apart.into_iter().collect();
+            if !apart.is_empty() {
+                let mut queue = self.reads(&apart);
+                queue.extend(apart.into_iter().map(|id| (Of::Section, id)));
+                let mut more = BTreeSet::new();
+                self.close(&mut queue, &mut more, &|(of, id)| {
+                    let k = (kind_of(*of), id.clone());
+                    keep.contains(&k) || near.contains(&k)
+                });
+                near.extend(more.into_iter().map(|(of, id)| (kind_of(of), id)));
+            }
+            keep.extend(near.iter().cloned());
+        }
+        self.keep_settings(&mut keep);
+        let mut users: BTreeMap<String, Vec<User>> = BTreeMap::new();
+        for p in routes.values() {
+            for (id, u) in &p.users {
+                if users.contains_key(id) {
+                    continue;
+                }
+                let left: Vec<User> = (u.iter())
+                    .filter(|u| !keep.contains(&(u.kind, u.id.clone())))
+                    .cloned()
+                    .collect();
+                if !left.is_empty() {
+                    users.insert(id.clone(), left);
+                }
+            }
+        }
+        let mut summary = ExtentSummary {
+            context: keep.len() - wanted.len(),
+            perimeter_m: perimeter,
+            perimeter_sections,
+            met: (keep.iter())
+                .filter(|(k, id)| *k == Kind::Route && !routes.contains_key(id))
+                .map(|(_, id)| id.clone())
+                .collect(),
+            bounds: (routes.values()).filter_map(|p| p.bounds).reduce(box_with),
+            routes: routes.values().map(|p| p.extent.clone()).collect(),
+            notes,
+            ..ExtentSummary::default()
+        };
+        summary.count(&wanted);
+        Some((
+            Extent {
+                wanted,
+                keep,
+                near,
+                summary,
+            },
+            users,
+        ))
+    }
+
+    /// Whether what `reach` moved may have brought a section into a
+    /// perimeter of `perimeter` m, or out of it, or an alignment into what
+    /// solving a section reads, or out of it. Never no where one crossed
+    /// (a working set's perimeter is then as it was); yes also where one
+    /// only may have:
+    ///
+    /// - the distance in plan between two spans, or a structure and a
+    ///   span, changes by at most the way the ends of the one and of the
+    ///   other moved: only those now about `perimeter` apart, by twice the
+    ///   longest way, may have crossed it;
+    /// - the bounds around a section's structures change only between
+    ///   where a structure was and where it is: only an alignment with a
+    ///   side of its bounds there ([`crate::interest::SOLVE_NEAR`] away)
+    ///   may have met them, or not any more; the same where its own bounds
+    ///   moved.
+    pub fn crossed(&self, reach: &Reach, perimeter: f64) -> bool {
+        const ROUNDING: f64 = 1e-3;
+        // (No perimeter: nothing is taken in by a distance.)
+        if perimeter <= 0.0 || reach.still() {
+            return false;
+        }
+        let Some(places) = self.places else {
+            return true;
+        };
+        let (line, index) = (self.line, self.index);
+        let position = |id: &str| index.structure(line, id).map(|s| xy(&s.position));
+        let spans = |id: &str| -> Vec<(String, String, [f64; 2], [f64; 2])> {
+            let Some(s) = index.section(line, id) else {
+                return Vec::new();
+            };
+            s.points
+                .windows(2)
+                .filter_map(|w| {
+                    let (a, b) = (&w[0].structure, &w[1].structure);
+                    Some((a.clone(), b.clone(), position(a)?, position(b)?))
+                })
+                .collect()
+        };
+        let longest_way = reach
+            .moved
+            .iter()
+            .filter_map(|(id, was)| position(id).map(|p| (p[0] - was[0]).hypot(p[1] - was[1])))
+            .fold(0.0, f64::max);
+        let band = 2.0 * longest_way + ROUNDING;
+        let cands = crate::places::Candidates {
+            line,
+            index,
+            places,
+            scan: false,
+        };
+        for id in reach.moved.keys() {
+            let Some(p) = position(id) else {
+                return true;
+            };
+            // What moved: the spans at the structure, and itself.
+            let mut own: Vec<([f64; 2], [f64; 2])> = vec![(p, p)];
+            for s in index.referrers_of(Of::Structure, id, Of::Section) {
+                own.extend(
+                    spans(s)
+                        .into_iter()
+                        .filter(|(a, b, _, _)| a == id || b == id)
+                        .map(|(_, _, a, b)| (a, b)),
+                );
+            }
+            let mut b = [p[0], p[1], p[0], p[1]];
+            for (a, z) in &own {
+                for q in [a, z] {
+                    b = [
+                        b[0].min(q[0]),
+                        b[1].min(q[1]),
+                        b[2].max(q[0]),
+                        b[3].max(q[1]),
+                    ];
+                }
+            }
+            let far = perimeter + band;
+            let mut others: Vec<([f64; 2], [f64; 2])> = Vec::new();
+            for s in cands.sections_near(b, far) {
+                others.extend(spans(&s).into_iter().map(|(_, _, a, z)| (a, z)));
+            }
+            others.extend(
+                places
+                    .structures_near(b, far)
+                    .into_iter()
+                    .filter_map(|t| position(t))
+                    .map(|q| (q, q)),
+            );
+            if own.iter().any(|(a, z)| {
+                others
+                    .iter()
+                    .any(|(c, d)| (segment_distance(*a, *z, *c, *d) - perimeter).abs() <= band)
+            }) {
+                return true;
+            }
+        }
+        // The alignments near a section's structures.
+        let near = crate::interest::SOLVE_NEAR;
+        let between = |x: f64, a: f64, b: f64| x >= a.min(b) - ROUNDING && x <= a.max(b) + ROUNDING;
+        let passed = reach.moved.iter().any(|(id, was)| {
+            let Some(p) = position(id) else {
+                return true;
+            };
+            places.way_bounds().any(|(_, b)| {
+                (0..2).any(|k| {
+                    between(b[k + 2], was[k] - near, p[k] - near)
+                        || between(b[k], was[k] + near, p[k] + near)
+                })
+            })
+        });
+        passed
+            || reach.ways.iter().any(|(id, was)| {
+                let Some(now) = places.way(id) else {
+                    return true;
+                };
+                (0..2).any(|k| {
+                    let (low, high) = (was[k] != now[k], was[k + 2] != now[k + 2]);
+                    (low || high)
+                        && (places.everywhere().map(|p| p[k]))
+                            .chain(reach.moved.values().map(|p| p[k]))
+                            .any(|x| {
+                                high && between(x - near, was[k + 2], now[k + 2])
+                                    || low && between(x + near, was[k], now[k])
+                            })
+                })
+            })
+    }
+
+    /// Working set `extent` of `picks`, as it was worked out before the
+    /// commands of `reach` changed `changed`, brought up to date **without
+    /// working it out again**: where every object of the line is still
+    /// there, refers to what it did and is on the routes it was on, and no
+    /// distance that takes something in may have been crossed
+    /// (`crossed`: [`Look::crossed`] with its perimeter), it holds the same
+    /// objects; its settings, its bounds and its stations are renewed.
+    /// Gives the rows its replica needs (its working set and its
+    /// structures' users not said: [`Look::users_at`]). `Err`: why it is
+    /// to be worked out whole, `extent` as it was.
+    #[allow(clippy::too_many_arguments)]
+    pub fn kept(
+        &self,
+        picks: &[Pick],
+        reach: &Reach,
+        crossed: bool,
+        touched: Option<&Touched>,
+        extent: &mut Extent,
+        users: &BTreeMap<String, Vec<User>>,
+        changed: &BTreeSet<(Kind, String)>,
+    ) -> Result<Rows, &'static str> {
+        if self.places.is_none() {
+            return Err("no index by place");
+        }
+        if let Some(why) = reach.whole {
+            return match touched {
+                Some(t) if self.apart(picks, extent, users, t) => {
+                    Ok(self.rows_of_kept(reach, extent, changed))
+                }
+                _ => Err(why),
+            };
+        }
+        if !reach.still() && picks.iter().any(|p| !matches!(p, Pick::Route { .. })) {
+            return Err("something moved, and it holds a part of a route or an area");
+        }
+        if crossed {
+            return Err("something may have come into its perimeter, or left it");
+        }
+        Ok(self.rows_of_kept(reach, extent, changed))
+    }
+
+    /// Whether a change of `t` that added, deleted or connected objects
+    /// leaves working set `extent` of `picks` as it is: whole routes, none
+    /// of them changed; nothing it holds changed, or is referred to by
+    /// what changed, nor used one of its structures (`users`); and, with a
+    /// perimeter, no section lies elsewhere now
+    /// that was in it or may be, and no alignment's bounds changed.
+    fn apart(
+        &self,
+        picks: &[Pick],
+        extent: &Extent,
+        users: &BTreeMap<String, Vec<User>>,
+        t: &Touched,
+    ) -> bool {
+        let perimeter = extent.summary.perimeter_m;
+        picks
+            .iter()
+            .all(|p| matches!(p, Pick::Route { route } if !t.routes.contains(route)))
+            && !(t.keys.iter()).any(|k| !kept_whole(k.0) && extent.keep.contains(k))
+            && !(users.values().flatten()).any(|u| t.keys.contains(&(u.kind, u.id.clone())))
+            && (perimeter <= 0.0
+                || t.ways.is_empty()
+                    && !(t.sections.iter())
+                        .any(|s| extent.keep.contains(&(Kind::Section, s.clone())))
+                    && !(t.boxes.iter()).any(|x| {
+                        (self.box_around(&extent.wanted))
+                            .is_some_and(|b| boxes_near(b, *x, perimeter))
+                    }))
+    }
+
+    /// Around the structures of `wanted` and those of its sections.
+    fn box_around(&self, wanted: &BTreeSet<(Kind, String)>) -> Option<[f64; 4]> {
+        let position = |id: &str| (self.index.structure(self.line, id)).map(|s| xy(&s.position));
+        let sections = (wanted.range((Kind::Section, String::new())..))
+            .take_while(|(k, _)| *k == Kind::Section)
+            .filter_map(|(_, id)| self.index.section(self.line, id))
+            .flat_map(|s| s.points.iter().map(|p| p.structure.as_str()));
+        box_of(
+            structures_of(wanted)
+                .map(|(_, id)| id.as_str())
+                .chain(sections)
+                .filter_map(position),
+        )
+    }
+
+    /// What the commands of `reach` (and `changed`) may reach of the
+    /// routes' parts. None: not known, all of them.
+    pub fn touched(&self, reach: &Reach, changed: &BTreeSet<(Kind, String)>) -> Option<Touched> {
+        if reach.unfollowed {
+            return None;
+        }
+        let places = self.places?;
+        let (line, index) = (self.line, self.index);
+        let mut t = Touched {
+            routes: reach.routes.clone(),
+            ..Touched::default()
+        };
+        let targets = |of: Of, id: &str| -> Vec<(Of, String)> {
+            let item = index.get(line, of, id);
+            (item.iter().flat_map(|i| i.targets()))
+                .map(|x| match x {
+                    ohl_line::index::Target::Object(of, id) => (of, id),
+                    ohl_line::index::Target::Point(s, _) => (Of::Structure, s),
+                })
+                .collect()
+        };
+        // (Nothing is found from a route or an alignment by what refers to
+        // it: those a changed object is on are its routes, above.)
+        let led_from = |of: Of| matches!(of, Of::Structure | Of::Section | Of::Jumper);
+        for (k, id) in reach.changed.iter().chain(changed) {
+            t.keys.insert((*k, id.clone()));
+            let Some(of) = of_kind(*k) else { continue };
+            t.keys.extend(
+                (targets(of, id).into_iter())
+                    .filter(|(of, _)| led_from(*of))
+                    .map(|(of, id)| (kind_of(of), id)),
+            );
+            match of {
+                Of::Section => {
+                    t.sections.insert(id.clone());
+                }
+                Of::Structure => t
+                    .sections
+                    .extend(index.referrers_of(of, id, Of::Section).cloned()),
+                _ => {}
+            }
+        }
+        // On other routes with a structure: its sections, what is at
+        // their structures and refers to them, and the structures of all.
+        let mut queue: Vec<(Of, String)> = Vec::new();
+        for id in &reach.rerouted {
+            t.keys.insert((Kind::Structure, id.clone()));
+            for of in [Of::Section, Of::Jumper, Of::Spacer] {
+                queue.extend((index.referrers_of(Of::Structure, id, of)).map(|x| (of, x.clone())));
+            }
+        }
+        let mut done: BTreeSet<(Of, String)> = BTreeSet::new();
+        while let Some((of, id)) = queue.pop() {
+            if !done.insert((of, id.clone())) {
+                continue;
+            }
+            t.keys.insert((kind_of(of), id.clone()));
+            for (o, x) in targets(of, &id) {
+                if of == Of::Section && o == Of::Structure {
+                    queue.extend(
+                        (index.referrers_of(o, &x, Of::Jumper)).map(|j| (Of::Jumper, j.clone())),
+                    );
+                }
+                t.keys.insert((kind_of(o), x));
+            }
+            for o in [Of::Jumper, Of::Spacer] {
+                queue.extend((index.referrers_of(of, &id, o)).map(|x| (o, x.clone())));
+            }
+        }
+        let place = |id: &str| index.structure(line, id).map(|s| xy(&s.position));
+        t.boxes = (t.sections.iter())
+            .filter_map(|id| index.section(line, id))
+            .filter_map(|s| box_of(s.points.iter().filter_map(|p| place(&p.structure))))
+            .collect();
+        for (id, was) in &reach.ways {
+            t.ways.push(*was);
+            t.ways.extend(places.way(id));
+        }
+        Some(t)
+    }
+
+    /// The rows of a set kept ([`Look::kept`]), its settings, bounds and
+    /// stations renewed.
+    fn rows_of_kept(
+        &self,
+        reach: &Reach,
+        extent: &mut Extent,
+        changed: &BTreeSet<(Kind, String)>,
+    ) -> Rows {
+        let mut rows = Rows::default();
+        for k in changed {
+            match self.row(k) {
+                Some(r) => {
+                    if kept_whole(k.0) {
+                        extent.keep.insert(k.clone());
+                    }
+                    if extent.keep.contains(k) {
+                        rows.puts.push(r);
+                    }
+                }
+                None => {
+                    if extent.keep.remove(k) {
+                        rows.deletes.push(k.clone());
+                    }
+                }
+            }
+        }
+        let summary = &mut extent.summary;
+        summary.context = extent.keep.len() - extent.wanted.len();
+        if (reach.moved.keys()).any(|id| extent.wanted.contains(&(Kind::Structure, id.clone()))) {
+            summary.bounds = self.bounds(&extent.wanted);
+        }
+        let routes_of = self.routes_of();
+        for e in &mut summary.routes {
+            if reach.routes.contains(&e.route) {
+                *e = self.route_extent(&e.route, e.whole, &extent.wanted, &routes_of);
+            }
+        }
+        rows
+    }
+
+    /// The settings and library files `extent` keeps, as they are now.
+    pub fn settings_renewed(&self, extent: &mut Extent) {
+        extent.keep.retain(|(k, _)| !kept_whole(*k));
+        self.keep_settings(&mut extent.keep);
+        extent.summary.context = extent.keep.len() - extent.wanted.len();
+    }
+
+    /// The structures whose users ([`Look::users_at`]) a change of
+    /// `changed` (and of the commands of `reach`) may show otherwise,
+    /// where no route and no connection changed: those of the jumpers
+    /// changed (their clamps) and, as a precaution, the structures
+    /// changed, those of the sections changed, of what refers to a
+    /// structure or an alignment point changed, and of what refers to
+    /// these.
+    pub fn users_touched(
+        &self,
+        reach: &Reach,
+        changed: &BTreeSet<(Kind, String)>,
+    ) -> BTreeSet<String> {
+        let index = self.index;
+        let referrers = |of: Of, id: &str| {
+            index
+                .referrers(&ohl_line::index::Target::Object(of, id.to_owned()))
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+        let mut first: BTreeSet<(Of, String)> = BTreeSet::new();
+        for (k, id) in reach.changed.iter().chain(changed) {
+            let Some(of) = of_kind(*k) else { continue };
+            first.insert((of, id.clone()));
+            if matches!(of, Of::Structure | Of::AlignmentPoint) {
+                first.extend(referrers(of, id));
+            }
+        }
+        let mut all = first.clone();
+        for (of, id) in &first {
+            if matches!(of, Of::Section | Of::Jumper) {
+                all.extend(referrers(*of, id));
+            }
+        }
+        let mut out = BTreeSet::new();
+        for (of, id) in all {
+            if of == Of::Structure {
+                out.insert(id);
+                continue;
+            }
+            let Some(item) = index.get(self.line, of, &id) else {
+                continue;
+            };
+            out.extend(item.targets().into_iter().filter_map(|t| match t {
+                ohl_line::index::Target::Object(Of::Structure, s)
+                | ohl_line::index::Target::Point(s, _) => Some(s),
+                ohl_line::index::Target::Object(..) => None,
+            }));
+        }
+        out
+    }
+
+    /// [`Session::extent_users`], of `structures` only.
+    pub fn users_at(
+        &self,
+        extent: &Extent,
+        structures: &BTreeSet<String>,
+    ) -> BTreeMap<String, Vec<User>> {
+        let routes_of = self.routes_of();
+        structures
+            .iter()
+            .filter(|id| extent.wanted.contains(&(Kind::Structure, (*id).clone())))
+            .map(|id| (id.clone(), routes_of.users_outside(id, &extent.keep)))
+            .filter(|(_, u)| !u.is_empty())
+            .collect()
+    }
+
+    /// [`Session::extent_users`].
+    pub fn extent_users(&self, extent: &Extent) -> BTreeMap<String, Vec<User>> {
+        let routes_of = self.routes_of();
+        structures_of(&extent.wanted)
+            .map(|(_, id)| (id.clone(), routes_of.users_outside(id, &extent.keep)))
+            .filter(|(_, u)| !u.is_empty())
+            .collect()
+    }
+
+    /// The row of object `key`, if the session holds it.
+    fn row(&self, key: &(Kind, String)) -> Option<Row> {
+        self.objects.get(key).map(|o| Row {
+            kind: key.0,
+            id: key.1.clone(),
+            ord: o.ord,
+            value: o.value.value(),
+        })
+    }
+
+    /// The rows a replica of extent `old` needs to become the replica of
+    /// `new` after the objects `changed` (puts and deletes of this
+    /// session's last command, or of a library) changed: what changed in
+    /// it, what came into it, what left it; the working set and its
+    /// structures' users when they differ (`old_users`).
+    pub fn rows_for(
+        &self,
+        old: &Extent,
+        old_users: &BTreeMap<String, Vec<User>>,
+        new: &Extent,
+        changed: &BTreeSet<(Kind, String)>,
+    ) -> Rows {
+        self.rows_between(old, old_users, new, self.extent_users(new), changed)
+    }
+
+    /// [`Look::rows_for`], the users of `new`'s structures given.
+    pub fn rows_between(
+        &self,
+        old: &Extent,
+        old_users: &BTreeMap<String, Vec<User>>,
+        new: &Extent,
+        users: BTreeMap<String, Vec<User>>,
+        changed: &BTreeSet<(Kind, String)>,
+    ) -> Rows {
+        let mut rows = Rows::default();
+        for k in &new.keep {
+            if (!old.keep.contains(k) || changed.contains(k))
+                && let Some(r) = self.row(k)
+            {
+                rows.puts.push(r);
+            }
+        }
+        for k in &old.keep {
+            if !new.keep.contains(k) || (changed.contains(k) && !self.objects.contains_key(k)) {
+                rows.deletes.push(k.clone());
+            }
+        }
+        if new.wanted != old.wanted {
+            rows.wanted = Some(new.wanted.iter().cloned().collect());
+        }
+        if users != *old_users {
+            rows.users = Some(users);
+        }
+        rows
+    }
+
+    /// The rows a replica holding `held` (each object with its
+    /// [`object_hash`]) needs to become the replica of `new`: the objects
+    /// it lacks or holds otherwise, those it holds and should not; the
+    /// working set and its structures' users always.
+    pub fn rows_against(&self, held: &BTreeMap<(Kind, String), u64>, new: &Extent) -> Rows {
+        let hash = |k: &(Kind, String)| self.objects.get(k).map(|o| object_hash_of(&o.value));
+        self.rows_held(held, new, self.extent_users(new), &hash)
+    }
+
+    /// [`Look::rows_against`], the users of `new`'s structures and the
+    /// objects' hashes given ([`Look::hashes`]).
+    pub fn rows_held(
+        &self,
+        held: &BTreeMap<(Kind, String), u64>,
+        new: &Extent,
+        users: BTreeMap<String, Vec<User>>,
+        hash: &dyn Fn(&(Kind, String)) -> Option<u64>,
+    ) -> Rows {
+        let mut rows = Rows::default();
+        for k in &new.keep {
+            if let Some(now) = hash(k)
+                && held.get(k) != Some(&now)
+            {
+                rows.puts.extend(self.row(k));
+            }
+        }
+        for k in held.keys() {
+            if !new.keep.contains(k) {
+                rows.deletes.push(k.clone());
+            }
+        }
+        rows.wanted = Some(new.wanted.iter().cloned().collect());
+        rows.users = Some(users);
+        rows
+    }
+
+    /// The hash of every object ([`object_hash`]): each worked out once
+    /// for all the working sets asking ([`Look::rows_held`]).
+    pub fn hashes(&self) -> HashMap<&(Kind, String), u64> {
+        let all: Vec<(&(Kind, String), &crate::Object)> = self.objects.iter().collect();
+        let mut parts: Vec<_> = (all.chunks(1000)).map(|c| (c, Vec::<u64>::new())).collect();
+        side_by_side(&mut parts, |(c, out)| {
+            *out = c.iter().map(|(_, o)| object_hash_of(&o.value)).collect();
+        });
+        parts
+            .into_iter()
+            .flat_map(|(c, h)| c.iter().map(|(k, _)| *k).zip(h).collect::<Vec<_>>())
+            .collect()
+    }
+
+    /// After commands that do not name all they changed (a library file, a
+    /// merge), for a set [`Look::kept`]: its settings and library files as
+    /// they are now, and the rows a replica holding `held` needs: of those,
+    /// and of the line objects the commands changed.
+    pub fn renewed(
+        &self,
+        held: &BTreeMap<(Kind, String), u64>,
+        extent: &mut Extent,
+        reach: &Reach,
+        changed: &BTreeSet<(Kind, String)>,
+    ) -> Rows {
+        let settings = |e: &Extent| -> Vec<(Kind, String)> {
+            (e.keep.iter())
+                .filter(|k| kept_whole(k.0))
+                .cloned()
+                .collect()
+        };
+        let mut keys: BTreeSet<(Kind, String)> = settings(extent).into_iter().collect();
+        self.settings_renewed(extent);
+        keys.extend(settings(extent));
+        keys.extend(reach.changed.iter().chain(changed).cloned());
+        let mut rows = Rows::default();
+        for k in &keys {
+            if !extent.keep.contains(k) {
+                if held.contains_key(k) {
+                    rows.deletes.push(k.clone());
+                }
+            } else if let Some(o) = self.objects.get(k)
+                && held.get(k) != Some(&object_hash_of(&o.value))
+            {
+                rows.puts.extend(self.row(k));
+            }
+        }
+        rows
+    }
+}
+
+impl Session {
+    /// The working set a user picks (`picks`) on the line worked on (the
+    /// whole model), snapped out to whole tension sections (see the
+    /// module's notes). Refused: no pick, an unknown route or structure, a
+    /// structure not on its route, a route without an alignment of two
+    /// points for a station range, a polygon of fewer than three corners,
+    /// picks holding nothing.
+    ///
+    /// Expected cost: the routes of every line object once (the reference
+    /// index and the alignments' grid), then what the picks touch; a few
+    /// milliseconds for a line of a few hundred structures.
+    pub fn pick_extent(&mut self, picks: &[Pick]) -> Result<Extent, SessionError> {
+        self.extent(picks, true, PERIMETER_M)
+    }
+
+    /// [`Self::pick_extent`] with the perimeter `perimeter` m (a
+    /// network's setting; 0: none — the context only).
+    pub fn pick_extent_within(
+        &mut self,
+        picks: &[Pick],
+        perimeter: f64,
+    ) -> Result<Extent, SessionError> {
+        self.extent(picks, true, perimeter)
+    }
+
+    /// The working set of `picks` worked out again after the model
+    /// changed: as [`Self::pick_extent`], but a pick that no longer holds
+    /// (its route or structure gone, moved off its route) is left out and
+    /// said in the notes, and a working set left empty is empty (the
+    /// replica then holds its context only) — never refused.
+    pub fn extent_of(&mut self, picks: &[Pick]) -> Extent {
+        self.extent(picks, false, PERIMETER_M).unwrap_or_default()
+    }
+
+    /// [`Self::extent_of`] with the perimeter `perimeter` m (0: none).
+    pub fn extent_within(&mut self, picks: &[Pick], perimeter: f64) -> Extent {
+        self.extent(picks, false, perimeter).unwrap_or_default()
+    }
+
+    fn extent(
+        &mut self,
+        picks: &[Pick],
+        strict: bool,
+        perimeter: f64,
+    ) -> Result<Extent, SessionError> {
+        self.look().extent(picks, strict, perimeter)
+    }
+
+    /// The line worked on, to work out working sets from it (its indexes
+    /// made when they are not).
+    pub fn look(&mut self) -> Look<'_> {
+        self.line_index();
+        if !self.whole_scan {
+            self.ensure_places();
+        }
+        Look {
+            line: &self.line,
+            index: self.index.as_ref().expect("made above"),
+            places: self.places.as_ref().filter(|_| !self.whole_scan),
+            objects: &self.objects,
+        }
+    }
+
+    /// The structures the commands since [`Session::reach_taken`] put on
+    /// other routes than `was` says (whether it is on these), named by a
+    /// command or not: an alignment moved takes the structures beside it
+    /// along no more, and passes beside others.
+    /// None: no object of the line may be on other routes than before.
+    pub fn rerouted(
+        &mut self,
+        was: impl Fn(&str, &BTreeSet<String>) -> bool,
+    ) -> Option<Vec<String>> {
+        self.ensure_places();
+        self.places.as_ref()?.rerouted(was)
+    }
+
+    /// What the commands applied to the line worked on since this was
+    /// last asked changed of what a working set is worked out from (all
+    /// may have, where that was not followed).
+    pub fn reach_taken(&mut self) -> Reach {
+        self.line_index();
+        self.ensure_places();
+        (self.places.as_mut()).map_or_else(
+            || Reach::unknown("no index by place"),
+            crate::places::PlaceIndex::reach_taken,
+        )
     }
 
     /// Whether a change of `changed` may bring an object into the
@@ -1015,37 +2203,7 @@ impl Session {
     /// users outside its `keep` (the structures' routes from the place
     /// index, [`crate::places`]).
     pub fn extent_users(&mut self, extent: &Extent) -> BTreeMap<String, Vec<User>> {
-        self.line_index();
-        if !self.whole_scan {
-            self.ensure_places();
-        }
-        let index = self.index.as_ref().expect("made above");
-        let routes_of = match self.places.as_ref().filter(|_| !self.whole_scan) {
-            Some(places) => crate::shared::RouteOf::new(&self.line, index, places),
-            None => crate::shared::RouteOf::fresh(&self.line, index),
-        };
-        let keep_of: BTreeSet<(Of, String)> = extent
-            .keep
-            .iter()
-            .filter_map(|(k, id)| of_kind(*k).map(|of| (of, id.clone())))
-            .collect();
-        extent
-            .wanted
-            .iter()
-            .filter(|(k, _)| *k == Kind::Structure)
-            .map(|(_, id)| (id.clone(), routes_of.users_outside(id, &keep_of)))
-            .filter(|(_, u)| !u.is_empty())
-            .collect()
-    }
-
-    /// The row of object `key`, if the session holds it.
-    fn row(&self, key: &(Kind, String)) -> Option<Row> {
-        self.objects.get(key).map(|o| Row {
-            kind: key.0,
-            id: key.1.clone(),
-            ord: o.ord,
-            value: o.value.value(),
-        })
+        self.look().extent_users(extent)
     }
 
     /// What a replica of `extent` holds, taken from this session (the whole
@@ -1056,7 +2214,10 @@ impl Session {
     pub fn replica_of(&mut self, extent: &Extent) -> Replica {
         Replica {
             users: self.extent_users(extent),
-            rows: extent.keep.iter().filter_map(|k| self.row(k)).collect(),
+            rows: {
+                let look = self.look();
+                extent.keep.iter().filter_map(|k| look.row(k)).collect()
+            },
             wanted: extent.wanted.iter().cloned().collect(),
         }
     }
@@ -1226,27 +2387,7 @@ impl Session {
         new: &Extent,
         changed: &BTreeSet<(Kind, String)>,
     ) -> Rows {
-        let mut rows = Rows::default();
-        for k in &new.keep {
-            if (!old.keep.contains(k) || changed.contains(k))
-                && let Some(r) = self.row(k)
-            {
-                rows.puts.push(r);
-            }
-        }
-        for k in &old.keep {
-            if !new.keep.contains(k) || (changed.contains(k) && !self.objects.contains_key(k)) {
-                rows.deletes.push(k.clone());
-            }
-        }
-        if new.wanted != old.wanted {
-            rows.wanted = Some(new.wanted.iter().cloned().collect());
-        }
-        let users = self.extent_users(new);
-        if users != *old_users {
-            rows.users = Some(users);
-        }
-        rows
+        self.look().rows_for(old, old_users, new, changed)
     }
 
     /// The rows a replica holding `held` (each object with its
@@ -1254,22 +2395,7 @@ impl Session {
     /// it lacks or holds otherwise, those it holds and should not; the
     /// working set and its structures' users always.
     pub fn rows_against(&mut self, held: &BTreeMap<(Kind, String), u64>, new: &Extent) -> Rows {
-        let mut rows = Rows::default();
-        for k in &new.keep {
-            if let Some(r) = self.row(k)
-                && held.get(k) != Some(&object_hash(&r.value))
-            {
-                rows.puts.push(r);
-            }
-        }
-        for k in held.keys() {
-            if !new.keep.contains(k) {
-                rows.deletes.push(k.clone());
-            }
-        }
-        rows.wanted = Some(new.wanted.iter().cloned().collect());
-        rows.users = Some(self.extent_users(new));
-        rows
+        self.look().rows_against(held, new)
     }
 
     /// The objects `keys` of this session with their [`object_hash`] (what

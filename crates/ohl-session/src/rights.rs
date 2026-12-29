@@ -1558,6 +1558,16 @@ impl UserRights {
             .any(|c| c.members.is_some() && c.scope.line.as_deref() == Some(line))
     }
 
+    /// Whether what the user may see of line `line` depends on where
+    /// things lie (an assignment on a part of a route or on a region,
+    /// those of the user seen as counted too, [`UserRights::and`]): a
+    /// change of one object may then show or hide others.
+    pub fn by_place(&self, line: &str) -> bool {
+        self.has_route_parts(line)
+            || (self.grants.iter().chain(&self.denies)).any(|c| c.scope.region.is_some())
+            || self.also.as_ref().is_some_and(|o| o.by_place(line))
+    }
+
     /// The same rights (two compilations agree on everything).
     pub fn same_as(&self, o: &UserRights) -> bool {
         type Key = (
