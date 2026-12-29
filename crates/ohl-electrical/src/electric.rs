@@ -1681,11 +1681,9 @@ fn run_on(
                 magnetic::run_spans(&spans, &v.from, &v.to).map_err(|e| format!("volume: {e}"))?;
             let path = magnetic::run_path(src, &spans, &run)?;
             let mut low = f64::INFINITY;
-            let (nt, ns) = (
-                (path.length() / 5.0).ceil() as usize,
-                (2.0 * v.width / 5.0).ceil() as usize,
-            );
+            let (nt, ns) = magnetic::volume_ground(path.length(), v.width)?;
             for a in 0..=nt {
+                magnetic::check_cancel(progress)?;
                 for b in 0..=ns {
                     let t = path.length() * a as f64 / nt.max(1) as f64;
                     let s = -v.width + 2.0 * v.width * b as f64 / ns.max(1) as f64;
@@ -2006,7 +2004,7 @@ impl Floor {
     pub fn tiles_under(length: f64, width: f64, tile: f64, margin: f64) -> usize {
         let nt = ((length + 2.0 * margin) / tile).ceil() as usize;
         let ns = (2.0 * (width + margin) / tile).ceil() as usize;
-        nt * ns
+        nt.saturating_mul(ns)
     }
 
     /// A floor of square tiles of side `tile` on a plan grid (along the
@@ -2166,7 +2164,8 @@ pub fn volume_parts(length: f64, width: f64, tile: f64, margin: f64) -> (usize, 
     let parts = (length / margin.max(tile)).ceil().max(2.0) as usize;
     let core = length / parts as f64;
     let side = 2.0 * (width + margin);
-    let tiles = ((core + side) / tile).ceil() as usize * (side / tile).ceil() as usize;
+    let tiles =
+        (((core + side) / tile).ceil() as usize).saturating_mul((side / tile).ceil() as usize);
     (parts, tiles)
 }
 

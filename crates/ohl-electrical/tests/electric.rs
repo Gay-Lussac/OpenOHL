@@ -33,6 +33,14 @@ fn field_of(
     library: &ohl_cables::Library,
     settings: &Settings,
 ) -> electric::ElectricField {
+    try_field(line, library, settings).unwrap()
+}
+
+fn try_field(
+    line: &Line,
+    library: &ohl_cables::Library,
+    settings: &Settings,
+) -> Result<electric::ElectricField, String> {
     let case = ohl_weather::WeatherCase::still("still", Temperature::from_celsius(40.0));
     let shapes: Vec<_> = ohl_line::solve::solve_line(line, library, &case)
         .into_iter()
@@ -46,7 +54,7 @@ fn field_of(
         ground: None,
         jumpers: &[],
     };
-    electric::run(&src, settings, None).unwrap()
+    electric::run(&src, settings, None)
 }
 
 fn mid(from: &str, to: &str) -> StationSpec {
@@ -576,6 +584,33 @@ fn a_floor_in_parts_matches_one_floor() {
         d200 <= d_one + 0.005,
         "parts {d200} against one floor {d_one}"
     );
+}
+
+/// A width typed in the wrong unit: the volume is refused by name at once,
+/// and its floor's tiles are counted without an overflow.
+#[test]
+fn a_volume_too_wide_is_refused() {
+    let s = Settings {
+        stations: vec![mid("T1", "T2")],
+        volumes: vec![magnetic::VolumeSpec {
+            from: "T1".into(),
+            to: "T2".into(),
+            width: 3e9,
+            above: 5.0,
+            step: 2.0,
+        }],
+        levels: vec![1.0],
+        ground_model: electric::GroundModel::Plane,
+        ..Settings::default()
+    };
+    let (line, library) = example();
+    let Err(e) = try_field(&line, &library, &s) else {
+        panic!("computed")
+    };
+    assert!(e.contains("is too large: a smaller width"), "{e}");
+    let tiles = electric::Floor::tiles_under(1e12, 1e12, 1.0, 100.0);
+    assert_eq!(tiles, usize::MAX);
+    assert_eq!(electric::volume_parts(1e12, 1e12, 1.0, 100.0).1, usize::MAX);
 }
 
 /// One floor while it fits in 2 GB (as before), parts as long as the

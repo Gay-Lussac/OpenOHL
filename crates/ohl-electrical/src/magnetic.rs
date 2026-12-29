@@ -2614,6 +2614,20 @@ pub(crate) fn failed_cuts_note(asked: usize, failed: &[String]) -> Option<String
     })
 }
 
+/// The steps, along and across, at which a volume of `length` and `width`
+/// to either side looks for its lowest ground, every 5 m: refused where
+/// they are more than 50 million (some 1200 km²; the ground of a width
+/// typed in the wrong unit was looked up for hours).
+pub(crate) fn volume_ground(length: f64, width: f64) -> Result<(usize, usize), String> {
+    let (nt, ns) = ((length / 5.0).ceil(), (2.0 * width / 5.0).ceil());
+    if nt * ns > 5e7 {
+        return Err(format!(
+            "a volume of {length:.0} m by ±{width} m is too large: a smaller width or fewer spans"
+        ));
+    }
+    Ok((nt as usize, ns as usize))
+}
+
 pub(crate) fn check_cancel(progress: Option<&Progress>) -> Result<(), String> {
     match progress {
         Some(p) if p.cancel.load(Ordering::Relaxed) => Err("stopped".into()),
@@ -3478,11 +3492,9 @@ fn run_on(
             let run = run_spans(&spans, &v.from, &v.to).map_err(|e| format!("volume: {e}"))?;
             let path = run_path(src, &spans, &run)?;
             let mut low = f64::INFINITY;
-            let (nt, ns) = (
-                (path.length() / 5.0).ceil() as usize,
-                (2.0 * v.width / 5.0).ceil() as usize,
-            );
+            let (nt, ns) = volume_ground(path.length(), v.width)?;
             for a in 0..=nt {
+                check_cancel(progress)?;
                 for b in 0..=ns {
                     let t = path.length() * a as f64 / nt.max(1) as f64;
                     let s = -v.width + 2.0 * v.width * b as f64 / ns.max(1) as f64;

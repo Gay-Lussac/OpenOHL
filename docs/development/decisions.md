@@ -8,6 +8,14 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (three more limits on what is typed or read)
+
+Built, in active development (not approved yet). No result changes.
+
+- **Isoclearance lines:** a grid spacing finer than a thousandth of the coarse grid's (8 mm by default) is refused with the finest one. One of a micrometre asked for more than the memory.
+- **A volume of the electric or magnetic field** larger than some 1200 km² is refused before its ground is looked up, and Cancel works while it is. The tiles of its floor are counted without an overflow.
+- **Following an object with the measuring line:** one LiDAR point astray, a thousand kilometres off, no longer makes the search grid larger than the memory. The nearest point is the same.
+
 ## 2026-12-29 (structures fe, structures pole and stringing end with a status)
 
 Built, in active development (not approved yet). No result changes. [Guide](../user-guide/getting-started.md#what-a-checks-exit-status-says).

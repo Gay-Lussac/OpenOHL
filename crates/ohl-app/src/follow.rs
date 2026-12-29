@@ -224,9 +224,16 @@ pub struct Cloud {
     order: Vec<u32>,
 }
 
+/// The cells a [`Cloud`] may have whatever its number of points (16 MB).
+const MOST_CELLS: usize = 1 << 22;
+
 impl Cloud {
-    /// The points in cells of `cell` m.
+    /// The points in cells of `cell` m, or larger ones where the grid would
+    /// have far more cells than there are points: a point astray, a thousand
+    /// kilometres off, would make it larger than the memory. The nearest
+    /// point is the same with any cell.
     pub fn new(points: Vec<([f64; 3], u8)>, cell: f64) -> Self {
+        let mut cell = cell;
         if points.is_empty() {
             return Self {
                 cell,
@@ -240,7 +247,12 @@ impl Cloud {
                 hi[i] = hi[i].max(p[i]);
             }
         }
-        let size = [0, 1].map(|i| (((hi[i] - lo[i]) / cell).floor() as usize + 1).max(1));
+        let most = (4 * points.len()).max(MOST_CELLS) as f64;
+        let across = |i: usize, cell: f64| ((hi[i] - lo[i]) / cell).floor() + 1.0;
+        while across(0, cell) * across(1, cell) > most {
+            cell *= 2.0;
+        }
+        let size = [0, 1].map(|i| (across(i, cell) as usize).max(1));
         let cell_of = |p: [f64; 3]| {
             let c = [0, 1].map(|i| (((p[i] - lo[i]) / cell) as usize).min(size[i] - 1));
             c[1] * size[0] + c[0]
@@ -819,6 +831,29 @@ mod tests {
                 assert_eq!(got.map(|g| g.1), brute.map(|b| b.1), "{p:?} {r}");
             }
         }
+    }
+
+    /// A point astray, 3000 km off: the grid's cells grow, and the nearest
+    /// point is the one it was. (In cells of 2 m the grid took 9 TB.)
+    #[test]
+    fn a_point_astray_does_not_fill_the_memory() {
+        let mut points: Vec<([f64; 3], u8)> = (0..1000)
+            .map(|k| {
+                (
+                    [f64::from(k % 40), f64::from(k / 40), 0.3 * f64::from(k % 7)],
+                    5,
+                )
+            })
+            .collect();
+        let near = Cloud::new(points.clone(), 2.0);
+        points.push(([3e6, 3e6, 0.0], 5));
+        let all = Cloud::new(points, 2.0);
+        assert!(all.start.len() <= MOST_CELLS + 1, "{}", all.start.len());
+        for p in [[3.2, 4.1, 5.0], [39.0, 24.6, 0.2], [-2.0, 11.0, 1.0]] {
+            let (a, b) = (near.nearest(p, 15.0), all.nearest(p, 15.0));
+            assert!(a.is_some() && a.map(|a| a.1) == b.map(|b| b.1), "{p:?}");
+        }
+        assert_eq!(all.nearest([3e6, 3e6, 1.0], 3.0), Some((1000, 1.0)));
     }
 
     /// The point under the cursor unchanged (a frame asked for by

@@ -149,6 +149,10 @@ fn triangle_slope(a: P3, b: P3, c: P3) -> Option<f64> {
 /// NaN outside the corridor or the ground.
 type Nodes = Vec<(f64, f64)>;
 
+/// The most steps δ along a coarse cell: a million nodes, 16 MB, in each
+/// cell worked out at once.
+const MOST_STEPS: f64 = 1000.0;
+
 /// The isoclearance lines of `positions` over the ground within the
 /// corridor (`inside` (x, y); `bounds` its extent in plan), as `params`
 /// say. Cells are worked out in parallel. Exit clause: `budget` (its time
@@ -167,7 +171,15 @@ pub fn isoclearance(
         return Ok(Isoclearance::default());
     }
     let top = *levels.last().expect("levels");
-    let n = (params.coarse / params.spacing).round().max(1.0) as i64;
+    let n = (params.coarse / params.spacing).round().max(1.0);
+    if n > MOST_STEPS {
+        return Err(format!(
+            "isoclearance: a grid spacing of {} m is too fine: at least {} m",
+            params.spacing,
+            params.coarse / MOST_STEPS
+        ));
+    }
+    let n = n as i64;
     let delta = params.spacing;
     let coarse = n as f64 * delta;
     // Whole coarse cells over the bounds.
@@ -580,6 +592,22 @@ mod tests {
         assert!(csv.starts_with(CSV_HEADER));
         let gj = to_geojson(&r.contours, "test", "EPSG:2056");
         assert!(gj.contains("\"level_m\":25"));
+    }
+
+    /// A spacing of a micrometre took 64 million million nodes in each
+    /// coarse cell: refused with the finest one there is.
+    #[test]
+    fn a_spacing_too_fine_is_refused() {
+        let positions = Positions::of_wires("hot", vec![straight(20.0)]);
+        let params = IsoParams {
+            spacing: 1e-6,
+            ..IsoParams::default()
+        };
+        let budget = Budget::new().time_limit(std::time::Duration::from_secs(5));
+        let bounds = ([0.0, -20.0], [30.0, 20.0]);
+        let e =
+            isoclearance(&positions, &flat(), bounds, &|_, _| true, &params, &budget).unwrap_err();
+        assert!(e.contains("too fine: at least 0.008 m"), "{e}");
     }
 
     /// Refined or not, every node value is the exact clearance: a cell
