@@ -493,6 +493,54 @@ fn a_frame_stands_soft_under_some_feet_and_stiff_under_others() {
     assert!(now["M"] > 1.2 * alike["M"], "{} {}", now["M"], alike["M"]);
 }
 
+/// Where the water does not stand as high over each underside too the ground is
+/// soft under some footings and stiff under the others. No force and no ratio is
+/// above the largest of the frame on each of these grounds with the water every
+/// way round, nor further below it than the tenth the result names as margin,
+/// and the moment is far above that of one soft or stiff under all.
+#[test]
+fn one_foot_is_softer_where_the_water_differs_too() {
+    const NEAR: f64 = 0.1;
+    let tied = format!("{PAD}{TIED}");
+    let ground = wet([Some(0.5), Some(0.5), Some(2.2), Some(2.2)]);
+    let all = [0, 1, 2, 3];
+    let now = run(&tied, &ground, &all).unwrap();
+    let text = serde_json::to_string(&now).unwrap();
+    assert!(text.contains("ground soft under F") && text.contains(" and stiff under F"));
+    let now = largest(&now);
+    let mut most = std::collections::BTreeMap::new();
+    let mut alike = most.clone();
+    for ways in 0..16_u8 {
+        for cracked in [false, true] {
+            let soft: Vec<bool> = (0..4).map(|k| ways >> k & 1 == 1).collect();
+            let stands = StandsOn {
+                settles: soft.clone(),
+                tilts: soft.clone(),
+                shifts: soft.clone(),
+                beams: soft,
+                cracked,
+            };
+            let on = stood(&tied, &ground, &all, Some(stands)).unwrap();
+            for (of, v) in largest(&on) {
+                let ends = (ways % 15 == 0).then_some(&mut alike);
+                for into in [&mut most].into_iter().chain(ends) {
+                    let m = into.entry(of.clone()).or_insert(v);
+                    *m = f64::max(*m, v);
+                }
+            }
+        }
+    }
+    for (of, v) in &now {
+        let other = most.get(of).unwrap();
+        let least = other * (1.0 - NEAR);
+        assert!(
+            *v <= other * (1.0 + 1e-5) && *v >= least,
+            "{of}: {v} {other}"
+        );
+    }
+    assert!(now["M"] > 1.2 * alike["M"], "{} {}", now["M"], alike["M"]);
+}
+
 /// Levels between the highest and the underside are not calculated where the
 /// water does not stand as high over each: said for a frame then, not where it
 /// does, all is dry, the water lies below the underside, or no beams tie the
@@ -556,17 +604,19 @@ fn water_under_pressure_below_a_tight_layer_is_said() {
 #[test]
 fn a_frame_on_a_slope_is_never_better() {
     let of = |ground: &str| run(&format!("{PAD}{TIED}"), ground, &[0, 1, 2, 3]).unwrap();
-    // (On the slope the water does not stand as high over each underside: there
-    // it is not soft under one and stiff under the next.)
-    let (level, slope) = (of(&known(SAND)), of(&known(&falling())));
+    // (With one value of the stiffness, and with two: soft under some footings.)
+    let pairs = [(known(SAND), known(&falling())), (SAND.into(), falling())];
     let ratio = |r: &Results, k: usize, m: usize| r.feet[k].methods[m].cases[0].ratio;
-    for m in 0..4 {
-        let worst = |r: &Results| (0..4).filter_map(|k| ratio(r, k, m)).fold(0.0, f64::max);
-        assert!(worst(&slope) > worst(&level), "{m}");
-    }
-    for id in [FORCES, BEARING] {
-        let m = slope.frame.iter().find(|m| m.id == id).unwrap();
-        assert!(m.missing.is_empty() && m.cases[0].open.is_none(), "{id}");
+    for (level, slope) in pairs {
+        let (level, slope) = (of(&level), of(&slope));
+        for m in 0..4 {
+            let worst = |r: &Results| (0..4).filter_map(|k| ratio(r, k, m)).fold(0.0, f64::max);
+            assert!(worst(&slope) > worst(&level), "{m}");
+        }
+        for id in [FORCES, BEARING] {
+            let m = slope.frame.iter().find(|m| m.id == id).unwrap();
+            assert!(m.missing.is_empty() && m.cases[0].open.is_none(), "{id}");
+        }
     }
 }
 

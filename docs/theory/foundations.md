@@ -1722,12 +1722,15 @@ ground that gives way in one place hands its load on.
 - **NOT ON THE SAFE SIDE,** and said with the forces in the beams: at the levels of the water between its two ends the ground is soft under all four or stiff
   under all. With both at once, the largest of 100 cases was up to 8 % higher for a pull along the beams, 4 % for tipping and 1 %
   for the bending moment; in a single case up to 9 %, 8 % and 4 %, the pressure on the ground 24 %. Safe with a margin of a tenth on the forces.
-- **NOT ON THE SAFE SIDE,** where the water does not stand as high over each underside: there the ground is soft under all four
-  or stiff under all, and the beams' moments can be half of what they are with one soft corner. So a frame can look better there than with the
-  water level under it. The structure solved on feet that give has the frame on [the ground each footing stood on](#tied-feet), soft
-  under one and stiff under another.
+- **Where the water does not stand as high over each underside** all 16 ways of the ground are taken with the water at its highest under all and down under all.
+  Where it is high under some feet alone, two more: soft just there and stiff elsewhere, and the other way round. Against soft or stiff under all, on
+  32 invented frames on gravel and on clay under 100 invented load cases each, the largest of 100 grew by up to 111 % for the bending moment (sideways 173 %), 157 % for the
+  twist, 165 % for the pressure on the ground, 37 % for tipping and 24 % for a pull up.
+- **NOT ON THE SAFE SIDE,** and said with the forces in the beams: that is not every way of the ground with every way of the water (1024 states). With all of them the
+  largest of 100 cases was up to 2 % higher for the forces in the beams, 7 % for tipping and 8 % for the pressure on the ground. In a single
+  case it was up to 11 % for a bending moment, 34 % for a pull along the beams and 56 % for the pressure. Safe with a margin of a tenth on the largest.
 - **Water that stands higher over one footing's underside than over another's** (5 cm and more) is taken at its highest under some of them
-  and down at the underside under the others, each way round: 16 ways with all four in the water, so 128 states. High
+  and down at the underside under the others, each way round: 16 ways with all four in the water, so up to 352 states with those of the ground. High
   under some only takes the weight of the water off one footing and not off the next, and bends and twists the beams more. The
   worst counts, and a load case names the feet it came from. Tried on an invented
   frame with the water 1.7 m higher under one side, on gravel and on clay, under 100 invented load cases: against high or low under all the

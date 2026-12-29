@@ -479,13 +479,22 @@ fn patterns(waters: &Waters) -> Vec<[usize; 4]> {
 }
 
 /// Under which feet the ground is stiff in the states of a frame with this
-/// `water`: under none and under all; under some alone too at both ends of
-/// water that stands as high over the underside of each.
+/// `water`: under none and under all; every way round too where it is at its
+/// highest under all four, or down under all that stand in it; where it is high
+/// under some of them alone, also stiff just there, and soft just there. (With
+/// every way for each water, the forces were at most 2 % larger.)
 fn stiff_under(waters: &Waters, water: &[usize; 4]) -> Vec<[bool; 4]> {
     let ends = [[false; 4], [true; 4]];
-    let some = every_way().filter(|s| !ends.contains(s));
-    let each = level(waters).0 && water.iter().all(|w| *w <= LOW);
-    (ends.into_iter().chain(some.filter(|_| each))).collect()
+    let wet = level(waters).1.map(|over| over > 0.0);
+    // (Feet that stand in no water: either way.)
+    let just = |stiff: &[bool; 4], at: usize| {
+        (0..4).all(|k| !wet[k] || stiff[k] == (water[k] == at)) && !water.iter().any(|w| *w > LOW)
+    };
+    let each = [HIGH, LOW].map(|at| (0..4).all(|k| !wet[k] || water[k] == at));
+    let some = every_way().filter(|stiff| {
+        !ends.contains(stiff) && (each.contains(&true) || just(stiff, HIGH) || just(stiff, LOW))
+    });
+    ends.into_iter().chain(some).collect()
 }
 
 impl<'s, 'a> Tied<'s, 'a> {
@@ -1162,7 +1171,9 @@ fn missing(sites: &[Site], input: &Input, m: &Missing, not_calculated: Vec<Strin
             FootResult::new(&foot.id, methods, input.loads.cases.len())
         })
         .collect();
-    let mut frame = vec![said(forces_method(false).run(|_| 0.0, || Err(m.clone())))];
+    let mut frame = vec![said(
+        forces_method(Differs::Nowhere).run(|_| 0.0, || Err(m.clone())),
+    )];
     if input.foundation.frame.as_ref().is_some_and(|f| f.on_ground) {
         frame.push(said(bearing_method().run(|_| 0.0, || Err(m.clone()))));
     }
@@ -1424,29 +1435,46 @@ fn structure(tied: &Tied, input: &Input) -> MethodResult {
     })
 }
 
-/// That one footing can stand softer than the next: `each`, calculated.
-fn one_soft(each: bool) -> Assumption {
-    if each {
-        not_safe(
-            "the ground is soft under some footings and stiff under the others, each way round, with \
-             the water at its highest and down at the underside; at the levels between it is soft \
-             under all or stiff under all: with both at once the forces in the beams were up to a \
-             tenth more in 600 load cases tried; safe with a margin of a tenth on them",
-        )
-    } else {
-        not_safe(
-            "the ground is soft under all footings or stiff under all: one that stands softer or \
-             stiffer than the others bends the beams without any load from the structure, and can \
-             double their forces and the pressure under a footing; safe once it is calculated with \
-             a highest stiffness and with the water as high over the underside of every footing \
-             (page Ground layers, *Stiffness, highest*: `stiffness_upper`, *Its depth*: `[water] \
-             depth`, *Groundwater at*: `water` of the boreholes)",
-        )
-    }
+/// How the ground differs from footing to footing in the states of a frame.
+#[derive(Clone, Copy)]
+enum Differs {
+    /// Nowhere: nothing says how stiff it can be.
+    Nowhere,
+    /// At both ends of water that stands as high over the underside of each.
+    Level,
+    /// With the water at its highest under all and down under all, and in step
+    /// with it where it is high under some alone.
+    Uneven,
 }
 
-/// `each`: with the ground soft under some footings and stiff under others.
-fn forces_method(each: bool) -> Method {
+/// That one footing can stand softer than the next.
+fn one_soft(differs: Differs) -> Assumption {
+    not_safe(match differs {
+        Differs::Level => {
+            "soft ground under some footings only is not calculated at the levels of the water in \
+             between; with the water at its highest and down at the underside it is, each way \
+             round; with both at once the forces in the beams were up to a tenth more in 600 load \
+             cases tried; safe with a margin of a tenth on them"
+        }
+        Differs::Uneven => {
+            "soft ground under some footings only is not calculated with every way the water can \
+             stand; with the water at its highest under all and down at the underside under all it \
+             is, each way round; where it is high under some alone, soft under those alone or \
+             stiff under those alone; with every way of both at once the largest forces of 100 load \
+             cases tried were up to 2 % more, tipping and the pressure on the ground 8 %; safe \
+             with a margin of a tenth on them"
+        }
+        Differs::Nowhere => {
+            "soft ground under one footing and stiff ground under the next is not calculated; one \
+             that stands softer or stiffer than the others bends the beams without any load from \
+             the structure, and can double their forces and the pressure under a footing; safe once \
+             it is calculated with a highest stiffness (page Ground layers, *Stiffness, highest*: \
+             `stiffness_upper`)"
+        }
+    })
+}
+
+fn forces_method(differs: Differs) -> Method {
     Method {
         id: FORCES,
         title: "Forces in the frame's beams",
@@ -1462,8 +1490,7 @@ fn forces_method(each: bool) -> Method {
             ),
             neutral(
                 "each value is the largest of all states (ground soft and stiff, under each footing \
-                 by itself where the water stands as high over every underside, beams cracked and \
-                 uncracked, the frame sliding on its base and each base holding, the water at \
+                 by itself too, beams cracked and uncracked, the frame sliding on its base and each base holding, the water at \
                  nine levels from high to low, or high and low, each way round, under each footing \
                  where it does not stand as high over the underside of each): two of them need not \
                  act together; the axial force with the largest \
@@ -1500,7 +1527,7 @@ fn forces_method(each: bool) -> Method {
                  them stiffer; safe with a highest stiffness (page Ground layers, *Stiffness, \
                  highest*: `stiffness_upper`) that covers it",
             ),
-            one_soft(each),
+            one_soft(differs),
             not_safe(
                 "the beams' concrete shrinks and creeps, and the ground settles with time; not \
                  calculated; safe with reinforcement for it",
@@ -1523,8 +1550,14 @@ fn forces(tied: &mut Tied) -> MethodResult {
     let cases = (tied.cases.iter_mut()).filter_map(|c| c.forces.take());
     let cases = cases.collect();
     let ends = [[false; 4], [true; 4]];
-    let each = (tied.frames.iter()).any(|(s, ..)| !ends.contains(&s.stiff));
-    forces_method(each).run(rank, || Ok((tied.inputs.clone(), cases)))
+    let differs = if (tied.frames.iter()).all(|(s, ..)| ends.contains(&s.stiff)) {
+        Differs::Nowhere
+    } else if level(&tied.waters).0 {
+        Differs::Level
+    } else {
+        Differs::Uneven
+    };
+    forces_method(differs).run(rank, || Ok((tied.inputs.clone(), cases)))
 }
 
 /// The forces in the beams under load case `k`.

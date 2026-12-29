@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (foundations: soft under some feet of a frame where the water differs from foot to foot too)
+
+Built, in active development (not approved yet). [Theory](../theory/foundations.md#footings-tied-by-beams).
+
+- **What was missing.** Where the water does not stand as high over every underside, the ground was soft under all footings or stiff under all. The beams'
+  forces could be half of what they are with one soft corner, and the frame looked better than with the water level under it.
+- **Now** all 16 ways of the ground with the water at its highest under all and down under all; where it is high under some alone, the ground soft just there, and
+  stiff just there. Up to 352 states, before 128. Frames on such ground have to be looked at again.
+- **States left out, measured.** On 32 invented frames with 100 load cases each, against all 1024 states: the largest forces up to 2 % short, tipping 7 %, the pressure on
+  the ground 8 %. Without the ground in step with the water the forces were up to 11 % short, the pressure 16 %. That is said, with a margin that covers it.
+- **Only such frames.** Level water or dry ground: no change.
+- **Time:** 100 load cases on 10 cores in 0.34 s on average, before 0.11 s; all 1024 states 0.92 s, up to 1.84 s.
+
 ## 2026-12-29 (foundations: every example stands on the ground it is shown on)
 
 Built, in active development (not approved yet). No calculation and no file format changes.
@@ -146,8 +159,7 @@ Built, in active development (not approved yet). [Theory](../theory/foundations.
   times soft) under the tutorial's pylon: the pressure under a footing from 0.77 to 1.6 of what the ground carries, and two of four load cases have no answer
   any more. `pad-with-tie-beams.ohlfo` stands: 0.35 to 0.78, its beams' moment 286 to 341 kNm. (Both are
   designed stronger since: see above.)
-- **Only where the water stands as high over every underside,** or the ground is dry. Elsewhere the note stays, and says that such a
-  frame can look better than one with the water level under it.
+- **Only where the water stands as high over every underside,** or the ground is dry. (Since then elsewhere too: see above.)
 - **Not with the levels in between at once:** up to 8 % on the largest force along the beams, 1 % on their moments. That is said, with a margin that covers it.
 - **On by default, no switch.** 184 states, 64 where all is dry.
 - **Time:** 100 load cases on 10 cores in 0.32 to 0.38 s, before 2026-12-28 0.33 to 0.35 s; with other work on the computer both 0.55 s

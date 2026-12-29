@@ -21,14 +21,12 @@ pub(crate) fn in_between(sites: &[Site]) -> Option<String> {
     let over = |s: &Site| s.water.map_or(0.0, |w| s.top + s.depth - w);
     let calculated = sites.iter().any(|s| !s.levels.is_empty());
     (!calculated && sites.iter().any(|s| over(s) >= SAID)).then(|| {
-        "NOT ON THE SAFE SIDE: the water does not stand as high over the underside of every \
-         footing; the frame is calculated with it at its highest and down at the underside under \
-         each, and with no level in between: there a footing can be about to come up while \
-         the beams still get most of its load, and they are twisted more or a footing tips sooner \
-         than at either end. Nor is the ground taken as soft under one footing and stiff under \
-         the next, which can double what bends the beams; safe once both are calculated too \
-         where the water differs from footing to footing (page Ground layers, *Its depth*: \
-         `[water] depth`, *Groundwater at*: `water` of the boreholes)"
+        "NOT ON THE SAFE SIDE: the groundwater is calculated with no level in between where it \
+         differs from footing to footing; only at its highest and down at the underside, under \
+         each; in between a footing can be about to come up while the beams still get most of its \
+         load, and they are twisted more or a footing tips sooner than at either end; safe once \
+         that is calculated too (page Ground layers, *Its depth*: `[water] depth`, *Groundwater \
+         at*: `water` of the boreholes)"
             .into()
     })
 }

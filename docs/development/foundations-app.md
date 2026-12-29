@@ -336,7 +336,7 @@ optionally a largest rotation, and gives `Results`.
   layers that slope. `stand_higher` says how much more a foot stands above its surface. The drawings take the
   heights from `ui::lie`; the Section's ground is in `ui::ground_drawing`.
 - **Water that is not the same everywhere:** under a frame `framed::patterns` has it high under some feet and down under the
-  others, or, where it stands as high over each underside, at the levels of `Site::levels` between too (`column::in_between`). There the ground is soft or stiff under each foot too (`State::stiff`, `framed::stiff_under`), at the water's two ends. `water` has what
+  others, or, where it stands as high over each underside, at the levels of `Site::levels` between too (`column::in_between`). There the ground is soft or stiff under each foot too (`State::stiff`, `framed::stiff_under`), every way round with the water at its highest under all and down under all, in step with it where it is high under some alone. `water` has what
   is only said: not level under one foundation (`Tilt`), levels in between where they are not calculated, under pressure
   below a tight layer. `Tied::new` reads the beams' forces off a load case and drops what lies along them; the footings' methods then
   go over the cores by footing, method and 16 load cases.
