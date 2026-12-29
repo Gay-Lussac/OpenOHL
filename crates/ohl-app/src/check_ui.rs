@@ -145,22 +145,23 @@ pub fn tabs(
 
 /// The Results tab's area of check window `id` (the same id as its
 /// [`help::body`] and [`help::footer`]): the room down to the footer,
-/// not scrolled — a [`ResultTable`] in it fills what is left, so its
-/// height follows the window's.
+/// filled by the [`ResultTable`] in it, so that its height follows the
+/// window's. What does not fit (long notes opened in a low window) scrolls:
+/// the footer stays in sight (2026-12-29; before, pushed out).
 pub fn results_area<R>(ui: &mut egui::Ui, id: &str, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     ui.spacing_mut().item_spacing = help::ITEM_SPACING;
     let height = help::room(ui, id);
-    let width = ui.available_width();
-    ui.allocate_ui_with_layout(
-        egui::vec2(width, height),
-        egui::Layout::top_down(egui::Align::Min),
-        |ui| {
-            ui.set_min_size(egui::vec2(width, height));
+    egui::ScrollArea::vertical()
+        .id_salt((id, "results-area"))
+        .auto_shrink([false, false])
+        .max_height(height)
+        .show(ui, |ui| {
+            // (Its own width, less the bar's: else the window grows with it.)
+            ui.set_min_size(egui::vec2(ui.available_width(), height));
             ui.set_max_height(height);
             add(ui)
-        },
-    )
-    .inner
+        })
+        .inner
 }
 
 // ------------------------------------------------------------ the setup
@@ -2375,7 +2376,8 @@ impl<'a> ResultTable<'a> {
                             let numeric = self.cols.get(j).is_some_and(|c| c.num);
                             hit |= c.cell(|ui| {
                                 let mut t = egui::RichText::new(&cell.text);
-                                if cell.bad {
+                                // (Red also where the cell says so itself.)
+                                if cell.bad || ohl_document::is_warning(&cell.text) {
                                     t = t.color(ui.visuals().error_fg_color);
                                 } else if cell.open {
                                     t = t.color(ui.visuals().warn_fg_color);
@@ -2429,18 +2431,49 @@ pub fn notes_fold(ui: &mut egui::Ui, id: &str, notes: &[String]) {
     rest_fold(ui, id, notes);
 }
 
+/// The height the red notes of a result take at most, until their box is
+/// dragged: their headings, a few short lines and a long text, px.
+const RED_NOTES: f32 = 200.0;
+
+/// Opens every note in sight, for the tests that read their long texts.
+#[cfg(test)]
+pub fn open_notes<S>(h: &mut egui_kittest::Harness<'_, S>) {
+    use egui_kittest::kittest::{NodeT as _, Queryable as _};
+    for _ in 0..40 {
+        // (A box of one note has no button: its line.)
+        let next = (h.query_all_by_label(ohl_ui::notes::OPEN_ALL).next()).or_else(|| {
+            h.query_all_by_label_contains("⏵ ").find(|n| {
+                let n = n.accesskit_node();
+                (n.label().or(n.value())).is_some_and(|l| l.starts_with('⏵'))
+            })
+        });
+        let Some(n) = next else { return };
+        n.click();
+        h.run_steps(4);
+    }
+    panic!("notes left closed");
+}
+
 /// What of `notes` is never folded: what the run covers, and the red ones
-/// (not on the safe side, not checked) in a box of their own, one that does
-/// not fit counted above it (2026-12-26; before, folded with the others).
+/// (not on the safe side, not checked) in a box of their own (2026-12-26;
+/// before, folded with the others): their headings with their numbers, which
+/// open to a short line each and that to its long text (2026-12-29,
+/// [`ohl_ui::notes::short_notes`]).
 pub fn notes_in_sight(ui: &mut egui::Ui, id: &str, notes: &[String]) {
+    not_checked_in_sight(ui, id, &[], notes);
+}
+
+/// [`notes_in_sight`], before them in the same box what the check says it
+/// did not do, `not_checked`: red, whatever its words.
+pub fn not_checked_in_sight(ui: &mut egui::Ui, id: &str, not_checked: &[String], notes: &[String]) {
     use crate::check_help::{Tone, tone};
     crate::run_on::line_over_results(ui, notes);
-    let red: Vec<(Tone, String)> = (notes.iter())
-        .filter(|n| tone(n) == Tone::Red)
+    let red: Vec<(Tone, String)> = (not_checked.iter())
+        .chain(notes.iter().filter(|n| tone(n) == Tone::Red))
         .map(|n| (Tone::Red, n.clone()))
         .collect();
     if !red.is_empty() {
-        crate::check_help::notes(ui, (id, "red-notes"), 90.0, &red);
+        crate::check_help::notes(ui, (id, "red-notes"), RED_NOTES, &red);
     }
 }
 
@@ -2453,11 +2486,13 @@ pub fn warnings_in_sight(ui: &mut egui::Ui, warnings: &[String]) {
     }
 }
 
-/// The others of `notes`, folded as *Notes (n)*, in a box of fixed height.
+/// The others of `notes`, folded as *Notes (n)*: a short line each that opens
+/// its long text, in a box of its own.
 pub fn rest_fold(ui: &mut egui::Ui, id: &str, notes: &[String]) {
     use crate::check_help::{Tone, tone};
-    let rest: Vec<&str> = (notes.iter().map(String::as_str))
+    let rest: Vec<(Tone, String)> = (notes.iter())
         .filter(|n| tone(n) != Tone::Red)
+        .map(|n| (Tone::Plain, n.clone()))
         .collect();
     if rest.is_empty() {
         return;
@@ -2465,11 +2500,7 @@ pub fn rest_fold(ui: &mut egui::Ui, id: &str, notes: &[String]) {
     egui::CollapsingHeader::new(format!("Notes ({})", rest.len()))
         .id_salt((id, "notes"))
         .show(ui, |ui| {
-            crate::menu::message(
-                ui,
-                egui::RichText::new(rest.join("\n")).small().weak(),
-                None,
-            );
+            crate::check_help::notes(ui, (id, "other-notes"), 160.0, &rest);
         });
 }
 
@@ -2924,8 +2955,8 @@ mod tests {
     use egui_kittest::kittest::Queryable;
 
     /// A red note is never folded away with the others: it stands above
-    /// the fold, which counts and holds the rest only; many of them are
-    /// counted above their box.
+    /// the fold, which counts and holds the rest only, under headings that count
+    /// them; opened, those that do not fit are counted above their box.
     #[test]
     fn the_red_notes_stand_above_the_folded_ones() {
         let shown = |reds: usize| {
@@ -2942,13 +2973,9 @@ mod tests {
             h
         };
         let mut h = shown(2);
-        assert!(
-            h.get_by_label("NOT ON THE SAFE SIDE: reason 0")
-                .rect()
-                .height()
-                > 0.0
-        );
-        let red = h.get_by_label("NOT CHECKED: span 1").rect().bottom();
+        assert!(h.query_by_label("⏵ Not checked (1)").is_some());
+        let red = h.get_by_label("⏵ Not on the safe side (1)").rect();
+        let red = red.bottom();
         assert!(h.query_by_label_contains("in red, scroll").is_none());
         assert!(h.query_by_label_contains("as solved").is_none());
         assert!(h.get_by_label("Notes (2)").rect().top() > red);
@@ -2956,11 +2983,11 @@ mod tests {
         h.run();
         let folded = h.get_by_label_contains("as solved");
         assert!(!format!("{folded:?}").contains("NOT "));
-        assert!(
-            shown(20)
-                .query_by_label("20 notes in red, scroll")
-                .is_some()
-        );
+        let mut h = shown(30);
+        assert!(h.query_by_label("⏵ Not checked (15)").is_some());
+        h.get_by_label(ohl_ui::notes::OPEN_ALL).click();
+        h.run();
+        assert!(h.query_by_label("30 notes in red, scroll").is_some());
         assert!(shown(0).query_by_label("Notes (2)").is_some());
     }
 

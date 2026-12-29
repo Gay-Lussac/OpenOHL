@@ -57,7 +57,7 @@ Theory: [Rules](../theory/internal-clearances.md#rules).
 Each structure at detail level 2 or 3 of the scope is checked. Before Run,
 *1 What it checks* says how many have a body when some have none ("2 of
 7 structures have a body …"). The others are listed in the results under
-*structure(s) not checked*, each with the reason. A structure whose legs
+**Not checked**, in red, each with the reason. A structure whose legs
 are chosen one by one ([a leg extension per leg](structure-library.md#a-leg-extension-per-leg))
 is measured against its body with those legs, as the 3D view draws it.
 
@@ -223,13 +223,13 @@ Undo).
 
 ### The results
 
-![The Results tab after a run: the red verdict "30 parts × case too near … NOT ALL CHECKED: see the 4 notes", the NOT ON THE SAFE SIDE notes in red (structures rigid, strings without a weight or a wind area, members to their centre lines, strings without volumes), 4 structures not checked folded, Only violations unticked, Search, Group by, Export CSV and Full report, then the table with the columns Structure, Part, Member or shape, Rule, Case, Distance, Required, To and Verdict](../images/clearances/internal-clearances-results.png)
+![The Results tab after a run: the red verdict "30 parts × case too near … NOT ALL CHECKED: see the 4 notes", the red headings of its notes with their numbers, first the structures not checked, the other notes folded, Only violations unticked, Search, Group by, Export CSV and Full report, then the table with the columns Structure, Part, Member or shape, Rule, Case, Distance, Required, To and Verdict](../images/clearances/internal-clearances-results.png)
 
 *The Results tab after a run with the invented 3 m rule, Only violations unticked.*
 
-The verdict, the notes (every *NOT ON THE SAFE SIDE* and *NOT CHECKED*
-note among them), *n structure(s) not checked* (folded, with the
-reasons), then the table, one row per part, rule and case, the nearest
+The verdict, the notes ([red headings](desktop-app.md#the-notes-of-a-result)
+that open: **Not checked** holds the structures left out, each with its reason;
+the other notes folded), then the table, one row per part, rule and case, the nearest
 first:
 
 | Column | Unit | What it says | How it is found |
@@ -407,7 +407,7 @@ its joint, or to the pole's axis, is measured to too, to its centre line.
 ## A structure below detail 2
 
 A structure at detail level 1 (no members, no pole) is **not checked**:
-it is listed under *structure(s) not checked* with the reason, and
+it is listed under **Not checked** with the reason, and
 counted before Run in *1 What it checks*. When nothing at all could be
 checked the verdict is red: *✖ Nothing checked …*. Give the structure a
 type with a body ([Structure detail levels](structure-library.md)) to

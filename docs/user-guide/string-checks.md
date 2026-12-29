@@ -90,7 +90,7 @@ to them), **Run** and
 
 ## The results
 
-![The String checks window, Results tab after a run: the red verdict "NOT ALL CHECKED: see the note. Of what was checked: Every string within its limits", under it in red the jumpers' clamps whose loads are only estimated, the strings without a wind area and, further down in its scroll box, those without a maximum load, the other notes folded, Only violations unticked, the table of strings with kind, rule, case, check, value, limit, from, usage and verdict](../images/analyses/string-checks-results.png)
+![The String checks window, Results tab after a run: the red verdict "NOT ALL CHECKED: see the note. Of what was checked: Every string within its limits", under it the red headings of its notes with their numbers, the other notes folded, Only violations unticked, the table of strings with kind, rule, case, check, value, limit, from, usage and verdict](../images/analyses/string-checks-results.png)
 
 *The Results tab after a run on the synthetic example line: its strings
 give no maximum load, so the rule's load check could not judge them; the

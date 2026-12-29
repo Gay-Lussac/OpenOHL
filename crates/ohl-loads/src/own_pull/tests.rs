@@ -111,6 +111,10 @@ fn a_taut_and_a_nearly_taut_jumper_are_named_with_their_size() {
         let size = r[0].own_pull.sizes[&("T2".to_owned(), "J".to_owned())].clone();
         let words = format!("J: {:.1} kN", size.missing / 1e3);
         assert!(note.contains(&words), "{note}");
+        // (Its short line reads the numbers from these words.)
+        let short = ohl_document::notes::short(&note);
+        let begins = "Jumper pull missing in the loads: 1 jumper, up to ";
+        assert!(short.starts_with(begins), "{short}");
         let real = missing(&line, "W5").max(missing(&line, "A4"));
         if let Some(t) = by_hand {
             assert!((size.missing / t - 1.0).abs() < 0.01, "{size:?} {t}");
@@ -145,6 +149,11 @@ fn a_jumper_that_is_no_real_wire_is_named_without_a_size() {
     for length in [3.34, 3.0] {
         let said = of(&line(length, false));
         assert!(said.contains("rated strength, 139 kN"), "{said}");
+        let short = ohl_document::notes::short(&said);
+        assert!(
+            short.ends_with("1 jumper; 1 more than its wire holds"),
+            "{short}"
+        );
     }
     let said = of(&line(3000.0, false));
     assert!(said.contains("No real wire does"), "{said}");

@@ -3046,8 +3046,14 @@ mod tests {
         let mut h = Harness::new_ui(move |ui| help::notes(ui, "notes-test", 80.0, &list));
         h.run();
         let edge = h.get_by_label(ohl_ui::notes::LIST_HANDLE).rect().top();
-        assert!(h.get_by_label("The export is STALE").rect().bottom() <= edge);
-        assert!(h.get_by_label("note 19").rect().top() > edge);
-        assert!(h.query_by_label_contains("in red, scroll").is_none());
+        for red in [
+            "⏵ Errors (1)",
+            "⏵ Not checked (1)",
+            "⏵ Not on the safe side (1)",
+        ] {
+            assert!(h.get_by_label(red).rect().bottom() <= edge, "{red}");
+        }
+        assert!(h.query_by_label("⏵ Warnings (1)").is_some());
+        assert!(h.query_by_label("⏵ Notes (20)").is_some());
     }
 }

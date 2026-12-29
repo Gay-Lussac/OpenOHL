@@ -549,6 +549,7 @@ fn the_loads_window_shows_ice_rows_and_the_cases_notes() {
         );
     h.run();
     h.run();
+    crate::check_ui::open_notes(&mut h);
     assert!(
         h.query_all_by_label_contains("ice on the structure")
             .next()

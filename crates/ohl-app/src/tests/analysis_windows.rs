@@ -538,6 +538,59 @@ fn save(h: &mut Harness<'_, App>, dir: &Path, name: &str, title: &str) -> egui::
     rect
 }
 
+/// Opens a heading of the notes in the window `title` (of those not on the safe
+/// side what the first are about, where that is shown) and its first line;
+/// whether there was one.
+fn open_a_note(h: &mut Harness<'_, App>, title: &str) -> bool {
+    let window = super::tool_shots::window_rect(h, title).unwrap();
+    // "Jumpers (4)"
+    let counts = |l: &str| {
+        (l.strip_suffix(')').and_then(|l| l.rsplit_once(" (")))
+            .is_some_and(|(_, n)| n.parse::<usize>().is_ok())
+    };
+    let mut from = window.top();
+    for heading in [true, false] {
+        let lines: Vec<(String, egui::Rect)> = (h.query_all_by_label_contains("⏵ "))
+            .chain(h.query_all_by_label_contains("⏷ "))
+            .filter(|n| window.contains_rect(n.rect()))
+            .filter_map(|n| {
+                let rect = n.rect();
+                let n = n.accesskit_node();
+                Some((n.label().or(n.value())?, rect))
+            })
+            .collect();
+        if let Some((_, r)) =
+            (lines.iter()).find(|(l, _)| heading && l.starts_with("⏷ Not on the safe side ("))
+        {
+            from = r.bottom();
+        }
+        let next = (lines.iter())
+            .filter(|(l, r)| l.starts_with('⏵') && counts(l) == heading && r.top() >= from)
+            .min_by(|a, b| a.1.top().total_cmp(&b.1.top()));
+        let Some((_, r)) = next else {
+            if heading {
+                continue;
+            }
+            return false;
+        };
+        from = r.top();
+        let at = r.left_center() + egui::vec2(20.0, 0.0);
+        h.hover_at(at);
+        h.step();
+        for pressed in [true, false] {
+            h.event(egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            });
+            h.step();
+        }
+        h.run_steps(4);
+    }
+    true
+}
+
 /// Every window of the batch as PNGs and its controls in
 /// `OHL_RENDER_PNG` (made as `USER=tester`).
 #[test]
@@ -632,6 +685,11 @@ fn analysis_windows_rendered_for_review() {
                 &format!("{}-results-all", shot.name),
                 shot.title,
             );
+        }
+        // A note opened: its long text under its short line.
+        if open_a_note(&mut h, shot.title) {
+            let name = format!("{}-results-note", shot.name);
+            save(&mut h, &dir, &name, shot.title);
         }
         std::fs::write(dir.join(format!("{}-controls.txt", shot.name)), text).unwrap();
     }

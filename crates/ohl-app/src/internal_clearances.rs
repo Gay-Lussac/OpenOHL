@@ -1359,7 +1359,13 @@ impl InternalClearancesWindow {
         }
         // The red ones in sight, the others folded (2026-12-27: as in every
         // check window; before, all of them, orange and grey).
-        check_ui::notes_in_sight(ui, "internal-clearance-rows", &report.report.notes);
+        // The structures not checked, each with why, first in the same box
+        // (2026-12-29; before, in plain letters under a fold of their own).
+        let not_checked: Vec<String> = (report.report.not_checked.iter())
+            .map(|(s, why)| format!("{s}: {}: {why}", ohl_document::NOT_CHECKED))
+            .collect();
+        let id = "internal-clearance-rows";
+        check_ui::not_checked_in_sight(ui, id, &not_checked, &report.report.notes);
         if !report.lost.is_empty() {
             let key = [
                 self.common.job.generation,
@@ -1393,20 +1399,6 @@ impl InternalClearancesWindow {
             }
         }
         check_ui::rest_fold(ui, "internal-clearance-rows", &report.report.notes);
-        if !report.report.not_checked.is_empty() {
-            egui::CollapsingHeader::new(format!(
-                "{} structure(s) not checked",
-                report.report.not_checked.len()
-            ))
-            .id_salt("internal-not-checked")
-            .show(ui, |ui| {
-                crate::properties::cases_box(ui, "internal-not-checked-list", |ui| {
-                    for (s, why) in &report.report.not_checked {
-                        ui.label(format!("{s}: {why}"));
-                    }
-                });
-            });
-        }
         // Every row, sorted, filtered, grouped by the user; a row clicked
         // goes to its structure.
         use check_ui::Col;

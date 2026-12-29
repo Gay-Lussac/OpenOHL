@@ -263,7 +263,7 @@ The fields of the rule file are in the [table below](#every-field-of-a-rule).
 
 ### The results
 
-![The Lightning shielding window, Results tab after a run: the verdict, in red what is not on the safe side (a line above the box counts them: "5 notes in red, scroll"), the other notes folded, the table of phases and spans](../images/analyses/lightning-shielding-results.png)
+![The Lightning shielding window, Results tab after a run: the verdict, the red headings of its notes with their numbers, the other notes folded, the table of phases and spans](../images/analyses/lightning-shielding-results.png)
 
 *The Results tab after a run on the shielded example line with the example rules.*
 

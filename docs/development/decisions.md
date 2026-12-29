@@ -8,6 +8,37 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (the notes of a result: red headings that open to short lines, and they to the long text)
+
+Built, in active development (not approved yet). Guide:
+[the notes of a result](../user-guide/desktop-app.md#the-notes-of-a-result). No result, file or report changes.
+
+- **Decision (2026-12-29):** "The goal is to have a structure that shows red but that isn't overwhelming and then opening
+  the groups give the details". Before, every note stood whole, in red, in a small box that scrolls: seven long texts above
+  the table of *Ice shedding*. Now a result opens with the headings alone, red, small, each with the number of its notes:
+  *Errors*, *Not checked*, *Not on the safe side*. Nothing else is open at the start.
+- **Decision (2026-12-29):** "Would it be possible to group warnings and errors under categories if there are too
+  many? That would the be opened on a list of errors and warnings?" and "Can you regroup all the not on the safe side under 1
+  then per type another group?" One heading *Not on the safe side*; with more than eight red lines what they are about stands
+  under it (*Jumpers*, *Strings and posts*, *Structures*, …), each with its number, closed. With fewer it opens to the lines
+  at once.
+- **Decision (2026-12-29):** "The goal would be to have small text in red and the the big one under it that can be
+  opened". Each note is one short line that says what is left out and for what; a click opens the text under it, word for word as
+  it was. A result with one note shows that line alone.
+- **The type and the short line are decided by the words of the note, in one place** (`ohl_document::notes`): a note is a plain text
+  all the way from the engines and the plugins, and a mark would change them all. A test reads the texts in the
+  sources and fails at one without a type or without a short line that fits a row
+  ([how](ui-shared.md#short-lines-and-headings)).
+- **Not weakened:** nothing is dropped; the numbers count every note, also those said once for several objects; the
+  verdict above, its counts and its colour are as before; the red headings stand above the table in every window, also where the
+  verdict counts nothing; the test that watches the colours of every window knows the headings and the short lines. What was opened
+  stays open after a new run.
+- **Put right with it:** a results page too low for all that stands on it scrolls, and **Run** stays in sight (a long text opened
+  could push it out of a low window); in a table of results a cell that says *NOT ON THE SAFE SIDE* or *NOT CHECKED* is red
+  (the *Reports* window had one in orange); what a clearance window did not check stands in the same box, first, so do the
+  structures *Internal clearances* did not check (before, in plain letters under a fold of their own).
+- **So far in the check windows of OHL-Design.** OHL-Structure, OHL-Foundations and the lists of warnings of other windows follow.
+
 ## 2026-12-29 (a section that lost some of its wire in the solve counts as not solved)
 
 Built, in active development (not approved yet). [Guide](../user-guide/terrain.md#a-section-too-slack-for-its-suspension-clamps). No file format

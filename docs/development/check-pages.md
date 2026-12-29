@@ -96,8 +96,11 @@ not approved yet.
   screenshots of a report need is two clicks away from the results.
 - **Notes** (what was assumed, what was left out) above the table, folded
   but for the red ones (`check_ui::notes_fold`: NOT ON THE SAFE SIDE, NOT
-  CHECKED), which are in sight and never below the edge of their box
-  uncounted; an
+  CHECKED), which are in sight as red headings with their numbers (`check_help::notes`,
+  2026-12-29). A heading opens to a short line per note, that to its long
+  text: their words come from
+  [`ohl_document::notes`](ui-shared.md#short-lines-and-headings);
+  an
   **out-of-date banner** when the line changed since the run; **Export
   CSV** of what is shown. A row about a span also writes, only in the
   file, the span's first and last structure in the line's direction

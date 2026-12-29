@@ -1593,13 +1593,9 @@ fn clearance_results(ui: &mut egui::Ui, r: &mut Ready) {
             if crate::check_ui::verdict(ui, n > 0 || incomplete, &text, n > 0) {
                 go = rep.findings.first().cloned();
             }
-            // What is not complete, and an offline working set's
-            // neighbours: visible, not folded.
-            for t in &rep.not_all_checked {
-                ui.colored_label(ui.visuals().error_fg_color, egui::RichText::new(t).small());
-            }
             // The ground measured to (2026-12-07).
             crate::check_ground::show(ui, &rep.notes);
+            // An offline working set's neighbours: visible, not folded.
             for t in &rep.neighbours {
                 if t.starts_with("They may be stale") {
                     ui.colored_label(ui.visuals().warn_fg_color, egui::RichText::new(t).small());
@@ -1619,14 +1615,14 @@ fn clearance_results(ui: &mut egui::Ui, r: &mut Ready) {
                 .chain(std::iter::once(SURFACE_NOTE.to_owned()))
                 .collect();
             // What was assumed and each rule's lowest, folded above the
-            // table; the red ones not said above in sight.
+            // table; what is not complete and the red ones in sight.
             let id = "clearances-findings";
             let others: Vec<String> = (notes.iter())
                 .filter(|n| !crate::check_ground::is_ground_line(n))
                 .filter(|n| !rep.not_all_checked.contains(n))
                 .cloned()
                 .collect();
-            crate::check_ui::notes_in_sight(ui, id, &others);
+            crate::check_ui::not_checked_in_sight(ui, id, &rep.not_all_checked, &others);
             crate::check_ui::rest_fold(ui, id, &notes);
             let clicked = crate::check_ui::ResultTable::new(
                 "clearances-findings",

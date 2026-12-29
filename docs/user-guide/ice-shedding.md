@@ -142,7 +142,7 @@ take, before any run too), **Run** and **Stop**
 
 ## The results
 
-![The Ice shedding window, Results tab after a run on the example line: the verdict, in red what is not on the safe side (a line above the box counts them: "7 notes in red, scroll"), the other notes folded, the table of every pair with its span, other wire, rule, case, rise, jump, before, after, required, where and verdict, and Save in Performed checks below](../images/analyses/ice-shedding-results.png)
+![The Ice shedding window, Results tab after a run on the example line: the verdict, the red headings of its notes with their numbers, the other notes folded, the table of every pair with its span, other wire, rule, case, rise, jump, before, after, required, where and verdict, and Save in Performed checks below](../images/analyses/ice-shedding-results.png)
 
 *The Results tab after a run on the example line (every row shown): the
 branch S3 leaves T3 1.2 m from S2's wire, so its first span fails against
@@ -154,7 +154,9 @@ and the worst one, green with the smallest margin, red too when nothing
 was checked (no span of the rules' wires with another wire in it); a
 click on it selects the worst span, drawn in its iced case. **Notes**
 (what was assumed, what was left out) are folded above the table, but those
-**NOT ON THE SAFE SIDE** or **NOT CHECKED**: they stand there in red. The
+**NOT ON THE SAFE SIDE** or **NOT CHECKED**: they stand there under red
+headings with their numbers, which a click
+[opens](desktop-app.md#the-notes-of-a-result). The
 table (the shared one: [The results table everywhere](desktop-app.md#the-results-table-everywhere)),
 one row per span × other wire × rule × case, the smallest margin first:
 

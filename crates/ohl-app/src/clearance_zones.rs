@@ -1732,11 +1732,6 @@ impl ZoneWindow {
                 state: report.states[f.state].clone(),
             })
         };
-        // What was not checked (2026-12-24): visible, not folded.
-        let not = &report.zone.not_checked;
-        for t in not.notes() {
-            ui.colored_label(ui.visuals().error_fg_color, egui::RichText::new(t).small());
-        }
         let head = format!(
             "{}; {} LiDAR points read",
             report.summary(),
@@ -1745,13 +1740,15 @@ impl ZoneWindow {
         ui.label(egui::RichText::new(head).small().weak());
         // The ground measured to (2026-12-07), not folded.
         crate::check_ground::show(ui, &report.zone.notes);
-        // The red ones above the table (the ground's stand there already).
+        // What was not checked (2026-12-24) and the red ones above the table
+        // (the ground's stand there already).
         let id = format!("{}-results", self.title());
         let others: Vec<String> = (report.zone.notes.iter())
             .filter(|n| !crate::check_ground::is_ground_line(n))
             .cloned()
             .collect();
-        check_ui::notes_in_sight(ui, &id, &others);
+        let not = &report.zone.not_checked;
+        check_ui::not_checked_in_sight(ui, &id, &not.notes(), &others);
         // Every finding, only those in view drawn (2026-10-26); sorted,
         // filtered and grouped by the user (2026-10-27).
         let findings = &report.zone.findings;

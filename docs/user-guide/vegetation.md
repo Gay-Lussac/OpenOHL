@@ -341,7 +341,7 @@ danger trees*, *Vegetation: questionable trees*.
 - **Run** and **Stop**: the check runs in the background (an hour at
   most); Stop keeps the previous results.
 
-![The Vegetation window, Results tab after a run: the verdict, in red what is not on the safe side (a line above the box counts them: "7 notes in red, scroll"), the files for maps, the table by span and, below, the questionable trees](../images/analyses/vegetation-results.png)
+![The Vegetation window, Results tab after a run: the verdict, the red headings of its notes with their numbers, the files for maps, the table by span and, below, the questionable trees](../images/analyses/vegetation-results.png)
 
 *The Results tab after a run on the synthetic example line with invented trees, a required clearance of 6 m; there is no ground point under some of the firs of S1 span 2: questionable trees.*
 

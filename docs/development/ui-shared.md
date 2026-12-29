@@ -20,8 +20,8 @@ OHL-Design (`crates/ohl-app`) and OHL-Structure
 | `messages` | `message`, `error_label`, `ok_color`: long texts scroll in a box of fixed height | |
 | `notices` | Notices that fade, errors that stay | How often the window is drawn while one fades in its tests; OHL-Design the short sentences it makes of an edit's message (`plain`) |
 | `rows` | Long tables, only the rows in view | |
-| `notes` | The notes of a result in a box whose height the user drags (2026-12-26): `toned` puts the red ones first, then the warnings, then the rest, each group in its order; `notes` counts the red ones above the box when they do not all fit; `list`, `list_rows` for other lists | Which notes are red (`Tone`): no words are decided in `ohl-ui` |
-| `painted` | The texts of a frame with the colours they are painted in, for tests (2026-12-27): `Watch` reads every frame a test draws and fails it at a note in another colour than red | Which texts are notes: no words are decided in `ohl-ui` |
+| `notes` | The notes of a result in a box whose height the user drags (2026-12-26): `toned` puts the red ones first, then the warnings, then the rest, each group in its order; `notes` counts the red ones above the box when they do not all fit; `list`, `list_rows` for other lists. `short_notes` (2026-12-29): red headings with their numbers, which open to a short line per note, and that to its long text; what is not on the safe side by what it is about when there are more than eight red lines | Which notes are red (`Tone`): no words are decided in `ohl-ui`; the short lines and headings are those of `ohl_document::notes` ([below](#short-lines-and-headings)) |
+| `painted` | The texts of a frame with the colours they are painted in, for tests (2026-12-27): `Watch` reads every frame a test draws and fails it at a note in another colour than red; the headings and short lines of `short_notes` count as notes, whatever their words | Which texts are notes: no words are decided in `ohl-ui` |
 | `in_row` | Controls kept together in a row that wraps (2026-12-26): `whole`, `whole_enabled` — they go to the next row as one. A `push_id`, `scope` or `add_enabled_ui` in a wrapped row gets only the rest of the row, and its text breaks inside a word | |
 | `icons` | SVG files rasterised and kept as textures, the OpenOHL mark | Its own tools or actions and its application icon |
 | `graphics` | Which graphics interfaces the window is opened with (2026-12-17): on Windows DirectX 12, then OpenGL, Vulkan only by `WGPU_BACKEND` (`ohl_render::backends`) | |
@@ -49,10 +49,32 @@ which both build scripts include (2026-12-11; before, a copy in each).
 2. **The check footer** (Run/Stop, progress), when OHL-Structure gets windows
    that run: `check_help.rs` in OHL-Design until then.
 
+## Short lines and headings
+
+Built 2026-12-29, in active development (not approved yet).
+
+A note is a plain text from where it is made (an engine, a report, a plugin, a file) to the window: it carries no
+mark, and one would have to pass through every engine and the plugins' interface. So **the words decide, in one
+place**: `ohl_document::notes`, beside `is_warning`.
+
+- The headings are *Errors*, *Not checked*, *Not on the safe side*, *Warnings*, *Notes*; under the third its types (`About`).
+- `KNOWN` is a table of words, each with the type and, where the text does not begin with one, the short line.
+  The first row whose words are in the note decides. Notes no row knows go by the words of what they say first
+  (`WORDS`); what is still unknown goes to the type *Other*, never dropped.
+- The short line is what the note says up to its first full stop, colon or dash that makes sense by itself, without
+  brackets, at most 110 characters (`SHORT`): one row of a check window as it opens. It is never cut in the middle.
+- Notes that differ only in a name are one entry that names them. Notes that differ in a number stay apart.
+- **A new note**: write it as before (what is left out first, then why it can be unsafe, then what makes it safe).
+  `tests/notes_of_the_programs.rs` reads the texts in the sources of `crates/` and fails at one without a type
+  or without a fitting short line; then give it a row in `KNOWN` or begin it with other words.
+  `OHL_SHOW_NOTES=1 cargo test -p ohl-document every_note -- --nocapture` prints them all.
+- The long texts, the exports, the reports and the command line are as before.
+
 ## The separation rule
 
 `ohl-ui` depends on `eframe`/`egui`, `resvg` (for the SVG files), `ohl-render` (the
-3D picture) and `log` only: no model, no engine, no format crate. It never depends on an `apps/structure`
+3D picture), `ohl-document` (the words of notes, since 2026-12-29) and `log` only: no
+model, no engine, no format crate. It never depends on an `apps/structure`
 crate (core crates do not) and never on `ohl-app`. It was added to what
 `ohl-structure-app` may use on 2026-11-07
 ([Structure application crates](structure-app.md)).

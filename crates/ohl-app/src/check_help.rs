@@ -32,7 +32,9 @@
 
 use eframe::egui;
 use ohl_clearance::rules::{WindSides, WindSteps};
-pub use ohl_ui::notes::{LIST_HEIGHT, Tone, list, list_height, list_rows, notes, toned};
+pub use ohl_ui::notes::{
+    LIST_HEIGHT, Tone, list, list_height, list_rows, short_notes as notes, toned,
+};
 
 /// How a note is written: red where it says that something is not on the
 /// safe side or not checked ([`ohl_document::is_warning`], the words of

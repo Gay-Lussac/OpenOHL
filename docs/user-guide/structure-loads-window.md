@@ -177,9 +177,9 @@ time and effect are kept for the Calculation options window.
 ## Results
 
 In every box of notes here — the run's, a load case's, what was not computed
-or not solved — the red ones stand first, and a red line above the box
-counts them when they do not all fit
-([always in sight](desktop-app.md#red-notes-are-always-in-sight)).
+or not solved — the red ones stand first, under headings with their numbers that
+[open to a short line each](desktop-app.md#the-notes-of-a-result), and that to its
+whole text.
 
 **Loads** (one load case at a time, factored or unfactored, a filter by
 structure, CSV export of the case or of every case) and **Usage** (per
@@ -188,7 +188,7 @@ usage in the views). The loads table's **Given by** column says which
 groups gave each structure the case (*no group (every case)*, a group's
 name, or the case's own list).
 
-![The Results, Loads: the run's notes, the one in red first (strings without a wind area, not on the safe side); load case everyday, the Structure filter, unfactored off, Export every case (CSV)…; the case's description and its notes, here in red the clamps whose jumper loads are only estimated; Search, Group by and Export CSV…; a row per structure point with its sets, transverse, longitudinal and vertical load in kN, its sections and given by no group (every case)](../images/loads/structure-loads-results.png)
+![The Results, Loads: the headings of the run's notes, the red one first; load case everyday, the Structure filter, unfactored off, Export every case (CSV)…; the case's description and its one note, a short red line: the jumpers' loads on their clamps are estimated; Search, Group by and Export CSV…; a row per structure point with its sets, transverse, longitudinal and vertical load in kN, its sections and given by no group (every case)](../images/loads/structure-loads-results.png)
 
 *The example line's loads in the everyday case.*
 
@@ -278,8 +278,8 @@ view, **Shared towers**:
    scrolls, in red first: each reason, what is **NOT ON THE SAFE SIDE**,
    each tower over 100 % on every line's loads. Then the other towers'
    usage (those without one named together) and the lines sharing each
-   tower. When the red ones do not all fit, a red line above the box says
-   how many there are (*7 notes in red, scroll*).
+   tower. They stand under headings with their numbers that
+   [open to a short line each](desktop-app.md#the-notes-of-a-result).
 2. Choose the **Load case**: *the worst of every line's cases* (per point
    and direction the largest factored load by size, the **Governing**
    column naming the line and case for transverse / longitudinal /
@@ -288,7 +288,7 @@ view, **Shared towers**:
 3. Click a row to go to its structure; **Export CSV…** writes the case
    shown.
 
-![The Structure loads window's Results on an offline working set's file, the Shared towers view: the run's notes, the red one first (strings without a wind area, not on the safe side), then the orange one saying that the lines read may be stale; the export and its two lines named, the verdict naming the shared towers computed, the box of their notes that scrolls (the towers without a usage, the lines sharing each), the load case "the worst of every line's cases" and the table of points with their factored loads and governing cases](../images/user-guide/offline-neighbours-loads.png)
+![The Structure loads window's Results on an offline working set's file, the Shared towers view: the headings of the run's notes, the red one first, then the orange one of the warnings; the export and its two lines named, the verdict naming the shared towers computed, their notes, a short line each (the towers without a usage, the lines sharing the others), the load case "the worst of every line's cases" and the table of points with their factored loads and governing cases](../images/user-guide/offline-neighbours-loads.png)
 
 At a point holding several lines' sections their loads are added, each
 line's strings there counted again (more load: conservative, said);

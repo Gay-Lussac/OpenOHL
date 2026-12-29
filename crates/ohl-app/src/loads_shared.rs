@@ -864,10 +864,15 @@ mod tests {
         assert!(notes[3..].iter().all(|(t, _)| *t != help::Tone::Red));
         // Nothing lost: 19 usages, 20 towers, one more assumption.
         assert_eq!(notes.len(), 3 + 19 + 20 + 1);
-        let over = reds[2].to_owned();
+        // (The heading in sight, the line in it.)
+        let over = "⏵ Errors (1)";
         let mut h = Harness::new_ui(move |ui| help::notes(ui, "shared-test", 110.0, &notes));
         h.run();
         let edge = h.get_by_label(ohl_ui::notes::LIST_HANDLE).rect().top();
-        assert!(h.get_by_label(&over).rect().bottom() <= edge);
+        assert!(h.get_by_label(over).rect().bottom() <= edge);
+        h.get_by_label(over).click();
+        h.run();
+        let line = "⏵ Structure T19: usage on every line's loads 120 %";
+        assert!(h.query_by_label(line).is_some());
     }
 }

@@ -138,6 +138,7 @@ fn the_usage_says_the_red_notes_of_the_load_cases() {
         names.join(", ")
     };
     h.run();
+    crate::check_ui::open_notes(&mut h);
     let shown = |h: &Harness<'_, App>, words: &str| {
         h.query_all_by_label_contains(clamps)
             .filter(|n| {
@@ -149,6 +150,7 @@ fn the_usage_says_the_red_notes_of_the_load_cases() {
     assert_eq!(shown(&h, &format!("({cases})")), 1, "{cases}");
     h.state_mut().ready().unwrap().loads.usage_case = 1;
     h.run();
+    crate::check_ui::open_notes(&mut h);
     assert_eq!(shown(&h, &format!("({cases})")), 0);
     assert_eq!(shown(&h, "(J-T3-branch)"), 1);
 }
@@ -210,6 +212,7 @@ fn the_window_lists_the_default_cases_added_and_saved_in_the_library() {
             assert!(f.why.contains("no weather case"), "{}", f.why);
         }
     }
+    crate::check_ui::open_notes(&mut h);
     assert!(in_window(&h, "not computed: -20 °C"));
 }
 
@@ -421,6 +424,7 @@ fn the_window_runs_the_groups_chosen() {
             .iter()
             .all(|c| c.loads.iter().all(|l| l.structure != "T2"))
     );
+    crate::check_ui::open_notes(&mut h);
     assert!(in_window(&h, "its groups not run: towers A"));
     // Back on; the structures in no group run in "ice" only.
     {
@@ -480,6 +484,7 @@ fn structures_on_no_alignment_are_left_out_by_default() {
             .iter()
             .any(|c| c.loads.iter().any(|l| l.structure == "T2"))
     );
+    crate::check_ui::open_notes(&mut h);
     assert!(
         h.query_all_by_label_contains(crate::loads_plan::OFF_ALIGNMENT)
             .next()

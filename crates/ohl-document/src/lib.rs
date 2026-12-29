@@ -26,6 +26,7 @@ use std::fmt::Write as _;
 
 mod long;
 mod marks;
+pub mod notes;
 pub use long::{LongTable, Reading, Rows, Sheet};
 pub use marks::{Typed, without_marks};
 

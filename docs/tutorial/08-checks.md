@@ -35,8 +35,10 @@ starter's invented values, not those of any regulation.
 
 3. Click **Run**. The **Results** tab opens: a green banner, every span
    clear, the worst margin about +2.6 m (S1 span 3 at the maximum
-   temperature). Under it, in red, stands what the check leaves out and
-   what makes it safe: here the structures taken as rigid, and three more
+   temperature). Under it a red line, *Not on the safe side (5)*: five
+   things the check leaves out. Click it: a short line for each, here the
+   structures taken as rigid and four more. A click on one opens its whole
+   text, with what makes it safe
    ([always in sight](../user-guide/desktop-app.md#red-notes-are-always-in-sight)).
 
    ![The Results: every span clear](../images/tutorial/tutorial-vertical-clearances-clear.png)

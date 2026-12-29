@@ -60,6 +60,9 @@ pub const CHECK_ID: &str = "ohl.ice-shedding";
 /// The id of the window's body, tabs and footer.
 const WINDOW: &str = "ice-shedding-window";
 
+/// The room *Save in Performed checks* takes under the table, px.
+const SAVE_BELOW: f32 = 48.0;
+
 /// What the rule file's `[check]` asks besides the scope and the local
 /// conditions, taken as `ohl ice-shedding` takes it (2026-12-28; before,
 /// neither did and nothing said so). Shown under the scope, with a button
@@ -718,6 +721,7 @@ impl IceSheddingWindow {
                         .group_by(&[1, 2])
                         .span_structures(0)
                         .csv("ice-shedding-heights.csv")
+                        .below(SAVE_BELOW)
                         .ui(ui)
                     && let Some((span, case)) = over_time::span_of(&report, k)
                 {
@@ -734,6 +738,7 @@ impl IceSheddingWindow {
                         .no_filter()
                         .group_by(&[0, 2, 3, 4])
                         .csv("ice-shedding-strings.csv")
+                        .below(SAVE_BELOW)
                         .ui(ui)
                 {
                     out.go = over_time::structure_of(&report, k);
@@ -795,6 +800,7 @@ impl IceSheddingWindow {
             .collect(),
         )
         .rows_kept(rows)
+        .below(SAVE_BELOW)
         .group_by(&[2, 3, 0])
         .span_structures(0)
         .other_span_structures(1)

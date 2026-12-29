@@ -217,7 +217,7 @@ current, an ambient case file) runs in the background with a progress bar
 and **Stop**; before it the footer says what it will do and about how
 long, from the last run.
 
-![The Clearance page's Results tab at the current: the verdict, and per section the current, the ambient case, the temperature, the least clearance, the requirement, the margin, pass or fail and the governing rule, span and measure](../images/analyses/thermal-clearance-results.png)
+![The Clearance page's Results tab at the current: the verdict, the red headings of its notes with their numbers, under the one of what is not on the safe side what they are about (the jumpers open, their first note opened to its whole text), and per section the current, the ambient case, the temperature, the least clearance, the requirement, the margin, pass or fail and the governing rule, span and measure](../images/analyses/thermal-clearance-results.png)
 
 *The Results tab at a typed 900 A on the example line. One rule names a
 weather case that this check does not run, so the verdict adds NOT ALL

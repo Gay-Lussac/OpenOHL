@@ -5228,6 +5228,7 @@ dependencies = [
  "eframe",
  "egui_kittest",
  "log",
+ "ohl-document",
  "ohl-files",
  "ohl-render",
  "resvg",

@@ -309,7 +309,7 @@ dimmed. Then the table, worst first
 (*Only violations* on by default; sortable; grouped by case, span or
 rule):
 
-![The Results tab after a run in the span with the invented test plugin: Save in the library, the green verdict "Every pair at z or more (4 pairs)", under it in red what is not on the safe side (a line above the box counts them: "3 notes in red, scroll"), the line with the plugin, the pairs checked and the metres below z, Only violations unticked, then the table with the columns Case, Span, From structure, To structure, Circuit, Other span, Other structures, Other circuit, C, Voltage and d (the rest further right)](../images/clearances/distance-between-conductors-results.png)
+![The Results tab after a run in the span with the invented test plugin: Save in the library, the green verdict "Every pair at z or more (4 pairs)", under it the red headings of its notes with their numbers, the line with the plugin, the pairs checked and the metres below z, Only violations unticked, then the table with the columns Case, Span, From structure, To structure, Circuit, Other span, Other structures, Other circuit, C, Voltage and d (the rest further right)](../images/clearances/distance-between-conductors-results.png)
 
 *The Results tab in the span, Only violations unticked (an invented test
 plugin and values).*

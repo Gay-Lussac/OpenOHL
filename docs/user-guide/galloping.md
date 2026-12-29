@@ -232,7 +232,7 @@ effect:
 
 ### The results
 
-![The Galloping ellipses window, Results tab after a run: the green verdict, in red what is not on the safe side (a line above the box counts them: "4 notes in red, scroll"), the other notes folded, the table of pairs with their clearances](../images/analyses/galloping-results.png)
+![The Galloping ellipses window, Results tab after a run: the green verdict, the red headings of its notes with their numbers, the other notes folded, the table of pairs with their clearances](../images/analyses/galloping-results.png)
 
 *The Results tab after a run on the synthetic example line.*
 

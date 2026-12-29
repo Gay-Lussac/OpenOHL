@@ -82,7 +82,13 @@ impl egui::Plugin for Watch {
             let lists = layers.iter().filter_map(|l| g.get(*l));
             texts(lists.flat_map(|l| l.all_entries().map(|s| &s.shape)))
         });
-        let other = not_red(all, ui.visuals().error_fg_color, self.is_note);
+        // The short lines of [`crate::notes::short_notes`] do not hold the
+        // words of the notes: the box says which it painted.
+        let kept: crate::notes::RedLines =
+            (ctx.data(|d| d.get_temp(crate::notes::red_lines()))).unwrap_or_default();
+        let now = kept.pass == ctx.cumulative_pass_nr();
+        let is_note = |t: &str| (self.is_note)(t) || (now && kept.lines.contains(t));
+        let other = not_red(all, ui.visuals().error_fg_color, is_note);
         assert!(
             other.is_empty(),
             "in another colour than red:\n{}",

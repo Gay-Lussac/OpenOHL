@@ -117,6 +117,7 @@ fn safety_volumes_are_built_drawn_saved_and_exported() {
                 .any(|n| n == ohl_clearance::safety_volume::WIND_NONE_NOTE)
         );
     }
+    crate::check_ui::open_notes(&mut h);
     h.get_by_label(ohl_clearance::RIGID_STRUCTURES);
     h.get_by_label(ohl_clearance::safety_volume::JUMPER_BAND_NOTE);
     h.get_by_label("Results: user guide ↗");
