@@ -27,7 +27,7 @@
 //! published factor and, for a wire, **no upper bound**: a span swings in
 //! several modes at once and stiffens as it tightens; corrected
 //! 2026-12-27, said in the results by [`factor_note`], and what one span
-//! alone leaves out in sections of unequal spans by [`uneven_note`]; decided
+//! alone leaves out in sections of unequal spans by `uneven_note`; decided
 //! 2026-11-02: "keep a logical rebound factor for now, will be decided
 //! later … can be changed as a parameter"); a rule may give its own (see
 //! the theory page, `docs/theory/ice-shedding.md`).
@@ -118,7 +118,7 @@ pub const SIDEWAYS_NOTE: &str = "NOT ON THE SAFE SIDE: the simplified method mov
 /// `docs/theory/ice-shedding.md`), least with every span shedding, where no
 /// factor covers a section of unequal spans, a factor of the rule's own
 /// neither. None: a factor of its own with one span shedding (what that
-/// leaves out: [`uneven_note`]).
+/// leaves out: `uneven_note`).
 pub fn factor_note(rule: &IceSheddingRule) -> Option<String> {
     let name = &rule.name;
     match (rule.shedding, rule.factor == DEFAULT_FACTOR) {
@@ -156,7 +156,7 @@ pub fn factor_note(rule: &IceSheddingRule) -> Option<String> {
 }
 
 /// Spans of a section whose lengths in plan differ by more than this share
-/// of the shortest are unequal ([`uneven_note`]). Small on purpose: from which
+/// of the shortest are unequal (`uneven_note`). Small on purpose: from which
 /// difference on it matters was not tried.
 const UNEVEN: f64 = 0.01;
 
