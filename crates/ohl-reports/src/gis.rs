@@ -39,12 +39,12 @@
 //!   the middle of each), `work_site_outlines` (lines: round its points)
 //!   and `questionable_trees` (points: no tree base, fall-in not checked).
 
-use std::fmt::Write as _;
-use std::io::Write as _;
+use std::io::{self, Write as _};
+use std::path::Path;
 
 use ohl_clearance::work_sites::{self, Finding, Findings, SpanName, WorkSites};
 use ohl_crs::{Crs, Heights as KeepHeights, Transformation};
-use ohl_io::gis::{Geometry, Kind, Layer};
+use ohl_io::gis::{Features, Geometry, Kind, Layer, Take};
 use ohl_io::tables::Cell;
 
 use crate::heights::{Heights, flag_words};
@@ -77,24 +77,76 @@ impl ReportLayer {
     }
 }
 
-/// The layers of a report: held, or made when a file of them is written.
+impl Features for ReportLayer {
+    fn name(&self) -> &'static str {
+        self.layer.name
+    }
+    fn columns(&self) -> &[(&'static str, Kind)] {
+        &self.layer.columns
+    }
+    fn count(&self) -> usize {
+        self.layer.features.len()
+    }
+    fn each(&self, _: bool, take: &mut Take<'_>) -> io::Result<()> {
+        (self.layer.features.iter().zip(&self.flagged)).try_for_each(|((g, c), f)| take(g, c, *f))
+    }
+}
+
+/// `l` with its features held.
+pub(crate) fn held(l: &dyn Features) -> ReportLayer {
+    let mut out = ReportLayer::new(l.name(), l.columns().to_vec());
+    l.each(true, &mut |g, c, f| {
+        out.push(g.clone(), c.to_vec(), f);
+        Ok(())
+    })
+    .expect("nothing is written");
+    out
+}
+
+/// The layers of a report as its files are written.
+pub type Written<'a> = Vec<Box<dyn Features + 'a>>;
+
+/// What layers are read from when a file of them is written.
+pub trait Source {
+    /// The layers, the same each time.
+    fn layers(&self) -> Written<'_>;
+}
+
+/// The layers of a report: held, or read when a file of them is written.
 #[derive(Clone)]
 pub enum Layers {
     /// Held.
     Held(Vec<ReportLayer>),
-    /// Made when asked for, the same each time (a report of millions of
-    /// points: some 600 bytes each).
-    Made(std::sync::Arc<dyn Fn() -> Vec<ReportLayer> + Send + Sync>),
+    /// Each feature made when it is written (a report of millions of
+    /// points: some 600 bytes each, held).
+    Read(std::sync::Arc<dyn Source + Send + Sync>),
 }
 
 impl Layers {
-    /// Them.
+    /// Them, held.
     pub fn get(&self) -> std::borrow::Cow<'_, [ReportLayer]> {
         match self {
             Self::Held(l) => l.into(),
-            Self::Made(make) => make().into(),
+            Self::Read(from) => from
+                .layers()
+                .iter()
+                .map(|l| held(&**l))
+                .collect::<Vec<_>>()
+                .into(),
         }
     }
+
+    /// Them, for [`write_kml`] and [`write_shapefiles`].
+    pub fn written(&self) -> Written<'_> {
+        match self {
+            Self::Held(l) => as_written(l),
+            Self::Read(from) => from.layers(),
+        }
+    }
+}
+
+fn as_written(layers: &[ReportLayer]) -> Written<'_> {
+    layers.iter().map(|l| Box::new(l) as Box<_>).collect()
 }
 
 impl From<Vec<ReportLayer>> for Layers {
@@ -107,7 +159,7 @@ impl std::fmt::Debug for Layers {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Held(l) => f.debug_tuple("Held").field(l).finish(),
-            Self::Made(_) => f.write_str("Made"),
+            Self::Read(_) => f.write_str("Read"),
         }
     }
 }
@@ -770,15 +822,18 @@ pub struct Vegetation<'a> {
     pub questionable: &'a [(ohl_line::Point, u8, String)],
 }
 
-/// The vegetation check's layers (2026-12-25): every finding (flagged),
-/// every work site with its spans, size, counts and worst margins — its
-/// middle at the height of its lowest finding, and the outline of its
-/// points where it has more than one place —, and the questionable trees.
-pub fn vegetation_layers(v: &Vegetation<'_>) -> Vec<ReportLayer> {
-    use Kind::{Number, Text};
-    let mut points = ReportLayer::new(
-        "vegetation_points",
-        vec![
+/// The layer `vegetation_points`: every finding by site, the worst first,
+/// each made from the findings when it is written.
+struct VegetationPoints<'a>(Vegetation<'a>);
+
+impl Features for VegetationPoints<'_> {
+    fn name(&self) -> &'static str {
+        "vegetation_points"
+    }
+
+    fn columns(&self) -> &[(&'static str, Kind)] {
+        use Kind::{Number, Text};
+        &[
             ("kind", Text),
             ("site", Number),
             ("class", Number),
@@ -788,15 +843,28 @@ pub fn vegetation_layers(v: &Vegetation<'_>) -> Vec<ReportLayer> {
             ("to", Text),
             ("grow_m", Number),
             ("fall_m", Number),
-        ],
-    );
-    // By site, the worst finding first.
-    for (k, s) in v.sites.sites.iter().enumerate() {
-        for f in s.findings.iter().filter_map(|&i| v.findings.get(i)) {
-            let name = v.names.get(f.span as usize).cloned().unwrap_or_default();
-            points.push(
-                Geometry::Point(f.point),
-                vec![
+        ]
+    }
+
+    fn count(&self) -> usize {
+        let known = self.0.findings.count();
+        (self.0.sites.sites.iter().flat_map(|s| &s.findings))
+            .filter(|&&i| i < known)
+            .count()
+    }
+
+    fn each(&self, cells: bool, take: &mut Take<'_>) -> io::Result<()> {
+        let v = &self.0;
+        let none = SpanName::default();
+        for (k, s) in v.sites.sites.iter().enumerate() {
+            for f in s.findings.iter().filter_map(|&i| v.findings.get(i)) {
+                let at = Geometry::Point(f.point);
+                if !cells {
+                    take(&at, &[], true)?;
+                    continue;
+                }
+                let name = v.names.get(f.span as usize).unwrap_or(&none);
+                let cells = [
                     f.kind().into(),
                     (k + 1).into(),
                     usize::from(f.class).into(),
@@ -806,11 +874,32 @@ pub fn vegetation_layers(v: &Vegetation<'_>) -> Vec<ReportLayer> {
                     name.structures[1].as_str().into(),
                     f.grow.into(),
                     f.fall.into(),
-                ],
-                true,
-            );
+                ];
+                take(&at, &cells, true)?;
+            }
         }
+        Ok(())
     }
+}
+
+/// The vegetation check's layers (2026-12-25): every finding (flagged),
+/// every work site with its spans, size, counts and worst margins — its
+/// middle at the height of its lowest finding, and the outline of its
+/// points where it has more than one place —, and the questionable trees.
+/// The findings are read as they are written, not held as features.
+pub fn vegetation_layers<'a>(v: &Vegetation<'a>) -> Written<'a> {
+    let mut out: Written<'a> = vec![Box::new(VegetationPoints(*v))];
+    out.extend(
+        sites_and_trees(v)
+            .into_iter()
+            .map(|l| Box::new(l) as Box<_>),
+    );
+    out
+}
+
+/// The work sites, their outlines and the questionable trees.
+fn sites_and_trees(v: &Vegetation<'_>) -> [ReportLayer; 3] {
+    use Kind::{Number, Text};
     let columns = || {
         vec![
             ("what", Text),
@@ -880,35 +969,80 @@ pub fn vegetation_layers(v: &Vegetation<'_>) -> Vec<ReportLayer> {
             false,
         );
     }
-    vec![points, middles, outlines, questionable]
+    [middles, outlines, questionable]
 }
 
 /// The layers as zipped shapefiles (`<layer>.shp`, `.shx`, `.dbf`,
 /// `.cpg`, and `.prj` when `crs` is an EPSG system), in the line's
 /// coordinates.
 pub fn shapefiles(layers: &[ReportLayer], crs: &str) -> Result<Vec<u8>, String> {
-    let prj = ohl_io::safety_volume::prj(crs);
-    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
-    let opts = zip::write::SimpleFileOptions::default()
-        .compression_method(zip::CompressionMethod::Deflated);
-    for l in layers {
-        let (shp, shx) = ohl_io::shapefile::shp_shx(&l.layer);
-        let mut files = vec![
-            ("shp", shp),
-            ("shx", shx),
-            ("dbf", ohl_io::shapefile::dbf(&l.layer)),
-            ("cpg", b"UTF-8".to_vec()),
-        ];
-        if let Some(p) = prj {
-            files.push(("prj", p.as_bytes().to_vec()));
-        }
-        for (ext, bytes) in files {
-            zip.start_file(format!("{}.{ext}", l.layer.name), opts)
-                .map_err(|e| e.to_string())?;
-            zip.write_all(&bytes).map_err(|e| e.to_string())?;
-        }
+    Ok(zipped(io::Cursor::new(Vec::new()), &as_written(layers), crs)?.into_inner())
+}
+
+/// [`shapefiles`] into `out`, a feature at a time.
+fn zipped<W: io::Write + io::Seek>(out: W, layers: &Written<'_>, crs: &str) -> Result<W, String> {
+    let layers: Vec<&dyn Features> = layers.iter().map(|l| &**l as _).collect();
+    ohl_io::shapefile::write_zip(out, &layers, ohl_io::safety_volume::prj(crs))
+}
+
+/// Writes [`shapefiles`] to `path`, a feature at a time (2026-12-28): the
+/// file takes its name once it is whole.
+pub fn write_shapefiles(path: &Path, layers: &Written<'_>, crs: &str) -> Result<(), String> {
+    whole_file(path, |out| zipped(out, layers, crs).map(|_| ()))
+}
+
+/// Writes [`kml`] to `path`, a feature at a time (2026-12-28): the file
+/// takes its name once it is whole.
+pub fn write_kml(
+    path: &Path,
+    layers: &Written<'_>,
+    crs: &str,
+    name: &str,
+    description: &str,
+) -> Result<(), String> {
+    let to = to_wgs84(crs)?;
+    whole_file(path, |out| {
+        placemarks(out, layers, &to, name, description).map_err(|e| e.to_string())
+    })
+}
+
+/// What a file is written to.
+trait Out: io::Write + io::Seek {}
+impl<T: io::Write + io::Seek> Out for T {}
+
+/// Writes a file: into one beside it, which takes its name once it is
+/// whole (what is at `path` stays when it cannot be written).
+fn whole_file(
+    path: &Path,
+    write: impl FnOnce(&mut dyn Out) -> Result<(), String>,
+) -> Result<(), String> {
+    let at = |p: &Path, e: io::Error| format!("{}: {e}", p.display());
+    // (The file a link names, not the link.)
+    let path = &path.canonicalize().unwrap_or_else(|_| path.to_owned());
+    let old = std::fs::metadata(path).ok();
+    if old.as_ref().is_some_and(|m| !m.is_file()) {
+        // A pipe or a device: it can only be written from its beginning.
+        let mut all = io::Cursor::new(Vec::new());
+        write(&mut all)?;
+        return std::fs::write(path, all.into_inner()).map_err(|e| at(path, e));
     }
-    Ok(zip.finish().map_err(|e| e.to_string())?.into_inner())
+    let mut beside = path.as_os_str().to_owned();
+    beside.push(format!(".{}.part", std::process::id()));
+    let beside = Path::new(&beside);
+    let file = std::fs::File::create(beside).map_err(|e| at(beside, e))?;
+    let mut out = io::BufWriter::with_capacity(1 << 20, file);
+    let done = write(&mut out)
+        .and_then(|()| out.flush().map_err(|e| at(beside, e)))
+        .and_then(|()| {
+            if let Some(m) = old {
+                std::fs::set_permissions(beside, m.permissions()).map_err(|e| at(beside, e))?;
+            }
+            std::fs::rename(beside, path).map_err(|e| at(path, e))
+        });
+    if done.is_err() {
+        let _ = std::fs::remove_file(beside);
+    }
+    done
 }
 
 /// XML-escaped `s`.
@@ -928,15 +1062,9 @@ fn cell_words(c: &Cell) -> String {
     }
 }
 
-/// The layers as one KML document in WGS84 (from the line's `crs`):
-/// a folder per layer, a placemark per feature named by its first column,
-/// every column as its data; flagged features red.
-pub fn kml(
-    layers: &[ReportLayer],
-    crs: &str,
-    name: &str,
-    description: &str,
-) -> Result<String, String> {
+/// The conversion of KML's coordinates from the line's `crs` (an error in
+/// words where there is none).
+pub fn to_wgs84(crs: &str) -> Result<Transformation, String> {
     if crs.trim().is_empty() {
         return Err(
             "KML needs the line's coordinate system: set it (EPSG:<code>) first, or write \
@@ -946,67 +1074,91 @@ pub fn kml(
     }
     let from = Crs::parse(crs)
         .map_err(|e| format!("{e} (KML needs the line's real coordinate system: EPSG:<code>)"))?;
-    let to = Transformation::new(&from, &Crs::parse("EPSG:4326")?, KeepHeights::Keep);
-    let coords = |points: &[ohl_line::Point]| -> Result<String, String> {
+    Ok(Transformation::new(
+        &from,
+        &Crs::parse("EPSG:4326")?,
+        KeepHeights::Keep,
+    ))
+}
+
+/// The layers as one KML document in WGS84 (from the line's `crs`):
+/// a folder per layer, a placemark per feature named by its first column,
+/// every column as its data; flagged features red.
+pub fn kml(
+    layers: &[ReportLayer],
+    crs: &str,
+    name: &str,
+    description: &str,
+) -> Result<String, String> {
+    let to = to_wgs84(crs)?;
+    let mut out = Vec::new();
+    placemarks(&mut out, &as_written(layers), &to, name, description).map_err(|e| e.to_string())?;
+    String::from_utf8(out).map_err(|e| e.to_string())
+}
+
+/// Writes [`kml`], a feature at a time.
+fn placemarks(
+    out: &mut (impl io::Write + ?Sized),
+    layers: &Written<'_>,
+    to: &Transformation,
+    name: &str,
+    description: &str,
+) -> io::Result<()> {
+    let coords = |points: &[ohl_line::Point]| -> io::Result<String> {
         let mut p = points.to_vec();
-        to.points(&mut p)?;
+        to.points(&mut p).map_err(io::Error::other)?;
         Ok(p.iter()
             .map(|q| format!("{:.8},{:.8},{:.3}", q[0], q[1], q[2]))
             .collect::<Vec<_>>()
             .join(" "))
     };
-    let mut out = String::from(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<kml xmlns=\"http://www.opengis.net/kml/2.2\">\n<Document>\n",
-    );
-    let _ = writeln!(out, "<name>{}</name>", xml(name));
-    let _ = writeln!(out, "<description>{}</description>", xml(description));
-    out.push_str(
-        "<Style id=\"flag\"><IconStyle><color>ff0000ff</color><scale>1.3</scale></IconStyle>\
+    out.write_all(
+        b"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<kml xmlns=\"http://www.opengis.net/kml/2.2\">\n<Document>\n",
+    )?;
+    writeln!(out, "<name>{}</name>", xml(name))?;
+    writeln!(out, "<description>{}</description>", xml(description))?;
+    out.write_all(
+        b"<Style id=\"flag\"><IconStyle><color>ff0000ff</color><scale>1.3</scale></IconStyle>\
          <LineStyle><color>ff0000ff</color><width>3</width></LineStyle></Style>\n",
-    );
+    )?;
     for l in layers {
-        let _ = writeln!(out, "<Folder><name>{}</name>", xml(l.layer.name));
-        for ((g, cells), flag) in l.layer.features.iter().zip(&l.flagged) {
+        writeln!(out, "<Folder><name>{}</name>", xml(l.name()))?;
+        l.each(true, &mut |g, cells, flag| {
             let title = match (cells.first(), cells.get(1)) {
                 (Some(a), Some(Cell::Number(n))) => format!("{} {}", cell_words(a), n),
                 (Some(a), _) => cell_words(a),
                 _ => String::new(),
             };
-            let _ = write!(out, "<Placemark><name>{}</name>", xml(&title));
-            if *flag {
-                out.push_str("<styleUrl>#flag</styleUrl>");
+            write!(out, "<Placemark><name>{}</name>", xml(&title))?;
+            if flag {
+                out.write_all(b"<styleUrl>#flag</styleUrl>")?;
             }
-            out.push_str("<ExtendedData>");
-            for ((n, _), c) in l.layer.columns.iter().zip(cells) {
-                let _ = write!(
+            out.write_all(b"<ExtendedData>")?;
+            for ((n, _), c) in l.columns().iter().zip(cells) {
+                write!(
                     out,
                     "<Data name=\"{n}\"><value>{}</value></Data>",
                     xml(&cell_words(c))
-                );
+                )?;
             }
-            out.push_str("</ExtendedData>");
+            out.write_all(b"</ExtendedData>")?;
             match g {
-                Geometry::Point(p) => {
-                    let _ = write!(
-                        out,
-                        "<Point><altitudeMode>absolute</altitudeMode><coordinates>{}</coordinates></Point>",
-                        coords(&[*p])?
-                    );
-                }
-                Geometry::Line(ps) => {
-                    let _ = write!(
-                        out,
-                        "<LineString><altitudeMode>absolute</altitudeMode><coordinates>{}</coordinates></LineString>",
-                        coords(ps)?
-                    );
-                }
+                Geometry::Point(p) => write!(
+                    out,
+                    "<Point><altitudeMode>absolute</altitudeMode><coordinates>{}</coordinates></Point>",
+                    coords(&[*p])?
+                )?,
+                Geometry::Line(ps) => write!(
+                    out,
+                    "<LineString><altitudeMode>absolute</altitudeMode><coordinates>{}</coordinates></LineString>",
+                    coords(ps)?
+                )?,
             }
-            out.push_str("</Placemark>\n");
-        }
-        out.push_str("</Folder>\n");
+            out.write_all(b"</Placemark>\n")
+        })?;
+        out.write_all(b"</Folder>\n")?;
     }
-    out.push_str("</Document>\n</kml>\n");
-    Ok(out)
+    out.write_all(b"</Document>\n</kml>\n")
 }
 
 #[cfg(test)]
@@ -1083,12 +1235,19 @@ mod tests {
             4,
             "no ground below it".to_owned(),
         )];
-        let layers = vegetation_layers(&Vegetation {
+        let written = vegetation_layers(&Vegetation {
             findings: &findings,
             sites: &sites,
             names: &names,
             questionable: &questionable,
         });
+        let layers: Vec<ReportLayer> = written.iter().map(|l| held(&**l)).collect();
+        assert!(
+            written
+                .iter()
+                .zip(&layers)
+                .all(|(w, l)| w.count() == l.count())
+        );
         let count: Vec<(&str, usize)> = layers
             .iter()
             .map(|l| (l.layer.name, l.layer.features.len()))
@@ -1135,6 +1294,21 @@ mod tests {
         assert!(k.contains("<name>fall-in not checked 1</name>"), "{k}");
         assert!(k.contains("<value>T3–T4 (S1 span 3)</value>"));
         assert!(k.contains("<value>no ground below it</value>"));
+        // Written a feature at a time to a file: the same bytes; what is
+        // there stays when it cannot be written.
+        let dir = tempfile::tempdir().unwrap();
+        let (a, b) = (dir.path().join("v.kml"), dir.path().join("v.zip"));
+        write_kml(&a, &written, "EPSG:2056", "Example", "Vegetation").unwrap();
+        write_shapefiles(&b, &written, "EPSG:2056").unwrap();
+        assert_eq!(std::fs::read_to_string(&a).unwrap(), k);
+        assert_eq!(
+            std::fs::read(&b).unwrap(),
+            shapefiles(&layers, "EPSG:2056").unwrap()
+        );
+        assert!(write_kml(&a, &written, "local", "Example", "Vegetation").is_err());
+        assert!(write_kml(&dir.path().join("no/v.kml"), &written, "EPSG:2056", "", "").is_err());
+        assert_eq!(std::fs::read_to_string(&a).unwrap(), k);
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2);
         // Invented local coordinates: shapefiles, no KML, and why.
         for crs in ["", "local", "invented grid"] {
             let e = kml(&layers, crs, "x", "y").unwrap_err();

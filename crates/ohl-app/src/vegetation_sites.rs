@@ -204,9 +204,11 @@ impl SitesView {
         Look::Making
     }
 
-    /// The findings and sites of `report` for maps: the file's name and
-    /// its bytes. `stale`: what changed since the run — then refused.
-    pub fn map_file(
+    /// Writes the findings and sites of `report` for maps, a finding at a
+    /// time, by `save` (the name proposed, and what writes it to a path).
+    /// `stale`: what changed since the run — then refused.
+    #[allow(clippy::too_many_arguments)]
+    pub fn map_file<R>(
         &mut self,
         what: Map,
         report: &Report,
@@ -214,7 +216,8 @@ impl SitesView {
         answer: (u64, u64),
         distance: f64,
         stale: Option<&str>,
-    ) -> Result<(String, Vec<u8>), String> {
+        save: impl FnOnce(&str, &dyn Fn(&std::path::Path) -> Result<(), String>) -> R,
+    ) -> Result<R, String> {
         if let Some(s) = stale {
             return Err(format!(
                 "not written: {s} changed since this run; run it again first"
@@ -226,18 +229,20 @@ impl SitesView {
             .iter()
             .map(|q| (q.point, q.class, report.why(q)))
             .collect();
+        let names = report.span_names(line);
         let layers = gis::vegetation_layers(&gis::Vegetation {
             findings,
             sites,
-            names: &report.span_names(line),
+            names: &names,
             questionable: &questionable,
         });
         Ok(match what {
-            Map::Shapefiles => (
-                "vegetation-shapefiles.zip".into(),
-                gis::shapefiles(&layers, &line.crs)?,
-            ),
+            Map::Shapefiles => save("vegetation-shapefiles.zip", &|path| {
+                gis::write_shapefiles(path, &layers, &line.crs)
+            }),
             Map::Kml => {
+                // (Said before a place is asked for.)
+                gis::to_wgs84(&line.crs)?;
                 let words = format!(
                     "Vegetation and danger trees: {} findings in {} work sites, {} questionable \
                      trees; weather cases: {}",
@@ -246,10 +251,9 @@ impl SitesView {
                     report.questionable_points,
                     report.cases.join(", ")
                 );
-                (
-                    "vegetation.kml".into(),
-                    gis::kml(&layers, &line.crs, &line.name, &words)?.into_bytes(),
-                )
+                save("vegetation.kml", &|path| {
+                    gis::write_kml(path, &layers, &line.crs, &line.name, &words)
+                })
             }
         })
     }
@@ -268,10 +272,12 @@ impl SitesView {
         ui.label("for maps:");
         for (what, name, hover) in MAPS {
             if ui.button(name).on_hover_text(hover).clicked() {
-                self.message = match self.map_file(what, report, line, answer, distance, stale) {
-                    Ok((name, bytes)) => crate::job::save_bytes(&name, &bytes),
-                    Err(e) => Some((e, true)),
+                let save = |name: &str, write: &dyn Fn(&std::path::Path) -> Result<(), String>| {
+                    crate::job::save_file(name, write)
                 };
+                self.message = self
+                    .map_file(what, report, line, answer, distance, stale, save)
+                    .unwrap_or_else(|e| Some((e, true)));
             }
         }
         if let Some((m, error)) = &self.message {
@@ -427,11 +433,11 @@ impl SitesView {
             .rows_kept(rows)
             .no_filter()
             .csv("work-sites.csv")
-            .full_csv(
+            .full_csv_with(
                 "work-site-points.csv",
                 "Every finding of every site: its site, span, structures, class, place and \
                  margins",
-                || work_sites::site_points_csv(sites, &**list, &names()),
+                |out| work_sites::write_site_points_csv(out, sites, &**list, &names()),
             )
             .below(below)
             .ui(ui)

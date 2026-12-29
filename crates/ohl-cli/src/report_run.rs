@@ -1167,15 +1167,14 @@ fn written(a: &ReportArgs, r: One) -> Result<(), String> {
     }
     match &r.layers {
         Some(layers) => {
-            if a.kml.is_some() {
+            if let Some(path) = &a.kml {
                 let what = format!("{} — {}", r.document.what, r.document.date);
-                write(
-                    &a.kml,
-                    gis::kml(&layers.get(), &r.crs, &r.title, &what)?.as_bytes(),
-                )?;
+                gis::write_kml(path, &layers.written(), &r.crs, &r.title, &what)?;
+                println!("wrote {}", path.display());
             }
-            if a.shapefile.is_some() {
-                write(&a.shapefile, &gis::shapefiles(&layers.get(), &r.crs)?)?;
+            if let Some(path) = &a.shapefile {
+                gis::write_shapefiles(path, &layers.written(), &r.crs)?;
+                println!("wrote {}", path.display());
             }
         }
         None if a.kml.is_some() || a.shapefile.is_some() => {

@@ -1962,15 +1962,16 @@ pub struct ResultTable<'a> {
     /// column it follows (on screen the row is clicked to show it).
     export: Vec<(usize, String)>,
     /// *Full report (CSV)…*: the file's name, what it holds (on hover)
-    /// and its text (made when clicked).
+    /// and what writes it (when clicked).
     full_csv: Option<FullCsv<'a>>,
     /// Kept free under the table, px (the folds under it).
     below: f32,
 }
 
 /// A window's full report as CSV beside the table's *Export CSV…*: the
-/// file's name, what it holds, its text made when clicked.
-type FullCsv<'a> = (&'a str, &'a str, Box<dyn Fn() -> String + 'a>);
+/// file's name, what it holds, what writes it when clicked.
+type FullCsv<'a> = (&'a str, &'a str, Box<WriteCsv<'a>>);
+type WriteCsv<'a> = dyn Fn(&mut dyn std::io::Write) -> std::io::Result<()> + 'a;
 
 /// The memory key of a table's view.
 fn view_key(id: &str) -> egui::Id {
@@ -2072,13 +2073,19 @@ impl<'a> ResultTable<'a> {
     /// check pages' guidelines §4): every row with every field, as the
     /// command line writes it — file `name`, `what` on hover, `text`
     /// made when clicked.
-    pub fn full_csv(
+    pub fn full_csv(self, name: &'a str, what: &'a str, text: impl Fn() -> String + 'a) -> Self {
+        self.full_csv_with(name, what, move |out| out.write_all(text().as_bytes()))
+    }
+
+    /// [`ResultTable::full_csv`] of a file that `write` writes a piece at a
+    /// time (millions of rows).
+    pub fn full_csv_with(
         mut self,
         name: &'a str,
         what: &'a str,
-        text: impl Fn() -> String + 'a,
+        write: impl Fn(&mut dyn std::io::Write) -> std::io::Result<()> + 'a,
     ) -> Self {
-        self.full_csv = Some((name, what, Box::new(text)));
+        self.full_csv = Some((name, what, Box::new(write)));
         self
     }
 
@@ -2266,13 +2273,13 @@ impl<'a> ResultTable<'a> {
             {
                 crate::job::save_csv_with(name, |out| self.csv_to(idx, out));
             }
-            if let Some((name, what, text)) = &self.full_csv
+            if let Some((name, what, write)) = &self.full_csv
                 && ui
                     .button("Full report (CSV)…")
                     .on_hover_text(*what)
                     .clicked()
             {
-                crate::job::save_csv(name, &text());
+                crate::job::save_csv_with(name, write);
             }
         });
         if self.rows.is_empty() {

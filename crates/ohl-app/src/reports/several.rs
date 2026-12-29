@@ -269,7 +269,7 @@ impl ReportsWindow {
         if write {
             let notes = self.notes.printed(model);
             let html = self.document(model, checks).html_with_notes(&notes);
-            self.status = super::save_bytes("reports.html", html.as_bytes());
+            self.status = crate::job::save_bytes("reports.html", html.as_bytes());
         }
     }
 }

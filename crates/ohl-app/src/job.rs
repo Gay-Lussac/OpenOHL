@@ -290,14 +290,25 @@ pub fn case_combo(ui: &mut egui::Ui, id: &str, names: &[String], case: &mut usiz
 /// Saves `bytes` where the user says, `name` proposed: what it came to and
 /// whether it failed (none: no place chosen).
 pub fn save_bytes(name: &str, bytes: &[u8]) -> Option<(String, bool)> {
+    save_file(name, |path| {
+        std::fs::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))
+    })
+}
+
+/// [`save_bytes`] of a file that `write` writes itself (what it says of an
+/// error names the file).
+pub fn save_file(
+    name: &str,
+    write: impl FnOnce(&std::path::Path) -> Result<(), String>,
+) -> Option<(String, bool)> {
     let ext = name.rsplit('.').next().unwrap_or_default();
     let path = rfd::FileDialog::new()
         .add_filter(ext.to_uppercase(), &[ext])
         .set_file_name(name)
         .save_file()?;
-    Some(match std::fs::write(&path, bytes) {
+    Some(match write(&path) {
         Ok(()) => (format!("wrote {}", path.display()), false),
-        Err(e) => (format!("{}: {e}", path.display()), true),
+        Err(e) => (e, true),
     })
 }
 

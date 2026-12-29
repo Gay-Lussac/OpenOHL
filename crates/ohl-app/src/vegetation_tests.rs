@@ -1285,7 +1285,11 @@ fn the_findings_for_maps() {
     let mut line = r.model.line.clone();
     let mut view = SitesView::default();
     let mut file_of = |what, line: &ohl_line::Line, stale| {
-        view.map_file(what, &report, line, (1, 1), 10.0, stale)
+        view.map_file(what, &report, line, (1, 1), 10.0, stale, |name, write| {
+            let path = file.with_file_name(name);
+            write(&path).unwrap();
+            (name.to_owned(), std::fs::read(&path).unwrap())
+        })
     };
     let e = file_of(Map::Kml, &line, None).unwrap_err();
     assert!(e.contains("coordinate system"), "{e}");

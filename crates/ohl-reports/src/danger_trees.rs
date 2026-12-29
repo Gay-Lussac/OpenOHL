@@ -421,18 +421,33 @@ impl Report {
         let trees: Vec<(Point, u8, String)> = (questionable.iter())
             .map(|q| (q.point, q.class, q.why.clone()))
             .collect();
-        let (findings, sites) = (Arc::clone(&kept.findings), Arc::clone(&kept.sites));
-        let names = Arc::clone(&kept.names);
-        self.layers = Some(gis::Layers::Made(Arc::new(move || {
-            gis::vegetation_layers(&gis::Vegetation {
-                findings: &*findings,
-                sites: &sites,
-                names: &names,
-                questionable: &trees,
-            })
+        self.layers = Some(gis::Layers::Read(Arc::new(Places {
+            findings: Arc::clone(&kept.findings),
+            sites: Arc::clone(&kept.sites),
+            names: Arc::clone(&kept.names),
+            trees,
         })));
         self.others.insert(0, ("points", points_table(kept)));
         self
+    }
+}
+
+/// What the layers are read from.
+struct Places {
+    findings: Arc<dyn Findings + Send>,
+    sites: Arc<WorkSites>,
+    names: Arc<Vec<SpanName>>,
+    trees: Vec<(Point, u8, String)>,
+}
+
+impl gis::Source for Places {
+    fn layers(&self) -> gis::Written<'_> {
+        gis::vegetation_layers(&gis::Vegetation {
+            findings: &*self.findings,
+            sites: &self.sites,
+            names: &self.names,
+            questionable: &self.trees,
+        })
     }
 }
 

@@ -150,6 +150,57 @@ pub struct Layer {
     pub features: Vec<(Geometry, Vec<Cell>)>,
 }
 
+/// What is done with each feature of a layer: its geometry, a cell per
+/// column, and whether it is flagged.
+pub type Take<'a> = dyn FnMut(&Geometry, &[Cell], bool) -> std::io::Result<()> + 'a;
+
+/// A layer as the files of it are written (2026-12-28): its features one
+/// after the other, as often as a file needs them and the same each time —
+/// millions of points need not be held as features.
+pub trait Features {
+    /// Its name.
+    fn name(&self) -> &'static str;
+    /// Its columns: name (at most 10 characters, for dBASE) and type.
+    fn columns(&self) -> &[(&'static str, Kind)];
+    /// How many features there are.
+    fn count(&self) -> usize;
+    /// Gives every feature to `take`, in order (without `cells`: no cells,
+    /// for what needs the geometry alone); its first error ends it.
+    fn each(&self, cells: bool, take: &mut Take<'_>) -> std::io::Result<()>;
+}
+
+impl<T: Features + ?Sized> Features for &T {
+    fn name(&self) -> &'static str {
+        (**self).name()
+    }
+    fn columns(&self) -> &[(&'static str, Kind)] {
+        (**self).columns()
+    }
+    fn count(&self) -> usize {
+        (**self).count()
+    }
+    fn each(&self, cells: bool, take: &mut Take<'_>) -> std::io::Result<()> {
+        (**self).each(cells, take)
+    }
+}
+
+impl Features for Layer {
+    fn name(&self) -> &'static str {
+        self.name
+    }
+    fn columns(&self) -> &[(&'static str, Kind)] {
+        &self.columns
+    }
+    fn count(&self) -> usize {
+        self.features.len()
+    }
+    fn each(&self, _: bool, take: &mut Take<'_>) -> std::io::Result<()> {
+        self.features
+            .iter()
+            .try_for_each(|(g, c)| take(g, c, false))
+    }
+}
+
 /// The layers of a model in the output coordinates.
 pub fn layers(
     model: &ExportModel,

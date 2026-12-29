@@ -2012,60 +2012,56 @@ struct Page {
     left_out: BTreeSet<String>,
 }
 
-/// The report's file name and its bytes, the printable page as `page` says.
-fn export_bytes(m: &Made, what: Export, page: &Page) -> Result<(String, Vec<u8>), String> {
+/// The name proposed for a file of the report; an error where it cannot
+/// be written.
+fn export_name(m: &Made, what: Export) -> Result<String, String> {
     let stem = m.kind.stem();
+    if m.layers.is_none() && !matches!(what, Export::Html) {
+        return Err("this report has no points or lines".into());
+    }
+    Ok(match what {
+        Export::Html => format!("{stem}.html"),
+        Export::Kml => {
+            ohl_reports::gis::to_wgs84(&m.crs)?;
+            format!("{stem}.kml")
+        }
+        Export::Shapefiles => format!("{stem}-shapefiles.zip"),
+    })
+}
+
+/// Writes a file of the report to `path`; its points and lines one after
+/// the other, not held (2026-12-28).
+fn export_to(m: &Made, what: Export, page: &Page, path: &std::path::Path) -> Result<(), String> {
     let layers = || {
         (m.layers.as_ref())
-            .map(Layers::get)
+            .map(Layers::written)
             .ok_or("this report has no points or lines")
     };
-    Ok(match what {
+    match what {
         Export::Html => {
             let mut d = m.document.clone();
             d.leave_out(&page.left_out);
-            (
-                format!("{stem}.html"),
-                d.html_with_notes(&page.notes).into_bytes(),
-            )
+            std::fs::write(path, d.html_with_notes(&page.notes))
+                .map_err(|e| format!("{}: {e}", path.display()))
         }
-        Export::Kml => (
-            format!("{stem}.kml"),
-            ohl_reports::gis::kml(
-                &layers()?,
-                &m.crs,
-                &m.document.title,
-                &format!("{} — {}", m.document.what, m.document.date),
-            )?
-            .into_bytes(),
+        Export::Kml => ohl_reports::gis::write_kml(
+            path,
+            &layers()?,
+            &m.crs,
+            &m.document.title,
+            &format!("{} — {}", m.document.what, m.document.date),
         ),
-        Export::Shapefiles => (
-            format!("{stem}-shapefiles.zip"),
-            ohl_reports::gis::shapefiles(&layers()?, &m.crs)?,
-        ),
-    })
+        Export::Shapefiles => ohl_reports::gis::write_shapefiles(path, &layers()?, &m.crs),
+    }
 }
 
 /// Saves a file of the report where the user says.
 fn save(m: &Made, what: Export, page: &Page) -> Option<(String, bool)> {
-    let (name, bytes) = match export_bytes(m, what, page) {
-        Ok(x) => x,
+    let name = match export_name(m, what) {
+        Ok(n) => n,
         Err(e) => return Some((e, true)),
     };
-    save_bytes(&name, &bytes)
-}
-
-/// Saves `bytes`, called `name`, where the user says.
-fn save_bytes(name: &str, bytes: &[u8]) -> Option<(String, bool)> {
-    let ext = name.rsplit('.').next().unwrap_or("html").to_owned();
-    let path = rfd::FileDialog::new()
-        .add_filter(ext.to_uppercase(), &[ext.as_str()])
-        .set_file_name(name)
-        .save_file()?;
-    Some(match std::fs::write(&path, bytes) {
-        Ok(()) => (format!("wrote {}", path.display()), false),
-        Err(e) => (format!("{}: {e}", path.display()), true),
-    })
+    crate::job::save_file(&name, |path| export_to(m, what, page, path))
 }
 
 /// "vertical clearance", "radial clearance".
@@ -2442,6 +2438,15 @@ pub fn assert_read_as_held(m: &Made) {
             }
         }
     }
+}
+
+#[cfg(test)]
+fn export_bytes(m: &Made, what: Export, page: &Page) -> Result<(String, Vec<u8>), String> {
+    let name = export_name(m, what)?;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(&name);
+    export_to(m, what, page, &path)?;
+    Ok((name, std::fs::read(path).unwrap()))
 }
 
 #[cfg(test)]

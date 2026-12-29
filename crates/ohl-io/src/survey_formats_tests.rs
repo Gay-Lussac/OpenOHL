@@ -277,9 +277,9 @@ fn shapefile_points_take_their_codes_from_the_dbf() {
         columns: vec![("PTCODE", Kind::Text), ("NAME", Kind::Text)],
         features,
     };
-    let (shp, _) = crate::shapefile::shp_shx(&layer);
+    let (shp, _) = crate::shapefile::shp_shx(&layer).unwrap();
     std::fs::write(dir.join("pts.shp"), &shp).unwrap();
-    std::fs::write(dir.join("pts.dbf"), crate::shapefile::dbf(&layer)).unwrap();
+    std::fs::write(dir.join("pts.dbf"), crate::shapefile::dbf(&layer).unwrap()).unwrap();
     // No column named like a code: no codes, said with the columns.
     let got = import(&mut r, &s, &dir.join("pts.shp"), "plain", &[]).unwrap();
     assert_eq!(got[0].survey, Some([16, 0, 0]));

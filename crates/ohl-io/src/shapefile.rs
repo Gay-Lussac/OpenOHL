@@ -12,11 +12,11 @@
 //! `.shp` (points only, ids made up): points become structures, the
 //! first polyline the route. Linear in the file size.
 
-use std::io::{Read as _, Write as _};
+use std::io::{self, Read as _};
 
 use ohl_line::Point;
 
-use crate::gis::{Geometry, Kind, Layer};
+use crate::gis::{Features, Geometry, Kind, Layer};
 use crate::neutral::{Neutral, NeutralPoint};
 use crate::tables::Cell;
 use crate::{ExportModel, Exporter, Importer, Options};
@@ -27,17 +27,17 @@ const POLYLINE_Z: i32 = 13;
 /// ESRI WKT of WGS84 (the `.prj` of longitude, latitude output).
 pub const WGS84_PRJ: &str = "GEOGCS[\"GCS_WGS_1984\",DATUM[\"D_WGS_1984\",SPHEROID[\"WGS_1984\",6378137.0,298.257223563]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]]";
 
-/// Bounding box of points: x min, y min, x max, y max, z min, z max.
-fn bounds<'a>(points: impl Iterator<Item = &'a Point>) -> [f64; 6] {
-    let mut b = [
-        f64::INFINITY,
-        f64::INFINITY,
-        f64::NEG_INFINITY,
-        f64::NEG_INFINITY,
-        f64::INFINITY,
-        f64::NEG_INFINITY,
-    ];
-    for p in points {
+/// A bounding box: x min, y min, x max, y max, z min, z max.
+struct Bounds([f64; 6]);
+
+impl Bounds {
+    fn new() -> Self {
+        const FAR: f64 = f64::INFINITY;
+        Self([FAR, FAR, -FAR, -FAR, FAR, -FAR])
+    }
+
+    fn add(&mut self, p: &Point) {
+        let b = &mut self.0;
         b[0] = b[0].min(p[0]);
         b[1] = b[1].min(p[1]);
         b[2] = b[2].max(p[0]);
@@ -45,7 +45,30 @@ fn bounds<'a>(points: impl Iterator<Item = &'a Point>) -> [f64; 6] {
         b[4] = b[4].min(p[2]);
         b[5] = b[5].max(p[2]);
     }
-    if b[0] > b[2] { [0.0; 6] } else { b }
+
+    /// It (of nothing: zeros).
+    fn get(self) -> [f64; 6] {
+        if self.0[0] > self.0[2] {
+            [0.0; 6]
+        } else {
+            self.0
+        }
+    }
+}
+
+/// Bounding box of points: x min, y min, x max, y max, z min, z max.
+fn bounds<'a>(points: impl Iterator<Item = &'a Point>) -> [f64; 6] {
+    let mut b = Bounds::new();
+    points.for_each(|p| b.add(p));
+    b.get()
+}
+
+/// The points of a geometry.
+fn points_of(g: &Geometry) -> &[Point] {
+    match g {
+        Geometry::Point(p) => std::slice::from_ref(p),
+        Geometry::Line(ps) => ps,
+    }
 }
 
 fn header(out: &mut Vec<u8>, shape_type: i32, length_bytes: usize, b: [f64; 6]) {
@@ -92,32 +115,93 @@ fn record(g: &Geometry) -> Vec<u8> {
     c
 }
 
-/// The `.shp` and `.shx` of a layer.
-pub fn shp_shx(layer: &Layer) -> (Vec<u8>, Vec<u8>) {
-    let points = match layer.features.first() {
-        Some((g, _)) => matches!(g, Geometry::Point(_)),
-        None => layer.name == "structures",
-    };
-    let shape_type = if points { POINT_Z } else { POLYLINE_Z };
-    let all = layer.features.iter().flat_map(|(g, _)| match g {
-        Geometry::Point(p) => std::slice::from_ref(p).iter(),
-        Geometry::Line(ps) => ps.iter(),
-    });
-    let b = bounds(all);
-    let records: Vec<Vec<u8>> = layer.features.iter().map(|(g, _)| record(g)).collect();
-    let shp_len = 100 + records.iter().map(|r| 8 + r.len()).sum::<usize>();
-    let mut shp = Vec::with_capacity(shp_len);
-    header(&mut shp, shape_type, shp_len, b);
-    let mut shx = Vec::new();
-    header(&mut shx, shape_type, 100 + 8 * records.len(), b);
-    for (k, r) in records.iter().enumerate() {
-        shx.extend_from_slice(&((shp.len() / 2) as i32).to_be_bytes());
-        shx.extend_from_slice(&((r.len() / 2) as i32).to_be_bytes());
-        shp.extend_from_slice(&(k as i32 + 1).to_be_bytes());
-        shp.extend_from_slice(&((r.len() / 2) as i32).to_be_bytes());
-        shp.extend_from_slice(r);
+/// The length of [`record`]'s content, bytes.
+fn record_len(g: &Geometry) -> usize {
+    match g {
+        Geometry::Point(_) => 36,
+        Geometry::Line(ps) => 80 + 32 * ps.len(),
     }
-    (shp, shx)
+}
+
+/// What the headers of a layer's `.shp` and `.shx` say.
+struct Shapes {
+    shape_type: i32,
+    /// The `.shp`'s length, bytes.
+    length: usize,
+    count: usize,
+    bounds: [f64; 6],
+}
+
+impl Shapes {
+    fn of(layer: &dyn Features) -> io::Result<Self> {
+        let (mut points, mut length, mut count) = (None, 100, 0);
+        let mut b = Bounds::new();
+        layer.each(false, &mut |g, _, _| {
+            points.get_or_insert(matches!(g, Geometry::Point(_)));
+            length += 8 + record_len(g);
+            count += 1;
+            points_of(g).iter().for_each(|p| b.add(p));
+            Ok(())
+        })?;
+        // (Lengths and places are counted in pairs of bytes, in 32 bits.)
+        if i32::try_from(length / 2).is_err() {
+            return Err(io::Error::other(format!(
+                "{}: {count} features are more than a shapefile can hold (4 GB of shapes)",
+                layer.name()
+            )));
+        }
+        let points = points.unwrap_or(layer.name() == "structures");
+        Ok(Self {
+            shape_type: if points { POINT_Z } else { POLYLINE_Z },
+            length,
+            count,
+            bounds: b.get(),
+        })
+    }
+
+    /// The `.shx`'s length, bytes.
+    fn index_length(&self) -> usize {
+        100 + 8 * self.count
+    }
+
+    /// Writes the `.shp`.
+    fn shp(&self, layer: &dyn Features, out: &mut dyn io::Write) -> io::Result<()> {
+        let mut head = Vec::new();
+        header(&mut head, self.shape_type, self.length, self.bounds);
+        out.write_all(&head)?;
+        let mut k = 0i32;
+        layer.each(false, &mut |g, _, _| {
+            let r = record(g);
+            k += 1;
+            out.write_all(&k.to_be_bytes())?;
+            out.write_all(&((r.len() / 2) as i32).to_be_bytes())?;
+            out.write_all(&r)
+        })
+    }
+
+    /// Writes the `.shx`.
+    fn shx(&self, layer: &dyn Features, out: &mut dyn io::Write) -> io::Result<()> {
+        let mut head = Vec::new();
+        header(&mut head, self.shape_type, self.index_length(), self.bounds);
+        out.write_all(&head)?;
+        let mut at = 100;
+        layer.each(false, &mut |g, _, _| {
+            let n = record_len(g);
+            out.write_all(&((at / 2) as i32).to_be_bytes())?;
+            out.write_all(&((n / 2) as i32).to_be_bytes())?;
+            at += 8 + n;
+            Ok(())
+        })
+    }
+}
+
+/// The `.shp` and `.shx` of a layer.
+pub fn shp_shx(layer: &dyn Features) -> io::Result<(Vec<u8>, Vec<u8>)> {
+    let shapes = Shapes::of(layer)?;
+    let (mut shp, mut shx) = (Vec::with_capacity(shapes.length), Vec::new());
+    shapes.shp(layer, &mut shp)?;
+    shapes.shx(layer, &mut shx)?;
+    Ok((shp, shx))
 }
 
 /// Text cut to `n` bytes at a character boundary.
@@ -129,36 +213,57 @@ fn cut(t: &str, n: usize) -> &str {
     &t[..end]
 }
 
-/// The `.dbf` of a layer (text: C 254 UTF-8, a longer one cut and ended
-/// by "…"; numbers: N 19.6).
-pub fn dbf(layer: &Layer) -> Vec<u8> {
-    let widths: Vec<(u8, u8, u8)> = layer
-        .columns
-        .iter()
+/// The fields of a layer's `.dbf`: type, width and decimals each.
+fn fields(layer: &dyn Features) -> Vec<(u8, u8, u8)> {
+    (layer.columns().iter())
         .map(|(_, k)| match k {
             Kind::Text => (b'C', 254, 0),
             Kind::Number => (b'N', 19, 6),
         })
-        .collect();
-    let record_len = 1 + widths.iter().map(|w| usize::from(w.1)).sum::<usize>();
-    let header_len = 32 + 32 * layer.columns.len() + 1;
-    let mut out = vec![0x03, 126, 10, 5];
-    out.extend_from_slice(&(layer.features.len() as u32).to_le_bytes());
-    out.extend_from_slice(&(header_len as u16).to_le_bytes());
-    out.extend_from_slice(&(record_len as u16).to_le_bytes());
-    out.extend_from_slice(&[0; 20]);
-    for ((name, _), (t, len, dec)) in layer.columns.iter().zip(&widths) {
+        .collect()
+}
+
+/// The length of a `.dbf` of these fields without its records, and of one
+/// record, bytes.
+fn dbf_lengths(fields: &[(u8, u8, u8)]) -> (usize, usize) {
+    let record = 1 + fields.iter().map(|w| usize::from(w.1)).sum::<usize>();
+    (32 + 32 * fields.len() + 1, record)
+}
+
+/// The `.dbf` of a layer (text: C 254 UTF-8, a longer one cut and ended
+/// by "…"; numbers: N 19.6).
+pub fn dbf(layer: &dyn Features) -> io::Result<Vec<u8>> {
+    let mut out = Vec::new();
+    write_dbf(layer, &mut out)?;
+    Ok(out)
+}
+
+/// Writes [`dbf`], a feature at a time.
+fn write_dbf(layer: &dyn Features, out: &mut dyn io::Write) -> io::Result<()> {
+    let widths = fields(layer);
+    let (header_len, record_len) = dbf_lengths(&widths);
+    let count = u32::try_from(layer.count())
+        .map_err(|_| io::Error::other("more features than a shapefile can hold"))?;
+    let mut head = vec![0x03, 126, 10, 5];
+    head.extend_from_slice(&count.to_le_bytes());
+    head.extend_from_slice(&(header_len as u16).to_le_bytes());
+    head.extend_from_slice(&(record_len as u16).to_le_bytes());
+    head.extend_from_slice(&[0; 20]);
+    for ((name, _), (t, len, dec)) in layer.columns().iter().zip(&widths) {
         let mut field = [0u8; 32];
         let n = cut(name, 10).as_bytes();
         field[..n.len()].copy_from_slice(n);
         field[11] = *t;
         field[16] = *len;
         field[17] = *dec;
-        out.extend_from_slice(&field);
+        head.extend_from_slice(&field);
     }
-    out.push(0x0d);
-    for (_, cells) in &layer.features {
-        out.push(b' ');
+    head.push(0x0d);
+    out.write_all(&head)?;
+    let mut row = Vec::with_capacity(record_len);
+    layer.each(true, &mut |_, cells, _| {
+        row.clear();
+        row.push(b' ');
         for (k, (_, len, _)) in widths.iter().enumerate() {
             let len = usize::from(*len);
             let text = match cells.get(k).unwrap_or(&Cell::Empty) {
@@ -180,38 +285,115 @@ pub fn dbf(layer: &Layer) -> Vec<u8> {
             };
             let bytes = text.as_bytes();
             // Multi-byte text may be wider than the field in bytes.
-            out.extend_from_slice(&bytes[..bytes.len().min(len)]);
-            out.extend(std::iter::repeat_n(b' ', len.saturating_sub(bytes.len())));
+            row.extend_from_slice(&bytes[..bytes.len().min(len)]);
+            row.extend(std::iter::repeat_n(b' ', len.saturating_sub(bytes.len())));
         }
-    }
-    out.push(0x1a);
-    out
+        out.write_all(&row)
+    })?;
+    out.write_all(&[0x1a])
 }
 
-/// The layers as zipped shapefiles (`<layer>.shp`, `.shx`, `.dbf`,
-/// `.cpg`, and `.prj` for WGS84).
-pub fn zip_layers(layers: &[Layer], wgs84: bool) -> Result<Vec<u8>, String> {
-    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
-    let opts = zip::write::SimpleFileOptions::default()
-        .compression_method(zip::CompressionMethod::Deflated);
-    for layer in layers {
-        let (shp, shx) = shp_shx(layer);
-        let mut files = vec![
-            ("shp", shp),
-            ("shx", shx),
-            ("dbf", dbf(layer)),
-            ("cpg", b"UTF-8".to_vec()),
-        ];
-        if wgs84 {
-            files.push(("prj", WGS84_PRJ.as_bytes().to_vec()));
+/// The most of a file held before it is packed, bytes.
+const PIECE: usize = 64 << 20;
+
+/// Hands on what is written in pieces of exactly `size` bytes and a rest.
+///
+/// What the packer makes of the same bytes depends a little on where the
+/// pieces end (some bytes of the zip, never what is unpacked): a file up to
+/// one piece is packed as one, as it always was.
+struct Pieces<W: io::Write> {
+    out: W,
+    held: Vec<u8>,
+    size: usize,
+}
+
+impl<W: io::Write> Pieces<W> {
+    /// Hands on the rest.
+    fn end(mut self) -> io::Result<()> {
+        self.out.write_all(&self.held)
+    }
+}
+
+impl<W: io::Write> io::Write for Pieces<W> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        if self.held.len() == self.size {
+            self.out.write_all(&self.held)?;
+            self.held.clear();
         }
-        for (ext, bytes) in files {
-            zip.start_file(format!("{}.{ext}", layer.name), opts)
-                .map_err(|e| e.to_string())?;
-            zip.write_all(&bytes).map_err(|e| e.to_string())?;
+        let n = bytes.len().min(self.size - self.held.len());
+        self.held.extend_from_slice(&bytes[..n]);
+        Ok(n)
+    }
+
+    /// (Nothing: only [`Pieces::end`] ends a piece early.)
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Writes the layers as zipped shapefiles (`<layer>.shp`, `.shx`, `.dbf`,
+/// `.cpg`, and `.prj` with one), a feature at a time: at most
+/// 64 MB of them are held (2026-12-29; before, every file of a
+/// layer whole, twice).
+///
+/// Expected cost: linear, four times through the features.
+pub fn write_zip<W: io::Write + io::Seek>(
+    out: W,
+    layers: &[&dyn Features],
+    prj: Option<&str>,
+) -> Result<W, String> {
+    write_zip_by(PIECE, out, layers, prj)
+}
+
+/// [`write_zip`], packed in pieces of `piece` bytes.
+fn write_zip_by<W: io::Write + io::Seek>(
+    piece: usize,
+    out: W,
+    layers: &[&dyn Features],
+    prj: Option<&str>,
+) -> Result<W, String> {
+    let mut zip = zip::ZipWriter::new(out);
+    let words = |e: &dyn std::fmt::Display| e.to_string();
+    for layer in layers {
+        let shapes = Shapes::of(layer).map_err(|e| words(&e))?;
+        let (head, row) = dbf_lengths(&fields(layer));
+        let mut file = |ext: &str,
+                        size: usize,
+                        write: &dyn Fn(&mut dyn io::Write) -> io::Result<()>|
+         -> Result<(), String> {
+            let opts = zip::write::SimpleFileOptions::default()
+                .compression_method(zip::CompressionMethod::Deflated)
+                // (Above 4 GB a zip notes the size in another way.)
+                .large_file(u32::try_from(size).is_err());
+            zip.start_file(format!("{}.{ext}", layer.name()), opts)
+                .map_err(|e| words(&e))?;
+            let mut to = Pieces {
+                out: &mut zip,
+                held: Vec::with_capacity(size.min(piece)),
+                size: piece,
+            };
+            write(&mut to)
+                .and_then(|()| to.end())
+                .map_err(|e| words(&e))
+        };
+        file("shp", shapes.length, &|out| shapes.shp(layer, out))?;
+        file("shx", shapes.index_length(), &|out| shapes.shx(layer, out))?;
+        file("dbf", head + shapes.count * row + 1, &|out| {
+            write_dbf(layer, out)
+        })?;
+        file("cpg", 5, &|out| out.write_all(b"UTF-8"))?;
+        if let Some(p) = prj {
+            file("prj", p.len(), &|out| out.write_all(p.as_bytes()))?;
         }
     }
-    Ok(zip.finish().map_err(|e| e.to_string())?.into_inner())
+    zip.finish().map_err(|e| words(&e))
+}
+
+/// The layers as zipped shapefiles ([`write_zip`]; the `.prj` for WGS84).
+pub fn zip_layers(layers: &[Layer], wgs84: bool) -> Result<Vec<u8>, String> {
+    let layers: Vec<&dyn Features> = layers.iter().map(|l| l as _).collect();
+    let out = io::Cursor::new(Vec::new());
+    Ok(write_zip(out, &layers, wgs84.then_some(WGS84_PRJ))?.into_inner())
 }
 
 /// Shapefiles: export of the GIS layers (zipped), import of structures.
@@ -598,7 +780,98 @@ impl Importer for Shapefile {
 
 #[cfg(test)]
 mod tests {
+    use std::io::Write as _;
+
     use super::*;
+
+    /// The files of a layer written a feature at a time are those written
+    /// from a whole one in one piece, as before 2026-12-28, to the byte:
+    /// 40 000 points (a table of 21 MB), lines, and nothing at all.
+    #[test]
+    fn a_feature_at_a_time_writes_the_same_zip() {
+        let point = |k: usize| {
+            let x = (k * 7919 % 100_003) as f64 / 7.0;
+            let cells = vec![
+                Cell::Text(format!("S{} é", k % 311)),
+                Cell::Number(x),
+                Cell::Text("a".repeat(k % 300)),
+                Cell::Empty,
+            ];
+            (Geometry::Point([x, 1e6 - x, x / 9.0]), cells)
+        };
+        let line = |k: usize| {
+            let at = |j: usize| [j as f64, k as f64, 0.5];
+            let cells = vec![Cell::Empty, Cell::Number(1e300)];
+            (Geometry::Line((0..k).map(at).collect()), cells)
+        };
+        let layer = |name, features| Layer {
+            name,
+            columns: vec![
+                ("text", Kind::Text),
+                ("number", Kind::Number),
+                ("a longer name", Kind::Text),
+                ("none", Kind::Number),
+            ],
+            features,
+        };
+        let layers = [
+            layer("points", (0..40_000).map(point).collect()),
+            layer("lines", (0..5).map(line).collect()),
+            layer("structures", Vec::new()),
+            layer("wires", Vec::new()),
+        ];
+        let mut zip = zip::ZipWriter::new(io::Cursor::new(Vec::new()));
+        let opts = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated);
+        for l in &layers {
+            // Their lengths and boxes are as the headers say.
+            let (shp, shx) = shp_shx(l).unwrap();
+            let length = |f: &[u8]| i32::from_be_bytes(f[24..28].try_into().unwrap()) as usize * 2;
+            assert_eq!((length(&shp), length(&shx)), (shp.len(), shx.len()));
+            let all = l.features.iter().flat_map(|(g, _)| points_of(g));
+            let b: Vec<u8> = bounds(all).iter().flat_map(|v| v.to_le_bytes()).collect();
+            assert_eq!(shp[36..84], b);
+            assert_eq!(read_shp(&shp).unwrap().len(), l.features.len());
+            let table = dbf(l).unwrap();
+            let (head, row) = dbf_lengths(&fields(l));
+            assert_eq!(table.len(), head + row * l.features.len() + 1);
+            for (ext, bytes) in [
+                ("shp", shp),
+                ("shx", shx),
+                ("dbf", table),
+                ("cpg", b"UTF-8".to_vec()),
+                ("prj", WGS84_PRJ.as_bytes().to_vec()),
+            ] {
+                zip.start_file(format!("{}.{ext}", l.name), opts).unwrap();
+                zip.write_all(&bytes).unwrap();
+            }
+        }
+        let whole = zip.finish().unwrap().into_inner();
+        // (Not the bytes printed.)
+        assert!(zip_layers(&layers, true).unwrap() == whole);
+        // Into a file as into memory.
+        let mut file = tempfile::tempfile().unwrap();
+        let each: Vec<&dyn Features> = layers.iter().map(|l| l as _).collect();
+        write_zip(&mut file, &each, Some(WGS84_PRJ)).unwrap();
+        let mut read = Vec::new();
+        io::Seek::rewind(&mut file).unwrap();
+        file.read_to_end(&mut read).unwrap();
+        assert!(read == whole);
+        // Packed in many pieces: the same files in it.
+        let small = write_zip_by(10_007, io::Cursor::new(Vec::new()), &each, Some(WGS84_PRJ));
+        let unpacked = |zip: &[u8]| -> Vec<(String, Vec<u8>)> {
+            let mut zip = zip::ZipArchive::new(io::Cursor::new(zip)).unwrap();
+            (0..zip.len())
+                .map(|k| {
+                    let mut f = zip.by_index(k).unwrap();
+                    let mut bytes = Vec::new();
+                    f.read_to_end(&mut bytes).unwrap();
+                    (f.name().unwrap().to_string(), bytes)
+                })
+                .collect()
+        };
+        assert!(unpacked(small.unwrap().get_ref()) == unpacked(&whole));
+    }
 
     /// A `.shp` of one record with the given length word and content.
     fn shp_with(words: i32, content: &[u8]) -> Vec<u8> {
@@ -645,7 +918,7 @@ mod tests {
                 })
                 .collect(),
         };
-        let (_, rows) = read_dbf(&dbf(&layer)).unwrap();
+        let (_, rows) = read_dbf(&dbf(&layer).unwrap()).unwrap();
         let read: Vec<&str> = rows.iter().map(|r| r[0].as_str()).collect();
         assert_eq!(read[..3], texts[..3]);
         assert_eq!(read[3], "é".repeat(125) + "…");

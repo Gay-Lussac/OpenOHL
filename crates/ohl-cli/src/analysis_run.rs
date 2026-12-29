@@ -730,6 +730,22 @@ fn write(path: &Path, text: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// [`write`] of what `write` writes, a piece at a time.
+fn write_with(
+    path: &Path,
+    write: impl FnOnce(&mut dyn std::io::Write) -> std::io::Result<()>,
+) -> Result<(), String> {
+    use std::io::Write as _;
+    let all = || {
+        let mut out = std::io::BufWriter::new(std::fs::File::create(path)?);
+        write(&mut out)?;
+        out.flush()
+    };
+    all().map_err(|e: std::io::Error| format!("{}: {e}", path.display()))?;
+    println!("written to {}", path.display());
+    Ok(())
+}
+
 /// The weather cases of `chosen` the galloping parameters apply to (an
 /// error: none).
 pub(crate) fn galloping_cases<'a>(
@@ -1236,7 +1252,9 @@ fn work_sites(
         write(path, &ws::sites_csv(&sites, findings, &names))?;
     }
     if let Some(path) = &a.site_points {
-        write(path, &ws::site_points_csv(&sites, findings, &names))?;
+        write_with(path, |out| {
+            ws::write_site_points_csv(out, &sites, findings, &names)
+        })?;
     }
     if let Some(path) = &a.report {
         use ohl_reports::danger_trees as trees;
@@ -1291,8 +1309,7 @@ fn work_sites(
         questionable,
     });
     if let Some(path) = &a.shapefile {
-        let zip = gis::shapefiles(&layers, &line.crs)?;
-        std::fs::write(path, zip).map_err(|e| format!("{}: {e}", path.display()))?;
+        gis::write_shapefiles(path, &layers, &line.crs)?;
         println!("written to {}", path.display());
     }
     if let Some(path) = &a.kml {
@@ -1302,9 +1319,9 @@ fn work_sites(
             sites.sites.len(),
             questionable.len()
         );
-        let text =
-            gis::kml(&layers, &line.crs, &line.name, &what).map_err(|e| format!("--kml: {e}"))?;
-        write(path, &text)?;
+        gis::write_kml(path, &layers, &line.crs, &line.name, &what)
+            .map_err(|e| format!("--kml: {e}"))?;
+        println!("written to {}", path.display());
     }
     Ok(())
 }

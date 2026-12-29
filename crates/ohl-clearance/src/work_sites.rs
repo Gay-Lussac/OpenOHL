@@ -585,8 +585,20 @@ pub const SITE_POINTS_CSV_HEADER: &str =
 /// Every finding of every site as CSV: a row each, the sites in their
 /// order, the worst finding first.
 pub fn site_points_csv(w: &WorkSites, list: &dyn Findings, names: &[SpanName]) -> String {
-    use std::fmt::Write as _;
-    let mut out = String::from(SITE_POINTS_CSV_HEADER);
+    let mut out = Vec::new();
+    write_site_points_csv(&mut out, w, list, names).expect("written to memory");
+    String::from_utf8(out).expect("text")
+}
+
+/// Writes [`site_points_csv`] to `out`, a finding at a time (2026-12-28: a
+/// row takes some 100 bytes, a run finds millions).
+pub fn write_site_points_csv(
+    out: &mut dyn std::io::Write,
+    w: &WorkSites,
+    list: &dyn Findings,
+    names: &[SpanName],
+) -> std::io::Result<()> {
+    out.write_all(SITE_POINTS_CSV_HEADER.as_bytes())?;
     let m = |v: Option<f64>| v.map_or(String::new(), |m| format!("{m:.3}"));
     let field = ohl_core::text::csv_field;
     for (k, s) in w.sites.iter().enumerate() {
@@ -602,7 +614,7 @@ pub fn site_points_csv(w: &WorkSites, list: &dyn Findings, names: &[SpanName]) -
                     )
                 },
             );
-            let _ = writeln!(
+            writeln!(
                 out,
                 "{},{section},{span},{a},{b},{},{:.3},{:.3},{:.3},{},{}",
                 k + 1,
@@ -612,10 +624,10 @@ pub fn site_points_csv(w: &WorkSites, list: &dyn Findings, names: &[SpanName]) -
                 f.point[2],
                 m(f.grow),
                 m(f.fall),
-            );
+            )?;
         }
     }
-    out
+    Ok(())
 }
 
 #[cfg(test)]

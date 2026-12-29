@@ -347,6 +347,8 @@ fn the_points_are_written_as_when_they_were_held() {
             names: &c.names,
             questionable: &tuples,
         });
+        let layers: Vec<_> = layers.iter().map(|l| gis::held(&**l)).collect();
+        assert_eq!(layers[0].flagged, vec![true; c.findings.len()]);
         assert_eq!(made.layers.unwrap().get(), layers);
     };
     same(&c);
