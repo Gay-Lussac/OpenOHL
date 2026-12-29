@@ -122,3 +122,86 @@ fn tables_frame_benchmark() {
         );
     }
 }
+
+/// An invented line of 20 routes, each with parameters of its own, and `n`
+/// jumpers: one at each tower, from a section ending there to one starting.
+fn with_jumpers(n: usize) -> ohl_line::Line {
+    let mut line = ohl_line::Line::clone(&crate::tests::synthetic().line);
+    let point = |k: usize, set: u32| ohl_line::SectionPoint::new(format!("T{k}"), set);
+    let tower = line.structures[2].clone();
+    line.structures = (0..=n)
+        .map(|k| {
+            let mut s = tower.clone();
+            s.id = format!("T{k}");
+            s.routes = vec![format!("R{}", k * 20 / (n + 1))];
+            s
+        })
+        .collect();
+    let section = line.sections[0].clone();
+    line.sections = (0..n)
+        .map(|k| {
+            let mut s = section.clone();
+            s.id = format!("S{k}");
+            s.points = vec![point(k, 2), point(k + 1, 1)];
+            s
+        })
+        .collect();
+    let mut jumper = line.jumpers[0].clone();
+    (jumper.stiffness_factor, jumper.angle_from_deg) = (None, None);
+    line.jumpers = (1..=n)
+        .map(|k| {
+            let mut j = jumper.clone();
+            j.id = format!("J{k}");
+            j.from = ohl_line::JumperEnd::Wire(point(k, 1));
+            j.to = ohl_line::JumperEnd::Wire(point(k, 2));
+            j
+        })
+        .collect();
+    let own = line.parameters();
+    line.routes = (0..20)
+        .map(|r| {
+            let mut route = ohl_line::Route::new(&format!("R{r}"), &format!("R{r}"));
+            let mut p = own.clone();
+            p.defaults.jumper_exit_angle_deg += f64::from(r);
+            route.parameters = (r > 0).then_some(p);
+            route
+        })
+        .collect();
+    line
+}
+
+/// How long the Jumpers table's rows take on a line with parameters per route,
+/// and the parts that look a jumper up: `cargo test --profile bench-fast
+/// -p ohl-app --bin ohl-design jumpers_table_rows -- --ignored --nocapture`.
+#[test]
+#[ignore = "measurement: run optimised with --ignored --nocapture"]
+fn jumpers_table_rows() {
+    let ms = |t: std::time::Instant| t.elapsed().as_secs_f64() * 1e3;
+    for n in [5_000, 15_000, 45_000] {
+        let mut m = crate::tests::synthetic();
+        m.line = with_jumpers(n).into();
+        let t = std::time::Instant::now();
+        std::hint::black_box(m.jumper_defaults(&m.line.jumpers[0]));
+        let sets = ms(t);
+        let t = std::time::Instant::now();
+        assert_eq!(TableKind::Jumpers.rows(&m, 0).len(), n);
+        let rows = ms(t);
+        let defaults = || {
+            let t = std::time::Instant::now();
+            for j in &m.line.jumpers {
+                std::hint::black_box(m.jumper_defaults(j));
+            }
+            ms(t)
+        };
+        let (within, outside) = (m.line_indexed(defaults), defaults());
+        let t = std::time::Instant::now();
+        for j in &m.line.jumpers {
+            std::hint::black_box(m.line.jumper_wire(&j.id));
+        }
+        println!(
+            "{n} jumpers: the rows {rows:.0} ms; of them the routes' values {within:.1} ms (outside \
+             the lookups {outside:.0} ms), the wires {:.0} ms; the sets made once {sets:.1} ms",
+            ms(t)
+        );
+    }
+}

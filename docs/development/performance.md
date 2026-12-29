@@ -7148,3 +7148,18 @@ Apple M1 Max, other builds running (load 14 to 24 before; 20 to 60 after, two ru
 - **The time no longer grows with the sets**: about that of one set, whatever their number. Before, 5 sets took 72 % of positions and ground check, 20 sets 91 %.
 - **Read with care:** the runs after were on a busier computer. The row with one set is the same code before and after, and took twice as long.
 - **Making the sets ready** (once per run) takes 4 ms with 5 sets and 10 ms with 20.
+
+### The rows of the Jumpers table (2026-12-29)
+
+The table shows a jumper's stiffness factor and angles as its route has them. Measured on an invented line of 20 routes, 19 of them with parameters of their
+own, a jumper at each tower (`cargo test --profile bench-fast -p ohl-app --bin ohl-design jumpers_table_rows -- --ignored --nocapture`; Apple M1 Max, other
+builds running, load 10 to 40):
+
+| Jumpers | The rows, each time they are made | Of them the routes' values | Of them the wire types | The routes' sets, once per change of the line |
+|---|---|---|---|---|
+| 5 000 | 38 ms | 0.8 ms | 22 ms | 27 ms |
+| 15 000 | 225 ms | 3.1 ms | 166 ms | 100 ms |
+| 45 000 | 2 876 ms | 10 ms | 2 616 ms | 323 ms |
+
+The routes' values grow with the number of jumpers. The wire types grow with its square: each row looks its jumper up from the first on
+(`Line::jumper_wire`); not changed yet.
