@@ -198,7 +198,10 @@ impl StringChecksWindow {
                         own_pull.add(&line, &library, case, &case.name, results.iter().flatten());
                         let (mut shapes, failed) = on.exact_of(&line, results);
                         notes.extend(failed.into_iter().map(|(id, e)| {
-                            format!("\"{label}\"{what}: section {id} not solved: {e}")
+                            format!(
+                                "{}: \"{label}\"{what}: section {id} not solved: {e}",
+                                ohl_clearance::not_checked::MARK
+                            )
                         }));
                         if !on.reads_targets() {
                             shapes.retain(|s| on.checks(&s.section));

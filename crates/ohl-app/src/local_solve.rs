@@ -204,7 +204,8 @@ impl Local {
     /// The sections of `line` (the check's line, [`Local::line`], or one
     /// made from it: by a calculation) solved in `case` (as
     /// [`ohl_line::solve::solve_line_memo_default`], from the memo when
-    /// solved so before), timed.
+    /// solved so before), timed. One that lost some of its wire counts as not
+    /// solved ([`ohl_loads::implausible`]).
     pub fn sections(
         &self,
         line: &Line,
@@ -213,6 +214,7 @@ impl Local {
     ) -> Vec<Result<ohl_line::solve::SectionShape, ohl_line::LineError>> {
         let t = Instant::now();
         let r = ohl_line::solve::solve_line_memo_default(line, library, case);
+        let r = ohl_loads::implausible::as_solved(line, library, case, r);
         self.count(t.elapsed());
         r
     }

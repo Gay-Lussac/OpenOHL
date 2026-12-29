@@ -255,7 +255,10 @@ impl WireTensionsWindow {
                      what: &str| {
                         let (mut shapes, failed) = on.exact_of(&line, results);
                         notes.extend(failed.into_iter().map(|(id, e)| {
-                            format!("\"{label}\"{what}: section {id} not solved: {e}")
+                            format!(
+                                "{}: \"{label}\"{what}: section {id} not solved: {e}",
+                                ohl_clearance::not_checked::MARK
+                            )
                         }));
                         shapes.retain(|s| on.checks(&s.section));
                         shapes

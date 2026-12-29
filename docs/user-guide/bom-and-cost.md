@@ -160,7 +160,7 @@ To group the wire into drums, the bill lists the cut length of each section (one
 | Per wire [m] | The cut length of one wire: the sum of the section's span lengths ([What is counted](#what-is-counted)). |
 | Total [m] | Per wire × wires. |
 | At [°C] | The temperature the cut lengths are at (the section's stringing condition). |
-| Method | `given` (clipped in), `stringing` (sagged to the section's condition), `chord (estimate)` (the section could not be solved: its chords, shorter than the wire; also in the notes); a jumper `given` or `chord and sag`. |
+| Method | `given` (clipped in), `stringing` (sagged to the section's condition), `simplified` (the section is [too slack for its suspension clamps](terrain.md#a-section-too-slack-for-its-suspension-clamps): sagged with one horizontal tension in every span, so that all its wire is counted — the total is right, the share of each span not exact; also in the notes), `chord (estimate)` (the section could not be solved: its chords, shorter than the wire; also in the notes); a jumper `given` or `chord and sag`. |
 
 The totals per wire type and role follow: the sum of the section totals (or jumper totals) in the line's order, the same number as the bill's `wire` line.
 

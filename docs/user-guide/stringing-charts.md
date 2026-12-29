@@ -93,6 +93,10 @@ hold how every column is defined, each state in words, the sections not
 made and the warnings of the sagging (a section clipped in, a wire in
 compression…).
 
+A section [too slack for its suspension clamps](terrain.md#a-section-too-slack-for-its-suspension-clamps) has no
+chart (since 2026-12-29): the tensions and sags would be those of less wire
+than it is strung with.
+
 **Sections** lists one row per section: its circuit, phase, wire, the
 number of spans, the ruling span, the first state's horizontal tension
 in the first span at the lowest temperature and its largest sag at the
@@ -134,7 +138,8 @@ clipping temperatures the section's stringing temperature.
 
 Each section of the pull is taken as sagged and dead-ended on its own,
 then clipped in: its offsets are its Sagging panel's. A pull with
-sections of different wires is refused; differing tensions or a section
+sections of different wires is refused, and so is one with a section
+[too slack for its suspension clamps](terrain.md#a-section-too-slack-for-its-suspension-clamps); differing tensions or a section
 already clipped in are said.
 
 ### The offsets

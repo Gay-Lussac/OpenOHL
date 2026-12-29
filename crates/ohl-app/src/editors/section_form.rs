@@ -241,7 +241,9 @@ impl SectionForm {
     }
 
     /// Clips in: each span's unstressed length at the condition, on the
-    /// current geometry.
+    /// current geometry. Refused where they are less wire than the section
+    /// is strung with ([`ohl_loads::implausible`]): clipped in, nothing would
+    /// tell it any more.
     pub fn clip_in(&mut self, model: &Model) -> Result<(), String> {
         if self.stringing.clipped() {
             return Ok(());
@@ -251,8 +253,8 @@ impl SectionForm {
             .get(&self.cable)
             .ok_or_else(|| format!("wire type {} is not in the wire library", self.cable))?;
         let section = self.section(None)?;
-        let (lengths, temperature) = ohl_line::solve::clip_lengths(&model.line, &section, cable)
-            .map_err(|e| e.to_string())?;
+        let (lengths, temperature) =
+            ohl_loads::implausible::Strung::of(&model.line).clip_lengths(&section, cable)?;
         self.stringing = Stringing::UnstressedLengths {
             lengths,
             temperature,

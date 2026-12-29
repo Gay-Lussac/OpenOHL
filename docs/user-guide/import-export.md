@@ -218,7 +218,7 @@ with the import (a file of the same name as one the export holds
 replaces it), and the reader's notes list each one. They are added
 before *clip in*, which needs the wire types.
 
-**Clip in** (`--clip-in`, or the window's tick): sections the reader left in the blocks are clipped in at their stringing condition, so each span keeps its length — as programs that sag a section with a ruling span and then solve it with fixed lengths do.
+**Clip in** (`--clip-in`, or the window's tick): sections the reader left in the blocks are clipped in at their stringing condition, so each span keeps its length — as programs that sag a section with a ruling span and then solve it with fixed lengths do. A section [too slack for its suspension clamps](terrain.md#a-section-too-slack-for-its-suspension-clamps) stays in the blocks and is named (since 2026-12-29).
 
 **Safe mode** (2026-10-27; built, in active development, not approved yet): an export with faults is imported as far as it reads, never refused for one fault, and every fault is said in the notes as a `warning:` — check them, things may be missing or need mending:
 

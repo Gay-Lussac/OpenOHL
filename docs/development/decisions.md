@@ -24,6 +24,43 @@ Built, in active development (not approved yet). [Theory](../theory/ice-shedding
 - **Every span shedding keeps 2**: no factor of this size covers it. In the window a factor left at its default follows the choice of the
   spans shedding.
 
+## 2026-12-29 (a section that lost some of its wire: said in the views, the loads and the charts too)
+
+Built, in active development (not approved yet). [Guide](../user-guide/terrain.md#a-section-too-slack-for-its-suspension-clamps). No file format
+changes. No result changes but for sections that lost wire.
+
+- **What each place showed** for such a section, on the example line's first section strung with 2 000 N at 15 °C (230 of its 1 613 m of wire missing),
+  beside *Simplified (equal H)*, which has it all; ice: 20 mm at −5 °C:
+
+| Place | Shown before | With all its wire | Unsafe? |
+|---|---|---|---|
+| 3D view, plan, profile (15 °C) | lowest point at 450.0 m | 401.7 m | yes: drawn 48 m too high |
+| Sections table (15 °C) | H 3.33 kN, largest sag 78.0 m | 2.00 kN, 126.3 m | yes: sag too small |
+| Bill of materials | 1 383 m per wire | 1 613 m | 230 m too little wire ordered |
+| Stringing chart (15 °C, in the blocks) | largest sag 77.0 m, 5 waves in 48.9 s | 125.8 m, 64.5 s | yes: another wire than the one checked elsewhere |
+| Clipping offsets | up to 0.39 m | under 0.01 m | wrong marks on the wire |
+| Clipping in | 1 383 m fixed as its lengths | 1 613 m | yes: every later result wrong, and nothing could tell |
+| String checks (ice) | 16.1 kN in the string at T2; swing at T3 20.6° | 18.6 kN; 10.5° | yes for the load (−13 %); the swing too large |
+| Wire tensions (ice) | 11.8 kN | 11.0 kN | not here: too large |
+| Structure loads (ice), also in OHL-Structure | T1 7.03 kN, T2 16.6 kN down; 8.96 kN pull at T1 | 8.25 kN, 19.0 kN; 5.40 kN | yes for the vertical loads (−15, −13 %); the pull too large |
+
+- **Now every place takes the answer from one function** (`ohl_loads::implausible`): the section is *not solved* in that weather case, and what
+  already happens to a section not solved happens to it: dashed red in the views, with the jumpers on it, *not solved* in the Sections table,
+  NOT CHECKED in the string and tension checks, its structures incomplete in the loads, also in OHL-Structure.
+- **Any section not solved** now takes the green from the windows *String checks* and *Wire tensions*: their note had no NOT CHECKED (the
+  command line's had it).
+- **Clipping in is refused** in the section window, the Sections table and an import. With the lengths fixed so, the missing wire could never be told again.
+- **The bill of materials keeps counting**, with all the wire strung: by the simplified model (one horizontal tension), said in a note. The total
+  is right, the share of each span not exact. A drum ordered by the lossy solve would have been too short.
+- **A sagging table is compared with that of the simplified model** at the same temperature, and at the temperature of clipping in.
+- **Broken wires, NOT ON THE SAFE SIDE:** where the whole phase is broken in a span, how much wire the others should hold is not known. Wire missing at the
+  stringing condition is found, wire lost in that case alone is not. The same weather case without the broken wire names the section.
+- **With the structures' own stiffness** such a section's values are left out as well; the structures' deflection still has its pull and weight, which is
+  said in the reference state's notes, NOT ON THE SAFE SIDE.
+- **What it costs:** nothing that can be measured. The loads of an invented line of 20 routes (360 sections, 300 jumpers) took 0.33 to 0.36 s with one set of
+  parameters and 1.24 s with 20, before 0.32 to 0.36 and 1.23 s, with the same results to the last bit. A section is looked at once per weather case, by its shape;
+  only one hanging by more than a tenth of a span's length has its wire added up. Nothing is solved twice. A sagging table is made once more, by the simplified model, for such a section alone.
+
 ## 2026-12-29 (three more limits on what is typed or read)
 
 Built, in active development (not approved yet). No result changes.
@@ -311,8 +348,9 @@ changes. No result changes but for the sections named below.
   the solved shape; on a span of 330 m some 5 cm of 78 m of sag).
 - **What it costs:** a pass over the solved points. Only a section with a span hanging more than a tenth of its length is looked at closely (the
   least with the fault: 0.20; the most on the 436 sections: 0.064).
-- **Left out, NOT ON THE SAFE SIDE:** the 3D view, the Sections table, the bill of materials, the stringing charts, clipping in, the string and
-  tension checks and the loads for the structures take such a wire as solved and do not say so. The solver itself was not changed.
+- **Left out then:** the 3D view, the Sections table, the bill of materials, the stringing charts, clipping in, the string and
+  tension checks and the loads for the structures: done the same day, see the entry above (*said in the views, the loads and the charts too*).
+  The solver itself was not changed.
 
 ## 2026-12-29 (a jumper's own pull missing in the loads: said, with its size)
 

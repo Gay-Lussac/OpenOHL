@@ -487,7 +487,7 @@ impl Solved {
     /// Solves `line` in `case`.
     pub fn new(line: &Line, library: &ohl_cables::Library, case: WeatherCase) -> Self {
         let live = ohl_line::incremental::SolvedLine::solve(line, library, &case);
-        Self::from_live(line, case, live)
+        Self::from_live(line, library, case, live)
     }
 
     /// What did not solve in it ([`Solved::failed`]): the section's or
@@ -505,7 +505,7 @@ impl Solved {
     /// solution bit for bit; never the model's cases updated edit by edit).
     pub fn new_memo(line: &Line, library: &ohl_cables::Library, case: WeatherCase) -> Self {
         let live = ohl_line::incremental::SolvedLine::solve_memo(line, library, &case);
-        Self::from_live(line, case, live)
+        Self::from_live(line, library, case, live)
     }
 
     /// A new solution of the same case replacing `old`: the sections not
@@ -579,6 +579,7 @@ impl Solved {
     /// The shapes, failures and bundles of a solution of the whole line.
     pub fn from_live(
         line: &Line,
+        library: &ohl_cables::Library,
         case: WeatherCase,
         live: ohl_line::incremental::SolvedLine,
     ) -> Self {
@@ -596,17 +597,22 @@ impl Solved {
             asked: Default::default(),
             serial: 0,
         };
-        s.refresh(line);
+        s.refresh(line, library);
         s
     }
 
     /// The solutions taken from the case's solved line (the line's lookups
     /// open: the bundles look up each jumper's section, O42).
-    fn refresh(&mut self, line: &Line) {
-        ohl_line::lookups::indexed(line, None, || self.refresh_indexed(line));
+    ///
+    /// A section that lost some of its wire in the solve counts as not solved
+    /// ([`ohl_loads::implausible`], 2026-12-29), with the jumpers on it: it is
+    /// drawn dashed red, has no values, and every check that takes the views'
+    /// solution leaves it out and says so.
+    fn refresh(&mut self, line: &Line, library: &ohl_cables::Library) {
+        ohl_line::lookups::indexed(line, None, || self.refresh_indexed(line, library));
     }
 
-    fn refresh_indexed(&mut self, line: &Line) {
+    fn refresh_indexed(&mut self, line: &Line, library: &ohl_cables::Library) {
         self.serial = next_serial();
         // On a part: its exact sections and jumpers only (the others of
         // the part were solved without all they read).
@@ -620,29 +626,47 @@ impl Solved {
         }
         self.shapes = self.live.shapes(line);
         self.shapes.retain(|s| section(&s.section));
+        let mut lost: std::collections::BTreeMap<String, String> = Default::default();
+        self.shapes.retain(|s| {
+            let why = line
+                .section_by_id(&s.section)
+                .and_then(|of| ohl_loads::implausible::section(line, of, library, &self.case, s));
+            let real = why.is_none();
+            lost.extend(why.map(|why| (s.section.clone(), why)));
+            real
+        });
         let mut results = self.live.results(line);
         results.retain(|(id, _)| section(id));
         self.unsolved = results
             .iter()
-            .filter_map(|(id, r)| r.as_ref().err().map(|e| ((*id).to_owned(), e.to_string())))
+            .filter_map(|(id, r)| {
+                let why = r.as_ref().err().map(ToString::to_string);
+                Some(((*id).to_owned(), why.or_else(|| lost.get(*id).cloned())?))
+            })
             .collect();
+        let lost = lost.keys().map(String::as_str).collect();
+        let hanging = ohl_loads::implausible::jumpers_on(line, &lost);
         self.last_solved = self
             .unsolved
             .iter()
             .filter_map(|(id, _)| before.remove(id).map(|shape| (id.clone(), shape)))
             .collect();
         self.jumpers = self.live.jumper_shapes(line);
-        self.jumpers.retain(|j| jumper(&j.jumper));
-        self.failed = results
-            .iter()
-            .filter_map(|(id, r)| r.as_ref().err().map(|e| format!("{id}: {e}")))
+        self.jumpers
+            .retain(|j| jumper(&j.jumper) && !hanging.contains_key(&j.jumper));
+        self.failed = (self.unsolved.iter())
+            .map(|(id, why)| format!("{id}: {why}"))
             .collect();
         self.failed.extend(
             self.live
                 .jumper_results(line)
                 .into_iter()
                 .filter(|(id, _)| jumper(id))
-                .filter_map(|(id, r)| r.as_ref().err().map(|e| format!("{id}: {e}"))),
+                .filter_map(|(id, r)| {
+                    let why = r.as_ref().err().map(ToString::to_string);
+                    let why = why.or_else(|| hanging.get(id).cloned())?;
+                    Some(format!("{id}: {why}"))
+                }),
         );
         self.bundles = ohl_line::bundles::BundleLines::new(line, &self.shapes, &self.jumpers);
     }
@@ -730,7 +754,7 @@ impl Solved {
         // (O42).
         ohl_line::lookups::indexed(on, Some(library), || {
             let u = std::sync::Arc::make_mut(&mut self.live).update(on, library, &dirty);
-            self.refresh(on);
+            self.refresh(on, library);
             u.solved
         })
     }

@@ -230,6 +230,7 @@ fn local_resolve_timing() {
         }
         let mut solved = model::Solved::from_live(
             &line,
+            &library,
             model.cases[k].case.clone(),
             ohl_line::incremental::SolvedLine::solve(&line, &library, &model.cases[k].case),
         );

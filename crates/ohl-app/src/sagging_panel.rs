@@ -10,7 +10,8 @@
 //! model, initial state, bare, still air).
 
 use eframe::egui;
-use ohl_line::sagging::{SaggingOptions, SaggingTable, sagging_table};
+use ohl_line::sagging::{SaggingOptions, SaggingTable};
+use ohl_loads::implausible::sagging_table;
 
 use crate::model::Model;
 
@@ -130,8 +131,7 @@ pub fn ui(ui: &mut egui::Ui, model: &Model, id: &str, stringing_temperature: f64
                         &ohl_core::budget::Budget::new()
                             .max_iterations(200)
                             .time_limit(std::time::Duration::from_secs(60)),
-                    )
-                    .map_err(|e| e.to_string()),
+                    ),
                 });
             }
             match &panel.result {

@@ -22,7 +22,8 @@ all cases without them).
 
 **Sections that do not solve.** A section or jumper that does not solve in
 a weather or load case is left out of what is computed from it there, and
-said so: the clearance checks list it as not solved; the structure loads
+said so (a section [too slack for its suspension clamps](terrain.md#a-section-too-slack-for-its-suspension-clamps)
+is one of them): the clearance checks list it as not solved; the structure loads
 and usage of every structure it ends at or hangs on are marked
 **incomplete** in that case — "not checked", never a pass (see
 [Incomplete structures](loads.md#structure-usage-capacity-checks)), also

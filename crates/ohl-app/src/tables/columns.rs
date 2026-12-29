@@ -225,13 +225,13 @@ pub(super) const SECTIONS: &[Column] = &[
         "H kN",
         65.0,
         Yes,
-        "horizontal tension of the first span in each display case (\"above RTS\" where a span's tension at its most tensioned support exceeds the wire's rated tensile strength) — type a target (one number: in the first display case): the condition giving it is found",
+        "horizontal tension of the first span in each display case (\"above RTS\" where a span's tension at its most tensioned support exceeds the wire's rated tensile strength; \"not solved\": Properties of its spans says why) — type a target (one number: in the first display case): the condition giving it is found",
     ),
     (
         "max sag m",
         75.0,
         Yes,
-        "largest sag of its spans in each display case — type a target (one number: in the first display case): the condition giving it is found",
+        "largest sag of its spans in each display case (\"not solved\": Properties of its spans says why) — type a target (one number: in the first display case): the condition giving it is found",
     ),
     (
         "calculation",

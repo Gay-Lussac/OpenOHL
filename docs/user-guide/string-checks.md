@@ -113,7 +113,9 @@ factor ([theory › Load](../theory/string-checks.md#load)). Ratings
 stated as **design values** are compared as given and raise no such
 line.
 What is **NOT CHECKED** or not on the safe side, in red
-([always in sight](desktop-app.md#red-notes-are-always-in-sight)). The other
+([always in sight](desktop-app.md#red-notes-are-always-in-sight)): a section not solved in a
+case, for one, also where it is [too slack for its suspension clamps](terrain.md#a-section-too-slack-for-its-suspension-clamps);
+its strings have no row, and the result is not green. The other
 **notes**, folded: a rule's strength factor where it gives one, the strings without a maximum load or swing limits,
 the posts without ratings, a rule none of whose cases is solved, and at
 calculation level 3 the level, the structures taken rigid and the largest

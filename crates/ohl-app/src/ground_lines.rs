@@ -573,7 +573,7 @@ fn bring_up_to_date(
                     .collect();
             let mut live = ohl_line::incremental::SolvedLine::clone(&s.live);
             live.update(line, library, &dirty);
-            Solved::from_live(line, case, live)
+            Solved::from_live(line, library, case, live)
         }
         None => Solved::new(line, library, case),
     }

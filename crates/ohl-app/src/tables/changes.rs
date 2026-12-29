@@ -1165,13 +1165,21 @@ pub(super) fn reach_target(
     let old = model.line.sections.iter().find(|s| s.id == form.id);
     let own = old.and_then(|s| model.line.for_section_alone(s));
     let line = own.as_deref().unwrap_or(&model.line);
+    // One that is no solution because it lost some of its wire
+    // ([`ohl_loads::implausible`]) is slacker than any that is: endlessly.
     let mut eval = |v: f64| -> Result<f64, String> {
         set(form, v);
-        let shape = ohl_line::solve::solve_one(line, &form.section(old)?, &model.library, weather)
+        let section = form.section(old)?;
+        let shape = ohl_line::solve::solve_one(line, &section, &model.library, weather)
             .map_err(|e| e.to_string())?;
-        Ok(match measure {
-            Measure::Tension => shape.spans.first().map_or(0.0, |s| s.horizontal_tension) / 1000.0,
-            Measure::Sag => shape.spans.iter().map(|s| s.sag).fold(0.0, f64::max),
+        let lost = ohl_loads::implausible::section(line, &section, &model.library, weather, &shape);
+        Ok(match (measure, lost) {
+            (Measure::Tension, Some(_)) => f64::NEG_INFINITY,
+            (Measure::Sag, Some(_)) => f64::INFINITY,
+            (Measure::Tension, None) => {
+                shape.spans.first().map_or(0.0, |s| s.horizontal_tension) / 1000.0
+            }
+            (Measure::Sag, None) => shape.spans.iter().map(|s| s.sag).fold(0.0, f64::max),
         })
     };
     // Tension condition: tension rises, sag falls with it; sag condition:
@@ -1180,30 +1188,47 @@ pub(super) fn reach_target(
     let (mut lo, mut hi) = (start / 1.5, start * 1.5);
     let below = |r: f64| if rising { r < target } else { r > target };
     let mut steps = 0;
-    while !below(eval(lo)?) {
+    let mut at_lo = eval(lo)?;
+    while !below(at_lo) {
         steps += 1;
         lo /= 2.0;
         if steps > 30 {
             return Err(format!("{name}: no condition gives {target}"));
         }
+        at_lo = eval(lo)?;
     }
-    while below(eval(hi)?) {
+    let mut at_hi = eval(hi)?;
+    while below(at_hi) {
         steps += 1;
         hi *= 2.0;
         if steps > 30 {
             return Err(format!("{name}: no condition gives {target}"));
         }
+        at_hi = eval(hi)?;
     }
     for _ in 0..60 {
         let mid = 0.5 * (lo + hi);
-        if below(eval(mid)?) {
-            lo = mid;
+        let at_mid = eval(mid)?;
+        if below(at_mid) {
+            (lo, at_lo) = (mid, at_mid);
         } else {
-            hi = mid;
+            (hi, at_hi) = (mid, at_mid);
         }
         if hi - lo < 1e-6 * hi {
             break;
         }
+    }
+    // The target is slacker than the slackest with a solution.
+    let ends = [at_lo, at_hi];
+    if let (true, Some(slackest)) = (
+        ends.iter().any(|r| r.is_infinite()),
+        ends.iter().find(|r| r.is_finite()),
+    ) {
+        return Err(format!(
+            "{name}: {target} is not reached: so slack a wire is not solved rolling over its \
+             suspension clamps, the slackest here has {slackest:.2}. Calculation options › \
+             Sections in the blocks › Simplified (equal H) solves slacker ones"
+        ));
     }
     let v = 0.5 * (lo + hi);
     // Rounded: 1 N, 1 mm.

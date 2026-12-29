@@ -251,7 +251,9 @@ On the safe side (theory, [Wire tensions](../theory/wire-tensions.md)):
 Not checked, and said in the notes each time:
 
 - a **wire type without an RTS** with a factor rule;
-- a **section not solved** in a case;
+- a **section not solved** in a case, also where it is
+  [too slack for its suspension clamps](terrain.md#a-section-too-slack-for-its-suspension-clamps)
+  (in red, so the result is not green; before 2026-12-29 it could be);
 - a **rule none of whose cases is solved**, or a rule without a valid
   limit.
 

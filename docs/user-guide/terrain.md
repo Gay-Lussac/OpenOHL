@@ -845,7 +845,8 @@ example line every tension from 150 to 3 200 N gave the same wire, at some
 The check names the section, how much wire is missing, what was typed and the
 tensions it was solved with (*no usable solution: … of its … of wire are
 missing in it*). Look at the tension or sag typed first (**Project ›
-Sections**). If the section really hangs so slack, **Project › Criteria ›
+Sections**): with 1 000 N the example's first
+section would hang lower than its spans are long, and is not solved either way. If the section really hangs so slack, **Project › Criteria ›
 Calculation options › Sections in the blocks › Simplified (equal H)** solves
 it as strung ([what that leaves
 out](calculation-options.md#sections-in-the-blocks)).
@@ -854,13 +855,27 @@ A tension other than the one typed is no error in itself: over the suspension
 clamps the spans' horizontal tensions differ from it by some percent on uneven
 ground.
 
-**NOT ON THE SAFE SIDE: what does not look at it yet.** The checks on ground,
-points and wires, the zones, the danger trees, the temperature limit, the
-internal clearances, the fields and checks on a network, `ohl line` and the
-line summary do. The 3D view, the Sections table, the bill of materials, the
-stringing charts, clipping in, the string and tension checks and the loads for
-the structures still take such a wire as solved, and do not say so. Run a
-clearance check or the line summary first.
+Every check on ground, points and wires, the zones, the danger trees, the
+temperature limit, the internal clearances, the fields and checks on a
+network, `ohl line` and the line summary say so. So do:
+
+| Where | Such a section |
+|---|---|
+| 3D view, plan, profile and the sheets drawn from them | drawn **dashed red** as every section not solved, with the reason; the jumpers on it are not solved either |
+| Sections table | **H [kN]** and **max sag [m]** read *not solved*; a target typed there that only such a wire would meet is refused |
+| String checks, wire tensions | no row of it; a red note **NOT CHECKED** with the reason, so the result is never green |
+| Structure loads | no load of it; its structures are **incomplete** in that case, also in what is sent to OHL-Structure |
+| Stringing chart, clipping offsets, Sagging panel | not made for it, with the reason |
+| Clipping in (section window, Sections table, import) | refused, with the reason: with its lengths fixed so, nothing could tell the missing wire any more |
+| Bill of materials | counted with all the wire it is strung with, by *Simplified (equal H)*, said in a note |
+
+**NOT ON THE SAFE SIDE: with a broken wire, wire lost in that case alone is
+not found.** *Left out:* where a load case breaks the whole phase in a span,
+how much wire the other spans should hold is not known; only wire missing
+already at the stringing condition is found. *Why it can be unsafe:* the loads
+of a section that loses wire under that case's ice alone are too small. *What
+makes it safe:* run the same weather case without the broken wire too, which
+names the section, or solve it with *Simplified (equal H)*.
 
 ## Survey files
 

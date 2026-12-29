@@ -77,6 +77,7 @@ mod server_tiles;
 mod session_edits;
 mod sheet_annotations;
 mod sheet_tables;
+mod slack_section;
 mod snap_marker;
 mod staking_legs;
 mod string_assemblies;

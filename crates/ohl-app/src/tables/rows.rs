@@ -394,11 +394,21 @@ impl TableKind {
                         ohl_line::StrungAt::Initial => condition,
                         held => format!("{condition}, {}", held.label()),
                     };
-                    let shapes: Vec<&ohl_line::solve::SectionShape> = model
+                    // Per case its shape; none: not solved in it (Properties
+                    // of its spans says why).
+                    let in_cases: Vec<Option<&ohl_line::solve::SectionShape>> = model
                         .section_cases(&s.id, case)
                         .into_iter()
-                        .filter_map(|k| shapes_of.shape(k, &s.id))
+                        .filter_map(|k| {
+                            let shape = shapes_of.shape(k, &s.id);
+                            let failed = || {
+                                (model.solved(k))
+                                    .is_some_and(|c| c.unsolved.iter().any(|(id, _)| *id == s.id))
+                            };
+                            (shape.is_some() || failed()).then_some(shape)
+                        })
                         .collect();
+                    let shapes = || in_cases.iter().flatten();
                     Row {
                         defaulted: Vec::new(),
                         key: s.id.clone(),
@@ -433,9 +443,12 @@ impl TableKind {
                             // One value per display case; a case where a
                             // span's tension exceeds the wire's RTS says so
                             // (decided 2026-10-22).
-                            shapes
+                            in_cases
                                 .iter()
                                 .filter_map(|x| {
+                                    let Some(x) = x else {
+                                        return Some(NOT_SOLVED.to_owned());
+                                    };
                                     let sp = x.spans.first()?;
                                     let over = if ohl_line::solve::above_rts(x) {
                                         " (above RTS)"
@@ -446,9 +459,13 @@ impl TableKind {
                                 })
                                 .collect::<Vec<_>>()
                                 .join(" / "),
-                            shapes
+                            in_cases
                                 .iter()
-                                .map(|x| f(x.spans.iter().map(|sp| sp.sag).fold(0.0, f64::max), 3))
+                                .map(|x| {
+                                    x.map_or(NOT_SOLVED.to_owned(), |x| {
+                                        f(x.spans.iter().map(|sp| sp.sag).fold(0.0, f64::max), 3)
+                                    })
+                                })
                                 .collect::<Vec<_>>()
                                 .join(" / "),
                             s.calculation.label().to_owned(),
@@ -456,7 +473,7 @@ impl TableKind {
                             // the default past the knee in a case drawn.
                             crate::wire_models::cell(
                                 crate::wire_models::model_of(model, &s.cable),
-                                shapes.iter().any(|x| {
+                                shapes().any(|x| {
                                     x.flags.iter().any(|f| crate::wire_models::is_past_knee(f))
                                 }),
                             ),
@@ -922,6 +939,10 @@ pub(crate) fn is_dead_end(
         .is_some_and(|set| ends.contains(&(structure.id.as_str(), set)));
     at_end || structure.strings_to(wire).any(|x| x.strain)
 }
+
+/// What the Sections table has for a value of a section in a weather case it
+/// is not solved in.
+const NOT_SOLVED: &str = "not solved";
 
 /// Each drawn case's solved shapes by section ([`Model::solved`]), each
 /// case's made when first asked: the first shape of a section, as a

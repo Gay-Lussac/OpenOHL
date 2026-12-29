@@ -109,6 +109,9 @@ span (simplified: equal H)*). The columns:
 | target below | m | where to set the target, below the ahead clamp |
 | clip offset | m | at the structure ahead, along the unstressed wire, positive into the next span |
 
+No table is given for a section [too slack for its suspension clamps](terrain.md#a-section-too-slack-for-its-suspension-clamps)
+(since 2026-12-29); the reason stands in its place.
+
 The note under the table repeats the definitions. The table scrolls.
 What each output means and its formula: [What is given](#what-is-given)
 above and the [theory](../theory/sagtension.md#sagging-outputs).
