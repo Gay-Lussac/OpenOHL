@@ -425,6 +425,7 @@ impl<'a> ManyPlaced<'a> {
             Default::default(),
             Some(made),
             r.problem.as_deref(),
+            &r.place.values.library_cases,
         )
     }
 

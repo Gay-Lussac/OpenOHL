@@ -82,6 +82,12 @@ Each word means one thing, everywhere in OpenOHL.
 | OHL-Structure: **Load table**, **Line loads** | Every row the cases give, and what the line sent, per point and case. Type values over the table here. |
 | OHL-Structure: **FE results** | The solve and the checks of every case of the table. |
 
+**What the line's loads leave out comes along** with a case, in its description. Since
+2026-12-29 the jumpers of this place whose own pull is missing in its loads are also
+said with the results in OHL-Structure, with those of a design code's load cases and
+with the loads on the foundation, NOT ON THE SAFE SIDE
+([why](../theory/jumpers.md#where-the-own-pull-is-missing)).
+
 ## Where the factors are applied
 
 - **A library case:** its vertical, transverse and longitudinal factors

@@ -554,3 +554,53 @@ fn snow_left_out_comes_with_the_case_and_stands_on_its_result() {
     assert!(!recipes[0].structure.as_ref().unwrap().snow.is_empty());
     assert_eq!(said(&recipes, &values), 0);
 }
+
+/// A taut jumper between two points fixed to T2: that its own pull is missing in
+/// the loads of T2 comes along with every case of T2, once, in the same words with the largest size of them (2026-12-29),
+/// and with none of T6. Not with the jumpers' own pull.
+#[test]
+fn a_jumpers_missing_pull_comes_along_with_the_cases_of_its_structure() {
+    let (mut line, library, weather) = example();
+    let t2 = line.structures.iter_mut().find(|s| s.id == "T2").unwrap();
+    let [x, y, z] = t2.position;
+    for (label, set, x) in [("X1", 90, x), ("X2", 91, x + 4.0)] {
+        t2.wires.push(ohl_line::WirePoint {
+            description: Default::default(),
+            label: label.into(),
+            position: [x, y, z + 15.0],
+            set: Some(set),
+            weight: 0.0,
+        });
+    }
+    let mut jumper = line.jumpers[0].clone();
+    jumper.id = "J-T2".into();
+    (jumper.length, jumper.sag) = (Some(3.99), None);
+    jumper.from = ohl_line::JumperEnd::Wire(ohl_line::SectionPoint::new("T2", 90));
+    jumper.to = ohl_line::JumperEnd::Wire(ohl_line::SectionPoint::new("T2", 91));
+    line.jumpers.push(jumper);
+    line.validate().unwrap();
+    let cases: Vec<ohl_loads::LoadCase> = ["everyday", "high wind"]
+        .map(ohl_loads::LoadCase::from_weather)
+        .into();
+    let said = |line: &Line, structure: &str| -> Vec<Vec<String>> {
+        let cases = structure_cases(&weather, &cases);
+        let budget = ohl_loads::default_budget();
+        let sent = structure_case_loads(line, &library, cases, &budget).unwrap();
+        let v = placed_values_with(&sent, line, structure, "invented");
+        assert_eq!(v.library_cases.len(), 2);
+        let each = (v.library_cases.iter()).map(std::slice::from_ref);
+        each.map(ohl_structure_link::own_pull_missing).collect()
+    };
+    let at = said(&line, "T2");
+    assert_eq!(at[0].len(), 1, "{at:?}");
+    assert_eq!(at[0], at[1]);
+    let note = &at[0][0];
+    assert!(
+        note.contains("J-T2: ") && note.contains(" kN (3.990 m of wire"),
+        "{note}"
+    );
+    assert!(!note.contains("J-T3-branch"), "{note}");
+    assert_eq!(said(&line, "T6"), [Vec::<String>::new(), Vec::new()]);
+    line.solver.jumper_loads = ohl_line::JumperLoads::Pull;
+    assert_eq!(said(&line, "T2"), [Vec::<String>::new(), Vec::new()]);
+}

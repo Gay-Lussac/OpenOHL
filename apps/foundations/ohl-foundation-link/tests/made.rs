@@ -175,6 +175,15 @@ fn made_cases_come_without_their_factor_and_with_their_clause() {
     assert!(l.notes.iter().any(|n| n.contains(fact)), "{:?}", l.notes);
     assert!(c.notes.iter().any(|n| n.contains("left out")));
     assert!(l.notes.iter().any(|n| n.contains("Example rules")));
+    // What the line says of a jumper's own pull is in the code's cases too.
+    let missing = "NOT ON THE SAFE SIDE for the loads at the ends of the jumpers below: J";
+    let mut said = line.clone();
+    let mut recipe = ohl_structure_loads::LoadCaseRecipe::new("of the line");
+    recipe.description = format!("invented\n{missing}");
+    said.library_cases = vec![recipe.clone(), recipe];
+    let with = solve(&text, Some(Made { line: &said, ..of })).unwrap();
+    assert_eq!(with.notes.iter().filter(|n| *n == missing).count(), 1);
+    assert_eq!(with.cases[0].feet, c.feet);
     // One the plugin adds beyond its code is only like that clause.
     let mut more = cases.clone();
     more.cases[0].groups = vec!["G1".into(), "G2".into()];

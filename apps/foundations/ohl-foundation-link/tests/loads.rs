@@ -612,3 +612,39 @@ fn the_part_of_a_pole_s_own_weight_has_the_case_s_factor() {
         near(c.of_weight[0].moment, [0.0; 3], 1e-9);
     }
 }
+
+/// What a case of the line says of a jumper whose own pull its loads lack is
+/// said with the loads on the feet in that case (2026-12-29).
+#[test]
+fn a_jumpers_missing_pull_is_said_with_the_loads_on_the_feet() {
+    const SAID: &str = "NOT ON THE SAFE SIDE for the loads at the ends of the jumpers below: J";
+    let mut recipe = ohl_structure_loads::LoadCaseRecipe::new("wind");
+    recipe.description = format!("invented\n{SAID}\nmore");
+    let table = LoadTable {
+        rows: vec![
+            row("wind", "top", [0.0, 0.0, 4e3]),
+            row("calm", "top", [0.0, 0.0, 4e3]),
+        ],
+    };
+    let sections = SectionLibrary::default();
+    let behind = Behind {
+        recipes: &[recipe],
+        line: None,
+    };
+    let ask = Ask {
+        behind: Some(behind),
+        ..ask(PYRAMID, &sections, Some(&table))
+    };
+    let l = support_loads(&ask, &default_budget()).unwrap();
+    assert_eq!(l.cases.len(), 2);
+    for c in &l.cases {
+        let n = c.notes.iter().filter(|n| *n == SAID).count();
+        assert_eq!(
+            n,
+            usize::from(c.case == "wind"),
+            "{}: {:?}",
+            c.case,
+            c.notes
+        );
+    }
+}

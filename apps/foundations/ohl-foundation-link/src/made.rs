@@ -151,6 +151,10 @@ impl<'a> Made<'a> {
             out.extend(why.map(|w| not_current_words(&w)));
         }
         out.extend(m.notes.iter().cloned());
+        // (The code's cases take the line's loads as they are.)
+        out.extend(ohl_structure_link::own_pull_missing(
+            &self.line.library_cases,
+        ));
         out
     }
 }

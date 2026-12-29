@@ -555,6 +555,7 @@ pub fn combine(
             notes: Vec::new(),
             unknown_sets: Vec::new(),
             lifted: Default::default(),
+            own_pull: Default::default(),
             level: None,
             parts: Vec::new(),
         },

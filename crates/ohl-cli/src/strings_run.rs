@@ -110,7 +110,21 @@ pub(crate) fn checked(
     }
     // The jumpers' loads where they are estimated (2026-12-28).
     let estimated = ohl_loads::jumper_notes::estimate_note(line, &|_| true);
-    report.notes.splice(0..0, estimated);
+    let mut own_pull = ohl_loads::own_pull::OwnPull::default();
+    for s in &solved {
+        let Some(case) = chosen.iter().find(|w| w.name == s.case) else {
+            continue;
+        };
+        let l = ohl_clearance::calculation::line_for(line, s.calc);
+        for shapes in std::iter::once(&s.rigid).chain(&s.flexible) {
+            own_pull.add(&l, library, case, &case.name, shapes.iter());
+        }
+    }
+    // The jumpers whose own pull is missing (2026-12-29).
+    let missing = ohl_loads::own_pull::note(line, &own_pull, &|_| true);
+    report
+        .notes
+        .splice(0..0, estimated.into_iter().chain(missing));
     report.notes.splice(0..0, level.notes(&tally, change));
     report.notes.splice(0..0, local);
     let gone = crate::analysis_run::cases_gone(cases, &set.string_rules)?;

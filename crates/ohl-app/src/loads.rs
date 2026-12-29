@@ -533,6 +533,8 @@ pub(crate) fn run_one(i: &Inputs, stages: &Stages, threads: usize) -> Option<Run
             }
         }
     }
+    // (Each case was computed on its own: said with the largest of all.)
+    ohl_loads::own_pull::say(line, loads.iter_mut());
     ohl_loads::add_structure_loads(&mut loads, line, &i.types, &sections, &i.weather);
     // Each structure in the cases it is computed for only.
     if let Some(p) = &i.plan {

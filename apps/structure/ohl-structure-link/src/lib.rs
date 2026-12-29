@@ -1158,6 +1158,11 @@ pub fn library_recipes(
         BodyWindLoad, IceLoad, LineForces, LoadCaseRecipe, OwnLoads, Pick, SnowLoad, WindFrom,
     };
     let placed = line.structure(structure);
+    // The jumpers whose own pull is missing in its loads: its own, with the
+    // largest over the cases sent, the same in each.
+    let mut own_pull = ohl_loads::own_pull::OwnPull::default();
+    loads.iter().for_each(|c| own_pull.merge(&c.own_pull));
+    let own_pull = ohl_loads::own_pull::note(line, &own_pull, &|s| s == structure);
     loads
         .iter()
         .flat_map(CaseLoads::each_break)
@@ -1172,10 +1177,14 @@ pub fn library_recipes(
             if !lc.description.is_empty() {
                 about.insert(0, lc.description.clone());
             }
-            // (The line's list of the structures whose snow is left out names
-            // others too: this one's own is said below.)
-            let of_every = |n: &&String| !n.starts_with(ohl_loads::SNOW_NOT_SAFE);
+            // (The line's lists of the structures whose snow is left out and of
+            // the jumpers whose own pull is name others too: this one's own
+            // are said below.)
+            let of_every = |n: &&String| {
+                !n.starts_with(ohl_loads::SNOW_NOT_SAFE) && !ohl_loads::own_pull::is_note(n)
+            };
             about.extend(c.notes.iter().filter(of_every).cloned());
+            about.extend(own_pull.clone());
             r.description = about.join("\n");
             r.strength = lc.strength;
             r.line.push(LineForces {
@@ -1249,6 +1258,18 @@ pub fn library_recipes(
             r
         })
         .collect()
+}
+
+/// What the line's load cases `cases` say of jumpers whose own pull is missing
+/// in the loads of this structure ([`ohl_loads::own_pull::note`]), each once.
+pub fn own_pull_missing(cases: &[ohl_structure_loads::LoadCaseRecipe]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for l in cases.iter().flat_map(|c| c.description.lines()) {
+        if ohl_loads::own_pull::is_note(l) && !out.iter().any(|o| o == l) {
+            out.push(l.to_owned());
+        }
+    }
+    out
 }
 
 /// The line-values file of placed structure `structure` in line

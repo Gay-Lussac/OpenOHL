@@ -1761,7 +1761,14 @@ fn analyse(
                 let fe = fe.map(|r| {
                     r.map(|mut r| {
                         r.notes.extend(snow_not_safe(input.recipes, &name));
+                        r.notes.extend(own_pull_missing(input.recipes, &name));
                         r
+                    })
+                });
+                let pole = pole.map(|p| {
+                    p.map(|mut p| {
+                        p.notes.extend(own_pull_missing(input.recipes, &name));
+                        p
                     })
                 });
                 StructureCase { name, fe, pole }
@@ -1785,6 +1792,15 @@ fn snow_not_safe<'a>(
         .filter(|l| l.starts_with(ohl_loads::SNOW_NOT_SAFE))
         .filter(move |l| !(snowed && l.starts_with(ohl_loads::SNOW_NOT_GIVEN)))
         .map(str::to_owned)
+}
+
+/// What a case of the line says of jumpers whose own pull its loads lack
+/// ([`ohl_loads::own_pull::note`]); it came with the case, in its description.
+fn own_pull_missing(recipes: &[LoadCaseRecipe], name: &str) -> Vec<String> {
+    let of = recipes.iter().find(|r| r.name == name);
+    of.map_or_else(Vec::new, |r| {
+        crate::own_pull_missing(std::slice::from_ref(r))
+    })
 }
 
 /// `m` with the joint options turned off: their releases and slip taken

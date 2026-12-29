@@ -8,6 +8,24 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (a jumper's own pull missing in the loads: said, with its size)
+
+Built, in active development (not approved yet). Words only: no load, no other result and no file format changes. Theory:
+[Where the own pull is missing](../theory/jumpers.md#where-the-own-pull-is-missing).
+
+- **What was not said:** with the estimate, the default, the end of a jumper where no section ends (a post, a point fixed to
+  the structure, a string of the jumper alone) holds the jumper's share of its weight, ice and wind and nothing of its own pull, however
+  taut it is. A section's clamp gets that pull where the jumper is taut, such an end never does. Found on an invented jumper of
+  3.34 m of wire between ends 3.354 m apart: 146 kN missing at either end, with a note on the clamp's moment alone.
+- **Said now**, NOT ON THE SAFE SIDE: by the structure loads, the string check, the wind and weight spans, the loads handed to
+  OHL-Structure and the results made with them, the design code's load cases and the loads on the foundations. The jumpers are named,
+  those that lack 1 kN and more with the force. Where a section ends at a clamp fixed to the structure they are named too. Between two
+  clamps on strings only those that lack that much are: the clamps are named already.
+- **The size is that of the solved jumper**, not of a catenary between its ends: 3.36 m of that wire pulls 0.26 kN as a catenary and
+  22.5 kN by its bending in the clamps. A jumper that does not solve, whose solution is no real wire, or that would pull harder than its wire's
+  rated strength is named without a size, with why: a length typed wrong gives thousands of kN. Between two routes of different parameters: the
+  larger size of the sets it may be under.
+
 ## 2026-12-29 (foundations: piles bend and buckle in the ground along their own axis)
 
 Built, in active development (not approved yet). [Theory](../theory/foundations.md#axial-force-and-bending-together).

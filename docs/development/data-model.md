@@ -4011,6 +4011,15 @@ jumper since 2026-11-14, risers before) put their force on the wire
 point's strings' tops, the wire point, or a fixed post's base
 (`ohl_line::post::jumper_end_force`: the estimate, as the sections take
 it, or the jumper's own pull with `JumperLoads::Pull` and for a riser).
+`CaseLoads::own_pull` (`ohl_loads::own_pull::OwnPull`, 2026-12-29, an
+output only, never stored): per structure and jumper the force the
+estimate leaves out there, from 1 kN on, with the wire's length and the
+case, and why a jumper has no size (not solved, no real wire by
+`ohl_loads::implausible`, over its wire's rated strength); `merge`,
+`retain`, `own_pull::note` (the words, which begin with
+`own_pull::MISSING`), `own_pull::say` (the same words in every case of a
+run). OHL-Structure and OHL-Foundations read them back from the case's
+description (`ohl_structure_link::own_pull_missing`).
 `AttachmentLoad::pulls_by_set` (`Vec<SetPulls>`: `set`, `back`,
 `ahead`; 2026-11-11): the two pulls below per wire set held at the
 point, in order of the sets, adding up to them (the same shares; the

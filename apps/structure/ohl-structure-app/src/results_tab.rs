@@ -523,6 +523,7 @@ impl StructureApp {
         // they are not the line's of now.
         let made = self.loads.made.clone();
         let problem = self.loads.made_problem.clone();
+        let of_line = (self.loads.info.as_ref()).map_or_else(Vec::new, |i| i.library_cases.clone());
         self.results.start(ctx, key, extension, move |budget| {
             ohl_structure_link::placed_run::run(
                 &RunInput {
@@ -542,6 +543,7 @@ impl StructureApp {
                 joint_options,
                 made.as_ref(),
                 problem.as_deref(),
+                &of_line,
             )
         });
         true

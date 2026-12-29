@@ -30,7 +30,27 @@ The jumpers of the last seven rows are 9.2 m long with their estimated bending s
 
 **NOT ON THE SAFE SIDE for a jumper held by a string from a point given by its coordinates** (said since 2026-12-28 in the structure loads, with either way). *What is left out:* the string belongs to no structure, so its weight and what it holds of the jumper are in no structure's loads. *Why it can be unsafe:* the structure it really hangs on carries more than computed. *What makes it safe:* the string given as one of that structure, to a wire point without a set, and the jumper held there.
 
-**Where no section ends** at a jumper's wire point (a jumper from a dead end to a post insulator's top, or to a wire point fixed to the structure), its load on that end goes into the structure loads all the same — through the wire point's strings to their tops (shared equally, each with its whole weight), on the wire point itself without strings, at a fixed post's base with the post's lever — the estimate or its own pull as above (a riser: its own pull). Before 2026-11-14 only risers' ends were taken there: not on the safe side.
+**Where no section ends** at a jumper's wire point (a jumper from a dead end to a post insulator's top, or to a wire point fixed to the structure), its load on that end goes into the structure loads all the same — through the wire point's strings to their tops (shared equally, each with its whole weight), on the wire point itself without strings, at a fixed post's base with the post's lever — the estimate or its own pull as above (a riser: its own pull). **With the estimate this is NOT ON THE SAFE SIDE** ([below](#where-the-own-pull-is-missing)). Before 2026-11-14 only risers' ends were taken there: not on the safe side.
+
+### Where the own pull is missing
+
+**NOT ON THE SAFE SIDE with the estimate, for the loads at a jumper's ends** (said since 2026-12-29 with the structure loads, the string check, the wind and weight spans, in OHL-Structure and with the loads on the foundations, which name the jumpers). *What is left out:* the jumper's own pull between its ends and its bending at the clamps. It is missing
+
+- always where **no section ends**: at a fixed or a braced post, at a point fixed to the structure, at a string of the jumper alone. (At a post that turns with its jumpers the own pull is taken, whatever the option.)
+- at a **section's clamp**, of a jumper that is not taut. A taut one (below) pulls on it with either option.
+
+*Why it can be unsafe:* the structure, its foundation, and the posts and strings there carry more than computed. A slack jumper pulls little; one hardly longer than its ends are apart pulls many times harder than it weighs. *What makes it safe:* the jumper's own pull (`pull`). A riser has it always; a rigid jumper has none.
+
+On an invented jumper (Drake 26/7, 15.9 N/m) from a point fixed to the structure to a post's top, 3.354 m apart, in still air:
+
+| Wire between the ends | Estimate, each end | Missing there |
+|---|---|---|
+| 3.34 m (taut) | 27 N | 146 kN, more than this wire's rated strength (139 kN): named without a size |
+| 3.35 m (taut) | 27 N | 42.4 kN |
+| 3.36 m | 27 N | 22.5 kN |
+| 3.6 m | 29 N | 0.38 kN |
+
+The size is said from 1 kN on, where it is also more than the jumper's half load: the jumper is solved between its ends as they are, and what it puts on them is compared with half its load. **Simplification:** ends hanging on strings give way to the pull, so there it is less than said; on fixed points and fixed posts it is what the loads with the own pull have. **No size, but why** (in its first such case): for a jumper that does not solve, for one whose solution is no real wire (it hangs farther from the line between its ends than that line is long, and more than 100 m), and for one that would pull harder than its wire's rated strength. Its length is the first thing to look at. A jumper between two routes of different parameters is solved under each set it may be under, the larger size said. By a plain catenary the size would be wrong: 3.36 m of that wire pulls 0.26 kN as one, the rest is its bending. At a section's clamp the size is looked at only of a jumper less than 5 % longer than its ends are apart; a longer one is named without it, and one between two clamps on strings not at all (these clamps are named above). Cost: in the structure loads next to nothing where they solve the jumper anyway (an end where no section ends, or on a post); else one more solve of each jumper looked at per weather case, some milliseconds, side by side.
 
 **Not in the computations:** the **moments** the jumper puts on a clamp — the bending moment of a stiff jumper's clamped end and the **torsion** it twists the clamp and the conductor with — and the conductor's and the clamp's torsional response to them. Only forces reach the sections (with the estimate, or the jumper's pull). The effect is small next to the forces (a clamp's lever arm is a few centimetres) and is deliberately left out. **Except at a fixed post insulator's top** (2026-11-14): the clamp holds the jumper in a direction fixed to the structure, and the bending moment of the jumper's clamped end (`JumperShape::end_moments`) is added to the post's base moment ([Post insulators](post-insulators.md#a-jumper-at-its-top-a-fixed-exit-angle)).
 

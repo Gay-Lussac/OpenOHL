@@ -118,7 +118,7 @@ structure to be open from there.
 | **To settle first: …** | The first thing that keeps it from passing, where it is said, and what to do about it. *Nothing is left to settle*: only the notes counted below are there. |
 | **To settle: n** | All of them: a clause not judged, a load without an answer, a value or a load case that is missing, a ground not confirmed for this structure. |
 | **NOT ON THE SAFE SIDE here: n** | In red, as every line with these words in this window. What makes the answer too favourable because of this foundation, its ground or the check, and what makes it safe. |
-| **of the structure's loads: n** | In red too. What the structure's own calculation leaves out of the loads it hands over (a factor on its weight, members without a strength, …): NOT ON THE SAFE SIDE too. It is put right in OHL-Structure, not in the foundation. How the feet stand or give is counted *here*. |
+| **of the structure's loads: n** | In red too. What the structure's own calculation leaves out of the loads it hands over (a factor on its weight, members without a strength, a jumper's own pull in the line, …): NOT ON THE SAFE SIDE too. It is put right in OHL-Structure, not in the foundation. How the feet stand or give is counted *here*. |
 | **by the methods themselves: n** | What the methods leave out whatever they calculate: NOT ON THE SAFE SIDE too, and the same for every foundation. |
 | **Typical, assumed or not given, to be confirmed on site: n** | The values of the ground and the fill the site has still to confirm, and those nobody gave. |
 | **on giving feet: n** | On [giving feet](#the-structure-on-giving-feet): the load cases that fail and the results missing, NOT ON THE SAFE SIDE. |

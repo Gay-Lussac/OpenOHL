@@ -124,6 +124,7 @@ mod check_level;
 pub mod each_set;
 pub mod equipment;
 mod feet;
+pub mod implausible;
 pub mod jumper_notes;
 pub mod jumper_sets;
 // The structures' stiffness for the line's coupled solve (in active
@@ -134,6 +135,7 @@ mod flexibility;
 // (plan of 2026-11-15, phase 6).
 pub mod full;
 mod options;
+pub mod own_pull;
 pub mod parameter_sets;
 pub mod pole;
 mod pole_torsion;
@@ -1869,6 +1871,9 @@ pub struct CaseLoads {
     /// The suspension strings the wire lifts in this case (decision
     /// 2026-12-17; said in `notes`).
     pub lifted: ohl_line::solve::LiftedStrings,
+    /// The jumpers whose own pull these loads lack much of (2026-12-29;
+    /// said in `notes`).
+    pub own_pull: own_pull::OwnPull,
     /// Computed at calculation level 3 or 4 ([`structure_loads_at`]): the
     /// rigid and the flexible solve's loads, the points' moves, the
     /// passes. [`CaseLoads::loads`] is then per component the larger of
@@ -2681,6 +2686,8 @@ pub fn structure_loads_at(
         let mut lifted = ohl_line::solve::LiftedStrings::default();
         // The posts whose own ice relieves their bases (2026-12-26).
         let mut relieved = post_ice::Relieved::default();
+        // The jumpers whose own pull is missing (2026-12-29).
+        let mut own_pull = own_pull::OwnPull::default();
         let mut parts: Vec<PartLoads> = Vec::new();
         let (mut loads, failed, mut missing) = match &every {
             None => {
@@ -2697,6 +2704,7 @@ pub fn structure_loads_at(
                 );
                 lifted.merge(&out.lifted);
                 relieved.merge(std::mem::take(&mut out.relieved));
+                own_pull.merge(&out.own_pull);
                 let (at, failed, missing, by_source) = larger_of(out, &line, acc.as_mut(), None);
                 parts = by_source;
                 (at.into_values().collect::<Vec<_>>(), failed, missing)
@@ -2724,6 +2732,7 @@ pub fn structure_loads_at(
                     );
                     lifted.merge(&out.lifted);
                     relieved.merge(std::mem::take(&mut out.relieved));
+                    own_pull.merge(&out.own_pull);
                     let span = (broken.len() > 1).then_some(k + 1);
                     let (at, f, m, by_source) = larger_of(out, &line, acc.as_mut(), span);
                     parts.extend(by_source.into_iter().map(|p| PartLoads { span, ..p }));
@@ -2789,6 +2798,7 @@ pub fn structure_loads_at(
             loads.retain(|l| takes(&l.structure));
             lifted.retain(takes);
             relieved.retain(takes);
+            own_pull.retain(takes);
             missing.retain(|m| takes(&m.structure));
             for b in &mut each {
                 b.loads.retain(|l| takes(&l.structure));
@@ -2850,6 +2860,7 @@ pub fn structure_loads_at(
             notes,
             unknown_sets: unknown.clone(),
             lifted,
+            own_pull,
             level: level_loads,
             parts,
         };
@@ -2869,6 +2880,7 @@ pub fn structure_loads_at(
     };
     let mut out: Vec<Result<CaseLoads, String>> = cases.iter().map(one).collect();
     note_lifted(&mut out);
+    own_pull::say(&line, out.iter_mut().flatten());
     out
 }
 
@@ -3188,11 +3200,15 @@ fn case_loads(
     };
     let lifted = std::cell::RefCell::new(ohl_line::solve::LiftedStrings::default());
     let relieved = std::cell::RefCell::new(post_ice::Relieved::default());
+    let own_pull = std::cell::RefCell::new(own_pull::OwnPull::default());
     let loads_of = |results: Vec<Result<ohl_line::solve::SectionShape, _>>| {
         for shape in results.iter().flatten() {
             lifted.borrow_mut().add(&case.name, shape);
         }
-        let loads = loads_of(line, library, w, case, results, span_of, broken, apart);
+        let pull = &mut own_pull.borrow_mut();
+        let loads = loads_of(
+            line, library, w, case, results, span_of, broken, apart, pull,
+        );
         relieved.borrow_mut().add(line, w, case, loads.0.values());
         loads
     };
@@ -3245,6 +3261,7 @@ fn case_loads(
                     flexible: Some(Ok((loads_of(sections), info))),
                     lifted: lifted.take(),
                     relieved: relieved.take(),
+                    own_pull: own_pull.take(),
                 };
             }
             Err(f) if !f.rigid.is_empty() => {
@@ -3254,6 +3271,7 @@ fn case_loads(
                     flexible: Some(Err(why)),
                     lifted: lifted.take(),
                     relieved: relieved.take(),
+                    own_pull: own_pull.take(),
                 };
             }
             Err(f) => level_failed = Some(f.reason),
@@ -3271,6 +3289,7 @@ fn case_loads(
                     flexible: level_failed.map(Err),
                     lifted: Default::default(),
                     relieved: Default::default(),
+                    own_pull: Default::default(),
                 };
             }
         }
@@ -3280,6 +3299,7 @@ fn case_loads(
         flexible: level_failed.map(Err),
         lifted: lifted.take(),
         relieved: relieved.take(),
+        own_pull: own_pull.take(),
     }
 }
 
@@ -3345,11 +3365,14 @@ fn case_loads_spans(
     let mut flex: Option<Result<(Loads, LevelInfo), String>> = None;
     let mut lifted = ohl_line::solve::LiftedStrings::default();
     let mut relieved = post_ice::Relieved::default();
+    let mut own_pull = own_pull::OwnPull::default();
     for (mut out, own) in outs {
         out.lifted.retain(|s| own.contains(s));
         lifted.merge(&out.lifted);
         out.relieved.retain(|s| own.contains(s));
         relieved.merge(out.relieved);
+        out.own_pull.retain(|s| own.contains(s));
+        own_pull.merge(&out.own_pull);
         keep(&mut rigid, out.rigid, own);
         match (out.flexible, &mut flex) {
             (None, _) => {}
@@ -3398,6 +3421,7 @@ fn case_loads_spans(
         flexible: flex,
         lifted,
         relieved,
+        own_pull,
     }
 }
 
@@ -3610,6 +3634,8 @@ struct CaseOut {
     lifted: ohl_line::solve::LiftedStrings,
     /// The posts whose own ice relieves their bases, in both solves.
     relieved: post_ice::Relieved,
+    /// The jumpers whose own pull is missing, in both solves.
+    own_pull: own_pull::OwnPull,
     flexible: Option<Result<(Loads, LevelInfo), String>>,
 }
 
@@ -3630,7 +3656,8 @@ struct LevelInfo {
 /// support clamps, at ends where no section ends, on posts) find their
 /// sections and their cuts' keys through them instead of searching the
 /// whole line; the same results. At the structures `apart` the loads also
-/// by what they come from ([`CaseLoads::parts`]).
+/// by what they come from ([`CaseLoads::parts`]). Into `own_pull` the jumpers
+/// whose own pull they lack.
 #[allow(clippy::too_many_arguments)]
 fn loads_of(
     line: &Line,
@@ -3641,9 +3668,12 @@ fn loads_of(
     span_of: Option<[usize; 3]>,
     broken: &[(String, Vec<Break>)],
     apart: Option<&std::collections::BTreeSet<String>>,
+    own_pull: &mut own_pull::OwnPull,
 ) -> Loads {
     ohl_line::lookups::indexed(line, Some(library), || {
-        loads_of_open(line, library, w, case, results, span_of, broken, apart)
+        loads_of_open(
+            line, library, w, case, results, span_of, broken, apart, own_pull,
+        )
     })
 }
 
@@ -3658,6 +3688,7 @@ fn loads_of_open(
     span_of: Option<[usize; 3]>,
     broken: &[(String, Vec<Break>)],
     apart: Option<&std::collections::BTreeSet<String>>,
+    own_pull: &mut own_pull::OwnPull,
 ) -> Loads {
     let mut sums = Sums {
         line,
@@ -3838,6 +3869,8 @@ fn loads_of_open(
                 .filter_map(|e| e.point())
                 .any(|p| !section_point(p) || fixed_post(p).is_some())
     };
+    // Those solved here, for what their own pull is ([`own_pull`]).
+    let mut known: own_pull::Known = BTreeMap::new();
     for (under, on) in &jumpers {
         let under = &**under;
         if !on.iter().any(|&k| takes(&under.jumpers[k])) {
@@ -3853,6 +3886,9 @@ fn loads_of_open(
         for (number, (j, shape)) in under.jumpers.iter().zip(shapes).enumerate() {
             if on.binary_search(&number).is_err() || !takes(j) {
                 continue;
+            }
+            if under.solver.jumper_loads == ohl_line::JumperLoads::Estimate {
+                known.insert(number, shape.clone().map_err(|e| e.to_string()));
             }
             let shape = match shape {
                 Ok(shape) => shape,
@@ -4041,6 +4077,7 @@ fn loads_of_open(
             }
         }
     }
+    own_pull.add_with(line, library, w, &case.name, solved.iter(), &known);
     unheld::add(&mut sums, w, &solved, &missing, &mut failed);
     if span_of.is_some() {
         for l in sums.all() {

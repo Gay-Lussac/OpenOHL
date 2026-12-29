@@ -42,7 +42,7 @@ const TENSION_AT_SUSPENSION: &str = "less than 0.1 % harder";
 const TENSION_AT_TENSION: &str = "up to 0.4 % harder at 20 kN, 1 % on a slack span of 1 kN";
 
 /// `names` in a list, [`NAMED`] at most.
-fn list(mut names: Vec<String>) -> String {
+pub(crate) fn list(mut names: Vec<String>) -> String {
     let more = names.len().saturating_sub(NAMED);
     names.truncate(NAMED);
     if more > 0 {
@@ -61,7 +61,7 @@ struct Clamps<'a> {
 
 /// Whether what ends at wire point `label` hangs on strings: neither fixed to
 /// the structure nor on a fixed post.
-fn hangs(structure: &Structure, label: &str) -> bool {
+pub(crate) fn hangs(structure: &Structure, label: &str) -> bool {
     structure.strings_to(label).next().is_some() && structure.post_at(label).is_none()
 }
 
@@ -186,7 +186,8 @@ pub enum Computed {
 }
 
 /// What makes a result safe, in words.
-const OWN_PULL: &str = "\"The jumper's own pull\" (Project › Criteria › Calculation options)";
+pub(crate) const OWN_PULL: &str =
+    "\"The jumper's own pull\" (Project › Criteria › Calculation options)";
 
 /// How a result says it: what it is, why it can be unsafe, how much on
 /// suspension strings and on tension strings (in the trials of the theory).

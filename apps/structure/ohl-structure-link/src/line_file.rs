@@ -335,6 +335,11 @@ impl<'a> Apart<'a> {
                     notes: c.notes.clone(),
                     unknown_sets: Vec::new(),
                     lifted: Default::default(),
+                    own_pull: {
+                        let mut own = c.own_pull.clone();
+                        own.retain(|s| s == structure);
+                        own
+                    },
                     level,
                     parts: Vec::new(),
                 }

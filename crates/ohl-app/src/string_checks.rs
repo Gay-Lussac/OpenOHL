@@ -167,6 +167,8 @@ impl StringChecksWindow {
                 Vec<ohl_line::post::PostLoad>,
             )>;
             let (mut solved, mut at_level): (Solved, Solved) = (Vec::new(), Vec::new());
+            // The jumpers whose own pull is missing (2026-12-29).
+            let mut own_pull = ohl_loads::own_pull::OwnPull::default();
             // Each case once per calculation its rules ask (2026-11-01).
             let names: Vec<&str> = cases.iter().map(|c| c.name.as_str()).collect();
             let plan = ohl_clearance::calculation::solves(
@@ -193,6 +195,7 @@ impl StringChecksWindow {
                 let mut keep_shapes =
                     |results: Vec<Result<ohl_line::solve::SectionShape, ohl_line::LineError>>,
                      what: &str| {
+                        own_pull.add(&line, &library, case, &case.name, results.iter().flatten());
                         let (mut shapes, failed) = on.exact_of(&line, results);
                         notes.extend(failed.into_iter().map(|(id, e)| {
                             format!("\"{label}\"{what}: section {id} not solved: {e}")
@@ -244,6 +247,9 @@ impl StringChecksWindow {
             notes.extend(at.notes(&tally, change.clone()));
             // The jumpers' loads where they are estimated (2026-12-28).
             notes.extend(ohl_loads::jumper_notes::estimate_note(line, &|s| {
+                on.checks_at(s)
+            }));
+            notes.extend(ohl_loads::own_pull::note(line, &own_pull, &|s| {
                 on.checks_at(s)
             }));
             report.notes.splice(0..0, notes);

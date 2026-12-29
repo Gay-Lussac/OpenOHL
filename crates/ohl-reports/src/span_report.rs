@@ -215,7 +215,15 @@ pub fn wind_weight(inp: &Inputs<'_>, run: &Run<'_>) -> WindWeight {
             None => b,
         }
     };
-    type One = Result<(Vec<SpanRow>, Vec<String>, Vec<String>), String>;
+    type One = Result<
+        (
+            Vec<SpanRow>,
+            Vec<String>,
+            Vec<String>,
+            ohl_loads::own_pull::OwnPull,
+        ),
+        String,
+    >;
     let made: Vec<Option<One>> = ohl_construction::parallel(
         &solves,
         run.threads,
@@ -270,7 +278,9 @@ pub fn wind_weight(inp: &Inputs<'_>, run: &Run<'_>) -> WindWeight {
                 );
             }
             let notes = loads.iter().flat_map(|l| l.notes.clone()).collect();
-            Some(Ok((rows, failed, notes)))
+            let mut own_pull = ohl_loads::own_pull::OwnPull::default();
+            loads.iter().for_each(|l| own_pull.merge(&l.own_pull));
+            Some(Ok((rows, failed, notes, own_pull)))
         },
         run.progress,
     );
@@ -297,18 +307,26 @@ pub fn wind_weight(inp: &Inputs<'_>, run: &Run<'_>) -> WindWeight {
         &mut out.notes,
         ohl_loads::jumper_notes::span_note(&line, &taken),
     );
+    let mut own_pull = ohl_loads::own_pull::OwnPull::default();
     for m in made {
         match m {
             None => out.stopped = true,
             Some(Err(e)) => out.failed.push(e),
-            Some(Ok((rows, failed, notes))) => {
+            Some(Ok((rows, failed, notes, of_run))) => {
+                own_pull.merge(&of_run);
                 out.rows.extend(rows);
                 out.failed.extend(failed);
-                let notes = (notes.into_iter()).filter(|n| Some(n) != estimate.as_ref());
+                let notes = (notes.into_iter())
+                    .filter(|n| Some(n) != estimate.as_ref() && !ohl_loads::own_pull::is_note(n));
                 ohl_clearance::solve_notes::add(&mut out.notes, notes);
             }
         }
     }
+    // The jumpers whose own pull is missing at the structures taken, once.
+    let on: BTreeSet<&str> = out.rows.iter().map(|r| r.structure.as_str()).collect();
+    let at = |s: &str| inp.sections.is_none() || on.contains(s);
+    let missing = ohl_loads::own_pull::note(&line, &own_pull, &at);
+    ohl_clearance::solve_notes::add(&mut out.notes, missing);
     out.stopped |= stopped();
     // By structure in the line's order, then as solved.
     let place: std::collections::HashMap<&str, usize> = inp
