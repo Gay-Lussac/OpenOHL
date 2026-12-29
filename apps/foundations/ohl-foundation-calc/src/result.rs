@@ -206,6 +206,33 @@ pub struct OnBase {
     pub over: f64,
     /// Its piles.
     pub piles: Vec<OnHead>,
+    /// The beams that end at it, where those are the footing
+    /// ([`crate::wide`]).
+    pub beams: Vec<BeamEnd>,
+}
+
+/// What a beam brings to the corner it ends at, about the middle of its end.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BeamEnd {
+    /// It runs along x (0) or y (1).
+    pub axis: usize,
+    /// The way it leaves the corner: 1 or −1 along that.
+    pub out: f64,
+    /// Its width, m.
+    pub width: f64,
+    /// What it pushes the corner up with, N.
+    pub up: f64,
+    /// Its bending moment there, above 0 where its underside is stretched, and
+    /// the level one, N·m.
+    pub moment: [f64; 2],
+    /// Its axial force, N, pulled above 0.
+    pub axial: f64,
+    /// Its level shear force, N.
+    pub level: f64,
+    /// The moment it turns the corner with about its own axis, N·m.
+    pub twist: f64,
+    /// The largest twist it can have, N·m.
+    pub most: f64,
 }
 
 /// What the head of a pile does to the pad it is in.

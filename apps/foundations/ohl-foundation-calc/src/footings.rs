@@ -784,6 +784,7 @@ pub(crate) fn bearing(site: &Site, input: &Input) -> MethodResult {
                             moment: b.moment,
                             over: s.over,
                             piles: Vec::new(),
+                            beams: Vec::new(),
                         });
                     }
                     if b.down <= 0.0 {

@@ -492,3 +492,57 @@ fn the_ends_of_bars_are_typed() {
     h.run_steps(4);
     assert!(has(&h, "starter bar"));
 }
+
+/// Where a foundation is made the three usual ones of a pylon come first. Two
+/// of them as they are seen: feet tied two by two, and all four tied, with
+/// bars and without a clash.
+#[test]
+fn the_three_usual_ones_of_a_pylon() {
+    let dir = folder("three");
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    new(&mut h, 0);
+    let tops = [
+        "One footing for each foot",
+        "Feet tied two by two",
+        "All four feet tied",
+        "Pads tied by beams",
+    ]
+    .map(|label| h.get_by_label(label).rect().top());
+    assert!(tops.is_sorted(), "{tops:?}");
+    screen_shot(&mut h, "foundation-usual-list");
+
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "paired-feet");
+    edit(&mut h, 0);
+    assert!(!has(&h, "Cannot be: "));
+    look_at_the_feet(&mut h, 3.0);
+    screen_shot(&mut h, "foundation-usual-pairs");
+
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "closed-frame-with-bars");
+    edit(&mut h, 0);
+    assert!(has(&h, "Steel inside: no clash found"));
+    look_at_the_feet(&mut h, 2.0);
+    screen_shot(&mut h, "foundation-usual-frame");
+}
+
+/// The corner of a closed frame bends about its chimney by what its beams
+/// bring, and their bars are its bars.
+#[test]
+fn the_corner_of_a_frame_has_the_bars_of_its_beams() {
+    if !with_wind() {
+        return;
+    }
+    let dir = folder("corner");
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "closed-frame-with-bars");
+    pick(&mut h, PICK, "gravel");
+    look_at_the_feet(&mut h, 1.0);
+    run(&mut h);
+    click_row(&mut h, "Pad: its lower bars");
+    assert!(has(&h, "largest pull of a lower bar"));
+    assert!(has(&h, "pull in it by the beams"));
+    // Marked in the 3D view as a bar of a beam.
+    assert!(h.state().panel.beams_bars_marked() > 0);
+    screen_shot(&mut h, "foundation-usual-corner");
+}

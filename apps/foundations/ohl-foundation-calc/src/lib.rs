@@ -27,6 +27,7 @@
 //! - [`giving`]: the same movements as the structure's calculation takes them;
 //! - [`group`]: a footing's pad and its micropiles on common springs;
 //! - [`frame`]: footings tied to a frame by beams, with the ground;
+//! - [`wide`]: beams that are the footing, across their width;
 //! - [`slope`]: the slope as a whole, sliding with the foundation on it;
 //! - [`within`]: what the concrete and the steel inside take.
 //!
@@ -71,6 +72,7 @@ mod tied;
 pub mod uphill;
 pub mod uplift;
 mod water;
+pub mod wide;
 pub mod within;
 
 use column::Column;

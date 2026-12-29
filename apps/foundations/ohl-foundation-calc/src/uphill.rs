@@ -376,6 +376,24 @@ pub(crate) fn on_beams(r: &mut Results, loads: &SupportLoads, all: &[Across; 2],
              {shear:.1} kN level shear, {axial:.1} kN axial force and {round:.1} kN·m twist more"
         ));
     }
+    // The same at the corners of beams that are the footing.
+    let cases = (r.feet.iter_mut())
+        .flat_map(|f| &mut f.methods)
+        .flat_map(|m| &mut m.cases);
+    for c in cases {
+        let times = times.get(c.case).copied().unwrap_or(1.0);
+        for b in c.base.iter_mut().flat_map(|on| &mut on.beams) {
+            let [level, shear, axial, round] =
+                all[b.axis].adds(&all[1 - b.axis]).map(|v| times * v);
+            let more = |v: f64, by: f64| v + by.copysign(v);
+            // (Only a pull counts there.)
+            b.axial += axial;
+            b.level = more(b.level, shear);
+            b.moment[1] = more(b.moment[1], level);
+            b.twist = more(b.twist, round);
+            b.most += round;
+        }
+    }
 }
 
 /// The largest level moment, twist and axial force of a case from what its

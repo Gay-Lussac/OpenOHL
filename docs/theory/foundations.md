@@ -1833,13 +1833,57 @@ The program gives the same to a thousandth beside its own ratio of the tipping, 
 - **NOT ON THE SAFE SIDE,** and said: beams over a gap, or higher than the feet, give a pair no base of its own. Then only
   each foot by itself is held against its share. Safe with a beam on the ground as deep as its feet.
 
-**A wide beam**, two by two or all round, has more that is not calculated, and each is said with the result as **NOT ON THE SAFE SIDE**:
+### Beams that are the footing
 
-- How it bends **across its width**, from the chimney's face to its edge, and the chimney **punching** through it. Safe once
-  it is designed for the pressure under it.
-- The **twist** the ground puts into a beam that tilts: its springs hold it up only. Safe with each beam designed for the tipping moment
-  of its foot as twist too.
-- **One edge** of a twisted beam presses more than the other. The pressure is spread evenly over the width.
+*Built 2026-12-29, in active development, not approved.* Tied two by two or all round, with beams on the ground as deep and as high as the feet and wider than the
+chimneys, no pad spreads the load: the beam does, across its width \\(b\\). The frame has each beam as a line. Its width is added from what the
+frame finds, in every state. Our own derivation, no published source.
+
+**The beam tilts** with its corners, by \\(\theta\\) between theirs, and the ground under it presses more on one side. With \\(n\\) the push per metre and \\(k'\\) its springs,
+
+\\[ m = \frac{k'\theta b^2}{12} \quad\text{while both edges press}, \qquad e = \frac{m}{n}, \qquad
+\frac{p}{p_u} = \frac{n}{b\,p_u}\left(\frac{b}{b - 2e}\right)^2 \\]
+
+and where one side is off the ground \\(e = b/2 - x/3\\) with \\(x = \sqrt{2 n b/(k'\theta)}\\) pressed. The push counts on the width that has it in its middle. There the
+ground carries at least \\((b - 2e)/b\\) of the pressure it does under \\(b\\): only the share of its own weight goes with the width. *Conservative.*
+
+- *Conservative:* the corners tilt as if the ground under them alone held all that tips them. That stays so in their own methods; the beam's ground helps in truth.
+
+**The beam's twist is a bound**, larger than in any state:
+
+\\[ T = |T_{frame}| + |M_{base}| + \tfrac12\, m\, c \\]
+
+\\(M_{base}\\) is what tips the corner's base about the beam's axis, the larger of its two corners, as if the ground there took none of it; \\(c\\) the beam's clear length.
+*Conservative:* so a cracked beam, which hands no twist over in the calculation, still gets links and bars for all of it.
+
+**The corner bends about its chimney**, in the four sections at the chimney's face. In each stands what is beyond it, \\(a = (b - c_c)/2\\) wide with \\(c_c\\) the chimney's width:
+
+- The ground below and the weights on it, as [for a pad](#the-pad).
+- **Where a beam leaves**, its end: \\(M = M_{end} + V a\\), its pull, its level moment and its twist, all at once.
+- **Beside a beam**, what of its end is beyond the section. Its push \\(V\\) goes evenly over the width and its twist in proportion to the distance from the middle:
+
+\\[ M = \frac{V a^2}{2b} + \frac{12\,T}{b^3}\left(\frac{(b/2)^3 - (c_c/2)^3}{3} - \frac{c_c}{4}\left((b/2)^2 - (c_c/2)^2\right)\right) \\]
+
+*Conservative:* in truth more of it goes straight to the chimney. Here \\(T\\) is the frame's own twist with the ground's, not the bound: the base has the rest already.
+
+The bars of the beams that run through the corner are its bars. One that ends in the corner is held by what it has behind the chimney's near face, not behind
+the corner's edge. The results stand under *Inside the concrete, pad*, where bars are given.
+
+By hand, beams 2.4 × 1.0 m, chimneys 0.7 m, legs 6 m apart, two pulling 360 kN and two pressing 480 kN, 20 kN across on each; a pressed corner in one state, ground soft:
+
+| | By hand |
+|---|---|
+| Edge: tilt 1.21 mm/m, 36.3 MN/m² below, 329 kN/m | \\(m\\) = 21.1 kN·m/m, \\(e\\) = 0.064 m, the use 1.12 times as large |
+| Twist by that, 3.6 m of beam | 38 kN·m |
+| Section where a beam leaves, 0.85 m from its end | 211 + 232 · 0.85 = 408 kN·m, and 58 by the ground: **467 kN·m** where its own end has 211 |
+
+- **NOT ON THE SAFE SIDE,** and said: the chimney **punching** through the beam. The shear round its face is given and held against no strength. Safe once a design
+  code's check is done with it.
+- **NOT ON THE SAFE SIDE,** and said: a section no bars cross, as across a pair. The concrete's pull is given; it can crack at once. Safe with bars across the beam under the
+  legs.
+- **NOT ON THE SAFE SIDE,** and said: the pull and level moment of a beam beside a section go into the corner in its plane; not counted. Safe with links as close in the corner as beside it.
+- Where no bars are given, nothing of the bending is there, and that is said. Beams on a pad that is deeper, higher or lower are no footing of their own: how they bend across their width
+  is then **not calculated**, and said.
 
 ## Footings on micropiles
 
@@ -2375,7 +2419,8 @@ straight from side to side,
 
 \\[ q = \frac{P}{u} + \frac{M_x\,y}{\oint y^2 ds} + \frac{M_y\,x}{\oint x^2 ds}, \qquad \tau = q/d \\]
 
-*Conservative:* what the ground right under the chimney takes is not counted, nor that a cone is wider further out.
+*Conservative:* what the ground right under the chimney takes is not counted, nor that a cone is wider further out. With beams between the feet both the leg's own load and what its
+footing keeps of it are looked at.
 **NOT ON THE SAFE SIDE:** uprights that end in the pad pull on the concrete round their ends. Safe where
 they go down to the lower bars and are bent there.
 

@@ -103,6 +103,13 @@ const INSTEAD_OF: [&str; 2] = [
     "NOT ON THE SAFE SIDE: the strength of the pole in the ground, or of the block's",
 ];
 
+/// Said of a wide beam where nothing is known of its bars, and where the
+/// bending of its corners is given.
+const ACROSS: &str = "NOT ON THE SAFE SIDE: how a beam wider than its chimney bends";
+const PUNCHING: &str = "NOT ON THE SAFE SIDE: how the chimney punches through a wide beam is not \
+     held against a strength; the shear round the chimney's face is given, and it can fail before \
+     the beam does; safe once a design code's check of punching is done with it";
+
 const PLANE: &str = "E. Mörsch, Der Eisenbetonbau (3rd edition, 1908): the section stays plane, \
                      the concrete takes no pull";
 const TRUSS: &str = "W. Ritter, Die Bauweise Hennebique, Schweizerische Bauzeitung 33 (1899), and \
@@ -127,13 +134,19 @@ pub fn add(r: &mut Results, input: &Input, profiles: &Profiles) {
         pushed: !r.from_uphill.is_empty(),
         on_a_slab: (input.foundation.slab.as_ref()).and_then(|_| r.from_uphill.first().cloned()),
     };
-    if parts.cage.is_some() || parts.pad.is_some() {
+    // (The bars of beams that are the footing are those of its corners.)
+    let corner = parts.beams.is_some() && crate::wide::is_footing(input.foundation);
+    if parts.cage.is_some() || parts.pad.is_some() || corner {
         for (k, foot) in input.loads.feet.iter().enumerate() {
             // (A slab is one footing in the ground's results.)
             let found = (input.foundation.slab.is_none())
                 .then(|| r.feet.get(k))
                 .flatten();
-            let mut methods = upright::methods(&of, k, found, &r.measures);
+            let mut methods = if parts.cage.is_some() || parts.pad.is_some() {
+                upright::methods(&of, k, found, &r.measures)
+            } else {
+                Vec::new()
+            };
             let on_a_slab = found.is_none();
             if let Some(found) = found {
                 methods.extend(pad::methods(&of, k, found));
@@ -156,6 +169,11 @@ pub fn add(r: &mut Results, input: &Input, profiles: &Profiles) {
         r.not_calculated
             .retain(|t| !INSTEAD_OF.iter().any(|s| t.starts_with(s)));
         r.not_calculated.insert(0, NOT_COMPARED.to_owned());
+        for t in &mut r.not_calculated {
+            if corner && t.starts_with(ACROSS) {
+                PUNCHING.clone_into(t);
+            }
+        }
     }
     if parts.beams.is_some() {
         beams::add(&of, r);
@@ -254,6 +272,33 @@ impl<'a> Of<'a> {
                 })
             })
             .collect()
+    }
+
+    /// Whether a beam leaves `foot` along `axis` to the side `sign`.
+    fn goes_on(&self, foot: usize, axis: usize, sign: f64) -> bool {
+        let feet = &self.input.loads.feet;
+        let at = feet[foot].position;
+        let ties = self.input.foundation.frame.as_ref().map(|f| f.tied());
+        ties.is_some_and(|t| t.has(axis == 1))
+            && (feet.iter()).any(|f| {
+                let beside = (f.position[1 - axis] - at[1 - axis]).abs() < 0.01;
+                beside && sign * (f.position[axis] - at[axis]) > 0.01
+            })
+    }
+
+    /// The pull along a beam of `half` the width and `high` by its twist, per
+    /// metre: the way round within its links over twice the area there.
+    fn round(&self, half: [f64; 2], high: f64) -> f64 {
+        let given = self.input.foundation.inside_parts().beams;
+        let links = given.and_then(|b| si(b.links.as_ref()?.diameter));
+        let cover = given.and_then(|b| si(b.cover)).unwrap_or(0.0);
+        let inset = cover + links.unwrap_or(0.0) / 2.0;
+        let (a, b) = (half[0].min(half[1]) - inset, high / 2.0 - inset);
+        if a > 0.0 && b > 0.0 {
+            4.0 * (a + b) / (8.0 * a * b)
+        } else {
+            0.0
+        }
     }
 
     /// The weight of a cubic metre of its concrete, N/m³.

@@ -20,6 +20,12 @@
 //! what is missing is put along the pad's edges as a line load that goes
 //! straight from side to side: the ground rubs on the footing's sides there,
 //! and nowhere does a force bend the pad more.
+//!
+//! **Where beams are the footing** ([`crate::wide`]) the pad is the corner they
+//! meet in. What their ends bring there goes into its sections: on the side a
+//! beam leaves its bending moment, shear, pull and twist, and beside a beam the
+//! share of its push and twist that is beyond the section. Their bars that run
+//! through it are its bars.
 
 use ohl_foundation_model::bends::beyond;
 use ohl_foundation_model::bodies::Part;
@@ -41,6 +47,7 @@ use crate::result::{
     Assumption, CaseResult, FootResult, MethodResult, OnBase, SectionForces, Value,
 };
 use crate::value;
+use crate::wide;
 
 /// Said of a load case the piles do not hold by bending.
 const HEADS_OPEN: &str = "NOT ON THE SAFE SIDE: the piles have no answer in this load case where they \
@@ -67,6 +74,13 @@ struct Pad<'a> {
     tall: f64,
     /// Below and above, in the sections right, left, ahead and behind.
     bars: [[Vec<Cross<'a>>; 4]; 2],
+    /// It is the corner of beams that are the footing.
+    corner: bool,
+    /// Where a beam leaves it.
+    leaves: [bool; 4],
+    /// The pull along a beam by its twist, per metre: the way round within its
+    /// links over twice the area there.
+    round: f64,
 }
 
 /// The four sections beside the chimney: the axis they are square to, the
@@ -94,6 +108,7 @@ pub(super) fn methods(of: &Of, foot: usize, found: &FootResult) -> Vec<MethodRes
         }
     });
     let middle = f64::midpoint(bottom, top);
+    let corner = wide::is_footing(of.input.foundation);
     let through = |above: bool| {
         SIDES.map(|(axis, sign, _)| {
             let what = match (axis, above) {
@@ -106,6 +121,14 @@ pub(super) fn methods(of: &Of, foot: usize, found: &FootResult) -> Vec<MethodRes
             let beside = 1 - axis;
             let place = |p: [f64; 3]| [p[beside] - [x, y][beside], p[2] - middle];
             let mut all = of.through(Some(foot), &[what], (axis, at), place);
+            if corner {
+                let what = if above {
+                    What::BeamAbove
+                } else {
+                    What::BeamBelow
+                };
+                all.extend(of.through(None, &[what], (axis, at), place));
+            }
             let within = strip(half, face, top - bottom, axis) / 2.0;
             all.retain(|b| b.at[0].abs() <= within + 1e-9);
             all
@@ -124,6 +147,9 @@ pub(super) fn methods(of: &Of, foot: usize, found: &FootResult) -> Vec<MethodRes
         face,
         tall: to - from,
         bars: [through(false), through(true)],
+        corner,
+        leaves: SIDES.map(|(axis, sign, _)| corner && of.goes_on(foot, axis, sign)),
+        round: of.round(half, top - bottom),
     };
     let mut out = vec![p.bent(false), p.bent(true), p.shear(), p.around()];
     out.extend([false, true].into_iter().filter_map(|above| p.ends(above)));
@@ -219,8 +245,12 @@ struct Bent<'b> {
     /// the lower bars, N·m, and the shear force, N.
     moment: f64,
     shear: f64,
-    /// The pull in it by the friction beyond it, N.
+    /// The pull in it by the friction beyond it, N, at the underside.
     pull: f64,
+    /// By the beams, N, at half its height.
+    tied: f64,
+    /// Its level bending moment by the beam that leaves there, N·m.
+    level: f64,
 }
 
 /// The moment in the section square to `axis`, `s` from the middle, by the
@@ -280,6 +310,15 @@ impl Pad<'_> {
             m += p.up * off(p.at);
         }
         m += by_heads(on, turns, (axis, sign), s);
+        for b in &on.beams {
+            if b.axis != axis {
+                let [more, turned] = wide::across(b, (axis, sign), s);
+                (v, m) = (v + more, m + turned);
+            } else if b.out * sign > 0.0 {
+                v += b.up;
+                m += b.moment[0] + b.up * (self.half[axis] - s);
+            }
+        }
         let c = self.half[axis] - s;
         let weight = on.over * c * 2.0 * self.half[1 - axis];
         [v - weight, m - weight * c / 2.0]
@@ -294,6 +333,33 @@ impl Pad<'_> {
         let from = self.face[axis] + s;
         let its = on.piles.iter().filter(|p| sign * p.at[axis] > from);
         rubs.max(its.map(|p| sign * p.aside[axis]).sum())
+    }
+
+    /// The pull there by the beams: that along the one that leaves on this
+    /// side and what its twist pulls its bars with; beside one what its level
+    /// shear pulls beyond the section.
+    fn by_beams(&self, on: &OnBase, (axis, sign): (usize, f64), s: f64) -> f64 {
+        let from = self.face[axis] + s;
+        (on.beams.iter())
+            .map(|b| {
+                if b.axis != axis {
+                    b.level.abs() * (b.width / 2.0 - from).max(0.0) / b.width
+                } else if b.out * sign > 0.0 {
+                    b.axial.max(0.0) + b.most * self.round
+                } else {
+                    0.0
+                }
+            })
+            .sum()
+    }
+
+    /// The level bending moment there, by the beam that leaves on this side.
+    fn level(&self, on: &OnBase, (axis, sign): (usize, f64), s: f64) -> f64 {
+        let long = self.half[axis] - self.face[axis] - s;
+        (on.beams.iter())
+            .filter(|b| b.axis == axis && b.out * sign > 0.0)
+            .map(|b| b.moment[1].abs() + b.level.abs() * long)
+            .sum()
     }
 
     /// All its sections beside the chimney, in every state of the load case,
@@ -320,6 +386,8 @@ impl Pad<'_> {
                         moment,
                         shear,
                         pull: self.pull(on, (axis, sign), 0.0),
+                        tied: self.by_beams(on, (axis, sign), 0.0),
+                        level: self.level(on, (axis, sign), 0.0),
                     }
                 })
             })
@@ -403,6 +471,16 @@ impl Pad<'_> {
                  piles or a frame each way they share the load; the worst counts",
             ),
         ];
+        if self.corner {
+            out.extend(corner());
+            if self.bars.iter().flatten().any(Vec::is_empty) {
+                out.push(not_safe_here(
+                    "some sections beside the chimney have no bars, as across a pair of feet: the \
+                     concrete's pull is that of concrete without a crack there, and it can crack \
+                     at once; safe with bars across the beam under the legs",
+                ));
+            }
+        }
         let piles = self.of.input.foundation.footing.as_ref();
         if piles.is_some_and(|f| !f.piles.is_empty()) {
             out.extend(self.heads());
@@ -497,8 +575,8 @@ impl Pad<'_> {
                 // counted there, and not where it helps.)
                 let by_friction = if above { 0.0 } else { b.pull * self.high / 2.0 };
                 let load = Load {
-                    push: -b.pull,
-                    first: [0.0, sign * (m + by_friction)],
+                    push: -(b.pull + b.tied),
+                    first: [b.level, sign * (m + by_friction)],
                 };
                 let concrete = rectangle([wide / 2.0, self.high / 2.0]);
                 let mut all = bars[b.side].clone();
@@ -553,6 +631,24 @@ impl Pad<'_> {
                     "m",
                 ),
             ]);
+            for (what, symbol, v, unit) in [
+                (
+                    "pull in it by the beams, by their twist too",
+                    "N_b",
+                    b.tied,
+                    "N",
+                ),
+                (
+                    "level bending moment of the beam there",
+                    "M_h",
+                    b.level,
+                    "N·m",
+                ),
+            ] {
+                if v != 0.0 {
+                    r.values.push(value(what, symbol, v, unit));
+                }
+            }
             // (Counted, then left out: what stretches the other face.)
             let by = |turns| sign * by_heads(b.on, turns, (axis, out), self.face[axis]);
             for (what, symbol, v) in [
@@ -580,7 +676,8 @@ impl Pad<'_> {
                         self.beyond(b.on, &b.up, b.turns, (axis, out), self.face[axis] + at);
                     SectionForces {
                         at,
-                        axial: self.pull(b.on, (axis, out), at),
+                        axial: self.pull(b.on, (axis, out), at)
+                            + self.by_beams(b.on, (axis, out), at),
                         shear,
                         moment,
                     }
@@ -603,8 +700,19 @@ impl Pad<'_> {
         let lengths: Vec<Vec<Option<[f64; 2]>>> = (SIDES.iter().zip(bars))
             .map(|(&(axis, sign, _), bars)| {
                 let face = self.at[axis] + sign * self.face[axis];
+                let of = |b: &Cross, sign: f64| {
+                    beyond(&b.bar.line, axis, face, sign).unwrap_or([0.0; 2])
+                };
                 (bars.iter())
-                    .map(|b| Some(beyond(&b.bar.line, axis, face, sign).unwrap_or([0.0; 2])))
+                    .map(|b| {
+                        let out = of(b, sign);
+                        // (A beam's bar is held in the corner, behind the crack.)
+                        let into = b.bar.foot.is_none().then(|| of(b, -sign));
+                        Some(
+                            into.filter(|i| i[0] + i[1] < out[0] + out[1])
+                                .unwrap_or(out),
+                        )
+                    })
                     .collect()
             })
             .collect();
@@ -667,7 +775,11 @@ impl Pad<'_> {
 
     /// What is said of the pieces its bars come in.
     fn laps(&self) -> Laps {
-        self.of.input.foundation.laps(What::BelowAlong)
+        self.of.input.foundation.laps(if self.corner {
+            What::BeamBelow
+        } else {
+            What::BelowAlong
+        })
     }
 
     /// How the bars are held along their laps, wherever those are.
@@ -733,7 +845,13 @@ impl Pad<'_> {
             let own = &bars[b.side];
             let mut all = own.clone();
             all.extend(&self.bars[usize::from(!above)][b.side]);
-            let places = if far > 0.0 { PLACES } else { 1 };
+            // (Further out on the side of a beam its bars have more length into
+            // the corner, and its own section stands for the pad's edge.)
+            let places = if far > 0.0 && !self.leaves[b.side] {
+                PLACES
+            } else {
+                1
+            };
             for i in 0..places {
                 let s = far * i as f64 / (PLACES - 1) as f64;
                 let [shear, moment] =
@@ -744,11 +862,13 @@ impl Pad<'_> {
                 }
                 let pull = self.pull(b.on, (axis, out), s);
                 let by_friction = if above { 0.0 } else { pull * self.high / 2.0 };
+                let level = self.level(b.on, (axis, out), s);
+                let tied = self.by_beams(b.on, (axis, out), s);
                 let mut left = left(b.side, s);
                 left.resize(all.len(), None);
                 let turned = |more: f64| Load {
-                    push: -pull,
-                    first: [0.0, sign * (m + by_friction + more)],
+                    push: -(pull + tied),
+                    first: [level, sign * (m + by_friction + more)],
                 };
                 let deep = self.deep(above, std::iter::once(b.side));
                 let needed = Needed {
@@ -822,7 +942,7 @@ impl Pad<'_> {
 
     /// The chimney pushed or pulled through the pad.
     fn around(&self) -> MethodResult {
-        let own = self.of.heavy() * area(&self.chimney) * self.tall;
+        let weighs = self.of.heavy() * area(&self.chimney) * self.tall;
         let about = About {
             id: PAD_AROUND,
             title: "Inside the concrete, pad: the chimney through it",
@@ -847,14 +967,21 @@ impl Pad<'_> {
         self.found(about, |r, k| {
             let states = (self.found.methods.iter())
                 .filter_map(|m| m.cases.get(k))
-                .flat_map(|c| &c.base);
+                .flat_map(|c| &c.base)
+                .map(|on| (on.load, on.leans));
+            // (What the leg hands the chimney; its share in a frame is what the
+            // footing keeps of it.)
+            let own = &self.of.input.loads.cases[k].feet[self.foot];
+            let tied = self.of.input.foundation.frame.is_some();
+            let states: Vec<_> = states.collect();
+            let own = (tied && !states.is_empty()).then_some((*own, [0.0; 2]));
             let mut worst: Option<[f64; 4]> = None;
-            for on in states {
-                let push = -on.load.force[2];
-                let force = if push > 0.0 { push + own } else { push };
-                let [x, y] = on.load.moment_at(self.tall);
+            for (load, leans) in states.into_iter().chain(own) {
+                let push = -load.force[2];
+                let force = if push > 0.0 { push + weighs } else { push };
+                let [x, y] = load.moment_at(self.tall);
                 // (With the push of the ground uphill on the chimney.)
-                let leans = [x + on.leans[0], y + on.leans[1]];
+                let leans = [x + leans[0], y + leans[1]];
                 let [x, y] = if leans[0].hypot(leans[1]) > x.hypot(y) {
                     leans
                 } else {
@@ -884,6 +1011,25 @@ impl Pad<'_> {
 
 const NO_BASE: &str = "the ground's methods have no answer for this load: what presses on the pad \
                        is not known";
+
+/// What is said of a pad that is the corner of beams.
+fn corner() -> [Assumption; 3] {
+    [
+        safe(
+            "the pad is the corner where the beams meet, and what their ends bring is in its \
+             sections: on the side a beam leaves its bending, shear, pull and largest twist all at \
+             once; beside a beam what of its push and twist is beyond the section, the push spread \
+             evenly over the beam's width though more of it goes straight to the chimney",
+        ),
+        neutral("the bars of the beams that run through the corner are its bars there"),
+        not_safe(
+            "the pull and the level moment of a beam that runs beside the section go into the \
+             corner within its plane; not counted; safe with the beam's links as close in the \
+             corner as beside it",
+        ),
+    ]
+}
+
 /// Said where the ground does not hold the pad by itself.
 const BY_EDGES: &str = "the weights and the base alone do not hold this load: the rest is put \
                         along the pad's edges";

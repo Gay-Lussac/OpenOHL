@@ -297,6 +297,7 @@ impl Piled {
             piles: (self.group.piles.iter().zip(&s.piles).enumerate())
                 .map(|(k, (p, n))| p.on_pad(*n, heads.map(|h| &h[k])))
                 .collect(),
+            beams: Vec::new(),
         }
     }
 

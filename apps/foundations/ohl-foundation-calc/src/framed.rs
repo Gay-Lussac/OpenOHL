@@ -28,11 +28,13 @@ use crate::frame::{
 use crate::methods::{Method, neutral, not_safe, safe};
 use crate::movement::{self, HalfSpace, Moves};
 use crate::result::{
-    Assumption, BeamBent, BeamForces, CaseResult, Demand, FootResult, Kind, MethodResult, Value,
+    Assumption, BeamBent, BeamEnd, BeamForces, CaseResult, Demand, FootResult, Kind, MethodResult,
+    Value,
 };
 use crate::search::in_parallel;
 use crate::site::Site;
 use crate::tied::Ties;
+use crate::wide::{self, Tilted};
 use crate::{Input, value};
 
 /// The method of the forces in the beams.
@@ -126,6 +128,12 @@ struct Done {
     /// A footing presses more on its ground than that carries, and nothing
     /// takes over from it.
     alone: bool,
+    /// What the beams bring to each corner, where they are the footing.
+    ends: [Vec<BeamEnd>; 4],
+    /// How the ground presses under each of them then, station by station, and
+    /// the largest twist it can have.
+    tilted: Vec<Vec<Tilted>>,
+    most: Vec<f64>,
 }
 
 /// Every state of one load case.
@@ -174,6 +182,8 @@ struct Tied<'s, 'a> {
     feet: [usize; 4],
     /// Which of them the beams tie.
     tied: TiedFeet,
+    /// The beams' width where they are the footing, m ([`wide`]).
+    wide: Option<f64>,
     frames: Vec<Stood>,
     /// The same with the ground as a load case says; why there is none.
     /// None: no load case says any.
@@ -527,6 +537,13 @@ fn stiff_under(waters: &Waters, water: &[usize; 4]) -> Vec<[bool; 4]> {
     ends.into_iter().chain(some).collect()
 }
 
+impl Done {
+    /// The largest twist the beam `b` can have, where it is the footing.
+    fn most_twist(&self, b: usize) -> Option<f64> {
+        self.most.get(b).copied()
+    }
+}
+
 impl<'s, 'a> Tied<'s, 'a> {
     fn new(sites: &'s [Site<'a>], input: &'s Input) -> Result<Self, Missing> {
         let loads = input.loads;
@@ -680,6 +697,7 @@ impl<'s, 'a> Tied<'s, 'a> {
             names: std::array::from_fn(|k| loads.feet[k].id.as_str()),
             feet,
             tied: f.tied(),
+            wide: wide::is_footing(input.foundation).then_some(width),
             frames,
             ties: (loads.cases.iter().any(|c| c.stands.is_some()))
                 .then(|| Ties::new(sites, None, input)),
@@ -697,7 +715,7 @@ impl<'s, 'a> Tied<'s, 'a> {
                 .and_then(|c| c.as_ref().ok())
                 .map(|(carries, _)| bearing_of(&out, input, *k, &done, &open, carries, width));
             for d in &mut done {
-                d.solved.beams = Vec::new();
+                (d.solved.beams, d.tilted) = (Vec::new(), Vec::new());
             }
             Ok(Case {
                 done,
@@ -863,7 +881,7 @@ impl<'s, 'a> Tied<'s, 'a> {
                     continue;
                 }
             };
-            let one = self.shared(*state, solved)?;
+            let one = self.shared(*state, solved, frame)?;
             let handed = self.handed_on(frame, warm, &loads, &one);
             let last = done.len();
             done.push(one);
@@ -875,7 +893,7 @@ impl<'s, 'a> Tied<'s, 'a> {
             };
             match handed {
                 None => {}
-                Some(Ok(solved)) => done.push(self.shared(full, solved)?),
+                Some(Ok(solved)) => done.push(self.shared(full, solved, frame)?),
                 // (That footing fails by its own ratio.)
                 Some(Err(_)) => done[last].alone = true,
             }
@@ -884,7 +902,7 @@ impl<'s, 'a> Tied<'s, 'a> {
     }
 
     /// What each footing gets in a state.
-    fn shared(&self, state: State, solved: Solved) -> Result<Done, Missing> {
+    fn shared(&self, state: State, solved: Solved, frame: &Frame) -> Result<Done, Missing> {
         let mut shares = vec![FootLoad::default(); 4];
         let mut holds = vec![true; 4];
         for (corner, k) in self.feet.into_iter().enumerate() {
@@ -893,12 +911,25 @@ impl<'s, 'a> Tied<'s, 'a> {
             holds[k] =
                 state.base == Base::Slides || footings::holds_sideways(site, &shares[k], SLIPS)?;
         }
+        let mut ends = <[Vec<BeamEnd>; 4]>::default();
+        let (mut tilted, mut most) = (Vec::new(), Vec::new());
+        if let Some(width) = self.wide {
+            ends = wide::ends(&frame.beams, &solved, width);
+            for (b, of) in frame.beams.iter().zip(&solved.beams) {
+                let its = wide::tilted(b, of, &solved, width);
+                most.push(wide::most_twist(b, of, &solved, &its));
+                tilted.push(its);
+            }
+        }
         Ok(Done {
             state,
             solved,
             shares,
             holds,
             alone: false,
+            ends,
+            tilted,
+            most,
         })
     }
 
@@ -1114,6 +1145,12 @@ fn worst(
         for (mut c, (k, state)) in std::mem::take(&mut m.cases).into_iter().zip(of) {
             c.case = k;
             let k = k - some.start;
+            let ends = (tied.cases[k + some.start].done.iter())
+                .find(|d| d.state == state)
+                .map(|d| &d.ends[tied.corner(foot)]);
+            for on in &mut c.base {
+                on.beams = ends.cloned().unwrap_or_default();
+            }
             base[k].append(&mut c.base);
             let more = best[k].as_ref().is_none_or(|(was, ..)| {
                 let ((a, x), (b, y)) = (footings::rank(was), footings::rank(&c));
@@ -1190,7 +1227,7 @@ pub(crate) fn all(sites: &[Site], input: &Input) -> Results {
                 .to_owned(),
         );
     }
-    if on_ground {
+    if on_ground && !wide::is_footing(input.foundation) {
         left_out.push(
             "NOT ON THE SAFE SIDE: the twist the ground puts into a beam that tilts is not \
              calculated; its springs hold it up and not against a tilt, and the feet take all of \
@@ -1268,10 +1305,13 @@ fn missing(sites: &[Site], input: &Input, m: &Missing, not_calculated: Vec<Strin
         })
         .collect();
     let mut frame = vec![said(
-        forces_method(Differs::Nowhere).run(|_| 0.0, || Err(m.clone())),
+        forces_method(Differs::Nowhere, wide::is_footing(input.foundation))
+            .run(|_| 0.0, || Err(m.clone())),
     )];
     if input.foundation.frame.as_ref().is_some_and(|f| f.on_ground) {
-        frame.push(said(bearing_method().run(|_| 0.0, || Err(m.clone()))));
+        frame.push(said(
+            bearing_method(wide::is_footing(input.foundation)).run(|_| 0.0, || Err(m.clone())),
+        ));
     }
     Results {
         feet,
@@ -1570,8 +1610,9 @@ fn one_soft(differs: Differs) -> Assumption {
     })
 }
 
-fn forces_method(differs: Differs) -> Method {
-    Method {
+/// `wide`: the beams are the footing.
+fn forces_method(differs: Differs, wide: bool) -> Method {
+    let mut method = Method {
         id: FORCES,
         title: "Forces in the frame's beams",
         source: "stiff pads on the ground and beams between them in equilibrium, own derivation: \
@@ -1629,7 +1670,15 @@ fn forces_method(differs: Differs) -> Method {
                  calculated; safe with reinforcement for it",
             ),
         ],
+    };
+    if wide {
+        method.assumptions.push(safe(
+            "the twist of a beam is a bound, more than any state gives it: all that tips either of \
+             its corners about its axis, as if the ground under that took none of it, and half of \
+             what the ground under the beam turns it with as it tilts",
+        ));
     }
+    method
 }
 
 /// A force with where it is.
@@ -1653,7 +1702,7 @@ fn forces(tied: &mut Tied) -> MethodResult {
     } else {
         Differs::Uneven
     };
-    forces_method(differs).run(rank, || Ok((tied.inputs.clone(), cases)))
+    forces_method(differs, tied.wide.is_some()).run(rank, || Ok((tied.inputs.clone(), cases)))
 }
 
 /// The forces in the beams under load case `k`.
@@ -1674,8 +1723,12 @@ fn forces_of(
     let mut drawn: Option<(f64, &Done)> = None;
     for d in done {
         let mut here = 0.0_f64;
-        for (of, (ends, _)) in d.solved.beams.iter().zip(beams(input.foundation)) {
-            r.bent.extend(bent(ends.map(|c| tied.feet[c]), of));
+        let its = d.solved.beams.iter().zip(beams(input.foundation));
+        for (b, (of, (ends, _))) in its.enumerate() {
+            let twist = d.most_twist(b).unwrap_or(of.twist);
+            let its = bent(ends.map(|c| tied.feet[c]), of);
+            r.bent
+                .extend(its.into_iter().map(|b| BeamBent { twist, ..b }));
             let name = || format!("beam {}–{}", id(ends[0]), id(ends[1]));
             for s in &of.stations {
                 let at = || format!("{}, {:.2} m from {}", name(), s.at, id(ends[0]));
@@ -1687,7 +1740,7 @@ fn forces_of(
             }
             larger(&mut most[3], of.axial, name, of.axial);
             larger(&mut most[4], -of.axial, name, of.axial);
-            larger(&mut most[5], of.twist.abs(), name, of.axial);
+            larger(&mut most[5], twist.abs(), name, of.axial);
         }
         if drawn.is_none_or(|(was, _)| here > was * footings::SAME) {
             drawn = Some((here, d));
@@ -1736,16 +1789,21 @@ fn forces_of(
             "the largest bending moment: {}",
             tied.words(&d.state)
         ));
-        r.beams = (d.solved.beams.iter().zip(beams(input.foundation)))
-            .map(|(of, (ends, _))| BeamForces {
-                feet: ends.map(|c| id(c).to_owned()),
-                length: of.stations.last().map_or(0.0, |s| s.at),
-                axial: of.axial,
-                twist: of.twist,
-                level_shear: of.level_shear,
-                stations: thinned(&of.stations),
-            })
-            .collect();
+        r.beams = (d
+            .solved
+            .beams
+            .iter()
+            .zip(beams(input.foundation))
+            .enumerate())
+        .map(|(b, (of, (ends, _)))| BeamForces {
+            feet: ends.map(|c| id(c).to_owned()),
+            length: of.stations.last().map_or(0.0, |s| s.at),
+            axial: of.axial,
+            twist: d.most_twist(b).unwrap_or(of.twist),
+            level_shear: of.level_shear,
+            stations: thinned(&of.stations),
+        })
+        .collect();
     }
     r
 }
@@ -1805,8 +1863,9 @@ fn thinned(all: &[Station]) -> Vec<Station> {
         .collect()
 }
 
-fn bearing_method() -> Method {
-    Method {
+/// `wide`: the beams are the footing.
+fn bearing_method(wide: bool) -> Method {
+    let mut method = Method {
         id: BEARING,
         title: "Ground under the frame's beams: Vesić, a strip",
         source: "A. S. Vesić in EPRI EL-2870 (1983), section 7, equations 7-2 to 7-4 and 7-26 to \
@@ -1822,19 +1881,35 @@ fn bearing_method() -> Method {
                 "every state of the frame is calculated, and the largest pressure counts; the \
                  beam's own weight and the ground on it are in it",
             ),
-            not_safe(
+            not_safe(if wide {
+                "what the corners press beside a beam is not in it; safe with their own ground held"
+            } else {
                 "a twisted beam presses more on one edge, and what the pads press beside it is not \
-                 in it; safe with the pads' own ground held and beams without much twist",
-            ),
+                 in it; safe with the pads' own ground held and beams without much twist"
+            }),
         ],
+    };
+    if wide {
+        method.assumptions.extend([
+            safe(
+                "the beam tilts with its corners, as far as those do with all that tips them on \
+                 the ground under them alone, though the beam's own ground helps to hold them; the \
+                 push counts on the width b' that has it in its middle",
+            ),
+            safe(
+                "that width carries b'/b of the pressure the whole one does: only the share of the \
+                 ground's own weight goes with the width",
+            ),
+        ]);
     }
+    method
 }
 
 fn bearing(tied: &mut Tied) -> Option<MethodResult> {
     let cases = (tied.cases.iter_mut()).filter_map(|c| c.bearing.take());
     let cases = cases.collect();
     let carries = tied.carries.as_ref()?;
-    Some(bearing_method().run(
+    Some(bearing_method(tied.wide.is_some()).run(
         |_| 0.0,
         || carries.clone().map(|(_, inputs)| (inputs, cases)),
     ))
@@ -1853,7 +1928,7 @@ fn bearing_of(
     let loads = input.loads;
     let id = |corner: usize| loads.feet[tied.feet[corner]].id.as_str();
     let mut r = movement::of_all(loads, k);
-    let mut worst: Option<(f64, f64, f64, usize, State)> = None;
+    let mut worst: Option<(f64, f64, f64, usize, State, Option<Tilted>)> = None;
     for d in done {
         for (b, of) in d.solved.beams.iter().enumerate() {
             let beam = &tied.frames[0].1.beams[b];
@@ -1863,12 +1938,22 @@ fn bearing_of(
                 carries[d.state.water[foot]][b][half]
             });
             let mut look = |most: f64, from: f64, to: f64| {
-                let presses = (of.stations.iter())
-                    .filter(|s| s.at >= from && s.at <= to)
-                    .map(|s| s.presses);
-                let p = presses.fold(0.0, f64::max) / width;
-                if worst.is_none_or(|w| p / most > w.0 * footings::SAME) {
-                    worst = Some((p / most, p, most, b, d.state));
+                // (The first of the largest.)
+                let mut own = (0.0, 0.0, None);
+                for (n, s) in of.stations.iter().enumerate() {
+                    if s.at < from || s.at > to {
+                        continue;
+                    }
+                    let p = s.presses.max(0.0) / width;
+                    let tilt = d.tilted.get(b).and_then(|t| t.get(n)).copied();
+                    let ratio = p / most * tilt.map_or(1.0, |t| t.times(width));
+                    if ratio > own.0 || (n == 0 && tilt.is_some()) {
+                        own = (ratio, p, tilt);
+                    }
+                }
+                let (ratio, p, tilt) = own;
+                if worst.is_none_or(|w| ratio > w.0 * footings::SAME) {
+                    worst = Some((ratio, p, most, b, d.state, tilt));
                 }
             };
             let half = beam.length() / 2.0;
@@ -1877,7 +1962,7 @@ fn bearing_of(
         }
     }
     match worst {
-        Some((ratio, p, most, b, state)) if open.is_none() || ratio > 1.0 => {
+        Some((ratio, p, most, b, state, tilt)) if open.is_none() || ratio > 1.0 => {
             r.ratio = Some(ratio);
             let ends = tied.frames[0].1.beams[b].ends;
             let name = format!(
@@ -1889,6 +1974,17 @@ fn bearing_of(
                 value(&name, "p", p, "Pa"),
                 value("pressure the ground carries", "", most, "Pa"),
             ]);
+            if let Some(t) = tilt {
+                r.values.extend([
+                    value("it tilts: the push is off its middle by", "e", t.off, "m"),
+                    value(
+                        "width with the push in its middle",
+                        "b'",
+                        width - 2.0 * t.off,
+                        "m",
+                    ),
+                ]);
+            }
             r.notes
                 .push(format!("the worst of the states: {}", tied.words(&state)));
             r.notes.extend(left_alone(done));

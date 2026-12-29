@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (foundations: beams that are the footing, across their width)
+
+Built, in active development (not approved yet). [Theory](../theory/foundations.md#beams-that-are-the-footing).
+
+- **Why:** tied two by two or all round the beam holds the concrete and no pad lies below. Then its width does what a pad does, and the frame has it as a line.
+- **Now**, each on the safe side: the pressure on one edge of a beam that tilts; its largest twist; the corner's bending and shear at the chimney's face, with what the beams' ends bring.
+  Checked against the equilibrium of each corner with its leg.
+- **Faults found on the way.** *Inside the concrete, pad* took such a corner as a pad on its own, without the beams' ends and without their bars: too small (107 instead of 280 kN·m in the example). And
+  *the chimney through it* had only the footing's share, not the leg's own load.
+- **Results change** for closed frames of wide beams only: the pressure under the beams, their twist with what it asks of links and bars, and the corners. Tie beams on pads are the same to the bit, but for the
+  shear round a chimney whose leg pulls or pushes more than its footing keeps.
+- **Said, not calculated:** punching against a strength.
+
 ## 2026-12-29 (foundations: feet tied two by two)
 
 Built, in active development (not approved yet). [Theory](../theory/foundations.md#feet-tied-two-by-two).

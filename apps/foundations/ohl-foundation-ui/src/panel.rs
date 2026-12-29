@@ -20,7 +20,7 @@ use ohl_foundation_link::stands::{CREEP, MOST_CHANGED, MemberChange, OnGiving, s
 use ohl_foundation_link::steel::SteelInside;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
-use ohl_foundation_model::inside::Profiles;
+use ohl_foundation_model::inside::{Profiles, What};
 use ohl_foundation_model::loads::SupportLoads;
 use ohl_render::Scene;
 use ohl_structure_loads::PlacedTerrain;
@@ -686,12 +686,20 @@ impl FoundationPanel {
     pub(crate) fn governs(&self) -> Vec<Marked> {
         let row = (self.current()).and_then(|s| s.rows.get(self.picked?));
         row.map_or(Vec::new(), |r| {
-            // (The beams' bars are of no foot.)
+            // (The beams' bars are of no foot, those in its corner either.)
             let foot = r.feet.first().copied().filter(|_| r.feet.len() == 1);
             (r.pieces.iter())
-                .map(|(what, nr)| (foot, *what, *nr))
+                .map(|(what, nr)| {
+                    let beams = matches!(what, What::BeamAbove | What::BeamBelow);
+                    (foot.filter(|_| !beams), *what, *nr)
+                })
                 .collect()
         })
+    }
+
+    /// How many of them are bars of the beams.
+    pub fn beams_bars_marked(&self) -> usize {
+        self.governs().iter().filter(|(f, ..)| f.is_none()).count()
     }
 
     /// The steel inside, where it is drawn.

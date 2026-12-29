@@ -192,20 +192,20 @@ fn a_closed_frame_has_no_pairs() {
     assert_eq!(all.frame, r.frame);
 }
 
-/// What a wide beam lacks is said by name; tie beams narrower than the
-/// chimney have nothing across them.
+/// What a wide beam without bars lacks is said by name; how it tilts is
+/// calculated.
 #[test]
 fn a_wide_beam_says_what_is_not_calculated() {
     let across = |r: &Results| {
         let of = r.not_calculated.iter();
         of.filter(|n| n.contains("across its width")).count()
     };
-    assert_eq!(
-        [across(&run("", WIND)), across(&run("along", WIND))],
-        [1, 1]
-    );
     let tilts = |r: &Results| r.not_calculated.iter().any(|n| n.contains("that tilts"));
-    assert!(tilts(&run("along", WIND)));
+    for ties in ["", "along"] {
+        let r = run(ties, WIND);
+        assert_eq!(across(&r), 1);
+        assert!(!tilts(&r));
+    }
 }
 
 /// Under a structure that gives with them: a load on one pair moves its two
