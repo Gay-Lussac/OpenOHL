@@ -7,7 +7,7 @@
 //!
 //! ```toml
 //! format = "ohl-ground"
-//! version = 1                      # 2 with `surface`, see below
+//! version = 1                      # 2 with `surface`, 3 with `borders_within`
 //! id = "BH-3"
 //! name = "Borehole 3 (invented)"
 //! origin = "report"                # of every value without its own
@@ -21,6 +21,7 @@
 //! level_beside = "3 m"             # optional: level downhill before it falls away
 //! level_uphill = "5 m"             # optional: level uphill before it rises
 //! strength_left = 0.6              # optional: of ground that has slipped
+//! borders_within = "0.5 m"         # optional, version 3: how near they are known
 //! surface = { downhill = "40 m", uphill = "25 m" }   # optional, version 2
 //!
 //! [site_check]                     # optional: not given is said
@@ -71,6 +72,10 @@
 //! and stiffness stay.
 
 //!
+//! `borders_within`: the borders between its layers may lie so much higher or
+//! lower than written, for the buckling of micropiles. A file with it is of
+//! version 3.
+//!
 //! `surface`: the surface along its fall, for the slope as a whole
 //! ([`SurfaceAlong`]). How far it goes on at its `slope` from the structure's
 //! middle, or points of it (distance, downhill above 0, and height). Beyond
@@ -93,9 +98,11 @@ use crate::units::{ForcePerVolume, WATER};
 /// `format` of a ground file.
 pub const GROUND_FILE_FORMAT: &str = "ohl-ground";
 /// Newest format version read.
-pub const GROUND_FILE_VERSION: u32 = 2;
+pub const GROUND_FILE_VERSION: u32 = 3;
 /// The version [`GroundProfile::surface`] came with.
 pub const SURFACE_SINCE_VERSION: u32 = 2;
+/// The version [`GroundProfile::borders_within`] came with.
+pub const BORDERS_SINCE_VERSION: u32 = 3;
 /// File extension of ground profiles.
 pub const GROUND_FILE_EXTENSION: &str = "ohlgr";
 
@@ -163,6 +170,10 @@ pub struct GroundProfile {
     /// to 1. None: it has not slipped, or what is left is not known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub strength_left: Option<Given<f64>>,
+    /// So much higher or lower than given the borders between its layers may
+    /// lie, 0 where they are known. None: not said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub borders_within: Option<Given<Length>>,
     /// What the strengths in it were already taken times
     /// ([`Self::weakened`]); never in a file.
     #[serde(skip)]
@@ -754,11 +765,17 @@ impl GroundProfile {
             )?;
         }
         let g: Self = toml::from_str(text).map_err(|e| e.to_string())?;
-        if g.surface.is_some() && g.version.is_some_and(|v| v < SURFACE_SINCE_VERSION) {
-            return Err(format!(
-                "ground {}: `surface` needs version = {SURFACE_SINCE_VERSION}",
-                g.id
-            ));
+        for (there, what, since) in [
+            (g.surface.is_some(), "surface", SURFACE_SINCE_VERSION),
+            (
+                g.borders_within.is_some(),
+                "borders_within",
+                BORDERS_SINCE_VERSION,
+            ),
+        ] {
+            if there && g.version.is_some_and(|v| v < since) {
+                return Err(format!("ground {}: `{what}` needs version = {since}", g.id));
+            }
         }
         g.check()?;
         Ok(g)
@@ -841,6 +858,7 @@ impl GroundProfile {
             ("dug_away_to", &self.dug_away_to),
             ("level_beside", &self.level_beside),
             ("level_uphill", &self.level_uphill),
+            ("borders_within", &self.borders_within),
         ] {
             if d.as_ref().is_some_and(|d| !depth(d)) {
                 out.say(what, format!("{what} is below 0"));
@@ -1084,6 +1102,10 @@ impl GroundProfile {
                 &self.level_beside,
             ),
             ("level ground uphill of the foundation", &self.level_uphill),
+            (
+                "how near the borders of the layers are known",
+                &self.borders_within,
+            ),
         ] {
             if let Some(d) = d {
                 say(what, &format!("ground {}", self.id), d.origin);
@@ -1420,7 +1442,17 @@ mod tests {
             ("depth = \"2 m\"", "", "either depth"),
             ("friction_angle", "friction", "unknown field"),
             ("origin = \"report\"", "", "origin"),
-            ("version = 1", "version = 3", "newer"),
+            ("version = 1", "version = 4", "newer"),
+            (
+                "slope = \"0 deg\"",
+                "borders_within = \"0.3 m\"",
+                "needs version = 3",
+            ),
+            (
+                "version = 1",
+                "version = 3\nborders_within = \"-0.3 m\"",
+                "borders_within is below 0",
+            ),
             (
                 "slope = \"0 deg\"",
                 "surface = { downhill = \"9 m\", uphill = \"9 m\" }",

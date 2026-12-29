@@ -11,7 +11,7 @@
 use ohl_core::units::{Force, Length, Stress};
 use ohl_foundation_model::loads::FootLoad;
 use ohl_foundation_model::origin::Missing;
-use ohl_foundation_model::piles::{PileHead, PileRow, Section};
+use ohl_foundation_model::piles::{PileRow, Section};
 
 use crate::beam::Head;
 use crate::bending;
@@ -731,32 +731,54 @@ pub fn shadowed(site: &Site) -> Vec<Assumption> {
     out
 }
 
-/// Said where a pile's head can turn in the pad, also where nobody said
-/// whether it can: the push that buckles it is that of a head held sideways.
-/// (Of 900 invented piles with a casing none whose head cannot turn buckled
-/// under less, however far the pad goes aside.)
-pub fn held_sideways(site: &Site) -> Option<Assumption> {
-    let turns = |r: &PileRow| r.head != Some(PileHead::Fixed);
-    site.piles().iter().any(turns).then(|| {
-        not_safe_here(
-            "the piles' heads are taken as held sideways when they buckle; where they turn freely \
-             and the pad moves aside with them a pile buckles under less: a long one with the same \
-             steel all along at half the push at worst, a short one, or one with a short casing in \
-             soft ground, under less still; the ratio came out up to 17 % too small in seven \
-             invented foundations, and up to 4.7 times in 900 invented piles; safe with heads that \
-             cannot turn in the pad, once that is shown (page Measures, *Its head in the pad*: \
-             `head = \"fixed\"`)",
-        )
-    })
+/// How near the borders of the layers and the end of a casing are taken to be
+/// known.
+fn borders(site: &Site) -> Assumption {
+    match (site.ground.borders_within.as_ref()).map(|w| w.value.si()) {
+        Some(0.0) => not_safe_here(
+            "the borders between the layers and the end of a casing are taken as lying exactly as \
+             given (page Ground layers, *Borders known to within*: `borders_within = \"0 m\"`): a \
+             soft layer a little thicker, or a casing that ends in it, lets a pile buckle sooner; \
+             safe with how near they are known",
+        ),
+        of => {
+            let far = of.unwrap_or(bending::WITHIN);
+            let whence = if of.is_some() {
+                "as the ground's file says"
+            } else {
+                "taken where the ground's file does not say how near they are known (page Ground \
+                 layers, *Borders known to within*: `borders_within`)"
+            };
+            safe(&format!(
+                "beside each place of a pile the softest ground up to {far} m above and below it, \
+                 and a casing that ends {far} m higher: the borders between the layers can lie \
+                 otherwise than given; {whence}"
+            ))
+        }
+    }
 }
 
 /// The assumptions of a pile that buckles in the ground.
 fn buckles(site: &Site) -> Vec<Assumption> {
     let mut out = vec![
+        neutral(
+            "the ground beside holds the pile as springs; the push that buckles it is solved for the \
+             whole pile in the springs beside it as they change with the depth, and is never taken \
+             above what even ground as firm as the firmest beside it gives (equation 5-28 at its \
+             lowest)",
+        ),
+        borders(site),
         safe(
-            "the ground beside holds the pile as springs; the push that buckles it is the least \
-             one for any length (equation 5-28 at its lowest), in the softest ground beside each \
-             part, however thin that layer is",
+            "the push is whole down to the toe, though the ground takes it off over the bond length, \
+             and 1 % is taken off what is found: finer elements would find a little less",
+        ),
+        safe(
+            "each part of a pile, casing or bar, is held against the push that buckles the whole pile",
+        ),
+        neutral(
+            "the pad moves aside and tips as its piles let it, all of them pushed to the same share \
+             of what buckles each in a pad that cannot move; piles pushed less hold it better. The \
+             load leans on as the pad tips, at the height it acts at",
         ),
         safe(
             "only the steel is stiff, the grout is left out; the source's column curve (equations \
@@ -777,12 +799,8 @@ fn buckles(site: &Site) -> Vec<Assumption> {
              the bending (5.19.2); which way they buckle is not known, the least for any way counts. \
              The source gives these shares for a force from the side and says nothing of buckling",
         ),
-        neutral(
-            "the head that moves aside with the pad is not in it, but in \"Piles: axial force and \
-             bending together\"",
-        ),
     ];
-    out.extend(held_sideways(site));
+    out.extend(bending::heads_held(site));
     out.extend(bending::along_the_axes(site));
     out.extend(shadowed(site));
     if (site.piles().iter())
@@ -844,8 +862,9 @@ fn along(site: &Site, input: &Input, of: Of) -> MethodResult {
         |_| 0.0,
         || {
             let states = piled?;
-            let (buckled, holds) = if of == Of::Buckling {
-                bending::buckling(site, &states[0].1.plan())?
+            let (buckled, holds, says) = if of == Of::Buckling {
+                let b = bending::buckling(site, &states[0].1)?;
+                (b.carries, b.inputs, b.notes)
             } else {
                 Default::default()
             };
@@ -911,6 +930,17 @@ fn along(site: &Site, input: &Input, of: Of) -> MethodResult {
                         value("its head goes in by (out: below 0)", "s", movement, "m"),
                     ]);
                     r.values.extend(shares_of(&shares));
+                    if share == f64::INFINITY {
+                        r.no_resistance = true;
+                        r.notes.push(
+                            "NOT CALCULATED: the piles do not hold the pad as they are pushed: \
+                             their heads turn freely in it, or nobody said that they cannot, and \
+                             nothing else keeps it from tipping or going aside"
+                                .into(),
+                        );
+                    } else if n > 0.0 {
+                        r.notes.extend(says.iter().map(|&s| s.into()));
+                    }
                 });
                 if states[0].1.group.bed.is_some() && r.open.is_none() {
                     without_pad(&states, r, load, &worst);

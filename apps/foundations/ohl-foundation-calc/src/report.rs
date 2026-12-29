@@ -204,6 +204,16 @@ fn ground_table(g: &GroundProfile) -> Table {
         let dug = g.dug_away_to.as_ref();
         given_row(&mut t, site, "may be dug away beside down to", dug, g);
     }
+    if g.borders_within.is_some() {
+        let near = g.borders_within.as_ref();
+        given_row(
+            &mut t,
+            site,
+            "borders of its layers known to within",
+            near,
+            g,
+        );
+    }
     if g.strength_left.is_some() {
         let left = g.strength_left.as_ref();
         given_row(

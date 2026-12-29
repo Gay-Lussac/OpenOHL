@@ -37,6 +37,7 @@ pub mod beam;
 pub mod bearing;
 mod bending;
 pub mod broms;
+mod buckle;
 mod carried;
 pub mod column;
 pub mod downhill;

@@ -5,7 +5,7 @@
 //! Footings on micropiles, against calculations by hand (invented numbers).
 
 use ohl_foundation_calc::report::document;
-use ohl_foundation_calc::result::{CaseResult, Kind, MethodResult, Side};
+use ohl_foundation_calc::result::{Assumption, CaseResult, Kind, MethodResult, Side};
 use ohl_foundation_calc::{Input, Results, calculate};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
@@ -530,28 +530,51 @@ fn piles_bend_as_the_exact_beam() {
     );
 }
 
-/// The bar alone in springs that are the same all the way down: 2 √(E I E_s)
-/// and the column curve, by hand.
+/// `head` said of the piles of `PILED`.
+fn heads(head: &str) -> String {
+    PILED.replace("    [concrete]", &format!("    {head}\n    [concrete]"))
+}
+
+/// The bar alone in springs that are the same all the way down: 2 √(E I E_s),
+/// half of it where the heads turn freely and go aside with the pad, less what
+/// is taken off, and the column curve, by hand.
 #[test]
 fn a_thin_pile_buckles_in_the_ground() {
     let d = (4.0 * 800e-6 / std::f64::consts::PI).sqrt();
     let ei = 200e9 * std::f64::consts::PI / 64.0 * d.powi(4);
     let of_ground = |k: f64| 2.0 * (ei * k * std::f64::consts::PI / 4.0 * 0.15).sqrt();
-    for (modulus, critical) in [("25", of_ground(25e6)), ("2", of_ground(2e6))] {
-        let ground = SAND.replace("25 MN/m3", &format!("{modulus} MN/m3"));
-        let r = run(PILED, &ground, &[all([0.0, 0.0, -500e3])]);
-        let (buckles, steel) = (of(&r, 0, "pile-buckling"), of(&r, 0, "pile-steel"));
-        let n = steel.value("N").unwrap();
-        near(steel.ratio.unwrap(), n / 400e3, 1e-9);
-        let carries = if critical > 200e3 {
+    let carries = |critical: f64| {
+        if critical > 200e3 {
             400e3 * (1.0 - 400e3 / (4.0 * critical))
         } else {
             critical
+        }
+    };
+    for (modulus, held) in [("25", of_ground(25e6)), ("2", of_ground(2e6))] {
+        let ground = SAND.replace("25 MN/m3", &format!("{modulus} MN/m3"));
+        let ratio = |head: &str| {
+            let r = run(&heads(head), &ground, &[all([0.0, 0.0, -500e3])]);
+            let (buckles, steel) = (of(&r, 0, "pile-buckling"), of(&r, 0, "pile-steel"));
+            let n = steel.value("N").unwrap();
+            near(steel.ratio.unwrap(), n / 400e3, 1e-9);
+            // The steel under axial force and bending has no more either.
+            let bends = of(&r, 0, "pile-bending");
+            let ratio = buckles.ratio.unwrap();
+            assert!(bends.no_resistance || bends.ratio.unwrap() >= 0.999 * ratio);
+            (ratio, n)
         };
-        near(buckles.ratio.unwrap(), n / carries, 1e-6);
-        // The steel under axial force and bending has no more either.
-        let bends = of(&r, 0, "pile-bending");
-        assert!(bends.no_resistance || bends.ratio.unwrap() >= 0.999 * n / carries);
+        for (head, critical) in [
+            ("head = \"fixed\"", held),
+            ("head = \"hinged\"", held / 2.0),
+            ("", held / 2.0),
+        ] {
+            let (ratio, n) = ratio(head);
+            let [low, high] = [1.0, 0.985].map(|share| n / carries(share * critical));
+            assert!(
+                (low..high).contains(&ratio),
+                "{head}: {ratio}, {low} {high}"
+            );
+        }
         // Pulled it does not buckle.
         let r = run(PILED, &ground, &[all([0.0, 0.0, 500e3])]);
         assert_eq!(
@@ -567,23 +590,68 @@ fn a_thin_pile_buckles_in_the_ground() {
     assert!(method(&r, 0, "pile-buckling").missing[0].contains("subgrade modulus"));
 }
 
-/// The push that buckles a pile is that of a head held sideways: said where
-/// the head can turn, also where nobody said whether it can, and with both
-/// methods it counts in.
+/// One pile whose head turns freely does not hold a pad that nothing else
+/// holds, and that is said; a head that cannot turn does.
 #[test]
-fn a_head_that_can_turn_buckles_sooner_and_that_is_said() {
-    let says = |head: &str| {
-        let piles = PILED.replace("    [concrete]", &format!("    {head}\n    [concrete]"));
-        let r = run(&piles, SAND, &[all([0.0, 0.0, -300e3])]);
-        ["pile-buckling", "pile-bending", "pile-steel"].map(|id| {
-            let mut of = method(&r, 0, id).assumptions.iter();
-            of.any(|a| a.side == Side::NotSafe && a.here && a.text.contains("held sideways"))
-        })
+fn one_pile_that_turns_in_the_pad_does_not_hold_it() {
+    let one = |head: &str| {
+        let mut pad = heads(head).replace(
+            "    [[footing.pile]]",
+            "    pad_carries = false\n    [[footing.pile]]",
+        );
+        let (a, b) = (
+            pad.find("    at = ").unwrap(),
+            pad.find("    length = \"8 m\"").unwrap(),
+        );
+        pad.replace_range(a..b, "    at = [[\"0 m\", \"0 m\"]]\n");
+        let r = run(&pad, SAND, &[all([0.0, 0.0, -20e3])]);
+        of(&r, 0, "pile-buckling").clone()
     };
     for turns in ["", "head = \"hinged\""] {
-        assert_eq!(says(turns), [true, true, false], "{turns}");
+        let c = one(turns);
+        assert!(c.no_resistance, "{c:?}");
+        assert!(c.notes.iter().any(|n| n.contains("do not hold the pad")));
     }
-    assert_eq!(says("head = \"fixed\""), [false; 3]);
+    let c = one("head = \"fixed\"");
+    assert!(!c.no_resistance && c.ratio.unwrap() > 0.0);
+}
+
+/// A soft layer between firm ones counts thicker than given, half a metre
+/// where nobody said how near its borders are known.
+#[test]
+fn how_near_the_borders_are_known_counts() {
+    let ground = |more: &str| {
+        let layer = |name: &str, to: &str, k: &str| {
+            format!(
+                "[[layer]]\nname = \"{name}\"\n{to}\nweight = \"20 kN/m3\"\nfriction_angle = \
+                 \"35 deg\"\nsubgrade_constant = \"{k} MN/m3\"\nbond_strength = \"100 kPa\"\n"
+            )
+        };
+        let head = SAND.split("    [[layer]]").next().unwrap();
+        format!("{more}\n{head}")
+            + &layer("Sand", "to = \"4 m\"", "25")
+            + &layer("Clay", "to = \"4.4 m\"", "1")
+            + &layer("Gravel", "", "25")
+    };
+    let push = |more: &str| {
+        let piles = heads("head = \"fixed\"");
+        let r = run(&piles, &ground(more), &[all([0.0, 0.0, -300e3])]);
+        let m = method(&r, 0, "pile-buckling");
+        let at = m.inputs.iter().find(|v| v.symbol == "P_cr").unwrap().value;
+        (at, m.assumptions.clone())
+    };
+    let [none, half, whole] = ["0 m", "0.5 m", "1 m"].map(|m| {
+        push(&format!(
+            "borders_within = {{ value = \"{m}\", origin = \"report\" }}"
+        ))
+    });
+    assert!(none.0 > 1.1 * half.0 && half.0 > 1.01 * whole.0);
+    assert_eq!(push("").0, half.0);
+    let says = |of: &[Assumption], side: Side, what: &str| {
+        of.iter().any(|a| a.side == side && a.text.contains(what))
+    };
+    assert!(says(&none.1, Side::NotSafe, "exactly as given"));
+    assert!(says(&whole.1, Side::Safe, "up to 1 m above and below"));
 }
 
 #[test]
@@ -864,8 +932,8 @@ fn upright_piles_bend_in_the_ground_where_they_stand() {
 }
 
 /// Firm ground over soft clay that a raked pile reaches, and one below the
-/// foot's middle would not: the push that buckles it by hand, and the lower
-/// one counts.
+/// foot's middle would not: the lower push counts, near that of even ground as
+/// soft.
 #[test]
 fn a_raked_pile_buckles_in_the_softest_ground_it_meets() {
     let ground = |surface: &str, firm: &str| {
@@ -874,7 +942,13 @@ fn a_raked_pile_buckles_in_the_softest_ground_it_meets() {
             .replace("\"25 MN/m3\"", "\"5 MN/m3\"")
             .replace("\"firm\"", "\"25 MN/m3\"")
     };
-    let run = |ground: &str| run(RAKED, ground, &[all([0.0, 0.0, -300e3])]);
+    let raked = RAKED
+        .replace(
+            "[[\"0.5 m\", \"0 m\"]]",
+            "[[\"0.7 m\", \"0.7 m\"], [\"-0.7 m\", \"0.7 m\"], [\"-0.7 m\", \"-0.7 m\"], [\"0.7 m\", \"-0.7 m\"]]",
+        )
+        .replace("    length = \"8 m\"", "    head = \"fixed\"\n    length = \"8 m\"");
+    let run = |ground: &str| run(&raked, ground, &[all([0.0, 0.0, -300e3])]);
     let pi = std::f64::consts::PI;
     let ei = 200e9 * pi / 64.0 * (4.0 * 800e-6 / pi).powi(2);
     let by_hand = |k: f64| 2.0 * (ei * k * pi / 4.0 * 0.15).sqrt();
@@ -882,31 +956,35 @@ fn a_raked_pile_buckles_in_the_softest_ground_it_meets() {
         let all = &method(r, foot, "pile-buckling").inputs;
         all.iter().find(|v| v.symbol == symbol).map(|v| v.value)
     };
-    // On the right the soft layer begins 12 − 0.5 x deep: 10.5 m below the foot's
-    // middle, 8.9 m where the pile ends, itself 1.6 + 8 cos 20° = 9.1 m deep. On
-    // the left it lies deeper the way the pile goes.
-    let deg = 0.5f64.atan().to_degrees();
-    let falls = format!("to = \"12 m\"\nslope = \"{deg} deg\"\nslope_direction = \"270 deg\"");
-    let r = run(&ground("slope = \"0 deg\"", &falls));
-    near(of(&r, 1, "P_cr").unwrap(), by_hand(5e6), 1e-9);
-    near(of(&r, 1, "P_cr,0").unwrap(), by_hand(25e6), 1e-9);
-    near(of(&r, 0, "P_cr").unwrap(), by_hand(25e6), 1e-9);
+    let about = |got: Option<f64>, right: f64, over: f64| {
+        let share = got.unwrap() / right;
+        assert!((0.98..over).contains(&share), "{got:?} against {right}");
+    };
+    // On the right the soft layer begins 12.7 − x deep: 9.7 m below the foot's
+    // middle, 9.1 m deep there the piles end, and 5.8 m along the pile at the
+    // right. On the left it lies deeper the way the piles go.
+    let falls = "to = \"12.7 m\"\nslope = \"45 deg\"\nslope_direction = \"270 deg\"";
+    let r = run(&ground("slope = \"0 deg\"", falls));
+    about(of(&r, 1, "P_cr"), by_hand(5e6), 1.1);
+    about(of(&r, 1, "P_cr,0"), by_hand(25e6), 1.0);
+    about(of(&r, 0, "P_cr"), by_hand(25e6), 1.0);
     assert_eq!(of(&r, 0, "P_cr,0"), None);
     let says = |r: &Results| {
         (method(r, 1, "pile-buckling").assumptions.iter()).any(|a| a.text.contains("its own axis"))
     };
     assert!(says(&r));
-    // The surface falls 1 in 5, the soft layer 9.5 m below it everywhere: a pile
-    // raked uphill ends 9.1 + 0.2 (0.5 + 8 sin 20°) = 9.8 m deep. Nobody gave the
+    // The surface falls 2 in 5, the soft layer 9.2 m below it everywhere: a pile
+    // raked uphill ends 9.1 + 0.4 (0.7 + 8 sin 20°) = 10.5 m deep. Nobody gave the
     // way: that can be any of them.
-    let deg = 0.2f64.atan().to_degrees();
+    let deg = 0.4f64.atan().to_degrees();
     let slope = format!("slope = \"{deg} deg\"");
     let way = format!("{slope}\nslope_direction = \"90 deg\"");
-    let [open, right] = [&slope, &way].map(|s| run(&ground(s, "to = \"9.5 m\"")));
+    let [open, right] = [&slope, &way].map(|s| run(&ground(s, "to = \"9.2 m\"")));
     let falls = |r: &Results, foot| Some(of(r, foot, "P_cr")? / of(r, foot, "P_cr,0")?);
-    near(falls(&right, 0).unwrap(), 0.2f64.sqrt(), 1e-9);
+    let uphill = falls(&right, 0).unwrap();
+    assert!((0.2f64.sqrt()..0.7).contains(&uphill), "{uphill}");
     assert_eq!(falls(&right, 1), None);
-    (0..4).for_each(|k| near(falls(&open, k).unwrap(), 0.2f64.sqrt(), 1e-9));
+    (0..4).for_each(|k| near(falls(&open, k).unwrap(), uphill, 1e-2));
     assert!(!says(&run(SAND)));
 }
 

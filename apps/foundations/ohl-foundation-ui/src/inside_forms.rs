@@ -877,6 +877,8 @@ pub(crate) fn version_of(d: &toml_edit::DocumentMut) -> u32 {
         parts::PARTS_SINCE_VERSION
     } else if steel::STEEL_TABLES.iter().any(has) {
         steel::STEEL_SINCE_VERSION
+    } else if has(&"borders_within") {
+        ohl_foundation_model::ground::BORDERS_SINCE_VERSION
     } else if has(&"surface") {
         // (Of a ground: along its fall.)
         ohl_foundation_model::ground::SURFACE_SINCE_VERSION

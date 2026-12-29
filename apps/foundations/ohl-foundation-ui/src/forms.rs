@@ -1079,6 +1079,15 @@ pub(crate) const GROUND: &[Part] = &[
          calculated with it, and feet that give stand on it. Not given with feet that have moved: \
          all of the strength, NOT ON THE SAFE SIDE",
     ))),
+    Part::One(given(open(
+        "borders_within",
+        "Borders known to within",
+        Kind::Quantity(&M),
+        "0.5 m",
+        "The borders between the layers may lie so much higher or lower than given: a soft layer \
+         beside a micropile is taken thicker by it above and below, and its casing as ending so \
+         much higher, when it is looked at whether the pile buckles. 0 m only where both are known",
+    ))),
     Part::Sub(Sub {
         key: "surface",
         title: "The surface along its fall",

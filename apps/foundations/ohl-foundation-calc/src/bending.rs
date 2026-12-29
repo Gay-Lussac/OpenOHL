@@ -11,12 +11,13 @@
 
 use std::f64::consts::PI;
 
-use ohl_core::units::Stress;
+use ohl_core::units::{Length, Stress};
 use ohl_foundation_model::loads::FootLoad;
 use ohl_foundation_model::origin::Missing;
 use ohl_foundation_model::piles::{PileHead, PileRow};
 
 use crate::beam::{Beam, Head, Solved, Yielding};
+use crate::buckle::{self, Column, softened};
 use crate::fine::Fine;
 use crate::footings::{self, over, waters};
 use crate::group::{Base, Group, Load, Shares};
@@ -25,6 +26,7 @@ use crate::methods::{
 };
 use crate::piled::{self, Piled, carries, not_held};
 use crate::result::{Assumption, CaseResult, Kind, MethodResult, OnBase, Value};
+use crate::search::in_parallel;
 use crate::site::Site;
 use crate::{Input, value};
 
@@ -54,7 +56,7 @@ struct Part {
     /// Bending stiffness of the steel alone, and with the whole grout, N·m².
     bending: [f64; 2],
     /// What it carries pulled and pushed, N (pushed: before it buckles,
-    /// [`Self::buckled`]).
+    /// [`Self::pushed`]).
     along: [f64; 2],
     /// Bending stiffness of the steel, at a thread where there are any,
     /// N·m².
@@ -71,26 +73,15 @@ fn turning(diameter: f64) -> f64 {
 }
 
 impl Part {
-    /// The push that buckles it in the ground, in as many waves as it takes,
-    /// N: the least value of equation 5-28 for any length, 2 √(E I E_s), the
-    /// one behind equation 5-29. `beam` is the pile in its ground, of which
-    /// the share `left` is left beside other piles; its softest place in this
-    /// part counts.
-    fn buckles_at(&self, beam: &Beam, left: f64) -> f64 {
-        let soft = (beam.stretches.iter())
-            .filter(|s| s.from < self.to && s.to > self.from)
-            .flat_map(|s| s.springs)
-            .fold(f64::INFINITY, f64::min);
-        2.0 * (self.thin * soft * left).sqrt()
+    /// The push that buckles it in even ground, however long it is, N: the least
+    /// value of equation 5-28 for any length, 2 √(E I E_s), the one behind
+    /// equation 5-29. `springs`: E_s, N/m².
+    fn in_even_ground(&self, springs: f64) -> f64 {
+        2.0 * (self.thin * springs).sqrt()
     }
 
-    /// The most it carries pushed in that ground, N: the source's column
-    /// curve (equations 5-31 and 5-32) written with the push that buckles it.
-    fn buckled(&self, beam: &Beam, left: f64) -> f64 {
-        self.pushed(self.buckles_at(beam, left))
-    }
-
-    /// The same where it buckles at `critical`, N.
+    /// The most it carries pushed, N, in a pile that buckles at `critical`: the
+    /// source's column curve (equations 5-31 and 5-32) written with that push.
     fn pushed(&self, critical: f64) -> f64 {
         let whole = self.along[1];
         if critical >= whole / 2.0 {
@@ -101,50 +92,106 @@ impl Part {
     }
 }
 
-/// Per pile what its steel and grout carry pulled, and pushed in ground that
-/// may let it buckle, N; and the values that go with it. `plan`: per pile its
-/// head and its diameter ([`Piled::plan`]). Which way they buckle is not
-/// known: the least that is left of the ground beside each, any way, counts,
-/// and for a row the least of its piles.
-pub fn buckling(
-    site: &Site,
-    plan: &[([f64; 2], f64)],
-) -> Result<(Vec<[f64; 2]>, Vec<Value>), Missing> {
+/// The pushes that buckle the piles of a footing, N.
+struct Critical {
+    /// Per pile as the pad holds them, their heads turning only with it where
+    /// nobody said so, and turning freely.
+    pushes: [Vec<f64>; 2],
+    /// The least of both with every pile in the ground below the foot's middle.
+    below: Vec<f64>,
+    /// Were the heads held sideways.
+    held: Vec<f64>,
+    /// Per pile the firmest springs beside it, N/m²: in even ground like that
+    /// it buckles at the most.
+    firmest: Vec<f64>,
+    /// What has to be said where a pile is pushed.
+    notes: Vec<&'static str>,
+    /// How far borders and casing were taken off, m.
+    within: f64,
+}
+
+impl Critical {
+    /// What `part` of a pile carries pushed, its head turning freely or not
+    /// where that is not known.
+    fn carries(&self, part: &Part, pile: usize, turns: bool) -> f64 {
+        let push = self.pushes[usize::from(turns)][pile];
+        part.pushed(push.min(part.in_even_ground(self.firmest[pile])))
+    }
+}
+
+/// How far the borders between the layers and the end of the casing can lie
+/// off, where the ground does not say, m.
+pub(crate) const WITHIN: f64 = 0.5;
+
+/// What the piles of a footing carry where they can buckle.
+pub struct Buckling {
+    /// Per pile what its steel and grout carry pulled, and pushed, N.
+    pub carries: Vec<[f64; 2]>,
+    /// What has to be said where a pile is pushed.
+    pub notes: Vec<&'static str>,
+    /// The values that go with it.
+    pub inputs: Vec<Value>,
+}
+
+/// What they carry. Which way they buckle is not known: the least that is left
+/// of the ground beside each, any way, counts, and for a row the least of its
+/// piles.
+pub fn buckling(site: &Site, piled: &Piled) -> Result<Buckling, Missing> {
     let across = Across::new(site)?;
-    let mut inputs = Vec::new();
+    let critical = across.critical(site, piled.group(), &piled.plan());
+    let mut inputs = vec![value(
+        "the layers' borders and the casing's end can lie off by",
+        "",
+        critical.within,
+        "m",
+    )];
     let mut rows = Vec::new();
-    let least_left = any_way(plan);
+    let least_left = any_way(&piled.plan());
     for (k, row) in site.piles().iter().enumerate() {
         let title = row.title(k);
-        let left = (across.row.iter().zip(&least_left))
-            .filter(|(row, _)| **row == k)
-            .fold(1.0, |a: f64, (_, l)| a.min(*l));
-        inputs.push(value(
-            &format!("a pile of {title}: left of the ground beside it in the shadow of others"),
-            "P_m",
-            left,
-            "",
-        ));
-        let mut least = [f64::INFINITY; 2];
+        let least = |of: &[f64]| {
+            (across.row.iter().zip(of))
+                .filter(|(row, _)| **row == k)
+                .fold(f64::INFINITY, |a: f64, (_, v)| a.min(*v))
+        };
+        let [stiff, turning] = [0, 1].map(|n| least(&critical.pushes[n]));
+        let (push, below) = (stiff.min(turning), least(&critical.below));
+        let of = |what: &str| format!("a pile of {title}: {what}");
+        inputs.extend([
+            value(
+                &of("left of the ground beside it in the shadow of others"),
+                "P_m",
+                least(&least_left),
+                "",
+            ),
+            value(
+                &of("buckles, its head as the pad holds it, at"),
+                "P_cr",
+                push,
+                "N",
+            ),
+            value(
+                &of("with its head held sideways it buckled at"),
+                "P_cr,h",
+                least(&critical.held),
+                "N",
+            ),
+        ]);
+        if push < below {
+            inputs.push(value(
+                &of("with the ground below the foot's middle it buckled at"),
+                "P_cr,0",
+                below,
+                "N",
+            ));
+        }
+        let mut carries = [f64::INFINITY; 2];
         for p in &across.parts[k] {
             let of = |what: &str| format!("a pile of {title}, {} part: {what}", p.name);
-            // (Below the foot's middle, and along the axis of each of its piles.)
-            let at = |sets: &[Set]| {
-                (sets.iter())
-                    .flat_map(|set| set.beams.iter().zip(&across.row))
-                    .filter(|(_, row)| **row == k)
-                    .map(|([beam, _], _)| p.buckles_at(beam, left))
-                    .fold(f64::INFINITY, f64::min)
-            };
-            let (critical, below) = (at(&across.sets), at(&across.sets[..1]));
-            if critical < below {
-                inputs.push(value(
-                    &of("with the ground below the foot's middle it buckled at"),
-                    "P_cr,0",
-                    below,
-                    "N",
-                ));
-            }
+            let there: Vec<f64> = (0..across.row.len())
+                .map(|n| f64::min(critical.carries(p, n, false), critical.carries(p, n, true)))
+                .collect();
+            let there = least(&there);
             inputs.extend([
                 value(
                     &of("carries pushed, held all along"),
@@ -152,20 +199,17 @@ pub fn buckling(
                     p.along[1],
                     "N",
                 ),
-                value(
-                    &of("buckles in its softest ground at"),
-                    "P_cr",
-                    critical,
-                    "N",
-                ),
-                value(&of("carries pushed there"), "R_b", p.pushed(critical), "N"),
+                value(&of("carries pushed there"), "R_b", there, "N"),
             ]);
-            least = [least[0].min(p.along[0]), least[1].min(p.pushed(critical))];
+            carries = [carries[0].min(p.along[0]), carries[1].min(there)];
         }
-        rows.push(least);
+        rows.push(carries);
     }
-    let piles = across.row.iter().map(|k| rows[*k]).collect();
-    Ok((piles, inputs))
+    Ok(Buckling {
+        carries: across.row.iter().map(|k| rows[*k]).collect(),
+        notes: critical.notes,
+        inputs,
+    })
 }
 
 /// The cased part (none: it has none) and the one below it (none: the
@@ -458,6 +502,11 @@ struct Across {
 
 impl Across {
     fn new(site: &Site) -> Result<Self, Missing> {
+        Self::reaching(site, 0.0)
+    }
+
+    /// The same with the ground so many m on below the toes, along the axes.
+    fn reaching(site: &Site, beyond: f64) -> Result<Self, Missing> {
         let rows = site.piles();
         let parts = (rows.iter().map(parts)).collect::<Result<Vec<_>, _>>()?;
         let mut sets = vec![Set {
@@ -469,11 +518,15 @@ impl Across {
             let stiff = |k: usize| -> Vec<_> {
                 parts.iter().map(|p| (p.from, p.to, p.bending[k])).collect()
             };
-            let of = |k: usize| site.beam_of_pile(row, &stiff(k));
+            let longer = PileRow {
+                length: Length::from_si(row.length.si() + beyond),
+                ..row.clone()
+            };
+            let of = |k: usize| site.beam_of_pile(&longer, &stiff(k));
             let below = [of(0)?, of(1)?];
             for at in &row.at {
                 sets[0].beams.push(below.clone());
-                let along = site.beams_along(row, at, &stiff(0))?;
+                let along = site.beams_along(&longer, at, &stiff(0))?;
                 for (k, (falls, bare)) in along.into_iter().enumerate() {
                     let whole = bare.bending_as(&below[1]);
                     if sets.len() < k + 2 {
@@ -527,16 +580,121 @@ impl Across {
         bend(group, load, &beams, &hinged)
     }
 
-    /// Where the steel is nearest to its limit: N / R + M / (W f_y). `left`:
-    /// per pile what is left of the ground beside it.
-    fn worst(&self, bent: &Bent, left: &[f64], set: usize) -> Option<Worst> {
+    /// The pushes that buckle the piles of `group`, in the worst of all sets.
+    fn critical(&self, site: &Site, group: &Group, plan: &[([f64; 2], f64)]) -> Critical {
+        let within = (site.ground.borders_within.as_ref()).map_or(WITHIN, |w| w.value.si());
+        // (What lies just below a toe can lie just above it.)
+        if let Ok(deeper) = Self::reaching(site, within) {
+            return deeper.buckled(site, group, plan, within);
+        }
+        let mut out = self.buckled(site, group, plan, within);
+        out.notes.push(
+            "NOT ON THE SAFE SIDE: what lies just below the toes is not looked at; soft ground \
+             there can reach up round them, and a pile then buckles sooner; safe once the layer \
+             the piles end above has a subgrade modulus too",
+        );
+        out
+    }
+
+    /// The same in the ground its beams reach.
+    fn buckled(
+        &self,
+        site: &Site,
+        group: &Group,
+        plan: &[([f64; 2], f64)],
+        within: f64,
+    ) -> Critical {
+        let left = any_way(plan);
+        let above = site.foot + site.top + site.depth;
+        let bare = Group {
+            bed: None,
+            ..group.clone()
+        };
+        let beside = |set: &Set, pile: usize| set.beams[pile][0].weakened(left[pile]);
+        // (Of what is stiff the casing ends as high as it can; lower down it
+        // only holds more.)
+        let steel: Vec<Vec<(f64, f64)>> = (self.parts.iter())
+            .map(|parts| {
+                let long = parts.last().map_or(0.0, |p| p.to);
+                let ends = |to: f64| if to < long { to - within } else { to };
+                parts.iter().map(|p| (ends(p.to), p.thin)).collect()
+            })
+            .collect();
+        let open = self.fixed.contains(&None);
+        // Per set with heads that turn only with the pad where that is not
+        // known, and freely; and whether it needs the ground under the pad.
+        let found = in_parallel(&self.sets, |set| {
+            let beams: Vec<Beam> = (self.row.iter().enumerate())
+                .map(|(pile, row)| softened(&beside(set, pile), &steel[*row], within))
+                .collect();
+            [false, true].map(|turns| {
+                (open || !turns).then(|| {
+                    let columns: Vec<Column> = (beams.iter().zip(&self.row))
+                        .map(|(beam, row)| Column {
+                            beam: beam.clone(),
+                            turns: self.fixed[*row].map_or(turns, |h| h == PileHead::Hinged),
+                        })
+                        .collect();
+                    let alone = buckle::pushes(&bare, &columns, above);
+                    if group.bed.is_none() || alone.stand() {
+                        (alone, false)
+                    } else {
+                        (buckle::pushes(group, &columns, above), true)
+                    }
+                })
+            })
+        });
+        let none = vec![f64::INFINITY; self.row.len()];
+        let least = |of: &mut dyn Iterator<Item = &Vec<f64>>| {
+            of.fold(none.clone(), |a, b| {
+                a.iter().zip(b).map(|(a, b)| a.min(*b)).collect()
+            })
+        };
+        let both = || found.iter().flat_map(|set| set.iter().flatten());
+        let of = |turns: bool| {
+            let each = (found.iter()).filter_map(|set| set[usize::from(turns)].as_ref());
+            least(&mut each.map(|p| &p.0.pushes))
+        };
+        let firmest: Vec<Vec<f64>> = (self.sets.iter())
+            .map(|set| {
+                (0..self.row.len())
+                    .map(|pile| {
+                        let long = self.parts[self.row[pile]].last().map_or(0.0, |p| p.to);
+                        (beside(set, pile).stretches.iter())
+                            .filter(|s| s.from < long)
+                            .flat_map(|s| s.springs)
+                            .fold(0.0, f64::max)
+                    })
+                    .collect()
+            })
+            .collect();
+        let mut notes = Vec::new();
+        if both().any(|p| p.1) {
+            notes.push(
+                "NOT ON THE SAFE SIDE: the pad needs the ground under it to stand on piles that \
+                 buckle; ground that settles away or is washed out lets it tip; safe with piles \
+                 that hold it alone, or heads that cannot turn",
+            );
+        }
+        Critical {
+            pushes: [of(false), of(open)],
+            below: least(&mut found[0].iter().flatten().map(|p| &p.0.pushes)),
+            held: least(&mut both().map(|p| &p.0.held)),
+            firmest: least(&mut firmest.iter()),
+            notes,
+            within,
+        }
+    }
+
+    /// Where the steel is nearest to its limit: N / R + M / (W f_y), its heads
+    /// turning freely where that is not known (`turns`) or not.
+    fn worst(&self, bent: &Bent, critical: &Critical, turns: bool) -> Option<Worst> {
         let mut out: Option<Worst> = None;
         for (pile, (solved, heads)) in bent.piles.iter().enumerate() {
             let n = bent.shares.piles[pile];
-            let beam = &self.sets[set].beams[pile][0];
             for part in &self.parts[self.row[pile]] {
                 let carries = if n > 0.0 {
-                    part.buckled(beam, left[pile])
+                    critical.carries(part, pile, turns)
                 } else {
                     part.along[0]
                 };
@@ -661,6 +819,28 @@ fn softer(site: &Site) -> Vec<String> {
     out
 }
 
+/// How the heads are held in the pad, for the bending and for the buckling.
+pub(crate) fn heads_held(site: &Site) -> Vec<Assumption> {
+    let rows = site.piles();
+    let mut out = Vec::new();
+    if rows.iter().any(|r| r.head.is_none()) {
+        out.push(safe(
+            "how the heads are held in the pad is not given (page Measures, *Its head in the pad*: \
+             `head`): calculated with heads that cannot turn in it and with heads that turn \
+             freely, the worse counts",
+        ));
+    }
+    if rows.iter().any(|r| r.head == Some(PileHead::Fixed)) {
+        out.push(not_safe_here(
+            "the heads are said to turn only with the pad (page Measures, *Its head in the pad*: \
+             `head = \"fixed\"`): the pile then has to reach far enough into the pad to be held \
+             there; the source gives the lengths (table 5-11); safe with how they are held not \
+             given, or once it is shown",
+        ));
+    }
+    out
+}
+
 fn assumptions(site: &Site) -> Vec<Assumption> {
     let rows = site.piles();
     let mut out = vec![
@@ -718,22 +898,7 @@ fn assumptions(site: &Site) -> Vec<Assumption> {
     out.push(waters());
     out.extend(along_the_axes(site));
     out.extend(piled::shadowed(site));
-    out.extend(piled::held_sideways(site));
-    if rows.iter().any(|r| r.head.is_none()) {
-        out.push(safe(
-            "how the heads are held in the pad is not given (page Measures, *Its head in the pad*: \
-             `head`): calculated with heads that cannot turn in it and with heads that turn \
-             freely, the worse counts",
-        ));
-    }
-    if rows.iter().any(|r| r.head == Some(PileHead::Fixed)) {
-        out.push(not_safe_here(
-            "the heads are said to turn only with the pad (page Measures, *Its head in the pad*: \
-             `head = \"fixed\"`): the pile then has to reach far enough into the pad to be held \
-             there; the source gives the lengths (table 5-11); safe with how they are held not \
-             given, or once it is shown",
-        ));
-    }
+    out.extend(heads_held(site));
     if rows.iter().any(|r| r.rake.si() > 0.0) {
         out.push(not_safe_here(
             "across a raked pile the ground is taken as beside an upright one; one that leans away \
@@ -790,11 +955,23 @@ pub fn method(site: &Site, input: &Input) -> MethodResult {
             let across = Across::new(site)?;
             let soft = softer(site);
             let heads = states[0].1.plan();
+            let group = states[0].1.group();
+            let whole = across.critical(site, group, &heads);
+            // (The same without the ground under the pad.)
+            let alone = (group.bed.is_some()).then(|| {
+                let group = Group {
+                    bed: None,
+                    ..group.clone()
+                };
+                across.critical(site, &group, &heads)
+            });
+            let critical = (&whole, alone.as_ref().unwrap_or(&whole));
             let cases = cases_at_once(site, input, |r, load| {
                 footings::worse(&states, r, |(site, p), r| {
-                    one(site, p, &across, &heads, load, r);
+                    one(site, p, (&across, critical), &heads, load, r);
                 });
                 r.notes.extend(soft.iter().cloned());
+                r.notes.extend(whole.notes.iter().map(|&s| s.into()));
             });
             Ok((inputs(site, &across), cases))
         },
@@ -847,7 +1024,7 @@ fn inputs(site: &Site, across: &Across) -> Vec<Value> {
 fn one(
     site: &Site,
     p: &Piled,
-    across: &Across,
+    (across, (critical, alone)): (&Across, (&Critical, &Critical)),
     heads: &[([f64; 2], f64)],
     load: &FootLoad,
     r: &mut CaseResult,
@@ -860,7 +1037,7 @@ fn one(
         match across.bent(p.group(), &at, &left, *way) {
             Ok(b) => {
                 r.base.push(on_base(p, &b, load, above));
-                if let Some(w) = across.worst(&b, &left, way.set)
+                if let Some(w) = across.worst(&b, critical, way.hinged)
                     && worst.as_ref().is_none_or(|(o, ..)| w.ratio > o.ratio)
                 {
                     worst = Some((w, *way, b));
@@ -947,7 +1124,7 @@ fn one(
             .push(format!("the worst of the ways calculated: {of}"));
     }
     if p.group().bed.is_some() {
-        without_pad(p, across, (&at, load, above), &left, r);
+        without_pad(p, (across, alone), (&at, load, above), &left, r);
     }
 }
 
@@ -961,7 +1138,7 @@ fn on_base(p: &Piled, b: &Bent, load: &FootLoad, over: f64) -> OnBase {
 /// The ratio with a pad that carries nothing.
 fn without_pad(
     p: &Piled,
-    across: &Across,
+    (across, critical): (&Across, &Critical),
     (at, load, above): (&Load, &FootLoad, f64),
     left: &[f64],
     r: &mut CaseResult,
@@ -977,7 +1154,9 @@ fn without_pad(
                 r.base.push(on_base(p, &b, load, above));
                 most = f64::max(
                     most,
-                    across.worst(&b, left, way.set).map_or(0.0, |w| w.ratio),
+                    across
+                        .worst(&b, critical, way.hinged)
+                        .map_or(0.0, |w| w.ratio),
                 );
             }
             Err(_) => {
@@ -1131,21 +1310,15 @@ mod tests {
             (244.475, 11.938, 71.0),
         ] {
             let part = cased(&format!("diameter = \"{outer} mm\", wall = \"{wall} mm\""))[0];
-            let mut ground = beam();
-            ground.stretches[0].springs = [limit * 6894.76; 2];
-            let reaches = part.along[0] / part.buckles_at(&ground, 1.0);
-            near(
-                part.buckles_at(&ground, 0.3) / part.buckles_at(&ground, 1.0),
-                0.3f64.sqrt(),
-                1e-9,
-            );
+            let critical = part.in_even_ground(limit * 6894.76);
+            let reaches = part.along[0] / critical;
             assert!((reaches - 1.0).abs() < 0.01, "{outer} {wall}: {reaches}");
             // The column curve there: a quarter less.
             let whole = Part {
                 along: [part.along[0]; 2],
                 ..part
             };
-            near(whole.buckled(&ground, 1.0) / part.along[0], 0.75, 0.003);
+            near(whole.pushed(critical) / part.along[0], 0.75, 0.003);
         }
         // Threaded: half the wall all along; pulled the same.
         let of = |more: &str| {
@@ -1154,17 +1327,17 @@ mod tests {
             ))[0]
         };
         let (plain, thread) = (of(""), of(", threaded = true"));
-        assert!(thread.buckles_at(&beam(), 1.0) < 0.75 * plain.buckles_at(&beam(), 1.0));
+        assert!(thread.in_even_ground(2e6) < 0.75 * plain.in_even_ground(2e6));
         assert_eq!(plain.along, thread.along);
         // The two halves of the curve meet.
         let at = |k: f64| {
-            let whole = k * plain.buckles_at(&beam(), 1.0);
-            Part {
+            let critical = plain.in_even_ground(2e6);
+            let whole = k * critical;
+            let part = Part {
                 along: [whole; 2],
                 ..plain
-            }
-            .buckled(&beam(), 1.0)
-                / whole
+            };
+            part.pushed(critical) / whole
         };
         near(at(2.0 - 1e-9), 0.5, 1e-6);
         near(at(2.0 + 1e-9), 0.5, 1e-6);

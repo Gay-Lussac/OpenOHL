@@ -44,7 +44,7 @@ impl<'a> OnPiles<'a> {
             .collect();
         let plan = piled[0].plan();
         let softest = Softest::new(&site, &plan).map_err(words)?;
-        let (steel, _) = bending::buckling(&site, &plan).map_err(words)?;
+        let steel = (bending::buckling(&site, &piled[0]).map_err(words)?).carries;
         let holds = (piled[0].bonds().zip(&steel))
             .map(|(bond, steel)| [0, 1].map(|i| bond[i].min(steel[i])))
             .collect();

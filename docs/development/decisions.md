@@ -8,6 +8,33 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-29 (foundations: the push that buckles a pile is solved, with its head as it is)
+
+Built, in active development (not approved yet). [Theory](../theory/foundations.md#buckling-in-the-ground).
+
+- **Before:** the least push for the softest place along the pile, as if it went on for ever, and its head held sideways. Too strict where a bare bar meets a short stretch of
+  soft ground, too favourable where heads turn freely in a pad that moves aside.
+- **Now** each pile's buckling is solved in its own springs, all piles of a pad together, heads held, turning, or both where nobody said which. The piles have to hold
+  the pad while they are pushed; where they do not, there is no resistance.
+- **How near borders are known:** soft ground counts 0.5 m thicker up and down, the casing ends 0.5 m higher. New in a ground's file: `borders_within`
+  (version 3 only where it is given). *0 m* is said as NOT ON THE SAFE SIDE.
+- **0.5 m, from a table:** the ratio of the buckling, heads not said. In seven invented foundations on these grounds it grows from 0.25 to 0.5 m by 4 to 38 %, from 0.5 to 1 m by 12 to 51 %.
+
+  | Raked 12°, 20 kN across | Before | 0 m | 0.25 m | **0.5 m** | 1 m |
+  |---|---|---|---|---|---|
+  | Level ground | 0.215 | 0.271 | 0.272 | **0.287** | 0.411 |
+  | Slope 20°, falls to the right | 0.987 | 0.480 | 0.555 | **0.579** | 0.719 |
+  | Slope 20°, way not given | 0.908 | 0.437 | 0.499 | **0.553** | 0.671 |
+  | Clay thicker to one side, 1 in 5 | 0.636 | 0.352 | 0.325 | **0.412** | 0.472 |
+  | Between boreholes | 0.636 | 0.385 | 0.385 | **0.458** | 0.511 |
+
+- **The examples:** `pad-on-micropiles` and `pad-on-named-micropiles` on `clay-over-gravel`, a leg pushed with 480 kN: buckling 0.23 → 0.31, axial force and bending 0.16 → 0.31. Nothing
+  over its limit.
+- **Piled foundations have to be looked at again:** on level ground and for upright piles on a slope the ratio is higher than before, by 24 to 37 % in the seven, their largest now 0.60. *Axial force and bending together* goes with it, there by up to 48 %.
+- **Time:** within 9 % of what it was.
+- **Tests:** Euler's columns, a long bar in even ground, a casing that ends in a soft layer against another program of our own, a pad that tips on its piles by hand, eight times
+  the elements, stiffer never buckles sooner.
+
 ## 2026-12-29 (foundations: frames whose base is about to lift off are solved)
 
 Built, in active development (not approved yet). [Theory](../theory/foundations.md#footings-tied-by-beams).

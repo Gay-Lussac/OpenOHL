@@ -246,6 +246,20 @@ impl Group {
             .is_some()
     }
 
+    /// Whether the pad stands on its springs, all pushed and all of the bed
+    /// pressed, under a load that leans on as the pad tips: by `leans`, N·m,
+    /// per tilt.
+    pub(crate) fn stands_leaning(&self, leans: f64) -> bool {
+        let pressed = V::from([0.0, 0.0, 1.0, 0.0, 0.0, 0.0]);
+        // (Without the weak springs: they would hold a pad that nothing holds. But
+        // no push turns it about the upright, which one pile does not hold.)
+        let turns = self.weak(Base::Slides)[5];
+        let mut k = self.stiffness(&pressed, &V::from([0.0, 0.0, 0.0, 0.0, 0.0, turns]));
+        k[(3, 3)] -= leans;
+        k[(4, 4)] -= leans;
+        k.cholesky().is_some()
+    }
+
     /// How `load` is shared with a pad held sideways as `base` says; the
     /// error says that it is not held.
     ///

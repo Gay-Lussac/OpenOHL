@@ -202,11 +202,11 @@ share. Pad and piles share the load by their stiffness; the resistances are neve
   gives the depth), raked rows, `head = "fixed"` where the piles reach far enough into the pad.
   Take the casing out of the example: the bar alone does not get through the soft clay.
   *No equilibrium* means that the ground beside gives way or a pile buckles.
-- *Piles: buckling in the ground* above 1: a casing through the soft layers, or more piles.
-- *The piles' heads are taken as held sideways when they buckle* stands in red until `head = "fixed"` is given (page Measures, *Its head in the pad*). A
-  head that can turn in a pad that moves aside lets a pile buckle sooner, most of all with a short casing that ends where the firm ground begins. Let the piles reach
-  far enough into the pad to be held there and show it; a casing that goes a metre or more on into firm ground helps, but does not cover it
-  ([how much it is](../theory/foundations.md#buckling-in-the-ground)).
+- *Piles: buckling in the ground* above 1: heads that cannot turn in the pad, a casing that goes a metre or more on into the firm ground, or more
+  piles. Heads that turn freely, or of which nobody said whether they can, let the pad go aside and a pile buckle sooner, most of all with a short casing that ends where
+  the firm ground begins. Let the piles reach far enough into the pad to be held there, show it, and give `head = "fixed"` (page Measures, *Its head in the pad*).
+  How near the borders between the layers are known counts too: `borders_within` in the ground's file, 0.5 m without it
+  ([how](../theory/foundations.md#buckling-in-the-ground)).
 - On a slope or between boreholes each pile bends and buckles in the ground [along its own
   axis](../theory/foundations.md#axial-force-and-bending-together) too, and the worse counts. A raked pile can leave its casing in a soft layer that
   ends higher up below the foot. Give the way the slope falls to (`slope_direction`): without it 16 ways are calculated and the worst counts, which takes longer.
@@ -396,6 +396,7 @@ level_uphill = "3 m"              # level uphill of it before the ground rises; 
 not_counted_to = "0.4 m"          # frost, ploughing: the surface taken there
 dug_away_to = "0.8 m"             # beside a footing: may be dug away one day
 strength_left = 0.6               # only of ground that has slipped: the share left
+# borders_within = "0.5 m"        # with version = 3: the layers' borders may lie so much higher or lower
 
 [site_check]                      # who checked the ground on site
 by = "A. Example"
@@ -492,6 +493,10 @@ up to 1, best as `{ value = 0.6, origin = "test", source = "…" }`. The foundat
 checked with it ([what it lowers](../theory/foundations.md#feet-that-have-moved-already)). Without it a
 foundation that has moved is calculated with the full strength, NOT ON THE SAFE SIDE, and the result says
 so. The number here is invented; there is no value to fall back on.
+
+`borders_within` is for micropiles: the borders between the layers may lie so much higher or lower than given. Where it is looked at whether a pile
+buckles, soft ground counts as reaching so much further, and the casing as ending so much higher. Without it 0.5 m is taken.
+A file with it has `version = 3`; the app sets that itself. A smaller value needs a borehole at the foot; `"0 m"` is said as NOT ON THE SAFE SIDE.
 
 A value not given is **missing**: a calculation that needs it stops and
 names it. Groundwater not given is taken at the surface, on the safe side,

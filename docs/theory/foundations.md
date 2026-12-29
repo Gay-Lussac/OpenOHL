@@ -1980,21 +1980,46 @@ the ground beside it is soft. With \\(E_s\\) the ground's springs beside the pil
 
 \\[ P_{cr} = \frac{\pi^2 E I}{l^2} + \frac{E_s l^2}{\pi^2} \;\ge\; 2\sqrt{E I\,E_s} \\]
 
-The right-hand side is its least value for any \\(l\\). The source's limit for the ground (equation
-5-29) is that value set equal to \\(A F_y\\). **Here the least value counts**, for each part of
-the pile with the softest springs beside it. The source's column curve then gives what the
-part carries, \\(R_s\\) being its steel and grout; its factor of safety is left out:
+The right-hand side is its least value for any \\(l\\), in even ground. Real ground has layers, a casing ends, and the
+head moves with the pad. So the push is **solved for the whole pile** (our own calculation): a beam \\(E I(z)\\) on springs \\(k(z)\\) (Winkler;
+M. Hetényi, *Beams on Elastic Foundation*, 1946) under a push \\(P\\),
+
+\\[ (E I\,u'')'' + P\,u'' + k(z)\,u = 0 \\]
+
+in the elements of [the pole that bends](#a-pole-that-bends). The pile stands as long as its stiffness with the push in it is
+positive definite; the push at which it no longer is, is closed in on from both sides to a thousandth.
+
+**Pad and piles.** First each pile alone, its head held sideways, buckles at some \\(P_{0,i}\\). Then all piles are pushed with the
+same share \\(\mu\\) of that, the pad free to go aside and to tip, the load above it leaning on: 6 × 6 stiffness of the pad from what the
+piles hold across and along their axes, the lower of pulled and pushed. The smallest \\(\mu\\) at which it is no longer positive definite
+gives \\(P_{cr,i} = \mu P_{0,i}\\). *Conservative:* a pile pushed less than that holds the pad better, so any other
+pushes, none above \\(P_{cr,i}\\), stand too.
+
+The source's column curve then gives what a part of the pile carries, \\(R_s\\) being its steel and grout; its factor of safety is left out:
 
 \\[ R_b = R_s\left(1 - \frac{R_s}{4 P_{cr}}\right) \text{ for } P_{cr} \ge \tfrac12 R_s,
 \qquad R_b = P_{cr} \text{ below} \\]
 
-- *Conservative:* the least \\(P_{cr}\\), however thin the soft layer is. In a layer thinner than
-  \\(\pi\sqrt[4]{EI/E_s}\\) the pile carries more.
+- **The heads** turn only with the pad (`head = "fixed"`) or freely in it (`"hinged"`). *Conservative:* not given, the lower push of both counts.
+  By hand, a long pile in even ground whose head turns freely in a pad that nothing else holds: \\(P_{cr} = \sqrt{E I\,E_s}\\), half of the value above; one
+  whose head cannot turn buckles at the whole of it, though the pad goes aside.
+- **One pile, or one row, whose heads turn freely** does not hold a pad upright. The ground under the pad is counted then, where it is given,
+  **NOT ON THE SAFE SIDE**, and said; without it there is *no resistance*.
+- *Conservative:* **borders not known to the centimetre.** Beside each place of a pile the softest springs up to \\(\delta\\) above and below it are taken, down to \\(\delta\\) below the
+  toe, and the casing ends \\(\delta\\) higher. Lower down it only stiffens the pile. \\(\delta\\) is `borders_within` in the ground's file, 0.5 m where nobody said it. With 0 m the borders
+  are taken as they are given: **NOT ON THE SAFE SIDE**, and said. In seven invented foundations on five grounds the ratio was with 0.5 m 1.05 to 1.55 times that with 0 m, with 1 m
+  1.3 to 2.0 times. It need not grow with every step of \\(\delta\\) (in some with 0.25 m it was 8 % lower than with 0 m): the pushes \\(\mu P_{0,i}\\) are shared
+  out differently then, and each such set is one the pad stands under.
+- *Conservative:* the push is whole down to the toe, and the toe held sideways. In fact the ground takes the push off over the bond length and the toe is free; tried on
+  2600 invented cases, that needed more push, but for 0.6 % at a bond length of 1 m. That is within the 1 % taken off what is found, which also covers the
+  division into elements (against eight times as many: less than 0.2 %).
+- *Conservative:* each part, casing or bar, is held against the push that buckles the whole pile, and never against more than \\(2\sqrt{E I\,E_s}\\) of that part in the firmest ground beside the
+  pile.
 - *Conservative:* only the steel is stiff; with a screwed casing half its wall (equation 5-26) all
   along.
 - *Conservative:* the curve lowers the strength in firm ground too, where the source leaves
-  buckling out altogether (\\(E_s\\) above its limit): by a quarter at \\(P_{cr} = R_s\\).
-- *Conservative:* the softest place below the foot's middle and along the pile's own axis, on a slope whose way is not given for each of 16 ways.
+  buckling out altogether (\\(E_s\\) above its limit, equation 5-29): by a quarter at \\(P_{cr} = R_s\\).
+- *Conservative:* in the ground below the foot's middle and along the pile's own axis, on a slope whose way is not given for each of 16 ways.
   A raked pile can reach a soft layer that none reaches below the foot.
 - \\(E_s\\) comes from the ground's subgrade modulus over the pile's width, the same springs as for
   the bending. The source's tables of moduli by kind of ground are not built in.
@@ -2002,13 +2027,6 @@ part carries, \\(R_s\\) being its steel and grout; its factor of safety is left 
 - **NOT ON THE SAFE SIDE:** the ground is taken as elastic. Soft clay creeps under a lasting push;
   ground that liquefies or is washed out holds nothing. Safe with a modulus for lasting loads,
   and without such ground.
-- **NOT ON THE SAFE SIDE:** the pile's head is taken as held sideways. Where it turns freely in the pad (`head = "hinged"`, or not given) and
-  the pad can move aside with it, it buckles under less: at the free end of a long pile in even ground at \\(\sqrt{E I\,E_s}\\), half of the value
-  above (Hetényi 1946). With layers and the same steel all along it was never less than that half in 360 invented piles. A short pile, or a short casing in soft
-  ground above a thin bar, tips in the ground more than it bends, and buckles under less still, most where the casing ends just as the firm ground begins: the ratio came out up to 4.7 times too small in 900 invented
-  piles with a casing (more than twice in 39 of them), and up to 17 % in seven invented foundations. *Axial force and bending together* moves pad and heads
-  and so finds *no equilibrium* where such a pile no longer stands, but not how near it is. Safe with heads that cannot turn in the pad
-  (`head = "fixed"`), once that is shown: then none of the 900 buckled under less than calculated, however far the pad goes aside.
 - **NOT ON THE SAFE SIDE:** through a hole in the rock a pile stands free over its height. The
   source has the column without ground for it (5.20.3), not built. Safe where none is found.
 - *Conservative:* **piles in each other's shadow.** \\(E_s\\) is what is left of the ground beside

@@ -57,6 +57,8 @@ const ROUNDS: usize = 3000;
 /// The change of the springs' forces in a round, over the loads, at which
 /// they have settled.
 const SETTLED: f64 = 1e-6;
+/// The spring that holds a toe sideways, over what the last element does.
+const HELD_AT_TOE: f64 = 1e6;
 /// Gauss points on 0 to 1 and their weights: exact to the seventh power, the
 /// springs times two shapes.
 pub(crate) const GAUSS: [(f64, f64); 4] = [
@@ -375,6 +377,8 @@ pub(crate) fn cubic(h: f64, s: f64, [a, da]: [f64; 2], [b, db]: [f64; 2]) -> f64
 struct Mesh {
     nodes: Vec<f64>,
     parts: Vec<Part>,
+    /// Its toe is held sideways.
+    toe: bool,
 }
 
 /// A part of a beam between two borders.
@@ -528,7 +532,8 @@ impl Mesh {
                 nodes.push(s.from + ends[1] * long);
             }
         }
-        Self { nodes, parts }
+        let toe = false;
+        Self { nodes, parts, toe }
     }
 
     /// By how much of the loads all that the ground pushes back with misses
@@ -616,6 +621,10 @@ impl Mesh {
                     }
                 }
             }
+        }
+        if self.toe {
+            // (A spring there as stiff as makes no difference.)
+            k[n - 4][3] *= HELD_AT_TOE;
         }
         for (i, f) in f.iter_mut().take(2).enumerate() {
             *f = [0, 1].map(|j| -parts[0][i + 2][j]);
@@ -766,6 +775,12 @@ impl Yielding {
             q: Vec::new(),
             k: Vec::new(),
         }
+    }
+
+    /// The same with its toe held sideways, and free to turn.
+    pub(crate) fn held_at_its_toe(mut self) -> Self {
+        self.mesh.toe = true;
+        self
     }
 
     /// Its length, m.
